@@ -53,7 +53,7 @@ func checkDirectories(stateDir string, names []string) error {
 	return nil
 }
 
-// IMPORTANT: Refuse retired metadata before starting Flower; an empty managed
+// IMPORTANT: Refuse retired metadata before starting Redi; an empty managed
 // catalog must never silently replace retained enablement/source decisions.
 func CheckSkillsPlacement(stateDir string) error {
 	if err := CheckRelocation(stateDir); err != nil {

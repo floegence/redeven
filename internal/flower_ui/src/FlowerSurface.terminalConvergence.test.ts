@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 const surfaceSource = readFileSync(new URL('./FlowerSurface.tsx', import.meta.url), 'utf8');
 const cacheSource = readFileSync(new URL('./threadCache.ts', import.meta.url), 'utf8');
 
-describe('Flower terminal detail convergence architecture', () => {
+describe('Redi terminal detail convergence architecture', () => {
   it('keeps one detail receiver and removes superseded recovery paths', () => {
     expect(surfaceSource.match(/const receiveThreadDetail =/gu)).toHaveLength(1);
     expect(surfaceSource.match(/\.receiveView\(/gu)).toHaveLength(1);

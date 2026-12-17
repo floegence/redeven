@@ -42,7 +42,7 @@ it('offers only destination-specific Ask actions inside the conversation', async
   const host = { ...adapter(), ...publishedBody, messageLink, sideConversations: side, listThreads: async () => [parent, other] };
   const prepare = vi.fn(() => vi.fn()), ask = vi.fn();
   const root = document.createElement('div'); document.body.append(root);
-  const dispose = render(() => <GlobalFlowerContextMenu label="Ask Flower" askSelection={ask} prepare={prepare}
+  const dispose = render(() => <GlobalFlowerContextMenu label="Ask Redi" askSelection={ask} prepare={prepare}
     editingLabels={{ undo: 'Undo', redo: 'Redo', cut: 'Cut', copy: 'Copy', paste: 'Paste', selectAll: 'Select all', openLink: 'Open link', copyLink: 'Copy link' }} onError={error => { throw error; }}>
     <TestFlowerSurface adapter={host} notify={vi.fn()} focusThreadRequest={{ request_id: 'menu', thread_id: parent.thread_id }} />
   </GlobalFlowerContextMenu>, root);
@@ -490,7 +490,7 @@ it('opens a text-only ordinary Ask and freezes repeated quotes for the exact chi
   const base = adapter(), parentSend = vi.fn(base.launchTurn);
   const host = {...base, listThreads:async()=>[parent], loadThread:async()=>liveBootstrap(parent), launchTurn:parentSend, sideConversations:api};
   const root = document.createElement('div'); document.body.append(root);
-  const dispose = render(() => <GlobalFlowerContextMenu label="Ask Flower" askSelection={ask} prepare={()=>generic} onError={e=>{throw e;}}
+  const dispose = render(() => <GlobalFlowerContextMenu label="Ask Redi" askSelection={ask} prepare={()=>generic} onError={e=>{throw e;}}
     editingLabels={{undo:'Undo',redo:'Redo',cut:'Cut',copy:'Copy',paste:'Paste',selectAll:'Select all',openLink:'Open link',copyLink:'Copy link'}}>
     <TestFlowerSurface adapter={host} notify={vi.fn()} focusThreadRequest={{request_id:'select-parent',thread_id:parent.thread_id}}/>
   </GlobalFlowerContextMenu>, root);
@@ -526,7 +526,7 @@ it('opens a text-only ordinary Ask and freezes repeated quotes for the exact chi
   expect(paragraphs[0]!.closest('.flower-message-row-assistant .flower-message-bubble-assistant')).toBeTruthy();
   select(paragraphs[0]!,root.querySelector('.flower-side-message blockquote')!);
   expect(menuItem(labels.threadList.quoteHere)).toBeUndefined();
-  expect(menuItem('Ask Flower')).toBeUndefined();
+  expect(menuItem('Ask Redi')).toBeUndefined();
   await userEvent.keyboard('{Escape}');
   select(paragraphs[0]!,paragraphs[1]!);
   expect(menuItem(labels.threadList.askInSide)).toBeDefined();

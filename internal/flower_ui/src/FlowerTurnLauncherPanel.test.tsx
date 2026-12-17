@@ -81,7 +81,7 @@ describe('FlowerTurnLauncherPanel', () => {
       schema_version: 2, action_id: 'assistant.ask.flower', provider: 'flower',
       target: { target_id: 'local:local', locality: 'current_runtime' },
       source: { surface: 'file_preview' }, context: contextItems,
-      presentation: { label: 'Ask Flower', priority: 100 },
+      presentation: { label: 'Ask Redi', priority: 100 },
     };
     const { onSubmit } = renderPanel({ intent: { ...intent, context_items: contextItems, context_action: action } });
     const textarea = host.querySelector('textarea')!;
@@ -108,7 +108,7 @@ describe('FlowerTurnLauncherPanel', () => {
       schema_version: 2, action_id: 'assistant.ask.flower', provider: 'flower',
       target: { target_id: 'local:local', locality: 'current_runtime' },
       source: { surface: 'flower_composer' }, context,
-      presentation: { label: 'Ask Flower', priority: 100 },
+      presentation: { label: 'Ask Redi', priority: 100 },
     } } });
     const remove = host.querySelector<HTMLButtonElement>('button[aria-label="Remove reference Other harbor"]');
     expect(remove).not.toBeNull();
@@ -129,7 +129,7 @@ describe('FlowerTurnLauncherPanel', () => {
     const context = [passage, source];
     const { onSubmit } = renderPanel({ intent: { ...intent, source_surface: 'flower_composer', context_items: context, context_action: {
       schema_version: 2, action_id: 'assistant.ask.flower', provider: 'flower', target: { target_id: 'current', locality: 'auto' },
-      source: { surface: 'flower_composer' }, context, presentation: { label: 'Ask Flower', priority: 100 },
+      source: { surface: 'flower_composer' }, context, presentation: { label: 'Ask Redi', priority: 100 },
     } } });
     const removeButton = (label: string) => host.querySelector<HTMLButtonElement>(`button[aria-label="Remove reference ${label}"]`);
     expect(removeButton(passage.title)).not.toBeNull();

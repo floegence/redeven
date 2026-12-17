@@ -1,6 +1,6 @@
 ---
 type: Qualification Evidence
-title: Flower streaming, request-history and navigation qualification
+title: Redi streaming, request-history and navigation qualification
 tags: [flower, performance, streaming, qualification]
 lifecycle: active_evidence
 reviewed_at: "2026-11-19"

@@ -21,7 +21,7 @@ At 434px/758px fit mixed-script Markdown within 90% of frozen reference height. 
 
 # Boundaries
 
-Scale governs appearance only. Flower retains draft, access, approval, focus and command-copy contracts. Workbench retains wheel, selection and floating coordinates.
+Scale governs appearance only. Redi retains draft, access, approval, focus and command-copy contracts. Workbench retains wheel, selection and floating coordinates.
 
 # Evidence
 

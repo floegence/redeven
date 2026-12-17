@@ -25,7 +25,7 @@ async function frames() {
   await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
 }
 
-describe('Flower directory menus in projected surfaces', () => {
+describe('Redi directory menus in projected surfaces', () => {
   it.each(['pointer', 'button', 'keyboard'])('preserves the directory snapshot and local floating layer through refresh from %s', async (entry) => {
     await page.viewport(1000, 760);
     const host = document.createElement('div');

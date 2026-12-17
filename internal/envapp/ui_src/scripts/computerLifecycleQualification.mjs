@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { createComputerTask, openComputerStage } from './computerTaskQualification.mjs';
 
-// All commands use the visible Flower controls and the same production adapter
+// All commands use the visible Redi controls and the same production adapter
 // as ordinary turns. The fixture holds navigation only to place Stop inside a
 // real outstanding browser action; it never supplies model calls or responses.
 export async function qualifyComputerStop({ page, request, fixtureURL, fixture, ownedThreads, waitForProgress, results = [] }) {

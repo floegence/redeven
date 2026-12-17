@@ -718,7 +718,7 @@ func connectMCP(ctx context.Context, input MCPServerInput, options ...*mcp.Clien
 	if len(options) > 0 {
 		clientOptions = options[0]
 	}
-	return mcp.NewClient(&mcp.Implementation{Name: "Redeven Flower", Version: "1"}, clientOptions).Connect(ctx, transport, nil)
+	return mcp.NewClient(&mcp.Implementation{Name: "Redeven Redi", Version: "1"}, clientOptions).Connect(ctx, transport, nil)
 }
 
 func mcpToolName(server mcpServerRecord, tool mcpToolRecord) string {

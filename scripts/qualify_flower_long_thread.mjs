@@ -121,10 +121,10 @@ await session.run(async () => {
     const element = document.querySelector('.flower-chat-transcript');
     return element && element.scrollHeight - element.scrollTop - element.clientHeight <= 1 && !document.querySelector('.flower-chat-transcript + .flower-scroll-to-latest-float [data-flower-scroll-to-latest]');
   });
-  await page.locator('.flower-composer textarea').fill('Keep the Flower draft');
+  await page.locator('.flower-composer textarea').fill('Keep the Redi draft');
   await page.locator('#open-output').click(); await page.locator('#open-preview').click();
   await page.locator('[aria-label="Preview draft"]').fill('Keep the preview draft');
-  assert.equal(await page.locator('.flower-composer textarea').inputValue(), 'Keep the Flower draft', 'Flower draft initialized before sampling');
+  assert.equal(await page.locator('.flower-composer textarea').inputValue(), 'Keep the Redi draft', 'Redi draft initialized before sampling');
   assert.equal(await page.locator('[aria-label="Preview draft"]').inputValue(), 'Keep the preview draft', 'Preview draft initialized before sampling');
   const cdp = await application.context().newCDPSession(page);
   const samples = [];
@@ -166,7 +166,7 @@ await session.run(async () => {
     }
     finally { await Promise.all(pending); }
     const state = await page.evaluate(() => ({ hot: document.documentElement.getAttribute('data-floe-hot-interaction'), visible: document.visibilityState === 'visible',
-      draftPreserved: document.querySelector('[aria-label="Preview draft"]')?.value === 'Keep the preview draft' && document.querySelector('.flower-composer textarea')?.value === 'Keep the Flower draft',
+      draftPreserved: document.querySelector('[aria-label="Preview draft"]')?.value === 'Keep the preview draft' && document.querySelector('.flower-composer textarea')?.value === 'Keep the Redi draft',
       nodes: document.querySelectorAll('*').length, ...window.__flowerLongThreadDrag.stop() }));
     await cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', buttons: 0, clickCount: 1, pointerType: 'mouse' });
     const after = await api('stats');

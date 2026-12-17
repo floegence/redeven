@@ -22,7 +22,7 @@ func readFlowerStorageGeneration(state string) (string, error) {
 		return "", err
 	}
 	if !validFlowerSnapshotID(generation.ID) {
-		return "", errors.New("invalid Flower storage generation")
+		return "", errors.New("invalid Redi storage generation")
 	}
 	return generation.ID, nil
 }

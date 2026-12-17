@@ -171,14 +171,14 @@ describe('Subagent detail progress dock', () => {
     setDock({ tokens: 1234567, metric: false });
     await nextFrame(3);
 
-    // Dropping the metric swaps in the reveal dots; neither may change the pill.
+    // Dropping the metric keeps the pill and icon stable.
     expect(surface.querySelector('.flower-model-status-metric')).toBeNull();
     expect(Math.abs(pill.getBoundingClientRect().width - baseline.width)).toBeLessThanOrEqual(0.5);
-    const dots = requireElement(surface, '.flower-model-status-dots');
-    expect(getComputedStyle(dots).animationName).toBe('none');
-    const dotsWidth = dots.getBoundingClientRect().width;
+    const icon = requireElement(surface, '.flower-model-status-redi');
+    expect(getComputedStyle(icon).animationName).toBe('none');
+    const iconWidth = icon.getBoundingClientRect().width;
     await nextFrame(3);
-    expect(Math.abs(dots.getBoundingClientRect().width - dotsWidth)).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(icon.getBoundingClientRect().width - iconWidth)).toBeLessThanOrEqual(0.5);
   });
 
   it('stays inside a narrow window without widening it', async () => {

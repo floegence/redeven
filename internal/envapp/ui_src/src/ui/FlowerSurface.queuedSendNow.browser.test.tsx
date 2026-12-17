@@ -103,7 +103,7 @@ function canonicalStream(value: ReturnType<typeof queuedThread>, version: number
   };
 }
 
-describe('Flower queued send now', () => {
+describe('Redi queued send now', () => {
   it.each(['running', 'waiting_user', 'waiting_approval', 'idle'] as const)('enables Send now while the thread is %s', async status => {
     const value = queuedThread(status);
     const { runtime, calls } = mount(value, async () => sentView(value));

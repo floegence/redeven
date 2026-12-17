@@ -5,7 +5,7 @@ import { exportShellTheme, resolvePortableShellTheme } from '@floegence/floe-web
 import { appearanceFeatures, appearanceParts, redevenShellPresets } from './appearanceFields';
 import { putCustomShellTheme } from './customShellThemes';
 
-const sources = ['desktop/src/welcome/index.css','internal/envapp/ui_src/src/styles/redeven.css','internal/envapp/ui_src/src/styles/settings-controls.css','internal/flower_ui/src/styles/flower.css','internal/flower_ui/src/icons/flower-thinking-icon.css'].map(path => readFileSync(resolve(__dirname,'../../..',path),'utf8'));
+const sources = ['desktop/src/welcome/index.css','internal/envapp/ui_src/src/styles/redeven.css','internal/envapp/ui_src/src/styles/settings-controls.css','internal/flower_ui/src/styles/flower.css','internal/flower_ui/src/icons/redi-thinking-icon.css'].map(path => readFileSync(resolve(__dirname,'../../..',path),'utf8'));
 const id = '91234567-1234-4123-8123-123456789abc';
 describe('product appearance contract', () => {
   it('offers precisely the product parts consumed by first-party surfaces', () => {

@@ -83,7 +83,7 @@ it('keeps canvas controls compact and usable in every theme, small surfaces and 
   await page.screenshot({ element: host, path: '../../.vitest-attachments/canvas-controls-forced-colors.png' });
 });
 
-it.each([{ refs: [], mode: 'display' as const }, { refs: ['exact-queue'], mode: 'display' as const }, { refs: ['exact-queue'], mode: 'source' as const }])('keeps generic selection compact and limits Flower references: %j', async ({ refs, mode }) => {
+it.each([{ refs: [], mode: 'display' as const }, { refs: ['exact-queue'], mode: 'display' as const }, { refs: ['exact-queue'], mode: 'source' as const }])('keeps generic selection compact and limits Redi references: %j', async ({ refs, mode }) => {
   await page.viewport(720, 640);
   const version = toRenderVersion(sharedHostsVersion());
   version.view.model = { metadata: { title: 'Queue canvas' }, objects: [{ id: 'queue', name: 'Work queue', kind: 'Queue', description: 'Background jobs', facts: [{ label: 'Region', value: 'Local' }], objectRefs: refs }] };

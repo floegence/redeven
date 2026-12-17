@@ -55,7 +55,7 @@ func TestComputerTakeoverUsesIndependentAskUser(t *testing.T) {
 			return
 		}
 		if n == 2 {
-			writeComputerEvidenceQuestion(w, flusher, "observe-login", "computer_control", "Complete sign-in on the page, then continue.", "Return control to Flower")
+			writeComputerEvidenceQuestion(w, flusher, "observe-login", "computer_control", "Complete sign-in on the page, then continue.", "Return control to Redi")
 			return
 		}
 		writeAskUserIntegrationTextResponse(w, flusher, "unexpected-continuation", "Continued without user control.")
@@ -92,7 +92,7 @@ func TestComputerTakeoverUsesIndependentAskUser(t *testing.T) {
 	}
 	if _, err := svc.SubmitRequestUserInputResponse(t.Context(), meta, SubmitRequestUserInputResponseRequest{
 		ThreadID: thread.ThreadID, Response: RequestUserInputResponse{PromptID: view.WaitingPrompt.PromptID,
-			Answers: map[string]RequestUserInputAnswer{"computer_control": {ChoiceID: "Return control to Flower"}}},
+			Answers: map[string]RequestUserInputAnswer{"computer_control": {ChoiceID: "Return control to Redi"}}},
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -174,7 +174,7 @@ func TestComputerTakeoverReturnReobservesWithoutReplayingAction(t *testing.T) {
 					if requestNumber == 4 {
 						evidence = "resumed-observation-3"
 					}
-					writeComputerEvidenceQuestion(w, flusher, evidence, "computer_control", "Sign in on the selected page and continue. Flower will observe again.", "Return control to Flower")
+					writeComputerEvidenceQuestion(w, flusher, evidence, "computer_control", "Sign in on the selected page and continue. Redi will observe again.", "Return control to Redi")
 					return
 				}
 				if requestNumber == 3 || requestNumber == 5 {
@@ -308,7 +308,7 @@ func TestComputerTakeoverReturnReobservesWithoutReplayingAction(t *testing.T) {
 			if strings.Contains(string(public), userInput.Text) {
 				t.Fatal("user input leaked into canonical current view")
 			}
-			response := SubmitRequestUserInputResponseRequest{ThreadID: thread.ThreadID, Response: RequestUserInputResponse{PromptID: waiting.WaitingPrompt.PromptID, Answers: map[string]RequestUserInputAnswer{"computer_control": {ChoiceID: "Return control to Flower"}}}}
+			response := SubmitRequestUserInputResponseRequest{ThreadID: thread.ThreadID, Response: RequestUserInputResponse{PromptID: waiting.WaitingPrompt.PromptID, Answers: map[string]RequestUserInputAnswer{"computer_control": {ChoiceID: "Return control to Redi"}}}}
 			if _, err := svc.SubmitRequestUserInputResponse(t.Context(), meta, response); err != nil {
 				t.Fatal(err)
 			}
@@ -396,7 +396,7 @@ func TestSampledCaptchaStopsProductionProviderLoop(t *testing.T) {
 			stop()
 		}
 		if n == 3 {
-			writeComputerEvidenceQuestion(w, flush, "observe-2", "computer_control", "Complete human verification on the page, then continue.", "Return control to Flower")
+			writeComputerEvidenceQuestion(w, flush, "observe-2", "computer_control", "Complete human verification on the page, then continue.", "Return control to Redi")
 			return
 		}
 		if n > 3 {
@@ -410,7 +410,7 @@ func TestSampledCaptchaStopsProductionProviderLoop(t *testing.T) {
 	}))
 	defer provider.Close()
 	registry := NewTargetRegistry()
-	if err := registry.Register(TargetDescriptor{ID: "target", Kind: "browser.managed", DisplayName: "Flower managed browser", Ready: true, State: "ready", Capabilities: []string{"observe", "interaction"}}); err != nil {
+	if err := registry.Register(TargetDescriptor{ID: "target", Kind: "browser.managed", DisplayName: "Redi managed browser", Ready: true, State: "ready", Capabilities: []string{"observe", "interaction"}}); err != nil {
 		t.Fatal(err)
 	}
 	effects := atomic.Int32{}

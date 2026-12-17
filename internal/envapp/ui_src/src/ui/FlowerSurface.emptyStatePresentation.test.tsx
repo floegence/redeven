@@ -13,7 +13,7 @@ import {
 } from './FlowerSurface.navigation.testHarness';
 
 const companionCopy = {
-  label: 'Switch Flower conversation',
+  label: 'Switch Redi conversation',
   searchPlaceholder: 'Search conversations...',
   newConversation: 'New conversation',
   empty: 'No matching conversations',
@@ -43,7 +43,7 @@ function emptyThreadAdapter() {
   };
 }
 
-describe('Flower empty-state presentation', () => {
+describe('Redi empty-state presentation', () => {
   it('keeps first-time setup focused on configuration without sync or task previews', async () => {
     const runtime = renderSurfaceWithAdapterProps({
       ...adapter(), listThreads: async () => [], modelSourceRecovery: undefined,
@@ -111,7 +111,7 @@ describe('Flower empty-state presentation', () => {
     ['running', false],
     ['failed', false],
     ['idle', true],
-  ] as const)('keeps one left Flower icon for the %s collapsed summary', async (priorityStatus, completion) => {
+  ] as const)('keeps one left Redi icon for the %s collapsed summary', async (priorityStatus, completion) => {
     const onCompanionOpenRequest = vi.fn();
     const runtime = renderSurfaceWithAdapterProps(adapter(true), {
       presentation: 'companion',
@@ -122,7 +122,7 @@ describe('Flower empty-state presentation', () => {
       companionCopy,
       companionSummary: {
         visualText: completion ? 'Completed' : priorityStatus === 'failed' ? 'Task failed' : 'Thinking...',
-        accessibleText: completion ? 'Flower task completed' : priorityStatus === 'failed' ? 'Flower task failed' : 'Flower task running',
+        accessibleText: completion ? 'Redi task completed' : priorityStatus === 'failed' ? 'Redi task failed' : 'Redi task running',
         priorityStatus,
         ...(completion ? { ephemeralKind: 'completion' as const } : {}),
         targetThreadID: 'thread-target',
@@ -137,7 +137,7 @@ describe('Flower empty-state presentation', () => {
     expect(summary.querySelector('svg')).toBeNull();
     expect(summary.querySelector('.flower-companion-collapsed-status')).not.toBeNull();
     expect(summary.querySelector('.flower-companion-collapsed-summary-text')).not.toBeNull();
-    expect(summary.getAttribute('aria-label')).toBe(completion ? 'Flower task completed' : priorityStatus === 'failed' ? 'Flower task failed' : 'Flower task running');
+    expect(summary.getAttribute('aria-label')).toBe(completion ? 'Redi task completed' : priorityStatus === 'failed' ? 'Redi task failed' : 'Redi task running');
 
     summary.click();
     expect(onCompanionOpenRequest).toHaveBeenCalledWith('thread-target');

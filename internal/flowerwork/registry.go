@@ -1,4 +1,4 @@
-// Package flowerwork resolves host-owned work into one Flower execution profile.
+// Package flowerwork resolves host-owned work into one Redi execution profile.
 // It owns no conversation, approval, effect or business-object persistence.
 package flowerwork
 
@@ -14,7 +14,7 @@ import (
 	"github.com/floegence/redeven/internal/session"
 )
 
-var ErrUnavailable = errors.New("Flower work is unavailable")
+var ErrUnavailable = errors.New("Redi work is unavailable")
 
 type Binding struct {
 	Kind     string `json:"kind"`
@@ -61,7 +61,7 @@ func (r *Registry) Register(kind string, a Adapter) error {
 		return ErrUnavailable
 	}
 	if r.adapters[kind] != nil {
-		return fmt.Errorf("duplicate Flower work adapter %s", kind)
+		return fmt.Errorf("duplicate Redi work adapter %s", kind)
 	}
 	r.adapters[kind] = a
 	return nil
@@ -123,7 +123,7 @@ type ResultContract struct {
 	Description    string `json:"description"`
 }
 
-var ErrResultRequired = errors.New("Flower work result is required")
+var ErrResultRequired = errors.New("Redi work result is required")
 
 func (c ResultContract) Validate(result json.RawMessage, validate func(json.RawMessage) error) error {
 	if len(result) == 0 {

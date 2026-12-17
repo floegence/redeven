@@ -390,7 +390,7 @@ function typedCommandResponse(
   };
 }
 
-describe('Env local Flower surface adapter', () => {
+describe('Env local Redi surface adapter', () => {
   it('forwards message-file preview and reveal through the runtime adapter', async () => {
     const openMessageFile = vi.fn(async () => undefined);
     const adapter = createEnvLocalFlowerSurfaceAdapter({ envPublicID: 'env_media', envLabel: 'Media', rpc: { ai: {} } as any, openMessageFile });
@@ -1252,7 +1252,7 @@ describe('Env local Flower surface adapter', () => {
     },
   );
 
-  it('maps typed current detail into the shared Flower surface state', async () => {
+  it('maps typed current detail into the shared Redi surface state', async () => {
     const bootstrap = {
       ...liveBootstrap('thread_context', 'running'),
       window: { first_item_id: 'user:req-context', last_item_id: 'assistant:turn-context', has_before: true, has_after: false },
@@ -1393,7 +1393,7 @@ describe('Env local Flower surface adapter', () => {
     });
   });
 
-  it('maps connected Desktop models into the read-only Flower model source catalog', async () => {
+  it('maps connected Desktop models into the read-only Redi model source catalog', async () => {
     fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
       if (url === '/_redeven_proxy/api/settings' && init?.method === 'GET') {
         return jsonResponse({
@@ -1545,9 +1545,9 @@ describe('Env local Flower surface adapter', () => {
         target: { target_id: 'current', locality: 'auto' },
         source: { surface: 'file_browser' },
         context: [],
-        presentation: { label: 'Ask Flower', priority: 100 },
+        presentation: { label: 'Ask Redi', priority: 100 },
       },
-    })).rejects.toThrow('Invalid Flower context action.');
+    })).rejects.toThrow('Invalid Redi context action.');
     expect(sendUserTurn).not.toHaveBeenCalled();
   });
 
@@ -1596,7 +1596,7 @@ describe('Env local Flower surface adapter', () => {
       target: { target_id: 'current', locality: 'auto' },
       source: { surface: 'file_preview' },
       context: [{ kind: 'file_path', path: '/workspace/notes.txt', is_directory: false }],
-      presentation: { label: 'Ask Flower', priority: 100 },
+      presentation: { label: 'Ask Redi', priority: 100 },
     };
 
     await adapter.launchTurn({
@@ -1676,7 +1676,7 @@ describe('Env local Flower surface adapter', () => {
         { kind: 'file_path', path: '/workspace/guide.md', is_directory: false },
         { kind: 'file_path', path: '/workspace/studio', is_directory: true },
       ],
-      presentation: { label: 'Ask Flower', priority: 100 },
+      presentation: { label: 'Ask Redi', priority: 100 },
     };
     fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
       expect(url).toBe('/_redeven_proxy/api/ai/threads/role-thread/turns');
@@ -1735,7 +1735,7 @@ describe('Env local Flower surface adapter', () => {
       target: { target_id: 'current', locality: 'auto' },
       source: { surface: 'flower_composer' },
       context: [{ kind: 'file_path', path: '/workspace/src', is_directory: true }],
-      presentation: { label: 'Ask Flower', priority: 100 },
+      presentation: { label: 'Ask Redi', priority: 100 },
     } as const;
 
     await expect(adapter.launchTurn({
@@ -1914,7 +1914,7 @@ describe('Env local Flower surface adapter', () => {
       thread_id: 'thread_existing',
       prompt: 'send once',
     })).rejects.toMatchObject({
-      message: 'Flower send returned an invalid acceptance receipt.',
+      message: 'Redi send returned an invalid acceptance receipt.',
     });
   });
 
@@ -2175,7 +2175,7 @@ describe('Env local Flower surface adapter', () => {
 			thread_id: 'thread_waiting',
 			prompt_id: 'prompt_1',
 			answers: { next: { choice_id: 'continue' } },
-		})).rejects.toThrow('Flower input response did not confirm prompt consumption.');
+		})).rejects.toThrow('Redi input response did not confirm prompt consumption.');
 
 		expect(fetchMock).toHaveBeenCalledTimes(1);
 		expect(submitRequestUserInputResponse).not.toHaveBeenCalled();
@@ -2253,7 +2253,7 @@ describe('Env local Flower surface adapter', () => {
     expect(live?.thread.model_id).toBe('default/gpt-5.4');
   });
 
-  it('publishes an isolated preference save to other mounted Flower surfaces', async () => {
+  it('publishes an isolated preference save to other mounted Redi surfaces', async () => {
     const onSettingsChanged = vi.fn();
     const adapter = createEnvLocalFlowerSurfaceAdapter({ envPublicID: 'env_a', envLabel: 'Demo Env', rpc: { ai: {} } as any, onSettingsChanged });
     const saved = await adapter.saveConversationPreferences!({ reasoning: { model_id: 'default/gpt-5.4', selection: { level: 'off' } } });
@@ -2411,7 +2411,7 @@ describe('Env local Flower surface adapter', () => {
     });
     expect(JSON.parse(String(fetchMock.mock.calls[2]?.[1]?.body))).toEqual({ queue_id: 'queue:first', reference_id: 'ref-directory' });
     expect(openCanonicalReferenceTarget).toHaveBeenCalledTimes(2);
-    await expect(adapter.resolveCanonicalReference?.({ thread_id: 'thread/canonical', turn_id: 'turn-canonical', queue_id: 'queue:first', reference_id: 'ref-directory' })).rejects.toThrow('Missing exact Flower reference scope.');
+    await expect(adapter.resolveCanonicalReference?.({ thread_id: 'thread/canonical', turn_id: 'turn-canonical', queue_id: 'queue:first', reference_id: 'ref-directory' })).rejects.toThrow('Missing exact Redi reference scope.');
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 
@@ -2429,7 +2429,7 @@ describe('Env local Flower surface adapter', () => {
       thread_id: 'thread-canonical',
       turn_id: 'turn-canonical',
       reference_id: 'ref-file',
-    })).rejects.toThrow('Flower canonical reference open target is invalid.');
+    })).rejects.toThrow('Redi canonical reference open target is invalid.');
     expect(openCanonicalReferenceTarget).not.toHaveBeenCalled();
   });
 

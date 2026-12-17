@@ -13,7 +13,7 @@ export function mapFlowerProviderRequestProgress(raw: unknown, sampledAt: unknow
     || !Number.isSafeInteger(value.estimated_output_tokens) || value.estimated_output_tokens < 0
     || (value.first_output_at !== undefined && !Number.isFinite(Date.parse(value.first_output_at)))
     || (value.last_progress_at !== undefined && !Number.isFinite(Date.parse(value.last_progress_at)))) {
-    throw new Error('Flower contract error: invalid provider request progress or server sample.');
+    throw new Error('Redi contract error: invalid provider request progress or server sample.');
   }
   let anchor = performance.now() - Math.max(0, sampledAt - startedAt);
   if (previous?.logical_request_id === value.logical_request_id && previous.attempt_id === value.attempt_id
@@ -52,7 +52,7 @@ export function mapFlowerProviderTransportProgress(raw: unknown): FlowerProvider
    || !kinds.includes(v.transport) || !['connecting', 'sending', 'receiving', 'completed', 'failed'].includes(v.phase)
    || (v.next_transport !== undefined && !kinds.includes(v.next_transport))
    || (v.reason !== undefined && !/^[a-z][a-z0-9_]{0,63}$/.test(v.reason))) {
-   throw new Error('Flower contract error: invalid provider transport progress.');
+   throw new Error('Redi contract error: invalid provider transport progress.');
   }
   return { ...v };
 }
@@ -69,7 +69,7 @@ export function mapFlowerCompactionProgress(raw: unknown, sampledAt: unknown, pr
     || [value.first_text_ms, value.retries].some(n => n !== undefined && (!Number.isSafeInteger(n) || n < 0))
     || (value.retry_reason !== undefined && typeof value.retry_reason !== 'string')
     || [value.generation, value.batch, value.attempt].some(n => n !== undefined && (!Number.isSafeInteger(n) || n < 1))) {
-    throw new Error('Flower contract error: invalid compaction progress or server sample.');
+    throw new Error('Redi contract error: invalid compaction progress or server sample.');
   }
   let anchor = performance.now() - Math.max(0, sampledAt - start);
   if (previous?.operation_id === value.operation_id && previous.started_at === value.started_at && previous.anchor_monotonic_ms !== undefined) {

@@ -5,7 +5,7 @@ import {
   requireAskFlowerContextActionEnvelope,
 } from './protocol';
 
-describe('Ask Flower context actions', () => {
+describe('Ask Redi context actions', () => {
   it('builds strict composer snapshots that are valid before JSON serialization', () => {
     const action = buildAskFlowerContextAction({ source: 'flower_composer', context_items: [
       { kind: 'text_snapshot', title: 'File Browser', content: 'directory: /workspace', detail: 'Display-only detail' },
@@ -148,7 +148,7 @@ describe('Ask Flower context actions', () => {
     });
   });
 
-  it('rejects malformed Ask Flower envelopes at the UI boundary', () => {
+  it('rejects malformed Ask Redi envelopes at the UI boundary', () => {
     const valid = buildAskFlowerContextAction({
       source: 'terminal',
       executionContext: {
@@ -192,7 +192,7 @@ describe('Ask Flower context actions', () => {
     expect(() => requireAskFlowerContextActionEnvelope({
       ...valid,
       provider: 'other',
-    })).toThrow('Invalid Flower context action.');
+    })).toThrow('Invalid Redi context action.');
   });
 
   it('uses Unicode code points for terminal selection length', () => {

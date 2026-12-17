@@ -20,7 +20,7 @@ it.each(['starting', 'inspecting', 'backing_up', 'optimizing', 'migrating', 'ver
     disposers.push(render(() => <DesktopFlowerRuntimeBoundary snapshot={snapshot()} i18n={createDesktopI18n('en-US')} onRecover={vi.fn()} onBack={back}><Child /></DesktopFlowerRuntimeBoundary>, document.body));
     await settle();
     expect(load).not.toHaveBeenCalled();
-    expect(document.body.textContent).toContain('Preparing Flower');
+    expect(document.body.textContent).toContain('Preparing Redi');
     expect(document.querySelector('[data-flower-startup-phase]')?.textContent).toBe(createDesktopI18n('en-US').t(`flowerRuntime.startupPhase.${state}`));
     (document.querySelector('button') as HTMLButtonElement).click();
     expect(back).toHaveBeenCalledOnce();
@@ -64,7 +64,7 @@ it.each(['blocked', 'unavailable', undefined] as const)('keeps nonoperational AI
   disposers.push(render(() => <DesktopFlowerRuntimeBoundary snapshot={snapshot} i18n={createDesktopI18n('en-US')} onRecover={vi.fn()} onBack={vi.fn()}><Child /></DesktopFlowerRuntimeBoundary>, document.body));
   await settle();
   expect(load).not.toHaveBeenCalled();
-  expect(document.body.textContent).toContain('Flower is unavailable');
+  expect(document.body.textContent).toContain('Redi is unavailable');
   expect(document.querySelector('[aria-busy="true"]')).toBeNull();
 });
 
@@ -107,7 +107,7 @@ it('blocks client mounting before update and keeps the existing draft through fa
   disposers.push(render(() => <DesktopFlowerRuntimeBoundary snapshot={snapshot()} i18n={createDesktopI18n('en-US')} onRecover={recover} onBack={back}><Composer /></DesktopFlowerRuntimeBoundary>, document.body));
   await settle();
   expect(load).not.toHaveBeenCalled();
-  expect(document.body.textContent).toContain('Update the runtime to use Flower');
+  expect(document.body.textContent).toContain('Update the runtime to use Redi');
   expect(document.body.textContent).toContain('0123456789ab');
   (document.querySelector('button') as HTMLButtonElement).click();
   await settle();
@@ -123,7 +123,7 @@ it('blocks client mounting before update and keeps the existing draft through fa
   textarea.dispatchEvent(new Event('input', { bubbles: true }));
   setSnapshot(runtime(epoch + 1));
   await settle();
-  expect(document.body.textContent).toContain('Update Desktop to use Flower');
+  expect(document.body.textContent).toContain('Update Desktop to use Redi');
   expect(document.querySelector('textarea')).toBeNull();
   expect(coordinator.read('').value.text).toBe('Keep this unsent draft');
   (document.querySelectorAll('button')[1] as HTMLButtonElement).click();

@@ -33,7 +33,7 @@ it('opens an approved environment without additional workspace sharing controls'
  dispose=render(()=><RuntimeCloudConnections runtimeLabel="Studio" targetID="local:runtime" binding={{state:'linked',remote_enabled:true,cloud_id:'cloud',cloud_origin:'https://cloud.example',env_public_id:'env',binding_generation:7,local_environment_public_id:'runtime',cloud:{...cloud,approval_state:'approved'}}} memberships={[]} i18n={i18n} onChanged={()=>{}} openInBrowser={()=>{}}/>,document.body);
  await settle();await openDrawer();
  expect(button('cloudRoute.change')).toBeTruthy();
- expect(document.querySelector('[role="dialog"]')?.textContent).not.toMatch(/Flower workspace access|Share installed plugins/i);
+ expect(document.querySelector('[role="dialog"]')?.textContent).not.toMatch(/Redi workspace access|Share installed plugins/i);
  expect(perform).not.toHaveBeenCalled();
 });
 it('keeps Cloud management off the card and opens the bound runtime in a side drawer',async()=>{

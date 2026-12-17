@@ -29,7 +29,7 @@ function pickImage(runtime: HTMLElement, name = 'image.png') {
   picker.dispatchEvent(new Event('change', { bubbles: true }));
 }
 
-describe('Flower attachment capability loading', () => {
+describe('Redi attachment capability loading', () => {
   it('retains a picked image while the selected model capability is refreshing', async () => {
     const pending = deferred<FlowerAttachmentCapability>();
     const loadAttachmentCapability = vi.fn(() => pending.promise);

@@ -21,7 +21,7 @@ function expectContained(child: DOMRect, parent: DOMRect): void {
   expect(child.bottom).toBeLessThanOrEqual(parent.bottom + 1);
 }
 
-describe('Flower canonical reference browser presentation', () => {
+describe('Redi canonical reference browser presentation', () => {
   it('keeps canonical references and attachments usable without narrow-screen overflow', async () => {
     await page.viewport(375, 812);
     const canvas = document.createElement('canvas');

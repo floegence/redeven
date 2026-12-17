@@ -3,7 +3,7 @@ import { FLOWER_PROVIDER_ICON_DEFINITIONS } from './providerBrandIcons';
 import { FLOWER_PROVIDER_TYPES } from './providerCatalog';
 import manifest from '../../../../assets/flower_provider_icons.json';
 
-describe('Flower provider brands', () => {
+describe('Redi provider brands', () => {
   it('identifies every connection with its displayed provider brand', () => {
     for (const { value, label } of FLOWER_PROVIDER_TYPES) {
       expect(FLOWER_PROVIDER_ICON_DEFINITIONS[value].title, value).toBe(label);

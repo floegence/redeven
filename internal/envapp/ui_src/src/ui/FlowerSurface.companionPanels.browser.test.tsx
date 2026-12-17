@@ -71,7 +71,7 @@ function mountPanels(options: {
   const collapse = () => { outside.focus(); setOpen(false); };
   const dispose = render(() => <>
     <BottomBarCompanion retained visible={!full()} open={open()} anchor={anchor} mount={mount}
-      id="panels-companion" label="Flower" class="flower-activity-companion" expandedWidth={544}
+      id="panels-companion" label="Redi" class="flower-activity-companion" expandedWidth={544}
       contentHostRef={setContentHost} onPhaseChange={setPhase}
       isOwnedInteraction={event => event.target instanceof Element && Boolean(
         event.target.closest('.flower-settings-dialog')
@@ -89,7 +89,7 @@ function mountPanels(options: {
         settingsFocusRequest={settingsRequest()} focusComposerRequest={composerFocus()}
         focusThreadRequest={options.selected ? { request_id: 'initial', thread_id: 'thread-1' } : undefined}
         captureNewConversationContext={options.capture}
-        headerTrailingActions={<Show when={!full()}><button type="button" aria-label="Collapse Flower" onClick={collapse}>Close</button></Show>}
+        headerTrailingActions={<Show when={!full()}><button type="button" aria-label="Collapse Redi" onClick={collapse}>Close</button></Show>}
       />
     </Portal></Show>
   </>, runtime);
@@ -329,7 +329,7 @@ it('retains extensions tabs and filters while its shared header closes the compa
   fixture.setOpen(true);
   fixture.setFull(false);
   await waitFor(() => fixture.phase() === 'expanded');
-  panel.querySelector<HTMLButtonElement>('button[aria-label="Collapse Flower"]')!.click();
+  panel.querySelector<HTMLButtonElement>('button[aria-label="Collapse Redi"]')!.click();
   await waitFor(() => fixture.phase() === 'collapsing');
   expect(fixture.root().dataset.flowerSidePanel).toBe('extensions');
   await waitFor(() => fixture.phase() === 'collapsed');
@@ -360,7 +360,7 @@ it.each([{ theme: 'light', width: 1280, height: 32 }, { theme: 'dark', width: 36
     fixture.setOpen(true);
     await waitFor(() => fixture.phase() === 'expanded');
     const panel = await settings(fixture);
-    const close = panel.querySelector<HTMLButtonElement>('button[aria-label="Collapse Flower"]')!;
+    const close = panel.querySelector<HTMLButtonElement>('button[aria-label="Collapse Redi"]')!;
     expect(document.querySelector('.flower-settings-dialog')!.getBoundingClientRect().right).toBeLessThanOrEqual(width);
     close.click();
     await waitFor(() => fixture.phase() === 'collapsing');

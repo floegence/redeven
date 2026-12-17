@@ -51,7 +51,7 @@ function decisionLiveStream(summaries: () => ReturnType<typeof thread>[]) {
   };
 }
 
-describe('Flower bottom decision surface', () => {
+describe('Redi bottom decision surface', () => {
   beforeEach(async () => {
     await page.viewport(1280, 900);
     const featureStyle = document.createElement('style');
@@ -74,7 +74,7 @@ describe('Flower bottom decision surface', () => {
     expect(runtime.querySelector('[data-flower-input-answer-kind="custom"]')).not.toBeNull();
     const surface = runtime.querySelector('.flower-decision-surface') as HTMLElement;
     expect(surface.querySelector('.flower-input-request-question-header')?.textContent).toBe('Release channel');
-    expect(surface.querySelector('.flower-input-request-question-text')?.textContent).toBe('Which release channel should Flower use?');
+    expect(surface.querySelector('.flower-input-request-question-text')?.textContent).toBe('Which release channel should Redi use?');
     expect(surface.textContent).toContain('Use the version tested for production.');
     expect(surface.textContent).not.toContain('Answer this question to continue.');
     expect(surface.querySelector('.flower-input-request-description')).toBeNull();
@@ -199,7 +199,7 @@ describe('Flower bottom decision surface', () => {
       questions: [{
         id: 'release-channel',
         header: 'Release channel',
-        question: 'Which release channel should Flower use?',
+        question: 'Which release channel should Redi use?',
         response_mode: 'select_or_write',
         choices: [
           { choice_id: 'stable', value: 'stable', label: 'Stable', kind: 'select' },
@@ -465,7 +465,7 @@ describe('Flower bottom decision surface', () => {
         {
           id: 'release-note',
           header: 'Release note',
-          question: 'What should Flower mention?',
+          question: 'What should Redi mention?',
           response_mode: 'write' as const,
           write_placeholder: 'Add a short note',
         },

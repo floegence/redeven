@@ -23,7 +23,7 @@ function listSourceFiles(dir: string): string[] {
   });
 }
 
-describe('shared Flower UI boundary', () => {
+describe('shared Redi UI boundary', () => {
   it('keeps generated JavaScript artifacts out of the shared source tree', () => {
     const generated = fs.readdirSync(path.join(flowerRoot, 'i18n'))
       .filter((name) => name.endsWith('.js'));
@@ -57,7 +57,7 @@ describe('shared Flower UI boundary', () => {
     expect(coordinator).not.toMatch(/\blease\b|holder|persistence|pollTimer|initialDraft/i);
   });
 
-  it('keeps Redeven target routing fields out of the shared Flower surface contract', () => {
+  it('keeps Redeven target routing fields out of the shared Redi surface contract', () => {
     const forbidden = [
       'current_target_id',
       'primary_target_id',
@@ -88,7 +88,7 @@ describe('shared Flower UI boundary', () => {
     }
   });
 
-  it('keeps Desktop and Env App on the shared Flower surface styles and source scan', () => {
+  it('keeps Desktop and Env App on the shared Redi surface styles and source scan', () => {
     const desktopCss = readText(path.join(repoRoot, 'desktop', 'src', 'welcome', 'index.css'));
     const envCss = readText(path.join(repoRoot, 'internal', 'envapp', 'ui_src', 'src', 'index.css'));
     const envFlowerCss = readText(path.join(repoRoot, 'internal', 'envapp', 'ui_src', 'src', 'ui', 'flower-feature.css'));
@@ -100,21 +100,21 @@ describe('shared Flower UI boundary', () => {
     expect(envCss).toContain("../../../flower_ui/src/**/*.{ts,tsx,html}");
   });
 
-  it('keeps Desktop Welcome on the shared Flower surface and icon instead of the old inline panel', () => {
+  it('keeps Desktop Welcome on the shared Redi surface and icon instead of the old inline panel', () => {
     const appSrc = readText(path.join(repoRoot, 'desktop', 'src', 'welcome', 'App.tsx'));
 
     expect(appSrc).toContain('createMemo(() => createDesktopFlowerSurfaceCopy(i18n()))');
     expect(appSrc).toContain('copy={flowerSurfaceCopy()}');
     expect(appSrc).toContain("get runtimeDisplayName() { return i18n().t('flowerSurface.runtime.localEnvironment'); }");
-    expect(appSrc).toContain('<FlowerIcon class="h-4 w-4" />');
+    expect(appSrc).toContain('<RediIcon class="h-4 w-4" />');
     expect(appSrc).toContain('createLocalEnvironmentFlowerSurfaceAdapter(');
-    expect(appSrc).not.toContain('<FlowerNavigationIcon class="h-5 w-5" />');
-    expect(appSrc).not.toContain('aria-label="Compose with Flower"');
+    expect(appSrc).not.toContain('<RediNavigationIcon class="h-5 w-5" />');
+    expect(appSrc).not.toContain('aria-label="Compose with Redi"');
     expect(appSrc).not.toContain('✿');
-    expect(appSrc).not.toContain('placeholder="Ask Flower anything..."');
+    expect(appSrc).not.toContain('placeholder="Ask Redi anything..."');
   });
 
-  it('keeps the shared Flower sidebar as optional leading action plus New chat and thread list, not a section nav rail', () => {
+  it('keeps the shared Redi sidebar as optional leading action plus New chat and thread list, not a section nav rail', () => {
     const surfaceSrc = readText(path.join(flowerRoot, 'FlowerSurface.tsx'));
     const cssSrc = readText(path.join(flowerRoot, 'styles', 'flower.css'));
 
@@ -127,7 +127,7 @@ describe('shared Flower UI boundary', () => {
     expect(surfaceSrc).toContain('flower-new-chat-button');
     expect(surfaceSrc).toContain('flower-new-chat-label');
     expect(surfaceSrc).toContain('copy().chat.newChat');
-    expect(surfaceSrc).toContain('<FlowerSoftAuraIcon');
+    expect(surfaceSrc).toContain('<RediSoftAuraIcon');
     expect(surfaceSrc).toContain('<FlowerThreadList');
     expect(surfaceSrc).toContain('const returnToChat = () =>');
     expect(surfaceSrc).toContain('const openSettings = () =>');
@@ -168,10 +168,10 @@ describe('shared Flower UI boundary', () => {
 
     for (const token of ['draftIntent', 'FlowerSurfaceDraftIntent', 'activeDraftIntent', 'lastDraftIntentID']) {
       expect(surfaceSrc, `FlowerSurface must not contain ${token}`).not.toContain(token);
-      expect(contractsSrc, `Flower contracts must not contain ${token}`).not.toContain(token);
+      expect(contractsSrc, `Redi contracts must not contain ${token}`).not.toContain(token);
     }
     for (const token of ['FlowerSendMessageInput', 'FlowerSendMessageFailure', 'sendMessage']) {
-      expect(contractsSrc, `Flower contracts must not contain ${token}`).not.toContain(token);
+      expect(contractsSrc, `Redi contracts must not contain ${token}`).not.toContain(token);
     }
     expect(surfaceSrc).toContain('props.adapter.launchTurn');
     expect(contractsSrc).toContain('export type FlowerTurnLaunchInput');
@@ -294,7 +294,7 @@ describe('shared Flower UI boundary', () => {
     }
   });
 
-  it('keeps Flower settings mounted and saves provider dialogs directly', () => {
+  it('keeps Redi settings mounted and saves provider dialogs directly', () => {
     const surfaceSrc = readText(path.join(flowerRoot, 'FlowerSurface.tsx'));
     const settingsSrc = readText(path.join(flowerRoot, 'settings', 'FlowerSettingsSurface.tsx'));
 
@@ -307,19 +307,19 @@ describe('shared Flower UI boundary', () => {
     expect(settingsSrc).not.toContain('Save provider draft');
   });
 
-  it('keeps header Flower icons bare instead of using aura wrappers', () => {
+  it('keeps header Redi icons bare instead of using aura wrappers', () => {
     const appSrc = readText(path.join(repoRoot, 'desktop', 'src', 'welcome', 'App.tsx'));
     const envShellSrc = readText(path.join(repoRoot, 'internal', 'envapp', 'ui_src', 'src', 'ui', 'EnvAppShell.tsx'));
     const surfaceSrc = readText(path.join(flowerRoot, 'FlowerSurface.tsx'));
 
-    expect(appSrc).toContain('<FlowerIcon class="h-4 w-4" />');
-    expect(envShellSrc).toContain('icon: FlowerNavigationIcon');
+    expect(appSrc).toContain('<RediIcon class="h-4 w-4" />');
+    expect(envShellSrc).toContain('icon: RediNavigationIcon');
     expect(envShellSrc).not.toContain("activeTab === 'ai' && canUseFlower()");
-    expect(surfaceSrc).toContain('<FlowerIcon class="h-5 w-5 text-primary" />');
-    expect(surfaceSrc).not.toContain('<FlowerSoftAuraIcon class="h-5 w-5" />');
+    expect(surfaceSrc).toContain('<RediIcon class="h-5 w-5 text-primary" />');
+    expect(surfaceSrc).not.toContain('<RediSoftAuraIcon class="h-5 w-5" />');
   });
 
-  it('keeps shared Flower settings aligned with the pre-refactor AI settings structure', () => {
+  it('keeps shared Redi settings aligned with the pre-refactor AI settings structure', () => {
     const settingsSrc = readText(path.join(flowerRoot, 'settings', 'FlowerSettingsSurface.tsx'));
     const cssSrc = readText(path.join(flowerRoot, 'styles', 'flower.css'));
 
@@ -356,19 +356,19 @@ describe('shared Flower UI boundary', () => {
     }
   });
 
-  it('keeps Env App icon imports as re-exports from the shared Flower icon source', () => {
-    const flowerIcon = readText(path.join(repoRoot, 'internal', 'envapp', 'ui_src', 'src', 'ui', 'icons', 'FlowerIcon.tsx'));
-    const auraIcon = readText(path.join(repoRoot, 'internal', 'envapp', 'ui_src', 'src', 'ui', 'icons', 'FlowerSoftAuraIcon.tsx'));
+  it('keeps Env App icon imports as re-exports from the shared Redi icon source', () => {
+    const flowerIcon = readText(path.join(repoRoot, 'internal', 'envapp', 'ui_src', 'src', 'ui', 'icons', 'RediIcon.tsx'));
+    const auraIcon = readText(path.join(repoRoot, 'internal', 'envapp', 'ui_src', 'src', 'ui', 'icons', 'RediSoftAuraIcon.tsx'));
     const providerIcons = readText(path.join(repoRoot, 'internal', 'envapp', 'ui_src', 'src', 'ui', 'pages', 'settings', 'providerBrandIcons.ts'));
     const aiCatalog = readText(path.join(repoRoot, 'internal', 'envapp', 'ui_src', 'src', 'ui', 'pages', 'settings', 'aiCatalog.ts'));
 
-    expect(flowerIcon).toContain("flower_ui/src/icons/FlowerIcon");
-    expect(auraIcon).toContain("flower_ui/src/icons/FlowerSoftAuraIcon");
+    expect(flowerIcon).toContain("flower_ui/src/icons/RediIcon");
+    expect(auraIcon).toContain("flower_ui/src/icons/RediSoftAuraIcon");
     expect(providerIcons).toContain("flower_ui/src/settings/providerBrandIcons");
     expect(aiCatalog).toContain('FLOWER_PROVIDER_PRESETS');
   });
 
-  it('keeps Flower provider model notes locale-aware across simplified and traditional Chinese', () => {
+  it('keeps Redi provider model notes locale-aware across simplified and traditional Chinese', () => {
     expect(localizedFlowerProviderModelNote('zh-CN', 'openai_gpt_55_frontier')).toContain('复杂推理');
     expect(localizedFlowerProviderModelNote('zh-TW', 'openai_gpt_55_frontier')).toContain('複雜推理');
     expect(localizedFlowerProviderModelNote('zh-Hant', 'moonshot_kimi_k26')).toContain('內建網頁搜尋');
@@ -381,7 +381,7 @@ describe('shared Flower UI boundary', () => {
     expect(localizedFlowerProviderModelNote('ru-RU', 'moonshot_kimi_k26')).toContain('веб-поиском');
   });
 
-  it('keeps Flower chat markdown separate from file preview markdown renderers', () => {
+  it('keeps Redi chat markdown separate from file preview markdown renderers', () => {
     const forbidden = [
       'FileMarkdown',
       'file-markdown',

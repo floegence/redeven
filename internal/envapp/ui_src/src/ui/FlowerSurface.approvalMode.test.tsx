@@ -17,7 +17,7 @@ function approvalThread() {
   });
 }
 
-describe('Flower approval permission controls', () => {
+describe('Redi approval permission controls', () => {
   it.each(['full', 'companion'] as const)('allows a permission change while %s approvals stay pending', async presentation => {
     const waiting = approvalThread();
     const pending = deferred<ReturnType<typeof liveBootstrap>>();

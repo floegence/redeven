@@ -81,7 +81,7 @@ function mount(
         canReviewIssues={options.canReviewIssues ?? true}
         canRetryGeneration={options.canRetryGeneration ?? true}
         focusEnabled={options.focusEnabled ?? true}
-        renderContent={options.renderContent ?? (() => <button type="button" data-testid="flower-child">Flower child</button>)}
+        renderContent={options.renderContent ?? (() => <button type="button" data-testid="flower-child">Redi child</button>)}
       />
     </I18nProvider>
   ), host);
@@ -130,7 +130,7 @@ describe('AIReadinessBoundary', () => {
     'verifying',
     'recovering',
     'blocked',
-  ] as const)('does not mount Flower while readiness is %s', (state) => {
+  ] as const)('does not mount Redi while readiness is %s', (state) => {
     const fixture = mount(snapshot(state === 'blocked' ? 'store_integrity_error' : '', {
       state,
       retryable: state === 'recovering',
@@ -142,7 +142,7 @@ describe('AIReadinessBoundary', () => {
     fixture.dispose();
   });
 
-  it('starts one Flower lifecycle per operational period and cleans it up when readiness is lost', async () => {
+  it('starts one Redi lifecycle per operational period and cleans it up when readiness is lost', async () => {
     let starts = 0;
     let cleanups = 0;
     const fixture = mount(snapshot('', {
@@ -155,7 +155,7 @@ describe('AIReadinessBoundary', () => {
         onCleanup(() => {
           cleanups += 1;
         });
-        return <button type="button" data-testid="flower-child">Flower child</button>;
+        return <button type="button" data-testid="flower-child">Redi child</button>;
       },
     });
 
@@ -199,7 +199,7 @@ describe('AIReadinessBoundary', () => {
     expect(cleanups).toBe(2);
   });
 
-  it('keeps Flower usable in degraded state and exposes the review entry', () => {
+  it('keeps Redi usable in degraded state and exposes the review entry', () => {
     const fixture = mount(snapshot('host_thread_settings_missing', {
       state: 'degraded', issue_count: 2, retryable: false, safe_to_retry: false,
     }));
@@ -221,7 +221,7 @@ describe('AIReadinessBoundary', () => {
     fixture.dispose();
   });
 
-  it('keeps terminal, files, and settings siblings operable while Flower is blocked', () => {
+  it('keeps terminal, files, and settings siblings operable while Redi is blocked', () => {
     const fixture = mount(snapshot('store_integrity_error', { retryable: false, safe_to_retry: false }));
     const clicks = vi.fn();
     const siblings = ['Terminal', 'Files', 'Settings'].map((label) => {
@@ -375,7 +375,7 @@ describe('AIReadinessBoundary', () => {
     }
   });
 
-  it('routes update and environment-access actions without exposing the Flower child', () => {
+  it('routes update and environment-access actions without exposing the Redi child', () => {
     const update = mount(snapshot('update_required', { retryable: false, safe_to_retry: false }));
     buttonWithText(update.host, 'Open runtime updates').click();
     expect(update.openUpdate).toHaveBeenCalledOnce();
@@ -389,7 +389,7 @@ describe('AIReadinessBoundary', () => {
     permission.dispose();
   });
 
-  it('exposes retry pending in the same event turn and mounts Flower only when ready returns', async () => {
+  it('exposes retry pending in the same event turn and mounts Redi only when ready returns', async () => {
     const result = deferred<AIReadinessSnapshot>();
     const fixture = mount(snapshot(), result);
     const childBefore = fixture.host.querySelector('[data-testid="flower-child"]');
@@ -412,7 +412,7 @@ describe('AIReadinessBoundary', () => {
     fixture.dispose();
   });
 
-  it('unmounts Flower and creates a fresh surface after a ready-blocked-ready transition', async () => {
+  it('unmounts Redi and creates a fresh surface after a ready-blocked-ready transition', async () => {
     const fixture = mount(snapshot('', {
       state: 'ready',
       retryable: false,
@@ -440,7 +440,7 @@ describe('AIReadinessBoundary', () => {
     fixture.dispose();
   });
 
-  it('does not steal focus when the local Flower surface is not engaged', async () => {
+  it('does not steal focus when the local Redi surface is not engaged', async () => {
     const outside = document.createElement('button');
     document.body.appendChild(outside);
     outside.focus();
@@ -455,7 +455,7 @@ describe('AIReadinessBoundary', () => {
     fixture.dispose();
   });
 
-  it('does not steal focus from a sibling tool even when the Flower placement is engaged', async () => {
+  it('does not steal focus from a sibling tool even when the Redi placement is engaged', async () => {
     const outside = document.createElement('button');
     outside.textContent = 'Terminal';
     document.body.appendChild(outside);
@@ -467,7 +467,7 @@ describe('AIReadinessBoundary', () => {
     fixture.dispose();
   });
 
-  it('does not restore Flower focus after the user moves to a sibling while retry is pending', async () => {
+  it('does not restore Redi focus after the user moves to a sibling while retry is pending', async () => {
     const result = deferred<AIReadinessSnapshot>();
     const fixture = mount(snapshot(), result);
     const retry = buttonWithText(fixture.host, 'Check again');

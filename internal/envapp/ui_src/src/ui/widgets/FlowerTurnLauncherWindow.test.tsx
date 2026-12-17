@@ -123,8 +123,8 @@ vi.mock('./FilePreviewContext', () => ({
   }),
 }));
 
-vi.mock('../icons/FlowerIcon', () => ({
-  FlowerIcon: () => <span data-testid="flower-icon" />,
+vi.mock('../icons/RediIcon', () => ({
+  RediIcon: () => <span data-testid="flower-icon" />,
 }));
 
 vi.mock('../utils/filePreview', () => ({
@@ -333,10 +333,10 @@ describe('FlowerTurnLauncherWindow', () => {
       </I18nProvider>
     ), host);
     await vi.waitFor(() => {
-      expect(host.textContent).toContain('询问 Flower');
+      expect(host.textContent).toContain('询问 Redi');
     });
 
-    expect(host.textContent).toContain('询问 Flower');
+    expect(host.textContent).toContain('询问 Redi');
     expect(host.textContent).not.toContain('工作目录');
     expect(host.querySelector('.flower-composer-context-references')?.getAttribute('aria-label')).toBe('关联上下文');
     expect(host.querySelector('textarea')?.getAttribute('aria-label')).toBe('你');
@@ -374,7 +374,7 @@ describe('FlowerTurnLauncherWindow', () => {
     expect(inlineSend && editorShell?.contains(inlineSend)).toBe(true);
   });
 
-  it('matches the Flower composer circular ArrowUp action', () => {
+  it('matches the Redi composer circular ArrowUp action', () => {
     const host = document.createElement('div');
     document.body.appendChild(host);
 
@@ -651,7 +651,7 @@ describe('FlowerTurnLauncherWindow', () => {
       />
     ), host);
 
-    composePrompt(host, '你好，Flower');
+    composePrompt(host, '你好，Redi');
     const sendButton = host.querySelector(':is(.floe-prompt-card-submit, [data-testid="flower-turn-launcher-inline-send"])') as HTMLButtonElement | null;
     expect(sendButton).toBeTruthy();
     sendButton?.click();
@@ -660,7 +660,7 @@ describe('FlowerTurnLauncherWindow', () => {
     expect(onSubmit).toHaveBeenCalledTimes(1);
     expect(onSubmit).toHaveBeenCalledWith({
       client_request_id: 'client_00000000-0000-4000-8000-000000000001',
-      prompt: '你好，Flower',
+      prompt: '你好，Redi',
       intent: baseIntent,
     });
   });
@@ -993,7 +993,7 @@ describe('FlowerTurnLauncherWindow', () => {
 
     await vi.waitFor(() => {
       expect(host.querySelector('[data-testid="preview-window"]')).toBeTruthy();
-      expect(host.textContent).not.toContain('Showing the attached snapshot that Flower will receive.');
+      expect(host.textContent).not.toContain('Showing the attached snapshot that Redi will receive.');
       expect(host.textContent).toContain('export default [];');
     });
   });
@@ -1068,7 +1068,7 @@ describe('FlowerTurnLauncherWindow', () => {
       expect(host.querySelector('[data-testid="preview-window"]')).toBeTruthy();
       expect(host.querySelector('[data-preview-mode]')?.getAttribute('data-preview-mode')).toBe('xlsx');
       expect(host.querySelector('[data-preview-bytes]')?.getAttribute('data-preview-bytes')).toBe('[1,2,3]');
-      expect(host.textContent).not.toContain('Spreadsheet snapshots are sent to Flower');
+      expect(host.textContent).not.toContain('Spreadsheet snapshots are sent to Redi');
       expect(host.textContent).toContain('Open live file preview');
       expect(host.textContent).not.toContain('Maximum call stack size exceeded');
     });

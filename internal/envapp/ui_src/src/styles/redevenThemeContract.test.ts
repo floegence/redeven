@@ -135,7 +135,7 @@ describe('Redeven Env App surface theme contract', () => {
     expect(src).not.toContain('--redeven-settings-card-bg:');
   });
 
-  it('uses neutral Flower permission rows with a semantic selection mark', () => {
+  it('uses neutral Redi permission rows with a semantic selection mark', () => {
     const css = readRedevenCss();
     const flower = readFlowerSettingsSource();
 
@@ -177,7 +177,7 @@ describe('Redeven Env App surface theme contract', () => {
     expect(forcedColorsScope).toContain('color: HighlightText !important;');
   });
 
-  it('keeps Flower on the shared main content surface family instead of private raw color literals', () => {
+  it('keeps Redi on the shared main content surface family instead of private raw color literals', () => {
     const src = readRedevenCss();
 
     expect(src).toContain('--flower-chat-surface: var(--redeven-surface-main);');
@@ -219,14 +219,14 @@ describe('Redeven Env App surface theme contract', () => {
 
   it('leaves brand icon styles with their shared component owner', () => {
     const src = readRedevenCss();
-    expect(src).not.toContain('.redeven-flower-soft-aura');
+    expect(src).not.toContain('.redeven-redi-soft-aura');
   });
 
   it('retains compact Workbench brand sizing without glow', () => {
-    const src = fs.readFileSync(new URL('../../../../flower_ui/src/icons/flower-icon.css', import.meta.url), 'utf8');
-    expect(src).toContain('.redeven-flower-soft-aura-workbench-svg');
+    const src = fs.readFileSync(new URL('../../../../flower_ui/src/icons/redi-icon.css', import.meta.url), 'utf8');
+    expect(src).toContain('.redeven-redi-soft-aura-workbench-svg');
     expect(src).toContain('width: 84%');
-    const brandRules = src.match(/\.redeven-flower-soft-aura[^{}]*\{[^}]*\}/g)?.join('\n') ?? '';
+    const brandRules = src.match(/\.redeven-redi-soft-aura[^{}]*\{[^}]*\}/g)?.join('\n') ?? '';
     expect(brandRules).not.toMatch(/blur|animation|box-shadow/);
   });
 

@@ -9,7 +9,7 @@ function fixture(request: (effect: string, op: string, input: unknown) => Promis
   return { bridge, media: createPluginFlowerMedia(bridge, new AbortController().signal) };
 }
 
-describe('plugin Flower media authority and delivery', () => {
+describe('plugin Redi media authority and delivery', () => {
   it('allocates only an explicitly identified draft and never substitutes a rejected thread', async () => {
     const { bridge, media } = fixture(async (_effect, op, input) => {
       if (op === 'staging.draft' && (input as { key: string }).key === 'request-key') return { ...scope, target_id: 'plugin-draft:binding:key' };
@@ -57,7 +57,7 @@ describe('plugin Flower media authority and delivery', () => {
     });
     const signal = new AbortController().signal;
     expect(await (await media.loadMessageAttachment!({ url: '/_redeven_proxy/api/ai/uploads/upl_one?thread_id=thread-a&turn_id=turn-a', signal })).text()).toBe('private');
-    await expect(media.loadMessageAttachment!({ url: 'https://other.invalid/_redeven_proxy/api/ai/uploads/upl_one?thread_id=thread-a&turn_id=turn-a', signal })).rejects.toThrow('Invalid Flower attachment');
+    await expect(media.loadMessageAttachment!({ url: 'https://other.invalid/_redeven_proxy/api/ai/uploads/upl_one?thread_id=thread-a&turn_id=turn-a', signal })).rejects.toThrow('Invalid Redi attachment');
     expect(bridge.request).toHaveBeenCalledTimes(1);
   });
 

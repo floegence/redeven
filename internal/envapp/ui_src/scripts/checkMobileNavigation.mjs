@@ -137,14 +137,14 @@ if (process.env.REDEVEN_MOBILE_NAVIGATION_SERVE === '1') {
                 const host = await geometry(page.locator('[data-floe-app-viewport]'));
                 const header = await geometry(page.locator('.flower-chat-header'));
                 assert.ok(Math.abs(header.height - restingHeader.height) < 1,
-                  `opening the keyboard must not compress Flower tools: ${JSON.stringify({ restingHeader, header, height })}`);
+                  `opening the keyboard must not compress Redi tools: ${JSON.stringify({ restingHeader, header, height })}`);
                 const composer = await geometry(page.locator('.flower-composer'));
                 const gap = host.bottom - composer.bottom;
                 const evidence = { cycle, phase, nativeInset: cdp ? inset : 0, height, offsetTop, host, header, composer, gap };
                 keyboard.push(evidence);
                 await writeFile(path.join(output, `${prefix}-keyboard.json`), JSON.stringify(keyboard, null, 2));
                 assert.ok(Math.abs(gap - 12) < 1, `keyboard must leave only the composer spacing: ${JSON.stringify(evidence)}`);
-                assert.ok(Math.abs(header.y - host.y) < 1, 'keyboard must retain the Flower header at the visible top');
+                assert.ok(Math.abs(header.y - host.y) < 1, 'keyboard must retain the Redi header at the visible top');
                 assert.equal(await page.locator('[data-floe-shell-slot="mobile-tab-bar"]').isVisible(), false);
                 assert.equal(await editor.evaluate(element => element === window.__drawerEditor && document.activeElement === element), true);
                 assert.equal(await editor.inputValue(), 'Retained draft 中文');
@@ -181,7 +181,7 @@ if (process.env.REDEVEN_MOBILE_NAVIGATION_SERVE === '1') {
                 await writeFile(path.join(output, `${prefix}-keyboard.json`), JSON.stringify(keyboard, null, 2));
                 assert.ok(Math.abs(host.y) < 1 && Math.abs(header.y) < 1 && Math.abs(host.height - keyboardHeight) < 1
                   && Math.abs(header.height - restingHeader.height) < 1,
-                  `native keyboard animation must retain Flower geometry: ${JSON.stringify(evidence)}`);
+                  `native keyboard animation must retain Redi geometry: ${JSON.stringify(evidence)}`);
                 assert.ok(Math.abs(evidence.gap - 12) < 1,
                   `native keyboard animation must not expose a blank region: ${JSON.stringify(evidence)}`);
                 assert.equal(await page.locator('[data-floe-shell-slot="mobile-tab-bar"]').isVisible(), false);
@@ -246,7 +246,7 @@ if (process.env.REDEVEN_MOBILE_NAVIGATION_SERVE === '1') {
             assert.equal(await editor.evaluate(element => element === window.__drawerEditor), true);
             assert.equal(await editor.inputValue(), 'Retained draft 中文');
             assert.deepEqual(await editor.evaluate(element => [element.selectionStart, element.selectionEnd]), [2, 7]);
-            const tab = page.getByRole('tab', { name: 'Flower', exact: true });
+            const tab = page.getByRole('tab', { name: 'Redi', exact: true });
             await startDrawerFrames(page);
             await tab.tap();
             const drawer = page.locator('.flower-mobile-thread-drawer');

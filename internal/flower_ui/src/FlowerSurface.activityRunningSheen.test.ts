@@ -18,7 +18,7 @@ function cssRule(css: string, selector: string): string {
   return rules.map(match => `${match[1].trim()} {${match[2]}}`).join('\n');
 }
 
-describe('Flower activity status presentation', () => {
+describe('Redi activity status presentation', () => {
   it('styles expanded terminal activity as a compact read-only terminal panel', () => {
     const css = flowerStyles();
     const panelRule = cssRule(css, '.flower-activity-terminal-panel');

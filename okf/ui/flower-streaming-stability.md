@@ -1,6 +1,6 @@
 ---
 type: UI Contract
-title: Flower streaming stability
+title: Redi streaming stability
 tags: [flower, streaming, performance, interaction]
 lifecycle: contract
 reviewed_at: "2026-12-16"
@@ -69,7 +69,7 @@ Floret owns runtime/storage, Floe parsing, Redeven projection/DOM. Preserve draf
 
 # Evidence
 
-Chromium [Flower UI acceptance](../../scripts/check_flower_ui.sh) covers wheel, contraction, private reconnect/revocation, SubAgent folds, both Automation readers, Tessiven overflow and Studio switching.
+Chromium [Redi UI acceptance](../../scripts/check_flower_ui.sh) covers wheel, contraction, private reconnect/revocation, SubAgent folds, both Automation readers, Tessiven overflow and Studio switching.
 
 Ease live lines toward measured bottom through height changes and retarget bursts without losing velocity. Track sustained growth using the last two measured advances, once per animation frame. Hold position on progress chrome loss until growth, manual scroll, automatic fold, width change or navigation. [Ordinary Enter](../../internal/envapp/ui_src/src/ui/FlowerSurface.pagedSend.browser.test.tsx) checks reversal and paused drift (≤1 CSS px), including long completed folds. [Publication](../../internal/envapp/ui_src/src/ui/FlowerSurface.assistantPublication.browser.test.tsx) checks answer continuity.
 

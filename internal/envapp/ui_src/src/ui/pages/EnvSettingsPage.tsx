@@ -126,7 +126,7 @@ function EnvSettingsPageContent(props: EnvSettingsPageProps = {}) {
     const copy = settingsNavigationLocale[i18n.locale()];
     const labels = {
       overview: copy.general, runtime_configuration: copy.environment, apps: copy.apps,
-      ai_configuration: 'Flower', security: copy.access, diagnostics: copy.diagnostics,
+      ai_configuration: 'Redi', security: copy.access, diagnostics: copy.diagnostics,
     };
     const aliases: Partial<Record<EnvSettingsSection, string[]>> = {
       applications: [i18n.t('settings.nav.applications')], apps: [i18n.t('settings.apps.target')],

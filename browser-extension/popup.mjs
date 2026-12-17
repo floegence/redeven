@@ -14,7 +14,7 @@ function show(state) {
   if (!nativeHost && !supplied && validHost(state.nativeHost)) nativeHost = state.nativeHost;
   const connected = state.connected && state.nativeHost === nativeHost;
   const updateRequired = state.error === 'extension_update_required';
-  byID('status').textContent = busy ? copy.connecting : state.error ? (copy[state.error] || copy.failed) : connected ? copy.connected : nativeHost ? copy.disconnected : copy.openFlower;
+  byID('status').textContent = busy ? copy.connecting : state.error ? (copy[state.error] || copy.failed) : connected ? copy.connected : nativeHost ? copy.disconnected : copy.openRedi;
   byID('disconnect').hidden = !state.connected;
   byID('repair').hidden = !updateRequired;
   byID('connect').hidden = connected || updateRequired;

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Source-only checks for immutable historical Flower upgrade fixtures."""
+"""Source-only checks for immutable historical Redi upgrade fixtures."""
 import hashlib
 import io
 import json
@@ -76,7 +76,7 @@ def main():
     migration = (ROOT / 'internal/ai/pending_input_migration.go').read_text()
     for retired_dependency in ('session.Meta', 'decodeStrictJSON', 'normalizeAskFlowerContextActionEnvelope', 'normalizeToolTargetPolicy', 'floretContextProjectionForInput', 'floretTurnInputWithUploadLoader'):
         assert retired_dependency not in migration, f'migration depends on mutable decoder: {retired_dependency}'
-    print(f'Flower compatibility source checks passed ({len(manifests)} product, {len(compaction)} compaction, 1 correction and 1 completed host-work writer fixtures).')
+    print(f'Redi compatibility source checks passed ({len(manifests)} product, {len(compaction)} compaction, 1 correction and 1 completed host-work writer fixtures).')
 
 
 if __name__ == '__main__':

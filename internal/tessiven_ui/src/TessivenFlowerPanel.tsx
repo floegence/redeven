@@ -4,7 +4,7 @@ import { Check, Clock, Layers, MoreHorizontal, Plus } from '@floegence/floe-weba
 import { Dropdown, FloatingWindow } from '@floegence/floe-webapp-core/ui';
 import { createFlowerConversationMenu } from '../../flower_ui/src/flowerConversationMenu';
 import type { FlowerConversationParts, FlowerEmbeddedConversation } from '../../flower_ui/src/FlowerSurface';
-import { FlowerIcon } from '../../flower_ui/src/icons/FlowerIcon';
+import { RediIcon } from '../../flower_ui/src/icons/RediIcon';
 import { FlowerComposerContextReference, FlowerComposerContextReferences } from '../../flower_ui/src/composer/FlowerComposerContextReferences';
 import { tessivenFlowerIntent } from './flower';
 import type { Selection, TessivenText } from './types';
@@ -25,7 +25,7 @@ export type CanvasFlowerSurfaceProps = {
   transcriptVisible: boolean;
 };
 
-/** Canvas placement only. Flower owns the composer, transcript and every operation. */
+/** Canvas placement only. Redi owns the composer, transcript and every operation. */
 export function TessivenFlowerPanel(props: {
   request: CanvasFlowerRequest;
   focusThread?: Readonly<{ threadID?: string; nonce: number }>;
@@ -96,14 +96,14 @@ export function TessivenFlowerPanel(props: {
         <div class="tessiven-flower-output-boundary" ref={setBoundary} />
         <Show when={!initialComposer() && !repliesOpen()}>
           <button type="button" class="tessiven-flower-restore" onClick={() => setRepliesOpen(true)}
-            aria-label={props.t('showReplies')}><FlowerIcon /><span>{props.t('showReplies')}</span></button>
+            aria-label={props.t('showReplies')}><RediIcon /><span>{props.t('showReplies')}</span></button>
         </Show>
         <Show when={!initialComposer()}>
           <FloatingWindow open={conversationVisible()} onOpenChange={setRepliesOpen}
             boundary={boundary()} defaultPosition={{ x: 0, y: 0 }}
             defaultSize={{ width: 356, height: 440 }} minSize={{ width: 300, height: 260 }}
             viewportInsets={{ top: 16, right: 16, bottom: 12, left: 16 }} compactBelow={480}
-            title="Flower" titleIcon={<FlowerIcon />}
+            title="Redi" titleIcon={<RediIcon />}
             class="tessiven-flower-output" zIndex={25}
             labels={{ close: props.t('hideReplies'), maximize: props.t('expandReplies'), restore: props.t('restoreReplies') }}
             headerActions={<>
@@ -168,7 +168,7 @@ export function TessivenFlowerPanel(props: {
         )}</For>
       </FlowerComposerContextReferences>
     </Show>,
-    emptyContent: <div class="tessiven-flower-welcome"><FlowerIcon />
+    emptyContent: <div class="tessiven-flower-welcome"><RediIcon />
       <strong>{props.t('flowerWelcome')}</strong><p>{props.t('flowerWelcomeHint')}</p></div>,
     onSubmit: () => {
       const id = canvasID();

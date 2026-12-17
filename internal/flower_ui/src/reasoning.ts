@@ -17,7 +17,7 @@ function trim(value: unknown): string {
 }
 
 function unsupportedReasoningLevelError(raw: unknown): Error {
-  return new Error(`Flower contract error: reasoning level is unsupported: ${trim(raw) || '<empty>'}.`);
+  return new Error(`Redi contract error: reasoning level is unsupported: ${trim(raw) || '<empty>'}.`);
 }
 
 function stringList(raw: unknown): readonly string[] | undefined {

@@ -39,7 +39,7 @@ The host [profile](../../internal/sandbox/network.go) selects transport only. De
 
 [Proxies](../../internal/sandbox/egress.go) must honor numeric targets for DoH and origin TCP. System route uses static macOS HTTPS/SOCKS or Linux HTTPS_PROXY / ALL_PROXY. Fail closed on PAC, discovery or unavailable proxy. Custom HTTP CONNECT, HTTPS CONNECT and SOCKS5 allow host-only authentication over TLS or loopback. [SecretsStore](../../internal/settings/sandbox_network.go) schema 6 atomically saves profile, password and revision, retiring tunnels and launch authority while reserving the old listener until process exit. Report network errors to model and Activity without replay.
 
-Only interactive Auto approval parents can request `read_dirs`, `write_dirs` or `connect` with `access_reason`. Separate `host_execution` requires manual approval per command without initial input or other grants. Flower reviews eligible sandbox requests before Floret asks. Both forms disable later input. Show command and grants, plus host and duration for host decisions. Hover, focus or tap operation title for reason, resolved cwd and scope. Mark running commands `workspace`, `workspace_once` or `host_once`.
+Only interactive Auto approval parents can request `read_dirs`, `write_dirs` or `connect` with `access_reason`. Separate `host_execution` requires manual approval per command without initial input or other grants. Redi reviews eligible sandbox requests before Floret asks. Both forms disable later input. Show command and grants, plus host and duration for host decisions. Hover, focus or tap operation title for reason, resolved cwd and scope. Mark running commands `workspace`, `workspace_once` or `host_once`.
 
 # Boundaries
 

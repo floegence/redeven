@@ -1,19 +1,19 @@
 ---
 type: UI Contract
-title: Tessiven canvas navigation, relationships and Flower reading
+title: Tessiven canvas navigation, relationships and Redi reading
 tags: [ui, tessiven, graph]
 lifecycle: contract
 reviewed_at: "2026-11-17"
 ---
 # Summary
 
-Floe owns graph mechanics; Tessiven owns topology, navigation, lifecycle and scoped Flower context. Reads preserve revision/authority; failures remain visible without route substitution. Logical boundaries and declared responsibilities distinguish structure from entities.
+Floe owns graph mechanics; Tessiven owns topology, navigation, lifecycle and scoped Redi context. Reads preserve revision/authority; failures remain visible without route substitution. Logical boundaries and declared responsibilities distinguish structure from entities.
 
 # Contract
 
 ## Canvas surfaces
 
-[Scoped operations](../ai/tessiven-runtime-operations.md) owns Environment authority. Retain visited views, keyed rows, pins, filters and focus. Inactive views are unfocusable; read-only/disconnected cannot mutate. Use declared responsibility icons, reversible archive, explicit tag save/cancel and confirmed Delete. Review removed versions/chats versus retained services/refs; freeze version/target on submit. Busy/stale requires settlement/review. Resume partial cleanup, release Flower cache only after success; see [deletion](../architecture/tessiven-canvas-contract.md#permanent-deletion).
+[Scoped operations](../ai/tessiven-runtime-operations.md) owns Environment authority. Retain visited views, keyed rows, pins, filters and focus. Inactive views are unfocusable; read-only/disconnected cannot mutate. Use declared responsibility icons, reversible archive, explicit tag save/cancel and confirmed Delete. Review removed versions/chats versus retained services/refs; freeze version/target on submit. Busy/stale requires settlement/review. Resume partial cleanup, release Redi cache only after success; see [deletion](../architecture/tessiven-canvas-contract.md#permanent-deletion).
 
 New canvas stays local until explicit Send/Goal. Examples only fill/focus, with no hidden prompt, required directory or claimed resources. Directory picker stages a normalized, deduped absolute reference without changing cwd/text or sending. Fence scope changes. Preserve local draft and existing empty canvases; no precreation history/export. Freeze create ID/payload, bind actual canvas/context to frozen turn/settings before canonical admission. Create retry and send outbox are distinct; late receipt cannot navigate another session.
 
@@ -31,9 +31,9 @@ View exact saved YAML lazily in themed read-only viewer with lines/guides/fold/f
 
 ## Relationship summaries
 
-Aggregate canonical endpoints/granularity/kind/exact protocol/locality consistently in canvas/thumbnail. Collapsed cards do not inline relationship tables. The counted relationship entry opens all patterns, exact records, filters, pagination and scoped Flower references. Host inventories retain local route previews. No raw-count header expansion, hover/focus popups or reference truncation.
+Aggregate canonical endpoints/granularity/kind/exact protocol/locality consistently in canvas/thumbnail. Collapsed cards do not inline relationship tables. The counted relationship entry opens all patterns, exact records, filters, pagination and scoped Redi references. Host inventories retain local route previews. No raw-count header expansion, hover/focus popups or reference truncation.
 
-## Flower replies
+## Redi replies
 
 Many chats, one active root. Use canonical transcript/composer and available thread actions; Desktop uses query-free `flower-threads` GET. Activate selected history before showing composer, new draft only after admission. Busy root/child blocks switch/new; 409 preserves selection without cancellation. Live metadata controls activation. Late receipts refresh, never repost. Ordinary IDs/live receipts cannot expose canvas chat; wait for metadata and retain submitted owner on provisional receipt. Preserve drafts/copy/export/fork.
 

@@ -30,7 +30,7 @@ async function mountMobile(width: number, height = 720) {
   return runtime;
 }
 
-describe('Flower mobile navigation', () => {
+describe('Redi mobile navigation', () => {
   it('keeps deliberate composer focus after closing More', async () => {
     const runtime = await mountMobile(393);
     const editor = runtime.querySelector<HTMLTextAreaElement>('.flower-composer textarea')!;

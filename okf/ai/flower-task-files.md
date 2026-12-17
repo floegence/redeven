@@ -1,13 +1,13 @@
 ---
 type: AI Runtime Contract
-title: Flower working files and deliverables
+title: Redi working files and deliverables
 tags: [flower, files, tools, storage, permissions]
 lifecycle: contract
 reviewed_at: "2026-12-15"
 ---
 # Summary
 
-Each Flower thread owns persistent, explicitly cleanable scratch. Files come from authorized canonical results. Directory selection and private roots grant no extra access. Publish settings and upload claims atomically under deletion admission and enforce filesystem policy.
+Each Redi thread owns persistent, explicitly cleanable scratch. Files come from authorized canonical results. Directory selection and private roots grant no extra access. Publish settings and upload claims atomically under deletion admission and enforce filesystem policy.
 
 # Contract
 

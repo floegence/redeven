@@ -1,0 +1,889 @@
+.redeven-redi-icon {
+  --redi-ink: #292c33;
+  --redi-screen: #fff;
+  --redi-signal: #5361db;
+  flex: none;
+  vertical-align: middle;
+}
+
+.dark .redeven-redi-icon {
+  --redi-ink: #f0eeea;
+  --redi-screen: #292c33;
+  --redi-signal: #a7b2ff;
+}
+
+.redeven-redi-icon[data-redi-variant="navigation"] { --redi-ink: currentColor; }
+.redeven-redi-icon[data-redi-active="true"] { --redi-ink: var(--redi-signal); }
+
+@media (forced-colors: active) {
+  .redeven-redi-icon:where(svg)[data-redi-scene] {
+    forced-color-adjust: none;
+    --redi-screen: Canvas;
+    --redi-ink: CanvasText;
+    --redi-signal: Highlight;
+  }
+  .redeven-redi-icon[data-redi-active="true"][data-redi-scene] { --redi-ink: Canvas; --redi-screen: CanvasText; }
+}
+
+.redeven-redi-soft-aura {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.redeven-redi-soft-aura-svg { width: 100%; height: 100%; flex-shrink: 0; }
+.redeven-redi-soft-aura-current > svg { --redi-ink: currentColor; }
+
+/* The viewport stays fixed. Each joint moves in local artwork units. */
+.redeven-redi-icon :is([data-part], .redi-glance) {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.redeven-redi-icon :is([data-part="a"], [data-part="b"]) { transform-origin: 50% 90%; }
+.redeven-redi-icon [data-part="wave"] { transform-origin: 16% 86%; }
+.redeven-redi-icon [data-part^="row"] { transform-origin: left center; }
+:root:is([data-floe-hot-interaction~="drag"], [data-floe-hot-interaction~="resize"])
+  .redeven-redi-icon :is([data-part], .redi-glance) { animation-play-state: paused !important; }
+
+/* Small optical sizes animate only the eyes. */
+@keyframes redi-scan {
+  0%, 88%, 100% { transform: none; }
+  17%, 33% { transform: translateX(-1px); }
+  53%, 71% { transform: translateX(1px); }
+  85% { transform: scaleY(.2); }
+}
+@keyframes redi-type {
+  0%, 78%, 100% { transform: translateX(-1px); }
+  55%, 64% { transform: translateX(1px); }
+}
+@keyframes redi-blink {
+  0%, 73%, 77%, 100% { transform: none; }
+  75% { transform: scaleY(.15); }
+}
+@keyframes redi-nod {
+  0%, 100% { transform: none; }
+  46% { transform: translateY(.6px) scaleY(.4); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .redeven-redi-icon[data-redi-scene="hello"]:not([data-redi-still]) {
+    --redi-timing: 1260ms cubic-bezier(.4, 0, .22, 1) 1 both;
+    & .redi-glance { animation: redi-nod var(--redi-timing); }
+    & [data-part="head"] { animation: redi-hello-head var(--redi-timing); }
+    & [data-part="wave"] { animation: redi-hello-wave var(--redi-timing); }
+    & [data-part="flair"] { animation: redi-hello-flair var(--redi-timing); }
+    & [data-part="blink"] { animation: redi-hello-blink var(--redi-timing); }
+    & [data-part="a"] { animation: redi-hello-a var(--redi-timing); }
+    & [data-part="b"] { animation: redi-hello-b var(--redi-timing); }
+  }
+  .redeven-redi-icon[data-redi-scene="peek"]:not([data-redi-still]) {
+    --redi-timing: 720ms cubic-bezier(.4, 0, .22, 1) 1 both;
+    & .redi-glance { animation: redi-nod var(--redi-timing); }
+    & [data-part="head"] { animation: redi-peek-head var(--redi-timing); }
+    & [data-part="gaze"] { animation: redi-peek-gaze var(--redi-timing); }
+    & [data-part="a"] { animation: redi-peek-a var(--redi-timing); }
+    & [data-part="b"] { animation: redi-peek-b var(--redi-timing); }
+    & [data-part="left"] { animation: redi-peek-left var(--redi-timing); }
+    & [data-part="right"] { animation: redi-peek-right var(--redi-timing); }
+  }
+  .redeven-redi-icon[data-redi-scene="listen"]:not([data-redi-still]) {
+    --redi-timing: 680ms cubic-bezier(.4, 0, .22, 1) 1 both;
+    & .redi-glance { animation: redi-nod var(--redi-timing); }
+    & [data-part="head"] { animation: redi-listen-head var(--redi-timing); }
+    & [data-part="gaze"] { animation: redi-listen-gaze var(--redi-timing); }
+    & [data-part="a"] { animation: redi-listen-a var(--redi-timing); }
+    & [data-part="b"] { animation: redi-listen-b var(--redi-timing); }
+    & [data-part="chin"] { animation: redi-listen-chin var(--redi-timing); }
+  }
+  .redeven-redi-icon[data-redi-scene="send"]:not([data-redi-still]) {
+    --redi-timing: 820ms cubic-bezier(.4, 0, .22, 1) 1 both;
+    & .redi-glance { animation: redi-nod var(--redi-timing); }
+    & [data-part="head"] { animation: redi-send-head var(--redi-timing); }
+    & [data-part="gaze"] { animation: redi-send-gaze var(--redi-timing); }
+    & [data-part="right"] { animation: redi-send-right var(--redi-timing); }
+    & [data-part="flair"] { animation: redi-send-flair var(--redi-timing); }
+    & [data-part="b"] { animation: redi-send-b var(--redi-timing); }
+  }
+  .redeven-redi-icon[data-redi-scene="sync"]:not([data-redi-still]) {
+    --redi-timing: 2200ms cubic-bezier(.4, 0, .22, 1) infinite both;
+    & .redi-glance { animation: redi-scan var(--redi-timing); }
+    & [data-part="row1"] { animation: redi-sync-row1 var(--redi-timing); }
+    & [data-part="row2"] { animation: redi-sync-row2 var(--redi-timing); }
+    & [data-part="panel"] { animation: redi-sync-panel var(--redi-timing); }
+    & [data-part="gaze"] { animation: redi-sync-gaze var(--redi-timing); }
+  }
+  .redeven-redi-icon[data-redi-scene="working"]:not([data-redi-still]) {
+    --redi-timing: 2400ms cubic-bezier(.4, 0, .22, 1) infinite both;
+    & .redi-glance { animation: redi-scan var(--redi-timing); }
+    & [data-part="head"] { animation: redi-working-head var(--redi-timing); }
+    & [data-part="gaze"] { animation: redi-working-gaze var(--redi-timing); }
+    & [data-part="left"] { animation: redi-working-left var(--redi-timing); }
+    & [data-part="right"] { animation: redi-working-right var(--redi-timing); }
+    & [data-part="a"] { animation: redi-working-a var(--redi-timing); }
+    & [data-part="b"] { animation: redi-working-b var(--redi-timing); }
+    & [data-part="blink"] { animation: redi-working-blink var(--redi-timing); }
+  }
+  .redeven-redi-icon[data-redi-scene="think"]:not([data-redi-still]) {
+    --redi-timing: 3800ms cubic-bezier(.4, 0, .22, 1) infinite both;
+    & .redi-glance { animation: redi-scan var(--redi-timing); }
+    & [data-part="head"] { animation: redi-think-head var(--redi-timing); }
+    & [data-part="chin"] { animation: redi-think-chin var(--redi-timing); }
+    & [data-part="gaze"] { animation: redi-think-gaze var(--redi-timing); }
+    & [data-part="blink"] { animation: redi-think-blink var(--redi-timing); }
+    & [data-part="a"] { animation: redi-think-a var(--redi-timing); }
+    & [data-part="b"] { animation: redi-think-b var(--redi-timing); }
+  }
+  .redeven-redi-icon[data-redi-scene="search"]:not([data-redi-still]) {
+    --redi-timing: 2600ms cubic-bezier(.4, 0, .22, 1) infinite both;
+    & .redi-glance { animation: redi-scan var(--redi-timing); }
+    & [data-part="head"] { animation: redi-search-head var(--redi-timing); }
+    & [data-part="gaze"] { animation: redi-search-gaze var(--redi-timing); }
+    & [data-part="left"] { animation: redi-search-left var(--redi-timing); }
+    & [data-part="right"] { animation: redi-search-right var(--redi-timing); }
+    & [data-part="b"] { animation: redi-search-b var(--redi-timing); }
+    & [data-part="blink"] { animation: redi-search-blink var(--redi-timing); }
+  }
+  .redeven-redi-icon[data-redi-scene="tool"]:not([data-redi-still]) {
+    --redi-timing: 1900ms cubic-bezier(.4, 0, .22, 1) infinite both;
+    & .redi-glance { animation: redi-type var(--redi-timing); }
+    & [data-part="head"] { animation: redi-tool-head var(--redi-timing); }
+    & [data-part="gaze"] { animation: redi-tool-gaze var(--redi-timing); }
+    & [data-part="row1"] { animation: redi-tool-row1 var(--redi-timing); }
+    & [data-part="row2"] { animation: redi-tool-row2 var(--redi-timing); }
+    & [data-part="right"] { animation: redi-tool-right var(--redi-timing); }
+  }
+  .redeven-redi-icon[data-redi-scene="write"]:not([data-redi-still]) {
+    --redi-timing: 1800ms cubic-bezier(.4, 0, .22, 1) infinite both;
+    & .redi-glance { animation: redi-type var(--redi-timing); }
+    & [data-part="head"] { animation: redi-write-head var(--redi-timing); }
+    & [data-part="gaze"] { animation: redi-write-gaze var(--redi-timing); }
+    & [data-part="left"] { animation: redi-write-left var(--redi-timing); }
+    & [data-part="right"] { animation: redi-write-right var(--redi-timing); }
+    & [data-part="blink"] { animation: redi-write-blink var(--redi-timing); }
+    & [data-part="a"] { animation: redi-write-a var(--redi-timing); }
+  }
+  .redeven-redi-icon[data-redi-scene="wait"]:not([data-redi-still]) {
+    --redi-timing: 5600ms cubic-bezier(.4, 0, .22, 1) infinite both;
+    & .redi-glance { animation: redi-blink var(--redi-timing); }
+    & [data-part="blink"] { animation: redi-wait-blink var(--redi-timing); }
+    & [data-part="a"] { animation: redi-wait-a var(--redi-timing); }
+    & [data-part="b"] { animation: redi-wait-b var(--redi-timing); }
+    & [data-part="head"] { animation: redi-wait-head var(--redi-timing); }
+  }
+  .redeven-redi-icon[data-redi-scene="compact"]:not([data-redi-still]) {
+    --redi-timing: 2600ms cubic-bezier(.4, 0, .22, 1) infinite both;
+    & .redi-glance { animation: redi-scan var(--redi-timing); }
+    & [data-part="row1"] { animation: redi-compact-row1 var(--redi-timing); }
+    & [data-part="row2"] { animation: redi-compact-row2 var(--redi-timing); }
+    & [data-part="row3"] { animation: redi-compact-row3 var(--redi-timing); }
+    & [data-part="left"] { animation: redi-compact-left var(--redi-timing); }
+    & [data-part="right"] { animation: redi-compact-right var(--redi-timing); }
+    & [data-part="head"] { animation: redi-compact-head var(--redi-timing); }
+    & [data-part="gaze"] { animation: redi-compact-gaze var(--redi-timing); }
+  }
+  .redeven-redi-icon[data-redi-scene="retry"]:not([data-redi-still]) {
+    --redi-timing: 1100ms cubic-bezier(.4, 0, .22, 1) 1 both;
+    & .redi-glance { animation: redi-nod var(--redi-timing); }
+    & [data-part="head"] { animation: redi-retry-head var(--redi-timing); }
+    & [data-part="blink"] { animation: redi-retry-blink var(--redi-timing); }
+    & [data-part="a"] { animation: redi-retry-a var(--redi-timing); }
+    & [data-part="gaze"] { animation: redi-retry-gaze var(--redi-timing); }
+  }
+  .redeven-redi-icon[data-redi-scene="confirm"]:not([data-redi-still]) {
+    --redi-timing: 920ms cubic-bezier(.4, 0, .22, 1) 1 both;
+    & .redi-glance { animation: redi-nod var(--redi-timing); }
+    & [data-part="head"] { animation: redi-confirm-head var(--redi-timing); }
+    & [data-part="gaze"] { animation: redi-confirm-gaze var(--redi-timing); }
+    & [data-part="blink"] { animation: redi-confirm-blink var(--redi-timing); }
+    & [data-part="dot1"] { animation: redi-confirm-dot1 var(--redi-timing); }
+    & [data-part="dot2"] { animation: redi-confirm-dot2 var(--redi-timing); }
+    & [data-part="dot3"] { animation: redi-confirm-dot3 var(--redi-timing); }
+  }
+  .redeven-redi-icon[data-redi-scene="finish"]:not([data-redi-still]) {
+    --redi-timing: 800ms cubic-bezier(.4, 0, .22, 1) 1 both;
+    & .redi-glance { animation: redi-nod var(--redi-timing); }
+    & [data-part="panel"] { animation: redi-finish-panel var(--redi-timing); }
+    & [data-part="row1"] { animation: redi-finish-row1 var(--redi-timing); }
+    & [data-part="row2"] { animation: redi-finish-row2 var(--redi-timing); }
+    & [data-part="head"] { animation: redi-finish-head var(--redi-timing); }
+    & [data-part="gaze"] { animation: redi-finish-gaze var(--redi-timing); }
+  }
+  .redeven-redi-icon[data-redi-scene="ask"]:not([data-redi-still]) {
+    --redi-timing: 820ms cubic-bezier(.4, 0, .22, 1) 1 both;
+    & .redi-glance { animation: redi-nod var(--redi-timing); }
+    & [data-part="head"] { animation: redi-ask-head var(--redi-timing); }
+    & [data-part="right"] { animation: redi-ask-right var(--redi-timing); }
+    & [data-part="b"] { animation: redi-ask-b var(--redi-timing); }
+    & [data-part="flair"] { animation: redi-ask-flair var(--redi-timing); }
+    & [data-part="gaze"] { animation: redi-ask-gaze var(--redi-timing); }
+  }
+  .redeven-redi-icon[data-redi-scene="approval"]:not([data-redi-still]) {
+    --redi-timing: 760ms cubic-bezier(.4, 0, .22, 1) 1 both;
+    & .redi-glance { animation: redi-nod var(--redi-timing); }
+    & [data-part="panel"] { animation: redi-approval-panel var(--redi-timing); }
+    & [data-part="head"] { animation: redi-approval-head var(--redi-timing); }
+    & [data-part="gaze"] { animation: redi-approval-gaze var(--redi-timing); }
+    & [data-part="blink"] { animation: redi-approval-blink var(--redi-timing); }
+  }
+  .redeven-redi-icon[data-redi-scene="done"]:not([data-redi-still]) {
+    --redi-timing: 940ms cubic-bezier(.4, 0, .22, 1) 1 both;
+    & .redi-glance { animation: redi-nod var(--redi-timing); }
+    & [data-part="head"] { animation: redi-done-head var(--redi-timing); }
+    & [data-part="left"] { animation: redi-done-left var(--redi-timing); }
+    & [data-part="right"] { animation: redi-done-right var(--redi-timing); }
+    & [data-part="a"] { animation: redi-done-a var(--redi-timing); }
+    & [data-part="b"] { animation: redi-done-b var(--redi-timing); }
+    & [data-part="flair"] { animation: redi-done-flair var(--redi-timing); }
+    & [data-part="shine"] { animation: redi-done-shine var(--redi-timing); }
+    & [data-part="smile"] { animation: redi-done-smile var(--redi-timing); }
+    & [data-part="dots"] { animation: redi-done-dots var(--redi-timing); }
+  }
+  .redeven-redi-icon[data-redi-scene="failed"]:not([data-redi-still]) {
+    --redi-timing: 860ms cubic-bezier(.4, 0, .22, 1) 1 both;
+    & .redi-glance { animation: redi-nod var(--redi-timing); }
+    & [data-part="head"] { animation: redi-failed-head var(--redi-timing); }
+    & [data-part="chin"] { animation: redi-failed-chin var(--redi-timing); }
+    & [data-part="gaze"] { animation: redi-failed-gaze var(--redi-timing); }
+    & [data-part="blink"] { animation: redi-failed-blink var(--redi-timing); }
+    & [data-part="flair"] { animation: redi-failed-flair var(--redi-timing); }
+  }
+  .redeven-redi-icon[data-redi-scene="stop"]:not([data-redi-still]) {
+    --redi-timing: 660ms cubic-bezier(.4, 0, .22, 1) 1 both;
+    & .redi-glance { animation: redi-nod var(--redi-timing); }
+    & [data-part="head"] { animation: redi-stop-head var(--redi-timing); }
+    & [data-part="blink"] { animation: redi-stop-blink var(--redi-timing); }
+    & [data-part="left"] { animation: redi-stop-left var(--redi-timing); }
+    & [data-part="right"] { animation: redi-stop-right var(--redi-timing); }
+  }
+}
+
+@keyframes redi-hello-head {
+  0% { transform: translate(-4px, 16px) rotate(-5deg); }
+  22% { transform: translate(2px, -6px) rotate(2deg); }
+  50% { transform: translate(-3px, 1px) rotate(-2deg); }
+  76% { transform: translate(2px, -4px) rotate(2deg); }
+  100% { transform: none; }
+}
+
+@keyframes redi-hello-wave {
+  0% { transform: rotate(7deg); }
+  20% { transform: rotate(-8deg); }
+  38% { transform: rotate(6deg); }
+  56% { transform: rotate(-7deg); }
+  75% { transform: rotate(4deg); }
+  93% { transform: rotate(-1deg); }
+  100% { transform: none; }
+}
+
+@keyframes redi-hello-flair {
+  0% { transform: translate(0px, 4px) scale(0.4, 0.4); opacity: 0; }
+  22%, 64%, 100% { transform: none; opacity: 1; }
+  43%, 84% { transform: translate(0px, 5px) scale(0.72, 0.72); opacity: 0.1; }
+}
+
+@keyframes redi-hello-blink {
+  0%, 31%, 43%, 100% { transform: none; }
+  36.52% { transform: scale(1, 0.13); }
+}
+
+@keyframes redi-hello-a {
+  0%, 100% { transform: none; }
+  24%, 66% { transform: rotate(-4deg); }
+  43% { transform: rotate(3deg); }
+}
+
+@keyframes redi-hello-b {
+  0%, 100% { transform: none; }
+  29% { transform: rotate(4deg); }
+  46% { transform: rotate(-2deg); }
+  70% { transform: rotate(3deg); }
+}
+
+@keyframes redi-peek-head {
+  0% { transform: translate(-9px, 206px) rotate(6deg); }
+  34% { transform: translate(-6px, 49px) rotate(5deg); }
+  61% { transform: translate(0px, -15px) rotate(-2deg); }
+  80% { transform: translate(1px, 3px) rotate(1deg); }
+  100% { transform: none; }
+}
+
+@keyframes redi-peek-gaze {
+  0% { transform: translate(4px, -13px); }
+  50%, 100% { transform: none; }
+}
+
+@keyframes redi-peek-a {
+  0%, 100% { transform: none; }
+  50% { transform: rotate(-5deg); }
+  80% { transform: rotate(4deg); }
+}
+
+@keyframes redi-peek-b {
+  0%, 100% { transform: none; }
+  58% { transform: rotate(5deg); }
+  90% { transform: rotate(-3deg); }
+}
+
+@keyframes redi-peek-left {
+  0% { transform: translate(0px, 18px) rotate(3deg); }
+  27% { transform: translate(0px, -3px); }
+  48%, 100% { transform: none; }
+}
+
+@keyframes redi-peek-right {
+  0% { transform: translate(0px, 18px) rotate(-4deg); }
+  38% { transform: translate(0px, -3px); }
+  55%, 100% { transform: none; }
+}
+
+@keyframes redi-listen-head {
+  0% { transform: translate(6px, -9px) rotate(-12deg); }
+  63% { transform: translate(0px, 2px) rotate(2deg); }
+  100% { transform: none; }
+}
+
+@keyframes redi-listen-gaze {
+  0% { transform: translate(15px, -9px); }
+  56% { transform: translate(-4px, 1px); }
+  100% { transform: none; }
+}
+
+@keyframes redi-listen-a {
+  0%, 100% { transform: none; }
+  56% { transform: rotate(-4deg); }
+}
+
+@keyframes redi-listen-b {
+  0%, 100% { transform: none; }
+  67% { transform: rotate(4deg); }
+}
+
+@keyframes redi-listen-chin {
+  0% { transform: translate(9px, 10px) rotate(-10deg); }
+  64% { transform: translate(0px, 1px) rotate(2deg); }
+  100% { transform: none; }
+}
+
+@keyframes redi-send-head {
+  0% { transform: translate(-6px, 4px) rotate(4deg); }
+  32% { transform: translate(-6px, 10px) rotate(6deg); }
+  66% { transform: translate(3px, -10px) rotate(-4deg); }
+  100% { transform: none; }
+}
+
+@keyframes redi-send-gaze {
+  0% { transform: translate(-7px, 4px); }
+  57% { transform: translate(17px, -9px); }
+  84% { transform: translate(14px, -10px); }
+  100% { transform: none; }
+}
+
+@keyframes redi-send-right {
+  0%, 100% { transform: none; }
+  26% { transform: translate(-6px, 6px) rotate(-5deg); }
+  49% { transform: translate(18px, -30px) rotate(-17deg); }
+  76% { transform: translate(2px, 3px); }
+}
+
+@keyframes redi-send-flair {
+  0% { transform: translate(-16px, 179px) rotate(-28deg) scale(0.28, 0.28); opacity: 0; }
+  24% { transform: translate(-2px, 132px) rotate(-22deg) scale(0.58, 0.58); opacity: 0.9; }
+  61% { transform: translate(-2px, 38px) rotate(-5deg) scale(1.05, 1.05); opacity: 1; }
+  86% { transform: none; opacity: 1; }
+  100% { transform: translate(12px, -14px) scale(0.9, 0.9); opacity: 0; }
+}
+
+@keyframes redi-send-b {
+  0%, 100% { transform: none; }
+  63% { transform: rotate(4deg); }
+}
+
+@keyframes redi-sync-row1 {
+  0%, 16%, 60%, 100% { transform: none; }
+  39% { transform: translate(51px, 0px); }
+}
+
+@keyframes redi-sync-row2 {
+  0%, 24%, 67%, 100% { transform: none; }
+  46% { transform: translate(-28px, 0px); }
+}
+
+@keyframes redi-sync-panel {
+  0%, 76%, 100% { transform: none; }
+  42% { transform: translate(0px, -7px); }
+}
+
+@keyframes redi-sync-gaze {
+  0%, 80%, 100% { transform: none; }
+  32% { transform: translate(14px, -3px); }
+  56% { transform: translate(-9px, 0px); }
+}
+
+@keyframes redi-working-head {
+  0%, 100% { transform: none; }
+  20%, 37% { transform: translate(-6px, -4px) rotate(-1.7deg); }
+  60%, 76% { transform: translate(5px, -7px) rotate(2.8deg); }
+}
+
+@keyframes redi-working-gaze {
+  0%, 100% { transform: none; }
+  14%, 34% { transform: translate(-22px, -2px); }
+  51%, 72% { transform: translate(12px, 0px); }
+}
+
+@keyframes redi-working-left {
+  0%, 30%, 100% { transform: none; }
+  18% { transform: translate(0px, -6px) rotate(-3deg); }
+  24% { transform: translate(0px, 5px) rotate(2deg); }
+}
+
+@keyframes redi-working-right {
+  0%, 72%, 100% { transform: none; }
+  60% { transform: translate(0px, -6px) rotate(-3deg); }
+  66% { transform: translate(0px, 5px) rotate(2deg); }
+}
+
+@keyframes redi-working-a {
+  0%, 100% { transform: none; }
+  21% { transform: rotate(-4deg); }
+  54% { transform: rotate(3deg); }
+}
+
+@keyframes redi-working-b {
+  0%, 100% { transform: none; }
+  26% { transform: rotate(-2deg); }
+  63% { transform: rotate(4deg); }
+}
+
+@keyframes redi-working-blink {
+  0%, 80%, 86%, 100% { transform: none; }
+  82.76% { transform: scale(1, 0.13); }
+}
+
+@keyframes redi-think-head {
+  0%, 100% { transform: none; }
+  32%, 58% { transform: translate(-4px, -6px) rotate(-5deg); }
+  82% { transform: translate(1px, 1px) rotate(1deg); }
+}
+
+@keyframes redi-think-chin {
+  0%, 81%, 100% { transform: none; }
+  30%, 59% { transform: translate(-2px, -4px) rotate(-3deg); }
+}
+
+@keyframes redi-think-gaze {
+  0%, 87%, 100% { transform: none; }
+  14%, 43% { transform: translate(-9px, -8px); }
+  50%, 71% { transform: translate(17px, -7px); }
+}
+
+@keyframes redi-think-blink {
+  0%, 77%, 81%, 100% { transform: none; }
+  78.84% { transform: scale(1, 0.13); }
+}
+
+@keyframes redi-think-a {
+  0%, 100% { transform: none; }
+  33% { transform: rotate(-4deg); }
+  53% { transform: rotate(2deg); }
+}
+
+@keyframes redi-think-b {
+  0%, 80%, 100% { transform: none; }
+  39% { transform: rotate(4deg); }
+}
+
+@keyframes redi-search-head {
+  0%, 100% { transform: none; }
+  18%, 35% { transform: translate(19px, -12px) rotate(-4deg); }
+  57%, 71% { transform: translate(10px, 17px) rotate(2deg); }
+  87% { transform: translate(-16px, 4px) rotate(-3deg); }
+}
+
+@keyframes redi-search-gaze {
+  0%, 100% { transform: none; }
+  11%, 34% { transform: translate(6px, -10px); }
+  45%, 64% { transform: translate(5px, 12px); }
+  79% { transform: translate(-28px, -1px); }
+}
+
+@keyframes redi-search-left {
+  0%, 50%, 100% { transform: none; }
+  25% { transform: translate(0px, -7px); }
+}
+
+@keyframes redi-search-right {
+  0%, 40%, 95%, 100% { transform: none; }
+  60% { transform: translate(0px, 9px); }
+}
+
+@keyframes redi-search-b {
+  0%, 100% { transform: none; }
+  24% { transform: rotate(4deg); }
+  58% { transform: rotate(-4deg); }
+}
+
+@keyframes redi-search-blink {
+  0%, 86%, 92%, 100% { transform: none; }
+  88.76% { transform: scale(1, 0.13); }
+}
+
+@keyframes redi-tool-head {
+  0%, 100% { transform: none; }
+  46%, 80% { transform: translate(2px, 6px) rotate(3deg); }
+}
+
+@keyframes redi-tool-gaze {
+  0%, 100% { transform: translate(-14px, -7px); }
+  27% { transform: translate(5px, -7px); }
+  38% { transform: translate(-15px, 0px); }
+  72%, 86% { transform: translate(17px, 0px); }
+}
+
+@keyframes redi-tool-row1 {
+  0%, 100% { transform: scale(0.13, 1); }
+  29%, 85% { transform: none; }
+}
+
+@keyframes redi-tool-row2 {
+  0%, 31%, 100% { transform: scale(0.07, 1); }
+  74%, 85% { transform: none; }
+}
+
+@keyframes redi-tool-right {
+  0%, 81%, 100% { transform: none; }
+  69% { transform: translate(0px, -6px) rotate(-3deg); }
+  75% { transform: translate(0px, 5px) rotate(2deg); }
+}
+
+@keyframes redi-write-head {
+  0%, 100% { transform: none; }
+  30% { transform: translate(2px, -5px) rotate(2deg); }
+  55% { transform: translate(4px, 0px) rotate(3deg); }
+  70% { transform: translate(-4px, 4px) rotate(-1deg); }
+}
+
+@keyframes redi-write-gaze {
+  0%, 100% { transform: translate(-22px, 6px); }
+  54%, 64% { transform: translate(13px, 6px); }
+  76% { transform: translate(-22px, 9px); }
+}
+
+@keyframes redi-write-left {
+  0%, 17%, 41%, 65%, 100% { transform: none; }
+  5%, 29%, 53% { transform: translate(0px, -6px) rotate(-3deg); }
+  11%, 35%, 59% { transform: translate(0px, 5px) rotate(2deg); }
+}
+
+@keyframes redi-write-right {
+  0%, 29%, 53%, 77%, 100% { transform: none; }
+  17%, 41%, 65% { transform: translate(0px, -6px) rotate(-3deg); }
+  23%, 47%, 71% { transform: translate(0px, 5px) rotate(2deg); }
+}
+
+@keyframes redi-write-blink {
+  0%, 76%, 85%, 100% { transform: none; }
+  80.14% { transform: scale(1, 0.13); }
+}
+
+@keyframes redi-write-a {
+  0%, 100% { transform: none; }
+  56% { transform: rotate(4deg); }
+  80% { transform: rotate(-3deg); }
+}
+
+@keyframes redi-wait-blink {
+  0%, 74%, 77%, 100% { transform: none; }
+  75.38% { transform: scale(1, 0.13); }
+}
+
+@keyframes redi-wait-a {
+  0%, 41%, 52%, 100% { transform: none; }
+  46% { transform: rotate(4deg); }
+}
+
+@keyframes redi-wait-b {
+  0%, 43%, 55%, 100% { transform: none; }
+  49% { transform: rotate(-4deg); }
+}
+
+@keyframes redi-wait-head {
+  0%, 79%, 100% { transform: none; }
+  41% { transform: translate(0px, 4px) rotate(1deg); }
+}
+
+@keyframes redi-compact-row1 {
+  0%, 18%, 100% { transform: none; }
+  47%, 76% { transform: translate(0px, 12px) scale(0.76, 1); }
+}
+
+@keyframes redi-compact-row2 {
+  0%, 18%, 100% { transform: none; }
+  47%, 76% { transform: scale(0.84, 1); }
+}
+
+@keyframes redi-compact-row3 {
+  0%, 18%, 100% { transform: none; opacity: 1; }
+  47%, 76% { transform: translate(0px, -31px); opacity: 0; }
+}
+
+@keyframes redi-compact-left {
+  0%, 18%, 100% { transform: none; }
+  46%, 76% { transform: translate(10px, 0px) rotate(9deg); }
+}
+
+@keyframes redi-compact-right {
+  0%, 18%, 100% { transform: none; }
+  46%, 76% { transform: translate(-10px, 0px) rotate(-9deg); }
+}
+
+@keyframes redi-compact-head {
+  0%, 90%, 100% { transform: none; }
+  45% { transform: translate(0px, 6px) rotate(4deg); }
+}
+
+@keyframes redi-compact-gaze {
+  0%, 93%, 100% { transform: none; }
+  44% { transform: translate(-7px, 3px); }
+}
+
+@keyframes redi-retry-head {
+  0%, 100% { transform: none; }
+  29%, 49% { transform: translate(-88px, 9px) rotate(-9deg); }
+  78% { transform: translate(7px, -6px) rotate(3deg); }
+}
+
+@keyframes redi-retry-blink {
+  0%, 25%, 40%, 100% { transform: none; }
+  31.9% { transform: scale(1, 0.13); }
+}
+
+@keyframes redi-retry-a {
+  0%, 100% { transform: none; }
+  49% { transform: rotate(-3deg); }
+  84% { transform: rotate(4deg); }
+}
+
+@keyframes redi-retry-gaze {
+  0%, 100% { transform: none; }
+  35% { transform: translate(-15px, 3px); }
+  65% { transform: translate(6px, -8px); }
+}
+
+@keyframes redi-confirm-head {
+  0% { transform: translate(2px, 6px); }
+  38% { transform: translate(0px, 12px) rotate(5deg); }
+  76% { transform: translate(0px, -4px) rotate(-2deg); }
+  100% { transform: none; }
+}
+
+@keyframes redi-confirm-gaze {
+  0% { transform: translate(-7px, 12px); }
+  35% { transform: translate(8px, 14px); }
+  70%, 100% { transform: none; }
+}
+
+@keyframes redi-confirm-blink {
+  0%, 42%, 57%, 100% { transform: none; }
+  48.9% { transform: scale(1, 0.13); }
+}
+
+@keyframes redi-confirm-dot1 {
+  0%, 4% { transform: translate(0px, 6px) scale(0.38, 0.38); opacity: 0; }
+  20% { transform: translate(0px, -3px) scale(1.09, 1.09); opacity: 1; }
+  34%, 100% { transform: none; opacity: 1; }
+}
+
+@keyframes redi-confirm-dot2 {
+  0%, 14% { transform: translate(0px, 6px) scale(0.38, 0.38); opacity: 0; }
+  30% { transform: translate(0px, -3px) scale(1.09, 1.09); opacity: 1; }
+  44%, 100% { transform: none; opacity: 1; }
+}
+
+@keyframes redi-confirm-dot3 {
+  0%, 24% { transform: translate(0px, 6px) scale(0.38, 0.38); opacity: 0; }
+  40% { transform: translate(0px, -3px) scale(1.09, 1.09); opacity: 1; }
+  54%, 100% { transform: none; opacity: 1; }
+}
+
+@keyframes redi-finish-panel {
+  0% { transform: translate(0px, -11px) rotate(-4deg); }
+  68% { transform: translate(0px, 5px) rotate(1deg); }
+  100% { transform: none; }
+}
+
+@keyframes redi-finish-row1 {
+  0% { transform: translate(38px, 0px) scale(0.62, 1); }
+  61%, 100% { transform: none; }
+}
+
+@keyframes redi-finish-row2 {
+  0% { transform: translate(-6px, 0px) scale(0.67, 1); }
+  72%, 100% { transform: none; }
+}
+
+@keyframes redi-finish-head {
+  0% { transform: translate(0px, -6px) rotate(-3deg); }
+  72% { transform: translate(0px, 6px) rotate(1deg); }
+  100% { transform: none; }
+}
+
+@keyframes redi-finish-gaze {
+  0% { transform: translate(14px, 1px); }
+  76%, 100% { transform: none; }
+}
+
+@keyframes redi-ask-head {
+  0% { transform: rotate(8deg); }
+  57% { transform: translate(0px, -6px) rotate(-4deg); }
+  100% { transform: none; }
+}
+
+@keyframes redi-ask-right {
+  0% { transform: translate(-7px, 34px) rotate(20deg); }
+  50% { transform: translate(4px, -7px) rotate(-5deg); }
+  100% { transform: none; }
+}
+
+@keyframes redi-ask-b {
+  0%, 100% { transform: none; }
+  60% { transform: rotate(4deg); }
+}
+
+@keyframes redi-ask-flair {
+  0%, 30% { transform: translate(0px, 6px) scale(0.38, 0.38); opacity: 0; }
+  46% { transform: translate(0px, -3px) rotate(9deg) scale(1.09, 1.09); opacity: 1; }
+  60%, 100% { transform: none; opacity: 1; }
+}
+
+@keyframes redi-ask-gaze {
+  0% { transform: translate(-11px, 6px); }
+  48% { transform: translate(5px, -4px); }
+  100% { transform: none; }
+}
+
+@keyframes redi-approval-panel {
+  0% { transform: translate(0px, 51px) rotate(2deg); }
+  57% { transform: translate(0px, -7px) rotate(-1deg); }
+  100% { transform: none; }
+}
+
+@keyframes redi-approval-head {
+  0% { transform: translate(0px, 17px); }
+  60% { transform: translate(0px, -3px) rotate(2deg); }
+  100% { transform: none; }
+}
+
+@keyframes redi-approval-gaze {
+  0% { transform: translate(0px, 12px); }
+  72%, 100% { transform: none; }
+}
+
+@keyframes redi-approval-blink {
+  0%, 21%, 42%, 100% { transform: none; }
+  30.66% { transform: scale(1, 0.13); }
+}
+
+@keyframes redi-done-head {
+  0% { transform: translate(0px, 12px) rotate(4deg); }
+  24% { transform: translate(0px, -10px) rotate(-2deg); }
+  51% { transform: translate(1px, 16px) rotate(4deg); }
+  77% { transform: translate(0px, -3px) rotate(-1deg); }
+  100% { transform: none; }
+}
+
+@keyframes redi-done-left {
+  0%, 81%, 100% { transform: none; }
+  26% { transform: translate(-2px, -13px) rotate(-10deg); }
+  53% { transform: translate(0px, 3px); }
+}
+
+@keyframes redi-done-right {
+  0%, 82%, 100% { transform: none; }
+  28% { transform: translate(2px, -14px) rotate(12deg); }
+  54% { transform: translate(0px, 3px); }
+}
+
+@keyframes redi-done-a {
+  0%, 100% { transform: none; }
+  27% { transform: rotate(-5deg); }
+  61% { transform: rotate(4deg); }
+}
+
+@keyframes redi-done-b {
+  0%, 100% { transform: none; }
+  29% { transform: rotate(5deg); }
+  63% { transform: rotate(-4deg); }
+}
+
+@keyframes redi-done-flair {
+  0%, 12% { transform: translate(0px, 6px) scale(0.38, 0.38); opacity: 0; }
+  28% { transform: translate(0px, -3px) rotate(17deg) scale(1.09, 1.09); opacity: 1; }
+  42%, 100% { transform: none; opacity: 1; }
+}
+
+@keyframes redi-done-shine {
+  0%, 30% { transform: translate(0px, 6px) scale(0.38, 0.38); opacity: 0; }
+  46% { transform: translate(0px, -3px) rotate(-12deg) scale(1.09, 1.09); opacity: 1; }
+  60%, 100% { transform: none; opacity: 1; }
+}
+
+@keyframes redi-done-smile {
+  0%, 13% { transform: scale(1, 0.15); opacity: 0; }
+  28%, 100% { transform: none; opacity: 1; }
+}
+
+@keyframes redi-done-dots {
+  0% { transform: none; opacity: 1; }
+  16%, 100% { transform: scale(1, 0.16); opacity: 0; }
+}
+
+@keyframes redi-failed-head {
+  0% { transform: translate(-4px, -13px) rotate(4deg); }
+  44% { transform: translate(0px, 10px) rotate(-4deg); }
+  100% { transform: none; }
+}
+
+@keyframes redi-failed-chin {
+  0% { transform: translate(0px, -6px) rotate(4deg); }
+  42% { transform: translate(0px, 4px) rotate(-2deg); }
+  100% { transform: none; }
+}
+
+@keyframes redi-failed-gaze {
+  0% { transform: translate(4px, 6px); }
+  40% { transform: translate(3px, 12px); }
+  90%, 100% { transform: none; }
+}
+
+@keyframes redi-failed-blink {
+  0%, 42%, 62%, 100% { transform: none; }
+  51.2% { transform: scale(1, 0.13); }
+}
+
+@keyframes redi-failed-flair {
+  0%, 35% { transform: translate(0px, 6px) scale(0.38, 0.38); opacity: 0; }
+  51% { transform: translate(0px, -3px) rotate(-4deg) scale(1.09, 1.09); opacity: 1; }
+  65%, 100% { transform: none; opacity: 1; }
+}
+
+@keyframes redi-stop-head {
+  0% { transform: translate(0px, -31px) rotate(-5deg); }
+  61% { transform: translate(0px, 5px) rotate(2deg); }
+  100% { transform: none; }
+}
+
+@keyframes redi-stop-blink {
+  0% { transform: translate(0px, -2px) scale(1, 4.6); }
+  43%, 100% { transform: none; }
+}
+
+@keyframes redi-stop-left {
+  0% { transform: translate(0px, -8px); }
+  60%, 100% { transform: none; }
+}
+
+@keyframes redi-stop-right {
+  0% { transform: translate(0px, -8px); }
+  65%, 100% { transform: none; }
+}

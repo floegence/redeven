@@ -16,7 +16,7 @@ function operation(key: string, sender: EventEmitter): TestOperation {
   return { key, sender, settled: false };
 }
 
-describe('runtime Flower attachment operation lifecycle', () => {
+describe('runtime Redi attachment operation lifecycle', () => {
   it('prevents a commit claim while the same operation has a chunk write in flight', () => {
     const current = operation('serialized', new EventEmitter());
     const chunkClaimed = beginRuntimeFlowerAttachmentWrite(current);

@@ -751,7 +751,7 @@ describe('title updates independent of runtime revisions', () => {
 
   it('preserves the last accepted state on a conflicting terminal snapshot', () => {
     const cache = receive(createThreadCache(), view('a', 1, 'A'));
-    expect(() => cache.replaceSummary({ ...thread('a', 3, ''), title: 'Conflict' })).toThrow('Flower contract error');
+    expect(() => cache.replaceSummary({ ...thread('a', 3, ''), title: 'Conflict' })).toThrow('Redi contract error');
     expect(cache.summaries.get('a')?.title).toBe('a');
     expect(cache.views.get('a')?.thread.messages[0]?.content).toBe('A');
   });

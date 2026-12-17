@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createFlowerConversationPreferenceClient, prepareFlowerNewConversationInput } from './conversationPreferences';
 import type { FlowerConversationPreferences, FlowerSettingsSnapshot } from './contracts/flowerSurfaceContracts';
 
-describe('Flower explicit preference writes', () => {
+describe('Redi explicit preference writes', () => {
   afterEach(() => vi.useRealTimers());
   it('inherits the last directory only when omitted and preserves an explicit clear', async () => {
     let snapshot: FlowerSettingsSnapshot = { defaults: { permission_type: 'approval_required' }, model_profile: null, provider_secrets: [], conversation_preferences: { revision: 1, working_dir: '/remembered', reasoning_by_model: {} } };

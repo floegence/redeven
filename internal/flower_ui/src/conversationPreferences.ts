@@ -33,7 +33,7 @@ export function createFlowerConversationPreferenceClient(transport: Readonly<{
 }>, options: Readonly<{ signal?: AbortSignal; canMutate?: () => boolean }> = {}) {
   const assertWritable = () => {
     options.signal?.throwIfAborted();
-    if (options.canMutate?.() === false) throw new DOMException('Flower access is read-only.', 'NotAllowedError');
+    if (options.canMutate?.() === false) throw new DOMException('Redi access is read-only.', 'NotAllowedError');
   };
   let writes: Promise<unknown> = Promise.resolve();
   return {
@@ -42,15 +42,15 @@ export function createFlowerConversationPreferenceClient(transport: Readonly<{
       readSignal.throwIfAborted();
       options.signal?.throwIfAborted();
       return transport.load(readSignal);
-    }, 'Flower preferences read timed out.', signal && options.signal ? AbortSignal.any([signal, options.signal]) : signal ?? options.signal, 0),
+    }, 'Redi preferences read timed out.', signal && options.signal ? AbortSignal.any([signal, options.signal]) : signal ?? options.signal, 0),
     save: (patch: FlowerConversationPreferencePatch): Promise<FlowerConversationPreferences> => {
       const captured = structuredClone(patch);
       const result = writes.then(() => withFlowerRequestDeadline(async () => {
         assertWritable();
-        const current = await withFlowerReadDeadline(signal => transport.load(signal), 'Flower preferences read timed out.', options.signal, 0);
+        const current = await withFlowerReadDeadline(signal => transport.load(signal), 'Redi preferences read timed out.', options.signal, 0);
         assertWritable();
         return transport.patch({ ...captured, expected_revision: current.revision });
-      }, 'Flower preferences save timed out. Check settings before retrying.', options.signal));
+      }, 'Redi preferences save timed out. Check settings before retrying.', options.signal));
       writes = result.catch(() => undefined);
       return result;
     },

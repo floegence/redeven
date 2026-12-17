@@ -1,13 +1,13 @@
 ---
 type: UI Contract
-title: Flower code highlighting
+title: Redi code highlighting
 tags: [flower, markdown, syntax, performance]
 lifecycle: contract
 reviewed_at: "2026-12-09"
 ---
 # Summary
 
-Flower retains committed Markdown. Floe enhanceCodeBlock colors visible completed labelled fences across Env App and Desktop, preserving geometry, focus, selection and copy with plain fallback. Main/private chats toggle closed SVG and HTML preview/source without wider media access.
+Redi retains committed Markdown. Floe enhanceCodeBlock colors visible completed labelled fences across Env App and Desktop, preserving geometry, focus, selection and copy with plain fallback. Main/private chats toggle closed SVG and HTML preview/source without wider media access.
 
 # Contract
 

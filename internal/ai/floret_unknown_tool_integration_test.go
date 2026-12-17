@@ -135,7 +135,7 @@ func TestRedevenDeepSeekUnknownToolReturnsErrorAndContinues(t *testing.T) {
 	}
 	detailJSON, err := json.Marshal(detail)
 	if err != nil {
-		t.Fatalf("marshal Flower detail: %v", err)
+		t.Fatalf("marshal Redi detail: %v", err)
 	}
 	if strings.Contains(string(detailJSON), "weather projects") {
 		t.Fatalf("neutral unknown-tool activity leaked historical arguments: %s", detailJSON)

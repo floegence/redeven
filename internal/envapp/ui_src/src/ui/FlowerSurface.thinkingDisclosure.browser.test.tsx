@@ -165,10 +165,10 @@ it('keeps standalone disclosure typography, icon motion and shimmer distinct fro
   expect(disclosure.classList.contains('flower-activity-inline')).toBe(true);
   expect(disclosure.querySelector('.flower-activity-inline-row')).not.toBeNull();
   expect(toggle.classList.contains('flower-activity-inline-button')).toBe(true);
-  const icon = toggle.querySelector('.flower-thinking-flower')!;
+  const icon = toggle.querySelector('.redi-thinking-symbol')!;
   expect(icon.getAttribute('aria-hidden')).toBe('true');
-  expect(icon.querySelectorAll('.flower-thinking-petal')).toHaveLength(5);
-  expect(icon.getAnimations({ subtree: true })).toHaveLength(6);
+  expect(icon.querySelectorAll('.redi-glance rect')).toHaveLength(2);
+  expect(icon.getAnimations({ subtree: true })).toHaveLength(1);
   expect(toggle.querySelector('[data-floe-progress-shimmer="text"]')?.textContent).toBe('Thinking...');
   for (const selector of ['.flower-activity-inline-title', '.flower-activity-inline-duration']) {
     const text = toggle.querySelector(selector)!;
@@ -280,7 +280,7 @@ it.each(['collapsed', 'expanded'] as const)('retains %s public inspection throug
   const check = () => {
     expect(toolButton(root)).toBe(toggle);
     expect(toggle.getAttribute('aria-expanded')).toBe(String(view === 'expanded'));
-    expect(root.querySelector('.flower-thinking-flower')).toBeNull();
+    expect(root.querySelector('.redi-thinking-symbol')).toBeNull();
   };
   await disconnect(); check();
   await reconnect(next); check();

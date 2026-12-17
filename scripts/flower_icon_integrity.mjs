@@ -15,7 +15,7 @@ function collectFlowerIconAssets(repoRoot, kind, count) {
   if (manifest.schema_version !== 1 || manifest.source?.repository !== repository
     || manifest.source?.revision !== revision || manifest.source?.license_metadata_path !== 'src/data/icons.json'
     || !Array.isArray(manifest.assets) || manifest.assets.length !== count) {
-    throw new Error('Flower icons must use the reviewed pinned theSVG source and metadata');
+    throw new Error('Redi icons must use the reviewed pinned theSVG source and metadata');
   }
   const seen = new Set();
   const domains = new Set();
@@ -27,7 +27,7 @@ function collectFlowerIconAssets(repoRoot, kind, count) {
       || !/^public[/]icons[/][a-z0-9-]+[/][a-z0-9-]+[.]svg$/u.test(asset.source_path)
       || typeof asset.label !== 'string' || typeof asset.monochrome !== 'boolean'
       || (kind === 'source' && (!Array.isArray(asset.domains) || !asset.domains.length))) {
-      throw new Error(`invalid Flower icon provenance: ${asset.identity}`);
+      throw new Error(`invalid Redi icon provenance: ${asset.identity}`);
     }
     seen.add(asset.file);
     for (const domain of asset.domains ?? []) {
@@ -37,10 +37,10 @@ function collectFlowerIconAssets(repoRoot, kind, count) {
     verifyBundledIconIntegrity({ filePath: path.join(repoRoot, assetRoot, asset.file), bundledSha256: asset.sha256, upstreamSha256: asset.upstream_sha256, modified: asset.modified });
     return { label: asset.label, license: asset.license, source: `[${asset.source_path}](${repository}/blob/${revision}/${asset.source_path})`, file: assetRoot + '/' + asset.file, modified: asset.monochrome ? 'No; theme-aware alpha mask' : 'No' };
   });
-  if (JSON.stringify(fs.readdirSync(path.join(repoRoot, assetRoot)).sort()) !== JSON.stringify([...seen].sort())) throw new Error('Flower icon files must match their manifest exactly');
+  if (JSON.stringify(fs.readdirSync(path.join(repoRoot, assetRoot)).sort()) !== JSON.stringify([...seen].sort())) throw new Error('Redi icon files must match their manifest exactly');
   const licenseNotices = Object.entries(licenses).map(([license, details]) => {
     const bytes = fs.readFileSync(path.join(repoRoot, details.file));
-    if (sha256(bytes) !== details.hash) throw new Error(`Flower icon license hash mismatch: ${details.file}`);
+    if (sha256(bytes) !== details.hash) throw new Error(`Redi icon license hash mismatch: ${details.file}`);
     return { label: license === 'MIT' ? 'theSVG' : 'Creative Commons', license, text: bytes.toString('utf8').trim() };
   });
   return { rows, revision, metadataURL: `${repository}/blob/${revision}/src/data/icons.json`, licenseNotices };

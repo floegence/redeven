@@ -17,11 +17,11 @@ Stable IDs for nodes/groups/services/instances/resources/relations/evidence. Eve
 
 `tessiven_canvas_library` v1→v2→v3→v4→v5 retains IDs/archive/YAML/digests/receipts. v3 backfills exact v2 ownership into `flower_threads`; sole active root is `flower_thread_id`. Ambiguity aborts transaction. Preserve old journals through new/Fork/history; create replay cannot reactivate prior root. Serialize selection/execution; settle activity, queue, interactions, work and descendants first. Fresh/migrated/reopened share checks; upstream journals opaque.
 
-v5 write `POST /canvases/{id}/organization` CASes independent pin/tag revision, preserves YAML/times/Flower, rejects deleting and invalidates. Trim unique sorted tags (12 max, 1–48 Unicode characters, no controls). Cascading cleanup. Exact tag filter; pinned/updated descending/ID cursor. Facets cover matching search/archive across pages.
+v5 write `POST /canvases/{id}/organization` CASes independent pin/tag revision, preserves YAML/times/Redi, rejects deleting and invalidates. Trim unique sorted tags (12 max, 1–48 Unicode characters, no controls). Cascading cleanup. Exact tag filter; pinned/updated descending/ID cursor. Facets cover matching search/archive across pages.
 
 ## Permanent deletion
 
-`POST /canvases/{id}/delete` requires write and latest confirmed version; chats also need existing Flower RWX. Gate exact owned idle roots/descendants, interactions/work/processes. Busy/stale changes nothing. v4 records `deleting` and exact IDs before canonical Floret and product/file cleanup, blocking new turns/creates/forks/binds/writes. Descendant plan survives parent loss; Retry same canvas/version, no implicit stop. Retain read-only row until complete.
+`POST /canvases/{id}/delete` requires write and latest confirmed version; chats also need existing Redi RWX. Gate exact owned idle roots/descendants, interactions/work/processes. Busy/stale changes nothing. v4 records `deleting` and exact IDs before canonical Floret and product/file cleanup, blocking new turns/creates/forks/binds/writes. Descendant plan survives parent loss; Retry same canvas/version, no implicit stop. Retain read-only row until complete.
 
 Final transaction removes metadata/YAML/ownership/cleanup. Save/create receipts retain fingerprint/deleted ID, not payload; prevent delayed resurrection or key reuse. Minimal delete receipt prevents accidental starter recreate. Only explicit deletion removes history. Services and external files unaffected.
 
@@ -35,7 +35,7 @@ v1→v1.0.0→v1.1.0 changes version only, keeps legacy layout. Write current; u
 
 # Boundaries
 
-Runtime owns the library; Tessiven neither deploys, discovers in background nor synchronizes libraries across devices. References grant no authority. [Flower and operations](../ai/tessiven-runtime-operations.md#flower-document-tools) owns execution. Deletion uses published Floret APIs; no upstream database is opened or migrated.
+Runtime owns the library; Tessiven neither deploys, discovers in background nor synchronizes libraries across devices. References grant no authority. [Redi and operations](../ai/tessiven-runtime-operations.md#flower-document-tools) owns execution. Deletion uses published Floret APIs; no upstream database is opened or migrated.
 
 # Evidence
 

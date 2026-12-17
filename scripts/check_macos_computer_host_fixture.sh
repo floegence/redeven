@@ -16,7 +16,7 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 mkdir -p "$tmp/Fixture.app/Contents/MacOS"
 cat > "$tmp/Fixture.app/Contents/Info.plist" <<'PLIST'
-<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd"><plist version="1.0"><dict><key>CFBundleIdentifier</key><string>dev.floegence.redeven.computer-fixture</string><key>CFBundleExecutable</key><string>Fixture</string><key>CFBundleName</key><string>Flower Native Fixture</string><key>CFBundlePackageType</key><string>APPL</string></dict></plist>
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd"><plist version="1.0"><dict><key>CFBundleIdentifier</key><string>dev.floegence.redeven.computer-fixture</string><key>CFBundleExecutable</key><string>Fixture</string><key>CFBundleName</key><string>Redi Native Fixture</string><key>CFBundlePackageType</key><string>APPL</string></dict></plist>
 PLIST
 swiftc "$root/scripts/fixtures/nativeComputerUse.swift" -o "$tmp/Fixture.app/Contents/MacOS/Fixture" -framework AppKit
 swift build -c release --package-path "$root/desktop/native/computer-host" >/dev/null
@@ -98,14 +98,14 @@ try:
     buttons = [node for node in controls if node['role']=='AXButton' and node['name']=='Complete native step']
     fields = [node for node in controls if node['role']=='AXTextField' and node['name']=='Query']
     assert len(buttons)==1 and len(fields)==1, 'native semantic controls were not exposed'
-    action('computer.action', {'action':'fill', 'selector':{'ref':fields[0]['ref']}, 'text':'Flower'})
+    action('computer.action', {'action':'fill', 'selector':{'ref':fields[0]['ref']}, 'text':'Redi'})
     field = action('computer.action', {'action':'read', 'selector':{'ref':fields[0]['ref']}})
-    assert field['node']['value'] == 'Flower', 'AX value was not updated'
+    assert field['node']['value'] == 'Redi', 'AX value was not updated'
     selector={'ref':fields[0]['ref']}
     source=action('computer.action', {'action':'source','selector':selector})
     assert 'AXValue' in source['fields'], source
     exact=action('computer.action', {'action':'source','selector':selector,'field':'AXValue'})
-    assert exact['value']=='Flower' and exact['truncated'] is False, exact
+    assert exact['value']=='Redi' and exact['truncated'] is False, exact
     selection=action('computer.action', {'action':'select_text','selector':selector,'text':'low'})
     assert selection['selection']['start']==1 and selection['selection']['end']==4, selection
     assert action('computer.action', {'action':'selection','selector':selector})['text']=='low'
@@ -114,11 +114,11 @@ try:
     assert copied['clipboard_changed'], (copied, verify_restored()['actions'])
     clipboard=action('computer.action', {'action':'clipboard','operation':'read'})
     import base64
-    assert any(base64.b64decode(v)==b'Flower' for item in clipboard['items'] for v in item.values()), clipboard
+    assert any(base64.b64decode(v)==b'Redi' for item in clipboard['items'] for v in item.values()), clipboard
     action('computer.action', {'action':'cut','selector':selector})
     assert action('computer.action', {'action':'source','selector':selector,'field':'AXValue'})['value']=='', 'cut did not delete'
     action('computer.action', {'action':'paste','selector':selector})
-    assert action('computer.action', {'action':'source','selector':selector,'field':'AXValue'})['value']=='Flower', 'paste did not insert'
+    assert action('computer.action', {'action':'source','selector':selector,'field':'AXValue'})['value']=='Redi', 'paste did not insert'
     action('computer.action', {'action':'input_sequence','events':[{'type':'keyDown','key':'ArrowRight'},{'type':'keyUp','key':'ArrowRight'}]})
     action('computer.action', {'action':'hover','selector':{'ref':buttons[0]['ref']}})
     for _ in range(2):

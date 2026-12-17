@@ -1,5 +1,6 @@
 import { composerAction, FlowerComposerActions, threadExecutionBlocksRecovery, type ComposerAction } from './composer/FlowerComposerActions';
 import { FlowerRequestDeadlineError, withFlowerRequestDeadline } from './requestDeadline';
+import { rediProgressScene } from './icons/rediScene';
 import { FlowerProgressIndicator } from './chat/FlowerProgressIndicator';
 import { flowerRunProgress } from './flowerLiveProgress';
 import { flowerLiveProgressLabel } from './flowerLiveProgressLabel';
@@ -1024,7 +1025,7 @@ export function createFlowerSideConversations(options: {
       </Show>
       <div class="flower-model-status-lane">
         <Show when={progress() || delivery()}>
-          <FlowerProgressIndicator progress={progress()} delivery={delivery()} outputCopy={copy().chat.outputProgress}
+          <FlowerProgressIndicator progress={progress()} scene={rediProgressScene(progress(), detail()?.thread.messages.at(-1))} delivery={delivery()} outputCopy={copy().chat.outputProgress}
             label={progress() ? flowerLiveProgressLabel(copy(), (options.clock ?? Date.now)(), progress()!.kind, progress()!.retry, progress()!.compaction)
               : delivery() === 'syncing' ? copy().chat.sendAcceptedSyncing : copy().chat.pendingSending} />
         </Show>

@@ -138,7 +138,7 @@ func TestATSPISemanticActionsOnPrivateDisplay(t *testing.T) {
 	if err := os.WriteFile(fixture, []byte(`import gi
 gi.require_version('Gtk', '3.0')
 from gi.repository import Gtk, GLib
-window = Gtk.Window(title='Flower AT-SPI Fixture')
+window = Gtk.Window(title='Redi AT-SPI Fixture')
 window.set_default_size(420, 320)
 box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
 window.add(box)

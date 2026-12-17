@@ -39,7 +39,7 @@ func TestComputerAnimationProviderEvidenceQualification(t *testing.T) {
 		t.Fatalf("browser readiness: %+v %v", target, err)
 	}
 	fixture := filepath.Join(t.TempDir(), "animation.html")
-	if err := os.WriteFile(fixture, []byte(`<title>Animation evidence</title><svg role="img" aria-label="Flower animation"></svg><button onclick="document.querySelector('output').textContent='Animation paused';document.querySelector('output').setAttribute('aria-label','Animation paused')">Pause animation</button><output role="status" aria-label="Animation running">Animation running</output>`), 0600); err != nil {
+	if err := os.WriteFile(fixture, []byte(`<title>Animation evidence</title><svg role="img" aria-label="Redi animation"></svg><button onclick="document.querySelector('output').textContent='Animation paused';document.querySelector('output').setAttribute('aria-label','Animation paused')">Pause animation</button><output role="status" aria-label="Animation running">Animation running</output>`), 0600); err != nil {
 		t.Fatal(err)
 	}
 	url, _ := json.Marshal("file://" + fixture)

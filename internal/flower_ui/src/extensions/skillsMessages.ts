@@ -1,4 +1,4 @@
-// Shared Flower skill copy, migrated from the runtime settings catalogs.
+// Shared Redi skill copy, migrated from the runtime settings catalogs.
 export const skillsMessages = {
   "en-US": {
     "skillsSettings.apps": "Redeven app development",

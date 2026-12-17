@@ -1,13 +1,13 @@
 ---
 type: Architecture Contract
-title: Flower computer viewer presentation
+title: Redi computer viewer presentation
 tags: [ui, flower, computer-use, media]
 lifecycle: contract
 reviewed_at: "2026-12-16"
 ---
 # Summary
 
-Floe owns Stage geometry/launcher; Flower projects canonical status and decoded media. Viewing, moving, closing or restoring grants no target/execution authority. Interrupted/private frames retain recovery and cannot borrow unrelated images. The media contract remains the sole authorization/sampling owner.
+Floe owns Stage geometry/launcher; Redi projects canonical status and decoded media. Viewing, moving, closing or restoring grants no target/execution authority. Interrupted/private frames retain recovery and cannot borrow unrelated images. The media contract remains the sole authorization/sampling owner.
 
 # Contract
 

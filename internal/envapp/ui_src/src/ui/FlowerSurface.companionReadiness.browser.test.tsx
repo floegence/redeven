@@ -45,10 +45,10 @@ function mountCompanion(initial: AIReadinessSnapshot, height = 32, failList = fa
   const surfaceAdapter = { ...adapter(true), listThreads };
   const draftCoordinator = createFlowerComposerDraftCoordinator();
   const detailVisible = () => open() || phase() !== 'collapsed';
-  const close = () => <button type="button" aria-label="Collapse Flower" onClick={() => setOpen(false)}>Close</button>;
+  const close = () => <button type="button" aria-label="Collapse Redi" onClick={() => setOpen(false)}>Close</button>;
   const dispose = render(() => (
     <I18nProvider><BottomBarCompanion retained visible open={open()} anchor={anchor} mount={overlay}
-      id="readiness-companion" label="Flower" class="flower-activity-companion" expandedWidth={544}
+      id="readiness-companion" label="Redi" class="flower-activity-companion" expandedWidth={544}
       onPhaseChange={setPhase} onDismiss={reason => { setOpen(false); if (reason === 'escape') setFocusRequest(value => value + 1); }}>
       <AIReadinessBoundary controller={controller} presentation="companion"
         companionOpen={detailVisible()} companionRegionID="readiness-companion"
@@ -79,7 +79,7 @@ async function compactEntry(fixture: ReturnType<typeof mountCompanion>, height: 
   expect(rect.bottom).toBeLessThanOrEqual(shellRect.bottom);
   expect(entry.scrollHeight).toBe(entry.clientHeight);
   expect(entry.scrollWidth).toBe(entry.clientWidth);
-  const icon = entry.querySelector<SVGElement>('.redeven-flower-icon')!.getBoundingClientRect();
+  const icon = entry.querySelector<SVGElement>('.redeven-redi-icon')!.getBoundingClientRect();
   expect(icon.top).toBeGreaterThanOrEqual(rect.top);
   expect(icon.bottom).toBeLessThanOrEqual(rect.bottom);
   expect(entry.getAttribute('aria-expanded')).toBe('false');
@@ -98,9 +98,9 @@ it.each([24, 32])('keeps runtime preparation and first conversation loading usab
   await userEvent.keyboard('{Enter}');
   await waitFor(() => fixture.phase() === 'expanded');
   await expect.element(page.getByRole('button', { name: 'Stop preparation', exact: true })).toBeVisible();
-  await expect.element(page.getByRole('button', { name: 'Collapse Flower', exact: true })).toBeVisible();
+  await expect.element(page.getByRole('button', { name: 'Collapse Redi', exact: true })).toBeVisible();
   expect(fixture.controller.stop).not.toHaveBeenCalled();
-  await userEvent.click(page.getByRole('button', { name: 'Collapse Flower', exact: true }));
+  await userEvent.click(page.getByRole('button', { name: 'Collapse Redi', exact: true }));
   await compactEntry(fixture, height);
 
   fixture.setSnapshot(ready);
@@ -143,7 +143,7 @@ it('opens runtime failure details before explicit retry and remains compact afte
   await userEvent.click(page.getByRole('button', { name: 'Check again', exact: true }));
   await expect.element(page.getByRole('button', { name: 'Stop preparation', exact: true })).toBeVisible();
   await userEvent.click(page.getByRole('button', { name: 'Stop preparation', exact: true }));
-  await userEvent.click(page.getByRole('button', { name: 'Collapse Flower', exact: true }));
+  await userEvent.click(page.getByRole('button', { name: 'Collapse Redi', exact: true }));
   const stopped = await compactEntry(fixture, 32);
   expect(stopped.textContent?.toLowerCase()).toContain('stopped');
   expect(fixture.controller.stop).toHaveBeenCalledTimes(1);
@@ -160,7 +160,7 @@ it('keeps initial conversation failure actionable without retrying on expand', a
   expect(fixture.listThreads).toHaveBeenCalledTimes(1);
   await userEvent.click(page.getByRole('button', { name: 'Retry', exact: true }));
   await waitFor(() => fixture.listThreads.mock.calls.length === 2);
-  await userEvent.click(page.getByRole('button', { name: 'Collapse Flower', exact: true }));
+  await userEvent.click(page.getByRole('button', { name: 'Collapse Redi', exact: true }));
   await compactEntry(fixture, 32);
   fixture.list.resolve([]);
   await waitFor(() => Boolean(fixture.overlay.querySelector('.flower-composer textarea')));
@@ -192,6 +192,6 @@ it.each(['zh-CN', 'zh-TW'] as const)('keeps %s status and recovery controls avai
   expect(surface.scrollWidth).toBe(surface.clientWidth);
   const stop = fixture.overlay.querySelector<HTMLButtonElement>('.ai-readiness-action--quiet')!;
   expect(stop.getBoundingClientRect().bottom).toBeLessThanOrEqual(surface.getBoundingClientRect().bottom);
-  await userEvent.click(page.getByRole('button', { name: 'Collapse Flower', exact: true }));
+  await userEvent.click(page.getByRole('button', { name: 'Collapse Redi', exact: true }));
   await compactEntry(fixture, 32);
 });

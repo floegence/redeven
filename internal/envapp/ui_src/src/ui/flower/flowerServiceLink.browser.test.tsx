@@ -28,7 +28,7 @@ it('shows the environment response in a real popup without requesting workstatio
   const dispose = mount(createFlowerServiceLink(i18n, () => 'test', () => 1, () => true));
   vi.mocked(fetchSessionJSON).mockResolvedValueOnce({ forward: { forward_id: 'flower-link-test', target_url: new URL(url).origin }, app_path: '/docs?view=one#intro', ephemeral: true }).mockResolvedValueOnce({});
   try {
-    expect(await commands.verifyFlowerServicePopup()).toEqual({ content: 'Flower environment', directRequests: 0 });
+    expect(await commands.verifyFlowerServicePopup()).toEqual({ content: 'Redi environment', directRequests: 0 });
     expect(fetchSessionJSON).toHaveBeenCalledWith('/_redeven_proxy/api/forward-sessions', { method: 'POST', body: JSON.stringify({ target: url }) });
   } finally { dispose(); }
 });

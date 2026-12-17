@@ -32,8 +32,8 @@ const (
 )
 
 var (
-	ErrFlowerLiveTooManySubscribers = errors.New("too many Flower live observers")
-	ErrFlowerLiveSync               = errors.New("flower live stream synchronization failed")
+	ErrFlowerLiveTooManySubscribers = errors.New("too many Redi live observers")
+	ErrFlowerLiveSync               = errors.New("Redi live stream synchronization failed")
 )
 
 type flowerLiveSubscriberCloseReason string
@@ -399,7 +399,7 @@ func (s *Service) SubscribeFlowerLiveStream(ctx context.Context, meta *session.M
 	endpointID := strings.TrimSpace(meta.EndpointID)
 	userPublicID := strings.TrimSpace(meta.UserPublicID)
 	if endpointID == "" || userPublicID == "" {
-		return nil, errors.New("invalid Flower live stream request")
+		return nil, errors.New("invalid Redi live stream request")
 	}
 	if side, scoped := sideSessionFromContext(ctx); scoped {
 		if !side.matches(meta) {
@@ -829,7 +829,7 @@ func (s *Service) publishFlowerReadState(endpointID, threadID string, readStatus
 	endpointID = strings.TrimSpace(endpointID)
 	threadID = strings.TrimSpace(threadID)
 	if endpointID == "" || threadID == "" {
-		return errors.New("invalid Flower viewer read state identity")
+		return errors.New("invalid Redi viewer read state identity")
 	}
 	audience, ok := s.pluginEventAudience(threadID)
 	if !ok {
@@ -1279,7 +1279,7 @@ func replaceFlowerLiveQueuedBatchLocked(service *Service, subscriber *flowerLive
 	old := subscriber.queue[index]
 	if batch.refresh && service.log != nil && time.Since(subscriber.pressureLoggedAt) >= 5*time.Second {
 		subscriber.pressureLoggedAt = time.Now()
-		service.log.Info("ai: Flower live subscriber converging", "subscriber_id", subscriber.id,
+		service.log.Info("ai: Redi live subscriber converging", "subscriber_id", subscriber.id,
 			"initializing", subscriber.initializing, "queued_batches", len(subscriber.queue),
 			"queued_bytes", subscriber.queuedBytes, "global_queued_bytes", service.flowerLiveQueuedBytes,
 			"batch_kind", old.kind, "batch_bytes", old.bytes(),
@@ -1484,7 +1484,7 @@ func closeFlowerLiveSubscriberLocked(service *Service, subscriber *flowerLiveSub
 				}
 			}
 		}
-		service.log.Warn("ai: Flower live subscriber closed", attrs...)
+		service.log.Warn("ai: Redi live subscriber closed", attrs...)
 	}
 	select {
 	case <-subscriber.media:

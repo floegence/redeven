@@ -1,6 +1,6 @@
 import type { FlowerStopReceipt, FlowerStopScope, FlowerStopSnapshot, FlowerStopTarget } from './contracts/flowerSurfaceContracts';
 
-function invalid(): never { throw new Error('Flower contract error: invalid subtree Stop evidence.'); }
+function invalid(): never { throw new Error('Redi contract error: invalid subtree Stop evidence.'); }
 
 function record(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return invalid();

@@ -50,7 +50,7 @@ export function flowerTurnAdmissionFailureKind(error: unknown): FlowerTurnAdmiss
 export function flowerTurnAdmissionError(
   kind: FlowerTurnAdmissionFailureKind,
   error: unknown,
-  fallback = 'Flower turn request failed.',
+  fallback = 'Redi turn request failed.',
 ): FlowerTurnAdmissionError {
   if (error instanceof FlowerTurnAdmissionError && error.admission_kind === kind) return error;
   return new FlowerTurnAdmissionError(kind, error, fallback);
@@ -131,7 +131,7 @@ export function normalizeFlowerTurnLaunchReceipt(
   ) {
     throw flowerTurnAdmissionError(
       'unknown',
-      new Error('Flower send returned an invalid acceptance receipt.'),
+      new Error('Redi send returned an invalid acceptance receipt.'),
     );
   }
   const current = currentViewForThread(response.current, responseThreadID);

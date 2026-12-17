@@ -38,7 +38,7 @@ async function mount() {
     const { label, description, renderer, payload, chips, target_refs, ...facts } = item.activity!;
     return { ...item, activity: { ...facts, status: 'success', started_at_unix_ms: 1000, ended_at_unix_ms: 3500, presentation: { label, description, renderer, payload, chips, target_refs } } };
   })() : item) } };
-  const source = thread({ thread_id: 'type-parent', title: 'Flower reading hierarchy', subagents: [child], parent_events: {
+  const source = thread({ thread_id: 'type-parent', title: 'Redi reading hierarchy', subagents: [child], parent_events: {
     thread_id: 'type-parent', first_event_id: 'report', last_event_id: 'input_required', events: ['report', 'completed', 'failed', 'input_required'].map(kind => ({
       id: kind, parent_thread_id: 'type-parent', source_thread_id: child.thread_id, source_turn_id: 'child-turn-1', source_run_id: 'child-run-1',
       source_entry_id: 'entry-' + kind, kind: kind as 'report' | 'completed' | 'failed' | 'input_required', received_at: '2026-10-18T10:18:00Z', admitted: false,

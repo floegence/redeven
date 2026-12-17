@@ -68,7 +68,7 @@ export function createPluginFlowerMedia(bridge: PluginFlowerTransport, lifetime:
     inputComputerControl: async input => { await bridge.request('execute', 'computer.input', input, lifetime); },
     loadAttachmentCapability: async modelID => {
       const result = normalizeFlowerAttachmentCapability(await request('read', 'attachment.capability', { model_id: modelID }));
-      if (result.model_id !== modelID || result.max_file_size_bytes > maxUploadBytes) throw new Error('Invalid Flower attachment capability.');
+      if (result.model_id !== modelID || result.max_file_size_bytes > maxUploadBytes) throw new Error('Invalid Redi attachment capability.');
       return result;
     },
     createAttachmentStagingScope: async (targetID, target) => {

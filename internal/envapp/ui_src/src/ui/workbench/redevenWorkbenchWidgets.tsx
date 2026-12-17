@@ -12,7 +12,7 @@ import { EnvPageLoading } from '../pages/EnvPageLoading';
 import { CodespacesWorkbenchIcon } from '../icons/CodespacesIcon';
 import { ContainersWorkbenchIcon } from '../icons/ContainersIcon';
 import { HostApplicationsWorkbenchIcon, RemoteDesktopWorkbenchIcon, WebServicesWorkbenchIcon } from '../icons/WorkbenchSoftIcons';
-import { FlowerWorkbenchIcon } from '../icons/FlowerSoftAuraIcon';
+import { RediWorkbenchIcon } from '../icons/RediSoftAuraIcon';
 import { useI18n, type I18nHelpers } from '../i18n';
 import { useEnvContext } from '../pages/EnvContext';
 import { hasRWXPermissions } from '../pages/aiPermissions';
@@ -429,10 +429,10 @@ export const redevenWorkbenchWidgets: readonly WorkbenchWidgetDefinition[] = [
   },
   {
     type: 'redeven.ai',
-    label: 'Flower',
-    icon: FlowerWorkbenchIcon,
+    label: 'Redi',
+    icon: RediWorkbenchIcon,
     body: FlowerWidget,
-    defaultTitle: 'Flower',
+    defaultTitle: 'Redi',
     defaultSize: { width: 1200, height: 760 },
     group: 'assistant',
     singleton: true,

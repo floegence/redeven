@@ -66,7 +66,7 @@ async function mount({ width = 1200, locale = 'en-US', dark = false, canWrite = 
     } } satisfies Version;
   });
   dispose = render(() => <FloeProvider config={{ storage: { namespace: 'tessiven-organization-test', enabled: true }, theme: { defaultTheme: dark ? 'dark' : 'light', shellPresets: builtInShellThemePresets, defaultShellPreset: { light: 'porcelain-light', dark: 'classic-dark' } } }}>
-    <GlobalFlowerContextMenu label="Ask Flower" editingLabels={{ undo: 'Undo', redo: 'Redo', cut: 'Cut', copy: 'Copy', paste: 'Paste', selectAll: 'Select all', openLink: 'Open link', copyLink: 'Copy link' }} prepare={() => () => { genericAsk++; }} onError={error => { throw error; }}>
+    <GlobalFlowerContextMenu label="Ask Redi" editingLabels={{ undo: 'Undo', redo: 'Redo', cut: 'Cut', copy: 'Copy', paste: 'Paste', selectAll: 'Select all', openLink: 'Open link', copyLink: 'Copy link' }} prepare={() => () => { genericAsk++; }} onError={error => { throw error; }}>
       <Suspense fallback={<div ref={() => { pageFallbacks++; }} data-page-replaced />}>
       <TessivenPage t={t} locale={locale} canWrite={writable()} transport={{ request, subscribe: changed => { notify = changed; return () => {}; } } as TessivenTransport}
         renderFlower={() => <div />} onOpenService={() => {}} />

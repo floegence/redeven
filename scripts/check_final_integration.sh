@@ -245,10 +245,10 @@ run_step "checking Gateway protocol contract" ./scripts/check_gateway_protocol_c
 run_step "checking Floret dependency boundary" ./scripts/check_floret_dependency_boundary.sh
 run_step "testing SubAgent execution-authority continuity" env GOWORK=off go test ./internal/ai -run '^(TestSubagentInputOperationFreezesCompletePersonalAuthority|TestSubagentPendingInputReplayKeepsPersistedExecutionAuthority)$' -count=1 -timeout=30s
 run_step "testing execution-authority conflict rejection" env GOWORK=off go test ./internal/ai/threadstore -run '^TestExecutionAuthority(IsStableAndScopedToRequestOrTurn|RejectsMissingOrInvalidPermission)$' -count=1 -timeout=30s
-run_step "qualifying Flower history and thread isolation" ./scripts/check_flower_history_local.sh
+run_step "qualifying Redi history and thread isolation" ./scripts/check_flower_history_local.sh
 run_step "checking model search review contracts" python3 scripts/model-catalog/test_generate.py
 run_step "checking generated Agent model catalog" python3 scripts/model-catalog/generate.py --check
-run_step "checking Flower live protocol" ./scripts/check_flower_live_protocol.sh
+run_step "checking Redi live protocol" ./scripts/check_flower_live_protocol.sh
 run_step "testing focused changed-package contracts" check_focused_changed_tests
 fi
 if [[ "$group" == hygiene ]]; then

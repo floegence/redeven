@@ -6,7 +6,7 @@ type WindowChromeSource = Readonly<{
   subscribe?: (listener: (snapshot: DesktopWindowChromeSnapshot) => void) => () => void;
 }>;
 
-/** Redeven hosts reserve the visible Shell header and native chrome for Ask Flower. */
+/** Redeven hosts reserve the visible Shell header and native chrome for Ask Redi. */
 export function createAskFlowerWindowViewportInsets(options: Readonly<{
   open: Accessor<boolean>;
   chrome?: WindowChromeSource | null;

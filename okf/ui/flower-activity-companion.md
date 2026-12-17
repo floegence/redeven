@@ -1,13 +1,13 @@
 ---
 type: UI Contract
-title: Flower Activity companion and contextual Ask Flower placement
+title: Redi Activity companion and contextual Ask Redi placement
 tags: [ui, flower, activity, companion, read-state, floret]
 lifecycle: contract
 reviewed_at: "2026-12-15"
 ---
 # Summary
 
-Desktop island chat retains Flower in its authorized host. Each file preview keeps one companion after first use. Selection, paste and drop edit intent immediately. Discover models after paint without delaying focus. Show actual notes only, omitting generated prompts, hints and placeholders.
+Desktop island chat retains Redi in its authorized host. Each file preview keeps one companion after first use. Selection, paste and drop edit intent immediately. Discover models after paint without delaying focus. Show actual notes only, omitting generated prompts, hints and placeholders.
 
 # Contract
 
@@ -26,11 +26,11 @@ Use a 24px anchor with optional actionable, dismissible single-line notice. Reac
 
 End notices with status. Next run retracts outcomes. Hover/click/Down previews reply/approval then running in list order, else unread or View all. Reveal four rows plus partial fifth, all reachable. Tolerate brief pointer exits. Start full list at top. Sort by canonical activity revision/ID independently of pins/reads. Search by button or command. Omit terminal-footer/mobile header entries.
 
-### Stable Flower placement
+### Stable Redi placement
 
-Retain Flower theme/transcript/position/editor. Create live island selection/window on demand. Back/Collapse retain subscriptions. Without Flower page reuse main editor. Main alone publishes overview and restores persisted sends. Exclude subagent/browser/Desktop management and viewer restore tab. Pair shape/color. Align hidden/inert/ARIA. Workbench deselection affects focus only. [Settings](flower-setup-and-settings.md#retained-panels) owns forms.
+Retain Redi theme/transcript/position/editor. Create live island selection/window on demand. Back/Collapse retain subscriptions. Without Redi page reuse main editor. Main alone publishes overview and restores persisted sends. Exclude subagent/browser/Desktop management and viewer restore tab. Pair shape/color. Align hidden/inert/ARIA. Workbench deselection affects focus only. [Settings](flower-setup-and-settings.md#retained-panels) owns forms.
 
-### Contextual Ask Flower
+### Contextual Ask Redi
 
 Ask, shortcut and menu target foreground Studio composer, Tessiven canvas or Automation designer. Libraries open unsent starters. Never redirect loading, unavailable or read-only targets. Center, creation history and installed plugins use global Ask. Rows/Continue preserve drafts and address exact threads.
 

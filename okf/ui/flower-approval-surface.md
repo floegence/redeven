@@ -1,6 +1,6 @@
 ---
 type: UI Contract
-title: Flower decisions, approval presentation and secret drafts
+title: Redi decisions, approval presentation and secret drafts
 tags: [ui, flower, approval, accessibility]
 lifecycle: contract
 reviewed_at: "2026-11-04"
@@ -26,7 +26,7 @@ One pure presenter uses trusted operation/title/description/command/target/risk 
 Ask User tracks choice/custom identity per question. Keep password-field answers only in volatile drafts until canonical resolution or cancellation. Only accepted input creates a user receipt.
 
 ### Approving actions
-The [Flower approval surface](#approval-presentation) owns bounded list layout, disclosure, focus and exact batch membership. Share submission guard and canonical reconciliation.
+The [Redi approval surface](#approval-presentation) owns bounded list layout, disclosure, focus and exact batch membership. Share submission guard and canonical reconciliation.
 
 ### Context and recovery
 Recover restart silently unless content is lost. Offer nonblocking row retry across locales. Allow keyboard focus on the circle and Escape to dismiss details.

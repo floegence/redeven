@@ -54,7 +54,7 @@ function FloatingLayerHarness() {
   return (
     <Providers>
       <div style={{ position: 'fixed', left: '16px', top: '16px', display: 'flex', gap: '8px' }}>
-        <button type="button" onClick={() => setFlowerVisible(true)}>Show Flower</button>
+        <button type="button" onClick={() => setFlowerVisible(true)}>Show Redi</button>
         <button type="button" onClick={() => setPanelVisible(true)}>Show plugin Panel</button>
         <button type="button" onClick={() => setPluginMenuVisible(true)}>Show plugin menu</button>
         <button type="button" onClick={() => setModalVisible(true)}>Show product modal</button>
@@ -137,7 +137,7 @@ beforeEach(async () => {
 });
 
 describe('Env App global floating layer contract', () => {
-  it('uses click-ordered windows below Flower, plugin Panel and menu, product modals, and command palette', async () => {
+  it('uses click-ordered windows below Redi, plugin Panel and menu, product modals, and command palette', async () => {
     const host = document.createElement('div');
     host.style.position = 'fixed';
     host.style.inset = '0';
@@ -155,7 +155,7 @@ describe('Env App global floating layer contract', () => {
     await settle();
     expect(hitTestId(200, 200)).toBe('first-window-content');
 
-    await page.getByRole('button', { name: 'Show Flower' }).click();
+    await page.getByRole('button', { name: 'Show Redi' }).click();
     await settle();
     expect(hitTestId(200, 200)).toBe('flower-layer');
 

@@ -1796,7 +1796,7 @@
   .tessiven-library-card > button:focus-visible { outline-color: Highlight; }
 }
 
-/* The graph keeps the whole canvas; Flower floats within its own height budget. */
+/* The graph keeps the whole canvas; Redi floats within its own height budget. */
 .tessiven-body { position: relative; }
 .tessiven-flower-canvas {
   position: absolute;

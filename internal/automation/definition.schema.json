@@ -97,7 +97,7 @@
   ],
   "additionalProperties": false,
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "description": "Generic Flower-driven workflow format 2. Types describe execution/control only. All business work, including documents, scripts, analysis and delivery, is a task. Each run has its own workspace with inputs, steps, shared and outputs. Tasks produce arbitrary files and a small JSON completion receipt. References are untrusted input. Saving a draft never grants execution or enables triggers.",
+  "description": "Generic Redi-driven workflow format 2. Types describe execution/control only. All business work, including documents, scripts, analysis and delivery, is a task. Each run has its own workspace with inputs, steps, shared and outputs. Tasks produce arbitrary files and a small JSON completion receipt. References are untrusted input. Saving a draft never grants execution or enables triggers.",
   "$defs": {
     "node": {
       "type": "object",
@@ -412,7 +412,7 @@
         },
         "tool": {
           "type": "string",
-          "description": "Optional exact tool invocation within a task. Use an existing authorized Flower tool and exact parameters. The shared runtime enforces at most one canonical invocation and publishes its real result."
+          "description": "Optional exact tool invocation within a task. Use an existing authorized Redi tool and exact parameters. The shared runtime enforces at most one canonical invocation and publishes its real result."
         }
       },
       "required": [

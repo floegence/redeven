@@ -25,7 +25,7 @@ import (
 	"github.com/floegence/redeven/internal/session"
 )
 
-// This opt-in lane exercises the production Flower service and published Floret
+// This opt-in lane exercises the production Redi service and published Floret
 // with the currently selected local Ollama model. It never writes source state.
 // The automatic scenario lowers the isolated effective context percentage;
 // automatic_configured_window also qualifies the user's complete budget.
@@ -345,7 +345,7 @@ type ollamaContextRecorder struct {
 	requests           []ollamaContextRequest
 }
 
-// Consume the same workspace stream as Flower while inference is running.
+// Consume the same workspace stream as Redi while inference is running.
 // Retain only context observations, never transcripts or provider bodies.
 type ollamaContextLive struct {
 	mu          sync.Mutex

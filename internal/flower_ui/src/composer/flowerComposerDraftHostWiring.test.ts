@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 const repoRoot = path.resolve(import.meta.dirname, '../../../..');
 
-describe('Flower composer draft host ownership', () => {
+describe('Redi composer draft host ownership', () => {
   it('requires host-owned coordinators and injects one from each product shell', () => {
     const surface = fs.readFileSync(path.join(repoRoot, 'internal/flower_ui/src/FlowerSurface.tsx'), 'utf8');
     const envShell = fs.readFileSync(path.join(repoRoot, 'internal/envapp/ui_src/src/ui/EnvAppShell.tsx'), 'utf8');

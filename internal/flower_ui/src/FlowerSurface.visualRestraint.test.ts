@@ -26,7 +26,7 @@ function lastCssRule(selector: string): string {
   return css.slice(start, end + 2);
 }
 
-describe('Flower restrained selection and focus treatments', () => {
+describe('Redi restrained selection and focus treatments', () => {
   it('keeps the pin needle stroked when only the head is filled', () => {
     expect(css).not.toContain('.flower-thread-card-pin-button[data-pinned="true"] svg path {');
     const pinHeadRule = cssRule('.flower-thread-card-pin-button[data-pinned="true"] [data-flower-pin-head] {');

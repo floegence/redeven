@@ -461,7 +461,7 @@ describe('continuous visible bodies', () => {
     const record = createRuntimeThreadRecord(page, applyFlowerRuntimeCurrentView(initial, page));
     for (const replacement of [{ ...item, text: 'changed' }, { ...item, text: '中文🌸' },
       { ...item, text: '中文🌸!', body: { ...item.body, preview_bytes: 11 } }]) {
-      expect(() => record.apply(record.initializeThread(), { ...append(), items: [{ kind: 'replace', item_id: 'one', item: replacement }] })).toThrow('Flower contract error');
+      expect(() => record.apply(record.initializeThread(), { ...append(), items: [{ kind: 'replace', item_id: 'one', item: replacement }] })).toThrow('Redi contract error');
       expect(record.version).toBe(1);
       expect(record.item('one')?.text).toBe('中文');
     }

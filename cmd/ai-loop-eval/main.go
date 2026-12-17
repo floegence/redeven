@@ -1110,7 +1110,7 @@ func writeMarkdown(path string, report evalReport) error {
 		return errors.New("empty report")
 	}
 	var b strings.Builder
-	b.WriteString("# Flower Behavioral Eval Report\n\n")
+	b.WriteString("# Redi Behavioral Eval Report\n\n")
 	fmt.Fprintf(&b, "- Generated at: %s\n", report.GeneratedAt.Format(time.RFC3339))
 	fmt.Fprintf(&b, "- Model: `%s`\n", report.ModelID)
 	fmt.Fprintf(&b, "- Task spec: `%s`\n", report.TaskSpecPath)

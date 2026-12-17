@@ -17,7 +17,7 @@ func TestCurrentCompatibilityContractIsValid(t *testing.T) {
 		t.Fatalf("CompatibilityEpoch = %d, want positive", contract.CompatibilityEpoch)
 	}
 	if contract.CompatibilityEpoch != 77 {
-		t.Fatalf("CompatibilityEpoch = %d, want Flower workspace permission epoch 77", contract.CompatibilityEpoch)
+		t.Fatalf("CompatibilityEpoch = %d, want Redi workspace permission epoch 77", contract.CompatibilityEpoch)
 	}
 	if len(contract.UpgradeFromRuntimeEpochs) != 68 {
 		t.Fatalf("UpgradeFromRuntimeEpochs = %v, want the reviewed epochs 9 through 76", contract.UpgradeFromRuntimeEpochs)

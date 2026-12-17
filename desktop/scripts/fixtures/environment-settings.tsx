@@ -47,7 +47,7 @@ const settings: DesktopWelcomeRuntime['settings'] = {
     savedDrafts.set(request.environment_id, request.draft);
     return settings.load(request);
   }, cancel() {},
-  async requestRuntimeFlower() { return { ok: false, error: { message: 'Fixture has no Flower runtime.' } }; },
+  async requestRuntimeFlower() { return { ok: false, error: { message: 'Fixture has no Redi runtime.' } }; },
 };
 const launcher: DesktopWelcomeRuntime["launcher"] = {
   getSnapshot: async () => snapshot, subscribeSnapshot: listener => { receiveSnapshot = listener; return () => { receiveSnapshot = undefined; }; },

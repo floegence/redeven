@@ -60,7 +60,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe('Flower Desktop model source E2E', () => {
+describe('Redi Desktop model source E2E', () => {
   it('projects the read-only catalog and sends the opaque model with reasoning on the first turn', async () => {
     const deepSeekModelID = `desktop:model_${'1'.repeat(64)}`;
     const flashModelID = `desktop:model_${'2'.repeat(64)}`;

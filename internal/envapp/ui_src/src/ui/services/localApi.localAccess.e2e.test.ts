@@ -231,7 +231,7 @@ describe('localApi access credentials', () => {
     });
   });
 
-  it('preserves the approval conflict contract for Flower resync handling', async () => {
+  it('preserves the approval conflict contract for Redi resync handling', async () => {
     vi.doMock('./controlplaneApi', () => ({
       getLocalRuntime: vi.fn(async () => null),
     }));

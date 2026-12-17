@@ -55,7 +55,7 @@ it('rejects cancellation identity on writes, bodies, and staging authorization',
     { ...request, read_id: 'x'.repeat(101) },
   ];
   for (const input of invalid) {
-    await expect(owner.run(sender(), input, read, 'document-1')).rejects.toThrow('Invalid cancellable Flower read.');
+    await expect(owner.run(sender(), input, read, 'document-1')).rejects.toThrow('Invalid cancellable Redi read.');
   }
   expect(read).not.toHaveBeenCalled(); expect(owner.size()).toBe(0);
 });

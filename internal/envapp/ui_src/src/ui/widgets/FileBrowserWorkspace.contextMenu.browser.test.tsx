@@ -32,7 +32,7 @@ function mountFiles(options: { mobile?: boolean; cutout?: number; projected?: bo
         <FileBrowserWorkspace mode="files" onModeChange={() => {}} files={[{ id: 'src', name: 'src', path: '/src', type: 'folder' }, { id: 'alpha', name: 'alpha.txt', path: '/alpha.txt', type: 'file' }]} currentPath="/" initialPath="/" instanceId="bounded-files" resetKey={0} width={200} open={sidebarOpen()} onClose={() => setSidebarOpen(false)} onNavigate={setNavigation} contextMenuBottomLimit={options.cutout} overrideContextMenuItems={items} contextMenuCallbacks={{ onDelete: () => setSelected('delete') }} />
       </div>
     </div>
-    <div data-test-flower style={{ position: 'fixed', top: options.cutout === undefined ? 'calc(100vh - 64px)' : `${options.cutout}px`, bottom: '0', width: '100%', 'z-index': 2000, background: 'var(--background)' }}>Flower</div>
+    <div data-test-flower style={{ position: 'fixed', top: options.cutout === undefined ? 'calc(100vh - 64px)' : `${options.cutout}px`, bottom: '0', width: '100%', 'z-index': 2000, background: 'var(--background)' }}>Redi</div>
     <output data-test-selection>{selected()}</output>
     <output data-test-navigation>{navigation()}</output>
     <output data-test-sidebar>{String(sidebarOpen())}</output>
@@ -85,7 +85,7 @@ describe('Files menu collision and input', () => {
     }
   });
 
-  it('keeps bottom actions inside Files and above the Flower bar', async () => {
+  it('keeps bottom actions inside Files and above the Redi bar', async () => {
     await page.viewport(1000, 700);
     const host = mountFiles(); await settle();
     const { menu, root } = await openAtBottom(host);
@@ -99,7 +99,7 @@ describe('Files menu collision and input', () => {
     expect(host.querySelector('[data-test-selection]')?.textContent).toBe('delete');
   });
 
-  it.each([320, 375, 390])('avoids the mobile Flower rail and sidebar scrim at %ipx', async (width) => {
+  it.each([320, 375, 390])('avoids the mobile Redi rail and sidebar scrim at %ipx', async (width) => {
     await page.viewport(width, 680);
     const host = mountFiles({ mobile: true, cutout: 560 }); await settle();
     const { menu, root, trigger } = await openAtBottom(host, true);

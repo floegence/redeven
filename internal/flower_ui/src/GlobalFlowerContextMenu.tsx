@@ -1,7 +1,7 @@
 import { createContext, onCleanup, useContext, type JSX } from 'solid-js';
 import { createFlowerAskScopes, FlowerAskScopes, type FlowerAskOwner } from './FlowerAskScope';
 import { ContextMenuActions, type ContextMenuRequest, type ContextMenuEditingLabels } from '@floegence/floe-webapp-core/ui';
-import { FlowerContextMenuIcon } from './icons/FlowerSoftAuraIcon';
+import { RediContextMenuIcon } from './icons/RediSoftAuraIcon';
 
 type TranscriptContext = Extract<import('./contextActionWire').ContextActionContextItem, { kind: 'text_snapshot' | 'thread_reference' }>;
 type SelectionLauncher = (request: { context: readonly TranscriptContext[]; title: string; x: number; y: number }) => void;
@@ -36,7 +36,7 @@ export function GlobalFlowerContextMenu(props: {
       }
       const owner = scopes.captureTarget(request.target)?.value ?? props.pageOwner?.(request.target);
       return [{ id: 'assistant.ask.flower', label: props.label, disabled: props.disabled || owner?.disabled,
-        icon: () => <FlowerContextMenuIcon />, onSelect: owner ? owner.prepare(request) : props.prepare(request) }];
+        icon: () => <RediContextMenuIcon />, onSelect: owner ? owner.prepare(request) : props.prepare(request) }];
     }}>
     <EditingLabels.Provider value={() => props.editingLabels}>
       <TranscriptLauncher.Provider value={() => props.enabled === false || props.disabled ? undefined : props.askSelection}>{props.children}</TranscriptLauncher.Provider>

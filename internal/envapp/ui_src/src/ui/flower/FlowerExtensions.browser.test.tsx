@@ -123,7 +123,7 @@ it('separates primary tabs from the page title and keeps plugin empty state conc
   await expect.poll(() => host.querySelector('.flower-plugin-empty')).not.toBeNull();
   const panel = host.querySelector<HTMLElement>('[role="tabpanel"]:not([hidden])')!;
   expect(panel.querySelector('h2')).toBeNull();
-  expect(panel.textContent).not.toContain('为 Flower 安装');
+  expect(panel.textContent).not.toContain('为 Redi 安装');
   expect(panel.textContent).not.toContain('环境：');
   expect(panel.querySelector('.flower-plugin-empty p')).toBeNull();
   expect(panel.querySelector('.flower-plugin-empty h3')?.textContent).toBe('暂无插件');

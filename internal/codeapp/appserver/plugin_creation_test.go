@@ -142,7 +142,7 @@ func TestPluginDraftHistoryShowsCanonicalWorkWhileKeepingLatestBuildVersion(t *t
 	})
 	server.aiProvider = nil
 	if shown := read(); shown.WorkStatus != "unavailable" {
-		t.Fatalf("missing Flower reported completion: %+v", shown)
+		t.Fatalf("missing Redi reported completion: %+v", shown)
 	}
 	owner, _ := plugincreation.OwnerFromSession(&meta)
 	stored, err := store.Get(t.Context(), owner, draft.ID)

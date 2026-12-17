@@ -23,7 +23,7 @@ import (
 func TestServerFlowerDraftPublicationInBrowser(t *testing.T) {
 	dist := os.Getenv("REDEVEN_DRAFT_PUBLICATION_DIST")
 	if dist == "" {
-		t.Skip("requires built Flower qualification UI and Playwright Chromium")
+		t.Skip("requires built Redi qualification UI and Playwright Chromium")
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 60*time.Second)
 	defer cancel()

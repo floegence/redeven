@@ -92,14 +92,14 @@ func extensionToolDefinitions() []ToolDef {
 		sort.Strings(actions)
 		sort.Strings(forms)
 		props["action"] = map[string]any{"type": "string", "enum": actions}
-		d := ToolDef{Name: "extension_query", Source: "builtin", Namespace: "builtin.extensions", Priority: 100, Visibility: ToolVisibilitySharedReadonly, Capabilities: []ToolCapabilityClass{ToolCapabilityReadonlyLocal}, InputSchema: toolSchemaRaw(map[string]any{"type": "object", "properties": props, "required": []string{"action"}, "additionalProperties": false}), Description: "Inspect the current environment's Flower extensions without connecting. Kinds: plugin, skill, mcp. "}
+		d := ToolDef{Name: "extension_query", Source: "builtin", Namespace: "builtin.extensions", Priority: 100, Visibility: ToolVisibilitySharedReadonly, Capabilities: []ToolCapabilityClass{ToolCapabilityReadonlyLocal}, InputSchema: toolSchemaRaw(map[string]any{"type": "object", "properties": props, "required": []string{"action"}, "additionalProperties": false}), Description: "Inspect the current environment's Redi extensions without connecting. Kinds: plugin, skill, mcp. "}
 		if !read {
 			d.Name = "extension_change"
 			d.Visibility = ToolVisibilityStandard
 			d.Mutating = true
 			d.RequiresApproval = true
 			d.Capabilities = []ToolCapabilityClass{ToolCapabilityMutation, ToolCapabilityOpenWorld}
-			d.Description = "Manage the current environment's Flower extensions for an explicit user request. Never pass secrets. Prepare from an absolute directory or GitHub repository; poll status, then commit only reviewed components. Skill import needs a full Git commit. Enabled MCP saves and checks connect and may launch a process. After uncertain effects query before retry. "
+			d.Description = "Manage the current environment's Redi extensions for an explicit user request. Never pass secrets. Prepare from an absolute directory or GitHub repository; poll status, then commit only reviewed components. Skill import needs a full Git commit. Enabled MCP saves and checks connect and may launch a process. After uncertain effects query before retry. "
 		}
 		d.Description += strings.Join(forms, "; ")
 		defs = append(defs, d)

@@ -21,8 +21,8 @@ const copy: ActivityFlowerSummaryCopy = {
   failureWithReason: (reason) => `failed / ${reason}`,
   failureWithoutTitle: 'failed without title',
   secondaryWorking: (count) => `also working ${count}`,
-  readyToAsk: 'Ready to ask Flower',
-  unavailable: 'Flower unavailable',
+  readyToAsk: 'Ready to ask Redi',
+  unavailable: 'Redi unavailable',
 };
 
 function presence(overrides: Partial<FlowerCompanionPresenceProjection>): FlowerCompanionPresenceProjection {
@@ -216,7 +216,7 @@ describe('presentActivityFlowerSummary', () => {
         priority_thread_title: 'Historical work',
       }), copy)).toEqual({
         visualText: '',
-        accessibleText: 'Ready to ask Flower',
+        accessibleText: 'Ready to ask Redi',
         presentationStatus: 'idle',
       });
     },
@@ -225,7 +225,7 @@ describe('presentActivityFlowerSummary', () => {
   it('keeps quiet and unavailable states out of the visual work summary', () => {
     expect(presentActivityFlowerSummary(presence({}), copy)).toEqual({
       visualText: '',
-      accessibleText: 'Ready to ask Flower',
+      accessibleText: 'Ready to ask Redi',
       presentationStatus: 'idle',
     });
     expect(presentActivityFlowerSummary(presence({
@@ -233,7 +233,7 @@ describe('presentActivityFlowerSummary', () => {
       priority_count: 1,
     }), copy)).toEqual({
       visualText: '',
-      accessibleText: 'Flower unavailable',
+      accessibleText: 'Redi unavailable',
       presentationStatus: 'unavailable',
     });
   });

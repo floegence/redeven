@@ -53,7 +53,7 @@ func TestXvfbTargetExecutorRealDisplay(t *testing.T) {
 	}
 	for _, action := range []struct{ tool, args string }{
 		{"computer_click", `{"x":150,"y":150}`},
-		{"computer_type_text", `{"text":"Flower X11 complete"}`},
+		{"computer_type_text", `{"text":"Redi X11 complete"}`},
 		{"computer_press_key", `{"key":"Enter"}`},
 		{"computer_wait", `{"milliseconds":100}`},
 	} {
@@ -62,7 +62,7 @@ func TestXvfbTargetExecutorRealDisplay(t *testing.T) {
 		}
 	}
 	entered, err := os.ReadFile(resultPath)
-	if err != nil || string(entered) != "Flower X11 complete" {
+	if err != nil || string(entered) != "Redi X11 complete" {
 		t.Fatalf("GUI input did not reach the fixture: %q, %v", entered, err)
 	}
 	if _, err := e.ExecuteTargetTool(ctx, TargetToolCall{TargetID: "xvfb-main", ToolName: "computer_scroll", Arguments: json.RawMessage(`{"x":200,"y":220,"delta_y":120}`)}); err != nil {

@@ -18,7 +18,7 @@ export function AutomationAuthorization(props: {
   const [expanded, setExpanded] = createSignal(false);
   const [filter, setFilter] = createSignal("");
   const copy = () => automationAuthorizationMessages[props.locale];
-  // Describe the exact selected allowlist using Flower's permission metadata.
+  // Describe the exact selected allowlist using Redi's permission metadata.
   // This is presentation only: selecting a category never grants more tools.
   const scope = createMemo(() => {
     const selected = props.selected.flatMap(name => {

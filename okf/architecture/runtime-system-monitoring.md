@@ -14,7 +14,7 @@ Monitor owns one CPU/memory/network/process snapshot for page and Workbench. All
 ## Sampling and presentation
 Refresh system metrics every two seconds and processes every ten.
 
-The compact island reads cached `system_only` via Read-protected RPC, skipping process copies, sorting and OS collection. Start on monitor access independently of Flower. Space reads six seconds apart, one outstanding per session. Stop when hidden, expanded, unauthorized or showing verified [conversation counts](../ui/flower-activity-companion.md#desktop-header-island). Reject stale-session results.
+The compact island reads cached `system_only` via Read-protected RPC, skipping process copies, sorting and OS collection. Start on monitor access independently of Redi. Space reads six seconds apart, one outstanding per session. Stop when hidden, expanded, unauthorized or showing verified [conversation counts](../ui/flower-activity-companion.md#desktop-header-island). Reject stale-session results.
 
 Fit Activity and Workbench charts to panel width. Use one network unit across visible uploads/downloads, even ticks and measured label gutters. Preserve per-sample units and precision in header and hover regardless of scale rounding.
 

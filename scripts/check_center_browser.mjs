@@ -155,9 +155,9 @@ async function verifyDeniedClipboardManualInput(page, context, bundle) {
 }
 async function verifyAttachmentPicker(page) {
   await page.getByRole('tab', { name: 'Activity', exact: true }).click();
-  await page.locator('nav[data-floe-shell-slot="activity-bar"]').getByRole('button', { name: 'Flower', exact: true }).click();
+  await page.locator('nav[data-floe-shell-slot="activity-bar"]').getByRole('button', { name: 'Redi', exact: true }).click();
   const add = page.locator('.flower-composer-attachment-button:visible').last();
-  await until(() => add.isEnabled(), 'Flower attachment control never became available');
+  await until(() => add.isEnabled(), 'Redi attachment control never became available');
   if (process.env.REDEVEN_CENTER_NATIVE_PICKER === '1') {
     if (process.env.REDEVEN_CENTER_HEADED !== '1' || !reportDir) throw new Error('Native picker qualification requires a visible browser and report directory');
     const composer = page.locator('[data-flower-text-entry="true"]:visible textarea').last();
@@ -188,9 +188,9 @@ async function verifyAttachmentPicker(page) {
     chooser.setFiles({ name: 'center-picker.txt', mimeType: 'text/plain', buffer: content }),
   ]);
   const result = await response.json();
-  if (!response.ok() || !result.ok || result.data.content_sha256 !== digest || result.data.size_bytes !== content.length) throw new Error('Flower file selection failed upload integrity');
+  if (!response.ok() || !result.ok || result.data.content_sha256 !== digest || result.data.size_bytes !== content.length) throw new Error('Redi file selection failed upload integrity');
   const item = page.locator('.flower-attachment-item:visible').filter({ hasText: 'center-picker.txt' });
-  await until(async () => await item.getAttribute('data-attachment-status') === 'staged_ready', 'Flower attachment never became ready');
+  await until(async () => await item.getAttribute('data-attachment-status') === 'staged_ready', 'Redi attachment never became ready');
   const requestHeaders = await response.request().allHeaders();
   const proof = {
     url: '/_redeven_proxy/api/ai/uploads/' + encodeURIComponent(result.data.attachment_id),
@@ -215,7 +215,7 @@ async function verifyAttachmentPicker(page) {
     return { retainedStatus, releasedStatus: (await fetch(url, { headers })).status };
   }, proof);
   if (cleanup.retainedStatus !== 200 || cleanup.releasedStatus !== 404) throw new Error('Attachment draft removal and staging cleanup violated ownership');
-  report.cases.push({ scope: 'Actual Flower Add attachment button and Chrome filechooser selection, ready state, exact content digest, Remove attachment action with retained staged copy, then explicit staging cleanup', bytes: content.length, sha256: digest, ...cleanup, nativePickerCancellationQualified: process.env.REDEVEN_CENTER_NATIVE_PICKER === '1' });
+  report.cases.push({ scope: 'Actual Redi Add attachment button and Chrome filechooser selection, ready state, exact content digest, Remove attachment action with retained staged copy, then explicit staging cleanup', bytes: content.length, sha256: digest, ...cleanup, nativePickerCancellationQualified: process.env.REDEVEN_CENTER_NATIVE_PICKER === '1' });
   await page.getByRole('tab', { name: 'Workbench', exact: true }).click();
   await verifyRuntimeWorkspace(page, false);
 }
@@ -402,10 +402,10 @@ async function verifyTerminalRecovery(page, context, portal, other, bundle) {
   }
 }
 async function verifyFlowerRecovery(page, context, portal, other, bundle) {
-  if (engine !== 'chromium') throw new Error('Flower recovery qualification requires Chrome CDP');
+  if (engine !== 'chromium') throw new Error('Redi recovery qualification requires Chrome CDP');
   await page.addScriptTag({ path: bundle });
   await page.getByRole('tab', { name: 'Activity', exact: true }).click();
-  await page.locator('nav[data-floe-shell-slot="activity-bar"]').getByRole('button', { name: 'Flower', exact: true }).click();
+  await page.locator('nav[data-floe-shell-slot="activity-bar"]').getByRole('button', { name: 'Redi', exact: true }).click();
   const composer = page.locator('[data-flower-text-entry="true"]:visible textarea').last();
   await composer.fill('Return the bounded recovery fixture response without tools or delegation.');
   const [submitted] = await Promise.all([
@@ -413,9 +413,9 @@ async function verifyFlowerRecovery(page, context, portal, other, bundle) {
     composer.press('Enter'),
   ]);
   const receipt = await submitted.json();
-  if (!submitted.ok() || !receipt.ok) throw new Error('UI Flower admission rejected: ' + JSON.stringify(receipt));
+  if (!submitted.ok() || !receipt.ok) throw new Error('UI Redi admission rejected: ' + JSON.stringify(receipt));
   const probe = { threadID: receipt.data.thread_id, runID: receipt.data.run_id };
-  if (!probe.threadID || !probe.runID) throw new Error('UI Flower receipt missing identity: ' + JSON.stringify(receipt));
+  if (!probe.threadID || !probe.runID) throw new Error('UI Redi receipt missing identity: ' + JSON.stringify(receipt));
   const provider = async (method = 'GET') => {
     const response = await fetch(controlOrigin + '/flower-recovery', { method });
     if (!response.ok) throw new Error('Recovery provider control rejected');
@@ -427,7 +427,7 @@ async function verifyFlowerRecovery(page, context, portal, other, bundle) {
   const inspect = target => target.evaluate(id => GatewayAcceptance.inspectFlowerRecoveryProbe(id), probe.threadID);
   const showThread = async target => {
     await target.getByRole('tab', { name: 'Activity', exact: true }).click();
-    await target.locator('nav[data-floe-shell-slot="activity-bar"]').getByRole('button', { name: 'Flower', exact: true }).click();
+    await target.locator('nav[data-floe-shell-slot="activity-bar"]').getByRole('button', { name: 'Redi', exact: true }).click();
     try { await target.locator('[data-thread-id="' + probe.threadID + '"] button').first().click({ timeout: 30000 }); }
     catch (error) {
       console.error('FLOWER_RECOVERY_LIST', await target.evaluate(async () => ({ list: await (await fetch('/_redeven_proxy/api/ai/threads?limit=25')).json(), ids: [...document.querySelectorAll('[data-thread-id]')].map(element => element.getAttribute('data-thread-id')) })));
@@ -447,7 +447,7 @@ async function verifyFlowerRecovery(page, context, portal, other, bundle) {
     }, 'Provider never started');
     await showThread(page);
     observer = await openEnvironment(portal, context, 0);
-    await until(async () => await runtimeStatus(observer) === 200, 'Flower observer could not reuse valid authority');
+    await until(async () => await runtimeStatus(observer) === 200, 'Redi observer could not reuse valid authority');
     await observer.addScriptTag({ path: bundle });
     const initial = await provider();
     await cdp.send('Page.setWebLifecycleState', { state: 'frozen' }); frozen = true;
@@ -459,27 +459,27 @@ async function verifyFlowerRecovery(page, context, portal, other, bundle) {
     await cdp.send('Network.enable');
     await cdp.send('Network.emulateNetworkConditions', { offline: true, latency: 0, downloadThroughput: 0, uploadThroughput: 0 }); offline = true;
     const denied = await page.evaluate(async () => { try { await fetch('/api/local/runtime', { signal: AbortSignal.timeout(3000) }); return false; } catch { return true; } });
-    if (!denied) throw new Error('Flower tab did not become offline');
+    if (!denied) throw new Error('Redi tab did not become offline');
     const beforeOffline = await provider();
     await until(async () => (await provider()).chunks > beforeOffline.chunks + 2, 'Offline page stopped remote generation');
     const offlineView = await inspect(observer);
-    if (await runtimeStatus(other) !== 200 || (await centerCall(portal, 'directory')).status !== 200) throw new Error('Flower interruption affected another authority');
+    if (await runtimeStatus(other) !== 200 || (await centerCall(portal, 'directory')).status !== 200) throw new Error('Redi interruption affected another authority');
     await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 0, downloadThroughput: -1, uploadThroughput: -1 }); offline = false;
     await cdp.detach(); detached = true;
     await page.reload({ waitUntil: 'domcontentloaded' });
-    await until(async () => await runtimeStatus(page) === 200, 'Flower reload lost Runtime authority');
+    await until(async () => await runtimeStatus(page) === 200, 'Redi reload lost Runtime authority');
     await showThread(page);
     await page.close();
     const beforeClose = await provider();
     await until(async () => (await provider()).chunks > beforeClose.chunks + 2, 'Closed page stopped remote generation');
     const closedView = await inspect(observer);
     reopened = await openEnvironment(portal, context, 0);
-    await until(async () => await runtimeStatus(reopened) === 200, 'Reopened Flower page lost Runtime authority');
+    await until(async () => await runtimeStatus(reopened) === 200, 'Reopened Redi page lost Runtime authority');
     await reopened.addScriptTag({ path: bundle });
     await showThread(reopened);
     await provider('POST');
     let completed;
-    await until(async () => { completed = await inspect(reopened); return completed.answers?.some(answer => answer.text?.includes('CENTER_FLOWER_RECOVERY_COMPLETE') && !answer.live); }, 'Recovered Flower run did not complete');
+    await until(async () => { completed = await inspect(reopened); return completed.answers?.some(answer => answer.text?.includes('CENTER_FLOWER_RECOVERY_COMPLETE') && !answer.live); }, 'Recovered Redi run did not complete');
     await reopened.getByText(/CENTER_FLOWER_RECOVERY_COMPLETE/).first().waitFor({ timeout: 30000 });
     for (const view of [frozenView, offlineView, closedView, completed]) {
       if (view.threadID !== probe.threadID || view.runID !== probe.runID || view.error || view.users !== 1 || view.answers.length !== 1) throw new Error('Recovery changed canonical turn: ' + JSON.stringify(view));
@@ -488,7 +488,7 @@ async function verifyFlowerRecovery(page, context, portal, other, bundle) {
     if (finalProvider.requests !== 1 || finalProvider.titles !== 1) throw new Error('Recovery duplicated the reply or automatic title');
     const cleanup = await reopened.evaluate(id => GatewayAcceptance.inspectFlowerRecoveryProbe(id, true), probe.threadID);
     cleaned = true;
-    report.cases.push({ scope: 'Real Chrome Flower UI freeze/offline/reload/close/reopen, with one controlled local streaming model request through actual Runtime/Floret; no paid inference', probe, initial, finalProvider, frozenView, offlineView, closedView, completed, cleanup });
+    report.cases.push({ scope: 'Real Chrome Redi UI freeze/offline/reload/close/reopen, with one controlled local streaming model request through actual Runtime/Floret; no paid inference', probe, initial, finalProvider, frozenView, offlineView, closedView, completed, cleanup });
     await reopened.getByRole('tab', { name: 'Workbench', exact: true }).click();
     await verifyRuntimeWorkspace(reopened, false);
     return reopened;
@@ -802,7 +802,7 @@ try {
     await until(async () => await runtimeStatus(candidate) === 200, 'Resumed Env lost valid authority');
     await candidate.addScriptTag({ path: bundled });
     await candidate.evaluate(() => GatewayAcceptance.verifyWebEntryServices());
-    report.cases.push('Chrome page freeze/resume preserves server authorization and other tabs; resumed terminal/file/Git/Flower RPC use authoritative state');
+    report.cases.push('Chrome page freeze/resume preserves server authorization and other tabs; resumed terminal/file/Git/Redi RPC use authoritative state');
   }
   if (process.env.REDEVEN_CENTER_TERMINAL_RECOVERY === '1') {
     const previous = environments[0];
@@ -856,12 +856,12 @@ try {
       await environment.evaluate(() => GatewayAcceptance.verifyWebEntryServices());
     }
     if ((await centerCall(portal, 'directory')).status !== 200) throw new Error('Connector restart invalidated Center authority');
-    report.cases.push('Independent Connector process is killed and replaced; existing authorized routes reconnect, Runtime login persists, and real terminal/files/Flower streams work');
+    report.cases.push('Independent Connector process is killed and replaced; existing authorized routes reconnect, Runtime login persists, and real terminal/files/Redi streams work');
   }
   if(process.env.REDEVEN_CENTER_SOAK_SECONDS) {
     const seconds=Number(process.env.REDEVEN_CENTER_SOAK_SECONDS);
     const started=Date.now();
-    const evidence={scope:'Ten isolated Runtime tabs when capacity is enabled; one live terminal and Flower event subscription per tab, file RPC and streamed read each cycle; no paid model generation',requestedSeconds:seconds,startedAt:new Date(started).toISOString(),status:'running',samples:[]};
+    const evidence={scope:'Ten isolated Runtime tabs when capacity is enabled; one live terminal and Redi event subscription per tab, file RPC and streamed read each cycle; no paid model generation',requestedSeconds:seconds,startedAt:new Date(started).toISOString(),status:'running',samples:[]};
     for(const environment of environments){
       await environment.addScriptTag({path:bundled});
       await environment.evaluate(async()=>{window.controlledWorkload=await GatewayAcceptance.startControlledWorkload();});

@@ -64,7 +64,7 @@ async function select(surface: HTMLElement, id = 'thread-1', waitForDetail = tru
 
 beforeEach(async () => { await page.viewport(1280, 900); });
 
-describe('Flower reasoning settings authority', () => {
+describe('Redi reasoning settings authority', () => {
   it.each([1400, 620, 320])('keeps the actual toolbar text stationary through first-send admission, running and stop at %i px', async width => {
     await page.viewport(width, 875);
     const { drafts, base } = fixture();

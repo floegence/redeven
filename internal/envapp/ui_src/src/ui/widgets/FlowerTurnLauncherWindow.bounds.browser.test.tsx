@@ -49,7 +49,7 @@ async function mountLauncher() {
   return { root, titlebar, setInsets, onClose, onSubmit };
 }
 
-describe('Ask Flower card bounds', () => {
+describe('Ask Redi card bounds', () => {
   it('keeps content-sized opening and viewport changes below the header', async () => {
     const { root, setInsets, onSubmit } = await mountLauncher();
     expect(root.getBoundingClientRect().top).toBeGreaterThanOrEqual(84);
@@ -174,7 +174,7 @@ it('keeps the same draft and position through interrupted exit, then restores tr
   const [open, setOpen] = createSignal(false);
   const intent = { id: 'reversible-card', source_surface: 'monitoring' as const, context_items: [] };
   disposers.push(render(() => <LayoutProvider>
-    <button data-testid="ask-trigger" onClick={() => setOpen(true)}>Ask Flower</button>
+    <button data-testid="ask-trigger" onClick={() => setOpen(true)}>Ask Redi</button>
     <FlowerTurnLauncherWindow open={open()} intent={open() ? intent : null} anchor={open() ? { x: 120, y: 300 } : null}
       onClose={() => setOpen(false)} onSubmit={async () => undefined} />
   </LayoutProvider>, host));

@@ -16,7 +16,7 @@ Chunked history remains an atomic canonical-dimension snapshot; compound control
 ## Terminal palettes
 Floeterm owns presets and rendering. `.terminal-theme.json` v1 specifies only `kind: terminal`, name, mode (light/dark) and 22 hex roles. System follows shell. Apply explicit palettes independently in Activity, Workbench and containers. Preview isolated drafts. Save ID and library together. Read legacy strings. Preserve ID on edit and create on import.
 
-`redeven theme terminal list/schema/export/validate/import` manages files independently of preferences and sessions. Design with Flower uses [scoped import](../desktop/desktop-shell-theme-state.md) with terminal validation/storage. Settings stages drafts. Install deliveries from preview.
+`redeven theme terminal list/schema/export/validate/import` manages files independently of preferences and sessions. Design with Redi uses [scoped import](../desktop/desktop-shell-theme-state.md) with terminal validation/storage. Settings stages drafts. Install deliveries from preview.
 
 ## Placement
 

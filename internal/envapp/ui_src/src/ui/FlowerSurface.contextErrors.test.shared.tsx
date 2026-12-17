@@ -8,7 +8,7 @@ import type { EnvAppTranslationKey } from './i18n';
 
 const detail = 'context_window_tokens=3891 reserved_output_tokens=4096 request_safe_limit=-205';
 
-describe('Flower context failure recovery', () => {
+describe('Redi context failure recovery', () => {
   it.each([
     ['context_budget_invalid', "The request's context and output settings are incompatible."],
     ['context_fixed_overhead', 'The system instructions and tool definitions'],
@@ -62,7 +62,7 @@ describe('Flower context failure recovery', () => {
 const providerDetail = '{"provider":"chatgpt","http_status":400,"param":"tools[0].parameters","request_id":"req-fixture","response_shape":"standard_error"}';
 const upstreamDetail = '{"provider":"openrouter","http_status":429,"code":"429","limit_source":"upstream_provider_shared_pool","response_shape":"standard_error"}';
 
-describe('Flower provider failure recovery', () => {
+describe('Redi provider failure recovery', () => {
   it.each([
     ['provider_request_invalid', 'request format', 'Retry reply'],
     ['provider_request_rejected', 'diagnostic details', 'Retry reply'],
@@ -133,7 +133,7 @@ describe('Flower provider failure recovery', () => {
 });
 
 
-describe('Flower upstream error messages', () => {
+describe('Redi upstream error messages', () => {
   it.each(['en-US', 'zh-CN', 'zh-TW'] as const)('explains final validation in %s without retrying', async (locale) => {
     const i18n = createTestI18nHelpers(locale);
     const copy = createLocalizedFlowerSurfaceCopy({ locale, t: (key, params) => i18n.t(key as EnvAppTranslationKey, params), tn: (key, count, params) => i18n.tn(key as EnvAppTranslationKey, count, params) });

@@ -7,7 +7,7 @@ import (
 	"strings"
 )
 
-var ErrWorkspaceOwnerMismatch = errors.New("Flower workspace belongs to a different Runtime")
+var ErrWorkspaceOwnerMismatch = errors.New("Redi workspace belongs to a different Runtime")
 
 type WorkspaceOwner struct {
 	RuntimePublicID   string
@@ -37,7 +37,7 @@ func migrateWorkspaceOwner(tx *sql.Tx) error {
 
 func (s *Store) BindWorkspaceOwner(ctx context.Context, owner WorkspaceOwner) error {
 	if s == nil || s.db == nil || owner.RuntimePublicID == "" || strings.TrimSpace(owner.RuntimePublicID) != owner.RuntimePublicID || owner.EndpointID == "" || owner.NamespacePublicID == "" {
-		return errors.New("missing persistent Flower workspace identity")
+		return errors.New("missing persistent Redi workspace identity")
 	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {

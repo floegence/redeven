@@ -22,7 +22,7 @@ const session = await createDesktopTestSession(import.meta.url, {
 await session.run(async () => {
   const root = fileURLToPath(new URL('../../', import.meta.url));
   const artifactRoot = process.env.FLOEGENCE_TEST_ARTIFACTS;
-  if (!artifactRoot) throw new Error('Run Flower media acceptance through floegence-test to assign an artifact directory.');
+  if (!artifactRoot) throw new Error('Run Redi media acceptance through floegence-test to assign an artifact directory.');
   const output = path.join(artifactRoot, 'flower-media-acceptance');
   execFileSync(path.join(root, 'scripts/check_desktop_electron_test_runtime.sh'), [path.join(root, 'desktop')], { stdio: 'inherit' });
   await mkdir(output, { recursive: true });
@@ -371,7 +371,7 @@ await session.run(async () => {
       };
     }, snapshot);
     await page.goto(new URL('flower-navigation.html?media=1', report.url).href, { timeout: 60000 });
-    await page.getByRole('button', { name: 'Flower', exact: true }).click();
+    await page.getByRole('button', { name: 'Redi', exact: true }).click();
     await page.evaluate(() => window.navigationFixture.releaseRuntime());
     await page.locator('[data-thread-id="navigation-thread"] button').first().click();
     await revealWorkspaceImage();
@@ -420,7 +420,7 @@ await session.run(async () => {
     assert.equal(report.stability.sameURL, true);
     assert.equal(report.stability.reloads, 0);
     assert.ok(report.stability.snapshots >= 50);
-    assert.deepEqual(report.stability.extraRequests.filter(request => request !== 'GET fs/directory_favorites'), [], 'Health refresh does not reload Flower data');
+    assert.deepEqual(report.stability.extraRequests.filter(request => request !== 'GET fs/directory_favorites'), [], 'Health refresh does not reload Redi data');
     assert.equal(report.stability.extraStreams, 0);
     assert.equal(report.stability.cancellations, 0);
     await page.screenshot({ path: path.join(output, 'after.png') });
@@ -444,7 +444,7 @@ await session.run(async () => {
     assert.ok(await page.evaluate(() => window.navigationFixture.cancellations > 0), 'Disposal releases the workspace stream');
     // Open an already completed answer from the reading page, including its file link.
     await page.goto(new URL('flower-navigation.html?media=1', report.url).href);
-    await page.getByRole('button', { name: 'Flower', exact: true }).click();
+    await page.getByRole('button', { name: 'Redi', exact: true }).click();
     const diagram = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="2030">
       <style>text{font-size:30px;fill:#264fb9}</style><text x="40" y="60">Service map</text></svg>`;
     const priorReads = await page.evaluate(({ diagram, png }) => {

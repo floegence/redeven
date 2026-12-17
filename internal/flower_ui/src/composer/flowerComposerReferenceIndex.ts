@@ -295,7 +295,7 @@ async function scanReferenceCandidates(args: {
   control: ScanControl;
 }): Promise<readonly FlowerComposerReferenceCandidate[]> {
   const rootPath = normalizeFlowerComposerReferencePath(args.rootPath);
-  if (!rootPath) throw new Error('Flower reference search requires a working directory.');
+  if (!rootPath) throw new Error('Redi reference search requires a working directory.');
   const queue: Array<Readonly<{ path: string; depth: number }>> = [{ path: rootPath, depth: 0 }];
   const visited = new Set<string>();
   const candidates = new Map<string, FlowerComposerReferenceCandidate>();

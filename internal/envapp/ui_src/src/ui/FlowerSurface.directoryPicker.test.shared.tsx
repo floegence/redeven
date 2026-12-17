@@ -45,7 +45,7 @@ async function setup(pathContext = context, history: ReturnType<typeof thread>[]
   };
   return { a, host, open, navigate, send };
 }
-describe('Flower published absolute directory picker', () => {
+describe('Redi published absolute directory picker', () => {
   it('creates a directory through the published picker and commits it only on selection', async () => {
     const created = home + '/new project';
     let exists = false;

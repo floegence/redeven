@@ -267,14 +267,14 @@ func (c *Client) run(ctx context.Context, a *attempt, request Request) {
 	if request.ClientID != "" {
 		configuration.PreregisteredClient = &oauthex.ClientCredentials{ClientID: request.ClientID}
 	} else {
-		configuration.DynamicClientRegistrationConfig = &auth.DynamicClientRegistrationConfig{Metadata: &oauthex.ClientRegistrationMetadata{ClientName: "Redeven Flower", RedirectURIs: []string{redirect}, GrantTypes: []string{"authorization_code", "refresh_token"}, ResponseTypes: []string{"code"}, TokenEndpointAuthMethod: "none"}}
+		configuration.DynamicClientRegistrationConfig = &auth.DynamicClientRegistrationConfig{Metadata: &oauthex.ClientRegistrationMetadata{ClientName: "Redeven Redi", RedirectURIs: []string{redirect}, GrantTypes: []string{"authorization_code", "refresh_token"}, ResponseTypes: []string{"code"}, TokenEndpointAuthMethod: "none"}}
 	}
 	oauth, err := auth.NewAuthorizationCodeHandler(configuration)
 	if err != nil {
 		fail("authorization_unavailable")
 		return
 	}
-	connection, err := mcp.NewClient(&mcp.Implementation{Name: "Redeven Flower", Version: "1"}, nil).Connect(ctx, &mcp.StreamableClientTransport{Endpoint: request.Endpoint, HTTPClient: c.HTTP, OAuthHandler: oauth, MaxRetries: -1, DisableStandaloneSSE: true, MaxEventSize: 1 << 20}, nil)
+	connection, err := mcp.NewClient(&mcp.Implementation{Name: "Redeven Redi", Version: "1"}, nil).Connect(ctx, &mcp.StreamableClientTransport{Endpoint: request.Endpoint, HTTPClient: c.HTTP, OAuthHandler: oauth, MaxRetries: -1, DisableStandaloneSSE: true, MaxEventSize: 1 << 20}, nil)
 	if err != nil {
 		fail("authorization_failed")
 		return

@@ -37,7 +37,7 @@ export function projectSubagentDetailThread(
     status: 'idle',
     source_label: title,
     target_labels: [],
-    read_only_reason: 'Subagent details are managed by the parent Flower thread.',
+    read_only_reason: 'Subagent details are managed by the parent Redi thread.',
     parent_thread_id: trimString(summary.parent_thread_id),
     messages: [],
     approval_actions: [],

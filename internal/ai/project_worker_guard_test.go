@@ -70,7 +70,7 @@ func TestProjectWorkerDelegationFailsClosedBeforeStarting(t *testing.T) {
 				want = "not selected"
 			case "no-effect":
 				effect = ""
-				want = "authorized Flower effect"
+				want = "authorized Redi effect"
 			case "no-repository":
 				repoID = ""
 				want = "select a registered"

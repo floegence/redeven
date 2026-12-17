@@ -23,7 +23,7 @@ Bind published artifact sources to origin/Environment and matching Service Worke
 
 Await Desktop SSH bridge before local credential fetch. Bound product fetch/body to 15 seconds. Reject mutations immediately after session HTTP failure, never queue for reconnect. Advance terminal and file writes by confirmed bytes only. File readers half-close after request and await EOF after declared body. Cancel closes immediately.
 
-Bind Flower HTTP, custom turns and uploads to session with stable idempotency and indeterminate progress until complete. `ProxyRequestInit.sessionBound` survives Floe SSE. Host-only `ProxyServerOptions.SessionBoundRequests` lifts Env elapsed/header/SSE-idle deadlines, retaining limits, cancellation and termination. Generic proxies use finite defaults regardless of metadata. Desktop interrupts blocked writes. Shell model/directory/readiness share session and cancel on invalidation/pause/disposal. [Floret](../ai/floret-thread-runtime.md) repairs history.
+Bind Redi HTTP, custom turns and uploads to session with stable idempotency and indeterminate progress until complete. `ProxyRequestInit.sessionBound` survives Floe SSE. Host-only `ProxyServerOptions.SessionBoundRequests` lifts Env elapsed/header/SSE-idle deadlines, retaining limits, cancellation and termination. Generic proxies use finite defaults regardless of metadata. Desktop interrupts blocked writes. Shell model/directory/readiness share session and cancel on invalidation/pause/disposal. [Floret](../ai/floret-thread-runtime.md) repairs history.
 
 # Boundaries
 

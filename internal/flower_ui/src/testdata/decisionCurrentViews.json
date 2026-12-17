@@ -111,11 +111,11 @@
           "required_from_user": [
             "channel"
           ],
-          "summary": "The current deployment has completed its checks. Before I prepare the next step, which release channel should Flower use for this workspace, considering whether you need the version tested for production or want to evaluate the upcoming features?",
+          "summary": "The current deployment has completed its checks. Before I prepare the next step, which release channel should Redi use for this workspace, considering whether you need the version tested for production or want to evaluate the upcoming features?",
           "questions": [
             {
               "id": "channel",
-              "prompt": "The current deployment has completed its checks. Before I prepare the next step, which release channel should Flower use for this workspace, considering whether you need the version tested for production or want to evaluate the upcoming features?",
+              "prompt": "The current deployment has completed its checks. Before I prepare the next step, which release channel should Redi use for this workspace, considering whether you need the version tested for production or want to evaluate the upcoming features?",
               "kind": "select_or_write",
               "options": [
                 "Stable",
@@ -163,11 +163,11 @@
           "required_from_user": [
             "channel"
           ],
-          "summary": "Which release channel should Flower use?",
+          "summary": "Which release channel should Redi use?",
           "questions": [
             {
               "id": "channel",
-              "prompt": "Which release channel should Flower use?",
+              "prompt": "Which release channel should Redi use?",
               "kind": "select_or_write",
               "options": [
                 "Stable",
@@ -214,11 +214,11 @@
         "run_id": "run-fixture",
         "kind": "input",
         "input": {
-          "summary": "Which release channel should Flower use?",
+          "summary": "Which release channel should Redi use?",
           "questions": [
             {
               "id": "channel",
-              "prompt": "Which release channel should Flower use?",
+              "prompt": "Which release channel should Redi use?",
               "kind": "select_or_write",
               "options": [
                 "Stable",
@@ -265,11 +265,11 @@
           "required_from_user": [
             "channel"
           ],
-          "summary": "Flower 应使用哪个发布渠道？",
+          "summary": "Redi 应使用哪个发布渠道？",
           "questions": [
             {
               "id": "channel",
-              "prompt": "Flower 应使用哪个发布渠道？",
+              "prompt": "Redi 应使用哪个发布渠道？",
               "kind": "select_or_write",
               "options": [
                 "稳定版",

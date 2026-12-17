@@ -44,7 +44,7 @@ function press(editor: HTMLTextAreaElement | HTMLInputElement, key: string, extr
   return event;
 }
 
-describe('Flower input history', () => {
+describe('Redi input history', () => {
   it('uses the concise Chinese placeholder while retaining history recall', async () => {
     const i18n = createTestI18nHelpers('zh-CN');
     const copy = createLocalizedFlowerSurfaceCopy({ locale: 'zh-CN',

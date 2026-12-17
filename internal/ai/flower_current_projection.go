@@ -45,29 +45,29 @@ func flowerCurrentJSONAt(current flruntime.ThreadView, sampledAt time.Time, evid
 
 func validateFlowerCurrentIdentity(current flruntime.ThreadView) error {
 	if strings.TrimSpace(current.ThreadID.String()) == "" {
-		return errors.New("flower current view requires thread_id")
+		return errors.New("Redi current view requires thread_id")
 	}
 	for _, item := range current.Items {
 		if strings.TrimSpace(item.ID) == "" || (item.Kind != flruntime.ThreadItemGoal && (strings.TrimSpace(item.TurnID.String()) == "" || strings.TrimSpace(item.RunID.String()) == "")) {
-			return errors.New("flower current item requires exact id, turn_id, and run_id")
+			return errors.New("Redi current item requires exact id, turn_id, and run_id")
 		}
 		if item.Interaction != nil && (item.Interaction.TurnID != item.TurnID || item.Interaction.RunID != item.RunID) {
-			return errors.New("flower current item and interaction identities differ")
+			return errors.New("Redi current item and interaction identities differ")
 		}
 	}
 	for _, interaction := range current.Interactions {
 		if strings.TrimSpace(interaction.ID) == "" || strings.TrimSpace(interaction.TurnID.String()) == "" || strings.TrimSpace(interaction.RunID.String()) == "" {
-			return errors.New("flower current interaction requires exact id, turn_id, and run_id")
+			return errors.New("Redi current interaction requires exact id, turn_id, and run_id")
 		}
 	}
 	for _, call := range current.ToolCallPreviews {
 		if call.ThreadID != current.ThreadID || call.TurnID == "" || call.TurnID != current.TurnID || call.RunID == "" || call.RunID != current.RunID || call.CallID == "" || call.LogicalRequestID == "" || call.AttemptID == "" || call.AttemptEpoch < 0 {
-			return errors.New("flower tool preview requires exact thread, turn, run, request, and call identity")
+			return errors.New("Redi tool preview requires exact thread, turn, run, request, and call identity")
 		}
 		if current.RunProgress != nil && current.RunProgress.Request != nil {
 			request := current.RunProgress.Request
 			if call.LogicalRequestID != request.LogicalRequestID || call.AttemptID != request.AttemptID || call.AttemptEpoch != request.AttemptEpoch {
-				return errors.New("flower tool preview and provider request identities differ")
+				return errors.New("Redi tool preview and provider request identities differ")
 			}
 		}
 	}

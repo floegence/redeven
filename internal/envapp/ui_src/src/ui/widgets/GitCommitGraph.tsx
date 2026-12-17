@@ -3,7 +3,7 @@ import { For, Show, createMemo, createSignal, onCleanup, onMount } from 'solid-j
 import { cn } from '@floegence/floe-webapp-core';
 import { Copy, FileText, Folder, History, Terminal } from '@floegence/floe-webapp-core/icons';
 import type { GitCommitFileSummary, GitCommitSummary } from '../protocol/redeven_v1';
-import { FlowerIcon } from '../icons/FlowerIcon';
+import { RediIcon } from '../icons/RediIcon';
 import type { GitAskFlowerRequest, GitDirectoryShortcutRequest } from '../utils/gitBrowserShortcuts';
 import { redevenDividerRoleClass, redevenSurfaceRoleClass } from '../utils/redevenSurfaceRoles';
 import { useI18n } from '../i18n';
@@ -327,7 +327,7 @@ export function GitCommitGraph(props: GitCommitGraphProps) {
     if (props.onAskFlower && target.repoRootPath) {
       items.push({
         id: 'ask-flower', kind: 'action', group: 'assistant', rank: 10,
-        label: i18n.t('git.contextMenu.askFlower'), icon: FlowerIcon,
+        label: i18n.t('git.contextMenu.askFlower'), icon: RediIcon,
         onSelect: () => props.onAskFlower?.({
           kind: 'commit',
           repoRootPath: target.repoRootPath,

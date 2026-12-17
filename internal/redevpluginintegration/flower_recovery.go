@@ -11,7 +11,7 @@ import (
 )
 
 // The released handler alone authenticates and validates recovery plans. Before
-// returning its successful receipt, project the same exchange onto Flower. This
+// returning its successful receipt, project the same exchange onto Redi. This
 // also repairs an unknown audit outcome through the platform's exact readback;
 // neither a repeated commit nor a guessed installation identity is needed.
 func flowerRecoveryHandler(next http.Handler, store *pluginflower.Store, wake func()) http.Handler {
@@ -53,7 +53,7 @@ func flowerRecoveryHandler(next http.Handler, store *pluginflower.Store, wake fu
 				w.Header().Set("Content-Type", "application/json")
 				w.Header().Set("Cache-Control", "no-store")
 				w.WriteHeader(http.StatusServiceUnavailable)
-				_ = json.NewEncoder(w).Encode(map[string]any{"ok": false, "code": "PLUGIN_INTERNAL_ERROR", "message": "Flower recovery could not be reconciled. Check the original recovery status again.", "mutation_outcome": "unknown"})
+				_ = json.NewEncoder(w).Encode(map[string]any{"ok": false, "code": "PLUGIN_INTERNAL_ERROR", "message": "Redi recovery could not be reconciled. Check the original recovery status again.", "mutation_outcome": "unknown"})
 				return
 			}
 			if wake != nil {

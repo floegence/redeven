@@ -2,7 +2,7 @@ apiVersion: redeven.io/tessiven/v1.1.0
 kind: ServiceCanvas
 metadata:
   title: Commerce / Example
-  description: An illustrative storefront, application node, and shared data services. Ask Flower to replace these fictional objects with your own business.
+  description: An illustrative storefront, application node, and shared data services. Ask Redi to replace these fictional objects with your own business.
 nodes:
   - {id: demo-app, name: app-01, runtimeRef: 'demo:application'}
 groups:

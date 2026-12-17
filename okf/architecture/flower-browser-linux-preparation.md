@@ -1,6 +1,6 @@
 ---
 type: Architecture Contract
-title: Flower browser Linux preparation
+title: Redi browser Linux preparation
 tags: [architecture, browser, flower, applications]
 lifecycle: contract
 reviewed_at: "2026-10-22"

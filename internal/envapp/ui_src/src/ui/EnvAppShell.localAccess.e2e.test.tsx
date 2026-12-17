@@ -788,7 +788,7 @@ vi.mock('@floegence/floe-webapp-core/layout', () => ({
             data-testid="mock-context-open-flower-settings"
             onClick={() => env?.openSettings?.('ai', { origin: { kind: 'flower', returnSurfaceId: 'ai' } })}
           >
-            Open Flower Settings
+            Open Redi Settings
           </button>
           <button
             type="button"
@@ -1228,7 +1228,7 @@ vi.mock('./services/controlplaneApi', () => ({
   unlockLocalAccess: unlockLocalAccessMock,
   waitForLocalPluginSessionReady: waitForLocalPluginSessionReadyMock,
 }));
-vi.mock('./icons/FlowerIcon', () => ({ FlowerIcon: () => <span /> }));
+vi.mock('./icons/RediIcon', () => ({ RediIcon: () => <span /> }));
 vi.mock('./workbench/EnvWorkbenchPage', () => ({
   EnvWorkbenchPage: (props: any) => {
     workbenchPluginSurfaceState.host = props.pluginSurfaceHost;
@@ -1388,7 +1388,7 @@ vi.mock('./pages/EnvAIPage', () => ({
         }}>Capture page context</button>
         <textarea
           data-testid="activity-flower-composer"
-          aria-label="Ask Flower"
+          aria-label="Ask Redi"
           aria-controls={props.companionRegionID}
           onFocus={() => props.onCompanionOpenRequest?.()}
           onInput={() => props.onCompanionOpenRequest?.()}
@@ -1400,7 +1400,7 @@ vi.mock('./pages/EnvAIPage', () => ({
             origin: { kind: 'flower', returnSurfaceId: props.settingsReturnSurfaceId ?? 'terminal' },
           })}
         >
-          Open Flower Settings
+          Open Redi Settings
         </button>
       </div>
     );
@@ -1427,7 +1427,7 @@ vi.mock('./pages/EnvSettingsPage', async () => {
           <Show when={env?.settingsFocusSection() === 'apps'}><SettingsProvider value={{ env, canInteract: () => true, canAdmin: () => true, notify: { error: notificationErrorMock } } as any}>{props.panels?.apps?.()}</SettingsProvider></Show>
           {origin?.kind === 'flower' ? (
             <button type="button" data-testid="mock-back-to-flower" onClick={() => env?.returnFromSettingsOrigin?.()}>
-              Back to Flower
+              Back to Redi
             </button>
           ) : null}
         </div>
@@ -1445,7 +1445,7 @@ vi.mock('./widgets/FilePreviewStandalone', async () => {
     const env = useContext(EnvContext);
     return <div data-testid="standalone-preview"><button data-testid="preview-ask" onClick={() => env?.openFlowerTurnLauncher({
       id: 'preview-intent', source_surface: 'file_preview', context_items: [{ kind: 'file_path', path: '/a.html', is_directory: false }],
-    })}>Ask Flower</button><button data-testid="preview-conversation" onClick={() => env?.openFlowerConversation('preview-thread')}>Conversation</button><button data-testid="preview-settings" onClick={() => env?.openSettings('ai')}>Settings</button><span data-testid="preview-settings-seq">{env?.settingsFocusSeq()}</span></div>;
+    })}>Ask Redi</button><button data-testid="preview-conversation" onClick={() => env?.openFlowerConversation('preview-thread')}>Conversation</button><button data-testid="preview-settings" onClick={() => env?.openSettings('ai')}>Settings</button><span data-testid="preview-settings-seq">{env?.settingsFocusSeq()}</span></div>;
   } };
 });
 vi.mock('./widgets/FilePreviewHost', () => ({ FilePreviewHost: () => <div /> }));
@@ -1864,7 +1864,7 @@ describe('EnvAppShell environment entry affordances', () => {
     }, 15000,
   );
 
-  it('retains the Flower scope and draft during revalidation and resets both for a confirmed different user', async () => {
+  it('retains the Redi scope and draft during revalidation and resets both for a confirmed different user', async () => {
     cacheProbe.enabled = true;
     localStorage.setItem('redeven_envapp_desktop_view_mode', 'activity');
     getLocalAccessStatusMock.mockResolvedValue({ password_required: false, unlocked: true });
@@ -2101,7 +2101,7 @@ describe('EnvAppShell environment entry affordances', () => {
     } finally { release.resolve(); dispose(); }
   }, 10000);
 
-  it('returns Flower-origin runtime settings to Flower and clears the origin on normal settings entry', async () => {
+  it('returns Redi-origin runtime settings to Redi and clears the origin on normal settings entry', async () => {
     getLocalAccessStatusMock.mockResolvedValue({ password_required: false, unlocked: true });
     getEnvAppAccessStatusMock.mockResolvedValue({ password_required: false, unlocked: true });
     window.localStorage.setItem('redeven_envapp_desktop_view_mode', 'activity');
@@ -4439,7 +4439,7 @@ describe('EnvAppShell environment entry affordances', () => {
     }
   }, 10000);
 
-  it.each([false, true])('leads Activity with Flower, Files, and Terminal and appends desktop pins after the Plugin Panel: mobile=%s', async (isMobile) => {
+  it.each([false, true])('leads Activity with Redi, Files, and Terminal and appends desktop pins after the Plugin Panel: mobile=%s', async (isMobile) => {
     layoutIsMobile = isMobile;
     getLocalAccessStatusMock.mockResolvedValue({ password_required: false, unlocked: true });
     getEnvAppAccessStatusMock.mockResolvedValue({ password_required: false, unlocked: true });
@@ -5188,7 +5188,7 @@ describe('EnvAppShell environment entry affordances', () => {
     }
   }, 10000);
 
-  it('collapses the expanded Flower companion when an Activity plugin window reports interaction', async () => {
+  it('collapses the expanded Redi companion when an Activity plugin window reports interaction', async () => {
     getLocalAccessStatusMock.mockResolvedValue({ password_required: false, unlocked: true });
     getEnvAppAccessStatusMock.mockResolvedValue({ password_required: false, unlocked: true });
     pluginLifecycleMocks.loadInventoryProjection.mockResolvedValue(examplePluginProjection('enabled'));
@@ -5639,7 +5639,7 @@ describe('EnvAppShell environment entry affordances', () => {
     }
   }, 10000);
 
-  it('does not replace Plugin Center with a delayed startup Flower restoration', async () => {
+  it('does not replace Plugin Center with a delayed startup Redi restoration', async () => {
     window.localStorage.setItem('redeven_envapp_active_tab', 'ai');
     window.localStorage.setItem('redeven_envapp_desktop_view_mode', 'workbench');
     const runtime = deferred<any>();
@@ -6179,7 +6179,7 @@ describe('EnvAppShell environment entry affordances', () => {
     }
   });
 
-  it('mounts the Activity Flower companion and its real composer only after password unlock', async () => {
+  it('mounts the Activity Redi companion and its real composer only after password unlock', async () => {
     window.localStorage.setItem('redeven_envapp_desktop_view_mode', 'activity');
     getLocalAccessStatusMock.mockResolvedValue({ password_required: true, unlocked: false });
     refreshLocalRuntimeMock.mockResolvedValue({
@@ -6738,7 +6738,7 @@ describe('EnvAppShell environment entry affordances', () => {
     }
   });
 
-  it('retains the first Activity Flower through recovery and withdraws it on access loss', async () => {
+  it('retains the first Activity Redi through recovery and withdraws it on access loss', async () => {
     vi.useFakeTimers();
     window.localStorage.setItem('redeven_envapp_desktop_view_mode', 'activity');
     getLocalAccessStatusMock.mockReset();
@@ -7095,7 +7095,7 @@ describe('EnvAppShell remote access gate', () => {
     }
   });
 
-  it.each(['password', 'handoff'] as const)('reads Flower readiness once per authorized remote channel after %s entry', async (entry) => {
+  it.each(['password', 'handoff'] as const)('reads Redi readiness once per authorized remote channel after %s entry', async (entry) => {
     getLocalRuntimeMock.mockResolvedValue(null);
     getEnvPublicIDFromSessionMock.mockReturnValue('env_demo');
     if (entry === 'handoff') window.history.replaceState(null, '', '#redeven_access_resume=fixture');
@@ -7155,7 +7155,7 @@ describe('EnvAppShell remote access gate', () => {
     }
   });
 
-  it('keeps Flower readiness paused through denied remote access and reads once after regrant', async () => {
+  it('keeps Redi readiness paused through denied remote access and reads once after regrant', async () => {
     vi.useFakeTimers();
     getLocalRuntimeMock.mockResolvedValue(null);
     getEnvPublicIDFromSessionMock.mockReturnValue('env_demo');

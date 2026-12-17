@@ -17,7 +17,7 @@ import (
 	"github.com/floegence/redeven/internal/session"
 )
 
-// AutomationExecutor uses canonical Flower admission and observation. It owns no
+// AutomationExecutor uses canonical Redi admission and observation. It owns no
 // runtime history or alternate model loop.
 type AutomationExecutor struct{ Service *Service }
 

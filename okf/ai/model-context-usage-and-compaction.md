@@ -26,7 +26,7 @@ Reconstruct typed causes before Engine recovery. Localize the image-history divi
 ### Foreground summary
 Main and side conversations show phase and one monotonic server-sampled clock across retries, reconnects and batches. From batch two show merging while preparing, sending, waiting or writing. Label retry, validation and installation separately. Announce phase changes only. Elapsed time shows batch numbers from the second batch, current attempt first-text latency, retry count and latest classified reason. Keep composer and Stop available. Accept a matching active timeline entry from older runtimes.
 
-Floret v7.168.0 measures the covered request and may shrink client output reserve to 8,192 or 4,096 tokens. Truncation resumes full-budget splitting at the same cursor. Keep the active reasoning selection and reserve room for text above any explicit thinking budget. Classified HTTP/2 interruption permits bounded frozen replay. Log only accounting, timing, classification and operation ID. Flower summarizes in foreground. Speculation requires concurrent gateway and stable run authority.
+Floret v7.168.0 measures the covered request and may shrink client output reserve to 8,192 or 4,096 tokens. Truncation resumes full-budget splitting at the same cursor. Keep the active reasoning selection and reserve room for text above any explicit thinking budget. Classified HTTP/2 interruption permits bounded frozen replay. Log only accounting, timing, classification and operation ID. Redi summarizes in foreground. Speculation requires concurrent gateway and stable run authority.
 
 Preserve ordered local/hosted tools, system instructions and covered native history for identical route, authority and tool surface. Rebuild after permission changes. Preserve selection, including omitted fields, and cache identity. Only reviewed models on direct [OpenAI Responses](https://developers.openai.com/api/docs/guides/prompt-caching/) may switch to `tool_choice: none`. Floret rejects local calls and tool events. Block other active hosted tools before dispatch with `compaction_hosted_tools_conflict`. Optional compression yields to a legal turn. At the limit or on manual failure, keep history and offer model settings and Retry.
 
@@ -65,6 +65,6 @@ Floret persists and revalidates measurements and owns convergence and commit. No
 
 # Evidence
 
-[Resume recovery](../../internal/ai/flower_resume_retry_test.go) checks the provider input and Flower detail after Stop, a failed summary, restart and Retry.
+[Resume recovery](../../internal/ai/flower_resume_retry_test.go) checks the provider input and Redi detail after Stop, a failed summary, restart and Retry.
 
 internal/ai/floret_thread_context.go and internal/flower_ui/src/runtimeCurrentView.test.ts own projection; HTTP proof-isolation/WebSocket lifetime/hidden-execution/explicit-zero tests cover boundaries.

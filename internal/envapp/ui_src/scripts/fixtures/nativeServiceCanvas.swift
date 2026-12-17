@@ -66,7 +66,7 @@ final class Bridge: NSObject, WKScriptMessageHandler {
       };
       const style = getComputedStyle(ask), values = [luminance(style.color), luminance(style.backgroundColor)].sort((a,b) => a-b);
       contrastRatio = (values[1] + .05) / (values[0] + .05);
-      if (contrastRatio < 4.5) throw Error('Unreadable native Ask Flower action: ' + contrastRatio);
+      if (contrastRatio < 4.5) throw Error('Unreadable native Ask Redi action: ' + contrastRatio);
     }
     return {theme: '\(name)', contrastRatio};
     """, arguments: [:], in: nil, in: .page) { result in

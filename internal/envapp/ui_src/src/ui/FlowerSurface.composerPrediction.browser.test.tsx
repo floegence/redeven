@@ -140,8 +140,8 @@ it('resumes predicting after closing the retained settings dialog', async () => 
   await page.viewport(1280, 900);
   const { host, finish } = await conversation();
   await page.elementLocator(host.querySelector<HTMLElement>('.flower-chat-header')!).getByRole('button', { name: 'More actions', exact: true }).click();
-  await page.getByRole('menuitem', { name: 'Flower settings', exact: true }).click();
-  await expect.element(page.getByRole('dialog', { name: 'Flower Settings', exact: true })).toBeVisible();
+  await page.getByRole('menuitem', { name: 'Redi settings', exact: true }).click();
+  await expect.element(page.getByRole('dialog', { name: 'Redi Settings', exact: true })).toBeVisible();
   await userEvent.keyboard('{Escape}');
   await expect.poll(() => document.querySelector('.flower-settings-dialog')).toBeNull();
   await finish();

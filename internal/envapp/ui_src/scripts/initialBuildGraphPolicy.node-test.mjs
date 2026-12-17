@@ -190,7 +190,7 @@ test('rejects forbidden semantic asset names before Vite content hashes', () => 
   ]);
 });
 
-test('keeps the Flower surface and optional panels out of the initial load', () => {
+test('keeps the Redi surface and optional panels out of the initial load', () => {
   for (const panel of ['FlowerSurface.tsx', 'FlowerInputChoices.tsx', 'SubagentDetailWindow.tsx', 'FlowerComputerStage.tsx', 'settings/FlowerSettingsSurface.tsx']) {
     const moduleID = `/workspace/redeven/internal/flower_ui/src/${panel}`;
     const chunks = { chunks: { 'assets/index.js': chunk(['src/index.ts']), 'assets/panel.js': chunk([moduleID]) } };

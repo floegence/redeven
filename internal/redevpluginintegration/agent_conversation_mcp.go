@@ -60,7 +60,7 @@ func (h *pluginFlowerNativeHost) ConnectMCP(ctx context.Context, meta *session.M
 	default:
 		return nil, pluginflower.ErrInvalid
 	}
-	result, err := mcp.NewClient(&mcp.Implementation{Name: "Redeven Flower", Version: "1"}, options).Connect(ctx, transport, nil)
+	result, err := mcp.NewClient(&mcp.Implementation{Name: "Redeven Redi", Version: "1"}, options).Connect(ctx, transport, nil)
 	if err != nil && closeProcess != nil {
 		_ = closeProcess()
 	}

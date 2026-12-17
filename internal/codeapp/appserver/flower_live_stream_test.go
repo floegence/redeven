@@ -210,7 +210,7 @@ func TestServeFlowerLiveStreamReportsTerminalSynchronizationError(t *testing.T) 
 	response := httptest.NewRecorder()
 	request := httptest.NewRequest(http.MethodGet, "/_redeven_proxy/api/ai/flower/stream", nil)
 	serveFlowerLiveStreamFrames(response, request, failedFlowerLiveStream{err: ai.ErrFlowerLiveSync}, time.Second, time.Second)
-	want := "event: error\ndata: {\"code\":\"flower_live_sync_error\",\"message\":\"Flower live stream synchronization failed\"}\n\n"
+	want := "event: error\ndata: {\"code\":\"flower_live_sync_error\",\"message\":\"Redi live stream synchronization failed\"}\n\n"
 	if response.Code != http.StatusOK || response.Body.String() != want {
 		t.Fatalf("terminal synchronization event status=%d body=%q", response.Code, response.Body.String())
 	}
@@ -236,7 +236,7 @@ func TestFlowerLiveSubscriptionErrorsPreserveRecoveryClassification(t *testing.T
 		{"wrapped_sync_failure", fmt.Errorf("baseline: %w", ai.ErrFlowerLiveSync), http.StatusServiceUnavailable, ""},
 		{"baseline_timeout", fmt.Errorf("baseline: %w", context.DeadlineExceeded), http.StatusGatewayTimeout, ""},
 		{"capacity", ai.ErrFlowerLiveTooManySubscribers, http.StatusTooManyRequests, "10"},
-		{"invalid_request", errors.New("invalid Flower live stream request"), http.StatusBadRequest, ""},
+		{"invalid_request", errors.New("invalid Redi live stream request"), http.StatusBadRequest, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			response := httptest.NewRecorder()

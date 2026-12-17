@@ -90,7 +90,7 @@ final class NativeForegroundInput {
         guard available && delivery.available else { throw HostFailure(code: "TARGET_PERMISSION_REQUIRED", message: "Allow input monitoring before foreground control.") }
         guard allowed || privateInput else { throw HostFailure(code: "FOREGROUND_PERMISSION_REQUIRED", message: "Allow temporary foreground use for this task.") }
         try window.validate()
-        guard !window.isPaused || privateInput else { throw HostFailure(code: "TAKEOVER_REQUIRED", message: "Automation is paused. Return control in Flower to continue.") }
+        guard !window.isPaused || privateInput else { throw HostFailure(code: "TAKEOVER_REQUIRED", message: "Automation is paused. Return control in Redi to continue.") }
         let original = NSWorkspace.shared.frontmostApplication
         let originalWindow = original.flatMap { axValue(AXUIElementCreateApplication($0.processIdentifier), kAXFocusedWindowAttribute) }
         let originalPointer = CGEvent(source: nil)?.location
@@ -141,7 +141,7 @@ final class NativeForegroundInput {
         }
         try execution.check()
         CFRunLoopRunInMode(.defaultMode, 0, true)
-        guard (!window.isPaused || privateInput) else { throw HostFailure(code: "TAKEOVER_REQUIRED", message: "Automation is paused. Return control in Flower to continue.") }
+        guard (!window.isPaused || privateInput) else { throw HostFailure(code: "TAKEOVER_REQUIRED", message: "Automation is paused. Return control in Redi to continue.") }
         try execution.check()
         try prepare()
         try sequence.deliver(check: {
@@ -151,7 +151,7 @@ final class NativeForegroundInput {
             // Drain queued input notifications before every injection.
             CFRunLoopRunInMode(.defaultMode, 0, true)
             try execution.check()
-            guard (!window.isPaused || privateInput) else { throw HostFailure(code: "TAKEOVER_REQUIRED", message: "Automation is paused. Return control in Flower to continue.") }
+            guard (!window.isPaused || privateInput) else { throw HostFailure(code: "TAKEOVER_REQUIRED", message: "Automation is paused. Return control in Redi to continue.") }
             try window.validate()
             guard NSWorkspace.shared.frontmostApplication?.processIdentifier == window.app.processIdentifier else {
                 window.pause(["target_focus_changed"])

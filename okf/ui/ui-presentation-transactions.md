@@ -15,7 +15,7 @@ Navigation selects synchronously, paints intent, commits target visibility, then
 Commit synchronously via `commitNow()` or equivalent on initialization, restore, permission correction, automatic open and recovery. Preserve blocking presentations.
 
 ## Activity and retained content
-Activity uses Shell UI-first activation after paint. Retain hidden Files grid measurements, width, range and scroll. Keep current Flower transcript until latest cold selection is ready.
+Activity uses Shell UI-first activation after paint. Retain hidden Files grid measurements, width, range and scroll. Keep current Redi transcript until latest cold selection is ready.
 
 Mount pinned Apps lazily in Floe retained Activity panels. Follow foreground commit immediately. Hide paint, input and accessibility while preserving layout and iframe. Disable interaction under Settings, management or blocking recovery. Host owns admission, revocation and retirement. Keep hidden file listings mounted outside layout.
 

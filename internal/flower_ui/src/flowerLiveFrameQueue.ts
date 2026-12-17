@@ -269,7 +269,7 @@ export function createFlowerLiveFrameQueue(options: Readonly<{
               && left.run_id === right.run_id && left.source_id === right.source_id && left.entry_id === right.entry_id
               && left.field === right.field && left.preview_bytes === right.preview_bytes && right.bytes >= left.bytes
               && last.body.factsKey === factsKey(envelope) && progressAdvances(last.envelope, envelope)) {
-              if (pendingBytes + bytes - last.body.encodedBytes > MAX_PENDING_UPDATE_BYTES) throw new FlowerLiveSyncError('Flower presentation update byte budget exceeded.');
+              if (pendingBytes + bytes - last.body.encodedBytes > MAX_PENDING_UPDATE_BYTES) throw new FlowerLiveSyncError('Redi presentation update byte budget exceeded.');
               pendingBytes += bytes - last.body.encodedBytes;
               last.bytes = bytes;
               last.body.encodedBytes = bytes; last.envelope = envelope;
@@ -282,10 +282,10 @@ export function createFlowerLiveFrameQueue(options: Readonly<{
           if (last?.append && fragment && sameAppendStream(last.envelope, envelope)) {
             const previous = (last.envelope.update ?? last.envelope.subagent_update)!;
             if (previous.view_version !== update.base_version || last.append.endOffset !== fragment.offset_bytes) {
-              throw new FlowerLiveSyncError('Flower streaming append lost its contiguous baseline.');
+              throw new FlowerLiveSyncError('Redi streaming append lost its contiguous baseline.');
             }
             if (last.append.factsKey === factsKey(envelope) && progressAdvances(last.envelope, envelope)) {
-              if (pendingBytes + bytes > MAX_PENDING_UPDATE_BYTES) throw new FlowerLiveSyncError('Flower presentation update byte budget exceeded.');
+              if (pendingBytes + bytes > MAX_PENDING_UPDATE_BYTES) throw new FlowerLiveSyncError('Redi presentation update byte budget exceeded.');
               pendingBytes += bytes;
               last.bytes += bytes;
               last.append.chunks.push(fragment.text);
@@ -297,7 +297,7 @@ export function createFlowerLiveFrameQueue(options: Readonly<{
             }
           }
           if (pending.length >= MAX_PENDING_UPDATES || pendingBytes + bytes > MAX_PENDING_UPDATE_BYTES) {
-            throw new FlowerLiveSyncError('Flower presentation update queue overflow.');
+            throw new FlowerLiveSyncError('Redi presentation update queue overflow.');
           }
           if (!pending.length) pendingStartedAt = performance.now();
           pendingBytes += bytes; value.bytes = bytes;
@@ -321,7 +321,7 @@ export function createFlowerLiveFrameQueue(options: Readonly<{
         // Reserve one wire envelope; the consumer waits before reading another.
         if (pending.length >= MAX_PENDING_UPDATES || bytes > FLOWER_LIVE_ENVELOPE_BYTES
           || pendingBytes + bytes > MAX_PENDING_UPDATE_BYTES + FLOWER_LIVE_ENVELOPE_BYTES) {
-          throw new FlowerLiveSyncError('Flower presentation update queue overflow.');
+          throw new FlowerLiveSyncError('Redi presentation update queue overflow.');
         }
         if (!pending.length) pendingStartedAt = value.queuedAt;
         const hadUrgent = hasUrgent();

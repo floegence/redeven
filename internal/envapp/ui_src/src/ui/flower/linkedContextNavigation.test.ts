@@ -11,7 +11,7 @@ const request = {
   target: 'current',
 };
 
-describe('Flower linked-context Env navigation', () => {
+describe('Redi linked-context Env navigation', () => {
   it('keeps the source preview until linked-file reads succeed and the frame remains active', async () => {
     const openFilePreview = vi.fn(async () => undefined);
     const checkFileReadable = vi.fn<(path: string, signal: AbortSignal) => Promise<void>>();

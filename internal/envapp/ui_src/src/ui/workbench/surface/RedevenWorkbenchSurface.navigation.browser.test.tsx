@@ -16,7 +16,7 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-it('keeps Work Mode first, leads with Flower, Files, and Terminal, and places plugin actions before saved pins', async () => {
+it('keeps Work Mode first, leads with Redi, Files, and Terminal, and places plugin actions before saved pins', async () => {
   await page.viewport(1440, 900);
   const host = document.createElement('div');
   host.style.height = '900px';
@@ -65,7 +65,7 @@ it('keeps Work Mode first, leads with Flower, Files, and Terminal, and places pl
   expect(onPin).toHaveBeenCalledTimes(1);
 });
 
-it('adds Ask Flower to the real canvas menu while retaining Workbench actions', async () => {
+it('adds Ask Redi to the real canvas menu while retaining Workbench actions', async () => {
   await page.viewport(1280, 800);
   const host = document.createElement('div');
   host.style.height = '800px';
@@ -74,7 +74,7 @@ it('adds Ask Flower to the real canvas menu while retaining Workbench actions', 
   const ask = vi.fn();
   dispose = render(() => <FloeConfigProvider config={{ storage: { enabled: false } }}>
     <ThemeProvider><I18nProvider>
-      <GlobalFlowerContextMenu label="Ask Flower" onError={error => { throw error; }}
+      <GlobalFlowerContextMenu label="Ask Redi" onError={error => { throw error; }}
         editingLabels={{ undo: 'Undo', redo: 'Redo', cut: 'Cut', copy: 'Copy', paste: 'Paste', selectAll: 'Select all', openLink: 'Open link', copyLink: 'Copy link' }}
         prepare={request => () => ask(request.target.closest('.workbench-canvas') !== null)}>
         <RedevenWorkbenchSurface state={state} setState={setState} widgetDefinitions={[]} />
@@ -83,10 +83,10 @@ it('adds Ask Flower to the real canvas menu while retaining Workbench actions', 
   </FloeConfigProvider>, host);
   await expect.poll(() => host.querySelector('.workbench-canvas')).toBeTruthy();
   await userEvent.click(host.querySelector('.workbench-canvas')!, { button: 'right' });
-  await expect.element(page.getByRole('menuitem', { name: 'Ask Flower', exact: true })).toBeVisible();
+  await expect.element(page.getByRole('menuitem', { name: 'Ask Redi', exact: true })).toBeVisible();
   expect(document.querySelectorAll('[role=menu]')).toHaveLength(1);
   expect(document.querySelectorAll('[role=menuitem]').length).toBeGreaterThan(1);
-  await page.getByRole('menuitem', { name: 'Ask Flower', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Ask Redi', exact: true }).click();
   expect(ask).toHaveBeenCalledWith(true);
   await expect.poll(() => document.querySelector('[role=menu]')).toBeNull();
 });

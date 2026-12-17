@@ -1,6 +1,6 @@
 ---
 type: AI Tool Contract
-title: Flower child runtime and parent event boundary
+title: Redi child runtime and parent event boundary
 tags: [ai, floret, subagent_manage, permissions]
 lifecycle: contract
 reviewed_at: "2026-11-29"

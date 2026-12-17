@@ -185,7 +185,7 @@ function bridgeWithMainReadOwnership(bridge: DesktopSettingsBridge): DesktopSett
   };
 }
 
-describe('Local Environment Flower surface adapter', () => {
+describe('Local Environment Redi surface adapter', () => {
   it('carries the side workspace choice and typed busy response through the same runtime', async () => {
     const bridge = bridgeFor(() => detailView({persistent_side_threads: 'create', side_context_only: true}));
     const adapter = createLocalEnvironmentFlowerSurfaceAdapter(bridge, {runtimeEnvironmentID: 'env-test', sideRuntimeStartedAt: 42});
@@ -644,7 +644,7 @@ describe('Local Environment Flower surface adapter', () => {
       .createAttachmentStagingScope?.('thread-requested')).rejects.toThrow('invalid');
   });
 
-  it('maps runtime settings to the shared Flower snapshot without dropping model metadata', () => {
+  it('maps runtime settings to the shared Redi snapshot without dropping model metadata', () => {
     const snapshot = mapRuntimeFlowerSettings(settingsResponse());
 
     expect(snapshot.defaults.computer_use_enabled).toBe(true);
@@ -772,7 +772,7 @@ describe('Local Environment Flower surface adapter', () => {
     });
   });
 
-  it('freezes configured defaults when Ask Flower has no personal record', async () => {
+  it('freezes configured defaults when Ask Redi has no personal record', async () => {
     const bridge = bridgeFor(request => {
       if (request.path === '/_redeven_proxy/api/settings') return settingsResponse();
       if (request.path === '/_redeven_proxy/api/ai/models?mode=baseline') return { current_model: 'default/gpt-4.1' };
@@ -784,7 +784,7 @@ describe('Local Environment Flower surface adapter', () => {
     expect(vi.mocked(bridge.requestRuntimeFlower).mock.calls.every(([request]) => request.method === 'GET')).toBe(true);
   });
 
-  it('freezes all Ask Flower preferences across an unknown-admission retry without writing one-shot overrides', async () => {
+  it('freezes all Ask Redi preferences across an unknown-admission retry without writing one-shot overrides', async () => {
     const bodies: unknown[] = [];
     const baseBridge = bridgeFor(request => {
       if (request.path === '/_redeven_proxy/api/settings') return settingsResponse();
@@ -1005,7 +1005,7 @@ describe('Local Environment Flower surface adapter', () => {
       thread_id: 'thread-existing',
       client_request_id: 'client-request',
       prompt: 'send once',
-    })).rejects.toThrow('Flower send returned an invalid acceptance receipt.');
+    })).rejects.toThrow('Redi send returned an invalid acceptance receipt.');
   });
 
   it('rejects an existing-thread receipt that changes the thread identity', async () => {
@@ -1023,7 +1023,7 @@ describe('Local Environment Flower surface adapter', () => {
       thread_id: 'thread-existing',
       client_request_id: 'client-request',
       prompt: 'send once',
-    })).rejects.toThrow('Flower send returned an invalid acceptance receipt.');
+    })).rejects.toThrow('Redi send returned an invalid acceptance receipt.');
   });
 
   it('sends the stable client request identity for an existing thread', async () => {
@@ -1069,7 +1069,7 @@ describe('Local Environment Flower surface adapter', () => {
       thread_id: 'thread-existing',
       client_request_id: 'client-request',
       prompt: 'send once',
-    })).rejects.toThrow('Flower send returned an invalid acceptance receipt.');
+    })).rejects.toThrow('Redi send returned an invalid acceptance receipt.');
   });
 
   it('propagates runtime command failures without creating local admission state', async () => {
@@ -1166,7 +1166,7 @@ describe('Local Environment Flower surface adapter', () => {
             ok: false as const,
             error: {
               code: 'runtime_flower_invalid_json',
-              message: 'Flower returned an invalid JSON response.',
+              message: 'Redi returned an invalid JSON response.',
               status: 200,
             },
             failureKind: 'transport_unknown' as const,
@@ -1202,7 +1202,7 @@ describe('Local Environment Flower surface adapter', () => {
             ok: false as const,
             error: {
               code: 'runtime_flower_invalid_json',
-              message: 'Flower returned an invalid JSON response.',
+              message: 'Redi returned an invalid JSON response.',
               status: 200,
             },
             failureKind: 'response' as const,
@@ -1211,7 +1211,7 @@ describe('Local Environment Flower surface adapter', () => {
         if (request.path === '/_redeven_proxy/api/ai/conversation_preferences') {
           return { ok: true as const, data: { revision: 0, reasoning_by_model: {} } };
         }
-        throw new Error('unexpected runtime Flower path');
+        throw new Error('unexpected runtime Redi path');
       }),
       cancel: vi.fn(),
     };
@@ -1223,7 +1223,7 @@ describe('Local Environment Flower surface adapter', () => {
     }).catch((error: unknown) => error);
 
     expect(failure).toMatchObject({
-      message: 'Flower returned an invalid JSON response.',
+      message: 'Redi returned an invalid JSON response.',
       code: 'runtime_flower_invalid_json',
     });
     expect(failure).not.toHaveProperty('uncertain_admission');
@@ -1243,7 +1243,7 @@ describe('Local Environment Flower surface adapter', () => {
     });
   });
 
-  it('publishes an isolated preference save to other mounted Flower surfaces', async () => {
+  it('publishes an isolated preference save to other mounted Redi surfaces', async () => {
     const onSettingsChanged = vi.fn();
     const bridge = bridgeFor(request => { throw new Error(`unexpected path: ${request.path}`); });
     const adapter = createLocalEnvironmentFlowerSurfaceAdapter(bridge, { onSettingsChanged });
@@ -1253,7 +1253,7 @@ describe('Local Environment Flower surface adapter', () => {
     expect(onSettingsChanged).toHaveBeenCalledTimes(1);
   });
 
-  it('remembers the personal model through runtime Flower IPC', async () => {
+  it('remembers the personal model through runtime Redi IPC', async () => {
     const calls: RuntimeFlowerRequest[] = [];
     const onSettingsChanged = vi.fn();
     const bridge = bridgeFor((request) => {
@@ -1440,7 +1440,7 @@ describe('Local Environment Flower surface adapter', () => {
       thread_id: 'thread-1',
       prompt_id: 'prompt-1',
       answers: { target: { choice_id: 'staging' } },
-    })).rejects.toThrow('Flower input response did not confirm prompt consumption.');
+    })).rejects.toThrow('Redi input response did not confirm prompt consumption.');
 
     expect(calls.map((call) => call.path)).toEqual([
       '/_redeven_proxy/api/ai/threads/thread-1/input_response',
@@ -1697,7 +1697,7 @@ describe('Local Environment Flower surface adapter', () => {
         content: 'Environment: Local Environment\nKind: local_environment\nEnvironment ID: local',
       }],
       presentation: {
-        label: 'Ask Flower',
+        label: 'Ask Redi',
         priority: 100,
       },
     };
@@ -1754,7 +1754,7 @@ describe('Local Environment Flower surface adapter', () => {
     });
   });
 
-  it('admits a reference-only Flower composer turn through the Desktop bridge', async () => {
+  it('admits a reference-only Redi composer turn through the Desktop bridge', async () => {
     const calls: RuntimeFlowerRequest[] = [];
     const contextAction = {
       schema_version: 2,
@@ -1763,7 +1763,7 @@ describe('Local Environment Flower surface adapter', () => {
       target: { target_id: 'current', locality: 'auto' },
       source: { surface: 'flower_composer' },
       context: [{ kind: 'file_path', path: '/workspace/main.ts', is_directory: false }],
-      presentation: { label: 'Ask Flower', priority: 100 },
+      presentation: { label: 'Ask Redi', priority: 100 },
     } as const;
     const bridge = bridgeFor((request) => {
       calls.push(request);
@@ -1816,9 +1816,9 @@ describe('Local Environment Flower surface adapter', () => {
         target: { target_id: 'local:local', locality: 'auto' },
         source: { surface: 'desktop_welcome_environment_card' },
         context: [],
-        presentation: { label: 'Ask Flower', priority: 100 },
+        presentation: { label: 'Ask Redi', priority: 100 },
       },
-    })).rejects.toThrow('Invalid Flower context action.');
+    })).rejects.toThrow('Invalid Redi context action.');
 
     expect(calls).toEqual([]);
   });
@@ -1951,7 +1951,7 @@ it('edits full queued content and resolves preview targets through scoped Deskto
   expect(JSON.stringify(calls[0].body)).not.toContain('secret');
   await expect(adapter.resolveCanonicalReference!({ thread_id: 'thread-1', queue_id: 'queue:first', reference_id: 'directory' })).resolves.toEqual({ kind: 'directory', label: 'src', path: '/workspace/src' });
   expect(calls.at(-1)).toMatchObject({ method: 'POST', path: '/_redeven_proxy/api/ai/threads/thread-1/reference-open-target', body: { queue_id: 'queue:first', reference_id: 'directory' } });
-  await expect(adapter.resolveCanonicalReference!({ thread_id: 'thread-1', turn_id: 'turn', queue_id: 'queue:first', reference_id: 'directory' })).rejects.toThrow('exact Flower reference scope');
+  await expect(adapter.resolveCanonicalReference!({ thread_id: 'thread-1', turn_id: 'turn', queue_id: 'queue:first', reference_id: 'directory' })).rejects.toThrow('exact Redi reference scope');
 });
 
 it('prepares queued draft resources and conditionally takes back through Desktop IPC', async () => {
@@ -2102,7 +2102,7 @@ describe('Desktop directory favorite transport', () => {
     }
   });
 
-  it('shares both Flower surfaces and retains the captured target Runtime', async () => {
+  it('shares both Redi surfaces and retains the captured target Runtime', async () => {
     const bridge = bridgeWithMainReadOwnership(bridgeFor(request => {
       expect(request.path).toBe('/_redeven_proxy/api/fs/directory_favorites');
       expect(request.environment_id).toBe('environment_1');

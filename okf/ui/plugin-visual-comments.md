@@ -32,7 +32,7 @@ Queue exact reviewed image/numbered refs via same-thread outbox, independent of 
 
 [Plugin creation](plugin-creation-interaction.md) owns durable drafts, preview
 selection and installation. ReDevPlugin owns trusted visual-selection events;
-Redeven owns reviewed image/region evidence and Flower submission. Comments
+Redeven owns reviewed image/region evidence and Redi submission. Comments
 never authorize plugin execution or replay an uncertain submission.
 
 # Evidence

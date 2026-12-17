@@ -42,7 +42,7 @@ function sameSet(left: Set<string>, right: Set<string>): boolean {
   return true;
 }
 
-describe('Flower turn launcher i18n dictionaries', () => {
+describe('Redi turn launcher i18n dictionaries', () => {
   it('keeps launcher locale shape, placeholders, and protected terms aligned', () => {
     const sourceLeaves = collectStringLeaves(enUS.flowerTurnLauncher);
     const sourceKeys = Object.keys(sourceLeaves).sort();

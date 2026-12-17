@@ -77,12 +77,12 @@ Use the derived PNG for inline icon previews; link the editable SVG as a source 
 Link relevant source files when useful, using their actual
 absolute managed paths.
 
-## Host capabilities and Flower
+## Host capabilities and Redi
 
 Status includes a version-bound documentation catalog. Read `capabilities` for
 private resources, host capability declarations, access and diagnostics. Use
 `app_author_read_guide` with a catalog `document_id` before implementing a
-host capability. Read `agent-conversation` for Flower conversations, model
+host capability. Read `agent-conversation` for Redi conversations, model
 selection, and the official embedded view. Start with Redeven's overview: choose
 the lifetime, whose history is needed, and the interface. Use its method set
 for the intended action, including waiting for delayed replies. A private Agent
@@ -186,7 +186,7 @@ and group controls with spacing. Reserve bounded panels for a real secondary
 group, not a wrapper around the application's only task.
 
 Use the released surface context and theme integration from the actual template.
-Match the surrounding file browser, Terminal and Flower density: usually 12–13px
+Match the surrounding file browser, Terminal and Redi density: usually 12–13px
 body and control text, restrained 14–16px section titles, compact desktop controls
 and generous touch targets where needed. Use larger type when the content calls
 for it. Favor one quiet surface and
@@ -334,6 +334,6 @@ Redeven goes through App Center's inspect, review, and confirm flow. Ordinary
 app packages require no signature or publisher registration. Wait for the
 durable installation receipt before reporting success. The trusted install dialog
 lets the user allow specific permissions for the installed instance; never copy
-development access or add an application-owned Flower permission switch. A receipt is
-not proof of launch or a successful Flower turn. Recheck the installed instance
+development access or add an application-owned Redi permission switch. A receipt is
+not proof of launch or a successful Redi turn. Recheck the installed instance
 and distinguish missing access from model configuration or a failed invocation.

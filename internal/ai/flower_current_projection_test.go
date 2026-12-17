@@ -263,7 +263,7 @@ func TestFlowerCurrentJSONConsumesTypedFailureWithoutExposingFloretPayload(t *te
 		t.Fatalf("run_error_code=%#v", got["run_error_code"])
 	}
 	if _, exists := got["failure"]; exists {
-		t.Fatalf("typed Floret failure crossed the Flower UI boundary: %#v", got["failure"])
+		t.Fatalf("typed Floret failure crossed the Redi UI boundary: %#v", got["failure"])
 	}
 	message, _ := got["error"].(string)
 	if message == "" || strings.Contains(strings.ToLower(message), "pending canonical tool batch") {

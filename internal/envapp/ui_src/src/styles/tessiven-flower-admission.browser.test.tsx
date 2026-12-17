@@ -111,7 +111,7 @@ async function select(serviceID = 'orders') {
   // A cold graph worker must finish layout before selection is available.
   await expect.poll(() => host.querySelector(`.tessiven-service[data-service-id="${serviceID}"]`), { timeout: 10000 }).not.toBeNull();
   host.querySelector<HTMLElement>(`.tessiven-service[data-service-id="${serviceID}"]`)!.click();
-  await page.getByRole('button', { name: 'Ask Flower', exact: true }).click();
+  await page.getByRole('button', { name: 'Ask Redi', exact: true }).click();
   await expect.element(editor()).toBeVisible();
 }
 async function send(prompt = 'Explain the selected objects') {

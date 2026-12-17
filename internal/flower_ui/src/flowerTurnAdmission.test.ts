@@ -7,7 +7,7 @@ import {
   normalizeFlowerTurnLaunchReceipt,
 } from './flowerTurnAdmission';
 
-describe('Flower turn admission', () => {
+describe('Redi turn admission', () => {
   it('distinguishes an omitted directory from an explicitly cleared directory on the wire', () => {
     const input = { launch: { client_request_id: 'clear-directory', prompt: 'hello' }, modelID: 'provider/model', attachmentIDs: [] };
     expect(buildFlowerTurnHTTPBody(input).create).not.toHaveProperty('working_dir');

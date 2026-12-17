@@ -104,7 +104,7 @@ it('allows only read-only, single-origin source icon requests', () => {
   }
 });
 
-describe('Flower admitted attachment preview routes', () => {
+describe('Redi admitted attachment preview routes', () => {
   const upload = '/_redeven_proxy/api/ai/uploads/upl_preview';
   it.each(['turn_id=turn_1', 'turn_id=turn_1&side_parent_id=parent', 'queue_id=queue%3Arequest-second'])('allows scoped GET previews: %s', scope => {
     const path = `${upload}?thread_id=thread_1&${scope}&preview=1`;
@@ -128,7 +128,7 @@ describe('Flower admitted attachment preview routes', () => {
   });
 });
 
-describe('Flower model directory routes', () => {
+describe('Redi model directory routes', () => {
   it.each(['', '?mode=baseline'])('allows a read-only directory query: %s', query => {
     const path = '/_redeven_proxy/api/ai/models' + query;
     expect(runtimeFlowerPath(path)).toBe(path);
@@ -207,7 +207,7 @@ describe('Desktop computer management routes', () => {
 });
 
 
-describe('Flower extensions management routes', () => {
+describe('Redi extensions management routes', () => {
   it('admits encoded runtime-configured catalog ids through the read-only route', () => {
     const path = '/_redeven_proxy/api/ai/agent-plugins/catalog?id=configured%3Ateam';
     expect(runtimeFlowerPath(path)).toBe(path);
@@ -317,7 +317,7 @@ it('allows authenticated staging binding only on the exact scope route', () => {
  expect(() => runtimeFlowerPath(path+'/extra')).toThrow();
 });
 
-describe('Flower saved tool preview route', () => {
+describe('Redi saved tool preview route', () => {
   it('allows only the bounded read request route', () => {
     const path = '/_redeven_proxy/api/ai/threads/thread/tool-preview';
     expect(runtimeFlowerPath(path)).toBe(path);

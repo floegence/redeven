@@ -33,7 +33,7 @@ describe('GitWorkbenchPrimitives shared panel frames', () => {
 
     const dispose = render(() => (
       <>
-        <GitShortcutOrbButton label="Ask Flower" tone="flower" icon={TestIcon} />
+        <GitShortcutOrbButton label="Ask Redi" tone="flower" icon={TestIcon} />
         <GitShortcutOrbButton label="Open terminal" tone="terminal" icon={TestIcon} />
         <GitShortcutOrbButton label="Browse files" tone="files" icon={TestIcon} />
       </>

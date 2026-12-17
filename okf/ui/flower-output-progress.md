@@ -1,6 +1,6 @@
 ---
 type: UI Contract
-title: Flower progress and provisional edit presentation
+title: Redi progress and provisional edit presentation
 tags: [flower, streaming, progress, tools]
 lifecycle: contract
 reviewed_at: "2026-11-22"
@@ -18,11 +18,13 @@ Measure start, first output, last semantic progress and estimated received token
 
 ### Indicator geometry
 
-Reserve stable track width: phase starts at fixed inset, token/clock ends at fixed inset, digits grow between. Reveal dots reserve space. [Subagent detail](flower-subagent-detail.md#detail-window) owns footer track.
+Reserve stable track width: phase starts at fixed inset, token/clock ends at fixed inset, digits grow between. [Subagent detail](flower-subagent-detail.md#detail-window) owns footer track.
 
 ### Progress symbol
 
-Keep five-petal mark decorative beside localized status, without a second announcement or state.
+Redi is decorative beside a stable localized status. Only the eyes move in the 16 px progress lane. Waiting for first output or stalled output uses a slow blink. Respect reduced motion and pause decoration during drag or resize.
+
+The portrait uses short antennae and five poses. Greet on setup, peek on a new chat and listen while editing. Derive the live pose from the admitted run. Use a terminal for tool work, sync, compaction and confirmation, a side peek for search and retry, and a distinct request for input or approval. Reserve a smile for observed success. Do not replay completion on history open, after a gap in live coverage or when switching threads. Unknown delivery never implies success.
 
 ### Edit arguments
 The frozen tool definition supplies one optional argument preview parser per call. Their input budget is 1 MiB per call, with bounded JSON depth and field counts.
@@ -48,7 +50,8 @@ Floret owns request accounting, ephemeral snapshots and durable results. [Live t
 
 # Evidence
 
-- `redeven:internal/flower_ui/src/icons/FlowerIcon.tsx`
+- `redeven:internal/flower_ui/src/icons/RediIcon.tsx`
+- `redeven:internal/flower_ui/src/icons/rediScene.ts`
 - `redeven:internal/flower_ui/src/styles/flower.css`
 
 - No-edit validation and confirmed destination diffs remain readable with one error notice at desktop English/light and narrow Chinese/dark sizes.

@@ -7,7 +7,7 @@ reviewed_at: "2026-12-16"
 ---
 # Summary
 
-Projects opens directly in the [manager](project-management.md) conversation. Keep roles, work and Workers in the navigator and Flower interactive in the main pane. Features organize assets and settings without replacing a user's conversation. [Project scope](project-workspaces.md) determines membership and authority.
+Projects opens directly in the [manager](project-management.md) conversation. Keep roles, work and Workers in the navigator and Redi interactive in the main pane. Features organize assets and settings without replacing a user's conversation. [Project scope](project-workspaces.md) determines membership and authority.
 
 # Contract
 
@@ -23,7 +23,7 @@ Start with manager chat; restore the matching role, item, draft or conversation 
 
 In a writable manager draft without work, greet by Project name in the transcript, not as a saved message. Offer to clarify or plan from the description. Fill and focus only blank drafts. Neither entry nor suggestions send, call a model or create a thread. Anchor the composer through first turn and review.
 
-Expand repositories, materials or services inline, one at a time. Escape closes and restores focus. Show counts; services include infrastructure, extensions, Apps and channels. Without a model, retain these actions alongside Flower setup or diagnostics.
+Expand repositories, materials or services inline, one at a time. Escape closes and restores focus. Show counts; services include infrastructure, extensions, Apps and channels. Without a model, retain these actions alongside Redi setup or diagnostics.
 
 Keep progress above the composer and aligned with its left edge throughout the transition from a question back to chat. A pending question replaces running feedback. Resume progress on confirmed execution and keep the [answer before the final reply](../ui/flower-timeline-ordering.md). The shell's attention count covers multiple conversations.
 
@@ -31,7 +31,7 @@ No repository selector or dispatch form. Offer local roots before files in the [
 
 ## First delivery
 
-Roles may answer, clarify or [propose a change](project-management.md#reviewed-development). Review goal, recipient, criteria, repository, commit, Worker and routing reason, data access and expiry above the composer. Distinguish Flower's model from the unverified CLI account. Blocked proposals allow repair or dismissal. Decline this proposal or approve one linked item; reconcile lost receipts with the same request and key. A completed turn proves neither dispatch nor acceptance.
+Roles may answer, clarify or [propose a change](project-management.md#reviewed-development). Review goal, recipient, criteria, repository, commit, Worker and routing reason, data access and expiry above the composer. Distinguish Redi's model from the unverified CLI account. Blocked proposals allow repair or dismissal. Decline this proposal or approve one linked item; reconcile lost receipts with the same request and key. A completed turn proves neither dispatch nor acceptance.
 
 Show the latest attempt's patch and independent check. Require separate target confirmation before applying. Never retry an unknown write. On confirmed interruption offer [handoff](project-worker-development.md#stopped-work-and-handoff) under Changes and tests. Guard unsaved text, distinguish returned edits from prior tests and confirm expired scope renewal separately. Neither handoff nor renewal starts work.
 
@@ -51,7 +51,7 @@ Use in-place dialogs even from archived Projects. Deduplicate submits, switch on
 
 For infrastructure offer provider credentials, SSH import/manual entry, database URIs, SQLite picker and instructions alone. Suggest a first-line name; keep optional metadata collapsed. Keep expanded guides stable during catalog loads. Clear credentials on driver change, confirm SSH fingerprints before authentication, require [verification](project-sources.md#verified-connections), support reuse, recheck and confirmed removal.
 
-Select shared skills, MCP and Flower plugins per group. Open the exact [Settings tab](../ui/runtime-settings.md), reload on return and retain pending selections. Mark inherited choices read-only in role profiles. Preserve omitted groups and offer explicit removal of unavailable pins. Apply shared choices next ordinary turn, not to restricted deliveries.
+Select shared skills, MCP and Redi plugins per group. Open the exact [Settings tab](../ui/runtime-settings.md), reload on return and retain pending selections. Mark inherited choices read-only in role profiles. Preserve omitted groups and offer explicit removal of unavailable pins. Apply shared choices next ordinary turn, not to restricted deliveries.
 
 Start blank or retain separate localized drafts per specialist template. Save an independent role. Keep the localized manager's lead mark after renaming. Its profile is editable, not removable or disableable. Disabled specialists retain history and profile editing, not new chats or turns.
 

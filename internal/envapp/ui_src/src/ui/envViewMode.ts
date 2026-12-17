@@ -79,7 +79,7 @@ export const ENV_SURFACE_LABELS: Record<EnvSurfaceId, string> = {
   ports: 'Web Services',
   applications: 'Host Applications',
   containers: 'Containers',
-  ai: 'Flower',
+  ai: 'Redi',
 };
 
 export const ENV_SURFACE_WIDGET_TYPES: Record<EnvSurfaceId, string> = {

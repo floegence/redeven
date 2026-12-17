@@ -381,7 +381,7 @@ export function wait(ms: number): Promise<void> {
 }
 
 export function retiredHandlerUnavailableCopy(): string {
-  return ['Flower handler', 'unavailable'].join(' ');
+  return ['Redi handler', 'unavailable'].join(' ');
 }
 
 export function deferred<T>() {
@@ -847,12 +847,12 @@ export function inputRequest(overrides: Partial<FlowerInputRequest> = {}): Flowe
     tool_id: 'tool-ask-user',
     tool_name: 'ask_user',
     reason_code: 'needs_user_choice',
-    public_summary: 'Choose the deployment target before Flower continues.',
+    public_summary: 'Choose the deployment target before Redi continues.',
     questions: [
       {
         id: 'target',
         header: 'Deployment target',
-        question: 'Where should Flower deploy this change?',
+        question: 'Where should Redi deploy this change?',
         response_mode: 'select',
         choices: [
           {
@@ -925,10 +925,10 @@ export function blockedDecision(): FlowerRouterDecision {
     reason_code: 'runtime_not_configured',
     selected_handler: null,
     available_handlers: [],
-    ui_chips: [{ kind: 'runtime', label: 'Flower needs setup', tone: 'warning' }],
+    ui_chips: [{ kind: 'runtime', label: 'Redi needs setup', tone: 'warning' }],
     blocker: {
       code: 'runtime_not_configured',
-      message: 'Configure Flower before chatting.',
+      message: 'Configure Redi before chatting.',
     },
   };
 }
@@ -988,7 +988,7 @@ export function adapter(configured = true): TestFlowerSurfaceAdapter {
     submitApproval: vi.fn(async (input) => approvalCommandResult(input.thread_id, input.interaction_id, input.approved)),
     modelSourceRecovery: {
       describe: (status) => `Desktop source is ${status.state}.`,
-      localSettings: { label: 'Local Flower settings', run: vi.fn(async () => undefined) },
+      localSettings: { label: 'Local Redi settings', run: vi.fn(async () => undefined) },
       runtimeSettings: { label: 'Runtime settings', run: vi.fn(async () => undefined) },
       connectionCenter: { label: 'Connection center', run: vi.fn(async () => undefined) },
     },

@@ -1270,7 +1270,7 @@ function runtimeFlowerRetryAfterMs(value: unknown): number | undefined {
 function runtimeFlowerError(code: string, message: string, status?: number, retryAfterMs?: number, data?: unknown): RuntimeFlowerError {
   return {
     code: compact(code) || 'runtime_flower_error',
-    message: compact(message) || 'Flower request failed.',
+    message: compact(message) || 'Redi request failed.',
     ...(Number.isInteger(status) ? { status } : {}),
     ...(typeof retryAfterMs === 'number' ? { retryAfterMs } : {}),
     ...(data === undefined ? {} : { data }),
@@ -1297,7 +1297,7 @@ function runtimeFlowerTimeoutError(code: string, message: string): Error {
 
 class RuntimeFlowerTransportError extends Error {
   constructor(cause: unknown) {
-    super(cause instanceof Error ? cause.message : compact(cause) || 'Flower runtime response was unavailable.', { cause });
+    super(cause instanceof Error ? cause.message : compact(cause) || 'Redi runtime response was unavailable.', { cause });
     this.name = 'RuntimeFlowerTransportError';
     if (cause && typeof cause === 'object' && 'code' in cause) {
       Object.assign(this, { code: compact((cause as { code?: unknown }).code) });
@@ -10557,7 +10557,7 @@ async function releaseRuntimeFlowerBridge(): Promise<void> {
 async function ensureWSLRuntimeFlowerTarget(preferences: DesktopPreferences, prepareModels = true): Promise<RuntimeFlowerTarget> {
   const targetID = preferences.default_flower_runtime_target_id;
   const target = preferences.saved_runtime_targets.find(candidate => candidate.id === targetID);
-  if (!target || target.host_access.kind !== 'wsl_host') throw new Error('Choose a default WSL Environment before opening Flower.');
+  if (!target || target.host_access.kind !== 'wsl_host') throw new Error('Choose a default WSL Environment before opening Redi.');
   if (runtimeFlowerBridgeLease && (!runtimeFlowerBridgeLease.active || runtimeFlowerBridgeLease.record.environment_id !== target.id)) {
     await releaseRuntimeFlowerBridge();
   }
@@ -10571,7 +10571,7 @@ async function ensureWSLRuntimeFlowerTarget(preferences: DesktopPreferences, pre
       if (!lifecycleResult.ok) throw new Error(lifecycleResult.message);
       lease = await acquireEnvironmentManagementConnection(target.id, 'flower');
     }
-    if (!lease) throw new Error(`${target.label} did not become ready for Flower.`);
+    if (!lease) throw new Error(`${target.label} did not become ready for Redi.`);
     try { assertRuntimeFlowerCompatible(lease.record.startup.runtime_service); }
     catch (error) { await lease.release(); throw error; }
     runtimeFlowerBridgeLease = lease;
@@ -10599,7 +10599,7 @@ async function ensureRuntimeFlowerRecordUncoalesced(preferences: DesktopPreferen
       throw new Error('Initialize this environment before restarting it.');
     }
     if (!runtimePlan.can_open) {
-      throw new Error(runtimePlan.message || 'Local Runtime is not ready to open Flower.');
+      throw new Error(runtimePlan.message || 'Local Runtime is not ready to open Redi.');
     }
     assertRuntimeFlowerCompatible(attached.startup.runtime_service);
     return {
@@ -10628,7 +10628,7 @@ async function ensureRuntimeFlowerRecordUncoalesced(preferences: DesktopPreferen
     markRuntimeLifecyclePresentationContext(activeLifecycle, 'flower_warmup');
     const lifecycleResult = await runtimeLifecycleCoordinator.waitForReadyMutation<DesktopLauncherActionResult>(targetKey);
     if (!lifecycleResult) {
-      throw new Error('The local Runtime lifecycle operation ended before Flower could join it.');
+      throw new Error('The local Runtime lifecycle operation ended before Redi could join it.');
     }
     requireSuccessfulRuntimeFlowerLifecycle(lifecycleResult);
     return reattachAfterLifecycle(
@@ -10671,7 +10671,7 @@ async function ensureRuntimeFlowerRecordUncoalesced(preferences: DesktopPreferen
   });
   requireSuccessfulRuntimeFlowerLifecycle(lifecycleResult);
   return reattachAfterLifecycle(
-    'Desktop started the local Runtime, but Flower could not attach to its Runtime Service.',
+    'Desktop started the local Runtime, but Redi could not attach to its Runtime Service.',
   );
 }
 
@@ -10957,7 +10957,7 @@ async function tessivenRuntimeInventory(
           cancelable: true,
         });
         // Native confirmation is presentation only. Do not hand off/close the
-        // active Flower session until the user has explicitly confirmed.
+        // active Redi session until the user has explicitly confirmed.
         void completeTessivenRuntimeHandoff({
           confirm: async () =>
             (
@@ -11686,14 +11686,14 @@ function requireSuccessfulRuntimeFlowerLifecycle(result: DesktopLauncherActionRe
 function runtimeFlowerEnvelopeError(parsed: unknown, status: number): RuntimeFlowerError | null {
   const record = parsed && typeof parsed === 'object' ? parsed as Record<string, unknown> : null;
   if (!record || record.ok !== false) {
-    return status >= 400 ? runtimeFlowerError('runtime_flower_http_error', `Flower request failed with HTTP ${status}.`, status) : null;
+    return status >= 400 ? runtimeFlowerError('runtime_flower_http_error', `Redi request failed with HTTP ${status}.`, status) : null;
   }
   const rawError = record.error;
   if (rawError && typeof rawError === 'object') {
     const error = rawError as Record<string, unknown>;
     return runtimeFlowerError(
       compact(error.code) || 'runtime_flower_request_failed',
-      compact(error.message) || compact(error.redacted_detail) || `Flower request failed with HTTP ${status}.`,
+      compact(error.message) || compact(error.redacted_detail) || `Redi request failed with HTTP ${status}.`,
       status,
       runtimeFlowerRetryAfterMs(error.retry_after_ms),
       record.data,
@@ -11701,7 +11701,7 @@ function runtimeFlowerEnvelopeError(parsed: unknown, status: number): RuntimeFlo
   }
   return runtimeFlowerError(
     compact(record.error_code) || 'runtime_flower_request_failed',
-    compact(rawError) || `Flower request failed with HTTP ${status}.`,
+    compact(rawError) || `Redi request failed with HTTP ${status}.`,
     status,
     runtimeFlowerRetryAfterMs(record.retry_after_ms),
     record.data,
@@ -11718,7 +11718,7 @@ async function unlockRuntimeFlowerAccess(
   }
   const access = localEnvironmentAccess(environment);
   if (!access.local_ui_password_configured || !compact(access.local_ui_password)) {
-    throw new Error('Local Environment requires the configured Local UI password before Flower can open.');
+    throw new Error('Local Environment requires the configured Local UI password before Redi can open.');
   }
   const response = await runtimeFlowerRequestHTTP(new URL('/api/local/access/unlock', baseURL), {
     method: 'POST',
@@ -11738,7 +11738,7 @@ async function unlockRuntimeFlowerAccess(
   }
   const cookie = localAccessCookieFromHeaders(response.headers);
   if (!cookie) {
-    throw new Error('Local Environment did not return an access session for Flower.');
+    throw new Error('Local Environment did not return an access session for Redi.');
   }
   runtimeFlowerAccessCookies.set(baseURL, cookie);
   return cookie;
@@ -11793,7 +11793,7 @@ async function withRuntimeFlowerTimeout<T>(promise: Promise<T>, timeoutMs: numbe
 async function runningBrowserFlowerTarget(environmentID?: string): Promise<RuntimeFlowerTarget | null> {
   const preferences = await loadDesktopPreferencesCached();
   // IMPORTANT: Explicit reads and admitted uploads resolve only their captured
-  // running target. Changing the default Flower owner cannot retarget them.
+  // running target. Changing the default Redi owner cannot retarget them.
   if (environmentID && environmentID !== preferences.local_environment.id) {
     const record = runtimePlacementBridgeRegistry.values().find(entry => entry.environment_id === environmentID);
     return record ? { record, local_environment: null } : null;
@@ -11828,11 +11828,11 @@ async function retainRuntimeFlowerTarget(target: RuntimeFlowerTarget, owner: str
   if (!('session' in target.record)) return undefined;
   const record = target.record;
   const lease = await runtimePlacementBridgeRegistry.acquire(record.session.placement_target_id, owner, async () => {
-    throw new Error('The Flower Runtime connection has ended.');
+    throw new Error('The Redi Runtime connection has ended.');
   });
   if (lease.record.session !== record.session) {
     await lease.release();
-    throw new Error('The Flower Runtime connection changed.');
+    throw new Error('The Redi Runtime connection changed.');
   }
   if (prepareModels) await prepareDesktopModels(lease);
   return lease;
@@ -11875,7 +11875,7 @@ async function requestRuntimeFlower(request: RuntimeFlowerRequest, signal?: Abor
   const method = runtimeFlowerMethod(request.method);
   const path = runtimeFlowerPath(request.path);
   if (runtimeFlowerSideStreamPath.test(path) || !runtimeFlowerMethodAllowed(path, method)) {
-    throw new Error('Flower runtime request method is not allowed for this path.');
+    throw new Error('Redi runtime request method is not allowed for this path.');
   }
   signal?.throwIfAborted();
   const browserInstallation = path === '/_redeven_proxy/api/ai/computer/managed/browser';
@@ -11884,7 +11884,7 @@ async function requestRuntimeFlower(request: RuntimeFlowerRequest, signal?: Abor
     ensureRuntimeFlowerRecord(!isTessivenRuntimePath(path) && !isRuntimeFlowerReadinessPath(path)),
     RUNTIME_FLOWER_READINESS_TIMEOUT_MS,
     'runtime_flower_readiness_timeout',
-    'Desktop could not prepare the Runtime for Flower in time.',
+    'Desktop could not prepare the Runtime for Redi in time.',
   ), signal);
   signal?.throwIfAborted();
   if (!flowerTarget || (request.environment_id && request.environment_id !== flowerTarget.record.environment_id)) {
@@ -11893,7 +11893,7 @@ async function requestRuntimeFlower(request: RuntimeFlowerRequest, signal?: Abor
   // IMPORTANT: Explicit-target reads/settings never start a runtime or prepare providers.
   const leaseRequest = retainRuntimeFlowerTarget(flowerTarget, 'flower-request', !request.environment_id && !sourceIcon && !isTessivenRuntimePath(path) && !isRuntimeFlowerReadinessPath(path));
   const lease = await awaitRuntimeFlowerRead(leaseRequest, signal).catch(error => {
-    if (signal?.aborted) void leaseRequest.then(late => late?.release()).catch(() => console.warn('Flower cancelled read could not release its late Runtime lease.'));
+    if (signal?.aborted) void leaseRequest.then(late => late?.release()).catch(() => console.warn('Redi cancelled read could not release its late Runtime lease.'));
     throw error;
   });
   try {
@@ -11912,19 +11912,19 @@ async function requestRuntimeFlower(request: RuntimeFlowerRequest, signal?: Abor
     || (method === 'POST' && !!request.environment_id && !!request.expected_runtime_started_at_unix_ms && /^\/_redeven_proxy\/api\/ai\/threads\/[\w-]+\/side\/(?:start|(?!(?:deletion|start)\/)[\w-]+\/turns)$/u.test(requestPathname))
     || ((method === 'GET' || method === 'DELETE') && /^\/_redeven_proxy\/api\/ai\/uploads\/[^/]+(?:\/long_text)?$/u.test(requestPathname));
   if (stagingCapability && (stagingCapability.length > 1024 || /[\r\n\0]/u.test(stagingCapability))) {
-    throw new Error('Flower attachment staging capability is invalid.');
+    throw new Error('Redi attachment staging capability is invalid.');
   }
   if (stagingScopeID && (stagingScopeID.length > 200 || /[\r\n\0]/u.test(stagingScopeID))) {
-    throw new Error('Flower attachment staging scope identity is invalid.');
+    throw new Error('Redi attachment staging scope identity is invalid.');
   }
   if (Boolean(stagingScopeID) !== Boolean(stagingCapability)) {
-    throw new Error('Flower attachment staging scope and capability must be supplied together.');
+    throw new Error('Redi attachment staging scope and capability must be supplied together.');
   }
   if (stagingCapability && !acceptsStagingAuthorization) {
-    throw new Error('Flower attachment staging authorization is not allowed for this path.');
+    throw new Error('Redi attachment staging authorization is not allowed for this path.');
   }
   if (isStagingRelease && decodeURIComponent(stagingReleaseMatch[1]!) !== stagingScopeID) {
-    throw new Error('Flower attachment staging scope does not match the release path.');
+    throw new Error('Redi attachment staging scope does not match the release path.');
   }
   const withStagingCapability = (headers: Readonly<Record<string, string>>): Record<string, string> => ({
     ...headers,
@@ -11984,7 +11984,7 @@ async function requestRuntimeFlower(request: RuntimeFlowerRequest, signal?: Abor
   if (responseCapability && (responseCapability.length > 1024 || /[\r\n\0]/u.test(responseCapability))) {
     return {
       ok: false,
-      error: runtimeFlowerError('runtime_flower_invalid_staging_capability', 'Flower returned an invalid attachment staging capability.', response.status),
+      error: runtimeFlowerError('runtime_flower_invalid_staging_capability', 'Redi returned an invalid attachment staging capability.', response.status),
       failureKind: 'response',
     };
   }
@@ -12037,7 +12037,7 @@ async function openRuntimeFlowerStreamResponse(
   headers: Readonly<Record<string, string>>,
 ): Promise<IncomingMessage> {
   if (operation.settled) {
-    throw Object.assign(new Error('Flower stream was cancelled.'), { code: 'runtime_flower_stream_cancelled' });
+    throw Object.assign(new Error('Redi stream was cancelled.'), { code: 'runtime_flower_stream_cancelled' });
   }
   const stream = openRuntimeFlowerHTTPStream(url, { headers });
   operation.request = stream.request;
@@ -12050,7 +12050,7 @@ async function startRuntimeFlowerStream(
 ): Promise<RuntimeFlowerStreamStartResult> {
   const request = normalizeRuntimeFlowerStreamRequest(rawRequest);
   if (!request) {
-    return { ok: false, error: runtimeFlowerError('runtime_flower_invalid_stream', 'Desktop received an invalid Flower stream request.') };
+    return { ok: false, error: runtimeFlowerError('runtime_flower_invalid_stream', 'Desktop received an invalid Redi stream request.') };
   }
   let path: string;
   try {
@@ -12060,15 +12060,15 @@ async function startRuntimeFlowerStream(
   }
   const scopedSide = runtimeFlowerSideStreamPath.test(path);
   if (!runtimeFlowerMethodAllowed(path, 'GET') || (scopedSide ? !request.environment_id || !request.expected_runtime_started_at_unix_ms || request.path !== path : !['/_redeven_proxy/api/ai/flower/stream', '/_redeven_proxy/api/tessiven/events'].includes(path))) {
-    return { ok: false, error: runtimeFlowerError('runtime_flower_invalid_stream', 'Flower stream path is not allowed.') };
+    return { ok: false, error: runtimeFlowerError('runtime_flower_invalid_stream', 'Redi stream path is not allowed.') };
   }
   const key = runtimeFlowerStreamOperationKey(sender.id, request.stream_id);
   if (runtimeFlowerStreamOperations.has(key)) {
-    return { ok: false, error: runtimeFlowerError('runtime_flower_stream_conflict', 'A Flower stream with this id is already active.') };
+    return { ok: false, error: runtimeFlowerError('runtime_flower_stream_conflict', 'A Redi stream with this id is already active.') };
   }
   if (runtimeFlowerStreamOperations.size >= RUNTIME_FLOWER_STREAMS_GLOBAL
     || runtimeFlowerStreamCountForSender(sender.id) >= RUNTIME_FLOWER_STREAMS_PER_SENDER) {
-    return { ok: false, error: runtimeFlowerError('runtime_flower_stream_limit', 'Too many Flower streams are active.', 429, 10_000) };
+    return { ok: false, error: runtimeFlowerError('runtime_flower_stream_limit', 'Too many Redi streams are active.', 429, 10_000) };
   }
 
   const operation: RuntimeFlowerStreamOperation = {
@@ -12083,7 +12083,7 @@ async function startRuntimeFlowerStream(
   try {
     const flowerTarget = request.environment_id ? await resolveRunningSettingsTarget({...request, method:'GET'}, runningBrowserFlowerTarget) : await ensureRuntimeFlowerRecord(!isTessivenRuntimePath(path));
     const lease = await retainRuntimeFlowerTarget(flowerTarget, `flower-stream:${key}`, !request.environment_id && !isTessivenRuntimePath(path));
-    if (operation.settled) { await lease?.release(); return { ok: false, error: runtimeFlowerError('runtime_flower_stream_cancelled', 'Flower stream was cancelled.') }; }
+    if (operation.settled) { await lease?.release(); return { ok: false, error: runtimeFlowerError('runtime_flower_stream_cancelled', 'Redi stream was cancelled.') }; }
     operation.bridgeLease = lease;
     const record = flowerTarget.record;
     const url = new URL(path, runtimeFlowerBaseURL(record));
@@ -12098,7 +12098,7 @@ async function startRuntimeFlowerStream(
     }
     if (operation.settled) {
       response.destroy();
-      return { ok: false, error: runtimeFlowerError('runtime_flower_stream_cancelled', 'Flower stream was cancelled.') };
+      return { ok: false, error: runtimeFlowerError('runtime_flower_stream_cancelled', 'Redi stream was cancelled.') };
     }
     response.on('data', (chunk: Buffer) => {
       try {
@@ -12122,11 +12122,11 @@ async function startRuntimeFlowerStream(
       emitRuntimeFlowerStreamEvent(operation, {
         stream_id: operation.streamID,
         kind: 'error',
-        message: error instanceof Error ? error.message : compact(error) || 'Flower stream failed.',
+        message: error instanceof Error ? error.message : compact(error) || 'Redi stream failed.',
       });
       finishRuntimeFlowerStream(operation, true);
     };
-    response.once('aborted', () => fail(new Error('Flower stream response was interrupted.')));
+    response.once('aborted', () => fail(new Error('Redi stream response was interrupted.')));
     response.once('error', fail);
     const contentType = response.headers['content-type'];
     const retryAfter = response.headers['retry-after'];
@@ -12183,7 +12183,7 @@ async function previewRuntimeFlowerAttachment(request: RuntimeFlowerAttachmentPr
   if (response.status < 200 || response.status >= 300) {
     const parsed = parseRuntimeFlowerJSON(response.body);
     const error = runtimeFlowerEnvelopeError(parsed, response.status);
-    throw new Error(error?.message || `Flower attachment preview failed with HTTP ${response.status}.`);
+    throw new Error(error?.message || `Redi attachment preview failed with HTTP ${response.status}.`);
   }
   await materializeRuntimeFlowerAttachmentPreview({
     bytes: response.bytes,
@@ -12211,7 +12211,7 @@ function runtimeFlowerMultipartFilename(displayName: string): string {
 }
 
 async function writeRuntimeFlowerAttachmentBytes(request: ClientRequest, chunk: Buffer): Promise<void> {
-  if (request.destroyed) throw new Error('Flower attachment upload is no longer active.');
+  if (request.destroyed) throw new Error('Redi attachment upload is no longer active.');
   if (!request.write(chunk)) {
     await once(request, 'drain');
   }
@@ -12237,14 +12237,14 @@ async function prepareRuntimeFlowerAttachmentUpload(
   if (input.size_bytes > RUNTIME_FLOWER_ATTACHMENT_MAX_BYTES) {
     return {
       ok: false,
-      message: 'Flower attachment exceeds the Desktop transfer limit.',
+      message: 'Redi attachment exceeds the Desktop transfer limit.',
     };
   }
   const key = runtimeFlowerAttachmentOperationKey(sender.id, input.operation_id);
   if (runtimeFlowerAttachmentOperations.has(key)) {
     return {
       ok: false,
-      message: 'A Flower attachment upload with this operation id is already active.',
+      message: 'A Redi attachment upload with this operation id is already active.',
     };
   }
   const flowerTarget = input.environment_id
@@ -12267,7 +12267,7 @@ async function prepareRuntimeFlowerAttachmentUpload(
   const lease = input.environment_id ? await retainRuntimeFlowerTarget(flowerTarget, `flower-upload:${key}`, false) : undefined;
   let request!: ClientRequest;
   const response = new Promise<RuntimeFlowerHTTPResponse>((resolve, reject) => {
-    if (sender.isDestroyed() || runtimeFlowerAttachmentOperations.has(key)) throw new Error('The Flower attachment operation is no longer available.');
+    if (sender.isDestroyed() || runtimeFlowerAttachmentOperations.has(key)) throw new Error('The Redi attachment operation is no longer available.');
     request = client.request(url, {
       method: 'POST',
       timeout: 120_000,
@@ -12286,11 +12286,11 @@ async function prepareRuntimeFlowerAttachmentUpload(
     }, (incoming) => {
       void readRuntimeFlowerHTTPResponse(incoming).then(resolve, reject);
     });
-    request.once('timeout', () => request.destroy(new Error('Flower attachment upload timed out.')));
+    request.once('timeout', () => request.destroy(new Error('Redi attachment upload timed out.')));
     request.once('error', reject);
   });
   void response.finally(() => lease?.release()).catch(() => undefined);
-  if (!request) { await response; throw new Error('The Flower attachment transfer did not start.'); }
+  if (!request) { await response; throw new Error('The Redi attachment transfer did not start.'); }
   const operation: RuntimeFlowerAttachmentOperation = {
     key,
     sender,
@@ -12303,7 +12303,7 @@ async function prepareRuntimeFlowerAttachmentUpload(
 		settled: false,
   };
   trackRuntimeFlowerAttachmentOperation(runtimeFlowerAttachmentOperations, operation, (active) => {
-    active.request.destroy(new Error('Flower attachment renderer was closed.'));
+    active.request.destroy(new Error('Redi attachment renderer was closed.'));
   });
   try {
     await writeRuntimeFlowerAttachmentBytes(request, preamble);
@@ -12328,11 +12328,11 @@ async function writeRuntimeFlowerAttachmentChunk(
 ): Promise<RuntimeFlowerAttachmentChunkResponse> {
   const key = runtimeFlowerAttachmentOperationKey(sender.id, operationID);
 	const operation = runtimeFlowerAttachmentOperations.get(key);
-	if (!operation || operation.settled) return { ok: false, message: 'Flower attachment upload is not active.' };
-	if (!beginRuntimeFlowerAttachmentWrite(operation)) return { ok: false, message: 'A Flower attachment upload chunk is already being written.' };
+	if (!operation || operation.settled) return { ok: false, message: 'Redi attachment upload is not active.' };
+	if (!beginRuntimeFlowerAttachmentWrite(operation)) return { ok: false, message: 'A Redi attachment upload chunk is already being written.' };
 	try {
 		if (offsetBytes !== operation.expectedOffset || bytes.byteLength <= 0 || operation.expectedOffset + bytes.byteLength > operation.totalBytes) {
-			return { ok: false, message: 'Flower attachment upload chunk is out of sequence.' };
+			return { ok: false, message: 'Redi attachment upload chunk is out of sequence.' };
 		}
 		await writeRuntimeFlowerAttachmentBytes(operation.request, Buffer.from(bytes));
     operation.expectedOffset += bytes.byteLength;
@@ -12358,14 +12358,14 @@ async function commitRuntimeFlowerAttachmentUpload(
   const key = runtimeFlowerAttachmentOperationKey(sender.id, operationID);
   const operation = runtimeFlowerAttachmentOperations.get(key);
   if (!operation || operation.settled) {
-    return { ok: false, failureKind: 'local', error: { message: 'Flower attachment upload is not active.' } };
+    return { ok: false, failureKind: 'local', error: { message: 'Redi attachment upload is not active.' } };
   }
   if (!beginRuntimeFlowerAttachmentWrite(operation)) {
-    return { ok: false, failureKind: 'local', error: { message: 'Another Flower attachment upload write is already in progress.' } };
+    return { ok: false, failureKind: 'local', error: { message: 'Another Redi attachment upload write is already in progress.' } };
   }
   if (operation.expectedOffset !== operation.totalBytes) {
     endRuntimeFlowerAttachmentWrite(operation);
-    return { ok: false, failureKind: 'local', error: { message: 'Flower attachment upload is incomplete.' } };
+    return { ok: false, failureKind: 'local', error: { message: 'Redi attachment upload is incomplete.' } };
   }
   try {
     await writeRuntimeFlowerAttachmentBytes(operation.request, operation.footer);
@@ -12403,7 +12403,7 @@ function cancelRuntimeFlowerAttachmentUpload(sender: WebContents, operationID: s
   const operation = runtimeFlowerAttachmentOperations.get(key);
   if (!operation || operation.settled) return { ok: true, cancelled: false };
   emitRuntimeFlowerAttachmentProgress(operation, 'cancelled');
-  operation.request.destroy(new Error('Flower attachment upload was cancelled.'));
+  operation.request.destroy(new Error('Redi attachment upload was cancelled.'));
   finishRuntimeFlowerAttachmentOperation(runtimeFlowerAttachmentOperations, operation);
   return { ok: true, cancelled: true };
 }
@@ -18555,7 +18555,7 @@ async function setDefaultDesktopWSLTarget(runtimeTargetID: unknown): Promise<Des
       if (targetID !== null) {
         const target = current.saved_runtime_targets.find((candidate) => candidate.id === targetID);
         if (target?.host_access.kind !== 'wsl_host') {
-          throw new Error('Choose a registered WSL Environment as the default Flower Runtime.');
+          throw new Error('Choose a registered WSL Environment as the default Redi Runtime.');
         }
       }
       return setDefaultFlowerRuntimeTarget(current, targetID);
@@ -18565,7 +18565,7 @@ async function setDefaultDesktopWSLTarget(runtimeTargetID: unknown): Promise<Des
     return {
       ok: true,
       message: targetID === null
-        ? 'The default Flower Runtime was cleared.'
+        ? 'The default Redi Runtime was cleared.'
         : 'The default WSL Environment was updated.',
       message_key: targetID === null
         ? 'environmentCenter.wslDefaultCleared'
@@ -20053,7 +20053,7 @@ if (!app.requestSingleInstanceLock()) {
       if (!normalized)
         return {
           ok: false,
-          message: 'Desktop received an invalid Flower attachment upload request.',
+          message: 'Desktop received an invalid Redi attachment upload request.',
         };
     try {
       return await prepareRuntimeFlowerAttachmentUpload(event.sender, normalized);
@@ -20069,7 +20069,7 @@ if (!app.requestSingleInstanceLock()) {
       if (!normalized)
         return {
           ok: false,
-          message: 'Desktop received an invalid Flower attachment upload chunk.',
+          message: 'Desktop received an invalid Redi attachment upload chunk.',
         };
     return writeRuntimeFlowerAttachmentChunk(
       event.sender,
@@ -20081,18 +20081,18 @@ if (!app.requestSingleInstanceLock()) {
   ipcMain.handle(COMMIT_RUNTIME_FLOWER_ATTACHMENT_CHANNEL, async (event, request): Promise<RuntimeFlowerAttachmentCommitResponse> => {
     const normalized = normalizeRuntimeFlowerAttachmentOperationRequest(request);
     if (!normalized) {
-      return { ok: false, failureKind: 'local', error: { message: 'Desktop received an invalid Flower attachment upload commit.' } };
+      return { ok: false, failureKind: 'local', error: { message: 'Desktop received an invalid Redi attachment upload commit.' } };
     }
     return commitRuntimeFlowerAttachmentUpload(event.sender, normalized.operation_id);
   });
   ipcMain.handle(CANCEL_RUNTIME_FLOWER_ATTACHMENT_CHANNEL, (event, request): RuntimeFlowerAttachmentCancelResponse => {
     const normalized = normalizeRuntimeFlowerAttachmentOperationRequest(request);
-    if (!normalized) return { ok: false, cancelled: false, message: 'Desktop received an invalid Flower attachment cancellation.' };
+    if (!normalized) return { ok: false, cancelled: false, message: 'Desktop received an invalid Redi attachment cancellation.' };
     return cancelRuntimeFlowerAttachmentUpload(event.sender, normalized.operation_id);
   });
   ipcMain.handle(PREVIEW_RUNTIME_FLOWER_ATTACHMENT_CHANNEL, async (_event, request): Promise<RuntimeFlowerAttachmentPreviewResponse> => {
     const normalized = normalizeRuntimeFlowerAttachmentPreviewRequest(request);
-    if (!normalized) return { ok: false, message: 'Desktop received an invalid Flower attachment preview request.' };
+    if (!normalized) return { ok: false, message: 'Desktop received an invalid Redi attachment preview request.' };
     try {
       await previewRuntimeFlowerAttachment(normalized);
       return { ok: true };

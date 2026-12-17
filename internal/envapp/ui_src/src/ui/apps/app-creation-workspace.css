@@ -90,7 +90,7 @@
 [data-landing='true'] .plugin-creation-standard-toolbar > button:not([aria-label]) { display: none; }
 [data-landing='true'] .plugin-creation-standard-toolbar > button[title] { display: none; }
 /* A short reading-to-writing entrance. Backwards fill covers the stagger only;
-   completed motion leaves no transformed ancestor around Flower's controls. */
+   completed motion leaves no transformed ancestor around Redi's controls. */
 @media (prefers-reduced-motion: no-preference) {
   .redeven-app-creation-page[data-landing='true'][data-visible='true'] .plugin-creation-intro {
     animation: plugin-creation-intro-enter var(--floe-duration-base) var(--floe-ease-out) backwards;

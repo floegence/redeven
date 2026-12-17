@@ -6,7 +6,7 @@ import { AlertTriangle, ChevronDown, CheckCircle, Copy, Eye, FileText, Folder, M
 import { GitWorkspaceTree, type GitTreeReveal } from './GitWorkspaceTree';
 import { Button, Dropdown, PersistentHorizontalScrollbar, Select, Textarea, type DropdownItem } from '@floegence/floe-webapp-core/ui';
 import { ConfirmDialog } from '../primitives/EnvAppModal';
-import { FlowerIcon } from '../icons/FlowerIcon';
+import { RediIcon } from '../icons/RediIcon';
 import type { GitRepoSummaryResponse } from '../protocol/redeven_v1';
 import {
   createEmptyWorkspaceViewPageState,
@@ -722,7 +722,7 @@ export function GitChangesPanel(props: GitChangesPanelProps) {
         group: 'assistant',
         rank: 10,
         label: i18n.t('git.contextMenu.askFlower'),
-        icon: FlowerIcon,
+        icon: RediIcon,
         onSelect: () => {
           if (target.kind === 'section') {
             props.onAskFlower?.({
@@ -986,7 +986,7 @@ export function GitChangesPanel(props: GitChangesPanelProps) {
       <GitShortcutOrbButton
         label={actionId === 'flower' ? i18n.t('git.changes.askFlower') : actionId === 'terminal' ? i18n.t('git.changes.terminal') : i18n.t('git.changes.files')}
         tone={actionId === 'flower' ? 'flower' : actionId === 'terminal' ? 'terminal' : 'files'}
-        icon={actionId === 'flower' ? FlowerIcon : actionId === 'terminal' ? Terminal : Folder}
+        icon={actionId === 'flower' ? RediIcon : actionId === 'terminal' ? Terminal : Folder}
         onClick={() => runHeaderAction(actionId)}
       />
     </Show>

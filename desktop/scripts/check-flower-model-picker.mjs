@@ -33,12 +33,12 @@ app.whenReady().then(() => new BrowserWindow({ width: 1280, height: 900, useCont
     window.redevenDesktopLanguage = { getSnapshot: () => language, setPreference: () => language, subscribe: () => () => {} };
   }, snapshot);
   await page.goto(new URL('flower-navigation.html?model-picker', url).href);
-  await page.getByRole('button', { name: 'Flower', exact: true }).click();
+  await page.getByRole('button', { name: 'Redi', exact: true }).click();
   await page.evaluate(() => window.navigationFixture.releaseRuntime());
   await page.locator('.flower-composer textarea').waitFor();
   await page.locator('.flower-sidebar-actions .flower-new-chat-button').click();
   await page.waitForFunction(() => !document.querySelector('[data-flower-engaged]')?.getAttribute('data-flower-selected-thread-id'));
-  const report = { carrier: 'built Desktop Flower in Electron', widths: [], errors };
+  const report = { carrier: 'built Desktop Redi in Electron', widths: [], errors };
   for (const width of [1280, 390]) {
     await app.evaluate(({ BrowserWindow }, width) => BrowserWindow.getAllWindows()[0].setContentSize(width, 900), width);
     await page.waitForFunction(width => window.innerWidth === width, width);

@@ -12,7 +12,7 @@ import { REDEVEN_BROWSER_MOBILE_QUERY } from './mobileViewportPolicy';
 const touchCommands = commands as unknown as { emulateTouchInput: (enabled: boolean) => Promise<void> };
 afterEach(async () => { document.documentElement.classList.remove('dark'); await touchCommands.emulateTouchInput(false); });
 
-describe('Flower starter task interaction', () => {
+describe('Redi starter task interaction', () => {
   it.each([
     ['zh-CN', 1100, true], ['zh-CN', 360, false], ['en-US', 360, true], ['de-DE', 360, false],
     ['zh-TW', 360, true], ['ja-JP', 360, false], ['ko-KR', 360, true], ['fr-FR', 360, false],

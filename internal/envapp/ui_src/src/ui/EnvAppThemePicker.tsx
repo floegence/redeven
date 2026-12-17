@@ -9,7 +9,7 @@ import { shellPresetLabel } from '../../../../../desktop/src/shared/appearanceFi
 import { BUILT_IN_SHELL_THEME_DEFAULTS } from '@floegence/floe-webapp-core/themes';
 import { installClientTheme, removeClientTheme } from './services/personalThemes';
 import { Button, ThemePicker } from '@floegence/floe-webapp-core/ui';
-import { FlowerIcon } from '../../../../flower_ui/src/icons/FlowerIcon';
+import { RediIcon } from '../../../../flower_ui/src/icons/RediIcon';
 import { useI18n, type EnvAppTranslationKey } from './i18n';
 import { SettingsSection } from './pages/settings/SettingsPrimitives';
 
@@ -47,7 +47,7 @@ export function EnvAppThemePicker(props: EnvAppThemePickerProps): JSX.Element {
     return preset && themeStudioSelection(preset, presetLabel(i18n, preset));
   });
   const designAction = (source: () => PortableShellTheme | undefined) => <Show when={props.generate}>{generate =>
-    <Button size="sm" variant="secondary" class="redeven-theme-design-action" icon={FlowerIcon} aria-haspopup="dialog" disabled={!studioActive()} onClick={() => {
+    <Button size="sm" variant="secondary" class="redeven-theme-design-action" icon={RediIcon} aria-haspopup="dialog" disabled={!studioActive()} onClick={() => {
       const document = source();
       if (document && studioActive()) generate()(document);
     }}>{themeStudioLabel(i18n.locale(), 'generate')}</Button>}

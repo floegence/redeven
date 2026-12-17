@@ -48,7 +48,7 @@ export function automationFileNavigation(
       }
       const target = { runID: current.id, path, projectID };
       const blob = await loadFlowerTaskFile(path, offset => readAutomationFile(target, offset, input.signal), input.signal, input);
-      // Flower's inline HTML contract consumes inert source, never a document URL.
+      // Redi's inline HTML contract consumes inert source, never a document URL.
       return isHTMLFile(path) ? blob.slice(0, blob.size, 'text/plain') : blob;
     },
     openMessageFile: async input => {

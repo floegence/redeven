@@ -8,7 +8,7 @@ import { useNotification } from '@floegence/floe-webapp-core';
 import { Copy, Trash } from '@floegence/floe-webapp-core/icons';
 import { Panel, PanelContent } from '@floegence/floe-webapp-core/layout';
 import { useProtocol } from '@floegence/floe-webapp-protocol';
-import { FlowerContextMenuIcon } from '../icons/FlowerSoftAuraIcon';
+import { RediContextMenuIcon } from '../icons/RediSoftAuraIcon';
 import { sortContextActionMenuItems } from '../contextActions/menu';
 import { useRedevenRpc, type ActiveSession, type SysMonitorProcessInfo, type SysMonitorSnapshot, type SysMonitorSortBy } from '../protocol/redeven_v1';
 import { useEnvContext } from '../pages/EnvContext';
@@ -418,7 +418,7 @@ export function RuntimeMonitorPanel(props: RuntimeMonitorPanelProps) {
         id: 'ask-flower',
         kind: 'action',
         label: i18n.t('runtimeMonitor.askFlower'),
-        icon: FlowerContextMenuIcon,
+        icon: RediContextMenuIcon,
         onSelect: handleAskFlowerFromProcess,
       },
       {

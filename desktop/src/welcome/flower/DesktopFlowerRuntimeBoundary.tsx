@@ -3,7 +3,7 @@ import { Button, StableText } from '@floegence/floe-webapp-core/ui';
 import type { DesktopI18n } from '../../shared/i18n';
 import { runtimeServiceAIIsPreparing, type RuntimeServiceSnapshot } from '../../shared/runtimeService';
 import { runtimeFlowerBlocker } from '../../shared/runtimeFlowerAccess';
-import { FlowerSoftAuraIcon } from '../../../../internal/flower_ui/src/icons/FlowerSoftAuraIcon';
+import { RediSoftAuraIcon } from '../../../../internal/flower_ui/src/icons/RediSoftAuraIcon';
 
 export function DesktopFlowerRuntimeBoundary(props: {
   snapshot?: RuntimeServiceSnapshot;
@@ -70,7 +70,7 @@ export function DesktopFlowerRuntimeBoundary(props: {
     <Show when={availability() === 'ready'} fallback={(
       <div class="flower-warmup h-full" data-flower-runtime-availability={availability()} data-flower-runtime-embedded={props.embedded ? 'true' : undefined}>
         <div class="flower-warmup-panel">
-          <FlowerSoftAuraIcon class="redeven-flower-soft-aura-lg h-14 w-14" />
+          <RediSoftAuraIcon size={56} scene={availability() === 'preparing' ? 'working' : 'failed'} class="redeven-redi-soft-aura-lg h-14 w-14" />
           <div class="flower-warmup-copy" role="status" aria-live="polite" aria-busy={availability() === 'preparing'}>
             <h2>{props.i18n.t(availability() === 'preparing' ? 'flowerSurface.chat.warmupTitle' : 'flowerRuntime.unavailableTitle')}</h2>
             <p data-flower-startup-phase={availability() === 'preparing' ? props.snapshot?.ai_readiness?.state : undefined}>{availability() === 'preparing' ? startupDetail() : unavailableDetail()}</p>

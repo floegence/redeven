@@ -77,7 +77,7 @@ function mountApprovals(count: number, options: { workspace?: boolean; input?: R
   if (options.full) Object.assign(mount.style, { width: '900px', height: '500px' });
   const dispose = render(() => options.full ? product() : (
     <BottomBarCompanion retained visible open={open()} anchor={anchor} mount={mount} expandedWidth={544}
-      id="approval-layout-companion" label="Flower" class="flower-activity-companion" onPhaseChange={setPhase}>
+      id="approval-layout-companion" label="Redi" class="flower-activity-companion" onPhaseChange={setPhase}>
       {product()}
     </BottomBarCompanion>
   ), options.full ? mount : runtime);
@@ -545,7 +545,7 @@ it.each(['zh-CN', 'en-US'] as const)('aligns host approval with the full compose
     tn: (key, count, params) => i18n.tn(key as EnvAppTranslationKey, count, params),
   });
   const fixture = mountApprovals(1, {
-    full: true, workspace: true, copy, command: 'open ./dist/Flower.app',
+    full: true, workspace: true, copy, command: 'open ./dist/Redi.app',
     transformAction: action => ({ ...action, summary: {
       ...action.summary, label: locale === 'zh-CN' ? '打开本地应用' : 'Open the local app',
       targets: [

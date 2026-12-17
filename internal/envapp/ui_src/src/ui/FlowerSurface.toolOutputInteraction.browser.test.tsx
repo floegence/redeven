@@ -78,7 +78,7 @@ it.each(['release', 'cancel', 'blur'] as const)('defers terminal output layout d
 });
 
 
-it.each(['release', 'cancel', 'blur'] as const)('keeps streaming progress live while shimmer yields to native drag (%s)', async ending => {
+it.each(['release', 'cancel', 'blur'] as const)('keeps streaming progress live while Redi yields to native drag (%s)', async ending => {
   await page.viewport(1280, 900);
   const fixture = streamingFixture(72, 20);
   const base = fixture.current();
@@ -90,9 +90,9 @@ it.each(['release', 'cancel', 'blur'] as const)('keeps streaming progress live w
   runtime.style.height = '780px';
   await waitFor(() => Boolean(runtime.querySelector('[data-thread-id="' + fixture.thread.thread_id + '"] button')));
   runtime.querySelector<HTMLButtonElement>('[data-thread-id="' + fixture.thread.thread_id + '"] button')!.click();
-  await waitFor(() => Boolean(runtime.querySelector('.flower-model-status-text[data-floe-progress-shimmer]')));
-  const status = runtime.querySelector<HTMLElement>('.flower-model-status-text')!;
-  const animation = status.getAnimations().find(value => (value as CSSAnimation).animationName === 'floe-progress-shimmer')!;
+  await waitFor(() => Boolean(runtime.querySelector('.flower-model-status-redi .redi-glance')));
+  const status = runtime.querySelector<SVGElement>('.flower-model-status-redi .redi-glance')!;
+  const animation = status.getAnimations()[0]!;
   expect(animation.playState).toBe('running');
   const host = document.createElement('div'); document.body.appendChild(host);
   const dispose = render(() => <FloeConfigProvider><LayoutProvider>

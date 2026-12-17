@@ -1949,7 +1949,7 @@ Go Runtime`}}));
         name: 'repeated title',
         query: 'must-not-be-invented',
         rows: [{
-          title: 'Flower runtime',
+          title: 'Redi runtime',
           meta: 'Architecture · Summary',
           content: 'The current-view boundary.',
           format: 'text',
@@ -1962,7 +1962,7 @@ Go Runtime`}}));
       kind: 'structured_rows',
       section: 'results',
       rows: [{
-        title: 'Flower runtime',
+        title: 'Redi runtime',
         meta: 'Architecture · Summary',
         content: 'The current-view boundary.',
         format: 'text',

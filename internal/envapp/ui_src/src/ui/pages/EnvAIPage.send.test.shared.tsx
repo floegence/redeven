@@ -135,7 +135,7 @@ const mocks = vi.hoisted(() => {
       ).trim();
       const thread = {
         thread_id: threadID,
-        title: 'Loaded Env Flower thread',
+        title: 'Loaded Env Redi thread',
         title_status: 'ready', title_generation: 2,
         model_id: 'openai/gpt-5.2',
         run_status: waitingPromptID || active ? 'running' : 'success',
@@ -168,7 +168,7 @@ const mocks = vi.hoisted(() => {
       };
     }
     if (url.includes('/_redeven_proxy/api/ai/threads?')) {
-      return { threads: [{ thread_id: 'thread-1', title: 'Env Flower history', title_status: 'ready', title_generation: 1, model_id: 'openai/gpt-5.2', run_status: 'success', working_dir: '/workspace/env-flower', created_at_unix_ms: 1, updated_at_unix_ms: 2, read_status: readStatus(2_000) }] };
+      return { threads: [{ thread_id: 'thread-1', title: 'Env Redi history', title_status: 'ready', title_generation: 1, model_id: 'openai/gpt-5.2', run_status: 'success', working_dir: '/workspace/env-flower', created_at_unix_ms: 1, updated_at_unix_ms: 2, read_status: readStatus(2_000) }] };
     }
     if (url.includes('/_redeven_proxy/api/ai/threads/') && init?.method === 'POST' && url.endsWith('/read')) {
       return { read_status: readStatus(2_000) };
@@ -209,7 +209,7 @@ const mocks = vi.hoisted(() => {
       };
     }
     if (url.includes('/_redeven_proxy/api/ai/threads') && init?.method === 'POST') {
-      return { thread: { thread_id: 'thread-new', title: 'New Env Flower chat', title_status: 'ready', title_generation: 1, model_id: 'openai/gpt-5.2', run_status: 'running', working_dir: '/workspace/env-flower', created_at_unix_ms: 3, updated_at_unix_ms: 4, read_status: readStatus(4_000) } };
+      return { thread: { thread_id: 'thread-new', title: 'New Env Redi chat', title_status: 'ready', title_generation: 1, model_id: 'openai/gpt-5.2', run_status: 'running', working_dir: '/workspace/env-flower', created_at_unix_ms: 3, updated_at_unix_ms: 4, read_status: readStatus(4_000) } };
     }
     if (url.includes('/_redeven_proxy/api/ai/provider_bundle')) {
       return {};
@@ -450,23 +450,23 @@ vi.mock('../i18n', async () => {
     'flowerSurface.threadList.rename': 'Mock rename',
     'flowerChat.composer.describePlaceholder': 'Describe what you need',
     'flowerChat.composer.launchTurn': 'Send message',
-    'flowerChat.composer.typeMessagePlaceholder': 'Message Flower',
+    'flowerChat.composer.typeMessagePlaceholder': 'Message Redi',
     'flowerChat.model.label': 'Model',
     'flowerChat.router.currentEnvHandler': 'Using this environment',
     'flowerChat.router.currentEnvSource': 'Current environment',
-    'flowerChat.router.conversationsAria': 'Flower conversations',
+    'flowerChat.router.conversationsAria': 'Redi conversations',
     'flowerChat.router.conversationsTitle': 'Conversations',
     'flowerChat.router.enterMessageBeforeSending': 'Enter a message before sending.',
-    'flowerChat.router.envLocalSubtitle': 'Environment-local Flower',
-    'flowerChat.router.failedToCreateChat': 'Failed to create Flower chat.',
-    'flowerChat.router.handlerBlockedTitle': 'Flower needs attention',
-    'flowerChat.router.handlerStartFailedTitle': 'Flower could not start',
-    'flowerChat.router.handlerStillStarting': 'Flower is still starting',
+    'flowerChat.router.envLocalSubtitle': 'Environment-local Redi',
+    'flowerChat.router.failedToCreateChat': 'Failed to create Redi chat.',
+    'flowerChat.router.handlerBlockedTitle': 'Redi needs attention',
+    'flowerChat.router.handlerStartFailedTitle': 'Redi could not start',
+    'flowerChat.router.handlerStillStarting': 'Redi is still starting',
     'flowerChat.router.missingThreadID': 'Missing thread id.',
     'flowerChat.router.newChat': 'New chat',
     'flowerChat.router.noConversations': 'No conversations yet',
     'flowerChat.router.searchConversations': 'Search conversations',
-    'flowerChat.router.selectModelBeforeChat': 'Select a Flower model before starting a chat.',
+    'flowerChat.router.selectModelBeforeChat': 'Select a Redi model before starting a chat.',
     'flowerChat.sidebar.contextMenu.copied': 'Mock {label} copied',
     'flowerChat.sidebar.contextMenu.copyThreadId': 'Mock copy thread ID',
     'flowerChat.sidebar.contextMenu.copyWorkingDirectory': 'Mock copy working directory',
@@ -638,7 +638,7 @@ export function registerEnvAIPageSendTests() {
         presentation: 'companion', companionRegionID: 'env-page-companion',
         get companionOpen() { return open(); }, get engaged() { return open(); },
         onCompanionOpenRequest: () => setOpen(true),
-        get headerTrailingActions() { return <button onClick={() => setOpen(false)}>Collapse Flower</button>; },
+        get headerTrailingActions() { return <button onClick={() => setOpen(false)}>Collapse Redi</button>; },
       });
       try {
         const compact = host.querySelector<HTMLButtonElement>('.flower-companion-readiness')!;
@@ -692,7 +692,7 @@ export function registerEnvAIPageSendTests() {
         if (route === 'remote_desktop') {
           const desktopAction = welcome.querySelector<HTMLButtonElement>('[data-model-source-action="local_settings"]')!;
           expect(desktopAction.textContent).toContain('Desktop settings');
-          expect(desktopAction.title).toBe('Configure in Desktop Flower settings');
+          expect(desktopAction.title).toBe('Configure in Desktop Redi settings');
           desktopAction.click();
           await vi.waitFor(() => expect(openDesktopSettings).toHaveBeenCalledOnce());
           welcome.querySelector<HTMLButtonElement>('[data-model-source-action="remote_settings"]')!.click();
@@ -872,22 +872,22 @@ export function registerEnvAIPageSendTests() {
       } finally { dispose(); window.removeEventListener('error', recordError); }
     });
 
-    it('renders the shared Flower layout with New chat, thread history, settings, and model visibility', async () => {
+    it('renders the shared Redi layout with New chat, thread history, settings, and model visibility', async () => {
       const { host, dispose } = await renderPage();
       try {
         expect(host.querySelector('.flower-component-thread-rail')).toBeTruthy();
         expect(host.querySelector('button[aria-label="New chat"]')?.textContent).toContain('New chat');
         const chatHeader = host.querySelector('.flower-chat-header');
-        expect(chatHeader?.querySelector('.flower-chat-header-title')?.textContent).toContain('Ask Flower');
+        expect(chatHeader?.querySelector('.flower-chat-header-title')?.textContent).toContain('Ask Redi');
         expect(chatHeader?.textContent).not.toContain('Ready');
         expect(host.querySelector('.flower-model-reasoning-model-label')?.textContent).toContain('OpenAI / gpt-5.2');
-        expect(host.querySelector('button[aria-label="Flower settings"]')).toBeTruthy();
+        expect(host.querySelector('button[aria-label="Redi settings"]')).toBeTruthy();
       } finally {
         dispose();
       }
     });
 
-    it('admits Flower requests only while AI readiness is operational and preserves the external draft', async () => {
+    it('admits Redi requests only while AI readiness is operational and preserves the external draft', async () => {
       mocks.state.setReadinessSnapshot({
         state: 'migrating', reason_code: '', retryable: false, safe_to_retry: false,
       });
@@ -985,7 +985,7 @@ export function registerEnvAIPageSendTests() {
       }
     });
 
-    it.each(['terminal','appearance'] as const)('imports one requested %s theme from a completed Flower thread into the originating client', async kind => {
+    it.each(['terminal','appearance'] as const)('imports one requested %s theme from a completed Redi thread into the originating client', async kind => {
       const id = 'f6ad6eab-32b1-4253-ab46-ed547d4bfa5e', thread = 'thread-1';
       const name = `scratch/${themeImportFilename(id, kind)}`, path = `/tasks/${thread}/${name}`;
       const palette = {...(kind === 'terminal' ? terminalPresetDocument(TERMINAL_THEME_DEFINITIONS[0]) : exportRedevenPreset(redevenShellPresets.find(item => item.name === 'mist')!)), name:'Nocturne'};
@@ -1052,7 +1052,7 @@ export function registerEnvAIPageSendTests() {
       }
     });
 
-    it('maps Env-local message blocks into the shared Flower inline transcript', async () => {
+    it('maps Env-local message blocks into the shared Redi inline transcript', async () => {
       mockCurrentItems([
         { id: 'assistant-inline-before', turn_id: 'turn-inline', kind: 'assistant', text: 'I will inspect the Env workspace.', created_at: '1970-01-01T00:00:10Z' },
         {
@@ -1070,7 +1070,7 @@ export function registerEnvAIPageSendTests() {
           activity: {
             item_id: 'tool-search', tool_id: 'tool-search', tool_name: 'web_search_pages', kind: 'hosted_tool',
             status: 'success', severity: 'quiet', needs_attention: false, requires_approval: false,
-            presentation: { label: 'Flower inline transcript', renderer: 'web_search', payload: { query: 'Flower inline transcript', sources: [] } },
+            presentation: { label: 'Redi inline transcript', renderer: 'web_search', payload: { query: 'Redi inline transcript', sources: [] } },
           },
         },
       ]);
@@ -1086,7 +1086,7 @@ export function registerEnvAIPageSendTests() {
         terminalButton?.click();
         await flush();
         expect(host.textContent).toContain('pwd');
-        expect(host.textContent).toContain('Flower inline transcript');
+        expect(host.textContent).toContain('Redi inline transcript');
       } finally {
         dispose();
       }
@@ -1113,7 +1113,7 @@ export function registerEnvAIPageSendTests() {
       const { host, dispose } = await renderPage();
       try {
         await selectHistoryThread(host);
-        expect(host.textContent).not.toContain('Flower contract error');
+        expect(host.textContent).not.toContain('Redi contract error');
         expect(host.textContent).toContain('Update todos');
         expect(host.textContent).toContain('Todo-backed answer is visible.');
       } finally {
@@ -1137,7 +1137,7 @@ export function registerEnvAIPageSendTests() {
       const { host, dispose } = await renderPage();
       try {
         await selectHistoryThread(host);
-        expect(host.textContent).toContain('Flower contract error: activity_item.presentation.target_refs[0].line must be a non-negative integer.');
+        expect(host.textContent).toContain('Redi contract error: activity_item.presentation.target_refs[0].line must be a non-negative integer.');
       } finally {
         dispose();
       }
@@ -1163,7 +1163,7 @@ export function registerEnvAIPageSendTests() {
       const { host, dispose } = await renderPage();
       try {
         await selectHistoryThread(host);
-        expect(host.textContent).toContain(`Flower contract error: activity_item.presentation.target_refs[0].${field} is not part of the activity target ref contract.`);
+        expect(host.textContent).toContain(`Redi contract error: activity_item.presentation.target_refs[0].${field} is not part of the activity target ref contract.`);
       } finally {
         dispose();
       }
@@ -1185,13 +1185,13 @@ export function registerEnvAIPageSendTests() {
       const { host, dispose } = await renderPage();
       try {
         await selectHistoryThread(host);
-        expect(host.textContent).toContain(`Flower contract error: activity_item.presentation.payload.result.${field} is not part of the nested activity payload contract.`);
+        expect(host.textContent).toContain(`Redi contract error: activity_item.presentation.payload.result.${field} is not part of the nested activity payload contract.`);
       } finally {
         dispose();
       }
     });
 
-    it('opens Env file browser and preview from Flower file activity details', async () => {
+    it('opens Env file browser and preview from Redi file activity details', async () => {
       mockCurrentItems([{
         id: 'msg-file-read', turn_id: 'turn-file-read', kind: 'tool',
         activity: {
@@ -1341,7 +1341,7 @@ export function registerEnvAIPageSendTests() {
       const { host, dispose } = await renderPage();
       try {
         await selectHistoryThread(host);
-        expect(host.textContent).toContain('Flower contract error: current interaction requires exact id, turn_id, and run_id.');
+        expect(host.textContent).toContain('Redi contract error: current interaction requires exact id, turn_id, and run_id.');
         expect(host.querySelector('[data-flower-input-request-prompt]')).toBeNull();
       } finally {
         dispose();
@@ -1353,17 +1353,17 @@ export function registerEnvAIPageSendTests() {
       const { host, dispose } = await renderPage();
       try {
         await selectHistoryThread(host);
-        expect(host.textContent).toContain('Flower contract error: thread.read_status.read_state is required.');
+        expect(host.textContent).toContain('Redi contract error: thread.read_status.read_state is required.');
       } finally {
         dispose();
       }
     });
 
-    it('starts a new Env-local Flower chat through one create-and-admit turn request', async () => {
+    it('starts a new Env-local Redi chat through one create-and-admit turn request', async () => {
       const { host, dispose } = await renderPage();
       try {
         const textarea = host.querySelector('textarea') as HTMLTextAreaElement;
-        textarea.value = '你好，Flower';
+        textarea.value = '你好，Redi';
         textarea.dispatchEvent(new InputEvent('input', { bubbles: true }));
         await flush();
         const sendButton = host.querySelector('button.flower-composer-submit[aria-label="Send"]') as HTMLButtonElement | null;
@@ -1385,7 +1385,7 @@ export function registerEnvAIPageSendTests() {
         expect(turnBody).toEqual(expect.objectContaining({
           storage_generation: 'b'.repeat(32),
           model: 'openai/gpt-5.2',
-          input: expect.objectContaining({ text: '你好，Flower', attachments: [] }),
+          input: expect.objectContaining({ text: '你好，Redi', attachments: [] }),
           create: expect.objectContaining({
             client_request_id: expect.stringMatching(/^client_/u),
             model_id: 'openai/gpt-5.2',

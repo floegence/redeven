@@ -1,13 +1,13 @@
 ---
 type: UI Contract
-title: Flower working directory navigation
+title: Redi working directory navigation
 tags: [ui, flower, filesystem, terminal, workbench]
 lifecycle: contract
 reviewed_at: "2026-11-28"
 ---
 # Summary
 
-Flower tracks draft and thread directories. Env App routes folder, terminal and copy actions for external paths. Private paths open authorized temporary files in the conversation panel. The [conversation sidebar](flower-thread-sidebar.md#directory-view) can override the directory for one new draft independently of preferences.
+Redi tracks draft and thread directories. Env App routes folder, terminal and copy actions for external paths. Private paths open authorized temporary files in the conversation panel. The [conversation sidebar](flower-thread-sidebar.md#directory-view) can override the directory for one new draft independently of preferences.
 
 # Contract
 

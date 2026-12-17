@@ -9,7 +9,7 @@ import (
 	"github.com/floegence/redeven/internal/pluginflower"
 )
 
-// The official view consumes the ordinary Flower frames and reading interests.
+// The official view consumes the ordinary Redi frames and reading interests.
 // Temporary views read those frames directly, without a durable event carrier.
 type temporaryLiveReader struct {
 	Observer string `json:"observer"`

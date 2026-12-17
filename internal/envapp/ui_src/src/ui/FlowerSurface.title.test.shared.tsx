@@ -6,11 +6,11 @@ function select(runtime: HTMLElement, id: string) {
 }
 function title(runtime: HTMLElement) { return runtime.querySelector('.flower-chat-header-title')?.textContent; }
 
-describe('Flower canonical title synchronization', () => {
+describe('Redi canonical title synchronization', () => {
   it('keeps the generated title through body updates and a late initial detail response', async () => {
     const initial = thread({ thread_id: 'title-race', title: '', title_status: 'unset', title_generation: 0, messages: [] });
     const named = thread({ ...initial, title: 'Hi', title_status: 'ready', title_generation: 2 });
-    const completed = thread({ ...initial, messages: [{ id: 'answer', turn_id: 'turn-answer', role: 'assistant', content: 'Hello from Flower.', status: 'complete', created_at_ms: 3 }] });
+    const completed = thread({ ...initial, messages: [{ id: 'answer', turn_id: 'turn-answer', role: 'assistant', content: 'Hello from Redi.', status: 'complete', created_at_ms: 3 }] });
     const detail = deferred<ReturnType<typeof liveBootstrap>>();
     const publishTitle = deferred<void>();
     const publishBody = deferred<void>();
@@ -38,12 +38,12 @@ describe('Flower canonical title synchronization', () => {
     expect(runtime.querySelector<HTMLInputElement>('.flower-chat-header-title-input')!.value).toBe('Hi');
     runtime.querySelector<HTMLButtonElement>('.flower-chat-header-rename-cancel')!.click();
     publishBody.resolve();
-    await waitFor(() => runtime.textContent?.includes('Hello from Flower.') ?? false);
+    await waitFor(() => runtime.textContent?.includes('Hello from Redi.') ?? false);
     detail.resolve(liveBootstrap(initial, 1));
     await flush();
     expect(title(runtime)).toBe('Hi');
     expect(runtime.querySelector('[data-thread-id="title-race"]')?.textContent).toContain('Hi');
-    expect(runtime.textContent).toContain('Hello from Flower.');
+    expect(runtime.textContent).toContain('Hello from Redi.');
     // The accepted live baseline already owns the newer body and title; a late
     // initial response must neither overwrite it nor trigger a redundant read.
     expect(loadThread).toHaveBeenCalledTimes(1);

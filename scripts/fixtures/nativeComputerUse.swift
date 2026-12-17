@@ -109,7 +109,7 @@ final class Delegate: NSObject, NSApplicationDelegate {
         guard let screen = NSScreen.screens.first else { NSApp.terminate(nil); return }
         window = NSWindow(contentRect: NSRect(x: 30, y: screen.frame.maxY - 650, width: 720, height: 550),
             styleMask: [.titled, .closable], backing: .buffered, defer: false)
-        window.title = "Flower Native Fixture"
+        window.title = "Redi Native Fixture"
         window.level = CommandLine.arguments.contains("--background") ? .normal : .floating
         window.backgroundColor = NSColor(calibratedRed: 0.93, green: 0.95, blue: 0.99, alpha: 1)
         let content = window.contentView!
@@ -121,7 +121,7 @@ final class Delegate: NSObject, NSApplicationDelegate {
             sample = (sample + 1) % 100
             liveMarker?.layer?.backgroundColor = NSColor(calibratedHue: Double(sample) / 100, saturation: 0.8, brightness: 0.9, alpha: 1).cgColor
         }
-        content.addSubview(label("Flower Native Fixture", NSRect(x: 25, y: 485, width: 650, height: 35)))
+        content.addSubview(label("Redi Native Fixture", NSRect(x: 25, y: 485, width: 650, height: 35)))
         let button = NSButton(title: "Complete native step", target: self, action: #selector(click))
         button.frame = NSRect(x: 25, y: 415, width: 310, height: 50)
         button.font = NSFont.systemFont(ofSize: 20)
@@ -130,7 +130,7 @@ final class Delegate: NSObject, NSApplicationDelegate {
         let doubleLabel = label("Double click this blue area", NSRect(x: 15, y: 12, width: 295, height: 30))
         double.addSubview(doubleLabel)
         content.addSubview(double)
-        content.addSubview(label("Enter Flower, then press Enter:", NSRect(x: 25, y: 360, width: 600, height: 30)))
+        content.addSubview(label("Enter Redi, then press Enter:", NSRect(x: 25, y: 360, width: 600, height: 30)))
         input = NSTextField(frame: NSRect(x: 25, y: 310, width: 650, height: 40))
         input.setAccessibilityLabel("Query")
         input.font = NSFont.systemFont(ofSize: 20)
@@ -200,7 +200,7 @@ final class Delegate: NSObject, NSApplicationDelegate {
         }
     }
     @objc func click() { state.clicks += 1; state.record("click"); state.save() }
-    @objc func enter() { state.entered = input.stringValue == "Flower"; state.record("enter"); state.save() }
+    @objc func enter() { state.entered = input.stringValue == "Redi"; state.record("enter"); state.save() }
     func applicationWillTerminate(_ notification: Notification) { liveTimer?.invalidate() }
 }
 

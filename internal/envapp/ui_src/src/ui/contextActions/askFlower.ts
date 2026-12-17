@@ -84,7 +84,7 @@ export function buildAskFlowerContextAction(params: {
     execution_context: params.executionContext,
     context: params.context_items.map((item) => toContextActionItem(item, params.source)),
     presentation: {
-      label: 'Ask Flower',
+      label: 'Ask Redi',
       priority: 100,
     },
     ...(params.suggested_working_dir

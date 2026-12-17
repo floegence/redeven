@@ -1,4 +1,4 @@
-// Package plugincreation owns product drafts and their dedicated Flower thread.
+// Package plugincreation owns product drafts and their dedicated Redi thread.
 // ReDevPlugin owns every workspace, package, preview and installation resource.
 package plugincreation
 

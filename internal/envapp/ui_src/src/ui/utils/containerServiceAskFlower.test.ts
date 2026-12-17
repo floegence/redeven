@@ -12,7 +12,7 @@ const service: ContainerService = {
   diagnostic: { phase: 'health', code: 'permission_denied', observed_at_unix_ms: 1720000000000 },
 };
 
-describe('Container engine Ask Flower', () => {
+describe('Container engine Ask Redi', () => {
   it('preserves safe diagnostics through the cache and freezes one selected engine without secrets or authority', () => {
     const cached = containerServiceSnapshot([{ ...service, endpoint: 'ssh://secret', content: 'private config',
       diagnostic: { ...service.diagnostic, stderr: 'secret output' } }])[0];

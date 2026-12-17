@@ -7,7 +7,7 @@ reviewed_at: "2026-12-16"
 ---
 # Summary
 
-An ordinary Environment Flower conversation manages the user's Project index. The built-in manager of each [Project](project-workspaces.md) coordinates that Project's specialist roles, work, Workers and resources. These are existing Flower conversations with different live bindings, not an additional agent runtime or a blanket administrative grant.
+An ordinary Environment Redi conversation manages the user's Project index. The built-in manager of each [Project](project-workspaces.md) coordinates that Project's specialist roles, work, Workers and resources. These are existing Redi conversations with different live bindings, not an additional agent runtime or a blanket administrative grant.
 
 # Contract
 
@@ -27,7 +27,7 @@ project_manage and project_assign require an authorized full-access Floret effec
 
 Match the user's directory reference or infer the checkout from the request; ask only when ambiguous. With process authority show eligible IDs, names and paths to assigners and Worker-capable roles. Restrict existing repository work to its checkout. A repository-free manager may still see assignment choices. References grant nothing.
 
-Assign one current active specialist, goal, criteria, optional eligible repository and Project-scoped stable key. Changed replays conflict. Bind manager, specialist root and item atomically. Claim one send through typed Flower input, attributed to the manager, with the authorized model and tool ceiling, never copied chat. Do not retry uncertain admission. Specialists use their own tools and may delegate within scope.
+Assign one current active specialist, goal, criteria, optional eligible repository and Project-scoped stable key. Changed replays conflict. Bind manager, specialist root and item atomically. Claim one send through typed Redi input, attributed to the manager, with the authorized model and tool ceiling, never copied chat. Do not retry uncertain admission. Specialists use their own tools and may delegate within scope.
 
 Schema 19 links assignments via `parent_work_item_id` to open manager work without a repository, delivery, assignment or attempt. Freeze coordinated criteria. Prioritize current work and unresolved children in the brief; filter `project_inspect` work by parent across chats. Both acceptance paths require all children verified plus separate overall evidence.
 
@@ -45,13 +45,13 @@ Eligible interactive role chats without an item can propose a change with projec
 
 A restored identity can propose but not review, decline or approve. Require live access including current Local UI lease. POST /_redeven_proxy/api/projects/{id}/deliveries requires matching Project selector, read/write/execute, current enabled role version, eligible Git root, model and nonempty subset of role development CLIs. External requests require original active route and recipient. Submit a brief, not a Worker command.
 
-Atomically bind immutable brief, approved Worker ceiling and item to a new Flower root, never elevate the original chat. Intersect that ceiling with the pinned role on continuation. Allow only worker_agent_delegate, worker_agent_report and worker_agent_manage, not shell, team changes, subagents, Automation or extensions. The role decides when to delegate. Empty runs cannot verify work.
+Atomically bind immutable brief, approved Worker ceiling and item to a new Redi root, never elevate the original chat. Intersect that ceiling with the pinned role on continuation. Allow only worker_agent_delegate, worker_agent_report and worker_agent_manage, not shell, team changes, subagents, Automation or extensions. The role decides when to delegate. Empty runs cannot verify work.
 
 For `source_thread` approval, match the owner, request, model, role version, goal, criteria, repository, baseline, CLI and version; recheck policy revision and consume the proposal once. For incoming work `channel-preview` resolves one candidate and base before confirmation. New channel deliveries also require a pinned scope. Schema 14 records the source, scope and per-attempt evidence. Items may share a repository, not a writable copy. Legacy unscoped items retain in-place semantics and exclude overlapping writes, including unknown outcomes.
 
 # Boundaries
 
-The owner-scoped request and digest fence changed replays. The initial transition from prepared to unknown claims one submission. Only a confirmed Flower receipt advances to admitted. Unknown admission is not grounds for another submission; check the bound item and conversation. Worker observation, report acknowledgment and evidence-backed acceptance remain separate from that initial admission.
+The owner-scoped request and digest fence changed replays. The initial transition from prepared to unknown claims one submission. Only a confirmed Redi receipt advances to admitted. Unknown admission is not grounds for another submission; check the bound item and conversation. Worker observation, report acknowledgment and evidence-backed acceptance remain separate from that initial admission.
 
 Role creation never installs tools, logs in or grants permissions. An App reference proves neither installation nor launch.
 

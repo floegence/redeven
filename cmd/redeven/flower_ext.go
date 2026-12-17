@@ -13,7 +13,7 @@ import (
 	"time"
 )
 
-const flowerExtHelp = `Usage: redeven flower ext <query|change> --origin <Env App URL> --target <environment ID> [--session-file <path>]
+const flowerExtHelp = `Usage: redeven redi ext <query|change> --origin <Env App URL> --target <environment ID> [--session-file <path>]
 Use the Runtime's persistent Local Environment public ID across direct, Gateway and Cloud entries.
 Read one JSON action from stdin. Print the versioned JSON response. Use HTTPS or explicit HTTP loopback.
 query: list (kind: plugin|skill|mcp), status (operation_id), skill_read (name).
@@ -32,7 +32,7 @@ func (c *cli) flowerExtCmd(args []string) int {
 		writeText(c.stderr, flowerExtHelp)
 		return 2
 	}
-	fs := newCLIFlagSet("flower ext " + args[1])
+	fs := newCLIFlagSet("redi ext " + args[1])
 	origin := fs.String("origin", "", "Exact Env App origin")
 	target := fs.String("target", "", "Expected persistent Runtime ID")
 	file := fs.String("session-file", "", "Origin-bound session credential file")

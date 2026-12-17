@@ -1,6 +1,6 @@
 ---
 type: UI Contract
-title: Flower conversation selection and detail reads
+title: Redi conversation selection and detail reads
 tags: [flower, navigation, cancellation, recovery, detail]
 lifecycle: contract
 reviewed_at: "2026-12-16"

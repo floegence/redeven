@@ -1,13 +1,13 @@
 ---
 type: Architecture Contract
-title: Flower work profiles and installed-plugin Agent work
+title: Redi work profiles and installed-plugin Agent work
 tags: [flower, ownership, plugins]
 lifecycle: contract
 reviewed_at: "2026-11-18"
 ---
 # Summary
 
-Flower adapts ordinary chat, [Project roles](project-workspaces.md#flower-membership), Tessiven, plugins and workflows to canonical Floret. Domain owners retain lifecycle and results. One catalog scopes tools, skills and required submissions subject to live owner checks.
+Redi adapts ordinary chat, [Project roles](project-workspaces.md#flower-membership), Tessiven, plugins and workflows to canonical Floret. Domain owners retain lifecycle and results. One catalog scopes tools, skills and required submissions subject to live owner checks.
 
 # Contract
 

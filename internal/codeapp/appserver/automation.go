@@ -498,7 +498,7 @@ func (g *Server) handleAutomationAPI(w http.ResponseWriter, r *http.Request) boo
 				return true
 			case "designer-turns":
 				if g.aiProvider == nil {
-					writeAutomation(w, nil, errors.New("Flower unavailable"))
+					writeAutomation(w, nil, errors.New("Redi unavailable"))
 					return true
 				}
 				body, e := decodeAIUserTurnRequest(r.Body)
@@ -535,7 +535,7 @@ func (g *Server) handleAutomationAPI(w http.ResponseWriter, r *http.Request) boo
 					return true
 				}
 				if g.aiProvider == nil {
-					writeAutomation(w, nil, errors.New("Flower unavailable"))
+					writeAutomation(w, nil, errors.New("Redi unavailable"))
 					return true
 				}
 				svc, ctx, _, release, e := g.aiProvider.AcquireAIService(r.Context())

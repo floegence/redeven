@@ -10,7 +10,7 @@ export async function historyTransportRead<T>(read: () => Promise<T>, signal: Ab
     signal.throwIfAborted();
     const failure = error as { code?: unknown; status?: unknown; failureKind?: unknown } | null;
     if (error instanceof TypeError && !failure?.code && !failure?.status || failure?.failureKind === 'transport_unknown') {
-      throw Object.assign(new Error('Flower history transport is unavailable.', { cause: error }), { code: 'transport' });
+      throw Object.assign(new Error('Redi history transport is unavailable.', { cause: error }), { code: 'transport' });
     }
     throw error;
   }

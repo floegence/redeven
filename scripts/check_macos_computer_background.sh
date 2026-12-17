@@ -16,7 +16,7 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 mkdir -p "$temporary/Fixture.app/Contents/MacOS"
 cat > "$temporary/Fixture.app/Contents/Info.plist" <<'PLIST'
-<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>CFBundleIdentifier</key><string>dev.floegence.redeven.capture-fixture</string><key>CFBundleExecutable</key><string>Fixture</string><key>CFBundleName</key><string>Flower Background Capture</string><key>CFBundlePackageType</key><string>APPL</string></dict></plist>
+<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>CFBundleIdentifier</key><string>dev.floegence.redeven.capture-fixture</string><key>CFBundleExecutable</key><string>Fixture</string><key>CFBundleName</key><string>Redi Background Capture</string><key>CFBundlePackageType</key><string>APPL</string></dict></plist>
 PLIST
 swiftc "$root/scripts/fixtures/nativeComputerCapture.swift" -o "$temporary/Fixture.app/Contents/MacOS/Fixture" -framework AppKit
 "$temporary/Fixture.app/Contents/MacOS/Fixture" --preflight
@@ -71,7 +71,7 @@ try:
     deadline = time.monotonic() + 10
     while True:
         inventory = action(helper, 'computer_list_targets')['payload']['targets']
-        targets = [t for t in inventory if t.get('app_bundle_id') == 'dev.floegence.redeven.capture-fixture' and t['display_name'].endswith(' — Flower Background Capture')]
+        targets = [t for t in inventory if t.get('app_bundle_id') == 'dev.floegence.redeven.capture-fixture' and t['display_name'].endswith(' — Redi Background Capture')]
         if targets or time.monotonic() >= deadline: break
         # WindowServer and AX publish a just-launched window independently.
         # Wait only for discovery; no capture or input is replayed here.

@@ -372,10 +372,10 @@ type flowerPublicUpdate struct {
 
 func flowerUpdateJSONAt(update flruntime.ThreadUpdate, sampledAt time.Time, evidence *FlowerComputerEvidence) (json.RawMessage, error) {
 	if update.ThreadID == "" || update.ViewVersion <= update.BaseVersion {
-		return nil, errors.New("Flower update requires exact identity and increasing versions")
+		return nil, errors.New("Redi update requires exact identity and increasing versions")
 	}
 	if evidence != nil && (evidence.ThreadID != update.ThreadID || evidence.ViewVersion < update.ViewVersion) {
-		return nil, errors.New("Flower update evidence requires the same thread and a current runtime version")
+		return nil, errors.New("Redi update evidence requires the same thread and a current runtime version")
 	}
 	out := flowerPublicUpdate{ThreadID: update.ThreadID, TurnID: update.TurnID, RunID: update.RunID, BaseVersion: update.BaseVersion, ViewVersion: update.ViewVersion, Facts: projectFlowerFacts(update.Facts, update.ThreadID.String(), update.TurnID.String(), update.RunID.String(), sampledAt), ItemOrder: update.ItemOrder, Goal: update.Goal, ParentEvents: update.ParentEvents, Turns: update.Turns, ToolCallPreviews: update.ToolCallPreviews}
 	if evidence != nil {
@@ -387,7 +387,7 @@ func flowerUpdateJSONAt(update flruntime.ThreadUpdate, sampledAt time.Time, evid
 		value := flowerPublicItemChange{Kind: change.Kind, ItemID: change.ItemID, Append: change.Append, Body: change.Body}
 		if change.Item != nil {
 			if change.Item.ID != change.ItemID {
-				return nil, errors.New("Flower update item identity differs")
+				return nil, errors.New("Redi update item identity differs")
 			}
 			if err := validateFlowerCurrentIdentity(flruntime.ThreadView{ThreadID: update.ThreadID, Items: []flruntime.ThreadItem{*change.Item}}); err != nil {
 				return nil, err

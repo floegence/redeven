@@ -42,10 +42,10 @@ const baseAction = {
     working_dir: '/workspace',
     selection_chars: 12_000,
   }],
-  presentation: { label: 'Ask Flower', priority: 100 },
+  presentation: { label: 'Ask Redi', priority: 100 },
 };
 
-describe('Flower linked context chips', () => {
+describe('Redi linked context chips', () => {
   it('rejects terminal context without canonical selection content', () => {
     expect(parseChatContextAction(baseAction)).toBeNull();
   });

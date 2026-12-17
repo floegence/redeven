@@ -19,7 +19,7 @@ const submit = (surface: HTMLElement) => surface.querySelector<HTMLButtonElement
 const status = (surface: HTMLElement) => surface.querySelector<HTMLElement>('.flower-settings-read-status');
 const retry = (surface: HTMLElement) => status(surface)!.querySelector<HTMLButtonElement>('button')!;
 
-describe('Flower settings lifecycle', () => {
+describe('Redi settings lifecycle', () => {
   it.each(['full', 'companion'] as const)('keeps %s failures visible through navigation and retries once without sending automatically', async presentation => {
     const pending = deferred<FlowerSettingsSnapshot>();
     const loadSettings = vi.fn().mockRejectedValueOnce(new Error('Preferences unavailable')).mockImplementation(() => pending.promise);
@@ -82,7 +82,7 @@ describe('Flower settings lifecycle', () => {
     await waitFor(() => loadSettings.mock.calls.length === 1);
     fillDraft(surface);
 
-    surface.querySelector<HTMLButtonElement>('button[aria-label="Flower settings"]')!.click();
+    surface.querySelector<HTMLButtonElement>('button[aria-label="Redi settings"]')!.click();
     await flush();
     expect(loadSettings).toHaveBeenCalledTimes(1);
     expect(document.querySelector('[role="dialog"]')).not.toBeNull();

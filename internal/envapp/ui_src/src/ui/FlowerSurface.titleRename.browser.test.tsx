@@ -30,7 +30,7 @@ async function setup(otherThreads: ReturnType<typeof thread>[] = []) {
   return { runtime, renameThread, initial };
 }
 
-describe('Flower title rename shortcut', () => {
+describe('Redi title rename shortcut', () => {
   it('traps keyboard focus, retains a failed draft and dismisses with Escape or the backdrop', async () => {
     const { runtime, renameThread } = await setup();
     const trigger = runtime.querySelector<HTMLButtonElement>('[data-thread-id="thread-1"] button')!;

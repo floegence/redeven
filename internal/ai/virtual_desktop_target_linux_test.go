@@ -40,7 +40,7 @@ func TestX11ActionAcceptsTypedActions(t *testing.T) {
 		args map[string]any
 	}{
 		{"computer_click", map[string]any{"x": float64(1), "y": float64(2)}}, {"computer_double_click", map[string]any{"x": float64(1), "y": float64(2)}},
-		{"computer_type_text", map[string]any{"text": "Flower"}}, {"computer_press_key", map[string]any{"key": "Control+L"}},
+		{"computer_type_text", map[string]any{"text": "Redi"}}, {"computer_press_key", map[string]any{"key": "Control+L"}},
 		{"computer_scroll", map[string]any{"delta_y": float64(120)}}, {"computer_wait", map[string]any{"milliseconds": float64(1)}},
 		{"computer_scroll", map[string]any{"x": float64(100), "y": float64(200), "delta_y": float64(120)}},
 		{"computer_drag", map[string]any{"from_x": float64(1), "from_y": float64(2), "to_x": float64(3), "to_y": float64(4)}},

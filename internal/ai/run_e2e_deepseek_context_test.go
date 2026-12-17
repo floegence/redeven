@@ -388,7 +388,7 @@ func TestE2E_FlowerDeepSeekV4ContextPrefixAndModelSwitch(t *testing.T) {
 		},
 	})
 	if err != nil {
-		t.Fatalf("create isolated Flower service: %v", err)
+		t.Fatalf("create isolated Redi service: %v", err)
 	}
 	t.Cleanup(func() { _ = svc.Close() })
 
@@ -466,7 +466,7 @@ func TestE2E_FlowerDeepSeekV4AskUserStructuredContinuation(t *testing.T) {
 		},
 	})
 	if err != nil {
-		t.Fatalf("create isolated Flower service: %v", err)
+		t.Fatalf("create isolated Redi service: %v", err)
 	}
 	t.Cleanup(func() { _ = svc.Close() })
 

@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 
 const uiRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)));
 
-describe('Env App Flower ownership', () => {
+describe('Env App Redi ownership', () => {
   it('keeps one retained EnvAIPage and lets Workbench provide only a host', () => {
     const shell = fs.readFileSync(path.join(uiRoot, 'EnvAppShell.tsx'), 'utf8');
     const widgets = fs.readFileSync(path.join(uiRoot, 'workbench', 'redevenWorkbenchWidgets.tsx'), 'utf8');

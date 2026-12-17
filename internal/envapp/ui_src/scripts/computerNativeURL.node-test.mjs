@@ -28,7 +28,7 @@ test('real file navigation, SVG image, unique role, contains/exact, scoped refs 
   const directory = await mkdtemp(path.join(os.tmpdir(), 'flower-native-url-'));
   const filename = path.join(directory, 'animation.html');
   await writeFile(filename, `<!doctype html><title>Local animation</title>
-    <svg role="img" aria-label="Flower animation preview" width="200" height="100"><circle cx="50" cy="50" r="20"/></svg>
+    <svg role="img" aria-label="Redi animation preview" width="200" height="100"><circle cx="50" cy="50" r="20"/></svg>
     <div role="group" aria-label="Primary controls"><button onclick="this.textContent='Resume animation'">Pause animation</button></div>
     <button>Other action</button><input aria-label="Only input">`);
   const browser = await chromium.launch({ headless: true });
@@ -46,7 +46,7 @@ test('real file navigation, SVG image, unique role, contains/exact, scoped refs 
     assert.equal(observation.error, undefined, JSON.stringify(observation));
     const group = observation.result.observation.nodes.find(node => node.role === 'group');
     const image = await execute('computer.action', { action: 'read', selector: { roles: ['image', 'img'], name: 'animation' } });
-    assert.equal(image.result.node.name, 'Flower animation preview');
+    assert.equal(image.result.node.name, 'Redi animation preview');
     assert.equal((await execute('computer.action', { action: 'read', selector: { role: 'textbox' } })).result.node.name, 'Only input');
     assert.equal((await execute('computer.action', { action: 'read', selector: { role: 'button' } })).error, 'AMBIGUOUS_ELEMENT');
     assert.equal((await execute('computer.action', { action: 'read', selector: { roles: ['image', 'img'], name: 'animation', exact: true } })).error, 'ELEMENT_NOT_FOUND');

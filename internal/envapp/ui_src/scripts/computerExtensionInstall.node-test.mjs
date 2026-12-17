@@ -13,12 +13,12 @@ test('staged extension ships Redeven branding and every declared icon from the c
   try {
     stageBrowserExtension(extension);
     const manifest = JSON.parse(await readFile(path.join(extension, 'manifest.json'), 'utf8'));
-    assert.equal(manifest.name, 'Redeven Flower');
-    assert.equal(manifest.action.default_title, 'Redeven Flower');
+    assert.equal(manifest.name, 'Redeven Redi');
+    assert.equal(manifest.action.default_title, 'Redeven Redi');
     assert.deepEqual(Object.keys(manifest.icons), ['16', '32', '48', '128']);
     for (const [size, asset] of [...Object.entries(manifest.icons), ...Object.entries(manifest.action.default_icon)]) {
       const icon = await readFile(path.join(extension, asset));
-      const canonical = await readFile(new URL(`../../../../assets/brand/redeven/png/app-icon-${size}.png`, import.meta.url));
+      const canonical = await readFile(new URL(`../../../../assets/brand/redi/png/app-icon-${size}.png`, import.meta.url));
       assert.deepEqual(icon, canonical);
       assert.equal(icon.readUInt32BE(16), Number(size));
       assert.equal(icon.readUInt32BE(20), Number(size));
@@ -33,9 +33,9 @@ test('Chrome installs and replaces an old extension from another visible folder'
   const profile = await mkdtemp(path.join(os.tmpdir(), 'flower-install-profile-'));
   const parent = path.join(os.homedir(), 'Redeven');
   await mkdir(parent, { recursive: true });
-  const extension = await mkdtemp(path.join(parent, 'Flower Browser Test '));
+  const extension = await mkdtemp(path.join(parent, 'Redi Browser Test '));
   const homePath = ['Redeven', path.basename(extension)];
-  const outdated = await mkdtemp(path.join(parent, 'Flower Browser Previous Test '));
+  const outdated = await mkdtemp(path.join(parent, 'Redi Browser Previous Test '));
   let context;
   try {
     stageBrowserExtension(extension); stageBrowserExtension(outdated);

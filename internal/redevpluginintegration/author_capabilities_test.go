@@ -75,7 +75,7 @@ func TestAuthorCapabilitiesInspectUnprivilegedPreviewWithoutRunningFlower(t *tes
 			}
 			conversations, err := f.store.InstallationBindings(ctx, f.meta.EndpointID, env.Snapshot().PluginInstanceID)
 			if err != nil || len(conversations) != 0 {
-				t.Fatal("inspection created Flower state", err)
+				t.Fatal("inspection created Redi state", err)
 			}
 			request := authenticatedRequest(http.MethodGet, "/_redevplugin/api/plugins/author/workspaces/"+d.WorkspaceID+"/capabilities", f.meta.ChannelID)
 			request.Host = "env.example.test"

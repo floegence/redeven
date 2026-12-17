@@ -34,7 +34,7 @@ CLEANUP_STARTED=false
 SMOKE_SUITE=${REDEVEN_FLOWER_SMOKE_SUITE:-flower}
 case "$SMOKE_SUITE" in
   flower|computer|computer-native) ;;
-  *) echo "Unknown Flower smoke suite: $SMOKE_SUITE" >&2; exit 2 ;;
+  *) echo "Unknown Redi smoke suite: $SMOKE_SUITE" >&2; exit 2 ;;
 esac
 if [[ "$SMOKE_SUITE" == computer* ]]; then
   export REDEVEN_COMPUTER_USE_MODEL=deepseek-flash
@@ -45,7 +45,7 @@ else
 fi
 
 if [[ -e "$SMOKE_ROOT" ]]; then
-  echo "Flower smoke root already exists; refusing to overwrite $SMOKE_ROOT" >&2
+  echo "Redi smoke root already exists; refusing to overwrite $SMOKE_ROOT" >&2
   exit 2
 fi
 
@@ -223,7 +223,7 @@ if (fs.existsSync(resultFile)) {
 }
 NODE
   if [[ "${REDEVEN_FLOWER_SMOKE_KEEP_EVIDENCE:-0}" == "1" || "$status" -ne 0 ]]; then
-    echo "Flower smoke evidence: $REPORT_ROOT"
+    echo "Redi smoke evidence: $REPORT_ROOT"
   else
     node - "$SMOKE_ROOT" <<'NODE'
 const fs = require('node:fs');
@@ -232,7 +232,7 @@ function writable(path) { try { fs.chmodSync(path, 0o700); } catch {} }
 function walk(path) { let entries; try { entries = fs.readdirSync(path, { withFileTypes: true }); } catch { return; } for (const entry of entries) { const child = `${path}/${entry.name}`; if (entry.isDirectory()) walk(child); writable(child); } }
 walk(root); writable(root); fs.rmSync(root, { recursive: true, force: true });
 NODE
-    echo "Flower smoke temporary state cleaned"
+    echo "Redi smoke temporary state cleaned"
   fi
   exit "$status"
 }
@@ -256,8 +256,8 @@ capture_manifest
 deadline_epoch=$(( $(date +%s) + 240 ))
 smoke_phase="desktop_cdp_ready"
 until curl -fsS "http://127.0.0.1:$CDP_PORT/json/version" >/dev/null 2>&1; do
-  [[ "$(date +%s)" -lt "$deadline_epoch" ]] || { printf "{\n  \"code\": \"DESKTOP_CDP_TIMEOUT\",\n  \"phase\": \"%s\",\n  \"launch_pid\": %s\n}\n" "$smoke_phase" "${LAUNCH_PID:-0}" > "$REPORT_ROOT/failure.json"; tail -80 "$DESKTOP_LOG" > "$REPORT_ROOT/desktop-timeout-tail.log" 2>/dev/null || true; echo "Flower smoke Desktop CDP readiness timed out" >&2; exit 1; }
-  kill -0 "$LAUNCH_PID" 2>/dev/null || { echo "Flower smoke Desktop exited before CDP readiness" >&2; exit 1; }
+  [[ "$(date +%s)" -lt "$deadline_epoch" ]] || { printf "{\n  \"code\": \"DESKTOP_CDP_TIMEOUT\",\n  \"phase\": \"%s\",\n  \"launch_pid\": %s\n}\n" "$smoke_phase" "${LAUNCH_PID:-0}" > "$REPORT_ROOT/failure.json"; tail -80 "$DESKTOP_LOG" > "$REPORT_ROOT/desktop-timeout-tail.log" 2>/dev/null || true; echo "Redi smoke Desktop CDP readiness timed out" >&2; exit 1; }
+  kill -0 "$LAUNCH_PID" 2>/dev/null || { echo "Redi smoke Desktop exited before CDP readiness" >&2; exit 1; }
   sleep 0.25
 done
 capture_manifest
@@ -268,13 +268,13 @@ while [[ -z "$runtime_report" && "$(date +%s)" -lt "$deadline_epoch" ]]; do
   runtime_report=$(find "$TEMP_ROOT" -type f -name startup-report.json -print -quit 2>/dev/null || true)
   [[ -n "$runtime_report" ]] || sleep 0.25
 done
-[[ -f "$runtime_report" ]] || { printf "{\n  \"code\": \"RUNTIME_STARTUP_TIMEOUT\",\n  \"phase\": \"%s\",\n  \"launch_pid\": %s\n}\n" "$smoke_phase" "${LAUNCH_PID:-0}" > "$REPORT_ROOT/failure.json"; tail -80 "$DESKTOP_LOG" > "$REPORT_ROOT/desktop-timeout-tail.log" 2>/dev/null || true; echo "Flower smoke runtime startup report is unavailable" >&2; exit 1; }
+[[ -f "$runtime_report" ]] || { printf "{\n  \"code\": \"RUNTIME_STARTUP_TIMEOUT\",\n  \"phase\": \"%s\",\n  \"launch_pid\": %s\n}\n" "$smoke_phase" "${LAUNCH_PID:-0}" > "$REPORT_ROOT/failure.json"; tail -80 "$DESKTOP_LOG" > "$REPORT_ROOT/desktop-timeout-tail.log" 2>/dev/null || true; echo "Redi smoke runtime startup report is unavailable" >&2; exit 1; }
 RUNTIME_PID=$(node - "$runtime_report" "$RUNTIME_STATE_ROOT" <<'NODE'
 const fs = require('node:fs');
 const [file, stateRoot] = process.argv.slice(2);
 const report = JSON.parse(fs.readFileSync(file, 'utf8'));
 if (report.status !== 'ready' || fs.realpathSync(report.state_dir) !== fs.realpathSync(stateRoot) || !Number.isInteger(report.pid)) {
-  throw new Error('runtime startup provenance does not match the Flower smoke');
+  throw new Error('runtime startup provenance does not match the Redi smoke');
 }
 process.stdout.write(String(report.pid));
 NODE

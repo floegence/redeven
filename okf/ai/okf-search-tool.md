@@ -7,7 +7,7 @@ reviewed_at: "2026-11-04"
 ---
 # Summary
 
-Redeven exposes the embedded OKF bundle through read-only `okf_get_index`, `okf_search`, and `okf_open` builtin tools. Redeven projects bounded safe results into Floret v7.26.0 structured Activity rows, and the shared Flower surface expands those rows without reading raw OKF result JSON.
+Redeven exposes the embedded OKF bundle through read-only `okf_get_index`, `okf_search`, and `okf_open` builtin tools. Redeven projects bounded safe results into Floret v7.26.0 structured Activity rows, and the shared Redi surface expands those rows without reading raw OKF result JSON.
 
 # Contract
 

@@ -1,6 +1,6 @@
 ---
 type: UI Contract
-title: Flower conversation sidebar
+title: Redi conversation sidebar
 tags: [flower, sidebar, navigation, pins, interaction]
 lifecycle: contract
 reviewed_at: "2026-12-15"

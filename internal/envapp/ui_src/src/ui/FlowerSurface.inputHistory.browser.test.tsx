@@ -26,11 +26,11 @@ async function mountHistory(options: { companion?: boolean; projected?: boolean;
     && runtime.querySelector('.flower-composer textarea') !== null);
   const editor = runtime.querySelector('.flower-composer textarea') as HTMLTextAreaElement;
   editor.focus();
-  expect(editor.getAttribute('aria-label')).toBe('Ask Flower...');
+  expect(editor.getAttribute('aria-label')).toBe('Ask Redi...');
   return { runtime, editor, host };
 }
 
-describe('Flower input history browser interaction', () => {
+describe('Redi input history browser interaction', () => {
   for (const placement of ['activity', 'workbench', 'companion', 'narrow'] as const) {
     it(`recalls and edits multiline history without losing focus in ${placement}`, async () => {
       await page.viewport(placement === 'narrow' ? 390 : 1280, 900);

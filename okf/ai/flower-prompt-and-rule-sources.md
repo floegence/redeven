@@ -1,13 +1,13 @@
 ---
 type: AI Prompt Contract
-title: Flower prompt and rule sources
+title: Redi prompt and rule sources
 tags: [ai, flower, prompts, context]
 lifecycle: contract
 reviewed_at: "2026-12-15"
 ---
 # Summary
 
-Every Flower run profile shares one host English base prompt defining assistant identity, resource boundaries and rendering syntax. The model chooses its workflow and output form from user intent and current context. Tool capabilities and runtime facts do not impose a general file-delivery workflow.
+Every Redi run profile shares one host English base prompt defining assistant identity, resource boundaries and rendering syntax. The model chooses its workflow and output form from user intent and current context. Tool capabilities and runtime facts do not impose a general file-delivery workflow.
 
 # Contract
 

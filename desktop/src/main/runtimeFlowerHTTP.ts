@@ -11,7 +11,7 @@ import type { RuntimeFlowerMedia, RuntimeFlowerError, RuntimeFlowerRequest } fro
 export function runtimeFlowerComputerFrame(response: RuntimeFlowerHTTPResponse): RuntimeFlowerMedia {
   const mime = response.headers['content-type'];
   if ((mime !== 'image/png' && mime !== 'image/jpeg') || response.bytes.length === 0 || response.bytes.length > (10 << 20)) {
-    throw new Error('Flower returned invalid computer media.');
+    throw new Error('Redi returned invalid computer media.');
   }
   return { bytes: new Uint8Array(response.bytes), mime_type: mime };
 }
@@ -19,7 +19,7 @@ export function runtimeFlowerComputerFrame(response: RuntimeFlowerHTTPResponse):
 export function runtimeFlowerToolImage(response: RuntimeFlowerHTTPResponse): RuntimeFlowerMedia {
   const mime = String(response.headers['content-type'] ?? '');
   if (!['image/png', 'image/jpeg', 'image/webp'].includes(mime) || response.bytes.length === 0 || response.bytes.length > (10 << 20)) {
-    throw new Error('Flower returned invalid tool image.');
+    throw new Error('Redi returned invalid tool image.');
   }
   return { bytes: new Uint8Array(response.bytes), mime_type: mime };
 }
@@ -33,7 +33,7 @@ export function runtimeFlowerMessageFile(response: RuntimeFlowerHTTPResponse): R
     && response.headers['x-content-type-options'] === 'nosniff'
     && response.headers['content-security-policy'] === "sandbox; default-src 'none'; style-src 'none'; script-src 'none'";
   if (!staticSVG && (!/^(image\/(?!svg\+xml)|video\/|audio\/|text\/plain(?:;|$))/.test(mime) || response.bytes.length > (64 << 20))) {
-    throw new Error('Flower returned invalid file media.');
+    throw new Error('Redi returned invalid file media.');
   }
   return { bytes: new Uint8Array(response.bytes), mime_type: mime };
 }
@@ -95,18 +95,18 @@ export function readRuntimeFlowerHTTPResponse(response: IncomingMessage, maxByte
       const bytes = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
       size += bytes.length;
       if (size > maxBytes) {
-        fail(new Error('Flower runtime media response is too large.'));
+        fail(new Error('Redi runtime media response is too large.'));
         response.destroy();
         return;
       }
       chunks.push(bytes);
     });
     response.once('aborted', () => {
-      fail(new Error('Flower runtime response was aborted.'));
+      fail(new Error('Redi runtime response was aborted.'));
     });
     response.once('error', fail);
     response.once('close', () => {
-      if (!response.complete) fail(new Error('Flower runtime response closed before completion.'));
+      if (!response.complete) fail(new Error('Redi runtime response closed before completion.'));
     });
     response.once('end', () => {
       if (settled) return;
@@ -151,7 +151,7 @@ export function requestRuntimeFlowerHTTP(
       void readRuntimeFlowerHTTPResponse(response, options.maxBytes ?? maxBytes).then(resolve, reject);
     });
     req.on('timeout', () => {
-      const error = new Error('Flower runtime request timed out.');
+      const error = new Error('Redi runtime request timed out.');
       Object.assign(error, { code: 'runtime_flower_timeout' });
       req.destroy(error);
     });
@@ -180,7 +180,7 @@ export function openRuntimeFlowerHTTPStream(
 			...(options.headers ?? {}),
 		},
 	}, resolveResponse);
-	request.once('timeout', () => request.destroy(new Error('Flower runtime stream timed out.')));
+	request.once('timeout', () => request.destroy(new Error('Redi runtime stream timed out.')));
 	request.once('error', rejectResponse);
 	request.end();
 	return { request, response };
@@ -207,7 +207,7 @@ export function runtimeFlowerInvalidJSONError(
   }
   return {
     code: 'runtime_flower_invalid_json',
-    message: 'Flower returned an invalid JSON response.',
+    message: 'Redi returned an invalid JSON response.',
     status: response.status,
   };
 }

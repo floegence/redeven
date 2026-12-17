@@ -5,7 +5,7 @@ import { builtInShellThemePresets } from '@floegence/floe-webapp-core/themes';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { commands, page } from 'vitest/browser';
 import { render } from 'solid-js/web';
-import { FlowerSoftAuraIcon } from './icons/FlowerSoftAuraIcon';
+import { RediSoftAuraIcon } from './icons/RediSoftAuraIcon';
 
 const disposers: Array<() => void> = [];
 
@@ -23,23 +23,23 @@ function mountCompanion(phase: 'expanding' | 'expanded' | 'collapsing' | 'collap
   companion.innerHTML = `
     <div class="flower-component-shell flower-surface flower-surface-companion${phase === 'collapsed' || phase === 'collapsing' ? ' flower-surface-companion-collapsed' : ''}">
       <section class="flower-chat-shell">
-        <header class="flower-chat-header">Flower</header>
+        <header class="flower-chat-header">Redi</header>
         <main class="flower-chat-main">
           <div class="flower-empty-state">
             <span data-flower-icon-host></span>
-            <span class="companion-muted-copy">Secondary Flower status</span>
+            <span class="companion-muted-copy">Secondary Redi status</span>
           </div>
         </main>
         <footer class="flower-chat-bottom-dock">
-          <div class="flower-composer p-3" data-floe-surface="${phase === 'collapsed' || phase === 'collapsing' ? 'flat' : 'inset'}" ${phase === 'collapsed' || phase === 'collapsing' ? '' : 'data-floe-input-surface'}><textarea aria-label="Ask Flower"></textarea></div>
+          <div class="flower-composer p-3" data-floe-surface="${phase === 'collapsed' || phase === 'collapsing' ? 'flat' : 'inset'}" ${phase === 'collapsed' || phase === 'collapsing' ? '' : 'data-floe-input-surface'}><textarea aria-label="Ask Redi"></textarea></div>
         </footer>
       </section>
     </div>
   `;
   document.body.appendChild(companion);
-  disposers.push(render(() => <FlowerSoftAuraIcon class="redeven-flower-soft-aura-lg" />, companion.querySelector('[data-flower-icon-host]')!));
+  disposers.push(render(() => <RediSoftAuraIcon class="redeven-redi-soft-aura-lg" />, companion.querySelector('[data-flower-icon-host]')!));
   const composer = companion.querySelector('.flower-composer');
-  if (!(composer instanceof HTMLDivElement)) throw new Error('Flower composer fixture did not mount.');
+  if (!(composer instanceof HTMLDivElement)) throw new Error('Redi composer fixture did not mount.');
   return { companion, composer };
 }
 
@@ -98,7 +98,7 @@ afterEach(async () => {
   await mediaCommands.emulateMediaPreferences({ reducedMotion: 'no-preference' });
 });
 
-describe('Flower bottom companion computed visual contract', () => {
+describe('Redi bottom companion computed visual contract', () => {
   it('keeps the collapsed composer transparent and shadowless', () => {
     const { companion, composer } = mountCompanion('collapsed');
     const frameStyle = getComputedStyle(companion);
@@ -187,7 +187,7 @@ describe('Flower bottom companion computed visual contract', () => {
     }
   });
 
-  it('does not leak companion surfaces into the full-page Flower shell', () => {
+  it('does not leak companion surfaces into the full-page Redi shell', () => {
     const fullPageShell = document.createElement('section');
     fullPageShell.className = 'flower-chat-shell';
     const mainSurfaceProbe = document.createElement('div');
@@ -207,7 +207,7 @@ describe('Flower bottom companion computed visual contract', () => {
     const mainSurfaceProbe = document.createElement('div');
     mainSurfaceProbe.style.background = 'var(--popover)';
     document.body.appendChild(mainSurfaceProbe);
-    const icon = companion.querySelector('.redeven-flower-soft-aura')!;
+    const icon = companion.querySelector('.redeven-redi-soft-aura')!;
 
     const drawerStyle = getComputedStyle(companion);
     const composerStyle = getComputedStyle(composer);
@@ -215,7 +215,7 @@ describe('Flower bottom companion computed visual contract', () => {
     expect(colorChannels(drawerStyle.backgroundColor)).toEqual(colorChannels(mainSurface));
     expect(drawerStyle.backdropFilter).toBe('none');
     expect(composerStyle.borderTopWidth).toBe('1px');
-    expect(companion.querySelector('.redeven-flower-soft-aura-glow')).toBeNull();
+    expect(companion.querySelector('.redeven-redi-soft-aura-glow')).toBeNull();
     expect(getComputedStyle(icon).filter).toBe('none');
     expect(getComputedStyle(icon).animationName).toBe('none');
   });

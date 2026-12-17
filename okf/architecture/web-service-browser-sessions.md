@@ -12,7 +12,7 @@ Registry access mode selects protected unified proxy or Desktop loopback; curren
 # Contract
 
 ## Browser sessions
-- Env App opens explicit Flower HTTP(S) loopback links through Web Services address sessions, including history. Require user activation and current Environment Execute. Preserve original copy address. Never save or restart. Use protected Desktop window or reserve browser popup before admission. Never navigate directly. Fence Environment changes.
+- Env App opens explicit Redi HTTP(S) loopback links through Web Services address sessions, including history. Require user activation and current Environment Execute. Preserve original copy address. Never save or restart. Use protected Desktop window or reserve browser popup before admission. Never navigate directly. Fence Environment changes.
 - Local UI proxies `/pf/<forward_id>/...`. Remote entry uses one-time authorized `pf-<forward_id>` origin. See [loopback](#desktop-loopback) and [Desktop windows](../desktop/web-service-browser-window.md).
 - Verify managed `open-session` results. [Operation progress](managed-service-operation-progress.md) owns feedback.
 

@@ -20,7 +20,7 @@ const modelsHelp = `Usage: redeven models <schema|validate|export|diff|apply> [f
   --revision HASH     Expected configuration revision from diff; required for apply
 
 Schema and validate work offline. Other operations use the selected running Runtime's owner socket.
-Export writes secret-free JSON to stdout. Bind credentials separately in Flower settings.
+Export writes secret-free JSON to stdout. Bind credentials separately in Redi settings.
 `
 
 func (c *cli) modelsCmd(args []string) int {
@@ -85,7 +85,7 @@ func (c *cli) modelsCmd(args []string) int {
 		command.File = raw
 	}
 	if action == "validate" {
-		fmt.Fprintln(c.stdout, "Valid Flower model profile.")
+		fmt.Fprintln(c.stdout, "Valid Redi model profile.")
 		return 0
 	}
 	layout, err := resolveBootstrapTargetLayout(*root)

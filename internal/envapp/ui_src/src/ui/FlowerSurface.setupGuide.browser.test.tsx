@@ -17,7 +17,7 @@ afterEach(() => {
   document.documentElement.classList.remove('dark');
 });
 
-describe('Flower setup browser presentation', () => {
+describe('Redi setup browser presentation', () => {
   it('makes platform models ready without local setup or a provider key', async () => {
     const runtime = renderSurfaceWithAdapter({ ...adapter(), listThreads: async () => [],
       loadSettings: async () => ({ defaults: { permission_type: 'approval_required' }, model_profile: null, provider_secrets: [],
@@ -39,8 +39,8 @@ describe('Flower setup browser presentation', () => {
       }),
       modelSourceRecovery: {
         describe: () => '',
-        localSettings: { label: 'Configure in Desktop Flower settings', run: async () => undefined },
-        remoteSettings: { label: 'Configure in this remote environment’s Flower settings', run: async () => undefined },
+        localSettings: { label: 'Configure in Desktop Redi settings', run: async () => undefined },
+        remoteSettings: { label: 'Configure in this remote environment’s Redi settings', run: async () => undefined },
         runtimeSettings: { label: 'Runtime settings', run: async () => undefined },
         connectionCenter: { label: 'Connection center', run: async () => undefined },
       },
@@ -64,7 +64,7 @@ describe('Flower setup browser presentation', () => {
     const reference = renderSurfaceWithAdapter({ ...surfaceAdapter,
       modelSourceRecovery: {
         describe: () => '',
-        localSettings: { label: 'Configure in Desktop Flower settings', run: async () => undefined },
+        localSettings: { label: 'Configure in Desktop Redi settings', run: async () => undefined },
         runtimeSettings: { label: 'Runtime settings', run: async () => undefined },
         connectionCenter: { label: 'Connection center', run: async () => undefined },
       },
@@ -149,12 +149,12 @@ describe('Flower setup browser presentation', () => {
 
     const emptyState = runtime.querySelector('.flower-empty-state') as HTMLElement;
     const setupInline = runtime.querySelector('.flower-setup-inline') as HTMLElement;
-    const icon = emptyState.querySelector('.redeven-flower-soft-aura') as HTMLElement;
+    const icon = emptyState.querySelector('.redeven-redi-soft-aura') as HTMLElement;
     const iconStyle = getComputedStyle(icon);
 
     expect(runtime.querySelector('.flower-setup-guide')).toBeNull();
     expect(setupInline.textContent).toContain('This model provider has no credentials configured. Add credentials in settings.');
-    expect(emptyState.querySelector('.redeven-flower-soft-aura-glow')).toBeNull();
+    expect(emptyState.querySelector('.redeven-redi-soft-aura-glow')).toBeNull();
     expect(iconStyle.filter).toBe('none');
     expect(iconStyle.animationName).toBe('none');
   });
@@ -178,8 +178,8 @@ describe('Flower setup browser presentation', () => {
       listThreads: async () => [],
       modelSourceRecovery: {
         describe: () => 'Desktop is connected, but no usable model is available yet.',
-        localSettings: { label: 'Configure in Desktop Flower settings', run: openDesktopSettings },
-        remoteSettings: { label: 'Configure in this remote environment’s Flower settings', run: openRemoteSettings },
+        localSettings: { label: 'Configure in Desktop Redi settings', run: openDesktopSettings },
+        remoteSettings: { label: 'Configure in this remote environment’s Redi settings', run: openRemoteSettings },
         runtimeSettings: { label: 'Runtime settings', run: async () => undefined },
         connectionCenter: { label: 'Connection center', run: async () => undefined },
       },

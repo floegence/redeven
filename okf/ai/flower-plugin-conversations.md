@@ -1,13 +1,13 @@
 ---
 type: Architecture Contract
-title: Flower conversations embedded in user plugins
+title: Redi conversations embedded in user plugins
 tags: [flower, plugins, capabilities, isolation]
 lifecycle: contract
 reviewed_at: "2026-11-28"
 ---
 # Summary
 
-Published `agent.conversation` embeds official Flower or drives custom/headless UI. Redeven owns business bindings; ReDevPlugin owns SDK, Source, permissions and resources; Floret owns history and execution. Saved and temporary sessions share authorization but have different retention.
+Published `agent.conversation` embeds official Redi or drives custom/headless UI. Redeven owns business bindings; ReDevPlugin owns SDK, Source, permissions and resources; Floret owns history and execution. Saved and temporary sessions share authorization but have different retention.
 
 # Contract
 

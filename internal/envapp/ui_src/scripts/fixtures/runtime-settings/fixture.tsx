@@ -49,7 +49,7 @@ export function createRuntimeSettingsFixture() {
   const [codeRuntimeStatus, setCodeRuntimeStatus] = createSignal<import('../../../src/ui/services/codeRuntimeApi').CodeRuntimeStatus>({ updated_at_unix_ms: 1, active_runtime: { present: true, detection_state: 'ready', source: 'managed', version: '4.109.1', binary_path: '/Users/alex/.redeven-dev/redeven-1854757905/code-shared/code-server/darwin-arm64/versions/4.109.1/bin/code-server' }, managed_runtime: { present: true, detection_state: 'ready', source: 'managed', version: '4.109.1' }, managed_runtime_source: 'managed', managed_runtime_version: '4.109.1', managed_prefix: '/Users/alex/.redeven/apps/code', shared_runtime_root: '/Users/alex/.redeven-dev/redeven-1854757905/code-shared/code-server/darwin-arm64', installed_versions: ['4.109.1', '4.108.2'].map((version, index) => ({ version, selected_by_local_environment: index === 0, removable: index !== 0, detection_state: 'ready', binary_path: `/Users/alex/.redeven-dev/redeven-1854757905/code-shared/code-server/darwin-arm64/versions/${version}/bin/code-server` })), operation: { state: 'idle', log_tail: [] } });
   const noop = () => undefined;
   // IMPORTANT: Exercise the same model-profile/defaults boundary as the shared
-  // Flower settings owner, rather than the retired runtime-local editor shape.
+  // Redi settings owner, rather than the retired runtime-local editor shape.
   const flowerAdapter: Pick<FlowerSurfaceAdapter, 'loadSettings' | 'saveDefaultPermission' | 'saveModelProfile' | 'discoverProviderModels'> = {
     loadSettings: async (_refresh, signal) => { signal?.throwIfAborted(); return mapEnvFlowerSettings(settings()); },
     saveDefaultPermission: async permission_type => {

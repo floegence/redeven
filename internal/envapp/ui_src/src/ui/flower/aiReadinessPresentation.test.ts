@@ -76,8 +76,8 @@ describe('createAIReadinessPresentation', () => {
   });
 
   it.each([
-    ['unavailable', 'busy', 'Getting Flower ready'],
-    ['inspecting', 'busy', 'Getting Flower ready'],
+    ['unavailable', 'busy', 'Getting Redi ready'],
+    ['inspecting', 'busy', 'Getting Redi ready'],
     ['optimizing', 'busy', 'Preparing your conversations'],
     ['migrating', 'busy', 'Updating your conversations'],
     ['verifying', 'busy', 'Validating data'],

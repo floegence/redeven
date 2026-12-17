@@ -185,7 +185,7 @@ func testPluginFlowerProviderCancellation(t *testing.T, mode string) {
 		}
 	}
 	if list, err := svc.ListThreads(ctx, meta, 50, ""); err != nil || len(list.Threads) != 0 {
-		t.Fatalf("revoked history leaked into ordinary Flower: %+v %v", list, err)
+		t.Fatalf("revoked history leaked into ordinary Redi: %+v %v", list, err)
 	}
 	host.revoked.Store(false)
 	reopened, _, err := svc.OpenPluginConversation(ctx, meta, owner, b.ID, "main", "")

@@ -75,7 +75,7 @@ try {
         assert.ok(opening.timing.some(t => t.property === 'opacity'), `${label}: opacity entrance runs`);
         assert.ok(opening.start.opacity < opening.middle.opacity && opening.middle.opacity < 1, `${label}: visible fade progression`);
         if (!['tooltip', 'compaction', 'launcher'].includes(kind)) assert.ok(opening.start.scale < 1, `${label}: shared subtle scale`);
-        if (kind === 'launcher') assert.ok(opening.start.scale < 1, `${label}: Ask Flower unfolds from its anchor`);
+        if (kind === 'launcher') assert.ok(opening.start.scale < 1, `${label}: Ask Redi unfolds from its anchor`);
         if (opening.start.position) {
           for (const key of ['x', 'y', 'width', 'height']) assert.equal(opening.start.position[key], opening.middle.position[key], `${label}: positioning ignores animated transforms (${key})`);
         }

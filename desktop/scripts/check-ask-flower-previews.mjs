@@ -53,7 +53,7 @@ await session.run(async () => {
         event({ type: 'response.output_text.delta', output_index: 0, content_index: 0, item_id: item.id, delta: text });
         event({ type: 'response.output_item.done', output_index: 0, item }); complete([item]);
       };
-      if (!input.tools?.length) { reply('Ask Flower acceptance'); return; }
+      if (!input.tools?.length) { reply('Ask Redi acceptance'); return; }
       if (qualifyCitations) {
         assert.ok(strings(input.input).some(text => text.includes('QUALIFY_SOURCE_CITATION')));
         reply(`[Editor source](<${proofPath}:2232>) · [Earlier line](<${proofPath}#L42>)`);
@@ -96,7 +96,7 @@ await session.run(async () => {
   });
   await new Promise(resolve => provider.listen(0, '127.0.0.1', resolve));
   await session.port(provider.address().port);
-  await session.defer('Ask Flower qualification provider', async () => { provider.closeAllConnections(); await new Promise(resolve => provider.close(resolve)); });
+  await session.defer('Ask Redi qualification provider', async () => { provider.closeAllConnections(); await new Promise(resolve => provider.close(resolve)); });
   if (!browserCitations) execFileSync(path.join(root, 'scripts/check_desktop_electron_test_runtime.sh'), [path.join(root, 'desktop')], { stdio: 'inherit' });
   const state = await session.directory(await mkdtemp(path.join(process.env.FLOEGENCE_TEST_RUN_DIR || os.homedir(), '.redeven-ask-preview-')));
   await session.target(path.resolve(binary), state);
@@ -107,7 +107,7 @@ await session.run(async () => {
   const directory = path.join(state, 'files');
   await mkdir(directory);
   proofPath = path.join(directory, 'preview-evidence.txt');
-  await writeFile(proofPath, 'Ask Flower preview acceptance\nThe reference and screenshot must remain readable.\n');
+  await writeFile(proofPath, 'Ask Redi preview acceptance\nThe reference and screenshot must remain readable.\n');
   if (qualifyCitations) {
     const configDir = path.join(state, 'state', 'local-environment');
     await mkdir(configDir, { recursive: true });
@@ -230,7 +230,7 @@ win.loadURL('about:blank'); }); app.on('window-all-closed', () => app.quit());`)
       page = await app.firstWindow();
     }
   }
-  // Runtime HTTP readiness precedes the asynchronously prepared Flower host.
+  // Runtime HTTP readiness precedes the asynchronously prepared Redi host.
   // Observe readiness before configuring the isolated provider; never replay writes.
   let readiness;
   for (let attempt = 0; attempt < 600; attempt++) {
@@ -240,7 +240,7 @@ win.loadURL('about:blank'); }); app.on('window-all-closed', () => app.quit());`)
     await delay(50);
   }
   assert.equal(readiness.state, 'ready', JSON.stringify(readiness));
-  await api('/_redeven_proxy/api/ai/provider_bundle', 'PUT', { model_profile: { current_model_id: 'fixture/gpt-5-mini', providers: [{ id: 'fixture', name: 'Ask Flower qualification', type: 'openai', base_url: `http://127.0.0.1:${provider.address().port}/v1`, models: [{ model_name: 'gpt-5-mini', input_modalities: ['text', 'image'], context_window: 128000, max_output_tokens: 8192 }] }] }, provider_api_key_patches: [{ provider_id: 'fixture', api_key: 'qualification-only' }], web_search_provider_key_patches: [] });
+  await api('/_redeven_proxy/api/ai/provider_bundle', 'PUT', { model_profile: { current_model_id: 'fixture/gpt-5-mini', providers: [{ id: 'fixture', name: 'Ask Redi qualification', type: 'openai', base_url: `http://127.0.0.1:${provider.address().port}/v1`, models: [{ model_name: 'gpt-5-mini', input_modalities: ['text', 'image'], context_window: 128000, max_output_tokens: 8192 }] }] }, provider_api_key_patches: [{ provider_id: 'fixture', api_key: 'qualification-only' }], web_search_provider_key_patches: [] });
   await api('/_redeven_proxy/api/ai/default_permission', 'PUT', { permission_type: 'readonly' });
   page.setDefaultTimeout(15000);
   const report = { passed: false, carriers: bundle ? 'Full Desktop with published Floe and isolated bundled runtime' : `${browserCitations ? 'Chromium' : 'Electron'} with built Env App and real local runtime`,
@@ -270,7 +270,7 @@ win.loadURL('about:blank'); }); app.on('window-all-closed', () => app.quit());`)
     await page.getByRole('tab', { name: 'Activity', exact: true }).click();
     if (qualifyCitations) {
       const product = page.locator('[data-activity-flower-full-page-host] #redeven-activity-flower-product');
-      if (bundle && !await product.isVisible()) await page.getByRole('button', { name: 'Flower', exact: true }).filter({ visible: true }).last().click();
+      if (bundle && !await product.isVisible()) await page.getByRole('button', { name: 'Redi', exact: true }).filter({ visible: true }).last().click();
       await product.locator(`[data-thread-id="${citationThread}"] button`).first().click();
       const viewer = page.locator('.file-preview-floating-window .monaco-editor');
       await product.getByRole('link', { name: 'Editor source', exact: true }).click();
@@ -283,7 +283,7 @@ win.loadURL('about:blank'); }); app.on('window-all-closed', () => app.quit());`)
       return;
     }
     if (qualifyDrafts) {
-      if (bundle) await page.getByRole('button', { name: 'Flower', exact: true }).click();
+      if (bundle) await page.getByRole('button', { name: 'Redi', exact: true }).click();
       const product = page.locator('[data-activity-flower-full-page-host] #redeven-activity-flower-product');
       const editor = product.locator('.flower-composer textarea');
       const fresh = () => product.locator('.flower-new-chat-button').click();
@@ -356,7 +356,7 @@ win.loadURL('about:blank'); }); app.on('window-all-closed', () => app.quit());`)
       await page.screenshot({ path: path.join(output, 'admitted-draft.png') });
       report.passed = true; return;
     }
-    assert.equal(await page.getByRole('button', { name: 'Ask Flower', exact: true }).count(), 0, 'No extra Ask Flower header icon');
+    assert.equal(await page.getByRole('button', { name: 'Ask Redi', exact: true }).count(), 0, 'No extra Ask Redi header icon');
     report.extraHeaderAction = false;
     await page.getByRole('button', { name: 'File Browser', exact: true }).filter({ visible: true }).last().click();
     await page.getByTitle('Go to path', { exact: true }).filter({ visible: true }).last().click();
@@ -374,7 +374,7 @@ win.loadURL('about:blank'); }); app.on('window-all-closed', () => app.quit());`)
     };
     const askAt = async (target, position) => {
       await target.click({ button: 'right', ...(position ? { position } : {}) });
-      const action = page.getByRole('menuitem', { name: 'Ask Flower', exact: true });
+      const action = page.getByRole('menuitem', { name: 'Ask Redi', exact: true });
       const actionBox = await action.boundingBox();
       await page.mouse.move(actionBox.x + actionBox.width / 2, actionBox.y + actionBox.height / 2, { steps: 16 });
       // Preserve a real press/release interval: instant automation clicks hide menu blur.
@@ -384,8 +384,8 @@ win.loadURL('about:blank'); }); app.on('window-all-closed', () => app.quit());`)
       await card.locator('textarea').evaluate(async element => {
         await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
         const rect = element.getBoundingClientRect();
-        if (element !== document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2)) throw new Error('Ask Flower is covered by its source window');
-        if (document.activeElement !== element) throw new Error('Ask Flower does not own typing focus');
+        if (element !== document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2)) throw new Error('Ask Redi is covered by its source window');
+        if (document.activeElement !== element) throw new Error('Ask Redi does not own typing focus');
       });
     };
     const closeCard = async () => { await card.locator('.floe-prompt-card-close').click(); await card.waitFor({ state: 'hidden' }); };
@@ -487,7 +487,7 @@ win.loadURL('about:blank'); }); app.on('window-all-closed', () => app.quit());`)
     await fileWindow.waitFor({ state: 'hidden' });
     report.firstPreview = { normalPointerPressMs: 80, exactDraggedSelection: true, cardHitTested: true, typingFocus: true };
     await page.getByRole('textbox', { name: 'Filter files', exact: true }).click({ button: 'right' });
-    await page.getByRole('menuitem', { name: 'Ask Flower', exact: true }).click({ delay: 80 });
+    await page.getByRole('menuitem', { name: 'Ask Redi', exact: true }).click({ delay: 80 });
     await card.waitFor();
     await card.locator('textarea').fill('Inspect this file browser context');
     assert.equal(await app.evaluate(() => global.captures), 0);
@@ -554,7 +554,7 @@ win.loadURL('about:blank'); }); app.on('window-all-closed', () => app.quit());`)
     await navigation('containers').click();
     await page.locator('[data-flower-context-page="containers"]').filter({ visible: true }).waitFor();
     await page.locator('[data-floe-shell-slot="top-bar"] button').filter({ visible: true }).first().click({ button: 'right' });
-    await page.getByRole('menuitem', { name: 'Ask Flower', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Ask Redi', exact: true }).click();
     await card.locator('.flower-composer-context-source').first().click(); await text.waitFor();
     const shellContext = await text.innerText();
     assert.ok(shellContext.includes('kind: shell'));
@@ -566,7 +566,7 @@ win.loadURL('about:blank'); }); app.on('window-all-closed', () => app.quit());`)
       const target = navigation(identity);
       const label = await target.getAttribute('aria-label');
       await target.click({ button: 'right' });
-      const action = page.getByRole('menuitem', { name: 'Ask Flower', exact: true });
+      const action = page.getByRole('menuitem', { name: 'Ask Redi', exact: true });
       const slot = action.locator('.floe-context-action-icon');
       assert.ok((await slot.boundingBox()).width <= 14);
       assert.ok((await slot.locator('svg').boundingBox()).height <= 14);
@@ -618,12 +618,12 @@ win.loadURL('about:blank'); }); app.on('window-all-closed', () => app.quit());`)
           sameBounds: ['x', 'y', 'width', 'height'].every(key => Math.abs(element.getBoundingClientRect()[key] - source.bounds[key]) < 1),
           transcriptVisible: source.surface.getAttribute('data-flower-transcript-visible') === 'true' };
       });
-      for (const [name, passed] of Object.entries(retained)) assert.equal(passed, true, `Flower page continuity: ${name}`);
+      for (const [name, passed] of Object.entries(retained)) assert.equal(passed, true, `Redi page continuity: ${name}`);
       await product.locator('[data-flower-message-role="assistant"]').filter({ hasText: 'ASK_FLOWER_COMPLETE_QUALIFY_ASK_NAVIGATION' }).waitFor();
     };
     const openFromMessage = async () => {
       await product.locator('[data-flower-message-role="user"]').last().click({ button: 'right' });
-      const action = page.getByRole('menuitem', { name: 'Ask Flower', exact: true });
+      const action = page.getByRole('menuitem', { name: 'Ask Redi', exact: true });
       const actionBox = await action.boundingBox();
       await page.mouse.move(actionBox.x + actionBox.width / 2, actionBox.y + actionBox.height / 2, { steps: 16 });
       // Preserve a real press/release interval: instant automation clicks hide menu blur.
@@ -642,7 +642,7 @@ win.loadURL('about:blank'); }); app.on('window-all-closed', () => app.quit());`)
     await card.locator('.flower-composer-context-source').first().click();
     await text.waitFor();
     const flowerContext = await text.innerText();
-    assert.ok(flowerContext.includes('Flower (ai)'), 'The reference identifies the Flower surface');
+    assert.ok(flowerContext.includes('Redi (ai)'), 'The reference identifies the Redi surface');
     assert.ok(flowerContext.includes(`thread_id: ${originalThreadID}`), 'The reference identifies the original conversation');
     await assertOriginalPage();
     await page.screenshot({ path: path.join(output, 'flower-page-reference.png') });

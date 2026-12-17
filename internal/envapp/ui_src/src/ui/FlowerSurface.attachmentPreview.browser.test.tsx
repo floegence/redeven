@@ -5,7 +5,7 @@ import { page, userEvent } from 'vitest/browser';
 import { createLocalEnvironmentFlowerSurfaceAdapter, type DesktopSettingsBridge } from '../../../../../desktop/src/welcome/flower/localEnvironmentFlowerSurfaceAdapter';
 import { adapter, liveBootstrap, renderSurfaceWithAdapterProps, thread, waitFor } from './FlowerSurface.navigation.testHarness';
 
-describe('Flower admitted attachment browser previews', () => {
+describe('Redi admitted attachment browser previews', () => {
   it('decodes image bytes and opens text through the Desktop loader when the model supports text only', async () => {
     await page.viewport(1200, 900);
     const canvas = document.createElement('canvas');

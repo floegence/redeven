@@ -26,9 +26,9 @@ function isDismissedReview(error: unknown): boolean {
 }
 
 function parseInput(raw: unknown): MountInput {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('Invalid Flower view binding.');
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('Invalid Redi view binding.');
   const input = raw as Partial<MountInput>;
-  if (input.protocol !== pluginFlowerClientProtocol || input.preset !== 'official' || typeof input.binding_id !== 'string' || !input.binding_id || typeof input.conversation_id !== 'string' || !input.conversation_id || !['embedded', 'page'].includes(input.appearance ?? '') || typeof input.history !== 'boolean') throw new Error('Unsupported Flower view binding.');
+  if (input.protocol !== pluginFlowerClientProtocol || input.preset !== 'official' || typeof input.binding_id !== 'string' || !input.binding_id || typeof input.conversation_id !== 'string' || !input.conversation_id || !['embedded', 'page'].includes(input.appearance ?? '') || typeof input.history !== 'boolean') throw new Error('Unsupported Redi view binding.');
   return input as MountInput;
 }
 

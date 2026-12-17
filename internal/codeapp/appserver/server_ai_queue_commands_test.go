@@ -66,7 +66,7 @@ func TestServerQueueCommandsPreserveCanonicalInputAndPublicProjection(t *testing
 				Source:           ai.ContextActionSource{Surface: "file_browser"},
 				ExecutionContext: &ai.ContextActionExecutionHint{CurrentTargetID: meta.EndpointID, SourceEnvPublicID: meta.EndpointID, SessionSource: "local_runtime", RuntimeHint: "auto"},
 				Context:          []ai.ContextActionContextItem{{Kind: "file_path", Path: "/workspace/private-note.txt"}},
-				Presentation:     ai.ContextActionPresentation{Label: "Ask Flower", Priority: 100},
+				Presentation:     ai.ContextActionPresentation{Label: "Ask Redi", Priority: 100},
 			}}})
 			if err != nil || chosen.Kind != "queued" || first.Kind != "queued" {
 				t.Fatalf("queued=%+v err=%v", chosen, err)

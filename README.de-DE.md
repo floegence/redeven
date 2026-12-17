@@ -19,7 +19,7 @@ Deine Computer und Server, vereint mit Dateien, Terminals, Git und KI. Arbeite i
 
 - **Platz für deinen Arbeitsablauf.** Ordne Dateien, Terminals, Notizen und Monitoring auf Workbench an.
 - **Von der Idee zum lauffähigen Code.** Prüfe Änderungen, öffne deinen Editor und starte Webdienste auf demselben Rechner.
-- **Arbeite mit Flower.** Ein KI-Assistent, der mit deiner Erlaubnis die Werkzeuge deiner Umgebung nutzt.
+- **Arbeite mit Redi.** Ein KI-Assistent, der mit deiner Erlaubnis die Werkzeuge deiner Umgebung nutzt.
 
 ![Der Dateibrowser einer laufenden Redeven-Instanz zeigt den Projektquelltext](assets/readme/runtime-files.webp)
 

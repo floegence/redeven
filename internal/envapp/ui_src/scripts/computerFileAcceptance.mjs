@@ -30,7 +30,7 @@ export function fileAnimationFacts(input) {
           for (const state of ['paused', 'running']) {
             const nodes = observation.nodes;
             if (nodes.some(node => (node.canonical_role ?? node.role) === 'status' && node.name === `Animation ${state}`)) facts.push({ call_id: item.call_id, target_id: value.target_id, document_id: observation.document_id, completed: true, animation_state: state, action_executed: value.action_executed === true,
-              image_observed: nodes.some(node => (node.canonical_role ?? node.role) === 'image' && node.name === 'Flower animation') });
+              image_observed: nodes.some(node => (node.canonical_role ?? node.role) === 'image' && node.name === 'Redi animation') });
           }
         }
       };

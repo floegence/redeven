@@ -19,7 +19,7 @@ const packageSource = await readFile(new URL('../package.json', import.meta.url)
 const viteConfigSource = await readFile(new URL('../vite.config.ts', import.meta.url), 'utf8');
 const releaseSource = await readFile(new URL('../../../../.github/workflows/release.yml', import.meta.url), 'utf8');
 
-test('packaged renderer smoke provides the current complete Flower baseline', () => {
+test('packaged renderer smoke provides the current complete Redi baseline', () => {
   assert.match(packagedRendererSource, /const baseline = Buffer\.from\(JSON\.stringify\(\{\s*schema_version: 3,\s*kind: 'ready',\s*baseline_complete: true,/u);
 });
 

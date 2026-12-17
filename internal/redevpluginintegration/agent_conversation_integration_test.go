@@ -47,7 +47,7 @@ func TestFlowerRegistersOnlyImplementedConversationContracts(t *testing.T) {
 		versions = append(versions, contract.Pin.ContractVersion)
 	}
 	if !slices.Equal(versions, []string{"1.4.0", "1.3.0", "1.2.0", "1.1.0", "1.0.0"}) {
-		t.Fatalf("registered Flower contracts: %v", versions)
+		t.Fatalf("registered Redi contracts: %v", versions)
 	}
 }
 
@@ -216,7 +216,7 @@ func newInstalledConversationFixtureWith(t *testing.T, provider config.AIProvide
 	serviceProvider := &conversationServiceProvider{}
 	options := ownerScopeTestOptions(t, root)
 	options.AgentHomeDir = t.TempDir()
-	options.Flower = serviceProvider
+	options.Redi = serviceProvider
 	options.FlowerStore = store
 	options.PermissionPolicy = testPermissionPolicy(t, "execute_read_write")
 	options.ResolveSessionMeta = func(id string) (*session.Meta, bool) { return meta, id == meta.ChannelID }
@@ -297,7 +297,7 @@ func newInstalledConversationFixtureWith(t *testing.T, provider config.AIProvide
 		}
 		methods = append(methods, map[string]any{"method": name, "effect": effect, "execution": "sync", "route": map[string]any{"kind": "surface", "surface_id": "document.view"}, "request_schema": input, "response_schema": valueSchema})
 	}
-	manifest := map[string]any{"schema_version": "redevplugin.manifest.v10", "publisher": map[string]any{"publisher_id": "dev.redeven.acceptance", "display_name": "Acceptance"}, "app": map[string]any{"app_id": "dev.redeven.acceptance.conversation", "display_name": "Flower integration acceptance", "version": "1.0.0"}, "api": map[string]any{"major": 1, "required_features": []string{}, "optional_features": []string{}}, "permissions": []any{}, "presentation": map[string]any{"locales": map[string]any{"default": "en-US"}}, "surfaces": []any{map[string]any{"surface_id": "document.view", "kind": "view", "label": "Document", "entry": "ui/index.html", "web": map[string]any{"root": "ui", "spa": false}}}, "workers": []any{}, "capability_bindings": []any{map[string]any{"binding_id": "flower", "contract": contract.Pin}}, "methods": methods}
+	manifest := map[string]any{"schema_version": "redevplugin.manifest.v10", "publisher": map[string]any{"publisher_id": "dev.redeven.acceptance", "display_name": "Acceptance"}, "app": map[string]any{"app_id": "dev.redeven.acceptance.conversation", "display_name": "Redi integration acceptance", "version": "1.0.0"}, "api": map[string]any{"major": 1, "required_features": []string{}, "optional_features": []string{}}, "permissions": []any{}, "presentation": map[string]any{"locales": map[string]any{"default": "en-US"}}, "surfaces": []any{map[string]any{"surface_id": "document.view", "kind": "view", "label": "Document", "entry": "ui/index.html", "web": map[string]any{"root": "ui", "spa": false}}}, "workers": []any{}, "capability_bindings": []any{map[string]any{"binding_id": "flower", "contract": contract.Pin}}, "methods": methods}
 	if fixture.manifest != nil {
 		fixture.manifest(manifest)
 	}
@@ -320,7 +320,7 @@ func newInstalledConversationFixtureWith(t *testing.T, provider config.AIProvide
 		if err := os.CopyFS(filepath.Join(directory, "ui"), os.DirFS(uiSource[0])); err != nil {
 			t.Fatal(err)
 		}
-	} else if err := os.WriteFile(filepath.Join(directory, "ui/index.html"), []byte("<!doctype html><html><body>Flower integration acceptance</body></html>"), 0600); err != nil {
+	} else if err := os.WriteFile(filepath.Join(directory, "ui/index.html"), []byte("<!doctype html><html><body>Redi integration acceptance</body></html>"), 0600); err != nil {
 		t.Fatal(err)
 	}
 	var archive bytes.Buffer
@@ -688,7 +688,7 @@ func qualifyConversationNativeMethod(t *testing.T, preview bool) {
 		}
 	}
 	if list, err := f.service.ListThreads(ctx, f.meta, 50, ""); err != nil || len(list.Threads) != 0 {
-		t.Fatalf("ordinary Flower history leaked: %+v %v", list, err)
+		t.Fatalf("ordinary Redi history leaked: %+v %v", list, err)
 	}
 	publicHistory, err := f.call("agent.conversation.history", map[string]any{"binding_id": bindingID, "conversation_id": conversationID})
 	if err != nil {

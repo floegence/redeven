@@ -429,7 +429,7 @@ export function surfaceTitle(surface: DesktopLauncherSurface): string {
     return 'Environment Settings';
   }
   if (surface === 'flower') {
-    return 'Flower';
+    return 'Redi';
   }
   return 'Connect Environment';
 }

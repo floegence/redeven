@@ -53,7 +53,7 @@ async function mount(load: (request: { environment_id: string }) => Promise<Desk
   let receive: ((value: DesktopWelcomeSnapshot) => void) | undefined;
   const performAction = vi.fn<(request: DesktopLauncherActionRequest) => Promise<DesktopLauncherActionResult>>(action ?? (async () => ({ ok: true, outcome: 'saved_environment', environment_id: id })));
   const settings = { load: vi.fn(load), save: vi.fn(async () => success), cancel: vi.fn(),
-    requestRuntimeFlower: vi.fn(async () => ({ ok: false, error: { message: 'Fixture has no Flower runtime' } })),
+    requestRuntimeFlower: vi.fn(async () => ({ ok: false, error: { message: 'Fixture has no Redi runtime' } })),
   } as unknown as DesktopWelcomeRuntime['settings'];
   const host = document.createElement('div'); document.body.append(host);
   disposers.push(render(() => <DesktopWelcomeShell snapshot={snapshot} runtime={{
@@ -127,7 +127,7 @@ describe('environment card settings entry', () => {
     h.publish({ ...h.snapshot, environments: [] }); await settle();
     expect(document.querySelector('[role=dialog]')?.textContent).toContain('New Environment');
   });
-  it('explains the captured runtime state across all Flower categories', async () => {
+  it('explains the captured runtime state across all Redi categories', async () => {
     const h = await mount(async () => success);
     button('Settings').click(); await settle();
     for (const label of ['Models', 'Permissions', 'Browser and desktop', 'Extensions']) {
@@ -140,7 +140,7 @@ describe('environment card settings entry', () => {
     const status = () => document.querySelector('[data-settings-content]:not([hidden]) [data-settings-runtime-feedback]');
     const initial = h.snapshot;
     h.publish({ ...initial, default_flower_runtime_target_id: id }); await settle();
-    expect(status()?.textContent).toContain('Flower now uses a different environment');
+    expect(status()?.textContent).toContain('Redi now uses a different environment');
     h.publish({ ...initial, environments: initial.environments.filter(entry => entry.kind !== 'local_environment') }); await settle();
     expect(status()?.textContent).toContain('no longer available');
     status()?.querySelector('button')!.click(); await settle();

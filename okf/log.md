@@ -2,21 +2,21 @@
 
 ## 2026-12-17
 
-- Share the [Flower conversation column](ui/flower-message-appearance.md#conversation-layout) and progress placement across embedded editors, preserving compact entry and read-only inspection.
+- Share the [Redi conversation column](ui/flower-message-appearance.md#conversation-layout) and progress placement across embedded editors, preserving compact entry and read-only inspection.
 
 ## 2026-12-16
 
 - Anchor [edited messages](ui/flower-message-editing.md#interaction-and-reading-position) through replacement and keep the last line steady when [answer actions](ui/flower-message-appearance.md#completed-assistant-answers) appear.
-- Share [visible body reads](ui/flower-live-timeline.md#bodies-and-transport) across Flower transcripts so private replies advance past the live preview before settlement.
+- Share [visible body reads](ui/flower-live-timeline.md#bodies-and-transport) across Redi transcripts so private replies advance past the live preview before settlement.
 - Document [native window identity and input feedback](ai/computer-use-desktop.md#native-presentation) and [local preview capture and display](ui/flower-computer-viewer.md#native-window-preview).
-- Keep [Flower live readers](ui/flower-live-timeline.md) connected during concurrent parent and side progress and [recover facts and reading interests](ui/flower-failure-recovery.md) independently.
+- Keep [Redi live readers](ui/flower-live-timeline.md) connected during concurrent parent and side progress and [recover facts and reading interests](ui/flower-failure-recovery.md) independently.
 - Document [answer geometry, scrolling and composer transitions](ui/flower-turn-launcher.md#immediate-send-feedback) during submission and follow-up questions.
 - Preserve [effective summary prefixes](ai/model-context-usage-and-compaction.md#foreground-summary) with Floret v7.168.0 and Desktop RPC v9. Expose hosted search conflicts before dispatch.
 - Open [Extensions](ui/flower-extensions.md) on Plugins and group searchable Skills and MCP servers by scope and transport.
 - Pin [cli-agents 1.1.0](ai/flower-agent-plugins.md#distribution) for OpenCode and document [offline previews and responsive extension lists](ui/flower-extensions.md).
 - Clarify [browser recovery](ai/computer-use-takeover.md#recover-a-browser-connection), page reselection and settings shortcuts.
 - Remove the duplicate [Apps launcher](ui/plugin-center-interaction.md) tooltip.
-- Add [Projects](architecture/project-workspaces.md): scoped Flower conversations, [manager and specialists](architecture/project-management.md), [verified delivery](architecture/project-worker-development.md), [channels](architecture/project-channels.md), [sources](architecture/project-sources.md) and [interaction](architecture/project-interaction.md).
+- Add [Projects](architecture/project-workspaces.md): scoped Redi conversations, [manager and specialists](architecture/project-management.md), [verified delivery](architecture/project-worker-development.md), [channels](architecture/project-channels.md), [sources](architecture/project-sources.md) and [interaction](architecture/project-interaction.md).
 - Review the corpus for the documentation cap. Keep constraints and evidence with their owners; use Git for history.
 - Document offline [cli-agents installation](ui/flower-extensions.md#agent-plugins) and the [registry v3 migration](ai/flower-agent-plugins.md).
 - Align [SubAgent detail](ui/flower-subagent-detail.md#detail-window) with the main timeline and stabilize reasoning-model [suggestions](ui/flower-conversation-preferences.md#message-suggestions).

@@ -30,7 +30,7 @@ import { FolderIcon } from '@floegence/floe-webapp-core/file-browser';
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Columns2, PanelTopClose } from 'lucide-solid';
 
 import { useProtocol } from '@floegence/floe-webapp-protocol';
-import { FlowerContextMenuIcon } from '../icons/FlowerSoftAuraIcon';
+import { RediContextMenuIcon } from '../icons/RediSoftAuraIcon';
 import { useRedevenRpc } from '../protocol/redeven_v1';
 import {
   getThemeColors,
@@ -4561,7 +4561,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
         id: 'ask-flower',
         kind: 'action',
         label: i18n.t('terminal.askFlower'),
-        icon: FlowerContextMenuIcon,
+        icon: RediContextMenuIcon,
         onSelect: askFlowerFromTerminal,
       },
     ];
@@ -4676,7 +4676,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
         contextActionId: 'assistant.ask.flower',
         kind: 'action',
         label: i18n.t('terminal.askFlower'),
-        icon: FlowerContextMenuIcon,
+        icon: RediContextMenuIcon,
         onSelect: () => askFlowerFromSidebarItem(item, { x: menu.x, y: menu.y }),
       },
       {

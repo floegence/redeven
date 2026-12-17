@@ -37,7 +37,7 @@ import {
 } from './desktopTarget';
 import type { DesktopSavedRuntimeTarget } from './desktopPreferences';
 
-it('preserves an explicit Welcome navigation request independently of Flower settings focus', () => {
+it('preserves an explicit Welcome navigation request independently of Redi settings focus', () => {
   const preferences = testDesktopPreferences();
   const args = { preferences, surface: 'flower' as const, navigationRevision: 4, flowerSettingsFocusRevision: 2 };
   const opened = buildDesktopWelcomeSnapshot(args);

@@ -45,7 +45,7 @@ func TestTessivenCanonicalRuntimeSaveAndUnknownEffect(t *testing.T) {
 			if directory {
 				resources.Authorize = func(meta *session.Meta) *session.Meta {
 					if meta.DesktopSource != "fresh-private-source" {
-						t.Error("Flower lost fresh private source metadata")
+						t.Error("Redi lost fresh private source metadata")
 					}
 					observedSource.Store(true)
 					return meta
@@ -176,7 +176,7 @@ func TestTessivenCanonicalRuntimeSaveAndUnknownEffect(t *testing.T) {
 				}
 				if directory {
 					if !observedSource.Load() || providerCalls.Load() != 2 {
-						t.Fatal("Runtime discovery did not execute through canonical Flower tools")
+						t.Fatal("Runtime discovery did not execute through canonical Redi tools")
 					}
 					return
 				}
@@ -200,7 +200,7 @@ func TestTessivenCanonicalRuntimeSaveAndUnknownEffect(t *testing.T) {
 				if selectedID != "" {
 					version = 2
 					if generated[0].ID != selectedID {
-						t.Fatal("Flower must populate the selected canvas")
+						t.Fatal("Redi must populate the selected canvas")
 					}
 					prior, err := library.Version(t.Context(), selectedID, 1)
 					if err != nil || prior.Document.Metadata.Title != "Untitled canvas" || len(prior.Document.Nodes) != 0 {

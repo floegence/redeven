@@ -1,6 +1,6 @@
 ---
 type: AI Context Contract
-title: Flower managed runtime facts
+title: Redi managed runtime facts
 tags: [ai, flower, context, recovery]
 lifecycle: contract
 reviewed_at: "2026-10-22"
@@ -22,7 +22,7 @@ Show native input tokens, visible Unicode characters and recent cache rate indep
 
 # Boundaries
 
-Flower collects and displays authorized facts without parsing history, persisting snapshots or migrating storage. Recheck permissions at dispatch.
+Redi collects and displays authorized facts without parsing history, persisting snapshots or migrating storage. Recheck permissions at dispatch.
 
 # Evidence
 

@@ -81,7 +81,7 @@ await session.run(async () => {
   const composer = page.locator('.flower-composer textarea');
   await composer.waitFor();
   await app.evaluate(() => globalThis.contextAcceptance.backup());
-  await composer.fill('Flower native clipboard');
+  await composer.fill('Redi native clipboard');
   await composer.evaluate(element => { element.focus(); element.setSelectionRange(0, 6); });
   await composer.click({ button: 'right', position: { x: 18, y: 12 } });
   const readMenu = () => app.evaluate(() => { const state = globalThis.contextAcceptance; return { items: state.items, openings: state.openings, nativeShown: state.nativeShown }; });
@@ -100,7 +100,7 @@ await session.run(async () => {
   }, role);
   await invoke('copy');
   await page.waitForTimeout(100);
-  assert.equal(await app.evaluate(({ clipboard }) => clipboard.readText()), 'Flower');
+  assert.equal(await app.evaluate(({ clipboard }) => clipboard.readText()), 'Redi');
   await app.evaluate(({ clipboard }) => clipboard.writeText('Native paste'));
   await page.evaluate(() => { window.contextPasteCount = 0; document.querySelector('.flower-composer textarea').addEventListener('paste', () => window.contextPasteCount++); });
   await composer.click({ button: 'right', position: { x: 18, y: 12 } });
@@ -110,10 +110,10 @@ await session.run(async () => {
   assert.equal(await page.evaluate(() => window.contextPasteCount), 1, 'Native menu paste reaches the existing composer paste handler');
   await composer.click({ button: 'right' });
   await invoke('undo');
-  await page.waitForFunction(() => document.querySelector('.flower-composer textarea').value === 'Flower native clipboard');
+  await page.waitForFunction(() => document.querySelector('.flower-composer textarea').value === 'Redi native clipboard');
   await composer.click({ button: 'right' });
   await invoke('selectAll');
-  assert.equal(await composer.evaluate(element => element.selectionEnd - element.selectionStart), 'Flower native clipboard'.length);
+  assert.equal(await composer.evaluate(element => element.selectionEnd - element.selectionStart), 'Redi native clipboard'.length);
   await composer.click({ button: 'right' });
   await invoke('cut');
   await page.waitForFunction(() => document.querySelector('.flower-composer textarea').value === '');

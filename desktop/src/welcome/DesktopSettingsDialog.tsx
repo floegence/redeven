@@ -37,10 +37,10 @@ export function DesktopSettingsDialog(props: {
     { id: 'browser', label: copy().computer.title, icon: AppWindow, keywords: ['Chrome', 'Chromium', 'computer use'] },
     { id: 'extensions', label: copy().extensions.t('title'), icon: Puzzle },
   ]);
-  // IMPORTANT: Keep all Flower capabilities together in both navigation modes.
+  // IMPORTANT: Keep all Redi capabilities together in both navigation modes.
   const groups = createMemo(() => [
     { id: 'desktop', label: navigation().general, items: items().slice(0, 2) },
-    { id: 'ai_configuration', label: 'Flower', items: items().slice(2) },
+    { id: 'ai_configuration', label: 'Redi', items: items().slice(2) },
   ]);
   const unavailable = () => props.i18n.t('environmentCenter.runtimeUnavailableNow');
   const runtimeFeedback = () => props.runtimeFeedback?.() ?? <p role="alert">{unavailable()}</p>;

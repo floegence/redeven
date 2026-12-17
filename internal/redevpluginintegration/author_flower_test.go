@@ -141,7 +141,7 @@ func TestAuthorFlowerPreviewAdmitsConversationCapability(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err = env.Apply(ctx, artifact.ID); err != nil {
-		t.Fatalf("apply Flower preview: %v", err)
+		t.Fatalf("apply Redi preview: %v", err)
 	}
 	if env.Snapshot().ArtifactID != artifact.ID || env.Snapshot().PluginInstanceID == "" {
 		t.Fatalf("preview did not activate: %+v", env.Snapshot())
@@ -493,7 +493,7 @@ func TestAuthorFlowerIsolationRevocationRestartAndDeletion(t *testing.T) {
 }
 
 // Browser acceptance keeps model output deterministic while using the real
-// product authoring UI, published bridge/SDK, native dispatcher and Flower view.
+// product authoring UI, published bridge/SDK, native dispatcher and Redi view.
 func TestInstalledFlowerModelBrowser(t *testing.T) {
 	if os.Getenv("REDEVEN_AUTHOR_FLOWER_BROWSER") != "1" {
 		t.Skip("explicit browser qualification")

@@ -284,7 +284,7 @@ vi.mock('./accessResume', () => ({
   consumeAccessResumeTokenFromWindow: () => '',
 }));
 
-vi.mock('./icons/FlowerIcon', () => ({ FlowerIcon: () => <span /> }));
+vi.mock('./icons/RediIcon', () => ({ RediIcon: () => <span /> }));
 vi.mock('./workbench/EnvWorkbenchPage', () => ({ EnvWorkbenchPage: () => <div data-testid="workbench-page" /> }));
 vi.mock('./pages/EnvTerminalPage', () => ({ EnvTerminalPage: () => <div /> }));
 vi.mock('./pages/EnvMonitorPage', () => ({ EnvMonitorPage: () => <div /> }));

@@ -8,7 +8,7 @@ import test from 'node:test';
 import { chromium } from 'playwright';
 import { admittedPage, createComputerBrowserHost } from './computerBrowserHost.mjs';
 
-test('the Runtime host shares one connection, isolates pending navigation, and fences private Flower control', { timeout: 30000 }, async t => {
+test('the Runtime host shares one connection, isolates pending navigation, and fences private Redi control', { timeout: 30000 }, async t => {
   let navigationStarted, finishNavigation;
   const started = new Promise(resolve => { navigationStarted = resolve; });
   const server = http.createServer((request, response) => {
@@ -66,7 +66,7 @@ test('the Runtime host shares one connection, isolates pending navigation, and f
   chromium.connectOverCDP = (...args) => { connections++; return connect(...args); };
   host = await createComputerBrowserHost({});
   await Promise.all([host.admit(descriptors[0]), host.admit(descriptors[0]), host.admit(descriptors[1])]);
-  assert.equal(connections, 1, 'Flower sources reuse the Runtime browser connection');
+  assert.equal(connections, 1, 'Redi sources reuse the Runtime browser connection');
   await assert.rejects(host.admit({ ...descriptors[0], id: 'alias' }), /BROWSER_SOURCE_ALREADY_ADMITTED/u);
   await assert.rejects(host.admit({ ...descriptors[2], id: 'source-0' }), /BROWSER_SOURCE_IDENTITY_CHANGED/u);
   await assert.rejects(host.admit({ ...descriptors[0], id: 'endpoint-alias', endpoint: endpoint.replace('127.0.0.1', 'localhost') }), /BROWSER_SOURCE_ALREADY_ADMITTED/u);

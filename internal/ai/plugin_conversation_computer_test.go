@@ -76,6 +76,6 @@ func TestPluginFlowerComputerAuthorizationStaysInTrustedParent(t *testing.T) {
 		t.Fatalf("plugin granted itself access: %v", err)
 	}
 	if _, err := svc.ComputerAccess(t.Context(), meta, c.ThreadID); err == nil {
-		t.Fatal("ordinary Flower read plugin computer authorization")
+		t.Fatal("ordinary Redi read plugin computer authorization")
 	}
 }

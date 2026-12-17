@@ -285,7 +285,7 @@ func writeSSEJSON(w io.Writer, f http.Flusher, v any) {
 func TestIntegration_ModelGateway_OpenAI_IdentityQuestionCompletesWithNaturalStop(t *testing.T) {
 	t.Parallel()
 
-	token := "我是 Flower。"
+	token := "我是 Redi。"
 	mock := &openAIMock{token: token}
 	srv := httptest.NewServer(http.HandlerFunc(mock.handle))
 	t.Cleanup(srv.Close)

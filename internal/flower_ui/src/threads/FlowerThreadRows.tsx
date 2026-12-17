@@ -59,7 +59,7 @@ export function moveFlowerThreadRow(parent: HTMLElement, row: HTMLElement, befor
     return;
   }
   // Older browser engines lack state-preserving DOM moves. Preserve only the
-  // Flower-owned animation, not unrelated animations elsewhere in the shell.
+  // Redi-owned animation, not unrelated animations elsewhere in the shell.
   const focus = row.contains(document.activeElement) ? document.activeElement as HTMLElement : null;
   const waves = Array.from(row.querySelectorAll<HTMLElement>('.flower-thread-wave-bar')).map((element) => ({
     element,
@@ -201,7 +201,7 @@ export function FlowerThreadRows(props: Readonly<{
         if (!row) {
           row = createRoot((dispose) => {
             const element = children(() => props.render(key))();
-            if (!(element instanceof HTMLElement)) throw new Error('A Flower sidebar row must have one root element.');
+            if (!(element instanceof HTMLElement)) throw new Error('A Redi sidebar row must have one root element.');
             return { element, dispose };
           }, owner);
           mounted.set(key, row);

@@ -58,7 +58,7 @@ import {
   Tabs,
   TabPanel,
 } from "@floegence/floe-webapp-core/ui";
-import { FlowerIcon } from "../icons/FlowerIcon";
+import { RediIcon } from "../icons/RediIcon";
 import { ENV_APP_FLOATING_LAYER } from "../utils/envAppLayers";
 import {
   AutomationCanvas,
@@ -1636,7 +1636,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                         { id: "edit", label: authorizationCopy().edit, icon: () => <SlidersHorizontal size={15} /> },
                         { id: "run", label: item.published_version && item.published_revision === item.revision ? t("run") : versionCopy().publish, icon: () => item.published_version && item.published_revision === item.revision ? <Play size={15} /> : <Check size={15} />, disabled: !props.canWrite },
                         { id: "versions", label: versionCopy().history, icon: () => <History size={15} /> },
-                        { id: "flower", label: t("askFlower"), icon: () => <FlowerIcon size={15} />, disabled: !props.canWrite || !!item.plugin || !props.renderFlower },
+                        { id: "flower", label: t("askFlower"), icon: () => <RediIcon size={15} />, disabled: !props.canWrite || !!item.plugin || !props.renderFlower },
                         { id: "settings", label: t("settings"), icon: () => <SlidersHorizontal size={15} /> },
                         { id: "runs", label: t("runs"), disabled: !item.activity },
                         { id: "delete", label: t("delete"), tone: "danger", disabled: !(props.canStop ?? props.canWrite) },
@@ -1840,7 +1840,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                   <Show when={runPage() === "context"}>
                     <section class="automation-run-context" aria-label={t("context")}>
                       <header><h2>{t("context")}</h2><span>{t("basis")} {current().context_revision}</span></header>
-                      <Show when={current().contributions.length} fallback={<div class="automation-context-empty"><FlowerIcon size={26} /><h3>{t("history.emptyContext")}</h3><p>{t("history.contextHint")}</p></div>}>
+                      <Show when={current().contributions.length} fallback={<div class="automation-context-empty"><RediIcon size={26} /><h3>{t("history.emptyContext")}</h3><p>{t("history.contextHint")}</p></div>}>
                         <div class="automation-context-list"><For each={current().contributions}>{c => <article classList={{ "automation-invalidated": c.invalidated }}>
                           <header><strong>{(current().execution ?? current().definition.nodes).find(n => n.id === c.node_id)?.title ?? c.node_id ?? t("requirement")}</strong><span>r{c.revision} ← r{c.basis}</span><Show when={c.invalidated}><span>{t("invalidated")}</span></Show></header>
                           <Show when={c.origin?.length}><small>{c.origin?.map(part => [part.path || part.node_id, part.item_id, part.iteration && t('runView.iteration') + ' ' + part.iteration].filter(Boolean).join(' · ')).join(' / ')}</small></Show>
@@ -1915,7 +1915,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                 restore: t("restore"),
               }}
               class="automation-inspector-window"
-              footer={<div class="automation-inspector-actions"><Button variant="ghost" size="sm" disabled={flowerDisabled()} onClick={() => void prepareAsk({ kind: "node", id: selected() })()}><FlowerIcon size={16} />{t("askFlower")}</Button><Button variant="ghost-destructive" size="icon" aria-label={t("remove")} title={t("remove")} disabled={!canEdit()} onClick={() => remove()}><Trash2 size={15} /></Button></div>}
+              footer={<div class="automation-inspector-actions"><Button variant="ghost" size="sm" disabled={flowerDisabled()} onClick={() => void prepareAsk({ kind: "node", id: selected() })()}><RediIcon size={16} />{t("askFlower")}</Button><Button variant="ghost-destructive" size="icon" aria-label={t("remove")} title={t("remove")} disabled={!canEdit()} onClick={() => remove()}><Trash2 size={15} /></Button></div>}
               zIndex={20}
             >
               <aside class="automation-editor">

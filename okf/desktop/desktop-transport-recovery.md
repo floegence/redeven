@@ -32,7 +32,7 @@ Restart transfers bounded user-authored state from this window to its fresh sess
 
 Allow draft query/fragment navigation only with exact entry origin/path, other parameters, root webContents, main frame and document generation. Navigation grants no IPC rights.
 
-Welcome Flower/Tessiven share compatibility and AI readiness. Preparation disposes stale initialization and retains parent `ComposerDraftStore` drafts. Plugin workers/sandboxes use published ReDevPlugin brokers and registered adapters without runtime-control endpoint or token.
+Welcome Redi/Tessiven share compatibility and AI readiness. Preparation disposes stale initialization and retains parent `ComposerDraftStore` drafts. Plugin workers/sandboxes use published ReDevPlugin brokers and registered adapters without runtime-control endpoint or token.
 
 # Evidence
 

@@ -175,7 +175,7 @@ describe('readRuntimeFlowerHTTPResponse', () => {
       const parsed = parseRuntimeFlowerJSON(response.body);
       expect(runtimeFlowerInvalidJSONError(response, parsed)).toEqual({
         code: 'runtime_flower_invalid_json',
-        message: 'Flower returned an invalid JSON response.',
+        message: 'Redi returned an invalid JSON response.',
         status: 200,
       });
     } finally {

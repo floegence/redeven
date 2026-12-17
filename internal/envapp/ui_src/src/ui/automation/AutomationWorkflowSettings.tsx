@@ -2,7 +2,7 @@ import { Show } from "solid-js";
 import { Button, Checkbox } from "@floegence/floe-webapp-core/ui";
 import { ChevronDown, Gauge, Timer } from "lucide-solid";
 import { AutomationModelSettings, type AutomationModel } from './AutomationModelSettings';
-import { FlowerIcon } from "../icons/FlowerIcon";
+import { RediIcon } from "../icons/RediIcon";
 import { AutomationReferences } from "./AutomationReferences";
 import type { Definition } from "./api";
 import "./automation-settings.css";
@@ -32,7 +32,7 @@ export function AutomationWorkflowSettings(props: AutomationWorkflowSettingsProp
             disabled={!props.canWrite || props.pluginLocked}
             onClick={() => props.onFlower?.()}
           >
-            <FlowerIcon size={16} />
+            <RediIcon size={16} />
             {props.t("flower")}
           </Button>
         </Show>

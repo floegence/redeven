@@ -46,7 +46,7 @@ import { GitCommitGraph } from './GitCommitGraph';
 import { GIT_WORKBENCH_SCROLL_REGION_PROPS } from './gitWorkbenchScrollRegion';
 import { useI18n } from '../i18n';
 import { GitInlineLoadingStatus, GitMetaPill, GitSection, GitStatePane, GitSubtleNote } from './GitWorkbenchPrimitives';
-import { FlowerIcon } from '../icons/FlowerIcon';
+import { RediIcon } from '../icons/RediIcon';
 import {
   buildGitDirectoryShortcutRequest,
   type GitAskFlowerRequest,
@@ -233,7 +233,7 @@ export function GitWorkbenchSidebar(props: GitWorkbenchSidebarProps) {
     if (props.onAskFlower && target.repoRootPath) {
       items.push({
         id: 'ask-flower', kind: 'action', group: 'assistant', rank: 10,
-        label: i18n.t('git.contextMenu.askFlower'), icon: FlowerIcon,
+        label: i18n.t('git.contextMenu.askFlower'), icon: RediIcon,
         onSelect: () => props.onAskFlower?.({ kind: 'branch', repoRootPath: target.repoRootPath, branch }),
       });
     }

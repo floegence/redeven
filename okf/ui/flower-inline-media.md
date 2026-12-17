@@ -1,13 +1,13 @@
 ---
 type: UI Contract
-title: Flower inline media
+title: Redi inline media
 tags: [flower, media, preview, security]
 lifecycle: contract
 reviewed_at: "2026-12-15"
 ---
 # Summary
 
-Flower uses published Floe components for canonical images, screenshots, audio, video and isolated HTML. Reserve compact HTML actions above content, keeping source, More and insets clear. Require readiness and authorization for file and floating views. Recover preview failures locally.
+Redi uses published Floe components for canonical images, screenshots, audio, video and isolated HTML. Reserve compact HTML actions above content, keeping source, More and insets clear. Require readiness and authorization for file and floating views. Recover preview failures locally.
 
 # Contract
 

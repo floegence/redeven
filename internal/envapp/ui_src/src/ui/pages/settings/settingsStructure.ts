@@ -51,7 +51,7 @@ export const SETTINGS_SECTIONS: readonly SettingsSectionMeta[] = Object.freeze([
   { id: 'extensions', navLabel: 'Extensions', icon: Puzzle, group: 'ai_configuration' },
   { id: 'permission_policy', navLabel: 'Permission Policy', icon: Shield, group: 'security' },
   { id: 'storage', navLabel: 'Storage', icon: Database, group: 'diagnostics' },
-  { id: 'flower_recovery', navLabel: 'Flower diagnostics', icon: SquareActivity, group: 'diagnostics' },
+  { id: 'flower_recovery', navLabel: 'Redi diagnostics', icon: SquareActivity, group: 'diagnostics' },
   { id: 'config', navLabel: 'Config File', icon: FileCode, group: 'diagnostics' },
   { id: 'logging', navLabel: 'Logging', icon: Logs, group: 'diagnostics' },
   { id: 'debug_console', navLabel: 'Debug Console', icon: Bug, group: 'diagnostics' },
@@ -68,7 +68,7 @@ const groupNames: ReadonlyArray<Pick<SettingsGroupMeta, 'id' | 'title'>> = [
   { id: 'overview', title: 'Preferences' },
   { id: 'runtime_configuration', title: 'Environment & tools' },
   { id: 'apps', title: 'Apps & services' },
-  { id: 'ai_configuration', title: 'Flower' },
+  { id: 'ai_configuration', title: 'Redi' },
   { id: 'security', title: 'Access control' },
   { id: 'diagnostics', title: 'Storage & diagnostics' },
 ];

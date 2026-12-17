@@ -19,7 +19,7 @@ import {
   waitFor,
 } from './FlowerSurface.navigation.testHarness';
 
-const syncFailure = 'Flower live updates require a matching app and runtime version.';
+const syncFailure = 'Redi live updates require a matching app and runtime version.';
 const stopUnconfirmed = 'Stop status is unconfirmed. Resync before trying again.';
 
 function noticeMessage(notice: Element | null): string {
@@ -147,7 +147,7 @@ function failedStream(summaries: readonly FlowerThreadSnapshot[]) {
   return { connectLiveStream, attempts, fail: () => firstFailure.resolve() };
 }
 
-describe('Flower workspace synchronization recovery', () => {
+describe('Redi workspace synchronization recovery', () => {
   it('keeps reconnect status visible through a 503 handshake and restores canonical progress automatically', async () => {
     const running = thread({ thread_id: 'thread-rebind', status: 'running' });
     const disconnect = deferred<void>(); const recovered = deferred<void>();

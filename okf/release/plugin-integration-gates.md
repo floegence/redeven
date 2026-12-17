@@ -21,7 +21,7 @@ Qualify published ReDevPlugin against Redeven authority, placement and runtime l
 
 `REDEVEN_PLUGIN_PRESENTATION_MOTION_CASES` supplies reviewed selectors/package. From `app_ready` check colors, opacity, transform and finite motion over 24 frames in light/dark and normal/delayed loads. Bind hashes/bundle, bound waits, supervise cleanup. Measure appearance only. Author restart checks draft/composer/terminal and visible diagnostics despite hidden editors. Run explicitly outside pre-push.
 
-[Plugin Flower](../ai/flower-plugin-conversations.md) needs installed SDK/official chat, real model/native approval, isolation, MCP and uncertainty tests. Fully qualify shared Flower long threads separately.
+[Plugin Redi](../ai/flower-plugin-conversations.md) needs installed SDK/official chat, real model/native approval, isolation, MCP and uncertainty tests. Fully qualify shared Redi long threads separately.
 
 # Boundaries
 

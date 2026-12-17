@@ -1,4 +1,4 @@
-// Package sandbox applies Flower workspace permissions to a single process tree.
+// Package sandbox applies Redi workspace permissions to a single process tree.
 package sandbox
 
 import (

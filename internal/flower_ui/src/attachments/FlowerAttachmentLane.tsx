@@ -111,7 +111,7 @@ export const FlowerAttachmentLane: Component<FlowerAttachmentLaneProps> = (props
       const previous = previousItem?.status;
       currentItems.set(item.local_id, item);
       if (previous !== item.status || previousItem?.wait_reason !== item.wait_reason) {
-        console.debug('Flower attachment state changed.', { local_id: item.local_id, status: item.status, wait_reason: item.wait_reason });
+        console.debug('Redi attachment state changed.', { local_id: item.local_id, status: item.status, wait_reason: item.wait_reason });
       }
       if (!previous && (item.status === 'upload_error' || item.status === 'validation_error')) {
         messages.push(props.copy.uploadFailedAnnouncement(item.name));

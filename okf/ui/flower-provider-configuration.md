@@ -1,6 +1,6 @@
 ---
 type: UI Contract
-title: Flower provider setup and account selection
+title: Redi provider setup and account selection
 tags: [ai, flower, settings, authentication]
 lifecycle: contract
 reviewed_at: "2026-11-26"

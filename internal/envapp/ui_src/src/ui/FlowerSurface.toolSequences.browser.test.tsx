@@ -99,7 +99,7 @@ async function readToEnd(root: HTMLElement) {
 }
 afterEach(async () => { await media.emulateTouchInput(false); document.getSelection()?.removeAllRanges(); await media.emulateMediaPreferences({ reducedMotion: 'no-preference', forcedColors: 'none' }); });
 
-describe('consecutive tools in the shared Flower surface', () => {
+describe('consecutive tools in the shared Redi surface', () => {
   it('moves the live group edge continuously and reverses from the displayed height', async () => {
     const { root } = await mount(Array.from({ length: 10 }, (_, index) => tool(`live-${index}`)));
     const button = toggle(root, 'live-0');
@@ -1121,7 +1121,7 @@ describe('consecutive tools in the shared Flower surface', () => {
     expect(root.querySelector('[data-parent-event="completed"]')!.closest('[inert]')).not.toBeNull();
   });
 
-  it('keeps active inline thinking closed with petal motion and shimmers SubAgent waits', async () => {
+  it('keeps active inline thinking closed with Redi eye motion and shimmers SubAgent waits', async () => {
     const baseWait = tool('wait', 'running', 'subagents', 'subagent_operation');
     const waiting: FlowerRuntimeCurrentItem = { ...baseWait, activity: { ...baseWait.activity!, presentation: {
       ...baseWait.activity!.presentation!, payload: { action: 'wait', requested_count: 2 },
@@ -1134,7 +1134,7 @@ describe('consecutive tools in the shared Flower surface', () => {
     expect(thinking.dataset.flowerThinkingView).toBe('collapsed');
     expect(thinking.querySelector('.flower-thinking-toggle')?.textContent).toContain('Thinking...');
     expect(thinking.querySelector('[data-floe-progress-shimmer="text"]')?.textContent).toContain('Thinking...');
-    expect(thinking.querySelector('.flower-thinking-flower')!.getAnimations({ subtree: true })).toHaveLength(6);
+    expect(thinking.querySelector('.redi-thinking-symbol')!.getAnimations({ subtree: true })).toHaveLength(1);
     expect(row(root, 'wait').querySelector('[data-floe-progress-shimmer="text"]')?.textContent).not.toBe('');
   });
 

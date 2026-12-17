@@ -202,7 +202,7 @@ func TestProjectDeliveryRequiresExplicitScopeAndExecution(t *testing.T) {
 		server.serveHTTP(result, request)
 		server.Close()
 		if result.Code != tc.want || (provider.acquires != 0) != (tc.want == 503) {
-			t.Fatalf("%+v: status=%d, Flower acquisitions=%d", tc, result.Code, provider.acquires)
+			t.Fatalf("%+v: status=%d, Redi acquisitions=%d", tc, result.Code, provider.acquires)
 		}
 	}
 	for _, tc := range []struct {
@@ -227,7 +227,7 @@ func TestProjectDeliveryRequiresExplicitScopeAndExecution(t *testing.T) {
 		server.serveHTTP(result, request)
 		server.Close()
 		if result.Code != tc.want || (provider.acquires != 0) != (tc.want == 503) {
-			t.Fatalf("%+v: status=%d, Flower acquisitions=%d", tc, result.Code, provider.acquires)
+			t.Fatalf("%+v: status=%d, Redi acquisitions=%d", tc, result.Code, provider.acquires)
 		}
 	}
 }
@@ -294,7 +294,7 @@ func TestProjectWorkItemThreadHTTPRejectsMismatchedScopeBeforeFlower(t *testing.
 		}
 	}
 	if provider.acquires != 1 {
-		t.Fatalf("unvalidated continuation reached Flower: %d acquisitions", provider.acquires)
+		t.Fatalf("unvalidated continuation reached Redi: %d acquisitions", provider.acquires)
 	}
 	for _, test := range []struct {
 		requestID, repository string
@@ -312,7 +312,7 @@ func TestProjectWorkItemThreadHTTPRejectsMismatchedScopeBeforeFlower(t *testing.
 		}
 	}
 	if provider.acquires != 3 {
-		t.Fatalf("expected only valid requests to reach Flower, got %d acquisitions", provider.acquires)
+		t.Fatalf("expected only valid requests to reach Redi, got %d acquisitions", provider.acquires)
 	}
 }
 

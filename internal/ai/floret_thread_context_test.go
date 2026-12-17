@@ -185,7 +185,7 @@ func TestPublishedFloretUsageReachesLiveAndCanonicalFlowerProjections(t *testing
 				t.Fatal(projectErr)
 			}
 			if projection.Usage == nil || projection.Usage.ThreadUsage == nil || *projection.Usage.ThreadUsage != secondWant {
-				t.Fatalf("Flower thread usage=%#v", projection.Usage)
+				t.Fatalf("Redi thread usage=%#v", projection.Usage)
 			}
 			if *projection.Usage.ThreadUsage != *secondLive.ThreadUsage {
 				t.Fatalf("terminal usage=%#v, live usage=%#v", projection.Usage.ThreadUsage, secondLive.ThreadUsage)
@@ -193,7 +193,7 @@ func TestPublishedFloretUsageReachesLiveAndCanonicalFlowerProjections(t *testing
 			return
 		}
 		if time.Now().After(deadline) {
-			t.Fatal("published Floret usage did not reach Flower thread projection")
+			t.Fatal("published Floret usage did not reach Redi thread projection")
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
@@ -319,7 +319,7 @@ func waitForFlowerLiveUsage(t *testing.T, usage <-chan FlowerContextUsage) Flowe
 	case observed := <-usage:
 		return observed
 	case <-time.After(2 * time.Second):
-		t.Fatal("timed out waiting for live Flower usage totals")
+		t.Fatal("timed out waiting for live Redi usage totals")
 		return FlowerContextUsage{}
 	}
 }

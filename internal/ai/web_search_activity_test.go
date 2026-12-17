@@ -38,7 +38,7 @@ func TestWebSearchActivityPreservesCanonicalSources(t *testing.T) {
 
 func TestWebSearchActivityPublicProjectionPreservesCanonicalFacts(t *testing.T) {
 	// The open-page fixture reproduces a completed native call whose canonical
-	// URL was discarded by the product payload allowlist before reaching Flower.
+	// URL was discarded by the product payload allowlist before reaching Redi.
 	for name, payload := range map[string]string{
 		"open page":           `{"operation":"open_page","url":"https://example.com/news#ws_call_id=call_open","status":"success"}`,
 		"find in page":        `{"operation":"find_in_page","url":"https://example.com/news","pattern":"agent","status":"success"}`,
@@ -73,7 +73,7 @@ func assertWebSearchPublicProjection(t *testing.T, presentation *fltools.Activit
 		Presentation: presentation,
 	}
 	// Both live items and reopened timeline blocks pass through the product
-	// sanitizer. Include the wire round trip consumed by the Flower mapper.
+	// sanitizer. Include the wire round trip consumed by the Redi mapper.
 	for name, projected := range map[string]observation.ActivityItem{
 		"live item": publicActivityItem(item),
 		"timeline":  newActivityTimelineBlock(observation.ActivityTimeline{Items: []observation.ActivityItem{item}}).Items[0],

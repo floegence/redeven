@@ -23,7 +23,7 @@ function detailOnly(thread: ThreadDetail): ThreadDetail {
 
 function adjunctOnly(thread: ThreadDetail): ThreadDetail {
   if ('title' in thread || 'title_status' in thread || 'title_generation' in thread) {
-    throw new Error('Flower contract error: adjunct updates cannot author titles.');
+    throw new Error('Redi contract error: adjunct updates cannot author titles.');
   }
   return thread;
 }
@@ -604,7 +604,7 @@ function createCache(
       if (owner && (!observed || owner.observerID !== observed.observerID || owner.epoch !== observed.epoch
         || owner.revision !== observed.revision || owner.slot !== observed.slot)) return { cache, accepted: false };
       if (pending && entry?.view.thread.history_window && !options?.observation) {
-        if (pending.updates.length >= 64) throw new FlowerLiveSyncError('Flower baseline update queue overflow.');
+        if (pending.updates.length >= 64) throw new FlowerLiveSyncError('Redi baseline update queue overflow.');
         pending.updates.push(update);
         return { cache, accepted: false };
       }
@@ -613,7 +613,7 @@ function createCache(
       if (!entry?.runtime || entry.invalidated) {
         const pending = reads.get(update.thread_id);
         if (pending) {
-          if (pending.updates.length >= 64) throw new FlowerLiveSyncError('Flower baseline update queue overflow.');
+          if (pending.updates.length >= 64) throw new FlowerLiveSyncError('Redi baseline update queue overflow.');
           pending.updates.push(update);
         }
         return { cache, accepted: false };

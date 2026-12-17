@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createFlowerWorkingDirectoryNavigation } from './workingDirectoryNavigation';
 
-describe('Flower working directory host navigation', () => {
+describe('Redi working directory host navigation', () => {
   it('opens a draft directory without requiring a created conversation', async () => {
     const openFileBrowserAtPath = vi.fn(async () => undefined);
     const navigation = createFlowerWorkingDirectoryNavigation({

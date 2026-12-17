@@ -202,7 +202,7 @@ it.each(['en-US', 'zh-CN', 'zh-TW'] as const)('keeps %s prompt examples readable
   }
 });
 
-it('creates on submission, delegates edits to Flower, and follows current versions without changing history', async () => {
+it('creates on submission, delegates edits to Redi, and follows current versions without changing history', async () => {
   let readPage = (): Readonly<Record<string, unknown>> => ({});
   await page.viewport(1200, 800);
   createHost();
@@ -669,7 +669,7 @@ it('removes an object reference through the canvas session owner and sends the i
   expect(host.querySelector('.flower-composer-context-references')).toBeNull();
   await page.getByRole('textbox').fill('Keep this question');
   await page.getByRole('button', { name: 'Orders API API ×1', exact: true }).click();
-  await page.getByRole('button', { name: 'Ask Flower', exact: true }).click();
+  await page.getByRole('button', { name: 'Ask Redi', exact: true }).click();
   await expect.element(page.getByRole('button', { name: 'Remove reference Orders API', exact: true })).toBeVisible();
   await expect.element(page.getByRole('textbox')).toHaveValue('Keep this question');
   await page.getByRole('button', { name: 'Remove reference Orders API', exact: true }).click();

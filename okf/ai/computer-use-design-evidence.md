@@ -12,7 +12,7 @@ Official guidance and installed app 26.908.40834/extension 1.26.901.11451 inform
 
 # Contract
 
-Prefer authorized APIs/CLI, then bounded semantic QuickJS batches. Flower Runtime controls execution, tabs and popup grants.
+Prefer authorized APIs/CLI, then bounded semantic QuickJS batches. Redi Runtime controls execution, tabs and popup grants.
 
 # Boundaries
 

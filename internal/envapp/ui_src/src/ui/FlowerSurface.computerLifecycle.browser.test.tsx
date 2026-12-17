@@ -331,7 +331,7 @@ it('collapses a terminal run once and does not infer history success from a late
 });
 
 it('requires explicit recovery and a newly decoded private frame after the workspace disconnects', async () => {
-  const waiting = { ...current(), interactions: [{ computer_assistance: { kind: 'verification', target_id: 'browser-main', tool_call_id: 'observe' }, id: 'tool-input:takeover', kind: 'input' as const, turn_id: 'computer-turn', run_id: 'computer-run', tool_call_id: 'observe', input: { summary: 'Verification', questions: [{ id: 'computer_control', prompt: 'Return control', kind: 'select', options: ['Return control to Flower'] }] } }] };
+  const waiting = { ...current(), interactions: [{ computer_assistance: { kind: 'verification', target_id: 'browser-main', tool_call_id: 'observe' }, id: 'tool-input:takeover', kind: 'input' as const, turn_id: 'computer-turn', run_id: 'computer-run', tool_call_id: 'observe', input: { summary: 'Verification', questions: [{ id: 'computer_control', prompt: 'Return control', kind: 'select', options: ['Return control to Redi'] }] } }] };
   const f = fixture(waiting);
   await waitFor(() => Array.from(f.surface.querySelectorAll('button')).some(b => b.textContent === 'Open page'));
   f.surface.querySelector<HTMLButtonElement>('[data-computer-control-action="take"]')!.click();
@@ -407,7 +407,7 @@ it('opens the next task only on request after automatic terminal collapse', asyn
 });
 
 it.each(['close', 'switch', 'expire'] as const)('discards private decoding when recovery is interrupted by %s', async action => {
-  const waiting = { ...current(), interactions: [{ computer_assistance: { kind: 'verification', target_id: 'browser-main', tool_call_id: 'observe' }, id: 'tool-input:takeover', kind: 'input' as const, turn_id: 'computer-turn', run_id: 'computer-run', tool_call_id: 'observe', input: { summary: 'Verification', questions: [{ id: 'computer_control', prompt: 'Return control', kind: 'select', options: ['Return control to Flower'] }] } }] };
+  const waiting = { ...current(), interactions: [{ computer_assistance: { kind: 'verification', target_id: 'browser-main', tool_call_id: 'observe' }, id: 'tool-input:takeover', kind: 'input' as const, turn_id: 'computer-turn', run_id: 'computer-run', tool_call_id: 'observe', input: { summary: 'Verification', questions: [{ id: 'computer_control', prompt: 'Return control', kind: 'select', options: ['Return control to Redi'] }] } }] };
   const f = fixture(waiting);
   await waitFor(() => Boolean(f.surface.querySelector('[data-computer-control-action="take"]')));
   f.surface.querySelector<HTMLButtonElement>('[data-computer-control-action="take"]')!.click();
@@ -637,7 +637,7 @@ it.each([true, false])('keeps independent questions answerable with computer evi
   const f = fixture({ ...initial, interactions: [{ id: 'ask-independent', kind: 'input', turn_id: 'computer-turn', run_id: 'computer-run',
     ...(assisted ? { computer_assistance: { kind: 'captcha', target_id: 'browser-main', tool_call_id: 'observe' } } : {}),
     input: { reason_code: 'missing_external_input', required_from_user: ['verification-done'], evidence_refs: assisted ? ['observe'] : ['missing'],
-      summary: 'Verification is required', questions: [{ id: 'verification-done', prompt: 'Finish the verification in the page, then tell Flower.', kind: 'select', options: ['I finished verification', 'Choose another approach'] }] },
+      summary: 'Verification is required', questions: [{ id: 'verification-done', prompt: 'Finish the verification in the page, then tell Redi.', kind: 'select', options: ['I finished verification', 'Choose another approach'] }] },
   }] });
   await waitFor(() => Boolean(f.surface.querySelector('.flower-input-request-choice')));
   expect(f.surface.querySelector('.flower-composer-stop')).not.toBeNull();

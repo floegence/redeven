@@ -9,7 +9,7 @@ import (
 	flruntime "github.com/floegence/floret/v7/runtime"
 )
 
-var errFlowerRuntimeEndpointConflict = errors.New("flower runtime endpoint routing conflict")
+var errFlowerRuntimeEndpointConflict = errors.New("Redi runtime endpoint routing conflict")
 
 func flowerSubagentFactsBoundary(turnID string, facts flruntime.ThreadRuntimeFacts) string {
 	lastOutcome := ""
@@ -37,7 +37,7 @@ func (s *Service) rememberFlowerRuntimeEndpoint(threadID string, endpointID stri
 	threadID = strings.TrimSpace(threadID)
 	endpointID = strings.TrimSpace(endpointID)
 	if s == nil || threadID == "" || endpointID == "" {
-		return errors.New("flower runtime endpoint routing identity is incomplete")
+		return errors.New("Redi runtime endpoint routing identity is incomplete")
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -61,7 +61,7 @@ type flowerRouteVisibility struct{ namespace, sideParent string }
 func (s *Service) flowerRuntimeRoute(ctx context.Context, threadID string) (string, string, flowerRouteVisibility, error) {
 	threadID = strings.TrimSpace(threadID)
 	if s == nil || threadID == "" {
-		return "", "", flowerRouteVisibility{}, errors.New("flower runtime thread identity is incomplete")
+		return "", "", flowerRouteVisibility{}, errors.New("Redi runtime thread identity is incomplete")
 	}
 	s.mu.Lock()
 	endpointID := s.flowerRuntimeEndpointByThread[threadID]
@@ -81,7 +81,7 @@ func (s *Service) flowerRuntimeRoute(ctx context.Context, threadID string) (stri
 	}
 	endpointID = strings.TrimSpace(settings.EndpointID)
 	if endpointID == "" {
-		return "", "", flowerRouteVisibility{}, errors.New("flower runtime thread has no endpoint owner")
+		return "", "", flowerRouteVisibility{}, errors.New("Redi runtime thread has no endpoint owner")
 	}
 	if err := s.rememberFlowerRuntimeEndpoint(threadID, endpointID); err != nil {
 		return "", "", flowerRouteVisibility{}, err

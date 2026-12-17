@@ -201,7 +201,7 @@ export function createFlowerComposerDraftCoordinator(
   let disposed = false;
 
   const assertActive = () => {
-    if (disposed) throw new Error('Flower composer draft coordinator is disposed.');
+    if (disposed) throw new Error('Redi composer draft coordinator is disposed.');
   };
   const normalizedScope = (scopeID: string) => scopeID.trim() || '__new_thread__';
   const stateFor = (rawScopeID: string): ScopeHandle => {
@@ -369,7 +369,7 @@ export function createFlowerComposerDraftCoordinator(
     },
     restoreAfterRestart: (drafts) => {
       assertActive();
-      if (states.size > 0) throw new Error('Restore drafts before mounting Flower surfaces.');
+      if (states.size > 0) throw new Error('Restore drafts before mounting Redi surfaces.');
       for (const draft of drafts) {
         const handle = stateFor(draft.scope_id);
         handle.restartFiles = draft.files;
@@ -418,8 +418,8 @@ export function createFlowerComposerDraftCoordinator(
         if (disposed || !owner || owner.stagingScopeOperation !== operation) {
           void release(scope).catch(() => undefined);
           throw new Error(disposed
-            ? 'Flower composer draft coordinator is disposed.'
-            : 'Flower attachment staging scope is no longer active.');
+            ? 'Redi composer draft coordinator is disposed.'
+            : 'Redi attachment staging scope is no longer active.');
         }
         owner.stagingScope = scope;
         owner.releaseStagingScope = release;

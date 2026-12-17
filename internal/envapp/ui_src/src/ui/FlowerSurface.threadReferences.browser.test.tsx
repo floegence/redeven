@@ -31,7 +31,7 @@ async function reference(surface: HTMLElement, threadID: string, mode: 'more' | 
   return button;
 }
 
-describe('Flower thread references', () => {
+describe('Redi thread references', () => {
   it('sends an Env App local reference through the real HTTP adapter and consumes it only after acceptance', async () => {
     const runtimeAdapter = createEnvLocalFlowerSurfaceAdapter({ envPublicID: 'env_local', envLabel: 'Local', rpc: { ai: {} } as never });
     const requests: { client_request_id: string; input: { context_action: ContextActionEnvelope } }[] = [];

@@ -11,7 +11,7 @@ export function flowerSettingsPage(section: SettingsSection | undefined): Flower
   return 'models';
 }
 
-// All Flower profile destinations use the same retained snapshot and save controller.
+// All Redi profile destinations use the same retained snapshot and save controller.
 export function settingsPanelOwner<T extends SettingsSection | undefined>(section: T) {
   return section === 'flower_providers' || section === 'flower_permissions' ? 'ai' : section;
 }

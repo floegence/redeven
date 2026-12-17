@@ -65,7 +65,7 @@ function orderedCurrent(stage: 'waiting' | 'running' | 'completed'): FlowerRunti
   };
 }
 
-describe('Flower ordered presentation DOM identity', () => {
+describe('Redi ordered presentation DOM identity', () => {
   it('keeps existing message nodes across waiting, running, and completed replacements', async () => {
     installLocalStorage();
     const summary = thread({

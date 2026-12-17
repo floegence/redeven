@@ -121,7 +121,7 @@ func (g *Server) handleAppCreationAPI(w http.ResponseWriter, r *http.Request) bo
 					d, e = g.pluginCreation.ResumePreparation(r.Context(), meta, id)
 					if e == nil && d.LaunchRequestID != "" {
 						if g.aiProvider == nil {
-							e = errors.New("Flower unavailable")
+							e = errors.New("Redi unavailable")
 						} else {
 							svc, ctx, _, release, failure := g.aiProvider.AcquireAIService(r.Context())
 							if release != nil {
@@ -130,7 +130,7 @@ func (g *Server) handleAppCreationAPI(w http.ResponseWriter, r *http.Request) bo
 							if failure != nil {
 								e = failure
 							} else if svc == nil || ctx == nil {
-								e = errors.New("Flower unavailable")
+								e = errors.New("Redi unavailable")
 							} else {
 								d, e = svc.ResumePluginDraft(ctx, meta, id)
 							}
@@ -151,7 +151,7 @@ func (g *Server) handleAppCreationAPI(w http.ResponseWriter, r *http.Request) bo
 				return true
 			case "turns", "delete":
 				if g.aiProvider == nil {
-					writeJSON(w, 503, apiResp{OK: false, Error: "Flower unavailable"})
+					writeJSON(w, 503, apiResp{OK: false, Error: "Redi unavailable"})
 					return true
 				}
 				svc, ctx, _, release, e := g.aiProvider.AcquireAIService(r.Context())
@@ -159,7 +159,7 @@ func (g *Server) handleAppCreationAPI(w http.ResponseWriter, r *http.Request) bo
 					defer release()
 				}
 				if e != nil || svc == nil || ctx == nil {
-					writeJSON(w, 503, apiResp{OK: false, Error: "Flower unavailable"})
+					writeJSON(w, 503, apiResp{OK: false, Error: "Redi unavailable"})
 					return true
 				}
 				if parts[2] == "delete" {
@@ -210,7 +210,7 @@ func (g *Server) handleAppCreationAPI(w http.ResponseWriter, r *http.Request) bo
 	return true
 }
 
-// The owner-scoped inventory supplies exact thread IDs. Acquire Flower once for
+// The owner-scoped inventory supplies exact thread IDs. Acquire Redi once for
 // the list and read summaries only; a failed read remains explicitly unknown.
 func (g *Server) presentPluginDrafts(ctx context.Context, meta *session.Meta, drafts []plugincreation.Draft) {
 	var svc *ai.Service

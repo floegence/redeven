@@ -45,7 +45,7 @@ describe('Redeven v1 AI codec', () => {
     }
   });
 
-  it('passes Ask Flower context actions through sendUserTurn without permission material', () => {
+  it('passes Ask Redi context actions through sendUserTurn without permission material', () => {
     const req = toWireAISendUserTurnRequest({
       threadId: 'th_1',
       model: 'openai/gpt-5.5',
@@ -77,7 +77,7 @@ describe('Redeven v1 AI codec', () => {
             },
           ],
           presentation: {
-            label: 'Ask Flower',
+            label: 'Ask Redi',
             priority: 100,
           },
         },

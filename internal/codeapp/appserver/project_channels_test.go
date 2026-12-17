@@ -126,7 +126,7 @@ func TestProjectChannelColdStartPreservesRequests(t *testing.T) {
 	}
 	state := read()
 	if state.Answers.Used != 0 || state.Development.Used != 0 || state.Requests[0].DevelopmentStatus != "queued" || state.Requests[1].AnswerStatus != "" {
-		t.Fatal("startup consumed a request before Flower was ready")
+		t.Fatal("startup consumed a request before Redi was ready")
 	}
 	provider.mu.Lock()
 	provider.snapshot.State = AIReadinessReady

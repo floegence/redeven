@@ -1,6 +1,6 @@
 ---
 type: Runtime Qualification
-title: Flower context qualification methods and historical attribution limits
+title: Redi context qualification methods and historical attribution limits
 tags: [ai, flower, context, compaction, qualification]
 lifecycle: active_evidence
 reviewed_at: "2026-12-15"

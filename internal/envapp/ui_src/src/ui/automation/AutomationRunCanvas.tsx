@@ -65,7 +65,7 @@ export function AutomationRunCanvas(props: {
   createEffect(() => { if (selected() && !graph().byID.has(selected())) choose(""); });
   createEffect(on(() => props.run.retries?.at(-1)?.id, (id, previous) => { if (id && id !== previous) setAttemptID(""); }));
   const threadID = createMemo<string>(previous => attempt()?.thread_id || previous, "");
-  // One Flower owner per run: its canonical thread cache handles selection and history.
+  // One Redi owner per run: its canonical thread cache handles selection and history.
   // Keep async readiness inside the inspector, never the surrounding page boundary.
   const flower = <Suspense fallback={<div class="automation-run-reading" role="status">{props.t("runView.loading")}</div>}><Show when={!!threadID()}>{_ready => props.renderFlower?.({
     get run() { return props.run; },

@@ -21,7 +21,7 @@ function cssRule(css: string, selector: string): string {
   return css.slice(start, end + 2);
 }
 
-describe('Flower approval command presentation', () => {
+describe('Redi approval command presentation', () => {
   it('uses a dedicated readable command font and token classes', () => {
     const css = readFile(stylesPath);
     const commandRule = cssRule(css, '.flower-approval-command-text');

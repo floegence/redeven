@@ -53,7 +53,7 @@ await session.run(async () => {
     }, { snapshot, locale });
     await page.goto(new URL('flower-navigation.html?goal=1', report.url).href);
     assert.ok(page.url().endsWith('flower-navigation.html?goal=1'));
-    await page.getByRole('button', { name: 'Flower', exact: true }).click();
+    await page.getByRole('button', { name: 'Redi', exact: true }).click();
     await page.evaluate(() => window.navigationFixture.releaseRuntime());
     await page.locator('[data-thread-id="navigation-thread"] button').first().click();
     const trigger = page.locator('.flower-goal-tag'), input = page.locator('.flower-goal-input');

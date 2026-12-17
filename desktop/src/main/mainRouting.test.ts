@@ -1564,7 +1564,7 @@ describe('main routing', () => {
     expect(openSrc).toContain('prepareProviderRemoteOpenSession(preferences, environment)');
   });
 
-  it('keeps provider environment open remote-only when Flower is first-class', () => {
+  it('keeps provider environment open remote-only when Redi is first-class', () => {
     const mainSrc = readMainSource();
 
     const openStart = mainSrc.indexOf('async function openCloudEnvironmentFromLauncher(');
@@ -1580,7 +1580,7 @@ describe('main routing', () => {
     expect(openSrc).not.toContain('resolveRuntimeManagementTarget');
   });
 
-  it('routes Welcome Flower through one selected Runtime API without provider-session shortcuts', () => {
+  it('routes Welcome Redi through one selected Runtime API without provider-session shortcuts', () => {
     const mainSrc = readMainSource();
 
     const routesSrc = readMainModuleSource('runtimeFlowerRoutes.ts');
@@ -1654,7 +1654,7 @@ describe('main routing', () => {
     const pathSrc = routesSrc.slice(pathStart, pathEnd);
     expect(pathSrc).toContain("new URL(raw, 'http://runtime-flower.local')");
     expect(pathSrc).toContain('runtimeFlowerAllowedRoute(parsed)');
-    expect(pathSrc).toContain("throw new Error('Flower runtime request path is not allowed.');");
+    expect(pathSrc).toContain("throw new Error('Redi runtime request path is not allowed.');");
 
     const methodStart = routesSrc.indexOf('function runtimeFlowerMethodAllowed(');
     const methodEnd = routesSrc.length;
@@ -1711,7 +1711,7 @@ describe('main routing', () => {
     expect(runtimeFlowerHTTPSrc).toContain('export function parseRuntimeFlowerJSON(');
     expect(runtimeFlowerHTTPSrc).toContain('export function runtimeFlowerInvalidJSONError(');
     expect(runtimeFlowerHTTPSrc).toContain("'runtime_flower_invalid_json'");
-    expect(runtimeFlowerHTTPSrc).toContain("'Flower returned an invalid JSON response.'");
+    expect(runtimeFlowerHTTPSrc).toContain("'Redi returned an invalid JSON response.'");
 
     const chunkStart = mainSrc.indexOf('async function writeRuntimeFlowerAttachmentChunk(');
     const commitStart = mainSrc.indexOf('async function commitRuntimeFlowerAttachmentUpload(', chunkStart);

@@ -1,13 +1,13 @@
 import { For, Match, Show, Switch, createSignal, type JSX } from 'solid-js';
 import { Activity, Bot, Check, ChevronRight, Code, FileCode, FileText, GitBranch, Grid, Moon, Sun, Terminal } from '@floegence/floe-webapp-core/icons';
-import { FlowerIcon } from '../../flower_ui/src/icons/FlowerIcon';
+import { RediIcon } from '../../flower_ui/src/icons/RediIcon';
 import type { FloeThemePreset } from '@floegence/floe-webapp-core/themes';
 import type { RedevenLocale } from '../../../desktop/src/shared/i18n/localeMeta';
 import { filePreviewLabels, themeStudioLabel } from './themeStudioLocale';
 import './theme-preview.css';
 
 const views = [
-  { id: 'workbench', icon: Grid }, { id: 'flower', icon: FlowerIcon },
+  { id: 'workbench', icon: Grid }, { id: 'flower', icon: RediIcon },
   { id: 'reading', icon: FileText },
   { id: 'editor', icon: Code }, { id: 'terminal', icon: Terminal },
 ] as const;
@@ -19,7 +19,7 @@ export function ThemePreview(props: { preset: FloeThemePreset; locale: RedevenLo
   const [view, setView] = createSignal<View>('workbench');
   const label = (key: Parameters<typeof themeStudioLabel>[1]) => themeStudioLabel(props.locale, key);
   const reading = () => filePreviewLabels[props.locale];
-  const viewName = (id: View) => id === 'reading' ? reading()[0] : id === 'flower' ? 'Flower' : label(id);
+  const viewName = (id: View) => id === 'reading' ? reading()[0] : id === 'flower' ? 'Redi' : label(id);
   const editor = () => props.preset.monaco?.[props.preset.mode === 'dark' ? 'dark' : 'light'];
   const syntax = (token: string): JSX.CSSProperties => {
     const rule = editor()?.rules.find(item => item.token === token);
@@ -35,7 +35,7 @@ export function ThemePreview(props: { preset: FloeThemePreset; locale: RedevenLo
       <div class="redeven-theme-preview__chrome"><Bot /><b>Redeven</b><ChevronRight /><span>{viewName(view())}</span><span class="redeven-theme-preview__mode"><Show when={props.preset.mode === 'dark'} fallback={<Sun />}><Moon /></Show>{label(props.preset.mode === 'dark' ? 'dark' : 'light')}</span></div>
       <div class="redeven-theme-preview__workspace">
         <div class="redeven-theme-preview__rail" role="group" aria-label={label('preview')}>
-          <For each={views}>{item => <button type="button" aria-label={viewName(item.id)} title={viewName(item.id)} aria-pressed={view() === item.id} onClick={() => setView(item.id)}><Show when={item.id === 'flower'} fallback={<item.icon />}><FlowerIcon variant="navigation" active={view() === item.id} /></Show></button>}</For>
+          <For each={views}>{item => <button type="button" aria-label={viewName(item.id)} title={viewName(item.id)} aria-pressed={view() === item.id} onClick={() => setView(item.id)}><Show when={item.id === 'flower'} fallback={<item.icon />}><RediIcon variant="navigation" active={view() === item.id} /></Show></button>}</For>
         </div>
         <div class="redeven-theme-preview__scene" data-view={view()}>
           <Switch>
@@ -56,7 +56,7 @@ export function ThemePreview(props: { preset: FloeThemePreset; locale: RedevenLo
               <div class="redeven-theme-preview__ticks" aria-hidden="true"><span>00:00</span><span>12:00</span><span>24:00</span></div>
             </div></Match>
             <Match when={view() === 'flower'}><div class="redeven-theme-preview__flower">
-              <div class="redeven-theme-preview__sender"><FlowerIcon variant="navigation" /><b>Flower</b></div>
+              <div class="redeven-theme-preview__sender"><RediIcon variant="navigation" /><b>Redi</b></div>
               <h3 title={props.preset.displayName}>{props.preset.displayName}</h3>
               <p>{label('attached')}</p>
               <div class="redeven-theme-preview__files">

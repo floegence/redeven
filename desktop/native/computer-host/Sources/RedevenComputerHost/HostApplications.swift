@@ -6,7 +6,7 @@ import ImageIO
 import ScreenCaptureKit
 import UniformTypeIdentifiers
 
-// Human-operated host application sessions are separate from Flower's versioned
+// Human-operated host application sessions are separate from Redi's versioned
 // automation protocol. A session binds the catalog application returned by
 // AppKit. Explicit quit uses a fresh system inventory and exact process generations;
 // detaching or runtime shutdown never grants permission to terminate an app.

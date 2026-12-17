@@ -19,7 +19,7 @@ Vos ordinateurs et serveurs réunis avec vos fichiers, terminaux, Git et IA. Tra
 
 - **Un espace à votre façon.** Disposez fichiers, terminaux, notes et outils de suivi sur Workbench.
 - **De l’idée au code qui fonctionne.** Examinez les modifications, ouvrez votre éditeur et lancez des services web sur la même machine.
-- **Avancez avec Flower.** Un assistant IA qui utilise les outils de votre environnement avec votre autorisation.
+- **Avancez avec Redi.** Un assistant IA qui utilise les outils de votre environnement avec votre autorisation.
 
 ![Le navigateur de fichiers de Redeven affiche le code source du projet dans une instance active](assets/readme/runtime-files.webp)
 

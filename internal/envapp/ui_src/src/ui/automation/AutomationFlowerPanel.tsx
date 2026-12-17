@@ -5,7 +5,7 @@ import type { FlowerConversationParts, FlowerEmbeddedConversation } from "../../
 import { MoreHorizontal } from "@floegence/floe-webapp-core/icons";
 import { createFlowerConversationMenu } from "../../../../../flower_ui/src/flowerConversationMenu";
 import { useI18n, type RedevenLocale } from "../i18n";
-import { FlowerIcon } from "../icons/FlowerIcon";
+import { RediIcon } from "../icons/RediIcon";
 import { automationFlowerMessages } from "./automationFlowerMessages";
 import { automationStudioMessages } from './automationStudioMessages';
 import { AutomationTemplateGallery, type GalleryHost } from './AutomationTemplateGallery';
@@ -18,7 +18,7 @@ export type AutomationFlowerSurfaceProps = {
   transcriptVisible: boolean;
 };
 
-/** Canvas placement over one canonical Flower surface and its retained composer. */
+/** Canvas placement over one canonical Redi surface and its retained composer. */
 export function AutomationFlowerPanel(props: GalleryHost & {
   threadID: string;
   request?: FlowerEmbeddedConversation["request"];
@@ -62,7 +62,7 @@ export function AutomationFlowerPanel(props: GalleryHost & {
     createEffect(() => {
       if (!props.autoSubmit || !props.request?.prompt || preparedText() !== props.request.prompt || !visible() || !parts.canSubmit()) return;
       // The explicit creation action prefills the canonical composer. Consume once;
-      // Flower's durable outbox owns admission, errors and uncertain outcomes.
+      // Redi's durable outbox owns admission, errors and uncertain outcomes.
       untrack(() => {
         props.onAutoSubmit?.();
         void parts.submit().catch(error => props.onError?.(error));
@@ -71,7 +71,7 @@ export function AutomationFlowerPanel(props: GalleryHost & {
     const [entry, setEntry] = createSignal<HTMLDivElement>();
     const [composerHost, setComposerHost] = createSignal<HTMLDivElement>();
     const presence = createFloatingPresence({ open: () => visible() && initial(), element: entry });
-    // The composer and transcript belong to Flower, outside the window's presence lifecycle.
+    // The composer and transcript belong to Redi, outside the window's presence lifecycle.
     const composer = parts.composer;
     return (
       <>
@@ -79,7 +79,7 @@ export function AutomationFlowerPanel(props: GalleryHost & {
           data-floating-presence={presence.state()} hidden={!presence.mounted()}
           inert={!visible() || !initial()} aria-hidden={!visible() || !initial()}>
             <div class="automation-entry-content"><header class="automation-flower-welcome">
-              <span><FlowerIcon size={24} /></span>
+              <span><RediIcon size={24} /></span>
               <h2>{copy().welcome}</h2>
             </header>
             <Show when={initial()}>
@@ -92,7 +92,7 @@ export function AutomationFlowerPanel(props: GalleryHost & {
             </div>
         </div>
         <FloatingWindow open={windowOpen()} onOpenChange={props.onOpenChange}
-          boundary={props.boundary} title="Flower" titleIcon={<FlowerIcon size={18} />}
+          boundary={props.boundary} title="Redi" titleIcon={<RediIcon size={18} />}
           defaultPosition={{ x: 20, y: 20 }} defaultSize={{ width: 400, height: 560 }}
           minSize={{ width: 300, height: 280 }} compactBelow={560}
           viewportInsets={{ top: 16, left: 16, right: 16, bottom: 96 }}

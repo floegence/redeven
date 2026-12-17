@@ -3436,7 +3436,7 @@ func (e *targetToolPolicyError) Error() string {
 	case "target_selection_stale":
 		return "The selected page or window changed since discovery."
 	case "target_not_allowed":
-		return "the selected target is not allowed for this Flower thread"
+		return "the selected target is not allowed for this Redi thread"
 	case "target_unavailable":
 		if e.repairAction == "rediscover_computer_target" {
 			return "The saved target is unavailable. This call did not start. A current target listing is required to identify the original page."

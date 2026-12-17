@@ -1,13 +1,13 @@
 ---
 type: UI Contract
-title: Flower message appearance
+title: Redi message appearance
 tags: [flower, themes, accessibility, selection]
 lifecycle: contract
 reviewed_at: "2026-12-17"
 ---
 # Summary
 
-Shared Flower uses Floe colors for compact reading and continuous native selection. Answered receipts show all questions and answers in canonical pairs without disclosure or choices. Use regular questions, medium answers and a quiet check by localized status.
+Shared Redi uses Floe colors for compact reading and continuous native selection. Answered receipts show all questions and answers in canonical pairs without disclosure or choices. Use regular questions, medium answers and a quiet check by localized status.
 
 # Contract
 

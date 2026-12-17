@@ -52,7 +52,7 @@ function mount() {
     };
     sample();
   };
-  const items: ContextMenuItem[] = [{ id: 'ask-flower', label: 'Ask Flower', type: 'custom', onAction: (_files, event) => launch(event) }];
+  const items: ContextMenuItem[] = [{ id: 'ask-flower', label: 'Ask Redi', type: 'custom', onAction: (_files, event) => launch(event) }];
   disposers.push(render(() => <FloeConfigProvider><LayoutProvider>
     <main style={{ position: 'fixed', inset: '0', background: 'var(--background)' }}>
       <header style={{ height: '56px', display: 'flex', 'justify-content': 'flex-end', padding: '12px' }}>
@@ -68,7 +68,7 @@ function mount() {
   return { host, frames };
 }
 
-describe('Ask Flower contextual placement and motion', () => {
+describe('Ask Redi contextual placement and motion', () => {
   it.each([{ width: 1440, view: 'Grid', dark: false }, { width: 1440, view: 'List', dark: true }, { width: 390, view: 'Grid', dark: true }])('keeps the card beside the original $view target at $width pixels', async ({ width, view, dark }) => {
     await page.viewport(width, 900);
     document.documentElement.classList.toggle('dark', dark);
@@ -89,7 +89,7 @@ describe('Ask Flower contextual placement and motion', () => {
     const event = { bubbles: true, cancelable: true, button: 2, clientX: point.x, clientY: point.y };
     target.dispatchEvent(new PointerEvent('pointerdown', { ...event, pointerType: 'mouse' }));
     target.dispatchEvent(new MouseEvent('contextmenu', event));
-    await userEvent.click(page.getByRole('menuitem', { name: 'Ask Flower', exact: true }));
+    await userEvent.click(page.getByRole('menuitem', { name: 'Ask Redi', exact: true }));
     const card = await settledCard();
     const box = card.getBoundingClientRect();
     expect(Math.min(Math.abs(box.top - point.y - 8), Math.abs(box.bottom - point.y + 8))).toBeLessThan(1);
@@ -124,7 +124,7 @@ describe('Ask Flower contextual placement and motion', () => {
     const more = host.querySelector<HTMLButtonElement>('button[aria-label="More file actions"]')!;
     const source = more.getBoundingClientRect();
     await userEvent.click(more);
-    await userEvent.click(page.getByRole('menuitem', { name: 'Ask Flower', exact: true }));
+    await userEvent.click(page.getByRole('menuitem', { name: 'Ask Redi', exact: true }));
     const card = await settledCard();
     expect(card.getBoundingClientRect().top).toBeGreaterThanOrEqual(68);
     expect(card.getBoundingClientRect().right).toBeGreaterThan(source.left - 12);

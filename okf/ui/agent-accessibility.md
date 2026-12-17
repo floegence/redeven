@@ -12,7 +12,7 @@ Redeven owns accessible names/state/relationships while preserving layout, handl
 # Contract
 
 ## Product semantics and unchanged interaction
-Localize explicit Flower composer names for ordinary and private input. Preserve status, controls, menus, live announcements and inactive/collapsed boundaries. Roles must match actual keyboard behavior.
+Localize explicit Redi composer names for ordinary and private input. Preserve status, controls, menus, live announcements and inactive/collapsed boundaries. Roles must match actual keyboard behavior.
 
 ## Shared business-control localization
 Env App, Desktop and Code App pin coordinated Floe releases. Keep Desktop core build-only and declare Pele/KaTeX peers in both renderers for diagrams. Env App I18nProvider supplies Floe LocaleProvider from the atomically active dictionary. DesktopWelcomeShell uses DesktopFloeLocaleProvider with launcher language and Desktop catalogs. Each locale defines all floeControls keys and placeholders matching upstream, using neutral count labels plus numbers. Switch mounted controls with the same locale owner. Preserve document language/direction and domain adapters.

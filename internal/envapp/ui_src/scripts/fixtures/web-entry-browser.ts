@@ -25,7 +25,7 @@ export async function openFlowerCatalog() {
       const seen = new Set<string>();
       let cursor = '';
       do {
-        if (seen.has(cursor)) throw new Error('Flower catalog cursor repeated');
+        if (seen.has(cursor)) throw new Error('Redi catalog cursor repeated');
         seen.add(cursor);
         const page = await call<{threads: Thread[]; next_cursor?: string}>('?' + new URLSearchParams({ limit: '1', cursor }));
         threads.push(...page.threads.map(({ thread_id, title }) => ({ thread_id, title })));
@@ -40,11 +40,11 @@ export async function openFlowerCatalog() {
         client_request_id: crypto.randomUUID(), storage_generation: version.data.storage_generation,
         input: { text, attachments: [] }, options: { permission_type: 'readonly', reasoning_only: true },
       });
-      if (!result.run_id) throw new Error('Accepted Flower turn has no run ID');
+      if (!result.run_id) throw new Error('Accepted Redi turn has no run ID');
     },
     async replies(threadID: string) {
       const detail = await call<{ current: { items?: {kind: string; text?: string; live?: boolean}[]; failure?: {message?: string} } }>('/' + encodeURIComponent(threadID) + '/history', 'POST', {});
-      if (detail.current.failure) throw new Error('Flower turn failed: ' + detail.current.failure.message);
+      if (detail.current.failure) throw new Error('Redi turn failed: ' + detail.current.failure.message);
       return (detail.current.items ?? []).filter(item => item.kind === 'assistant' && !item.live).map(item => item.text);
     },
     async delete(threadID: string) { await call('/' + encodeURIComponent(threadID), 'DELETE'); },
@@ -145,7 +145,7 @@ export async function verifyModelTurn() {
   const call=async(path:string,body?:unknown,method=body===undefined?'GET':'POST')=>{
     const response=await fetch('/_redeven_proxy/api/ai/'+path,{method,headers,signal:AbortSignal.timeout(30_000),...(body===undefined?{}:{body:JSON.stringify(body)})});
     const result=await response.json();
-    if(!response.ok || !result.ok)throw new Error('Flower '+path+': '+JSON.stringify(result));
+    if(!response.ok || !result.ok)throw new Error('Redi '+path+': '+JSON.stringify(result));
     return result.data;
   };
   let threadID='';
@@ -160,13 +160,13 @@ export async function verifyModelTurn() {
     while(Date.now()<deadline){
       const detail=await call('threads/'+encodeURIComponent(threadID));
       const view=detail.current;
-      if(view?.error)throw new Error('Flower turn failed: '+view.error);
+      if(view?.error)throw new Error('Redi turn failed: '+view.error);
       const answer=view?.items?.find((item:{kind:string;text?:string;live?:boolean})=>item.kind==='assistant' && item.text?.includes(marker) && !item.live);
       if(answer)return {scope:'Real authorized Runtime model turn through Center, Gateway and plugin session',model:models.current_model,runID:submitted.run_id,response:answer.text};
       await new Promise(resolve=>setTimeout(resolve,500));
     }
     const detail=await call('threads/'+encodeURIComponent(threadID));
-    throw new Error('Flower turn did not complete: '+JSON.stringify(detail.current));
+    throw new Error('Redi turn did not complete: '+JSON.stringify(detail.current));
   } finally {
     try{if(threadID)await call('threads/'+encodeURIComponent(threadID)+'?force=true',undefined,'DELETE');}
     finally{await current.close();}
@@ -496,14 +496,14 @@ export async function startControlledWorkload() {
   });
   await live.resizeWithEffectiveGeometry(100,30);
   const flower=await fetch('/_redeven_proxy/api/ai/flower/stream',{headers:{'X-Redeven-App-Session':acquisition.app_session_credential},signal:abort.signal});
-  if(!flower.ok || !flower.body)throw new Error('Controlled Flower subscription rejected');
+  if(!flower.ok || !flower.body)throw new Error('Controlled Redi subscription rejected');
   const reader=flower.body.getReader();
   const pumping=(async()=>{try{while(true){const part=await reader.read();if(part.done)break;flowerBytes+=part.value.byteLength;}}finally{flowerEnded=true;}})().catch(error=>{if(!abort.signal.aborted)throw error;});
   void pumping.catch(()=>{});
   let iterations=0;
   return {
     async tick(){
-      if(flowerEnded)throw new Error('Controlled Flower stream ended early');
+      if(flowerEnded)throw new Error('Controlled Redi stream ended early');
       await current.probeLiveness({signal:AbortSignal.timeout(5000)});
       const marker=name+'-'+(++iterations);
       const quotedPath="'"+path.split("'").join("'\"'\"'")+"'";

@@ -193,7 +193,7 @@ func TestNewKeepsProductAvailableWhenFlowerReadStateIsCorrupt(t *testing.T) {
 	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
 		t.Fatal(err)
 	}
-	before := []byte("damaged Flower read state")
+	before := []byte("damaged Redi read state")
 	if err := os.WriteFile(path, before, 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -204,7 +204,7 @@ func TestNewKeepsProductAvailableWhenFlowerReadStateIsCorrupt(t *testing.T) {
 		AgentHomeDir: stateDir, Shell: "/bin/sh", ResolveSessionMeta: func(string) (*session.Meta, bool) { return nil, false },
 	})
 	if err != nil {
-		t.Fatalf("Flower read state stopped core runtime: %v", err)
+		t.Fatalf("Redi read state stopped core runtime: %v", err)
 	}
 	defer svc.Close()
 	waitForAIReadinessState(t, svc.aiReady, appserver.AIReadinessBlocked)

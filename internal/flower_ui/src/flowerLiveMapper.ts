@@ -86,7 +86,7 @@ function titleStatus(raw: unknown, title: unknown): FlowerTitleStatus {
     case 'failed': return 'failed';
     case 'pending': return 'pending';
   }
-  throw new Error(`Flower contract error: title_status may be empty only when title is empty; otherwise it must be pending, ready, or failed; received ${trim(raw) || '<empty>'}.`);
+  throw new Error(`Redi contract error: title_status may be empty only when title is empty; otherwise it must be pending, ready, or failed; received ${trim(raw) || '<empty>'}.`);
 }
 
 function positiveInteger(raw: unknown): number | undefined {
@@ -97,7 +97,7 @@ function positiveInteger(raw: unknown): number | undefined {
 function unixMs(raw: unknown, field: string): number {
   const value = Number(raw ?? 0);
   if (!Number.isFinite(value) || value <= 0) {
-    throw new Error(`Flower contract error: ${field} must be a positive unix timestamp.`);
+    throw new Error(`Redi contract error: ${field} must be a positive unix timestamp.`);
   }
   return value > 10_000_000_000 ? Math.floor(value) : Math.floor(value * 1000);
 }
@@ -126,7 +126,7 @@ function runStatus(raw: unknown): FlowerThreadStatus {
     case 'success':
       return 'success';
     default:
-      throw new Error(`Flower contract error: thread.run_status is unsupported: ${trim(raw) || '<empty>'}.`);
+      throw new Error(`Redi contract error: thread.run_status is unsupported: ${trim(raw) || '<empty>'}.`);
   }
 }
 
@@ -141,18 +141,18 @@ function runProgressPhase(raw: unknown): FlowerRunProgressPhase {
     case 'awaiting_confirmation':
       return trim(raw) as FlowerRunProgressPhase;
     default:
-      throw new Error(`Flower contract error: thread.run_progress.phase is unsupported: ${trim(raw) || '<empty>'}.`);
+      throw new Error(`Redi contract error: thread.run_progress.phase is unsupported: ${trim(raw) || '<empty>'}.`);
   }
 }
 
 function mapRunProgress(raw: unknown, activeRunID: string): FlowerRunProgress | null {
   if (raw === undefined || raw === null) return null;
   const record = recordValue(raw);
-  if (!record) throw new Error('Flower contract error: thread.run_progress must be an object.');
+  if (!record) throw new Error('Redi contract error: thread.run_progress must be an object.');
   const runID = trim(record.run_id);
   const turnID = trim(record.turn_id);
   if (!runID || !turnID || runID !== activeRunID) {
-    throw new Error('Flower contract error: thread.run_progress requires exact active run and turn identity.');
+    throw new Error('Redi contract error: thread.run_progress requires exact active run and turn identity.');
   }
   const retry = record.retry;
   return { run_id: runID, turn_id: turnID, phase: runProgressPhase(record.phase), ...(record.transport ? { transport: mapFlowerProviderTransportProgress(record.transport) } : {}), ...(retry ? { retry: mapRunRetry(retry) } : {}),
@@ -163,7 +163,7 @@ function mapRunProgress(raw: unknown, activeRunID: string): FlowerRunProgress | 
 
 function nonNegativeInteger(raw: unknown, field: string): number {
   if (typeof raw !== 'number' || !Number.isInteger(raw) || raw < 0) {
-    throw new Error(`Flower contract error: ${field} must be a non-negative integer.`);
+    throw new Error(`Redi contract error: ${field} must be a non-negative integer.`);
   }
   return raw;
 }
@@ -193,10 +193,10 @@ function optionalZeroBasedInteger(raw: unknown): number | undefined {
 function mapRunRetry(raw: unknown): FlowerRunProgress['retry'] {
   const value = recordValue(raw);
   if (!value || typeof value.retry !== 'number' || typeof value.max_retries !== 'number' || typeof value.next_attempt_at !== 'string' || typeof value.reason !== 'string') {
-    throw new Error('Flower contract error: run_progress.retry is invalid.');
+    throw new Error('Redi contract error: run_progress.retry is invalid.');
   }
   if (!Number.isInteger(value.retry) || value.retry < 1 || !Number.isInteger(value.max_retries) || value.max_retries < value.retry || !Number.isFinite(Date.parse(value.next_attempt_at))) {
-    throw new Error('Flower contract error: run_progress.retry has invalid bounds.');
+    throw new Error('Redi contract error: run_progress.retry has invalid bounds.');
   }
   return { retry: value.retry, max_retries: value.max_retries, next_attempt_at: value.next_attempt_at, reason: value.reason, ...(typeof value.replaced_attempt_id === 'string' ? { replaced_attempt_id: value.replaced_attempt_id } : {}), ...(typeof value.replaced_attempt_epoch === 'number' ? { replaced_attempt_epoch: value.replaced_attempt_epoch } : {}) };
 }
@@ -244,7 +244,7 @@ function mapContextCompactionPhase(raw: unknown): FlowerContextCompaction['phase
     case 'checkpoint':
       return 'checkpoint';
     default:
-      throw new Error('Flower contract error: unsupported compaction phase or status.');
+      throw new Error('Redi contract error: unsupported compaction phase or status.');
   }
 }
 
@@ -263,7 +263,7 @@ function mapContextCompactionStatus(raw: unknown): FlowerContextCompaction['stat
     case 'checkpoint':
       return 'checkpoint';
     default:
-      throw new Error('Flower contract error: unsupported compaction phase or status.');
+      throw new Error('Redi contract error: unsupported compaction phase or status.');
   }
 }
 
@@ -421,19 +421,19 @@ function mapContextSample(raw: unknown): FlowerContextSample | null {
 
 function mapCompactionPressure(raw: unknown): FlowerCompactionPressure {
   const record = plainRecordValue(raw);
-  if (!record) throw new Error('Flower contract error: compaction pressure must be an object.');
+  if (!record) throw new Error('Redi contract error: compaction pressure must be an object.');
   const pressure: Record<string, number | string | boolean> = {};
   for (const key of ['request_output_tokens', 'safety_margin_tokens', 'window_input_tokens', 'projected_input_tokens', 'context_window_tokens', 'threshold_tokens', 'request_safe_limit_tokens', 'output_headroom_tokens'] as const) {
     if (record[key] !== undefined) pressure[key] = nonNegativeInteger(record[key], 'compaction pressure.' + key);
   }
   for (const key of ['output_control', 'pressure_signal', 'pressure_source', 'estimate_method', 'confidence'] as const) {
     if (record[key] === undefined) continue;
-    if (typeof record[key] !== 'string') throw new Error('Flower contract error: invalid compaction pressure.' + key);
+    if (typeof record[key] !== 'string') throw new Error('Redi contract error: invalid compaction pressure.' + key);
     pressure[key] = record[key];
   }
   for (const key of ['compaction_needed', 'hard_limit_exceeded'] as const) {
     if (record[key] === undefined) continue;
-    if (typeof record[key] !== 'boolean') throw new Error('Flower contract error: invalid compaction pressure.' + key);
+    if (typeof record[key] !== 'boolean') throw new Error('Redi contract error: invalid compaction pressure.' + key);
     pressure[key] = record[key];
   }
   return pressure;
@@ -442,15 +442,15 @@ function mapCompactionPressure(raw: unknown): FlowerCompactionPressure {
 function mapCompactionRequestSnapshot(raw: unknown): FlowerCompactionRequestSnapshot | undefined {
   if (raw === undefined) return undefined;
   const record = plainRecordValue(raw);
-  if (!record) throw new Error('Flower contract error: compaction candidate must be an object.');
+  if (!record) throw new Error('Redi contract error: compaction candidate must be an object.');
   const requiredText = (key: string): string => {
-    if (typeof record[key] !== 'string' || !record[key].trim()) throw new Error('Flower contract error: invalid compaction candidate.' + key);
+    if (typeof record[key] !== 'string' || !record[key].trim()) throw new Error('Redi contract error: invalid compaction candidate.' + key);
     return record[key];
   };
-  if (record.calibration_request_id !== undefined && (typeof record.calibration_request_id !== 'string' || !record.calibration_request_id.trim())) throw new Error('Flower contract error: invalid compaction calibration identity.');
-  if (typeof record.estimate_confidence !== 'string') throw new Error('Flower contract error: invalid compaction candidate.estimate_confidence');
+  if (record.calibration_request_id !== undefined && (typeof record.calibration_request_id !== 'string' || !record.calibration_request_id.trim())) throw new Error('Redi contract error: invalid compaction calibration identity.');
+  if (typeof record.estimate_confidence !== 'string') throw new Error('Redi contract error: invalid compaction candidate.estimate_confidence');
   const input = plainRecordValue(record.provider_input);
-  if (record.provider_input !== undefined && (!input || (input.scope !== undefined && typeof input.scope !== 'string'))) throw new Error('Flower contract error: invalid compaction provider input.');
+  if (record.provider_input !== undefined && (!input || (input.scope !== undefined && typeof input.scope !== 'string'))) throw new Error('Redi contract error: invalid compaction provider input.');
   return {
     ...(input && { provider_input: { tokens: nonNegativeInteger(input.tokens, 'compaction provider input.tokens'), scope: input.scope as string | undefined } }),
     payload_fingerprint: requiredText('payload_fingerprint'), provider: requiredText('provider'), model: requiredText('model'),
@@ -465,13 +465,13 @@ function mapCompactionRequestSnapshot(raw: unknown): FlowerCompactionRequestSnap
 function mapCompactionDecision(raw: unknown): FlowerCompactionDecision | undefined {
   if (raw === undefined) return undefined;
   const record = plainRecordValue(raw);
-  if (!record) throw new Error('Flower contract error: compaction decision must be an object.');
+  if (!record) throw new Error('Redi contract error: compaction decision must be an object.');
   const before = mapCompactionRequestSnapshot(record.before);
   const after = mapCompactionRequestSnapshot(record.after);
   let capacity: FlowerCompactionDecision['capacity'];
   if (record.capacity !== undefined) {
     const value = plainRecordValue(record.capacity);
-    if (!value || !['request_bytes', 'image_count', 'image_bytes'].includes(String(value.kind))) throw new Error('Flower contract error: invalid capacity evidence.');
+    if (!value || !['request_bytes', 'image_count', 'image_bytes'].includes(String(value.kind))) throw new Error('Redi contract error: invalid capacity evidence.');
     const actual = value.actual_bytes === undefined ? 0 : nonNegativeInteger(value.actual_bytes, 'capacity.actual_bytes');
     const limit = value.limit_bytes === undefined ? 0 : nonNegativeInteger(value.limit_bytes, 'capacity.limit_bytes');
     const images = value.actual_images === undefined ? 0 : nonNegativeInteger(value.actual_images, 'capacity.actual_images');
@@ -485,9 +485,9 @@ function mapCompactionDecision(raw: unknown): FlowerCompactionDecision | undefin
       capacity = { kind: 'request_bytes', stage: 'prepare', source: 'host_policy', actual_bytes: actual, limit_bytes: limit };
     } else if (value.kind === 'request_bytes' && images === 0 && imageLimit === 0 && value.stage === 'response' && value.source === 'provider' && actual === 0 && limit === 0) {
       capacity = { kind: 'request_bytes', stage: 'response', source: 'provider' };
-    } else throw new Error('Flower contract error: invalid capacity evidence.');
+    } else throw new Error('Redi contract error: invalid capacity evidence.');
   }
-  if (!before && !after && !capacity) throw new Error('Flower contract error: compaction decision requires a candidate or capacity evidence.');
+  if (!before && !after && !capacity) throw new Error('Redi contract error: compaction decision requires a candidate or capacity evidence.');
   return { ...(capacity ? { capacity } : {}), pressure: mapCompactionPressure(record.pressure), ...(before ? { before } : {}), ...(after ? { after } : {}) };
 }
 
@@ -570,21 +570,21 @@ function mapTimelineDecoration(raw: unknown): FlowerTimelineDecoration | null {
 
 export function mapFlowerContextCompactions(raw: unknown): readonly FlowerContextCompaction[] | undefined {
   if (raw === undefined) return undefined;
-  if (!Array.isArray(raw)) throw new Error('Flower contract error: context_compactions must be an array.');
+  if (!Array.isArray(raw)) throw new Error('Redi contract error: context_compactions must be an array.');
   return raw.map((value) => {
     const compaction = mapContextCompaction(value);
-    if (!compaction) throw new Error('Flower contract error: context_compactions requires valid canonical identity and payloads.');
+    if (!compaction) throw new Error('Redi contract error: context_compactions requires valid canonical identity and payloads.');
     return compaction;
   });
 }
 
 export function mapFlowerTimelineDecorations(raw: unknown): readonly FlowerTimelineDecoration[] | undefined {
   if (raw === undefined) return undefined;
-  if (!Array.isArray(raw)) throw new Error('Flower contract error: timeline_decorations must be an array.');
+  if (!Array.isArray(raw)) throw new Error('Redi contract error: timeline_decorations must be an array.');
   const decorations = raw.map((value) => {
     const decoration = mapTimelineDecoration(value);
     if (!decoration) {
-      throw new Error('Flower contract error: timeline_decorations requires valid decoration payloads.');
+      throw new Error('Redi contract error: timeline_decorations requires valid decoration payloads.');
     }
     return decoration;
   });
@@ -613,7 +613,7 @@ const activityApprovalStates = new Set<FlowerActivityApprovalState>(['requested'
 function activityStatus(raw: unknown, field: string): FlowerActivityStatus {
   const value = trim(raw) as FlowerActivityStatus;
   if (!activityStatuses.has(value)) {
-    throw new Error(`Flower contract error: ${field} is unsupported: ${trim(raw) || '<empty>'}.`);
+    throw new Error(`Redi contract error: ${field} is unsupported: ${trim(raw) || '<empty>'}.`);
   }
   return value;
 }
@@ -693,7 +693,7 @@ const activityForbiddenPayloadTokens = new Set([
 
 function assertPublicActivityPayloadKey(path: string, key: string): void {
   if (activityForbiddenPayloadTokens.has(activityPolicyToken(key))) {
-    throw new Error(`Flower contract error: ${path}.${key} is not part of the nested activity payload contract.`);
+    throw new Error(`Redi contract error: ${path}.${key} is not part of the nested activity payload contract.`);
   }
 }
 
@@ -731,39 +731,39 @@ const subagentOperationTargetLimit = 200;
 function mapSubagentOperationActivityPayload(payload: JsonRecord): Readonly<Record<string, unknown>> {
   for (const key of Object.keys(payload)) {
     if (!subagentOperationPayloadKeys.has(key)) {
-      throw new Error(`Flower contract error: activity_item.presentation.payload.${key} is not part of the Subagent operation contract.`);
+      throw new Error(`Redi contract error: activity_item.presentation.payload.${key} is not part of the Subagent operation contract.`);
     }
   }
   const action = trim(payload.action);
   if (!subagentOperationActions.has(action)) {
-    throw new Error(`Flower contract error: activity_item.presentation.payload.action is unsupported: ${action || '<empty>'}.`);
+    throw new Error(`Redi contract error: activity_item.presentation.payload.action is unsupported: ${action || '<empty>'}.`);
   }
   const out: Record<string, unknown> = { action };
   const status = trim(payload.status);
   if (status) out.status = status;
   if (payload.targets !== undefined) {
     if (!Array.isArray(payload.targets) || payload.targets.length > subagentOperationTargetLimit) {
-      throw new Error(`Flower contract error: activity_item.presentation.payload.targets must contain at most ${subagentOperationTargetLimit} entries.`);
+      throw new Error(`Redi contract error: activity_item.presentation.payload.targets must contain at most ${subagentOperationTargetLimit} entries.`);
     }
     const seen = new Set<string>();
     out.targets = payload.targets.map((value, index) => {
       const target = plainRecordValue(value);
       if (!target) {
-        throw new Error(`Flower contract error: activity_item.presentation.payload.targets[${index}] must be an object.`);
+        throw new Error(`Redi contract error: activity_item.presentation.payload.targets[${index}] must be an object.`);
       }
       for (const key of Object.keys(target)) {
         if (!subagentOperationTargetKeys.has(key)) {
-          throw new Error(`Flower contract error: activity_item.presentation.payload.targets[${index}].${key} is unsupported.`);
+          throw new Error(`Redi contract error: activity_item.presentation.payload.targets[${index}].${key} is unsupported.`);
         }
       }
       const threadID = trim(target.thread_id);
       const taskName = trim(target.task_name);
       if (!threadID && !taskName) {
-        throw new Error(`Flower contract error: activity_item.presentation.payload.targets[${index}] requires thread_id or task_name.`);
+        throw new Error(`Redi contract error: activity_item.presentation.payload.targets[${index}] requires thread_id or task_name.`);
       }
       if (threadID) {
         if (seen.has(threadID)) {
-          throw new Error(`Flower contract error: activity_item.presentation.payload.targets[${index}].thread_id is duplicated.`);
+          throw new Error(`Redi contract error: activity_item.presentation.payload.targets[${index}].thread_id is duplicated.`);
         }
         seen.add(threadID);
       }
@@ -782,7 +782,7 @@ function mapSubagentOperationActivityPayload(payload: JsonRecord): Readonly<Reco
   }
   if (payload.timed_out !== undefined) {
     if (typeof payload.timed_out !== 'boolean') {
-      throw new Error('Flower contract error: activity_item.presentation.payload.timed_out must be a boolean.');
+      throw new Error('Redi contract error: activity_item.presentation.payload.timed_out must be a boolean.');
     }
     out.timed_out = payload.timed_out;
   }
@@ -794,39 +794,39 @@ function mapSubagentOperationActivityPayload(payload: JsonRecord): Readonly<Reco
 
 function mapStructuredActivityRows(raw: unknown, field: string): readonly Readonly<Record<string, unknown>>[] {
   if (!Array.isArray(raw)) {
-    throw new Error(`Flower contract error: activity_item.presentation.payload.${field} must be an array.`);
+    throw new Error(`Redi contract error: activity_item.presentation.payload.${field} must be an array.`);
   }
   if (raw.length > structuredActivityRowLimit) {
-    throw new Error(`Flower contract error: activity_item.presentation.payload.${field} exceeds ${structuredActivityRowLimit} rows.`);
+    throw new Error(`Redi contract error: activity_item.presentation.payload.${field} exceeds ${structuredActivityRowLimit} rows.`);
   }
   return raw.map((value, index) => {
     const row = plainRecordValue(value);
     if (!row) {
-      throw new Error(`Flower contract error: activity_item.presentation.payload.${field}[${index}] must be an object.`);
+      throw new Error(`Redi contract error: activity_item.presentation.payload.${field}[${index}] must be an object.`);
     }
     for (const key of Object.keys(row)) {
       if (!structuredActivityRowKeys.has(key)) {
-        throw new Error(`Flower contract error: activity_item.presentation.payload.${field}[${index}].${key} is not part of the structured activity row contract.`);
+        throw new Error(`Redi contract error: activity_item.presentation.payload.${field}[${index}].${key} is not part of the structured activity row contract.`);
       }
     }
     const title = trim(row.title);
     const meta = trim(row.meta);
     const content = typeof row.content === 'string' ? row.content : '';
     const language = trim(row.language);
-    if (language && !/^[a-zA-Z0-9_+#.-]{1,64}$/u.test(language)) throw new Error(`Flower contract error: ${field}[${index}].language is invalid.`);
-    if (row.truncated !== undefined && typeof row.truncated !== 'boolean') throw new Error(`Flower contract error: ${field}[${index}].truncated must be a boolean.`);
-    for(const key of ['redacted','invalid_utf8_replaced'])if(row[key]!==undefined&&typeof row[key]!=='boolean')throw new Error('Flower contract error: transformation flag must be boolean.');
+    if (language && !/^[a-zA-Z0-9_+#.-]{1,64}$/u.test(language)) throw new Error(`Redi contract error: ${field}[${index}].language is invalid.`);
+    if (row.truncated !== undefined && typeof row.truncated !== 'boolean') throw new Error(`Redi contract error: ${field}[${index}].truncated must be a boolean.`);
+    for(const key of ['redacted','invalid_utf8_replaced'])if(row[key]!==undefined&&typeof row[key]!=='boolean')throw new Error('Redi contract error: transformation flag must be boolean.');
     const format = trim(row.format) || 'text';
     if (!structuredActivityRowFormats.has(format)) {
-      throw new Error(`Flower contract error: activity_item.presentation.payload.${field}[${index}].format is unsupported.`);
+      throw new Error(`Redi contract error: activity_item.presentation.payload.${field}[${index}].format is unsupported.`);
     }
     if (!title && !meta && !content) {
-      throw new Error(`Flower contract error: activity_item.presentation.payload.${field}[${index}] must contain display content.`);
+      throw new Error(`Redi contract error: activity_item.presentation.payload.${field}[${index}] must contain display content.`);
     }
     // Canonical text/Markdown limits count the trimmed value, but the stored
     // content remains exact: leading indentation can change Markdown meaning.
     if ((format === 'code' ? new TextEncoder().encode(content).length > 65536 : Array.from(content.trim()).length > 8000)) {
-      throw new Error(`Flower contract error: ${field}[${index}].content exceeds the structured activity limit.`);
+      throw new Error(`Redi contract error: ${field}[${index}].content exceeds the structured activity limit.`);
     }
     return {
       ...(row.target !== undefined ? {target:mapActivityTargetRef(row.target,index)} : {}),
@@ -852,26 +852,26 @@ function mapActivityPayload(raw: unknown, renderer?: FlowerActivityRenderer): Re
     const safeKey = trim(key);
     if (!safeKey) continue;
     if (renderer === 'web_fetch' && !webFetchActivityPayloadKeys.has(safeKey)) {
-      throw new Error(`Flower contract error: activity_item.presentation.payload.${safeKey} is not part of the Web Fetch contract.`);
+      throw new Error(`Redi contract error: activity_item.presentation.payload.${safeKey} is not part of the Web Fetch contract.`);
     }
     assertPublicActivityPayloadKey('activity_item.presentation.payload', safeKey);
     if (renderer === 'web_fetch') {
       if (safeKey === 'content_preview') {
         if (typeof value !== 'string' || Array.from(value).length > webFetchActivityPreviewMaxCharacters) {
-          throw new Error(`Flower contract error: activity_item.presentation.payload.content_preview exceeds ${webFetchActivityPreviewMaxCharacters} characters.`);
+          throw new Error(`Redi contract error: activity_item.presentation.payload.content_preview exceeds ${webFetchActivityPreviewMaxCharacters} characters.`);
         }
         out[safeKey] = value.replace(/\r\n?/gu, '\n');
         continue;
       }
       if (safeKey === 'preview_truncated') {
         if (typeof value !== 'boolean') {
-          throw new Error('Flower contract error: activity_item.presentation.payload.preview_truncated must be a boolean.');
+          throw new Error('Redi contract error: activity_item.presentation.payload.preview_truncated must be a boolean.');
         }
         out[safeKey] = value;
         continue;
       }
     }
-    if (safeKey === 'rows_provided' && typeof value !== 'boolean') throw new Error('Flower contract error: rows_provided must be a boolean.');
+    if (safeKey === 'rows_provided' && typeof value !== 'boolean') throw new Error('Redi contract error: rows_provided must be a boolean.');
     if (safeKey === 'mutations' && Array.isArray(value)) {
       out[safeKey]=value.map((entry,index) => {
         const mutation=plainRecordValue(entry) ?? {};const {target,...rest}=mutation;
@@ -906,7 +906,7 @@ function mapActivityTargetRef(raw: unknown, index: number): FlowerActivityTarget
   const allowed = new Set(['kind', 'label', 'uri', 'resource_ref', 'path', 'line']);
   for (const key of Object.keys(record)) {
     if (!allowed.has(key)) {
-      throw new Error(`Flower contract error: activity_item.presentation.target_refs[${index}].${key} is not part of the activity target ref contract.`);
+      throw new Error(`Redi contract error: activity_item.presentation.target_refs[${index}].${key} is not part of the activity target ref contract.`);
     }
   }
   const kind = trim(record.kind);
@@ -934,11 +934,11 @@ function mapActivityPresentation(raw: unknown): Partial<Pick<FlowerActivityItem,
   if (raw === undefined) return {};
   const record = plainRecordValue(raw);
   if (!record) {
-    throw new Error('Flower contract error: activity_item.presentation must be an object.');
+    throw new Error('Redi contract error: activity_item.presentation must be an object.');
   }
   for (const key of Object.keys(record)) {
     if (!activityPresentationKeys.has(key)) {
-      throw new Error(`Flower contract error: activity_item.presentation.${key} is not part of the activity presentation contract.`);
+      throw new Error(`Redi contract error: activity_item.presentation.${key} is not part of the activity presentation contract.`);
     }
   }
   const chips = Array.isArray(record.chips) ? record.chips.map(mapActivityChip).filter(isPresent) : [];
@@ -958,7 +958,7 @@ function mapActivityPresentation(raw: unknown): Partial<Pick<FlowerActivityItem,
 // A summary is a separate partial contract. Never pass it through the complete
 // payload mapper: absence of an unread field is not canonical absence.
 export function mapFlowerActivitySummary(raw: unknown): import('./contracts/flowerSurfaceContracts').FlowerActivitySummary {
-  const fail = (): never => { throw new Error('Flower contract error: invalid activity summary.'); };
+  const fail = (): never => { throw new Error('Redi contract error: invalid activity summary.'); };
   const record = plainRecordValue(raw);
   if (!record || !Array.isArray(record.fields) || record.fields.length > 64) return fail();
   const allowed = new Set(['values', 'version', 'label', 'description', 'renderer', 'action', 'has_error', 'uncertain_effect', 'fields']);
@@ -1025,7 +1025,7 @@ export function mapFlowerActivityItem(raw: unknown): FlowerActivityItem | null {
   if (!itemID) return null;
   for (const key of activityPresentationKeys) {
     if (record[key] !== undefined && record[key] !== null) {
-      throw new Error('Flower contract error: activity presentation fields must be nested under presentation.');
+      throw new Error('Redi contract error: activity presentation fields must be nested under presentation.');
     }
   }
   const presentation = mapActivityPresentation(record.presentation);
@@ -1094,15 +1094,15 @@ function mapActivityTimelineBlock(raw: unknown): FlowerActivityTimelineBlock | n
 export function mapFlowerReadStatus(raw: unknown): FlowerThreadReadStatus {
   const record = recordValue(raw);
   if (!record) {
-    throw new Error('Flower contract error: thread.read_status is required.');
+    throw new Error('Redi contract error: thread.read_status is required.');
   }
   const snapshot = recordValue(record.snapshot);
   const readState = recordValue(record.read_state);
   if (!snapshot) {
-    throw new Error('Flower contract error: thread.read_status.snapshot is required.');
+    throw new Error('Redi contract error: thread.read_status.snapshot is required.');
   }
   if (!readState) {
-    throw new Error('Flower contract error: thread.read_status.read_state is required.');
+    throw new Error('Redi contract error: thread.read_status.read_state is required.');
   }
   const activity = nonNegativeInteger(snapshot.activity_revision, 'thread.read_status.snapshot.activity_revision');
   const seen = nonNegativeInteger(readState.last_seen_activity_revision, 'thread.read_status.read_state.last_seen_activity_revision');
@@ -1148,7 +1148,7 @@ function mapFlowerSubagentSummary(raw: unknown): FlowerSubagentSummary | null {
 export function mapFlowerSubagents(raw: unknown, field: string): readonly FlowerSubagentSummary[] | undefined {
   if (raw === undefined) return undefined;
   if (!Array.isArray(raw)) {
-    throw new Error(`Flower contract error: ${field} must be an array.`);
+    throw new Error(`Redi contract error: ${field} must be an array.`);
   }
   return raw
     .map((value) => mapFlowerSubagentSummary(value))
@@ -1196,52 +1196,52 @@ function mapMessageStatus(raw: unknown): FlowerChatMessage['status'] {
   if (status === 'sending' || status === 'streaming' || status === 'error' || status === 'complete' || status === 'canceled') {
     return status;
   }
-  throw new Error('Flower contract error: timeline message has invalid status.');
+  throw new Error('Redi contract error: timeline message has invalid status.');
 }
 
 function mapMessageReferences(raw: unknown, messageID: string): FlowerChatMessage['references'] {
   if (raw === undefined) return undefined;
   if (!Array.isArray(raw)) {
-    throw new Error(`Flower contract error: timeline message ${messageID} references must be an array.`);
+    throw new Error(`Redi contract error: timeline message ${messageID} references must be an array.`);
   }
   const seen = new Set<string>();
   return raw.map((value, index) => {
     const reference = recordValue(value);
     if (!reference) {
-      throw new Error(`Flower contract error: timeline message ${messageID} reference ${index} must be an object.`);
+      throw new Error(`Redi contract error: timeline message ${messageID} reference ${index} must be an object.`);
     }
     const allowedFields = new Set(['reference_id', 'kind', 'label', 'text', 'truncated', 'referenced_thread_id']);
     for (const field of Object.keys(reference)) {
       if (!allowedFields.has(field)) {
-        throw new Error(`Flower contract error: timeline message ${messageID} reference ${index} contains forbidden field ${field}.`);
+        throw new Error(`Redi contract error: timeline message ${messageID} reference ${index} contains forbidden field ${field}.`);
       }
     }
     const referenceID = trim(reference.reference_id);
     const kind = trim(reference.kind) as NonNullable<FlowerChatMessage['references']>[number]['kind'];
     const label = trim(reference.label);
     if (!referenceID || !label || !['thread', 'text', 'file', 'directory', 'terminal', 'process'].includes(kind)) {
-      throw new Error(`Flower contract error: timeline message ${messageID} reference ${index} is invalid.`);
+      throw new Error(`Redi contract error: timeline message ${messageID} reference ${index} is invalid.`);
     }
     if (seen.has(referenceID)) {
-      throw new Error(`Flower contract error: timeline message ${messageID} reference ${referenceID} is duplicated.`);
+      throw new Error(`Redi contract error: timeline message ${messageID} reference ${referenceID} is duplicated.`);
     }
     if (reference.text !== undefined && typeof reference.text !== 'string') {
-      throw new Error(`Flower contract error: timeline message ${messageID} reference ${referenceID} text must be a string.`);
+      throw new Error(`Redi contract error: timeline message ${messageID} reference ${referenceID} text must be a string.`);
     }
     if (reference.truncated !== undefined && typeof reference.truncated !== 'boolean') {
-      throw new Error(`Flower contract error: timeline message ${messageID} reference ${referenceID} truncated must be a boolean.`);
+      throw new Error(`Redi contract error: timeline message ${messageID} reference ${referenceID} truncated must be a boolean.`);
     }
     if (kind === 'thread') {
       if (typeof reference.referenced_thread_id !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/u.test(reference.referenced_thread_id)
-        || typeof reference.text !== 'string' || !reference.text) throw new Error('Flower contract error: invalid thread reference.');
+        || typeof reference.text !== 'string' || !reference.text) throw new Error('Redi contract error: invalid thread reference.');
       seen.add(referenceID);
       return { reference_id: referenceID, kind, referenced_thread_id: reference.referenced_thread_id, label, text: reference.text,
         ...(reference.truncated === true ? { truncated: true } : {}) };
     }
-    if (reference.referenced_thread_id !== undefined) throw new Error('Flower contract error: unexpected referenced thread identity.');
+    if (reference.referenced_thread_id !== undefined) throw new Error('Redi contract error: unexpected referenced thread identity.');
     const fileLike = kind === 'file' || kind === 'directory';
     if (fileLike && Object.prototype.hasOwnProperty.call(reference, 'text')) {
-      throw new Error(`Flower contract error: timeline message ${messageID} reference ${referenceID} must not carry host path text.`);
+      throw new Error(`Redi contract error: timeline message ${messageID} reference ${referenceID} must not carry host path text.`);
     }
     seen.add(referenceID);
     const text = !fileLike && typeof reference.text === 'string' && reference.text.length > 0 ? reference.text : undefined;
@@ -1270,7 +1270,7 @@ export function mapFlowerGoal(raw: unknown): FlowerGoal {
     || goal.status !== 'absent' && (typeof goal.text !== 'string' || !goal.text.trim())
     || goal.status === 'absent' && goal.text !== undefined && goal.text !== ''
     || goal.reviewing !== undefined && typeof goal.reviewing !== 'boolean') {
-    throw new Error('Flower contract error: invalid Goal state.');
+    throw new Error('Redi contract error: invalid Goal state.');
   }
   return goal as FlowerGoal;
 }
@@ -1286,47 +1286,47 @@ export function mapFlowerGoalChange(raw: unknown): FlowerGoalChange {
     || change.operation === 'delete' && goal.status !== 'absent'
     || change.operation === 'completed' && goal.status !== 'completed'
     || change.operation === 'set' && goal.status !== 'active') {
-    throw new Error('Flower contract error: invalid Goal change.');
+    throw new Error('Redi contract error: invalid Goal change.');
   }
   return change as FlowerGoalChange;
 }
 
 export function mapFlowerMessage(raw: unknown): FlowerChatMessage {
   const message = recordValue(raw);
-  if (!message) throw new Error('Flower contract error: timeline message must be an object.');
+  if (!message) throw new Error('Redi contract error: timeline message must be an object.');
   const id = trim(message.id);
   const threadID = trim(message.thread_id);
   const turnID = trim(message.turn_id);
   const runID = trim(message.run_id);
   const logicalRequestID = trim(message.logical_request_id);
-  if (message.canonical_ordinal !== undefined && (!Number.isSafeInteger(message.canonical_ordinal) || Number(message.canonical_ordinal) < 1)) throw new Error("Flower contract error: invalid canonical message position.");
+  if (message.canonical_ordinal !== undefined && (!Number.isSafeInteger(message.canonical_ordinal) || Number(message.canonical_ordinal) < 1)) throw new Error("Redi contract error: invalid canonical message position.");
   const role = trim(message.role).toLowerCase();
   const goal = message.goal === undefined ? undefined : mapFlowerGoalChange(message.goal);
-  if (goal && role !== 'system') throw new Error('Flower contract error: Goal changes require the system role.');
-  if (!id) throw new Error('Flower contract error: timeline message requires id.');
+  if (goal && role !== 'system') throw new Error('Redi contract error: Goal changes require the system role.');
+  if (!id) throw new Error('Redi contract error: timeline message requires id.');
   if (role !== 'user' && role !== 'assistant' && role !== 'system') {
-    throw new Error(`Flower contract error: timeline message ${id} has invalid role.`);
+    throw new Error(`Redi contract error: timeline message ${id} has invalid role.`);
   }
-  if (!threadID) throw new Error(`Flower contract error: timeline message ${id} requires thread_id.`);
-  if (!turnID && !goal) throw new Error(`Flower contract error: timeline message ${id} requires turn_id.`);
-  if (!runID && !goal) throw new Error(`Flower contract error: timeline message ${id} requires run_id.`);
+  if (!threadID) throw new Error(`Redi contract error: timeline message ${id} requires thread_id.`);
+  if (!turnID && !goal) throw new Error(`Redi contract error: timeline message ${id} requires turn_id.`);
+  if (!runID && !goal) throw new Error(`Redi contract error: timeline message ${id} requires run_id.`);
   if (message.blocks !== undefined && !Array.isArray(message.blocks)) {
-    throw new Error(`Flower contract error: timeline message ${id} blocks must be an array.`);
+    throw new Error(`Redi contract error: timeline message ${id} blocks must be an array.`);
   }
   const blocksRaw = Array.isArray(message.blocks) ? message.blocks : [];
   const blocks = blocksRaw.map((block, index) => {
     const mapped = mapMessageBlock(block);
-    if (!mapped) throw new Error(`Flower contract error: timeline message ${id} block ${index} is invalid.`);
+    if (!mapped) throw new Error(`Redi contract error: timeline message ${id} block ${index} is invalid.`);
     if (
       mapped.type === 'activity-timeline'
       && (mapped.thread_id !== threadID || mapped.turn_id !== turnID || mapped.run_id !== runID)
     ) {
-      throw new Error(`Flower contract error: timeline message ${id} activity block ${index} has mismatched identity.`);
+      throw new Error(`Redi contract error: timeline message ${id} activity block ${index} has mismatched identity.`);
     }
     return mapped;
   });
   if (message.references !== undefined && role !== 'user') {
-    throw new Error(`Flower contract error: timeline message ${id} references require the user role.`);
+    throw new Error(`Redi contract error: timeline message ${id} references require the user role.`);
   }
   const references = mapMessageReferences(message.references, id);
   const blockContent = blocks.map(messageBlockPreviewText).filter(Boolean).join('\n\n');
@@ -1355,12 +1355,12 @@ function mapFlowerQueuedTurns(raw: unknown): FlowerThreadSnapshot['queued_turns'
   if (!Array.isArray(raw)) return undefined;
   const turns = raw.map((value, index) => {
     const record = recordValue(value);
-    if (!record) throw new Error(`Flower contract error: queued turn ${index} must be an object.`);
+    if (!record) throw new Error(`Redi contract error: queued turn ${index} must be an object.`);
     const queueID = trim(record.queue_id);
-    if (!queueID) throw new Error('Flower contract error: queued turn requires queue_id.');
+    if (!queueID) throw new Error('Redi contract error: queued turn requires queue_id.');
     const contextAction = recordValue(record.context_action);
     if (record.attachments !== undefined && !Array.isArray(record.attachments)) {
-      throw new Error(`Flower contract error: queued turn ${index} attachments must be an array.`);
+      throw new Error(`Redi contract error: queued turn ${index} attachments must be an array.`);
     }
     const attachments = Array.isArray(record.attachments)
       ? record.attachments.map((value, attachmentIndex) => {
@@ -1375,7 +1375,7 @@ function mapFlowerQueuedTurns(raw: unknown): FlowerThreadSnapshot['queued_turns'
           const codePoints = Number(textStatsRecord?.code_points);
           const lines = Number(textStatsRecord?.lines);
           if (!attachmentID || !name || !mimeType || !Number.isFinite(sizeBytes) || sizeBytes < 0) {
-            throw new Error(`Flower contract error: queued turn ${index} attachment ${attachmentIndex} is invalid.`);
+            throw new Error(`Redi contract error: queued turn ${index} attachment ${attachmentIndex} is invalid.`);
           }
           const textStats = textStatsRecord
             && Number.isFinite(codePoints) && codePoints >= 0
@@ -1412,7 +1412,7 @@ export function mapFlowerCancellation(raw: unknown, threadID: string, runID = ''
     || (runID && value.run_id !== runID) || (turnID && value.turn_id !== turnID)
     || !trim(value.source) || !['immediate', 'graceful'].includes(trim(value.mode))
     || !trim(value.requested_at) || !Number.isFinite(Date.parse(trim(value.requested_at)))) {
-    throw new Error('Flower contract error: cancellation requires an exact execution identity and request time.');
+    throw new Error('Redi contract error: cancellation requires an exact execution identity and request time.');
   }
   return { thread_id: threadID, turn_id: trim(value.turn_id), run_id: trim(value.run_id), source: trim(value.source), mode: value.mode as FlowerThreadCancellation['mode'], requested_at: trim(value.requested_at) };
 }
@@ -1424,7 +1424,7 @@ export function mapFlowerThread(raw: unknown, messages: readonly FlowerChatMessa
 export function mapFlowerThreadSummary(raw: unknown, messages: readonly FlowerChatMessage[], options: FlowerLiveThreadMapperOptions): FlowerThreadSummary {
   const record = recordValue(raw) ?? {};
   const threadID = trim(record.thread_id);
-  if (!threadID) throw new Error('Flower contract error: thread summary requires thread_id.');
+  if (!threadID) throw new Error('Redi contract error: thread summary requires thread_id.');
   const unavailable = recordValue(record.summary_unavailable);
   const unavailableCode = unavailable?.code;
   if (record.summary_unavailable !== undefined && (!unavailable || Array.isArray(unavailable) || unavailableCode !== 'authority_corrupt' && unavailableCode !== 'summary_read_failed'
@@ -1435,18 +1435,18 @@ export function mapFlowerThreadSummary(raw: unknown, messages: readonly FlowerCh
     || Number(record.approval_pending_count ?? 0) !== 0 || record.input_request != null
     || trim(record.run_error) || trim(record.run_error_code) || trim(record.run_error_detail)
     || Number(record.queued_turn_count ?? 0) !== 0 || Array.isArray(record.queued_turns) && record.queued_turns.length > 0)) {
-    throw new Error('Flower contract error: invalid unavailable thread summary.');
+    throw new Error('Redi contract error: invalid unavailable thread summary.');
   }
   const status = runStatus(record.run_status);
   const activeRunID = status === 'running' || status === 'waiting_approval' || status === 'waiting_user'
     ? trim(record.active_run_id)
     : '';
   if ((status === 'running' || status === 'waiting_approval' || status === 'waiting_user') && !activeRunID) {
-    throw new Error('Flower contract error: an active thread requires active_run_id.');
+    throw new Error('Redi contract error: an active thread requires active_run_id.');
   }
   const progress = mapRunProgress(record.run_progress, activeRunID);
   if (status === 'running' && !progress) {
-    throw new Error('Flower contract error: a running thread summary requires run_progress.');
+    throw new Error('Redi contract error: a running thread summary requires run_progress.');
   }
   const errorMessage = trim(record.run_error);
   const errorCode = trim(record.run_error_code);
@@ -1457,7 +1457,7 @@ export function mapFlowerThreadSummary(raw: unknown, messages: readonly FlowerCh
   const subagents = mapFlowerSubagents(record.subagents, 'thread.subagents');
   const queuedTurns = mapFlowerQueuedTurns(record.queued_turns);
   if (record.approval_pending !== undefined && typeof record.approval_pending !== 'boolean') {
-    throw new Error('Flower contract error: thread.approval_pending must be a boolean.');
+    throw new Error('Redi contract error: thread.approval_pending must be a boolean.');
   }
   const approvalPendingCount = record.approval_pending_count === undefined
     ? undefined
@@ -1515,7 +1515,7 @@ function navigationPath(value: unknown, kind: string): string {
   if (typeof value !== 'string' || !value.startsWith('/') || value !== value.trim()
     || value.includes('\0') || /[\r\n]/u.test(value) || Array.from(value).length > 500
     || !['file', 'directory'].includes(kind)) {
-    throw new Error('Flower contract error: invalid navigation target path.');
+    throw new Error('Redi contract error: invalid navigation target path.');
   }
   return value;
 }

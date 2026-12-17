@@ -151,7 +151,7 @@ func TestExtensionExistingSourceStillValidatesExplicitFlowerSelection(t *testing
 	}()
 	connection := ComputerBrowserConnection{ExtensionProfileID: client.profile.ID, TabID: tab.ID, TabURL: tab.URL, TabTitle: "Earlier title"}
 	if _, err := runtime.ConnectBrowser(t.Context(), connection); err == nil {
-		t.Fatal("an existing source bypassed explicit Flower selection validation")
+		t.Fatal("an existing source bypassed explicit Redi selection validation")
 	}
 	connection.TabTitle = tab.Title
 	if target, err := runtime.ConnectBrowser(t.Context(), connection); err != nil || target.ID != id || runtime.executors[id] != executor || validations.Load() != 2 {

@@ -11,7 +11,7 @@ function readStatus(isUnread = false): FlowerThreadReadStatus {
   };
 }
 
-describe('Flower thread list projection', () => {
+describe('Redi thread list projection', () => {
   it('uses the latest non-empty message as the shared thread preview', () => {
     const thread: FlowerThreadSnapshot = {
       thread_id: 'thread-1',

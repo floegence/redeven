@@ -6,7 +6,7 @@ const message = (overrides: Partial<FlowerChatMessage> = {}): FlowerChatMessage 
   id: 'user', turn_id: 'turn', role: 'user', content: 'Original\n输入 🙂', status: 'complete', created_at_ms: 1, ...overrides,
 });
 
-describe('Flower input history candidates', () => {
+describe('Redi input history candidates', () => {
   it('preserves canonical order and repeated text without copying attachment metadata', () => {
     const input = message({ blocks: [{ type: 'image', src: '/attachment.png', alt: 'Attachment' }] });
     expect(flowerInputHistoryEntries([input, message({ id: 'repeat' })])).toEqual([

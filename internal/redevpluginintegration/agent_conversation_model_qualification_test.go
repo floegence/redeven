@@ -240,6 +240,6 @@ func TestInstalledPluginFlowerRealDeepSeek(t *testing.T) {
 		t.Fatal("model did not complete the verified document edit")
 	}
 	if list, err := f.service.ListThreads(ctx, f.meta, 50, ""); err != nil || len(list.Threads) != 0 {
-		t.Fatal("ordinary Flower isolation failed")
+		t.Fatal("ordinary Redi isolation failed")
 	}
 }

@@ -17,7 +17,7 @@ Authenticated `/_redeven_proxy/api/app-creation` manages drafts. Reopen/update b
 
 Load authenticated creation/history lazily. Hide dedicated threads from ordinary lists. Back follows shell guard through detail, history and Center. Cancel retains page/mobile sidebar. Settings, Applications and Environment launcher overlay in place. [Settings retention](runtime-settings.md)
 
-Ordinary Flower `/plugin` attaches removable source-thread badge. Title navigates via guard. Removing stays in Studio. Consume only on accepted first submission to new draft. Remember accepted/current destination per Environment/renderer source independently of Desktop port. Prefer explicit URL/restart draft. Never substitute missing drafts, restore Studio standalone or store content/rights in navigation.
+Ordinary Redi `/plugin` attaches removable source-thread badge. Title navigates via guard. Removing stays in Studio. Consume only on accepted first submission to new draft. Remember accepted/current destination per Environment/renderer source independently of Desktop port. Prefer explicit URL/restart draft. Never substitute missing drafts, restore Studio standalone or store content/rights in navigation.
 
 Keep the empty composer interactive during a single ≤240ms entrance. No remount/focus change, retrigger on typing/save or motion when reduced. After Send retain iframe across mobile tabs/desktop size changes. Conversation defaults to 280–328px, adjustable 280–720px with 360px canvas reserved; temporary clamp does not overwrite preference. One toolbar switches to comment mode. One ordinary Send; embedded HTML remains source. Titles prefer user, verified preview, then localized untitled. Checks show actual stages/logs.
 
@@ -31,7 +31,7 @@ Read canonical SDK action state before mount. Development home/workspace/Environ
 
 Refresh preserves running iframe. Once per ready visible artifact/generation, retire a rejected gateway lease, refresh inventory and reopen the same target without replaying the call. Repeated errors and installed surfaces need explicit retry. Follow latest applies verified builds only after unsaved-close review; failure retains last good frame. Defer while hidden, commenting, reviewing install or reconciling unknown effects. Cancel pins current; failed apply pauses target. Persist before serialized apply. Reconcile lost reply without fallback; re-read authority after close/failed update. Fresh container per artifact/generation.
 
-Install/Update binds displayed bytes and selected grants to the formal instance; pause auto-apply. Preview access never transfers. Installed Open checks current inventory; missing access offers exact trusted review, distinct from denied/disabled/unavailable. Grants start no turn. Conflicts may open explicit Flower repair via outbox, preserving composer. Changed release bytes require higher SemVer. Reconcile original install on reload: unknown blocks replacement, committed survives inventory failure, confirmed absence needs fresh review.
+Install/Update binds displayed bytes and selected grants to the formal instance; pause auto-apply. Preview access never transfers. Installed Open checks current inventory; missing access offers exact trusted review, distinct from denied/disabled/unavailable. Grants start no turn. Conflicts may open explicit Redi repair via outbox, preserving composer. Changed release bytes require higher SemVer. Reconcile original install on reload: unknown blocks replacement, committed survives inventory failure, confirmed absence needs fresh review.
 
 ## Visual comments
 

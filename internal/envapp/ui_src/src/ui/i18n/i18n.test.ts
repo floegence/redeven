@@ -467,7 +467,7 @@ describe('Env App i18n dictionaries', () => {
     expect(violations).toEqual([]);
   });
 
-  it('keeps Flower model-provider terminology localized', () => {
+  it('keeps Redi model-provider terminology localized', () => {
     const violations = SUPPORTED_LOCALES
       .filter((locale) => locale !== 'en-US')
       .flatMap((locale) => findLocalizedModelProviderTermViolations(dictionaries[locale], locale));
@@ -661,7 +661,7 @@ describe('Env App i18n dictionaries', () => {
     }
   });
 
-  it('keeps old Flower sidebar navigation copy out of the active dictionary shape', () => {
+  it('keeps old Redi sidebar navigation copy out of the active dictionary shape', () => {
     const keys = Object.keys(collectLeaves(enUS));
     expect(keys).not.toContain('flowerChat.component.navigationAriaLabel');
     expect(keys).not.toContain('flowerChat.component.allFlowerHistory');
@@ -669,13 +669,13 @@ describe('Env App i18n dictionaries', () => {
     expect(keys).not.toContain('flowerChat.sidebar.bulkDelete.title');
   });
 
-  it('keeps Flower return navigation copy localized', () => {
-    expect(dictionaries['en-US'].settings.backToFlower).toBe('Back to Flower');
-    expect(dictionaries['zh-CN'].settings.backToFlower).toBe('返回 Flower');
-    expect(dictionaries['zh-TW'].settings.backToFlower).toBe('返回 Flower');
-    expect(dictionaries['ja-JP'].settings.backToFlower).toBe('Flower に戻る');
-    expect(dictionaries['fr-FR'].settings.backToFlower).toBe('Retour à Flower');
-    expect(dictionaries['ru-RU'].settings.backToFlower).toBe('Вернуться к Flower');
+  it('keeps Redi return navigation copy localized', () => {
+    expect(dictionaries['en-US'].settings.backToFlower).toBe('Back to Redi');
+    expect(dictionaries['zh-CN'].settings.backToFlower).toBe('返回 Redi');
+    expect(dictionaries['zh-TW'].settings.backToFlower).toBe('返回 Redi');
+    expect(dictionaries['ja-JP'].settings.backToFlower).toBe('Redi に戻る');
+    expect(dictionaries['fr-FR'].settings.backToFlower).toBe('Retour à Redi');
+    expect(dictionaries['ru-RU'].settings.backToFlower).toBe('Вернуться к Redi');
   });
 
   it('keeps ru-RU plural messages wired for Russian plural categories', () => {
@@ -805,15 +805,15 @@ describe('Env App i18n dictionaries', () => {
 
   it('keeps product chrome translation separate from user and generated content', () => {
     const zhCN = createI18nHelpers('zh-CN');
-    const userPrompt = 'Flower should inspect src/main.ts and keep this prompt in English.';
+    const userPrompt = 'Redi should inspect src/main.ts and keep this prompt in English.';
     const aiReply = 'I will read the file, then run npm test.';
-    const code = 'const Flower = "prompt text stays literal";';
+    const code = 'const Redi = "prompt text stays literal";';
     const terminalOutput = 'npm test\nPASS src/main.test.ts';
 
     expect(zhCN.t('chatChrome.copyMessage')).toBe('复制消息');
-    expect(userPrompt).toBe('Flower should inspect src/main.ts and keep this prompt in English.');
+    expect(userPrompt).toBe('Redi should inspect src/main.ts and keep this prompt in English.');
     expect(aiReply).toBe('I will read the file, then run npm test.');
-    expect(code).toBe('const Flower = "prompt text stays literal";');
+    expect(code).toBe('const Redi = "prompt text stays literal";');
     expect(terminalOutput).toBe('npm test\nPASS src/main.test.ts');
   });
 
@@ -826,8 +826,8 @@ describe('Env App i18n dictionaries', () => {
           workload: {
             ...enUS.runtimeStatus.workload,
             tasks: {
-              one: '{count} Flower issue',
-              other: '{count} Flower issues',
+              one: '{count} Redi issue',
+              other: '{count} Redi issues',
             },
           },
         },
@@ -849,7 +849,7 @@ describe('Env App i18n dictionaries', () => {
     )).toContainEqual({
       key: 'runtimeStatus.workload.tasks',
       locale: 'xx-TEST',
-      term: 'Flower',
+      term: 'Redi',
     });
   });
 
@@ -859,7 +859,7 @@ describe('Env App i18n dictionaries', () => {
         ...enUS,
         aiChrome: {
           ...enUS.aiChrome,
-          flowerTitle: [{ type: 'text', value: 'Open Flower' }],
+          flowerTitle: [{ type: 'text', value: 'Open Redi' }],
         },
       } as unknown as EnvAppTranslationShape),
       ({
@@ -873,7 +873,7 @@ describe('Env App i18n dictionaries', () => {
     )).toContainEqual({
       key: 'aiChrome.flowerTitle',
       locale: 'xx-TEST',
-      term: 'Flower',
+      term: 'Redi',
     });
   });
 
@@ -998,7 +998,7 @@ describe('Env App and Desktop i18n contract', () => {
     }
   });
 
-  it('uses concise Flower context-menu actions in every shipped locale', () => {
+  it('uses concise Redi context-menu actions in every shipped locale', () => {
     const actions = {
       'en-US': ['Reference', 'Copy ID', 'Copy path', 'Open folder', 'Open terminal', 'Copy', 'Pin', 'Unpin', 'Stop', 'Delete'],
       'zh-CN': ['引用', '复制 ID', '复制路径', '打开目录', '打开终端', '复制', '置顶', '取消置顶', '停止', '删除'],
@@ -1020,7 +1020,7 @@ describe('Env App and Desktop i18n contract', () => {
     }
   });
 
-  it('ships the same explicit resume controls in every Flower locale', () => {
+  it('ships the same explicit resume controls in every Redi locale', () => {
     for (const locale of SUPPORTED_LOCALES) {
       const file = locale === 'en-US' ? 'en-US-flower' : locale;
       const catalog = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), `../../../desktop/src/shared/i18n/locales/catalogs/${file}.json`), 'utf8'));
@@ -1033,7 +1033,7 @@ describe('Env App and Desktop i18n contract', () => {
     }
   });
 
-  it('keeps Flower surface catalogs identical and avoids default-English production fallback', () => {
+  it('keeps Redi surface catalogs identical and avoids default-English production fallback', () => {
     const envAIPage = fs.readFileSync(
       path.resolve(process.cwd(), 'src/ui/pages/EnvAIPage.tsx'),
       'utf8',

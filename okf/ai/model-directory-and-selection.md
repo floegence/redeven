@@ -21,7 +21,7 @@ Show unknowns, usable input budget and endpoint-limit warnings. Reset restores e
 
 Both `GET /api/ai/models` modes expose unfiltered `provider_catalogs` and `provider_defaults` independently of availability. Allow edits before setup. Failed selected-platform discovery offers model check without substitution. `LoadForStartup` freezes supported legacy choices without waiting or migrating current profiles.
 
-Group searchable keyboard rows by provider with unavailable reasons, 44px touch targets and stable focus/aliases. Shared Flower uses notice-verified theSVG marks from `assets/flower_provider_icons.json` only. Mask monochrome, preserve color. Both Kimi sources share one mark. Show `chatglm` as Z.ai and compatible endpoints by protocol only.
+Group searchable keyboard rows by provider with unavailable reasons, 44px touch targets and stable focus/aliases. Shared Redi uses notice-verified theSVG marks from `assets/flower_provider_icons.json` only. Mask monochrome, preserve color. Both Kimi sources share one mark. Show `chatglm` as Z.ai and compatible endpoints by protocol only.
 
 ## Portable model profiles
 

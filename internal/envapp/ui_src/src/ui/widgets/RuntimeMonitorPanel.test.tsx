@@ -268,7 +268,7 @@ describe('RuntimeMonitorPanel', () => {
     expect(host.firstElementChild?.className).toContain('runtime-monitor-panel');
   });
 
-  it('retains samples and current Flower readings while the offscreen panel stops rendering', async () => {
+  it('retains samples and current Redi readings while the offscreen panel stops rendering', async () => {
     let visibility!: (visible: boolean) => void;
     const disconnect = vi.fn();
     vi.stubGlobal('IntersectionObserver', class {
@@ -555,7 +555,7 @@ describe('RuntimeMonitorPanel', () => {
 
     const menu = surfaceHost?.querySelector('[role="menu"]') as HTMLDivElement | null;
     const askFlowerButton = Array.from(menu?.querySelectorAll('button') ?? []).find((button) =>
-      button.textContent?.includes('Ask Flower')
+      button.textContent?.includes('Ask Redi')
     ) as HTMLButtonElement | undefined;
     expect(menu).toBeTruthy();
     expect(menu?.getAttribute('data-floe-local-interaction-surface')).toBe('true');
@@ -621,7 +621,7 @@ describe('RuntimeMonitorPanel', () => {
     } finally { dispose(); }
   });
 
-  it('renders Ask Flower before the destructive Kill action in the row context menu', async () => {
+  it('renders Ask Redi before the destructive Kill action in the row context menu', async () => {
     rpcMocks.monitor.getSysMonitor.mockResolvedValue(
       makeSnapshot(1, [
         { pid: 4242, name: 'node', cpuPercent: 87.3, memoryBytes: 268_435_456, username: 'alice' },
@@ -647,7 +647,7 @@ describe('RuntimeMonitorPanel', () => {
 
     const menuButtons = Array.from(menu?.querySelectorAll('button') ?? []) as HTMLButtonElement[];
     expect(menuButtons).toHaveLength(4);
-    expect(menuButtons[0]?.textContent).toContain('Ask Flower');
+    expect(menuButtons[0]?.textContent).toContain('Ask Redi');
     expect(menuButtons[1]?.textContent).toContain('Copy name');
     expect(menuButtons[2]?.textContent).toContain('Copy PID');
     expect(menuButtons[3]?.textContent).toContain('Kill');
@@ -701,7 +701,7 @@ describe('RuntimeMonitorPanel', () => {
     expect(notificationMocks.success).toHaveBeenNthCalledWith(2, 'Copied', 'Process PID copied to clipboard');
   });
 
-  it('opens Ask Flower from the row context menu with process snapshot context', async () => {
+  it('opens Ask Redi from the row context menu with process snapshot context', async () => {
     rpcMocks.monitor.getSysMonitor.mockResolvedValue(
       makeSnapshot(1_710_000_000_000, [
         { pid: 313, name: 'python', cpuPercent: 42.5, memoryBytes: 134_217_728, username: 'bob' },
@@ -722,7 +722,7 @@ describe('RuntimeMonitorPanel', () => {
     }));
     await flushPanel();
 
-    const askFlowerButton = Array.from(host.querySelectorAll('button')).find((button) => button.textContent?.includes('Ask Flower'));
+    const askFlowerButton = Array.from(host.querySelectorAll('button')).find((button) => button.textContent?.includes('Ask Redi'));
     expect(askFlowerButton).toBeTruthy();
 
     askFlowerButton?.dispatchEvent(new MouseEvent('click', { bubbles: true }));

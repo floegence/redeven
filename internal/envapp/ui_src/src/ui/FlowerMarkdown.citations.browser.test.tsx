@@ -23,7 +23,7 @@ const marker = '\uE200cite\uE202turn1view5\uE201';
 const prefix = '你好😀 ';
 const source = { title: 'Official source', url: 'https://example.com/docs', start_index: 4, end_index: 4 + [...marker].length };
 
-describe('Flower canonical citations in Chromium', () => {
+describe('Redi canonical citations in Chromium', () => {
   it('renders and decodes every bundled website mark locally in Markdown', async () => {
     const request = vi.fn();
     const links = brandCatalog.assets.map(({ label, domains }) => `[${label}](https://${domains[0]}/docs)`);

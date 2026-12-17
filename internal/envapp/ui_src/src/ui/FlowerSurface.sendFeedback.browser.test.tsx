@@ -124,7 +124,7 @@ for (const embedded of [false, true]) {
 
   });
 
-  it(`preserves edits made before ordinary admission in ${embedded ? 'canvas replies' : 'full Flower'}`, async () => {
+  it(`preserves edits made before ordinary admission in ${embedded ? 'canvas replies' : 'full Redi'}`, async () => {
     await page.viewport(1200, 800);
     const runtime = mount(embedded);
     await expect.element(editor()).toBeVisible();
@@ -140,7 +140,7 @@ for (const embedded of [false, true]) {
     expect(runtime.sent.mock.calls[0][0].prompt).toBe('Original request');
   });
 
-  it(`shows successive guidance immediately while delivery waits in ${embedded ? 'canvas replies' : 'full Flower'}`, async () => {
+  it(`shows successive guidance immediately while delivery waits in ${embedded ? 'canvas replies' : 'full Redi'}`, async () => {
     await page.viewport(1200, 800);
     const runtime = mount(embedded);
     await expect.element(editor()).toBeVisible();
@@ -177,7 +177,7 @@ for (const embedded of [false, true]) {
     await page.screenshot({ element: host, path: `__screenshots__/flower-steering-${embedded ? 'canvas' : 'full'}.png` });
   });
 
-  it(`captures successive queued drafts before preparation or HTTP settles in ${embedded ? 'canvas replies' : 'full Flower'}`, async () => {
+  it(`captures successive queued drafts before preparation or HTTP settles in ${embedded ? 'canvas replies' : 'full Redi'}`, async () => {
     await page.viewport(1200, 800);
     const runtime = mount(embedded);
     await expect.element(editor()).toBeVisible();
@@ -213,7 +213,7 @@ for (const embedded of [false, true]) {
     await expect.element(editor()).toHaveValue('Keep editing');
   });
 
-  it(`shows immediate delivery feedback and continuous canonical progress in ${embedded ? 'canvas replies' : 'full Flower'}`, async () => {
+  it(`shows immediate delivery feedback and continuous canonical progress in ${embedded ? 'canvas replies' : 'full Redi'}`, async () => {
     await page.viewport(1200, 800);
     const runtime = mount(embedded);
     await expect.element(editor()).toBeVisible();
@@ -316,7 +316,7 @@ it('keeps pending delivery scoped to the originating canvas while another canvas
 
 for (const embedded of [false, true]) {
 
-  it.each([1200, 390])(`keeps Send geometry and accessible loading stable in ${embedded ? 'canvas replies' : 'full Flower'} at %s px`, async width => {
+  it.each([1200, 390])(`keeps Send geometry and accessible loading stable in ${embedded ? 'canvas replies' : 'full Redi'} at %s px`, async width => {
     await page.viewport(width, 800);
     const runtime = mount(embedded);
     await expect.element(editor()).toBeVisible();

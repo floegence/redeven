@@ -202,7 +202,7 @@ async function start(binary) {
   const startup = await until(async () => { try { return JSON.parse(await readFile(startupFile, 'utf8')); } catch (error) { if (error.code === 'ENOENT' || error instanceof SyntaxError) return null; throw error; } }, 'Runtime startup');
   assert.equal(startup.status, 'ready'); origin = startup.local_ui_url;
   report.runtimes.push({ pid: runtime.pid, origin, state, started_at: new Date().toISOString() });
-  await until(async () => { const ready = (await api('/api/local/runtime')).runtime_service.ai_readiness; assert.notEqual(ready.state, 'blocked', JSON.stringify(ready)); return ['ready', 'degraded'].includes(ready.state); }, 'Flower readiness');
+  await until(async () => { const ready = (await api('/api/local/runtime')).runtime_service.ai_readiness; assert.notEqual(ready.state, 'blocked', JSON.stringify(ready)); return ['ready', 'degraded'].includes(ready.state); }, 'Redi readiness');
   generation = (await api('/_redeven_proxy/api/ai/storage-generation')).storage_generation;
 }
 async function stop() {
@@ -316,7 +316,7 @@ try {
   const page = await context.newPage(); const pageErrors = [];
   page.on('pageerror', error => pageErrors.push(error.message));
   await page.goto(new URL('/_redeven_proxy/env/', origin).href);
-  await page.getByRole('button', { name: 'Flower', exact: true }).click();
+  await page.getByRole('button', { name: 'Redi', exact: true }).click();
   const row = page.locator(`[data-thread-id="${target}"]`);
   await row.locator('button').first().click();
   const editor = page.locator('.flower-composer textarea'); await editor.waitFor();

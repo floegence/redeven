@@ -12,7 +12,7 @@ import {
 } from './FlowerSurface.navigation.testHarness';
 
 const companionCopy = {
-  label: 'Switch Flower conversation', searchPlaceholder: 'Search conversations...',
+  label: 'Switch Redi conversation', searchPlaceholder: 'Search conversations...',
   newConversation: 'New conversation', empty: 'No matching conversations', queued: 'Queued',
   threadList: DEFAULT_FLOWER_SURFACE_COPY.threadList,
 };

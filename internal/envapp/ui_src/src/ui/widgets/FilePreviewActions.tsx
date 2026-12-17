@@ -12,7 +12,7 @@ import {
 import { Button, FeedbackIndicator, capturePromptCardAnchor } from '@floegence/floe-webapp-core/ui';
 import { cn } from '@floegence/floe-webapp-core';
 import { Check, Copy, Download, ExternalLink, Loader2, MoreHorizontal, Pencil, Save, Search, X } from '@floegence/floe-webapp-core/icons';
-import { FlowerNavigationIcon } from '../icons/FlowerSoftAuraIcon';
+import { RediNavigationIcon } from '../icons/RediSoftAuraIcon';
 import { readSelectionTextFromPreview } from '../utils/filePreviewSelection';
 import { useI18n } from '../i18n';
 import { FloatingContextMenu, type FloatingContextMenuItem } from './FloatingContextMenu';
@@ -198,7 +198,7 @@ export function FilePreviewActions(props: FilePreviewActionsProps) {
     {
       id: 'flower',
       label: () => i18n.t('filePreview.askFlower'),
-      icon: FlowerNavigationIcon,
+      icon: RediNavigationIcon,
       visible: () => Boolean(props.onAskFlower),
       disabled: () => !props.item || Boolean(props.loading),
       run: (selection, anchor) => {
@@ -268,7 +268,7 @@ export function FilePreviewActions(props: FilePreviewActionsProps) {
             aria-label={i18n.t('filePreview.askFlower')} title={i18n.t('filePreview.askFlower')}
             onPointerDown={() => { pointerSelection = readSelection(); }}
             onClick={event => { const selection = pointerSelection ?? readSelection(); pointerSelection = undefined; props.onAskFlower?.(selection, capturePromptCardAnchor(event.currentTarget) ?? undefined); }}>
-            <FlowerNavigationIcon class="size-5" />
+            <RediNavigationIcon class="size-5" />
           </button>
         </Show>
         <button

@@ -1,6 +1,6 @@
 ---
 type: Validation Report
-title: Flower persistent-index startup acceptance
+title: Redi persistent-index startup acceptance
 tags: [flower, startup, performance, storage, validation]
 lifecycle: active_evidence
 reviewed_at: "2026-11-01"

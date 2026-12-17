@@ -4,7 +4,7 @@ import { markdownMediaEnUS } from './mediaCopy';
 import { createFlowerPictureLayouts } from './inlinePictures';
 import type { FlowerSurfaceAdapter } from '../../contracts/flowerSurfaceContracts';
 
-describe('Flower Markdown resource resolution', () => {
+describe('Redi Markdown resource resolution', () => {
   it('only carries validated screenshot geometry across messages of the same thread, target and revision', () => {
     const pictures = createFlowerPictureLayouts();
     const sha256 = 'a'.repeat(64);

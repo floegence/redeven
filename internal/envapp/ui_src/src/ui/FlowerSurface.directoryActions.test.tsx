@@ -41,7 +41,7 @@ async function fixture(overrides: Partial<FlowerSurfaceAdapter> = {}) {
   return { surface, a, b, openFiles, openTerminal, loadThread };
 }
 
-describe('Flower working directory actions', () => {
+describe('Redi working directory actions', () => {
   it('opens a managed thread through its task file owner and omits unavailable terminal routing', async () => {
     const owned = thread({ thread_id: 'directory-b', title: 'Private files', working_dir: '/state/task-files/b/scratch', project_dir: '/project' });
     const loadTaskFiles = vi.fn(async () => ({ files: [], working: [], working_path: '/state/task-files/b', working_files: 0, working_bytes: 0, working_truncated: false, can_clean: true, state_in_workspace: false }));

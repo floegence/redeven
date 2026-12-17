@@ -169,7 +169,7 @@ func TestFlowerSessionBoundBrowserE2E(t *testing.T) {
 	command.Env = append(os.Environ(), "REDEVEN_FLOWER_SESSION_FIXTURE="+string(payload))
 	output, err := command.CombinedOutput()
 	if err != nil {
-		t.Fatalf("Flower session browser: %v\n%s", err, output)
+		t.Fatalf("Redi session browser: %v\n%s", err, output)
 	}
 	if commands.Load() != 1 {
 		t.Fatalf("command dispatched %d times", commands.Load())

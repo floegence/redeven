@@ -736,7 +736,7 @@ log_development_configuration() {
     ui_pkg_log "Development inspect port: $INSPECT_PORT"
   fi
   ui_pkg_log "Development runtime owner scope: checkout=$ROOT_DIR state-root=$DEVELOPMENT_STATE_ROOT"
-  ui_pkg_log "The isolated profile does not copy providers, secrets, or databases. Configure a Provider in this development profile before using Flower."
+  ui_pkg_log "The isolated profile does not copy providers, secrets, or databases. Configure a Provider in this development profile before using Redi."
   ui_pkg_log "Development credentials use a profile-local key. Existing Keychain credentials open a recovery screen; migration requires an explicit action."
 }
 

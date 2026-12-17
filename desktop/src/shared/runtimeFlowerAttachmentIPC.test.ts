@@ -10,7 +10,7 @@ import {
 
 const digest = 'a'.repeat(64);
 
-describe('runtime Flower attachment IPC', () => {
+describe('runtime Redi attachment IPC', () => {
   it('normalizes a bounded prepare request', () => {
     expect(normalizeRuntimeFlowerAttachmentPrepareRequest({
       operation_id: 'operation-1',

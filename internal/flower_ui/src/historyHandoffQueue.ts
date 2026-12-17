@@ -12,7 +12,7 @@ export function createHistoryHandoffQueue(maxBytes = 1024 * 1024, maxCount = 64)
     push(value: FlowerLiveStreamEnvelope) {
       const size = new TextEncoder().encode(JSON.stringify(value)).length;
       if (queue.length >= maxCount || size > maxBytes - bytes) {
-        throw new FlowerLiveSyncError('Flower reading handoff queue overflow.');
+        throw new FlowerLiveSyncError('Redi reading handoff queue overflow.');
       }
       queue.push(value); bytes += size;
     },

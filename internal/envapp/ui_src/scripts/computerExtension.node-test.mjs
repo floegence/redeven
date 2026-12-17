@@ -105,17 +105,17 @@ test('extension binds one tab, creates background tabs, preserves login, and fai
     const task = await context.newPage(); await task.goto(origin + '/task');
     await context.addCookies([{ name: 'login', value: 'present', url: origin }]);
     const popup = await context.newPage(); await popup.goto(`chrome-extension://${extensionID}/popup.html#dev.floegence.redeven.r123456789abcdef0`);
-    await t.test('shows Redeven Flower branding in the installed extension and connection page', async () => {
-      assert.equal(await popup.title(), 'Redeven Flower');
-      assert.equal(await popup.locator('h1').textContent(), 'Redeven Flower');
+    await t.test('shows Redeven Redi branding in the installed extension and connection page', async () => {
+      assert.equal(await popup.title(), 'Redeven Redi');
+      assert.equal(await popup.locator('h1').textContent(), 'Redeven Redi');
       await popup.locator('header img').evaluate(image => image.decode());
-      assert.equal(await popup.evaluate(() => chrome.runtime.getManifest().action.default_title), 'Redeven Flower');
+      assert.equal(await popup.evaluate(() => chrome.runtime.getManifest().action.default_title), 'Redeven Redi');
       const extensions = await context.newPage();
       try {
         await extensions.goto('chrome://extensions/');
         const card = extensions.locator(`extensions-item[id="${extensionID}"]`);
         await card.waitFor({ state: 'visible' });
-        assert.equal((await card.locator('#name').textContent()).trim(), 'Redeven Flower');
+        assert.equal((await card.locator('#name').textContent()).trim(), 'Redeven Redi');
         const icon = card.locator('img#icon');
         await icon.evaluate(image => image.decode());
         assert(await icon.evaluate(image => image.naturalWidth > 0));

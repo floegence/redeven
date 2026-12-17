@@ -297,14 +297,14 @@ func (g *Server) handleProjectsAPI(w http.ResponseWriter, r *http.Request) bool 
 			return fail(403, "project scope mismatch")
 		}
 		if g.aiProvider == nil {
-			return fail(503, "Flower unavailable")
+			return fail(503, "Redi unavailable")
 		}
 		service, ctx, _, release, err := g.aiProvider.AcquireAIService(r.Context())
 		if release != nil {
 			defer release()
 		}
 		if err != nil || service == nil || ctx == nil || release == nil {
-			return fail(503, "Flower unavailable")
+			return fail(503, "Redi unavailable")
 		}
 		if r.Method == http.MethodDelete {
 			if err := service.ConsumeDeliveryPreview(meta, id, parts[2], parts[3]); err != nil {
@@ -353,14 +353,14 @@ func (g *Server) handleProjectsAPI(w http.ResponseWriter, r *http.Request) bool 
 			return fail(400, "invalid patch selection")
 		}
 		if g.aiProvider == nil {
-			return fail(503, "Flower unavailable")
+			return fail(503, "Redi unavailable")
 		}
 		service, ctx, _, release, err := g.aiProvider.AcquireAIService(r.Context())
 		if release != nil {
 			defer release()
 		}
 		if err != nil || service == nil || ctx == nil || release == nil {
-			return fail(503, "Flower unavailable")
+			return fail(503, "Redi unavailable")
 		}
 		if action == "handoff" {
 			result, err := service.ProjectHandoff(ctx, meta, id, parts[2], edit)
@@ -427,14 +427,14 @@ func (g *Server) handleProjectsAPI(w http.ResponseWriter, r *http.Request) bool 
 			}
 		}
 		if g.aiProvider == nil {
-			return fail(503, "Flower unavailable")
+			return fail(503, "Redi unavailable")
 		}
 		service, ctx, _, release, err := g.aiProvider.AcquireAIService(r.Context())
 		if release != nil {
 			defer release()
 		}
 		if err != nil || service == nil || ctx == nil || release == nil {
-			return fail(503, "Flower unavailable")
+			return fail(503, "Redi unavailable")
 		}
 		var item any
 		if action == "channel-preview" {
@@ -493,14 +493,14 @@ func (g *Server) handleProjectsAPI(w http.ResponseWriter, r *http.Request) bool 
 			return fail(503, "worker state unavailable")
 		}
 		if g.aiProvider == nil {
-			return fail(503, "Flower unavailable")
+			return fail(503, "Redi unavailable")
 		}
 		svc, ctx, _, release, err := g.aiProvider.AcquireAIService(r.Context())
 		if release != nil {
 			defer release()
 		}
 		if err != nil || svc == nil || ctx == nil || release == nil {
-			return fail(503, "Flower unavailable")
+			return fail(503, "Redi unavailable")
 		}
 		status, err := svc.StopProjectWorker(ctx, meta, id, parts[2])
 		if errors.Is(err, projects.ErrConflict) {
@@ -755,14 +755,14 @@ func (g *Server) projectRoleExtensionsValid(ctx context.Context, meta *session.M
 
 func (g *Server) projectWorkerAgentCatalog(ctx context.Context) (ai.WorkerAgentCatalog, error) {
 	if g.aiProvider == nil {
-		return ai.WorkerAgentCatalog{}, errors.New("Flower is unavailable")
+		return ai.WorkerAgentCatalog{}, errors.New("Redi is unavailable")
 	}
 	service, leaseCtx, _, release, err := g.aiProvider.AcquireAIService(ctx)
 	if err != nil || service == nil || leaseCtx == nil || release == nil {
 		if release != nil {
 			release()
 		}
-		return ai.WorkerAgentCatalog{}, errors.New("Flower is unavailable")
+		return ai.WorkerAgentCatalog{}, errors.New("Redi is unavailable")
 	}
 	defer release()
 	return service.WorkerAgentCatalog(), nil
@@ -892,7 +892,7 @@ func (g *Server) handleProjectFlowerThreads(w http.ResponseWriter, r *http.Reque
 		return true
 	}
 	if g.projects == nil || g.aiProvider == nil {
-		writeJSON(w, http.StatusServiceUnavailable, apiResp{OK: false, Error: "project Flower is unavailable"})
+		writeJSON(w, http.StatusServiceUnavailable, apiResp{OK: false, Error: "project Redi is unavailable"})
 		return true
 	}
 	owner := meta.PersonalOwner()
@@ -919,14 +919,14 @@ func (g *Server) handleProjectFlowerThreads(w http.ResponseWriter, r *http.Reque
 			if release != nil {
 				release()
 			}
-			writeJSON(w, http.StatusServiceUnavailable, apiResp{OK: false, Error: "Flower is unavailable"})
+			writeJSON(w, http.StatusServiceUnavailable, apiResp{OK: false, Error: "Redi is unavailable"})
 			return true
 		}
 		defer release()
 		ctx := ai.WithProjectScope(leaseCtx, projectID, owner)
 		result, err := service.ListProjectThreads(ctx, meta, projectID, limit, strings.TrimSpace(r.URL.Query().Get("cursor")))
 		if err != nil {
-			writeJSON(w, http.StatusServiceUnavailable, apiResp{OK: false, Error: "project Flower threads are unavailable"})
+			writeJSON(w, http.StatusServiceUnavailable, apiResp{OK: false, Error: "project Redi threads are unavailable"})
 			return true
 		}
 		writeJSON(w, http.StatusOK, apiResp{OK: true, Data: result})
@@ -989,7 +989,7 @@ func (g *Server) handleProjectFlowerThreads(w http.ResponseWriter, r *http.Reque
 		}
 		input.ClientRequestID = strings.TrimSpace(input.ClientRequestID)
 		if _, err := identity.ParseLogicalRequestID(input.ClientRequestID); err != nil {
-			writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: "invalid project Flower request"})
+			writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: "invalid project Redi request"})
 			return true
 		}
 		input.Title = strings.TrimSpace(input.Title)
@@ -1006,7 +1006,7 @@ func (g *Server) handleProjectFlowerThreads(w http.ResponseWriter, r *http.Reque
 			WorkItemID     string `json:"work_item_id,omitempty"`
 		}{projectID, role.ID, role.Version, input.Title, input.ModelID, input.PermissionType, input.RepositoryID, input.WorkItemID})
 		if err != nil {
-			writeJSON(w, http.StatusInternalServerError, apiResp{OK: false, Error: "project Flower thread could not be prepared"})
+			writeJSON(w, http.StatusInternalServerError, apiResp{OK: false, Error: "project Redi thread could not be prepared"})
 			return true
 		}
 		intentDigest := sha256.Sum256(intent)
@@ -1015,7 +1015,7 @@ func (g *Server) handleProjectFlowerThreads(w http.ResponseWriter, r *http.Reque
 			if release != nil {
 				release()
 			}
-			writeJSON(w, http.StatusServiceUnavailable, apiResp{OK: false, Error: "Flower is unavailable"})
+			writeJSON(w, http.StatusServiceUnavailable, apiResp{OK: false, Error: "Redi is unavailable"})
 			return true
 		}
 		defer release()
@@ -1029,13 +1029,13 @@ func (g *Server) handleProjectFlowerThreads(w http.ResponseWriter, r *http.Reque
 			WorkingDir:      &workingDir,
 		})
 		if err != nil {
-			writeJSON(w, aiThreadActionHTTPStatus(err), apiResp{OK: false, Error: "project Flower thread could not be created"})
+			writeJSON(w, aiThreadActionHTTPStatus(err), apiResp{OK: false, Error: "project Redi thread could not be created"})
 			return true
 		}
 		writeJSON(w, http.StatusOK, apiResp{OK: true, Data: map[string]any{"client_request_id": input.ClientRequestID, "thread": thread}})
 		return true
 	default:
-		writeJSON(w, http.StatusMethodNotAllowed, apiResp{OK: false, Error: "unsupported project Flower operation"})
+		writeJSON(w, http.StatusMethodNotAllowed, apiResp{OK: false, Error: "unsupported project Redi operation"})
 		return true
 	}
 }

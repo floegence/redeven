@@ -154,7 +154,7 @@ func applyThreadSummaryPresentation(view *ThreadView, summary *flruntime.ThreadS
 
 // flowerThreadRuntimeProjection is the common lifecycle projection input for
 // both Floret summaries and complete current views. Keeping this shape small
-// prevents either source from growing a second Flower-specific state machine.
+// prevents either source from growing a second Redi-specific state machine.
 type flowerThreadRuntimeProjection struct {
 	Cancellation *flruntime.ThreadCancellation
 	QueueCount   int
@@ -712,7 +712,7 @@ func (s *Service) ListProjectThreads(ctx context.Context, meta *session.Meta, pr
 		return nil, err
 	}
 	if s.projectThreads == nil {
-		return nil, errors.New("project Flower ownership is unavailable")
+		return nil, errors.New("project Redi ownership is unavailable")
 	}
 	scope, scoped := projectThreadScope(ctx)
 	owner := meta.PersonalOwner()
@@ -780,7 +780,7 @@ func (s *Service) threadListFromSettings(ctx context.Context, list []threadstore
 	}
 	if _, scoped := ProjectScope(ctx); scoped {
 		if s.projectThreads == nil {
-			return nil, errors.New("project Flower ownership is unavailable")
+			return nil, errors.New("project Redi ownership is unavailable")
 		}
 		threadIDs := make([]string, 0, len(list))
 		for index := range list {
@@ -2235,7 +2235,7 @@ func (s *Service) deleteThread(ctx context.Context, meta *session.Meta, threadID
 	if readStateCleaner != nil {
 		s.startServiceWorker(func() {
 			if err := readStateCleaner.RetireFlowerThreadReadState(context.Background(), endpointID, threadID); err != nil && s.log != nil {
-				s.log.Warn("retire Flower thread read state after canonical delete", "thread_id", logsafe.Text(threadID, 256), "error", logsafe.Error(err))
+				s.log.Warn("retire Redi thread read state after canonical delete", "thread_id", logsafe.Text(threadID, 256), "error", logsafe.Error(err))
 			}
 		})
 	}

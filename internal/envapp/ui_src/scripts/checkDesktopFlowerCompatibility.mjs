@@ -70,7 +70,7 @@ try {
   await blocker.waitFor({ state: 'detached' });
   assert.notEqual(after.commit, before.commit);
   const read = await page.evaluate(() => window.redevenDesktopSettings.requestRuntimeFlower({ method: 'GET', path: '/_redeven_proxy/api/settings' }));
-  assert(read.ok, 'updated Runtime must pass the same Flower boundary');
+  assert(read.ok, 'updated Runtime must pass the same Redi boundary');
   await writeFile(path.join(output, 'compatibility.json'), JSON.stringify({ before, after, requestsBlockedBeforeAdmission: true, streamsAndFramesBlocked: true, oldEnvAppOpened: true, existingUpdateActionVerified: true }, null, 2));
-  console.log('Desktop rejected the old Runtime before Flower admission, kept Env App usable, and reverified the actual updated Runtime.');
+  console.log('Desktop rejected the old Runtime before Redi admission, kept Env App usable, and reverified the actual updated Runtime.');
 } finally { await browser.close(); }

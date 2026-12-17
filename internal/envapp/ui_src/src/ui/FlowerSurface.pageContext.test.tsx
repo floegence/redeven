@@ -19,7 +19,7 @@ const edit = (textarea: HTMLTextAreaElement, value: string) => {
   textarea.dispatchEvent(new InputEvent('input', { bubbles: true }));
 };
 
-describe('Flower new conversation page context', () => {
+describe('Redi new conversation page context', () => {
   it('uses the shared reference icon and host preview, retiring stale previews on refresh and removal', async () => {
     const capture = vi.fn(() => monitorContext);
     const [open, setOpen] = createSignal(false);
@@ -137,7 +137,7 @@ describe('Flower new conversation page context', () => {
     expect(runtime.querySelector('[data-reference-kind="page_context"]')).toBeNull();
   });
 
-  it('refreshes through the compact Flower icon and every switcher New action', async () => {
+  it('refreshes through the compact Redi icon and every switcher New action', async () => {
     const capture = vi.fn(() => monitorContext);
     const [open, setOpen] = createSignal(false);
     const runtime = renderSurfaceWithAdapterProps({ ...adapter(true), listThreads: vi.fn(async () => []) }, {

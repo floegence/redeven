@@ -1,13 +1,13 @@
 ---
 type: Storage Contract
-title: Flower storage ownership and migrations
+title: Redi storage ownership and migrations
 tags: [ai, storage, sqlite, migrations, floret]
 lifecycle: contract
 reviewed_at: "2026-12-14"
 ---
 # Summary
 
-Floret owns canonical Agent formats; Redeven owns product facts and uploads. Unknown, future, drifted or invalid state blocks Flower without resetting data or disabling the core Runtime. Floret owns bounded startup recognition and background per-thread migration.
+Floret owns canonical Agent formats; Redeven owns product facts and uploads. Unknown, future, drifted or invalid state blocks Redi without resetting data or disabling the core Runtime. Floret owns bounded startup recognition and background per-thread migration.
 
 # Contract
 
@@ -35,7 +35,7 @@ See [Agent Plugins](flower-agent-plugins.md) for registry, package and SecretsSt
 
 ## Readonly checks and owner transactions
 
-With Runtime stopped, `redeven env flower-scopes --state-root PATH` locks and verifies v17+ settings without upgrade. Report persistent Runtime and settings/root candidate counts (including dedicated threads) per original endpoint/namespace. Reject missing/unsupported stores.
+With Runtime stopped, `redeven env redi-scopes --state-root PATH` locks and verifies v17+ settings without upgrade. Report persistent Runtime and settings/root candidate counts (including dedicated threads) per original endpoint/namespace. Reject missing/unsupported stores.
 
 Runtime owns ordinary roots across direct, Gateway and approved Cloud routes. Verify channel, generation, issuer, identity key and read grant. Create/continue need RWX. Preserve historical Cloud, automation, plugin and canvas scopes without linking identities. Writable lists/details/live summaries show stored/effective directories. Read-only hides paths, pending inputs, approvals and live tool previews.
 

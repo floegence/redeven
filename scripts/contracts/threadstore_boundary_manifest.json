@@ -65,11 +65,11 @@
         "user_public_id"
       ],
       "consumers": [
-        "Flower settings adapters and new root-thread settings resolution"
+        "Redi settings adapters and new root-thread settings resolution"
       ],
       "retention_or_deletion": "retained for this authenticated user and Runtime until replaced by an explicit selection",
       "canonical_identity": "authenticated namespace, endpoint and user; never a thread/session identity",
-      "api_ui_visibility": "current user's product preference API and existing Flower controls only",
+      "api_ui_visibility": "current user's product preference API and existing Redi controls only",
       "lifecycle_prohibition": "must not provide Agent lifecycle inventory, timeline, status, or search"
     },
     {
@@ -1098,7 +1098,7 @@
         "singleton"
       ],
       "consumers": [
-        "Flower product store initialization and reopen"
+        "Redi product store initialization and reopen"
       ],
       "retention_or_deletion": "retained for the lifetime of the workspace; Cloud route changes never replace it",
       "canonical_identity": "none",

@@ -92,17 +92,17 @@ func userFacingRunError(code string, fallback string) string {
 	case runErrorCodeProviderModelUnavailable:
 		return "The selected model is not available from this provider. Choose another model in the Local AI Profile."
 	case runErrorCodeProviderRequestInvalid:
-		return "The selected AI provider rejected Flower's request format. Update Redeven and retry."
+		return "The selected AI provider rejected Redi's request format. Update Redeven and retry."
 	case runErrorCodeProviderRequestFailed:
 		return "The model request could not be completed. Retry, or check the current model source if it keeps happening."
 	case runErrorCodeProviderRequestTooLarge:
 		return "This request exceeds the image or request-size limit. Original screenshots and completed actions are saved. Use fewer images or a cropped detail, then retry after changing the input or model."
 	case runErrorCodeProviderRequestRejected:
-		return "The selected AI provider rejected Flower's request. Check the diagnostic details and try again later."
+		return "The selected AI provider rejected Redi's request. Check the diagnostic details and try again later."
 	case runErrorCodeModelGatewayContract:
 		return "The model source returned an incomplete tool call. No tool was run. Try again or choose another model."
 	case runErrorCodeModelContextUnavailable:
-		return "Flower could not collect current runtime facts. Repair the reported source and retry. " + fallback
+		return "Redi could not collect current runtime facts. Repair the reported source and retry. " + fallback
 	case runErrorCodeContextBudgetInvalid:
 		return "The output allowance leaves no room for input. Increase the model's configured context window or lower its output limit, then retry. For Ollama, set num_ctx in the Modelfile and reload the model."
 	case runErrorCodeContextFixedOverhead:
@@ -128,22 +128,22 @@ func userFacingRunError(code string, fallback string) string {
 	case runErrorCodeAuthorization:
 		return "Tool authorization could not be verified. Check permissions and retry."
 	case runErrorCodeFloretEngineFailed:
-		return "Flower could not finish this turn because the orchestration engine failed."
+		return "Redi could not finish this turn because the orchestration engine failed."
 	case runErrorCodeFloretContextPrefixDrift:
-		return "Flower could not restore the conversation context. Saved results are preserved. Retry to continue."
+		return "Redi could not restore the conversation context. Saved results are preserved. Retry to continue."
 	case runErrorCodeFloretControlContract:
-		return "Flower could not generate a valid question. The reply so far has been preserved. Retry to continue."
+		return "Redi could not generate a valid question. The reply so far has been preserved. Retry to continue."
 	case runErrorCodeFloretAdmissionBlocked:
-		return "Flower could not start the next turn because the runtime still reports an active turn. Restart recovery did not complete, so the turn was not admitted."
+		return "Redi could not start the next turn because the runtime still reports an active turn. Restart recovery did not complete, so the turn was not admitted."
 	case runErrorCodeFloretAuthorityConsistency:
-		return "Flower could not verify the saved reply or tool result. This check did not rerun any tools. Check completed actions before continuing."
+		return "Redi could not verify the saved reply or tool result. This check did not rerun any tools. Check completed actions before continuing."
 	case runErrorCodeFloretEffectOutcomeUnknown:
 		return "Some operations may have completed, but their results could not be confirmed. The task was stopped to avoid duplicate execution. Verify the actual effects before starting new work; this turn cannot be retried."
 	default:
 		if fallback != "" {
 			return fallback
 		}
-		return "Flower could not finish this reply."
+		return "Redi could not finish this reply."
 	}
 }
 
@@ -254,7 +254,8 @@ func historicalRunFailureCode(message string, fallback string) string {
 		return runErrorCodeProviderUnreachable
 	case strings.HasSuffix(text, "failed to read frame header: eof") || strings.Contains(text, "unexpected eof") || strings.Contains(text, "stream closed") || strings.Contains(text, "response stream"):
 		return runErrorCodeProviderStreamInterrupted
-	case strings.Contains(text, "flower tool call requires id, name, and args") || strings.Contains(text, "model gateway result tool call"):
+	case strings.Contains(text, "redi tool call requires id, name, and args") ||
+		strings.Contains(text, "flower tool call requires id, name, and args") || strings.Contains(text, "model gateway result tool call"):
 		return runErrorCodeModelGatewayContract
 	case strings.Contains(text, "thread already has an active turn"):
 		return runErrorCodeFloretAdmissionBlocked
@@ -321,7 +322,7 @@ func projectFloretTurnFailure(failure *flruntime.ThreadTurnFailure, fallbackCode
 	case flruntime.ThreadTurnFailureEffectOutcomeUnknown:
 		return runErrorCodeFloretEffectOutcomeUnknown, userFacingRunError(runErrorCodeFloretEffectOutcomeUnknown, message)
 	case flruntime.ThreadTurnFailureInterrupted:
-		return "floret_turn_interrupted", "Flower's runtime stopped before this reply finished. Start a new reply to continue."
+		return "floret_turn_interrupted", "Redi's runtime stopped before this reply finished. Start a new reply to continue."
 	case flruntime.ThreadTurnFailureCancelled:
 		return "", ""
 	case flruntime.ThreadTurnFailureToolDispatch:

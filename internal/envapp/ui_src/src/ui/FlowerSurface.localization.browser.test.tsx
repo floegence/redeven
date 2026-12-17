@@ -19,7 +19,7 @@ function localizedCopy(locale: RedevenLocale, dictionary: EnvAppTranslationShape
   });
 }
 
-describe('Flower complete locale presentation', () => {
+describe('Redi complete locale presentation', () => {
   it.each(SUPPORTED_LOCALES)('localizes model preference failure notifications in %s', async locale => {
     await page.viewport(1280, 900);
     const copy = localizedCopy(locale, await loadEnvAppDictionary(locale));

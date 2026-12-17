@@ -126,7 +126,7 @@ func (s *Store) UpdateOutbox(ctx context.Context, owner Owner, binding string, r
 		return nil, err
 	}
 	if count > 128 || size > 8<<20 || global > 64<<20 {
-		return nil, errors.New("Flower send recovery storage quota exceeded")
+		return nil, errors.New("Redi send recovery storage quota exceeded")
 	}
 	return out, tx.Commit()
 }

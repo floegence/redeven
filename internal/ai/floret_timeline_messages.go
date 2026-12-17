@@ -33,7 +33,7 @@ func normalizeTimelineLimit(limit int) int {
 
 func (service *Service) typedTimelineMessages(ctx context.Context, meta *session.Meta, threadID string) ([]threadTimelineMessage, error) {
 	if service == nil || service.threadRuntime == nil || service.threadsDB == nil {
-		return nil, errors.New("flower thread runtime is unavailable")
+		return nil, errors.New("Redi thread runtime is unavailable")
 	}
 	threadID = strings.TrimSpace(threadID)
 	if threadID == "" {

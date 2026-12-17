@@ -23,7 +23,7 @@ import (
 
 // The suffix is a constructed boundary case. No historical SSE is reconstructed.
 // Every observed runtime publication is checked, and sanitized stable checkpoints
-// feed the same Flower mapper and browser used by the product.
+// feed the same Redi mapper and browser used by the product.
 func TestFlowerDeepSeekOutputSourceFixtures(t *testing.T) {
 	labels := []string{"Correction one", "Correction two", "Inspect first", "Inspect second"}
 	started := make(chan int, 4)

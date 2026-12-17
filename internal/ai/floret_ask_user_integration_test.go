@@ -510,7 +510,7 @@ func TestSubmitRequestUserInputResponseRPCReturnsAdmissionReceiptBeforeProviderC
 	prompt := waiting.WaitingPrompt
 	live, err := svc.SubscribeFlowerLiveStream(context.Background(), meta, FlowerLiveStreamRequest{})
 	if err != nil {
-		t.Fatalf("subscribe Flower live stream: %v", err)
+		t.Fatalf("subscribe Redi live stream: %v", err)
 	}
 	defer live.Close()
 	_ = nextFlowerLiveStreamFrame(t, live)

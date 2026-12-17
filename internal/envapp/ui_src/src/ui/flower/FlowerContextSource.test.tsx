@@ -5,7 +5,7 @@ import { render } from 'solid-js/web';
 import { createFlowerContextSources, FlowerContextSource, FlowerContextSources, createFlowerContextTarget, registerFlowerPageReader } from './FlowerContextSource';
 let dispose: (() => void) | undefined;
 afterEach(() => { dispose?.(); document.body.replaceChildren(); });
-describe('global Flower source boundary', () => {
+describe('global Redi source boundary', () => {
   it('captures the selected instance and freezes its reader before prompt focus', () => {
     const registry = createFlowerContextSources(); let directory = '/one';
     function Page(props: { id: string }) { registerFlowerPageReader(() => ({ directory: props.id === 'one' ? directory : '/two' })); return <button>{props.id}</button>; }

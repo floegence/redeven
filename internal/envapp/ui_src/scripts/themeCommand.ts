@@ -74,7 +74,7 @@ async function run(argv: string[]) {
     const {name, mode} = doc;
     if (requestedImport) {
       const scratch = process.env.FLOWER_SCRATCH_DIR;
-      if (!scratch || !isAbsolute(scratch)) throw new Error('A Flower thread scratch directory is required');
+      if (!scratch || !isAbsolute(scratch)) throw new Error('A Redi thread scratch directory is required');
       const output = join(scratch, themeImportFilename(args[2], terminal ? 'terminal' : 'appearance'));
       const temporary = join(scratch, `.theme-${randomUUID()}`);
       await writeFile(temporary, JSON.stringify(doc), {flag:'wx', mode:0o600});

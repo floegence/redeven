@@ -7,8 +7,8 @@ description: Create, explain, or update Tessiven business canvases from code, co
 
 Tessiven is a library of independent business canvases owned by the local
 Runtime. One canvas describes nodes, hosted service instances, external resources,
-and their relationships. Flower is the canvas editor: users describe changes in
-natural language, and Flower saves them as versions. It is not a deployment language.
+and their relationships. Redi is the canvas editor: users describe changes in
+natural language, and Redi saves them as versions. It is not a deployment language.
 
 When the request includes a selected canvas, populate or update that same canvas
 ID, including an empty newly created canvas. Create a separate canvas only when
@@ -32,7 +32,7 @@ such nodes unbound; an explicitly requested observation may be recorded as
 ## Official Runtime workflow
 
 1. Use `tessiven_list_runtimes` to discover authorized paths. Distinguish the current
-   Desktop device from the machine executing Flower. Registered, online,
+   Desktop device from the machine executing Redi. Registered, online,
    connected and authenticated are independent facts; `null` authentication
    means it has not been verified, even if a native window is open. A failed source is not
    an empty directory. Discovery never starts Gateway, Runtime or a business

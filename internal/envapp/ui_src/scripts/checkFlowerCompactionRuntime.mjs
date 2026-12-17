@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Qualify the built Flower canvas against configured DeepSeek, isolated from user state.
+// Qualify the built Redi canvas against configured DeepSeek, isolated from user state.
 import assert from 'node:assert/strict';
 import { spawn, execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -166,7 +166,7 @@ try {
   // Select a real canvas reference; it must survive the independent command.
   await canvas.locator('[data-graph-object="demo-application"] .tessiven-node').first().click().catch(async () => canvas.locator('.tessiven-node').first().click());
   const objectDetail = canvas.getByRole('dialog', { name: 'Details', exact: true });
-  await objectDetail.getByRole('button', { name: 'Ask Flower', exact: true }).click();
+  await objectDetail.getByRole('button', { name: 'Ask Redi', exact: true }).click();
   await composer.waitFor();
   const referenceCount = await canvas.locator('.flower-composer-context-reference').count();
   assert(referenceCount > 0, 'Canvas selection must be explicit');
@@ -228,4 +228,4 @@ try {
   await mkdir(output, { recursive: true });
   await writeFile(path.join(output, 'report.json'), JSON.stringify(report, null, 2));
 }
-console.log(`Real DeepSeek Flower compaction UI passed. Evidence: ${output}`);
+console.log(`Real DeepSeek Redi compaction UI passed. Evidence: ${output}`);

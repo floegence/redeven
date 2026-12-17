@@ -19,7 +19,7 @@ Pass capability as Floret `ModelMaxOutputTokens`, distinct from input limits, ou
 [Reasoning](model-reasoning-runtime.md#runtime-capability) governs capabilities, streams, replay and frozen settings. Reject unsupported state before HTTP. Diagnose serialization, single-call output, approval, dispatch and completion by wire mode and Floret event type, time, batch index and size.
 
 ## Prompt and repository rule sources
-Follow [Flower policy](flower-prompt-and-rule-sources.md) for tasks, interaction, recovery, complete rule reads and context admission.
+Follow [Redi policy](flower-prompt-and-rule-sources.md) for tasks, interaction, recovery, complete rule reads and context admission.
 
 ## Related provider history
 See [native history](model-provider-surface-and-history.md) for rendering lineage and unavailable tools.

@@ -116,7 +116,7 @@ function openOutboxDatabase(): Promise<IDBDatabase | null> {
       }
     };
     request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error ?? new Error('Flower transport outbox is unavailable.'));
+    request.onerror = () => reject(request.error ?? new Error('Redi transport outbox is unavailable.'));
   });
 }
 
@@ -130,8 +130,8 @@ async function persistEntries(puts: readonly TransportOutboxEntry[], deletes: re
       for (const requestId of deletes) store.delete(requestId);
       for (const entry of puts) store.put(entry);
       transaction.oncomplete = () => resolve();
-      transaction.onerror = () => reject(transaction.error ?? new Error('Flower transport outbox write failed.'));
-      transaction.onabort = () => reject(transaction.error ?? new Error('Flower transport outbox write was aborted.'));
+      transaction.onerror = () => reject(transaction.error ?? new Error('Redi transport outbox write failed.'));
+      transaction.onabort = () => reject(transaction.error ?? new Error('Redi transport outbox write was aborted.'));
     });
   } finally {
     database.close();
@@ -156,7 +156,7 @@ type persistenceTracker = {
 let persistenceTail: Promise<void> = Promise.resolve();
 
 function errorFrom(value: unknown): Error {
-  return value instanceof Error ? value : new Error(clean(value) || 'Flower transport outbox persistence failed.');
+  return value instanceof Error ? value : new Error(clean(value) || 'Redi transport outbox persistence failed.');
 }
 
 function persist(before: ReadonlyMap<string, TransportOutboxEntry>, after: ReadonlyMap<string, TransportOutboxEntry>, tracker: persistenceTracker): void {
@@ -171,7 +171,7 @@ function persist(before: ReadonlyMap<string, TransportOutboxEntry>, after: Reado
     (value) => {
       const error = errorFrom(value);
       tracker.error = error;
-      console.error('Flower transport outbox persistence failed.', error);
+      console.error('Redi transport outbox persistence failed.', error);
     },
   );
   if (!tracker.storage) persistenceTail = settled;
@@ -372,7 +372,7 @@ export async function restoreTransportOutbox(options: TransportOutboxOptions = {
     entries = await new Promise<TransportOutboxEntry[]>((resolve, reject) => {
       const request = database.transaction(OUTBOX_STORE, 'readonly').objectStore(OUTBOX_STORE).getAll();
       request.onsuccess = () => resolve(Array.isArray(request.result) ? request.result : []);
-      request.onerror = () => reject(request.error ?? new Error('Flower transport outbox read failed.'));
+      request.onerror = () => reject(request.error ?? new Error('Redi transport outbox read failed.'));
     });
   } finally {
     database.close();

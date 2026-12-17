@@ -1,6 +1,6 @@
 import type { FlowerComputerEnvironment } from './contracts/flowerSurfaceContracts';
 
-// The observation comes from the selected Runtime. It is evidence for Flower,
+// The observation comes from the selected Runtime. It is evidence for Redi,
 // not a command or an authority to select a different host.
 export function desktopRepairPrompt(instruction: string, observationLabel: string, environment: FlowerComputerEnvironment): string {
   const bounded = (value: string | undefined) => (value ?? '').slice(0, 512);

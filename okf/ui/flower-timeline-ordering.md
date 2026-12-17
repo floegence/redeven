@@ -1,13 +1,13 @@
 ---
 type: UI Contract
-title: Flower timeline ordering
+title: Redi timeline ordering
 tags: [ui, flower, timeline, ordering]
 lifecycle: contract
 reviewed_at: "2026-12-16"
 ---
 # Summary
 
-Flower renders Floret ordered facts using stable item, TurnID and RunID identities. Captured ordinary input appears immediately; only that draft is consumed. Queued inputs stay in the dock. Canonical request-key confirmation preserves mounted rows without duplicates, and summaries never author timeline detail.
+Redi renders Floret ordered facts using stable item, TurnID and RunID identities. Captured ordinary input appears immediately; only that draft is consumed. Queued inputs stay in the dock. Canonical request-key confirmation preserves mounted rows without duplicates, and summaries never author timeline detail.
 
 # Contract
 

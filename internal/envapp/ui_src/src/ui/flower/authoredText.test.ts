@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { hasVisibleFlowerText } from '../../../../../flower_ui/src/authoredText';
 import { decideFlowerTextPaste, FLOWER_INLINE_TEXT_CODE_POINT_LIMIT } from '../../../../../flower_ui/src/attachments/flowerAttachmentModel';
 
-describe('authored Flower input', () => {
+describe('authored Redi input', () => {
   it.each(['', '　\t\n', '\u200b\u200d\u2067\ufe0f', '\u2800\u115f'])('rejects invisible-only text', text => {
     expect(hasVisibleFlowerText(text)).toBe(false);
   });

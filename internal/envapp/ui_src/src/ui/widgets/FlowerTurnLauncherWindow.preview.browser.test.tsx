@@ -31,7 +31,7 @@ async function mount(width: number, theme: string) {
   dispose = render(() => {
     const [intent, setIntent] = createSignal<FlowerTurnLauncherIntent | null>(null);
     return <I18nProvider><LayoutProvider><FilePreviewContext.Provider value={{ openPreview: async () => {}, closePreview: () => {} } as unknown as FilePreviewContextValue}>
-      <GlobalFlowerContextMenu label="Ask Flower" onError={error => { throw error; }}
+      <GlobalFlowerContextMenu label="Ask Redi" onError={error => { throw error; }}
         editingLabels={{ undo: 'Undo', redo: 'Redo', cut: 'Cut', copy: 'Copy', paste: 'Paste', selectAll: 'Select all', openLink: 'Open link', copyLink: 'Copy link' }}
         prepare={() => () => setIntent({ id: 'context-preview', source_surface: 'flower_composer', context_items: [{ kind: 'text_snapshot', title: 'File Browser', content: body }] })}>
         <button id="source">File Browser source</button>
@@ -42,7 +42,7 @@ async function mount(width: number, theme: string) {
     </FilePreviewContext.Provider></LayoutProvider></I18nProvider>;
   }, host);
   await userEvent.click(document.querySelector('#source')!, { button: 'right' });
-  await page.getByRole('menuitem', { name: 'Ask Flower', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Ask Redi', exact: true }).click();
   await page.getByRole('textbox', { name: 'You', exact: true }).fill('Inspect the selected context');
   return { file, submitted };
 }
@@ -106,7 +106,7 @@ it.each([390, 1440])('raises a repeated contextual request above its source at %
     const [intent, setIntent] = createSignal<FlowerTurnLauncherIntent | null>(null);
     return <I18nProvider><LayoutProvider><EnvAppFloatingWindowStackProvider>
       <FilePreviewContext.Provider value={{ openPreview: async () => {}, closePreview: () => {} } as unknown as FilePreviewContextValue}>
-      <GlobalFlowerContextMenu label="Ask Flower" onError={error => { throw error; }}
+      <GlobalFlowerContextMenu label="Ask Redi" onError={error => { throw error; }}
         editingLabels={{ undo: 'Undo', redo: 'Redo', cut: 'Cut', copy: 'Copy', paste: 'Paste', selectAll: 'Select all', openLink: 'Open link', copyLink: 'Copy link' }}
         prepare={() => () => setIntent({ id: 'same-draft', source_surface: 'flower_composer', context_items: [{ kind: 'text_snapshot', title: 'Preview', content: 'Frozen selection' }] })}>
         <PreviewWindow open onOpenChange={() => {}} title="Source preview"><p id="reading-source">Selected preview text</p></PreviewWindow>
@@ -117,7 +117,7 @@ it.each([390, 1440])('raises a repeated contextual request above its source at %
   await expect.poll(() => document.querySelector('#reading-source')).toBeTruthy();
   for (let invocation = 0; invocation < 2; invocation++) {
     await userEvent.click(document.querySelector('#reading-source')!, { button: 'right' });
-    await page.getByRole('menuitem', { name: 'Ask Flower', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Ask Redi', exact: true }).click();
     const editor = document.querySelector<HTMLTextAreaElement>('[data-floe-prompt-card] textarea')!;
     await expect.poll(() => document.activeElement).toBe(editor);
     await expect.poll(() => { const rect = editor.getBoundingClientRect(); return document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2); }).toBe(editor);

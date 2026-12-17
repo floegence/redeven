@@ -3,19 +3,21 @@ import { ArrowRight } from '@floegence/floe-webapp-core/icons';
 import { Button } from '@floegence/floe-webapp-core/ui';
 import type { FlowerSurfaceAction } from '../contracts/flowerSurfaceContracts';
 import type { FlowerSurfaceCopy } from '../copy';
-import { FlowerIcon } from '../icons/FlowerIcon';
+import { RediIcon } from '../icons/RediIcon';
 
 export const FlowerSetupWelcome: Component<{
+  welcomeScene?: () => 'hello' | 'peek';
   copy: FlowerSurfaceCopy;
   actions: readonly { id: 'local_settings' | 'remote_settings'; action: FlowerSurfaceAction }[];
   onOpenSettings: () => void;
   onAction: (action: FlowerSurfaceAction) => void;
 }> = (props) => {
+  const scene = props.welcomeScene?.() ?? 'hello';
   const titleID = createUniqueId();
   return (
     <section class="flower-setup-welcome" aria-labelledby={titleID}>
       <div class="flower-setup-content">
-        <div class="flower-setup-brand" aria-hidden="true"><FlowerIcon /></div>
+        <div class="flower-setup-brand" aria-hidden="true"><RediIcon scene={scene} portrait /></div>
         <div class="flower-setup-copy">
           <h2 id={titleID}>{props.copy.chat.setupNeeded}</h2>
           <p class="flower-setup-description">{props.copy.chat.configureProviderBeforeChat}</p>

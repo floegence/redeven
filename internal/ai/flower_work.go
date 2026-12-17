@@ -31,7 +31,7 @@ func flowerWorkProfile(id string) flowerwork.Profile {
 			return profile
 		}
 	}
-	panic("unregistered Flower work profile: " + id)
+	panic("unregistered Redi work profile: " + id)
 }
 
 func flowerWorkToolAllowed(work *flowerwork.Resolved, name string) bool {

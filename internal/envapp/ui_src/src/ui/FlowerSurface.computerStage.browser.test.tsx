@@ -32,9 +32,9 @@ function renderWithFloeLayout(factory: () => JSX.Element, host: HTMLElement): ()
   return render(() => <FloeConfigProvider><LayoutProvider>{factory()}</LayoutProvider></FloeConfigProvider>, host);
 }
 
-describe('Flower computer stage', () => {
+describe('Redi computer stage', () => {
   for (const historical of [false, true]) {
-    it(`distinguishes connection management and lets the viewer move across all of Flower (historical=${historical})`, async () => {
+    it(`distinguishes connection management and lets the viewer move across all of Redi (historical=${historical})`, async () => {
       await page.viewport(1440, 1000);
       const threadID = 'surface-viewer';
       const current = thread({ thread_id: threadID, title: 'Review browser results', status: historical ? 'success' : 'running',
@@ -409,7 +409,7 @@ it('opens user-only pixels for canonical takeover without submitting typing as c
     return { ...item, activity: { ...facts, presentation: { label, description, renderer, payload, chips, target_refs } } };
   }), interactions: [{
     computer_assistance: { kind: 'login', target_id: 'browser-main', tool_call_id: 'control-call' }, id: 'tool-input:result-control', turn_id: 'turn-control', run_id: 'run-control', kind: 'input' as const, tool_call_id: 'control-call',
-    input: { summary: 'External sign-in', questions: [{ id: 'computer_control', prompt: 'Return control', kind: 'select', options: ['Return control to Flower'] }] },
+    input: { summary: 'External sign-in', questions: [{ id: 'computer_control', prompt: 'Return control', kind: 'select', options: ['Return control to Redi'] }] },
   }] };
   const png = () => new Blob([Uint8Array.from(atob(ONE_PIXEL_PNG), (value) => value.charCodeAt(0))], { type: 'image/png' });
   const inputComputerControl = vi.fn(async (_input: FlowerComputerUserInput) => undefined);
@@ -556,7 +556,7 @@ it('opens user-only pixels for canonical takeover without submitting typing as c
   expect(setComputerViewer).toHaveBeenLastCalledWith(expect.objectContaining({ interaction_id: 'tool-input:result-control' }));
   handback.click();
   await waitFor(() => submitInput.mock.calls.length === 1);
-  expect(submitInput).toHaveBeenCalledWith(expect.objectContaining({ answers: { computer_control: { choice_id: 'Return control to Flower' } } }));
+  expect(submitInput).toHaveBeenCalledWith(expect.objectContaining({ answers: { computer_control: { choice_id: 'Return control to Redi' } } }));
   await waitFor(() => document.querySelector('.flower-computer-stage') === null);
   disposeRenderedSurface(surface);
   expect(stopRateObservation).toHaveBeenCalledOnce();

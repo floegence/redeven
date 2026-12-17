@@ -50,11 +50,11 @@ afterEach(async () => {
   await mediaCommands.emulateMediaPreferences({ reducedMotion: 'no-preference' });
 });
 
-describe('Flower companion live-tail motion', () => {
+describe('Redi companion live-tail motion', () => {
   it('keeps short output static without a false overflow affordance', async () => {
     await page.viewport(800, 600);
     const tail = mountTail();
-    tail.controller.update({ identity: 'short-output', text: 'Short Flower output' });
+    tail.controller.update({ identity: 'short-output', text: 'Short Redi output' });
 
     expect(tail.viewport.scrollWidth).toBeLessThanOrEqual(tail.viewport.clientWidth);
     expect(tail.viewport.dataset.flowerCompanionOverflow).toBe('false');
@@ -67,7 +67,7 @@ describe('Flower companion live-tail motion', () => {
     await page.viewport(800, 600);
     await mediaCommands.emulateMediaPreferences({ reducedMotion: 'no-preference' });
     const tail = mountTail();
-    const initial = `${'smooth Flower output '.repeat(18)}initial ending`;
+    const initial = `${'smooth Redi output '.repeat(18)}initial ending`;
     const initialWindow = Array.from(initial).slice(-320).join('');
     tail.button.setAttribute('aria-label', initialWindow);
     tail.controller.update({ identity: 'thread/run/message/block', text: initialWindow });

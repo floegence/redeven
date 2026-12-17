@@ -179,10 +179,10 @@ func TestFlowerParentEventsScrollBackwardThroughPublishedService(t *testing.T) {
 }
 
 // Opt-in browser qualification shares the real fixture with the default Go
-// contract test. Its only owner is the Flower UI qualification entry point.
+// contract test. Its only owner is the Redi UI qualification entry point.
 func TestFlowerForkParentEventsUI(t *testing.T) {
 	if os.Getenv("REDEVEN_FORK_PARENT_EVENTS_UI") != "1" {
-		t.Skip("explicit Flower browser qualification only")
+		t.Skip("explicit Redi browser qualification only")
 	}
 	f := newParentEventForkFixture(t)
 	meta := testSendTurnMeta()
@@ -292,7 +292,7 @@ func TestFlowerForkParentEventsUI(t *testing.T) {
 	server := httptest.NewServer(mux)
 	defer server.Close()
 	commit, _ := exec.Command("git", "rev-parse", "HEAD").Output()
-	t.Logf("owned Flower fork runtime commit=%s pid=%d url=%s state=%s", strings.TrimSpace(string(commit)), os.Getpid(), server.URL, f.path)
+	t.Logf("owned Redi fork runtime commit=%s pid=%d url=%s state=%s", strings.TrimSpace(string(commit)), os.Getpid(), server.URL, f.path)
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
 	defer cancel()
 	command := exec.CommandContext(ctx, "node", filepath.Join(root, "scripts/check_flower_fork_parent_events_ui.mjs"), "--url="+server.URL, "--dist="+dist)

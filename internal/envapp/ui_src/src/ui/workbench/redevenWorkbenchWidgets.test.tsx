@@ -16,7 +16,7 @@ import {
   WORKBENCH_WIDGET_ACTIVATION_SURFACE_ATTR,
 } from '@floegence/floe-webapp-core/ui';
 
-import { FlowerWorkbenchIcon } from '../icons/FlowerSoftAuraIcon';
+import { RediWorkbenchIcon } from '../icons/RediSoftAuraIcon';
 import { I18nProvider } from '../i18n';
 import { EnvContext } from '../pages/EnvContext';
 import { RedevenWorkbenchSurface } from './surface/RedevenWorkbenchSurface';
@@ -512,19 +512,19 @@ describe('redevenWorkbenchWidgets assistant metadata', () => {
     expect(desktop?.icon).not.toBe(applications?.icon);
   });
 
-  it('uses a compact singleton icon for the Flower workbench widget', () => {
+  it('uses a compact singleton icon for the Redi workbench widget', () => {
     const flower = redevenWorkbenchWidgets.find((widget) => widget.type === 'redeven.ai');
 
     expect(flower).toMatchObject({
-      label: 'Flower',
+      label: 'Redi',
       singleton: true,
-      icon: FlowerWorkbenchIcon,
+      icon: RediWorkbenchIcon,
     });
   });
 
-  it('keeps the Flower host in the foreground after canvas selection is cleared', async () => {
+  it('keeps the Redi host in the foreground after canvas selection is cleared', async () => {
     const flower = redevenWorkbenchWidgets.find((widget) => widget.type === 'redeven.ai');
-    if (!flower?.body) throw new Error('missing Flower widget body');
+    if (!flower?.body) throw new Error('missing Redi widget body');
     const Body = flower.body;
     const setFlowerWorkbenchHost = vi.fn();
     const env = Object.assign(
@@ -547,7 +547,7 @@ describe('redevenWorkbenchWidgets assistant metadata', () => {
         <EnvContext.Provider value={{ env, setFlowerWorkbenchHost } as any}>
           <Body
             widgetId="widget-flower-1"
-            title="Flower"
+            title="Redi"
             type="redeven.ai"
             selected={selected()}
             filtered={filtered()}
@@ -593,7 +593,7 @@ describe('redevenWorkbenchWidgets assistant metadata', () => {
         {
           id: 'widget-flower-1',
           type: 'redeven.ai',
-          title: 'Flower',
+          title: 'Redi',
           x: 0,
           y: 0,
           width: 980,
@@ -616,7 +616,7 @@ describe('redevenWorkbenchWidgets assistant metadata', () => {
         .filter((item) => item.kind === 'action')
         .map((item) => item.label);
 
-      expect(labels).toContain('Go to Flower');
+      expect(labels).toContain('Go to Redi');
       expect(labels).toContain('Add Terminal');
 
       dispose();

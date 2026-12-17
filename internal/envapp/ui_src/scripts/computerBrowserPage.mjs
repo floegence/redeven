@@ -54,7 +54,7 @@ export class BrowserObservationInvalidated extends Error {
 
 // Sensitive-field transitions are observed in a CDP isolated world, including
 // fields that appear and disappear during one action. Incidental user input is
-// not a Flower pause request; explicit control remains owned by the Runtime.
+// not a Redi pause request; explicit control remains owned by the Runtime.
 const privacyObserverSource = `(() => {
   if (globalThis.__flowerPrivacyObserver) return;
   let observing = true, secretChanged = false;

@@ -36,7 +36,7 @@ async function imageBlob(): Promise<Blob> {
   return new Promise(resolve => canvas.toBlob(blob => resolve(blob!), 'image/png'));
 }
 
-describe('Flower inline media', () => {
+describe('Redi inline media', () => {
   it.each([[300, 320, 300, 320], [1920, 1080, 896, 504], [320, 1200, 153.6, 576], [48, 12, 48, 96]])(
     'reserves a validated %i×%i screenshot before resolution, including error and retry', async (width, height, renderedWidth, reservedHeight) => {
       await page.viewport(1280, 800);

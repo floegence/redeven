@@ -121,12 +121,12 @@ func run(root string, check bool) error {
 			return err
 		}
 		if !bytes.Equal(current, output) {
-			return fmt.Errorf("Flower turn kinds differ from the published Floret API; run go run ./internal/cmd/flower-turn-contract and qualify every kind")
+			return fmt.Errorf("Redi turn kinds differ from the published Floret API; run go run ./internal/cmd/flower-turn-contract and qualify every kind")
 		}
 	} else if err := os.WriteFile(path, output, 0644); err != nil {
 		return err
 	}
-	fmt.Printf("Flower turn kinds verified against published Floret (%d kinds)\n", len(kinds))
+	fmt.Printf("Redi turn kinds verified against published Floret (%d kinds)\n", len(kinds))
 	return nil
 }
 

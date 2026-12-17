@@ -3,10 +3,9 @@
 @import './computer-viewer.css';
 
 /* Direct manipulation owns presentation deadlines. Keep live content and
-   status legible while settling only Flower's decorative motion. */
+   status legible while settling only Redi's decorative motion. */
 :root:is([data-floe-hot-interaction~='drag'], [data-floe-hot-interaction~='resize'])
-  :is(.flower-thinking-ink, .flower-thinking-center-ink, .flower-model-status-flower,
-    .flower-model-status-dots, .flower-thread-wave-bar, .flower-activity-inline-loader-square,
+  :is(.flower-thread-wave-bar, .flower-activity-inline-loader-square,
     .flower-activity-waiting-clock, .flower-subagent-status-indicator-running,
     .flower-chat-md-streaming-fade-in) {
   animation: none !important;
@@ -1200,7 +1199,6 @@
 }
 
 .flower-companion-thread-trigger-icon {
-  --flower-icon-petal-stroke: 1.4;
 }
 
 .flower-surface-companion-collapsed .flower-companion-thread-trigger-icon {
@@ -5130,22 +5128,16 @@
   color: var(--foreground);
 }
 
-.flower-model-status-flower {
+.flower-model-status-redi {
   display: inline-flex;
   width: 1rem;
   height: 1rem;
   flex: 0 0 1rem;
   align-items: center;
   justify-content: center;
-  color: var(--primary);
-  transform-box: fill-box;
-  transform-origin: 50% 50%;
-  will-change: transform;
-  animation: flower-model-status-flower-twirl 2.6s infinite;
 }
 
-.flower-model-status-flower-icon {
-  --flower-icon-petal-stroke: 1.4;
+.flower-model-status-redi-icon {
   display: block;
   width: 100%;
   height: 100%;
@@ -5154,8 +5146,6 @@
 .flower-model-status-text {
   position: relative;
   display: inline-block;
-  /* Keep the animated glyph paint out of the transcript's backing layer. */
-  will-change: transform;
   color: color-mix(in srgb, var(--muted-foreground) 78%, var(--foreground) 22%);
   font-size: 0.75rem;
   font-weight: 500;
@@ -5166,63 +5156,6 @@
   text-overflow: ellipsis;
 }
 
-
-.flower-model-status-dots {
-  display: inline-block;
-  overflow: hidden;
-  vertical-align: bottom;
-  width: max-content;
-  white-space: nowrap;
-  animation: flower-model-status-dots-reveal 1.5s steps(1, end) infinite;
-}
-
-@keyframes flower-model-status-flower-twirl {
-  0% {
-    transform: translateY(0) rotate(0deg) scale(0.98);
-    animation-timing-function: cubic-bezier(0.55, 0, 1, 0.45);
-  }
-
-  12% {
-    transform: translateY(-0.5px) rotate(16deg) scale(1);
-    animation-timing-function: cubic-bezier(0.2, 0.82, 0.3, 1);
-  }
-
-  34% {
-    transform: translateY(-1px) rotate(142deg) scale(1.04);
-    animation-timing-function: linear;
-  }
-
-  62% {
-    transform: translateY(0.5px) rotate(292deg) scale(1.01);
-    animation-timing-function: cubic-bezier(0.42, 0, 0.78, 0.35);
-  }
-
-  80% {
-    transform: translateY(0) rotate(348deg) scale(0.99);
-    animation-timing-function: cubic-bezier(0.2, 0.8, 0.3, 1);
-  }
-
-  90% {
-    transform: translateY(-0.5px) rotate(360deg) scale(1);
-    animation-timing-function: cubic-bezier(0.65, 0, 0.8, 1);
-  }
-
-  95% {
-    transform: translateY(-0.25px) rotate(367deg) scale(1.02);
-    animation-timing-function: cubic-bezier(0.2, 0.9, 0.3, 1);
-  }
-
-  100% {
-    transform: translateY(0) rotate(360deg) scale(0.98);
-  }
-}
-
-@keyframes flower-model-status-dots-reveal {
-  0% { clip-path: inset(0 100% 0 0); }
-  25% { clip-path: inset(0 66.667% 0 0); }
-  50% { clip-path: inset(0 33.333% 0 0); }
-  75%, 100% { clip-path: inset(0); }
-}
 
 .flower-error-card {
   display: grid;
@@ -5380,9 +5313,6 @@
 }
 
 .flower-companion-readiness__icon > svg { width: 100%; height: 100%; }
-.flower-companion-readiness[data-busy='true'] .flower-companion-readiness__icon {
-  animation: flower-model-status-flower-twirl 2.6s infinite;
-}
 
 .flower-companion-readiness__label {
   flex: 1;
@@ -5404,8 +5334,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .flower-companion-readiness[data-busy='true'] .flower-companion-readiness__icon { animation: none; }
-}
+  }
 
 @media (forced-colors: active) {
   .flower-companion-readiness:focus-visible { outline-color: Highlight; }
@@ -5451,7 +5380,7 @@
 }
 
 [data-flower-runtime-embedded="true"] .flower-warmup-panel { gap: 0.625rem; }
-[data-flower-runtime-embedded="true"] .redeven-flower-soft-aura-lg { width: 1.75rem; height: 1.75rem; }
+[data-flower-runtime-embedded="true"] .redeven-redi-soft-aura-lg { width: 1.75rem; height: 1.75rem; }
 [data-flower-runtime-embedded="true"] .flower-warmup-copy h2 { font-size: 0.875rem; }
 
 .flower-warmup-copy {
@@ -12119,10 +12048,6 @@ button.flower-attachment-preview-trigger:disabled {
   white-space: nowrap;
 }
 
-.flower-subagent-detail-progress .flower-model-status-dots {
-  width: 3ch;
-  animation: none;
-}
 
 /* The metric is anchored to the right inset, so a growing token count or clock
  * extends toward the label instead of pushing it. Tabular figures from the base
@@ -13174,8 +13099,6 @@ button.flower-attachment-preview-trigger:disabled {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .flower-model-status-flower,
-  .flower-model-status-dots,
   .flower-activity-waiting-clock,
   .flower-activity-waiting-clock::before,
   .flower-activity-waiting-clock::after,
@@ -13200,11 +13123,6 @@ button.flower-attachment-preview-trigger:disabled {
     color: var(--muted-foreground);
   }
 
-  .flower-model-status-dots {
-    animation: none !important;
-    width: auto !important;
-    overflow: visible !important;
-  }
 
   .flower-activity-inline-chevron {
     transition: none !important;

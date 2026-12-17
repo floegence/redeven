@@ -1,6 +1,6 @@
 ---
 type: Architecture Contract
-title: Flower browser source ownership
+title: Redi browser source ownership
 tags: [architecture, browser, flower, privacy]
 lifecycle: contract
 reviewed_at: "2026-11-02"
@@ -17,7 +17,7 @@ Only Go Runtime launches managed Chromium. Helpers attach by profile endpoint. [
 
 # Boundaries
 
-Gate private user input like Flower execution. Only explicit handback permits Flower inspection and resumption.
+Gate private user input like Redi execution. Only explicit handback permits Redi inspection and resumption.
 
 # Evidence
 

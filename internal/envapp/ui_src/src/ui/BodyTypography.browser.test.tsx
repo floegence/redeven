@@ -100,7 +100,7 @@ it.each([false, true])('separates narrow access fields from touch, touch=%s', as
   await expectSize('#redeven-access-password', touch ? '16px' : '13px');
   await expectSize('label[for="redeven-access-password"]', '13px');
 });
-it('keeps the Flower computer-use switch on the control scale', async () => {
+it('keeps the Redi computer-use switch on the control scale', async () => {
   await mount(() => <FlowerComputerUseSettings active root canEdit onChanged={noop} unavailable="Unavailable" copy={DEFAULT_FLOWER_SURFACE_COPY} adapter={{ loadSettings: async () => ({ defaults: { permission_type: 'approval_required' }, model_profile: null, provider_secrets: [] }), saveComputerUseEnabled: resolved }}>{null}</FlowerComputerUseSettings>);
   await expectSize('[data-flower-computer-use-settings] .floe-setting-row__title', '13px');
 });

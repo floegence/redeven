@@ -47,4 +47,4 @@ Lazy Floe/pptx opens slides directly. Warn only for disabled or incomplete conte
 
 # Evidence
 
-November 13 private 3D fixture passed lock, camera, Escape, visibility, minimize, retention and cleanup in production HtmlPreviewPane (Floe 0.101.23, Chromium, Electron 45.1). Flower and latency remain separate. check-office-preview covers offline formats, search, sheets and native PDF. Office and installer parity remain separate. OOXML rendered all four visible sheets from a private ExcelJS 4.4 comment crash. Generated tests cover comments, hidden sheets, merges, literal IDs, cache and BA301. Git retains hashes only.
+November 13 private 3D fixture passed lock, camera, Escape, visibility, minimize, retention and cleanup in production HtmlPreviewPane (Floe 0.101.23, Chromium, Electron 45.1). Redi and latency remain separate. check-office-preview covers offline formats, search, sheets and native PDF. Office and installer parity remain separate. OOXML rendered all four visible sheets from a private ExcelJS 4.4 comment crash. Generated tests cover comments, hidden sheets, merges, literal IDs, cache and BA301. Git retains hashes only.

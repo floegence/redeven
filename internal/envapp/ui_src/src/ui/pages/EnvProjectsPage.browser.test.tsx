@@ -927,7 +927,7 @@ it.each([1200, 360])('opens the exact role and returns to a coordinated item at 
   expect(host.querySelector('[data-project-thread]')?.getAttribute('data-project-thread')).toBe('manager-thread');
 });
 
-it('groups running workers under their source work after the Flower turn ends', async () => {
+it('groups running workers under their source work after the Redi turn ends', async () => {
   threads = initialThreads.map(thread => ({ ...thread, run_status: 'idle' }));
   workerRows = [runningWorker, { ...runningWorker, work_id: 'accepted-1', task: 'Not launched yet', status: 'accepted' }];
   await page.viewport(1280, 900); seedSelection(); mount();

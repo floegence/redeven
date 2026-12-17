@@ -3,7 +3,7 @@ import type { RedevenLocale } from "../i18n";
 export const automationAuthorizationMessages: Record<RedevenLocale, Record<"publishHelp" | "scope" | "details" | "none" | "readonly_local" | "readonly_network" | "mutation" | "shell" | "delegation" | "open_world" | "interaction" | "other" | "edit" | "actions" | "active" | "changed" | "latestRun", string>> = {
   "en-US": {
     "publishHelp": "Save this draft as a version with the permissions and expiry below. You can then run it from the canvas. Publishing does not start it.",
-    "scope": "Flower can use",
+    "scope": "Redi can use",
     "details": "Authorization details",
     "none": "No optional tools selected",
     "readonly_local": "Read local information",
@@ -22,7 +22,7 @@ export const automationAuthorizationMessages: Record<RedevenLocale, Record<"publ
   },
   "zh-CN": {
     "publishHelp": "将当前草稿保存为版本，并确认下方权限和有效期。发布后即可在画布中运行，发布本身不会启动流程。",
-    "scope": "Flower 可使用",
+    "scope": "Redi 可使用",
     "details": "授权详情",
     "none": "未选择可选工具",
     "readonly_local": "读取本地信息",
@@ -41,7 +41,7 @@ export const automationAuthorizationMessages: Record<RedevenLocale, Record<"publ
   },
   "zh-TW": {
     "publishHelp": "將目前草稿儲存為版本，並確認下方權限與有效期限。發佈後即可在畫布中執行，發佈本身不會啟動流程。",
-    "scope": "Flower 可使用",
+    "scope": "Redi 可使用",
     "details": "授權詳情",
     "none": "未選取選用工具",
     "readonly_local": "讀取本機資訊",
@@ -60,7 +60,7 @@ export const automationAuthorizationMessages: Record<RedevenLocale, Record<"publ
   },
   "ja-JP": {
     "publishHelp": "下記の権限と有効期限で下書きをバージョンとして保存します。公開後にキャンバスから実行できます。公開だけでは実行されません。",
-    "scope": "Flower が使用できる機能",
+    "scope": "Redi が使用できる機能",
     "details": "承認の詳細",
     "none": "任意のツールは選択されていません",
     "readonly_local": "ローカル情報の読み取り",
@@ -79,7 +79,7 @@ export const automationAuthorizationMessages: Record<RedevenLocale, Record<"publ
   },
   "ko-KR": {
     "publishHelp": "아래 권한과 유효 기간으로 초안을 버전으로 저장합니다. 게시 후 캔버스에서 실행할 수 있으며, 게시만으로 실행되지는 않습니다.",
-    "scope": "Flower에서 사용할 수 있는 기능",
+    "scope": "Redi에서 사용할 수 있는 기능",
     "details": "승인 세부 정보",
     "none": "선택한 추가 도구 없음",
     "readonly_local": "로컬 정보 읽기",
@@ -98,7 +98,7 @@ export const automationAuthorizationMessages: Record<RedevenLocale, Record<"publ
   },
   "de-DE": {
     "publishHelp": "Speichern Sie den Entwurf als Version mit den unten angegebenen Berechtigungen und dem Ablaufdatum. Danach können Sie ihn auf der Arbeitsfläche ausführen. Die Veröffentlichung startet ihn nicht.",
-    "scope": "Flower darf",
+    "scope": "Redi darf",
     "details": "Berechtigungsdetails",
     "none": "Keine optionalen Werkzeuge ausgewählt",
     "readonly_local": "Lokale Informationen lesen",
@@ -117,7 +117,7 @@ export const automationAuthorizationMessages: Record<RedevenLocale, Record<"publ
   },
   "fr-FR": {
     "publishHelp": "Enregistrez ce brouillon comme version avec les autorisations et la date d’expiration ci-dessous. Vous pourrez ensuite l’exécuter depuis le canevas. La publication ne lance pas l’exécution.",
-    "scope": "Flower peut",
+    "scope": "Redi peut",
     "details": "Détails de l’autorisation",
     "none": "Aucun outil facultatif sélectionné",
     "readonly_local": "Lire des informations locales",
@@ -136,7 +136,7 @@ export const automationAuthorizationMessages: Record<RedevenLocale, Record<"publ
   },
   "es-ES": {
     "publishHelp": "Guarda el borrador como versión con los permisos y la caducidad indicados abajo. Después podrás ejecutarlo desde el lienzo. Publicarlo no inicia la ejecución.",
-    "scope": "Flower puede",
+    "scope": "Redi puede",
     "details": "Detalles de autorización",
     "none": "No hay herramientas opcionales seleccionadas",
     "readonly_local": "Leer información local",
@@ -155,7 +155,7 @@ export const automationAuthorizationMessages: Record<RedevenLocale, Record<"publ
   },
   "pt-BR": {
     "publishHelp": "Salve o rascunho como uma versão com as permissões e a validade abaixo. Depois, você poderá executá-lo na tela do fluxo. Publicar não inicia a execução.",
-    "scope": "O Flower pode",
+    "scope": "O Redi pode",
     "details": "Detalhes da autorização",
     "none": "Nenhuma ferramenta opcional selecionada",
     "readonly_local": "Ler informações locais",
@@ -174,7 +174,7 @@ export const automationAuthorizationMessages: Record<RedevenLocale, Record<"publ
   },
   "ru-RU": {
     "publishHelp": "Сохраните черновик как версию с указанными ниже разрешениями и сроком действия. Затем её можно запустить с холста. Публикация не запускает процесс.",
-    "scope": "Flower может",
+    "scope": "Redi может",
     "details": "Подробности разрешения",
     "none": "Дополнительные инструменты не выбраны",
     "readonly_local": "Читать локальную информацию",

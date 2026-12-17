@@ -45,7 +45,7 @@ function mount(seed = [item('first', 3), item('second', 2), item('third', 1)]) {
     order: () => Array.from(host.querySelectorAll<HTMLElement>('[data-thread-id]')).map((row) => row.dataset.threadId) };
 }
 
-describe('Flower pinned conversation interaction', () => {
+describe('Redi pinned conversation interaction', () => {
   it('animates the running wave without changing its layout height', async () => {
     const ui = mount();
     await frame();
@@ -85,7 +85,7 @@ describe('Flower pinned conversation interaction', () => {
   it.each([220, 380])('keeps faded titles stable through pointer and keyboard selection at %ipx', async (width) => {
     const ui = mount([
       { ...item('first', 1), title: 'OpenMausBot 调研：自建 AI Agent 还是复用用户已有的 Agent' },
-      { ...item('second', 0), title: '对比 Redeven Flower 与其他 Agent 的会话管理和交互设计' },
+      { ...item('second', 0), title: '对比 Redeven Redi 与其他 Agent 的会话管理和交互设计' },
     ]);
     ui.host.style.width = `${width}px`;
     ui.onSelect.mockImplementation((id: string) => ui.setActive(id));
@@ -469,7 +469,7 @@ function luminance(color: string): number {
 }
 function contrast(a: string, b: string) { const x=luminance(a),y=luminance(b);return (Math.max(x,y)+0.05)/(Math.min(x,y)+0.05); }
 
-describe('Flower sidebar selection themes', () => {
+describe('Redi sidebar selection themes', () => {
   it('preserves a visible selection and keyboard focus in forced colors at narrow width', async () => {
     await media.emulateMediaPreferences({ forcedColors: 'active', reducedMotion: 'reduce' });
     const ui = mount();

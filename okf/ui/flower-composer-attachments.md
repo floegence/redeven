@@ -1,13 +1,13 @@
 ---
 type: UI Contract
-title: Flower composer attachments
+title: Redi composer attachments
 tags: [ui, flower, attachments, composer, accessibility]
 lifecycle: contract
 reviewed_at: "2026-12-08"
 ---
 # Summary
 
-One Flower controller owns attachment selection, paste, drop, retry, removal, preview and send. Keep the leftmost Plus mounted and toolbar stable through thread loads, model refreshes and editing restrictions. Enable it only with editable transport and ready capability.
+One Redi controller owns attachment selection, paste, drop, retry, removal, preview and send. Keep the leftmost Plus mounted and toolbar stable through thread loads, model refreshes and editing restrictions. Enable it only with editable transport and ready capability.
 
 # Contract
 
@@ -31,7 +31,7 @@ Previews use authenticated `loadMessageAttachment`: Env App prepares local crede
 
 # Boundaries
 
-Shared Flower UI owns presentation and ordered connection-local interaction. Only Floret establishes turn membership and attachment history. Never substitute staged snapshots.
+Shared Redi UI owns presentation and ordered connection-local interaction. Only Floret establishes turn membership and attachment history. Never substitute staged snapshots.
 
 # Evidence
 

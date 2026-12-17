@@ -28,10 +28,10 @@ function mount(canAdmin = true, active = true, locale: 'en-US' | 'zh-CN' | 'zh-T
   dispose = render(() => <I18nProvider><FloeProvider config={{ theme: { storageKey: 'storage-design-theme', defaultTheme: dark ? 'dark' : 'light' } }}><StorageSettings unavailable={unavailable()} canClean={allowed()} canAdmin={allowed()} active={visible()} scope={scope()} onManage={manage} /></FloeProvider></I18nProvider>, host);
   return { setAllowed, setVisible, setScope, setUnavailable, manage };
 }
-it('accounts for conversation data, retained images and working files inside Flower', async () => {
+it('accounts for conversation data, retained images and working files inside Redi', async () => {
   request.mockResolvedValue(snapshot([entry('flower', 100), entry('flower_media', 150, { path: '/environment/computer/keyframes' }), entry('task_files', 200), entry('computer', 40)]));
   mount();
-  const flower = page.getByRole('button', { name: 'View Flower storage' });
+  const flower = page.getByRole('button', { name: 'View Redi storage' });
   await expect.element(flower).toHaveTextContent('450 byte');
   await expect.element(page.getByRole('button', { name: 'View Computer and browser storage' })).toHaveTextContent('40 byte');
   expect(host.querySelectorAll('.storage-usage-main')).toHaveLength(2);
@@ -40,10 +40,10 @@ it('accounts for conversation data, retained images and working files inside Flo
   expect(host.querySelector('[data-storage-component="flower_media"]')?.textContent).toContain('150 byte');
   expect(host.querySelector('[data-storage-component="flower_media"] code')?.textContent).toBe('/environment/computer/keyframes');
 });
-it.each(['pending', 'unavailable'] as const)('does not present a partial Flower total when images are %s', async state => {
+it.each(['pending', 'unavailable'] as const)('does not present a partial Redi total when images are %s', async state => {
   request.mockResolvedValue(snapshot([entry('flower', 100), entry('flower_media', 0, { complete: false, sampled_at: state === 'pending' ? 0 : 42 }), entry('task_files', 200), entry('computer', 40)]));
   mount();
-  const flower = page.getByRole('button', { name: 'View Flower storage' });
+  const flower = page.getByRole('button', { name: 'View Redi storage' });
   await expect.element(flower).toHaveTextContent(state === 'pending' ? 'Waiting' : 'Unavailable');
   await expect.element(page.getByRole('button', { name: 'View Computer and browser storage' })).toHaveTextContent('40 byte');
   await flower.click();
@@ -225,7 +225,7 @@ it.each(([320, 768, 1280] as const).flatMap(width => (['en-US', 'zh-CN', 'zh-TW'
 it('loads scoped conversation titles on demand and opens the exact thread', async () => {
   request.mockImplementation(async (url: string) => url.includes('/storage/tasks') ? { entries: [{ ...entry('thread-exact', 300), title: 'Release preparation', available: true, can_clean: true }], next_cursor: '' } : snapshot([entry('flower', 100), entry('task_files', 300)]));
   const { manage } = mount();
-  await page.getByRole('button', { name: 'View Flower storage' }).click();
+  await page.getByRole('button', { name: 'View Redi storage' }).click();
   expect(request).toHaveBeenCalledTimes(1);
   await page.getByRole('button', { name: 'Working files by conversation', exact: true }).click();
   await page.getByRole('button', { name: 'Open conversation: Release preparation' }).click();
@@ -235,7 +235,7 @@ it('loads scoped conversation titles on demand and opens the exact thread', asyn
 it('preserves the owning canvas when opening a working-file conversation', async () => {
   request.mockImplementation(async (url: string) => url.includes('/storage/tasks') ? { entries: [{ ...entry('canvas-child', 300), title: 'Canvas research', available: true, can_clean: true, tessiven_canvas_id: 'commerce' }], next_cursor: '' } : snapshot([entry('flower'), entry('task_files')]));
   const { manage } = mount();
-  await page.getByRole('button', { name: 'View Flower storage' }).click();
+  await page.getByRole('button', { name: 'View Redi storage' }).click();
   await page.getByRole('button', { name: 'Working files by conversation', exact: true }).click();
   await page.getByRole('button', { name: 'Open conversation: Canvas research' }).click();
   expect(manage).toHaveBeenCalledWith({ kind: 'thread', threadID: 'canvas-child', tessivenCanvasID: 'commerce' });
@@ -291,7 +291,7 @@ it('cleans working files through the existing exact-thread owner after confirmat
     return url.includes('/storage/tasks') ? { entries: [{ ...entry('thread-exact', cleared ? 0 : 300, { files: cleared ? 0 : 3 }), title: 'Release preparation', available: true, can_clean: true }], next_cursor: '' } : snapshot([entry('flower', 100), entry('task_files', cleared ? 0 : 300)]);
   });
   mount();
-  await page.getByRole('button', { name: 'View Flower storage' }).click();
+  await page.getByRole('button', { name: 'View Redi storage' }).click();
   await page.getByRole('button', { name: 'Working files by conversation', exact: true }).click();
   await page.getByRole('button', { name: 'Clear working files', exact: true }).click();
   const dialog = page.getByRole('dialog');
@@ -315,7 +315,7 @@ it('preserves prior pages and retries a failed next page without duplicating thr
     return snapshot([entry('flower'), entry('task_files')]);
   });
   mount();
-  await page.getByRole('button', { name: 'View Flower storage' }).click();
+  await page.getByRole('button', { name: 'View Redi storage' }).click();
   await page.getByRole('button', { name: 'Working files by conversation', exact: true }).click();
   await page.getByRole('button', { name: 'Load more', exact: true }).click();
   await expect.element(page.getByRole('button', { name: 'Open conversation: First' })).toBeVisible();
@@ -328,7 +328,7 @@ it.each(['scope', 'permission', 'hidden'] as const)('fences late conversation de
   let finish!: (value: unknown) => void;
   request.mockImplementation(async (url: string) => url.includes('/storage/tasks') ? new Promise(resolve => { finish = resolve; }) : snapshot([entry('flower'), entry('task_files')]));
   const control = mount();
-  await page.getByRole('button', { name: 'View Flower storage' }).click();
+  await page.getByRole('button', { name: 'View Redi storage' }).click();
   await page.getByRole('button', { name: 'Working files by conversation', exact: true }).click();
   await expect.poll(() => !!finish).toBe(true);
   const signal = request.mock.calls.find(([url]) => url.includes('/storage/tasks'))?.[1].signal as AbortSignal;
@@ -369,12 +369,12 @@ it.each(([320, 768] as const).flatMap(width => (['en-US', 'zh-CN', 'zh-TW', 'de-
 it('explains retained keyframes with keyboard and click help without offering cache deletion', async () => {
   request.mockResolvedValue(snapshot([entry('flower_media', 1600000000, { path: '/environment/computer/keyframes' })]));
   mount();
-  await page.getByRole('button', { name: 'View Flower storage' }).click();
+  await page.getByRole('button', { name: 'View Redi storage' }).click();
   const help = page.getByRole('button', { name: 'About Screenshots and images', exact: true });
   await help.click();
   await expect.element(page.getByRole('tooltip')).toHaveTextContent('Screenshots');
   await expect.element(page.getByRole('tooltip')).toHaveTextContent('no conversation references');
-  await expect.element(page.getByRole('tooltip')).toHaveTextContent('Counted under Flower');
+  await expect.element(page.getByRole('tooltip')).toHaveTextContent('Counted under Redi');
   expect(host.querySelector('.storage-cache-management')).toBeNull();
   expect(request.mock.calls.every(([, init]) => init.method === 'GET')).toBe(true);
   await userEvent.keyboard('{Escape}');
@@ -389,7 +389,7 @@ it('explains retained keyframes with keyboard and click help without offering ca
 it.each(['hidden', 'access', 'scope'] as const)('dismisses storage explanations on %s changes', async reason => {
   request.mockResolvedValue(snapshot([entry('flower_media', 100, { path: '/environment/computer/keyframes' })]));
   const controls = mount();
-  await page.getByRole('button', { name: 'View Flower storage' }).click();
+  await page.getByRole('button', { name: 'View Redi storage' }).click();
   await page.getByRole('button', { name: 'About Screenshots and images', exact: true }).click();
   await expect.element(page.getByRole('tooltip')).toBeVisible();
   if (reason === 'hidden') controls.setVisible(false);

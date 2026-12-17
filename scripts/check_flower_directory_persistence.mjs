@@ -52,5 +52,5 @@ await session.run(async () => {
   assert.equal(await reopened.getByRole('radio', { name: 'Directory' }).getAttribute('aria-checked'), 'true');
   assert.equal(await reopened.evaluate(() => localStorage.length), 0);
   await session.closeElectron(second);
-  console.log('Flower directory preference survives an Electron restart with an ephemeral renderer partition.');
+  console.log('Redi directory preference survives an Electron restart with an ephemeral renderer partition.');
 });

@@ -45,7 +45,7 @@ func Update(path string, mutate func(*Config) error) (*Config, error) {
 }
 
 // SaveConnection persists only the connection owner's fields. Its cached
-// configuration must never replace newer Flower bindings or local settings.
+// configuration must never replace newer Redi bindings or local settings.
 // On success, next also receives the current local settings for observation.
 func SaveConnection(path string, next *Config) error {
 	unlock := lockConfig(path)

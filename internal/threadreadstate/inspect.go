@@ -14,7 +14,7 @@ func Backup(ctx context.Context, source, destination string) error {
 	return sqliteutil.Backup(ctx, source, destination, schemaSpec())
 }
 
-// Inspect validates the read-state store before a coordinated Flower upgrade.
+// Inspect validates the read-state store before a coordinated Redi upgrade.
 func Inspect(path string) (sqliteutil.Inspection, error) {
 	return sqliteutil.Inspect(path, schemaSpec())
 }

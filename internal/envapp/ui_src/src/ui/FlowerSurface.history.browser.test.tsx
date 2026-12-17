@@ -58,7 +58,7 @@ async function mount(tool = false, pending = false, options: { count?: number; t
   return { root, history, body, full, rename, complete: (item: FlowerRuntimeCurrentItem) => complete(item), push(value: FlowerLiveStreamEnvelope) { values.push(value); wake?.(); } };
 }
 
-describe('bounded Flower history', () => {
+describe('bounded Redi history', () => {
   it('reobserves archived same-version members without losing DOM, drafts or live delivery', async () => {
     const { root, history, push, body, full } = await mount();
     await waitFor(() => root.textContent?.includes('Preview text expanded body!!') === true);

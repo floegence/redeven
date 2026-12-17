@@ -163,7 +163,7 @@ export default mergeConfig(viteConfig, defineConfig({
           const context = page.context();
           let directRequests = 0;
           await context.route(direct, route => { directRequests++; return route.fulfill({ contentType: 'text/plain', body: 'Reader workstation' }); });
-          await context.route(forwarded, route => route.fulfill({ contentType: 'text/plain', body: 'Flower environment' }));
+          await context.route(forwarded, route => route.fulfill({ contentType: 'text/plain', body: 'Redi environment' }));
           try {
             const [popup] = await Promise.all([page.waitForEvent('popup'), link.click()]);
             try {
@@ -300,7 +300,7 @@ export default mergeConfig(viteConfig, defineConfig({
           await page.mouse.move(blank.x + blank.width / 2, blank.y + blank.height / 2); await page.mouse.down();
           await page.mouse.move(blank.x + blank.width / 2, blank.y + blank.height / 2 + 28, { steps: 6 }); await page.mouse.up();
           const windowAfterBlank = await root.boundingBox();
-          const flower = root.getByRole('button', { name: 'Ask Flower', exact: true });
+          const flower = root.getByRole('button', { name: 'Ask Redi', exact: true });
           const flowerRect = (await flower.boundingBox())!;
           await page.mouse.move(flowerRect.x + flowerRect.width / 2, flowerRect.y + flowerRect.height / 2); await page.mouse.down();
           await page.mouse.move(flowerRect.x + flowerRect.width / 2, flowerRect.y + flowerRect.height / 2 + 15, { steps: 3 }); await page.mouse.up();
@@ -310,7 +310,7 @@ export default mergeConfig(viteConfig, defineConfig({
           const frame = await frameForSelector(page, '.flower-permission-trigger');
           const header = await frame.locator('.flower-chat-header').boundingBox();
           const transcript = await frame.locator('.flower-chat-transcript').boundingBox();
-          if (!header || !transcript) throw new Error('Flower reading surface is unavailable');
+          if (!header || !transcript) throw new Error('Redi reading surface is unavailable');
           const regions = [header, { ...transcript, height: Math.min(200, transcript.height) }];
           const pixels = (png: ReturnType<typeof PNG.sync.read>) => {
             const rows: Buffer[] = [];

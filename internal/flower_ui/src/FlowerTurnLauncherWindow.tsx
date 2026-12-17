@@ -9,7 +9,7 @@ import type {
 } from './contracts/flowerSurfaceContracts';
 import { createFlowerClientRequestID } from './flowerRequestIdentity';
 import { hasVisibleFlowerText } from './authoredText';
-import { FlowerIcon } from './icons/FlowerIcon';
+import { RediIcon } from './icons/RediIcon';
 import { DEFAULT_FLOWER_SURFACE_COPY, type FlowerSurfaceCopy } from './copy';
 import { flowerComposerModelCatalog, type ComposerModelOption } from './composerModelOption';
 import { FlowerModelOptionContent } from './composer/FlowerModelOptionContent';
@@ -581,7 +581,7 @@ export function FlowerTurnLauncherWindow(props: FlowerTurnLauncherWindowProps) {
       anchor={props.anchor}
       viewportInsets={props.viewportInsets}
       title={presentedIntent()?.window_title || copyValue(props.copy, 'window_title')}
-      icon={<FlowerIcon />}
+      icon={<RediIcon />}
       closeLabel={copyValue(props.copy, 'close')}
       busy={controller.sending()}
       zIndex={props.zIndex}

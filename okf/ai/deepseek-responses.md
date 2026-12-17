@@ -7,7 +7,7 @@ reviewed_at: "2026-12-15"
 ---
 # Summary
 
-Flower routes the DeepSeek provider to the published Floret Responses gateway. Floret owns `/responses` rendering, SSE parsing, reasoning, usage normalization,
+Redi routes the DeepSeek provider to the published Floret Responses gateway. Floret owns `/responses` rendering, SSE parsing, reasoning, usage normalization,
 function-call validation, and opaque provider history. Each request sends full input history.
 
 # Contract

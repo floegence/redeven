@@ -1,13 +1,13 @@
 ---
 type: Runtime Contract
-title: Flower plugin catalog integration
+title: Redi plugin catalog integration
 tags: [ai, flower, plugins, discovery]
 lifecycle: contract
 reviewed_at: "2026-12-16"
 ---
 # Summary
 
-Flower accepts up to 16 explicitly configured directories (1 MiB total). Require unique plugin-style IDs ≤128 characters, nonempty single-line names ≤128 Unicode characters and unique HTTPS URLs with host. Reject userinfo, queries, fragments, unknown fields and malformed configuration.
+Redi accepts up to 16 explicitly configured directories (1 MiB total). Require unique plugin-style IDs ≤128 characters, nonempty single-line names ≤128 Unicode characters and unique HTTPS URLs with host. Reject userinfo, queries, fragments, unknown fields and malformed configuration.
 
 # Contract
 

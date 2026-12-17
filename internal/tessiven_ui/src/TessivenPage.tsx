@@ -384,7 +384,7 @@ export function TessivenPage(props: {
         return;
       setCanvas(next);
       if (!next.deleting) void loadConversations(next.id).catch(cause => { if (!disposed && canvas()?.id === next.id) setError(message(cause)); });
-      // Follow Flower saves in the current view. Explicit history stays pinned.
+      // Follow Redi saves in the current view. Explicit history stays pinned.
       if (
         !browseHistory() &&
         !next.archived &&

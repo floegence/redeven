@@ -1,4 +1,4 @@
-// Production Flower and actual HTTP fixture. No provider calls or edit commands.
+// Production Redi and actual HTTP fixture. No provider calls or edit commands.
 export function canonicalTailTarget(page, current, turnContent) {
   if (page?.parent?.kind !== '' || page.parent.id !== '' || !Array.isArray(page.nodes)) throw new Error('Missing root sibling baseline');
   if (current?.turn_id && current.run_id && current.activity !== 'active' && ['cancelled', 'interrupted', 'failed'].includes(current.last_outcome) && turnContent && !turnContent.has_final_text) {

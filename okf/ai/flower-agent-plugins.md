@@ -1,13 +1,13 @@
 ---
 type: Runtime Contract
-title: Flower Agent Plugins
+title: Redi Agent Plugins
 tags: [ai, flower, plugins, skills, mcp, permissions]
 lifecycle: contract
 reviewed_at: "2026-12-16"
 ---
 # Summary
 
-Flower loads Environment-scoped Agent Plugins 1.0.0 Skills and MCP separately from native `.redevplugin` packages. Validate root `plugin.json` locally against https://agent-plugins.org/schemas/1.0.0/plugin.schema.json. Diagnose unknown top-level fields and ignore foreign namespaces.
+Redi loads Environment-scoped Agent Plugins 1.0.0 Skills and MCP separately from native `.redevplugin` packages. Validate root `plugin.json` locally against https://agent-plugins.org/schemas/1.0.0/plugin.schema.json. Diagnose unknown top-level fields and ignore foreign namespaces.
 
 # Contract
 

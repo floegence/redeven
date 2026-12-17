@@ -281,7 +281,7 @@ describe('AIReadinessSettingsSection', () => {
     expect(rows[0]?.textContent).toContain('Status');
     expect(rows[1]?.textContent).toContain('Startup details');
     expect(buttonWithText(fixture.host, 'View diagnostics')).toBeTruthy();
-    expect(fixture.host.textContent).not.toContain('Flower backups');
+    expect(fixture.host.textContent).not.toContain('Redi backups');
     expect(fixture.host.textContent).not.toContain('Restore');
     expect(fetchLocalApiJSON).not.toHaveBeenCalled();
     fixture.setCanAdmin(false);

@@ -35,7 +35,7 @@ type ThreadGoalRequest struct {
 // idle-only admission to the same canonical Floret owner.
 func (s *Service) ManageThreadGoal(ctx context.Context, meta *session.Meta, req ThreadGoalRequest) (flruntime.GoalMutationResult, flruntime.ThreadView, error) {
 	if s == nil || s.threadRuntime == nil {
-		return flruntime.GoalMutationResult{}, flruntime.ThreadView{}, errors.New("flower thread runtime is unavailable")
+		return flruntime.GoalMutationResult{}, flruntime.ThreadView{}, errors.New("Redi thread runtime is unavailable")
 	}
 	if err := requireRWX(meta); err != nil {
 		return flruntime.GoalMutationResult{}, flruntime.ThreadView{}, err

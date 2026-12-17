@@ -284,7 +284,7 @@ it.each([true, false])('waits for handler resolution before dispatching a canvas
   try {
     await expect.poll(() => parts().threadID()).toBe('thread-1');
     await expect.poll(() => parts().canSubmitMessage?.()).toBe(true);
-    expect(await parts().submitMessage?.({ prompt: 'Keep this review pending until Flower is ready', context: {
+    expect(await parts().submitMessage?.({ prompt: 'Keep this review pending until Redi is ready', context: {
       schema_version: 2, action_id: 'assistant.ask.flower', provider: 'flower',
       source: { surface: 'flower_composer' }, target: { target_id: 'current', locality: 'auto' },
       presentation: { label: 'Canvas comment', priority: 100 }, context: [],
@@ -298,7 +298,7 @@ it.each([true, false])('waits for handler resolution before dispatching a canvas
     } else {
       await expect.poll(() => vi.mocked(base.launchTurn).mock.calls.length).toBe(1);
       expect(vi.mocked(base.launchTurn).mock.calls[0][0]).toMatchObject({
-        thread_id: 'thread-1', prompt: 'Keep this review pending until Flower is ready',
+        thread_id: 'thread-1', prompt: 'Keep this review pending until Redi is ready',
       });
     }
   } finally { resolve(blockedDecision()); }

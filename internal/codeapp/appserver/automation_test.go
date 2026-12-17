@@ -58,7 +58,7 @@ func TestAutomationBlankWorkflowWireContract(t *testing.T) {
 		}
 		return value
 	}
-	created := check(call("POST", "/workflows", `{"request_id":"blank","definition":{"format":2,"title":"Blank","goal":"Design with Flower","nodes":null,"max_concurrent":1,"timeout_seconds":60}}`))
+	created := check(call("POST", "/workflows", `{"request_id":"blank","definition":{"format":2,"title":"Blank","goal":"Design with Redi","nodes":null,"max_concurrent":1,"timeout_seconds":60}}`))
 	check(call("GET", "/workflows/"+created.ID, ""))
 	check(call("POST", "/workflows/"+created.ID+"/save", `{"revision":1,"definition":{"format":2,"title":"Edited blank","goal":"Retain the canvas","max_concurrent":1,"timeout_seconds":60}}`))
 	var list []json.RawMessage

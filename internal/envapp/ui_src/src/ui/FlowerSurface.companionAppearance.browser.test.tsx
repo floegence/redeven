@@ -14,7 +14,7 @@ import {
 } from './FlowerSurface.navigation.testHarness';
 
 const companionCopy = {
-  label: 'Switch Flower conversation',
+  label: 'Switch Redi conversation',
   searchPlaceholder: 'Search conversations...',
   newConversation: 'New conversation',
   empty: 'No matching conversations',
@@ -42,7 +42,7 @@ function expectSingleOutline(runtime: HTMLElement): void {
   expect(style.backdropFilter).toBe('none');
 }
 
-describe('Flower production companion appearance', () => {
+describe('Redi production companion appearance', () => {
   it.each(['idle', 'selected', 'running', 'approval'] as const)('keeps one outline with the real %s content', async (state) => {
     await page.viewport(1280, 800);
     const selected = thread({
@@ -69,7 +69,7 @@ describe('Flower production companion appearance', () => {
       } : {}),
       ...(state === 'running' ? {
         companionSummary: {
-          visualText: 'Thinking...', accessibleText: 'Flower task running',
+          visualText: 'Thinking...', accessibleText: 'Redi task running',
           priorityStatus: 'running' as const, targetThreadID: selected.thread_id, running: true,
         },
       } : {}),

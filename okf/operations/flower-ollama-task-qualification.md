@@ -1,13 +1,13 @@
 ---
 type: Qualification Contract
-title: Flower Ollama task qualification
+title: Redi Ollama task qualification
 tags: [flower, ollama, tasks, qualification]
 lifecycle: active_evidence
 reviewed_at: "2026-11-01"
 ---
 # Summary
 
-Explicit Ollama qualification uses the installed model, production Flower and published Floret. Verify real tool effects, files, processes, canonical views and streams. Failures remain failures without simulated substitutes or automatic reruns. Tests own cleanup and preserve source credentials/configuration.
+Explicit Ollama qualification uses the installed model, production Redi and published Floret. Verify real tool effects, files, processes, canonical views and streams. Failures remain failures without simulated substitutes or automatic reruns. Tests own cleanup and preserve source credentials/configuration.
 
 # Contract
 

@@ -21,7 +21,7 @@ func (s *Service) publishFlowerRuntimeCurrent(endpointID string, current flrunti
 	}
 	if err := s.rememberFlowerRuntimeEndpoint(threadID, endpointID); err != nil {
 		if s.log != nil {
-			s.log.Error("ai: reject conflicting Flower runtime view owner", "thread_id", logsafe.Text(threadID, 256), "error", err)
+			s.log.Error("ai: reject conflicting Redi runtime view owner", "thread_id", logsafe.Text(threadID, 256), "error", err)
 		}
 		return
 	}
@@ -135,7 +135,7 @@ func publicFloretThreadView(current flruntime.ThreadView) flruntime.ThreadView {
 		out.Queue[index].Input.Attachments = publicFloretAttachments(out.Queue[index].Input.Attachments)
 		out.Queue[index].Input.References = publicRuntimeReferences(out.Queue[index].Input.References)
 		// Supplemental context is turn-scoped host input. It is consumed by the
-		// provider execution, but must not cross the public Flower projection.
+		// provider execution, but must not cross the public Redi projection.
 		out.Queue[index].SupplementalContext = nil
 	}
 	out.RestoredInputs = append([]flruntime.RestoredInput(nil), current.RestoredInputs...)

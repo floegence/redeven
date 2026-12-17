@@ -19,18 +19,18 @@ Spent Gateway lookup keys/expiry (never bearer) live in Desktop `userData/gatewa
 
 - Leave retired `apps/notes/notes.sqlite` untouched; Workbench notes belong to layout. Back up `apps/personal-ui` client-scoped shell libraries and Environment-user terminal/navigation records. Desktop snapshot is startup cache only. [Appearance migration](../desktop/desktop-shell-theme-state.md); `scripts/migrate_local_personal_ui.mjs` retains input, excludes SSH/provider placement.
 - ReDevPlugin owns opaque `apps/plugins/platform`, author workspaces and migrations. Retired roots block admission. Redeven owns `apps/plugin-creation`, external market snapshots/adoption outbox and `ai/agent-plugins`.
-- `apps/skills/{packages,state.json,sources.json}`: reject linked/non-directory ancestors or linked metadata. Retired metadata blocks Flower. Keep source/disabled decisions with files, explicit `.agents/skills`, no Home fallback.
+- `apps/skills/{packages,state.json,sources.json}`: reject linked/non-directory ancestors or linked metadata. Retired metadata blocks Redi. Keep source/disabled decisions with files, explicit `.agents/skills`, no Home fallback.
 - Open Redeven-owned workflow and schedule stores under `apps/automation` before admission. Count `apps/automation/runs` once, separate from projects/exports. [Workflows](automation-workflows.md)
 - Projects owns `apps/projects/projects.sqlite` and `apps/projects/materials`; project repository paths remain external references, and role/thread membership does not copy or migrate Floret history. [Project workspaces](project-workspaces.md)
 - Templates own no data. Read-only review allocates service ID. Instance owns `instances/<service-id>/workspace` and Host `install,data,logs`. Only pending install initializes `.service-owner`; missing ready paths/linked replacements fail. Rooted removal protects StateDir/other services. External workspaces user-owned; family data is relocation input only.
-- All Flower profiles use `task-files/<ThreadID>/scratch`; projects/plugin/author sources are explicit targets. Stdio [MCP](../ai/mcp-runtime.md) uses `ai/mcp/servers/<MCPID>/work` or authorized external cwd, not a sandbox.
-- Terminal requires absolute cache; Floeterm owns `cache/terminal/shell-init`. `diagnostics/desktop-runtime/launch-*` logs are not handshakes. Install (including Ripgrep) defaults to `StateRoot/bin`; Flower extends PATH only via `REDEVEN_CLI_PATH`. Home/Snap browser extensions and OS Native Messaging registration are external.
+- All Redi profiles use `task-files/<ThreadID>/scratch`; projects/plugin/author sources are explicit targets. Stdio [MCP](../ai/mcp-runtime.md) uses `ai/mcp/servers/<MCPID>/work` or authorized external cwd, not a sandbox.
+- Terminal requires absolute cache; Floeterm owns `cache/terminal/shell-init`. `diagnostics/desktop-runtime/launch-*` logs are not handshakes. Install (including Ripgrep) defaults to `StateRoot/bin`; Redi extends PATH only via `REDEVEN_CLI_PATH`. Home/Snap browser extensions and OS Native Messaging registration are external.
 
 ## Storage inspection
 
 Admin/no-store reads return memory immediately and share one scan (fresh 5 min). Hide stops polling, not work. Shutdown cancels/joins; new listener resets. No startup traversal, persistent scan cache or upstream DB inspection. Count completed directory-relative batches, including nested links themselves. Linked root/ancestor or read error is unavailable, distinct from pending/missing. Report time/count/top 12 immediate children/remainder. OS capacity is separate.
 
-Exclude independent subtrees. Flower groups `ai`, `computer/keyframes`, `task-files`; count `flower_media` once outside `computer`. Missing media counts zero; pending/unreadable suppresses only Flower aggregate. Page task dirs 20 lexically; scoped summary titles only, no history/actions for absent/deleted/foreign threads. Exact Tessiven binding opens without draft loss; failed page retains rows/coverage.
+Exclude independent subtrees. Redi groups `ai`, `computer/keyframes`, `task-files`; count `flower_media` once outside `computer`. Missing media counts zero; pending/unreadable suppresses only Redi aggregate. Page task dirs 20 lexically; scoped summary titles only, no history/actions for absent/deleted/foreign threads. Exact Tessiven binding opens without draft loss; failed page retains rows/coverage.
 
 Separate Environment (identity/auth/TLS/web/container/Gateway), device excluding nested Environment, and external bindings. Enumerate owners, never scan Home or external data: owner-filtered Automation pages of 50, service bindings, MCP/skills/browser registrations, authenticated Desktop and executing binary. Shared paths add no bytes. Missing owner fails visibly. Show disk then locations; only complete measurements numeric. Open via owner. Hide fences replies, access loss clears.
 
@@ -52,7 +52,7 @@ Moved Environment: preview `--state-dir <current> --rebind-from-state-dir <previ
 
 ## Upstream format boundary
 
-Resolve caller-selected StateRoot alias physically for Flower. Managed directories below it still require file identity checks. Runtime control clients may use short socket path. Published Floret (`GOWORK=off`) owns domain/logical migration. Open compatible history before readiness; too-new is not corrupt. No schema edit, downgrade or cache-deletion repair. [Complete-set recovery](../ai/flower-backup-and-recovery.md)
+Resolve caller-selected StateRoot alias physically for Redi. Managed directories below it still require file identity checks. Runtime control clients may use short socket path. Published Floret (`GOWORK=off`) owns domain/logical migration. Open compatible history before readiness; too-new is not corrupt. No schema edit, downgrade or cache-deletion repair. [Complete-set recovery](../ai/flower-backup-and-recovery.md)
 
 ## Development startup
 
@@ -60,7 +60,7 @@ Resolve caller-selected StateRoot alias physically for Flower. Managed directori
 
 # Boundaries
 
-Flower recovery includes declared conversation, read-state, upload and media data only. Plugins, skills, task files, projects and Desktop retain their own cleanup owners.
+Redi recovery includes declared conversation, read-state, upload and media data only. Plugins, skills, task files, projects and Desktop retain their own cleanup owners.
 
 # Evidence
 

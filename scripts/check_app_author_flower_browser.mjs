@@ -9,7 +9,7 @@ const headed = process.env.REDEVEN_AUTHOR_FLOWER_HEADED === '1';
 const browser = await chromium.launch({ headless: !headed, chromiumSandbox: true, args: ['--use-mock-keychain', '--password-store=basic', ...(headed && process.env.WAYLAND_DISPLAY ? ['--ozone-platform=wayland'] : [])] });
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, locale: 'en-US' });
 const sdk = JSON.parse(await readFile(new URL('../internal/envapp/ui_src/node_modules/@floegence/redevplugin-ui/package.json', import.meta.url), 'utf8'));
-const report = { passed: false, sdkVersion: sdk.version, scope: 'Author preview and installed instance, published SDK, official Flower view and deterministic provider', assertions: [] };
+const report = { passed: false, sdkVersion: sdk.version, scope: 'Author preview and installed instance, published SDK, official Redi view and deterministic provider', assertions: [] };
 const errors = [];
 async function qualifyTemporary(frame) {
   const check = frame.getByRole('button', { name: 'Check game session', exact: true });
@@ -47,7 +47,7 @@ try {
   }
   const permissions = [...new Set(preview.preview.capabilities.bindings.flatMap(binding => binding.methods.filter(method => method.declared).flatMap(method => method.required_permissions)))].sort();
   assert.deepEqual(permissions, ['agent.conversation.execute', 'agent.conversation.manage', 'agent.conversation.read']);
-  const permissionLabels = { 'agent.conversation.execute': 'Run Flower', 'agent.conversation.manage': 'Manage Flower conversations', 'agent.conversation.read': 'Read Flower conversations' };
+  const permissionLabels = { 'agent.conversation.execute': 'Run Redi', 'agent.conversation.manage': 'Manage Redi conversations', 'agent.conversation.read': 'Read Redi conversations' };
   await expect(frame.locator('#status')).toHaveText('Ready', { timeout: 60000 });
   await expect(page.locator('[data-app-preview-access], [data-app-surface-error]')).toHaveCount(0);
   assert.deepEqual(errors, []);
@@ -210,7 +210,7 @@ try {
   await expect(installedSurface).toHaveAttribute('data-flower-warmup', 'false');
   const installedID = await installedHost.getAttribute('data-app-instance-id');
   assert.ok(installedID);
-  const toolbarSettings = installedFrame.locator('.flower-chat-header-actions').getByRole('button', { name: 'Flower for this plugin', exact: true });
+  const toolbarSettings = installedFrame.locator('.flower-chat-header-actions').getByRole('button', { name: 'Redi for this plugin', exact: true });
   const toolbarTools = installedFrame.getByRole('menuitem', { name: 'Tools', exact: true });
   const beforeDismiss = writes.length;
   await toolbarSettings.click();
@@ -234,7 +234,7 @@ try {
   await cancelPanel.click();
   await expect(installedFrame.getByRole('alert')).toContainText('Could not confirm the settings. Reopen the panel to check the current values.');
   assert.equal(writes.length, beforeDismiss);
-  report.assertions.push('A failed settings read remains a real failure in the official Flower toolbar, with localized recovery guidance');
+  report.assertions.push('A failed settings read remains a real failure in the official Redi toolbar, with localized recovery guidance');
   const installedConfigRead = await configurationAction('GET', installedFrame.getByRole('button', { name: 'Configure model', exact: true }));
   assert.equal(new URL(installedConfigRead.url()).searchParams.get('app_instance_id'), installedID);
   await selectModel();
@@ -251,7 +251,7 @@ try {
   report.assertions.push('The installed package exercises the same temporary conversation and official view lifetime');
   assert.ok(installedThread && installedThread !== thread);
   await page.screenshot({ path: reportFile.replace('.json', '-installed-flower.png') });
-  report.assertions.push('Cancel does not install; install and allow admits exactly the reviewed set; the distinct formal instance opens, saves its own model and completes a Flower turn');
+  report.assertions.push('Cancel does not install; install and allow admits exactly the reviewed set; the distinct formal instance opens, saves its own model and completes a Redi turn');
   await page.getByRole('button', { name: 'Installed permissions', exact: true }).click();
   const granted = page.getByRole('dialog', { name: 'Installed permissions', exact: true }).locator('[data-app-permission="agent.conversation.manage"]');
   await granted.getByRole('switch').click();

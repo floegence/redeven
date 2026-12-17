@@ -97,7 +97,7 @@ function testFlowerTurnIntent(sourceSurface: string) {
       },
       context: [],
       presentation: {
-        label: 'Ask Flower',
+        label: 'Ask Redi',
         priority: 100,
       },
     },
@@ -177,13 +177,13 @@ vi.mock('@floegence/floe-webapp-core/app', async original => ({
           data-testid="activity-open-flower-launcher"
           onClick={() => env.openFlowerTurnLauncher(testFlowerTurnIntent('activity'))}
         >
-          Ask Flower
+          Ask Redi
         </button>
         <button
           type="button"
           data-testid="activity-open-file-flower-launcher"
           onClick={() => env.openFlowerTurnLauncher(buildFilePathFlowerTurnLauncherIntent({ items: fileFlowerTargets }).intent)}
-        >Ask Flower about selected files</button>
+        >Ask Redi about selected files</button>
         <button
           type="button"
           data-testid="activity-switch-workbench"
@@ -518,7 +518,7 @@ vi.mock('./workbench/EnvWorkbenchPage', () => ({
           data-testid="workbench-open-flower-launcher"
           onClick={() => env.openFlowerTurnLauncher(testFlowerTurnIntent('workbench'))}
         >
-          Ask Flower
+          Ask Redi
         </button>
         <button
           type="button"
@@ -589,7 +589,7 @@ vi.mock('./pages/EnvAIPage', () => ({
         <div data-testid="activity-flower-header-actions">{props.headerTrailingActions}</div>
         <textarea
           data-testid="activity-flower-composer"
-          aria-label="Ask Flower"
+          aria-label="Ask Redi"
           aria-controls={props.companionRegionID}
           aria-expanded={Boolean(props.companionOpen)}
           value={composerText()}
@@ -978,7 +978,7 @@ describe('EnvAppShell desktop floating surfaces', () => {
     }
   });
 
-  it('keeps one Activity Flower instance across collapsed, expanded, and full-page placements', async () => {
+  it('keeps one Activity Redi instance across collapsed, expanded, and full-page placements', async () => {
     desktopViewMode = 'activity';
     const host = document.createElement('div');
     document.body.appendChild(host);
@@ -1044,7 +1044,7 @@ describe('EnvAppShell desktop floating surfaces', () => {
     }
   });
 
-  it('restores a persisted Activity ai surface as the dedicated Flower page', async () => {
+  it('restores a persisted Activity ai surface as the dedicated Redi page', async () => {
     desktopViewMode = 'activity';
     uiStorageItems.set('redeven_envapp_active_tab', 'ai');
     const host = document.createElement('div');
@@ -1067,7 +1067,7 @@ describe('EnvAppShell desktop floating surfaces', () => {
     }
   });
 
-  it('opens the dedicated Flower page from the Activity Bar on mobile', async () => {
+  it('opens the dedicated Redi page from the Activity Bar on mobile', async () => {
     desktopViewMode = 'activity';
     layoutIsMobile = true;
     const host = document.createElement('div');
@@ -1096,7 +1096,7 @@ describe('EnvAppShell desktop floating surfaces', () => {
     }
   });
 
-  it('restores an expanded launcher origin after a mode switch while ordinary mode switches collapse Flower', async () => {
+  it('restores an expanded launcher origin after a mode switch while ordinary mode switches collapse Redi', async () => {
     desktopViewMode = 'activity';
     const host = document.createElement('div');
     document.body.appendChild(host);
@@ -1149,7 +1149,7 @@ describe('EnvAppShell desktop floating surfaces', () => {
     }
   });
 
-  it('keeps the Flower textarea and its draft intact while the companion expands', async () => {
+  it('keeps the Redi textarea and its draft intact while the companion expands', async () => {
     desktopViewMode = 'activity';
     const host = document.createElement('div');
     document.body.appendChild(host);
@@ -1175,7 +1175,7 @@ describe('EnvAppShell desktop floating surfaces', () => {
     }
   });
 
-  it('keeps IME composition in the same Flower textarea and opens after the committed input', async () => {
+  it('keeps IME composition in the same Redi textarea and opens after the committed input', async () => {
     desktopViewMode = 'activity';
     const host = document.createElement('div');
     document.body.appendChild(host);
@@ -1205,7 +1205,7 @@ describe('EnvAppShell desktop floating surfaces', () => {
     }
   });
 
-  it('launches an Activity Flower turn in a window and expands the overlay without changing the active surface', async () => {
+  it('launches an Activity Redi turn in a window and expands the overlay without changing the active surface', async () => {
     desktopViewMode = 'activity';
     const host = document.createElement('div');
     document.body.appendChild(host);
@@ -1256,7 +1256,7 @@ describe('EnvAppShell desktop floating surfaces', () => {
     }
   });
 
-  it('keeps the dedicated Flower page active after an Ask Flower handoff from that page', async () => {
+  it('keeps the dedicated Redi page active after an Ask Redi handoff from that page', async () => {
     desktopViewMode = 'activity';
     const host = document.createElement('div');
     document.body.appendChild(host);
@@ -1327,7 +1327,7 @@ describe('EnvAppShell desktop floating surfaces', () => {
     }
   });
 
-  it('launches a workbench Flower turn once and hands off to the workbench AI widget', async () => {
+  it('launches a workbench Redi turn once and hands off to the workbench AI widget', async () => {
     desktopViewMode = 'workbench';
     const host = document.createElement('div');
     document.body.appendChild(host);
@@ -1408,7 +1408,7 @@ describe('EnvAppShell desktop floating surfaces', () => {
     }
   });
 
-  it.each([true, false])('routes Flower directory actions through Activity for draft=%s without replacing existing terminal input', async (draft) => {
+  it.each([true, false])('routes Redi directory actions through Activity for draft=%s without replacing existing terminal input', async (draft) => {
     desktopViewMode = 'activity';
     const host = document.createElement('div');
     document.body.appendChild(host);
@@ -1428,7 +1428,7 @@ describe('EnvAppShell desktop floating surfaces', () => {
     } finally { dispose(); }
   });
 
-  it.each([true, false])('creates Flower file and terminal widgets for draft=%s at the viewport center despite a recent pointer anchor', async (draft) => {
+  it.each([true, false])('creates Redi file and terminal widgets for draft=%s at the viewport center despite a recent pointer anchor', async (draft) => {
     desktopViewMode = 'workbench';
     const host = document.createElement('div');
     document.body.appendChild(host);

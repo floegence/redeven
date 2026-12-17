@@ -1,6 +1,6 @@
 ---
 type: Compatibility Contract
-title: Flower historical writer acceptance
+title: Redi historical writer acceptance
 tags: [ai, compatibility, fixtures, release]
 lifecycle: contract
 reviewed_at: "2026-11-26"

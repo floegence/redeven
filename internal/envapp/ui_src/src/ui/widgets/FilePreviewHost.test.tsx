@@ -87,7 +87,7 @@ vi.mock('./FilePreviewSurface', () => ({
         disabled={!props.onAskFlower}
         onClick={() => props.onAskFlower?.('selected line', { x: 820, y: 520 })}
       >
-        Ask Flower
+        Ask Redi
       </button>
       <button
         type="button"
@@ -113,7 +113,7 @@ beforeEach(() => {
 });
 
 describe('FilePreviewHost', () => {
-  it('keeps Ask Flower available in separate file previews', () => {
+  it('keeps Ask Redi available in separate file previews', () => {
     const host = document.createElement('div'); document.body.append(host);
     const dispose = render(() => <FilePreviewDocument controller={filePreviewController as any} standalone />, host);
     try {
@@ -156,7 +156,7 @@ describe('FilePreviewHost', () => {
       expect(filePreviewController.handleOpenChange).not.toHaveBeenCalled();
     } finally { dispose(); }
   });
-  it('opens Ask Flower directly from the floating preview host', () => {
+  it('opens Ask Redi directly from the floating preview host', () => {
     const host = document.createElement('div');
     document.body.appendChild(host);
 

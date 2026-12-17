@@ -89,8 +89,8 @@ describe('file preview wiring', () => {
     expect(actionsSrc).toContain("i18n.t('filePreview.saveFile')");
     expect(actionsSrc).toContain("i18n.t('filePreview.discardChanges')");
     expect(actionsSrc).toContain("i18n.t('filePreview.askFlower')");
-    expect(actionsSrc).toContain("import { FlowerNavigationIcon } from '../icons/FlowerSoftAuraIcon';");
-    expect(actionsSrc).toContain('icon: FlowerNavigationIcon');
+    expect(actionsSrc).toContain("import { RediNavigationIcon } from '../icons/RediSoftAuraIcon';");
+    expect(actionsSrc).toContain('icon: RediNavigationIcon');
     expect(actionsSrc).not.toContain('Sparkles');
     expect(actionsSrc).toContain("'filePreview.pdf.saveCopy' : 'filePreview.downloadFile'");
     expect(contentSrc).toContain('title={resolvedPath()');

@@ -17,7 +17,7 @@ Run Floret PrepareModelImage before estimation/freeze across uploads, reads, cro
 
 Resolve each occurrence. Cache one conversion per run adapter by digest/MIME, never persist. Retry exact bytes. Desktop RPC checks metadata against recompression. Encoding changes invalidate provider state.
 
-Cap Flower and remote DTO JSON/Base64 at 32 MiB independently of provider/token budgets. Services render finals. Preserve actual, limit and stage through RPC/projection. Show input/model guidance without secrets or unchanged Retry. Floret v7.94.0 allows compaction on aggregate count/byte overflow even at low tokens. Individual media and dimension errors are terminal.
+Cap Redi and remote DTO JSON/Base64 at 32 MiB independently of provider/token budgets. Services render finals. Preserve actual, limit and stage through RPC/projection. Show input/model guidance without secrets or unchanged Retry. Floret v7.94.0 allows compaction on aggregate count/byte overflow even at low tokens. Individual media and dimension errors are terminal.
 
 ## Screenshot coordinates
 `frame_geometry` binds `computer://`, original and `model_image` sizes and browser CSS viewport scale/offset. Use `model_pixels` with frame and `document_id` or transient native window anchor. Browser `image_pixels` uses originals. Keep CSS/native defaults. No crop or full-page mapping. Input/takeover invalidates anchors. Prefer semantic locators for movement. Last attachment supplies `after_frame`.

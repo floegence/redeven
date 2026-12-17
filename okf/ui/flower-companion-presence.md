@@ -1,13 +1,13 @@
 ---
 type: UI Contract
-title: Flower companion presence, composer and motion
+title: Redi companion presence, composer and motion
 tags: [ui, flower, companion, presence, floret]
 lifecycle: contract
 reviewed_at: "2026-11-22"
 ---
 # Summary
 
-Collapsed Flower shows canonical work and local editor intent. A retained textarea preserves drafts, selection, IME and focus. Keep structured task identity and status readable. Opening work inspects the exact thread. Historical completions never trigger new feedback.
+Collapsed Redi shows canonical work and local editor intent. A retained textarea preserves drafts, selection, IME and focus. Keep structured task identity and status readable. Opening work inspects the exact thread. Historical completions never trigger new feedback.
 
 # Contract
 

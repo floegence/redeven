@@ -5,7 +5,7 @@ import {
   RailSwitch,
   type ActivityRailIconProps,
 } from '@floegence/floe-webapp-core/icons';
-import { FlowerIcon } from './FlowerIcon';
+import { RediIcon } from './RediIcon';
 
 // Shared navigation geometry and state belong to Floe; these names preserve the
 // product adapter boundary without maintaining a second renderer or icon set.
@@ -55,10 +55,10 @@ export function ActivityBarMoreIcon(props: ActivityRailIconProps) {
     outline={() => null} />;
 }
 
-/** Preserve the product's five-petal artwork inside Floe's navigation frame. */
-export function ActivityBarFlowerIcon(props: ActivityRailIconProps) {
+/** Preserve the product's compact Redi artwork inside Floe's navigation frame. */
+export function ActivityBarRediIcon(props: ActivityRailIconProps) {
   return (
-    <FlowerIcon
+    <RediIcon
       aria-hidden="true"
       {...props}
       variant="navigation"

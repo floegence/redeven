@@ -29,7 +29,7 @@ Start the tree directly below the divider. Mark current directory with row fill 
 
 Use a 32px-high native navigation button covering padding and badges alongside a trailing 32px menu button. Keep targets adjacent and disjoint across pointer, keyboard and touch. Published Sidebar alone controls Files width. Avoid outer scrolling.
 
-Manage Flower favorites in its directory picker. Transcript and thread-list menus follow [working directory navigation](flower-working-directory-navigation.md) only.
+Manage Redi favorites in its directory picker. Transcript and thread-list menus follow [working directory navigation](flower-working-directory-navigation.md) only.
 
 ## Compatibility
 Since Runtime epoch 69 require authenticated resource and Desktop route allowlist, independent of Floret APIs/schema, chat lifecycle, file permissions and Runtime Service version.

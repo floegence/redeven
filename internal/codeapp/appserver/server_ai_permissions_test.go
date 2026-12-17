@@ -118,7 +118,7 @@ func TestServer_AI_Permissions_AllowReadsAndProtectMutations(t *testing.T) {
 		}
 	}
 
-	// Flower observation is read-only. Business mutations retain the full
+	// Redi observation is read-only. Business mutations retain the full
 	// read/write/execute boundary.
 	assertForbidden(http.MethodGet, "/_redeven_proxy/api/ai/models")
 	assertReadAllowed("/_redeven_proxy/api/ai/threads")

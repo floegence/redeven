@@ -1106,7 +1106,7 @@ describe('desktopPreferences', () => {
     })).toBe(deleted);
   });
 
-  it('selects the first WSL target for Flower and clears an explicitly deleted default atomically', () => {
+  it('selects the first WSL target for Redi and clears an explicitly deleted default atomically', () => {
     const placement = {
       kind: 'host_process' as const,
       runtime_root: 'remote_default',

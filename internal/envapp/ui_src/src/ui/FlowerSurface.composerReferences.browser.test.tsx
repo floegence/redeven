@@ -16,7 +16,7 @@ import {
   waitFor,
 } from './FlowerSurface.navigation.testHarness';
 
-describe('Flower composer reference browser interaction', () => {
+describe('Redi composer reference browser interaction', () => {
   const loadWorkspaceSettings = async () => ({ ...settingsSnapshot(), conversation_preferences: { revision: 1, working_dir: '/workspace', reasoning_by_model: {} } });
   it('keeps seven compact rows anchored directly above a focused composer', async () => {
     await page.viewport(800, 900);
@@ -71,7 +71,7 @@ describe('Flower composer reference browser interaction', () => {
     const menu = document.querySelector('.flower-composer-reference-menu') as HTMLElement;
     await waitFor(() => menu.dataset.floatingPresence === 'open');
     await Promise.all(menu.getAnimations().map(animation => animation.finished));
-    // Env App themes do not define this optional Flower-local token. The menu
+    // Env App themes do not define this optional Redi-local token. The menu
     // still needs the shared theme border instead of dropping the declaration.
     menu.style.setProperty('--flower-chat-surface-border', 'initial');
     await waitFor(() => {

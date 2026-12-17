@@ -42,7 +42,7 @@ export function readFlowerModelDirectory(value: unknown): FlowerModelDirectory {
       || (model.source === 'platform' && !model.id.startsWith('platform/'))
       || (model.source !== 'platform' && model.id.startsWith('platform/'))
       || (model.source === 'runtime_config' && model.id !== `${model.provider_id}/${model.model_name}`))) {
-    throw new Error('Flower model directory response is invalid.');
+    throw new Error('Redi model directory response is invalid.');
   }
   return { current_model_id: response.current_model, models: directory.models, sources: directory.sources, provider_catalogs: directory.provider_catalogs, provider_defaults: directory.provider_defaults, search_policies: directory.search_policies, provider_search_policies: directory.provider_search_policies };
 }
@@ -75,7 +75,7 @@ export function createFlowerModelReadResource(options: Readonly<{
   const controllers = new Set<AbortController>();
   const invalidate = () => {
     generation += 1;
-    for (const controller of controllers) controller.abort(new DOMException('Flower model read cancelled.', 'AbortError'));
+    for (const controller of controllers) controller.abort(new DOMException('Redi model read cancelled.', 'AbortError'));
     controllers.clear();
     configuration = null; directory = null;
     settingsRequest = null; directoryRequest = null; directoryRead = null;
@@ -112,7 +112,7 @@ export function createFlowerModelReadResource(options: Readonly<{
     })().then(value => {
       checkScope();
       if (revision !== generation) {
-        if (requestScope !== scope) throw new DOMException('Flower connection changed.', 'AbortError');
+        if (requestScope !== scope) throw new DOMException('Redi connection changed.', 'AbortError');
         return loadDirectory();
       }
       directory = { ...value, checking: false };
@@ -140,7 +140,7 @@ export function createFlowerModelReadResource(options: Readonly<{
     const request = read(options.loadConfiguration).then(value => {
       checkScope();
       if (revision !== generation) {
-        throw new DOMException('Flower settings read was superseded.', 'AbortError');
+        throw new DOMException('Redi settings read was superseded.', 'AbortError');
       }
       configuration = value;
       if (!directory && value.model_directory) {

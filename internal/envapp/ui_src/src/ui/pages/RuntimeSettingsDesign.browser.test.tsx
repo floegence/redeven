@@ -67,7 +67,7 @@ it.each([false, true])('coordinates settings fields and selects with the surroun
     expect(getComputedStyle(input).fontSize).toBe('16px');
   } finally { await media.emulateTouchInput(false); }
   const models = await openSection('flower_providers');
-  // The Flower section owns its fields inside the model and provider dialogs;
+  // The Redi section owns its fields inside the model and provider dialogs;
   // the page itself is a provider gallery, so the field contract is checked
   // through the surface that actually renders an editor.
   expect(models.querySelector('.flower-settings-provider-card')).not.toBeNull();
@@ -139,7 +139,7 @@ it.each([1280, 390])('keeps settings disclosure targets padded and usable at %ip
     } finally { await media.emulateTouchInput(false); }
     expectNoOverflow(panel);
   }
-  // The Flower section discloses per provider rather than through the technical
+  // The Redi section discloses per provider rather than through the technical
   // details block, so its own control carries the same target contract.
   const models = await openSection('flower_providers');
   const disclosures = [...models.querySelectorAll<HTMLButtonElement>('.flower-settings-provider-disclosure')];
@@ -397,7 +397,7 @@ it('saves permission table changes, narrows grants to the ceiling, and prevents 
   await expect.element(page.getByRole('checkbox', { name: 'Read', exact: true })).toBeDisabled();
 });
 
-it('selects default Flower permissions with the keyboard and saves the chosen policy', async () => {
+it('selects default Redi permissions with the keyboard and saves the chosen policy', async () => {
   await mount();
   await openSection('flower_permissions');
   const selected = page.getByRole('radio', { name: /Approval required/ });
@@ -457,7 +457,7 @@ it('opens every provider type at a mobile width with a reachable footer', async 
   await page.screenshot();
 });
 
-it('keeps Flower defaults and runtime diagnostics reachable and respects read-only state', async () => {
+it('keeps Redi defaults and runtime diagnostics reachable and respects read-only state', async () => {
   await mount(1280, true);
   await openSection('flower_permissions');
   await expect.element(page.getByText('Approval required', { exact: true })).toBeVisible();
@@ -483,7 +483,7 @@ it('navigates through the mobile section picker to models and runtime diagnostic
   await expect.element(page.getByRole('radio', { name: 'Approval required' })).toBeVisible();
   fixture.setReadinessSnapshot({ state: 'blocked', reason_code: 'store_integrity_error', retryable: false, safe_to_retry: false });
   await page.getByRole('combobox', { name: 'Settings', exact: true }).click();
-  await page.getByRole('option', { name: 'Flower diagnostics', exact: true }).click();
+  await page.getByRole('option', { name: 'Redi diagnostics', exact: true }).click();
   await expect.element(page.getByText('Status', { exact: true })).toBeVisible();
 });
 

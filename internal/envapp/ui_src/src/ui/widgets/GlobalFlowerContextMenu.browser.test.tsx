@@ -24,7 +24,7 @@ it('right-clicks the exact nested preview instance, freezes selection, and keeps
   const [state, setState] = createSignal('/first');
   dispose = render(() => {
     const [menu, setMenu] = createSignal(false);
-    return <GlobalFlowerContextMenu label="Ask Flower" editingLabels={labels} onError={error => { throw error; }}
+    return <GlobalFlowerContextMenu label="Ask Redi" editingLabels={labels} onError={error => { throw error; }}
       prepare={request => {
         const source = registry.captureTarget(request.target, request.selection);
         const snapshot = { id: source?.id, state: source?.value.state, selection: request.selection };
@@ -59,24 +59,24 @@ it('right-clicks the exact nested preview instance, freezes selection, and keeps
   registry.dispose();
 });
 
-it('keeps object-specific Ask Flower once and preserves the native operation', async () => {
+it('keeps object-specific Ask Redi once and preserves the native operation', async () => {
   const action = vi.fn();
   const host = document.createElement('div');
   document.body.append(host);
   dispose = render(() => {
     const [menu, setMenu] = createSignal(false);
-    return <GlobalFlowerContextMenu label="Ask Flower" editingLabels={labels} onError={vi.fn()} prepare={() => vi.fn()}>
+    return <GlobalFlowerContextMenu label="Ask Redi" editingLabels={labels} onError={vi.fn()} prepare={() => vi.fn()}>
       <button id="object" onContextMenu={event => { event.preventDefault(); setMenu(true); }}>Object</button>
       <Show when={menu()}><FloatingContextMenu x={20} y={60} ariaLabel="Object actions"
-        items={[{ id: 'ask-flower', kind: 'action', label: 'Ask Flower', icon: Copy, onSelect: action },
+        items={[{ id: 'ask-flower', kind: 'action', label: 'Ask Redi', icon: Copy, onSelect: action },
           { id: 'copy', kind: 'action', label: 'Copy path', icon: Copy, onSelect: () => {} }]}
         onDismiss={() => setMenu(false)} /></Show>
     </GlobalFlowerContextMenu>;
   }, host);
   await userEvent.click(document.querySelector('#object')!, { button: 'right' });
-  await expect.element(page.getByRole('menuitem', { name: 'Ask Flower' })).toBeVisible();
+  await expect.element(page.getByRole('menuitem', { name: 'Ask Redi' })).toBeVisible();
   expect(document.querySelectorAll('[role=menuitem]')).toHaveLength(2);
-  await page.getByRole('menuitem', { name: 'Ask Flower' }).click();
+  await page.getByRole('menuitem', { name: 'Ask Redi' }).click();
   expect(action).toHaveBeenCalledOnce();
 });
 
@@ -85,7 +85,7 @@ it('keeps portal dialog body and title within their own context boundary', async
   const registry = createFlowerContextSources();
   const submitted = vi.fn(); const host = document.createElement('div'); document.body.append(host);
   dispose = render(() => <LayoutProvider><I18nProvider><FlowerContextSources.Provider value={registry}>
-    <GlobalFlowerContextMenu label="Ask Flower" editingLabels={labels} onError={error => { throw error; }}
+    <GlobalFlowerContextMenu label="Ask Redi" editingLabels={labels} onError={error => { throw error; }}
       prepare={request => { const source = registry.captureTarget(request.target, request.selection); return () => submitted(source?.value); }}>
       <FlowerContextSource id="containers" pageID="containers" pageName="Containers" mode="activity" state={{ filter: 'active', selected_resource: 'old-container' }}>
         <Dialog open onOpenChange={() => {}} title="Rename environment"><p>Current display name</p></Dialog>
@@ -94,7 +94,7 @@ it('keeps portal dialog body and title within their own context boundary', async
   </FlowerContextSources.Provider></I18nProvider></LayoutProvider>, host);
   for (const label of ['Rename environment', 'Current display name']) {
     await page.getByText(label, { exact: true }).click({ button: 'right' });
-    await page.getByRole('menuitem', { name: 'Ask Flower', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Ask Redi', exact: true }).click();
     expect(submitted).toHaveBeenLastCalledWith(expect.objectContaining({ pageName: 'Rename environment', mode: 'overlay' }));
     expect(submitted.mock.lastCall![0].state).toBeUndefined();
   }
@@ -114,19 +114,19 @@ it('routes scoped requests through their captured embedded owner and keeps unava
     return <section ref={scope}><button>Embedded object</button></section>;
   };
   const host = document.createElement('div'); document.body.append(host);
-  dispose = render(() => <GlobalFlowerContextMenu label="Ask Flower" editingLabels={labels} onError={vi.fn()} prepare={() => generic}>
+  dispose = render(() => <GlobalFlowerContextMenu label="Ask Redi" editingLabels={labels} onError={vi.fn()} prepare={() => generic}>
     <Canvas /><button>Ordinary page</button>
   </GlobalFlowerContextMenu>, host);
   await page.getByRole('button', { name: 'Embedded object' }).click({ button: 'right' });
   setLabel('Changed after opening');
-  await page.getByRole('menuitem', { name: 'Ask Flower' }).click();
+  await page.getByRole('menuitem', { name: 'Ask Redi' }).click();
   expect(embedded).toHaveBeenCalledWith({ label: 'Original object', selection: '' });
   expect(generic).not.toHaveBeenCalled();
   setDisabled(true);
   await page.getByRole('button', { name: 'Embedded object' }).click({ button: 'right' });
-  await expect.element(page.getByRole('menuitem', { name: 'Ask Flower' })).toBeDisabled();
+  await expect.element(page.getByRole('menuitem', { name: 'Ask Redi' })).toBeDisabled();
   await userEvent.keyboard('{Escape}');
   await page.getByRole('button', { name: 'Ordinary page' }).click({ button: 'right' });
-  await page.getByRole('menuitem', { name: 'Ask Flower' }).click();
+  await page.getByRole('menuitem', { name: 'Ask Redi' }).click();
   expect(generic).toHaveBeenCalledOnce();
 });

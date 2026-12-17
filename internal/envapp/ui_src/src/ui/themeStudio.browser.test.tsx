@@ -83,7 +83,7 @@ it('isolates optional draft colors and keeps keyboard focus while toggling the o
   expect(inspect).toHaveBeenCalledWith('parts', 'file-preview-foreground');
   setPreset(original);
   expect(getComputedStyle(sample).backgroundColor).toBe(originalBackground);
-  const flower = page.getByRole('button', {name: 'Flower', exact: true});
+  const flower = page.getByRole('button', {name: 'Redi', exact: true});
   await flower.click();
   const link = page.getByRole('button', {name: 'README.md', exact: true});
   const baseline = getComputedStyle(link.element()).color;
@@ -234,8 +234,8 @@ it.each([360, 1080])('previews, cancels, installs, exports and restores an impor
     const transfer = new DataTransfer(); transfer.items.add(new File([JSON.stringify(data)], 'palette.floe-theme.json', { type: 'application/json' }));
     file.files = transfer.files; file.dispatchEvent(new Event('change', { bubbles: true }));
   };
-  await expect.element(button('用 Flower 设计')).toBeVisible();
-  const libraryAction = button('用 Flower 设计').element();
+  await expect.element(button('用 Redi 设计')).toBeVisible();
+  const libraryAction = button('用 Redi 设计').element();
   const libraryTitle = libraryAction.closest('header')!.querySelector('h2')!;
   expect(libraryTitle.textContent).toBe('主题');
   const centerY = (element: Element) => element.getBoundingClientRect().top + element.getBoundingClientRect().height / 2;
@@ -244,12 +244,12 @@ it.each([360, 1080])('previews, cancels, installs, exports and restores an impor
   const name = page.getByRole('textbox', { name: '主题名称' });
   await name.fill(''); await name.fill('Draft'); await expect.element(button('保存主题')).toBeEnabled();
   const dialog = page.getByRole('dialog');
-  const previewAction = dialog.getByRole('button', {name:'用 Flower 设计'}).element();
+  const previewAction = dialog.getByRole('button', {name:'用 Redi 设计'}).element();
   const caption = dialog.element().querySelector('.redeven-theme-preview__caption')!;
   expect(caption.contains(previewAction)).toBe(true);
   expect(Math.abs(centerY(caption.querySelector('strong')!) - centerY(previewAction))).toBeLessThan(1);
   expect(Math.abs(previewAction.getBoundingClientRect().right - caption.getBoundingClientRect().right)).toBeLessThan(1);
-  await dialog.getByRole('button', {name: 'Flower', exact: true}).click();
+  await dialog.getByRole('button', {name: 'Redi', exact: true}).click();
   const painted = (selector: string) => getComputedStyle(dialog.element().querySelector(selector)!).color;
   const linkPaint = painted('.redeven-theme-preview__attachment');
   const textColor = dialog.element().querySelector<HTMLInputElement>('.floe-theme-studio__swatches label:nth-child(4) input')!;
@@ -261,10 +261,10 @@ it.each([360, 1080])('previews, cancels, installs, exports and restores an impor
   expect(painted('.redeven-theme-preview__attachment')).toBe(linkPaint);
   await dialog.getByRole('button', {name:'撤销'}).click();
   await dialog.getByRole('button',{name:'从空白开始'}).click();
-  await dialog.getByRole('button',{name:'用 Flower 设计'}).click();
+  await dialog.getByRole('button',{name:'用 Redi 设计'}).click();
   expect(generate.mock.lastCall?.[0]).toMatchObject({version:2,name:'Draft',colors:{'--primary':'$primary'}});
   await dialog.getByRole('button',{name:'撤销'}).click();
-  await dialog.getByRole('button',{name:'用 Flower 设计'}).click();
+  await dialog.getByRole('button',{name:'用 Redi 设计'}).click();
   expect(generate.mock.lastCall?.[0].colors['--primary']).not.toBe('$primary');
   expect(localStorage.getItem(`${namespace}-theme-library`)).toBeNull();
   await page.getByText('取消', { exact: true }).click();
@@ -305,7 +305,7 @@ it.each([360, 1080])('previews, cancels, installs, exports and restores an impor
   await dialog.getByRole('button', {name: '--chart-3', exact: true}).click();
   await expect.element(dialog.getByRole('searchbox')).toHaveValue('--chart-3');
   const search = dialog.getByRole('searchbox');
-  await dialog.getByRole('button', {name: 'Flower', exact: true}).click();
+  await dialog.getByRole('button', {name: 'Redi', exact: true}).click();
   await dialog.getByRole('button', {name: 'README.md', exact: true}).click();
   await expect.element(search).toHaveValue('flower-link');
   expect(frame('[data-floe-dialog-footer]').bottom).toBeLessThanOrEqual(820);
@@ -317,7 +317,7 @@ it.each([360, 1080])('previews, cancels, installs, exports and restores an impor
   const selection = page.getByRole('radio', { name: 'Sea Glass' });
   await expect.element(selection).toHaveAttribute('aria-checked', 'true');
   expect(document.documentElement.style.getPropertyValue('--primary')).toBe('#215844');
-  await button('用 Flower 设计').click(); expect(generate).toHaveBeenCalledWith(readPortableShellTheme(themeFile));
+  await button('用 Redi 设计').click(); expect(generate).toHaveBeenCalledWith(readPortableShellTheme(themeFile));
   let exported: Blob | undefined;
   vi.spyOn(URL, 'createObjectURL').mockImplementation(blob => { exported = blob as Blob; return 'blob:theme-test'; });
   vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});

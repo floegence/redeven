@@ -137,7 +137,7 @@ func (e *PlaywrightTargetExecutor) ExecuteComputerUserInput(ctx context.Context,
 	return result.frameBytes, err
 }
 
-// Called by Runtime under the existing target gate. Private Flower input and
+// Called by Runtime under the existing target gate. Private Redi input and
 // browser windows share the same source observation barrier.
 func (e *PlaywrightTargetExecutor) setBrowserPrivacy(ctx context.Context, target string, private bool) error {
 	if e.sourceHost == nil {

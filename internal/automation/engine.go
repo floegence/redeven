@@ -33,7 +33,7 @@ type ToolFailure struct {
 	ConfirmedReadOnly bool
 }
 
-// NodeResultContract is shared by Flower's model-facing profile and the
+// NodeResultContract is shared by Redi's model-facing profile and the
 // existing domain publication boundary below.
 var NodeResultContract = flowerwork.ResultContract{Kind: "node-result", Required: true, SubmissionTool: "automation_submit_result", Description: "The result must satisfy the assigned node's JSON Schema. Submission remains a candidate until canonical success and current requirements are verified."}
 

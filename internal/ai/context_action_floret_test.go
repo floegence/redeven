@@ -20,7 +20,7 @@ func TestContainerServiceContextAcceptsOnlyDescriptiveSnapshots(t *testing.T) {
 			SchemaVersion: ContextActionSchemaVersion, ActionID: contextActionAskFlowerID, Provider: contextActionFlowerProvider,
 			Target: ContextActionTarget{TargetID: "current", Locality: contextActionLocalityAuto},
 			Source: ContextActionSource{Surface: contextActionSurfaceContainers}, Context: []ContextActionContextItem{item},
-			Presentation: ContextActionPresentation{Label: "Ask Flower", Priority: 100},
+			Presentation: ContextActionPresentation{Label: "Ask Redi", Priority: 100},
 		}
 		if _, err := normalizeAskFlowerContextActionEnvelope(action); !errors.Is(err, ErrInvalidContextAction) {
 			t.Fatalf("accepted non-snapshot container context %s: %v", item.Kind, err)
@@ -169,7 +169,7 @@ func TestFloretContextProjectionKeepsEnvironmentRoutingMetadataWithoutResourceAu
 				Detail:  "SSH host · Unchecked",
 				Content: "Environment: orange\nKind: ssh_environment",
 			}},
-			Presentation: ContextActionPresentation{Label: "Ask Flower", Priority: 100},
+			Presentation: ContextActionPresentation{Label: "Ask Redi", Priority: 100},
 		},
 	}, nil, nil)
 	if err != nil {
@@ -217,7 +217,7 @@ func TestFloretContextProjectionKeepsFileReferencesBoundToServerAuthority(t *tes
 				CurrentTargetID: targetID,
 			},
 			Context:      []ContextActionContextItem{{Kind: contextActionKindFilePath, Path: "/workspace/main.go"}},
-			Presentation: ContextActionPresentation{Label: "Ask Flower", Priority: 100},
+			Presentation: ContextActionPresentation{Label: "Ask Redi", Priority: 100},
 		}
 	}
 
@@ -249,7 +249,7 @@ func TestFloretContextProjectionRejectsClientSuppliedResourceAuthority(t *testin
 		Source:           ContextActionSource{Surface: contextActionSurfaceFile},
 		ExecutionContext: &ContextActionExecutionHint{CurrentTargetID: "env_demo", SourceEnvPublicID: "env_demo"},
 		Context:          []ContextActionContextItem{{Kind: contextActionKindFilePath, Path: "/workspace/changsha.jpg"}},
-		Presentation:     ContextActionPresentation{Label: "Ask Flower", Priority: 100},
+		Presentation:     ContextActionPresentation{Label: "Ask Redi", Priority: 100},
 	}}
 	if projection, err := floretContextProjectionForInput(input, nil, nil); !errors.Is(err, ErrInvalidContextAction) || len(projection.References) != 0 {
 		t.Fatalf("projection=%#v error=%v, want rejection without server authority", projection, err)
@@ -277,7 +277,7 @@ func TestFloretDurableContextFormatsProcessSnapshot(t *testing.T) {
 				Platform:     "darwin",
 				CapturedAtMs: 1783677600000,
 			}},
-			Presentation: ContextActionPresentation{Label: "Ask Flower", Priority: 100},
+			Presentation: ContextActionPresentation{Label: "Ask Redi", Priority: 100},
 		},
 	}, nil, nil)
 	if err != nil {
@@ -327,7 +327,7 @@ func TestFloretDurableContextKeepsFileContextOnly(t *testing.T) {
 			Source:              ContextActionSource{Surface: "file_preview"},
 			ExecutionContext:    &ContextActionExecutionHint{CurrentTargetID: "env_demo", SourceEnvPublicID: "env_demo"},
 			Context:             []ContextActionContextItem{{Kind: "file_path", Path: "/workspace/secret.txt", RootLabel: "Workspace"}},
-			Presentation:        ContextActionPresentation{Label: "Ask Flower", Priority: 100},
+			Presentation:        ContextActionPresentation{Label: "Ask Redi", Priority: 100},
 			SuggestedWorkingDir: "/workspace",
 		},
 	}, &authority, nil)
@@ -361,7 +361,7 @@ func TestFloretDurableContextTruncatesLargeTerminalSelection(t *testing.T) {
 			Target:        ContextActionTarget{TargetID: "current", Locality: "auto"},
 			Source:        ContextActionSource{Surface: "terminal"},
 			Context:       []ContextActionContextItem{{Kind: "terminal_selection", WorkingDir: "/workspace", SelectionChars: floretTerminalSelectionInlineChars + 1}},
-			Presentation:  ContextActionPresentation{Label: "Ask Flower", Priority: 100},
+			Presentation:  ContextActionPresentation{Label: "Ask Redi", Priority: 100},
 		},
 	}, nil, nil)
 	if err != nil {
@@ -387,7 +387,7 @@ func TestFloretContextProjectionOmitsUnverifiedTerminalWorkingDirectory(t *testi
 			Target:        ContextActionTarget{TargetID: "current", Locality: "auto"},
 			Source:        ContextActionSource{Surface: "terminal"},
 			Context:       []ContextActionContextItem{{Kind: "terminal_selection", SelectionChars: 0}},
-			Presentation:  ContextActionPresentation{Label: "Ask Flower", Priority: 100},
+			Presentation:  ContextActionPresentation{Label: "Ask Redi", Priority: 100},
 		},
 	}, nil, nil)
 	if err != nil {
@@ -419,7 +419,7 @@ func TestFloretContextProjectionBuildsCanonicalReferencesAndDurableContextTogeth
 				SessionSource:     "provider_environment",
 			},
 			Context:      []ContextActionContextItem{item},
-			Presentation: ContextActionPresentation{Label: "Ask Flower", Priority: 100},
+			Presentation: ContextActionPresentation{Label: "Ask Redi", Priority: 100},
 		}
 	}
 	tests := []struct {
@@ -496,7 +496,7 @@ func TestFloretContextProjectionRequiresEndpointBoundTargetIdentity(t *testing.T
 		Source:           ContextActionSource{Surface: contextActionSurfaceFile},
 		ExecutionContext: &ContextActionExecutionHint{CurrentTargetID: "env_demo", SourceEnvPublicID: "env_demo"},
 		Context:          []ContextActionContextItem{{Kind: contextActionKindFilePath, Path: "/workspace/main.go"}},
-		Presentation:     ContextActionPresentation{Label: "Ask Flower", Priority: 100},
+		Presentation:     ContextActionPresentation{Label: "Ask Redi", Priority: 100},
 	}
 	for _, test := range []struct {
 		name       string
@@ -549,7 +549,7 @@ func TestFloretTurnInputAdmitsReferencesWithoutPersistingContextAction(t *testin
 			Target:        ContextActionTarget{TargetID: "current", Locality: "auto"},
 			Source:        ContextActionSource{Surface: "terminal"},
 			Context:       []ContextActionContextItem{{Kind: "terminal_selection", WorkingDir: "/workspace", Selection: "go test ./...", SelectionChars: 13}},
-			Presentation:  ContextActionPresentation{Label: "Ask Flower", Priority: 100},
+			Presentation:  ContextActionPresentation{Label: "Ask Redi", Priority: 100},
 		},
 	}
 	projection, err := floretContextProjectionForInput(input, nil, nil)
@@ -600,7 +600,7 @@ func TestComposerPageContextWireShape(t *testing.T) {
 }
 
 func TestComposerPageAndFileAdmissionRetainsResourceAuthority(t *testing.T) {
-	const prefix = `{"schema_version":2,"action_id":"assistant.ask.flower","provider":"flower","target":{"target_id":"current","locality":"auto"},"source":{"surface":"flower_composer"},"presentation":{"label":"Flower","priority":100},"context":[`
+	const prefix = `{"schema_version":2,"action_id":"assistant.ask.flower","provider":"flower","target":{"target_id":"current","locality":"auto"},"source":{"surface":"flower_composer"},"presentation":{"label":"Redi","priority":100},"context":[`
 	const page = `{"kind":"text_snapshot","title":"Monitor","content":"Frozen page facts"}`
 	const file = `{"kind":"file_path","path":"/workspace/main.ts","is_directory":false}`
 	for _, test := range []struct {
@@ -672,7 +672,7 @@ func TestPreviewContextAdmitsSelectedTextThroughWireValidation(t *testing.T) {
 			action := ContextActionEnvelope{
 				SchemaVersion: ContextActionSchemaVersion, ActionID: contextActionAskFlowerID, Provider: contextActionFlowerProvider,
 				Target: ContextActionTarget{TargetID: "current", Locality: contextActionLocalityAuto},
-				Source: ContextActionSource{Surface: surface}, Presentation: ContextActionPresentation{Label: "Ask Flower", Priority: 100},
+				Source: ContextActionSource{Surface: surface}, Presentation: ContextActionPresentation{Label: "Ask Redi", Priority: 100},
 				Context: []ContextActionContextItem{
 					{Kind: contextActionKindFilePath, Path: "/workspace/code.ts"},
 					{Kind: contextActionKindText, Title: "code.ts", Detail: "/workspace/code.ts", Content: selection},

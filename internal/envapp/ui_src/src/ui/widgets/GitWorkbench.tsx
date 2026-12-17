@@ -47,7 +47,7 @@ import { buildGitDirectoryShortcutRequest, type GitAskFlowerRequest, type GitDir
 import { redevenDividerRoleClass, redevenSurfaceRoleClass } from '../utils/redevenSurfaceRoles';
 import { UIFirstKeepAlivePanel } from '../primitives/UIFirstKeepAlivePanel';
 import { useI18n } from '../i18n';
-import { FlowerIcon } from '../icons/FlowerIcon';
+import { RediIcon } from '../icons/RediIcon';
 import { GitEntityContextMenu, createGitEntityContextMenuController, type GitContextMenuActionItem } from './GitEntityContextMenu';
 import type { GitCapabilityMode } from '../services/gitWorkspaceRuntime';
 
@@ -240,7 +240,7 @@ export function GitWorkbench(props: GitWorkbenchProps) {
     if (props.onAskFlower) {
       items.push({
         id: 'ask-flower', kind: 'action', group: 'assistant', rank: 10,
-        label: i18n.t('git.contextMenu.askFlower'), icon: FlowerIcon,
+        label: i18n.t('git.contextMenu.askFlower'), icon: RediIcon,
         onSelect: () => props.onAskFlower?.({ kind: 'repository', ...target }),
       });
     }
@@ -498,7 +498,7 @@ export function GitWorkbench(props: GitWorkbenchProps) {
         <div class="git-workspace-navigation" data-git-workspace-navigation>
           {props.navigation}
           <span class="flex-1" />
-          <Show when={props.onAskFlower}><Button variant="ghost" size="sm" class="git-workspace-flower" aria-label={i18n.t('git.contextMenu.askFlower')} disabled={repoActionsDisabled()} onClick={() => { const target = repositoryContextTarget(); if (target) props.onAskFlower?.({ kind: 'repository', ...target }); }}><FlowerIcon class="size-4" /><span>{i18n.t('git.contextMenu.askFlower')}</span></Button></Show>
+          <Show when={props.onAskFlower}><Button variant="ghost" size="sm" class="git-workspace-flower" aria-label={i18n.t('git.contextMenu.askFlower')} disabled={repoActionsDisabled()} onClick={() => { const target = repositoryContextTarget(); if (target) props.onAskFlower?.({ kind: 'repository', ...target }); }}><RediIcon class="size-4" /><span>{i18n.t('git.contextMenu.askFlower')}</span></Button></Show>
         </div>
       </Show>
       <Show when={props.repoInfoError || props.repoSummaryError}><div class="shrink-0 border-b p-3" role="alert"><GitStatePane tone="error" message={props.repoInfoError || props.repoSummaryError || ''} /></div></Show>

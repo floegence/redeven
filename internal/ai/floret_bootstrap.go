@@ -82,7 +82,7 @@ func (adapter *floretEffectAdapter) Agent(ctx context.Context, request flruntime
 	service := adapter.service
 	adapter.mu.Unlock()
 	if service == nil {
-		return nil, errors.New("flower thread effect request is unavailable")
+		return nil, errors.New("Redi thread effect request is unavailable")
 	}
 	unlockCanvas, err := service.lockTessivenExecution(ctx, request.ThreadID.String())
 	if err != nil {
@@ -168,21 +168,21 @@ func (adapter *floretEffectAdapter) Agent(ctx context.Context, request flruntime
 func (s *Service) restoreFloretEffectRequest(ctx context.Context, request flruntime.AgentRequest) (floretEffectRequest, error) {
 	db := s.snapshotThreadStore()
 	if db == nil {
-		return floretEffectRequest{}, errors.New("flower thread catalog is unavailable")
+		return floretEffectRequest{}, errors.New("Redi thread catalog is unavailable")
 	}
 	settings, err := db.GetThreadSettingsByCanonicalThreadID(ctxOrBackground(ctx), request.ThreadID.String())
 	if err != nil {
 		return floretEffectRequest{}, err
 	}
 	if settings == nil {
-		return floretEffectRequest{}, errors.New("flower thread is not present in the product catalog")
+		return floretEffectRequest{}, errors.New("Redi thread is not present in the product catalog")
 	}
 	authority, err := s.executionAuthorityForRequest(ctx, request)
 	if err != nil {
 		return floretEffectRequest{}, err
 	}
 	if authority == nil {
-		return floretEffectRequest{}, errors.New("flower execution authority is unavailable after restart")
+		return floretEffectRequest{}, errors.New("Redi execution authority is unavailable after restart")
 	}
 	if authority.ThreadID != settings.ThreadID {
 		return floretEffectRequest{}, threadstore.ErrExecutionAuthorityConflict
@@ -264,7 +264,7 @@ func (s *Service) restoreFloretEffectRequest(ctx context.Context, request flrunt
 
 func canonicalRunInputFromFloret(request flruntime.AgentRequest) (RunInput, error) {
 	if err := request.CanonicalTurnInput.Validate(); err != nil {
-		return RunInput{}, errors.New("flower canonical turn input is unavailable")
+		return RunInput{}, errors.New("Redi canonical turn input is unavailable")
 	}
 	return runInputFromFloret(request.CanonicalTurnInput), nil
 }
@@ -282,7 +282,7 @@ func runInputFromFloret(input flruntime.UserInput) RunInput {
 func (s *Service) executionAuthorityForRequest(ctx context.Context, request flruntime.AgentRequest) (*threadstore.ExecutionAuthority, error) {
 	db := s.snapshotThreadStore()
 	if db == nil {
-		return nil, errors.New("flower execution authority store is unavailable")
+		return nil, errors.New("Redi execution authority store is unavailable")
 	}
 	if key := strings.TrimSpace(request.RequestKey); key != "" {
 		if authority, err := db.GetExecutionAuthority(ctxOrBackground(ctx), key); err != nil || authority != nil {

@@ -66,7 +66,7 @@ it('prepares Chrome automatically and continues only after a real connection', a
   const management = {
     listCandidates: vi.fn(), selectCandidate: vi.fn(), loadAccess: vi.fn(), saveAccess: vi.fn(),
 
-    setupExtension: vi.fn().mockResolvedValue({ extension_path: '/fixture/Redeven/Flower Browser fixture', platform: 'darwin', extension_home_path: ['Redeven', 'Flower Browser fixture'], native_host: 'fixture.host', extension_id: 'fixture' }),
+    setupExtension: vi.fn().mockResolvedValue({ extension_path: '/fixture/Redeven/Redi Browser fixture', platform: 'darwin', extension_home_path: ['Redeven', 'Redi Browser fixture'], native_host: 'fixture.host', extension_id: 'fixture' }),
     openExtension: vi.fn().mockResolvedValue(undefined), loadExtensionStatus: connected,
   };
   const stop = render(() => <FloeConfigProvider><LayoutProvider><FlowerComputerConnections open connectionOnly onContinue={continued} onOpenChange={() => undefined} threadID="thread"
@@ -105,7 +105,7 @@ it('starts with reconnection after prior setup and keeps installation available 
   const management = {
     listCandidates: vi.fn(), selectCandidate: vi.fn(), loadAccess: vi.fn(), saveAccess: vi.fn(),
 
-    setupExtension: vi.fn().mockResolvedValue({ extension_path: '/fixture/Redeven/Flower Browser fixture', platform: 'darwin', extension_home_path: ['Redeven', 'Flower Browser fixture'], native_host: 'fixture.host', extension_id: 'fixture' }),
+    setupExtension: vi.fn().mockResolvedValue({ extension_path: '/fixture/Redeven/Redi Browser fixture', platform: 'darwin', extension_home_path: ['Redeven', 'Redi Browser fixture'], native_host: 'fixture.host', extension_id: 'fixture' }),
     openExtension: vi.fn(), loadExtensionStatus,
   };
   const stop = render(() => <FloeConfigProvider><FlowerChromeConnection reuseConnected
@@ -130,7 +130,7 @@ it('does not continue a closed guide when profile discovery finishes late', asyn
   const management = {
     listCandidates: vi.fn(), selectCandidate: vi.fn(), loadAccess: vi.fn(), saveAccess: vi.fn(),
 
-    setupExtension: vi.fn().mockResolvedValue({ extension_path: '/fixture/Redeven/Flower Browser fixture', platform: 'darwin', extension_home_path: ['Redeven', 'Flower Browser fixture'], native_host: 'fixture.host', extension_id: 'fixture' }),
+    setupExtension: vi.fn().mockResolvedValue({ extension_path: '/fixture/Redeven/Redi Browser fixture', platform: 'darwin', extension_home_path: ['Redeven', 'Redi Browser fixture'], native_host: 'fixture.host', extension_id: 'fixture' }),
     openExtension: vi.fn(), loadExtensionStatus: vi.fn(() => new Promise<FlowerChromeStatus>(done => { resolve = done; })),
   };
   const stop = render(() => <FloeConfigProvider><FlowerChromeConnection reuseConnected
@@ -149,7 +149,7 @@ it('allows adding a second Chrome profile without treating the existing connecti
   const management = {
     listCandidates: vi.fn(), selectCandidate: vi.fn(), loadAccess: vi.fn(), saveAccess: vi.fn(),
 
-    setupExtension: vi.fn().mockResolvedValue({ extension_path: '/fixture/Redeven/Flower Browser fixture', platform: 'darwin', extension_home_path: ['Redeven', 'Flower Browser fixture'], native_host: 'fixture.host', extension_id: 'fixture' }),
+    setupExtension: vi.fn().mockResolvedValue({ extension_path: '/fixture/Redeven/Redi Browser fixture', platform: 'darwin', extension_home_path: ['Redeven', 'Redi Browser fixture'], native_host: 'fixture.host', extension_id: 'fixture' }),
     openExtension: vi.fn(), loadExtensionStatus: profiles,
   };
   const stop = render(() => <FloeConfigProvider><FlowerChromeConnection management={management} copy={computerUseEnUS} onConnected={continued} /></FloeConfigProvider>, host);
@@ -198,7 +198,7 @@ for (const [locale, copy, platform, dark] of [
     const management = {
       listCandidates: vi.fn(), selectCandidate: vi.fn(), loadAccess: vi.fn(), saveAccess: vi.fn(),
 
-      setupExtension: vi.fn().mockResolvedValue({ extension_path: '/fixture/Redeven/Flower Browser 123456789abcdef0', platform, extension_home_path: ['Redeven', 'Flower Browser 123456789abcdef0'], native_host: 'fixture.host', extension_id: 'fixture' }),
+      setupExtension: vi.fn().mockResolvedValue({ extension_path: '/fixture/Redeven/Redi Browser 123456789abcdef0', platform, extension_home_path: ['Redeven', 'Redi Browser 123456789abcdef0'], native_host: 'fixture.host', extension_id: 'fixture' }),
       openExtension: vi.fn().mockRejectedValueOnce(new Error('private open details')).mockResolvedValue(undefined),
       loadExtensionStatus: vi.fn().mockResolvedValue({ installations: [{ id: "browser-aaaaaaaaaaaaaaaaaaaaaaaa", kind: "google_chrome" as const, name: "Google Chrome", installed: true, prepared: false, connected: false }], profiles: [] }),
     };
@@ -237,7 +237,7 @@ for (const [locale, copy, platform, dark] of [
       expect(dialog().innerText).not.toContain(copy.setupInstallDone);
       expect(dialog().querySelector('.flower-chrome-guide-target, .flower-chrome-guide-toggle, [data-guide-visual="install"]')).toBeNull();
       expect(dialog().querySelectorAll('.flower-chrome-install-action')).toHaveLength(2);
-      expect(dialog().querySelector('.flower-chrome-install-action[data-action="folder"]')?.textContent).toContain('Flower Browser 123456789abcdef0');
+      expect(dialog().querySelector('.flower-chrome-install-action[data-action="folder"]')?.textContent).toContain('Redi Browser 123456789abcdef0');
       expect(button(copy.copyExtensionPath).checkVisibility()).toBe(false);
       expect(dialog().innerText).not.toContain(copy.setupFolderHint);
       if (import.meta.env.VITE_CHROME_GUIDE_SCREENSHOT === '1') await page.screenshot({ element: dialog(), path: `__screenshots__/chrome-guide-${locale}-install.png` });
@@ -300,7 +300,7 @@ it('routes an incompatible installed extension back to update without continuing
   const management = {
     listCandidates: vi.fn(), selectCandidate: vi.fn(), loadAccess: vi.fn(), saveAccess: vi.fn(),
 
-    setupExtension: vi.fn().mockResolvedValue({ extension_path: '/fixture/Redeven/Flower Browser fixture', platform: 'darwin', extension_home_path: ['Redeven', 'Flower Browser fixture'], native_host: 'fixture.host', extension_id: 'fixture' }),
+    setupExtension: vi.fn().mockResolvedValue({ extension_path: '/fixture/Redeven/Redi Browser fixture', platform: 'darwin', extension_home_path: ['Redeven', 'Redi Browser fixture'], native_host: 'fixture.host', extension_id: 'fixture' }),
     openExtension: vi.fn().mockResolvedValue(undefined), loadExtensionStatus,
   };
   const stop = render(() => <FloeConfigProvider><FlowerChromeConnection reuseConnected management={management} copy={computerUseEnUS} onConnected={continued} /></FloeConfigProvider>, host);
@@ -316,7 +316,7 @@ it('routes an incompatible installed extension back to update without continuing
   expect(continued).not.toHaveBeenCalled();
   button(computerUseEnUS.openExtensions).click();
   await waitFor(() => !!button(computerUseEnUS.setupInstalled));
-  expect(host.querySelector('.flower-chrome-install-action[data-action="folder"]')?.textContent).toContain('Flower Browser fixture');
+  expect(host.querySelector('.flower-chrome-install-action[data-action="folder"]')?.textContent).toContain('Redi Browser fixture');
   button(computerUseEnUS.setupInstalled).click();
   loadExtensionStatus.mockResolvedValue({ installations: [{ id: "browser-aaaaaaaaaaaaaaaaaaaaaaaa", kind: "google_chrome" as const, name: "Google Chrome", installed: true, prepared: false, connected: false }], profiles: [] });
   button(computerUseEnUS.openConnection).click();
@@ -360,7 +360,7 @@ it('keeps installation guidance during a failed status check and resumes only a 
   const continued = vi.fn().mockResolvedValue(undefined);
   const status = vi.fn().mockResolvedValue({ installations: [{ id: "browser-aaaaaaaaaaaaaaaaaaaaaaaa", kind: "google_chrome" as const, name: "Google Chrome", installed: true, prepared: false, connected: false, reason: 'desktop_session_unavailable' }], profiles: [], hostname: 'udesk26', platform: 'linux', browser_installed: true });
   const management = { listCandidates: vi.fn(), selectCandidate: vi.fn(), loadAccess: vi.fn(), saveAccess: vi.fn(),
-    loadExtensionStatus: status, openExtension: vi.fn(), setupExtension: vi.fn().mockResolvedValue({ extension_path: '/home/tang/Redeven/Flower Browser fixture', extension_home_path: ['Redeven', 'Flower Browser fixture'], platform: 'linux', extension_id: 'mgfbpkkmocckooenpdfpefknffjanjce', native_host: 'dev.floegence.redeven.r123456789abcdef0' }) };
+    loadExtensionStatus: status, openExtension: vi.fn(), setupExtension: vi.fn().mockResolvedValue({ extension_path: '/home/tang/Redeven/Redi Browser fixture', extension_home_path: ['Redeven', 'Redi Browser fixture'], platform: 'linux', extension_id: 'mgfbpkkmocckooenpdfpefknffjanjce', native_host: 'dev.floegence.redeven.r123456789abcdef0' }) };
   const stop = render(() => <FloeConfigProvider><FlowerChromeConnection reuseConnected management={management} copy={computerUseEnUS} onConnected={continued} /></FloeConfigProvider>, host);
   dispose = () => { stop(); host.remove(); };
   await waitFor(() => !!host.querySelector('input[readonly]'));
@@ -385,7 +385,7 @@ it('keeps an application launch failure visible with its diagnostic ID', async (
   const host = document.createElement('div'); document.body.append(host);
   const management = { listCandidates: vi.fn(), selectCandidate: vi.fn(), loadAccess: vi.fn(), saveAccess: vi.fn(),
     loadExtensionStatus: vi.fn().mockResolvedValue({ installations: [{ id: "browser-aaaaaaaaaaaaaaaaaaaaaaaa", kind: "google_chrome" as const, name: "Google Chrome", installed: true, prepared: false, connected: false }], profiles: [] }),
-    setupExtension: vi.fn().mockResolvedValue({ extension_path: '/fixture/Redeven/Flower Browser fixture', extension_home_path: ['Redeven', 'Flower Browser fixture'], platform: 'linux' }),
+    setupExtension: vi.fn().mockResolvedValue({ extension_path: '/fixture/Redeven/Redi Browser fixture', extension_home_path: ['Redeven', 'Redi Browser fixture'], platform: 'linux' }),
     openExtension: vi.fn().mockRejectedValue({ code: 'browser_start_failed', data: { stage: 'open', reason: 'browser_start_failed', diagnostic_id: 'launch-fixture-123', stderr: 'secret launch details' } }) };
   const stop = render(() => <FloeConfigProvider><FlowerChromeConnection management={management} copy={computerUseEnUS} onConnected={vi.fn()} /></FloeConfigProvider>, host);
   dispose = () => { stop(); host.remove(); };
@@ -404,7 +404,7 @@ it('restarts connection observation when a manual connection link is copied afte
   const status = vi.fn().mockResolvedValue({ installations: [{ id: "browser-aaaaaaaaaaaaaaaaaaaaaaaa", kind: "google_chrome" as const, name: "Google Chrome", installed: true, prepared: false, connected: false, reason: 'desktop_session_unavailable' }], profiles: [] });
   const management = { listCandidates: vi.fn(), selectCandidate: vi.fn(), loadAccess: vi.fn(), saveAccess: vi.fn(),
     loadExtensionStatus: status, openExtension: vi.fn(), setupExtension: vi.fn().mockResolvedValue({
-      extension_path: '/fixture/Flower Browser', extension_home_path: ['Flower Browser'], platform: 'linux',
+      extension_path: '/fixture/Redi Browser', extension_home_path: ['Redi Browser'], platform: 'linux',
       extension_id: 'mgfbpkkmocckooenpdfpefknffjanjce', native_host: 'dev.floegence.redeven.r123456789abcdef0',
     }) };
   const stop = render(() => <FloeConfigProvider><FlowerChromeConnection reuseConnected management={management} copy={computerUseEnUS} onConnected={continued} /></FloeConfigProvider>, host);

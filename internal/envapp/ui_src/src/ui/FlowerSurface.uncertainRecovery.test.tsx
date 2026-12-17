@@ -35,7 +35,7 @@ async function open(overrides: Partial<ReturnType<typeof adapter>> = {}) {
   return { surface, base };
 }
 
-describe('Flower inspection after a terminal uncertain effect', () => {
+describe('Redi inspection after a terminal uncertain effect', () => {
   it('sends one visible normal request and preserves the unsent composer draft', async () => {
     const pending = deferred<ReturnType<typeof launchReceipt>>();
     const launchTurn = vi.fn((_input: FlowerTurnLaunchInput) => pending.promise);

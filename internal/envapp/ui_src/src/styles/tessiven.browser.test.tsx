@@ -212,7 +212,7 @@ describe('Tessiven real graph interactions', () => {
       await page.screenshot({ path: `../../.vitest-attachments/tessiven-placement-${theme.name}.png` });
     }
     await userEvent.click(missing);
-    await page.getByRole('button', { name: 'Ask Flower', exact: true }).click();
+    await page.getByRole('button', { name: 'Ask Redi', exact: true }).click();
     expect(ask.mock.calls[0][0].object_refs).toEqual(['agent']);
     expect(JSON.stringify(version.document)).toBe(original);
   });
@@ -559,7 +559,7 @@ describe('Tessiven real graph interactions', () => {
       .element(page.getByRole('dialog', { name: 'Details' }))
       .toBeVisible();
     expect(document.querySelector('.tessiven-ask-flower-mark svg')).not.toBeNull();
-    await page.getByRole('button', { name: 'Ask Flower' }).click();
+    await page.getByRole('button', { name: 'Ask Redi' }).click();
     expect(ask).toHaveBeenCalledWith({
       canvas_id: 'commerce',
       version_id: 1,

@@ -25,7 +25,7 @@ func FlowerContracts() ([]capabilitycontract.KnownContract, error) {
 		}
 	}
 	if len(supported) == 0 {
-		return nil, fmt.Errorf("no published Flower conversation contract supported by this host")
+		return nil, fmt.Errorf("no published Redi conversation contract supported by this host")
 	}
 	return supported, nil
 }

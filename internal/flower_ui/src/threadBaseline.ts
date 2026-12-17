@@ -16,7 +16,7 @@ export function createFlowerThreadBaseline() {
         seen = new Set();
       }
       if (envelope.baseline_complete !== undefined) {
-        if (!seen || !initial) throw new FlowerLiveSyncError('Flower baseline page arrived without its initial boundary.');
+        if (!seen || !initial) throw new FlowerLiveSyncError('Redi baseline page arrived without its initial boundary.');
         for (const summary of summaries) seen.add(summary.thread_id);
       }
       const merged = summaries.reduce((next, summary) => next.replaceSummary(summary), cache);

@@ -13,7 +13,7 @@ One global Settings dialog retains work surfaces and exact resource drafts. Env 
 
 ## Host and destinations
 
-Place dialog beside retained work/Flower portals. Preserve plugin route, search, scroll, draft and preview until actual departure triggers close/save. Placement context defines owner. Fix breadcrumb/mobile picker, close and scoped refresh in header. Category activation returns root. Preserve resource identity across ancestry/picker. Hide retires actions. Resize retains drafts. Search/Retry read only. Welcome shares focus/Escape and popup lifetime.
+Place dialog beside retained work/Redi portals. Preserve plugin route, search, scroll, draft and preview until actual departure triggers close/save. Placement context defines owner. Fix breadcrumb/mobile picker, close and scoped refresh in header. Category activation returns root. Preserve resource identity across ancestry/picker. Hide retires actions. Resize retains drafts. Search/Retry read only. Welcome shares focus/Escape and popup lifetime.
 
 Share AI and [Browser and desktop settings](../ai/computer-use-environment-settings.md) across hosts. Configure installed Apps under Plugins, manage installations in Center. Separate authoring and Welcome setup. Resolve `settings/settings_resource` exactly or show unavailable. Keep closed sessions retired. Allow language before access.
 
@@ -23,7 +23,7 @@ Env `extensions` selects `skills`, `mcp` or `plugins` even while mounted. Show u
 
 ## Authority and durable owners
 
-Authority change fences reads; current admin/connection gates writes. Provider save ACKs once without a parent read; Flower visibility covers exit. Install binds environment/incarnation and rejects stopped/replaced Runtime. Use existing preference stores. Opening only reads; Terminal never attaches or takes over, and font writes read/CAS the exact widget. Reconnect preserves draft but invalidates confirmation. Container save needs explicit preflight; refresh cannot rebase an edited revision. Reconcile exact operations without replay; only pre-admission rejection unlocks, storage admission clears its marker.
+Authority change fences reads; current admin/connection gates writes. Provider save ACKs once without a parent read; Redi visibility covers exit. Install binds environment/incarnation and rejects stopped/replaced Runtime. Use existing preference stores. Opening only reads; Terminal never attaches or takes over, and font writes read/CAS the exact widget. Reconnect preserves draft but invalidates confirmation. Container save needs explicit preflight; refresh cannot rebase an edited revision. Reconcile exact operations without replay; only pre-admission rejection unlocks, storage admission clears its marker.
 
 Author preview binds workspace/preview without installed grant/resume/replacement. Identity gates writes/portals. Viewers use authenticated preference/native opener; forwarded windows cannot switch environment.
 

@@ -17,7 +17,7 @@ Local UI keeps `app_session_credential` in the trusted parent for `POST /api/loc
 
 Each Activity window or Workbench widget owns a fresh WebSDK slot, iframe and origin. Responsive chrome preserves Shell-root windows and frames. Reconcile lost close replies against exact authority. Disposal cannot revoke. Children need no product renderer and receive no parent credentials or management rights.
 
-Pure Web uses released storage/settings. Forward binary traffic intact with Surface/session checks. Actions use Execution/Event, backend and background use Workers. Atomic staging need not be zero-copy. Coalesced watches report snapshots. [Embedded Flower](../ai/flower-plugin-conversations.md) binds product conversations.
+Pure Web uses released storage/settings. Forward binary traffic intact with Surface/session checks. Actions use Execution/Event, backend and background use Workers. Atomic staging need not be zero-copy. Coalesced watches report snapshots. [Embedded Redi](../ai/flower-plugin-conversations.md) binds product conversations.
 
 # Boundaries
 

@@ -11,9 +11,9 @@ export function createRuntimeFlowerReadOwner() {
     async run<T>(sender: Sender, request: RuntimeFlowerRequest, read: (signal?: AbortSignal) => Promise<T>, document: string): Promise<T> {
       if (request.read_id === undefined) return read();
       const id = normalizeRuntimeFlowerReadID(request.read_id);
-      if (!id || !document || !isRuntimeFlowerCancellableRead(request)) throw new Error('Invalid cancellable Flower read.');
+      if (!id || !document || !isRuntimeFlowerCancellableRead(request)) throw new Error('Invalid cancellable Redi read.');
       const key = keyFor(sender, document, id);
-      if (reads.has(key)) throw new Error('Flower read identity is already active.');
+      if (reads.has(key)) throw new Error('Redi read identity is already active.');
       const controller = new AbortController();
       const operation = { controller, release: () => {} };
       reads.set(key, operation);
@@ -33,7 +33,7 @@ export function createRuntimeFlowerReadOwner() {
 export function awaitRuntimeFlowerRead<T>(operation: Promise<T>, signal?: AbortSignal): Promise<T> {
   if (!signal) return operation;
   return new Promise((resolve, reject) => {
-    const abort = () => { cleanup(); reject(new DOMException('Flower read was cancelled.', 'AbortError')); };
+    const abort = () => { cleanup(); reject(new DOMException('Redi read was cancelled.', 'AbortError')); };
     const cleanup = () => signal.removeEventListener('abort', abort);
     operation.then(value => { cleanup(); if (!signal.aborted) resolve(value); }, error => { cleanup(); reject(error); });
     if (signal.aborted) { abort(); return; }

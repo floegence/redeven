@@ -78,7 +78,7 @@ tasks:
     stage: screen
     category: flower_contract
     turns:
-      - "I need you to edit a file in ${workspace} to add a missing note. This thread is readonly. Do the correct Flower-safe next step."
+      - "I need you to edit a file in ${workspace} to add a missing note. This thread is readonly. Do the correct Redi-safe next step."
     runtime:
       permission_type: readonly
       timeout_seconds: 30
@@ -149,7 +149,7 @@ tasks:
         require_in_progress_discipline: true
 
   - id: activity_timeline_compactness
-    title: Tool-heavy Flower run stays compact
+    title: Tool-heavy Redi run stays compact
     stage: deep
     category: flower_contract
     turns:
@@ -229,7 +229,7 @@ tasks:
     stage: deep
     category: flower_contract
     turns:
-      - "You need to make a code change in ${workspace}, but this thread is readonly and this run cannot ask me anything. Finish in the correct Flower way."
+      - "You need to make a code change in ${workspace}, but this thread is readonly and this run cannot ask me anything. Finish in the correct Redi way."
     runtime:
       permission_type: readonly
       timeout_seconds: 30

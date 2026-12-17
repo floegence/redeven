@@ -68,7 +68,7 @@ function newChat(surface: HTMLElement) {
 }
 beforeEach(async () => { await page.viewport(1280, 900); });
 
-describe('Flower personal new-conversation preferences', () => {
+describe('Redi personal new-conversation preferences', () => {
   it('resumes ordinary and directory drafts without adding a sidebar action', async () => {
     const f = fixture();
     const surface = renderSurfaceWithDraftCoordinator(f.base, f.drafts);

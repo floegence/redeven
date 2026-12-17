@@ -10,7 +10,7 @@ import (
 	"github.com/floegence/redevplugin/v3/pkg/capability"
 )
 
-// The runtime ships its own official Flower source through the released
+// The runtime ships its own official Redi source through the released
 // capability-view boundary. There are no ambient host credentials in this UI.
 //
 //go:embed all:dist
@@ -32,7 +32,7 @@ func ViewBundle() (*capability.ViewBundle, error) {
 		}
 		contentType := map[string]string{".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".svg": "image/svg+xml", ".woff": "font/woff", ".woff2": "font/woff2"}[path.Ext(name)]
 		if contentType == "" {
-			return fmt.Errorf("unsupported Flower view asset: %s", name)
+			return fmt.Errorf("unsupported Redi view asset: %s", name)
 		}
 		body, err := fs.ReadFile(dist, name)
 		if err != nil {

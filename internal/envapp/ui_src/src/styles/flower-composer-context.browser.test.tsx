@@ -102,7 +102,7 @@ it('keeps every source in the input with bounded scrolling, preview actions and 
   expect(runtime.onSubmit).toHaveBeenCalledWith(expect.objectContaining({ prompt: 'Explain these references', intent }));
 });
 
-it('uses filename artwork for Ask Flower files, directory packages and pending attachments', async () => {
+it('uses filename artwork for Ask Redi files, directory packages and pending attachments', async () => {
   await page.viewport(390, 700);
   mount({ ...intent, context_items: [
     { kind: 'file_path', path: '/workspace/preview.png', is_directory: false },

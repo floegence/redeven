@@ -272,7 +272,7 @@ describe('gitBrowserShortcuts', () => {
   it.each([
     '/workspace/repo/../outside',
     '/workspace/./repo',
-  ])('rejects non-canonical Git repository roots for Flower context', (repoRootPath) => {
+  ])('rejects non-canonical Git repository roots for Redi context', (repoRootPath) => {
     expect(buildGitFlowerTurnLauncherIntent({
       kind: 'workspace_section',
       repoRootPath,

@@ -7,7 +7,7 @@ const parse = (text: string) => {
   parser.use({ renderer: createFlowerMarkdownRenderer({ diagrams: true }) });
   return String(parser.parse(text));
 };
-describe('Flower diagram fence contract', () => {
+describe('Redi diagram fence contract', () => {
   it('keeps open or mismatched fences as copyable source', () => {
     for (const ending of ['', '\n~~' + '~', '\n' + fence.slice(0,2)]) {
       const html = parse(fence + 'mermaid\nflowchart LR\n A-->B' + ending);

@@ -24,7 +24,7 @@ function renderUnavailablePlatform(snapshot: FlowerSettingsSnapshot) {
   });
 }
 
-describe('Flower platform model availability', () => {
+describe('Redi platform model availability', () => {
   it('explains an initial platform catalog failure before any model has been selected', async () => {
     const surface = renderUnavailablePlatform({
       defaults: { permission_type: 'approval_required' },

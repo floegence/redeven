@@ -521,7 +521,7 @@
         "json_file"
       ],
       "review_status": "reviewed",
-      "owner": "redeven Flower",
+      "owner": "redeven Redi",
       "authority": "product_configuration",
       "data_classes": [
         "administrator MCP configuration, write-only credentials, discovered tool schemas, and bounded presentation icons"
@@ -556,7 +556,7 @@
         "json_file"
       ],
       "review_status": "reviewed",
-      "owner": "Redeven plugin Flower host",
+      "owner": "Redeven plugin Redi host",
       "authority": "product_resource",
       "data_classes": [
         "Temporary tool workspace"
@@ -626,7 +626,7 @@
       "data_classes": [
         "isolated Git copies, verification patches and separately confirmed application to the checkout"
       ],
-      "review_note": "Scope: isolated Git copies, verification patches and separately confirmed application to the checkout. No canonical Flower history is written here."
+      "review_note": "Scope: isolated Git copies, verification patches and separately confirmed application to the checkout. No canonical Redi history is written here."
     },
     {
       "path": "internal/ai/project_handoff.go",
@@ -640,7 +640,7 @@
       "data_classes": [
         "staged handoff edits and baseline patch reconstruction"
       ],
-      "review_note": "Scope: staged handoff edits and baseline patch reconstruction. No canonical Flower history is written here."
+      "review_note": "Scope: staged handoff edits and baseline patch reconstruction. No canonical Redi history is written here."
     },
     {
       "path": "internal/ai/run.go",
@@ -977,7 +977,7 @@
         "ai_thread_settings",
         "expression:`SELECT ` + threadSelectColumnsSQL + ` FROM ai_thread_settings WHERE endpoint_id=? AND namespace_public_id=? AND parent_thread_id='' AND side_of_thread_id='' AND thread_id IN (` + strings.Join(placeholders, \",\") + \")\""
       ],
-      "review_note": "Scope: existing endpoint and namespace root settings selected by project membership. No canonical Flower history is written here."
+      "review_note": "Scope: existing endpoint and namespace root settings selected by project membership. No canonical Redi history is written here."
     },
     {
       "path": "internal/ai/threadstore/reviewed_schema.go",
@@ -1376,7 +1376,7 @@
         "snapshot",
         "workerAgentProcessSnapshot{ProjectID: request.ProjectID, RoleID: request.RoleID, RoleName: request.RoleName, ThreadID: request.ThreadID, WorkID: workID, WorkerID: request.WorkerID, Task: boundedWorkerTask(request.Task), Status: status, StartedAtMS: time.Now().UnixMilli(), EndedAtMS: time.Now().UnixMilli(), ExitCode: -1}"
       ],
-      "review_note": "Scope: Worker scratch directory and bounded CLI observation exchange. No canonical Flower history is written here."
+      "review_note": "Scope: Worker scratch directory and bounded CLI observation exchange. No canonical Redi history is written here."
     },
     {
       "path": "internal/ai/worker_opencode_output.go",
@@ -1390,7 +1390,7 @@
       "data_classes": [
         "OpenCode final response stream for the selected Worker"
       ],
-      "review_note": "Scope: OpenCode final response stream for the selected Worker. No canonical Flower history is written here."
+      "review_note": "Scope: OpenCode final response stream for the selected Worker. No canonical Redi history is written here."
     },
     {
       "path": "internal/auditlog/store.go",
@@ -1442,7 +1442,7 @@
         "v",
         "value"
       ],
-      "review_note": "Workflow state remains in the automation store. Project membership limits the owner and does not duplicate Flower history."
+      "review_note": "Workflow state remains in the automation store. Project membership limits the owner and does not duplicate Redi history."
     },
     {
       "path": "internal/automation/plugin_work.go",
@@ -1471,7 +1471,7 @@
         "v",
         "value"
       ],
-      "review_note": "Workflow state remains in the automation store. Project membership limits the owner and does not duplicate Flower history."
+      "review_note": "Workflow state remains in the automation store. Project membership limits the owner and does not duplicate Redi history."
     },
     {
       "path": "internal/automation/records.go",
@@ -1499,7 +1499,7 @@
       "dtos": [
         "v"
       ],
-      "review_note": "Workflow state remains in the automation store. Project membership limits the owner and does not duplicate Flower history."
+      "review_note": "Workflow state remains in the automation store. Project membership limits the owner and does not duplicate Redi history."
     },
     {
       "path": "internal/automation/schedule/occurrence.go",
@@ -1528,7 +1528,7 @@
         "o",
         "p"
       ],
-      "review_note": "Workflow state remains in the automation store. Project membership limits the owner and does not duplicate Flower history."
+      "review_note": "Workflow state remains in the automation store. Project membership limits the owner and does not duplicate Redi history."
     },
     {
       "path": "internal/automation/schedules.go",
@@ -1555,7 +1555,7 @@
       "dtos": [
         "schedulePayload{WorkflowID: id, Version: input.Version, TriggerID: input.TriggerID, ProjectID: p.ProjectID, ProjectNamespace: p.ProjectNamespace}"
       ],
-      "review_note": "Workflow state remains in the automation store. Project membership limits the owner and does not duplicate Flower history."
+      "review_note": "Workflow state remains in the automation store. Project membership limits the owner and does not duplicate Redi history."
     },
     {
       "path": "internal/automation/store.go",
@@ -1607,7 +1607,7 @@
         "v",
         "value"
       ],
-      "review_note": "Workflow state remains in the automation store. Project membership limits the owner and does not duplicate Flower history."
+      "review_note": "Workflow state remains in the automation store. Project membership limits the owner and does not duplicate Redi history."
     },
     {
       "path": "internal/automation/timer.go",
@@ -1626,7 +1626,7 @@
         "timer_plans",
         "timer_receipts"
       ],
-      "review_note": "Workflow state remains in the automation store. Project membership limits the owner and does not duplicate Flower history."
+      "review_note": "Workflow state remains in the automation store. Project membership limits the owner and does not duplicate Redi history."
     },
     {
       "path": "internal/automation/triggers.go",
@@ -1660,7 +1660,7 @@
         "v",
         "value"
       ],
-      "review_note": "Workflow state remains in the automation store. Project membership limits the owner and does not duplicate Flower history."
+      "review_note": "Workflow state remains in the automation store. Project membership limits the owner and does not duplicate Redi history."
     },
     {
       "path": "internal/codeapp/appserver/server.go",
@@ -2299,7 +2299,7 @@
         "project_execution",
         "project_worker_runs"
       ],
-      "review_note": "Project records describe resources, authorizations or product effects. Flower remains the sole owner of canonical conversation history."
+      "review_note": "Project records describe resources, authorizations or product effects. Redi remains the sole owner of canonical conversation history."
     },
     {
       "path": "internal/projects/channel_answers.go",
@@ -2334,7 +2334,7 @@
         "projects",
         "set"
       ],
-      "review_note": "Project records describe resources, authorizations or product effects. Flower remains the sole owner of canonical conversation history."
+      "review_note": "Project records describe resources, authorizations or product effects. Redi remains the sole owner of canonical conversation history."
     },
     {
       "path": "internal/projects/channel_development.go",
@@ -2370,7 +2370,7 @@
         "project_worker_runs",
         "projects"
       ],
-      "review_note": "Project records describe resources, authorizations or product effects. Flower remains the sole owner of canonical conversation history."
+      "review_note": "Project records describe resources, authorizations or product effects. Redi remains the sole owner of canonical conversation history."
     },
     {
       "path": "internal/projects/channel_links.go",
@@ -2409,7 +2409,7 @@
         "[]string{\"project-connection-v1\", owner.Namespace, owner.Environment, owner.User, id, driver}",
         "channelPolicy{link.ChannelPlan, link.Source, link.Users, link.Installation}"
       ],
-      "review_note": "Project records describe resources, authorizations or product effects. Flower remains the sole owner of canonical conversation history."
+      "review_note": "Project records describe resources, authorizations or product effects. Redi remains the sole owner of canonical conversation history."
     },
     {
       "path": "internal/projects/channels.go",
@@ -2451,7 +2451,7 @@
         "projects",
         "set"
       ],
-      "review_note": "Project records describe resources, authorizations or product effects. Flower remains the sole owner of canonical conversation history."
+      "review_note": "Project records describe resources, authorizations or product effects. Redi remains the sole owner of canonical conversation history."
     },
     {
       "path": "internal/projects/clone.go",
@@ -2509,7 +2509,7 @@
         "identity",
         "policy"
       ],
-      "review_note": "Project records describe resources, authorizations or product effects. Flower remains the sole owner of canonical conversation history."
+      "review_note": "Project records describe resources, authorizations or product effects. Redi remains the sole owner of canonical conversation history."
     },
     {
       "path": "internal/projects/connections.go",
@@ -2549,7 +2549,7 @@
         "[]string{\"project-connection-v1\", owner.Namespace, owner.Environment, owner.User, id, driver}",
         "config"
       ],
-      "review_note": "Project records describe resources, authorizations or product effects. Flower remains the sole owner of canonical conversation history."
+      "review_note": "Project records describe resources, authorizations or product effects. Redi remains the sole owner of canonical conversation history."
     },
     {
       "path": "internal/projects/deliveries.go",
@@ -2588,7 +2588,7 @@
       "dtos": [
         "delivery.Workers"
       ],
-      "review_note": "Project records describe resources, authorizations or product effects. Flower remains the sole owner of canonical conversation history."
+      "review_note": "Project records describe resources, authorizations or product effects. Redi remains the sole owner of canonical conversation history."
     },
     {
       "path": "internal/projects/delivery_scope.go",
@@ -2620,7 +2620,7 @@
         "project_worker_runs",
         "projects"
       ],
-      "review_note": "Project records describe resources, authorizations or product effects. Flower remains the sole owner of canonical conversation history."
+      "review_note": "Project records describe resources, authorizations or product effects. Redi remains the sole owner of canonical conversation history."
     },
     {
       "path": "internal/projects/execution.go",
@@ -2653,7 +2653,7 @@
       "dtos": [
         "policy"
       ],
-      "review_note": "Project records describe resources, authorizations or product effects. Flower remains the sole owner of canonical conversation history."
+      "review_note": "Project records describe resources, authorizations or product effects. Redi remains the sole owner of canonical conversation history."
     },
     {
       "path": "internal/projects/extensions.go",
@@ -2685,7 +2685,7 @@
         "current.MCPConnections",
         "current.Skills"
       ],
-      "review_note": "Project records describe resources, authorizations or product effects. Flower remains the sole owner of canonical conversation history."
+      "review_note": "Project records describe resources, authorizations or product effects. Redi remains the sole owner of canonical conversation history."
     },
     {
       "path": "internal/projects/handoff.go",
@@ -2719,7 +2719,7 @@
         "project_worker_runs",
         "projects"
       ],
-      "review_note": "Project records describe resources, authorizations or product effects. Flower remains the sole owner of canonical conversation history."
+      "review_note": "Project records describe resources, authorizations or product effects. Redi remains the sole owner of canonical conversation history."
     },
     {
       "path": "internal/projects/material_upload.go",
@@ -2777,7 +2777,7 @@
         "identity",
         "policy"
       ],
-      "review_note": "Project records describe resources, authorizations or product effects. Flower remains the sole owner of canonical conversation history."
+      "review_note": "Project records describe resources, authorizations or product effects. Redi remains the sole owner of canonical conversation history."
     },
     {
       "path": "internal/projects/materials.go",
@@ -2800,7 +2800,7 @@
         "project_sources",
         "projects"
       ],
-      "review_note": "Project records describe resources, authorizations or product effects. Flower remains the sole owner of canonical conversation history."
+      "review_note": "Project records describe resources, authorizations or product effects. Redi remains the sole owner of canonical conversation history."
     },
     {
       "path": "internal/projects/sources.go",
@@ -2825,7 +2825,7 @@
         "project_sources",
         "set"
       ],
-      "review_note": "Project records describe resources, authorizations or product effects. Flower remains the sole owner of canonical conversation history."
+      "review_note": "Project records describe resources, authorizations or product effects. Redi remains the sole owner of canonical conversation history."
     },
     {
       "path": "internal/projects/store.go",
@@ -2914,7 +2914,7 @@
         "identity",
         "policy"
       ],
-      "review_note": "Project records describe resources, authorizations or product effects. Flower remains the sole owner of canonical conversation history."
+      "review_note": "Project records describe resources, authorizations or product effects. Redi remains the sole owner of canonical conversation history."
     },
     {
       "path": "internal/projects/team.go",
@@ -2958,7 +2958,7 @@
       "dtos": [
         "assignment.Dependencies"
       ],
-      "review_note": "Project records describe resources, authorizations or product effects. Flower remains the sole owner of canonical conversation history."
+      "review_note": "Project records describe resources, authorizations or product effects. Redi remains the sole owner of canonical conversation history."
     },
     {
       "path": "internal/projects/threads.go",
@@ -3018,7 +3018,7 @@
         "cursor",
         "delivery.Workers"
       ],
-      "review_note": "Project records describe resources, authorizations or product effects. Flower remains the sole owner of canonical conversation history."
+      "review_note": "Project records describe resources, authorizations or product effects. Redi remains the sole owner of canonical conversation history."
     },
     {
       "path": "internal/projects/work_groups.go",
@@ -3049,7 +3049,7 @@
         "projects",
         "set"
       ],
-      "review_note": "Project records describe resources, authorizations or product effects. Flower remains the sole owner of canonical conversation history."
+      "review_note": "Project records describe resources, authorizations or product effects. Redi remains the sole owner of canonical conversation history."
     },
     {
       "path": "internal/projects/work_items.go",
@@ -3093,7 +3093,7 @@
         "set",
         "string"
       ],
-      "review_note": "Project records describe resources, authorizations or product effects. Flower remains the sole owner of canonical conversation history."
+      "review_note": "Project records describe resources, authorizations or product effects. Redi remains the sole owner of canonical conversation history."
     },
     {
       "path": "internal/projects/workers.go",
@@ -3136,7 +3136,7 @@
         "project_worker_runs",
         "projects"
       ],
-      "review_note": "Project records describe resources, authorizations or product effects. Flower remains the sole owner of canonical conversation history."
+      "review_note": "Project records describe resources, authorizations or product effects. Redi remains the sole owner of canonical conversation history."
     },
     {
       "path": "internal/runtimegateway/envprofiles/store.go",
@@ -3247,7 +3247,7 @@
       "keys": [
         "expression:id"
       ],
-      "review_note": "Scope: tab-local settings open marker. No canonical Flower history is written here."
+      "review_note": "Scope: tab-local settings open marker. No canonical Redi history is written here."
     },
     {
       "path": "internal/terminal/group_catalog.go",
@@ -3267,7 +3267,7 @@
         "terminal_group_catalog",
         "terminal_groups"
       ],
-      "review_note": "Scope: terminal group metadata, ordering and project membership. No canonical Flower history is written here."
+      "review_note": "Scope: terminal group metadata, ordering and project membership. No canonical Redi history is written here."
     },
     {
       "path": "internal/terminal/group_catalog_schema.go",
@@ -3287,7 +3287,7 @@
         "terminal_group_catalog",
         "terminal_groups"
       ],
-      "review_note": "Scope: terminal catalog schema lineage and scoped uniqueness. No canonical Flower history is written here."
+      "review_note": "Scope: terminal catalog schema lineage and scoped uniqueness. No canonical Redi history is written here."
     },
     {
       "path": "internal/terminal/groups.go",
@@ -3317,7 +3317,7 @@
         "payload",
         "value"
       ],
-      "review_note": "Scope: scoped terminal group operations and layout changes. No canonical Flower history is written here."
+      "review_note": "Scope: scoped terminal group operations and layout changes. No canonical Redi history is written here."
     },
     {
       "path": "internal/terminal/manager.go",
@@ -3351,7 +3351,7 @@
         "payload",
         "value"
       ],
-      "review_note": "Scope: terminal session ownership, transport frames and lifecycle events. No canonical Flower history is written here."
+      "review_note": "Scope: terminal session ownership, transport frames and lifecycle events. No canonical Redi history is written here."
     },
     {
       "path": "internal/threadreadstate/schema.go",

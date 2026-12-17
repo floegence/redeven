@@ -242,7 +242,7 @@ describe('applyFlowerRuntimeCurrentView', () => {
     if (scenario === 'duplicate choices') question.choices.push(question.choices[0]);
     if (scenario === 'missing choices') question.choices = [];
     if (scenario === 'invalid choice value') question.choices[0].value = '';
-    expect(() => applyFlowerRuntimeCurrentView(summary(), tested)).toThrow('Flower contract error');
+    expect(() => applyFlowerRuntimeCurrentView(summary(), tested)).toThrow('Redi contract error');
   });
   it('owns exact Stop provenance and clears it only for the next canonical turn', () => {
     const cancellation = { thread_id: 'thread-a', turn_id: 'turn-a', run_id: 'run-a', source: 'user_stop', mode: 'graceful' as const, requested_at: '2026-09-10T03:00:00Z' };
@@ -423,7 +423,7 @@ describe('applyFlowerRuntimeCurrentView', () => {
     } as unknown as FlowerRuntimeCurrentView;
 
     expect(() => applyFlowerRuntimeCurrentView(summary(), malformed)).toThrow(
-      'Flower contract error: current item requires exact id, turn_id, and run_id.',
+      'Redi contract error: current item requires exact id, turn_id, and run_id.',
     );
   });
 
@@ -432,7 +432,7 @@ describe('applyFlowerRuntimeCurrentView', () => {
       thread_id: 'thread-b',
       view_version: 12,
       items: [],
-    })).toThrow('Flower contract error: current thread_id does not match the selected thread.');
+    })).toThrow('Redi contract error: current thread_id does not match the selected thread.');
   });
 
   it('rejects conflicting item and interaction identities', () => {
@@ -453,7 +453,7 @@ describe('applyFlowerRuntimeCurrentView', () => {
           resolved: true,
         },
       }],
-    })).toThrow('Flower contract error: current item and interaction execution identity differ.');
+    })).toThrow('Redi contract error: current item and interaction execution identity differ.');
   });
 
   it('projects ordered current attachments as image and file blocks without duplicate reference chips', () => {
@@ -624,7 +624,7 @@ describe('applyFlowerRuntimeCurrentView', () => {
     } as unknown as FlowerRuntimeCurrentView;
 
     expect(() => applyFlowerRuntimeCurrentView(summary(), current)).toThrow(
-      'Flower contract error: typed current input interaction requires at least one question.',
+      'Redi contract error: typed current input interaction requires at least one question.',
     );
   });
 
@@ -888,7 +888,7 @@ describe('applyFlowerRuntimeCurrentView', () => {
     };
 
     expect(() => applyFlowerRuntimeCurrentView(summary(), current)).toThrow(
-      'Flower contract error: activity_item.presentation.target_refs[0].line must be a non-negative integer.',
+      'Redi contract error: activity_item.presentation.target_refs[0].line must be a non-negative integer.',
     );
   });
 
@@ -1095,13 +1095,13 @@ describe('canonical parent event array contract', () => {
   it.each([null, {}, { events: null }, { events: 'invalid' }])('rejects malformed parent event pages before cache publication: %j', parent_events => {
     const base = summary();
     const current = { thread_id: base.thread_id, view_version: 1, activity: 'idle', items: [], parent_events } as unknown as FlowerRuntimeCurrentView;
-    expect(() => applyFlowerRuntimeCurrentView(base, current)).toThrow('Flower contract error:');
+    expect(() => applyFlowerRuntimeCurrentView(base, current)).toThrow('Redi contract error:');
     expect(base.messages[0].content).toBe('old');
   });
   it('rejects wrong or missing page scope while preserving the accepted conversation', () => {
     const base = summary();
     for (const parent_events of [{ thread_id: 'other', events: [] }, { events: [] }]) {
-      expect(() => applyFlowerRuntimeCurrentView(base, { thread_id: base.thread_id, view_version: 1, activity: 'idle', items: [], parent_events } as FlowerRuntimeCurrentView)).toThrow('Flower contract error:');
+      expect(() => applyFlowerRuntimeCurrentView(base, { thread_id: base.thread_id, view_version: 1, activity: 'idle', items: [], parent_events } as FlowerRuntimeCurrentView)).toThrow('Redi contract error:');
     }
     expect(base.messages[0].content).toBe('old');
   });

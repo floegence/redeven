@@ -175,8 +175,8 @@ function runningActivityFlowerPresence() {
   return {
     priority_status: 'running',
     priority_count: 1,
-    priority_thread_title: 'Refine the Flower companion with a deliberately long live task title',
-    priority_thread_progress: 'The newest Flower response remains visible while all earlier words move out to the left edge',
+    priority_thread_title: 'Refine the Redi companion with a deliberately long live task title',
+    priority_thread_progress: 'The newest Redi response remains visible while all earlier words move out to the left edge',
     priority_thread_progress_kind: 'output',
     priority_thread_progress_identity: 'thread-live\u001frun-live\u001fassistant-live\u001fblock:0',
     priority_thread_id: 'thread-live',
@@ -224,7 +224,7 @@ function testFlowerTurnIntent(sourceSurface: string) {
       },
       context: [],
       presentation: {
-        label: 'Ask Flower',
+        label: 'Ask Redi',
         priority: 100,
       },
     },
@@ -314,7 +314,7 @@ vi.mock('@floegence/floe-webapp-core/app', async (importOriginal) => {
           data-testid="activity-open-flower-launcher"
           onClick={() => env.openFlowerTurnLauncher(testFlowerTurnIntent('activity'))}
         >
-          Ask Flower
+          Ask Redi
         </button>
         <button
           type="button"
@@ -364,7 +364,7 @@ vi.mock('@floegence/floe-webapp-core/app', async (importOriginal) => {
           style={{ position: 'absolute', left: '12px', top: '560px' }}
           onClick={activityDialogUnderlayActionMock}
         >
-          Outside Flower
+          Outside Redi
         </button>
         <div role="menu" data-testid="outside-menu">
           <button type="button">Unrelated menu action</button>
@@ -377,7 +377,7 @@ vi.mock('@floegence/floe-webapp-core/app', async (importOriginal) => {
           data-testid="outside-flower-stop-propagation"
           onPointerDown={(event) => event.stopPropagation()}
         >
-          Outside Flower with stopped propagation
+          Outside Redi with stopped propagation
         </button>
       </div>
     );
@@ -731,7 +731,7 @@ vi.mock('./workbench/EnvWorkbenchPage', () => ({
           data-testid="workbench-open-flower-launcher"
           onClick={() => env.openFlowerTurnLauncher(testFlowerTurnIntent('workbench'))}
         >
-          Ask Flower
+          Ask Redi
         </button>
         <button
           type="button"
@@ -816,15 +816,15 @@ vi.mock('./pages/EnvAIPage', () => ({
           <button onClick={() => props.onOpenPluginCreation({ threadID: 'original-thread', title: 'Release checklist' })}>Fixture /plugin</button>
         </Show>
         <button type="button" data-testid="flower-dialog-trigger" onClick={() => setDialogOpen(true)}>
-          Open Flower dialog
+          Open Redi dialog
         </button>
         <Dialog
           class="dialog-placement-browser-contract flower-provider-dialog"
           open={dialogOpen()}
           onOpenChange={setDialogOpen}
-          title="Flower dialog"
+          title="Redi dialog"
         >
-          <button type="button">Flower dialog action</button>
+          <button type="button">Redi dialog action</button>
         </Dialog>
         <div data-testid="env-ai-focused-thread">{env.aiThreadFocusRequest?.()?.thread_id ?? ''}</div>
         <div data-testid="activity-flower-focused-thread">{props.focusThreadRequest?.thread_id ?? ''}</div>
@@ -913,7 +913,7 @@ vi.mock('./pages/EnvAIPage', () => ({
         </Show>
         <textarea
           data-testid="activity-flower-composer"
-          aria-label="Ask Flower"
+          aria-label="Ask Redi"
           aria-controls={props.companionRegionID}
           value={composerText()}
           onFocus={() => { if (props.presentation === 'companion' && !props.companionOpen) props.onCompanionOpenRequest?.(); }}
@@ -951,7 +951,7 @@ vi.mock('./pages/EnvAIPage', () => ({
             class="flower-context-preview-window flower-turn-launcher-related-surface"
             style={{ position: 'fixed', top: '60px', left: '120px', width: '180px', height: '32px', 'z-index': 200 }} data-testid="activity-flower-context-preview"
           >
-            Flower context preview
+            Redi context preview
           </button>
           <button
             type="button"
@@ -959,7 +959,7 @@ vi.mock('./pages/EnvAIPage', () => ({
             style={{ position: 'fixed', top: '120px', 'z-index': 200 }}
             data-testid="activity-flower-provider-dialog"
           >
-            Flower provider dialog
+            Redi provider dialog
           </button>
           <div data-floe-dialog-overlay-root="settings-contract" style={{ position: 'fixed', top: '160px', right: '8px', 'z-index': 200 }}>
             <div class="flower-settings-dialog"><button type="button" data-testid="activity-flower-settings-action">Settings action</button></div>
@@ -1240,7 +1240,7 @@ async function mountShell(standalonePreview = false): Promise<MountedShell> {
   await flushAsync();
   if (standalonePreview) {
     await page.getByTestId('preview-conversation').click();
-    await page.getByRole('button', { name: 'Collapse Flower', exact: true }).click();
+    await page.getByRole('button', { name: 'Collapse Redi', exact: true }).click();
     await vi.waitFor(() => expect(document.querySelector('#redeven-activity-flower-companion')?.getAttribute('data-companion-phase')).toBe('collapsed'));
     publishActivityFlowerPresence(activityFlowerPresence);
   }
@@ -1255,9 +1255,9 @@ async function mountShell(standalonePreview = false): Promise<MountedShell> {
   const body = standalonePreview ? host : document.querySelector('[data-floe-shell-slot="main"]');
   const viewport = standalonePreview ? host : document.querySelector('[data-floe-app-viewport]');
   expect(document.querySelector('[data-floe-shell-slot="bottom-bar"]')).toBeNull();
-  if (!(companion instanceof HTMLElement)) throw new Error('Activity Flower companion did not mount.');
-  if (!(product instanceof HTMLElement)) throw new Error('Activity Flower product root did not mount.');
-  if (!(textarea instanceof HTMLTextAreaElement)) throw new Error('Activity Flower composer did not mount.');
+  if (!(companion instanceof HTMLElement)) throw new Error('Activity Redi companion did not mount.');
+  if (!(product instanceof HTMLElement)) throw new Error('Activity Redi product root did not mount.');
+  if (!(textarea instanceof HTMLTextAreaElement)) throw new Error('Activity Redi composer did not mount.');
   if (!(body instanceof HTMLElement)) throw new Error('Activity body did not mount.');
   if (!(viewport instanceof HTMLElement)) throw new Error('Application viewport did not mount.');
 
@@ -1301,8 +1301,8 @@ async function mountProductionMobileShell(): Promise<MountedMobileShell> {
   const textarea = document.querySelector('[data-testid="activity-flower-composer"]');
   const body = document.querySelector('[data-floe-shell-slot="main"]');
   const mobileTabBar = document.querySelector('[data-floe-shell-slot="mobile-tab-bar"]');
-  if (!(product instanceof HTMLElement)) throw new Error('Activity Flower product root did not mount.');
-  if (!(textarea instanceof HTMLTextAreaElement)) throw new Error('Activity Flower composer did not mount.');
+  if (!(product instanceof HTMLElement)) throw new Error('Activity Redi product root did not mount.');
+  if (!(textarea instanceof HTMLTextAreaElement)) throw new Error('Activity Redi composer did not mount.');
   if (!(body instanceof HTMLElement)) throw new Error('Activity body did not mount.');
   if (!(mobileTabBar instanceof HTMLElement)) throw new Error('Production MobileTabBar did not mount.');
 
@@ -1421,7 +1421,7 @@ function seedBuiltinPins() {
   personalSections.activity={revision:1,value:{hidden:[],order:[],pins:[]}};
 }
 
-describe('EnvAppShell Activity Flower browser integration', () => {
+describe('EnvAppShell Activity Redi browser integration', () => {
   it('folds secondary destinations into More and preserves the current page while pinning and unpinning', async () => {
     testRealPluginCenter = true;
     await page.viewport(1280, 800);
@@ -1843,7 +1843,7 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     personalSections.activity = { revision: 1, value: { hidden: ['codespaces', 'tessiven', 'containers'], order: [] } };
     personalSections.plugin_pins = { revision: 1, value: { activity: ['instance:launch-0', 'instance:launch-1'], workbench: [] } };
     const fixture = await mountShell(); pluginCreationSessionReady?.(); await flushAsync();
-    setInputValue(fixture.input, 'Retained Flower draft');
+    setInputValue(fixture.input, 'Retained Redi draft');
     const rail = document.querySelector<HTMLElement>('[data-floe-shell-slot="activity-bar"]')!;
     await expect.element(page.elementLocator(rail).getByRole('button', { name: 'Launch 0', exact: true })).toBeVisible();
     const openFromPanel = async (index: number) => {
@@ -1862,7 +1862,7 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     expect(fixture.companion.inert).toBe(false);
     await resumeIslandEditor(fixture);
     await expect.element(page.elementLocator(fixture.input)).toBeVisible();
-    expect(fixture.input.value).toBe('Retained Flower draft');
+    expect(fixture.input.value).toBe('Retained Redi draft');
     await userEvent.click(fixture.companion.querySelector('[data-island-collapse]')!);
     fixture.companion.querySelector<HTMLButtonElement>('.flower-island-trigger')!.focus();
     await userEvent.keyboard('{ArrowDown}');
@@ -1903,7 +1903,7 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     await page.elementLocator(rail).getByRole('button', { name: 'File Browser', exact: true }).click();
     await expect.element(page.elementLocator(fixture.companion)).toBeVisible();
     await resumeIslandEditor(fixture);
-    expect(fixture.input.value).toBe('Retained Flower draft');
+    expect(fixture.input.value).toBe('Retained Redi draft');
     await page.elementLocator(pinnedEntry).click();
     await expect.element(page.elementLocator(firstFrame)).toBeVisible();
     await expect.element(page.elementLocator(fixture.input)).not.toBeVisible();
@@ -1999,7 +1999,7 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     await page.screenshot({ element: rail, path: '__screenshots__/activity-light-fill-porcelain.png' });
   });
 
-  it('uses the same filled icons in mobile navigation while preserving the Flower editor', async () => {
+  it('uses the same filled icons in mobile navigation while preserving the Redi editor', async () => {
     await page.viewport(390, 844);
     const fixture = await mountProductionMobileShell();
     const glyph = (identity: string) => fixture.mobileTabBar.querySelector<SVGSVGElement>('[data-floe-rail-icon="' + identity + '"]')!;
@@ -2121,7 +2121,7 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     expect(elementRect(main).bottom).toBeCloseTo(elementRect(viewport).bottom, 0);
   });
 
-  it('reserves mobile space for the active page without a persistent Ask Flower entry', async () => {
+  it('reserves mobile space for the active page without a persistent Ask Redi entry', async () => {
     await page.viewport(390, 844);
     const fixture = await mountProductionMobileShell();
     expect(document.querySelector('[data-activity-flower-mobile-companion]')).toBeNull();
@@ -2130,7 +2130,7 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     expect(fixture.product.getClientRects()).toHaveLength(0);
     expect(fixture.textarea.getClientRects()).toHaveLength(0);
   });
-  it('preserves the Ask Flower card and draft when clicking the shell mode tabs', async () => {
+  it('preserves the Ask Redi card and draft when clicking the shell mode tabs', async () => {
     await page.viewport(1440, 900);
     testRealFlowerLauncher = true;
     await mountShell();
@@ -2195,7 +2195,7 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     }
   });
 
-  it('opens Ask Flower from navigation and submits its frozen target', async () => {
+  it('opens Ask Redi from navigation and submits its frozen target', async () => {
     testRealFlowerLauncher = true; testRealFlowerPreview = true;
     await mountShell();
     const target = document.querySelector<HTMLElement>('[data-floe-rail-icon="files"]')!.closest('button')!;
@@ -2214,14 +2214,14 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     expect(context.context[0].content).toContain('kind: navigation');
   });
 
-  it.each([1280, 390])('keeps the generic Ask action out of the full Flower page at %i pixels', async width => {
+  it.each([1280, 390])('keeps the generic Ask action out of the full Redi page at %i pixels', async width => {
     testRealFlowerLauncher = true;
     testRealFlowerPreview = true;
     await page.viewport(width, 844);
     const fixture = width < 768 ? await mountProductionMobileShell() : await mountShell();
     await userEvent.click(width < 768
-      ? page.getByRole('tab', { name: 'Flower', exact: true })
-      : page.getByRole('button', { name: 'Flower', exact: true }));
+      ? page.getByRole('tab', { name: 'Redi', exact: true })
+      : page.getByRole('button', { name: 'Redi', exact: true }));
     await vi.waitFor(() => expect(fixture.product.dataset.presentation).toBe('full_page'));
     await userEvent.fill(fixture.input, 'Keep the original conversation draft');
     const surface = document.querySelector<HTMLElement>('[data-testid="env-ai-page"]')!;
@@ -2254,7 +2254,7 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     await userEvent.click(document.querySelector('[data-floe-rail-icon="containers"]')!.closest('button')!);
     const header = document.querySelector<HTMLElement>('[data-floe-shell-slot="top-bar"]')!;
     await userEvent.click(header.querySelector('button')!, { button: 'right' });
-    await page.getByRole('menuitem', { name: 'Ask Flower', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Ask Redi', exact: true }).click();
     await userEvent.click(document.querySelector<HTMLButtonElement>('[data-floe-prompt-card] .flower-composer-context-source')!);
     await expect.poll(() => document.querySelector('[data-flower-context-preview-text]')?.textContent).toContain('kind: shell');
     const preview = document.querySelector('[data-flower-context-preview-text]')!.textContent!;
@@ -2289,7 +2289,7 @@ describe('EnvAppShell Activity Flower browser integration', () => {
   it('opens the global command with a frozen context and preserves the draft on repeated invocation', async () => {
     testRealFlowerLauncher = true;
     await mountShell();
-    expect(document.querySelector('button[aria-label="Ask Flower"]')).toBeNull();
+    expect(document.querySelector('button[aria-label="Ask Redi"]')).toBeNull();
     const command = registeredCommands.find(item => item.id === 'redeven.askFlower')!;
     expect(command).toBeTruthy(); command.execute();
     await vi.waitFor(() => expect(document.querySelector('[data-floe-prompt-card] textarea')).toBeTruthy());
@@ -2316,7 +2316,7 @@ describe('EnvAppShell Activity Flower browser integration', () => {
       const target = button(identity);
       const label = target.getAttribute('aria-label')!;
       await userEvent.click(target, { button: 'right' });
-      await page.getByRole('menuitem', { name: 'Ask Flower', exact: true }).click();
+      await page.getByRole('menuitem', { name: 'Ask Redi', exact: true }).click();
       const editor = document.querySelector<HTMLTextAreaElement>('[data-floe-prompt-card] textarea')!;
       if (identity === 'flower') await userEvent.fill(editor, 'Keep my question');
       expect(editor.value).toBe('Keep my question');
@@ -2339,7 +2339,7 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     expect((sent.context_action as { context: { content: string }[] }).context[0].content).toBe(lastPreview);
   });
 
-  it('keeps prepared Ask Flower settings when retrying unknown admission after personal preferences change', async () => {
+  it('keeps prepared Ask Redi settings when retrying unknown admission after personal preferences change', async () => {
     testRealFlowerLauncher = true;
     flowerLaunchTurnMock.mockRejectedValueOnce(Object.assign(new Error('response lost'), { admission_kind: 'unknown' }));
     await mountShell();
@@ -2383,7 +2383,7 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     expect(flowerLaunchTurnMock.mock.calls[1][0]).toEqual(first); expect(launcherUploadMock).toHaveBeenCalledOnce();
   });
 
-  it.each([390, 639, 767])('opens mobile Ask Flower handoff in the full page at %i pixels', async (width) => {
+  it.each([390, 639, 767])('opens mobile Ask Redi handoff in the full page at %i pixels', async (width) => {
     await page.viewport(width, 844);
     const fixture = await mountProductionMobileShell();
     expect(document.querySelector('[data-floe-shell-slot="mobile-accessory"]')).toBeNull();
@@ -2395,14 +2395,14 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     expect(document.querySelector('[data-testid="activity-flower-focused-thread"]')?.textContent).toBe('thread-launched');
     expect(document.querySelector('[data-testid="activity-flower-composer"]')).toBe(fixture.textarea);
     expect(document.querySelector('#redeven-activity-flower-companion')?.getAttribute('data-companion-visibility') ?? 'hidden').toBe('hidden');
-    await vi.waitFor(() => expect(page.getByRole('tab', { name: 'Flower', exact: true }).element().getAttribute('aria-selected')).toBe('true'));
+    await vi.waitFor(() => expect(page.getByRole('tab', { name: 'Redi', exact: true }).element().getAttribute('aria-selected')).toBe('true'));
     expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(width);
   });
 
-  it('toggles the mobile conversation drawer with the Flower tab without remounting the product', async () => {
+  it('toggles the mobile conversation drawer with the Redi tab without remounting the product', async () => {
     await page.viewport(393, 844);
     const fixture = await mountProductionMobileShell();
-    const tab = page.getByRole('tab', { name: 'Flower', exact: true });
+    const tab = page.getByRole('tab', { name: 'Redi', exact: true });
     await userEvent.click(tab);
     await vi.waitFor(() => expect(document.querySelector('[data-testid="env-ai-page"]')?.getAttribute('data-mobile-threads-open')).toBe('true'));
     expect(tab.element().getAttribute('aria-expanded')).toBe('true');
@@ -2422,7 +2422,7 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     expect(tab.element().getAttribute('aria-expanded')).toBe('false');
     await userEvent.click(tab);
     expect(tab.element().getAttribute('aria-expanded')).toBe('true');
-    await userEvent.click(page.getByRole('tab', { name: 'Flower', exact: true }));
+    await userEvent.click(page.getByRole('tab', { name: 'Redi', exact: true }));
     expect(tab.element().getAttribute('aria-expanded')).toBe('false');
   });
 
@@ -2446,10 +2446,10 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     }
   });
 
-  it('retains the same Flower full-page editor across the 767/768 breakpoint', async () => {
+  it('retains the same Redi full-page editor across the 767/768 breakpoint', async () => {
     await page.viewport(767, 800);
     const fixture = await mountProductionMobileShell();
-    await userEvent.click(page.getByRole('tab', { name: 'Flower', exact: true }));
+    await userEvent.click(page.getByRole('tab', { name: 'Redi', exact: true }));
     await vi.waitFor(() => expect(fixture.product.dataset.presentation).toBe('full_page'));
     await userEvent.fill(fixture.input, 'Retained across rotation');
     const surface = document.querySelector('[data-testid="env-ai-page"]');
@@ -2544,7 +2544,7 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     await page.viewport(width, height);
     const fixture = await mountShell();
     const quickEntry = document.querySelector('[data-flower-header-anchor]');
-    if (!(quickEntry instanceof HTMLElement)) throw new Error('Flower floating anchor did not render.');
+    if (!(quickEntry instanceof HTMLElement)) throw new Error('Redi floating anchor did not render.');
 
     const bodyBefore = {
       clientHeight: fixture.body.clientHeight,
@@ -2692,34 +2692,34 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     expect(fixture.textarea.closest('[hidden],[inert]')).toBeNull();
   });
 
-  it.each(['activity', 'workbench'] as const)('keeps the original %s Flower page mounted when opening an island thread', async mode => {
+  it.each(['activity', 'workbench'] as const)('keeps the original %s Redi page mounted when opening an island thread', async mode => {
     await page.viewport(1280, 800);
     const fixture = await mountShell();
     setIslandFixtureRows([{ id: 'island-thread', title: 'An island conversation', status: 'success', queued: false, unread: false }]);
-    const entry = mode === 'activity' ? '[data-floe-shell-slot="activity-bar"] button[aria-label="Flower"]' : '[data-testid="activity-switch-workbench"]';
+    const entry = mode === 'activity' ? '[data-floe-shell-slot="activity-bar"] button[aria-label="Redi"]' : '[data-testid="activity-switch-workbench"]';
     await userEvent.click(document.querySelector<HTMLButtonElement>(entry)!);
     const host = await vi.waitFor(() => {
       const element = document.querySelector<HTMLElement>(mode === 'activity' ? '[data-activity-flower-full-page-host]' : '[data-testid="workbench-flower-host"]');
       expect(element?.contains(fixture.input)).toBe(true);
       return element!;
     });
-    await userEvent.fill(fixture.input, 'Original Flower draft');
+    await userEvent.fill(fixture.input, 'Original Redi draft');
     fixture.companion.querySelector<HTMLButtonElement>('.flower-island-trigger')!.focus();
     await userEvent.keyboard('{ArrowDown}');
     await userEvent.click(fixture.companion.querySelector<HTMLButtonElement>('.flower-island-link')!);
     await userEvent.click(fixture.companion.querySelector<HTMLButtonElement>('[data-island-thread="island-thread"]')!);
     expect(host.contains(fixture.input)).toBe(true);
-    expect(fixture.input.value).toBe('Original Flower draft');
+    expect(fixture.input.value).toBe('Original Redi draft');
     expect(host.querySelector('[data-flower-page-backdrop]')).toBeNull();
     await vi.waitFor(() => expect(fixture.companion.querySelector('[data-testid="activity-flower-focused-thread"]')?.textContent).toBe('island-thread'));
     expect(fixture.product.querySelector('[data-testid="activity-flower-focused-thread"]')?.textContent).toBe('');
     await userEvent.click(fixture.companion.querySelector<HTMLButtonElement>('[data-island-collapse]')!);
     expect(host.contains(fixture.input)).toBe(true);
-    expect(fixture.input.value).toBe('Original Flower draft');
+    expect(fixture.input.value).toBe('Original Redi draft');
     expect(host.querySelector('[data-flower-page-backdrop]')).toBeNull();
   });
 
-  it('previews the latest rail choice and retains the inactive Flower page until chat opens', async () => {
+  it('previews the latest rail choice and retains the inactive Redi page until chat opens', async () => {
     testRealPluginPages = true;
     await page.viewport(1280, 800);
     const fixture = await mountShell();
@@ -2796,8 +2796,8 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     expect(flowerSurface.dataset.mountId).toBe(mountID);
     expect(flowerSurface.dataset.engaged).toBe('true');
 
-    const close = document.querySelector('.flower-island-spine button[aria-label="Collapse Flower"]');
-    if (!(close instanceof HTMLButtonElement)) throw new Error('Flower companion close control did not render.');
+    const close = document.querySelector('.flower-island-spine button[aria-label="Collapse Redi"]');
+    if (!(close instanceof HTMLButtonElement)) throw new Error('Redi companion close control did not render.');
     await userEvent.click(close);
     await flushAsync();
     expect(fixture.product.dataset.presentation).toBe('collapsed');
@@ -2806,13 +2806,13 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     expect(fixture.product.dataset.presentation).toBe('collapsed');
     expect(document.querySelector('[data-testid="env-ai-page"]')).toBe(flowerSurface);
 
-    const activityBarFlower = document.querySelector('[data-floe-shell-slot="activity-bar"] button[aria-label="Flower"]');
-    if (!(activityBarFlower instanceof HTMLButtonElement)) throw new Error('Activity Bar Flower entry did not render.');
+    const activityBarFlower = document.querySelector('[data-floe-shell-slot="activity-bar"] button[aria-label="Redi"]');
+    if (!(activityBarFlower instanceof HTMLButtonElement)) throw new Error('Activity Bar Redi entry did not render.');
     await userEvent.click(activityBarFlower);
     await flushAsync();
 
     const fullPageHost = document.querySelector('[data-activity-flower-full-page-host]');
-    if (!(fullPageHost instanceof HTMLElement)) throw new Error('Flower full-page host did not render.');
+    if (!(fullPageHost instanceof HTMLElement)) throw new Error('Redi full-page host did not render.');
     const panelRect = elementRect(fixture.product);
     const hostRect = elementRect(fullPageHost);
     expect(activityBarFlower.getAttribute('aria-pressed')).toBe('true');
@@ -2846,7 +2846,7 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     await flushAsync();
 
     const replacementFullPageHost = document.querySelector('[data-activity-flower-full-page-host]');
-    if (!(replacementFullPageHost instanceof HTMLElement)) throw new Error('Replacement Flower full-page host did not render.');
+    if (!(replacementFullPageHost instanceof HTMLElement)) throw new Error('Replacement Redi full-page host did not render.');
     expect(replacementFullPageHost).not.toBe(fullPageHost);
     expect(replacementFullPageHost.contains(fixture.product)).toBe(true);
     expect(fixture.product.getAttribute('aria-hidden')).toBeNull();
@@ -2854,7 +2854,7 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     expect(envAIPageMountSequence).toBe(1);
   });
 
-  it.each(['activity', 'workbench'] as const)('retains %s Flower presentation and focus through global Settings', async mode => {
+  it.each(['activity', 'workbench'] as const)('retains %s Redi presentation and focus through global Settings', async mode => {
     await page.viewport(1280, 800);
     const fixture = await mountShell();
     if (mode === 'workbench') await userEvent.click(document.querySelector<HTMLButtonElement>('[data-testid="activity-switch-workbench"]')!);
@@ -3451,7 +3451,7 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     window.history.pushState(window.history.state, '', url);
     window.dispatchEvent(new PopStateEvent('popstate'));
     await expect.element(page.getByRole('button', { name: 'Fixture creation history', exact: true })).toBeVisible();
-    const label = destination === 'pinned-plugin' ? 'Pinned plugin' : destination === 'mobile-files' ? 'File Browser' : destination === 'mobile-flower' ? 'Flower' : 'Terminal';
+    const label = destination === 'pinned-plugin' ? 'Pinned plugin' : destination === 'mobile-files' ? 'File Browser' : destination === 'mobile-flower' ? 'Redi' : 'Terminal';
     const rail = document.querySelector(mobile ? '[data-floe-shell-slot=mobile-tab-bar]' : '[data-floe-shell-slot=activity-bar]')!;
     if (destination === 'workspace-breadcrumb') {
       await page.getByRole('button', { name: 'Back to Workbench', exact: true }).click();
@@ -3510,7 +3510,7 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     const flowerSurface = document.querySelector('[data-testid="env-ai-page"]');
     const switchWorkbench = document.querySelector('[data-testid="activity-switch-workbench"]');
     if (!(flowerSurface instanceof HTMLElement) || !(switchWorkbench instanceof HTMLButtonElement)) {
-      throw new Error('Flower or Workbench switch did not mount.');
+      throw new Error('Redi or Workbench switch did not mount.');
     }
     const mountID = flowerSurface.dataset.mountId;
 
@@ -3519,7 +3519,7 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     const workbenchHost = document.querySelector('[data-testid="workbench-flower-host"]');
     const switchActivity = document.querySelector('[data-testid="workbench-switch-activity"]');
     if (!(workbenchHost instanceof HTMLElement) || !(switchActivity instanceof HTMLButtonElement)) {
-      throw new Error('Workbench Flower host did not mount.');
+      throw new Error('Workbench Redi host did not mount.');
     }
     expect(workbenchHost.contains(fixture.product)).toBe(true);
     expect(fixture.product.dataset.presentation).toBe('workbench');
@@ -3553,21 +3553,21 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     expect(document.querySelectorAll('[data-testid="env-ai-page"]')).toHaveLength(1);
   });
 
-  it('maps retained Flower dialogs to the active display-mode boundary', async () => {
+  it('maps retained Redi dialogs to the active display-mode boundary', async () => {
     await page.viewport(1280, 800);
     const fixture = await mountShell();
     await resumeIslandEditor(fixture);
     const trigger = document.querySelector('[data-testid="flower-dialog-trigger"]');
     const activityUnderlay = document.querySelector('[data-testid="outside-flower"]');
     if (!(trigger instanceof HTMLButtonElement) || !(activityUnderlay instanceof HTMLButtonElement)) {
-      throw new Error('Flower dialog harness did not mount.');
+      throw new Error('Redi dialog harness did not mount.');
     }
 
     await userEvent.click(trigger);
     await flushAsync();
 
     let overlayRoot = document.querySelector('[data-floe-dialog-overlay-root][data-floe-dialog-mode]');
-    if (!(overlayRoot instanceof HTMLElement)) throw new Error('Activity Flower dialog did not open.');
+    if (!(overlayRoot instanceof HTMLElement)) throw new Error('Activity Redi dialog did not open.');
     expect(fixture.product.contains(overlayRoot)).toBe(false);
     expect(overlayRoot.dataset.floeDialogMode).toBe('global');
     expect(overlayRoot.style.zIndex).toBe('4000');
@@ -3597,7 +3597,7 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     await userEvent.click(trigger);
     await flushAsync();
     overlayRoot = document.querySelector('[data-floe-dialog-overlay-root][data-floe-dialog-mode]');
-    if (!(overlayRoot instanceof HTMLElement)) throw new Error('Workbench Flower dialog did not open.');
+    if (!(overlayRoot instanceof HTMLElement)) throw new Error('Workbench Redi dialog did not open.');
     expect(fixture.product.contains(overlayRoot)).toBe(true);
     expect(overlayRoot.dataset.floeDialogMode).toBe('surface');
     expect(overlayRoot.style.zIndex).toBe('');
@@ -3623,7 +3623,7 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     await flushAsync();
 
     overlayRoot = document.querySelector('[data-floe-dialog-overlay-root][data-floe-dialog-mode]');
-    if (!(overlayRoot instanceof HTMLElement)) throw new Error('Retained Flower dialog was lost.');
+    if (!(overlayRoot instanceof HTMLElement)) throw new Error('Retained Redi dialog was lost.');
     expect(fixture.product.contains(overlayRoot)).toBe(false);
     expect(overlayRoot.dataset.floeDialogMode).toBe('global');
     expect(overlayRoot.style.zIndex).toBe('4000');
@@ -3632,7 +3632,7 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     await expect.poll(() => document.querySelector('[data-floe-dialog-overlay-root][data-floe-dialog-mode]')).toBeNull();
   });
 
-  it('mounts Flower directly into Workbench before Activity has rendered', async () => {
+  it('mounts Redi directly into Workbench before Activity has rendered', async () => {
     desktopViewMode = 'workbench';
     const host = document.createElement('div');
     document.body.appendChild(host);
@@ -3667,7 +3667,7 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     expect(envAIPageMountSequence).toBe(1);
   });
 
-  it('keeps related window resize handles inside Flower while dismissing for unrelated windows', async () => {
+  it('keeps related window resize handles inside Redi while dismissing for unrelated windows', async () => {
     testRealFlowerLauncher = true;
     await page.viewport(1280, 800);
     const fixture = await mountShell();
@@ -3764,7 +3764,7 @@ describe('EnvAppShell Activity Flower browser integration', () => {
       || !(providerDialog instanceof HTMLButtonElement)
       || !(outside instanceof HTMLButtonElement) || !(outsideMenuAction instanceof HTMLButtonElement)
       || !(outsideDialogAction instanceof HTMLButtonElement) || !(stoppedOutside instanceof HTMLButtonElement)) {
-      throw new Error('Flower pointer test controls did not render.');
+      throw new Error('Redi pointer test controls did not render.');
     }
 
     await userEvent.click(related);
@@ -3846,7 +3846,7 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     expect(fixture.product.dataset.presentation).toBe('collapsed');
   });
 
-  it('keeps IME composition in the same Flower textarea and opens after commit', async () => {
+  it('keeps IME composition in the same Redi textarea and opens after commit', async () => {
     await page.viewport(390, 844);
     const fixture = await mountShell();
     await resumeIslandEditor(fixture);
@@ -3895,7 +3895,7 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     Object.defineProperty(window, 'visualViewport', { configurable: true, value: viewport });
     try {
       const fixture = await mountProductionMobileShell();
-      await userEvent.click(page.getByRole('tab', { name: 'Flower', exact: true }));
+      await userEvent.click(page.getByRole('tab', { name: 'Redi', exact: true }));
       await vi.waitFor(() => expect(fixture.product.dataset.presentation).toBe('full_page'));
       fixture.input.focus(); fixture.input.value = 'Retained draft'; fixture.input.setSelectionRange(2, 5);
       // Focus alone and ordinary browser chrome movement are not a soft keyboard.
@@ -3946,7 +3946,7 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     try {
       const fixture = await mountShell();
       const overlayHost = document.querySelector('[data-activity-flower-overlay-host]');
-      if (!(overlayHost instanceof HTMLElement)) throw new Error('Flower overlay host did not render.');
+      if (!(overlayHost instanceof HTMLElement)) throw new Error('Redi overlay host did not render.');
       overlayHost.style.setProperty('--floe-bottom-bar-companion-safe-area-top', '11px');
       overlayHost.style.setProperty('--floe-bottom-bar-companion-safe-area-right', '9px');
       overlayHost.style.setProperty('--floe-bottom-bar-companion-safe-area-bottom', '13px');
@@ -3989,13 +3989,13 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     const summary = document.querySelector('[data-testid="activity-flower-presence-summary"]');
     const summaryText = summary?.querySelector('.flower-companion-collapsed-summary-text');
     if (!(status instanceof HTMLElement) || !(summary instanceof HTMLElement) || !(summaryText instanceof HTMLElement)) {
-      throw new Error('Running Flower status did not render.');
+      throw new Error('Running Redi status did not render.');
     }
     expect(summary.textContent).toContain('Working on');
-    expect(summary.dataset.taskTitle).toBe('Refine the Flower companion with a deliberately long live task title');
+    expect(summary.dataset.taskTitle).toBe('Refine the Redi companion with a deliberately long live task title');
     expect(summary.dataset.taskStatus).toBe('Working');
-    expect(summary.textContent).toContain('Refine the Flower companion with a deliberately long live task title');
-    expect(summary.textContent).not.toContain('The newest Flower response remains visible');
+    expect(summary.textContent).toContain('Refine the Redi companion with a deliberately long live task title');
+    expect(summary.textContent).not.toContain('The newest Redi response remains visible');
     expect(getComputedStyle(summaryText).whiteSpace).toBe('nowrap');
     expect(getComputedStyle(summaryText).textOverflow).toBe('ellipsis');
     expect(getComputedStyle(summaryText).overflow).toBe('hidden');
@@ -4006,9 +4006,9 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     expect(elementRect(status).width).toBeGreaterThan(0);
     expect(getComputedStyle(status).opacity).not.toBe('0');
     const announcement = document.querySelector('[data-testid="activity-flower-presence-announcement"]');
-    if (!(announcement instanceof HTMLElement)) throw new Error('Flower presence announcement did not render.');
+    if (!(announcement instanceof HTMLElement)) throw new Error('Redi presence announcement did not render.');
     expect(announcement.textContent).toContain('Working on');
-    expect(announcement.textContent).toContain('Refine the Flower companion with a deliberately long live task title');
+    expect(announcement.textContent).toContain('Refine the Redi companion with a deliberately long live task title');
     expect(announcement.hasAttribute('aria-live')).toBe(true);
     expect(announcement.hasAttribute('aria-atomic')).toBe(true);
 
@@ -4031,7 +4031,7 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     activityFlowerPresence = {
       priority_status: priorityStatus,
       priority_count: 1,
-      priority_thread_title: 'Historical Flower work',
+      priority_thread_title: 'Historical Redi work',
       attention_count: 0,
       unread_failed_count: 0,
       running_count: 0,
@@ -4049,7 +4049,7 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     expect(idleStatus?.classList.contains('flower-companion-collapsed-status-idle')).toBe(true);
     expect(idleStatus?.className).not.toContain(priorityStatus);
     const announcement = document.querySelector('[data-testid="activity-flower-presence-announcement"]');
-    expect(announcement?.textContent).toBe('Ready to ask Flower');
+    expect(announcement?.textContent).toBe('Ready to ask Redi');
     expect(announcement?.hasAttribute('role')).toBe(false);
     expect(announcement?.hasAttribute('aria-live')).toBe(false);
     expect(announcement?.hasAttribute('aria-atomic')).toBe(false);
@@ -4058,7 +4058,7 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     expect(document.querySelector('[title*="Needs review"], [aria-label*="Needs review"]')).toBeNull();
   });
 
-  it('keeps an unread failure visible and opens its exact Flower thread', async () => {
+  it('keeps an unread failure visible and opens its exact Redi thread', async () => {
     await page.viewport(390, 844);
     activityFlowerPresence = {
       priority_status: 'failed',
@@ -4080,7 +4080,7 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     const failure = document.querySelector('[data-flower-companion-status="failed"]');
     const announcement = document.querySelector('[data-testid="activity-flower-presence-announcement"]');
     if (!(failure instanceof HTMLButtonElement) || !(announcement instanceof HTMLElement)) {
-      throw new Error('Unread Flower failure did not render.');
+      throw new Error('Unread Redi failure did not render.');
     }
     expect(failure.textContent).toContain('rate limiting');
     expect(failure.dataset.taskDetail).toBe('The selected AI provider is rate limiting this request.');
@@ -4121,10 +4121,10 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     const completed = document.querySelector('[data-flower-companion-ephemeral-kind="completion"]');
     const announcement = document.querySelector('[data-testid="activity-flower-presence-announcement"]');
     if (!(completed instanceof HTMLButtonElement) || !(announcement instanceof HTMLElement)) {
-      throw new Error('Flower completion acknowledgement did not render.');
+      throw new Error('Redi completion acknowledgement did not render.');
     }
     expect(completed.textContent).toContain('Completed');
-    expect(completed.textContent).toContain('Refine the Flower companion');
+    expect(completed.textContent).toContain('Refine the Redi companion');
     expect(completed.querySelector('[class*="flower-companion-collapsed-icon"]')).toBeNull();
     expect(completed.querySelector('.flower-companion-collapsed-status')).not.toBeNull();
     expect(getComputedStyle(completed).animationName).toContain('flower-companion-completion-wash');
@@ -4158,7 +4158,7 @@ describe('EnvAppShell Activity Flower browser integration', () => {
     expect(envAIPageMountSequence).toBe(1);
   }, 10000);
 
-  it('does not re-arm completion from late presence while expanded or on the full Flower page', async () => {
+  it('does not re-arm completion from late presence while expanded or on the full Redi page', async () => {
     await page.viewport(1280, 800);
     const fixture = await mountShell();
     const update = (status: FlowerIslandRow['status']) => setIslandFixtureRows([{ ...islandFixtureRows()[0], status }]);
@@ -4173,14 +4173,14 @@ describe('EnvAppShell Activity Flower browser integration', () => {
 
     update('running'); update('success');
     expect(fixture.panel.querySelector('[data-island-page="chat"]')).not.toBeNull();
-    const close = document.querySelector('.flower-island-spine button[aria-label="Collapse Flower"]');
-    if (!(close instanceof HTMLButtonElement)) throw new Error('Flower companion close control did not render.');
+    const close = document.querySelector('.flower-island-spine button[aria-label="Collapse Redi"]');
+    if (!(close instanceof HTMLButtonElement)) throw new Error('Redi companion close control did not render.');
     await userEvent.click(close);
     await flushAsync();
     expect(fixture.panel.querySelector('[data-island-page="compact"]')).not.toBeNull();
 
-    const activityBarFlower = document.querySelector('[data-floe-shell-slot="activity-bar"] button[aria-label="Flower"]');
-    if (!(activityBarFlower instanceof HTMLButtonElement)) throw new Error('Activity Bar Flower entry did not render.');
+    const activityBarFlower = document.querySelector('[data-floe-shell-slot="activity-bar"] button[aria-label="Redi"]');
+    if (!(activityBarFlower instanceof HTMLButtonElement)) throw new Error('Activity Bar Redi entry did not render.');
     await userEvent.click(activityBarFlower);
     await flushAsync();
     update('running'); update('success');

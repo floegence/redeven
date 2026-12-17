@@ -1,6 +1,6 @@
 ---
 type: UI Contract
-title: Flower consecutive tool sequences
+title: Redi consecutive tool sequences
 tags: [ui, flower, activity, thinking, disclosure, accessibility]
 lifecycle: contract
 reviewed_at: "2026-12-14"

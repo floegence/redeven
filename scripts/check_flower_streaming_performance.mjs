@@ -231,7 +231,7 @@ await session.run(async () => {
             await page.waitForTimeout(220);
           }
           const result = await page.evaluate(() => window.flowerPerformance.stop());
-          if (pageErrors.length) throw new AggregateError(pageErrors, 'Flower renderer failed during measurement');
+          if (pageErrors.length) throw new AggregateError(pageErrors, 'Redi renderer failed during measurement');
           const after = await cdp.send('Performance.getMetrics');
           if (process.argv.includes('--profile')) await writeFile(path.join(artifacts, name + '.cpuprofile'), JSON.stringify((await cdp.send('Profiler.stop')).profile));
           const { profile: allocations } = await cdp.send('HeapProfiler.stopSampling');
@@ -331,5 +331,5 @@ await session.run(async () => {
   );
   await session.writeEvidence(path.join(artifacts, 'metrics.json'), JSON.stringify(evidence, null, 2));
   console.log(`Evidence: ${artifacts}`);
-  if (!reference && !evidence.acceptance) throw new Error('Flower streaming performance acceptance failed; inspect metrics.json');
+  if (!reference && !evidence.acceptance) throw new Error('Redi streaming performance acceptance failed; inspect metrics.json');
 });

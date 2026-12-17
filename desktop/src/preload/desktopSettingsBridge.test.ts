@@ -29,7 +29,7 @@ describe('bootstrapDesktopSettingsBridge', () => {
     ipcRendererInvoke.mockResolvedValue({ ok: true });
   });
 
-  it('exposes Local Environment settings and runtime Flower IPC methods to Welcome', async () => {
+  it('exposes Local Environment settings and runtime Redi IPC methods to Welcome', async () => {
     const { bootstrapDesktopSettingsBridge } = await import('./desktopSettingsBridge');
 
     bootstrapDesktopSettingsBridge();
@@ -149,7 +149,7 @@ describe('bootstrapDesktopSettingsBridge', () => {
     expect(() => bridge.certificate({ environment_id: '', operation: 'setup' })).toThrow();
   });
 
-  it('passes structured runtime Flower error data through IPC unchanged', async () => {
+  it('passes structured runtime Redi error data through IPC unchanged', async () => {
     const { bootstrapDesktopSettingsBridge } = await import('./desktopSettingsBridge');
     const result = {
       ok: false as const,

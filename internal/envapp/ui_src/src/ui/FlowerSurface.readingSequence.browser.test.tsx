@@ -744,7 +744,7 @@ it.each([[320, 'main'], [390, 'private'], [768, 'subagent'], [1280, 'main']] as 
     const distance = frames.at(-1)! - frames[0];
     const steps = frames.slice(1).map((value, index) => (value - frames[index]) * Math.sign(distance));
     const p95 = [...deltas].sort((left, right) => left - right)[Math.ceil(deltas.length * 0.95) - 1];
-    console.info('Flower manual frames', JSON.stringify({ width, pane, frames, deltas, drift, blank, tasks, p95 }));
+    console.info('Redi manual frames', JSON.stringify({ width, pane, frames, deltas, drift, blank, tasks, p95 }));
     expect(blank).toBe(0);
     expect(tasks).toEqual([]);
     expect(p95).toBeLessThanOrEqual(20);

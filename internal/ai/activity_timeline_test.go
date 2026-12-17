@@ -413,19 +413,19 @@ func TestFloretActivityForOKFResultBuildsSafeStructuredRows(t *testing.T) {
 			name:     "search matches",
 			toolName: "okf_search",
 			data: redevenokf.SearchResult{Matches: []redevenokf.SearchMatch{{
-				Title: "Flower runtime", Type: "Architecture", SectionTitle: "Summary", Snippet: "The current-view boundary.", ConceptID: "private-id", Path: "/private/path",
+				Title: "Redi runtime", Type: "Architecture", SectionTitle: "Summary", Snippet: "The current-view boundary.", ConceptID: "private-id", Path: "/private/path",
 			}}},
-			want: []fltools.StructuredActivityRow{{Title: "Flower runtime", Meta: "Architecture · Summary", Content: "The current-view boundary.", Format: fltools.StructuredActivityRowFormatText}},
+			want: []fltools.StructuredActivityRow{{Title: "Redi runtime", Meta: "Architecture · Summary", Content: "The current-view boundary.", Format: fltools.StructuredActivityRowFormatText}},
 		},
 		{
 			name:     "open markdown body",
 			toolName: "okf_open",
 			data: redevenokf.OpenResult{
-				Concept:      redevenokf.ConceptSummary{Title: "Flower Runtime", Type: "Architecture", ConceptID: "private-id", Path: "/private/path"},
+				Concept:      redevenokf.ConceptSummary{Title: "Redi Runtime", Type: "Architecture", ConceptID: "private-id", Path: "/private/path"},
 				SectionTitle: "Contract",
 				Body:         "## Contract\n\nOne current view.",
 			},
-			want: []fltools.StructuredActivityRow{{Title: "Flower Runtime", Meta: "Architecture · Contract", Content: "## Contract\n\nOne current view.", Format: fltools.StructuredActivityRowFormatMarkdown}},
+			want: []fltools.StructuredActivityRow{{Title: "Redi Runtime", Meta: "Architecture · Contract", Content: "## Contract\n\nOne current view.", Format: fltools.StructuredActivityRowFormatMarkdown}},
 		},
 	}
 

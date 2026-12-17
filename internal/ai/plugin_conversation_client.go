@@ -24,7 +24,7 @@ import (
 
 const PluginFlowerClientProtocol = "redeven.flower.client/1"
 
-var ErrPluginFlowerProtocol = errors.New("unsupported plugin Flower client operation")
+var ErrPluginFlowerProtocol = errors.New("unsupported plugin Redi client operation")
 
 type pluginClientScope struct {
 	service   *Service
@@ -475,7 +475,7 @@ func (s *Service) PluginFlowerClient(ctx context.Context, meta *session.Meta, ow
 		return nil, err
 	}
 	if len(raw) > 1500000 {
-		return nil, errors.New("Flower response exceeds the client frame limit; use its paginated read")
+		return nil, errors.New("Redi response exceeds the client frame limit; use its paginated read")
 	}
 	return raw, nil
 }

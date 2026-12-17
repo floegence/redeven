@@ -191,7 +191,7 @@ function inspectCategory(section: EnvSettingsSection, panel: HTMLElement, locale
   expect(header.querySelectorAll('.redeven-settings-header')).toHaveLength(1);
   const refresh = [...header.querySelectorAll<HTMLButtonElement>('button')].filter(button => button.getAttribute('aria-label') === copy.t('common.actions.refresh'));
   expect(refresh.length, `${section}: refresh belongs to its API owner`).toBe(genericRefreshOwners.has(section) || ['terminal', 'containers', 'services', 'apps'].includes(section) ? 1 : 0);
-  expect(header.querySelector('[aria-label="Back to Flower"]')).toBeNull();
+  expect(header.querySelector('[aria-label="Back to Redi"]')).toBeNull();
   expect(dialog.querySelectorAll('.flower-extensions-header')).toHaveLength(0);
   if (section === 'extensions') {
     const search = panel.querySelector<HTMLElement>('.flower-extension-search')!;
@@ -219,7 +219,7 @@ function inspectCategory(section: EnvSettingsSection, panel: HTMLElement, locale
     const navigation = dialog.querySelector<HTMLElement>('[data-settings-nav-item=browser]')!;
     expect(navigation.textContent).toBe(copy.t('flowerSurface.computer.title'));
     expect(categoryTitle).toBe(copy.t('flowerSurface.computer.title'));
-    expect(navigation.closest('.floe-settings-navigation__group')?.querySelector('.floe-settings-navigation__label')?.textContent).toBe('Flower');
+    expect(navigation.closest('.floe-settings-navigation__group')?.querySelector('.floe-settings-navigation__label')?.textContent).toBe('Redi');
   }
   if (section === 'appearance') {
     const rail = panel.querySelector<HTMLElement>('.floe-theme-picker__modes')!;
@@ -434,7 +434,7 @@ it.each([1440, 320])('shows a selectable configuration path after denied copying
   expect(panel.querySelector('.settings-copy-error')).toBeNull();
 });
 
-it.each([1440, 320])('checks the Flower recovery target, controls and cancellation at %ipx', async width => {
+it.each([1440, 320])('checks the Redi recovery target, controls and cancellation at %ipx', async width => {
   await mount(width, 'zh-CN', width === 320);
   const copy = createTestI18nHelpers('zh-CN');
   fixture.setReadinessSnapshot({ state: 'degraded', reason_code: 'host_thread_settings_missing', issue_count: 1, retryable: false, safe_to_retry: false });

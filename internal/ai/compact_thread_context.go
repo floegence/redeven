@@ -20,7 +20,7 @@ type CompactThreadContextRequest struct {
 // Floret owns execution, deduplication, cancellation, recovery, and installation.
 func (s *Service) CompactThreadContext(ctx context.Context, meta *session.Meta, threadID string, req CompactThreadContextRequest) (flruntime.ThreadView, error) {
 	if s == nil || s.threadRuntime == nil || s.floretEffects == nil {
-		return flruntime.ThreadView{}, errors.New("flower thread runtime is unavailable")
+		return flruntime.ThreadView{}, errors.New("Redi thread runtime is unavailable")
 	}
 	if err := requireRWX(meta); err != nil {
 		return flruntime.ThreadView{}, err

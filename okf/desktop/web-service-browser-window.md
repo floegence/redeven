@@ -11,7 +11,7 @@ With a trusted Desktop Shell bridge, Env App requests a Web Service window. Desk
 
 # Contract
 
-Show original service origin/current path. Hide listeners, private hosts, `/pf/<id>`, Forward IDs, tickets and bootstrap routes. [Managed opening](../architecture/managed-web-service-opening.md) owns first navigation. Omit Ask Flower. Respect app menus. Native fallback offers edit/copy for editable/selected text only.
+Show original service origin/current path. Hide listeners, private hosts, `/pf/<id>`, Forward IDs, tickets and bootstrap routes. [Managed opening](../architecture/managed-web-service-opening.md) owns first navigation. Omit Ask Redi. Respect app menus. Native fallback offers edit/copy for editable/selected text only.
 
 For marked failures distinguish connected Environment from unresponsive service. Show requested port and collapse details. Reload/Reconnect retry same authorized target explicitly. Point repeated failures to logs. Recover auth by entrance. Application mode hides addresses but shares admission, route, partition, reuse and teardown.
 

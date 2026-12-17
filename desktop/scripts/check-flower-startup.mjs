@@ -42,7 +42,7 @@ await session.run(async () => {
     window.redevenDesktopLanguage = { getSnapshot: () => language, setPreference: () => language, subscribe: () => () => {} };
   }, snapshot);
   await page.goto(new URL('flower-navigation.html?progressive&delayed-first-page&settled-history' + (activeTail ? '&active-tail' : ''), url).href);
-  await page.getByRole('button', { name: 'Flower', exact: true }).click();
+  await page.getByRole('button', { name: 'Redi', exact: true }).click();
   await page.locator('[data-flower-runtime-availability=preparing]').waitFor();
   await page.evaluate(() => window.navigationFixture.releaseRuntime());
   await page.locator('#redeven-flower-surface .flower-warmup[aria-busy=true]').waitFor();

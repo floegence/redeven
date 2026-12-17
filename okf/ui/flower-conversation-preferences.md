@@ -1,6 +1,6 @@
 ---
 type: UI Contract
-title: Flower personal conversation preferences
+title: Redi personal conversation preferences
 tags: [ai, flower, preferences, composer, persistence]
 lifecycle: contract
 reviewed_at: "2026-12-16"
@@ -15,7 +15,7 @@ Explicit model, directory and model-owned reasoning choices are remembered per a
 `ai_conversation_preferences` belongs to product schema v11. Transactional v10→v11 validates source/target shapes, preserves data and never infers preferences from old threads. Missing stable scope cannot read another user's defaults.
 
 ## Global settings
-Settings → Flower separates personal defaults from runtime profile. Reuse composer adapter, CAS endpoint, model directory, reasoning control and scoped picker. Opening saves no fallbacks. Fence completions by scope, connection generation and permissions. Composer selections update the same memory.
+Settings → Redi separates personal defaults from runtime profile. Reuse composer adapter, CAS endpoint, model directory, reasoning control and scoped picker. Opening saves no fallbacks. Fence completions by scope, connection generation and permissions. Composer selections update the same memory.
 
 Omit model to preserve choice. Empty ID restores inheritance even in configured-only mode. Directory resets independently. Reasoning edits require model identity.
 

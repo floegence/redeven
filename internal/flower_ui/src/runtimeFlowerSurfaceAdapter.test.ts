@@ -156,7 +156,7 @@ function adapterOptions(
   };
 }
 
-describe('runtime Flower surface adapter read state', () => {
+describe('runtime Redi surface adapter read state', () => {
   it.each(['workspace', 'private'])('classifies page transport failures without masking access errors in %s', async pane => {
     const denied = Object.assign(new Error('Not authorized'), { status: 403 });
     const request = vi.fn().mockRejectedValueOnce(new TypeError('Offline')).mockRejectedValueOnce(denied);
@@ -196,7 +196,7 @@ describe('runtime Flower surface adapter read state', () => {
     { approval_pending_count: 1 }, { input_request: {} }, { run_error: 'fabricated' }, { summary_unavailable: [] },
   ])('rejects malformed unavailable summaries %j', patch => {
     const raw = { ...unavailableBaseline.summaries[0], ...patch };
-    expect(() => mapFlowerThreadSummary(raw, [], adapterOptions().mapperOptions)).toThrow('Flower contract error');
+    expect(() => mapFlowerThreadSummary(raw, [], adapterOptions().mapperOptions)).toThrow('Redi contract error');
   });
 
   it('keeps a terminal peer with stale progress unavailable without invalidating other summaries', async () => {
@@ -388,7 +388,7 @@ describe('runtime Flower surface adapter read state', () => {
 		}));
 		const adapter = createRuntimeFlowerSurfaceAdapter(adapterOptions({ loadThread }));
 
-		await expect(adapter.loadThread('thread_detail', new AbortController().signal)).rejects.toThrow('Flower contract error: thread.read_status is required.');
+		await expect(adapter.loadThread('thread_detail', new AbortController().signal)).rejects.toThrow('Redi contract error: thread.read_status is required.');
 	});
 
 	it('loads product metadata and typed current view without polling', async () => {
@@ -472,7 +472,7 @@ describe('runtime Flower surface adapter read state', () => {
 		const adapter = createRuntimeFlowerSurfaceAdapter(adapterOptions({ loadThread }));
 
 		await expect(adapter.loadThread('thread_detail', new AbortController().signal))
-			.rejects.toThrow('Flower contract error: an active thread current requires run_id.');
+			.rejects.toThrow('Redi contract error: an active thread current requires run_id.');
 	});
 
 	it('loads one typed Subagent current without pagination parameters', async () => {
@@ -604,7 +604,7 @@ describe('runtime Flower surface adapter read state', () => {
 		expect(sendQueuedTurnNow).toHaveBeenCalledTimes(1);
 	});
 
-		it('maps the published SSE transport into typed Flower envelopes', async () => {
+		it('maps the published SSE transport into typed Redi envelopes', async () => {
 			const connectLiveStream = vi.fn(async function* () {
 				yield {
 					schema_version: 3,
@@ -1057,7 +1057,7 @@ describe('canonical title wire contract', () => {
       read_status: readStatus(),
     };
     const options = adapterOptions({ listThreads: async () => ({ threads: [row] }) });
-    expect(() => mapFlowerThreadSummary(row, [], options.mapperOptions)).toThrow('Flower contract error: invalid canonical title snapshot');
+    expect(() => mapFlowerThreadSummary(row, [], options.mapperOptions)).toThrow('Redi contract error: invalid canonical title snapshot');
     await expect(createRuntimeFlowerSurfaceAdapter(options).listThreads()).resolves.toMatchObject([
       { thread_id: 'old-runtime', status: 'read_only', summary_unavailable: { code: 'summary_read_failed' } },
     ]);

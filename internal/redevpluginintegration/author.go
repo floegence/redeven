@@ -110,7 +110,7 @@ func (a *authorBackend) CreateWorkspace(ctx context.Context, meta *session.Meta,
 }
 
 // sourceOwner maps admitted host work to the released user/environment workspace
-// owner. Source operations are already governed by Flower's live tool policy;
+// owner. Source operations are already governed by Redi's live tool policy;
 // they neither depend on a browser channel nor mint platform session authority.
 func (a *authorBackend) sourceOwner(meta *session.Meta, mutating bool) (authoring.Owner, error) {
 	owner, err := plugincreation.OwnerFromSession(meta)

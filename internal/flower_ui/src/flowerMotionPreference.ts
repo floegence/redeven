@@ -1,6 +1,6 @@
 import { createSignal, onCleanup, onMount } from 'solid-js';
 
-// Floe owns gesture admission/release (including cancel and blur). Flower only
+// Floe owns gesture admission/release (including cancel and blur). Redi only
 // observes its published DOM contract; it never starts another pointer owner.
 export function createFlowerMotionPreference() {
   const media = typeof window === 'undefined' ? undefined : window.matchMedia?.('(prefers-reduced-motion: reduce), (forced-colors: active)');

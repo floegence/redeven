@@ -53,7 +53,7 @@ const acknowledgement: FlowerThreadPinMetadata[] = [
   { thread_id: 'second', pinned_at_ms: 29, pin_rank: 3, settings_revision: 2 },
 ];
 
-describe('Flower pin operation convergence', () => {
+describe('Redi pin operation convergence', () => {
   it('keeps an append at the tail when its summary arrives before shifted retained ranks', async () => {
     const ui = await setup(['third']);
     const pin = deferred<readonly FlowerThreadPinMetadata[]>();

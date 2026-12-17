@@ -1,13 +1,13 @@
 ---
 type: UI Contract
-title: Flower terminal activity presentation
+title: Redi terminal activity presentation
 tags: [ai, flower, terminal, presentation]
 lifecycle: contract
 reviewed_at: "2026-11-03"
 ---
 # Summary
 
-Flower renders canonical Floret Activity with host task labels and safe details for every terminal operation, including writes/empty reads. Disclosure/scroll are ephemeral; no stdin/private paths/effect internals or invented lifecycle. An omitted output field is pending content, never an empty canonical frame with a nonzero first sequence.
+Redi renders canonical Floret Activity with host task labels and safe details for every terminal operation, including writes/empty reads. Disclosure/scroll are ephemeral; no stdin/private paths/effect internals or invented lifecycle. An omitted output field is pending content, never an empty canonical frame with a nonzero first sequence.
 
 # Contract
 

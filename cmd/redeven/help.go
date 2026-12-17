@@ -50,8 +50,8 @@ Commands:
   theme       Export, validate and prepare portable themes for import.
   search      Run web search using configured provider credentials.
   okf         Build or verify embedded OKF bundle assets.
-  models      Validate, export, preview or apply a Flower model profile.
-  flower ext  Query or manage Flower extensions in an explicit environment.
+  models      Validate, export, preview or apply a Redi model profile.
+  redi ext    Query or manage Redi extensions in an explicit environment.
   version     Print build information.
   help        Show detailed help and startup examples.
 
@@ -510,7 +510,7 @@ func envHelpText() string {
 redeven env
 
 Inspect Redeven environments and plan lifecycle operations through a stable
-machine-readable contract. Flower and automation should use this command for
+machine-readable contract. Redi and automation should use this command for
 environment status, runtime attach diagnostics, stop, start, restart, and update requests
 instead of inferring Docker, SSH, systemd, or process-manager commands from a
 target id.
@@ -531,7 +531,7 @@ Commands:
   resolve    Resolve an environment target into Redeven environment semantics.
   status     Inspect sanitized runtime status and available operation plans.
   diagnose   Inspect status plus runtime attach diagnostics.
-  flower-scopes   Inspect a stopped Runtime's Flower settings ownership and counts.
+  redi-scopes     Inspect a stopped Runtime's Redi settings ownership and counts.
   stop       Stop a supported Local Environment Runtime.
   start      Return the structured start plan for an environment target.
   restart    Return the structured restart plan for an environment target.
@@ -817,7 +817,7 @@ func lookupHelpText(args []string) (string, bool) {
 		return webBindingHelp, true
 	case "models":
 		return modelsHelp, true
-	case "flower", "flower ext":
+	case "redi", "redi ext", "flower", "flower ext":
 		return flowerExtHelp, true
 	case "gateway":
 		return gatewayMembershipHelp, true
@@ -853,7 +853,7 @@ func lookupHelpText(args []string) (string, bool) {
 		return envStatusHelpText(), true
 	case "env diagnose":
 		return envDiagnoseHelpText(), true
-	case "env flower-scopes":
+	case "env redi-scopes", "env flower-scopes":
 		return flowerScopeInventoryHelp, true
 	case "env stop":
 		return envStopHelpText(), true

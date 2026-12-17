@@ -117,7 +117,7 @@ it('opens a waiting child in the shared interaction surface and returns without 
   expect(stop.getAttribute('aria-label')).toBe('Stop'); expect(stop.disabled).toBe(false);
   await waitFor(() => surface.querySelector('.flower-attention-child') !== null);
   surface.querySelector<HTMLButtonElement>('.flower-attention-child')!.click();
-  await waitFor(() => surface.querySelector('[data-flower-input-request-prompt]')?.textContent?.includes('Where should Flower deploy') === true);
+  await waitFor(() => surface.querySelector('[data-flower-input-request-prompt]')?.textContent?.includes('Where should Redi deploy') === true);
   expect(base.submitInput).not.toHaveBeenCalled();
   [...surface.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent === 'Return to parent')!.click();
   await waitFor(() => surface.querySelector('[data-flower-input-request-prompt]')?.textContent?.includes('Continue using available results') === true);
@@ -220,7 +220,7 @@ it('keeps a selected child current through the single workspace stream and root 
   const surface = renderSurfaceWithAdapterProps({ ...base, listThreads: async () => [parent], loadThread, connectLiveStream }, { focusThreadRequest: { request_id: 'live-child', thread_id: parent.thread_id } });
   await waitFor(() => surface.querySelector('.flower-attention-child') !== null);
   surface.querySelector<HTMLButtonElement>('.flower-attention-child')!.click();
-  await waitFor(() => surface.querySelector('[data-flower-input-request-prompt]')?.textContent?.includes('Where should Flower deploy') === true);
+  await waitFor(() => surface.querySelector('[data-flower-input-request-prompt]')?.textContent?.includes('Where should Redi deploy') === true);
   childThread = thread({ thread_id: child.thread_id, status: 'success', active_run_id: undefined, messages: [{ id: 'child-final', role: 'assistant', content: 'CHILD_LIVE_COMPLETED', status: 'complete', created_at_ms: 4 }] });
   push({ schema_version: 3, kind: 'thread.batch', thread_id: parent.thread_id, subagent_current: runtimeCurrentView(childThread, 7) });
   await waitFor(() => surface.textContent?.includes('CHILD_LIVE_COMPLETED') === true && surface.querySelector('[data-flower-input-request-prompt]') === null);

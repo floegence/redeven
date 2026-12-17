@@ -41,7 +41,7 @@ function runtimeInteractionIdentity(interaction: FlowerRuntimeInteraction): Runt
   const turnID = trim(interaction.turn_id);
   const runID = trim(interaction.run_id);
   if (!interactionID || !turnID || !runID) {
-    throw new Error('Flower contract error: current interaction requires exact id, turn_id, and run_id.');
+    throw new Error('Redi contract error: current interaction requires exact id, turn_id, and run_id.');
   }
   return { turnID, runID };
 }
@@ -52,12 +52,12 @@ function runtimeItemIdentity(item: PresentationItem, origin: 'live' | 'reading')
   const runID = trim(item.run_id);
   const threadOwned = item.kind === 'goal' || origin === 'reading' && (item.kind === 'user' || item.kind === 'assistant');
   if (!itemID || Boolean(turnID) !== Boolean(runID) || !turnID && !threadOwned) {
-    throw new Error('Flower contract error: current item requires exact id, turn_id, and run_id.');
+    throw new Error('Redi contract error: current item requires exact id, turn_id, and run_id.');
   }
   if (item.interaction) {
     const interaction = runtimeInteractionIdentity(item.interaction);
     if (interaction.turnID !== turnID || interaction.runID !== runID) {
-      throw new Error('Flower contract error: current item and interaction execution identity differ.');
+      throw new Error('Redi contract error: current item and interaction execution identity differ.');
     }
   }
   return { turnID, runID };
@@ -74,7 +74,7 @@ function runtimeRunProgressPhase(value: unknown): FlowerRunProgressPhase {
     case 'tool_execution':
       return trim(value) as FlowerRunProgressPhase;
     default:
-      throw new Error(`Flower contract error: unsupported run progress phase ${trim(value) || '<empty>'}.`);
+      throw new Error(`Redi contract error: unsupported run progress phase ${trim(value) || '<empty>'}.`);
   }
 }
 
@@ -83,7 +83,7 @@ function runtimeRunProgress(current: FlowerRuntimeCurrentView, previous?: Flower
   const runID = trim(current.run_id);
   const turnID = trim(current.turn_id);
   if (!runID || !turnID) {
-    throw new Error('Flower contract error: run progress requires exact run_id and turn_id.');
+    throw new Error('Redi contract error: run progress requires exact run_id and turn_id.');
   }
   const retry = current.run_progress.retry;
   return { run_id: runID, turn_id: turnID, phase: runtimeRunProgressPhase(current.run_progress.phase), ...(current.run_progress.transport ? { transport: mapFlowerProviderTransportProgress(current.run_progress.transport) } : {}), ...(retry ? { retry } : {}),
@@ -152,7 +152,7 @@ function itemAttachmentBlocks(item: PresentationItem): NonNullable<FlowerChatMes
 function activityItem(raw: Readonly<Record<string, unknown>>): FlowerActivityItem {
   const mapped = mapFlowerActivityItem(raw);
   if (!mapped) {
-    throw new Error('Flower contract error: typed current tool item requires an activity item identity.');
+    throw new Error('Redi contract error: typed current tool item requires an activity item identity.');
   }
   return mapped;
 }
@@ -200,7 +200,7 @@ function activityBlock(base: MessageOwner, view: MessageControls, item: Presenta
   let activity: FlowerActivityItem = { ...activityItem(item.activity ?? {}), item_id: item.id, ...(item.activity_bodies?.length ? { body_pending: true } : {}) };
   if (item.activity_summary) {
     const field_summary = mapFlowerActivitySummary(item.activity_summary);
-    if (item.activity?.presentation || item.activity_bodies?.length) throw new Error('Flower contract error: summary and complete activity overlap.');
+    if (item.activity?.presentation || item.activity_bodies?.length) throw new Error('Redi contract error: summary and complete activity overlap.');
     const payload: Record<string, unknown> = {};
     for (const field of field_summary.fields) if (field.path.startsWith('/payload/') && field.kind === 'scalar') {
       payload[field.path.slice('/payload/'.length)] = field.value;
@@ -257,7 +257,7 @@ export function projectFlowerMessageItems(base: MessageOwner, items: readonly Pr
     const itemID = trim(item.id);
     if (!itemID || seenItemIDs.has(itemID)) continue;
     seenItemIDs.add(itemID);
-    if (item.canonical_ordinal !== undefined && (!Number.isSafeInteger(item.canonical_ordinal) || item.canonical_ordinal < 1)) throw new Error("Flower contract error: invalid canonical item position.");
+    if (item.canonical_ordinal !== undefined && (!Number.isSafeInteger(item.canonical_ordinal) || item.canonical_ordinal < 1)) throw new Error("Redi contract error: invalid canonical item position.");
     const createdAtMs = itemCreatedAt(item, base.updated_at_ms);
     const references = itemReferences(item);
     const attachmentBlocks = itemAttachmentBlocks(item);
@@ -379,13 +379,13 @@ function runtimeInputRequest(
   if (pending.length === 0) return undefined;
   const interaction = pending[0];
   if (pending.length !== 1 || !interaction.input) {
-    throw new Error('Flower contract error: current requires one complete pending input interaction.');
+    throw new Error('Redi contract error: current requires one complete pending input interaction.');
   }
   const input = interaction.input;
   const identity = runtimeInteractionIdentity(interaction);
   const rawQuestions: unknown = input.questions;
   if (!Array.isArray(rawQuestions) || rawQuestions.length === 0) {
-    throw new Error('Flower contract error: typed current input interaction requires at least one question.');
+    throw new Error('Redi contract error: typed current input interaction requires at least one question.');
   }
   const questions = rawQuestions as NonNullable<FlowerRuntimeInteraction['input']>['questions'];
   const questionIDs = new Set<string>();
@@ -395,7 +395,7 @@ function runtimeInputRequest(
       || !trim(question.id) || !trim(question.prompt) || questionIDs.has(trim(question.id))
       || !['select', 'write', 'select_or_write'].includes(question.kind)
     ) {
-      throw new Error('Flower contract error: typed current input question requires unique id, prompt, and kind.');
+      throw new Error('Redi contract error: typed current input question requires unique id, prompt, and kind.');
     }
     questionIDs.add(trim(question.id));
   }
@@ -421,12 +421,12 @@ function runtimeInputRequest(
       const choiceIDs = new Set<string>();
       for (const choice of choices) {
         if (!choice.choice_id || typeof choice.label !== 'string' || typeof choice.value !== 'string' || !trim(choice.label) || !trim(choice.value) || choiceIDs.has(choice.choice_id)) {
-          throw new Error('Flower contract error: input choices require unique identity, label, and value.');
+          throw new Error('Redi contract error: input choices require unique identity, label, and value.');
         }
         choiceIDs.add(choice.choice_id);
       }
       if ((question.kind === 'write') !== (choices.length === 0)) {
-        throw new Error('Flower contract error: input choices do not match the declared response mode.');
+        throw new Error('Redi contract error: input choices do not match the declared response mode.');
       }
       return {
         id: trim(question.id),
@@ -489,7 +489,7 @@ export function projectFlowerRuntimeComponents(
   if (current.turn_kind !== undefined && !isFlowerTurnKind(current.turn_kind)) throw new FlowerTurnPresentationError('kind', 'unsupported_value');
   const threadID = trim(current.thread_id);
   if (!threadID || threadID !== base.thread_id) {
-    throw new Error('Flower contract error: current thread_id does not match the selected thread.');
+    throw new Error('Redi contract error: current thread_id does not match the selected thread.');
   }
   const interactionsChanged = !changed || Boolean(changed.interactions);
   if (interactionsChanged) for (const interaction of current.interactions ?? []) runtimeInteractionIdentity(interaction);
@@ -536,10 +536,10 @@ export function projectFlowerRuntimeComponents(
     ? trim(current.run_id)
     : '';
   if ((status === 'running' || status === 'waiting_approval' || status === 'waiting_user') && !activeRunID) {
-    throw new Error('Flower contract error: an active thread current requires run_id.');
+    throw new Error('Redi contract error: an active thread current requires run_id.');
   }
   if (status === 'running' && !current.run_progress) {
-    throw new Error('Flower contract error: a running thread current requires run_progress.');
+    throw new Error('Redi contract error: a running thread current requires run_progress.');
   }
   const projected: FlowerThreadSnapshot = {
     ...base,
@@ -578,7 +578,7 @@ export class FlowerTurnPresentationError extends Error {
   constructor(readonly field: 'turn' | 'kind' | 'final_item_ids' | 'intermediate_item_ids',
     readonly reason: 'invalid' | 'unsupported_value' | 'missing_item' | 'duplicate_item' | 'wrong_kind' | 'empty_content' | 'execution_mismatch' | 'out_of_order',
     readonly reference?: Readonly<{ threadID: string; turnID: string; runID: string; itemID?: string; viewVersion: number; observedCount: number }>) {
-    super('Flower contract error: invalid canonical turn presentation.');
+    super('Redi contract error: invalid canonical turn presentation.');
     this.name = 'FlowerTurnPresentationError';
     if (reference) {
       const id = (value: unknown) => typeof value === 'string' && /^[A-Za-z0-9:_-]{1,160}$/.test(value) ? value : '';

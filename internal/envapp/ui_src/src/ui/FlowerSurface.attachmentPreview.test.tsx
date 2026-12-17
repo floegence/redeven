@@ -18,7 +18,7 @@ import {
 
 afterEach(() => vi.unstubAllGlobals());
 
-describe('Flower message attachment previews', () => {
+describe('Redi message attachment previews', () => {
   it('loads visible images through the adapter and releases their Blob URL on disposal', async () => {
     const createObjectURL = vi.fn(() => 'blob:attachment-image');
     const revokeObjectURL = vi.fn();

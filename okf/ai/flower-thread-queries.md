@@ -1,13 +1,13 @@
 ---
 type: Integration Contract
-title: Flower canonical thread queries
+title: Redi canonical thread queries
 tags: [flower, floret, tools, authorization, queries]
 lifecycle: contract
 reviewed_at: "2026-12-15"
 ---
 # Summary
 
-Flower exposes three read-only tools, not Floret's full query API: `thread_query` finds readable conversations and ordered records, `content_read` pages a supplied byte range, and `tool_output_search` searches one retained output. A saved reference identifies content but never grants access to it.
+Redi exposes three read-only tools, not Floret's full query API: `thread_query` finds readable conversations and ordered records, `content_read` pages a supplied byte range, and `tool_output_search` searches one retained output. A saved reference identifies content but never grants access to it.
 
 # Contract
 

@@ -26,8 +26,8 @@ try {
   await expect(frame.getByRole('button', { name: 'Configure model', exact: true })).toHaveAttribute('data-review', 'cancelled');
   const header = frame.locator('.flower-chat-header-actions');
   await expect(header).toBeVisible();
-  await expect(header.getByRole('button', { name: 'Flower settings', exact: true })).toHaveCount(0);
-  await header.getByRole('button', { name: 'Flower for this plugin', exact: true }).click();
+  await expect(header.getByRole('button', { name: 'Redi settings', exact: true })).toHaveCount(0);
+  await header.getByRole('button', { name: 'Redi for this plugin', exact: true }).click();
   await expect(frame.getByRole('menuitem', { name: 'Tools', exact: true })).toBeVisible();
   await expect(frame.getByRole('menuitem', { name: 'Model', exact: true })).toHaveCount(0);
   await page.keyboard.press('Escape');

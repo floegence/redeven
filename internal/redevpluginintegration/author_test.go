@@ -279,7 +279,7 @@ func TestAuthorWorkspaceRealHostInstallRecoveryAndDeletion(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// Changed bytes must reach Flower as a failed installation check before the user applies them.
+	// Changed bytes must reach Redi as a failed installation check before the user applies them.
 	outputHTML := filepath.Join(filepath.Join(workspace.SourceDirectory, project.Config.Output), "ui", "index.html")
 	if err := os.WriteFile(outputHTML, []byte("<main>Changed without a version bump</main>"), 0600); err != nil {
 		t.Fatal(err)
@@ -290,7 +290,7 @@ func TestAuthorWorkspaceRealHostInstallRecoveryAndDeletion(t *testing.T) {
 	}
 	encoded, _ := json.Marshal(conflicting)
 	if !bytes.Contains(encoded, []byte(`"ready_for_install":false`)) || !bytes.Contains(encoded, []byte(`app_author_package_conflict`)) {
-		t.Fatalf("Flower did not receive actionable installation readiness: %s", encoded)
+		t.Fatalf("Redi did not receive actionable installation readiness: %s", encoded)
 	}
 	var conflictResult struct {
 		Artifact authoring.Artifact `json:"artifact"`

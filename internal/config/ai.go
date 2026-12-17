@@ -8,7 +8,7 @@ import (
 	"strings"
 )
 
-// AIConfig configures the optional Flower (AI assistant) feature (model gateway).
+// AIConfig configures the optional Redi (AI assistant) feature (model gateway).
 //
 // Notes:
 //   - Secrets (api keys) must never be stored in this config. Keys are managed via a separate local secrets file.
@@ -36,7 +36,7 @@ type AIConfig struct {
 	// provider catalog requests are made.
 	AutoUpdateModelCatalog *bool `json:"auto_update_model_catalog,omitempty"`
 
-	// PermissionType controls the Flower tool surface and approval behavior.
+	// PermissionType controls the Redi tool surface and approval behavior.
 	//
 	// Supported values:
 	// - "readonly": safe readonly tools only
@@ -46,7 +46,7 @@ type AIConfig struct {
 	// - "full_access": standard tools without per-tool approval
 	PermissionType string `json:"permission_type,omitempty"`
 
-	// ComputerUseEnabled controls whether Flower exposes typed browser and
+	// ComputerUseEnabled controls whether Redi exposes typed browser and
 	// desktop interaction tools. Omitted legacy configurations default to true.
 	ComputerUseEnabled *bool `json:"computer_use_enabled,omitempty"`
 
@@ -85,15 +85,15 @@ func (c *AIConfig) IsAutoUpdateModelCatalogEnabled() bool {
 }
 
 // IsComputerUseEnabled preserves the enabled-by-default behavior for existing
-// configuration files while allowing the Flower settings switch to disable the
+// configuration files while allowing the Redi settings switch to disable the
 // interaction tool surface explicitly.
 func (c *AIConfig) IsComputerUseEnabled() bool {
 	return c == nil || c.ComputerUseEnabled == nil || *c.ComputerUseEnabled
 }
 
 // AIModelProfile is the complete environment-local model registry used by
-// Flower. The persisted AIConfig remains flat, while this value object keeps
-// model availability and validation separate from Flower defaults.
+// Redi. The persisted AIConfig remains flat, while this value object keeps
+// model availability and validation separate from Redi defaults.
 type AIModelProfile struct {
 	Providers      []AIProvider `json:"providers"`
 	CurrentModelID string       `json:"current_model_id"`

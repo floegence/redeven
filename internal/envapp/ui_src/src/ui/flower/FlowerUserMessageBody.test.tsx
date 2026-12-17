@@ -27,7 +27,7 @@ function mount(initial: readonly FlowerRenderableMessageBlock[], hasReferences =
   return { host, setBlocks, setReferences, rendered };
 }
 
-describe('Flower user message composition', () => {
+describe('Redi user message composition', () => {
   it('places images and one shared resource row before text without changing input order', () => {
     const blocks = [content('Review the resources'), file('guide.pdf'), image('first.png'), file('notes.txt'), image('second.png')];
     const { host } = mount(blocks, true);

@@ -39,5 +39,5 @@ export function runGate({ fast = false, execute = spawnSync, exists = existsSync
 }
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
   if (affected(process.argv.slice(2))) runGate({ fast: process.argv.includes('--fast') });
-  else console.log('Flower long-thread gate: no affected source or dependency changes');
+  else console.log('Redi long-thread gate: no affected source or dependency changes');
 }

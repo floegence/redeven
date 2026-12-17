@@ -272,7 +272,7 @@ describe('DesktopWelcomeShell', () => {
     expect(actions.some((item) => item.action.intent === 'connect_cloud_runtime')).toBe(false);
   });
 
-  it('keeps the outer Flower entry icon-only while chat creation lives inside the shared surface', () => {
+  it('keeps the outer Redi entry icon-only while chat creation lives inside the shared surface', () => {
     const appSrc = readWelcomeSource();
 
     expect(appSrc).toContain('const flowerWarmupState = createMemo<FlowerSurfaceWarmupState | null>');
@@ -282,8 +282,8 @@ describe('DesktopWelcomeShell', () => {
     expect(appSrc).toContain("when={!flowerVisible()}");
     expect(appSrc).toContain('class="redeven-flower-topbar-button"');
     expect(appSrc).not.toContain("class={cn('rounded-full'");
-    expect(appSrc).toContain('<FlowerIcon class="h-4 w-4" />');
-    expect(appSrc).not.toContain('<FlowerNavigationIcon class="h-5 w-5" />');
+    expect(appSrc).toContain('<RediIcon class="h-4 w-4" />');
+    expect(appSrc).not.toContain('<RediNavigationIcon class="h-5 w-5" />');
     expect(appSrc).toContain('const flowerSurfaceCopy = createMemo(() => createDesktopFlowerSurfaceCopy(i18n()));');
     expect(appSrc).toContain('copy={flowerSurfaceCopy()}');
     expect(appSrc).toContain('notify={(notice) => {');
@@ -293,17 +293,17 @@ describe('DesktopWelcomeShell', () => {
     expect(appSrc).toContain('class="flower-sidebar-leading-action"');
     expect(appSrc).toContain("aria-label={i18n().t('shell.backToEnvironments')}");
     expect(appSrc).toContain('onClick={() => void openEnvironmentCenterSurface()}');
-    expect(appSrc).toContain('FlowerIcon,');
-    expect(appSrc).toContain('FlowerSoftAuraIcon,');
+    expect(appSrc).toContain('RediIcon,');
+    expect(appSrc).toContain('RediSoftAuraIcon,');
     expect(appSrc).toContain('FlowerSurface,');
     expect(appSrc).toContain('FlowerTurnLauncherWindow,');
     expect(appSrc).toContain('createLocalEnvironmentFlowerSurfaceAdapter(');
-    expect(appSrc).not.toContain('aria-label="Compose with Flower"');
+    expect(appSrc).not.toContain('aria-label="Compose with Redi"');
     expect(appSrc).not.toContain('✿');
     expect(appSrc).not.toContain('history rail');
   });
 
-  it('routes the Redeven mark back to Environments while Flower owns the main surface', () => {
+  it('routes the Redeven mark back to Environments while Redi owns the main surface', () => {
     const appSrc = readWelcomeSource();
 
     expect(appSrc).toContain('function openEnvironmentCenterSurface(): void');
@@ -944,7 +944,7 @@ describe('DesktopWelcomeShell', () => {
     expect(styles).toContain('cursor: pointer;');
   });
 
-  it('routes environment Flower entrypoints into the shared Flower surface', () => {
+  it('routes environment Redi entrypoints into the shared Redi surface', () => {
     const appSrc = readWelcomeSource();
     const styles = readWelcomeStyles();
 
@@ -986,7 +986,7 @@ describe('DesktopWelcomeShell', () => {
     expect(appSrc).toContain('function openFlowerSurface(): void');
     expect(appSrc).toContain("navigateWelcomeSurface('flower')");
     expect(appSrc).toContain('class="redeven-environment-card__flower-button"');
-    expect(appSrc).toContain('FlowerSoftAuraIcon');
+    expect(appSrc).toContain('RediSoftAuraIcon');
     expect(appSrc).not.toContain('flowerDraftIntent');
     expect(appSrc).not.toContain('draftIntent=');
     expect(appSrc).not.toContain('FlowerSurfaceDraftIntent');

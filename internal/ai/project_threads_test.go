@@ -137,7 +137,7 @@ func TestProjectRoleSoulIsFrozenIntoFlowerModelContext(t *testing.T) {
 		}
 		return
 	}
-	t.Fatal("Flower model context did not include the project role binding")
+	t.Fatal("Redi model context did not include the project role binding")
 }
 
 func TestProjectFlowerMembershipIsolatedFromEnvironmentThreads(t *testing.T) {

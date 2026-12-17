@@ -204,7 +204,7 @@ func TestWorkspaceSearchWriteSessionLive(t *testing.T) {
 	live, source, marker := newLiveDraft(t, config.AIPermissionAutoApproval)
 	target := filepath.Join(source, "note.txt")
 	live.observe.writeMarker = marker
-	prompt := "先在当前应用草稿的源码里搜索 buildPrompt 函数。找到后，把定义行注释中的完整随机编号原样写入草稿源码根目录的 note.txt。写入前必须通过 Flower 的权限弹窗征得我的确认。若拒绝就停止。"
+	prompt := "先在当前应用草稿的源码里搜索 buildPrompt 函数。找到后，把定义行注释中的完整随机编号原样写入草稿源码根目录的 note.txt。写入前必须通过 Redi 的权限弹窗征得我的确认。若拒绝就停止。"
 	sent := live.send(t, "search-write", prompt, "file_search", "file_write")
 	detail := live.wait(t, sent, true)
 	if !slices.ContainsFunc(detail.Current.Items, func(item flruntime.ThreadItem) bool {
@@ -475,7 +475,7 @@ func TestWorkspaceFileSessionLive(t *testing.T) {
 				prompt += "请用补丁创建。"
 			}
 			if confirm {
-				prompt += "必须先通过 Flower 的权限弹窗征得我确认，请发起审批。"
+				prompt += "必须先通过 Redi 的权限弹窗征得我确认，请发起审批。"
 			}
 			sent := live.send(t, "files", prompt+"只尝试一次，失败就说明原因。", tool)
 			checkUnchanged := func() {

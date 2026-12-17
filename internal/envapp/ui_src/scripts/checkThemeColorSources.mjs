@@ -312,10 +312,11 @@ export const THEME_COLOR_EXCEPTIONS = Object.freeze([
       && lineSource.includes("+ 'body{max-width:760px;"),
   ),
   exception(
-    'internal/flower_ui/src/icons/FlowerIcon.tsx',
+    'internal/flower_ui/src/icons/redi-icon.css',
     'brand',
-    'Flower icon artwork retains its authored petal and center palette.',
-    ({ lineSource }) => /(?:stop-color|\bfill|\bstroke)=/u.test(lineSource),
+    'Redi uses the approved light and dark brand artwork.',
+    ({ lineSource, value }) => /^\s*--redi-(ink|screen|signal):/u.test(lineSource)
+      && ['#292c33', '#fff', '#5361db', '#f0eeea', '#a7b2ff'].includes(value.toLowerCase()),
   ),
   exception(
     'internal/envapp/ui_src/src/ui/file-preview/rendererRegistry.tsx',
@@ -374,7 +375,7 @@ export const THEME_COLOR_EXCEPTIONS = Object.freeze([
   exception(
     'internal/flower_ui/src/styles/flower.css',
     'brand',
-    'Flower directory references retain the product directory marker color.',
+    'Redi directory references retain the product directory marker color.',
     ({ value, source, offset }) => value.toLowerCase() === '#f2bd62'
       && cssBlockSelector(source, offset).includes('.flower-composer-reference-option[data-kind=\'directory\']'),
   ),

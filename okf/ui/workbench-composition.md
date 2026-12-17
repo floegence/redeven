@@ -27,9 +27,9 @@ Keep dense canvas cursor layer allocated and pointer-transparent between pans. S
 
 Preserve widgets through selection/load/recovery. Floe owns Dock focus/sort, [navigation placement](activity-navigation-restoration.md) pins and windows. Selected terminals own wheel even unfocused. Others yield to canvas. Overlays disable retained content. Only Activity activation focuses Web Services address. Keep focus local. Separate hover and `:focus-within` selectors to avoid WebKit traversing hidden trees for ancestor `:is()` or `:not()`.
 
-Below 100% zoom project Files/Preview via Floe compact frames at display geometry around isolated world-size documents. Round breadcrumb widths to CSS pixels. Keep authorized Monitoring samples/history offscreen. Preserve Flower transcript/draft and operation during pan. Respect Floe drag motion. Show new text immediately at full contrast until selected. Reveal future text locally after selection.
+Below 100% zoom project Files/Preview via Floe compact frames at display geometry around isolated world-size documents. Round breadcrumb widths to CSS pixels. Keep authorized Monitoring samples/history offscreen. Preserve Redi transcript/draft and operation during pan. Respect Floe drag motion. Show new text immediately at full contrast until selected. Reveal future text locally after selection.
 
-[Page loading](page-loading-continuity.md#page-continuity) owns per-widget Suspense; [companion](flower-activity-companion.md#companion) owns Flower placement. Never pre-mount inactive features or eagerly start providers.
+[Page loading](page-loading-continuity.md#page-continuity) owns per-widget Suspense; [companion](flower-activity-companion.md#companion) owns Redi placement. Never pre-mount inactive features or eagerly start providers.
 
 ## Integration boundary
 Use shared floating layers. Never infer ownership from incidental DOM or convert projected coordinates manually. Floeterm and floe-webapp supply shared mechanics.

@@ -47,13 +47,13 @@ A dedicated principal opens one [scoped delivery](project-worker-development.md)
 
 Preview document, paragraphs, recipient, audience and Environment model. Separate one-shot drafts from background selection. Require review unless authorized to post to the original discussion. Schema 17 pins document ID/digest, model, wire name, provider, endpoint, auth and account fingerprint. No Desktop/session fallback. Document changes invalidate grants. Reserve before inference: once per request, one active and five per rolling day across a Project. Allow 50 seconds through background dispatch. Interrupted attempts require review. Cancel on revocation; recheck after inference and before reply claim.
 
-The Flower adapter receives only the role name, question and approved text (32 passages at most, 2 KiB each, 16 KiB total). A GitHub follow-up may include the last automatically sent passage index from the same grant, sender and discussion. No private transcript, SOUL, repository, tools or Worker. Accept only a single valid paragraph number. Zero, invalid output or failure leaves the request with the owner. Resolve the approved text locally; never send model-generated text automatically.
+The Redi adapter receives only the role name, question and approved text (32 passages at most, 2 KiB each, 16 KiB total). A GitHub follow-up may include the last automatically sent passage index from the same grant, sender and discussion. No private transcript, SOUL, repository, tools or Worker. Accept only a single valid paragraph number. Zero, invalid output or failure leaves the request with the owner. Resolve the approved text locally; never send model-generated text automatically.
 
 # Boundaries
 
 Seven-day grants pin route revision, role version, issue time, expiry and inbox high-water mark. Creation and insertion must follow authorization. Rebinding, role changes, revocation, expiry or archival invalidate grants. Never retain browser authority, expose stored credentials or promise recall after dispatch.
 
-Inbox and fixed receipts (schema 15) need no model. Reserve answers and development only when Flower is ready or validly degraded. Until then keep requests and budgets untouched; reassess on notification or 15-second sweep. Losing readiness never grants replay.
+Inbox and fixed receipts (schema 15) need no model. Reserve answers and development only when Redi is ready or validly degraded. Until then keep requests and budgets untouched; reassess on notification or 15-second sweep. Losing readiness never grants replay.
 
 # Evidence
 

@@ -1,13 +1,13 @@
 ---
 type: UI Contract
-title: Flower extensions
+title: Redi extensions
 tags: [ui, flower, skills, mcp, plugins]
 lifecycle: contract
 reviewed_at: "2026-12-16"
 ---
 # Summary
 
-Typed authenticated Flower adapters manage Skills, MCP and Plugins. Edit HTTP endpoints or local executables with one argument per line. Never prefill secrets. Omission preserves, empty object clears. Retain search, enabled filter, tools, checks and confirmed removal.
+Typed authenticated Redi adapters manage Skills, MCP and Plugins. Edit HTTP endpoints or local executables with one argument per line. Never prefill secrets. Omission preserves, empty object clears. Retain search, enabled filter, tools, checks and confirmed removal.
 
 # Contract
 
@@ -15,7 +15,7 @@ Typed authenticated Flower adapters manage Skills, MCP and Plugins. Edit HTTP en
 
 Interactive Env App roots may call `extension_query`/`extension_change`. Every change requires call approval even at full access and current channel management rights. Exclude children, specialized work, plugin threads and restored identities lacking fresh entry authority. Verify visibility on next model request. Reserve credentials, OAuth and destructive removal for Settings.
 
-`redeven flower ext query|change --origin ORIGIN --target RUNTIME_ID`: one stdin JSON action over authenticated global Env App route. Direct/Gateway/Cloud name persistent Local Environment ID; Cloud must match active binding/namespace. Optional private `--session-file` binds cookie to exact origin. HTTPS except explicit loopback, no redirects. Reject wrong target before dispatch. `flower.extensions.v1` receipt identifies target/action; check original operation after unknown result. Native `.redevplugin` installs belong to App Center.
+`redeven redi ext query|change --origin ORIGIN --target RUNTIME_ID`: one stdin JSON action over authenticated global Env App route. Direct/Gateway/Cloud name persistent Local Environment ID; Cloud must match active binding/namespace. Optional private `--session-file` binds cookie to exact origin. HTTPS except explicit loopback, no redirects. Reject wrong target before dispatch. `flower.extensions.v1` receipt identifies target/action; check original operation after unknown result. Native `.redevplugin` installs belong to App Center.
 
 Use host title when embedded, own title/Back standalone. Order tabs Plugins, Skills, MCP. Default to Plugins, honor explicit destinations and focus Settings search matches. Arrow/Home/End follow visual order. Mount each panel on first visit and retain drafts and filters. Lead with filters/actions, keep timestamps in details. Pair decorative 32px icons with names, preserving height. Exclude untrusted SVG and icon-only actions. [MCP configuration](../ai/mcp-runtime.md#configuration-and-identity) owns icon discovery/storage.
 

@@ -153,7 +153,7 @@ func TestTessivenToolsRejectUnplacedServicesWithoutCreatingVersions(t *testing.T
 	}
 	_, err = r.execTessivenTool(t.Context(), meta, "tessiven_save_canvas", map[string]any{"request_id": "unplaced", "expected_version": 0, "document_yaml": document, "summary": "Create"})
 	if err == nil {
-		t.Fatal("Flower saved an unplaced service")
+		t.Fatal("Redi saved an unplaced service")
 	}
 	toolError := aitools.ClassifyError(err)
 	if toolError.Code != aitools.ErrorCodeInvalidArguments || toolError.Retryable || !strings.Contains(toolError.Message, "/services/0/id") {

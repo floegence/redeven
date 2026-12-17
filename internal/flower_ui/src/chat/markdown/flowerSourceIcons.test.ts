@@ -4,7 +4,7 @@ import { bundledFlowerSourceIcon, createFlowerSourceIconResolver, flowerLinkIcon
 
 const icon = (): FlowerSourceIcon => ({ expires_at: new Date(Date.now() + 90 * 86400000).toISOString(), data_url: 'data:image/png;base64,aW1hZ2U=' });
 
-describe('Flower source icons', () => {
+describe('Redi source icons', () => {
   it('escapes origin text inside generated icon attributes', () => {
     const placeholder = flowerSourceIconPlaceholder(new URL('https://x"y.example/article'));
     expect(placeholder).toContain('data-flower-source-origin="https://x&quot;y.example"');

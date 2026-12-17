@@ -18,7 +18,7 @@ Load the skill via `skill_use` for configured Environments. Discover as needed a
 
 # Boundaries
 
-Sanitize `redeven env` and `redeven targets exec` output for Flower and automation. Executions require `target_id` and `execution_location` in JSON. Claim remote execution only with product result provenance such as `execution_location=ssh_target`. Describe confirmed outcomes by Environment name, exposing internal IDs only for ambiguity or failure diagnosis.
+Sanitize `redeven env` and `redeven targets exec` output for Redi and automation. Executions require `target_id` and `execution_location` in JSON. Claim remote execution only with product result provenance such as `execution_location=ssh_target`. Describe confirmed outcomes by Environment name, exposing internal IDs only for ambiguity or failure diagnosis.
 
 # Evidence
 

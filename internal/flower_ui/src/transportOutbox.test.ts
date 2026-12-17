@@ -397,7 +397,7 @@ describe('TransportOutbox', () => {
     await expect(outbox.flushPersistence()).rejects.toThrow('IndexedDB unavailable');
     expect(outbox.persistenceError()?.message).toBe('IndexedDB unavailable');
     expect(outbox.entries.get('transport-unknown')?.input.prompt).toBe('keep me');
-    expect(report).toHaveBeenCalledWith('Flower transport outbox persistence failed.', storageError);
+    expect(report).toHaveBeenCalledWith('Redi transport outbox persistence failed.', storageError);
 
     vi.stubGlobal('indexedDB', {
       open: vi.fn(() => {

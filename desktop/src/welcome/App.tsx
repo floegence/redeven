@@ -179,7 +179,7 @@ import {
 } from '../shared/runtimeService';
 import { createAskFlowerWindowViewportInsets } from '../shared/askFlowerWindowViewport';
 import {
-  FlowerIcon,
+  RediIcon,
   FlowerSurface,
   FlowerTurnLauncherWindow,
 	createFlowerComposerDraftCoordinator,
@@ -1230,8 +1230,8 @@ function localizedRuntimeMessage(i18n: DesktopI18n, message: string): string {
     'Restart this runtime with the current Desktop Runtime before connecting it to Redeven Cloud.': 'runtimeMessage.restartRuntimeForRuntimeControl',
     'Runtime-control is not available for this runtime.': 'runtimeMessage.runtimeControlUnavailable',
     'Open this runtime to prepare the Desktop bridge and provider connection.': 'runtimeMessage.openRuntimePrepareProviderConnection',
-    'Update Redeven Desktop before using Flower with this Runtime.': 'flowerRuntime.desktopDetail',
-    'Update this Runtime before using Desktop Flower. Your draft is kept.': 'flowerRuntime.runtimeDetail',
+    'Update Redeven Desktop before using Redi with this Runtime.': 'flowerRuntime.desktopDetail',
+    'Update this Runtime before using Desktop Redi. Your draft is kept.': 'flowerRuntime.runtimeDetail',
     'Update this runtime before continuing.': 'runtimeMessage.updateRuntimeBeforeContinuing',
     'Update this incompatible runtime before continuing.': 'runtimeMessage.updateIncompatibleRuntimeBeforeContinuing',
     'Update Redeven Desktop before continuing with this local runtime.': 'runtimeMessage.updateDesktopBeforeLocalRuntime',
@@ -6244,14 +6244,14 @@ function DesktopWelcomeShellInner(props: DesktopWelcomeShellProps) {
 
   async function performFlowerStartupAction(action: 'stop' | 'retry'): Promise<void> {
     const environment = flowerRuntimeEnvironment();
-    if (!environment) throw new Error('The Flower environment is unavailable.');
+    if (!environment) throw new Error('The Redi environment is unavailable.');
     try {
       const result = await props.runtime.settings.requestRuntimeFlower({
         environment_id: environment.id,
         path: '/_redeven_proxy/api/ai/readiness/' + action,
         method: 'POST',
       });
-      if (!result.ok) throw new Error('The Flower preparation action failed.');
+      if (!result.ok) throw new Error('The Redi preparation action failed.');
     } finally {
       await refreshEnvironmentRuntimeSilently(environment);
       await refreshSnapshot();
@@ -6540,7 +6540,7 @@ function DesktopWelcomeShellInner(props: DesktopWelcomeShellProps) {
                 title={i18n().t('flowerSurface.chat.entryLabel')}
                 onClick={() => void openFlowerSurface()}
               >
-                <FlowerIcon class="h-4 w-4" />
+                <RediIcon class="h-4 w-4" />
               </button>
             </Show>
             <Show when={!tessivenVisible()}><button type="button" class="redeven-flower-topbar-button" aria-label="Tessiven" title="Tessiven" onClick={() => navigateWelcomeSurface('tessiven')}><TessivenIcon kind="tessiven" class="h-4 w-4" /></button></Show>
@@ -6746,7 +6746,7 @@ function DesktopWelcomeShellInner(props: DesktopWelcomeShellProps) {
         <Show when={flowerVisited()}>
           <div class="h-full min-h-0" style={{ display: flowerVisible() ? undefined : 'none' }}
             data-desktop-page="flower" aria-hidden={!flowerVisible() ? 'true' : undefined} inert={!flowerVisible()}>
-            <FlowerContextSource id="desktop:flower" pageID="flower" pageName="Flower" mode="activity" selected={flowerVisible()} enabled={flowerVisible()}
+            <FlowerContextSource id="desktop:flower" pageID="flower" pageName="Redi" mode="activity" selected={flowerVisible()} enabled={flowerVisible()}
               boundary={body => body.parentElement!} state={readFlowerContext?.()} resourceKey={String(readFlowerContext?.().thread_id ?? '')}>
             <Show keyed when={flowerIdentityKey()}>
               {(environmentID) => {

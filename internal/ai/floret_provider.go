@@ -1068,7 +1068,7 @@ func floretToolCallsFromFlower(calls []ToolCall) ([]flprovider.ToolCall, error) 
 		}
 		b, err := json.Marshal(call.Args)
 		if err != nil || !json.Valid(b) {
-			return nil, fmt.Errorf("invalid Flower tool args for %s", name)
+			return nil, fmt.Errorf("invalid Redi tool args for %s", name)
 		}
 		out = append(out, flprovider.ToolCall{ID: id, Name: name, Args: string(b)})
 	}
@@ -1135,7 +1135,7 @@ func flowerProviderStateToFloret(state *ModelGatewayState) (*flprovider.State, e
 	kind := strings.TrimSpace(state.Kind)
 	id := strings.TrimSpace(state.ID)
 	if kind == "" || id == "" {
-		return nil, errors.New("flower provider state requires kind and id")
+		return nil, errors.New("Redi provider state requires kind and id")
 	}
 	switch state.ReusePolicy {
 	case flprovider.StateReuseExactSurface, flprovider.StateReuseCanonicalHistory:

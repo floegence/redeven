@@ -58,7 +58,7 @@ import {
 import type { WorkbenchCanvasWidgetPlacement, WorkbenchDockAction, WorkbenchExternalDockDragController, WorkbenchHostDockItem } from '@floegence/floe-webapp-core/workbench';
 import {
   ActivityBarCodespacesIcon,
-  ActivityBarFlowerIcon,
+  ActivityBarRediIcon,
   ActivityBarTessivenIcon,
   ActivityBarAutomationIcon,
   ActivityBarProjectsIcon,
@@ -73,7 +73,7 @@ import {
   ActivityBarSwitchIcon,
   ActivityBarTerminalIcon,
 } from './icons/ActivityBarDockIcons';
-import { FlowerNavigationIcon } from './icons/FlowerSoftAuraIcon';
+import { RediNavigationIcon } from './icons/RediSoftAuraIcon';
 import { PluginsWorkbenchIcon, TessivenWorkbenchIcon } from './icons/WorkbenchSoftIcons';
 import {
   AppViewport,
@@ -322,7 +322,7 @@ const FLOWER_RELATED_SURFACE_SELECTOR = [
   '.flower-working-dir-picker',
   '.flower-provider-dialog',
   '.flower-settings-dialog',
-  // IMPORTANT: The global Settings host replaces Flower's old local form. Its
+  // IMPORTANT: The global Settings host replaces Redi's old local form. Its
   // controls and backdrop must not dismiss the retained companion underneath.
   '.redeven-unified-settings-dialog',
   '.flower-model-selection-dialog',
@@ -1391,7 +1391,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   };
   const setBuiltinPinned = (page: string, pinned: boolean) => updatePlacement('activity', current => setBarPinned(current, page, pinned));
   const builtinEntries = createMemo<readonly NavigationMoreEntry[]>(() => [
-    ...(!layout.isMobile() || canUseFlower() ? [{ id: 'ai', label: i18n.t('shell.nav.flower'), icon: ActivityBarFlowerIcon }] : []),
+    ...(!layout.isMobile() || canUseFlower() ? [{ id: 'ai', label: i18n.t('shell.nav.flower'), icon: ActivityBarRediIcon }] : []),
     { id: 'files', label: i18n.t('shell.nav.fileBrowser'), icon: ActivityBarFolderIcon },
     { id: 'terminal', label: i18n.t('shell.nav.terminal'), icon: ActivityBarTerminalIcon },
     { id: 'monitor', label: i18n.t('shell.nav.monitoring'), icon: ActivityBarMonitorIcon },
@@ -3376,7 +3376,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
 
     const clientRequestID = trimString(input.client_request_id);
     if (!clientRequestID) {
-      throw new Error('Missing Flower launcher request identity.');
+      throw new Error('Missing Redi launcher request identity.');
     }
     const adapter = await createFlowerTurnLauncherAdapter();
     if (flowerTurnLauncherRequest?.client_request_id !== clientRequestID) {
@@ -3935,7 +3935,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   const activityFlowerCompanionVisible = createMemo(() => (
     canUseFlower()
     && (standaloneFilePreview ? flowerProductMountRequested() : !layout.isMobile())
-    // Only the floating companion yields to Ask Flower; page hosts stay visible.
+    // Only the floating companion yields to Ask Redi; page hosts stay visible.
     && !activityFlowerLauncherVisible() && !flowerTurnLauncherOpen()
     && activityContentAvailable()
     && !recoveryBlocking()
@@ -4590,7 +4590,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     list.push({
       id: 'ai',
       name: i18n.t('shell.nav.flower'),
-      icon: ActivityBarFlowerIcon,
+      icon: ActivityBarRediIcon,
       component: ActivityFlowerFullPageHost,
       sidebar: { order: 1, fullScreen: true },
     });
@@ -4986,7 +4986,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     if (!layout.isMobile() || canUseFlower()) {
       items.push({
         id: 'ai',
-        icon: ActivityBarFlowerIcon,
+        icon: ActivityBarRediIcon,
         label: i18n.t('shell.nav.flower'),
         collapseBehavior: 'preserve',
         buttonRef: (trigger) => {
@@ -5289,14 +5289,14 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
 
     if (canUseFlower()) {
       if (pageAskAvailable()) list.push({ id: 'redeven.askFlower', title: i18n.t('flowerTurnLauncher.windowTitle'),
-        category: commandCategory, keybind: 'mod+shift+j', allowWhileTyping: true, icon: FlowerNavigationIcon, execute: () => askCurrentPage(document.activeElement) });
+        category: commandCategory, keybind: 'mod+shift+j', allowWhileTyping: true, icon: RediNavigationIcon, execute: () => askCurrentPage(document.activeElement) });
       list.push({
         id: 'redeven.env.goToFlower',
         title: i18n.t('shell.commandPalette.goToFlowerTitle'),
         description: i18n.t('shell.commandPalette.goToFlowerDescription'),
         category: commandCategory,
         keybind: 'mod+shift+a',
-        icon: FlowerNavigationIcon,
+        icon: RediNavigationIcon,
         execute: () => openSurface('ai', { reason: 'direct_navigation', focus: true, ensureVisible: true }),
       });
     }
@@ -6269,7 +6269,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
                   </div></section>
                 )}>
                   {/* IMPORTANT: Settings covers every retained work surface, including
-                      Flower portals. Keep their DOM and geometry, but block interaction
+                      Redi portals. Keep their DOM and geometry, but block interaction
                       until modal exit completes; the global dialog remains a sibling. */}
                   <div data-env-work-surfaces class="h-full min-h-0" inert={restartPreparing() || settingsSession.present()} aria-hidden={restartPreparing() || settingsSession.present() ? 'true' : undefined}>
                     {standalone ? renderStandalone() : renderMainShell()}

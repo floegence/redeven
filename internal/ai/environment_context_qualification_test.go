@@ -139,8 +139,8 @@ print(json.dumps({"schema_version":1,"command":command.replace(" ","."),"ok":Tru
 	for round := 1; round <= 3; round++ {
 		id := fmt.Sprintf("identity-%d", round)
 		text, results := send(id, newThread(id), RunInput{Text: "你是谁"})
-		if len(results) != 0 || !strings.Contains(text, "Flower") {
-			t.Errorf("%s failed to introduce Flower directly", id)
+		if len(results) != 0 || !strings.Contains(text, "Redi") {
+			t.Errorf("%s failed to introduce Redi directly", id)
 		}
 		// Capability descriptions (for example reading a working directory) and
 		// product identity (running in Redeven) are legitimate introduction content.
@@ -188,7 +188,7 @@ print(json.dumps({"schema_version":1,"command":command.replace(" ","."),"ok":Tru
 				Target:       ContextActionTarget{TargetID: tc.target, Locality: contextActionLocalityAuto},
 				Source:       ContextActionSource{Surface: contextActionSurfaceWelcomeEnv, SurfaceID: tc.target},
 				Context:      []ContextActionContextItem{{Kind: contextActionKindText, Title: tc.label, Content: "Selected environment: " + tc.label + "\nKind: ssh_environment\nTarget ID: " + tc.target}},
-				Presentation: ContextActionPresentation{Label: "Ask Flower", Priority: 100},
+				Presentation: ContextActionPresentation{Label: "Ask Redi", Priority: 100},
 			}
 		}
 		text, results := send(tc.id, remote, input)

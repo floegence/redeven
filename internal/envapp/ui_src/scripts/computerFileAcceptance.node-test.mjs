@@ -4,7 +4,7 @@ import { fileAnimationFacts, assertFileAnimationEvidence, providerStreamComplete
 
 test('acceptance requires structured completed facts and a real successful provider stream', () => {
   const makeOutput = (state, completed = true) => ({ type: 'function_call_output', call_id: state,
-    output: JSON.stringify({ status:'success', data: { target_id: 'fixture', completed, action_executed: true, observation: { document_id: 'document:1', truncated: false, nodes: [{ role: 'status', name: `Animation ${state}` }, { role: 'image', name: 'Flower animation' }] } } }) });
+    output: JSON.stringify({ status:'success', data: { target_id: 'fixture', completed, action_executed: true, observation: { document_id: 'document:1', truncated: false, nodes: [{ role: 'status', name: `Animation ${state}` }, { role: 'image', name: 'Redi animation' }] } } }) });
   const facts = fileAnimationFacts([makeOutput('paused'), makeOutput('running')]);
   assert.equal(facts.length, 2);
   assert.equal(fileAnimationFacts([makeOutput('paused', false)]).length, 0);

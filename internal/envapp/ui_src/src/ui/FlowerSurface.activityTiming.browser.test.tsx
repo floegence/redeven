@@ -52,7 +52,7 @@ function current(version: number, settled = false): FlowerRuntimeCurrentView {
 
 afterEach(() => vi.useRealTimers());
 
-describe('Flower management operation execution timing', () => {
+describe('Redi management operation execution timing', () => {
   it('names the selected child on the folded wait button without opening child detail', async () => {
     const child = subagentSummary({ ...target, parent_thread_id: parentID });
     const children = [subagentSummary({ ...child, thread_id: 'other', task_name: 'Other reviewer' }), child];

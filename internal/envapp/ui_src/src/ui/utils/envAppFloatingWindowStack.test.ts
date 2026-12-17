@@ -7,7 +7,7 @@ import {
 } from './envAppFloatingWindowStack';
 
 describe('Env App floating window stack', () => {
-  it('keeps Flower context previews above the companion while preserving stack activation order', () => {
+  it('keeps Redi context previews above the companion while preserving stack activation order', () => {
     const stack = createEnvAppFloatingWindowStack();
     stack.register('page');
     stack.register('launcher');

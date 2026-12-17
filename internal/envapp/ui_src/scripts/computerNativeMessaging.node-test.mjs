@@ -31,7 +31,7 @@ test('native messaging launches the Runtime bridge and exchanges bounded profile
   const quote = value => `'${value.replaceAll("'", "'\\''")}'`;
   await writeFile(wrapper, `#!/bin/sh\nexec ${quote(bridgeBinary)} browser-bridge ${quote(socket)} "$@"\n`, { mode: 0o700 });
   const extensionID = 'mgfbpkkmocckooenpdfpefknffjanjce';
-  const manifest = JSON.stringify({ name, description: 'Flower native test', path: wrapper, type: 'stdio', allowed_origins: [`chrome-extension://${extensionID}/`] });
+  const manifest = JSON.stringify({ name, description: 'Redi native test', path: wrapper, type: 'stdio', allowed_origins: [`chrome-extension://${extensionID}/`] });
   await mkdir(registrationRoot, { recursive: true }); await writeFile(registration, manifest, { flag: 'wx', mode: 0o600 });
   let context, peer;
   try {

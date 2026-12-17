@@ -536,7 +536,7 @@ it.each([1280,390,320])('takes a newly created project straight to an editable f
   const inputBox = host.querySelector('.flower-composer')!.getBoundingClientRect();
   expect(Math.abs(inputBox.left - sources.getBoundingClientRect().left)).toBeLessThan(2);
   await page.elementLocator(sources).getByRole('button',{name:'添加资料'}).click();
-  for (const name of ['本地文件','本地文件夹','上传文件','文档网页','云账号','SSH 服务器','数据库','自定义设施','技能','MCP 连接','Flower 插件']) {
+  for (const name of ['本地文件','本地文件夹','上传文件','文档网页','云账号','SSH 服务器','数据库','自定义设施','技能','MCP 连接','Redi 插件']) {
     if (name==='云账号') await page.elementLocator(sources).getByRole('button',{name:'接入服务'}).click();
     const action = page.elementLocator(sources).getByRole('button',{name,exact:true});
     await action.click();
@@ -557,7 +557,7 @@ it.each([1280,390,320])('takes a newly created project straight to an editable f
       await editor.getByRole('textbox',{name:'使用说明'}).fill('预发布队列\n通过监控 MCP 查看状态。');
       await expect.element(editor.getByRole('textbox',{name:'名称',exact:true})).toHaveAttribute('placeholder','预发布队列');
       await expect.element(editor.getByRole('button',{name:'保存',exact:true})).toBeEnabled();
-    } else if (['技能','MCP 连接','Flower 插件'].includes(name)) {
+    } else if (['技能','MCP 连接','Redi 插件'].includes(name)) {
       await expect.element(editor.getByText('暂无可选项')).toBeVisible();
       await expect.element(editor.getByRole('button',{name:'管理环境扩展'})).toBeVisible();
     } else await expect.element(editor.getByRole('combobox').first()).toBeVisible();
@@ -912,7 +912,7 @@ it('offers channel setup in the manager composer without sending or replacing a 
   await creation.getByRole('button',{name:'新建项目'}).click();
   const inbox=page.getByRole('button',{name:'消息渠道'});
   await inbox.click();
-  const assist=page.getByRole('button',{name:'让 Flower 帮我配置'});
+  const assist=page.getByRole('button',{name:'让 Redi 帮我配置'});
   await assist.click();
   const composer=host.querySelector<HTMLTextAreaElement>('.flower-composer textarea')!;
   await expect.poll(()=>composer.value).toContain('消息渠道');
@@ -924,7 +924,7 @@ it('offers channel setup in the manager composer without sending or replacing a 
   expect(fixture.launches).toHaveLength(0);
 });
 
-it('reviews a Flower channel draft, preserves rejected fields and reuses an account without sending the previous secret',async()=>{
+it('reviews a Redi channel draft, preserves rejected fields and reuses an account without sending the previous secret',async()=>{
   await page.viewport(390,844);
   localStorage.setItem('redeven_ui_language_preference','zh-CN');
   await (commands as unknown as {installTerminalAgentIconRoutes: () => Promise<void>}).installTerminalAgentIconRoutes();
@@ -1115,7 +1115,7 @@ it('opens the localized manager composer and restores its draft after visiting a
   expect(fixture.preparations).toHaveLength(0);
 });
 
-it.each([[1280,'light'],[1100,'dark'],[390,'compact'],[320,'small'],[1200,'zh-CN']] as const)('keeps the production Flower transcript and composer inside the Project pane at %ipx (%s)', async (width,appearance) => {
+it.each([[1280,'light'],[1100,'dark'],[390,'compact'],[320,'small'],[1200,'zh-CN']] as const)('keeps the production Redi transcript and composer inside the Project pane at %ipx (%s)', async (width,appearance) => {
   await page.viewport(width,800);
   await (commands as unknown as {installTerminalAgentIconRoutes: () => Promise<void>}).installTerminalAgentIconRoutes();
   const chinese = appearance === 'zh-CN';

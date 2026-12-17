@@ -1,13 +1,13 @@
 ---
 type: Recovery Contract
-title: Flower storage recovery and retired backups
+title: Redi storage recovery and retired backups
 tags: [ai, storage, recovery]
 lifecycle: contract
 reviewed_at: "2026-12-06"
 ---
 # Summary
 
-Flower uses one Floret Host and one SQLite history per active thread. The fixed entry and its sibling `.d` directory are one Environment storage collection. Ordinary startup and migrations do not create Flower backups. Settings exposes runtime status and diagnostics, not snapshot browsing or restore controls.
+Redi uses one Floret Host and one SQLite history per active thread. The fixed entry and its sibling `.d` directory are one Environment storage collection. Ordinary startup and migrations do not create Redi backups. Settings exposes runtime status and diagnostics, not snapshot browsing or restore controls.
 
 # Contract
 

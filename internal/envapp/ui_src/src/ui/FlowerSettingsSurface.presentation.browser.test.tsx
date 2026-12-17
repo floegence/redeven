@@ -427,7 +427,7 @@ it('saves permission by keyboard', async () => {
   expect(document.activeElement?.getAttribute('aria-checked')).toBe('true');
 });
 
-it('keeps the independently portaled provider dialog on the Flower reading scale', async () => {
+it('keeps the independently portaled provider dialog on the Redi reading scale', async () => {
   await mount();
   await userEvent.click(host.querySelector<HTMLButtonElement>('.flower-settings-provider-add')!);
   await expect.poll(() => document.querySelector('.flower-provider-dialog')).not.toBeNull();

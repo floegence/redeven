@@ -62,7 +62,7 @@ function thread(overrides: Partial<FlowerThreadListItem> = {}): FlowerThreadList
   };
 }
 
-describe('Flower status motion and thread menu', () => {
+describe('Redi status motion and thread menu', () => {
   it('runs continuously for one run and honors reduced motion', async () => {
     await page.viewport(640, 360);
     await mediaCommands.emulateMediaPreferences({ reducedMotion: 'no-preference' });
@@ -82,53 +82,34 @@ describe('Flower status motion and thread menu', () => {
     await nextFrame();
 
     const indicator = host.querySelector('.flower-model-status-indicator') as HTMLElement;
-    const flower = indicator.querySelector('.flower-model-status-flower') as HTMLElement;
-    const dots = indicator.querySelector<HTMLElement>('.flower-model-status-dots');
+    const flower = indicator.querySelector('.flower-model-status-redi') as HTMLElement;
+    const eyes = flower.querySelector<SVGElement>('.redi-glance')!;
     const text = indicator.querySelector<HTMLElement>('.flower-model-status-text')!;
-    expect(getComputedStyle(text).animationName).toBe('floe-progress-shimmer');
-    expect(getComputedStyle(text).backgroundClip).toBe('text');
-    expect(getComputedStyle(text).backgroundColor).toBe('rgba(0, 0, 0, 0)');
-    const textAnimation = text.getAnimations()[0];
-    expect(getComputedStyle(flower).animationName).toBe('flower-model-status-flower-twirl');
-    expect(getComputedStyle(flower).animationPlayState).toBe('running');
-    expect(dots).not.toBeNull();
-    expect(dots?.textContent).toBe('...');
-    expect(getComputedStyle(dots!).animationName).toBe('flower-model-status-dots-reveal');
-    const flowerAnimation = flower.getAnimations()[0];
-    const dotsAnimation = dots!.getAnimations()[0];
-    dotsAnimation.pause();
-    const widths = new Set<number>();
-    const reveals = new Set<string>();
-    for (const time of [0, 375, 750, 1125]) {
-      dotsAnimation.currentTime = time;
-      widths.add(text.getBoundingClientRect().width);
-      reveals.add(getComputedStyle(dots!).clipPath);
-    }
-    expect(widths.size).toBe(1);
-    expect(reveals.size).toBe(4);
-    dotsAnimation.play();
-    const firstTransform = getComputedStyle(flower).transform;
-    await new Promise((resolve) => window.setTimeout(resolve, 180));
-    expect(getComputedStyle(flower).transform).not.toBe(firstTransform);
-    const flowerTimeBeforePhase = Number(flowerAnimation?.currentTime ?? 0);
-    const dotsTimeBeforePhase = Number(dotsAnimation?.currentTime ?? 0);
-
+    expect(getComputedStyle(text).animationName).toBe('none');
+    expect(getComputedStyle(flower).animationName).toBe('none');
+    expect(getComputedStyle(eyes).animationName).toBe('redi-blink');
+    const bounds = flower.getBoundingClientRect();
     batch(() => {
-      setProgress({ kind: 'streaming', runID: 'run-1' });
+      setProgress({ kind: 'streaming', runID: 'run-1', request: { first_output_at: '2026-01-01T00:00:01Z' } as NonNullable<FlowerProgressIndicatorState['request']> });
       setLabel('Replying...');
     });
-    await new Promise((resolve) => window.setTimeout(resolve, 180));
+    await nextFrame();
     expect(host.querySelector('.flower-model-status-indicator')).toBe(indicator);
-    expect(flower.getAnimations()[0]).toBe(flowerAnimation);
-    expect(dots!.getAnimations()[0]).toBe(dotsAnimation);
-    expect(text.getAnimations()[0]).toBe(textAnimation);
-    expect(Number(flowerAnimation?.currentTime ?? 0)).toBeGreaterThan(flowerTimeBeforePhase);
-    expect(Number(dotsAnimation?.currentTime ?? 0)).toBeGreaterThan(dotsTimeBeforePhase);
+    expect(flower.querySelector('.redi-glance')).toBe(eyes);
+    expect(getComputedStyle(eyes).animationName).toBe('redi-type');
+    const typing = eyes.getAnimations()[0];
+    typing.pause();
+    typing.currentTime = 0;
+    const first = getComputedStyle(eyes).transform;
+    typing.currentTime = 1000;
+    expect(getComputedStyle(eyes).transform).not.toBe(first);
+    expect(flower.getBoundingClientRect().width).toBe(bounds.width);
+    expect(flower.getBoundingClientRect().height).toBe(bounds.height);
 
     await mediaCommands.emulateMediaPreferences({ reducedMotion: 'reduce' });
     await nextFrame();
     expect(getComputedStyle(flower).animationName).toBe('none');
-    expect(getComputedStyle(dots!).animationName).toBe('none');
+    expect(getComputedStyle(eyes).animationName).toBe('none');
     expect(getComputedStyle(text).animationName).toBe('none');
     expect(getComputedStyle(text).webkitTextFillColor).not.toBe('rgba(0, 0, 0, 0)');
   });

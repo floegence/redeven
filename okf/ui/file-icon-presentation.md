@@ -11,7 +11,7 @@ Floe owns filename recognition, SVG icons and palettes; Redeven supplies names, 
 
 # Contract
 
-Files lists, grids, directory trees, pickers, Git labels, Flower, and Ask Flower consume the same released `FileItemIcon` contract.
+Files lists, grids, directory trees, pickers, Git labels, Redi, and Ask Redi consume the same released `FileItemIcon` contract.
 
 Labels use outlined SVG paths, so system fonts cannot change their shape.
 

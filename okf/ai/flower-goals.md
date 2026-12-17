@@ -1,6 +1,6 @@
 ---
 type: AI Interaction Contract
-title: Flower thread Goals
+title: Redi thread Goals
 tags: [ai, flower, goals, recovery]
 lifecycle: contract
 reviewed_at: "2026-11-17"

@@ -269,7 +269,7 @@ describe('Desktop shared i18n dictionaries', () => {
     }
     expect(violations).toEqual([]);
   });
-  it('provides neutral Flower provider failure recovery copy in every locale', () => {
+  it('provides neutral Redi provider failure recovery copy in every locale', () => {
     const key = 'flowerSurface.chat.runErrorProviderRequestFailed';
     for (const locale of REDEVEN_SUPPORTED_LOCALES) {
       const message = flattenDictionaryMessages(DESKTOP_I18N_DICTIONARIES[locale]).find((entry) => entry.path === key)?.value;
@@ -278,7 +278,7 @@ describe('Desktop shared i18n dictionaries', () => {
     }
   });
 
-  it('provides localized Flower turn duration plurals through the Desktop translator', () => {
+  it('provides localized Redi turn duration plurals through the Desktop translator', () => {
     for (const locale of REDEVEN_SUPPORTED_LOCALES) {
       const i18n = createDesktopI18n(locale);
       for (const unit of ['hour', 'minute', 'second'] as const) {
@@ -339,7 +339,7 @@ describe('Desktop shared i18n dictionaries', () => {
     expect(validateDictionaryFixedEnglishTerms('zh-CN', source, target)).toEqual([]);
   });
 
-  it('requires Flower model-provider terminology to stay localized while ignoring code literals', () => {
+  it('requires Redi model-provider terminology to stay localized while ignoring code literals', () => {
     const localized: TranslationTree = {
       flowerSurface: {
         label: '添加模型提供商',
@@ -497,11 +497,11 @@ describe('Desktop shared i18n dictionaries', () => {
     expect(zhCN.runtimeMessage.runtimeReadyOpenDetail).toBe('运行时已就绪，现在可以打开。');
     expect(zhCN.runtimeMessage.restartRuntimeReady).toBe('Redeven Desktop 重新启动运行时且运行时报告就绪后，即可打开。');
     expect(zhCN.shell.backToEnvironments).toBe('返回环境');
-    expect(zhCN.environmentCenter.askFlowerForLabel).toBe('询问 Flower：{label}');
-    expect(zhCN.environmentCenter.askFlowerCardTitle).toBe('询问 Flower');
+    expect(zhCN.environmentCenter.askFlowerForLabel).toBe('询问 Redi：{label}');
+    expect(zhCN.environmentCenter.askFlowerCardTitle).toBe('询问 Redi');
     expect(zhCN.environmentCenter.askFlowerCardContextLabel).toBe('已关联上下文');
     expect(zhCN.environmentCenter.askFlowerWorkingDirectoryUnavailable).toBe('未选择工作目录。');
-    expect(zhCN.environmentCenter.askFlowerCardLaunchFailedTitle).toBe('Flower 无法发起这次对话。');
+    expect(zhCN.environmentCenter.askFlowerCardLaunchFailedTitle).toBe('Redi 无法发起这次对话。');
     expect(zhCN.environmentCenter.gatewaysTitle).toBe('网关');
     expect(zhCN.environmentCenter.gatewaySearchPlaceholder).toBe('搜索网关...');
     expect(zhCN.environmentCenter.addGateway).toBe('添加网关');
@@ -569,7 +569,7 @@ describe('Desktop shared i18n dictionaries', () => {
     expect(ru.tn('gatewayJoin.expiresIn', 21)).toBe('Истекает через 21 минуту');
   });
 
-  it('keeps Flower surface copy localized for every supported Desktop locale', () => {
+  it('keeps Redi surface copy localized for every supported Desktop locale', () => {
     for (const locale of REDEVEN_SUPPORTED_LOCALES) {
       const copy = DESKTOP_I18N_DICTIONARIES[locale].flowerSurface;
       expect(copy.chat.newChat.length).toBeGreaterThan(0);
@@ -648,19 +648,19 @@ describe('Desktop shared i18n dictionaries', () => {
     expect(DESKTOP_I18N_DICTIONARIES['zh-TW'].flowerSurface.emptyState.exploreTitle).toBe('了解這裡有什麼');
     expect(DESKTOP_I18N_DICTIONARIES['zh-TW'].flowerSurface.threadList.refreshLabel).toBe('重新整理對話');
     expect(DESKTOP_I18N_DICTIONARIES['zh-TW'].flowerSurface.settings.backToChat).toBe('返回聊天');
-    expect(DESKTOP_I18N_DICTIONARIES['zh-TW'].environmentCenter.askFlowerCardTitle).toBe('詢問 Flower');
-    expect(DESKTOP_I18N_DICTIONARIES['en-US'].flowerSurface.chat.conversationsAria).toBe('Flower conversations');
-    expect(DESKTOP_I18N_DICTIONARIES['en-US'].environmentCenter.askFlowerCardTitle).toBe('Ask Flower');
+    expect(DESKTOP_I18N_DICTIONARIES['zh-TW'].environmentCenter.askFlowerCardTitle).toBe('詢問 Redi');
+    expect(DESKTOP_I18N_DICTIONARIES['en-US'].flowerSurface.chat.conversationsAria).toBe('Redi conversations');
+    expect(DESKTOP_I18N_DICTIONARIES['en-US'].environmentCenter.askFlowerCardTitle).toBe('Ask Redi');
     expect(DESKTOP_I18N_DICTIONARIES['en-US'].environmentCenter.askFlowerCardContextLabel).toBe('Linked context');
     expect(DESKTOP_I18N_DICTIONARIES['en-US'].environmentCenter.askFlowerWorkingDirectoryUnavailable).toBe('No working directory selected.');
-    expect(DESKTOP_I18N_DICTIONARIES['en-US'].environmentCenter.askFlowerCardLaunchFailedTitle).toBe('Flower could not start this turn.');
+    expect(DESKTOP_I18N_DICTIONARIES['en-US'].environmentCenter.askFlowerCardLaunchFailedTitle).toBe('Redi could not start this turn.');
     expect(DESKTOP_I18N_DICTIONARIES['en-US'].shell.backToEnvironments).toBe('Back to Environments');
     expect(DESKTOP_I18N_DICTIONARIES['ja-JP'].flowerSurface.threadList.title).toBe('会話');
-    expect(DESKTOP_I18N_DICTIONARIES['ja-JP'].environmentCenter.askFlowerCardTitle).toBe('Flower に聞く');
+    expect(DESKTOP_I18N_DICTIONARIES['ja-JP'].environmentCenter.askFlowerCardTitle).toBe('Redi に聞く');
     expect(DESKTOP_I18N_DICTIONARIES['fr-FR'].flowerSurface.threadList.title).toBe('Discussions');
-    expect(DESKTOP_I18N_DICTIONARIES['fr-FR'].environmentCenter.askFlowerCardTitle).toBe('Demander à Flower');
+    expect(DESKTOP_I18N_DICTIONARIES['fr-FR'].environmentCenter.askFlowerCardTitle).toBe('Demander à Redi');
     expect(DESKTOP_I18N_DICTIONARIES['ru-RU'].flowerSurface.threadList.title).toBe('Беседы');
-    expect(DESKTOP_I18N_DICTIONARIES['ru-RU'].environmentCenter.askFlowerCardTitle).toBe('Спросить Flower');
+    expect(DESKTOP_I18N_DICTIONARIES['ru-RU'].environmentCenter.askFlowerCardTitle).toBe('Спросить Redi');
   });
 
   it('keeps ru-RU plural messages wired for Russian plural categories', () => {

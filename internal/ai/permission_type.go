@@ -67,7 +67,7 @@ func sandboxedPermission(mode FlowerPermissionType) bool {
 func parsePermissionType(raw string) (FlowerPermissionType, error) {
 	switch strings.ToLower(strings.TrimSpace(raw)) {
 	case "":
-		return "", fmt.Errorf("flower permission type is empty")
+		return "", fmt.Errorf("Redi permission type is empty")
 	case string(FlowerPermissionReadonly):
 		return FlowerPermissionReadonly, nil
 	case string(FlowerPermissionAutoApproval):
@@ -79,7 +79,7 @@ func parsePermissionType(raw string) (FlowerPermissionType, error) {
 	case string(FlowerPermissionFullAccess):
 		return FlowerPermissionFullAccess, nil
 	default:
-		return "", fmt.Errorf("invalid flower permission type %q", raw)
+		return "", fmt.Errorf("invalid Redi permission type %q", raw)
 	}
 }
 
@@ -88,7 +88,7 @@ func permissionTypeOrDefault(raw string, defaultType FlowerPermissionType) (Flow
 		return parsePermissionType(raw)
 	}
 	if _, err := parsePermissionType(string(defaultType)); err != nil {
-		return "", fmt.Errorf("invalid default flower permission type %q", defaultType)
+		return "", fmt.Errorf("invalid default Redi permission type %q", defaultType)
 	}
 	return defaultType, nil
 }
@@ -143,7 +143,7 @@ func validatePermissionSnapshotConsistency(snapshot PermissionSnapshot) error {
 	}
 	for _, name := range snapshot.FloretToolNames {
 		if isFlowerControlTool(name) {
-			return fmt.Errorf("permission snapshot floret tool %q is a Flower control signal", name)
+			return fmt.Errorf("permission snapshot floret tool %q is a Redi control signal", name)
 		}
 	}
 	return nil

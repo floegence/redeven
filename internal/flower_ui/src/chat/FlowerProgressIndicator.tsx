@@ -2,7 +2,8 @@ import { Popover } from '@floegence/floe-webapp-core/ui';
 import type { Component } from 'solid-js';
 import { createEffect, createMemo, createSignal, For, onCleanup, Show } from 'solid-js';
 
-import { FlowerIcon } from '../icons/FlowerIcon';
+import { rediProgressScene, type RediScene } from '../icons/rediScene';
+import { RediIcon } from '../icons/RediIcon';
 import { trimString } from '../flowerSurfaceModel';
 import type { FlowerCompactionProgress, FlowerProviderTransportProgress, FlowerProviderRequestProgress } from '../contracts/flowerSurfaceContracts';
 import type { FlowerSurfaceCopy } from '../copy';
@@ -19,6 +20,8 @@ export type FlowerProgressIndicatorState = Readonly<{
 export type FlowerProgressIndicatorProps = Readonly<{
   progress: FlowerProgressIndicatorState | null;
   delivery?: 'sending' | 'syncing';
+  scene?: RediScene;
+  onStallChange?: (stalled: boolean) => void;
   label: string;
   compactionCopy?: FlowerSurfaceCopy['chat']['compactionDivider'];
   outputCopy?: FlowerSurfaceCopy['chat']['outputProgress'];
@@ -46,6 +49,14 @@ export const FlowerProgressIndicator: Component<FlowerProgressIndicatorProps> = 
   const streaming = createMemo(() => !!props.progress?.request?.first_output_at
     && (props.progress.kind === 'streaming' || props.progress.kind === 'waiting_response'));
   const stalledSeconds = () => streaming() ? elapsedSeconds() : null;
+  const stalled = createMemo(() => stalledSeconds() !== null);
+  createEffect(() => props.onStallChange?.(stalled()));
+  onCleanup(() => props.onStallChange?.(false));
+  const scene = (): RediScene => {
+    if (stalled()) return 'wait';
+    if (!props.progress && props.delivery) return props.delivery === 'sending' ? 'send' : 'sync';
+    return props.scene ?? rediProgressScene(props.progress);
+  };
   const label = () => stalledSeconds() !== null && props.outputCopy
     ? props.outputCopy.waitingForContinuation : props.label.replace(/\.\.\.$/, '');
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -120,14 +131,11 @@ export const FlowerProgressIndicator: Component<FlowerProgressIndicatorProps> = 
           data-flower-compaction-phase={props.progress?.compaction?.phase}
           data-flower-progress-run-id={runID() ?? undefined}
         >
-          <span class="flower-model-status-flower" aria-hidden="true">
-            <FlowerIcon class="flower-model-status-flower-icon" />
+          <span class="flower-model-status-redi" aria-hidden="true">
+            <RediIcon size={16} scene={scene()} class="flower-model-status-redi-icon" />
           </span>
-          <span class="flower-model-status-text" data-floe-progress-shimmer="text" role="status" aria-live="polite" aria-atomic="true">
+          <span class="flower-model-status-text" role="status" aria-live="polite" aria-atomic="true">
             {label()}
-            <Show when={!metric()}>
-              <span class="flower-model-status-dots" aria-hidden="true">...</span>
-            </Show>
           </span>
           <Show when={metric()}>
             {(value) => <Show when={details().length > 0 && props.compactionCopy} fallback={

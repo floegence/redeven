@@ -6,7 +6,7 @@ const cite = '\uE200cite\uE202turn1view5\uE201';
 const content = `你好😀 ${cite} done`;
 const source = { title: '<Official> & docs', url: 'https://example.com/docs', start_index: 4, end_index: 4 + [...cite].length };
 
-describe('canonical Flower citations', () => {
+describe('canonical Redi citations', () => {
   it('binds exact Unicode ranges and safely escapes labels', () => {
     const result = prepareFlowerCitations(content, [source], 'Source unavailable', false);
     expect(result.markdown).not.toContain('turn1view5');

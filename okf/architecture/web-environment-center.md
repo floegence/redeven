@@ -39,10 +39,10 @@ Authenticated parent manages origins under shared pending/active limits. Reject 
 
 Center sees application plaintext. Headers, loopback and SSH tunnels cannot authorize management.
 
-Desktop owns SSH/WSL/local preparation. Web v1 excludes Cloud aggregation and local account/model delegation. Remote tools, Flower and graphics retain Runtime permission and platform checks.
+Desktop owns SSH/WSL/local preparation. Web v1 excludes Cloud aggregation and local account/model delegation. Remote tools, Redi and graphics retain Runtime permission and platform checks.
 
 # Evidence
 
 - `desktop/tests/envCenterContract.test.ts`: host contracts, ordering, cancellation and dependency boundaries.
-- `internal/localui/web_entry_transport_test.go` checks Gateway-only admission without target listener, direct HTTPS parity for paged Flower catalogs, stable-ID edit/delete, second-Runtime isolation and revocation.
+- `internal/localui/web_entry_transport_test.go` checks Gateway-only admission without target listener, direct HTTPS parity for paged Redi catalogs, stable-ID edit/delete, second-Runtime isolation and revocation.
 - `internal/localui/center_browser_test.go` and `scripts/check_center_browser.mjs`: actual browser and optional physical/capacity qualification.

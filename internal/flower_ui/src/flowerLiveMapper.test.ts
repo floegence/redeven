@@ -38,12 +38,12 @@ describe('Canonical thread reference identity', () => {
     { ...reference, referenced_thread_id: undefined }, { ...reference, referenced_thread_id: '../forged' },
     { ...reference, kind: 'text' }, { ...reference, text: '' }, { ...reference, resource_ref: 'private-authority' },
   ])('rejects malformed or parallel reference authority %j', value => {
-    expect(() => mapFlowerMessage({ ...message, references: [value] })).toThrow('Flower contract error');
+    expect(() => mapFlowerMessage({ ...message, references: [value] })).toThrow('Redi contract error');
   });
 });
 
 describe('Historical subagent role metadata', () => {
-  it('does not project legacy role fields into current Flower summaries', () => {
+  it('does not project legacy role fields into current Redi summaries', () => {
     const [summary] = mapFlowerSubagents([{
       parent_thread_id: 'parent-thread',
       thread_id: 'child-thread',
@@ -71,7 +71,7 @@ describe('Historical subagent role metadata', () => {
   });
 });
 
-describe('Flower context usage contract', () => {
+describe('Redi context usage contract', () => {
   const confirmed = { available:true, measured:true, characters_available:false, phase: 'provider_usage', pressure_status: 'stable', input_tokens: 71872, context_window_tokens: 950000, updated_at_ms: 10 };
   const estimate = { ...confirmed, measured:false, phase: 'projected_request', input_tokens: 82346, updated_at_ms: 11 };
   const thread_usage = { input_tokens: 50, output_tokens: 20, cache_read_tokens: 45, cache_write_tokens: 5 };
@@ -116,7 +116,7 @@ describe('Flower context usage contract', () => {
     const candidate = { payload_fingerprint: 'frozen', provider: 'test', model: 'model', estimated_input_tokens: 0, source: 'fixture', estimate_method: 'provider_rendered_payload_estimate', estimate_confidence: '', pressure: {} };
     const compaction = { operation_id: 'compact', turn_id: 'turn', canonical_ordinal: 7, phase: 'complete', status: 'compacted', updated_at_ms: 10 };
     for (const decision of [null, [], { pressure: {} }, { pressure: {}, before: null }, { pressure: [], after: candidate }, { pressure: {}, after: { ...candidate, estimated_input_tokens: -1 } }, { pressure: {}, after: { ...candidate, pressure: { threshold_tokens: '472500' } } }, { pressure: {}, after: { ...candidate, calibration_request_id: 7 } }]) {
-      expect(() => mapFlowerContextCompactions([{ ...compaction, decision }])).toThrow('Flower contract error');
+      expect(() => mapFlowerContextCompactions([{ ...compaction, decision }])).toThrow('Redi contract error');
     }
     expect(mapFlowerContextCompactions([{ ...compaction, decision: { pressure: {}, after: candidate } }])?.[0].decision?.after?.estimated_input_tokens).toBe(0);
   });
@@ -129,7 +129,7 @@ describe('Flower context usage contract', () => {
   });
 });
 
-describe('Flower input response message contract', () => {
+describe('Redi input response message contract', () => {
   it('maps the structured question receipt and derives canonical visible text', () => {
     const message = mapFlowerMessage({
       id: 'interaction-answer',
@@ -309,12 +309,12 @@ describe('mapFlowerActivityItem structured rows contract', () => {
 
   it('maps typed rows without exposing another payload shape', () => {
     expect(mapFlowerActivityItem(activity([{
-      title: 'Flower runtime',
+      title: 'Redi runtime',
       meta: 'Architecture',
       content: 'One current view.',
       format: 'markdown',
     }]))?.payload?.rows).toEqual([{
-      title: 'Flower runtime',
+      title: 'Redi runtime',
       meta: 'Architecture',
       content: 'One current view.',
       format: 'markdown',

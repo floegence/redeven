@@ -13,7 +13,7 @@ export async function createBuiltFlowerPreview(session, state) {
   await build({ ...welcomeConfig, configFile: false, root: fixtureRoot, base: './',
     build: { outDir: fixtureDist, emptyOutDir: true, rolldownOptions: { input: path.join(fixtureRoot, 'flower-navigation.html') } } });
   const server = await preview({ configFile: false, root: fixtureRoot, build: { outDir: fixtureDist }, preview: { host: '127.0.0.1', port: 0 } });
-  await session.defer('Flower preview server', () => new Promise((resolve, reject) => {
+  await session.defer('Redi preview server', () => new Promise((resolve, reject) => {
     server.httpServer.closeAllConnections();
     server.httpServer.close(error => error ? reject(error) : resolve());
   }));

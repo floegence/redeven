@@ -20,13 +20,13 @@ Local Env RPCs can arrive before registration. Await same-channel host activatio
 
 ## Personal preference links
 
-In Appearance an authenticated Env login requests a five-minute single-use code. Private Desktop reviews and grants sharing of navigation preferences and directory favorites. Keep both profiles. Either session can unlink. Bind Runtime and live login or verified Cloud member, issuer key and binding generation. Resolve per request and require observed link revision on writes to fence unlink. Cache only in browser memory. Exclude execution, plugin grants, workflows and Environment-wide Flower unread state.
+In Appearance an authenticated Env login requests a five-minute single-use code. Private Desktop reviews and grants sharing of navigation preferences and directory favorites. Keep both profiles. Either session can unlink. Bind Runtime and live login or verified Cloud member, issuer key and binding generation. Resolve per request and require observed link revision on writes to fence unlink. Cache only in browser memory. Exclude execution, plugin grants, workflows and Environment-wide Redi unread state.
 
 ## Browser Cookie scope and continuity
 Only Local UI manages `redeven_local_access_<http|https>_<port>`. Ignore forwarded headers. Reserve validation feedback for wrong credentials. Distinguish transport errors and cooldowns.
 
 ## Desktop consumption and forwarding
-Desktop Flower returns Runtime's exact cookie `name=value`, independent of bridge or forwarded port. Desktop Web Service handoffs require HttpOnly and SameSite=Strict.
+Desktop Redi returns Runtime's exact cookie `name=value`, independent of bridge or forwarded port. Desktop Web Service handoffs require HttpOnly and SameSite=Strict.
 
 # Boundaries
 

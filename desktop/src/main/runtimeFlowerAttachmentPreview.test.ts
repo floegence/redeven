@@ -28,7 +28,7 @@ function fileSystem(overrides: Partial<RuntimeFlowerAttachmentPreviewFileSystem>
   } satisfies RuntimeFlowerAttachmentPreviewFileSystem;
 }
 
-describe('runtime Flower attachment preview', () => {
+describe('runtime Redi attachment preview', () => {
   it.each(['image/png', 'text/plain; charset=utf-8', 'application/pdf', 'application/octet-stream'])('preserves preview bytes for %s across IPC', mimeType => {
     const bytes = Buffer.from([0, 128, 255]);
     const media = runtimeFlowerMessageAttachment({ ...response(200), headers: { 'content-type': mimeType }, bytes });

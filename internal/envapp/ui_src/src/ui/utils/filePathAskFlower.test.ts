@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { buildFilePathFlowerTurnLauncherIntent } from './filePathAskFlower';
 
 describe('filePathAskFlower', () => {
-  it('builds a file-browser Ask Flower intent for a single directory path', () => {
+  it('builds a file-browser Ask Redi intent for a single directory path', () => {
     const result = buildFilePathFlowerTurnLauncherIntent({
       items: [
         {
@@ -50,7 +50,7 @@ describe('filePathAskFlower', () => {
           },
         ],
         presentation: {
-          label: 'Ask Flower',
+          label: 'Ask Redi',
           priority: 100,
         },
         suggested_working_dir_abs: '/workspace/demo',

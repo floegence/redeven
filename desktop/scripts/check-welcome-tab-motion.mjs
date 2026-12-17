@@ -115,14 +115,14 @@ try {
         check(animations().length === 0, 'Hiding the page cancels unfinished entry motion');
         document.querySelector('.redeven-flower-back-button').click();
         await frame(); await frame();
-        check(animations().length === 0, 'Returning from Flower does not replay motion');
+        check(animations().length === 0, 'Returning from Redi does not replay motion');
         const cards = [...content.querySelectorAll('[data-environment-group]')];
         const before = cards.map(card => card.getBoundingClientRect().toJSON());
         document.querySelector('.redeven-flower-topbar-button').click();
         document.querySelector('.redeven-flower-back-button').click();
         await frame(); await frame();
-        check(cards.every((card, index) => card === content.querySelectorAll('[data-environment-group]')[index]), 'Flower return retains card nodes');
-        check(JSON.stringify(before) === JSON.stringify(cards.map(card => card.getBoundingClientRect().toJSON())), 'Flower return retains settled card geometry');
+        check(cards.every((card, index) => card === content.querySelectorAll('[data-environment-group]')[index]), 'Redi return retains card nodes');
+        check(JSON.stringify(before) === JSON.stringify(cards.map(card => card.getBoundingClientRect().toJSON())), 'Redi return retains settled card geometry');
         // Hide before scheduled entrance work runs, then return.
         tabs[1].click();
         document.querySelector('.redeven-flower-topbar-button').click();

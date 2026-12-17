@@ -19,7 +19,7 @@ Your computers and servers, brought together with files, terminals, Git, and AI.
 
 - **Make room for your workflow.** Arrange files, terminals, notes, and monitoring on Workbench.
 - **Move from idea to working code.** Browse changes, open your editor, and bring up web services on the same machine.
-- **Work with Flower.** An AI assistant that can use your environment's tools with your permission.
+- **Work with Redi.** An AI assistant that can use your environment's tools with your permission.
 
 ![Redeven file browser previewing the project source on a running Runtime](assets/readme/runtime-files.webp)
 

@@ -13,7 +13,7 @@ const sample = (tokens: number, characters = 169903): FlowerContextSample => ({
     categories: [{ category: 'tool_result', characters }], limitations: ['hosted_context'] },
 });
 
-describe('Flower confirmed request units', () => {
+describe('Redi confirmed request units', () => {
   it.each([0, 1, 68074, 126467, 1000000])('keeps chars independent of native input %d', tokens => {
     const composition = buildFlowerContextComposition({ confirmed: sample(tokens) })!;
     expect(composition.total).toBe(169903);

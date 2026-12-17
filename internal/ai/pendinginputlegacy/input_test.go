@@ -26,7 +26,7 @@ func TestFrozenSessionAndOptionsWireRejectNewRequestFields(t *testing.T) {
 }
 
 func TestFrozenTextProjectionCanonicalBytes(t *testing.T) {
-	const input = `{"schema_version":2,"action_id":"assistant.ask.flower","provider":"flower","target":{"target_id":"current","locality":"auto"},"source":{"surface":"git_browser"},"context":[{"kind":"text_snapshot","title":"Migrated selection","content":"selected migration text"}],"presentation":{"label":"Ask Flower","priority":100}}`
+	const input = `{"schema_version":2,"action_id":"assistant.ask.flower","provider":"flower","target":{"target_id":"current","locality":"auto"},"source":{"surface":"git_browser"},"context":[{"kind":"text_snapshot","title":"Migrated selection","content":"selected migration text"}],"presentation":{"label":"Ask Redi","priority":100}}`
 	action, err := DecodeContext(input)
 	if err != nil {
 		t.Fatal(err)
@@ -48,7 +48,7 @@ func TestFrozenTextProjectionCanonicalBytes(t *testing.T) {
 }
 
 func TestFrozenContextTargetComesFromPersistedRouting(t *testing.T) {
-	action, err := DecodeContext(`{"schema_version":2,"action_id":"assistant.ask.flower","provider":"flower","target":{"target_id":"current","locality":"auto"},"source":{"surface":"flower_composer"},"context":[{"kind":"file_path","path":"/workspace/source.go","is_directory":false}],"presentation":{"label":"Ask Flower","priority":100}}`)
+	action, err := DecodeContext(`{"schema_version":2,"action_id":"assistant.ask.flower","provider":"flower","target":{"target_id":"current","locality":"auto"},"source":{"surface":"flower_composer"},"context":[{"kind":"file_path","path":"/workspace/source.go","is_directory":false}],"presentation":{"label":"Ask Redi","priority":100}}`)
 	if err != nil {
 		t.Fatal(err)
 	}

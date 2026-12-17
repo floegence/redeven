@@ -60,7 +60,7 @@ async function setupProvider(type: FlowerProviderType, keyConfigured: boolean | 
   return { surface, snapshot, send, launches };
 }
 
-describe('Flower provider credential readiness', () => {
+describe('Redi provider credential readiness', () => {
   for (const type of ['ollama', 'openai_compatible'] as const) {
     for (const existingThread of [false, true]) {
       it.each([false, undefined, true])(`sends with ${type} and optional credentials (%s), existing thread: ${existingThread}`, async (keyConfigured) => {

@@ -79,7 +79,7 @@ function mount(options: {
   const [canWrite, setCanWrite] = createSignal(true);
   const [openRequest, setOpenRequest] = createSignal<{ canvasID: string; nonce: number }>();
   dispose = render(() => <FloeProvider config={{ storage: { enabled: false } }}>
-    <GlobalFlowerContextMenu label="Ask Flower" editingLabels={{ undo: "Undo", redo: "Redo", cut: "Cut", copy: "Copy", paste: "Paste", selectAll: "Select all", openLink: "Open link", copyLink: "Copy link" }} onError={error => { throw error; }} prepare={() => genericAsk}>
+    <GlobalFlowerContextMenu label="Ask Redi" editingLabels={{ undo: "Undo", redo: "Redo", cut: "Cut", copy: "Copy", paste: "Paste", selectAll: "Select all", openLink: "Open link", copyLink: "Copy link" }} onError={error => { throw error; }} prepare={() => genericAsk}>
     <TessivenPage canWrite={canWrite()} t={tessivenText('en-US')} transport={{ request, subscribe: () => () => {} } as TessivenTransport}
       openRequest={openRequest()} registerPageContext={read => { readPage = read; }}
       renderFlower={surface => <CanvasFlowerTestSurface {...surface} adapter={adapter} />} onOpenService={() => {}} /></GlobalFlowerContextMenu>
@@ -100,10 +100,10 @@ async function referenceDirectory() {
   await page.getByRole('button', { name: 'Add reference', exact: true }).click();
 }
 
-it('opens the canvas-local draft from library Ask Flower and binds only its first send', async () => {
+it('opens the canvas-local draft from library Ask Redi and binds only its first send', async () => {
   const runtime = mount();
   await page.getByRole('heading', { name: 'Tessiven', exact: true }).click({ button: 'right' });
-  await page.getByRole('menuitem', { name: 'Ask Flower' }).click();
+  await page.getByRole('menuitem', { name: 'Ask Redi' }).click();
   await expect.element(editor()).toHaveFocus();
   expect(runtime.creates()).toHaveLength(0);
   expect(runtime.launchTurn).not.toHaveBeenCalled();
@@ -238,12 +238,12 @@ it('binds an explicit first Goal submission to the created canvas', async () => 
 });
 
 
-it('keeps fallback Ask Flower in the embedded canvas draft and never launches the general assistant', async () => {
+it('keeps fallback Ask Redi in the embedded canvas draft and never launches the general assistant', async () => {
   const runtime = mount();
   await newCanvas();
   await editor().fill('Keep my unsent architecture question.');
   await page.getByRole('button', { name: 'Canvases', exact: true }).click({ button: 'right' });
-  await page.getByRole('menuitem', { name: 'Ask Flower', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Ask Redi', exact: true }).click();
   await expect.poll(() => document.activeElement?.tagName).toBe('TEXTAREA');
   await expect.element(editor()).toHaveValue('Keep my unsent architecture question.');
   expect(runtime.creates()).toHaveLength(0);
@@ -253,7 +253,7 @@ it('keeps fallback Ask Flower in the embedded canvas draft and never launches th
   await expect.poll(() => runtime.launchTurn.mock.calls.length).toBe(1);
   await editor().fill('Follow up within this canvas.');
   await page.getByRole('button', { name: 'Canvases', exact: true }).click({ button: 'right' });
-  await page.getByRole('menuitem', { name: 'Ask Flower', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Ask Redi', exact: true }).click();
   await expect.element(editor()).toHaveValue('Follow up within this canvas.');
   expect(runtime.launchTurn).toHaveBeenCalledTimes(1);
   expect(genericAsk).not.toHaveBeenCalled();

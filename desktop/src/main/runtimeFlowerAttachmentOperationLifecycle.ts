@@ -41,7 +41,7 @@ export function trackRuntimeFlowerAttachmentOperation<Operation extends RuntimeF
   onSenderDestroyed: (operation: Operation) => void,
 ): void {
   if (operations.has(operation.key)) {
-    throw new Error('A Flower attachment upload with this operation id is already active.');
+    throw new Error('A Redi attachment upload with this operation id is already active.');
   }
   const listener = (): void => {
     if (operations.get(operation.key) !== operation) return;

@@ -103,7 +103,7 @@ async function mount(width = 1000, canAdmin = true, locale: RedevenLocale = 'en-
   function Theme() { const theme = useTheme(); onMount(() => theme.selectShellTheme('light', 'porcelain-light')); return null; }
   dispose = render(() => <FloeProvider config={{ theme: { shellPresets: builtInShellThemePresets } }}><Theme /><I18nProvider><EnvSettingsPageCtx.Provider value={ctx}>
     <ErrorBoundary fallback={error => <div data-settings-entry-error>{String(error)}</div>}>
-      <Show when={open()} fallback={<button onClick={() => setOpen(true)}>Flower settings</button>}><FlowerSection /></Show>
+      <Show when={open()} fallback={<button onClick={() => setOpen(true)}>Redi settings</button>}><FlowerSection /></Show>
     </ErrorBoundary>
   </EnvSettingsPageCtx.Provider></I18nProvider></FloeProvider>, host);
   if (!options.enterFromOtherPage) await expect.poll(() => host.querySelector('.flower-settings-providers-section')).not.toBeNull();

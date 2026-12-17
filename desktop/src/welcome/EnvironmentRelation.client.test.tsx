@@ -21,7 +21,7 @@ import type { EnvironmentFlowerContextActionEnvelope } from './environmentFlower
 vi.mock('./flower/localEnvironmentFlowerSurfaceAdapter', async importOriginal => ({
   ...await importOriginal<typeof import('./flower/localEnvironmentFlowerSurfaceAdapter')>(),
   prepareLocalEnvironmentFlowerTurnInput: vi.fn(async (_bridge: unknown, input: FlowerTurnLaunchInput) => structuredClone(input)),
-  launchLocalEnvironmentFlowerTurn: vi.fn(async () => { throw new Error('Fixture stops at Flower admission'); }),
+  launchLocalEnvironmentFlowerTurn: vi.fn(async () => { throw new Error('Fixture stops at Redi admission'); }),
 }));
 
 const disposers: (() => void)[] = [];
@@ -824,8 +824,8 @@ describe('linked environment owner interactions', () => {
     button(h.owner('cloud'), 'Settings for Cloud workspace · Redeven Cloud').click(); await settle();
     expect(document.querySelector('[role="dialog"]')?.textContent).toContain('managed by Redeven Cloud');
     expect(h.settings.load).not.toHaveBeenCalled();
-    expect(button(h.owner('cloud'), 'Ask Flower about Cloud workspace · Redeven Cloud')).toBeTruthy();
-    expect(button(h.owner('runtime'), 'Ask Flower about Development runtime · Runtime')).toBeTruthy();
+    expect(button(h.owner('cloud'), 'Ask Redi about Cloud workspace · Redeven Cloud')).toBeTruthy();
+    expect(button(h.owner('runtime'), 'Ask Redi about Development runtime · Runtime')).toBeTruthy();
   });
   it.each(['offline', 'auth_required', 'provider_unreachable'] as const)('keeps Runtime open independent of Cloud %s', async state => {
     const h = await mount();
@@ -842,7 +842,7 @@ describe('linked environment owner interactions', () => {
       expect(document.body.textContent).toContain(state === 'offline' ? 'Redeven Cloud reports offline' : 'Redeven Cloud is unreachable');
     }
   });
-  it.each(['runtime', 'cloud'] as const)('sends the selected %s owner context to Flower', async role => {
+  it.each(['runtime', 'cloud'] as const)('sends the selected %s owner context to Redi', async role => {
     const h = await mount();
     const entry = role === 'runtime' ? h.runtime : h.cloud;
     await h.select(role);
@@ -1194,7 +1194,7 @@ describe('perspective ownership across navigation and removal', () => {
     button(dialog, 'Close').click();
     await vi.waitFor(() => expect(document.querySelector('[role=dialog]')).toBeNull());
   });
-  it('keeps Flower context on its original owner and closes it when that owner disappears', async () => {
+  it('keeps Redi context on its original owner and closes it when that owner disappears', async () => {
     const h = await mount();
     await h.select('cloud');
     h.owner('cloud').querySelector<HTMLButtonElement>('.redeven-environment-card__flower-button')!.click(); await settle();

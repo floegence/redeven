@@ -19,7 +19,7 @@ Tus ordenadores y servidores, con archivos, terminales, Git e IA en un solo luga
 
 - **Un espacio para tu forma de trabajar.** Organiza archivos, terminales, notas y monitorización en Workbench.
 - **De la idea al código en funcionamiento.** Revisa cambios, abre tu editor y ejecuta servicios web en la misma máquina.
-- **Trabaja con Flower.** Un asistente de IA que utiliza las herramientas de tu entorno con tu permiso.
+- **Trabaja con Redi.** Un asistente de IA que utiliza las herramientas de tu entorno con tu permiso.
 
 ![El explorador de archivos de Redeven muestra el código fuente del proyecto en una instancia en ejecución](assets/readme/runtime-files.webp)
 

@@ -108,7 +108,7 @@ func TestComputerRecoveryCanSelectDiscoveredReplacement(t *testing.T) {
 		t.Fatalf("replacement was not discovered: %+v", inventory)
 	}
 	if _, err := r.execComputerManagement(computerAuthorizedTestContext(t, r, "select", "computer_select_target"), "select", "computer_select_target", map[string]any{"candidate_ref": candidate}); err != nil {
-		t.Fatalf("Flower could not select discovered replacement: %v", err)
+		t.Fatalf("Redi could not select discovered replacement: %v", err)
 	}
 	selected, err := store.GetComputerTarget(t.Context(), "thread-first")
 	if err != nil || selected != "desktop-main" {

@@ -722,7 +722,7 @@ describe("GitHistoryBrowser interactions", () => {
     }
   });
 
-  it("shows a commit-scoped Ask Flower action in graph detail", async () => {
+  it("shows a commit-scoped Ask Redi action in graph detail", async () => {
     const host = document.createElement("div");
     document.body.appendChild(host);
     const onAskFlower = vi.fn();
@@ -753,7 +753,7 @@ describe("GitHistoryBrowser interactions", () => {
     try {
       await flush();
       const askFlowerButton = host.querySelector(
-        'button[aria-label="Ask Flower"]',
+        'button[aria-label="Ask Redi"]',
       ) as HTMLButtonElement | null;
       expect(askFlowerButton).toBeTruthy();
       expect(askFlowerButton?.dataset.gitShortcutOrb).toBe("flower");
@@ -1090,7 +1090,7 @@ describe("GitHistoryBrowser interactions", () => {
 
       let actions = await openMenu();
       expect(actions).toHaveLength(7);
-      actions.find((action) => action.textContent?.includes('Ask Flower'))!.click();
+      actions.find((action) => action.textContent?.includes('Ask Redi'))!.click();
       expect(askFlower).toHaveBeenCalledWith(expect.objectContaining({ kind: 'commit', files: [expect.objectContaining({ path: 'src/context.ts' })] }));
 
       actions = await openMenu();
@@ -1158,7 +1158,7 @@ describe("GitHistoryBrowser interactions", () => {
       await flush();
       detail.subject = 'Mutated overview';
       let actions = Array.from(document.body.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'));
-      actions.find((item) => item.textContent?.includes('Ask Flower'))!.click();
+      actions.find((item) => item.textContent?.includes('Ask Redi'))!.click();
       expect(onAskFlower).toHaveBeenCalledWith(expect.objectContaining({
         kind: 'commit',
         commit: expect.objectContaining({ subject: 'Stable overview' }),

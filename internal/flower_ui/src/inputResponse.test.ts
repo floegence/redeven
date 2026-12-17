@@ -26,7 +26,7 @@ function interaction(overrides: Partial<FlowerRuntimeInteraction> = {}): FlowerR
   };
 }
 
-describe('Flower input response contract', () => {
+describe('Redi input response contract', () => {
   it('uses presentation order and derives visible text from the structured receipt', () => {
     const block = inputResponseBlockFromInteraction(interaction());
 

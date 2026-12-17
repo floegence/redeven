@@ -105,10 +105,10 @@ export function flowerTimelineHasUserRejectedTool(entries: readonly FlowerTimeli
 function activityRenderableKey(threadID: string, messageID: string, block: FlowerActivityTimelineBlock): string {
   const firstItem = block.items[0];
   if (!firstItem) {
-    throw new Error('Flower activity block requires at least one item.');
+    throw new Error('Redi activity block requires at least one item.');
   }
   if (!block.thread_id || block.thread_id !== threadID || !block.run_id || !block.turn_id) {
-    throw new Error(`Flower activity block ${messageID} requires exact thread, run, and turn identity.`);
+    throw new Error(`Redi activity block ${messageID} requires exact thread, run, and turn identity.`);
   }
   return `activity:${flowerActivityIdentity({
     threadID: block.thread_id,
@@ -144,7 +144,7 @@ export function contentBlocksFromMessage(threadID: string, message: FlowerChatMe
     if (block.type === 'thinking') return [];
     if (block.type === 'tool-call-preview') {
       if (block.call.thread_id !== threadID || block.call.run_id !== message.run_id || block.call.turn_id !== message.turn_id) {
-        throw new Error('Flower contract error: tool argument preview and message identities differ.');
+        throw new Error('Redi contract error: tool argument preview and message identities differ.');
       }
       return [{ type: 'tool_preview', key: `activity:${flowerToolCallPreviewIdentity(block.call)}`, block_index: index, block }];
     }
@@ -195,7 +195,7 @@ function queuedTurnBlocks(turn: FlowerQueuedTurn): readonly FlowerRenderableMess
     const attachmentID = trimString(attachment.attachment_id);
     const name = trimString(attachment.name);
     if (!attachmentID || !name || !mimeType || !Number.isFinite(attachment.size_bytes) || attachment.size_bytes < 0) {
-      throw new Error(`Flower contract error: queued turn ${queueID} attachment ${index} is invalid.`);
+      throw new Error(`Redi contract error: queued turn ${queueID} attachment ${index} is invalid.`);
     }
     if (flowerAttachmentDisplayKind(mimeType) === 'image' && url) {
       return {
@@ -262,10 +262,10 @@ type FlowerTimelineDecorationEntry = Extract<FlowerTimelineEntry, { type: 'conte
 
 function timelineDecorationEntry(decoration: FlowerTimelineDecoration): FlowerTimelineDecorationEntry {
   if (!trimString(decoration.decoration_id)) {
-    throw new Error('Flower contract error: timeline decoration requires decoration_id.');
+    throw new Error('Redi contract error: timeline decoration requires decoration_id.');
   }
   if (!trimString(decoration.compaction.operation_id)) {
-    throw new Error('Flower contract error: context compaction decoration requires compaction payload.');
+    throw new Error('Redi contract error: context compaction decoration requires compaction payload.');
   }
   return {
     type: 'context_compaction',
@@ -280,7 +280,7 @@ function timelineAnchorKey(decoration: FlowerTimelineDecoration): string {
   const messageID = trimString(anchor.message_id);
   const edge = trimString(anchor.edge);
   if (!messageID || (edge !== 'before' && edge !== 'after')) {
-    throw new Error('Flower contract error: timeline decoration requires a valid timeline anchor.');
+    throw new Error('Redi contract error: timeline decoration requires a valid timeline anchor.');
   }
   if (targetKind === 'message') {
     return `message:${messageID}:${edge}`;
@@ -291,7 +291,7 @@ function timelineAnchorKey(decoration: FlowerTimelineDecoration): string {
   if (targetKind === 'activity_item' && anchor.block_index !== undefined && trimString(anchor.activity_item_id)) {
     return `activity-item:${messageID}:${Math.max(0, Math.floor(Number(anchor.block_index)))}:${trimString(anchor.activity_item_id)}:${edge}`;
   }
-  throw new Error('Flower contract error: timeline decoration requires a valid timeline anchor.');
+  throw new Error('Redi contract error: timeline decoration requires a valid timeline anchor.');
 }
 
 function decorationsByTimelineAnchor(
@@ -653,8 +653,8 @@ function projectFlowerTimelineEntries(thread: FlowerThreadSnapshot | null | unde
   const queuedIDs = new Set<string>();
   for (const turn of thread.queued_turns ?? []) {
     const queueID = trimString(turn.queue_id);
-    if (!queueID) throw new Error('Flower contract error: queued turn requires queue_id.');
-    if (queuedIDs.has(queueID)) throw new Error(`Flower contract error: queued turn ${queueID} is duplicated.`);
+    if (!queueID) throw new Error('Redi contract error: queued turn requires queue_id.');
+    if (queuedIDs.has(queueID)) throw new Error(`Redi contract error: queued turn ${queueID} is duplicated.`);
     queuedIDs.add(queueID);
     const retained = queueProjections.get(turn);
     if (retained?.threadID === thread.thread_id) {
@@ -662,7 +662,7 @@ function projectFlowerTimelineEntries(thread: FlowerThreadSnapshot | null | unde
       continue;
     }
     const blocks = queuedTurnBlocks(turn);
-    if (blocks.length === 0) throw new Error(`Flower contract error: queued turn ${queueID} has no content.`);
+    if (blocks.length === 0) throw new Error(`Redi contract error: queued turn ${queueID} has no content.`);
     const entry: FlowerTimelineEntry = {
       type: 'queued_turn',
       key: `queued-turn:${thread.thread_id}:${queueID}`,

@@ -34,7 +34,7 @@ func TestLiveSolCompactTitles(t *testing.T) {
 		input string
 		han   bool
 	}{
-		{"为 redeven Flower 的搜索栏设计筛选下拉与可移除标签的交互原型。", true},
+		{"为 redeven Redi 的搜索栏设计筛选下拉与可移除标签的交互原型。", true},
 		{"梳理 JianDisk 的空间占用明细，列出最大的目录。", true},
 		{"基于 Magpie 源码分析 Gemini 接入配置。", true},
 		{"Help me compare SQLite and Postgres for local event storage.", false},

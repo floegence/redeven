@@ -1,13 +1,13 @@
 ---
 type: Product Architecture
-title: Project workspaces and Flower scope
+title: Project workspaces and Redi scope
 tags: [projects, flower, storage, scope]
 lifecycle: contract
 reviewed_at: "2026-12-16"
 ---
 # Summary
 
-A Project is an Environment-owned workspace for metadata, versioned SOUL.md Flower roles, repository references, Materials, scoped Automation, project terminal groups/sessions, shared infrastructure references and installed-App entry references. It narrows navigation and context; it does not grant filesystem, process, network, provider or plugin authority. Floret remains the canonical owner of Flower conversations and execution.
+A Project is an Environment-owned workspace for metadata, versioned SOUL.md Redi roles, repository references, Materials, scoped Automation, project terminal groups/sessions, shared infrastructure references and installed-App entry references. It narrows navigation and context; it does not grant filesystem, process, network, provider or plugin authority. Floret remains the canonical owner of Redi conversations and execution.
 
 # Contract
 
@@ -15,9 +15,9 @@ A Project is an Environment-owned workspace for metadata, versioned SOUL.md Flow
 
 Key by personal owner (namespace, Environment, actor) and stable Project ID. Keep projects.sqlite and materials/<project-id> under StateDir/apps/projects. Repositories are user-owned references. Never infer membership from path, name, cwd or remote.
 
-Projects owns metadata, team, immutable role versions, work, assignments, decisions, [repositories and Materials](project-sources.md), App/resource references, encrypted connections and [channel accounts](project-channels.md), plus bindings between Flower roots and role versions. It does not own history, plugin state, remote infrastructure, callback files, Worker processes, Automation or PTYs.
+Projects owns metadata, team, immutable role versions, work, assignments, decisions, [repositories and Materials](project-sources.md), App/resource references, encrypted connections and [channel accounts](project-channels.md), plus bindings between Redi roots and role versions. It does not own history, plugin state, remote infrastructure, callback files, Worker processes, Automation or PTYs.
 
-## Flower membership
+## Redi membership
 
 Each Project has one [manager](project-management.md), not an Environment administrator. Forward X-Redeven-Project-ID through the Environment session proxy for history, live observation and turns. Authenticate owner and membership at list, detail, stream and mutation boundaries. An unscoped request sees only Environment roots. No cross-Project, cross-principal or missing-owner fallback. Resolve a child's canonical owner root first. Test browser proxy paths as well as HTTP.
 
@@ -39,7 +39,7 @@ Persist the item receipt before Floret notification. Same-item conversations can
 
 ## Archive and authoring
 
-Archive preserves data, bindings and user files. Block new writes, Flower admission, Automation authoring/admission and new terminal groups. Allow authorized reads and safe stop/pause of existing workflows. Do not kill, settle or transfer existing sessions or external work. Restore explicitly at the expected revision. Do not offer deletion without owner-specific preview and recovery.
+Archive preserves data, bindings and user files. Block new writes, Redi admission, Automation authoring/admission and new terminal groups. Allow authorized reads and safe stop/pause of existing workflows. Do not kill, settle or transfer existing sessions or external work. Restore explicitly at the expected revision. Do not offer deletion without owner-specific preview and recovery.
 
 `project_automation_create` requires an interactive full-access role root, authorized write, Environment read/write/execute, active binding and eligible background model, not a Worker. Derive immutable Project, role version, thread and work item from the binding. A Project/role request key rejects changed input or origin. Manual, daily and weekly flows start as drafts: no grant, run, publication or activation. Background tasks inherit neither chat nor permissions.
 

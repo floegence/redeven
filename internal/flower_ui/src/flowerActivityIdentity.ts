@@ -16,7 +16,7 @@ function identityPart(value: unknown): string {
 export function flowerActivityIdentity(parts: FlowerActivityIdentityParts): FlowerActivityIdentity {
   const itemID = identityPart(parts.itemID);
   if (!itemID) {
-    throw new Error('Flower activity identity requires item_id.');
+    throw new Error('Redi activity identity requires item_id.');
   }
   return JSON.stringify([
     identityPart(parts.threadID),

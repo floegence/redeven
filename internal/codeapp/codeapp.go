@@ -524,7 +524,7 @@ func New(ctx context.Context, opts Options) (*Service, error) {
 		}
 
 		return redevpluginintegration.OpenRuntime(pluginCtx, redevpluginintegration.Options{
-			Flower:         aiReady,
+			Redi:           aiReady,
 			FlowerStore:    pluginFlower,
 			PluginCreation: pluginCreation,
 			Automation:     automationStore,

@@ -584,7 +584,7 @@ try {
   await expect(setup.locator('.pr-starter')).toHaveCount(0);
   await expect(project().locator('.pr-sources:visible')).toHaveCount(1);
   await expect(project().locator('.pr-composer .pr-sources')).toHaveCount(0);
-  result.checks.push('No model: manager greeting, one set of sources and the real Flower setup action');
+  result.checks.push('No model: manager greeting, one set of sources and the real Redi setup action');
   const currentRole = project().locator('.pr-role-button[aria-current]');
   await expect(currentRole).toBeVisible();
   assert.equal(await currentRole.evaluate(element => element.ownerDocument.defaultView.getComputedStyle(element, '::before').content), 'none');
@@ -706,7 +706,7 @@ try {
   await expect(dialog().getByRole('checkbox',{name:'studio-review'})).toBeChecked();
   await captureDialog('extensions');
   await button(dialog(),'Cancel').click();
-  for (const [label,tab] of [['MCP connections','mcp'],['Flower plugins','plugins']]) {
+  for (const [label,tab] of [['MCP connections','mcp'],['Redi plugins','plugins']]) {
     await button(project(),label).click();
     await visitExtensionSettings(tab);
     await button(dialog(),'Cancel').click();

@@ -1,13 +1,13 @@
 ---
 type: AI Product Contract
-title: Flower plugin generation
+title: Redi plugin generation
 tags: [ai, flower, plugins, floret]
 lifecycle: contract
 reviewed_at: "2026-12-16"
 ---
 # Summary
 
-App Center binds drafts to private Flower conversations. Use released ReDevPlugin CLI/SDK and matching guidance. Floret owns streaming, approvals and dispatch. Upstream validates candidates. Preserve valid previews on failure and explicitly save state before Apply.
+App Center binds drafts to private Redi conversations. Use released ReDevPlugin CLI/SDK and matching guidance. Floret owns streaming, approvals and dispatch. Upstream validates candidates. Preserve valid previews on failure and explicitly save state before Apply.
 
 # Contract
 

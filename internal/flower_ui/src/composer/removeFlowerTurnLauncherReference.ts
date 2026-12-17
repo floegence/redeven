@@ -11,7 +11,7 @@ export function removeFlowerTurnLauncherReference(
     .flatMap(action => action?.type === 'open_attachment_snapshot_preview' ? [action.file] : []);
   const action = requireAskFlowerContextActionEnvelope(intent.context_action);
   if (action && action.context.length !== intent.context_items.length) {
-    throw new Error('Flower launch context does not match its displayed references.');
+    throw new Error('Redi launch context does not match its displayed references.');
   }
   const contextItems = intent.context_items.filter((_, index) => index !== entry.item_index);
   const context = action?.context.filter((_, index) => index !== entry.item_index);

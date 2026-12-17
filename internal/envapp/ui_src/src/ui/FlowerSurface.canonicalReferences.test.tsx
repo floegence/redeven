@@ -12,7 +12,7 @@ import {
 	waitFor,
 } from './FlowerSurface.navigation.testHarness';
 
-describe('Flower canonical reference navigation', () => {
+describe('Redi canonical reference navigation', () => {
 	it('opens a canonical file using only thread, turn, and reference identity', async () => {
 		const completion = deferred<void>();
 		const openCanonicalReference = vi.fn((_request: Readonly<{

@@ -21,11 +21,11 @@ import (
 const flowerCanonicalReferenceResourcePrefix = "redeven-context:v1:"
 
 var (
-	ErrFlowerCanonicalReferenceInvalid     = errors.New("flower reference request is invalid")
-	ErrFlowerCanonicalReferenceNotFound    = errors.New("flower reference was not found")
-	ErrFlowerCanonicalReferenceDenied      = errors.New("flower reference access denied")
-	ErrFlowerCanonicalReferenceType        = errors.New("flower reference type does not match the resource")
-	ErrFlowerCanonicalReferenceUnavailable = errors.New("flower reference is unavailable")
+	ErrFlowerCanonicalReferenceInvalid     = errors.New("Redi reference request is invalid")
+	ErrFlowerCanonicalReferenceNotFound    = errors.New("Redi reference was not found")
+	ErrFlowerCanonicalReferenceDenied      = errors.New("Redi reference access denied")
+	ErrFlowerCanonicalReferenceType        = errors.New("Redi reference type does not match the resource")
+	ErrFlowerCanonicalReferenceUnavailable = errors.New("Redi reference is unavailable")
 )
 
 const (

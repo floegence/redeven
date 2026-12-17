@@ -168,7 +168,7 @@ func TestInventoryAssignsRetainedImagesToFlowerWithoutDuplicateComputerBytes(t *
 	}
 	media, ok := entries["flower_media"]
 	if !ok || !media.Complete || !media.Present || media.Bytes != 150 || media.Files != 2 || media.Directories != 1 || media.Path != filepath.Join(root, "computer", "keyframes") {
-		t.Fatalf("missing Flower-owned image measurement: %+v", media)
+		t.Fatalf("missing Redi-owned image measurement: %+v", media)
 	}
 	computer := entries["computer"]
 	if !computer.Complete || computer.Bytes != 40 || computer.Files != 3 || computer.Directories != 3 || len(computer.Parts) != 3 {
@@ -223,7 +223,7 @@ func TestInventoryKeepsComputerIndependentOfUnavailableFlowerMedia(t *testing.T)
 				}
 			}
 			if !found {
-				t.Fatal("Flower media location is missing")
+				t.Fatal("Redi media location is missing")
 			}
 		})
 	}

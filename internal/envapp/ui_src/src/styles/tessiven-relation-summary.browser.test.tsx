@@ -45,12 +45,12 @@ describe('bounded pool relation presentation', () => {
       await page.getByRole('button', { name: 'Close', exact: true }).click();
     }
     await open(); await firstPattern();
-    await page.getByRole('button', { name: 'Ask Flower', exact: true }).click();
+    await page.getByRole('button', { name: 'Ask Redi', exact: true }).click();
     expect(ask).toHaveBeenLastCalledWith({ canvas_id: 'repeated-calls', version_id: 1, object_refs: ['pool', 'agent', 'runtime'] });
     await open(); await firstPattern();
     await userEvent.click(document.querySelector<HTMLElement>('[data-exact-relation-id="host-0-agent-call"]')!);
     expect(document.querySelector('.tessiven-relation-exact')?.textContent).toContain('Design for Host 1');
-    await page.getByRole('button', { name: 'Ask Flower', exact: true }).click();
+    await page.getByRole('button', { name: 'Ask Redi', exact: true }).click();
     expect(ask).toHaveBeenLastCalledWith({ canvas_id: 'repeated-calls', version_id: 1, object_refs: ['host-0-agent-call'] });
   });
 

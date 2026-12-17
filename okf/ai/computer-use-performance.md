@@ -7,7 +7,7 @@ reviewed_at: "2026-11-01"
 ---
 # Summary
 
-Paired production Flower/Floret/model/browser fixtures compare visual primitives with semantic scripts on the same tasks. Keep all failures and reject missing, duplicate or unmeasured samples. Headless results do not certify native desktop or Chrome focus; those require separate product qualification.
+Paired production Redi/Floret/model/browser fixtures compare visual primitives with semantic scripts on the same tasks. Keep all failures and reject missing, duplicate or unmeasured samples. Headless results do not certify native desktop or Chrome focus; those require separate product qualification.
 
 # Contract
 

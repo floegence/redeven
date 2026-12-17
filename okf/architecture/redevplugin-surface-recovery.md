@@ -35,6 +35,6 @@ Observers present/localize released facts, never infer retryability, recreate re
 # Evidence
 
 - `redeven:internal/envapp/ui_src/src/ui/apps/AppPreviewAccess.browser.test.tsx:1` - Blocked-preview recovery and stale-read fencing.
-- `redeven:internal/redevpluginintegration/author_flower_test.go:508` - Flower preview without installation grants, followed by formal install review.
+- `redeven:internal/redevpluginintegration/author_flower_test.go:508` - Redi preview without installation grants, followed by formal install review.
 - `redeven:internal/redevpluginintegration/integration.go:240` - Source.
 - `redeven:scripts/check_redevplugin_dependency_boundary.sh:1` - Tests.

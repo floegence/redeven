@@ -14,12 +14,12 @@ Published Floe owns focus presentation; Redeven supplies layout, semantic state 
 ## One visible boundary
 Ordinary inputs, textareas, and native selects consume Floe's default rule. Focus never changes border width, padding, or dimensions.
 
-Flower's lightweight permission trigger deliberately stays transparent and marks keyboard focus with a label underline instead of a filled capsule.
+Redi's lightweight permission trigger deliberately stays transparent and marks keyboard focus with a label underline instead of a filled capsule.
 
-Flower's transcript viewport retains keyboard focus for scrolling and its context menu, but paints no outer focus outline or shadow: the clipped scroll boundary must not turn Floe's generic focus ring into a horizontal line above the composer. This exemption belongs only to the transcript viewport; its interactive descendants retain their keyboard indicators.
+Redi's transcript viewport retains keyboard focus for scrolling and its context menu, but paints no outer focus outline or shadow: the clipped scroll boundary must not turn Floe's generic focus ring into a horizontal line above the composer. This exemption belongs only to the transcript viewport; its interactive descendants retain their keyboard indicators.
 
 ## Published ownership
-Desktop Welcome, Env App, and Flower consume the same released Floe dependency. Flower's dedicated chat composer uses the published compound-field boundary. The native caret identifies the focused editor; pointer, keyboard and programmatic focus never restyle its frame. Toolbar controls retain their own focus indicators. Forced colors keep a system-colored boundary even when unfocused. Companion, embedded, approval, and input-request fields retain their own treatment.
+Desktop Welcome, Env App, and Redi consume the same released Floe dependency. Redi's dedicated chat composer uses the published compound-field boundary. The native caret identifies the focused editor; pointer, keyboard and programmatic focus never restyle its frame. Toolbar controls retain their own focus indicators. Forced colors keep a system-colored boundary even when unfocused. Companion, embedded, approval, and input-request fields retain their own treatment.
 
 # Boundaries
 

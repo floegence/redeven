@@ -14,7 +14,7 @@ import (
 const flowerMaintenanceDir = "flower-maintenance"
 const flowerReadStateRelative = "apps/appserver/thread_read_state.sqlite"
 
-var errUnsettledFlowerReplacement = errors.New("Flower storage contains an unsettled pre-baseline replacement; offline maintenance is required")
+var errUnsettledFlowerReplacement = errors.New("Redi storage contains an unsettled pre-baseline replacement; offline maintenance is required")
 
 func flowerStateDir(stateRoot, stateDir string) (string, error) {
 	relative, err := filepath.Rel(stateRoot, stateDir)

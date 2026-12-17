@@ -13,7 +13,7 @@ export async function createPluginFlowerOutbox(transport: PluginFlowerTransport,
       for (const record of records) {
         revisions.set(record.request_id, record.revision);
         if (!record.value.requestId) continue;
-        if (record.request_id !== record.value.requestId || record.value.input.client_request_id !== record.request_id) throw new Error('Saved Flower send identity changed.');
+        if (record.request_id !== record.value.requestId || record.value.input.client_request_id !== record.request_id) throw new Error('Saved Redi send identity changed.');
         const entry = record.value;
         if (!entry.input.thread_id && !entry.desktopRepair && !entry.parentThreadId) {
           // Read-only lookup restores the target after a lost creation receipt.
@@ -33,7 +33,7 @@ export async function createPluginFlowerOutbox(transport: PluginFlowerTransport,
         ...deletes.map(request_id => ({ request_id, revision: revisions.get(request_id) ?? 0, value: {} }))];
       if (!records.length) return;
       const result = await transport.request<Record[]>('write', 'outbox.update', { records }, signal);
-      if (result.length !== records.length || result.some((record, i) => record.request_id !== records[i]!.request_id || record.revision !== records[i]!.revision + 1)) throw new Error('Flower send persistence acknowledgement changed.');
+      if (result.length !== records.length || result.some((record, i) => record.request_id !== records[i]!.request_id || record.revision !== records[i]!.revision + 1)) throw new Error('Redi send persistence acknowledgement changed.');
       for (const record of result) revisions.set(record.request_id, record.revision);
     },
   };

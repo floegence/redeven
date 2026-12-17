@@ -37,7 +37,7 @@ let runtime: FlowerSurfaceAdapter;
 let mounts = 0;
 const genericAsk = vi.fn();
 function AutomationHost(props: { visible?: boolean }) {
-  return <GlobalFlowerContextMenu label="询问 Flower" editingLabels={{ undo: "Undo", redo: "Redo", cut: "Cut", copy: "Copy", paste: "Paste", selectAll: "Select all", openLink: "Open link", copyLink: "Copy link" }} onError={error => { throw error; }} prepare={() => genericAsk}>
+  return <GlobalFlowerContextMenu label="询问 Redi" editingLabels={{ undo: "Undo", redo: "Redo", cut: "Cut", copy: "Copy", paste: "Paste", selectAll: "Select all", openLink: "Open link", copyLink: "Copy link" }} onError={error => { throw error; }} prepare={() => genericAsk}>
     <DialogPlacementProvider mode="global" globalZIndex={ENV_APP_FLOATING_LAYER.productModal}>
       <EnvAutomationPage visible={props.visible} />
     </DialogPlacementProvider>
@@ -58,7 +58,7 @@ vi.mock("../pages/EnvAIPage", () => ({
       busyStartedAt: () => null, startupElapsedMs: () => null, longStartupReadySequence: () => 0,
       refresh: async () => ready(), retry: async () => ready(), stop: async () => ready(), resume: async () => ready(), pause: () => {}, dispose: () => {} };
     return (
-      <FlowerContextSource id="flower:conversation" pageID="ai" pageName="Flower" mode="overlay">
+      <FlowerContextSource id="flower:conversation" pageID="ai" pageName="Redi" mode="overlay">
       <AIReadinessBoundary controller={controller} embedded presentation="companion" onOpenUpdate={() => {}} onOpenPermissions={() => {}} onReviewIssues={() => {}} canRetryGeneration focusEnabled={props.engaged ?? true} renderContent={() => <FlowerSurface
         draftCoordinator={props.draftCoordinator}
         presentation={props.presentation}
@@ -156,7 +156,7 @@ it('keeps the canvas and publication controls in place while the designer opens 
   await document.fonts.ready;
   await Promise.all(graph.getAnimations({subtree: true}).filter(animation => animation.effect?.getTiming().iterations !== Infinity).map(animation => animation.finished.catch(() => {})));
   const before = node.getBoundingClientRect().toJSON();
-  const launch = page.getByRole('button',{name:'用 Flower 设计',exact:true});
+  const launch = page.getByRole('button',{name:'用 Redi 设计',exact:true});
   const publish = host.querySelector<HTMLButtonElement>('.automation-next-action')!;
   await launch.click();
   expect(fixture.designs).toBe(requests + 1);
@@ -167,12 +167,12 @@ it('keeps the canvas and publication controls in place while the designer opens 
   await expect.poll(() => loadThread.mock.calls.length).toBeGreaterThan(0);
   await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
   expect(host.textContent).not.toContain('Loading activity');
-  expect(node.isConnected, 'pending Flower content must not replace the activity').toBe(true);
+  expect(node.isConnected, 'pending Redi content must not replace the activity').toBe(true);
   finishThread();
-  await expect.element(page.getByRole('dialog',{name:'Flower',exact:true})).toBeVisible();
+  await expect.element(page.getByRole('dialog',{name:'Redi',exact:true})).toBeVisible();
   await page.getByRole('button',{name:'关闭',exact:true}).last().click();
   await launch.click();
-  await expect.element(page.getByRole('dialog',{name:'Flower',exact:true})).toBeVisible();
+  await expect.element(page.getByRole('dialog',{name:'Redi',exact:true})).toBeVisible();
   expect(fixture.designs).toBe(requests + 1);
   expect(node.getBoundingClientRect().toJSON()).toEqual(before);
   expect(graph.isConnected).toBe(true);
@@ -184,7 +184,7 @@ it('keeps the canvas and publication controls in place while the designer opens 
 });
 
 it.each(["light", "dark"])(
-  "embeds the real Flower conversation and retains its editor in the %s canvas",
+  "embeds the real Redi conversation and retains its editor in the %s canvas",
   async (theme) => {
     await page.viewport(1440, 1000);
     localStorage.setItem("redeven_ui_language_preference", "zh-CN");
@@ -251,7 +251,7 @@ it.each(["light", "dark"])(
       .last()
       .click();
     await page
-      .getByRole("button", { name: "用 Flower 设计", exact: true })
+      .getByRole("button", { name: "用 Redi 设计", exact: true })
       .click();
     await expect
       .element(page.getByText("日报流程已经准备好了。", { exact: true }))
@@ -262,7 +262,7 @@ it.each(["light", "dark"])(
     const graph = host.querySelector<HTMLElement>(".automation-infinite")!;
     const graphBounds = graph.getBoundingClientRect();
     expect(document.elementFromPoint(graphBounds.right - 100, graphBounds.top + 100)?.closest(".automation-infinite")).toBe(graph);
-    // The workflow title is another textbox; the retained Flower editor is the textarea.
+    // The workflow title is another textbox; the retained Redi editor is the textarea.
     const editor = document.querySelector<HTMLTextAreaElement>(
       ".automation-flower-window textarea",
     )!;
@@ -329,20 +329,20 @@ it.each(["light", "dark"])(
     const target = host.querySelector<HTMLButtonElement>(".automation-node")!;
     const nodeID = target.closest<HTMLElement>("[data-node-id]")!.dataset.nodeId!;
     await userEvent.click(target, { button: "right" });
-    await page.getByRole("menuitem", { name: "询问 Flower", exact: true }).click();
+    await page.getByRole("menuitem", { name: "询问 Redi", exact: true }).click();
     await expect.poll(() => document.activeElement).toBe(editor);
     await expect.poll(() => document.querySelector("[data-reference-kind=page_context]")?.textContent).toContain(target.getAttribute("aria-label"));
     expect(genericAsk).not.toHaveBeenCalled();
     await userEvent.click(document.querySelector<HTMLButtonElement>(".flower-composer-reference-chip-remove")!);
     await page.getByRole("button", { name: "关闭", exact: true }).last().click();
     await expect.poll(() => document.querySelector(".automation-flower-window")).toBeNull();
-    await page.getByRole("button", { name: "用 Flower 设计", exact: true }).click();
+    await page.getByRole("button", { name: "用 Redi 设计", exact: true }).click();
     expect(document.querySelector("[data-reference-kind=page_context]")).toBeNull();
     expect(editor.value).toContain("重点关注开源");
     await page.getByRole("button", { name: "关闭", exact: true }).last().click();
     await expect.poll(() => document.querySelector(".automation-flower-window")).toBeNull();
     await userEvent.click(target, { button: "right" });
-    await page.getByRole("menuitem", { name: "询问 Flower", exact: true }).click();
+    await page.getByRole("menuitem", { name: "询问 Redi", exact: true }).click();
     await expect.poll(() => document.querySelector("[data-reference-kind=page_context]")?.textContent).toContain(target.getAttribute("aria-label"));
     await expect.poll(() => document.querySelector(".automation-flower-window")?.closest("[data-floating-presence]")?.getAttribute("data-floating-presence")).toBe("open");
     await Promise.all(document.getAnimations().filter(animation => animation.effect?.getTiming().iterations !== Infinity).map(animation => animation.finished.catch(() => {})));
@@ -408,7 +408,7 @@ it.each([
     fixture.designerThreadID = "news-design";
   });
   await page.getByRole("button", { name: /^新闻日报/ }).last().click();
-  await page.getByRole("button", { name: "用 Flower 设计", exact: true }).click();
+  await page.getByRole("button", { name: "用 Redi 设计", exact: true }).click();
   await expect.poll(() => document.querySelector(".automation-flower-window")?.closest("[data-floating-presence]")?.getAttribute("data-floating-presence")).toBe("open");
   const transcript = () => document.querySelector<HTMLElement>(".automation-flower-window .flower-chat-transcript")!;
   const tail = () => [...document.querySelectorAll<HTMLElement>('[data-flower-message-id="streaming-tail"] p')].at(-1)!;
@@ -474,7 +474,7 @@ it.each([
   }
   await page.getByRole("button", { name: "关闭", exact: true }).last().click();
   await expect.poll(() => document.querySelector(".automation-flower-window")).toBeNull();
-  await page.getByRole("button", { name: "用 Flower 设计", exact: true }).click();
+  await page.getByRole("button", { name: "用 Redi 设计", exact: true }).click();
   await expect.poll(() => document.querySelector(".automation-flower-window")?.closest("[data-floating-presence]")?.getAttribute("data-floating-presence")).toBe("open");
   expect(document.querySelector(".automation-flower-window textarea")).toBe(editor);
   expect(editor.value).toBe(draft);
@@ -493,7 +493,7 @@ it.each([
   { theme: "light", width: 390, history: false, reduced: false },
   { theme: "light", width: 1440, history: false, reduced: true },
   { theme: "dark", width: 1440, history: true, reduced: false },
-])("opens an unconfigured workflow directly in Flower and keeps the composer through first submission ($theme, $width, history=$history, reduced=$reduced)", async ({ theme, width, history, reduced }) => {
+])("opens an unconfigured workflow directly in Redi and keeps the composer through first submission ($theme, $width, history=$history, reduced=$reduced)", async ({ theme, width, history, reduced }) => {
   fixture.starter = "blank";
   const media = commands as unknown as { emulateMediaPreferences: (p: { reducedMotion: "reduce" | "no-preference" }) => Promise<void> };
   await media.emulateMediaPreferences({ reducedMotion: reduced ? "reduce" : "no-preference" });
@@ -571,13 +571,13 @@ it.each([
   expect(window.closest("[role=dialog]")?.getAttribute("aria-hidden")).toBe("true");
   expect(window.contains(editor)).toBe(true);
   if (!reduced) expect(getComputedStyle(window).transitionDuration).not.toBe("0s");
-  const reopen = page.getByRole("button", { name: "用 Flower 设计", exact: true }).element() as HTMLButtonElement;
+  const reopen = page.getByRole("button", { name: "用 Redi 设计", exact: true }).element() as HTMLButtonElement;
   reopen.click();
   await expect.poll(() => window.getAttribute("data-floating-presence")).toBe("open");
   expect(document.querySelector(".automation-flower-window textarea")).toBe(editor);
   close.click();
   await expect.poll(() => document.querySelector(".automation-flower-window")).toBeNull();
-  await page.getByRole("button", { name: "用 Flower 设计", exact: true }).click();
+  await page.getByRole("button", { name: "用 Redi 设计", exact: true }).click();
   await expect.poll(() => document.querySelector(".automation-flower-window textarea")).toBe(editor);
   expect(editor.value).toBe("请保留每条新闻的原始来源。");
   expect(mounts).toBe(1);
@@ -777,10 +777,10 @@ it.each([390, 1440])('keeps template browsing and the writing area stationary at
   expect(runtime.launchTurn).not.toHaveBeenCalled();
 });
 
-it.each(["blank", "guided", "template"]) ("binds the first real Flower submission from the %s path", async method => {
+it.each(["blank", "guided", "template"]) ("binds the first real Redi submission from the %s path", async method => {
   await mountStarter(1440, 900);
   if (method !== "blank") {
-    if (method === "guided") await page.getByRole("button", { name: /^Design with Flower/ }).click();
+    if (method === "guided") await page.getByRole("button", { name: /^Design with Redi/ }).click();
     else {
       expect(page.getByRole('button', { name: /^Use a template/ }).query()).toBeNull();
       await page.getByRole('button', { name: /^Blank workflow/ }).click();
@@ -824,11 +824,11 @@ it.each(["blank", "guided", "template"]) ("binds the first real Flower submissio
     return;
   }
   await page.getByRole("heading", { name: "Automations", exact: true }).click({ button: "right" });
-  await page.getByRole("menuitem", { name: "询问 Flower", exact: true }).click();
+  await page.getByRole("menuitem", { name: "询问 Redi", exact: true }).click();
   await expect.element(page.getByRole("heading", { name: "What would you like to automate?", exact: true })).toBeVisible();
   let editor = document.querySelector<HTMLTextAreaElement>(".automation-flower-entry textarea")!;
   await page.getByRole("textbox", { name: "Workflow", exact: true }).click({ button: "right" });
-  await page.getByRole("menuitem", { name: "询问 Flower", exact: true }).click();
+  await page.getByRole("menuitem", { name: "询问 Redi", exact: true }).click();
   await expect.poll(() => document.querySelector("[data-reference-kind=page_context]")).not.toBeNull();
   await page.getByRole("button", { name: "Close", exact: true }).first().click();
   await page.getByRole("button", { name: /Blank workflow/ }).first().click();
@@ -855,7 +855,7 @@ it.each(["blank", "guided", "template"]) ("binds the first real Flower submissio
   expect(mounts).toBe(4);
   await userEvent.fill(editor, "Keep the next request");
   await page.getByRole("button", { name: "Close", exact: true }).last().click();
-  await page.getByRole("button", { name: "Design with Flower", exact: true }).click();
+  await page.getByRole("button", { name: "Design with Redi", exact: true }).click();
   await expect.poll(() => document.querySelector<HTMLTextAreaElement>(".automation-flower-window textarea")?.value).toBe("Keep the next request");
 });
 
@@ -864,10 +864,10 @@ function RunReadinessHost(props: { children: JSX.Element }) {
   const controller: AIReadinessController = { snapshot: ready, loading: () => false, retryPending: () => false,
     busyStartedAt: () => null, startupElapsedMs: () => null, longStartupReadySequence: () => 0,
     refresh: async () => ready(), retry: async () => ready(), stop: async () => ready(), resume: async () => ready(), pause: () => {}, dispose: () => {} };
-  return <I18nProvider><FlowerContextSource id="run:conversation" pageID="ai" pageName="Flower" mode="overlay"><AIReadinessBoundary controller={controller} embedded presentation="companion" onOpenUpdate={() => {}} onOpenPermissions={() => {}} onReviewIssues={() => {}} canRetryGeneration={false} focusEnabled renderContent={() => props.children} /></FlowerContextSource></I18nProvider>;
+  return <I18nProvider><FlowerContextSource id="run:conversation" pageID="ai" pageName="Redi" mode="overlay"><AIReadinessBoundary controller={controller} embedded presentation="companion" onOpenUpdate={() => {}} onOpenPermissions={() => {}} onReviewIssues={() => {}} canRetryGeneration={false} focusEnabled renderContent={() => props.children} /></FlowerContextSource></I18nProvider>;
 }
 
-it.each([{ theme: "light", width: 1440 }, { theme: "dark", width: 1440 }, { theme: "light", width: 390 }, { theme: "dark", width: 390 }])("inspects node execution through the canonical Flower transcript ($theme, $width)", async ({ theme, width }) => {
+it.each([{ theme: "light", width: 1440 }, { theme: "dark", width: 1440 }, { theme: "light", width: 390 }, { theme: "dark", width: 390 }])("inspects node execution through the canonical Redi transcript ($theme, $width)", async ({ theme, width }) => {
   await page.viewport(width, 900);
   localStorage.setItem("redeven_ui_language_preference", "en-US");
   document.documentElement.classList.toggle("dark", theme === "dark");
@@ -908,7 +908,7 @@ it.each([{ theme: "light", width: 1440 }, { theme: "dark", width: 1440 }, { them
   const viewport = transcript();
   setRun(value => ({ ...structuredClone(value), revision: 2 }));
   await expect.poll(transcript).toBe(viewport);
-  stream.append("\n\nNew live work is visible in the same Flower transcript.");
+  stream.append("\n\nNew live work is visible in the same Redi transcript.");
   await expect.poll(() => tail()?.textContent).toContain("New live work");
   const latest = () => document.querySelector<HTMLButtonElement>('.automation-run-inspector [data-flower-scroll-to-latest]');
   await expect.poll(latest).toBeTruthy();

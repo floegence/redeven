@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Qualify provider recovery through an isolated production Runtime and Flower UI.
+// Qualify provider recovery through an isolated production Runtime and Redi UI.
 import assert from 'node:assert/strict';
 import { spawn, execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';

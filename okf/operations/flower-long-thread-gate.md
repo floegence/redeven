@@ -1,13 +1,13 @@
 ---
 type: Validation Contract
-title: Flower explicit long-thread qualification
+title: Redi explicit long-thread qualification
 tags: [flower, performance, correctness, gates]
 lifecycle: contract
 reviewed_at: "2026-12-13"
 ---
 # Summary
 
-Qualify complete, responsive Flower conversations and supervised cleanup separately from commit, integration and CI. Record clean source, tools, published dependencies and metrics. Product or dependency changes invalidate timings. Policy-only edits may cite original unchanged-product evidence.
+Qualify complete, responsive Redi conversations and supervised cleanup separately from commit, integration and CI. Record clean source, tools, published dependencies and metrics. Product or dependency changes invalidate timings. Policy-only edits may cite original unchanged-product evidence.
 
 # Contract
 
@@ -30,7 +30,7 @@ Test [DOM stability](../ui/flower-streaming-stability.md) on root and child. Shr
 
 ## Opening, switching and history
 
-`check_flower_thread_switch.mjs` uses production Flower/HTTP, 109,600 canonical items and empty short control. Require clean commit for navigation/edit/Floret/transport changes. Fail missing samples or renderer/HTTP errors.
+`check_flower_thread_switch.mjs` uses production Redi/HTTP, 109,600 canonical items and empty short control. Require clean commit for navigation/edit/Floret/transport changes. Fail missing samples or renderer/HTTP errors.
 
 - Time trusted click to prior visit's canonical destination. Require correct content and enabled composer for three consecutive frames. Cold third frame (`ms`) ≤500 ms. Every cache hit including empty control must start that sequence (`firstJointReadyMs`) within 50 ms. Require ≥20 populated warm switches. Keep first usable editor (`firstInteractiveMs`) and first visible destination text (`firstReadableMs`) independently across readiness loss. Report max/P95 and populated cold/warm distributions separately. Empty controls supply no reading samples.
 - Refresh observer/latest concurrently. Show cached reply through delayed read, replace on release. Exact concurrent edit lookup P95 ≤500 ms. Verify rapid A/B, final selection, drafts and superseded eligibility.
@@ -51,7 +51,7 @@ Trace last committed target transform to trusted dispatch in complete MOUSE_DRAG
 
 Desktop supervises fixtures, builds, Electron, state, profile, ports and cleanup. Dirty runs certify no commit. Keep source/lock/host artifacts outside Git. Export private config and canonical evidence by exclusive creation under owner-selected directory handle. HTTP counters allow known nonnegative safe integers only, excluding bodies. Seed complete canonical results once. Forbid acceleration, user state/keychain, paid provider, raw DB writes, journal reconstruction, extra lifecycle, virtualization, output throttling or relaxed budgets/deadlines.
 
-Retain Floret bounded transactions, verified ancestry/body batching (v7.106.1), linear active-path/same-read reuse and bounded no-pending-receipt admission with atomic tool settlement (v7.111.3). Show preparation without delaying execution. Preserve two-stage navigation, single viewport, mounted disclosures and bounded offscreen geometry. Avoid unconditional tail reads on native motion. During gestures one Flower observer settles title/disclosure motion and optional tail easing. Preserve readable titles, static icons, shimmer identity/phase and live content/terminal/scrolling. Restore preferences without replay on release/cancel/blur. Floe owns floating mechanics.
+Retain Floret bounded transactions, verified ancestry/body batching (v7.106.1), linear active-path/same-read reuse and bounded no-pending-receipt admission with atomic tool settlement (v7.111.3). Show preparation without delaying execution. Preserve two-stage navigation, single viewport, mounted disclosures and bounded offscreen geometry. Avoid unconditional tail reads on native motion. During gestures one Redi observer settles title/disclosure motion and optional tail easing. Preserve readable titles, static icons, shimmer identity/phase and live content/terminal/scrolling. Restore preferences without replay on release/cancel/blur. Floe owns floating mechanics.
 
 # Evidence
 

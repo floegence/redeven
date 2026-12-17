@@ -54,7 +54,7 @@ import {
   GitSubtleNote,
 } from './GitWorkbenchPrimitives';
 import { PreviewWindow } from './PreviewWindow';
-import { FlowerIcon } from '../icons/FlowerIcon';
+import { RediIcon } from '../icons/RediIcon';
 import {
   buildGitDirectoryShortcutRequest,
   buildGitFileShortcutTarget,
@@ -515,7 +515,7 @@ export function GitStashWindow(props: GitStashWindowProps) {
         group: 'assistant',
         rank: 10,
         label: i18n.t('git.contextMenu.askFlower'),
-        icon: FlowerIcon,
+        icon: RediIcon,
         disabledReason: repositoryUnavailable || undefined,
         onSelect: () => {
           if (target.kind === 'file') {

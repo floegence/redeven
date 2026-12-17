@@ -309,7 +309,7 @@ func TestBlankCanvasCanBeSavedAndResumedWithoutAuthorizingExecution(t *testing.T
 	if err != nil {
 		t.Fatal(err)
 	}
-	d := Definition{Title: "Draft", Goal: "Design with Flower", Nodes: []Node{}, MaxConcurrent: 2, TimeoutSeconds: 60}
+	d := Definition{Title: "Draft", Goal: "Design with Redi", Nodes: []Node{}, MaxConcurrent: 2, TimeoutSeconds: 60}
 	w, err := s.Create(t.Context(), testOwner, "blank", d)
 	if err != nil {
 		t.Fatal("blank draft rejected", err)

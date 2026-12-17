@@ -23,7 +23,7 @@ describe('canonical title snapshots', () => {
   });
 
   it.each([failed, { ...ready, title: 'Conflicting text' }])('rejects conflicting terminal snapshots', (conflict) => {
-    expect(() => mergeThreadTitle(ready, conflict)).toThrow('Flower contract error: conflicting title snapshots');
+    expect(() => mergeThreadTitle(ready, conflict)).toThrow('Redi contract error: conflicting title snapshots');
   });
 
   it('admits an explicitly unset title and never regresses a named snapshot to unset', () => {
@@ -33,7 +33,7 @@ describe('canonical title snapshots', () => {
   });
 
   it.each([undefined, null, -1, 0.5, Number.MAX_SAFE_INTEGER + 1, '2', NaN])('rejects invalid or missing generation %s', (generation) => {
-    expect(() => threadTitleSnapshot({ ...ready, title_generation: generation as number })).toThrow('Flower contract error');
+    expect(() => threadTitleSnapshot({ ...ready, title_generation: generation as number })).toThrow('Redi contract error');
   });
 
   it.each([
@@ -42,6 +42,6 @@ describe('canonical title snapshots', () => {
     { ...ready, title_status: 'unset' as const },
     { title: 'Invented', title_status: 'unset' as const, title_generation: 0 },
   ])('rejects inconsistent state', (snapshot) => {
-    expect(() => threadTitleSnapshot(snapshot)).toThrow('Flower contract error');
+    expect(() => threadTitleSnapshot(snapshot)).toThrow('Redi contract error');
   });
 });

@@ -28,7 +28,7 @@ Stop and back up key, DB and sidecars with ownership/modes before replacement. R
 
 For owner/socket constraints use short private `REDEVEN_CENTER_TEST_DIR` with trusted ancestors for `environmentcenter` fixtures only. `check_center.sh` / `REDEVEN_CENTER_BROWSER=1 TestCenterBrowserQualification` requires `floeterm_native`, trusted TLS, Gateway, Runtime and real browser. Distinguish WebKit from Safari. Own `EXTERNAL_FIXTURE` remote state.
 
-Require 100 signed members (10 tabs, 90 offline). `CONNECTOR_BIN` tests worker restart. `SOAK_SECONDS=28800` requires eight actual hours of terminal/Flower/file round trips without paid inference. Separate heap, RSS and browser memory. `check_center_deployment.mjs` and Linux runner verify packaging, TLS/peer denial, recovery and nonroot systemd/container execution. Clean owned units/state/credentials.
+Require 100 signed members (10 tabs, 90 offline). `CONNECTOR_BIN` tests worker restart. `SOAK_SECONDS=28800` requires eight actual hours of terminal/Redi/file round trips without paid inference. Separate heap, RSS and browser memory. `check_center_deployment.mjs` and Linux runner verify packaging, TLS/peer denial, recovery and nonroot systemd/container execution. Clean owned units/state/credentials.
 
 # Boundaries
 

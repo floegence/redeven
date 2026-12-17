@@ -6,7 +6,7 @@ const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8'
 const shell = read('internal/envapp/ui_src/src/ui/EnvAppShell.tsx');
 const open = shell.slice(shell.indexOf('const openSettings ='), shell.indexOf('const openDebugConsole ='));
 for (const forbidden of ['navigation.commit', 'setViewMode(', 'activateActivitySurface(', 'updatePluginPanel(', 'openSurface(']) assert.ok(!open.includes(forbidden), forbidden);
-// IMPORTANT: Every shell Flower owner must stop read visibility under Settings.
+// IMPORTANT: Every shell Redi owner must stop read visibility under Settings.
 const transcripts = [...shell.matchAll(/transcriptVisible=\{([^}]+)\}/g)];
 assert.ok(transcripts.length > 0);
 for (const [, expression] of transcripts) assert.ok(expression.includes('!settingsSession.present()'));

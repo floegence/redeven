@@ -383,7 +383,7 @@ describe('buildFlowerTimelineEntries', () => {
       target: { target_id: 'current', locality: 'auto' },
       source: { surface: 'file_browser' },
       context: [{ kind: 'file_path', path: '/workspace/app.ts', is_directory: false }],
-      presentation: { label: 'Ask Flower', priority: 100 },
+      presentation: { label: 'Ask Redi', priority: 100 },
     };
     const entries = buildFlowerTimelineEntries(thread({
       queued_turn_count: 1,

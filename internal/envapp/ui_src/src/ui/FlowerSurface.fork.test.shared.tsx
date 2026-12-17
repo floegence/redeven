@@ -14,7 +14,7 @@ async function forkFrom(runtime: HTMLElement, threadID: string) {
   button.click();
 }
 
-describe('Flower fork results', () => {
+describe('Redi fork results', () => {
   it('continues the selected branch and keeps its reply across refresh and reconnect', async () => {
     const source = thread({ thread_id: 'source', title: 'Original' });
     const forked = thread({ thread_id: 'destination', title: 'Original · Fork' });

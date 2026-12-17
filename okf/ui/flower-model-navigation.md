@@ -1,6 +1,6 @@
 ---
 type: UI Contract
-title: Flower model and navigation presentation
+title: Redi model and navigation presentation
 tags: [ai, flower, models, navigation]
 lifecycle: contract
 reviewed_at: "2026-11-24"

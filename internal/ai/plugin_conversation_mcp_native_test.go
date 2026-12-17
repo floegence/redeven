@@ -135,7 +135,7 @@ func TestPluginNativeMCPOwnershipDiscoveryAndExactSelectedEffects(t *testing.T) 
 		t.Fatal("selected native call did not complete exactly once")
 	}
 	if _, err := svc.mcpManager.Call(t.Context(), chosen.Name, map[string]any{}); err == nil {
-		t.Fatal("ordinary Flower found a native component")
+		t.Fatal("ordinary Redi found a native component")
 	}
 	for _, tool := range catalog.Tools {
 		if tool.Name != chosen.Name {

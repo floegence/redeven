@@ -314,7 +314,7 @@ describe('native Containers responsive product surface', () => {
     const host = document.createElement('div'); host.style.cssText = 'position:fixed;inset:0'; document.body.append(host);
     const [intent, setIntent] = createSignal<FlowerTurnLauncherIntent | null>(null);
     const unmount = render(() => <ThemeProvider><I18nProvider><LayoutProvider>
-      <GlobalFlowerContextMenu label="Ask Flower" onError={error => { throw error; }}
+      <GlobalFlowerContextMenu label="Ask Redi" onError={error => { throw error; }}
         editingLabels={{ undo: 'Undo', redo: 'Redo', cut: 'Cut', copy: 'Copy', paste: 'Paste', selectAll: 'Select all', openLink: 'Open link', copyLink: 'Copy link' }}
         prepare={request => {
           const source = registry.captureTarget(request.target, request.selection)!;
@@ -332,7 +332,7 @@ describe('native Containers responsive product surface', () => {
     await expect.poll(() => host.querySelectorAll('[data-container-resource-row]').length).toBeGreaterThan(1);
     const row = [...host.querySelectorAll<HTMLElement>('[data-container-resource-row]')].find(row => row.textContent?.includes('postgres-development'))!;
     await userEvent.click(row.querySelector('.container-resource-name')!, { button: 'right' });
-    await page.getByRole('menuitem', { name: 'Ask Flower', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Ask Redi', exact: true }).click();
     await userEvent.click(document.querySelector<HTMLButtonElement>('[data-floe-prompt-card] .flower-composer-context-source')!);
     await expect.poll(() => document.querySelector('[data-flower-context-preview-text]')?.textContent).toContain('postgres-development');
     const preview = document.querySelector('[data-flower-context-preview-text]')!.textContent!;
@@ -1661,7 +1661,7 @@ describe('native Containers responsive product surface', () => {
     const card = mounted.host.querySelector<HTMLElement>('.container-service-card')!;
     const ask = card.querySelector<HTMLButtonElement>('.container-service-card__ask-flower')!;
     expect(ask.textContent).toBe('');
-    expect(ask.getAttribute('aria-label')).toBe(locale === 'en-US' ? 'Ask Flower' : locale === 'zh-CN' ? '询问 Flower' : '詢問 Flower');
+    expect(ask.getAttribute('aria-label')).toBe(locale === 'en-US' ? 'Ask Redi' : locale === 'zh-CN' ? '询问 Redi' : '詢問 Redi');
     expect(ask.title).toBe(ask.getAttribute('aria-label'));
     const reason = card.querySelector('.container-service-card__guidance')!.textContent;
     expect(reason).toContain(locale === 'en-US' ? 'was denied' : locale === 'zh-CN' ? '被拒绝' : '遭拒');

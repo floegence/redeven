@@ -13,7 +13,7 @@ Use coordinated published ReDevPlugin Go/npm/Rust/machine artifacts. Failed bind
 
 ## Ownership and availability
 
-ReDevPlugin owns identity, [packages](redevplugin-package-lifecycle.md), registry, grants, confirmation, leases, sandbox, [storage](storage-ownership.md), networking, execution and revocation. Bound bootstrap credentials before readiness. [Adapters](redevplugin-redeven-adapters.md), [workflows](automation-workflows.md) and [plugin Flower](../ai/flower-plugin-conversations.md) bind product context and admission to upstream intervals, agent.work and agent.conversation.
+ReDevPlugin owns identity, [packages](redevplugin-package-lifecycle.md), registry, grants, confirmation, leases, sandbox, [storage](storage-ownership.md), networking, execution and revocation. Bound bootstrap credentials before readiness. [Adapters](redevplugin-redeven-adapters.md), [workflows](automation-workflows.md) and [plugin Redi](../ai/flower-plugin-conversations.md) bind product context and admission to upstream intervals, agent.work and agent.conversation.
 
 Limit initialization to 10s. Unwind failures, preserve cancellation, close integration and fence late results. Plugin outage leaves ordinary work available. `RUNTIME_UNAVAILABLE` blocks execution. Report rejected writes as not_committed and unreadable inventory as unavailable.
 
@@ -37,7 +37,7 @@ Check menu/selection source, port, frame, handle, sequence, geometry and mode re
 
 [AppCreationWorkspace](../../internal/envapp/ui_src/src/ui/apps/AppCreationWorkspace.tsx) retains one PNG and ≤20 ordered regions grouped by description. Element clicks alone retain bounded historical DOM hints in normalized preview coordinates. Drag or geometry edits keep pixels only. Mark original pixels. Exclude chrome, overlays and exiting menus. Stale frame/viewport or capture failure preserves the screenshot.
 
-Floe displays and exports identical blue/white outlines and numbers. Schema 3 requires complete comments, groups, both images, artifact/generation/version, dimensions and hashes. IndexedDB, bounded restart and schema 1/2 migration preserve bytes, selections, text, IDs and hints. [Visual comments](../ui/plugin-visual-comments.md) owns gestures, explicit exit, quiet restore and geometry. [Plugin Flower](../ai/flower-plugin-conversations.md) owns preview routing and authority.
+Floe displays and exports identical blue/white outlines and numbers. Schema 3 requires complete comments, groups, both images, artifact/generation/version, dimensions and hashes. IndexedDB, bounded restart and schema 1/2 migration preserve bytes, selections, text, IDs and hints. [Visual comments](../ui/plugin-visual-comments.md) owns gestures, explicit exit, quiet restore and geometry. [Plugin Redi](../ai/flower-plugin-conversations.md) owns preview routing and authority.
 
 # Boundaries
 

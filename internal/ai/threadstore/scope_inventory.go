@@ -31,7 +31,7 @@ func InspectScopeInventory(ctx context.Context, path string) ([]ScopeInventoryRo
 			return err
 		}
 		if version < 17 {
-			return errors.New("scope inventory requires a verified Flower schema at version 17 or newer")
+			return errors.New("scope inventory requires a verified Redi schema at version 17 or newer")
 		}
 		rows, err := tx.QueryContext(ctx, `SELECT endpoint_id, namespace_public_id, COUNT(*), SUM(parent_thread_id = '') FROM ai_thread_settings GROUP BY endpoint_id, namespace_public_id ORDER BY endpoint_id, namespace_public_id`)
 		if err != nil {
@@ -52,7 +52,7 @@ func InspectScopeInventory(ctx context.Context, path string) ([]ScopeInventoryRo
 		return nil, err
 	}
 	if !inspection.Exists {
-		return nil, errors.New("an initialized Flower settings store is required")
+		return nil, errors.New("an initialized Redi settings store is required")
 	}
 	return inventory, nil
 }

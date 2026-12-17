@@ -602,7 +602,7 @@ async function createBuiltDistServer({ accessReady = false, pluginInstallFlow = 
         response.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store' });
         response.write(': connected\n\n');
         if (requestURL.pathname === '/_redeven_proxy/api/ai/flower/stream') {
-          // Flower becomes interactive only after its fragmented workspace baseline.
+          // Redi becomes interactive only after its fragmented workspace baseline.
           const baseline = Buffer.from(JSON.stringify({
             schema_version: 3,
             kind: 'ready',
@@ -899,7 +899,7 @@ async function verifyBuiltFlowerLifecycle(browser, tls) {
         || appearance.inputWidths.some((width) => width !== '0px')
         || appearance.radius !== '0px' || appearance.background !== 'rgba(0, 0, 0, 0)'
         || appearance.shadow !== 'none' || appearance.filter !== 'none') {
-        throw new Error(`built Flower collapsed outline has competing decoration: ${JSON.stringify(appearance)}`);
+        throw new Error(`built Redi collapsed outline has competing decoration: ${JSON.stringify(appearance)}`);
       }
     };
     await companion.waitFor({ state: 'visible', timeout: 15_000 });
@@ -908,12 +908,12 @@ async function verifyBuiltFlowerLifecycle(browser, tls) {
 
     for (const [name, locator] of Object.entries({ companion, product, surface, composer })) {
       const count = await locator.count();
-      if (count !== 1) throw new Error(`built Flower ${name} count = ${count}, expected 1`);
+      if (count !== 1) throw new Error(`built Redi ${name} count = ${count}, expected 1`);
     }
 
     const collapsedBox = await companion.boundingBox();
     if (!collapsedBox || collapsedBox.width < 180 || collapsedBox.width > 280 || collapsedBox.height !== 24) {
-      throw new Error(`built Flower collapsed companion has invalid geometry: ${JSON.stringify(collapsedBox)}`);
+      throw new Error(`built Redi collapsed companion has invalid geometry: ${JSON.stringify(collapsedBox)}`);
     }
     const shellGeometry = await page.evaluate(() => {
       const viewport = globalThis.document.querySelector('[data-floe-app-viewport]').getBoundingClientRect();
@@ -947,7 +947,7 @@ async function verifyBuiltFlowerLifecycle(browser, tls) {
     await page.waitForTimeout(600);
     assert.equal(await companion.evaluate(element => element.getAnimations({ subtree: true }).filter(animation => animation.playState === 'running').length), 0);
     assert.deepEqual(server.flowerRequests.slice(requestsBeforePreview), []);
-    await companion.getByRole('button', { name: 'Collapse Flower' }).click();
+    await companion.getByRole('button', { name: 'Collapse Redi' }).click();
     await page.mouse.move(10, 120);
     await page.waitForFunction(() => globalThis.document.querySelector('#redeven-activity-flower-companion')?.getAttribute('data-companion-phase') === 'collapsed');
     await page.evaluate(() => {
@@ -985,7 +985,7 @@ async function verifyBuiltFlowerLifecycle(browser, tls) {
     assert.ok(cadence.p95Ms <= refresh * 2.1, `island animation missed repeated refresh intervals: ${JSON.stringify(cadence)}`);
     if (!motionSamples.some((sample) => sample.width > collapsedBox.width + 2 && sample.width < 542)
       || motionSamples.some((sample) => Math.abs(sample.top - collapsedBox.y) > 0.1)) {
-      throw new Error('built Flower must widen continuously from the island with a fixed top edge');
+      throw new Error('built Redi must widen continuously from the island with a fixed top edge');
     }
     await page.waitForFunction(() => (
       globalThis.document
@@ -1027,7 +1027,7 @@ async function verifyBuiltFlowerLifecycle(browser, tls) {
     const expandedComposerBox = await page.locator('.flower-composer').boundingBox();
     const expandedTextareaBox = await composer.boundingBox();
     if (!expandedCompanionBox || !expandedComposerBox || !expandedTextareaBox) {
-      throw new Error(`built Flower expanded companion is missing geometry: ${JSON.stringify({
+      throw new Error(`built Redi expanded companion is missing geometry: ${JSON.stringify({
         companion: expandedCompanionBox,
         composer: expandedComposerBox,
         textarea: expandedTextareaBox,
@@ -1048,7 +1048,7 @@ async function verifyBuiltFlowerLifecycle(browser, tls) {
       || composerBottom > expandedBottom + 1
       || textareaBottom > expandedBottom + 1
     ) {
-      throw new Error(`built Flower composer is outside the expanded companion: ${JSON.stringify({
+      throw new Error(`built Redi composer is outside the expanded companion: ${JSON.stringify({
         companion: expandedCompanionBox,
         composer: expandedComposerBox,
         textarea: expandedTextareaBox,
@@ -1067,14 +1067,14 @@ async function verifyBuiltFlowerLifecycle(browser, tls) {
       globalThis.document.querySelector('#redeven-activity-flower-companion')?.getAttribute('data-companion-phase') === 'expanded'
     ));
 
-    await page.getByRole('button', { name: 'Collapse Flower', exact: true }).click();
+    await page.getByRole('button', { name: 'Collapse Redi', exact: true }).click();
     await page.waitForFunction(() => (
       globalThis.document.querySelector('#redeven-activity-flower-companion')?.getAttribute('data-companion-phase') === 'collapsed'
     ));
     await verifyCollapsedOutline();
     const restoredCollapsedBox = await companion.boundingBox();
     if (!restoredCollapsedBox || Object.keys(collapsedBox).some((key) => Math.abs(restoredCollapsedBox[key] - collapsedBox[key]) > 1)) {
-      throw new Error(`built Flower collapsed geometry changed: ${JSON.stringify({ collapsedBox, restoredCollapsedBox })}`);
+      throw new Error(`built Redi collapsed geometry changed: ${JSON.stringify({ collapsedBox, restoredCollapsedBox })}`);
     }
 
     await page.getByRole('button', { name: 'Monitoring', exact: true }).click();
@@ -1125,7 +1125,7 @@ async function verifyBuiltFlowerLifecycle(browser, tls) {
       throw new Error('the shared context preview must remain resizable');
     }
     if (await companion.getAttribute('data-companion-phase') !== 'expanded') {
-      throw new Error('page reference preview interaction must remain owned by Flower');
+      throw new Error('page reference preview interaction must remain owned by Redi');
     }
     // FloatingWindow only dismisses Escape from its own interaction surface.
     // Resizing can leave keyboard focus on the retained composer beneath it.
@@ -1133,7 +1133,7 @@ async function verifyBuiltFlowerLifecycle(browser, tls) {
     await page.keyboard.press('Escape');
     await preview.waitFor({ state: 'hidden' });
     if (await companion.getAttribute('data-companion-phase') !== 'expanded') {
-      throw new Error('Escape must dismiss the page preview before collapsing Flower');
+      throw new Error('Escape must dismiss the page preview before collapsing Redi');
     }
     await page.locator('[data-floe-shell-slot="activity-bar"]').getByRole('button', { name: 'File Browser', exact: true }).click();
     if (!(await pageReference.innerText()).includes('Monitoring')) {
@@ -1180,7 +1180,7 @@ async function verifyBuiltFlowerLifecycle(browser, tls) {
     await page.keyboard.press('Escape');
     await preview.waitFor({ state: 'hidden' });
 
-    const flowerEntry = page.getByRole('button', { name: 'Flower', exact: true });
+    const flowerEntry = page.getByRole('button', { name: 'Redi', exact: true });
     await flowerEntry.click();
     await page.waitForFunction(() => (
       globalThis.document
@@ -1198,26 +1198,26 @@ async function verifyBuiltFlowerLifecycle(browser, tls) {
       presentation: globalThis.document.querySelector('#redeven-flower-surface')?.getAttribute('data-flower-presentation'),
     }));
     if (!fullPageBox || fullPageBox.width <= 0 || fullPageBox.height <= 0) {
-      throw new Error(`built Flower full-page host has invalid geometry: ${JSON.stringify(fullPageBox)}`);
+      throw new Error(`built Redi full-page host has invalid geometry: ${JSON.stringify(fullPageBox)}`);
     }
     if (!fullPageProductBox || fullPageProductBox.width <= 0 || fullPageProductBox.height <= 0) {
-      throw new Error(`built Flower full-page product has invalid geometry: ${JSON.stringify(fullPageProductBox)}`);
+      throw new Error(`built Redi full-page product has invalid geometry: ${JSON.stringify(fullPageProductBox)}`);
     }
     if (!fullPageSurfaceBox || fullPageSurfaceBox.width <= 0 || fullPageSurfaceBox.height <= 0) {
-      throw new Error(`built Flower full-page surface has invalid geometry: ${JSON.stringify(fullPageSurfaceBox)}`);
+      throw new Error(`built Redi full-page surface has invalid geometry: ${JSON.stringify(fullPageSurfaceBox)}`);
     }
     if (!fullPageIdentity.sameSurface || !fullPageIdentity.sameComposer || fullPageIdentity.presentation !== 'full') {
-      throw new Error(`built Flower did not preserve its full-page identity: ${JSON.stringify(fullPageIdentity)}`);
+      throw new Error(`built Redi did not preserve its full-page identity: ${JSON.stringify(fullPageIdentity)}`);
     }
 
     await composer.fill('Retained settings transition draft');
     await composer.evaluate(element => element.setSelectionRange(2, 8));
-    await page.getByRole('button', { name: 'Flower settings', exact: true }).evaluate(element => {
+    await page.getByRole('button', { name: 'Redi settings', exact: true }).evaluate(element => {
       globalThis.__redevenBuiltFlowerSettingsTrigger = element;
     });
-    await page.getByRole('button', { name: 'Flower settings', exact: true }).click();
+    await page.getByRole('button', { name: 'Redi settings', exact: true }).click();
     // IMPORTANT: Env configuration belongs to the one global Settings dialog.
-    // A retained Flower side panel must not substitute for the product owner.
+    // A retained Redi side panel must not substitute for the product owner.
     const settingsDialog = page.getByRole('dialog', { name: 'Settings', exact: true });
     const settingsPanel = settingsDialog.locator('[data-testid="settings-section-ai"]');
     await settingsDialog.waitFor({ state: 'visible' });
@@ -1236,7 +1236,7 @@ async function verifyBuiltFlowerLifecycle(browser, tls) {
     }));
     if (!retainedEditor.same || !retainedEditor.laidOut || !retainedEditor.ariaHidden || !retainedEditor.inert
       || retainedEditor.selection.join(',') !== '2,8') {
-      throw new Error(`built Flower settings must retain the inactive editor: ${JSON.stringify(retainedEditor)}`);
+      throw new Error(`built Redi settings must retain the inactive editor: ${JSON.stringify(retainedEditor)}`);
     }
     // Expand the provider disclosure so this checks retained state as well as identity.
     const providersPanel = settingsDialog.locator('[data-testid="settings-section-flower_providers"]');
@@ -1249,7 +1249,7 @@ async function verifyBuiltFlowerLifecycle(browser, tls) {
     const settingsDisclosure = providersPanel.locator('.flower-settings-provider-disclosure').first();
     await settingsDisclosure.click();
     if (await settingsDisclosure.getAttribute('aria-expanded') !== 'true') {
-      throw new Error('built Flower provider disclosure must expand before retention checks');
+      throw new Error('built Redi provider disclosure must expand before retention checks');
     }
     await settingsDialog.locator('.redeven-env-settings-dialog-close').click();
     await settingsDialog.waitFor({ state: 'hidden' });
@@ -1265,13 +1265,13 @@ async function verifyBuiltFlowerLifecycle(browser, tls) {
     await providersPanel.waitFor({ state: 'hidden' });
     const entryAfterSettings = await companion.boundingBox();
     if (!entryAfterSettings || entryAfterSettings.height <= 0 || await composer.inputValue() !== 'Retained settings transition draft') {
-      throw new Error('leaving built Flower settings must restore the ordinary compact entry and draft');
+      throw new Error('leaving built Redi settings must restore the ordinary compact entry and draft');
     }
     await resumeIsland();
     await page.waitForFunction(() => (
       globalThis.document.querySelector('#redeven-activity-flower-companion')?.getAttribute('data-companion-phase') === 'expanded'
     ));
-    await page.getByRole('button', { name: 'Flower settings', exact: true }).click();
+    await page.getByRole('button', { name: 'Redi settings', exact: true }).click();
     await settingsPanel.waitFor({ state: 'visible' });
     await openProviders();
     const settingsRetained = await providersPanel.evaluate(element => ({
@@ -1279,7 +1279,7 @@ async function verifyBuiltFlowerLifecycle(browser, tls) {
       disclosureOpen: element.querySelector('.flower-settings-provider-disclosure')?.getAttribute('aria-expanded') === 'true',
     }));
     if (!settingsRetained.same || !settingsRetained.disclosureOpen) {
-      throw new Error(`built Flower must retain settings form state: ${JSON.stringify(settingsRetained)}`);
+      throw new Error(`built Redi must retain settings form state: ${JSON.stringify(settingsRetained)}`);
     }
     await settingsDialog.locator('.redeven-env-settings-dialog-close').click();
     await settingsDialog.waitFor({ state: 'hidden' });
@@ -1290,15 +1290,15 @@ async function verifyBuiltFlowerLifecycle(browser, tls) {
     const restoredCompanion = await page.evaluate(() => ({
       phase: globalThis.document.querySelector('#redeven-activity-flower-companion')?.getAttribute('data-companion-phase'),
       placement: globalThis.document.querySelector('#redeven-activity-flower-product')?.getAttribute('data-presentation'),
-      collapseControls: [...globalThis.document.querySelectorAll('[aria-label="Collapse Flower"]')].map(element => ({
+      collapseControls: [...globalThis.document.querySelectorAll('[aria-label="Collapse Redi"]')].map(element => ({
         visible: element.getClientRects().length > 0, parent: element.parentElement?.className,
         companion: Boolean(element.closest('#redeven-activity-flower-companion')), inert: Boolean(element.closest('[inert]')),
       })),
     }));
     if (restoredCompanion.phase !== 'expanded' || !restoredCompanion.collapseControls.some(control => control.visible && control.companion && !control.inert)) {
-      throw new Error(`built Settings must restore the expanded Flower companion: ${JSON.stringify(restoredCompanion)}`);
+      throw new Error(`built Settings must restore the expanded Redi companion: ${JSON.stringify(restoredCompanion)}`);
     }
-    await companion.getByRole('button', { name: 'Collapse Flower', exact: true }).click();
+    await companion.getByRole('button', { name: 'Collapse Redi', exact: true }).click();
     await page.waitForFunction(() => (
       globalThis.document.querySelector('#redeven-activity-flower-companion')?.getAttribute('data-companion-phase') === 'collapsed'
     ));
@@ -1374,7 +1374,7 @@ async function verifyBuiltFlowerLifecycle(browser, tls) {
       globalThis.document.querySelector('#redeven-activity-flower-companion')?.getAttribute('data-companion-phase') === 'collapsed'
     ));
     await verifyTerminalFooter();
-    await page.getByRole('button', { name: 'Flower', exact: true }).click();
+    await page.getByRole('button', { name: 'Redi', exact: true }).click();
     await page.waitForFunction(() => (
       globalThis.document.querySelector('#redeven-activity-flower-product')?.getAttribute('data-presentation') === 'full_page'
     ));
@@ -1386,9 +1386,9 @@ async function verifyBuiltFlowerLifecycle(browser, tls) {
     }));
     if (!restoredIdentity.sameSurface || !restoredIdentity.sameComposer
       || restoredIdentity.surfaceCount !== 1 || restoredIdentity.composerCount !== 1) {
-      throw new Error(`built Flower did not preserve one restored instance: ${JSON.stringify(restoredIdentity)}`);
+      throw new Error(`built Redi did not preserve one restored instance: ${JSON.stringify(restoredIdentity)}`);
     }
-    if (pageErrors.length > 0) throw new Error(`built Flower page errors: ${JSON.stringify(pageErrors)}`);
+    if (pageErrors.length > 0) throw new Error(`built Redi page errors: ${JSON.stringify(pageErrors)}`);
 
     return {
       companion_count: 1,
@@ -1465,9 +1465,9 @@ async function verifyBuiltMobileFlowerVisibility(browser, tls) {
           await composer.waitFor({ state: 'attached' });
           await page.waitForFunction(() => globalThis.document.querySelector('#redeven-activity-flower-product')?.getAttribute('aria-hidden') === 'true');
           // aria-hidden and inert do not suppress paint. Check actual layout boxes
-          // with the production Flower CSS, including the retained composer.
+          // with the production Redi CSS, including the retained composer.
           for (const locator of [product, composer]) {
-            assert.equal(await locator.evaluate(element => element.getClientRects().length), 0, 'Retained mobile Flower must not paint over the active page');
+            assert.equal(await locator.evaluate(element => element.getClientRects().length), 0, 'Retained mobile Redi must not paint over the active page');
           }
           await file.waitFor({ state: 'visible' });
           for (const slot of ['main', 'mobile-tab-bar']) {
@@ -1477,9 +1477,9 @@ async function verifyBuiltMobileFlowerVisibility(browser, tls) {
           assert.equal(await page.evaluate(() => globalThis.document.documentElement.scrollHeight <= globalThis.innerHeight), true, 'The shell must not create document scrolling');
         };
         await assertHiddenProduct();
-        await page.getByRole('tab', { name: 'Flower', exact: true }).click();
+        await page.getByRole('tab', { name: 'Redi', exact: true }).click();
         await page.locator('.flower-mobile-thread-drawer').waitFor();
-        await page.getByRole('tab', { name: 'Flower', exact: true }).click();
+        await page.getByRole('tab', { name: 'Redi', exact: true }).click();
         await page.locator('.flower-mobile-thread-drawer').waitFor({ state: 'detached' });
         await composer.waitFor({ state: 'visible' });
         await composer.fill('Keep this mobile draft');
@@ -1513,16 +1513,16 @@ async function verifyBuiltMobileFlowerVisibility(browser, tls) {
         await page.setViewportSize({ width: 393, height: 852 });
         await page.getByRole('tab', { name: 'File Browser', exact: true }).waitFor();
         await assertHiddenProduct();
-        await page.getByRole('tab', { name: 'Flower', exact: true }).click();
+        await page.getByRole('tab', { name: 'Redi', exact: true }).click();
         await page.locator('.flower-mobile-thread-drawer').waitFor();
-        await page.getByRole('tab', { name: 'Flower', exact: true }).click();
+        await page.getByRole('tab', { name: 'Redi', exact: true }).click();
         await page.locator('.flower-mobile-thread-drawer').waitFor({ state: 'detached' });
         await composer.waitFor({ state: 'visible' });
         await assertRetainedDraft();
-        assert.deepEqual(errors, [], 'The built mobile unlock and Flower flow must not produce application errors');
+        assert.deepEqual(errors, [], 'The built mobile unlock and Redi flow must not produce application errors');
         scenarios.push({ color_scheme: colorScheme, starts_locked: startsLocked, active_page_visible: true, draft_and_identity_preserved: true, page_error_count: errors.length });
       } catch (error) {
-        throw new Error(`built mobile Flower visibility failed: ${JSON.stringify({ colorScheme, startsLocked, error: error.message, errors, body: (await page.locator('body').innerText()).slice(0, 1500) })}`, { cause: error });
+        throw new Error(`built mobile Redi visibility failed: ${JSON.stringify({ colorScheme, startsLocked, error: error.message, errors, body: (await page.locator('body').innerText()).slice(0, 1500) })}`, { cause: error });
       } finally {
         await context.close();
         await server.close();
@@ -1865,7 +1865,7 @@ async function main() {
       '.flower-composer textarea',
     ].join(',')).count();
     if (lockedFlowerSurfaceCount !== 0) {
-      throw new Error(`locked built Env App Flower surface count = ${lockedFlowerSurfaceCount}, expected 0`);
+      throw new Error(`locked built Env App Redi surface count = ${lockedFlowerSurfaceCount}, expected 0`);
     }
 
     await page.getByRole('heading', { name: 'Unlock local runtime', exact: true })

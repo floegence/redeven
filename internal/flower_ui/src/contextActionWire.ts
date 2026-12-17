@@ -392,7 +392,7 @@ export function requireAskFlowerContextActionEnvelope(value: unknown): ContextAc
   if (value === undefined || value === null) return undefined;
   const parsed = parseAskFlowerContextActionEnvelope(value);
   if (parsed) return parsed;
-  throw new Error('Invalid Flower context action.');
+  throw new Error('Invalid Redi context action.');
 }
 
 export function createCurrentRuntimeTarget(locality: ContextActionLocality = 'auto'): ContextActionTarget {

@@ -101,7 +101,7 @@ describe('FilePreviewSurface', () => {
     try {
       const titlebar = host.querySelector('[data-testid="floating-titlebar"]')!;
       expect(Array.from(titlebar.querySelectorAll('button:not([aria-hidden="true"])')).map((button) => button.getAttribute('aria-label')))
-        .toEqual(['Ask Flower', 'More file actions']);
+        .toEqual(['Ask Redi', 'More file actions']);
       expect(host.querySelector('.redeven-file-preview-toolbar')).toBeNull();
       expect(host.textContent).not.toContain('/workspace/demo.md');
       (titlebar.querySelector('button[aria-label="More file actions"]') as HTMLButtonElement).click();
@@ -118,7 +118,7 @@ describe('FilePreviewSurface', () => {
     }
   });
 
-  it('renders a floating window on desktop and prioritizes the editor selection for Ask Flower', () => {
+  it('renders a floating window on desktop and prioritizes the editor selection for Ask Redi', () => {
     const onAskFlower = vi.fn();
     const onDownload = vi.fn();
 
@@ -152,7 +152,7 @@ describe('FilePreviewSurface', () => {
       getRangeAt: () => ({ commonAncestorContainer: host.querySelector('pre')?.firstChild as Node }) as Range,
     } as unknown as Selection);
 
-    (host.querySelector('button[aria-label="Ask Flower"]') as HTMLButtonElement | null)?.click();
+    (host.querySelector('button[aria-label="Ask Redi"]') as HTMLButtonElement | null)?.click();
     (host.querySelector('button[aria-label="More file actions"]') as HTMLButtonElement).click();
     Array.from(document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')).find(button => button.textContent?.includes('Download file'))!.click();
 
@@ -189,7 +189,7 @@ describe('FilePreviewSurface', () => {
     expect(host.textContent).toContain('/workspace/demo.pdf');
     expect(host.querySelector('[data-testid="file-preview-footer"]')).toBeNull();
     expect(host.textContent).not.toContain('Truncated preview');
-    expect(host.querySelector('button[aria-label="Ask Flower"]')).toBeTruthy();
+    expect(host.querySelector('button[aria-label="Ask Redi"]')).toBeTruthy();
     expect(host.querySelector('button[aria-label="Download file"]')).toBeTruthy();
     expect(host.textContent).toContain('This file is too large to preview.');
     expect(host.querySelector('[data-testid="confirm-dialog"]')).toBeTruthy();

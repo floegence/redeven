@@ -17,7 +17,7 @@ import { cn, useTheme } from '@floegence/floe-webapp-core';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle, Tabs, TabPanel, Select } from '@floegence/floe-webapp-core/ui';
 import { Clock, Cloud, MonitorPointer, Pin, Search, Settings, Terminal, Trash, Link } from '@floegence/floe-webapp-core/icons';
 import { Dynamic } from 'solid-js/web';
-import { FlowerSoftAuraIcon, type FlowerTurnLauncherAnchor } from '../../../internal/flower_ui/src';
+import { RediSoftAuraIcon, type FlowerTurnLauncherAnchor } from '../../../internal/flower_ui/src';
 import type { DesktopGatewaySource } from '../shared/desktopGateway';
 import { normalizeDesktopRuntimeLinuxDistribution, type DesktopRuntimePlatform } from '../shared/desktopRuntimePlatform';
 import type { DesktopI18n } from '../shared/i18n';
@@ -1030,7 +1030,7 @@ function EnvironmentOwnerSurface(
                 });
               }}
             >
-              <FlowerSoftAuraIcon
+              <RediSoftAuraIcon
                 class="redeven-environment-card__flower-aura"
                 iconClass="redeven-environment-card__flower-icon"
               />

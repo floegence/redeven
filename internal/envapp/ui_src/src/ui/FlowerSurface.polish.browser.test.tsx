@@ -29,7 +29,7 @@ async function mount(width = 1200, surfaceAdapter = adapter()) {
   return host;
 }
 
-it('retains horizontal composer geometry while a cached Flower page is hidden and restored', async () => {
+it('retains horizontal composer geometry while a cached Redi page is hidden and restored', async () => {
   const host = await mount();
   const surface = host.querySelector<HTMLElement>('.flower-surface')!;
   const transcript = host.querySelector<HTMLElement>('.flower-chat-transcript')!;

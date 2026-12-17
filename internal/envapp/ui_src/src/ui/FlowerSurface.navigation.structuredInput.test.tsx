@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
 import { describe, expect, it, vi } from 'vitest';
+import { rediProgressScene, rediDecisionScene } from '../../../../flower_ui/src/icons/rediScene';
 
 import type {
   FlowerThreadView,
@@ -26,7 +27,7 @@ import {
 } from './FlowerSurface.navigation.testHarness';
 
 describe('FlowerSurface navigation structured input', () => {
-  it('renders structured input requests in the composer while Flower waits', async () => {
+  it('renders structured input requests in the composer while Redi waits', async () => {
     const waitingThread = thread({
       thread_id: 'thread-waiting-input',
       title: 'Waiting input',
@@ -56,7 +57,7 @@ describe('FlowerSurface navigation structured input', () => {
                 tool_name: 'ask_user',
                 kind: 'control',
                 label: 'Requested input',
-                description: 'Choose the deployment target before Flower continues.',
+                description: 'Choose the deployment target before Redi continues.',
                 renderer: 'question',
                 status: 'waiting',
                 severity: 'blocking',
@@ -68,7 +69,7 @@ describe('FlowerSurface navigation structured input', () => {
                   questions: [{
                     id: 'deployment_target',
                     header: 'Deployment target',
-                    question: 'Where should Flower deploy this change?',
+                    question: 'Where should Redi deploy this change?',
                   }],
                   contains_secret: false,
                 },
@@ -89,15 +90,16 @@ describe('FlowerSurface navigation structured input', () => {
     await waitFor(() => Boolean(runtime.querySelector('[data-flower-input-request-prompt]')));
 
     expect(runtime.querySelector('[data-flower-input-request-prompt]')?.getAttribute('aria-label')).toBe('Waiting for your reply');
-    expect(runtime.querySelector('[data-flower-input-request-prompt]')?.textContent).toContain('Choose the deployment target before Flower continues.');
-    expect(runtime.querySelector('[data-flower-input-request-prompt]')?.textContent).toContain('Where should Flower deploy this change?');
+    expect(runtime.querySelector('[data-flower-input-request-prompt]')?.textContent).toContain('Choose the deployment target before Redi continues.');
+    expect(runtime.querySelector('[data-flower-input-request-prompt]')?.textContent).toContain('Where should Redi deploy this change?');
     await waitFor(() => runtime.querySelectorAll('[data-flower-input-request-prompt] [role="radiogroup"] [data-flower-input-answer-kind="choice"]').length === 2);
     expect(runtime.querySelector('[data-flower-input-request-prompt]')?.textContent).toContain('Staging');
     expect(runtime.querySelector('[data-flower-input-request-prompt]')?.textContent).toContain('Production');
     expect(runtime.querySelectorAll('[data-flower-input-request-prompt]')).toHaveLength(1);
     expect(runtime.querySelector('.flower-activity-inline')).toBeNull();
     expect(runtime.querySelector('.flower-model-status-indicator')).toBeNull();
-    expect(runtime.querySelector('.flower-model-status-flower')).toBeNull();
+    expect(runtime.querySelector('.flower-model-status-redi')).toBeNull();
+    expect(runtime.querySelector('.flower-chat-header [data-redi-scene="ask"]')).toBeTruthy();
     expect(runtime.querySelectorAll('textarea')).toHaveLength(0);
     expect(runtime.querySelector('[role="radiogroup"]')).not.toBeNull();
     expect(runtime.querySelector('.flower-input-request-choice')).not.toBeNull();
@@ -110,7 +112,7 @@ describe('FlowerSurface navigation structured input', () => {
       reason_code: undefined,
       required_from_user: undefined,
       contains_secret: true,
-      public_summary: 'Provide the deployment token before Flower continues.',
+      public_summary: 'Provide the deployment token before Redi continues.',
       questions: [
         {
           id: 'deploy_token',
@@ -245,14 +247,14 @@ describe('FlowerSurface navigation structured input', () => {
           turn_id: 'turn-submit-input',
           run_id: 'run-submit-input',
           role: 'user',
-          content: 'Where should Flower deploy this change?\nStaging',
+          content: 'Where should Redi deploy this change?\nStaging',
           status: 'complete',
           created_at_ms: 4_050,
           blocks: [{
             type: 'input-response',
             questions: [{
               question_id: 'target',
-              question: 'Where should Flower deploy this change?',
+              question: 'Where should Redi deploy this change?',
               answer: 'Staging',
             }],
           }],
@@ -301,7 +303,7 @@ describe('FlowerSurface navigation structured input', () => {
     expect(runtime.querySelector('[data-flower-input-request-prompt]')).toBeNull();
     const response = runtime.querySelector('[data-flower-input-response]');
     expect(response?.textContent).toContain('Answered');
-    expect(response?.textContent).toContain('Where should Flower deploy this change?');
+    expect(response?.textContent).toContain('Where should Redi deploy this change?');
     expect(response?.textContent).toContain('Staging');
     expect(response?.querySelector('.flower-input-request-choice')).toBeNull();
     expect(loadThread).toHaveBeenCalledTimes(1);
@@ -318,7 +320,7 @@ describe('FlowerSurface navigation structured input', () => {
       input_request: inputRequest(),
     });
     const submitInput = vi.fn(async () => {
-      throw new Error('Flower is no longer waiting for that input.');
+      throw new Error('Redi is no longer waiting for that input.');
     });
     const runtime = renderSurfaceWithAdapter({
       ...adapter(true),
@@ -335,12 +337,12 @@ describe('FlowerSurface navigation structured input', () => {
       .find((button) => button.textContent?.includes('Production'))?.click();
     await flush();
     (runtime.querySelector('.flower-composer-continue') as HTMLButtonElement).click();
-    await waitFor(() => flowerSurfaceNotifications().some((notice) => notice.message.includes('Flower is no longer waiting for that input.')));
+    await waitFor(() => flowerSurfaceNotifications().some((notice) => notice.message.includes('Redi is no longer waiting for that input.')));
 
     expect(flowerSurfaceNotifications()).toContainEqual(expect.objectContaining({
       tone: 'error',
-      title: 'Flower could not send.',
-      message: 'Flower is no longer waiting for that input.',
+      title: 'Redi could not send.',
+      message: 'Redi is no longer waiting for that input.',
     }));
     expect(runtime.querySelector('.flower-composer-error')).toBeNull();
     expect(runtime.querySelector('.flower-composer-continue')?.getAttribute('aria-label')).toBe('Continue');
@@ -379,7 +381,7 @@ describe('FlowerSurface navigation structured input', () => {
     (runtime.querySelector('[data-thread-id="thread-input-error-other"] button') as HTMLButtonElement).click();
     await waitFor(() => runtime.textContent?.includes('Other thread') ?? false);
 
-    delayedReceipt.reject(new Error('Flower is no longer waiting for that input.'));
+    delayedReceipt.reject(new Error('Redi is no longer waiting for that input.'));
     await flush();
     (runtime.querySelector('[data-thread-id="thread-input-error-navigation"] button') as HTMLButtonElement).click();
 
@@ -574,6 +576,34 @@ describe('FlowerSurface navigation structured input', () => {
     expect(runtime.querySelector('.flower-thread-loading')?.closest('.flower-chat-notices')).not.toBeNull();
     expect(runtime.querySelectorAll('.flower-thread-loading .flower-thread-wave-bar')).toHaveLength(4);
     expect(runtime.querySelector('.flower-thread-loading-line')).toBeNull();
-    expect(runtime.textContent).not.toContain('Flower can work from this runtime');
+    expect(runtime.textContent).not.toContain('Redi can work from this runtime');
+  });
+});
+
+
+describe('Redi poses follow explicit run state', () => {
+  it('distinguishes decisions and observed outcomes', () => {
+    expect(rediDecisionScene('waiting_approval')).toBe('approval');
+    expect(rediDecisionScene('waiting_user')).toBe('ask');
+    expect(rediDecisionScene('success')).toBe('done');
+    expect(rediDecisionScene('failed')).toBe('failed');
+    expect(rediDecisionScene('canceled')).toBe('stop');
+    expect(rediDecisionScene('read_only')).toBe('idle');
+  });
+
+  it('ignores stale output, unconfirmed thinking and search words in plain text', () => {
+    const message = { id: 'm', run_id: 'r', role: 'assistant', created_at_ms: 1, status: 'streaming', content: '' } as const;
+    const progress = { kind: 'streaming', runID: 'r' };
+    const thinking = { ...message, blocks: [{ type: 'thinking' }] } as const;
+    expect(rediProgressScene(progress, thinking)).toBe('working');
+    expect(rediProgressScene(progress, { ...thinking, live: true })).toBe('think');
+    expect(rediProgressScene(progress, { ...thinking, live: true, run_id: 'previous' })).toBe('working');
+    expect(rediProgressScene(progress, { ...message, content: 'web_search' })).toBe('write');
+    const tool = { kind: 'tool_execution', runID: 'r' };
+    const blocks = [activityTimeline({ thread_id: 'thread', turn_id: 't', run_id: 'r', status: 'running',
+      items: [activityItem({ tool_name: 'file_search', status: 'running' })] })];
+    expect(rediProgressScene(tool, { ...message, blocks })).toBe('search');
+    expect(rediProgressScene(tool, { ...message, blocks, run_id: 'previous' })).toBe('tool');
+    expect(rediProgressScene({ kind: 'compacting', runID: 'r' }, { ...message, blocks })).toBe('compact');
   });
 });

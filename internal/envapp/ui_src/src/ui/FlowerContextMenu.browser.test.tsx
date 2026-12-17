@@ -176,13 +176,13 @@ it.each(['light', 'dark'])('paints destructive hover and keyboard selection in %
 });
 
 
-it.each(['light', 'dark'])('bounds the contributed Flower icon inside the real custom menu in %s', async theme => {
+it.each(['light', 'dark'])('bounds the contributed Redi icon inside the real custom menu in %s', async theme => {
   await page.viewport(1280, 800); document.documentElement.classList.add(theme);
   const host = document.createElement('div'); document.body.append(host);
   disposers.push(render(() => {
     const [open, setOpen] = createSignal(false);
     let trigger!: HTMLButtonElement;
-    return <GlobalFlowerContextMenu label="Ask Flower" onError={error => { throw error; }}
+    return <GlobalFlowerContextMenu label="Ask Redi" onError={error => { throw error; }}
       editingLabels={{ undo: 'Undo', redo: 'Redo', cut: 'Cut', copy: 'Copy', paste: 'Paste', selectAll: 'Select all', openLink: 'Open link', copyLink: 'Copy link' }} prepare={() => () => {}}>
       <button ref={trigger} onContextMenu={event => { event.preventDefault(); setOpen(true); }}>Directory</button>
       <Show when={open()}><FlowerContextMenu x={300} y={120} label="Directory actions" resolveRestore={() => trigger} onClose={() => setOpen(false)}>

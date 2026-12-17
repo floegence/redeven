@@ -145,7 +145,7 @@ func (r *ComputerUseRuntime) targetBindings() ComputerTargetBindingStore {
 	return r.bindings
 }
 
-// The shared computer runtime must use the calling Flower host's thread store.
+// The shared computer runtime must use the calling Redi host's thread store.
 // Only a host-created context can override its normal durable binding store.
 type computerStoreKey struct{}
 

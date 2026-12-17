@@ -22,7 +22,7 @@ func ollamaTaskSubagentDirectInstructionCapabilities(f *ollamaTaskFixture) {
 	writer := filepath.Join(f.root, "git-writer")
 	ollamaTaskGitCommand(f.t, f.root, "init", "--bare", "--initial-branch=main", remote)
 	ollamaTaskGitCommand(f.t, f.root, "init", "--initial-branch=main", repository)
-	ollamaTaskGitCommand(f.t, f.root, "-C", repository, "config", "user.name", "Flower Qualification")
+	ollamaTaskGitCommand(f.t, f.root, "-C", repository, "config", "user.name", "Redi Qualification")
 	ollamaTaskGitCommand(f.t, f.root, "-C", repository, "config", "user.email", "flower-qualification@example.invalid")
 	if err := os.WriteFile(filepath.Join(repository, "base.txt"), []byte("base\n"), 0600); err != nil {
 		f.t.Fatal(err)
@@ -32,7 +32,7 @@ func ollamaTaskSubagentDirectInstructionCapabilities(f *ollamaTaskFixture) {
 	ollamaTaskGitCommand(f.t, f.root, "-C", repository, "remote", "add", "origin", remote)
 	ollamaTaskGitCommand(f.t, f.root, "-C", repository, "push", "-u", "origin", "main")
 	ollamaTaskGitCommand(f.t, f.root, "clone", remote, writer)
-	ollamaTaskGitCommand(f.t, f.root, "-C", writer, "config", "user.name", "Flower Qualification")
+	ollamaTaskGitCommand(f.t, f.root, "-C", writer, "config", "user.name", "Redi Qualification")
 	ollamaTaskGitCommand(f.t, f.root, "-C", writer, "config", "user.email", "flower-qualification@example.invalid")
 	if err := os.WriteFile(filepath.Join(writer, "remote.txt"), []byte("remote\n"), 0600); err != nil {
 		f.t.Fatal(err)

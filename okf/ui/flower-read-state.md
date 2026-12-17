@@ -1,13 +1,13 @@
 ---
 type: UI Contract
-title: Flower read state
+title: Redi read state
 tags: [ui, flower, threads, read-state]
 lifecycle: contract
 reviewed_at: "2026-12-14"
 ---
 # Summary
 
-Redeven records one activity watermark per Flower thread in its environment. Every authorized reader sees the same unread indicator. The selected client confirms the displayed revision after presenting its content. Each client owns its scroll position, drafts and selection.
+Redeven records one activity watermark per Redi thread in its environment. Every authorized reader sees the same unread indicator. The selected client confirms the displayed revision after presenting its content. Each client owns its scroll position, drafts and selection.
 
 # Contract
 

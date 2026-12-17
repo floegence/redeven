@@ -19,7 +19,7 @@ Use published titleContent/WindowTabs/headerActions. Tabs are closeable and sort
 
 Deduplicate by normalized path without rereading on reopen. RetainedPanel hides inactive drafts, scroll and documents inertly from users and assistive tech. Pause media. Keep load/errors/Retry local. Closing selects neighbor or closes empty window. Preserve selection on inactive close. Review all unsaved drafts on window close. Pending saves block discard. Separate attachment, inspector, widget and Back owners. [Downloads](../ai/flower-task-files.md#downloads-and-panel) preserve source/draft mapping. PDF.js uses Unicode/NeedAppearances without font substitution. Resolve live links currently and retain snapshot bytes.
 
-## Ask Flower context
+## Ask Redi context
 
 One active reader spans frame, title and portals. Freeze identity/selection before focus on pointerdown or Floe Shadow DOM/menu gesture. Attach path alone in Files or absent selection. Preview/editor may add literal selection with indentation, endings and dirty state. Use Monaco model. Standalone shares intent/anchor. Never replace snapshot with live content.
 

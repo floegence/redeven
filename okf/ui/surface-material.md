@@ -19,7 +19,7 @@ Published Floe supplies 24px/44px targets, hollow 1px unchecked edge and filled 
 
 ## Icons
 
-Use Floe's icon subpath and actual active/expanded state; hover changes ink, not selection. Plugins fills for its [destination](plugin-center-interaction.md) or open launcher; switching Environment is momentary. Flower's five petals meet beneath the yellow center. Keep geometry, outlines at rest, selected seams, true surface cutouts and forced-color system ink. Check live selection and contrast, not just SVG.
+Use Floe's icon subpath and actual active/expanded state; hover changes ink, not selection. Plugins fills for its [destination](plugin-center-interaction.md) or open launcher; switching Environment is momentary. Redi keeps two short antennae, a recessed face and two paws. Use compact optical sizes at 16, 20 and 24 pixels, preserving geometry and distinct selected ink even in forced colors. Check live selection and contrast, not just SVG.
 
 ## Composer and layers
 

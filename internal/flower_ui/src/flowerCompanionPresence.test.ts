@@ -91,7 +91,7 @@ describe('projectFlowerCompanionPresence', () => {
     expect(projectFlowerCompanionPresence([
       thread({
         thread_id: 'running-primary',
-        title: 'Refine the Flower companion',
+        title: 'Refine the Redi companion',
         status: 'running',
         progress_text: 'Streaming response...',
         progress_kind: 'output',
@@ -100,7 +100,7 @@ describe('projectFlowerCompanionPresence', () => {
     ], true)).toMatchObject({
       priority_status: 'running',
       priority_count: 2,
-      priority_thread_title: 'Refine the Flower companion',
+      priority_thread_title: 'Refine the Redi companion',
       priority_thread_progress: 'Streaming response...',
       priority_thread_progress_kind: 'output',
     });

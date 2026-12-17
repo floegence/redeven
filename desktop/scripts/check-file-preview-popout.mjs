@@ -92,7 +92,7 @@ await session.run(async () => {
   });
   await new Promise(resolve => provider.listen(0, '127.0.0.1', resolve));
   await session.port(provider.address().port);
-  await session.defer('Preview Flower provider', async () => { provider.closeAllConnections(); await new Promise(resolve => provider.close(resolve)); });
+  await session.defer('Preview Redi provider', async () => { provider.closeAllConnections(); await new Promise(resolve => provider.close(resolve)); });
   const configureFlower = async api => {
     await api('/_redeven_proxy/api/ai/provider_bundle', 'PUT', { model_profile: { current_model_id: 'fixture/gpt-5-mini', providers: [{ id: 'fixture', name: 'Preview qualification', type: 'openai', base_url: `http://127.0.0.1:${provider.address().port}/v1`, models: [{ model_name: 'gpt-5-mini', input_modalities: ['text'], context_window: 128000, max_output_tokens: 8192 }] }] }, provider_api_key_patches: [{ provider_id: 'fixture', api_key: 'qualification-only' }], web_search_provider_key_patches: [] });
     await api('/_redeven_proxy/api/ai/default_permission', 'PUT', { permission_type: 'readonly' });
@@ -142,11 +142,11 @@ await session.run(async () => {
         .on('focus', () => { globalThis.previewRootFocusCount += 1; });
     }, parent.url());
     const initialFrame = await frameFor(child);
-    await initialFrame.getByRole('textbox', { name: 'Retained input' }).fill('retained through Flower');
+    await initialFrame.getByRole('textbox', { name: 'Retained input' }).fill('retained through Redi');
     await initialFrame.evaluate(() => scrollTo(0, 400));
-    await child.getByRole('button', { name: 'Ask Flower', exact: true }).click();
+    await child.getByRole('button', { name: 'Ask Redi', exact: true }).click();
     await child.locator('[data-floe-prompt-card]').waitFor();
-    assert.equal(await parent.locator('[data-floe-prompt-card]').count(), 0, 'Preview Ask Flower never opens a parent prompt');
+    assert.equal(await parent.locator('[data-floe-prompt-card]').count(), 0, 'Preview Ask Redi never opens a parent prompt');
     assert.equal(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getFocusedWindow()?.webContents.getURL()), child.url(), 'The native preview retains focus');
     await child.screenshot({ path: path.join(output, 'native-local-prompt.png') });
     await submitFlower(child, 'POPOUT_FLOWER_NATIVE');
@@ -161,9 +161,9 @@ await session.run(async () => {
     await code.close();
     report.scenarios.push('native-chat-file-citation-at-line-and-reuse');
     await child.screenshot({ path: path.join(output, 'native-local-reply.png') });
-    assert.equal(await initialFrame.getByRole('textbox', { name: 'Retained input' }).inputValue(), 'retained through Flower');
+    assert.equal(await initialFrame.getByRole('textbox', { name: 'Retained input' }).inputValue(), 'retained through Redi');
     assert.equal(await initialFrame.evaluate(() => scrollY), 400);
-    await child.getByRole('button', { name: 'Flower settings', exact: true }).filter({ visible: true }).click();
+    await child.getByRole('button', { name: 'Redi settings', exact: true }).filter({ visible: true }).click();
     const settingsDialog = child.locator('.redeven-unified-settings-dialog');
     await settingsDialog.waitFor();
     await settingsDialog.getByRole('region', { name: 'Current model', exact: true }).getByText('Preview qualification', { exact: true }).waitFor();
@@ -171,10 +171,10 @@ await session.run(async () => {
     assert.equal(await parent.locator('.redeven-unified-settings-dialog').count(), 0);
     await child.screenshot({ path: path.join(output, 'native-local-settings.png') });
     await child.keyboard.press('Escape'); await settingsDialog.waitFor({ state: 'hidden' });
-    await child.getByRole('button', { name: 'Collapse Flower', exact: true }).click();
+    await child.getByRole('button', { name: 'Collapse Redi', exact: true }).click();
     await child.locator('#redeven-activity-flower-product[data-presentation="collapsed"]').waitFor();
-    await initialFrame.getByRole('textbox', { name: 'Retained input' }).fill('editable after Flower');
-    assert.equal(await initialFrame.getByRole('textbox', { name: 'Retained input' }).inputValue(), 'editable after Flower');
+    await initialFrame.getByRole('textbox', { name: 'Retained input' }).fill('editable after Redi');
+    assert.equal(await initialFrame.getByRole('textbox', { name: 'Retained input' }).inputValue(), 'editable after Redi');
     await initialFrame.evaluate(() => scrollTo(0, 400));
     await child.bringToFront();
     // Exercise Electron's native input route even while the sandboxed iframe owns focus.
@@ -195,7 +195,7 @@ await session.run(async () => {
       Menu.prototype.popup = function (options) {
         Menu.prototype.popup = popup;
         const action = this.getMenuItemById('assistant.ask.flower');
-        if (!action) throw new Error('Native preview menu must expose Ask Flower');
+        if (!action) throw new Error('Native preview menu must expose Ask Redi');
         action.click(); options?.callback?.();
       };
     });
@@ -203,13 +203,13 @@ await session.run(async () => {
     await child.locator('[data-floe-prompt-card]').waitFor();
     assert.equal(await parent.locator('[data-floe-prompt-card]').count(), 0);
     await child.keyboard.press('Escape'); await child.locator('[data-floe-prompt-card]').waitFor({ state: 'hidden' });
-    await child.getByRole('button', { name: 'Ask Flower', exact: true }).click();
+    await child.getByRole('button', { name: 'Ask Redi', exact: true }).click();
     const captureCard = child.locator('[data-floe-prompt-card]');
     await captureCard.getByRole('button', { name: 'Capture view', exact: true }).click();
     await captureCard.locator('.flower-composer-context-source').filter({ hasText: /Screenshot-.*\.png/ }).waitFor();
     await child.screenshot({ path: path.join(output, 'native-local-capture.png') });
     await child.keyboard.press('Escape'); await captureCard.waitFor({ state: 'hidden' });
-    assert.equal(await app.evaluate(() => globalThis.previewRootFocusCount), 0, 'Local Flower actions never activate the main window');
+    assert.equal(await app.evaluate(() => globalThis.previewRootFocusCount), 0, 'Local Redi actions never activate the main window');
     assert.notEqual(await app.evaluate(({ BrowserWindow }) => BrowserWindow.getFocusedWindow()?.webContents.getURL()), parent.url());
     await child.bringToFront();
     await more(child).click(); await child.getByRole('menuitem', { name: 'Copy path', exact: true }).click();
@@ -302,9 +302,9 @@ await session.run(async () => {
     assert.equal(new URL(tab.url()).searchParams.get('path'), htmlFile); assert.equal(page.isClosed(), false);
     console.log('Browser tab is ready');
     const initialPageCount = context.pages().length;
-    await tab.getByRole('button', { name: 'Ask Flower', exact: true }).click();
+    await tab.getByRole('button', { name: 'Ask Redi', exact: true }).click();
     await tab.locator('[data-floe-prompt-card]').waitFor();
-    assert.equal(context.pages().length, initialPageCount, 'Ask Flower does not open another browser tab');
+    assert.equal(context.pages().length, initialPageCount, 'Ask Redi does not open another browser tab');
     assert.equal(await page.locator('[data-floe-prompt-card]').count(), 0);
     await tab.screenshot({ path: path.join(output, 'browser-local-prompt.png') });
     await submitFlower(tab, 'POPOUT_FLOWER_BROWSER');
@@ -312,13 +312,13 @@ await session.run(async () => {
     assert.equal(new URL(tab.url()).searchParams.get('window'), 'file-preview');
     assert.equal(context.pages().length, initialPageCount);
     await tab.getByRole('heading', { name: path.basename(htmlFile), exact: true }).click({ button: 'right' });
-    await tab.getByRole('menuitem', { name: 'Ask Flower', exact: true }).click();
+    await tab.getByRole('menuitem', { name: 'Ask Redi', exact: true }).click();
     await tab.locator('[data-floe-prompt-card]').waitFor();
     assert.ok((await tab.locator('[data-floe-prompt-card]').innerText()).includes(path.basename(htmlFile)));
     assert.equal(context.pages().length, initialPageCount);
     await tab.keyboard.press('Escape'); await tab.locator('[data-floe-prompt-card]').waitFor({ state: 'hidden' });
     await tab.setViewportSize({ width: 390, height: 740 });
-    await tab.getByRole('button', { name: 'Ask Flower', exact: true }).click();
+    await tab.getByRole('button', { name: 'Ask Redi', exact: true }).click();
     await tab.locator('[data-floe-prompt-card]').waitFor();
     await submitFlower(tab, 'POPOUT_FLOWER_BROWSER_NARROW');
     await tab.screenshot({ path: path.join(output, 'browser-narrow-reply.png') });

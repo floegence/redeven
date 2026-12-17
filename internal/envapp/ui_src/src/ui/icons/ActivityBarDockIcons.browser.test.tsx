@@ -6,7 +6,7 @@ import { commands, page, userEvent } from 'vitest/browser';
 import { ActivityBar } from '@floegence/floe-webapp-core/layout';
 import { builtInShellThemePresets } from '@floegence/floe-webapp-core/themes';
 import {
-  ActivityBarFlowerIcon, ActivityBarFolderIcon, ActivityBarTerminalIcon,
+  ActivityBarRediIcon, ActivityBarFolderIcon, ActivityBarTerminalIcon,
   ActivityBarMonitorIcon, ActivityBarCodespacesIcon, ActivityBarPortsIcon,
   ActivityBarHostApplicationsIcon, ActivityBarContainersIcon, ActivityBarTessivenIcon,
   ActivityBarPluginsIcon, ActivityBarSwitchIcon, ActivityBarSettingsIcon, ActivityBarAutomationIcon, ActivityBarMoreIcon,
@@ -28,7 +28,7 @@ afterEach(async () => {
 it.each(builtInShellThemePresets)('keeps every product icon readable and selected in $name', async (preset) => {
   await page.viewport(1100, 850);
   await media.emulateMediaPreferences({ reducedMotion: 'reduce' });
-  const icons = [ActivityBarFlowerIcon, ActivityBarFolderIcon, ActivityBarTerminalIcon,
+  const icons = [ActivityBarRediIcon, ActivityBarFolderIcon, ActivityBarTerminalIcon,
     ActivityBarMonitorIcon, ActivityBarCodespacesIcon, ActivityBarPortsIcon,
     ActivityBarHostApplicationsIcon, ActivityBarContainersIcon, ActivityBarTessivenIcon,
     ActivityBarPluginsIcon, ActivityBarSwitchIcon, ActivityBarSettingsIcon, ActivityBarAutomationIcon, ActivityBarMoreIcon];
@@ -53,18 +53,19 @@ it.each(builtInShellThemePresets)('keeps every product icon readable and selecte
   root.dataset.floeShellTheme = name;
   for (const [token, value] of Object.entries(preset.semanticTokens ?? {})) if (value) root.style.setProperty(token, value);
   const flower = host.querySelector<SVGSVGElement>('[data-floe-rail-icon="flower"]')!;
-  const petals = [...flower.querySelectorAll('path')];
-  expect(petals).toHaveLength(5);
-  const shape = petals.map(petal => [petal.getAttribute('d'), petal.getAttribute('transform')]);
+  const eyes = [...flower.querySelectorAll('.redi-glance rect')];
+  expect(eyes).toHaveLength(2);
+  const idleInk = getComputedStyle(eyes[0]).fill;
+  const shape = eyes.map(eye => [eye.getAttribute('d'), eye.getAttribute('transform')]);
   setActive('1');
-  expect(flower.getAttribute('data-flower-active')).toBe('false');
+  expect(flower.getAttribute('data-redi-active')).toBe('false');
   await expect.poll(() => {
-    const style = getComputedStyle(petals[0]);
+    const style = getComputedStyle(eyes[0]);
     const fill = paint(style.fill);
-    const stroke = paint(style.stroke);
+    const stroke = paint(getComputedStyle(flower.querySelectorAll('rect')[1]).fill);
     return (Math.max(luminance(fill), luminance(stroke)) + .05) / (Math.min(luminance(fill), luminance(stroke)) + .05);
   }).toBeGreaterThanOrEqual(3);
-  if (name === 'porcelain-light') await page.screenshot({ element: flower.closest('button')!, path: '__screenshots__/flower-navigation-idle.png' });
+  if (name === 'porcelain-light') await page.screenshot({ element: flower.closest('button')! });
   for (const item of items) {
     const button = host.querySelector<HTMLButtonElement>('[aria-label="' + item.label + '"]')!;
     await userEvent.click(button);
@@ -73,21 +74,15 @@ it.each(builtInShellThemePresets)('keeps every product icon readable and selecte
     expect(host.querySelectorAll('[data-floe-rail-active="true"]')).toHaveLength(1);
     expect(svg.getBoundingClientRect().width).toBe(20);
     if (item.id === '0') {
-      if (name === 'porcelain-light') await page.screenshot({ element: flower.closest('button')!, path: '__screenshots__/flower-navigation-selected.png' });
-      expect(flower.getAttribute('data-flower-active')).toBe('true');
-      expect([...flower.querySelectorAll('path')]).toEqual(petals);
-      expect(petals.map(petal => [petal.getAttribute('d'), petal.getAttribute('transform')])).toEqual(shape);
-      for (const petal of petals) {
-        const style = getComputedStyle(petal);
-        expect(style.fill).toBe(getComputedStyle(flower).color);
-        expect(Number(style.opacity)).toBe(1);
-        expect(Number(style.strokeOpacity)).toBe(1);
-        expect(parseFloat(style.strokeWidth) * 20 / 24).toBeGreaterThanOrEqual(1);
-      }
+      if (name === 'porcelain-light') await page.screenshot({ element: flower.closest('button')! });
+      expect(flower.getAttribute('data-redi-active')).toBe('true');
+      expect([...flower.querySelectorAll('.redi-glance rect')]).toEqual(eyes);
+      expect(eyes.map(eye => [eye.getAttribute('d'), eye.getAttribute('transform')])).toEqual(shape);
+      expect(getComputedStyle(eyes[0]).fill).not.toBe(idleInk);
       await expect.poll(() => {
-        const style = getComputedStyle(petals[0]);
+        const style = getComputedStyle(eyes[0]);
         const fill = paint(style.fill);
-        const seam = paint(style.stroke);
+        const seam = paint(getComputedStyle(flower.querySelectorAll('rect')[1]).fill);
         return (Math.max(luminance(fill), luminance(seam)) + .05) / (Math.min(luminance(fill), luminance(seam)) + .05);
       }).toBeGreaterThanOrEqual(3);
     }
@@ -98,28 +93,28 @@ it.each(builtInShellThemePresets)('keeps every product icon readable and selecte
     }).toBeGreaterThanOrEqual(3);
   }
   setActive('0');
-  await page.screenshot({ element: host.querySelector('nav')!, path: '__screenshots__/activity-icons-' + name + '.png' });
+  await page.screenshot({ element: host.querySelector('nav')! });
 });
 
 
-it('preserves distinct petals and a selected fill in forced colors', async () => {
+it('preserves distinct eyes and a selected fill in forced colors', async () => {
   await media.emulateMediaPreferences({ forcedColors: 'active', reducedMotion: 'reduce' });
   document.documentElement.classList.add('light');
   const host = document.createElement('div'); document.body.append(host);
   const [active, setActive] = createSignal('files');
   dispose = render(() => <ActivityBar items={[
-    { id: 'flower', icon: ActivityBarFlowerIcon, label: 'Flower' },
+    { id: 'flower', icon: ActivityBarRediIcon, label: 'Redi' },
     { id: 'files', icon: ActivityBarFolderIcon, label: 'Files' },
   ]} activeId={active()} onActiveChange={setActive} />, host);
   const svg = host.querySelector<SVGSVGElement>('[data-floe-rail-icon="flower"]')!;
-  const petals = [...svg.querySelectorAll('path')];
-  expect(petals).toHaveLength(5);
-  const idleFill = getComputedStyle(petals[0]).fill;
-  for (const petal of petals) expect(getComputedStyle(petal).fill).not.toBe(getComputedStyle(petal).stroke);
+  const eyes = [...svg.querySelectorAll('.redi-glance rect')];
+  expect(eyes).toHaveLength(2);
+  const idleFill = getComputedStyle(eyes[0]).fill;
+  for (const eye of eyes) expect(getComputedStyle(eye).fill).not.toBe(getComputedStyle(svg.querySelectorAll('rect')[1]).fill);
   await userEvent.click(svg.closest('button')!);
-  expect(svg.getAttribute('data-flower-active')).toBe('true');
-  expect(getComputedStyle(petals[0]).fill).not.toBe(idleFill);
-  for (const petal of petals) expect(getComputedStyle(petal).fill).not.toBe(getComputedStyle(petal).stroke);
+  expect(svg.getAttribute('data-redi-active')).toBe('true');
+  await expect.poll(() => getComputedStyle(eyes[0]).fill).not.toBe(idleFill);
+  for (const eye of eyes) expect(getComputedStyle(eye).fill).not.toBe(getComputedStyle(svg.querySelectorAll('rect')[1]).fill);
   expect(svg.getBoundingClientRect().width).toBe(20);
-  await page.screenshot({ element: host, path: '__screenshots__/flower-navigation-forced-colors.png' });
+  await page.screenshot({ element: host });
 });

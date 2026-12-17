@@ -1111,21 +1111,21 @@ The Docker and Podman marks identify the corresponding local container service. 
 
 ${renderTerminalAgentIconTable(containerServiceIcons.rows)}
 
-## Bundled Flower Computer Icons
+## Bundled Redi Computer Icons
 
-Flower bundles five unchanged theSVG marks for browser and platform identities in Browser and desktop settings. The assets are pinned to revision ${flowerComputerIcons.revision}; [upstream metadata](${flowerComputerIcons.metadataURL}) declares their MIT or CC0-1.0 licenses. The Apple mark uses a theme-aware alpha mask; other marks retain their upstream colors. Brand marks identify their respective products and imply no endorsement. License texts appear in the Flower Source Icons section below.
+Redi bundles five unchanged theSVG marks for browser and platform identities in Browser and desktop settings. The assets are pinned to revision ${flowerComputerIcons.revision}; [upstream metadata](${flowerComputerIcons.metadataURL}) declares their MIT or CC0-1.0 licenses. The Apple mark uses a theme-aware alpha mask; other marks retain their upstream colors. Brand marks identify their respective products and imply no endorsement. License texts appear in the Redi Source Icons section below.
 
 ${renderTerminalAgentIconTable(flowerComputerIcons.rows)}
 
-## Bundled Flower Provider Icons
+## Bundled Redi Provider Icons
 
-Flower uses 11 unchanged theSVG assets from revision ${flowerProviderIcons.revision} for its provider settings and model selectors in both Desktop and Env App. The pinned [icon metadata](${flowerProviderIcons.metadataURL}) declares MIT or CC0-1.0 per asset. Monochrome marks use a theme-aware alpha mask; color marks retain the upstream colors. Both Kimi connection types share the Kimi mark. OpenAI-compatible connections use the OpenAI mark to identify the API protocol, not to claim that the endpoint is operated by OpenAI. Brand names and marks remain the property of their respective owners and imply no endorsement. The MIT and CC0-1.0 license texts are reproduced in the Flower Source Icons section below.
+Redi uses 11 unchanged theSVG assets from revision ${flowerProviderIcons.revision} for its provider settings and model selectors in both Desktop and Env App. The pinned [icon metadata](${flowerProviderIcons.metadataURL}) declares MIT or CC0-1.0 per asset. Monochrome marks use a theme-aware alpha mask; color marks retain the upstream colors. Both Kimi connection types share the Kimi mark. OpenAI-compatible connections use the OpenAI mark to identify the API protocol, not to claim that the endpoint is operated by OpenAI. Brand names and marks remain the property of their respective owners and imply no endorsement. The MIT and CC0-1.0 license texts are reproduced in the Redi Source Icons section below.
 
 ${renderTerminalAgentIconTable(flowerProviderIcons.rows)}
 
-## Bundled Flower Source Icons
+## Bundled Redi Source Icons
 
-Flower identifies common source websites with ${flowerSourceIcons.rows.length} marks bundled unchanged from theSVG revision ${flowerSourceIcons.revision}. The pinned [icon metadata](${flowerSourceIcons.metadataURL}) declares each asset's MIT or CC0-1.0 license. Monochrome assets use a theme-aware alpha mask; color assets retain their original colors. Website names and marks remain the property of their respective owners and imply no endorsement. Fetched favicons are disposable Runtime presentation resources and are not redistributed in this bundle.
+Redi identifies common source websites with ${flowerSourceIcons.rows.length} marks bundled unchanged from theSVG revision ${flowerSourceIcons.revision}. The pinned [icon metadata](${flowerSourceIcons.metadataURL}) declares each asset's MIT or CC0-1.0 license. Monochrome assets use a theme-aware alpha mask; color assets retain their original colors. Website names and marks remain the property of their respective owners and imply no endorsement. Fetched favicons are disposable Runtime presentation resources and are not redistributed in this bundle.
 
 ${renderTerminalAgentIconTable(flowerSourceIcons.rows)}
 
@@ -1149,7 +1149,7 @@ Redeven downloads the following generic Host runtime only after an authorized us
 
 ## Bundled Model Catalog
 
-Redeven derives its offline Agent model metadata from [models.dev](https://github.com/anomalyco/models.dev), under MIT. The compact source snapshot and reviewed provider corrections live in \`scripts/model-catalog/\`; the generated catalog is bundled in the Runtime and Flower UI. The snapshot records the SHA-256 of the upstream API response used for the update.
+Redeven derives its offline Agent model metadata from [models.dev](https://github.com/anomalyco/models.dev), under MIT. The compact source snapshot and reviewed provider corrections live in \`scripts/model-catalog/\`; the generated catalog is bundled in the Runtime and Redi UI. The snapshot records the SHA-256 of the upstream API response used for the update.
 
 ${fs.readFileSync(path.join(repoRoot, 'scripts/model-catalog/models-dev.LICENSE'), 'utf8').trim()}
 
@@ -1225,7 +1225,7 @@ Redeven Desktop packages Electron and Chromium runtime components. Desktop relea
 
 ## Optional Browser Distribution
 
-Flower's headless Chromium browser is installed separately, only after user confirmation. It is not included in the standard Redeven Runtime or Desktop computer-helper bundle. Redeven downloads an official Playwright Chromium or Chrome for Testing archive (or accepts the identical local archive) at the platform-specific version, URL, size and SHA-256 in \`internal/browserinstall/catalog.json\`. The original distribution and its license resources remain intact in the user's Runtime state directory. Chromium is available under the BSD-style license and the licenses of its included third-party components; see https://chromium.googlesource.com/chromium/src/+/main/LICENSE and the distribution's own notices.
+Redi's headless Chromium browser is installed separately, only after user confirmation. It is not included in the standard Redeven Runtime or Desktop computer-helper bundle. Redeven downloads an official Playwright Chromium or Chrome for Testing archive (or accepts the identical local archive) at the platform-specific version, URL, size and SHA-256 in \`internal/browserinstall/catalog.json\`. The original distribution and its license resources remain intact in the user's Runtime state directory. Chromium is available under the BSD-style license and the licenses of its included third-party components; see https://chromium.googlesource.com/chromium/src/+/main/LICENSE and the distribution's own notices.
 
 ${renderBrowserMediaNotices()}
 

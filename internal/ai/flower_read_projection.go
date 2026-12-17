@@ -28,7 +28,7 @@ func (s *Service) FlowerReadRecords(ctx context.Context, meta *session.Meta, thr
 		return nil, err
 	}
 	if s.ThreadReadState() == nil {
-		return nil, errors.New("Flower read state is unavailable")
+		return nil, errors.New("Redi read state is unavailable")
 	}
 	for _, thread := range threads {
 		if err := s.requirePluginThreadScope(ctx, thread.ThreadID); err != nil {

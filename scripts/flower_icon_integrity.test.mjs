@@ -21,7 +21,7 @@ for (const [name, mutate, failure] of [
     manifest.assets[0].sha256 = sha256(fs.readFileSync(file));
   }, /differs from pinned upstream/],
   ['source revision', (_dir, manifest) => { manifest.source.revision = '0'.repeat(40); }, /pinned theSVG/],
-  ['unsupported license', (_dir, manifest) => { manifest.assets[0].license = 'unknown'; }, /invalid Flower icon provenance/],
+  ['unsupported license', (_dir, manifest) => { manifest.assets[0].license = 'unknown'; }, /invalid Redi icon provenance/],
   ['missing mark', (_dir, manifest) => { manifest.assets.pop(); }, /pinned theSVG/],
   ['extra mark', dir => { fs.writeFileSync(path.join(dir, 'internal/flower_ui/src/assets/provider-icons/extra.svg'), '<svg/>'); }, /match their manifest exactly/],
 ]) test('rejects ' + name, () => {

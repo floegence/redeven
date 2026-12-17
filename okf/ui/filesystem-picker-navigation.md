@@ -30,7 +30,7 @@ Current clicks do not reload; pending duplicates share a request. Unverified cac
 Reveal each changed tree destination once per visible container; revalidation cannot repeat scrollIntoView or undo user scroll. Pointer navigation keeps row anchor; selection typography/geometry never transitions.
 
 ## Creating a child directory
-Floe owns New folder in an anchored nonmodal popup with parent, name, actions, focus, Enter and stale request handling. Avoid backdrop/resize. Idle Escape, Cancel or outside click closes popup alone. Retain failed name/error. Shared authenticated Flower/DirectoryInput/Env callback accepts one child only. Refresh parent on success. Enter/confirm explicitly. Picker cancel preserves draft and submitted work.
+Floe owns New folder in an anchored nonmodal popup with parent, name, actions, focus, Enter and stale request handling. Avoid backdrop/resize. Idle Escape, Cancel or outside click closes popup alone. Retain failed name/error. Shared authenticated Redi/DirectoryInput/Env callback accepts one child only. Refresh parent on success. Enter/confirm explicitly. Picker cancel preserves draft and submitted work.
 
 Use nonrecursive Env filesystem RPC/invalidation or exact Desktop POST `/_redeven_proxy/api/fs/mkdir` (compatibility epoch 70, upgrade older peers). Share filesystem/scope/Git mutation owners. Require write session, strict fields and existing parent. Preserve entries. Inspect unknown effects without synthetic lists or auto-retry. Translate errors in all ten locales. Gateway/Floret/schema stay independent.
 

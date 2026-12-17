@@ -1306,9 +1306,9 @@ The Docker and Podman marks identify the corresponding local container service. 
 | Docker | MIT | [default](https://github.com/glincker/thesvg/blob/64a0c342e2ca60c3297080a7af41af9b3d2c9869/public/icons/docker/default.svg)<br>[mono](https://github.com/glincker/thesvg/blob/64a0c342e2ca60c3297080a7af41af9b3d2c9869/public/icons/docker/mono.svg) | `internal/envapp/ui_src/public/container-service-icons/docker-default.svg`<br>`internal/envapp/ui_src/public/container-service-icons/docker-mono.svg` | Trailing newline only |
 | Podman | MIT | [default](https://github.com/glincker/thesvg/blob/64a0c342e2ca60c3297080a7af41af9b3d2c9869/public/icons/podman/default.svg)<br>[mono](https://github.com/glincker/thesvg/blob/64a0c342e2ca60c3297080a7af41af9b3d2c9869/public/icons/podman/mono.svg) | `internal/envapp/ui_src/public/container-service-icons/podman-default.svg`<br>`internal/envapp/ui_src/public/container-service-icons/podman-mono.svg` | Trailing newline only |
 
-## Bundled Flower Computer Icons
+## Bundled Redi Computer Icons
 
-Flower bundles five unchanged theSVG marks for browser and platform identities in Browser and desktop settings. The assets are pinned to revision bdfcb7cf0209c140f38afeb73ebccd432eff5c92; [upstream metadata](https://github.com/glincker/thesvg/blob/bdfcb7cf0209c140f38afeb73ebccd432eff5c92/src/data/icons.json) declares their MIT or CC0-1.0 licenses. The Apple mark uses a theme-aware alpha mask; other marks retain their upstream colors. Brand marks identify their respective products and imply no endorsement. License texts appear in the Flower Source Icons section below.
+Redi bundles five unchanged theSVG marks for browser and platform identities in Browser and desktop settings. The assets are pinned to revision bdfcb7cf0209c140f38afeb73ebccd432eff5c92; [upstream metadata](https://github.com/glincker/thesvg/blob/bdfcb7cf0209c140f38afeb73ebccd432eff5c92/src/data/icons.json) declares their MIT or CC0-1.0 licenses. The Apple mark uses a theme-aware alpha mask; other marks retain their upstream colors. Brand marks identify their respective products and imply no endorsement. License texts appear in the Redi Source Icons section below.
 
 | Brand asset | License | Pinned source | Bundled file | Modification |
 | --- | --- | --- | --- | --- |
@@ -1318,9 +1318,9 @@ Flower bundles five unchanged theSVG marks for browser and platform identities i
 | Chrome | MIT | [public/icons/chrome/default.svg](https://github.com/glincker/thesvg/blob/bdfcb7cf0209c140f38afeb73ebccd432eff5c92/public/icons/chrome/default.svg) | internal/flower_ui/src/assets/computer-icons/chrome.svg | No |
 | Chromium | MIT | [public/icons/chromium/default.svg](https://github.com/glincker/thesvg/blob/bdfcb7cf0209c140f38afeb73ebccd432eff5c92/public/icons/chromium/default.svg) | internal/flower_ui/src/assets/computer-icons/chromium.svg | No |
 
-## Bundled Flower Provider Icons
+## Bundled Redi Provider Icons
 
-Flower uses 11 unchanged theSVG assets from revision bdfcb7cf0209c140f38afeb73ebccd432eff5c92 for its provider settings and model selectors in both Desktop and Env App. The pinned [icon metadata](https://github.com/glincker/thesvg/blob/bdfcb7cf0209c140f38afeb73ebccd432eff5c92/src/data/icons.json) declares MIT or CC0-1.0 per asset. Monochrome marks use a theme-aware alpha mask; color marks retain the upstream colors. Both Kimi connection types share the Kimi mark. OpenAI-compatible connections use the OpenAI mark to identify the API protocol, not to claim that the endpoint is operated by OpenAI. Brand names and marks remain the property of their respective owners and imply no endorsement. The MIT and CC0-1.0 license texts are reproduced in the Flower Source Icons section below.
+Redi uses 11 unchanged theSVG assets from revision bdfcb7cf0209c140f38afeb73ebccd432eff5c92 for its provider settings and model selectors in both Desktop and Env App. The pinned [icon metadata](https://github.com/glincker/thesvg/blob/bdfcb7cf0209c140f38afeb73ebccd432eff5c92/src/data/icons.json) declares MIT or CC0-1.0 per asset. Monochrome marks use a theme-aware alpha mask; color marks retain the upstream colors. Both Kimi connection types share the Kimi mark. OpenAI-compatible connections use the OpenAI mark to identify the API protocol, not to claim that the endpoint is operated by OpenAI. Brand names and marks remain the property of their respective owners and imply no endorsement. The MIT and CC0-1.0 license texts are reproduced in the Redi Source Icons section below.
 
 | Brand asset | License | Pinned source | Bundled file | Modification |
 | --- | --- | --- | --- | --- |
@@ -1336,9 +1336,9 @@ Flower uses 11 unchanged theSVG assets from revision bdfcb7cf0209c140f38afeb73eb
 | Groq | MIT | [public/icons/groq/default.svg](https://github.com/glincker/thesvg/blob/bdfcb7cf0209c140f38afeb73ebccd432eff5c92/public/icons/groq/default.svg) | internal/flower_ui/src/assets/provider-icons/groq.svg | No |
 | Ollama | CC0-1.0 | [public/icons/ollama/mono.svg](https://github.com/glincker/thesvg/blob/bdfcb7cf0209c140f38afeb73ebccd432eff5c92/public/icons/ollama/mono.svg) | internal/flower_ui/src/assets/provider-icons/ollama.svg | No; theme-aware alpha mask |
 
-## Bundled Flower Source Icons
+## Bundled Redi Source Icons
 
-Flower identifies common source websites with 200 marks bundled unchanged from theSVG revision bdfcb7cf0209c140f38afeb73ebccd432eff5c92. The pinned [icon metadata](https://github.com/glincker/thesvg/blob/bdfcb7cf0209c140f38afeb73ebccd432eff5c92/src/data/icons.json) declares each asset's MIT or CC0-1.0 license. Monochrome assets use a theme-aware alpha mask; color assets retain their original colors. Website names and marks remain the property of their respective owners and imply no endorsement. Fetched favicons are disposable Runtime presentation resources and are not redistributed in this bundle.
+Redi identifies common source websites with 200 marks bundled unchanged from theSVG revision bdfcb7cf0209c140f38afeb73ebccd432eff5c92. The pinned [icon metadata](https://github.com/glincker/thesvg/blob/bdfcb7cf0209c140f38afeb73ebccd432eff5c92/src/data/icons.json) declares each asset's MIT or CC0-1.0 license. Monochrome assets use a theme-aware alpha mask; color assets retain their original colors. Website names and marks remain the property of their respective owners and imply no endorsement. Fetched favicons are disposable Runtime presentation resources and are not redistributed in this bundle.
 
 | Brand asset | License | Pinned source | Bundled file | Modification |
 | --- | --- | --- | --- | --- |
@@ -2851,7 +2851,7 @@ Redeven downloads the following generic Host runtime only after an authorized us
 
 ## Bundled Model Catalog
 
-Redeven derives its offline Agent model metadata from [models.dev](https://github.com/anomalyco/models.dev), under MIT. The compact source snapshot and reviewed provider corrections live in `scripts/model-catalog/`; the generated catalog is bundled in the Runtime and Flower UI. The snapshot records the SHA-256 of the upstream API response used for the update.
+Redeven derives its offline Agent model metadata from [models.dev](https://github.com/anomalyco/models.dev), under MIT. The compact source snapshot and reviewed provider corrections live in `scripts/model-catalog/`; the generated catalog is bundled in the Runtime and Redi UI. The snapshot records the SHA-256 of the upstream API response used for the update.
 
 MIT License
 
@@ -5880,7 +5880,7 @@ Redeven Desktop packages Electron and Chromium runtime components. Desktop relea
 
 ## Optional Browser Distribution
 
-Flower's headless Chromium browser is installed separately, only after user confirmation. It is not included in the standard Redeven Runtime or Desktop computer-helper bundle. Redeven downloads an official Playwright Chromium or Chrome for Testing archive (or accepts the identical local archive) at the platform-specific version, URL, size and SHA-256 in `internal/browserinstall/catalog.json`. The original distribution and its license resources remain intact in the user's Runtime state directory. Chromium is available under the BSD-style license and the licenses of its included third-party components; see https://chromium.googlesource.com/chromium/src/+/main/LICENSE and the distribution's own notices.
+Redi's headless Chromium browser is installed separately, only after user confirmation. It is not included in the standard Redeven Runtime or Desktop computer-helper bundle. Redeven downloads an official Playwright Chromium or Chrome for Testing archive (or accepts the identical local archive) at the platform-specific version, URL, size and SHA-256 in `internal/browserinstall/catalog.json`. The original distribution and its license resources remain intact in the user's Runtime state directory. Chromium is available under the BSD-style license and the licenses of its included third-party components; see https://chromium.googlesource.com/chromium/src/+/main/LICENSE and the distribution's own notices.
 
 ## FloeBrowser Projection and Media Collector
 

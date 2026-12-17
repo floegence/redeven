@@ -4,7 +4,7 @@ import { Check, ChevronDown, Refresh } from '@floegence/floe-webapp-core/icons';
 import type { FlowerSurfaceCopy } from './copy';
 import type { LiveTransportState } from './liveTransport';
 
-/** Flower observation feedback. This owns presentation only, never recovery. */
+/** Redi observation feedback. This owns presentation only, never recovery. */
 export function FlowerSyncNotice(props: {
   state: LiveTransportState;
   confirmed: boolean;

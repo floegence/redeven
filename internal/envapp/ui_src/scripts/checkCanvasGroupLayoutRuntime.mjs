@@ -223,8 +223,8 @@ await session.run(async () => {
       const value = await latest();
       return value.number === version + 1 ? value : null;
     }, 'saved partial layout edit');
-    await until(() => page.locator('[data-flower-selected-thread-status="success"]').count(), 'completed Flower turn');
-    assert.equal(commands.length, 0, 'Flower used Read and Edit');
+    await until(() => page.locator('[data-flower-selected-thread-status="success"]').count(), 'completed Redi turn');
+    assert.equal(commands.length, 0, 'Redi used Read and Edit');
     assert.deepEqual(current.document.relations, fixture.relations);
     assert.deepEqual(current.document.nodes, fixture.nodes);
     assert.equal(current.document.presentation.direction, 'DOWN');

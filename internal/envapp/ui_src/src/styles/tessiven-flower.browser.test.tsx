@@ -126,7 +126,7 @@ it('keeps the response status lane visually continuous and compact', async () =>
   expect(getComputedStyle(lane).paddingBottom).toBe('5.6px');
 });
 
-it('distinguishes Ask Flower by color without framing its icon or action row', async () => {
+it('distinguishes Ask Redi by color without framing its icon or action row', async () => {
   await page.viewport(1200, 800);
   mount(false, {}, true);
   await expect.poll(() => document.querySelectorAll('.tessiven-service').length, { timeout: 10000 }).toBeGreaterThan(0);
@@ -294,7 +294,7 @@ it('shows only the initial composer on a fresh canvas, then moves it into the re
   await page.screenshot({ path: '__screenshots__/tessiven-new-canvas-chat-window.png' });
 });
 
-it('keeps the Flower window mounted while closing and animates the restore entry', async () => {
+it('keeps the Redi window mounted while closing and animates the restore entry', async () => {
   await page.viewport(1200, 800);
   mount();
   await expect.element(editor()).toBeVisible();
@@ -320,14 +320,14 @@ it('keeps a quiet reply titlebar with secondary actions in an accessible menu', 
   await expect.element(editor()).toBeVisible();
   const titlebar = document.querySelector<HTMLElement>('.tessiven-flower-output [data-floe-floating-window-titlebar]')!;
   expect(titlebar.querySelectorAll('button, [role="button"]').length).toBeGreaterThanOrEqual(3);
-  expect(titlebar.querySelector('h2')?.textContent).toBe('Flower');
+  expect(titlebar.querySelector('h2')?.textContent).toBe('Redi');
   expect(titlebar.querySelector('h2 svg')).not.toBeNull();
   expect(titlebar.getBoundingClientRect().height).toBe(43);
   expect(document.querySelector('.tessiven-flower-output')!.getBoundingClientRect().width).toBe(356);
   await expect.element(page.getByRole('button', { name: 'Reply actions', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Reply actions', exact: true }).click();
   await expect.element(page.getByRole('menuitem', { name: 'New conversation', exact: true })).toBeVisible();
-  await expect.element(page.getByRole('menuitem', { name: 'Flower settings', exact: true })).toBeVisible();
+  await expect.element(page.getByRole('menuitem', { name: 'Redi settings', exact: true })).toBeVisible();
   expect(document.querySelector('[role="menu"]')?.closest('[data-floe-surface="floating"]')).not.toBeNull();
   await expect.poll(() => document.activeElement?.getAttribute('role')).toBe('menuitem');
   await userEvent.keyboard('{Escape}');
@@ -365,7 +365,7 @@ it('keeps canvas history readable with explicit conversation and fork actions', 
   await expect.element(page.getByRole('button', { name: 'Export HTML', exact: true })).toBeVisible();
   await replyMenu().click();
   await expect.element(page.getByRole('menuitem', { name: 'New conversation', exact: true })).toBeVisible();
-  await expect.element(page.getByRole('menuitem', { name: 'Flower settings', exact: true })).toBeVisible();
+  await expect.element(page.getByRole('menuitem', { name: 'Redi settings', exact: true })).toBeVisible();
   const menu = document.querySelector<HTMLElement>('[role="menu"]')!;
   await Promise.all(menu.getAnimations().map(animation => animation.finished));
   await expect.poll(() => getComputedStyle(menu).opacity).toBe('1');
@@ -552,11 +552,11 @@ it('opens native subagent and settings surfaces from the projected reply menu', 
   expect(document.querySelector('.tessiven-flower-output')).not.toBeNull();
   await expect.poll(() => document.activeElement?.getAttribute('aria-label')).toBe('Reply actions');
   await replyMenu().click();
-  await page.getByRole('menuitem', { name: 'Flower settings', exact: true }).click();
-  await expect.element(page.getByRole('dialog', { name: 'Flower Settings', exact: true })).toBeVisible();
+  await page.getByRole('menuitem', { name: 'Redi settings', exact: true }).click();
+  await expect.element(page.getByRole('dialog', { name: 'Redi Settings', exact: true })).toBeVisible();
   await expect.poll(() => document.activeElement?.closest('.flower-settings-dialog') !== null).toBe(true);
   await userEvent.keyboard('{Escape}');
-  await expect.element(page.getByRole('dialog', { name: 'Flower Settings', exact: true })).not.toBeInTheDocument();
+  await expect.element(page.getByRole('dialog', { name: 'Redi Settings', exact: true })).not.toBeInTheDocument();
   await expect.element(editor()).toBeVisible();
 });
 

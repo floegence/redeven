@@ -417,7 +417,7 @@ describe('GitWorkbenchSidebar interactions', () => {
     try {
       let actions = await openMenu();
       expect(actions).toHaveLength(8);
-      actions.find((action) => action.textContent?.includes('Ask Flower'))!.click();
+      actions.find((action) => action.textContent?.includes('Ask Redi'))!.click();
       expect(askFlower).toHaveBeenCalledWith(expect.objectContaining({ kind: 'branch', repoRootPath: '/workspace/repo', branch: expect.objectContaining({ name: 'feature/context' }) }));
 
       actions = await openMenu();

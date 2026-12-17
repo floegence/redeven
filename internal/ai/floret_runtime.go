@@ -257,7 +257,7 @@ func buildFloretThreadAgent(
 
 func redevenFloretAgentConfig(systemPrompt string, contextPolicy flconfig.ContextPolicy, reasoning config.AIReasoningSelection) flconfig.AgentConfig {
 	return flconfig.AgentConfig{
-		Profile:      flconfig.AgentProfile{ID: "redeven-flower", Name: "Flower"},
+		Profile:      flconfig.AgentProfile{ID: "redeven-flower", Name: "Redi"},
 		SystemPrompt: systemPrompt,
 		Context:      contextPolicy,
 		Reasoning:    reasoning,

@@ -1,4 +1,4 @@
-// Package toolnames owns Flower callable spelling, not provider-owned tools or
+// Package toolnames owns Redi callable spelling, not provider-owned tools or
 // browser JavaScript methods. Historical names are used only by migration and
 // read-only presentation; they never install dispatch aliases.
 package toolnames

@@ -51,7 +51,7 @@ async function open(surface: HTMLElement) {
 }
 function send(surface: HTMLElement) { composerScope(surface).querySelector<HTMLButtonElement>('[data-flower-primary-action="send"]')!.click(); }
 
-describe('Flower latest message editing', () => {
+describe('Redi latest message editing', () => {
  it.each(['receipt first', 'publication first', 'reader interruption', 'reduced motion'])('returns from a long superseded reply only when its edited replacement is published (%s)', async mode => {
   if (mode === 'reduced motion') {
    const media = commands as unknown as { emulateMediaPreferences: (input: { reducedMotion: 'reduce' | 'no-preference' }) => Promise<void> };
@@ -411,7 +411,7 @@ describe('Flower latest message editing', () => {
    }
   }
   expect(surface.querySelector<HTMLTextAreaElement>('.flower-chat-bottom-dock textarea')?.value).toBe('Keep my ordinary draft.\n'.repeat(8));
-  console.info('Flower edit stability', JSON.stringify({ width, input, resources, frames: 72, maximumDrift }));
+  console.info('Redi edit stability', JSON.stringify({ width, input, resources, frames: 72, maximumDrift }));
  });
 
  it.each([900, 390])('opens the complete prepared input immediately at %ipx without another network read', async width => {
@@ -846,7 +846,7 @@ describe('Flower latest message editing', () => {
 });
 
 
-describe('Flower edit read navigation ownership', () => {
+describe('Redi edit read navigation ownership', () => {
  it('cancels superseded eligibility and never waits for it to reveal the destination', async () => {
   await page.viewport(900, 800);
   const other = thread({ thread_id: 'other', title: 'Other conversation', model_id: 'openai/gpt-5.2' });

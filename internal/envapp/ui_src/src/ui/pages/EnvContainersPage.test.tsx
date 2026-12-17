@@ -50,7 +50,7 @@ const harness = vi.hoisted(() => ({
   execTerminalProps: new Map<string, any>(),
 }));
 
-vi.mock('../../../../../flower_ui/src/icons/FlowerIcon', () => ({ FlowerIcon: () => <span data-icon="flower" /> }));
+vi.mock('../../../../../flower_ui/src/icons/RediIcon', () => ({ RediIcon: () => <span data-icon="flower" /> }));
 
 vi.mock('@floegence/floe-webapp-protocol', () => ({ useProtocol: () => ({ session: () => null }) }));
 

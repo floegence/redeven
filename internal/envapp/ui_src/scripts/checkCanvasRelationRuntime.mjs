@@ -150,7 +150,7 @@ await session.run(async () => {
   async function canvas(count) {
     await openCanvas(`pool-${count}`);
     await ready(count);
-    // Flower loads independently of graph readiness. Close its public companion
+    // Redi loads independently of graph readiness. Close its public companion
     // window after it mounts so short-viewport graph controls remain accessible.
     const hide = page.getByRole('button', {
       name: 'Hide replies',

@@ -32,9 +32,9 @@ Use Native Local on macOS/Linux, registered WSL on Windows. Probe WSL/SSH/contai
 
 Pending refresh keeps diagnosis/age but withdraws live Presence. Main retains credential-free `observed_runtime_control_status` until probe failure or config change. Only current compatible Presence authorizes action. Missing or unauthenticated control cannot establish exit. Show actual failure, named recovery and disclosed stderr. Scope Gateway failures to route.
 
-### Access and Flower
+### Access and Redi
 
-[Verified access](desktop-environment-access.md) owns association/defaults. Separate directory presence, membership and application probe. Require explicit rerouting/recovery. [Flower access](../../desktop/src/shared/runtimeFlowerAccess.ts) checks protocol/epoch for commands, subscriptions, frames and attachments independently of Desktop restart. Welcome requires openable compatible Runtime and ready/degraded AI. Offer return during preparation.
+[Verified access](desktop-environment-access.md) owns association/defaults. Separate directory presence, membership and application probe. Require explicit rerouting/recovery. [Redi access](../../desktop/src/shared/runtimeFlowerAccess.ts) checks protocol/epoch for commands, subscriptions, frames and attachments independently of Desktop restart. Welcome requires openable compatible Runtime and ready/degraded AI. Offer return during preparation.
 
 ## Bridge boundary
 [Lifecycle](#process-lifecycle) and [readiness](#readiness) coordinate direct [SSH](desktop-ssh-runtime-operations.md), [WSL](desktop-wsl-runtime-operations.md) and [reinstall](desktop-reinstall-operations.md). [Recovery](desktop-transport-recovery.md#transport-recovery) owns bridge generations/disposal, [sessions](desktop-transport-recovery.md#model-source-sessions) routes, model lifetime and invalidation. Confine private tokens to their partition and private origins.

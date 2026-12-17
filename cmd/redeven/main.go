@@ -88,7 +88,7 @@ func (c *cli) run(args []string) int {
 		return c.webBindingCmd(args[1:])
 	case "models":
 		return c.modelsCmd(args[1:])
-	case "flower":
+	case "redi", "flower":
 		return c.flowerExtCmd(args[1:])
 	case "gateway":
 		return c.gatewayCmd(args[1:])

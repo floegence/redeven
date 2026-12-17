@@ -8,7 +8,7 @@ import (
 	"strings"
 )
 
-// PathScope captures the nested filesystem boundaries for a single Flower run.
+// PathScope captures the nested filesystem boundaries for a single Redi run.
 type PathScope struct {
 	RuntimeHomeAbs string
 	ProjectRootAbs string

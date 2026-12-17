@@ -172,7 +172,7 @@ func migrateThreadstoreV4ToV5(ctx context.Context, tx *sql.Tx, migrate PendingIn
 	}
 	if len(records) > 0 {
 		if migrate == nil {
-			return errors.New("retired pending inputs require the Flower startup migration handler")
+			return errors.New("retired pending inputs require the Redi startup migration handler")
 		}
 		authorities, err := migrate(ctx, pendingInputMigrationSource{tx: tx}, records)
 		if err != nil {

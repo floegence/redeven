@@ -34,7 +34,7 @@ const nonempty = (value: unknown): value is string => typeof value === 'string' 
 export class MissingReportBodyError extends Error {}
 
 export function validateParentEventPage(value: unknown, threadID: string, query?: FlowerParentEventQuery): FlowerParentEventPage {
-  const invalid = (): never => { throw new Error('Flower contract error: invalid parent event page.'); };
+  const invalid = (): never => { throw new Error('Redi contract error: invalid parent event page.'); };
   if (!value || typeof value !== 'object' || Array.isArray(value)) return invalid();
   const page = value as Record<string, unknown>;
   const ordinalQuery = query?.after_ordinal !== undefined || query?.before_ordinal !== undefined;
@@ -69,7 +69,7 @@ export function validateParentEventPage(value: unknown, threadID: string, query?
       || (event.message !== undefined && typeof event.message !== 'string') || seen.has(event.id as string)) return invalid();
     if (['parent_turn_id', 'reason_code', 'interaction_id'].some(field => event[field] !== undefined && !nonempty(event[field]))) return invalid();
     if (query?.action === 'read' && event.kind === 'report' && (typeof event.message !== 'string' || !event.message.trim())) {
-      throw new MissingReportBodyError('Flower contract error: missing report body.');
+      throw new MissingReportBodyError('Redi contract error: missing report body.');
     }
     if (ordinalQuery && (event.canonical_ordinal === undefined
       || query?.after_ordinal && Number(event.canonical_ordinal) <= query.after_ordinal

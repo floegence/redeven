@@ -3,7 +3,7 @@ import './flower-feature.css';
 import { it } from 'vitest';
 import { page } from 'vitest/browser';
 import { assertWebSearchSurface } from './FlowerSurface.webSearch.scenario';
-it('renders the weather search history in the complete Flower surface', async () => {
+it('renders the weather search history in the complete Redi surface', async () => {
  await page.viewport(1200, 900);
  const runtime = await assertWebSearchSurface();
  runtime.style.height = '780px';

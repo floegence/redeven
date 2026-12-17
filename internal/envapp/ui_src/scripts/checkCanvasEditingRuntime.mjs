@@ -134,7 +134,7 @@ await session.run(async () => {
     report.runtime.starts.push({ pid: runtime.pid, origin });
     await until(
       async () => ['ready', 'degraded'].includes((await api('/api/local/runtime')).runtime_service.ai_readiness.state),
-      'Flower readiness',
+      'Redi readiness',
       60000,
     );
   }
@@ -355,7 +355,7 @@ await session.run(async () => {
           );
           return result.ok;
         },
-        'Desktop Flower readiness',
+        'Desktop Redi readiness',
         60000,
       );
       report.runtime = {

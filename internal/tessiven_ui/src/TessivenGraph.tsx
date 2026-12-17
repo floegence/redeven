@@ -34,7 +34,7 @@ import { projectOverviewConnections, projectNodeConnections } from './connection
 import { TessivenRelationDetails } from './TessivenRelationDetails';
 import { summarizeRelations, summaryReferences, type RelationSummary } from './relations';
 import { TessivenServiceRelations, type ServiceRelationEndpoint } from './TessivenServiceRelations';
-import { FlowerIcon } from '../../flower_ui/src/icons/FlowerIcon';
+import { RediIcon } from '../../flower_ui/src/icons/RediIcon';
 import type {
   Instance,
   Observation,
@@ -178,7 +178,7 @@ export function TessivenGraph(props: {
     });
   });
   onCleanup(() => {
-    // Empty canvases have no meaningful viewport to restore after Flower maps them.
+    // Empty canvases have no meaningful viewport to restore after Redi maps them.
     if (!layout().nodes.length) return;
     props.onBrowseState?.({
       expanded: [...expanded()],
@@ -1257,7 +1257,7 @@ export function TessivenGraph(props: {
               variant="ghost"
               onClick={() => ask(value.refs)}
             >
-              <span class="tessiven-ask-flower-mark" aria-hidden="true"><FlowerIcon /></span>
+              <span class="tessiven-ask-flower-mark" aria-hidden="true"><RediIcon /></span>
               {props.t('askFlower')}
             </Button>
             </Show>

@@ -5,7 +5,7 @@ import {
   normalizeFlowerAttachmentStagingScope,
 } from './flowerAttachmentStaging';
 
-describe('Flower attachment staging host contract', () => {
+describe('Redi attachment staging host contract', () => {
   it('keeps the bearer capability in headers instead of the scope snapshot', () => {
     const scope = normalizeFlowerAttachmentStagingScope({
       staging_scope_id: 'staging_1',

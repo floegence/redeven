@@ -11,7 +11,7 @@ function fixture() {
   const transport: PluginFlowerTransport = { request: request as PluginFlowerTransport['request'], configure, mutationOutcome: () => 'unknown', open: async () => ({ conversation_id: 'conversation' }), fork: async () => ({ conversation_id: 'fork' }), delete: async () => {}, approve: async () => { throw new Error('unused'); }, observe: () => ({ async *[Symbol.asyncIterator]() {} }) };
   return { transport, request, configure };
 }
-describe('plugin Flower settings and pin contracts', () => {
+describe('plugin Redi settings and pin contracts', () => {
   it('loads binding defaults without depending on the originally mounted conversation', async () => {
     const f = fixture();
     const { adapter } = await createPluginFlowerSurfaceAdapter({ transport: f.transport, bindingID: 'binding', conversationID: 'conversation', signal: new AbortController().signal });

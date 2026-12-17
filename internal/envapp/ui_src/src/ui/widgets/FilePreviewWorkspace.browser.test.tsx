@@ -136,7 +136,7 @@ async function openFind() {
   await userEvent.click(item);
 }
 
-it('hands focus from a Flower link to the preview and back on Escape and Close', async () => {
+it('hands focus from a Redi link to the preview and back on Escape and Close', async () => {
   await page.viewport(1440, 900);
   const workspace = mount();
   const adapter = createFlowerLinkedContextNavigation({
@@ -665,7 +665,7 @@ it('reorders tabs without losing drafts and keeps compact actions beside window 
   const header = document.querySelector('[data-floe-floating-window-titlebar]')!;
   expect(header.querySelector('[aria-label="Copy path"]')).toBeNull();
   expect(header.querySelector('[aria-label="Download file"]')).toBeNull();
-  await expect.element(page.getByRole('button', { name: 'Ask Flower', exact: true })).toBeVisible();
+  await expect.element(page.getByRole('button', { name: 'Ask Redi', exact: true })).toBeVisible();
   await userEvent.click(page.getByRole('button', { name: 'More file actions', exact: true }));
   await expect.element(page.getByRole('menuitem', { name: 'Save file', exact: true })).toBeVisible();
   await userEvent.keyboard('{Escape}');

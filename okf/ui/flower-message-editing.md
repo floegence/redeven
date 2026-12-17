@@ -1,6 +1,6 @@
 ---
 type: UI Contract
-title: Flower latest user message editing
+title: Redi latest user message editing
 tags: [flower, composer, revisions, history]
 lifecycle: contract
 reviewed_at: "2026-12-16"

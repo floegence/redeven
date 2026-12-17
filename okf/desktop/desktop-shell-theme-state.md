@@ -21,7 +21,7 @@ Migrate legacy Runtime first, else seed empty revision zero from device settings
 
 Resolve Floe CSS, Monaco and native chrome separately from [material](../ui/surface-material.md). Preserve selection, focus and editor state. Require text/syntax/placeholder contrast ≥4.5:1 and essential controls ≥3:1. Export independent v2 bytes without installation/base ID. Assign IDs on import, retain on edit. Upgrade v1 atomically without preset effects. Respect forced colors and explicit terminal overrides.
 
-Studio isolates drafts including [reader colors](../ui/file-preview-viewport-and-rendering.md). Saving preserves system mode. Share one role schema across storage, Studio and Flower with independent reader/settings/chart overrides. Design with Flower sends source/schema/guide/commands from default cwd. Keep drafts on cancel or failed admission. Open returned thread on success.
+Studio isolates drafts including [reader colors](../ui/file-preview-viewport-and-rendering.md). Saving preserves system mode. Share one role schema across storage, Studio and Redi with independent reader/settings/chart overrides. Design with Redi sends source/schema/guide/commands from default cwd. Keep drafts on cancel or failed admission. Open returned thread on success.
 
 `theme import FILE --request ID` stages validated scratch data. Only requesting live client verifies bytes and installs once. CLI acceptance covers staging only. Plain import validates only. Exclude Downloads, file presentation and CLI preference writes.
 

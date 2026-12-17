@@ -10,7 +10,7 @@ import (
 )
 
 // Preferences belong to the business binding and disappear with its lifecycle.
-// They never update ordinary Flower defaults or an existing conversation.
+// They never update ordinary Redi defaults or an existing conversation.
 type ConversationPreferences struct {
 	ModelID          string                                 `json:"model_id,omitempty"`
 	WorkingDir       string                                 `json:"working_dir,omitempty"`

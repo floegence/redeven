@@ -26,7 +26,7 @@ var (
 	ErrDeleting               = errors.New("tessiven canvas deletion is in progress; retry deletion to finish cleanup")
 	ErrArchived               = errors.New("tessiven canvas is archived")
 	ErrInvalidRequest         = errors.New("invalid Tessiven request")
-	ErrFlowerThreadReferenced = errors.New("Flower thread is referenced by a Tessiven canvas")
+	ErrFlowerThreadReferenced = errors.New("Redi thread is referenced by a Tessiven canvas")
 	ErrFlowerThreadInactive   = errors.New("activate this Tessiven conversation before running it")
 	ErrFlowerThreadBusy       = errors.New("stop the active Tessiven conversation and its pending work before switching")
 )
@@ -110,7 +110,7 @@ func Open(path string) (*Service, error) {
 	return s, nil
 }
 
-// Create starts an empty canvas immediately. Canvas content is edited by Flower.
+// Create starts an empty canvas immediately. Canvas content is edited by Redi.
 func (s *Service) Create(ctx context.Context, requestID, title string) (SaveResult, error) {
 	if strings.TrimSpace(title) == "" {
 		return SaveResult{}, ErrInvalidRequest

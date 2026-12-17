@@ -32,7 +32,7 @@ async function setup(kind: 'site' | 'captcha' | 'unknown' | 'connection' | 'inst
     const { label, description, renderer, payload, chips, target_refs, ...facts } = entry.activity;
     return { ...entry, activity: { ...facts, presentation: { label, description, renderer, payload, chips, target_refs } } };
   }), interactions: [{ computer_assistance: { kind, tool_call_id: 'navigate', ...(kind === 'connection' || kind === 'installation' ? {} : {target_id: kind === 'desktop_setup' ? 'xvfb-main' : 'browser-main'}) }, id: kind === 'desktop_setup' ? 'ask:desktop' : 'tool-input:step', kind: 'input' as const, turn_id: 'turn-control', run_id: 'run-control', tool_call_id: 'navigate',
-    input: { summary: 'Specific external step', questions: [{ id: kind === 'installation' ? 'browser_install' : kind === 'connection' ? 'browser_connection' : 'computer_control', prompt: 'Inspect the selected page.', kind: 'select', options: kind === 'installation' ? ['Continue with installed browser', 'Continue without built-in browser'] : [kind === 'connection' ? 'Continue with connected browser' : 'Return control to Flower'] }] },
+    input: { summary: 'Specific external step', questions: [{ id: kind === 'installation' ? 'browser_install' : kind === 'connection' ? 'browser_connection' : 'computer_control', prompt: 'Inspect the selected page.', kind: 'select', options: kind === 'installation' ? ['Continue with installed browser', 'Continue without built-in browser'] : [kind === 'connection' ? 'Continue with connected browser' : 'Return control to Redi'] }] },
   }] };
   const gate = deferred<void>();
   const other = thread({ thread_id: 'other-conversation' });
@@ -87,7 +87,7 @@ async function requestDesktopRepair(s: Awaited<ReturnType<typeof setup>>) {
   s.loadEnvironment.mockResolvedValue({ hostname: 'udesk26', platform: 'linux', managed: { state: 'on_demand' },
     desktop: { state: 'setup_required', reason: 'window_manager_missing' }, chrome: { installations: [], profiles: [] } });
   const card = s.surface.querySelector('.flower-computer-control-heading')!.closest('section')!;
-  const install = [...card.querySelectorAll<HTMLButtonElement>('button')].find(item => item.textContent?.trim() === 'Ask Flower to install')!;
+  const install = [...card.querySelectorAll<HTMLButtonElement>('button')].find(item => item.textContent?.trim() === 'Ask Redi to install')!;
   install.click(); install.click();
   await waitFor(() => s.launchTurn.mock.calls.length === 1);
 }
@@ -175,13 +175,13 @@ it.each([true, false])('accepts canonical repair confirmation before a lost HTTP
   expect(s.submitInput).not.toHaveBeenCalled();
 });
 
-it('starts a separate Flower repair conversation on the same runtime without answering the original question', async () => {
+it('starts a separate Redi repair conversation on the same runtime without answering the original question', async () => {
   const s = await setup('desktop_setup');
   s.loadEnvironment.mockResolvedValue({ hostname: 'udesk26', platform: 'linux', managed: { state: 'on_demand' }, desktop: { state: 'setup_required', reason: 'x11_input_missing', components: [{ id: 'x11_input', path: '/usr/bin/xdotool' }], repair: 'ubuntu_apt', packages: ['xdotool'] }, chrome: { installations: [], profiles: [] } });
   const card = s.surface.querySelector('.flower-computer-control-heading')!.closest('section')!;
   [...card.querySelectorAll<HTMLButtonElement>('button')].find(item => item.textContent?.trim() === 'Environment diagnostics')!.click();
-  await waitFor(() => [...document.querySelectorAll('button')].some(item => item.textContent?.trim() === 'Ask Flower to install'));
-  const install = [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].find(item => item.textContent?.trim() === 'Ask Flower to install')!;
+  await waitFor(() => [...document.querySelectorAll('button')].some(item => item.textContent?.trim() === 'Ask Redi to install'));
+  const install = [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].find(item => item.textContent?.trim() === 'Ask Redi to install')!;
   install.click(); install.click();
   await waitFor(() => s.launchTurn.mock.calls.length === 1);
   const request = s.launchTurn.mock.calls[0][0];
@@ -353,7 +353,7 @@ it('submits the canonical check answer without opening or capturing the page fir
   expect(document.querySelector('.flower-computer-stage')).toBeNull();
   s.surface.querySelector<HTMLButtonElement>('[data-computer-control-action="return"]')!.click();
   await waitFor(() => s.submitInput.mock.calls.length === 1);
-  expect(s.submitInput).toHaveBeenCalledWith(expect.objectContaining({ answers: { computer_control: { choice_id: 'Return control to Flower' } } }));
+  expect(s.submitInput).toHaveBeenCalledWith(expect.objectContaining({ answers: { computer_control: { choice_id: 'Return control to Redi' } } }));
   expect(s.setComputerViewer).not.toHaveBeenCalled();
   expect(document.querySelector('.flower-computer-stage')).toBeNull();
 });

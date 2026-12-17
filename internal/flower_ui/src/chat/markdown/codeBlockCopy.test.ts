@@ -7,7 +7,7 @@ import {
   flowerMarkdownCodeTextForCopyButton,
 } from './codeBlockCopy';
 
-describe('Flower markdown code block copy helpers', () => {
+describe('Redi markdown code block copy helpers', () => {
   it('wraps code blocks with a local copy button', () => {
     const root = document.createElement('div');
     root.innerHTML = '<pre class="flower-chat-md-code-block"><code>const a = 1;</code></pre>';

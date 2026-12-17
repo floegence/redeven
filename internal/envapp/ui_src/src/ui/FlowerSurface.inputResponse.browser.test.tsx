@@ -14,7 +14,7 @@ import {
   waitFor,
 } from './FlowerSurface.navigation.testHarness';
 
-describe('Flower input response presentation', () => {
+describe('Redi input response presentation', () => {
   beforeEach(async () => { await page.viewport(1280, 900); });
   it('renders a circular Continue action without reshaping the decision surface', async () => {
     const waitingThread = thread({

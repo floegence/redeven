@@ -143,7 +143,7 @@ function expectStableAnchoredRect(
   expect(Math.abs(afterButton.height - beforeButton.height)).toBeLessThan(1);
 }
 
-describe('Flower turn launcher send feedback', () => {
+describe('Redi turn launcher send feedback', () => {
   it.each([
     { viewport: { width: 1440, height: 900 }, expectedHeight: 200 },
     { viewport: { width: 390, height: 844 }, expectedHeight: 240 },
@@ -152,7 +152,7 @@ describe('Flower turn launcher send feedback', () => {
     const floatingWindow = document.querySelector('.flower-turn-launcher-window');
     const dock = document.querySelector('.floe-prompt-card-composer');
     if (!(floatingWindow instanceof HTMLElement) || !(dock instanceof HTMLElement)) {
-      throw new Error('Flower launcher window fixture did not mount.');
+      throw new Error('Redi launcher window fixture did not mount.');
     }
 
     const frameRect = floatingWindow.getBoundingClientRect();
@@ -244,7 +244,7 @@ describe('Flower turn launcher send feedback', () => {
   });
 });
 
-it('keeps the real Flower launch editor frameless while focused', async () => {
+it('keeps the real Redi launch editor frameless while focused', async () => {
   await mountLauncher('dark', { width: 1280, height: 800 });
   const input = document.querySelector<HTMLTextAreaElement>('.floe-prompt-card-input')!;
   expect(input.closest('[data-floe-input-surface]')).toBeTruthy();

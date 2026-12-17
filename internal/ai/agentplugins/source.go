@@ -142,7 +142,7 @@ func get(ctx context.Context, client *http.Client, raw string, limit int64) ([]b
 	if e != nil {
 		return nil, e
 	}
-	req.Header.Set("User-Agent", "Redeven-Flower-Agent-Plugins")
+	req.Header.Set("User-Agent", "Redeven-Redi-Agent-Plugins")
 	resp, e := client.Do(req)
 	if e != nil {
 		return nil, errSourceRequest

@@ -137,7 +137,7 @@ try {
     assert.deepEqual(await list(gateway), [{ thread_id: firstID, title: 'Renamed through Gateway' }]);
     await gateway.evaluate((client, id) => client.delete(id), firstID);
     assert.deepEqual(await list(local), []);
-    report.cases.push({ assertions: ['Direct and Gateway each create a Flower chat on the same Runtime', 'complete paginated IDs, titles and order agree', 'both clients submit a turn and read the same two ordered fixture model replies', 'cross-route rename and deletion', 'second Runtime catalog stays empty'] });
+    report.cases.push({ assertions: ['Direct and Gateway each create a Redi chat on the same Runtime', 'complete paginated IDs, titles and order agree', 'both clients submit a turn and read the same two ordered fixture model replies', 'cross-route rename and deletion', 'second Runtime catalog stays empty'] });
   } finally {
     await Promise.all(catalogs.map(catalog => catalog.evaluate(client => client.close())));
   }

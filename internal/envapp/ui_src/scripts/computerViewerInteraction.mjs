@@ -37,7 +37,7 @@ export async function qualifyComputerViewerSurface({ page, root = page, output }
   await dragViewerHandle(page, grip, surface.x + 12 - initial.x, surface.y + 12 - initial.y);
   const topLeft = await boxOf(viewer);
   assert(near(topLeft.x, surface.x + 12) && near(topLeft.y, surface.y + 12),
-    `viewer must reach the Flower rail and header: ${JSON.stringify({ surface, transcript, topLeft })}`);
+    `viewer must reach the Redi rail and header: ${JSON.stringify({ surface, transcript, topLeft })}`);
   assert(await viewer.evaluate(element => {
     const rect = element.getBoundingClientRect();
     return element.contains(element.ownerDocument.elementFromPoint(rect.x + 24, rect.y + 20));
@@ -45,16 +45,16 @@ export async function qualifyComputerViewerSurface({ page, root = page, output }
   if (output) await page.screenshot({ path: `${output}/viewer-over-conversations.png` });
   await dragViewerHandle(page, grip, -30, -30);
   const clamped = await boxOf(viewer);
-  assert(near(clamped.x, topLeft.x) && near(clamped.y, topLeft.y), 'dragging past Flower must keep the title bar inside its boundary');
+  assert(near(clamped.x, topLeft.x) && near(clamped.y, topLeft.y), 'dragging past Redi must keep the title bar inside its boundary');
   await dragViewerHandle(page, grip, surface.right - 12 - topLeft.right, surface.bottom - 12 - topLeft.bottom);
   const bottomRight = await boxOf(viewer);
   assert(near(bottomRight.right, surface.right - 12) && near(bottomRight.bottom, surface.bottom - 12),
-    `viewer must reach the Flower composer area: ${JSON.stringify({ surface, bottomRight })}`);
+    `viewer must reach the Redi composer area: ${JSON.stringify({ surface, bottomRight })}`);
   await viewer.locator('[data-floe-floating-window-control="maximize"]').click();
   const maximized = await boxOf(viewer);
   assert(near(maximized.x, surface.x + 12) && near(maximized.y, surface.y + 12)
     && near(maximized.right, surface.right - 12) && near(maximized.bottom, surface.bottom - 12),
-    `maximization must fill the whole Flower surface: ${JSON.stringify({ surface, maximized })}`);
+    `maximization must fill the whole Redi surface: ${JSON.stringify({ surface, maximized })}`);
   await viewer.locator('[data-floe-floating-window-control="maximize"]').click();
   const restored = await boxOf(viewer);
   assert(near(restored.x, bottomRight.x) && near(restored.y, bottomRight.y)
@@ -105,7 +105,7 @@ export async function qualifyComputerLauncherTouch({ page, root = page }) {
   }
 }
 
-// Runs against real browser input, also reused by the built Flower qualification.
+// Runs against real browser input, also reused by the built Redi qualification.
 export async function qualifyComputerViewer({ page, root = page, output }) {
   const stage = root.locator('.flower-computer-stage');
   const boxOf = locator => locator.evaluate(element => element.getBoundingClientRect().toJSON());
@@ -178,7 +178,7 @@ export async function qualifyComputerViewer({ page, root = page, output }) {
   if (output) await page.screenshot({ path: `${output}/viewer-minimized.png` });
 
   const boundary = await boxOf(root.locator('.flower-chat-transcript'));
-  assert(boundary, 'viewer launcher requires the Flower transcript safety boundary');
+  assert(boundary, 'viewer launcher requires the Redi transcript safety boundary');
   const expectedLeft = boundary.x + 12;
   await drag(ball.locator('.flower-computer-stage-ball-icon'), expectedLeft + 8 - collapsed.x, -20);
   assert.equal(await ball.count(), 1, 'dragging must not restore the viewer');
@@ -189,11 +189,11 @@ export async function qualifyComputerViewer({ page, root = page, output }) {
     && Math.abs(draggedBall.x - expectedLeft) < 2
     && draggedBall.y >= boundary.y + 10
     && draggedBall.y + draggedBall.height <= boundary.y + boundary.height - 10,
-  `launcher must snap inside the Flower content boundary: ${JSON.stringify({ boundary, collapsed, draggedBall })}`);
+  `launcher must snap inside the Redi content boundary: ${JSON.stringify({ boundary, collapsed, draggedBall })}`);
   const header = await boxOf(root.locator('.flower-chat-header'));
   const dock = await boxOf(root.locator('.flower-chat-bottom-dock'));
   assert(!header || draggedBall.y >= header.y + header.height, 'launcher must not overlap the Env App header');
-  assert(!dock || draggedBall.y + draggedBall.height <= dock.y, 'launcher must not overlap the Flower composer dock');
+  assert(!dock || draggedBall.y + draggedBall.height <= dock.y, 'launcher must not overlap the Redi composer dock');
   const safe = { left: boundary.x + 12, top: boundary.y + 12,
     right: boundary.x + boundary.width - 12, bottom: boundary.y + boundary.height - 12 };
   const center = { x: (safe.left + safe.right - draggedBall.width) / 2, y: (safe.top + safe.bottom - draggedBall.height) / 2 };
@@ -253,7 +253,7 @@ export async function qualifyComputerViewer({ page, root = page, output }) {
   await stage.waitFor();
   await viewer.locator('[data-floe-floating-window-control="maximize"]').click();
   const maximized = await boxOf(viewer);
-  assert(maximized && maximized.y >= contentBoundary.y + 10 && maximized.width > resized.width, 'maximized window must stay inside Flower');
+  assert(maximized && maximized.y >= contentBoundary.y + 10 && maximized.width > resized.width, 'maximized window must stay inside Redi');
   await viewer.locator('[data-floe-floating-window-control="close"]').click();
   await stage.waitFor({ state: 'detached' });
   await ball.press('Enter');

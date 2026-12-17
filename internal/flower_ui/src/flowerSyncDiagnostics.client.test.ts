@@ -28,7 +28,7 @@ function missingReference(): FlowerTurnPresentationError {
   throw new Error('missing reference accepted');
 }
 
-describe('Flower publication consistency at the consumer boundary', () => {
+describe('Redi publication consistency at the consumer boundary', () => {
   it('accepts a bounded baseline and keeps the exact committed set for following deltas', () => createRoot(dispose => {
     try {
       const full = current(['intro', 'tail']);

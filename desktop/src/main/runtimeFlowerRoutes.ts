@@ -214,11 +214,11 @@ function runtimeFlowerAllowedRoute(parsed: URL): RuntimeFlowerRoute | null {
 export function runtimeFlowerPath(rawPath: unknown): string {
   const raw = compact(rawPath);
   if (!raw.startsWith('/')) {
-    throw new Error('Flower runtime request path must be absolute.');
+    throw new Error('Redi runtime request path must be absolute.');
   }
   const parsed = new URL(raw, 'http://runtime-flower.local');
   if (parsed.origin !== 'http://runtime-flower.local' || parsed.hash || !runtimeFlowerAllowedRoute(parsed)) {
-    throw new Error('Flower runtime request path is not allowed.');
+    throw new Error('Redi runtime request path is not allowed.');
   }
   return `${parsed.pathname}${parsed.search}`;
 }
@@ -239,6 +239,6 @@ export function runtimeFlowerMethod(rawMethod: unknown): RuntimeFlowerRequest['m
     case 'DELETE':
       return method;
     default:
-      throw new Error('Flower runtime request method is not allowed.');
+      throw new Error('Redi runtime request method is not allowed.');
   }
 }

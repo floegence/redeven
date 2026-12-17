@@ -29,7 +29,7 @@ app.enableSandbox(); app.whenReady().then(() => new BrowserWindow({width:1280,he
   const errors = [];
   page.on('console', message => { if (message.type() === 'error') console.error(message.text()); });
   page.on('pageerror', error => errors.push(error.message));
-  await session.defer('Capture the interrupted Flower check', async () => {
+  await session.defer('Capture the interrupted Redi check', async () => {
     if (page.isClosed()) return;
     await page.screenshot({ path: path.join(output, 'failure.png') });
     const state = await page.evaluate(() => ({ requests: window.navigationFixture?.requests, streams: window.navigationFixture?.streams,
@@ -38,7 +38,7 @@ app.enableSandbox(); app.whenReady().then(() => new BrowserWindow({width:1280,he
   }, { phase: 'release' });
   await page.addInitScript(snapshot => { window.navigationSnapshot = { ...snapshot, navigation_revision: 1 }; }, snapshot);
   await page.goto(new URL('flower-navigation.html?summary-isolation&settled-history', preview.url).href);
-  await page.getByRole('button', { name: 'Flower', exact: true }).click();
+  await page.getByRole('button', { name: 'Redi', exact: true }).click();
   await page.evaluate(() => window.navigationFixture.releaseRuntime());
   const select = async id => {
     await page.locator(`[data-thread-id="${id}"] button`).first().click();

@@ -182,7 +182,7 @@ func (subscriber *flowerLiveSubscriber) acceptsPluginAudience(audience flowerEve
 func (s *Service) visibleThreadSettings(ctx context.Context, list []threadstore.ThreadSettings) ([]threadstore.ThreadSettings, error) {
 	if project, scoped := projectThreadScope(ctx); scoped {
 		if s.projectThreads == nil {
-			return nil, errors.New("project Flower ownership is unavailable")
+			return nil, errors.New("project Redi ownership is unavailable")
 		}
 		ids := make([]string, 0, len(list))
 		for _, item := range list {

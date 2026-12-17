@@ -28,5 +28,5 @@ if [[ "$ENFORCE_GATE" == "1" ]]; then
 fi
 
 echo "[eval-local-config] workspace=$WORKSPACE_PATH task_spec=$TASK_SPEC_PATH enforce_gate=$ENFORCE_GATE"
-echo "[eval-local-config] model source=current local Flower config (for example your active Kimi setup)"
+echo "[eval-local-config] model source=current local Redi config (for example your active Kimi setup)"
 go run ./cmd/ai-loop-eval "${ARGS[@]}"

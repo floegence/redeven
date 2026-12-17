@@ -17,7 +17,7 @@ import {
 } from "@floegence/floe-webapp-core/ui";
 import { Dialog } from "../primitives/EnvAppModal";
 import { useEnvContext } from "./EnvContext";
-import { FlowerContextMenuIcon } from "../icons/FlowerSoftAuraIcon";
+import { RediContextMenuIcon } from "../icons/RediSoftAuraIcon";
 import { Tooltip } from "../primitives/Tooltip";
 import {
   codeRuntimeMissing,
@@ -1227,7 +1227,7 @@ export function EnvCodespacesPage(props: { registerPageContext?: FlowerPageConte
         id: "ask-flower",
         kind: "action",
         label: i18n.t("codespaces.actions.askFlower"),
-        icon: FlowerContextMenuIcon,
+        icon: RediContextMenuIcon,
         onSelect: handleAskFlowerFromCodespace,
       },
     ];

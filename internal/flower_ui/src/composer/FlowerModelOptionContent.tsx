@@ -3,7 +3,7 @@ import { Bot, Check } from '@floegence/floe-webapp-core/icons';
 import type { ComposerModelOption } from '../composerModelOption';
 import { FlowerProviderBrandIcon } from '../settings/FlowerProviderBrandIcon';
 
-/** Shared model identity and availability presentation for Flower pickers. */
+/** Shared model identity and availability presentation for Redi pickers. */
 export function FlowerModelOptionContent(props: { option: ComposerModelOption; selected?: boolean; pendingLabel: string; unavailableLabel: string }) {
   return <>
     <span class="flower-model-menu-avatar" aria-hidden="true">

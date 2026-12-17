@@ -7,7 +7,7 @@ export function runtimeThinkingTiming(item: Pick<FlowerRuntimeCurrentItem, 'outp
   const end = item.output_ended_at === undefined ? undefined : Date.parse(item.output_ended_at);
   if (!Number.isFinite(start) || start <= 0 || (end !== undefined && (!Number.isFinite(end) || end < start))
     || (!item.live && end === undefined)) {
-    throw new Error('Flower contract error: invalid output timing.');
+    throw new Error('Redi contract error: invalid output timing.');
   }
   return { started_at_ms: start, ...(end === undefined ? {} : { ended_at_ms: end }), source: 'runtime' };
 }

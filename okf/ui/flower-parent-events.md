@@ -1,6 +1,6 @@
 ---
 type: UI Contract
-title: Flower parent event timeline
+title: Redi parent event timeline
 tags: [ai, flower, subagent_manage, ui]
 lifecycle: contract
 reviewed_at: "2026-12-15"

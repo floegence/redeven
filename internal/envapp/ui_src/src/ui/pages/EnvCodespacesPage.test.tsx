@@ -738,7 +738,7 @@ describe('EnvCodespacesPage', () => {
     expect(refreshButton?.querySelector('[data-testid="refresh-icon"]')?.className).not.toContain('animate-spin');
   });
 
-  it('opens Ask Flower from a codespace card context menu with directory context copy', async () => {
+  it('opens Ask Redi from a codespace card context menu with directory context copy', async () => {
     render(() => <EnvCodespacesPage />, host);
     await flushPage();
 
@@ -757,9 +757,9 @@ describe('EnvCodespacesPage', () => {
     expect(menu).toBeTruthy();
 
     const menuButtons = Array.from(menu?.querySelectorAll('button') ?? []);
-    expect(menuButtons.map((button) => controlText(button)?.trim())).toEqual(['Ask Flower', 'Open in Terminal']);
+    expect(menuButtons.map((button) => controlText(button)?.trim())).toEqual(['Ask Redi', 'Open in Terminal']);
 
-    const askFlowerButton = menuButtons.find((button) => controlText(button)?.includes('Ask Flower'));
+    const askFlowerButton = menuButtons.find((button) => controlText(button)?.includes('Ask Redi'));
     expect(askFlowerButton).toBeTruthy();
 
     askFlowerButton?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
@@ -1613,7 +1613,7 @@ describe('EnvCodespacesPage', () => {
 
     const menu = surfaceHost?.querySelector('[role="menu"]') as HTMLDivElement | null;
     const askFlowerButton = Array.from(menu?.querySelectorAll('button') ?? []).find((button) =>
-      controlText(button)?.includes('Ask Flower')
+      controlText(button)?.includes('Ask Redi')
     ) as HTMLButtonElement | undefined;
     expect(menu).toBeTruthy();
     expect(menu?.getAttribute('data-floe-local-interaction-surface')).toBe('true');
@@ -1641,7 +1641,7 @@ describe('EnvCodespacesPage', () => {
     await flushPage();
 
     expect(Array.from(host.querySelectorAll('button')).some((button) => controlText(button)?.includes('Open in Terminal'))).toBe(false);
-    expect(Array.from(host.querySelectorAll('button')).some((button) => controlText(button)?.includes('Ask Flower'))).toBe(true);
+    expect(Array.from(host.querySelectorAll('button')).some((button) => controlText(button)?.includes('Ask Redi'))).toBe(true);
   });
 
   it('closes the codespace context menu on Escape', async () => {
@@ -1658,12 +1658,12 @@ describe('EnvCodespacesPage', () => {
       clientY: 56,
     }));
     await flushPage();
-    expect(Array.from(host.querySelectorAll('button')).some((button) => controlText(button)?.includes('Ask Flower'))).toBe(true);
+    expect(Array.from(host.querySelectorAll('button')).some((button) => controlText(button)?.includes('Ask Redi'))).toBe(true);
 
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
     await flushPage();
 
-    expect(Array.from(host.querySelectorAll('button')).some((button) => controlText(button)?.includes('Ask Flower'))).toBe(false);
+    expect(Array.from(host.querySelectorAll('button')).some((button) => controlText(button)?.includes('Ask Redi'))).toBe(false);
   });
 
   it('uses the shared main canvas and neutral card surfaces', async () => {

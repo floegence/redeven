@@ -1506,7 +1506,7 @@ func TestServiceMigratesV3DatabaseAndRemovesLegacyCodexLayout(t *testing.T) {
 		}
 	}
 	if len(snapshot.Widgets) != 2 {
-		t.Fatalf("migrated widgets = %#v, want files and Flower widgets", snapshot.Widgets)
+		t.Fatalf("migrated widgets = %#v, want files and Redi widgets", snapshot.Widgets)
 	}
 	for _, state := range snapshot.WidgetStates {
 		if state.WidgetType == legacyCodexWidgetType {

@@ -111,7 +111,7 @@ async function expectTerminalTranscript(runtime: HTMLElement, timeout?: number) 
 
 beforeEach(async () => { await page.viewport(1280, 900); });
 
-describe('Flower final thread cache and workspace transport', () => {
+describe('Redi final thread cache and workspace transport', () => {
   it('keeps an open child body through a full root cache, pin refresh, root baselines and native updates', async () => {
     const parentID = 'retained-root-11';
     const child = subagentSummary({ parent_thread_id: parentID, thread_id: 'retained-child', task_name: 'Inspect retained work', status: 'running' });
@@ -1008,8 +1008,9 @@ describe('Flower final thread cache and workspace transport', () => {
     });
     await waitFor(() => runtime.querySelector('[data-flower-progress-run-id="run-continued"]') !== null);
     const progressIndicator = runtime.querySelector('.flower-model-status-indicator');
-    const progressFlower = progressIndicator?.querySelector('.flower-model-status-flower');
-    const progressDots = progressIndicator?.querySelector('.flower-model-status-dots');
+    const progressFlower = progressIndicator?.querySelector('.flower-model-status-redi');
+    const progressEyes = progressIndicator?.querySelector('.redi-glance');
+    expect(progressIndicator?.querySelector('[data-redi-scene="wait"]')).toBeTruthy();
     expect(runtime.querySelector('.flower-live-progress-placeholder')).toBeNull();
     expect(progressIndicator?.closest('.flower-model-status-lane')).not.toBeNull();
     expect(runtime.textContent).toContain('Waiting for model response');
@@ -1041,13 +1042,14 @@ describe('Flower final thread cache and workspace transport', () => {
       },
     });
     await stream.drained();
-    await waitFor(() => progressIndicator?.textContent?.includes('Generating...') === true);
+    await waitFor(() => progressIndicator?.textContent?.includes('Generating') === true);
+    expect(progressIndicator?.querySelector('[data-redi-scene="write"]')).toBeNull();
     expect(runtime.querySelector('.flower-thinking-disclosure')).toBeNull();
     expect(runtime.textContent).not.toContain('Inspecting the next step');
     expect(runtime.querySelector('.flower-model-status-indicator')).toBe(progressIndicator);
-    expect(progressIndicator?.querySelector('.flower-model-status-flower')).toBe(progressFlower);
-    expect(progressIndicator?.querySelector('.flower-model-status-dots')).toBe(progressDots);
-    expect(runtime.textContent).toContain('Generating...');
+    expect(progressIndicator?.querySelector('.flower-model-status-redi')).toBe(progressFlower);
+    expect(progressIndicator?.querySelector('.redi-glance')).toBe(progressEyes);
+    expect(runtime.textContent).toContain('Generating');
 
     const toolActivity = {
       item_id: 'tool:continued', tool_id: 'tool:continued', tool_name: 'file_write', kind: 'tool',
@@ -1131,7 +1133,7 @@ describe('Flower final thread cache and workspace transport', () => {
     expect(toolRow.textContent).not.toContain('No textual diff');
     expect(toolRow.textContent).not.toContain('create');
     await page.screenshot({ element: runtime, path: '__screenshots__/flower-single-file-edit.png' });
-    expect(runtime.textContent).toContain('Generating...');
+    expect(runtime.textContent).toContain('Generating');
     stream.push(assistantCurrent(7, 'Weather data is ready'));
     await waitFor(() => runtime.textContent?.includes('Weather data is ready') === true);
     expect(runtime.querySelector('.flower-model-status-indicator')).toBe(progressIndicator);
@@ -1161,8 +1163,8 @@ describe('Flower final thread cache and workspace transport', () => {
     });
     await waitFor(() => runtime.textContent?.includes('Finalizing') === true);
     expect(runtime.querySelector('.flower-model-status-indicator')).toBe(progressIndicator);
-    expect(progressIndicator?.querySelector('.flower-model-status-flower')).toBe(progressFlower);
-    expect(progressIndicator?.querySelector('.flower-model-status-dots')).toBe(progressDots);
+    expect(progressIndicator?.querySelector('.flower-model-status-redi')).toBe(progressFlower);
+    expect(progressIndicator?.querySelector('.redi-glance')).toBe(progressEyes);
 
     stream.push({
       schema_version: 3,
@@ -1178,6 +1180,7 @@ describe('Flower final thread cache and workspace transport', () => {
     });
     await waitFor(() => runtime.querySelector('.flower-model-status-indicator') === null);
 
+    await waitFor(() => runtime.querySelector('.flower-chat-header [data-redi-scene="done"]') !== null);
     expect(stopThread).toHaveBeenCalledTimes(1);
     expect(connectLiveStream).toHaveBeenCalledTimes(1);
     expect(loadThread).toHaveBeenCalledTimes(2); // Initial detail and canonical Stop confirmation.
@@ -1384,7 +1387,7 @@ describe('Flower final thread cache and workspace transport', () => {
               payload: {
                 operation: 'okf_search',
                 rows: [{
-                  title: 'Flower runtime',
+                  title: 'Redi runtime',
                   meta: 'Architecture · Summary',
                   content: 'The current-view boundary.',
                   format: 'text',
@@ -1427,7 +1430,7 @@ describe('Flower final thread cache and workspace transport', () => {
 
     (okfToggle as HTMLButtonElement).click();
     await waitFor(() => okfRow.textContent?.includes('The current-view boundary.') === true);
-    expect(okfRow.textContent).toContain('Flower runtime');
+    expect(okfRow.textContent).toContain('Redi runtime');
     expect(okfToggle.getAttribute('aria-expanded')).toBe('true');
   });
 
@@ -2099,7 +2102,7 @@ describe('Flower final thread cache and workspace transport', () => {
 
     stream.push({ schema_version: 3, kind: 'summary.batch', summaries: [completed] });
 
-    await waitFor(() => runtime.textContent?.includes('Flower could not sync the latest reply. Try again.') ?? false);
+    await waitFor(() => runtime.textContent?.includes('Redi could not sync the latest reply. Try again.') ?? false);
     expect(surfaceAdapter.loadThread).toHaveBeenCalledTimes(2);
 
     stream.push({ schema_version: 3, kind: 'summary.batch', summaries: [completed] });
@@ -2124,7 +2127,7 @@ describe('Flower final thread cache and workspace transport', () => {
       read_status: readStatus(false, 796, 'success'),
       messages: [
         { id: 'metadata-user', turn_id: 'turn-metadata', role: 'user', content: 'hi', status: 'complete', created_at_ms: 790 },
-        { id: 'metadata-answer', turn_id: 'turn-metadata', role: 'assistant', content: 'Hello from Flower.', status: 'complete', created_at_ms: 796 },
+        { id: 'metadata-answer', turn_id: 'turn-metadata', role: 'assistant', content: 'Hello from Redi.', status: 'complete', created_at_ms: 796 },
       ],
     });
     const running = thread({
@@ -2161,14 +2164,14 @@ describe('Flower final thread cache and workspace transport', () => {
       thread_id: completed.thread_id,
       current: runtimeCurrentView(completed, 81),
     });
-    await waitFor(() => runtime.textContent?.includes('Hello from Flower.') ?? false);
+    await waitFor(() => runtime.textContent?.includes('Hello from Redi.') ?? false);
     stream.push({ schema_version: 3, kind: 'summary.batch', summaries: [completed] });
 
     await waitFor(() => surfaceAdapter.loadThread.mock.calls.length === 2);
     await waitFor(() => runtime.querySelector(`[data-thread-id="${completed.thread_id}"]`)?.getAttribute('data-flower-thread-status') === 'success');
     expect(runtime.querySelector('.flower-error-card')).toBeNull();
     expect(runtime.querySelector('.flower-composer-stop')).toBeNull();
-    expect(runtime.textContent).toContain('Hello from Flower.');
+    expect(runtime.textContent).toContain('Hello from Redi.');
     expect(surfaceAdapter.loadThread).toHaveBeenCalledTimes(2);
   });
 
@@ -2249,7 +2252,7 @@ describe('Flower final thread cache and workspace transport', () => {
     await waitFor(() => runtime.querySelector('.flower-model-status-indicator') !== null);
     stream.push({ schema_version: 3, kind: 'summary.batch', summaries: [completed] });
 
-    await waitFor(() => runtime.textContent?.includes('Flower could not sync the latest reply. Try again.') ?? false, 2_500);
+    await waitFor(() => runtime.textContent?.includes('Redi could not sync the latest reply. Try again.') ?? false, 2_500);
     expect(runtime.querySelectorAll('[data-flower-message-id]')).toHaveLength(1);
     expect(runtime.textContent).not.toContain("Cannot read properties of null");
     expect(failedRecoveryCount).toBe(1);
@@ -2264,7 +2267,7 @@ describe('Flower final thread cache and workspace transport', () => {
     expect(runtime.querySelector('.flower-chat-transcript .flower-error-card')).toBeNull();
 
     const textarea = runtime.querySelector('.flower-composer textarea') as HTMLTextAreaElement;
-    textarea.value = 'Keep this draft while Flower resyncs';
+    textarea.value = 'Keep this draft while Redi resyncs';
     textarea.dispatchEvent(new InputEvent('input', { bubbles: true }));
     await waitFor(() => runtime.querySelector('[data-flower-primary-action="send"]') !== null);
     expect(textarea.disabled).toBe(false);
@@ -2290,7 +2293,7 @@ describe('Flower final thread cache and workspace transport', () => {
     recoveryRequest.resolve(liveBootstrap(completed, 796));
     await expectTerminalTranscript(runtime);
     expect(runtime.querySelector('.flower-chat-notices .flower-thread-sync-error .flower-error-card')).toBeNull();
-    expect((runtime.querySelector('.flower-composer textarea') as HTMLTextAreaElement).value).toBe('Keep this draft while Flower resyncs');
+    expect((runtime.querySelector('.flower-composer textarea') as HTMLTextAreaElement).value).toBe('Keep this draft while Redi resyncs');
   });
 
   it.each([

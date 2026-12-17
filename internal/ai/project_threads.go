@@ -7,7 +7,7 @@ import (
 	"github.com/floegence/redeven/internal/session"
 )
 
-var ErrProjectThreadScope = errors.New("project Flower thread scope is invalid")
+var ErrProjectThreadScope = errors.New("project Redi thread scope is invalid")
 
 type ProjectThreadBinding struct {
 	Delivery    bool

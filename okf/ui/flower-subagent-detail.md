@@ -1,6 +1,6 @@
 ---
 type: UI Contract
-title: Flower child task navigation and detail window
+title: Redi child task navigation and detail window
 tags: [ai, flower, subagent_manage, ui]
 lifecycle: contract
 reviewed_at: "2026-12-16"

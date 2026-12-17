@@ -45,7 +45,7 @@ function textContrast(element: HTMLElement) {
   return { base, peak, contrast, luminanceGain: luminance(peak) - luminance(base), deltaEOK: Math.hypot(...a.map((v, i) => v - b[i])) };
 }
 
-describe('Flower progress shimmer', () => {
+describe('Redi progress shimmer', () => {
   it('clips running tool and progress flow to glyphs in every shell theme', async () => {
     await page.viewport(1200, 850);
     const threadID = 'thread-progress-shimmer';
@@ -86,9 +86,9 @@ describe('Flower progress shimmer', () => {
     expect(titles[0].textContent).toContain('https://example.com/long/forecast/path');
     expect(titles[1].textContent).toContain('node scripts/verify-progress.mjs');
     const status = runtime.querySelector<HTMLElement>('.flower-model-status-text')!;
-    expect(status.getAttribute('data-floe-progress-shimmer')).toBe('text');
+    expect(status.getAttribute('data-floe-progress-shimmer')).toBeNull();
     expect(runtime.querySelector('[data-floe-progress-shimmer="surface"]')).toBeNull();
-    const progressNodes = [titles[0], titles[1], status];
+    const progressNodes = [titles[0], titles[1]];
     const progressAnimations = progressNodes.map(text => text.getAnimations().find(animation => (animation as CSSAnimation).animationName === 'floe-progress-shimmer'));
     const root = document.documentElement;
     const originalClass = root.className;

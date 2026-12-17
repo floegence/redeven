@@ -8,7 +8,7 @@ const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'
 const surfacePath = path.join(repoRoot, 'internal', 'flower_ui', 'src', 'FlowerSurface.tsx');
 const stylesPath = path.join(repoRoot, 'internal', 'flower_ui', 'src', 'styles', 'flower.css');
 
-describe('Flower canonical reference presentation', () => {
+describe('Redi canonical reference presentation', () => {
   it('separates admitted canonical references from queued context actions', () => {
     const source = fs.readFileSync(surfacePath, 'utf8');
 

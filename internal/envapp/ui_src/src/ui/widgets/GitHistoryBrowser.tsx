@@ -20,7 +20,7 @@ import {
   type GitRepoSummaryResponse,
   type GitResolveRepoResponse,
 } from "../protocol/redeven_v1";
-import { FlowerIcon } from "../icons/FlowerIcon";
+import { RediIcon } from "../icons/RediIcon";
 import {
   describeGitHead,
   exactGitPath,
@@ -236,7 +236,7 @@ export function GitHistoryBrowser(props: GitHistoryBrowserProps) {
     if (props.onAskFlower && target.repoRootPath) {
       items.push({
         id: 'ask-flower', kind: 'action', group: 'assistant', rank: 10,
-        label: i18n.t('git.contextMenu.askFlower'), icon: FlowerIcon,
+        label: i18n.t('git.contextMenu.askFlower'), icon: RediIcon,
         onSelect: () => props.onAskFlower?.({ kind: 'commit', repoRootPath: target.repoRootPath, location: 'graph', commit, files: target.files }),
       });
     }
@@ -258,7 +258,7 @@ export function GitHistoryBrowser(props: GitHistoryBrowserProps) {
   const fileContextMenuItems = (target: FileContextTarget): GitContextMenuActionItem[] => {
     const items: GitContextMenuActionItem[] = [];
     if (props.onAskFlower && target.repoRootPath) {
-      items.push({ id: 'ask-flower', kind: 'action', group: 'assistant', rank: 10, label: i18n.t('git.contextMenu.askFlower'), icon: FlowerIcon, onSelect: () => props.onAskFlower?.({ kind: 'commit', repoRootPath: target.repoRootPath, location: 'graph', commit: target.commit, files: [target.file] }) });
+      items.push({ id: 'ask-flower', kind: 'action', group: 'assistant', rank: 10, label: i18n.t('git.contextMenu.askFlower'), icon: RediIcon, onSelect: () => props.onAskFlower?.({ kind: 'commit', repoRootPath: target.repoRootPath, location: 'graph', commit: target.commit, files: [target.file] }) });
     }
     items.push({ id: 'view-diff', kind: 'action', group: 'inspect', rank: 10, label: i18n.t('git.contextMenu.viewDiff'), icon: FileText, onSelect: () => openDiff(target.file, target.commit.hash) });
     if (
@@ -554,7 +554,7 @@ export function GitHistoryBrowser(props: GitHistoryBrowserProps) {
                             <GitShortcutOrbButton
                               label={i18n.t('git.changes.askFlower')}
                               tone="flower"
-                              icon={FlowerIcon}
+                              icon={RediIcon}
                               size="sm"
                               disabled={detailLoading()}
                               onClick={() => props.onAskFlower?.({

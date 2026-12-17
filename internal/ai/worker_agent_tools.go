@@ -21,12 +21,12 @@ func (r *run) delegateProjectWorker(ctx context.Context, toolID string, args map
 		return nil, errors.New("Project Worker Agent execution is unavailable")
 	}
 	if snapshot, ok := toolAuthorizationSnapshotFromContext(ctx); !ok || snapshot.PermissionType != FlowerPermissionFullAccess {
-		return nil, errors.New("Project Worker Agent execution requires a full-access Flower thread")
+		return nil, errors.New("Project Worker Agent execution requires a full-access Redi thread")
 	}
 	work, err := r.resolveFlowerWork(ctx)
 	runID, threadID, turnID := r.floretCanonicalIdentity()
 	if err != nil || runID == "" || turnID == "" || threadID != r.threadID || !r.workerInteractionAllowed() || r.subagentDepth != 0 || r.toolTargetPolicy.requiresExplicitTarget() || work == nil || work.Binding.Kind != "project.role" || work.Binding.ThreadID != threadID || threadID != r.host.authorityThreadID || len(work.Profile.WorkerAgents) == 0 {
-		return nil, errors.New("Worker delegation is available only to a configured Project Role Flower thread")
+		return nil, errors.New("Worker delegation is available only to a configured Project Role Redi thread")
 	}
 	meta := r.sessionMeta
 	if meta == nil || !meta.CanRead || !session.AllowsProcessLaunch(meta) || meta.EndpointID != r.endpointID {
@@ -34,7 +34,7 @@ func (r *run) delegateProjectWorker(ctx context.Context, toolID string, args map
 	}
 	authorization, ok := floretToolExecutionAuthorizationFromContext(ctx, toolID, "worker_agent_delegate")
 	if !ok || authorization.effectAttemptID == "" || authorization.decision != ApprovalDecisionAllow || !authorization.approvalSatisfied {
-		return nil, errors.New("Worker delegation lacks an authorized Flower effect attempt")
+		return nil, errors.New("Worker delegation lacks an authorized Redi effect attempt")
 	}
 	workerID := strings.TrimSpace(anyToString(args["worker_agent_id"]))
 	if _, specified := args["worker_agent_id"]; specified && (workerID == "" || !slices.Contains(work.Profile.WorkerAgents, workerID)) {
@@ -154,7 +154,7 @@ func (r *run) manageProjectWorker(ctx context.Context, meta *session.Meta, toolI
 	}
 	work, err := r.resolveFlowerWork(ctx)
 	if err != nil || !r.workerInteractionAllowed() || r.threadID != r.host.authorityThreadID || work == nil || work.Binding.Kind != "project.role" || work.Binding.ThreadID != r.threadID {
-		return nil, errors.New("Worker management is available only to a Project Role Flower thread")
+		return nil, errors.New("Worker management is available only to a Project Role Redi thread")
 	}
 	auth, ok := floretToolExecutionAuthorizationFromContext(ctx, toolID, toolName)
 	if !ok || auth.effectAttemptID == "" || !auth.approvalSatisfied || auth.decision != ApprovalDecisionAllow || r.subagentDepth != 0 || meta == nil || !meta.CanRead || meta.EndpointID != r.endpointID {

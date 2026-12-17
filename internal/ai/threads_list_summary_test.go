@@ -110,7 +110,7 @@ func (runtime *countingListThreadRuntime) counts(ctx context.Context) bool {
 func TestThreadReadsDoNotRequireDesktopModelSourceAvailability(t *testing.T) {
 	svc := newSendTurnTestService(t)
 	meta := testSendTurnMeta()
-	created, err := svc.CreateThread(t.Context(), meta, "persistent Flower history", "", "", "")
+	created, err := svc.CreateThread(t.Context(), meta, "persistent Redi history", "", "", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -153,7 +153,7 @@ func TestThreadReadsDoNotRequireDesktopModelSourceAvailability(t *testing.T) {
 		t.Fatalf("GetFlowerThreadDetail with disconnected model source: %v", err)
 	}
 	if flowerDetail == nil || flowerDetail.Thread.ModelID != desktopModelID {
-		t.Fatalf("Flower detail = %#v, want persisted model", flowerDetail)
+		t.Fatalf("Redi detail = %#v, want persisted model", flowerDetail)
 	}
 
 	if _, err := svc.CreateThread(t.Context(), meta, "must fail", desktopModelSourceModelIDPrefix+"new-model", "", ""); err == nil {

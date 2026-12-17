@@ -445,7 +445,7 @@ func TestServerSideTurnParentScope(t *testing.T) {
 	}
 	followUp := fmt.Sprintf(`{"client_request_id":"existing-followup","staging_scope_id":%q,"input":{"attachments":[{"attachment_id":%q}],"text":"next question","context_action":{
 		"schema_version":2,"action_id":"assistant.ask.flower","provider":"flower","target":{"target_id":"current","locality":"auto"},
-		"source":{"surface":"flower_composer"},"presentation":{"label":"Flower","priority":100},"context":[
+		"source":{"surface":"flower_composer"},"presentation":{"label":"Redi","priority":100},"context":[
 		{"kind":"reference_snapshot","reference_snapshot":{"kind":"text","label":"Quoted passage 1","text":"child-quote-738b"}}]}}}`, scope.StagingScopeID, uploaded.Data.AttachmentID)
 	req := httptest.NewRequest("POST", "/_redeven_proxy/api/ai/threads/"+child+"/turns", strings.NewReader(followUp))
 	req.Header.Set("Origin", origin)

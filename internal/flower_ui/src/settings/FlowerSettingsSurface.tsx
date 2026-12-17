@@ -2,7 +2,7 @@ import type { FlowerSettingsPage } from '../../../settings_ui/src/settingsSessio
 import { flowerPermissionTypes } from '../sandboxPermissions';
 import { flowerProviderAPIKeyOptional, missingFlowerProviderCredential } from '../providerCredentials';
 import { secureRandomUUID } from '@floegence/floe-webapp-core';
-import { FlowerIcon } from '../icons/FlowerIcon';
+import { RediIcon } from '../icons/RediIcon';
 import type { FlowerModelCatalogDiscovery } from '../contracts/flowerSurfaceContracts';
 import { Button, ConfirmDialog } from '@floegence/floe-webapp-core/ui';
 import type { Component, JSX } from 'solid-js';
@@ -677,7 +677,7 @@ export const FlowerSettingsSurface: Component<FlowerSettingsSurfaceProps> = (pro
                 </Show>
                 <div class="min-w-0">
                   <div class="flex min-w-0 items-center gap-2">
-                    <FlowerIcon class="h-5 w-5" />
+                    <RediIcon class="h-5 w-5" />
                     <h2 class="flower-settings-title">{copy().title}</h2>
                   </div>
                   <p class="mt-1 text-xs text-muted-foreground">

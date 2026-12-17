@@ -127,7 +127,7 @@ func inspectPrefixBrowser(t *testing.T, ctx context.Context, svc *Service, meta 
 	cmd.Dir = root
 	cmd.Stderr = os.Stderr
 	if err := cmd.Run(); err != nil {
-		t.Fatal("real route Flower browser check:", err)
+		t.Fatal("real route Redi browser check:", err)
 	}
 }
 
@@ -166,7 +166,7 @@ func (g *flowerCompactionUIGateway) Stream(ctx context.Context, request flprovid
 
 func TestFlowerCompactionRuntimeUI(t *testing.T) {
 	if os.Getenv("REDEVEN_COMPACTION_RUNTIME_UI") != "1" {
-		t.Skip("explicit Flower browser qualification only")
+		t.Skip("explicit Redi browser qualification only")
 	}
 	state := t.TempDir()
 	receiving, writing := make(chan struct{}), make(chan struct{})

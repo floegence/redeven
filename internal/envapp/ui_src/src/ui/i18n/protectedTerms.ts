@@ -9,7 +9,7 @@ import {
 export const PROTECTED_TERMS = [
   'Redeven',
   'Redeven Desktop',
-  'Flower',
+  'Redi',
   'Codespaces',
   'Browser Editor',
   'E2EE',

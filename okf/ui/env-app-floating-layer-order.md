@@ -7,7 +7,7 @@ reviewed_at: "2026-11-23"
 ---
 # Summary
 
-Env App assigns global bands for windows, Flower, plugins, modals and commands; interaction reorders only its band. Upstream elastic dragging resists boundary overflow, retains a reachable header and returns the window inside safe bounds on release/interruption.
+Env App assigns global bands for windows, Redi, plugins, modals and commands; interaction reorders only its band. Upstream elastic dragging resists boundary overflow, retains a reachable header and returns the window inside safe bounds on release/interruption.
 
 # Contract
 
@@ -15,7 +15,7 @@ Env App assigns global bands for windows, Flower, plugins, modals and commands; 
 Desktop projects iframe-relative native drag regions. Settled snapshots stop scheduling frames. Upstream owns native pointers and geometry.
 
 ## Global bands
-Reserve 1000–1099 for windows, 2000 expanded Flower, 2100–2199 its previews, 3000 plugin Panel, 3100 plugin menu, 4000 modals and 5000 command palette. Keep menus, tooltips and recovery in their surface band.
+Reserve 1000–1099 for windows, 2000 expanded Redi, 2100–2199 its previews, 3000 plugin Panel, 3100 plugin menu, 4000 modals and 5000 command palette. Keep menus, tooltips and recovery in their surface band.
 
 ## Dialog placement
 Mobile plugin/tools navigation lives in Shell content. Backdrops dismiss Dialog without activating Activity. Titlebar controls stay no-drag.
@@ -28,7 +28,7 @@ Maximized header drag restores preferred size at grab point mid-gesture. Preserv
 ## Movable window order
 A Shell provider assigns bounded MRU order per band, retaining stable IDs until the last owner unregisters. Minimized Debug Console is a base-band launcher.
 
-## Flower dismissal
+## Redi dismissal
 Floe detects outside pointers in the host document. For author previews, pinned pages, Workbench and plugin windows, the shared frame reports trusted ReDevPlugin activation, focus and action from the visible surface. Outside activation collapses the island, preserving first click and draft without refocusing the composer. Owned layers, wheel, selection and hidden, inert or retired frames cannot dismiss it.
 
 Floe places eight reachable handles outside rounded clipping on outer geometry. Hide them on compact and maximized windows.

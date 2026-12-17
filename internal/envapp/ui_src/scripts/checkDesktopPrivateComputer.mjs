@@ -89,7 +89,7 @@ try {
   await page.evaluate(() => window.redevenDesktopStateStorage.setItem('flower.computer-viewer.fps', '3'));
   await page.evaluate(() => window.redevenDesktopLanguage.setPreference('en-US'));
   await page.reload();
-  if (!await page.locator('.flower-surface').count()) await page.getByRole('button', { name: /^Flower$/ }).click();
+  if (!await page.locator('.flower-surface').count()) await page.getByRole('button', { name: /^Redi$/ }).click();
   threadID = await createComputerTask({ page, request, origin: fixtureURL });
   const composer = page.locator('.flower-surface textarea').first();
   await composer.fill(`Open ${fixtureURL} and let me complete verification.`); await composer.press('Enter');

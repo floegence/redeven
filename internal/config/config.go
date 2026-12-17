@@ -301,7 +301,7 @@ type Config struct {
 	AgentInstanceID          string                              `json:"agent_instance_id"`
 	ControlArtifactPool      *ControlArtifactPool                `json:"control_artifact_pool,omitempty"`
 
-	// AI config controls optional Flower AI assistant features.
+	// AI config controls optional Redi AI assistant features.
 	AI *AIConfig `json:"ai,omitempty"`
 
 	// PermissionPolicy is the local permission cap applied on the endpoint.

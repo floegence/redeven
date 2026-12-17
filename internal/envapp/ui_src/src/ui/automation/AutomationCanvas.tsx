@@ -35,7 +35,7 @@ import {
 } from "lucide-solid";
 import { AttachFileIcon, NodeIcon } from "./AutomationNodeIcon";
 export { NodeIcon } from "./AutomationNodeIcon";
-import { FlowerIcon } from "../icons/FlowerIcon";
+import { RediIcon } from "../icons/RediIcon";
 import { dependencies, descendants, referenceFromText, type FlowNode, type FlowReference } from "./api";
 import { useI18n } from '../i18n';
 import { weekdayChoices } from './calendarCadence';
@@ -747,7 +747,7 @@ export function AutomationCanvas(props: {
           disabled={props.flowerDisabled}
           onClick={props.onFlower}
         >
-          <Show when={!props.flowerOpening} fallback={<LoaderCircle size={18} class="automation-action-spinner" />}><FlowerIcon size={18} /></Show>
+          <Show when={!props.flowerOpening} fallback={<LoaderCircle size={18} class="automation-action-spinner" />}><RediIcon size={18} /></Show>
           {props.t("flower")}
         </Button>
       </div>
@@ -862,7 +862,7 @@ export function AutomationCanvas(props: {
                 const target = m();
                 dismiss();
                 target.ask?.();
-              }}><FlowerIcon size={15} />{props.t("askFlower")}</Button>
+              }}><RediIcon size={15} />{props.t("askFlower")}</Button>
             </Show>
             <Show when={m().edge}>
               <For each={[m().edge!.source, m().edge!.target].filter(id => !isFile(id))}>{id => <Button variant="ghost" role="menuitem" onClick={() => { setSelectedEdge(undefined); props.onEdit(id); dismiss(); }}>

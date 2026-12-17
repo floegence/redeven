@@ -71,7 +71,7 @@ async function fixture(options: { delayedDetail?: boolean; delayedBodies?: boole
     resolveDetail: () => detail.resolve({ thread: applyFlowerRuntimeCurrentView(target, current), current }) };
 }
 
-describe('Flower destination presentation', () => {
+describe('Redi destination presentation', () => {
   it('presents the verified latest reply while an earlier visible body is still in flight', async () => {
     const { root, loadHistoryItem, bodies } = await fixture({ completeTail: true, delayedBodies: true });
     try {

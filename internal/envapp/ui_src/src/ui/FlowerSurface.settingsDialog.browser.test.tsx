@@ -60,7 +60,7 @@ function mount(dark: boolean, surface: 'env' | 'desktop' = 'env', withShell = fa
   return { host, setRevision, loadSettings, snapshot: () => snapshot };
 }
 
-it('saves a retained global rules draft from standalone Flower settings', async () => {
+it('saves a retained global rules draft from standalone Redi settings', async () => {
   const save = vi.fn(async (doc: { text: string }) => ({ ...doc, revision: '2' }));
   mount(false, 'env', false, { load: async () => ({ text: '', revision: '1' }), save });
   await page.getByRole('button', { name: copy.chat.settingsLabel, exact: true }).click();
@@ -126,7 +126,7 @@ it.each([{ width: 1280, dark: false }, { width: 390, dark: true }])(
 );
 
 for (const surface of ['env', 'desktop'] as const) for (const width of [1280, 390]) {
-  it(`keeps Flower settings and nested editors below the ${surface} header at ${width}px`, async () => {
+  it(`keeps Redi settings and nested editors below the ${surface} header at ${width}px`, async () => {
     const height = width === 1280 ? 500 : 420;
     await page.viewport(width, height);
     const { host } = mount(width === 390, surface, true);

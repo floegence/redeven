@@ -7,7 +7,7 @@ import {
   normalizeRuntimeFlowerStreamRequest,
 } from './runtimeFlowerIPC';
 
-describe('runtime Flower read cancellation', () => {
+describe('runtime Redi read cancellation', () => {
   it('cancels only the exact private body read, never a side mutation or a staged request', () => {
     const side = '/_redeven_proxy/api/ai/threads/parent/side/';
     const read = {method: 'POST' as const, path: side + 'child/history-body', body: {}};
@@ -43,7 +43,7 @@ describe('runtime Flower read cancellation', () => {
   });
 });
 
-describe('runtime Flower stream IPC normalization', () => {
+describe('runtime Redi stream IPC normalization', () => {
   it('accepts bounded opaque stream identities and absolute request paths', () => {
     expect(normalizeRuntimeFlowerStreamID('stream_1-a')).toBe('stream_1-a');
     expect(normalizeRuntimeFlowerStreamRequest({

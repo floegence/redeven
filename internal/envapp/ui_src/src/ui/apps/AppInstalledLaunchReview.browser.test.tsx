@@ -14,7 +14,7 @@ import type { AppInventoryItem, AppInventoryProjection, AppLifecycleCommand } fr
 let dispose: (() => void) | undefined;
 const media = commands as unknown as { emulateMediaPreferences: (value: { reducedMotion: 'reduce' | 'no-preference' }) => Promise<void> };
 const blocked: AppInventoryItem = {
-  inventoryKey: 'instance:installed-1', appID: 'local.flower', appInstanceID: 'installed-1', displayName: 'Flower Gomoku',
+  inventoryKey: 'instance:installed-1', appID: 'local.flower', appInstanceID: 'installed-1', displayName: 'Redi Gomoku',
   description: '', iconFallback: 'generic', category: 'development', searchKeywords: [], publisher: 'Local',
   managementRevision: 7, lifecycleState: 'enabled', sourceKind: 'community', pinned: false, attentionReason: 'permission_required',
   authorization: { grants: [], revisions: { managementRevision: 7, policyRevision: 2, revokeEpoch: 3 }, permissions: [{

@@ -61,7 +61,7 @@ async function mount(initialFailures = 0, memberCount = 3) {
   }, recover() { failures = 0; } };
 }
 
-describe('Flower detail history recovery', () => {
+describe('Redi detail history recovery', () => {
   it('keeps an observed running tail through private receipt summaries but reads shared changes', async () => {
     const seed = thread({ thread_id: 'receipt-tail', updated_at_ms: 2, status: 'running', active_run_id: 'run', messages: [], read_status: readStatus(false, 2) });
     const receipt = deferred<void>(), delivered = deferred<void>(), shared = deferred<void>();
@@ -387,7 +387,7 @@ it('repairs a rejected turn reference in place and continues on the same workspa
     expect(composer.value).toBe('Keep my draft during a view failure');
     expect(document.activeElement).toBe(composer);
     expect([composer.selectionStart, composer.selectionEnd]).toEqual([5, 13]);
-    const diagnostic = report.mock.calls.find(call => call[0] === 'Flower reading observation is recovering.')?.[1];
+    const diagnostic = report.mock.calls.find(call => call[0] === 'Redi reading observation is recovering.')?.[1];
     expect(diagnostic).toMatchObject({ contract_field: 'intermediate_item_ids', contract_reason: 'missing_item', reference_item_id: 'earlier',
       thread_id: 'sync-history', base_version: 7, view_version: 8, reading_revision: request.reading_revision, changes_remove: 1,
       runtime_observedVersion: 7, candidate_items: 65 });

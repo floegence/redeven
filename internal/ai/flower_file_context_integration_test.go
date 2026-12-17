@@ -51,7 +51,7 @@ func TestFileContextSendPreservesRuntimeAuthorityThroughReplayRestartAndFork(t *
 					Source:           ContextActionSource{Surface: contextActionSurfaceFile},
 					ExecutionContext: &ContextActionExecutionHint{CurrentTargetID: endpoint, SourceEnvPublicID: endpoint, SessionSource: contextActionSessionLocal, RuntimeHint: contextActionRuntimeHintAuto},
 					Context:          []ContextActionContextItem{{Kind: contextActionKindFilePath, Path: resource.path, IsDirectory: resource.directory}},
-					Presentation:     ContextActionPresentation{Label: "Ask Flower", Priority: 100},
+					Presentation:     ContextActionPresentation{Label: "Ask Redi", Priority: 100},
 				}
 				requestID := fmt.Sprintf("resource-%d", index)
 				send := SendUserTurnRequest{ClientRequestID: requestID, ThreadID: thread.ThreadID, Input: RunInput{Text: "Inspect this resource", ContextAction: action}}
@@ -164,7 +164,7 @@ func TestAskFlowerTargetSnapshotReachesCanonicalHistoryAndProviderUnchanged(t *t
 	}
 	action := &ContextActionEnvelope{SchemaVersion: ContextActionSchemaVersion, ActionID: contextActionAskFlowerID, Provider: contextActionFlowerProvider,
 		Target: ContextActionTarget{TargetID: "current", Locality: contextActionLocalityAuto}, Source: ContextActionSource{Surface: "flower_composer"},
-		Context: []ContextActionContextItem{{Kind: "text_snapshot", Title: "Terminal", Content: facts}}, Presentation: ContextActionPresentation{Label: "Ask Flower", Priority: 100}}
+		Context: []ContextActionContextItem{{Kind: "text_snapshot", Title: "Terminal", Content: facts}}, Presentation: ContextActionPresentation{Label: "Ask Redi", Priority: 100}}
 	_, err = runTypedTurnForTest(t, t.Context(), svc, meta, "navigation-context", RunStartRequest{ThreadID: thread.ThreadID, Input: RunInput{Text: "Explain this entry", ContextAction: action}})
 	if err != nil {
 		t.Fatal(err)

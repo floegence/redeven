@@ -9,7 +9,7 @@ const composerAction = (context: readonly unknown[]) => ({
   target: { target_id: 'current', locality: 'auto' },
   source: { surface: 'flower_composer' },
   context,
-  presentation: { label: 'Ask Flower', priority: 100 },
+  presentation: { label: 'Ask Redi', priority: 100 },
 });
 
 const terminalAction = (item: Record<string, unknown>) => ({
@@ -52,7 +52,7 @@ describe('Thread reference snapshots', () => {
   });
 });
 
-describe('Flower composer context action wire contract', () => {
+describe('Redi composer context action wire contract', () => {
   it.each([
     ['file', { kind: 'file_path', path: '/workspace/main.ts', is_directory: false }],
     ['directory', { kind: 'file_path', path: '/workspace/src', is_directory: true }],
@@ -92,7 +92,7 @@ describe('Flower composer context action wire contract', () => {
   });
 });
 
-describe('Terminal Ask Flower context action wire contract', () => {
+describe('Terminal Ask Redi context action wire contract', () => {
   it('accepts terminal context without a local working directory', () => {
     expect(parseAskFlowerContextActionEnvelope(terminalAction({
       kind: 'terminal_selection',

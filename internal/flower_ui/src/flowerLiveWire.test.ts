@@ -21,7 +21,7 @@ function change(frame: FlowerLiveTransportFrame, fields: Record<string, unknown>
   return { data: JSON.stringify({ ...JSON.parse(frame.data), ...fields }) };
 }
 
-describe('Flower live wire assembly', () => {
+describe('Redi live wire assembly', () => {
   it('admits small public JSON without Base64 or fragment decoding', async () => {
     const envelope = { schema_version: 3, kind: 'ready', baseline_complete: true };
     expect(await collect([{ data: JSON.stringify(envelope) }])).toEqual([envelope]);

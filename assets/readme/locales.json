@@ -27,7 +27,7 @@
     "Where machines become workspaces.",
     "Redeven Cloud",
     "Flowersec",
-    "Flower",
+    "Redi",
     "Workbench",
     "Web Center",
     "OKF v0.2"
@@ -97,7 +97,7 @@
     },
     {
       "path": "internal/redevpluginintegration/authorreference/flower.md",
-      "reason": "Embedded Flower integration guide returned to plugin authors on a release installation."
+      "reason": "Embedded Redi integration guide returned to plugin authors on a release installation."
     }
   ],
   "locales": [
@@ -113,8 +113,8 @@
       "english_name": "Simplified Chinese",
       "file": "README.zh-CN.md",
       "synchronization": {
-        "source_sha256": "df7c99c6fe0faead7140ed89c5ca140311532008edabfd84e6b96a0c8840cd67",
-        "content_sha256": "90f53db1bec99deb3490b1165091ec73f46104261a94b23f921cbde1db8ac787"
+        "source_sha256": "6a8f1943237bfafcadabc845ea3e8798b8481f18049a10cb3ac10dd207cca0c4",
+        "content_sha256": "b966f87db5e9d007d4b8273569b9d79bec064d829b75e5d978cce37d5ce42880"
       }
     },
     {
@@ -123,8 +123,8 @@
       "english_name": "Traditional Chinese",
       "file": "README.zh-TW.md",
       "synchronization": {
-        "source_sha256": "df7c99c6fe0faead7140ed89c5ca140311532008edabfd84e6b96a0c8840cd67",
-        "content_sha256": "e6f93be12c138ab8198d468f95cd0b17944ebd84868122728215b6459ec7bfb1"
+        "source_sha256": "6a8f1943237bfafcadabc845ea3e8798b8481f18049a10cb3ac10dd207cca0c4",
+        "content_sha256": "9dcfd8bc5809c3105906a496e881c42d8c7aa7f70ddd7d5b7d683a829e059a3b"
       }
     },
     {
@@ -133,8 +133,8 @@
       "english_name": "Japanese",
       "file": "README.ja-JP.md",
       "synchronization": {
-        "source_sha256": "df7c99c6fe0faead7140ed89c5ca140311532008edabfd84e6b96a0c8840cd67",
-        "content_sha256": "aeb42210f4f1c3d27be6e2a3a7d1c93d9d9755a77a895543d3076d0a870d51c7"
+        "source_sha256": "6a8f1943237bfafcadabc845ea3e8798b8481f18049a10cb3ac10dd207cca0c4",
+        "content_sha256": "d6a13d76c50f2c1888f2a848df33835c310861bdce77f10fa0434d4fed1615b3"
       }
     },
     {
@@ -143,8 +143,8 @@
       "english_name": "Korean",
       "file": "README.ko-KR.md",
       "synchronization": {
-        "source_sha256": "df7c99c6fe0faead7140ed89c5ca140311532008edabfd84e6b96a0c8840cd67",
-        "content_sha256": "e9a9b55c3271fdbf1bfe4f0bcf665949f95e4b3facb5997ac829b141a23a4929"
+        "source_sha256": "6a8f1943237bfafcadabc845ea3e8798b8481f18049a10cb3ac10dd207cca0c4",
+        "content_sha256": "954d93e68c777d5035525e7c9ffb1be4daac0050462d8c2677f7499623f8c34d"
       }
     },
     {
@@ -153,8 +153,8 @@
       "english_name": "German",
       "file": "README.de-DE.md",
       "synchronization": {
-        "source_sha256": "df7c99c6fe0faead7140ed89c5ca140311532008edabfd84e6b96a0c8840cd67",
-        "content_sha256": "5d64d9dcc6b4d2c098aeea534cc7bb11e0a6d93bba57a6ef245be0c905c68ead"
+        "source_sha256": "6a8f1943237bfafcadabc845ea3e8798b8481f18049a10cb3ac10dd207cca0c4",
+        "content_sha256": "045f54ddb85b7aacd6735b7802716945544251eb69f9a7a40ed8bd1c7ec74fcc"
       }
     },
     {
@@ -163,8 +163,8 @@
       "english_name": "French",
       "file": "README.fr-FR.md",
       "synchronization": {
-        "source_sha256": "df7c99c6fe0faead7140ed89c5ca140311532008edabfd84e6b96a0c8840cd67",
-        "content_sha256": "7e2194042b9cbdea0cf21fbbe6e48afc591ce5be6049b613a6ea861391c4725b"
+        "source_sha256": "6a8f1943237bfafcadabc845ea3e8798b8481f18049a10cb3ac10dd207cca0c4",
+        "content_sha256": "8fe908e7bf75eeb08c07ce4b11230484052708585c49342e20866c5b3e0e857a"
       }
     },
     {
@@ -173,8 +173,8 @@
       "english_name": "Spanish",
       "file": "README.es-ES.md",
       "synchronization": {
-        "source_sha256": "df7c99c6fe0faead7140ed89c5ca140311532008edabfd84e6b96a0c8840cd67",
-        "content_sha256": "f3afc59b99c6a94b086c125f76fb438197372dfea581837cd3e8bff6d3d067a2"
+        "source_sha256": "6a8f1943237bfafcadabc845ea3e8798b8481f18049a10cb3ac10dd207cca0c4",
+        "content_sha256": "db8568e7928d25b1f6fead0d3c7eb487dee5d548e6c957d87a1c0602607f1950"
       }
     },
     {
@@ -183,8 +183,8 @@
       "english_name": "Brazilian Portuguese",
       "file": "README.pt-BR.md",
       "synchronization": {
-        "source_sha256": "df7c99c6fe0faead7140ed89c5ca140311532008edabfd84e6b96a0c8840cd67",
-        "content_sha256": "bb7cce4f0cd407beaacbbf6decbee2ca6d3372d9421b9702ce71590a4c709b64"
+        "source_sha256": "6a8f1943237bfafcadabc845ea3e8798b8481f18049a10cb3ac10dd207cca0c4",
+        "content_sha256": "f1ab4ce4cc0def8176a75779f2e83782e91b5a4f37bcda1035e496903efa9858"
       }
     },
     {
@@ -193,8 +193,8 @@
       "english_name": "Russian",
       "file": "README.ru-RU.md",
       "synchronization": {
-        "source_sha256": "df7c99c6fe0faead7140ed89c5ca140311532008edabfd84e6b96a0c8840cd67",
-        "content_sha256": "6dfa3ab14fc894244963f102d6fd37a5ed29c1b0d8131c256732ce120fd6520c"
+        "source_sha256": "6a8f1943237bfafcadabc845ea3e8798b8481f18049a10cb3ac10dd207cca0c4",
+        "content_sha256": "fa3ad62bdd83c439cc838143d56a2d49e595e414990344fab8534fee8dbc50c5"
       }
     }
   ]

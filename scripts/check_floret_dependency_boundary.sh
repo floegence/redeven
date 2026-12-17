@@ -56,7 +56,7 @@ if rg -n --glob '*.go' --glob '!**/*_test.go' \
 fi
 if rg -n --glob '*.go' --glob '!**/*_test.go' \
   'dynamicToolSurfaceProvider|buildDynamicToolSurfaceConfig|floretHostedPreparation' internal/ai; then
-  fail "Flower production must use the published dynamic tool surface boundary"
+  fail "Redi production must use the published dynamic tool surface boundary"
 fi
 require_source internal/ai/floret_runtime.go 'flruntime.WithAgentDynamicToolSurface(r.liveFloretToolSurface(surfaceConfig))'
 require_source internal/ai/run_tool_surface.go 'current.InitialProviderSurface = request.InitialProviderSurface'
@@ -112,7 +112,7 @@ fi
 require_source internal/ai/floret_thread_context.go 'flowerCurrentContextProjection'
 require_source internal/ai/floret_thread_context.go 'current.Context'
 if rg -n --glob '*.go' --glob '!**/*_test.go' 'publishFlowerRuntimeContextUsage|readCanonicalThreadContextProjection|lastVisibleTimelineAnchor|streamEventContextUsage|streamEventContextCompaction' internal/ai; then
-  fail "Flower must use one versioned current context path"
+  fail "Redi must use one versioned current context path"
 fi
 
 echo "[INFO] checking one workspace live transport and bounded UI state"
@@ -124,7 +124,7 @@ require_source internal/flower_ui/src/transportOutbox.ts 'createTransportOutbox'
 ui_legacy_pattern='approvalDecisionHandoff|consumedInputAdmissions|selectedThreadDetailID|sidebarActiveThreadID|loadingThreadID|pendingSubmission|threadStopping|continuationRetryingThreadID|thread_generation|summary_generation|retention_gap|replay_cursor|event_cursor'
 if rg -n --pcre2 --glob '*.{ts,tsx}' --glob '!**/*test*' "$ui_legacy_pattern" \
   internal/flower_ui/src desktop/src/welcome/flower internal/envapp/ui_src/src/ui/flower; then
-  fail "Flower production retains a removed local lifecycle or replay state"
+  fail "Redi production retains a removed local lifecycle or replay state"
 fi
 
 echo "[INFO] checking product schema boundary"

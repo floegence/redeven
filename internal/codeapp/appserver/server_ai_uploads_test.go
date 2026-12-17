@@ -361,7 +361,7 @@ func TestAIUserTurnDecoderAcceptsCurrentFlowerPayloadAndRejectsRemovedDraftShape
 }`
 	decoded, err := decodeAIUserTurnRequest(strings.NewReader(payload))
 	if err != nil {
-		t.Fatalf("current Flower payload decoded as invalid json: %v", err)
+		t.Fatalf("current Redi payload decoded as invalid json: %v", err)
 	}
 	if decoded.Create == nil || decoded.Create.ModelID != "openai/test" || decoded.StagingScopeID != "ustg_scope" {
 		t.Fatalf("decoded payload=%#v", decoded)

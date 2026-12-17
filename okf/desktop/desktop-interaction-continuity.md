@@ -17,7 +17,7 @@ Library overlays, guidance, lifecycle disclosures, Gateway actions and settings 
 Cached commit checks cover affected staged sources, bounded integration covers affected base-to-tip paths. Synthetic composition verifies DOM continuity only.
 
 ## Native edit context menus
-For unhandled Chromium requests in Desktop BrowserWindows use localized native roles and edit flags. Offer Undo, Redo, Cut, Copy, Paste and Select all in editors, Copy for reading selections. Preserve frame, selection, undo and paste events including Flower attachments without renderer clipboard reads. Respect custom conversation/file/terminal menus and browser-native editors. Dismiss on navigation or close.
+For unhandled Chromium requests in Desktop BrowserWindows use localized native roles and edit flags. Offer Undo, Redo, Cut, Copy, Paste and Select all in editors, Copy for reading selections. Preserve frame, selection, undo and paste events including Redi attachments without renderer clipboard reads. Respect custom conversation/file/terminal menus and browser-native editors. Dismiss on navigation or close.
 
 # Boundaries
 

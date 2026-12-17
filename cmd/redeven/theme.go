@@ -22,7 +22,7 @@ Schema prints the corresponding shell or terminal JSON Schema with supported rol
 Export writes a new independent document; existing files are never replaced.
 Import checks the file and returns its absolute path for presentation. Open the
 file in Env App and choose Import theme to add it to your Environment library.
-With the ID supplied by Design with Flower, import queues one validated document
+With the ID supplied by Design with Redi, import queues one validated document
 in the thread scratch directory for the requesting client to install. The CLI
 never writes client preferences. Results are JSON on stdout.
 `

@@ -13,7 +13,7 @@ import (
 
 // Computer presentation is derived once from returned facts. Rows contain
 // readable resources and content; their small meta vocabulary is localized by
-// Flower, never shown as platform roles or interpreted as execution authority.
+// Redi, never shown as platform roles or interpreted as execution authority.
 func computerActivityResultRows(tool string, payload map[string]any) []fltools.StructuredActivityRow {
 	rows := []fltools.StructuredActivityRow{}
 	omitted := false

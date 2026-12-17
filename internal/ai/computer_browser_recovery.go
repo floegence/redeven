@@ -174,7 +174,7 @@ func (r *ComputerUseRuntime) rebuildBrowser(operation *browserRecovery) {
 		}
 		if id == "browser-main" {
 			// Retain immutable launch paths, but keep this closed executor's
-			// physical identity. Old Flower bindings cannot create a new page.
+			// physical identity. Old Redi bindings cannot create a new page.
 			if target, err := r.registry.ResolveTarget(context.Background(), id); err == nil {
 				target.Ready, target.State = false, "connection_required"
 				_ = r.registry.Update(target)

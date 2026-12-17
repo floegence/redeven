@@ -212,7 +212,7 @@ export function createIncrementalMarkdownDOM(markdown: Marked<string, string>, r
       if (update.tableTail) {
         const patch = update.tableTail;
         const region = regions.get(patch.id);
-        if (!region?.table || region.token.type !== 'table') throw new Error('Flower contract error: Markdown table update requires a table.');
+        if (!region?.table || region.token.type !== 'table') throw new Error('Redi contract error: Markdown table update requires a table.');
         const table = region.token as Tokens.Table;
         forget(patch.start, region.start + region.length - patch.start);
         table.rows.length = patch.from;
@@ -257,7 +257,7 @@ export function createIncrementalMarkdownDOM(markdown: Marked<string, string>, r
           release(change.id); prior?.element.remove(); regions.delete(change.id);
         } else {
           const region = regions.get(change.id);
-          if (!region) throw new Error('Flower contract error: Markdown update requires a block.');
+          if (!region) throw new Error('Redi contract error: Markdown update requires a block.');
           region.incremental = true;
           if (change.kind === 'append_text') {
             region.length += change.text.length;
@@ -269,7 +269,7 @@ export function createIncrementalMarkdownDOM(markdown: Marked<string, string>, r
               replace({ kind: 'replace', block: { id: change.id, start: region.start, token: region.token } }, streaming);
               continue;
             }
-            if (!target) throw new Error('Flower contract error: Markdown append requires a text region.');
+            if (!target) throw new Error('Redi contract error: Markdown append requires a text region.');
             if (change.code && region.token.type === 'code') { region.token.text += change.text; region.token.raw += change.text; }
             if (change.code) region.code!.append(change.text);
             else if (target instanceof HTMLElement) reveal.append(target, change.text.length, () => {
@@ -280,7 +280,7 @@ export function createIncrementalMarkdownDOM(markdown: Marked<string, string>, r
             if (!change.code && region.lengths) region.lengths[change.inlineIndex!] += change.text.length;
           } else {
             const nodes = region.inline;
-            if (!nodes || change.from < 0 || change.from + change.deleteCount > nodes.length) throw new Error('Flower contract error: Markdown inline range is invalid.');
+            if (!nodes || change.from < 0 || change.from + change.deleteCount > nodes.length) throw new Error('Redi contract error: Markdown inline range is invalid.');
             const at = region.offsets?.[change.from] ?? ((region.offsets?.at(-1) ?? 0) + (region.lengths?.at(-1) ?? 0));
             const start = region.start + at;
             const removedLength = region.lengths?.slice(change.from, change.from + change.deleteCount).reduce((sum, length) => sum + length, 0) ?? 0;
@@ -304,7 +304,7 @@ export function createIncrementalMarkdownDOM(markdown: Marked<string, string>, r
             const previousText = reveal.read(nodes.slice(change.from + keep, change.from + change.deleteCount));
             const anchor = nodes[change.from + change.deleteCount] ?? null;
             const parent = nodes[0]?.parentNode ?? region.element.firstElementChild;
-            if (!parent) throw new Error('Flower contract error: Markdown inline parent is missing.');
+            if (!parent) throw new Error('Redi contract error: Markdown inline parent is missing.');
             for (const node of nodes.splice(change.from + keep, change.deleteCount - keep, ...added.slice(keep))) { releaseInline(node); node.remove(); }
             for (let i = keep; i < added.length; i++) {
               const node = added[i]; parent.insertBefore(node, anchor);

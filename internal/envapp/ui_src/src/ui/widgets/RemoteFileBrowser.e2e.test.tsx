@@ -4648,7 +4648,7 @@ describe('RemoteFileBrowser persistence', () => {
     }
   });
 
-  it('retains the invocation anchor while enriching commit Ask Flower requests', async () => {
+  it('retains the invocation anchor while enriching commit Ask Redi requests', async () => {
     const detail = {
       repoRootPath: '/workspace/repo',
       commit: {
@@ -4696,7 +4696,7 @@ describe('RemoteFileBrowser persistence', () => {
     }
   });
 
-  it('cancels stale commit Ask Flower detail requests when Git mode changes', async () => {
+  it('cancels stale commit Ask Redi detail requests when Git mode changes', async () => {
     const pending = deferred<{ repoRootPath: string; commit: { hash: string; shortHash: string; parents: string[]; subject: string }; files: Array<{ changeType: string; path: string }> }>();
     mockRpc.git.getCommitDetail.mockReturnValueOnce(pending.promise);
     const host = document.createElement('div');
@@ -4732,7 +4732,7 @@ describe('RemoteFileBrowser persistence', () => {
     }
   });
 
-  it('reports commit Ask Flower detail failures without launching Flower', async () => {
+  it('reports commit Ask Redi detail failures without launching Redi', async () => {
     mockRpc.git.getCommitDetail.mockRejectedValueOnce(new Error('commit detail unavailable'));
     const host = document.createElement('div');
     document.body.appendChild(host);
@@ -4759,7 +4759,7 @@ describe('RemoteFileBrowser persistence', () => {
     }
   });
 
-  it('enriches stash Ask Flower requests and cancels them when the stash window closes', async () => {
+  it('enriches stash Ask Redi requests and cancels them when the stash window closes', async () => {
     widgetStateStore.values['widget-1'] = {
       ...(widgetStateStore.values['widget-1'] ?? {}),
       pageModeByEnv: { 'env-1': 'git' },
@@ -5148,7 +5148,7 @@ describe('RemoteFileBrowser persistence', () => {
     }
   });
 
-  it('routes multi-select Ask Flower through the entire current selection', async () => {
+  it('routes multi-select Ask Redi through the entire current selection', async () => {
     widgetStateStore.values['widget-1'] = {
       lastPathByEnv: { 'env-1': '/workspace/repo/src' },
       pageModeByEnv: { 'env-1': 'files' },
@@ -5388,7 +5388,7 @@ describe('RemoteFileBrowser persistence', () => {
     }
   });
 
-  it('routes background Ask Flower through the current directory context', async () => {
+  it('routes background Ask Redi through the current directory context', async () => {
     widgetStateStore.values['widget-1'] = {
       lastPathByEnv: { 'env-1': '/workspace/repo/src' },
       pageModeByEnv: { 'env-1': 'files' },

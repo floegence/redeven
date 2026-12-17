@@ -13,6 +13,14 @@ class VitestResizeObserver implements ResizeObserver {
   }
 }
 
+// jsdom omits CSS.escape. Encode selector identifiers as CSS code point escapes.
+if (typeof window !== 'undefined' && !globalThis.CSS?.escape) {
+  Object.defineProperty(globalThis, 'CSS', { configurable: true, value: {
+    ...globalThis.CSS,
+    escape: (value: string) => Array.from(value, character => '\\' + (character.codePointAt(0) || 0xfffd).toString(16) + ' ').join(''),
+  } });
+}
+
 if (typeof Element !== 'undefined' && typeof Element.prototype.getAnimations !== 'function') {
   Element.prototype.getAnimations = () => [];
 }

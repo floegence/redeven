@@ -1,13 +1,13 @@
 ---
 type: AI Product Contract
-title: Tessiven Flower tools and scoped Runtime operations
+title: Tessiven Redi tools and scoped Runtime operations
 tags: [tessiven, runtime, desktop, gateway, security]
 lifecycle: contract
 reviewed_at: "2026-11-08"
 ---
 # Summary
 
-Canvas-owned Flower conversations bind Tessiven versions to exact resources. Discovery starts nothing. `tessiven_manage_instance open` prepares entrance information/hooks for a running bound service without browser or service launch. Original managers own effects and recovery.
+Canvas-owned Redi conversations bind Tessiven versions to exact resources. Discovery starts nothing. `tessiven_manage_instance open` prepares entrance information/hooks for a running bound service without browser or service launch. Original managers own effects and recovery.
 
 # Contract
 
@@ -25,7 +25,7 @@ Serialize activation with send, retry, Goal, compaction, interaction, queue and 
 
 Require authenticated Desktop private control for unambiguous native registration. Connect only via saved config/leases for that Runtime without lifecycle changes. Retire replaced transport without fallback. Use saved direct placement and [Desktop lifecycle](../desktop/desktop-runtime-process-lifecycle.md#process-lifecycle). Model cannot select release/download. Inspect uncertainty with original owner.
 
-## Flower document tools
+## Redi document tools
 
 Keep permissions and approvals for schema/list/read/validate/full-version save/inspect/exact execution. Missing, stale or unauthorized Runtime returns structured unavailable without binding. Block further mutation pending manager inspection of unknown outcome. No parallel SDK, queue or writer.
 
@@ -35,7 +35,7 @@ Inspect/log/operation can bind directly without canvas/library. Manual forwards 
 
 # Boundaries
 
-UI and Flower share service. Loaded canvas owns Runtime dialog without suspending navigation. Preserve Gateway v6, DSL and DB lineages. Native owner connects explicitly. Only inspect/explain unmanaged resources.
+UI and Redi share service. Loaded canvas owns Runtime dialog without suspending navigation. Preserve Gateway v6, DSL and DB lineages. Native owner connects explicitly. Only inspect/explain unmanaged resources.
 
 # Evidence
 

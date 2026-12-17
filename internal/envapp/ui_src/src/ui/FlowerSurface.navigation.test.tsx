@@ -170,7 +170,7 @@ describe('FlowerSurface navigation', () => {
       }],
     });
     const loadThread = vi.fn()
-      .mockImplementationOnce(() => { throw new Error('Flower contract error: current item requires exact id, turn_id, and run_id.'); })
+      .mockImplementationOnce(() => { throw new Error('Redi contract error: current item requires exact id, turn_id, and run_id.'); })
       .mockResolvedValueOnce(liveBootstrap(validDetail, 31));
     const diagnostic = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const runtime = renderSurfaceWithAdapter({
@@ -185,7 +185,7 @@ describe('FlowerSurface navigation', () => {
     await wait(40);
 
     expect(runtime.querySelector('.flower-thread-loading')).toBeNull();
-    expect(runtime.textContent).toContain('Flower contract error: current item requires exact id, turn_id, and run_id.');
+    expect(runtime.textContent).toContain('Redi contract error: current item requires exact id, turn_id, and run_id.');
     expect(loadThread).toHaveBeenCalledTimes(1);
 
     const retry = Array.from(runtime.querySelectorAll<HTMLButtonElement>('.flower-error-card button'))
@@ -425,7 +425,7 @@ describe('FlowerSurface navigation', () => {
     expect(runtime.querySelector('.flower-scroll-to-latest-button')).toBeNull();
   });
 
-  it('focuses Flower settings from a host navigation request', async () => {
+  it('focuses Redi settings from a host navigation request', async () => {
     const runtime = renderSurfaceWithAdapterProps(adapter(true), { settingsFocusRequest: 1 });
 
     await waitFor(() => Boolean(document.querySelector('.flower-settings-providers-section')));
@@ -441,7 +441,7 @@ describe('FlowerSurface navigation', () => {
     await flush();
     const editor = runtime.querySelector('.flower-composer textarea');
 
-    (runtime.querySelector('button[aria-label="Flower settings"]') as HTMLButtonElement).click();
+    (runtime.querySelector('button[aria-label="Redi settings"]') as HTMLButtonElement).click();
     await flush();
     expect(runtime.querySelector('[data-flower-panel="chat"]')?.hasAttribute('hidden')).toBe(false);
     expect(runtime.querySelector('.flower-composer textarea')).toBe(editor);
@@ -468,7 +468,7 @@ describe('FlowerSurface navigation', () => {
     (runtime.querySelector('[data-thread-id="thread-1"] button') as HTMLButtonElement).click();
     await waitFor(() => Boolean(runtime.querySelector('.flower-chat-header [data-floe-dropdown-trigger]')));
     runtime.querySelector<HTMLElement>('.flower-chat-header [data-floe-dropdown-trigger]')!.click();
-    [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find(item => item.textContent === 'Flower settings')!.click();
+    [...document.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find(item => item.textContent === 'Redi settings')!.click();
     await flush();
 
     const newChat = runtime.querySelector('button[aria-label="New chat"]') as HTMLButtonElement | null;
@@ -477,7 +477,7 @@ describe('FlowerSurface navigation', () => {
     await flush();
 
     expect(runtime.querySelector('.flower-chat-shell')).toBeTruthy();
-    expect(runtime.querySelector('.flower-chat-header-title')?.textContent).toBe('Ask Flower');
+    expect(runtime.querySelector('.flower-chat-header-title')?.textContent).toBe('Ask Redi');
     expect(runtime.querySelector('.flower-thread-card-active')).toBeNull();
   });
 
@@ -485,7 +485,7 @@ describe('FlowerSurface navigation', () => {
     const runtime = renderSurface();
     await flush();
 
-    (runtime.querySelector('button[aria-label="Flower settings"]') as HTMLButtonElement).click();
+    (runtime.querySelector('button[aria-label="Redi settings"]') as HTMLButtonElement).click();
     await flush();
 
     (runtime.querySelector('[data-thread-id="thread-1"] button') as HTMLButtonElement).click();
@@ -571,12 +571,12 @@ describe('FlowerSurface navigation', () => {
     permissionPage!.click();
   }
 
-  it('shows the Local AI Profile editor without a separate Flower enable switch', async () => {
+  it('shows the Local AI Profile editor without a separate Redi enable switch', async () => {
     const surfaceAdapter = mutableSettingsAdapter(false);
     const runtime = renderSurfaceWithAdapter(surfaceAdapter);
     await flush();
 
-    (runtime.querySelector('button[aria-label="Flower settings"]') as HTMLButtonElement).click();
+    (runtime.querySelector('button[aria-label="Redi settings"]') as HTMLButtonElement).click();
     await flush();
 
     expect(document.querySelector<HTMLElement>('.flower-settings-title-feedback [role="status"]')?.style.visibility).toBe('hidden');
@@ -606,7 +606,7 @@ describe('FlowerSurface navigation', () => {
     });
     await flush();
 
-    (runtime.querySelector('button[aria-label="Flower settings"]') as HTMLButtonElement).click();
+    (runtime.querySelector('button[aria-label="Redi settings"]') as HTMLButtonElement).click();
     await flush();
     openPermissionSettings();
     const permissionButtons = Array.from(document.querySelectorAll<HTMLButtonElement>('.flower-settings-policy-card'));
@@ -755,7 +755,7 @@ describe('FlowerSurface navigation', () => {
     });
     await flush();
 
-    (runtime.querySelector('button[aria-label="Flower settings"]') as HTMLButtonElement).click();
+    (runtime.querySelector('button[aria-label="Redi settings"]') as HTMLButtonElement).click();
     await flush();
 
     expect(document.querySelector('.flower-settings-current-model')?.textContent).toContain('No model selected');
@@ -789,7 +789,7 @@ describe('FlowerSurface navigation', () => {
     });
     await flush();
 
-    (runtime.querySelector('button[aria-label="Flower settings"]') as HTMLButtonElement).click();
+    (runtime.querySelector('button[aria-label="Redi settings"]') as HTMLButtonElement).click();
     await flush();
 
     await waitFor(() => Boolean(document.querySelector('.flower-settings-model-name')));
@@ -823,7 +823,7 @@ describe('FlowerSurface navigation', () => {
     const runtime = renderSurface(false);
     await flush();
 
-    (runtime.querySelector('button[aria-label="Flower settings"]') as HTMLButtonElement).click();
+    (runtime.querySelector('button[aria-label="Redi settings"]') as HTMLButtonElement).click();
     await flush();
     const newChat = runtime.querySelector('button[aria-label="New chat"]') as HTMLButtonElement | null;
     expect(newChat?.textContent).toContain('New chat');
@@ -831,7 +831,7 @@ describe('FlowerSurface navigation', () => {
     await flush();
 
     expect(runtime.querySelector('.flower-chat-shell')).toBeTruthy();
-    expect(runtime.querySelector('.flower-chat-header-title')?.textContent).toBe('Ask Flower');
+    expect(runtime.querySelector('.flower-chat-header-title')?.textContent).toBe('Ask Redi');
     expect(runtime.querySelector('.flower-empty-state')).toBeTruthy();
     expect(runtime.querySelector('.flower-setup-guide')).toBeNull();
     expect(runtime.querySelector('.flower-setup-inline')?.textContent).toContain('This model provider has no credentials configured.');
@@ -951,7 +951,7 @@ describe('FlowerSurface navigation', () => {
     await flush();
 
     expect(runtime.querySelector('.flower-model-reasoning-model-label')?.textContent).toContain('OpenAI / gpt-5.2');
-    expect(runtime.querySelector('.flower-handler-error-card')?.textContent).toContain('Configure Flower before chatting.');
+    expect(runtime.querySelector('.flower-handler-error-card')?.textContent).toContain('Configure Redi before chatting.');
     expect(runtime.querySelector('.flower-handler-retry')?.textContent).toContain('Retry');
     expect(runtime.textContent).not.toContain(retiredHandlerUnavailableCopy());
     const sendButton = runtime.querySelector('.flower-composer-submit') as HTMLButtonElement | null;
@@ -959,17 +959,17 @@ describe('FlowerSurface navigation', () => {
     expect(sendButton?.disabled).toBe(true);
   });
 
-  it('shows startup failures as recoverable Flower start errors', async () => {
+  it('shows startup failures as recoverable Redi start errors', async () => {
     const runtime = renderSurfaceWithAdapter({
       ...adapter(true),
       resolveHandler: vi.fn(async () => {
-        throw new Error('Timed out waiting for Flower readiness.');
+        throw new Error('Timed out waiting for Redi readiness.');
       }),
     });
     await flush();
 
     expect(runtime.querySelector('.flower-model-reasoning-model-label')?.textContent).toContain('OpenAI / gpt-5.2');
-    expect(runtime.querySelector('.flower-handler-error-card')?.textContent).toContain('Timed out waiting for Flower readiness.');
+    expect(runtime.querySelector('.flower-handler-error-card')?.textContent).toContain('Timed out waiting for Redi readiness.');
     expect(runtime.textContent).not.toContain(retiredHandlerUnavailableCopy());
   });
 
@@ -980,7 +980,7 @@ describe('FlowerSurface navigation', () => {
       selected_handler: {
         ...decision().selected_handler!,
         handler_id: 'runtime-2',
-        display_name: 'Lab Flower',
+        display_name: 'Lab Redi',
         selection_source: 'user_selected',
       },
       available_handlers: [
@@ -988,7 +988,7 @@ describe('FlowerSurface navigation', () => {
         {
           ...decision().selected_handler!,
           handler_id: 'runtime-2',
-          display_name: 'Lab Flower',
+          display_name: 'Lab Redi',
         },
       ],
       handler_selection: {
@@ -1238,9 +1238,9 @@ describe('FlowerSurface navigation', () => {
     expect(runtime.querySelector('[data-flower-transport-outbox-id]')).toBeNull();
     expect(runtime.querySelector('.flower-model-status-lane .flower-model-status-indicator')?.textContent).toContain('Preparing');
     expect(runtime.querySelector('.flower-live-progress-placeholder')).toBeNull();
-    expect(runtime.querySelector('.flower-model-status-flower')).toBeTruthy();
-    expect(runtime.querySelector('.flower-model-status-flower')?.getAttribute('aria-hidden')).toBe('true');
-    expect(runtime.querySelector('.flower-model-status-indicator')?.firstElementChild?.className).toContain('flower-model-status-flower');
+    expect(runtime.querySelector('.flower-model-status-redi')).toBeTruthy();
+    expect(runtime.querySelector('.flower-model-status-redi')?.getAttribute('aria-hidden')).toBe('true');
+    expect(runtime.querySelector('.flower-model-status-indicator')?.firstElementChild?.className).toContain('flower-model-status-redi');
     expect(loadThread).toHaveBeenCalledOnce();
   });
 
@@ -1673,7 +1673,7 @@ describe('FlowerSurface navigation', () => {
       status: 'failed',
       error: {
         code: 'model_gateway_contract_failed',
-        message: 'Flower tool call requires id, name, and args',
+        message: 'Redi tool call requires id, name, and args',
       },
     });
     const runtime = renderSurfaceWithAdapter({
@@ -1689,7 +1689,7 @@ describe('FlowerSurface navigation', () => {
     const errorText = (await openReplyDetails(runtime)).textContent ?? '';
     expect(errorText).toContain('The model source returned an incomplete tool call. No tool was run.');
     expect(errorText).not.toContain('requires id, name, and args');
-    expect(errorText).not.toContain('Flower tool call');
+    expect(errorText).not.toContain('Redi tool call');
     expect(runtime.querySelector('.flower-error-actions')?.textContent).toContain('Switch model');
   });
 
@@ -1701,7 +1701,7 @@ describe('FlowerSurface navigation', () => {
       updated_at_ms: 7_900,
     });
     const listThreads = vi.fn()
-      .mockRejectedValueOnce(new Error('Flower waiting input request is incomplete.'))
+      .mockRejectedValueOnce(new Error('Redi waiting input request is incomplete.'))
       .mockResolvedValueOnce([visibleThread]);
     const runtime = renderSurfaceWithAdapter({
       ...adapter(true),
@@ -1711,13 +1711,13 @@ describe('FlowerSurface navigation', () => {
     });
 
     await waitFor(() => Boolean(runtime.querySelector('.flower-warmup button')));
-    expect(runtime.textContent).not.toContain('Flower waiting input request is incomplete.');
+    expect(runtime.textContent).not.toContain('Redi waiting input request is incomplete.');
 
     (runtime.querySelector('.flower-warmup button') as HTMLButtonElement).click();
     await waitFor(() => Boolean(runtime.querySelector('[data-thread-id="thread-after-list-recovery"] button')));
 
-    expect(runtime.textContent).not.toContain('Flower could not load.');
-    expect(runtime.textContent).not.toContain('Flower waiting input request is incomplete.');
+    expect(runtime.textContent).not.toContain('Redi could not load.');
+    expect(runtime.textContent).not.toContain('Redi waiting input request is incomplete.');
     expect(runtime.querySelectorAll('.flower-error-card')).toHaveLength(0);
   });
 

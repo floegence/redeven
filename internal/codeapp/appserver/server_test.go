@@ -3402,10 +3402,10 @@ func TestServer_AIThreadDeleteRemovesReadStateForAllUsers(t *testing.T) {
 	select {
 	case err := <-cleaner.result:
 		if err != nil {
-			t.Fatalf("retire Flower read state: %v", err)
+			t.Fatalf("retire Redi read state: %v", err)
 		}
 	case <-time.After(time.Second):
-		t.Fatal("timed out waiting for asynchronous Flower read-state retirement")
+		t.Fatal("timed out waiting for asynchronous Redi read-state retirement")
 	}
 
 	_, err = store.ReadFlower(context.Background(), creatorMeta.EndpointID, []string{thread.ThreadID})

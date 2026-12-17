@@ -284,7 +284,7 @@ func TestFlowerSaveInvalidatesEveryCanvasClientAndSurvivesNoClients(t *testing.T
 	defer unsubscribeFirst()
 	defer unsubscribeSecond()
 	// A subscription starts with one invalidation so a newly opened client
-	// reads the current snapshot, even when Flower saved while no client was
+	// reads the current snapshot, even when Redi saved while no client was
 	// connected.
 	drainInvalidation := func(name string, changes <-chan struct{}) {
 		t.Helper()
@@ -302,7 +302,7 @@ func TestFlowerSaveInvalidatesEveryCanvasClientAndSurvivesNoClients(t *testing.T
 		CanvasID:        created.Canvas.ID,
 		ExpectedVersion: created.Version.Number,
 		DocumentYAML:    exampleDocument,
-		Summary:         "Flower mapped the shared canvas",
+		Summary:         "Redi mapped the shared canvas",
 	}, "flower")
 	if err != nil {
 		t.Fatal(err)
@@ -310,7 +310,7 @@ func TestFlowerSaveInvalidatesEveryCanvasClientAndSurvivesNoClients(t *testing.T
 	drainInvalidation("first", first)
 	drainInvalidation("second", second)
 
-	// Closing every client must not stop Flower's persisted work. A client
+	// Closing every client must not stop Redi's persisted work. A client
 	// that opens after the save receives the current snapshot immediately.
 	unsubscribeFirst()
 	unsubscribeSecond()
@@ -319,7 +319,7 @@ func TestFlowerSaveInvalidatesEveryCanvasClientAndSurvivesNoClients(t *testing.T
 		CanvasID:        created.Canvas.ID,
 		ExpectedVersion: created.Version.Number + 1,
 		DocumentYAML:    exampleDocument,
-		Summary:         "Flower completed the mapping",
+		Summary:         "Redi completed the mapping",
 	}, "flower")
 	if err != nil {
 		t.Fatal(err)
@@ -332,7 +332,7 @@ func TestFlowerSaveInvalidatesEveryCanvasClientAndSurvivesNoClients(t *testing.T
 		t.Fatal(err)
 	}
 	if view.Number != latest.Version.Number || view.Number != created.Version.Number+2 {
-		t.Fatalf("reopened client did not converge to Flower's latest save: got %d, want %d", view.Number, latest.Version.Number)
+		t.Fatalf("reopened client did not converge to Redi's latest save: got %d, want %d", view.Number, latest.Version.Number)
 	}
 }
 

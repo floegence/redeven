@@ -454,7 +454,7 @@ describe('runtimeService', () => {
   });
 });
 
-it.each(['inspecting', 'optimizing', 'migrating', 'verifying', 'recovering', 'backing_up', 'restoring', 'indexing', 'preparing', 'stopping', 'stopped', 'blocked'])('keeps core surfaces openable during Flower %s', (state) => {
+it.each(['inspecting', 'optimizing', 'migrating', 'verifying', 'recovering', 'backing_up', 'restoring', 'indexing', 'preparing', 'stopping', 'stopped', 'blocked'])('keeps core surfaces openable during Redi %s', (state) => {
   const snapshot = normalizeRuntimeServiceSnapshot({ runtime_version: 'dev', compatibility: 'compatible', open_readiness: { state: 'openable' }, ai_readiness: { state }, active_workload: {} });
   expect(snapshot.ai_readiness?.state).toBe(state);
   expect(runtimeServiceIsOpenable(snapshot)).toBe(true);

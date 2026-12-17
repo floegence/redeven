@@ -334,8 +334,8 @@ vi.mock('../services/codeRuntimeApi', () => ({
   codeRuntimeOperationSucceeded: codeRuntimeMocks.codeRuntimeOperationSucceeded,
 }));
 
-vi.mock('../icons/FlowerIcon', () => ({
-  FlowerIcon: icon('FlowerIcon'),
+vi.mock('../icons/RediIcon', () => ({
+  RediIcon: icon('RediIcon'),
 }));
 
 vi.mock('./EnvContext', () => ({
@@ -592,7 +592,7 @@ describe('EnvSettingsPage', () => {
 
     const groupTitles = SETTINGS_GROUPS.map((group) => group.title);
     expect(groupTitles).toEqual([
-      'Preferences', 'Environment & tools', 'Apps & services', 'Flower', 'Access control', 'Storage & diagnostics',
+      'Preferences', 'Environment & tools', 'Apps & services', 'Redi', 'Access control', 'Storage & diagnostics',
     ]);
 
     const navLabels = SETTINGS_NAV_ITEMS.map((item) => item.label);
@@ -600,7 +600,7 @@ describe('EnvSettingsPage', () => {
       'Appearance & Language', 'Terminal', 'Connection', 'Runtime Status', 'Shell & Workspace', 'Codespaces & Tooling',
       'Host apps & desktop', 'Containers', 'Services', 'App connections',
       'Models', 'Providers', 'Permissions', 'Browser and desktop', 'Extensions', 'Permission Policy',
-      'Storage', 'Flower diagnostics', 'Config File', 'Logging', 'Debug Console',
+      'Storage', 'Redi diagnostics', 'Config File', 'Logging', 'Debug Console',
     ]);
     const renderedIDs = Array.from(host.querySelectorAll('[data-settings-nav-item]')).map(node => node.getAttribute('data-settings-nav-item'));
     expect(renderedIDs).toEqual(SETTINGS_GROUPS.flatMap(group => group.sections));
@@ -735,7 +735,7 @@ describe('EnvSettingsPage', () => {
 
   it('can render with an existing settings provider context instead of shadowing it', async () => {
     render(() => (
-      <EnvSettingsPage panels={{ ai: () => <div data-settings-card="Flower" /> }}
+      <EnvSettingsPage panels={{ ai: () => <div data-settings-card="Redi" /> }}
         context={{
           env: {
             settingsOrigin: () => null,
@@ -803,17 +803,17 @@ describe('EnvSettingsPage', () => {
     ), host);
     await flushPage();
 
-    expect(host.querySelector('.flower-settings-surface, [data-settings-card="Flower"]')).toBeTruthy();
+    expect(host.querySelector('.flower-settings-surface, [data-settings-card="Redi"]')).toBeTruthy();
     expect(localApiMocks.fetchLocalApiJSON).not.toHaveBeenCalledWith('/_redeven_proxy/api/settings', { method: 'GET' });
   });
 
-  it('shows an icon-only back to Flower only for settings opened from Flower', async () => {
+  it('shows an icon-only back to Redi only for settings opened from Redi', async () => {
     envContextMocks.settingsOrigin.mockReturnValue({ kind: 'flower', returnSurfaceId: 'ai' });
 
     render(() => <EnvSettingsPage initialSection="ai" />, host);
     await flushPage();
 
-    const back = host.querySelector('button[aria-label="Back to Flower"]') as HTMLButtonElement | null;
+    const back = host.querySelector('button[aria-label="Back to Redi"]') as HTMLButtonElement | null;
     expect(back).toBeTruthy();
     expect(back?.textContent?.trim()).toBe('');
 
@@ -825,7 +825,7 @@ describe('EnvSettingsPage', () => {
     render(() => <EnvSettingsPage initialSection="ai" />, host);
     await flushPage();
 
-    expect(host.querySelector('button[aria-label="Back to Flower"]')).toBeNull();
+    expect(host.querySelector('button[aria-label="Back to Redi"]')).toBeNull();
   });
 
   it('honors the shell focus request for a Runtime Settings section', async () => {
@@ -940,10 +940,10 @@ describe('EnvSettingsPage', () => {
     render(() => <EnvSettingsPage />, host);
     await openSettingsSection(host, 'ai');
     await vi.waitFor(() => {
-      expect(host.querySelector('.flower-settings-surface, [data-settings-card="Flower"]')).toBeTruthy();
+      expect(host.querySelector('.flower-settings-surface, [data-settings-card="Redi"]')).toBeTruthy();
     });
 
-    const flowerCard = host.querySelector('.flower-settings-surface, [data-settings-card="Flower"]');
+    const flowerCard = host.querySelector('.flower-settings-surface, [data-settings-card="Redi"]');
     await vi.waitFor(() => expect(flowerCard?.textContent).toContain('gpt-5.4'));
     expect(flowerCard?.textContent).not.toContain('Add provider');
     await openSettingsSection(host, 'flower_providers');
@@ -954,7 +954,7 @@ describe('EnvSettingsPage', () => {
     expect(flowerCard?.textContent).not.toContain('Local AI Profile on this Mac');
   });
 
-  it('saves the default Flower permission when no model profile is configured', async () => {
+  it('saves the default Redi permission when no model profile is configured', async () => {
     protocolMocks.status.mockReturnValue('connected');
     settingsResponse = {
       config_path: '/tmp/config.json',
@@ -983,7 +983,7 @@ describe('EnvSettingsPage', () => {
 
     render(() => <EnvSettingsPage />, host);
     await openSettingsSection(host, 'flower_permissions');
-    await vi.waitFor(() => expect(host.querySelector('.flower-settings-surface, [data-settings-card="Flower"]')).toBeTruthy());
+    await vi.waitFor(() => expect(host.querySelector('.flower-settings-surface, [data-settings-card="Redi"]')).toBeTruthy());
 
     const readonly = host.querySelectorAll<HTMLButtonElement>('[role="radio"]')[0];
     expect(readonly).toBeTruthy();
@@ -997,7 +997,7 @@ describe('EnvSettingsPage', () => {
     );
   });
 
-  it('moves Flower permission radio focus with arrow keys', async () => {
+  it('moves Redi permission radio focus with arrow keys', async () => {
     protocolMocks.status.mockReturnValue('connected');
     settingsResponse = {
       config_path: '/tmp/config.json',
@@ -1025,7 +1025,7 @@ describe('EnvSettingsPage', () => {
     render(() => <EnvSettingsPage />, host);
     await openSettingsSection(host, 'flower_permissions');
     await vi.waitFor(() => {
-      expect(host.querySelector('.flower-settings-surface, [data-settings-card="Flower"]')).toBeTruthy();
+      expect(host.querySelector('.flower-settings-surface, [data-settings-card="Redi"]')).toBeTruthy();
     });
 
     const radios = () => Array.from(host.querySelectorAll<HTMLButtonElement>('[role="radio"]'));
@@ -1045,7 +1045,7 @@ describe('EnvSettingsPage', () => {
     expect(radios().map((button) => button.getAttribute('aria-checked'))).toEqual(['false', 'true', 'false', 'false', 'false']);
   });
 
-  it('notifies the app settings revision after saving a Flower provider bundle', async () => {
+  it('notifies the app settings revision after saving a Redi provider bundle', async () => {
     protocolMocks.status.mockReturnValue('connected');
     settingsResponse = {
       config_path: '/tmp/config.json',
@@ -1146,7 +1146,7 @@ describe('EnvSettingsPage', () => {
     });
   });
 
-  it('does not silently replace an invalid Flower current model while saving providers', async () => {
+  it('does not silently replace an invalid Redi current model while saving providers', async () => {
     protocolMocks.status.mockReturnValue('connected');
     settingsResponse = {
       config_path: '/tmp/config.json',

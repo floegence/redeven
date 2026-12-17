@@ -88,9 +88,9 @@ it('reconnects after an unscoped malformed delta without replacing accepted cont
     expect(connections).toHaveLength(2);
     expect(connections[1].aborted).toBe(false);
     expect(base.launchTurn).not.toHaveBeenCalled();
-    expect(terminal).not.toHaveBeenCalledWith('Flower live synchronization stopped.', expect.anything());
-    const reports = diagnostic.mock.calls.filter(([label]) => label === 'Flower live synchronization is reconnecting.');
-    expect(reports).toEqual([['Flower live synchronization is reconnecting.', {
+    expect(terminal).not.toHaveBeenCalledWith('Redi live synchronization stopped.', expect.anything());
+    const reports = diagnostic.mock.calls.filter(([label]) => label === 'Redi live synchronization is reconnecting.');
+    expect(reports).toEqual([['Redi live synchronization is reconnecting.', {
       error_code: 'flower_turn_presentation_error', contract_field: 'intermediate_item_ids', contract_reason: 'missing_item',
     }]]);
     expect(JSON.stringify([diagnostic.mock.calls, terminal.mock.calls])).not.toContain('private-missing-source');
@@ -124,7 +124,7 @@ it('renders the complete published host-work history after reopening without rep
     await waitFor(() => Boolean(runtime.querySelector('[data-flower-message-id="answer-completed"]')?.textContent?.includes('COMPLETE_7319 received.')), 5000);
     expect(runtime.querySelector('[data-flower-message-id="answer-running"]')?.textContent).toContain('Command is running.');
     expect(runtime.querySelector('.flower-thread-load-error')).toBeNull();
-    expect(runtime.textContent).not.toContain('Flower contract error');
+    expect(runtime.textContent).not.toContain('Redi contract error');
     expect(launch).not.toHaveBeenCalled();
     if (requestID === 'reopened') await page.screenshot({ element: runtime, path: '__screenshots__/flower-host-work-completed.png' });
     disposeRenderedSurface(runtime);
@@ -150,7 +150,7 @@ it('reports safe kind diagnostics when a full detail contains an unsupported kin
   const runtime = renderSurfaceWithAdapterProps(source, { focusThreadRequest: { request_id: 'unsupported-kind', thread_id: hostWorkDetail.thread.thread_id } });
   try {
     await waitFor(() => Boolean(runtime.querySelector('.flower-thread-load-error')), 5000);
-    expect(diagnostic).toHaveBeenCalledWith('Flower thread detail convergence failed.', expect.objectContaining({
+    expect(diagnostic).toHaveBeenCalledWith('Redi thread detail convergence failed.', expect.objectContaining({
       error_code: 'flower_turn_presentation_error', contract_field: 'kind', contract_reason: 'unsupported_value',
     }));
     expect(JSON.stringify(diagnostic.mock.calls)).not.toContain('private-unsupported-kind');

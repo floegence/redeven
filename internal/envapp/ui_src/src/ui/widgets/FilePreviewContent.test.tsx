@@ -180,7 +180,7 @@ describe('FilePreviewContent', () => {
     expect(onDiscard).toHaveBeenCalledTimes(1);
   });
 
-  it('keeps Ask Flower and Download actions in the shared path header', () => {
+  it('keeps Ask Redi and Download actions in the shared path header', () => {
     const onAskFlower = vi.fn();
     const onDownload = vi.fn();
     const host = document.createElement('div');
@@ -201,7 +201,7 @@ describe('FilePreviewContent', () => {
     expect(header?.textContent).toContain('/workspace/demo.ts');
     expect(host.querySelector('[data-testid="file-preview-footer"]')).toBeNull();
 
-    (host.querySelector('button[aria-label="Ask Flower"]') as HTMLButtonElement | null)?.click();
+    (host.querySelector('button[aria-label="Ask Redi"]') as HTMLButtonElement | null)?.click();
     (host.querySelector('button[aria-label="Download file"]') as HTMLButtonElement | null)?.click();
 
     expect(onAskFlower).toHaveBeenCalledWith('selected from editor', undefined);

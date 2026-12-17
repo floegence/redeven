@@ -164,7 +164,7 @@ const server = http.createServer((request, response) => {
   if (url.pathname === '/control-event') {
     const event = url.searchParams.get('event');
     if (event === 'double') controls.double = true;
-    if (event === 'enter' && url.searchParams.get('value') === 'Flower') controls.entered = true;
+    if (event === 'enter' && url.searchParams.get('value') === 'Redi') controls.entered = true;
     if (event === 'scroll') controls.scrolled = true;
     response.writeHead(200, { 'Content-Type': 'application/json' });
     response.end(JSON.stringify(controls));
@@ -174,11 +174,11 @@ const server = http.createServer((request, response) => {
     if (url.pathname === '/controls') controls.loads += 1;
     else controls.second = true;
     response.writeHead(200, { 'Content-Type': 'text/html', 'Cache-Control': 'no-store' });
-    response.end(`<!doctype html><title>Flower action qualification</title>
+    response.end(`<!doctype html><title>Redi action qualification</title>
       <style>body{font:24px system-ui;margin:48px;min-height:1800px;background:#d6f5e5;color:#17304a}button,input{font:24px system-ui;padding:18px;margin:12px 0}input{display:block}footer{margin-top:1100px}</style>
       ${liveMarker}<h1>${url.pathname === '/second' ? 'Second page' : 'Browser actions'}</h1>
       <button ondblclick="report('double')">Double click me</button>
-      <label>Enter Flower, then press Enter<input onkeydown="if(event.key==='Enter')report('enter',this.value)"></label>
+      <label>Enter Redi, then press Enter<input onkeydown="if(event.key==='Enter')report('enter',this.value)"></label>
       <output>${JSON.stringify(controls)}</output><footer>Bottom of page</footer>
       <script>function report(event,value=''){fetch('/control-event?event='+event+'&value='+encodeURIComponent(value)).then(r=>r.json()).then(r=>document.querySelector('output').textContent=JSON.stringify(r))}addEventListener('scroll',()=>report('scroll'));
       for(const type of ['pointerdown','pointerup','pointermove','keydown','keyup','wheel'])addEventListener(type,event=>{if(event.isTrusted)fetch('/control-input-event?type='+event.type+'&time='+event.timeStamp)},true)</script>`);
@@ -191,7 +191,7 @@ const server = http.createServer((request, response) => {
     return;
   }
   response.writeHead(200, { 'Content-Type': 'text/html' });
-  response.end(`<!doctype html><title>Flower visual qualification</title>
+  response.end(`<!doctype html><title>Redi visual qualification</title>
     <style>body{font:24px system-ui;background:#ecf3fb;color:#17304a;padding:60px}button{font:24px system-ui;background:#126846;color:white;padding:24px 40px;border:0}output{display:block;margin-top:28px}</style>
     ${liveMarker}<h1>Visual task</h1><button onclick="fetch('/complete',{method:'POST'}).then(r=>r.json()).then(r=>{document.querySelector('output').textContent='Completed '+r.completed;document.body.style.background='#d6f5e5'})">Complete step</button><output>Ready</output>`);
 });
@@ -333,19 +333,19 @@ try {
   await request('PUT', '/_redeven_proxy/api/ai/default_permission', { permission_type: 'full_access' });
   await request('PUT', '/_redeven_proxy/api/ai/computer_use', { enabled: true });
   await page.reload();
-  console.log(`${webtopURL ? 'Linux Webtop' : 'Desktop'} configured; opening Flower through its visible controls.`);
+  console.log(`${webtopURL ? 'Linux Webtop' : 'Desktop'} configured; opening Redi through its visible controls.`);
   if (webtopURL) await ensureFlowerSurface(page);
   if (!await page.locator('.flower-surface').count()) {
-    await page.getByRole('button', { name: /^Flower$/ }).click();
+    await page.getByRole('button', { name: /^Redi$/ }).click();
   }
   await page.locator('.flower-new-chat-button').click();
   await page.evaluate(observeDesktopComputerFrames);
   if (scenario === 'file-animation') {
     const fixture = path.join(output, 'animation.html');
     const fileURL = pathToFileURL(fixture).href;
-    await writeFile(fixture, `<!doctype html><title>Flower local animation acceptance</title>
+    await writeFile(fixture, `<!doctype html><title>Redi local animation acceptance</title>
       <style>body{font:24px system-ui;background:#edf4fa;padding:40px}button{font:24px system-ui;padding:16px}svg{display:block;margin:30px}circle{animation:move 1s infinite alternate}@keyframes move{to{transform:translateX(220px)}}</style>
-      <h1>Local SVG animation</h1><svg role="img" aria-label="Flower animation" width="400" height="100"><circle cx="40" cy="50" r="24" fill="#177b62"/></svg>
+      <h1>Local SVG animation</h1><svg role="img" aria-label="Redi animation" width="400" height="100"><circle cx="40" cy="50" r="24" fill="#177b62"/></svg>
       <button onclick="document.querySelector('circle').style.animationPlayState='paused';document.querySelector('output').textContent='Animation paused';document.querySelector('output').setAttribute('aria-label','Animation paused');this.textContent='Resume animation';this.onclick=()=>{document.querySelector('circle').style.animationPlayState='running';document.querySelector('output').textContent='Animation running';document.querySelector('output').setAttribute('aria-label','Animation running');this.textContent='Pause animation'}">Pause animation</button>
       <output role="status" aria-label="Animation running" aria-live="polite">Animation running</output>`);
     threadID = await createComputerTask({ page, request, ownedThreads });
@@ -404,7 +404,7 @@ try {
   for (const [index, prompt] of (nativeOnly ? [] : [
     `Open ${fixtureURL} in a browser, click Complete step once, and tell me the completed number shown on the page. Let me watch what you are doing.`,
     'On the current page, use computer_capture_screenshot and computer_click to click Complete step once more. Take a screenshot and report the completed number. Use only computer tools; do not navigate or use terminal or HTTP fetch.',
-    `Open ${fixtureURL}/controls using browser_navigate. Inspect it with computer_capture_screenshot. Use computer_double_click on Double click me. Click the text input, use computer_type_text to enter Flower, and computer_press_key to press Enter. Use computer_scroll to scroll down and computer_wait to wait for the page. Use browser_reload to reload it. Navigate to ${fixtureURL}/second, then use browser_go_back to return to /controls. Take a final screenshot and report the result. Use only browser and computer tools; do not use terminal or HTTP fetch.`,
+    `Open ${fixtureURL}/controls using browser_navigate. Inspect it with computer_capture_screenshot. Use computer_double_click on Double click me. Click the text input, use computer_type_text to enter Redi, and computer_press_key to press Enter. Use computer_scroll to scroll down and computer_wait to wait for the page. Use browser_reload to reload it. Navigate to ${fixtureURL}/second, then use browser_go_back to return to /controls. Take a final screenshot and report the result. Use only browser and computer tools; do not use terminal or HTTP fetch.`,
   ]).entries()) {
     const startedAt = Date.now();
     const composer = page.locator('.flower-surface textarea').first();
@@ -414,7 +414,7 @@ try {
     await page.waitForFunction(() => Boolean(document.querySelector('.flower-surface')?.getAttribute('data-flower-selected-thread-id')));
     threadID = await page.locator('.flower-surface').getAttribute('data-flower-selected-thread-id');
     ownedThreads.add(threadID);
-    console.log(`Turn ${index + 1} submitted through Flower Composer.`);
+    console.log(`Turn ${index + 1} submitted through Redi Composer.`);
     await openComputerStage(page);
     await waitForProgress(stageHasImage, 'Stage image');
     if (index < 2) {
@@ -454,7 +454,7 @@ try {
     nativeDirectory = await mkdtemp(path.join(output, 'native-fixture-'));
     const appContents = path.join(nativeDirectory, 'Fixture.app/Contents');
     await mkdir(path.join(appContents, 'MacOS'), { recursive: true });
-    await writeFile(path.join(appContents, 'Info.plist'), '<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>CFBundleIdentifier</key><string>dev.floegence.redeven.computer-fixture</string><key>CFBundleExecutable</key><string>Fixture</string><key>CFBundleName</key><string>Flower Native Fixture</string><key>CFBundlePackageType</key><string>APPL</string></dict></plist>');
+    await writeFile(path.join(appContents, 'Info.plist'), '<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>CFBundleIdentifier</key><string>dev.floegence.redeven.computer-fixture</string><key>CFBundleExecutable</key><string>Fixture</string><key>CFBundleName</key><string>Redi Native Fixture</string><key>CFBundlePackageType</key><string>APPL</string></dict></plist>');
     const executable = path.join(appContents, 'MacOS/Fixture');
     const resultFile = path.join(nativeDirectory, 'result.json');
     await promisify(execFile)('swiftc', [path.join(root, 'scripts/fixtures/nativeComputerUse.swift'), '-o', executable, '-framework', 'AppKit']);
@@ -471,16 +471,16 @@ try {
     await configureComputerTask({ page, request, threadID, targetID: nativeTargetID, app: 'dev.floegence.redeven.computer-fixture', foreground: true });
     const nativeTurns = [];
     for (const [index, prompt] of [
-      'In the macOS Flower Native Fixture application, click Complete native step exactly twice and confirm that Clicks is 2. Take a fresh screenshot after the clicks so I can review the saved image after you finish. Let me watch the application as you work. Use only computer tools on the selected native application.',
-      'Continue in the macOS Flower Native Fixture application. Double click the blue area. Enter Flower in the text field and press Enter. Click inside the Scroll area and scroll down. Wait for the app to settle, then take a fresh screenshot to verify all four indicators are complete. Use only computer tools on the native desktop.',
-      'In the same macOS Flower Native Fixture application, click Complete native step exactly two more times. Take a fresh screenshot after each click and confirm Clicks is 4, with the other indicators still complete. Use only computer tools on the native desktop.',
+      'In the macOS Redi Native Fixture application, click Complete native step exactly twice and confirm that Clicks is 2. Take a fresh screenshot after the clicks so I can review the saved image after you finish. Let me watch the application as you work. Use only computer tools on the selected native application.',
+      'Continue in the macOS Redi Native Fixture application. Double click the blue area. Enter Redi in the text field and press Enter. Click inside the Scroll area and scroll down. Wait for the app to settle, then take a fresh screenshot to verify all four indicators are complete. Use only computer tools on the native desktop.',
+      'In the same macOS Redi Native Fixture application, click Complete native step exactly two more times. Take a fresh screenshot after each click and confirm Clicks is 4, with the other indicators still complete. Use only computer tools on the native desktop.',
     ].entries()) {
       const startedAt = Date.now();
       const expectedClicks = index === 2 ? 4 : 2;
       const composer = page.locator('.flower-surface textarea').first();
       await composer.fill(prompt); await composer.press('Enter');
       await page.locator('[data-flower-primary-action="stop"], .flower-composer-stop-inline').first().waitFor({ state: 'visible' });
-      console.log(`Native application turn ${index + 1} submitted through Flower Composer.`);
+      console.log(`Native application turn ${index + 1} submitted through Redi Composer.`);
       await openComputerStage(page, { live: true });
       await waitForProgress(async () => {
         const state = JSON.parse(await readFile(resultFile, 'utf8'));
@@ -548,13 +548,13 @@ try {
     await waitForProgress(() => readFile(resultFile).then(() => true, () => false), 'Linux fixture readiness', 15000);
     const turns = [];
     for (const [index, prompt] of [
-      'In the Flower Linux Fixture application on the Linux virtual desktop, click Complete Linux step exactly twice and verify that Clicks is 2. Let me watch the application as you work.',
-      'Continue in Flower Linux Fixture. Double click the blue area, enter Flower in the text field and press Enter, then scroll down over the yellow area. Take a fresh screenshot to verify all indicators. Use the computer tools on the Linux virtual desktop.',
+      'In the Redi Linux Fixture application on the Linux virtual desktop, click Complete Linux step exactly twice and verify that Clicks is 2. Let me watch the application as you work.',
+      'Continue in Redi Linux Fixture. Double click the blue area, enter Redi in the text field and press Enter, then scroll down over the yellow area. Take a fresh screenshot to verify all indicators. Use the computer tools on the Linux virtual desktop.',
     ].entries()) {
       const startedAt = Date.now();
       await composer.fill(prompt); await composer.press('Enter');
       await page.locator('[data-flower-primary-action="stop"], .flower-composer-stop-inline').first().waitFor();
-      console.log(`Linux GUI turn ${index + 1} submitted through Flower Composer.`);
+      console.log(`Linux GUI turn ${index + 1} submitted through Redi Composer.`);
       await openComputerStage(page);
       await waitForProgress(async () => {
         const state = JSON.parse(await readFile(resultFile, 'utf8'));
@@ -617,7 +617,7 @@ try {
   const settingsDialog = page.getByRole('dialog', { name: 'Settings', exact: true });
   const openComputerSettings = async () => {
     await page.locator('.flower-chat-header').getByRole('button', { name: 'More actions', exact: true }).click();
-    await page.getByRole('menuitem', { name: 'Flower settings', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Redi settings', exact: true }).click();
     await settingsDialog.getByRole('button', { name: 'Browser and desktop', exact: true }).click();
   };
   await openComputerSettings();
@@ -661,7 +661,7 @@ try {
   await waitForProgress(async () => await page.locator('[data-flower-primary-action="stop"], .flower-composer-stop-inline').count() === 0, 'turn completion');
   assert(protocol.slice(enabledRequestStart).some((entry) => entry.imageToolOutput), 're-enabled setting did not restore visual tool execution');
   assert.equal(completed, 2, 'observation-only turn unexpectedly mutated the fixture');
-  console.log('Settings disabled and re-enabled through Flower; starting a separate sign-in thread.');
+  console.log('Settings disabled and re-enabled through Redi; starting a separate sign-in thread.');
   await createComputerTask({ page, request, ownedThreads, origin: fixtureURL });
   await composer.fill(`Open ${fixtureURL}/signin in the managed browser. Pause for me to sign in, then report the heading after I return control. Use only browser and computer tools.`);
   await composer.press('Enter');

@@ -34,18 +34,18 @@ function cssRule(css: string, selector: string): string {
   return css.slice(start, end + 2);
 }
 
-describe('Flower progress indicator', () => {
-  it('uses upstream glyph-only shimmer beside a small progress symbol', () => {
+describe('Redi progress indicator', () => {
+  it('animates only the compact Redi beside a stable label', () => {
     const css = flowerStyles();
     const laneRule = cssRule(css, '.flower-model-status-lane');
     const indicatorRule = cssRule(css, '.flower-model-status-indicator');
-    const flowerRule = cssRule(css, '.flower-model-status-flower');
-    const flowerIconRule = cssRule(css, '.flower-model-status-flower-icon');
+    const flowerRule = cssRule(css, '.flower-model-status-redi');
+    const flowerIconRule = cssRule(css, '.flower-model-status-redi-icon');
     const textRule = cssRule(css, '.flower-model-status-text');
     const src = progressIndicatorSource();
     const indicatorMarkupIndex = src.indexOf('class="flower-model-status-indicator"');
-    const flowerMarkupIndex = src.indexOf('class="flower-model-status-flower"', indicatorMarkupIndex);
-    const textMarkupIndex = src.indexOf('class="flower-model-status-text" data-floe-progress-shimmer="text"', flowerMarkupIndex);
+    const flowerMarkupIndex = src.indexOf('class="flower-model-status-redi"', indicatorMarkupIndex);
+    const textMarkupIndex = src.indexOf('class="flower-model-status-text"', flowerMarkupIndex);
 
     expect(laneRule).toContain('min-height: 1.6rem');
     expect(laneRule).toContain('flex-wrap: wrap');
@@ -57,26 +57,17 @@ describe('Flower progress indicator', () => {
     expect(flowerRule).toContain('width: 1rem');
     expect(flowerRule).toContain('height: 1rem');
     expect(flowerRule).toContain('flex: 0 0 1rem');
-    expect(flowerRule).toContain('transform-box: fill-box');
-    expect(flowerRule).toContain('transform-origin: 50% 50%');
-    expect(flowerRule).toContain('animation: flower-model-status-flower-twirl 2.6s infinite');
+    expect(flowerRule).not.toContain('animation:');
     expect(flowerIconRule).toContain('display: block');
     expect(flowerIconRule).toContain('width: 100%');
     expect(flowerIconRule).toContain('height: 100%');
     expect(indicatorMarkupIndex).toBeGreaterThanOrEqual(0);
     expect(flowerMarkupIndex).toBeGreaterThan(indicatorMarkupIndex);
     expect(textMarkupIndex).toBeGreaterThan(flowerMarkupIndex);
-    expect(src).toContain('<span class="flower-model-status-flower" aria-hidden="true">');
-    expect(src).toContain('<FlowerIcon class="flower-model-status-flower-icon" />');
-    expect(src).toContain('<span class="flower-model-status-dots" aria-hidden="true">...</span>');
-    expect(src).not.toContain('class="flower-model-status-dot"');
-    expect(css).toContain('@keyframes flower-model-status-flower-twirl');
-    expect(css).toContain('rotate(360deg)');
-    expect(css).not.toContain('flower-model-status-center-breathe');
-    expect(css).toContain('.flower-model-status-flower,');
-    expect(css).toContain('@keyframes flower-model-status-dots-reveal');
-    expect(cssRule(css, '.flower-model-status-dots')).toContain('width: max-content');
-    expect(cssRule(css, '@keyframes flower-model-status-dots-reveal')).not.toMatch(/\bwidth\s*:/);
+    expect(src).toContain('<span class="flower-model-status-redi" aria-hidden="true">');
+    expect(src).toContain('<RediIcon size={16} scene={scene()} class="flower-model-status-redi-icon" />');
+    expect(src).not.toContain('data-floe-progress-shimmer');
+    expect(src).not.toContain('flower-model-status-dots');
     expect(textRule).toContain('font-size: 0.75rem');
     expect(textRule).toContain('font-weight: 500');
     expect(textRule).toContain('white-space: nowrap');
@@ -85,9 +76,7 @@ describe('Flower progress indicator', () => {
     expect(css).not.toContain('flower-model-status-shimmer');
     expect(css).not.toContain('flower-model-status-text::after');
     expect(textRule).not.toContain('-webkit-text-fill-color: transparent');
-    expect(css).toContain('.flower-model-status-dots,');
     expect(css).toContain('.flower-model-status-text {\n    color: var(--muted-foreground);');
-    expect(css).toContain('.flower-model-status-dots {\n    animation: none !important;');
     expect(indicatorRule).not.toContain('width: 1.65rem');
     expect(indicatorRule).not.toContain('height: 0.82rem');
   });
@@ -228,16 +217,16 @@ describe('Flower progress indicator', () => {
     expect(tailValueRule).not.toContain('position: absolute');
   });
 
-  it('keeps the collapsed Flower icon in the thread switcher only', () => {
+  it('keeps the collapsed Redi icon in the thread switcher only', () => {
     const src = surfaceSource();
     const switcherStart = src.indexOf('const companionHeaderIdentity = () => (');
-    const switcherIcon = src.indexOf('<FlowerIcon class="flower-companion-thread-trigger-icon', switcherStart);
+    const switcherIcon = src.indexOf('<RediIcon scene={headerScene()} class="flower-companion-thread-trigger-icon', switcherStart);
     const summaryStart = src.indexOf('<Show when={companionSummaryVisible()}>');
     const summaryEnd = src.indexOf('</button>', summaryStart);
 
     expect(switcherIcon).toBeGreaterThan(switcherStart);
     expect(switcherIcon).toBeLessThan(summaryStart);
-    expect(src.slice(summaryStart, summaryEnd)).not.toContain('<FlowerIcon');
+    expect(src.slice(summaryStart, summaryEnd)).not.toContain('<RediIcon');
     expect(src.slice(summaryStart, summaryEnd)).toContain('flower-companion-collapsed-status');
     expect(src.slice(summaryStart, summaryEnd)).toContain('flower-companion-collapsed-summary-text');
     expect(src).not.toContain('flower-companion-collapsed-icon-completion');

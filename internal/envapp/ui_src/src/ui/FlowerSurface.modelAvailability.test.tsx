@@ -30,7 +30,7 @@ function mount(models: FlowerModelDirectory, loadModelDirectory: () => Promise<F
   return launchTurn;
 }
 
-describe('Flower model availability independent of inventory reads', () => {
+describe('Redi model availability independent of inventory reads', () => {
   it.each(['failed', 'pending'] as const)('sends with saved backend metadata while the directory read is %s', async (state) => {
     const pending = deferred<FlowerModelDirectory>();
     const launchTurn = mount(directory, () => state === 'pending' ? pending.promise : Promise.reject(new Error('offline')));

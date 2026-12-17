@@ -13,7 +13,7 @@ function readSource(filePath: string): string {
   return fs.readFileSync(filePath, 'utf8');
 }
 
-describe('Flower warmup presentation', () => {
+describe('Redi warmup presentation', () => {
   it('keeps runtime warmup distinct from empty and selected-thread loading states', () => {
     const source = readSource(flowerSurfacePath);
 

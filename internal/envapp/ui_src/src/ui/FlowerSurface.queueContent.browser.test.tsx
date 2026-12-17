@@ -38,7 +38,7 @@ function setText(surface: HTMLElement, value: string) {
  return textarea;
 }
 
-describe('Flower queued content', () => {
+describe('Redi queued content', () => {
  it('shows image thumbnails and opens queued attachment and reference previews', async () => {
   const openReference = vi.fn(async () => undefined);
   const surface = await mount({ openCanonicalReference: openReference, loadMessageAttachment: vi.fn(imageBlob) });

@@ -333,7 +333,7 @@ func assertPermissionProviderSurface(t *testing.T, request map[string]any, mode 
 		}
 	}
 	if !strings.HasPrefix(prompt, flowerIdentityIntroduction) {
-		t.Errorf("provider instructions omitted the Flower introduction: %s", prompt)
+		t.Errorf("provider instructions omitted the Redi introduction: %s", prompt)
 	}
 	assertPromptNotContains(t, prompt, "Current permission mode for this request:")
 	input, err := json.Marshal(request["input"])

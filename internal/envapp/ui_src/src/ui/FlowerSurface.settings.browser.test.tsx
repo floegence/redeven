@@ -56,7 +56,7 @@ it.each(['unified', 'standalone'])('retains the docked status card and reading p
   sample();
   onTestFinished(() => cancelAnimationFrame(frame));
   await page.getByRole('button', { name: 'More actions', exact: true }).click();
-  await page.getByRole('menuitem', { name: 'Flower settings', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Redi settings', exact: true }).click();
   await expect.element(page.getByRole('dialog')).toBeVisible();
   if (host) {
     expect(session.target()).toEqual({ section: 'ai' });
@@ -91,11 +91,11 @@ it('shows conversation files in status and returns keyboard focus from settings 
   expect(bar.contains(more.element())).toBe(true);
   more.element().focus();
   await userEvent.keyboard('{ArrowDown}');
-  const settings = page.getByRole('menuitem', { name: 'Flower settings', exact: true });
+  const settings = page.getByRole('menuitem', { name: 'Redi settings', exact: true });
   await expect.element(settings).toHaveFocus();
   expect(document.querySelectorAll('[role="menuitem"]')).toHaveLength(1);
   await userEvent.keyboard('{Enter}');
-  await expect.element(page.getByRole('dialog', { name: 'Flower Settings', exact: true })).toBeVisible();
+  await expect.element(page.getByRole('dialog', { name: 'Redi Settings', exact: true })).toBeVisible();
   await userEvent.keyboard('{Escape}');
   await expect.element(more).toHaveFocus();
 });
@@ -106,8 +106,8 @@ it('keeps the environment switch and duplicate browser entry out of basic settin
     computerManagement: { listCandidates: vi.fn(), selectCandidate: vi.fn(), loadAccess: vi.fn(), saveAccess: vi.fn() },
     saveComputerUseEnabled: vi.fn(),
   });
-  await waitFor(() => !!runtime.querySelector('button[aria-label="Flower settings"]'));
-  runtime.querySelector<HTMLButtonElement>('button[aria-label="Flower settings"]')!.click();
+  await waitFor(() => !!runtime.querySelector('button[aria-label="Redi settings"]'));
+  runtime.querySelector<HTMLButtonElement>('button[aria-label="Redi settings"]')!.click();
   await waitFor(() => !!document.querySelector('.flower-settings-current-model'));
   const dialog = document.querySelector('.flower-settings-dialog')!;
   expect(dialog.textContent).not.toContain('Enable computer use');
@@ -123,9 +123,9 @@ it('opens header settings in a dialog over the retained conversation and restore
   const editor = runtime.querySelector<HTMLTextAreaElement>('.flower-composer textarea')!;
   await userEvent.fill(editor, 'Keep this conversation draft');
   editor.setSelectionRange(5, 9);
-  const trigger = runtime.querySelector<HTMLButtonElement>('button[aria-label="Flower settings"]')!;
+  const trigger = runtime.querySelector<HTMLButtonElement>('button[aria-label="Redi settings"]')!;
   await userEvent.click(trigger);
-  await expect.element(page.getByRole('dialog', { name: 'Flower Settings', exact: true })).toBeVisible();
+  await expect.element(page.getByRole('dialog', { name: 'Redi Settings', exact: true })).toBeVisible();
   expect(editor.isConnected).toBe(true);
   expect(editor.getBoundingClientRect().height).toBeGreaterThan(0);
   expect(runtime.querySelector<HTMLElement>('[data-flower-panel="chat"]')!.hidden).toBe(false);
@@ -141,10 +141,10 @@ it('opens header settings in a dialog over the retained conversation and restore
 
 it('loads settings on first use and retains the form after closing the dialog', async () => {
   const runtime = renderSurfaceWithAdapter(adapter(true));
-  await waitFor(() => Boolean(runtime.querySelector('button[aria-label="Flower settings"]')));
+  await waitFor(() => Boolean(runtime.querySelector('button[aria-label="Redi settings"]')));
   expect(document.querySelector('.flower-settings-providers-section')).toBeNull();
 
-  (runtime.querySelector('button[aria-label="Flower settings"]') as HTMLButtonElement).click();
+  (runtime.querySelector('button[aria-label="Redi settings"]') as HTMLButtonElement).click();
   await page.getByRole('radio', { name: 'Providers', exact: true }).click();
   await waitFor(() => Boolean(document.querySelector('.flower-settings-providers-section')));
   const providers = document.querySelector('.flower-settings-providers-section')!;
@@ -154,6 +154,6 @@ it('loads settings on first use and retains the form after closing the dialog', 
   await waitFor(() => !document.querySelector('.flower-settings-dialog'));
   await waitFor(() => Boolean(runtime.querySelector('.flower-chat-shell')));
   expect(providers.isConnected).toBe(true);
-  (runtime.querySelector('button[aria-label="Flower settings"]') as HTMLButtonElement).click();
+  (runtime.querySelector('button[aria-label="Redi settings"]') as HTMLButtonElement).click();
   expect(document.querySelector('.flower-settings-providers-section')).toBe(providers);
 });

@@ -172,7 +172,7 @@ func assertModelSwitchRequestHistory(t *testing.T, requests []map[string]any) {
 		t.Fatal("Flash render lineage changed its first message prefix")
 	}
 	if !reflect.DeepEqual(requests[0]["input"].([]any)[0], requests[1]["input"].([]any)[0]) {
-		t.Fatal("permission change altered the shared Flower System Prompt")
+		t.Fatal("permission change altered the shared Redi System Prompt")
 	}
 	for i, request := range requests {
 		assertPermissionProviderSurface(t, request, []string{"full_access", "readonly", "full_access"}[i])

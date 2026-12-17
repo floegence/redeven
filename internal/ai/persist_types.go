@@ -2,7 +2,7 @@ package ai
 
 import flprovider "github.com/floegence/floret/v7/provider"
 
-// persistedMessage and block helpers build transient Flower timeline JSON from
+// persistedMessage and block helpers build transient Redi timeline JSON from
 // Floret snapshots. Redeven does not persist these message projections.
 
 type persistedMessage struct {

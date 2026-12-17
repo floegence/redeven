@@ -2,7 +2,7 @@ import { For, Show, createMemo, createSignal, type JSX } from 'solid-js';
 import { ArrowLeft, ChevronLeft, ChevronRight, ExternalLink } from '@floegence/floe-webapp-core/icons';
 import { relationPageSize, summaryReferences, type RelationDetail, type RelationSummary } from './relations';
 import type { CanvasNode, TessivenText } from './types';
-import { FlowerIcon } from '../../flower_ui/src/icons/FlowerIcon';
+import { RediIcon } from '../../flower_ui/src/icons/RediIcon';
 
 /** Group summaries browse every original relation without growing graph geometry. */
 export function TessivenRelationDetails(props: {
@@ -96,7 +96,7 @@ export function TessivenRelationDetails(props: {
       </nav>
     </Show>
     <button type="button" class="tessiven-ask-flower" disabled={!props.canAsk(selected())} onClick={() => props.onAsk(selected())}>
-      <span class="tessiven-ask-flower-mark" aria-hidden="true"><FlowerIcon /></span>{props.t('askFlower')}
+      <span class="tessiven-ask-flower-mark" aria-hidden="true"><RediIcon /></span>{props.t('askFlower')}
     </button>
   </div>;
 }

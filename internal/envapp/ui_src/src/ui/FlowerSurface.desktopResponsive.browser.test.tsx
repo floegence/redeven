@@ -14,7 +14,7 @@ const touchCommands = commands as unknown as { emulateTouchInput: (enabled: bool
 const disposers: Array<() => void> = [];
 afterEach(async () => { disposers.splice(0).forEach(dispose => dispose()); await touchCommands.emulateTouchInput(false); });
 
-describe('Flower desktop space allocation', () => {
+describe('Redi desktop space allocation', () => {
   it.each([800, 768, 767, 600, 480])('retains all welcome content in a %i px desktop chat region', async width => {
     await page.viewport(1280, 900);
     const host = document.createElement('div'); document.body.append(host);
@@ -81,7 +81,7 @@ describe('Flower desktop space allocation', () => {
 });
 
 
-describe('Flower shared interaction mode', () => {
+describe('Redi shared interaction mode', () => {
   it.each([false, true])('follows the browser primary input policy through repeated resizing with touch=%s', async touch => {
     await touchCommands.emulateTouchInput(touch);
     await page.viewport(1280, 850);

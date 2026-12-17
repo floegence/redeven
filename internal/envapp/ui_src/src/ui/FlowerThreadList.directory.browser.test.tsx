@@ -171,7 +171,7 @@ function mount(scope = `directory-test-${++scopeID}`, storage?: Pick<Storage, 'g
   return { host, items, setItems, setActive, setQuery, setScope, onSelect, onNew, onMenu, onMove, onRefresh, header, order, scope };
 }
 
-describe('Flower directory navigation', () => {
+describe('Redi directory navigation', () => {
   it('opens a menu for the exact directory header without selecting a conversation or toggling the group', async () => {
     const ui = mount();
     await userEvent.click(page.getByRole('radio', { name: copy.viewByDirectory }));

@@ -67,7 +67,7 @@ func (s *Service) handleCanonicalThreadSummaryFailure(endpointID, threadID strin
 	}
 	if s.log != nil {
 		s.log.Warn(
-			"ai: publish canonical Flower thread summary",
+			"ai: publish canonical Redi thread summary",
 			"endpoint_id", logsafe.Text(endpointID, 256),
 			"thread_id", logsafe.Text(threadID, 256),
 			"error", logsafe.Error(err),

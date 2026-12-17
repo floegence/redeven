@@ -203,7 +203,7 @@ try {
   await page.evaluate(() => window.redevenDesktopStateStorage.setItem('flower.computer-viewer.fps', '3'));
   await page.reload();
   await page.waitForLoadState('domcontentloaded');
-  if (!await page.locator('.flower-surface').count()) await page.getByRole('button', { name: /^Flower(?: \+)?$/u }).click();
+  if (!await page.locator('.flower-surface').count()) await page.getByRole('button', { name: /^Redi(?: \+)?$/u }).click();
   await page.evaluate(observeDesktopComputerFrames);
   id = await createComputerTask({ page, request: (method, route, body) => request(method, route.split('/api/ai/')[1], body), origin: url });
   report.thread = id;
@@ -364,7 +364,7 @@ try {
     report.manualReplyVerified = true;
     step = 'reopen conversation';
     await page.reload({ waitUntil: 'domcontentloaded' });
-    if (!await page.locator('.flower-surface').count()) await page.getByRole('button', { name: /^Flower(?: \+)?$/u }).click();
+    if (!await page.locator('.flower-surface').count()) await page.getByRole('button', { name: /^Redi(?: \+)?$/u }).click();
     await page.locator(`[data-flower-thread-id="${id}"] .flower-thread-card-select-button`).click({ timeout: 12000 });
     await card.getByText('Extension not connected').waitFor({ timeout: 12000 });
     await card.locator('[data-browser-settings]').click({trial:true,timeout:5000});
@@ -440,7 +440,7 @@ try {
       assert.equal(pages.filter(item => item.requires_reselection).length, 1);
       assert.equal(pages.find(item => item.requires_reselection).target_id, selected.id);
       await page.reload({ waitUntil: 'domcontentloaded' });
-      if (!await page.locator('.flower-surface').count()) await page.getByRole('button', { name: /^Flower(?: \+)?$/u }).click();
+      if (!await page.locator('.flower-surface').count()) await page.getByRole('button', { name: /^Redi(?: \+)?$/u }).click();
       await page.locator('[data-flower-thread-id="' + id + '"] .flower-thread-card-select-button').click({ timeout: 12000 });
       const use = card.getByRole('button', { name: 'Use selection' });
       await use.waitFor({ timeout: 12000 });

@@ -19,7 +19,7 @@ if (![binaryRoot, reportRoot, sourceProfile].every((value) => value && path.isAb
   );
 }
 const report = {
-  scope: 'Actual Redeven binary, supported default HTTP loopback Local UI, Tessiven composer, real Flower model, immutable canvas versions and full process restart',
+  scope: 'Actual Redeven binary, supported default HTTP loopback Local UI, Tessiven composer, real Redi model, immutable canvas versions and full process restart',
   passed: false,
   assertions: [],
 };

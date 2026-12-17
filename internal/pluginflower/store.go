@@ -138,7 +138,7 @@ func verifySchema(tx *sql.Tx) error {
 			return err
 		}
 		if !expected[statement] {
-			return errors.New("unsupported plugin Flower schema")
+			return errors.New("unsupported plugin Redi schema")
 		}
 		delete(expected, statement)
 	}
@@ -146,7 +146,7 @@ func verifySchema(tx *sql.Tx) error {
 		return err
 	}
 	if len(expected) != 0 {
-		return errors.New("incomplete plugin Flower schema")
+		return errors.New("incomplete plugin Redi schema")
 	}
 	return nil
 }

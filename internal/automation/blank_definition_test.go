@@ -29,7 +29,7 @@ func TestBlankDefinitionWritesPreserveArrayAndRequestIdentity(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer store.Close()
-	d := Definition{Format: FlowFormat, Title: "Blank", Goal: "Design with Flower", MaxConcurrent: 1, TimeoutSeconds: 60}
+	d := Definition{Format: FlowFormat, Title: "Blank", Goal: "Design with Redi", MaxConcurrent: 1, TimeoutSeconds: 60}
 	w, err := store.Create(t.Context(), testOwner, "nil-nodes", d)
 	if err != nil {
 		t.Fatal(err)

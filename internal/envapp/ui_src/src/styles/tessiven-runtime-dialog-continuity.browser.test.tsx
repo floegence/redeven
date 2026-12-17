@@ -70,7 +70,7 @@ it.each(['activity', 'standalone'] as const)(
       canWrite
       standalone={surface === 'standalone'}
       openRequest={{ canvasID: canvas.id, nonce: 1 }}
-      renderFlower={() => <input aria-label="Flower draft fixture" />}
+      renderFlower={() => <input aria-label="Redi draft fixture" />}
       onOpenService={() => {}}
     />;
     const loading = () => <div data-page-loading>Loading page</div>;

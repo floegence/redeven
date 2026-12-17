@@ -16,7 +16,7 @@ import (
 )
 
 // Floret owns the Messages wire protocol, cache hints and native history.
-// Flower supplies already authorized content and product model controls.
+// Redi supplies already authorized content and product model controls.
 type anthropicProvider struct {
 	baseURL, apiKey string
 	client          *http.Client

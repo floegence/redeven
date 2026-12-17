@@ -64,7 +64,7 @@ func TestServerAIInitialTurnCreateIsIdempotentAndCanonicallyReadable(t *testing.
 	clientRequestID := "create_initial_http_223456789012345678901234"
 	payload := `{
   "model":"openai/gpt-5-mini",
-  "input":{"text":"create through the Flower HTTP boundary","attachments":[]},
+  "input":{"text":"create through the Redi HTTP boundary","attachments":[]},
   "options":{"permission_type":"approval_required"},
   "create":{"client_request_id":"` + clientRequestID + `","title":"","model_id":"openai/gpt-5-mini","permission_type":"approval_required"}
 }`
@@ -163,7 +163,7 @@ func TestServerAIInitialTurnCreateIsIdempotentAndCanonicallyReadable(t *testing.
       "source":{"surface":"desktop_welcome_environment_card","surface_id":"saved:ssh:orange"},
       "execution_context":{"current_target_id":"ssh:orange","source_env_public_id":"env_orange","runtime_hint":"auto","session_source":"ssh_environment"},
       "context":[{"kind":"text_snapshot","title":"orange","detail":"SSH host · Unchecked","content":"Environment: orange\nKind: ssh_environment"}],
-      "presentation":{"label":"Ask Flower","priority":100}
+      "presentation":{"label":"Ask Redi","priority":100}
     }
   },
   "options":{"permission_type":"approval_required"},
@@ -178,17 +178,17 @@ func TestServerAIInitialTurnCreateIsIdempotentAndCanonicallyReadable(t *testing.
 	readRequest.Header.Set("Origin", origin)
 	readResponse := httptest.NewRecorder()
 	server.serveHTTP(readResponse, readRequest)
-	if readResponse.Code != http.StatusOK || !strings.Contains(readResponse.Body.String(), "create through the Flower HTTP boundary") {
+	if readResponse.Code != http.StatusOK || !strings.Contains(readResponse.Body.String(), "create through the Redi HTTP boundary") {
 		for deadline := time.Now().Add(5 * time.Second); time.Now().Before(deadline); {
 			time.Sleep(20 * time.Millisecond)
 			readResponse = httptest.NewRecorder()
 			server.serveHTTP(readResponse, readRequest)
-			if readResponse.Code == http.StatusOK && strings.Contains(readResponse.Body.String(), "create through the Flower HTTP boundary") {
+			if readResponse.Code == http.StatusOK && strings.Contains(readResponse.Body.String(), "create through the Redi HTTP boundary") {
 				break
 			}
 		}
 	}
-	if readResponse.Code != http.StatusOK || !strings.Contains(readResponse.Body.String(), "create through the Flower HTTP boundary") {
+	if readResponse.Code != http.StatusOK || !strings.Contains(readResponse.Body.String(), "create through the Redi HTTP boundary") {
 		t.Fatalf("canonical read status=%d body=%s", readResponse.Code, readResponse.Body.String())
 	}
 

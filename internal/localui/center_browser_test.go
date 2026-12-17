@@ -128,7 +128,7 @@ func TestCenterBrowserQualification(t *testing.T) {
 	var flowerRecovery *centerFlowerRecoveryFixture
 	if os.Getenv("REDEVEN_CENTER_FLOWER_RECOVERY") == "1" {
 		if os.Getenv("REDEVEN_CENTER_UPLOADS") == "1" || os.Getenv("REDEVEN_CENTER_EXTERNAL_FIXTURE") != "" {
-			t.Fatal("Flower recovery requires its isolated local provider fixture")
+			t.Fatal("Redi recovery requires its isolated local provider fixture")
 		}
 		flowerRecovery, uploadConfig = newCenterFlowerRecoveryFixture(t)
 	}

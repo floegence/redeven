@@ -20,7 +20,7 @@ if (![binaryRoot, reportRoot, sourceProfile, packageFile].every((value) => value
   );
 }
 const report = {
-  scope: 'Actual Redeven binary, HTTP loopback Local UI, installed user plugin, official Flower and deepseek-flash',
+  scope: 'Actual Redeven binary, HTTP loopback Local UI, installed user plugin, official Redi and deepseek-flash',
   passed: false,
   assertions: [],
 };
@@ -167,7 +167,7 @@ const openInstalled = async () => {
     catch(error) {if(!await installedTab.isVisible())throw error;}
   }
   await installedTab.click();
-  const card=page.locator('[data-app-directory-card]').filter({hasText:'Flower integration acceptance'});
+  const card=page.locator('[data-app-directory-card]').filter({hasText:'Redi integration acceptance'});
   await card.getByRole('button',{name:'Open',exact:true}).click();
   const host=page.locator('[data-redeven-app-activity-window]').filter({visible:true});
   const frame=host.frameLocator('iframe');
@@ -210,7 +210,7 @@ try {
   report.assertions.push('Published package inspection, durable install receipt and explicit capability grants through the actual product');
   await page.reload();
   let surface=await openInstalled();
-  await phase('Driving the installed plugin through its official Flower composer');
+  await phase('Driving the installed plugin through its official Redi composer');
   await surface.composer.fill('Read the document value with document.read and report its exact value.');
   await surface.frame.getByRole('button',{name:'Send',exact:true}).click();
   await expect(surface.frame.locator('.flower-chat-transcript')).toContainText('browser-document-observed',{timeout:90000});
@@ -233,10 +233,10 @@ try {
   report.assertions.push('Actual DeepSeek drives native plugin methods; mandatory confirmation uses the production trusted dialog before any effect');
   const ordinary=await page.request.get(new URL('/_redeven_proxy/api/ai/threads/'+encodeURIComponent(report.threadID),page.url()).href);
   report.ordinaryRead={status:ordinary.status(),body:await ordinary.json()};
-  assert.equal(ordinary.status(),404,'ordinary Flower cannot retrieve plugin history');
+  assert.equal(ordinary.status(),404,'ordinary Redi cannot retrieve plugin history');
   assert.equal(report.ordinaryRead.body.ok,false);
   assert.equal(report.ordinaryRead.body.error,'plugin conversation is unavailable');
-  report.assertions.push('Ordinary Flower direct history refuses the plugin conversation');
+  report.assertions.push('Ordinary Redi direct history refuses the plugin conversation');
   await surface.composer.fill('Product restart draft');
   await surface.frame.locator('input[type=file]').first().setInputFiles({name:'product-unsent.txt',mimeType:'text/plain',buffer:Buffer.from('Product attachment restored after restart.\n')});
   await expect(surface.frame.locator('.flower-composer')).toContainText('product-unsent.txt');

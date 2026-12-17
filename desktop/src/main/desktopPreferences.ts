@@ -1701,7 +1701,7 @@ export function setDefaultFlowerRuntimeTarget(
   }
   const normalizedID = compact(targetID) as DesktopRuntimeTargetID;
   if (!preferences.saved_runtime_targets.some((target) => target.id === normalizedID)) {
-    throw new Error('The default Flower Runtime target must be a registered environment.');
+    throw new Error('The default Redi Runtime target must be a registered environment.');
   }
   return {
     ...preferences,

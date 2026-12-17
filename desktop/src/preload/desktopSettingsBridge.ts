@@ -74,7 +74,7 @@ export function bootstrapDesktopSettingsBridge(): void {
     },
     startRuntimeFlowerStream: async (request: unknown): Promise<RuntimeFlowerStreamStartResult> => {
       const normalized = normalizeRuntimeFlowerStreamRequest(request);
-      if (!normalized) return { ok: false, error: { code: 'runtime_flower_invalid_stream', message: 'Invalid Flower stream request.' } };
+      if (!normalized) return { ok: false, error: { code: 'runtime_flower_invalid_stream', message: 'Invalid Redi stream request.' } };
       return ipcRenderer.invoke(START_RUNTIME_FLOWER_STREAM_CHANNEL, normalized);
     },
     cancelRuntimeFlowerStream: (streamID: unknown): void => {
@@ -92,27 +92,27 @@ export function bootstrapDesktopSettingsBridge(): void {
     },
     prepareRuntimeFlowerAttachment: async (request: unknown): Promise<RuntimeFlowerAttachmentPrepareResponse> => {
       const normalized = normalizeRuntimeFlowerAttachmentPrepareRequest(request);
-      if (!normalized) return { ok: false, message: 'Invalid Flower attachment upload request.' };
+      if (!normalized) return { ok: false, message: 'Invalid Redi attachment upload request.' };
       return ipcRenderer.invoke(PREPARE_RUNTIME_FLOWER_ATTACHMENT_CHANNEL, normalized);
     },
     writeRuntimeFlowerAttachmentChunk: async (request: unknown): Promise<RuntimeFlowerAttachmentChunkResponse> => {
       const normalized = normalizeRuntimeFlowerAttachmentChunkRequest(request);
-      if (!normalized) return { ok: false, message: 'Invalid Flower attachment upload chunk.' };
+      if (!normalized) return { ok: false, message: 'Invalid Redi attachment upload chunk.' };
       return ipcRenderer.invoke(WRITE_RUNTIME_FLOWER_ATTACHMENT_CHUNK_CHANNEL, normalized);
     },
     commitRuntimeFlowerAttachment: async (request: unknown): Promise<RuntimeFlowerAttachmentCommitResponse> => {
       const normalized = normalizeRuntimeFlowerAttachmentOperationRequest(request);
-      if (!normalized) return { ok: false, failureKind: 'local', error: { message: 'Invalid Flower attachment upload commit.' } };
+      if (!normalized) return { ok: false, failureKind: 'local', error: { message: 'Invalid Redi attachment upload commit.' } };
       return ipcRenderer.invoke(COMMIT_RUNTIME_FLOWER_ATTACHMENT_CHANNEL, normalized);
     },
     cancelRuntimeFlowerAttachment: async (request: unknown): Promise<RuntimeFlowerAttachmentCancelResponse> => {
       const normalized = normalizeRuntimeFlowerAttachmentOperationRequest(request);
-      if (!normalized) return { ok: false, cancelled: false, message: 'Invalid Flower attachment upload cancellation.' };
+      if (!normalized) return { ok: false, cancelled: false, message: 'Invalid Redi attachment upload cancellation.' };
       return ipcRenderer.invoke(CANCEL_RUNTIME_FLOWER_ATTACHMENT_CHANNEL, normalized);
     },
     previewRuntimeFlowerAttachment: async (request: unknown): Promise<RuntimeFlowerAttachmentPreviewResponse> => {
       const normalized = normalizeRuntimeFlowerAttachmentPreviewRequest(request);
-      if (!normalized) return { ok: false, message: 'Invalid Flower attachment preview request.' };
+      if (!normalized) return { ok: false, message: 'Invalid Redi attachment preview request.' };
       return ipcRenderer.invoke(PREVIEW_RUNTIME_FLOWER_ATTACHMENT_CHANNEL, normalized);
     },
     subscribeRuntimeFlowerAttachmentProgress: (listener: (progress: RuntimeFlowerAttachmentProgress) => void): (() => void) => {

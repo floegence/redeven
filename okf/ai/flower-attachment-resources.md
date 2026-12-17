@@ -1,6 +1,6 @@
 ---
 type: AI Resource Contract
-title: Flower attachment resources
+title: Redi attachment resources
 tags: [ai, flower, attachments, storage, security]
 lifecycle: contract
 reviewed_at: "2026-12-08"

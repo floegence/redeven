@@ -1,11 +1,11 @@
 import type { Component, JSX } from 'solid-js';
-import { For, Show, createSignal, createUniqueId } from 'solid-js';
+import { For, Show, createMemo, createSignal, createUniqueId } from 'solid-js';
 import { cn } from '@floegence/floe-webapp-core';
 import { Files, FolderOpen, Grid, MonitorPointer, Sparkles } from '@floegence/floe-webapp-core/icons';
 
 import type { FlowerEmptyStateCopy } from '../copy';
 import { DEFAULT_FLOWER_SURFACE_COPY } from '../copy';
-import { FlowerSoftAuraIcon } from '../icons/FlowerSoftAuraIcon';
+import { RediSoftAuraIcon } from '../icons/RediSoftAuraIcon';
 
 type FlowerEmptySuggestion = Readonly<{
   copy: FlowerEmptyStateCopy['suggestions'][number];
@@ -25,6 +25,8 @@ function suggestionRows(copy: FlowerEmptyStateCopy): readonly FlowerEmptySuggest
 
 export type FlowerEmptyStateProps = Readonly<{
   computerUseEnabled?: boolean;
+  welcomeScene?: () => 'hello' | 'peek';
+  listening?: boolean;
   disabled?: boolean;
   copy?: FlowerEmptyStateCopy;
   showSuggestions?: boolean;
@@ -32,16 +34,18 @@ export type FlowerEmptyStateProps = Readonly<{
   onSuggestionClick: (prompt: string) => void;
 }>;
 
-export const FlowerHeroBadge: Component<{ class?: string }> = (props) => (
+export const FlowerHeroBadge: Component<{ class?: string; scene?: 'hello' | 'peek' | 'listen' }> = (props) => (
   <span class={cn('flower-empty-hero-badge mb-5 inline-flex h-20 w-20 items-center justify-center', props.class)}>
-    <FlowerSoftAuraIcon
-      class="redeven-flower-soft-aura-lg h-16 w-16"
-      iconClass="redeven-flower-icon-spin"
+    <RediSoftAuraIcon
+      class="redeven-redi-soft-aura-lg h-16 w-16"
+      size={64} scene={props.scene ?? 'peek'}
     />
   </span>
 );
 
 export const FlowerEmptyState: Component<FlowerEmptyStateProps> = (props) => {
+  const greeting = props.welcomeScene?.() ?? 'peek';
+  const listening = createMemo<boolean>(previous => previous || !!props.listening, false);
   const [expanded, setExpanded] = createSignal(false);
   const copy = () => props.copy ?? DEFAULT_FLOWER_SURFACE_COPY.emptyState;
   const suggestionsVisible = () => props.showSuggestions ?? true;
@@ -53,7 +57,7 @@ export const FlowerEmptyState: Component<FlowerEmptyStateProps> = (props) => {
       data-flower-empty-suggestions={suggestionsVisible() ? 'visible' : 'hidden'}
     >
       <div class="flower-empty-hero">
-        <FlowerHeroBadge />
+        <FlowerHeroBadge scene={listening() ? 'listen' : greeting} />
         <h2 class="mb-2 text-base font-medium text-foreground">{copy().title}</h2>
         {props.workingDirectory}
       </div>

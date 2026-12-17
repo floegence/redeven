@@ -66,7 +66,7 @@ func migrateGenericFlows(tx *sql.Tx) error {
 				n.Kind = "task"
 			case "tool":
 				n.Kind = "task"
-				n.Instruction = "Use the authorized Flower tool to perform this exact read, preserving the configured target and parameters. Original tool: " + n.Tool + ". Parameters: " + string(n.Parameters)
+				n.Instruction = "Use the authorized Redi tool to perform this exact read, preserving the configured target and parameters. Original tool: " + n.Tool + ". Parameters: " + string(n.Parameters)
 				n.Tool = ""
 			case "render":
 				n.Kind = "task"

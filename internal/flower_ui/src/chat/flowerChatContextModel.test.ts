@@ -23,10 +23,10 @@ const baseAction = {
   target: { target_id: 'current', locality: 'auto' },
   source: { surface: 'file_preview' },
   context: [{ kind: 'file_path', path: '/workspace/index.ts', is_directory: false }],
-  presentation: { label: 'Ask Flower', priority: 100 },
+  presentation: { label: 'Ask Redi', priority: 100 },
 };
 
-describe('Flower chat linked context parser', () => {
+describe('Redi chat linked context parser', () => {
   it('shows the same frozen coordinates before and after admission without changing the snapshot', () => {
     const text = JSON.stringify({ visual_comment: { schema: 1, version: '0.1.2', annotation: { kind: 'point', x: 137, y: 241 },
       original_name: 'comment-original.png', annotated_name: 'comment.png', original_sha256: 'a'.repeat(64), annotated_sha256: 'b'.repeat(64) } });

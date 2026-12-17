@@ -20,7 +20,7 @@ if (![binaryRoot, reportRoot, sourceProfile].every((value) => value && path.isAb
   );
 }
 const report = {
-  scope: 'Actual Redeven binary, supported default HTTP loopback Local UI, Flower model tools, plugin workspace and installed sandbox',
+  scope: 'Actual Redeven binary, supported default HTTP loopback Local UI, Redi model tools, plugin workspace and installed sandbox',
   passed: false,
   assertions: [],
 };
@@ -200,13 +200,13 @@ try {
   });
   report.draftID = await workspace.getAttribute('data-project-id');
   report.threadID = await workspace.getAttribute('data-thread-id');
-  await phase('Dedicated Flower turn accepted');
+  await phase('Dedicated Redi turn accepted');
   let frame = workspace.frameLocator('iframe');
   await Promise.race([
     frame.getByRole('button', { name: 'Start', exact: true }).waitFor({ timeout: 900000 }),
     workspace.locator('[data-app-surface-diagnostics]').waitFor({ state: 'attached', timeout: 900000 }).then(async () => { throw new Error('Generated preview failed: ' + await workspace.locator('[aria-label="Preview"]').innerText()); }),
   ]);
-  // A successful first artifact can appear while Flower is still running its
+  // A successful first artifact can appear while Redi is still running its
   // checks. Review its completed result before exercising the retained preview.
   await expect(workspace.getByRole('button', { name: 'Stop', exact: true })).toBeHidden({ timeout: 900000 });
   const firstTurn = await completedTurn();
@@ -221,7 +221,7 @@ try {
   await frame.getByRole('button', { name: 'Pause', exact: true }).click();
   await frame.getByRole('button', { name: 'Reset', exact: true }).click();
   await frame.getByText('25:00', { exact: true }).waitFor();
-  report.assertions.push('Actual Flower submission produces a runnable package through approved author tools');
+  report.assertions.push('Actual Redi submission produces a runnable package through approved author tools');
   await expect(workspace.getByRole('heading', { level: 1 })).toHaveText('Focus Timer');
   await expect(workspace.locator('.plugin-creation-toolbar')).toHaveCount(1);
   await expect(workspace.locator('.plugin-creation-section-header')).toHaveCount(0);
@@ -281,9 +281,9 @@ try {
   await comment.getByRole('textbox').fill(
     browserReviewBoundary + '\n\n' + 'Change the selected Start button label to Begin focus. Add a compact heading with the exact text Focus session ready. Keep this same app identity, Pause, Reset and the initial 25:00 display. Increment the current package patch version, update the real tests and run app_author_build. Do not install or grant permissions. Continue until the new successful artifact is returned.',
   );
-  await expect(comment.getByRole('button', { name: 'Ask Flower to change', exact: true })).toBeEnabled({ timeout: 120000 });
+  await expect(comment.getByRole('button', { name: 'Ask Redi to change', exact: true })).toBeEnabled({ timeout: 120000 });
   await page.screenshot({ path: path.join(reportRoot, 'canvas-comment.png') });
-  await comment.getByRole('button', { name: 'Ask Flower to change', exact: true }).click();
+  await comment.getByRole('button', { name: 'Ask Redi to change', exact: true }).click();
   await expect(workspace.locator('.plugin-creation-flower-composer textarea')).toHaveValue(ordinaryDraft);
   await frame.getByText('Focus session ready', { exact: true }).waitFor({ timeout: 900000 });
   await expect(workspace.getByRole('button', { name: 'Stop', exact: true })).toBeHidden({ timeout: 900000 });
@@ -317,7 +317,7 @@ try {
   await page.screenshot({ path: path.join(reportRoot, 'revised-preview.png') });
   await expect(workspace.locator('.plugin-creation-flower-composer textarea')).toHaveValue(ordinaryDraft);
   await workspace.locator('.plugin-creation-flower-composer textarea').fill('');
-  report.assertions.push('A native sandbox right-click comment changes the selected element through the same real Flower thread, preserves unsent composer text and builds an automatically displayed revision');
+  report.assertions.push('A native sandbox right-click comment changes the selected element through the same real Redi thread, preserves unsent composer text and builds an automatically displayed revision');
   await phase('Generated revision applied');
   await workspace.getByRole('button', { name: 'Install in this environment', exact: true }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Confirm installation', exact: true }).click();
@@ -384,8 +384,8 @@ try {
     await localizedFrame.getByRole('button', { name: 'Begin focus', exact: true }).click({ button: 'right' });
     const localizedComment = localizedPage.getByRole('dialog', { name: '评论', exact: true });
     await expect(localizedComment).toBeVisible();
-    await localizedComment.getByRole('textbox', { name: '你希望 Flower 如何修改这里？', exact: true }).fill('让这个按钮更简洁，并与计时器对齐。');
-    await expect(localizedComment.getByRole('button', { name: '让 Flower 修改', exact: true })).toBeEnabled({ timeout: 30000 });
+    await localizedComment.getByRole('textbox', { name: '你希望 Redi 如何修改这里？', exact: true }).fill('让这个按钮更简洁，并与计时器对齐。');
+    await expect(localizedComment.getByRole('button', { name: '让 Redi 修改', exact: true })).toBeEnabled({ timeout: 30000 });
     await localizedPage.screenshot({ path: path.join(reportRoot, 'canvas-comment-zh-CN.png') });
     await localizedComment.getByRole('button', { name: '放弃评论并退出', exact: true }).click();
     await expect(localizedWorkspace.getByRole('button', { name: '评论', exact: true })).toBeVisible();

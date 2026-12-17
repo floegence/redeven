@@ -39,7 +39,7 @@ func buildFlowerConsumer(t *testing.T, ctx context.Context, directory, buildMode
 }
 
 // The loopback authenticated transport is a fixture; the actual installed Host,
-// dedicated-origin sandbox, public SDK and official Flower view are unchanged.
+// dedicated-origin sandbox, public SDK and official Redi view are unchanged.
 func qualifyPluginFlowerBrowser(t *testing.T, ctx context.Context, f *installedConversationFixture, directory, report string) {
 	runInstalledFlowerConsumer(t, ctx, f, directory, "--run", report)
 }
@@ -159,6 +159,6 @@ func runInstalledFlowerConsumer(t *testing.T, ctx context.Context, f *installedC
 	command := exec.CommandContext(ctx, "node", "scripts/check_plugin_flower_browser.mjs", mode, parent, report)
 	command.Dir = repo
 	if out, err := command.CombinedOutput(); err != nil {
-		t.Fatalf("installed Flower browser: %v\n%s", err, out)
+		t.Fatalf("installed Redi browser: %v\n%s", err, out)
 	}
 }

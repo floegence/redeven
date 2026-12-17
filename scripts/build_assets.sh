@@ -58,7 +58,7 @@ build_okf_bundle() {
 
 prepare_desktop_ui_dependencies() {
   local dir="$ROOT_DIR/desktop"
-  # Env App imports Desktop's shared Flower surface, whose dependencies resolve
+  # Env App imports Desktop's shared Redi surface, whose dependencies resolve
   # from Desktop even when the source checkout has no installed packages.
   (
     cd "$dir"

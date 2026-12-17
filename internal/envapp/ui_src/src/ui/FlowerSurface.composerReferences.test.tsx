@@ -76,7 +76,7 @@ function placeCaretAtEnd(textarea: HTMLTextAreaElement): void {
   textarea.setSelectionRange(textarea.value.length, textarea.value.length);
 }
 
-describe('Flower composer references', () => {
+describe('Redi composer references', () => {
   it('separates directory reference from directory navigation for pointer and keyboard actions', async () => {
     const runtime = renderSurfaceWithAdapter(composerReferenceAdapter({
       listEntries: async (path) => {
@@ -212,7 +212,7 @@ describe('Flower composer references', () => {
       target: { target_id: 'current', locality: 'auto' },
       source: { surface: 'flower_composer' },
       context: [{ kind: 'file_path', path: '/workspace/src', is_directory: true }],
-      presentation: { label: 'Ask Flower', priority: 100 },
+      presentation: { label: 'Ask Redi', priority: 100 },
     });
     expect(JSON.parse(JSON.stringify(turn.context_action))).toEqual(turn.context_action);
   });

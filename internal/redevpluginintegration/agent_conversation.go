@@ -27,7 +27,7 @@ import (
 )
 
 // The platform retains all bridge, permission and execution-stream mechanics.
-// This adapter owns only Flower dispatch and the lifetime of its observers.
+// This adapter owns only Redi dispatch and the lifetime of its observers.
 type agentConversationAdapter struct {
 	provider      FlowerServiceProvider
 	sessions      *sessionResolver
@@ -81,7 +81,7 @@ func (a *agentConversationAdapter) startLifecycleRevalidation() {
 			}
 			release()
 			if err != nil && a.ctx.Err() == nil {
-				slog.Warn("plugin Flower lifecycle reconciliation failed", "error", err)
+				slog.Warn("plugin Redi lifecycle reconciliation failed", "error", err)
 				timer = time.NewTimer(time.Second)
 				retry = timer.C
 			}

@@ -256,7 +256,7 @@ func promptRuleSearchDirs(workingDir string, repoRoot string) ([]string, error) 
 	return dirs, nil
 }
 
-// collectModelContextSnapshot is the sole Flower runtime fact collector. Floret
+// collectModelContextSnapshot is the sole Redi runtime fact collector. Floret
 // owns comparison, chronological admission, rendering and durable history.
 func (r *run) collectModelContextSnapshot(ctx context.Context, permission FlowerPermissionType, now func() time.Time) (*flruntime.ModelContextSnapshot, error) {
 	if err := ctx.Err(); err != nil {

@@ -227,7 +227,7 @@ describe('GitChangesPanel interactions', () => {
 
       item.path = 'src/mutated.ts';
       item.displayPath = 'src/mutated.ts';
-      await selectContextMenuItem('Ask Flower', 'git.contextMenu.askFlower');
+      await selectContextMenuItem('Ask Redi', 'git.contextMenu.askFlower');
 
       expect(onAskFlower).toHaveBeenCalledWith({
         kind: 'workspace_item',
@@ -251,7 +251,7 @@ describe('GitChangesPanel interactions', () => {
         cancelable: true,
       }));
       await flush();
-      expect(findContextMenuItem('Ask Flower', 'git.contextMenu.askFlower')).toBeTruthy();
+      expect(findContextMenuItem('Ask Redi', 'git.contextMenu.askFlower')).toBeTruthy();
     } finally {
       dispose();
     }
@@ -467,7 +467,7 @@ describe('GitChangesPanel interactions', () => {
         bubbles: true,
         cancelable: true,
       }));
-      await selectContextMenuItem('Ask Flower', 'git.contextMenu.askFlower');
+      await selectContextMenuItem('Ask Redi', 'git.contextMenu.askFlower');
       expect(onAskFlower).toHaveBeenCalledWith({
         kind: 'workspace_section',
         repoRootPath: '/workspace/repo',
@@ -594,21 +594,21 @@ describe('GitChangesPanel interactions', () => {
     try {
       const header = await setHeaderWidth(host, 560);
       expect(header?.getAttribute('data-git-changes-header-density')).toBe('collapsed');
-      expect(host.querySelector('button[aria-label="Ask Flower"]')).toBeNull();
+      expect(host.querySelector('button[aria-label="Ask Redi"]')).toBeNull();
       expect(host.querySelector('button[aria-label="Terminal"]')).toBeNull();
       expect(host.querySelector('button[aria-label="Files"]')).toBeNull();
       expect(host.querySelector('button[aria-label="More actions"]')).toBeTruthy();
 
       await setHeaderWidth(host, 720);
       expect(header?.getAttribute('data-git-changes-header-density')).toBe('compact');
-      expect(host.querySelector('button[aria-label="Ask Flower"]')).toBeNull();
+      expect(host.querySelector('button[aria-label="Ask Redi"]')).toBeNull();
       expect(host.querySelector('button[aria-label="Terminal"]')).toBeTruthy();
       expect(host.querySelector('button[aria-label="Files"]')).toBeTruthy();
       expect(host.querySelector('button[aria-label="More actions"]')).toBeTruthy();
 
       await setHeaderWidth(host, 960);
       expect(header?.getAttribute('data-git-changes-header-density')).toBe('comfortable');
-      expect(host.querySelector('button[aria-label="Ask Flower"]')).toBeTruthy();
+      expect(host.querySelector('button[aria-label="Ask Redi"]')).toBeTruthy();
       expect(host.querySelector('button[aria-label="Terminal"]')).toBeTruthy();
       expect(host.querySelector('button[aria-label="Files"]')).toBeTruthy();
       expect(host.querySelector('[data-git-changes-header-density] button[aria-label="More actions"]')).toBeNull();
@@ -1422,7 +1422,7 @@ describe('GitChangesPanel interactions', () => {
     }
   });
 
-  it('exposes Ask Flower, Terminal, and Files from the workspace card', async () => {
+  it('exposes Ask Redi, Terminal, and Files from the workspace card', async () => {
     const host = document.createElement('div');
     document.body.appendChild(host);
     const onAskFlower = vi.fn();
@@ -1462,11 +1462,11 @@ describe('GitChangesPanel interactions', () => {
     try {
       await setHeaderWidth(host, 960);
       const shortcutDock = host.querySelector('[data-git-shortcut-dock]');
-      const askFlowerButton = host.querySelector('button[aria-label="Ask Flower"]') as HTMLButtonElement | null;
+      const askFlowerButton = host.querySelector('button[aria-label="Ask Redi"]') as HTMLButtonElement | null;
       const openInTerminalButton = host.querySelector('button[aria-label="Terminal"]') as HTMLButtonElement | null;
       const browseFilesButton = host.querySelector('button[aria-label="Files"]') as HTMLButtonElement | null;
       const askFlowerShell = askFlowerButton?.firstElementChild as HTMLSpanElement | null;
-      const askFlowerIcon = askFlowerShell?.querySelector('svg') as SVGElement | null;
+      const askRediIcon = askFlowerShell?.querySelector('svg') as SVGElement | null;
 
       expect(shortcutDock).toBeTruthy();
       expect(shortcutDock?.className).toContain('items-center');
@@ -1484,7 +1484,7 @@ describe('GitChangesPanel interactions', () => {
       expect(askFlowerShell?.className).toContain('text-foreground');
       expect(askFlowerShell?.className).not.toContain('backdrop-blur');
       expect(askFlowerShell?.className).not.toContain('bg-gradient');
-      expect(askFlowerIcon?.className.baseVal ?? '').toContain('text-[var(--redeven-categorical-4)]');
+      expect(askRediIcon?.className.baseVal ?? '').toContain('text-[var(--redeven-categorical-4)]');
       expect(askFlowerButton?.textContent).toBe('');
       expect(openInTerminalButton?.textContent).toBe('');
       expect(browseFilesButton?.textContent).toBe('');
@@ -1699,7 +1699,7 @@ describe('GitChangesPanel interactions', () => {
       expect(Array.from(host.querySelectorAll('button')).find((node) => node.textContent?.includes('Stage All'))).toBeFalsy();
       expect(host.querySelector<HTMLButtonElement>('[data-git-commit-draft] button')?.disabled).toBe(true);
       expect(Array.from(host.querySelectorAll('button')).find((node) => node.textContent?.includes('Discard All...'))).toBeFalsy();
-      expect(host.querySelector('button[aria-label="Ask Flower"]')).toBeNull();
+      expect(host.querySelector('button[aria-label="Ask Redi"]')).toBeNull();
       expect(host.querySelector('button[aria-label="Terminal"]')).toBeTruthy();
       expect(host.querySelector('button[aria-label="Files"]')).toBeTruthy();
       expect(Array.from(host.querySelectorAll('button')).find((node) => node.textContent?.includes('Stash...'))).toBeTruthy();

@@ -40,7 +40,7 @@ final class Delegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         target = NSWindow(contentRect: NSRect(x: 60, y: 80, width: 480, height: 320),
                           styleMask: [.titled, .closable], backing: .buffered, defer: false)
-        target.title = "Flower Background Capture"
+        target.title = "Redi Background Capture"
         target.backgroundColor = NSColor(srgbRed: 0.2, green: 0.6, blue: 0.3, alpha: 1)
         target.contentView!.wantsLayer = true
         target.contentView!.layer!.backgroundColor = NSColor(srgbRed: 0.2, green: 0.6, blue: 0.3, alpha: 1).cgColor
@@ -57,7 +57,7 @@ final class Delegate: NSObject, NSApplicationDelegate {
         target.orderBack(nil)
         cover = NSWindow(contentRect: target.frame.insetBy(dx: -15, dy: -15),
                          styleMask: [.borderless], backing: .buffered, defer: false)
-        cover.title = "Flower Capture Cover"
+        cover.title = "Redi Capture Cover"
         cover.backgroundColor = NSColor(srgbRed: 0.9, green: 0.1, blue: 0.1, alpha: 1)
         cover.order(.above, relativeTo: target.windowNumber)
         DispatchQueue.main.async { self.report() }

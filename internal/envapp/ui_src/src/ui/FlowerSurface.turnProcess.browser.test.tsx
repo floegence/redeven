@@ -1223,7 +1223,7 @@ describe('completed turn process disclosure', () => {
     await waitFor(() => Boolean(root.querySelector('.flower-error-card')));
     expect(root.querySelectorAll('.flower-error-card')).toHaveLength(1);
     expect(root.querySelector('[data-flower-turn-id="turn"] .flower-turn-ended')).toBeNull();
-    expectEndedPresentation(root.querySelector<HTMLElement>('[data-flower-turn-id="old-turn"] .flower-turn-ended')!, 'Flower could not complete this turn.');
+    expectEndedPresentation(root.querySelector<HTMLElement>('[data-flower-turn-id="old-turn"] .flower-turn-ended')!, 'Redi could not complete this turn.');
     expect((await openReplyDetails(root)).textContent).toContain('The model is overloaded.');
   });
   it.each(['failed', 'interrupted'] as const)('retains closed %s diagnostics without changing timeline layout', async outcome => {
@@ -1265,7 +1265,7 @@ describe('completed turn process disclosure', () => {
       expect(trigger.getAttribute('aria-haspopup')).toBe('dialog');
       expect(notice.querySelectorAll('button')).toHaveLength(1);
       expect(notice.querySelector('.flower-turn-ended-icon')).toBeNull();
-      expect(notice.querySelector('.flower-failure-label')?.textContent).toBe(outcome === 'failed' ? 'Flower could not complete this turn.' : 'This turn was interrupted.');
+      expect(notice.querySelector('.flower-failure-label')?.textContent).toBe(outcome === 'failed' ? 'Redi could not complete this turn.' : 'This turn was interrupted.');
       const transcript = root.querySelector<HTMLElement>('.flower-chat-transcript')!;
       const height = transcript.scrollHeight;
       const calls = loadTurnError.mock.calls.length;

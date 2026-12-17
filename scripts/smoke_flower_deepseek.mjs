@@ -23,13 +23,13 @@ export function assertSmokeConfiguration(config) {
   };
   for (const [field, value] of Object.entries(expected)) {
     if (config?.[field] !== value) {
-      throw new Error(`Flower smoke ${field} is locked to ${String(value)}`);
+      throw new Error(`Redi smoke ${field} is locked to ${String(value)}`);
     }
   }
   for (const field of ['localUIPort', 'cdpPort', 'inspectorPort']) {
-    if (!Number.isInteger(config?.[field]) || config[field] < 1 || config[field] > 65535) throw new Error(`Flower smoke ${field} must be a valid TCP port`);
+    if (!Number.isInteger(config?.[field]) || config[field] < 1 || config[field] > 65535) throw new Error(`Redi smoke ${field} must be a valid TCP port`);
   }
-  if (new Set([config.localUIPort, config.cdpPort, config.inspectorPort]).size !== 3) throw new Error('Flower smoke ports must be distinct');
+  if (new Set([config.localUIPort, config.cdpPort, config.inspectorPort]).size !== 3) throw new Error('Redi smoke ports must be distinct');
   return config;
 }
 
@@ -327,19 +327,19 @@ function isEnvPage(page) {
 export async function ensureFlowerSurface(page) {
   const surface = flowerSurface(page);
   if (await surface.isVisible().catch(() => false)) return;
-  if (!isEnvPage(page)) throw new Error(`Flower surface unavailable on unexpected page ${page.url()}`);
+  if (!isEnvPage(page)) throw new Error(`Redi surface unavailable on unexpected page ${page.url()}`);
   const activityMode = page.getByRole('tab', { name: /^Activity$/u });
   await activityMode.waitFor({ state: 'visible', timeout: 60_000 });
   if (await activityMode.getAttribute('aria-selected') !== 'true') {
     await activityMode.click();
   }
-  const entry = page.getByRole('button', { name: 'Flower', exact: true });
+  const entry = page.getByRole('button', { name: 'Redi', exact: true });
   await entry.waitFor({ state: 'visible', timeout: 60_000 });
   await entry.click();
   try {
     await surface.waitFor({ state: 'visible', timeout: 60_000 });
   } catch (error) {
-    throw new Error(`Flower surface did not mount at ${page.url()}: ${String(error)}`);
+    throw new Error(`Redi surface did not mount at ${page.url()}: ${String(error)}`);
   }
 }
 
@@ -418,7 +418,7 @@ export function assertAcceptedReceipt(status, body) {
   if (accepted) return body?.data ?? body ?? {};
   const errorCode = String(body?.error_code ?? '').trim();
   const error = String(body?.error ?? 'unknown error').trim().slice(0, 1000);
-  throw new Error(`Flower send rejected: status=${status}${errorCode ? ` code=${errorCode}` : ''} error=${error}`);
+  throw new Error(`Redi send rejected: status=${status}${errorCode ? ` code=${errorCode}` : ''} error=${error}`);
 }
 
 async function setPermission(page, permission) {
@@ -461,7 +461,7 @@ async function sendPrompt(page, prompt, options = {}) {
   } catch (error) {
     const mode = await surface.locator('[data-flower-bottom-mode]').first().getAttribute('data-flower-bottom-mode').catch(() => 'missing');
     const primaryActions = await surface.locator('[data-flower-primary-action]').evaluateAll((nodes) => nodes.map((node) => node.getAttribute('data-flower-primary-action'))).catch(() => []);
-    throw new Error(`Flower send action unavailable (url=${page.url()} thread=${await selectedThreadID(page)} status=${await selectedStatus(page)} mode=${mode} actions=${JSON.stringify(primaryActions)} warmup=${await surface.getAttribute('data-flower-warmup')}): ${String(error)}`);
+    throw new Error(`Redi send action unavailable (url=${page.url()} thread=${await selectedThreadID(page)} status=${await selectedStatus(page)} mode=${mode} actions=${JSON.stringify(primaryActions)} warmup=${await surface.getAttribute('data-flower-warmup')}): ${String(error)}`);
   }
   const receiptResponse = page.waitForResponse((response) => {
     if (response.request().method() !== 'POST') return false;
@@ -480,7 +480,7 @@ async function sendPrompt(page, prompt, options = {}) {
   const receiptBody = await response.json();
   const receipt = assertAcceptedReceipt(response.status(), receiptBody);
   const receiptThreadID = String(receipt.thread_id ?? '').trim();
-  if (!receiptThreadID || !receipt.turn_id) throw new Error('Flower send receipt omitted canonical thread or turn identity');
+  if (!receiptThreadID || !receipt.turn_id) throw new Error('Redi send receipt omitted canonical thread or turn identity');
   await waitFor(async () => await selectedThreadID(page) === receiptThreadID, 20_000, 'accepted thread selection');
   const userID = await waitFor(async () => {
     const response = await canonicalThread(page, receiptThreadID);
@@ -498,7 +498,7 @@ async function sendPrompt(page, prompt, options = {}) {
   const startedCanonical = canonicalEvidence(await canonicalThread(page, threadID));
   const runID = String(receipt.run_id ?? startedCanonical.run_id ?? '').trim();
   const turnID = String(receipt.turn_id ?? startedCanonical.turn_id ?? '').trim();
-  if (!runID || !turnID) throw new Error('Flower send receipt omitted canonical run or turn identity');
+  if (!runID || !turnID) throw new Error('Redi send receipt omitted canonical run or turn identity');
   return { clickedAt, userVisibleMS, runningMS, threadID, runID, turnID, userID };
 }
 
@@ -636,7 +636,7 @@ export function assertEnvGeometry(geometry, label) {
   const geometryTolerance = 1;
   for (const [name, rect] of [
     ['Activity bottom bar', geometry.activity_bottom_bar],
-    ['Flower surface', geometry.surface],
+    ['Redi surface', geometry.surface],
     ['thread rail', geometry.rail],
     ['composer', geometry.composer],
     ['preview window', geometry.preview_window],
@@ -656,10 +656,10 @@ export function assertEnvGeometry(geometry, label) {
 async function assertUIHealth(page) {
   const surface = flowerSurface(page);
   const box = await surface.boundingBox();
-  if (!box || box.width < 500 || box.height < 400) throw new Error('Flower surface is blank or incorrectly framed');
-  const badText = /unregistered tool name|handler not found|thread stop unavailable|MESSAGE FAILED|Reply incomplete|回复未完成|Flower could not finish|Flower 未能完成这次回复/iu;
+  if (!box || box.width < 500 || box.height < 400) throw new Error('Redi surface is blank or incorrectly framed');
+  const badText = /unregistered tool name|handler not found|thread stop unavailable|MESSAGE FAILED|Reply incomplete|回复未完成|Redi could not finish|Redi 未能完成这次回复/iu;
   const bodyText = await surface.innerText();
-  if (badText.test(bodyText)) throw new Error(`Flower exposed an internal failure: ${bodyText.match(badText)?.[0]}`);
+  if (badText.test(bodyText)) throw new Error(`Redi exposed an internal failure: ${bodyText.match(badText)?.[0]}`);
   const duplicates = await duplicateCounts(page);
   if (duplicates.messages || duplicates.tools) throw new Error(`duplicate canonical UI entities: ${JSON.stringify(duplicates)}`);
   const rail = surface.locator('.flower-component-thread-rail');
@@ -1470,7 +1470,7 @@ async function cli() {
     await runFlowerBrowserSmoke(config);
     return;
   }
-  if (mode) throw new Error(`unknown Flower smoke mode ${mode}`);
+  if (mode) throw new Error(`unknown Redi smoke mode ${mode}`);
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {

@@ -64,7 +64,7 @@ it('gives appearance one dialog identity and no separate scope strip', async () 
   expect(document.querySelector('.floe-settings-navigation__item[aria-current]')?.textContent).toBe('Appearance & Language');
   const groups = [...document.querySelectorAll('.floe-settings-navigation__group')];
   expect(groups).toHaveLength(2);
-  expect(groups[1].querySelector('.floe-settings-navigation__label')?.textContent).toBe('Flower');
+  expect(groups[1].querySelector('.floe-settings-navigation__label')?.textContent).toBe('Redi');
   expect([...groups[1].querySelectorAll('button')].map(node => node.textContent)).toEqual(['Models', 'Providers', 'Permissions', 'Browser and desktop', 'Extensions']);
   expect(document.querySelector('.redeven-unified-settings-dialog-header')?.textContent).toContain('Appearance & Language');
   document.querySelector<HTMLButtonElement>('.redeven-settings-dialog-mobile [role=combobox]')!.click();
@@ -78,7 +78,7 @@ it('gives appearance one dialog identity and no separate scope strip', async () 
   expect(document.querySelector('.redeven-unified-settings-dialog-root')?.textContent).not.toContain('Local Environment');
 });
 
-it('shares one Flower owner across categories and finishes a permission save after switching to models', async () => {
+it('shares one Redi owner across categories and finishes a permission save after switching to models', async () => {
   const session = createSettingsSession();
   const snapshot = { defaults: { permission_type: 'approval_required' }, model_profile: null, provider_secrets: [] };
   const loadSettings = vi.fn(async () => snapshot);
@@ -121,7 +121,7 @@ it('keeps the environment switch on the Chinese browser page, including after a 
   await vi.waitFor(() => expect(document.querySelectorAll('.floe-settings-navigation__group')).toHaveLength(2));
   expect(load).not.toHaveBeenCalled();
   const group = document.querySelectorAll('.floe-settings-navigation__group')[1];
-  expect(group.querySelector('.floe-settings-navigation__label')?.textContent).toBe('Flower');
+  expect(group.querySelector('.floe-settings-navigation__label')?.textContent).toBe('Redi');
   expect([...group.querySelectorAll('button')].map(button => button.textContent)).toEqual(['模型', '模型提供商', '权限', '浏览器与桌面', '扩展']);
   session.open({ section: 'browser' });
   await vi.waitFor(() => expect(document.querySelector('[role=alert]')?.textContent).toContain('Settings unavailable'));

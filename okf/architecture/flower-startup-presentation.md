@@ -1,13 +1,13 @@
 ---
 type: Interaction Contract
-title: Flower startup and recovery presentation
+title: Redi startup and recovery presentation
 tags: [flower, startup, readiness, recovery, ui]
 lifecycle: contract
 reviewed_at: "2026-11-29"
 ---
 # Summary
 
-Activity, Workbench and Settings project one readiness owner across carriers. Keep Flower loading past Runtime readiness until applying the first authoritative list page or selected detail. Confirmed empty admits. Empty partial-ready waits. Page progressively. Embedded chats need only their detail.
+Activity, Workbench and Settings project one readiness owner across carriers. Keep Redi loading past Runtime readiness until applying the first authoritative list page or selected detail. Confirmed empty admits. Empty partial-ready waits. Page progressively. Embedded chats need only their detail.
 
 # Contract
 

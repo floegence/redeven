@@ -82,14 +82,14 @@ func (g *Server) handlePluginFlowerApproval(w http.ResponseWriter, r *http.Reque
 	case http.MethodPost:
 		var input ai.PluginFlowerApprovalRequest
 		if !decode(&input) {
-			writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: "invalid Flower approval selection"})
+			writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: "invalid Redi approval selection"})
 			return
 		}
 		result, err = service.PreparePluginFlowerApproval(r.Context(), meta, input)
 	case http.MethodPut:
 		var input ai.PluginFlowerApprovalDecision
 		if !decode(&input) {
-			writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: "invalid Flower approval review"})
+			writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: "invalid Redi approval review"})
 			return
 		}
 		err = service.AuthorizePluginFlowerApproval(r.Context(), meta, input)
@@ -123,7 +123,7 @@ func (g *Server) handlePluginFlowerConfiguration(w http.ResponseWriter, r *http.
 		decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20))
 		decoder.DisallowUnknownFields()
 		if decoder.Decode(&input) != nil || decoder.Decode(&struct{}{}) != io.EOF {
-			writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: "invalid Flower MCP catalog request"})
+			writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: "invalid Redi MCP catalog request"})
 			return
 		}
 		result, err = service.ReadPluginFlowerMCPConfiguration(r.Context(), meta, input)
@@ -139,7 +139,7 @@ func (g *Server) handlePluginFlowerConfiguration(w http.ResponseWriter, r *http.
 		decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20))
 		decoder.DisallowUnknownFields()
 		if decoder.Decode(&patch) != nil || decoder.Decode(&struct{}{}) != io.EOF {
-			writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: "invalid Flower configuration"})
+			writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: "invalid Redi configuration"})
 			return
 		}
 		result, err = service.UpdatePluginFlowerConfiguration(r.Context(), meta, patch)

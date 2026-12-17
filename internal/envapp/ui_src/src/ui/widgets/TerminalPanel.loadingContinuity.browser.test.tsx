@@ -1195,7 +1195,7 @@ describe('TerminalPanel loading continuity', () => {
     } finally { await preferences.setUserTheme(originalTheme); appearance.dispose(); document.documentElement.className = htmlClass; }
   });
 
-  it('captures the active displayed screen for page references and right-click Ask Flower without reading scrollback', async () => {
+  it('captures the active displayed screen for page references and right-click Ask Redi without reading scrollback', async () => {
     let readPage = (): Readonly<Record<string, unknown>> | undefined => undefined;
     const host = renderCreateFlow(vi.fn(async () => createdSession()), read => { readPage = read; });
     await vi.waitFor(() => expect(runtimeState.propsBySession.has('created-session')).toBe(true));
@@ -1231,7 +1231,7 @@ describe('TerminalPanel loading continuity', () => {
     const surface = host.querySelector<HTMLElement>('[data-terminal-runtime-session]')!;
     const ask = async () => {
       surface.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: 450, clientY: 200 }));
-      await userEvent.click(page.getByRole('menuitem', { name: 'Ask Flower', exact: true }));
+      await userEvent.click(page.getByRole('menuitem', { name: 'Ask Redi', exact: true }));
       return flowerLauncher.mock.calls.at(-1)?.[0].context_items[0];
     };
     // The explicit selection path stays intact; automatic page capture always uses the screen.
@@ -1265,7 +1265,7 @@ describe('TerminalPanel loading continuity', () => {
     expect(host.querySelector('[data-testid="terminal-status-bar"]')).toBeNull();
   });
 
-  it.each(['workbench', 'mobile'] as const)('does not register a Flower entry in a %s terminal', async (mode) => {
+  it.each(['workbench', 'mobile'] as const)('does not register a Redi entry in a %s terminal', async (mode) => {
     layoutState.mobile = mode === 'mobile';
     const host = document.createElement('div');
     Object.assign(host.style, { width: '960px', height: '640px' });

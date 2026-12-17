@@ -161,7 +161,7 @@ it('keeps local parent navigation when a settings host does not project resource
 });
 
 for (const width of [1000, 390]) {
-  it(`hands missing Ubuntu desktop components to Flower at ${width}px`, async () => {
+  it(`hands missing Ubuntu desktop components to Redi at ${width}px`, async () => {
     await page.viewport(width, 800);
     const labels = zhCN.flowerSurface.computer;
     const command = 'sudo apt-get install --reinstall --no-install-recommends --no-remove openbox xdotool imagemagick-7.q16';
@@ -199,7 +199,7 @@ for (const width of [1000, 390]) {
   });
 }
 
-it('offers Flower help for custom paths and other systems and keeps verification failures distinct', async () => {
+it('offers Redi help for custom paths and other systems and keeps verification failures distinct', async () => {
   const custom: FlowerComputerEnvironment = { ...environment, platform: 'linux', desktop: { state: 'setup_required', reason: 'x11_input_missing', repair: 'custom_path', components: [{ id: 'x11_input', path: '/custom/xdotool', overridden: true }] } };
   const { management } = mount({ environment: custom });
   await ready(); button(copy.details).click();
@@ -214,7 +214,7 @@ it('offers Flower help for custom paths and other systems and keeps verification
   expect(document.querySelector<HTMLTextAreaElement>(`textarea[aria-label="${copy.diagnostics}"]`)?.value).toContain('atspi_connection_failed');
 });
 
-it('keeps diagnostics open after a failed Flower handoff and permits retry', async () => {
+it('keeps diagnostics open after a failed Redi handoff and permits retry', async () => {
   const { onInstallDesktopWithFlower, onContinue } = mount({ environment: { ...environment, platform: 'linux', desktop: { state: 'setup_required' } } });
   onInstallDesktopWithFlower.mockRejectedValueOnce(new Error('Handler unavailable'));
   await ready(); button(copy.details).click();
@@ -253,7 +253,7 @@ for (const width of [1000, 390]) {
     expect(management.setupExtension).not.toHaveBeenCalled();
     if (import.meta.env.VITE_FLOWER_COMPUTER_SCREENSHOTS === '1') await page.screenshot({ element: dialog, path: `__screenshots__/chrome-readiness-overview-${width}.png` });
     management.loadExtensionStatus.mockResolvedValue(chrome);
-    management.setupExtension.mockResolvedValue({ extension_path: '/home/tang/Redeven/Flower Browser fixture', extension_home_path: ['Redeven', 'Flower Browser fixture'], platform: 'linux', extension_id: 'fixture', native_host: 'fixture.host' });
+    management.setupExtension.mockResolvedValue({ extension_path: '/home/tang/Redeven/Redi Browser fixture', extension_home_path: ['Redeven', 'Redi Browser fixture'], platform: 'linux', extension_id: 'fixture', native_host: 'fixture.host' });
     button(localized.setupChrome).click();
     await waitFor(() => !!button(localized.setupInstalled));
     expect(dialog.innerText.match(/udesk26/gu)).toHaveLength(1);
@@ -262,7 +262,7 @@ for (const width of [1000, 390]) {
     expect(readiness.getBoundingClientRect().height).toBeLessThan(260);
     expect(dialog.innerText).toContain(localized.setupDeveloperMode);
     expect(dialog.innerText).toContain(localized.setupDragTitle);
-    expect(dialog.querySelector('.flower-chrome-install-action[data-action="folder"]')?.textContent).toContain('Flower Browser fixture');
+    expect(dialog.querySelector('.flower-chrome-install-action[data-action="folder"]')?.textContent).toContain('Redi Browser fixture');
     expect(dialog.scrollWidth).toBeLessThanOrEqual(dialog.clientWidth + 1);
     if (import.meta.env.VITE_FLOWER_COMPUTER_SCREENSHOTS === '1') await page.screenshot({ element: dialog, path: `__screenshots__/chrome-readiness-setup-${width}.png` });
   });

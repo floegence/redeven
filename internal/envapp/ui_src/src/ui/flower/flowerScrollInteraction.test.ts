@@ -61,7 +61,7 @@ function touchMove(target: Element, clientY: number) {
   target.dispatchEvent(event);
 }
 
-describe('Flower viewport input ownership', () => {
+describe('Redi viewport input ownership', () => {
   it.each(['mouse', 'touch'])('retains an activated reading position after a %s control replaces itself', async input => {
     const { controller, viewport, title, frame, grow } = harness();
     title.removeAttribute('data-flower-disclosure-trigger');

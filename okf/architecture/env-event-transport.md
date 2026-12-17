@@ -18,7 +18,7 @@ Shell subscriptions use Floe Webapp acquisition on the current Flowersec session
 Local issuance limits scope to Env App and plugin APIs plus plugin CSRF and expected-management-revision headers. Require matching signed plugin authority and upload cap remotely. Never reset successful responses before consumption.
 
 ## Observation and recovery
-Flower keeps one workspace stream across thread changes. Retain transport and cancellation regression coverage.
+Redi keeps one workspace stream across thread changes. Retain transport and cancellation regression coverage.
 
 # Boundaries
 

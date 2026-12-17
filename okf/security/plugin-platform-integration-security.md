@@ -37,7 +37,7 @@ Center binds children to authenticated parent and cancels preparation on revoke.
 
 # Boundaries
 
-No ambient Desktop, direct, Gateway/RCPP or Flower authority. Adapters can narrow grants only. Never mint tokens, weaken routes, edit opaque state or replace brokers.
+No ambient Desktop, direct, Gateway/RCPP or Redi authority. Adapters can narrow grants only. Never mint tokens, weaken routes, edit opaque state or replace brokers.
 
 # Evidence
 

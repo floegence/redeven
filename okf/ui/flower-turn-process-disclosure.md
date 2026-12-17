@@ -1,6 +1,6 @@
 ---
 type: UI Contract
-title: Flower turn status and process disclosure
+title: Redi turn status and process disclosure
 tags: [ui, flower, turns, disclosure, accessibility]
 lifecycle: contract
 reviewed_at: "2026-12-15"

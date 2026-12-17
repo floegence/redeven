@@ -73,7 +73,7 @@ func TestOpenAIStrictWireAcceptsFlowerToolset(t *testing.T) {
 					}
 				}
 				if len(functions) < 20 {
-					t.Fatalf("real Flower toolset missing: %d tools", len(functions))
+					t.Fatalf("real Redi toolset missing: %d tools", len(functions))
 				}
 				for _, fn := range functions {
 					if fn["strict"] != true {
@@ -108,7 +108,7 @@ func TestOpenAIStrictWireAcceptsFlowerToolset(t *testing.T) {
 			}
 			result, err := gateway.StreamTurn(t.Context(), ModelGatewayRequest{Model: "gpt-6.1-sol", Protocol: protocol, Tools: builtInModelCapabilityDefinitions(), Messages: []Message{{Role: "user", Content: []ContentPart{{Type: "text", Text: "hi"}}}}}, nil)
 			if err != nil || result.Text != "Hello." {
-				t.Fatalf("Flower request rejected: text=%q error=%v", result.Text, err)
+				t.Fatalf("Redi request rejected: text=%q error=%v", result.Text, err)
 			}
 		})
 	}

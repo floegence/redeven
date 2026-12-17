@@ -220,7 +220,7 @@ type ListThreadsResponse struct {
 }
 
 // FlowerThreadDetail joins Redeven-owned thread metadata with Floret's typed
-// current view. Current is serialized through the Flower projection boundary,
+// current view. Current is serialized through the Redi projection boundary,
 // which redacts opaque resource references and adds scoped attachment URLs.
 // The two fields have distinct owners and are replaced atomically by the detail
 // endpoint; summary updates never write Current.

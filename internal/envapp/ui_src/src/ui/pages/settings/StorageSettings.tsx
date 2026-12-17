@@ -5,7 +5,7 @@ import { useI18n } from '../../i18n';
 import { fetchLocalApiJSON } from '../../services/localApi';
 import { CopyButton, SettingsSection } from './SettingsPrimitives';
 import { formatStorageBytes, groupStorageEntries, isFlowerStorageEntry, orderStorageEntries, storageActionLabel, storageDestination, type StorageDestination, type StorageEntry, type StorageSnapshot } from './storageOverview';
-import { FlowerIcon } from '../../icons/FlowerIcon';
+import { RediIcon } from '../../icons/RediIcon';
 import { Dynamic } from 'solid-js/web';
 import './storage-overview.css';
 import { StorageHelp, storagePartHelp } from './StorageHelp';
@@ -14,7 +14,7 @@ import { StorageTasks, StorageCaches } from './StorageManagement';
 import { StorageLocations } from './StorageLocations';
 
 const ownerIcon = (id: string) => {
-  if (id === 'flower') return FlowerIcon;
+  if (id === 'flower') return RediIcon;
   if (['credentials', 'audit'].includes(id)) return Shield;
   if (['task_files', 'favorites'].includes(id)) return Folder;
   if (['apps', 'app_drafts', 'services', 'service_registry', 'code'].includes(id)) return Code;

@@ -270,7 +270,7 @@ describe('Workbench preview header', () => {
     const chinese = await pdfCommands.selectPreviewText('中文合同');
     expect(chinese.selection).toContain('中文合同预览');
     expect(chinese.clipboard).toBe(chinese.selection);
-    await userEvent.click(page.getByRole('button', { name: 'Ask Flower', exact: true }));
+    await userEvent.click(page.getByRole('button', { name: 'Ask Redi', exact: true }));
     expect(io.previewIntent).toHaveBeenLastCalledWith(expect.objectContaining({ selectionText: chinese.selection }));
     expect(state().viewport).toEqual(before);
     resize(320);
@@ -409,7 +409,7 @@ describe('Workbench preview header', () => {
     await userEvent.click(page.getByRole('button', { name: 'Copy path', exact: true }));
     expect(io.copy).toHaveBeenCalledWith(file.path);
     select(root.querySelector('.file-markdown-body p')!);
-    await userEvent.click(page.getByRole('button', { name: 'Ask Flower', exact: true }));
+    await userEvent.click(page.getByRole('button', { name: 'Ask Redi', exact: true }));
     expect(io.previewIntent).toHaveBeenLastCalledWith(expect.objectContaining({ selectionText: 'Selected preview paragraph.' }));
     expect(state().viewport).toEqual(viewport);
     const body = root.querySelector('.file-markdown-body');
@@ -445,7 +445,7 @@ describe('Workbench preview header', () => {
         expect(menu.hasAttribute('data-floe-local-interaction-surface')).toBe(true);
         await Promise.all(menu.getAnimations().map((animation) => animation.finished));
         await page.screenshot({ path: `__screenshots__/workbench-preview-${mode}-narrow.png` });
-        await userEvent.click(page.getByRole('menuitem', { name: 'Ask Flower', exact: true }));
+        await userEvent.click(page.getByRole('menuitem', { name: 'Ask Redi', exact: true }));
         expect(io.previewIntent).toHaveBeenLastCalledWith(expect.objectContaining({ selectionText: 'Selected preview paragraph.' }));
       }
     }
@@ -488,7 +488,7 @@ describe('Workbench preview header', () => {
     expect(controller.editing()).toBe(true);
     controller.updateDraft('# Updated draft');
     controller.updateSelection('Editor selection');
-    await userEvent.click(page.getByRole('button', { name: 'Ask Flower', exact: true }));
+    await userEvent.click(page.getByRole('button', { name: 'Ask Redi', exact: true }));
     expect(io.previewIntent).toHaveBeenLastCalledWith(expect.objectContaining({ selectionText: 'Editor selection' }));
     resize(320);
     await vi.waitFor(() => expect(host.querySelector('button[aria-label="More file actions"]')).toBeTruthy());

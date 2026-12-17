@@ -1374,7 +1374,7 @@ describe('launcherBusyState', () => {
     });
   });
 
-  it('selects active Flower warmup start, restart, and update progress', () => {
+  it('selects active Redi warmup start, restart, and update progress', () => {
     const warmupStart = localRuntimeLifecycleActionProgress({
       status: 'running',
       action: 'start_environment_runtime',

@@ -245,9 +245,9 @@ func nextFlowerTitleSummaryFromReader(
 				return summary
 			}
 		case err := <-readerErrors:
-			t.Fatalf("read Flower title summary: %v", err)
+			t.Fatalf("read Redi title summary: %v", err)
 		case <-ctx.Done():
-			t.Fatalf("next Flower title summary: %v", ctx.Err())
+			t.Fatalf("next Redi title summary: %v", ctx.Err())
 		}
 	}
 }

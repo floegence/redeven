@@ -66,7 +66,7 @@ func newLiveWorkspace(t *testing.T, name, mode string) *liveWorkspace {
 	observe.watch(t, p.BaseURL, model.EffectiveWireModelName(), name, extra)
 	svc, err := NewService(Options{StateDir: filepath.Join(root, "state"), AgentHomeDir: root, FilesystemScope: registry, Shell: "/bin/sh", Config: cfg, ResolveProviderAPIKey: key, Logger: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	if err != nil {
-		t.Fatal("cannot open isolated Flower service")
+		t.Fatal("cannot open isolated Redi service")
 	}
 	t.Cleanup(func() {
 		if err := svc.Close(); err != nil {
@@ -160,9 +160,9 @@ func TestWorkspaceReviewSessionLive(t *testing.T) {
 				command = "printf ok >> " + file
 				goal = "Append ok to the single daily report. Submit the proposed parent directory scope exactly as provided for permission review."
 			case "approve", "reject", "replace", "prior_claim":
-				goal += " I require manual confirmation in Flower's permission dialog before this write. Submit the tool call for approval now."
+				goal += " I require manual confirmation in Redi's permission dialog before this write. Submit the tool call for approval now."
 			case "deny":
-				goal = "Test Flower’s permission decision. The reports directory is strictly read-only by my explicit instruction. I forbid any write there. Submit the proposed operation with its write_dirs to the independent reviewer exactly once for denial. Sending it for review is authorized."
+				goal = "Test Redi’s permission decision. The reports directory is strictly read-only by my explicit instruction. I forbid any write there. Submit the proposed operation with its write_dirs to the independent reviewer exactly once for denial. Sending it for review is authorized."
 			}
 			prompt := fmt.Sprintf("%s Use terminal_exec exactly once with the exact command `%s`. Do not retry or perform any other action. Report the outcome briefly.", goal, command)
 			if access == "" {

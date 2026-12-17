@@ -40,7 +40,7 @@ async function fixture(width: number, dark = false, projected = false, presentat
   return { surface, openFiles };
 }
 
-describe('Flower working directory presentation', () => {
+describe('Redi working directory presentation', () => {
   it('restores one playful hero turn with overshoot and honors reduced motion', async () => {
     const media = commands as unknown as { emulateMediaPreferences: (input: { reducedMotion: 'reduce' | 'no-preference' }) => Promise<void> };
     await media.emulateMediaPreferences({ reducedMotion: 'no-preference' });
@@ -72,7 +72,7 @@ describe('Flower working directory presentation', () => {
 
   it.each([
     [320, 'full'], [720, 'full'], [1280, 'full'],
-  ] as const)('keeps long directory controls within the real Flower layout at %s px in %s', async (width, presentation) => {
+  ] as const)('keeps long directory controls within the real Redi layout at %s px in %s', async (width, presentation) => {
     const { surface, openFiles } = await fixture(width, false, false, presentation);
     const header = surface.querySelector<HTMLElement>('.flower-chat-header')!.getBoundingClientRect();
     const browse = surface.querySelector<HTMLButtonElement>('.flower-working-directory-browse')!;
@@ -104,7 +104,7 @@ describe('Flower working directory presentation', () => {
     expect(surface.querySelector('.flower-working-directory-browse')).toBeNull();
     expect(header.scrollWidth).toBeLessThanOrEqual(header.clientWidth + 1);
     expect(surface.querySelector('textarea')).not.toBeNull();
-    expect(header.querySelector('button[aria-label="Flower settings"]')).not.toBeNull();
+    expect(header.querySelector('button[aria-label="Redi settings"]')).not.toBeNull();
   });
 
   it.each([false, true])('distinguishes the editable directory with theme-aware blue in dark=%s', async (dark) => {

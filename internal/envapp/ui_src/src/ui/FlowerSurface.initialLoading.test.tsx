@@ -8,7 +8,7 @@ async function waitForAbort(input: FlowerLiveStreamConnectInput): Promise<void> 
   await new Promise<void>(resolve => input.signal.addEventListener('abort', () => resolve(), { once: true }));
 }
 
-describe('Flower initial conversation loading', () => {
+describe('Redi initial conversation loading', () => {
   it('keeps the existing loading presentation until the first page, then preserves the draft through remaining pages', async () => {
     const first = deferred<void>();
     const remaining = deferred<void>();

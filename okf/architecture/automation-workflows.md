@@ -1,6 +1,6 @@
 ---
 type: Architecture Contract
-title: Scheduled workflows and shared Flower work
+title: Scheduled workflows and shared Redi work
 tags: [automation, flower, scheduling, context, plugins]
 lifecycle: contract
 reviewed_at: "2026-12-15"
@@ -36,7 +36,7 @@ Admit goal and requirements once per attempt. Signal relevant changes by revisio
 
 Page a body-free index at frozen revision with withdrawals in deltas. Read selected bodies, inputs, items or materials by UTF-8 offset including deep origins as needed. Budget serialized replies at 8 KiB default, 24 KiB max. Reject oversized mandatory text before dispatch. Cap evidence at 128 MiB including inputs, submissions and superseded notes. Limit user/model contributions to 2,000. Reserve settlement and cancellation space.
 
-Fixed tools permit one canonical Flower invocation with exact model, name and arguments. A terminal receipt can settle despite later model failure. Atomically retain full receipt in run files and bounded identity, path and outcome in context. Custom schemas belong to Flower tasks. Mismatch, repetition, missing, oversized or unknown results never authorize replay.
+Fixed tools permit one canonical Redi invocation with exact model, name and arguments. A terminal receipt can settle despite later model failure. Atomically retain full receipt in run files and bounded identity, path and outcome in context. Custom schemas belong to Redi tasks. Mismatch, repetition, missing, oversized or unknown results never authorize replay.
 
 Under `StateDir/apps/automation/runs/<workflow>/<timestamp>_<run>`, write only `steps/<execution-node>/<attempt-id>/`, `shared/` and `outputs/`. Item numbers repeat. Keep recorded historical `attempt-N/` paths. Require existing roots. Prior steps and `inputs/` are read-only. Designer writes verified thread scratch only. No ambient terminal, computer or delegation. Extensions are separate effects.
 

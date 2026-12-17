@@ -40,7 +40,7 @@ describe('desktopWebServiceBrowserIPC', () => {
     expect(normalizeDesktopWebServiceBrowserAction({ action: 'open-external' })).toBeNull();
   });
 
-  it('does not expose Ask Flower as a browser toolbar action', () => {
+  it('does not expose Ask Redi as a browser toolbar action', () => {
     expect(normalizeDesktopWebServiceBrowserAction({ action: 'ask_flower' })).toBeNull();
   });
 

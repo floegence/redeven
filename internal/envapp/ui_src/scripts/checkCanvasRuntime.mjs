@@ -217,8 +217,8 @@ async function sendCanvasMessage(page, text, objectRefs) {
       canvas_id: body.input.context_action.context[0].canvas_id,
       version_id: body.input.context_action.context[0].version_id, object_refs: objectRefs }]);
   }
-  await until(async () => (await replies.innerText()).split(reply).length > replyCount, 'new visible streamed Flower reply');
-  await until(() => page.locator('.tessiven [data-flower-selected-thread-status="success"]').count(), 'canonical Flower completion');
+  await until(async () => (await replies.innerText()).split(reply).length > replyCount, 'new visible streamed Redi reply');
+  await until(() => page.locator('.tessiven [data-flower-selected-thread-status="success"]').count(), 'canonical Redi completion');
   const message = replies.locator('[data-flower-message-role="user"]').filter({ hasText: text });
   await message.waitFor();
   assert.equal(await message.locator('.flower-chat-context-chips').count(), objectRefs === null ? 0 : 1,
@@ -312,17 +312,17 @@ async function verifyReplies(page, name, newConversation) {
   await localCall.click();
   const detail = page.getByRole('dialog', { name: 'Details', exact: true });
   assert.equal(await detail.locator('.tessiven-detail-object > code').innerText(), 'demo-api-call');
-  const detailAsk = detail.getByRole('button', { name: 'Ask Flower', exact: true });
-  assert.equal(await detailAsk.locator('svg').count(), 1, 'Object details use the canonical Flower icon');
-  await assertAskFlowerStyle(detailAsk, 'Object details Ask Flower action', true);
+  const detailAsk = detail.getByRole('button', { name: 'Ask Redi', exact: true });
+  assert.equal(await detailAsk.locator('svg').count(), 1, 'Object details use the canonical Redi icon');
+  await assertAskFlowerStyle(detailAsk, 'Object details Ask Redi action', true);
   await page.screenshot({ path: path.join(output, `${name}-local-call.png`), animations: 'disabled' });
   await detail.getByRole('button', { name: 'Close', exact: true }).click();
   await surface.locator('.tessiven-canvas-tools').getByRole('button', { name: 'Canvas actions', exact: true }).click();
   const canvasMenu = page.getByRole('menu');
-  const menuAsk = canvasMenu.getByRole('menuitem', { name: 'Ask Flower', exact: true });
-  assert.equal(await menuAsk.locator('svg').count(), 1, 'Canvas menus use the canonical Flower icon');
-  await assertAskFlowerStyle(menuAsk, 'Canvas menu Ask Flower action');
-  await canvasMenu.getByRole('menuitem', { name: 'Ask Flower', exact: true }).press('Escape');
+  const menuAsk = canvasMenu.getByRole('menuitem', { name: 'Ask Redi', exact: true });
+  assert.equal(await menuAsk.locator('svg').count(), 1, 'Canvas menus use the canonical Redi icon');
+  await assertAskFlowerStyle(menuAsk, 'Canvas menu Ask Redi action');
+  await canvasMenu.getByRole('menuitem', { name: 'Ask Redi', exact: true }).press('Escape');
   await surface.getByRole('button', { name: 'Show replies', exact: true }).click();
   const composer = replies.locator('.flower-composer textarea');
   await composer.waitFor();
@@ -340,8 +340,8 @@ async function verifyReplies(page, name, newConversation) {
     return { border: style.borderTopWidth, top: style.paddingTop, bottom: style.paddingBottom };
   });
   assert.deepEqual(feedbackStyle, { border: '0px', top: '0px', bottom: '5.6px' }, 'Live feedback uses compact spacing without a divider');
-  await until(async () => (await replies.innerText()).split(reply).length > replyCount, 'new visible streamed Flower reply');
-  await until(() => surface.locator('[data-flower-selected-thread-status="success"]').count(), 'canonical Flower completion');
+  await until(async () => (await replies.innerText()).split(reply).length > replyCount, 'new visible streamed Redi reply');
+  await until(() => surface.locator('[data-flower-selected-thread-status="success"]').count(), 'canonical Redi completion');
   const initialContext = (await firstRequest).postDataJSON().input.context_action;
   if (newConversation) {
     assert.equal(initialContext?.context[0]?.kind, 'tessiven_selection');
@@ -351,7 +351,7 @@ async function verifyReplies(page, name, newConversation) {
   await sendCanvasMessage(page, `Explain the next step for ${name}.`, null);
   await replies.getByRole('button', { name: 'Hide replies', exact: true }).click();
   await localCall.click();
-  await detail.getByRole('button', { name: 'Ask Flower', exact: true }).click();
+  await detail.getByRole('button', { name: 'Ask Redi', exact: true }).click();
   await sendCanvasMessage(page, `Explain this selected call for ${name}.`, ['demo-api-call']);
   assert.equal(await replies.locator('.flower-composer-context-reference').count(), 0, 'Accepted sends consume the canvas reference');
   await sendCanvasMessage(page, `Continue without a reference for ${name}.`, null);
@@ -551,8 +551,8 @@ async function verifyEmptyCanvas(page) {
   await replies.waitFor();
   assert.equal(await page.locator('.tessiven-flower-composer--initial').count(), 0, 'The initial composer moves into the conversation window after send');
   assert.equal(await replies.locator('.flower-composer textarea').count(), 1, 'The conversation window contains the canonical composer');
-  await until(() => replies.getByText(reply, { exact: true }).count(), 'new-canvas Flower reply');
-  await until(() => surface.locator('[data-flower-selected-thread-status="success"]').count(), 'new-canvas Flower completion');
+  await until(() => replies.getByText(reply, { exact: true }).count(), 'new-canvas Redi reply');
+  await until(() => surface.locator('[data-flower-selected-thread-status="success"]').count(), 'new-canvas Redi completion');
   await page.screenshot({ path: path.join(output, 'activity-empty-canvas-chat-window.png'), animations: 'disabled' });
   report.scenarios.push('empty-canvas-composer-transitions-into-conversation-window');
 }
@@ -571,7 +571,7 @@ async function saveLayeredCanvas(page, origin) {
     if (await approve.count()) await approve.first().click();
     const library = await requestJSON(origin, '/_redeven_proxy/api/tessiven/canvases');
     return library.canvases.find(canvas => canvas.title === document.metadata.title);
-  }, 'Flower saves the layered Hadoop canvas');
+  }, 'Redi saves the layered Hadoop canvas');
   const saved = await requestJSON(origin, `/_redeven_proxy/api/tessiven/canvases/${layeredCanvas.id}/versions/latest`);
   assert.deepEqual(saved.document.presentation.layers, document.presentation.layers);
   assert.deepEqual(saved.document.presentation.positions, document.presentation.positions, 'Saving retains historical coordinate hints');
@@ -616,7 +616,7 @@ async function verifyPlacementRepair(page, origin) {
   assert.deepEqual(validation.diagnostics, historical.diagnostics);
   await page.screenshot({ path: path.join(output, 'placement-historical.png'), animations: 'disabled' });
   await missing.click();
-  await page.getByRole('button', { name: 'Ask Flower', exact: true }).click();
+  await page.getByRole('button', { name: 'Ask Redi', exact: true }).click();
   const replies = page.locator('.tessiven-flower-output');
   const sendDocument = async (requestID, yaml, prompt) => {
     canvasSaveCallID = undefined;
@@ -627,7 +627,7 @@ async function verifyPlacementRepair(page, origin) {
       const approve = replies.locator('.flower-approval-decision-approve:not([disabled])');
       if (await approve.count()) await approve.first().click();
       return canvasSaveCallID && canvasToolOutputs.get(canvasSaveCallID);
-    }, 'Flower receives the placement save result');
+    }, 'Redi receives the placement save result');
     await until(() => surface.locator('[data-flower-selected-thread-status="success"]').count(), 'placement turn completes');
     return result;
   };
@@ -639,11 +639,11 @@ async function verifyPlacementRepair(page, origin) {
   assert.equal(refused.error.meta.validation_details.path, '/services/2/id');
   assert.equal(refused.data.diagnostics[0].path, '/services/2/id');
   assert.equal(refused.data.diagnostics.length, 3);
-  assert.equal((await requestJSON(origin, `${versionPath}latest`)).number, 2, 'Rejected Flower save does not create a version');
+  assert.equal((await requestJSON(origin, `${versionPath}latest`)).number, 2, 'Rejected Redi save does not create a version');
   const complete = await requestJSON(origin, `${versionPath}1`);
   const saved = await sendDocument('placement-repaired', complete.document_yaml, 'Restore Background jobs on app-01 using the placements in version 1.');
   assert.equal(saved.status, 'success');
-  await until(async () => (await requestJSON(origin, `${versionPath}latest`)).number === 3, 'Flower saves the repaired version');
+  await until(async () => (await requestJSON(origin, `${versionPath}latest`)).number === 3, 'Redi saves the repaired version');
   await until(async () => await missing.count() === 0, 'live canvas removes the missing-node card');
   await surface.locator('.tessiven-service[data-service-id="demo-worker"]').waitFor();
   const repaired = await requestJSON(origin, `${versionPath}latest`);
@@ -851,9 +851,9 @@ async function startRuntime(binary, startupFile) {
 async function waitFlowerReady(origin) {
   await until(async () => {
     const state = (await requestJSON(origin, '/api/local/runtime')).runtime_service.ai_readiness;
-    assert.notEqual(state.state, 'blocked', `Flower startup must not be blocked: ${JSON.stringify(state)}`);
+    assert.notEqual(state.state, 'blocked', `Redi startup must not be blocked: ${JSON.stringify(state)}`);
     return state.state === 'ready' || state.state === 'degraded';
-  }, 'Flower startup maintenance');
+  }, 'Redi startup maintenance');
 }
 
 try {
@@ -977,7 +977,7 @@ try {
   }
   assert.deepEqual(errors, [], 'Full Env App has no uncaught or layout-load errors');
   assert.deepEqual(popupErrors, [], 'Standalone canvas has no uncaught errors');
-  assert.ok(providerCalls >= 3, 'Both surfaces and the empty-canvas transition completed Flower turns');
+  assert.ok(providerCalls >= 3, 'Both surfaces and the empty-canvas transition completed Redi turns');
   report.provider_calls = providerCalls;
   report.status = 'passed';
 } catch (error) {

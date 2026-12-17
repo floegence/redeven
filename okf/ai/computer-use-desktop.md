@@ -19,7 +19,7 @@ Swift inventories regular/accessory windows and bounded AX roles, labels, public
 
 Desktop requests live display sizes in device pixels. A verified local session may use ScreenCaptureKit and Metal on macOS 14.2 or later. Each pull checks the admitted AX window, owning PID, WindowServer ID, visibility, geometry and safety. Only a unique, same-process attached AX sheet or popover can replace the visible surface. Its parent remains the input target. Rediscovery and focus do not authorize a sibling. Clear on minimization and check the same owner again before resuming.
 
-The helper draws non-activating feedback only for a public local viewer. Directed pointer receipts share their normalized coordinates with [Flower](../ui/flower-computer-viewer.md). AX-only operations and keyboard delivery do not imply pointer input. Targeted screenshots exclude the decoration. Private control, scope changes, opt-out and viewer teardown remove it without cancelling the task.
+The helper draws non-activating feedback only for a public local viewer. Directed pointer receipts share their normalized coordinates with [Redi](../ui/flower-computer-viewer.md). AX-only operations and keyboard delivery do not imply pointer input. Targeted screenshots exclude the decoration. Private control, scope changes, opt-out and viewer teardown remove it without cancelling the task.
 
 ## Explicit interaction and effects
 
@@ -31,7 +31,7 @@ Use real copy/cut and distinct paste/fill. Require Full access, platform permiss
 
 ## Linux private desktop
 
-Isolate Xvfb, D-Bus and AT-SPI from external sockets, environments and users. Report missing paths read-only. [Ask Flower to install](computer-use-environment-settings.md) starts same-host repair from canonical failure with current adapter, model, permission, cwd and bounded untrusted facts. Retain original input, refs and draft. No injected commands or UI installers.
+Isolate Xvfb, D-Bus and AT-SPI from external sockets, environments and users. Report missing paths read-only. [Ask Redi to install](computer-use-environment-settings.md) starts same-host repair from canonical failure with current adapter, model, permission, cwd and bounded untrusted facts. Retain original input, refs and draft. No injected commands or UI installers.
 
 Recover exact outbox identity without rebinding changed drafts or selection. Check host, confirm custom paths, require normal terminal approval and private permission. Inspect interruptions. Never request passwords or replay failed work.
 

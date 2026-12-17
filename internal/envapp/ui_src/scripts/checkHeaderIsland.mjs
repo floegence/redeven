@@ -216,7 +216,7 @@ try {
   accessRevoked = true;
   disconnect();
   await vitals.waitFor();
-  assert.equal(await island.locator('.flower-island-count').count(), 0, 'Flower access loss clears private counts while monitor access remains valid');
+  assert.equal(await island.locator('.flower-island-count').count(), 0, 'Redi access loss clears private counts while monitor access remains valid');
   accessRevoked = false;
   listed = [];
   const beforeReload = subscriptions;
@@ -491,7 +491,7 @@ try {
   await pageState('compact');
   await settled();
   await shoulders('light-compact');
-  const flowerEntry = page.locator('[data-floe-shell-slot="activity-bar"] button[aria-label="Flower"]');
+  const flowerEntry = page.locator('[data-floe-shell-slot="activity-bar"] button[aria-label="Redi"]');
   await flowerEntry.click();
   const fullPageProduct = page.locator('[data-activity-flower-full-page-host] #redeven-activity-flower-product');
   await fullPageProduct.waitFor();
@@ -550,7 +550,7 @@ try {
     const samples = await readSamples.evaluate(result => { result.running = false; return result; });
     await readSamples.dispose();
     assert.ok(samples.frames >= 2);
-    assert.deepEqual(samples.changed, [], `The live Flower page must keep its paint and layout: ${theme} ${JSON.stringify(samples)}`);
+    assert.deepEqual(samples.changed, [], `The live Redi page must keep its paint and layout: ${theme} ${JSON.stringify(samples)}`);
     if (theme === 'custom') assert.equal(samples.baseline[1][7], 'rgb(218, 234, 223)');
   }
   await page.evaluate(() => globalThis.document.documentElement.style.removeProperty('--redeven-surface-main'));
@@ -632,7 +632,7 @@ try {
     await panel.waitFor({ state: 'hidden' });
     await search.press('Enter');
     const input = page.getByPlaceholder('搜索命令...');
-    await input.fill('Flower');
+    await input.fill('Redi');
     await page.keyboard.press('Escape');
     await input.waitFor({ state: 'hidden' });
     await page.setViewportSize({ width: 1280, height: 800 });

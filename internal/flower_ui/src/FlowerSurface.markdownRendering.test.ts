@@ -27,7 +27,7 @@ function compactionDividerSource(): string {
 }
 
 describe('FlowerSurface markdown rendering boundary', () => {
-  it('routes markdown blocks through the Flower chat markdown renderer', () => {
+  it('routes markdown blocks through the Redi chat markdown renderer', () => {
     const src = surfaceSource();
 
     expect(src).toContain("import { FlowerMarkdownBlock } from './chat/markdown/FlowerMarkdownBlock';");
@@ -72,7 +72,7 @@ describe('FlowerSurface markdown rendering boundary', () => {
     expect(component).not.toContain('inline?: Accessor<boolean>');
     expect(component).toContain('class="flower-thinking-toggle flower-activity-inline-button"');
     expect(component).toContain('class="flower-activity-inline-icon"');
-    expect(component).toContain('<FlowerThinkingIcon />');
+    expect(component).toContain('<RediIcon class="redi-thinking-symbol" size={16} scene="think" still={!active()} />');
     expect(css).not.toContain('.flower-thinking-disclosure .flower-thinking-toggle {');
     expect(css).not.toContain('--flower-thinking-visible-lines');
     expect(css).not.toContain(".flower-thinking-content[data-flower-thinking-view='preview']");

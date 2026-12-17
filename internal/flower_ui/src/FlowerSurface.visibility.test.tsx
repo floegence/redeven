@@ -74,7 +74,7 @@ beforeEach(() => {
 });
 afterEach(() => { setDocumentVisible(true); vi.restoreAllMocks(); });
 
-describe('Flower workspace stream visibility', () => {
+describe('Redi workspace stream visibility', () => {
   it('never acknowledges summary or response revisions before their body renders', async () => {
     const initial = thread({ thread_id: 'read-presented-body', updated_at_ms: 7, status: 'success', read_status: readStatus(true, 7) });
     const unseen = { ...initial, updated_at_ms: 9, read_status: readStatus(true, 9) };

@@ -294,8 +294,9 @@ import {
 } from './flowerTerminalOutput';
 import { getGitPatchRenderSnapshot } from './gitPatch';
 import { FlowerDiffGrid } from './FlowerDiffGrid';
-import { FlowerIcon } from './icons/FlowerIcon';
-import { FlowerSoftAuraIcon } from './icons/FlowerSoftAuraIcon';
+import { rediDecisionScene, rediProgressScene, type RediScene } from './icons/rediScene';
+import { RediIcon } from './icons/RediIcon';
+import { RediSoftAuraIcon } from './icons/RediSoftAuraIcon';
 import { FlowerShellCommandHighlight } from './shellCommandHighlight';
 import { FlowerThreadList, type FlowerThreadMenuAction } from './threads/FlowerThreadList';
 import type { FlowerDirectoryPreferenceStorage } from './threads/directoryPreferences';
@@ -645,7 +646,7 @@ export type FlowerSurfaceNotification = Readonly<{
   message: string;
 }>;
 
-/** Two placements over the same Flower conversation, drafts and live runtime. */
+/** Two placements over the same Redi conversation, drafts and live runtime. */
 export type FlowerEmbeddedConversation = Readonly<{
   scope: string;
   /** Readers without an editor keep progress in the transcript panel. */
@@ -726,7 +727,7 @@ export type FlowerSurfaceProps = Readonly<{
   onSelectedTurnCompleted?: (threadID: string, turnID: string) => void;
   /** Capture the current draft before asynchronous host content selection. */
   registerDraftInsertion?: (capture: () => FlowerDraftInsertion) => void;
-  /** Host-owned presentation shared with Ask Flower; snapshot validity stays here. */
+  /** Host-owned presentation shared with Ask Redi; snapshot validity stays here. */
   renderTaskFilePreviewContent?: Component<FlowerTaskFilePreviewContentProps>;
   renderContextSnapshotPreview?: Component<FlowerContextSnapshotPreviewProps>;
   filesystemScopeKey?: string;
@@ -2111,7 +2112,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
 		const sessionKey = trimString(rawSessionKey) || pendingDraftKey();
 		draftSessionFor(sessionKey);
 		const draftSnapshot = draftSessionSnapshots.get(sessionKey);
-		if (!draftSnapshot) throw new Error('Flower composer draft session snapshot is unavailable.');
+		if (!draftSnapshot) throw new Error('Redi composer draft session snapshot is unavailable.');
 		return draftSnapshot();
 	};
   type MessageEditSession = Readonly<{ threadID: string; sessionKey: string; target: FlowerMessageEditDraft; source: FlowerMessageEditDraft;
@@ -4346,7 +4347,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const normalizedThreadID = trimString(threadID);
     const summary = cache.summaries.get(normalizedThreadID);
     const detail = cache.views.get(normalizedThreadID);
-    console.error('Flower thread detail convergence failed.', {
+    console.error('Redi thread detail convergence failed.', {
       thread_id: normalizedThreadID,
       stage,
       source,
@@ -4374,7 +4375,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const threadDetailUserError = (error: unknown): string => {
     const message = getErrorMessage(error);
     if (message === copy().chat.syncTimeout) return message;
-    return message.startsWith('Flower contract error:')
+    return message.startsWith('Redi contract error:')
       ? message
       : copy().chat.threadSyncFailed;
   };
@@ -6435,7 +6436,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     if (!requestID || !threadID) {
       throw flowerTurnAdmissionError(
         'unknown',
-        new Error('Flower send returned an invalid acceptance receipt.'),
+        new Error('Redi send returned an invalid acceptance receipt.'),
       );
     }
     const currentOutbox = transportOutbox();
@@ -6445,7 +6446,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     if (requestedThreadID && requestedThreadID !== threadID) {
       throw flowerTurnAdmissionError(
         'unknown',
-        new Error('Flower send returned a different thread identity.'),
+        new Error('Redi send returned a different thread identity.'),
       );
     }
     if (!entry.desktopRepair && isSpecializedDraftKey(entry.threadId)) embeddedThreads()?.set(entry.threadId, threadID);
@@ -6592,7 +6593,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           : await adapter.launchTurn!(input);
         if (surfaceDisposed) return;
         if (trimString(receipt.client_request_id) !== entry.requestId) {
-          throw flowerTurnAdmissionError('unknown', new Error('Flower send returned a different client request identity.'));
+          throw flowerTurnAdmissionError('unknown', new Error('Redi send returned a different client request identity.'));
         }
         if (entry.operation === 'context_compaction') {
           pendingAdmissionHandoffs.get(entry.requestId)?.settle(receipt.thread_id, false);
@@ -6949,7 +6950,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       const threadID = (envelope.update ?? envelope.subagent_update ?? envelope.current ?? envelope.subagent_current)?.thread_id;
       if (threadID && envelope.reading_revision !== undefined
         && refreshReadingObservation(threadID, Boolean(envelope.subagent_update || envelope.subagent_current))) {
-        console.warn('Flower reading observation is recovering.', flowerSyncFailureDiagnostic(failure));
+        console.warn('Redi reading observation is recovering.', flowerSyncFailureDiagnostic(failure));
         return;
       }
       throw failure;
@@ -6976,7 +6977,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         // The next handshake republishes the same error. Report the transition
         // once, without logging the rejected frame or its reference identities.
         if (reconnecting && state.error instanceof FlowerTurnPresentationError) {
-          console.warn('Flower live synchronization is reconnecting.', {
+          console.warn('Redi live synchronization is reconnecting.', {
             error_code: state.error.code, contract_field: state.error.field, contract_reason: state.error.reason,
           });
         }
@@ -7016,7 +7017,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         const failure = error as { name?: unknown; code?: unknown; status?: unknown } | null;
         if ([401, 403, 423].includes(Number(failure?.status))) props.onIslandRows?.(undefined);
         // Never log payloads, credentials or arbitrary server error messages.
-        console.error('Flower live synchronization stopped.', {
+        console.error('Redi live synchronization stopped.', {
           connection_epoch: liveTransport.connectionEpoch(),
           error_name: typeof failure?.name === 'string' ? failure.name.slice(0, 80) : 'Error',
           error_code: typeof failure?.code === 'string' ? failure.code.slice(0, 80) : 'unclassified',
@@ -7045,7 +7046,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   });
 
   const saveSettingsMutation = async (mutation: () => Promise<FlowerSettingsSnapshot>) => {
-    if (!settingsReady() || surfaceReadOnly() || settingsSaving()) throw new DOMException('Flower settings are unavailable.', 'NotAllowedError');
+    if (!settingsReady() || surfaceReadOnly() || settingsSaving()) throw new DOMException('Redi settings are unavailable.', 'NotAllowedError');
     setSettingsSaving(true);
     const adapter = props.adapter;
     const generation = settingsRefreshGeneration;
@@ -8115,7 +8116,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         if (handoff?.threadID === stoppingThreadID) {
           setPendingStopFocusHandoff(null);
         }
-        console.error('Flower stop request failed.', { threadID: stoppingThreadID, error });
+        console.error('Redi stop request failed.', { threadID: stoppingThreadID, error });
         updateThreadIDMembership(setStoppingThreadIDs, stoppingThreadID, false);
         const current = threadCache().views.get(stoppingThreadID)?.thread;
         if (!surfaceDisposed && (target?.subtree ? stopThreadTargets.get(stoppingThreadID) === target : requestEpoch === liveTransport.connectionEpoch()
@@ -10350,6 +10351,29 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const selectedRunProgress = createMemo<FlowerLiveProgress | null>((previous) => retainEqualValue(
     previous, !livePresentationConfirmed() || selectedThreadTerminalSyncing() ? null : flowerRunProgress(selectedThread()),
   ));
+  const [outputStalled, setOutputStalled] = createSignal(false);
+  const progressScene = createMemo(() => rediProgressScene(selectedRunProgress(), selectedThread()?.messages.at(-1)));
+  // A terminal reaction belongs to the run observed here. Opening history or
+  // reconnecting after a gap must not replay a completion.
+  const observedRun = createMemo<string | undefined>(previous => {
+    const thread = selectedThread();
+    if (!livePresentationConfirmed() || !thread || selectedThreadReadOnly() || !foregroundEngagementRequested()) return undefined;
+    const runID = thread.active_run_id || thread.current_execution?.run_id;
+    if (!runID) return undefined;
+    const key = JSON.stringify([thread.thread_id, runID]);
+    return thread.status === 'running' || previous === key ? key : undefined;
+  });
+  const headerScene = createMemo<RediScene>(() => {
+    if (selectedThreadReadOnly() || !livePresentationConfirmed()) return 'idle';
+    if (selectedThreadStopPending()) return 'confirm';
+    if (selectedThreadTerminalSyncing()) return 'sync';
+    if (selectedRunProgress()) return outputStalled() ? 'wait' : progressScene();
+    if (replyRetryPending(selectedThreadID())) return 'retry';
+    const status = selectedThreadLiveStatus();
+    if (status === 'waiting_approval' || status === 'waiting_user' || status === 'running') return rediDecisionScene(status);
+    if (visibleTransportOutbox().some(entry => entry.delivery === 'pending')) return 'send';
+    return observedRun() ? rediDecisionScene(status) : 'idle';
+  });
   const selectedContextUsage = createMemo<FlowerContextUsage | null>((previous) => {
     const thread = selectedThread();
     const usage = thread?.context_usage ?? null;
@@ -11946,7 +11970,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         trimString(receipt.thread_id) !== threadID
         || trimString(receipt.consumed_prompt_id) !== trimString(request.prompt_id)
       ) {
-        throw new Error('Flower input response did not confirm prompt consumption.');
+        throw new Error('Redi input response did not confirm prompt consumption.');
       }
       updateDelivery('accepted');
       if (requestEpoch !== liveTransport.connectionEpoch()) return;
@@ -15293,7 +15317,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       syncNotice={workspaceSyncNotice()}
       progressDock={<Show when={subagentDetailRunProgress()}>{(progress) => (
         <div class="flower-subagent-detail-progress">
-          <FlowerProgressIndicator progress={progress()} label={liveProgressLabel(progress().kind, progress().retry, progress().compaction)} outputCopy={copy().chat.outputProgress} compactionCopy={copy().chat.compactionDivider} />
+          <FlowerProgressIndicator progress={progress()} scene={rediProgressScene(progress(), subagentDetailThread()?.messages.at(-1))} label={liveProgressLabel(progress().kind, progress().retry, progress().compaction)} outputCopy={copy().chat.outputProgress} compactionCopy={copy().chat.compactionDivider} />
         </div>
       )}</Show>}
       open={subagentDetailOpen() && transcriptVisible()}
@@ -15377,7 +15401,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const threadEmptyState = () => (
     <div class="flower-thread-empty" role="status">
       <div class="flower-thread-loading-panel">
-        <div class="flower-thread-loading-eyebrow" aria-hidden="true" data-label="Flower" />
+        <div class="flower-thread-loading-eyebrow" aria-hidden="true" data-label="Redi" />
         <div class="flower-thread-empty-message">{copy().chat.threadEmpty}</div>
       </div>
     </div>
@@ -15482,13 +15506,20 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     </div>
   </Show>;
 
+  // Consume the welcome once per mounted surface, independently of focus, drafts and settings refreshes.
+  let welcomed = false;
+  const welcomeScene = () => {
+    const first = !welcomed && !untrack(threads).length;
+    welcomed = true;
+    return first ? 'hello' as const : 'peek' as const;
+  };
   const selectedThreadFallbackState = () => {
     if (selectedThreadLoadFailed()) return null;
     if (selectedThread()) return threadEmptyState();
     if (selectedThreadLoading() || selectedThreadID()) return null;
     if (!needsSetup() && !surfaceWarmupActive() && props.embeddedConversation?.emptyContent) return props.embeddedConversation.emptyContent;
     if (showSetupWelcome() || (needsSetup() && !surfaceWarmupActive() && props.embeddedConversation?.renderSetup)) {
-      const setup = showSetupWelcome() ? <FlowerSetupWelcome copy={copy()} actions={noModelProfileSetupActions()} onOpenSettings={openProviderSettings}
+      const setup = showSetupWelcome() ? <FlowerSetupWelcome welcomeScene={welcomeScene} copy={copy()} actions={noModelProfileSetupActions()} onOpenSettings={openProviderSettings}
         onAction={(action) => void action.run().catch((error) => notifyComposerError(getErrorMessage(error)))} /> : undefined;
       const content = props.embeddedConversation?.renderSetup?.(setup) ?? setup;
       if (content) return content;
@@ -15498,6 +15529,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       ? warmupPanel()
       : (
           <FlowerEmptyState
+            welcomeScene={welcomeScene}
+            listening={composerFocused() && composerTextValue().length > 0}
             computerUseEnabled={computerUseEnabled()}
             copy={copy().emptyState}
             disabled={!readyForChat()}
@@ -15551,7 +15584,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         </Show>
       <div class={cn('flower-warmup', initial && 'h-full col-span-full')} role="status" aria-live="polite" aria-label={title()} aria-busy={!failed()}>
         <div class="flower-warmup-panel">
-          <FlowerSoftAuraIcon class="redeven-flower-soft-aura-lg h-14 w-14" />
+          <RediSoftAuraIcon size={56} scene={failed() ? 'failed' : 'working'} class="redeven-redi-soft-aura-lg h-14 w-14" />
           <div class="flower-warmup-copy">
             <Show when={!initial}><div class="flower-warmup-eyebrow">{warmupPhaseLabel()}</div></Show>
             <h2>{title()}</h2>
@@ -16202,7 +16235,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           setThreadSwitcherOpen((open) => !open);
         }}
       >
-        <FlowerIcon class="flower-companion-thread-trigger-icon h-4 w-4 shrink-0 text-primary" />
+        <RediIcon scene={headerScene()} class="flower-companion-thread-trigger-icon h-4 w-4 shrink-0 text-primary" />
         <Show when={!companionCollapsedEmptySelection() || companionTaskEntry()}>
           <Show when={!companionCompactThreadSwitcher()}><span class="truncate">{selectedThreadTitle()}</span></Show>
           <ChevronDown class="flower-companion-thread-trigger-chevron h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -16440,7 +16473,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         <Show when={!replyRetryPending(selectedThreadID()) || selectedRunProgress()} fallback={retryProgressLabel()}>
           <Show when={!props.adapter.connectLiveStream || livePresentationConfirmed()}>
             <FlowerProgressIndicator
-              progress={selectedRunProgress()}
+              progress={selectedRunProgress()} scene={progressScene()} onStallChange={setOutputStalled}
               outputCopy={copy().chat.outputProgress}
               compactionCopy={copy().chat.compactionDivider}
               label={selectedRunProgress() ? liveProgressLabel(selectedRunProgress()!.kind, selectedRunProgress()!.retry, selectedRunProgress()!.compaction) : ''}
@@ -16508,7 +16541,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                     )}
                     aria-hidden="true"
                   >
-                    <FlowerIcon />
+                    <RediIcon scene={livePresentationConfirmed() && props.companionSummary?.running ? 'working' : headerScene()} />
                   </span>
                   <span
                     class={cn(
@@ -17162,7 +17195,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                 >
                   <span aria-hidden="true"><Menu class="h-5 w-5" /></span>
                 </button></Show>
-                <FlowerIcon class="h-3.5 w-3.5 shrink-0 text-primary" />
+                <RediIcon size={32} scene={headerScene()} still={!foregroundEngagementRequested()} class="shrink-0" />
                 <div class="flower-chat-header-identity min-w-0" data-editing={headerTitleEditing() ? 'true' : undefined}
                   onFocusOut={(event) => {
                     if (!headerTitleEditing() || renameSaving() || event.currentTarget.contains(event.relatedTarget as Node | null)) return;

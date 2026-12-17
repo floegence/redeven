@@ -2,7 +2,7 @@ import { Show, createMemo, type Accessor } from 'solid-js';
 import type { FlowerSurfaceCopy } from './copy';
 import type { FlowerActivityItem, FlowerArgumentPreview, FlowerChatMessage, FlowerToolCallPreviewBlock } from './contracts/flowerSurfaceContracts';
 import type { FlowerActivityPresentation, FlowerActivityTitle } from './flowerActivityPresentation';
-import { FlowerThinkingIcon } from './icons/FlowerThinkingIcon';
+import { RediIcon } from './icons/RediIcon';
 import { FlowerToolIcon } from './FlowerToolIcon';
 import { FlowerSequenceHeadingPart } from './FlowerToolSequenceNode';
 import { useFlowerActivityTitleReveal } from './flowerActivityTitleReveal';
@@ -115,7 +115,7 @@ export function createFlowerToolHeadings(copy: Accessor<FlowerSurfaceCopy>, live
       const timing = message().thinking_timing;
       if (timing && (timing.ended_at_ms || active())) return formatActivityDuration((timing.ended_at_ms ?? activityClockNow()) - timing.started_at_ms);
     };
-    return <><span class="flower-activity-inline-icon" data-flower-thinking-active={active()}><FlowerThinkingIcon /></span>
+    return <><span class="flower-activity-inline-icon" data-flower-thinking-active={active()}><RediIcon class="redi-thinking-symbol" size={16} scene="think" still={!active()} /></span>
       <span class="flower-activity-inline-title" data-floe-progress-shimmer={active() ? 'text' : undefined}>{active() ? copy().chat.thinkingActiveLabel : copy().chat.thinkingLabel}</span>
       <Show when={duration()}>{elapsed => <span class="flower-activity-inline-duration">{elapsed()}</span>}</Show></>;
   };

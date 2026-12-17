@@ -1,6 +1,6 @@
 ---
 type: AI Persistence Contract
-title: Flower thread Fork and deletion coordination
+title: Redi thread Fork and deletion coordination
 tags: [ai, threads, persistence, floret]
 lifecycle: contract
 reviewed_at: "2026-12-15"

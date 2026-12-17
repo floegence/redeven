@@ -156,7 +156,7 @@ async function qualify() {
   await passwordInput.waitFor({ state: 'detached' });
   if (flowerPan) {
     await qualifyFlowerPan({ page, problems, origin, fixtureHome, report, markdownPan, measure: (page, phase, action) => sample(page, 'pan', action, undefined, phase), pan });
-    assert(report.samples.every(result => result.passed), 'Flower pan frame budget exceeded');
+    assert(report.samples.every(result => result.passed), 'Redi pan frame budget exceeded');
     return;
   }
   await Promise.all(Array.from({length: 120}, (_, index) => writeFile(path.join(fixtureHome, `bench-${String(index).padStart(3, '0')}.txt`), 'fixture')));
@@ -215,7 +215,7 @@ async function qualify() {
   const landmarks = {
     Workbench: `${activeView('workbench')} [data-file-browser-item-id]`, Activity: terminalContent, Terminal: terminalContent,
     FlowerList: `${activeView('activity')} [data-thread-id="${threadId}"] button`,
-    Flower: `[data-flower-selected-thread-id="${threadId}"][data-flower-selected-thread-status="idle"] .flower-composer textarea`,
+    Redi: `[data-flower-selected-thread-id="${threadId}"][data-flower-selected-thread-status="idle"] .flower-composer textarea`,
     files: activityContent('files', '[data-file-browser-item-id]'), monitor: activityContent('monitor', '.chart-container'),
     ports: activityContent('ports', '[data-testid="web-service-address-input"]'), applications: activityContent('applications', '[data-testid="host-applications"] button'),
     automation: activityContent('automation', '[data-automation-workspace] button'), codespaces: activityContent('codespaces', '[data-testid="codespaces-list-region"]'),
@@ -317,12 +317,12 @@ async function qualify() {
       } finally { await page.mouse.up(); }
     });
     assert(Math.abs((await widget.first().boundingBox()).x - box.x) <= 1, 'camera did not return');
-    for (const [name, control, content] of [['Activity', tab('Activity'), terminal], ['Flower', rail('ai'), flower], ['Terminal', rail('terminal'), terminal], ['Workbench', tab('Workbench'), file]]) {
-      if (pressure && name === 'Flower') {
+    for (const [name, control, content] of [['Activity', tab('Activity'), terminal], ['Redi', rail('ai'), flower], ['Terminal', rail('terminal'), terminal], ['Workbench', tab('Workbench'), file]]) {
+      if (pressure && name === 'Redi') {
         await visitActivities(repeat === 0 ? 'first' : 'repeat');
       }
       await measureSwitch(name, control, content);
-      if (name === 'Flower') assert.equal(await flower.inputValue(), 'Retained qualification draft');
+      if (name === 'Redi') assert.equal(await flower.inputValue(), 'Retained qualification draft');
     }
   }
   const preview = widget.filter({has: page.locator('table td strong')}).last();

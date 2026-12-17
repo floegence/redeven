@@ -17,7 +17,7 @@ import (
 // it never constructs a second current view or compares historical content.
 func (s *Service) startFlowerRuntimeViewPump() error {
 	if s == nil || s.threadRuntime == nil || s.lifecycleCtx == nil {
-		return errors.New("Flower runtime update pump is unavailable")
+		return errors.New("Redi runtime update pump is unavailable")
 	}
 	source, ok := s.threadRuntime.(flruntime.ThreadFactsSource)
 	if !ok {
@@ -26,11 +26,11 @@ func (s *Service) startFlowerRuntimeViewPump() error {
 	s.mu.Lock()
 	if s.serviceClosing {
 		s.mu.Unlock()
-		return errors.New("Flower service is closing")
+		return errors.New("Redi service is closing")
 	}
 	if s.flowerRuntimePumpRunning {
 		s.mu.Unlock()
-		return errors.New("Flower runtime update pump is already running")
+		return errors.New("Redi runtime update pump is already running")
 	}
 	subscription, err := source.SubscribeFacts(s.lifecycleCtx)
 	if err != nil {
@@ -198,13 +198,13 @@ func (s *Service) reconcileFlowerRuntimeRecovery(ctx context.Context) {
 				summary = flruntime.ThreadSummary{ID: identity.ThreadID(id), Activity: flruntime.ThreadActivityIdle}
 			} else if err != nil || summary.ID.String() != id {
 				if delay == time.Second && s.log != nil {
-					s.log.Warn("ai: Flower recovery summary pending", "thread_id", logsafe.Text(id, 256))
+					s.log.Warn("ai: Redi recovery summary pending", "thread_id", logsafe.Text(id, 256))
 				}
 				continue
 			}
 			delete(ids, id)
 			if delay > time.Second && s.log != nil {
-				s.log.Info("ai: Flower recovery summary resolved", "thread_id", logsafe.Text(id, 256))
+				s.log.Info("ai: Redi recovery summary resolved", "thread_id", logsafe.Text(id, 256))
 			}
 			idle := summary.Activity == flruntime.ThreadActivityIdle
 			if idle && summary.QueueCount == 0 {
@@ -286,7 +286,7 @@ func (s *Service) handleFlowerRuntimeUpdate(update flruntime.ThreadUpdate) {
 	cancel()
 	if err != nil {
 		if s.log != nil && !errors.Is(err, context.Canceled) {
-			s.log.Warn("ai: resolve Flower runtime update owner", "thread_id", logsafe.Text(threadID, 256), "error", err)
+			s.log.Warn("ai: resolve Redi runtime update owner", "thread_id", logsafe.Text(threadID, 256), "error", err)
 		}
 		s.refreshFlowerFacts("")
 		return

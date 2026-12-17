@@ -1,6 +1,6 @@
 ---
 type: UI Contract
-title: Flower incremental live state
+title: Redi incremental live state
 tags: [ui, flower, live, threads]
 lifecycle: contract
 reviewed_at: "2026-12-16"

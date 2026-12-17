@@ -9,7 +9,7 @@ import type { FlowerTurnLauncherIntent } from '../../../../../flower_ui/src/cont
 import { FlowerTurnLauncherWindow, type FlowerTurnLauncherSubmitInput } from '../../../../../flower_ui/src/FlowerTurnLauncherWindow';
 let dispose: (() => void) | undefined;
 afterEach(() => { dispose?.(); document.body.replaceChildren(); document.documentElement.classList.remove('light', 'dark'); });
-describe('global Ask Flower manual screenshots', () => {
+describe('global Ask Redi manual screenshots', () => {
   it.each([{ width: 390, theme: 'light' }, { width: 1440, theme: 'light' }, { width: 390, theme: 'dark' }, { width: 1440, theme: 'dark' }])('keeps input responsive and submits one frozen attachment at $width in $theme', async ({ width, theme }) => {
     document.documentElement.classList.add(theme);
     await page.viewport(width, 900);

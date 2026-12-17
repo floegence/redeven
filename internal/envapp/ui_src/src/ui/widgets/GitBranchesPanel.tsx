@@ -34,7 +34,7 @@ import {
 import { Button, Dropdown, Tabs, type DropdownItem } from "@floegence/floe-webapp-core/ui";
 import { Dialog } from '../primitives/EnvAppModal';
 import { GitBranch } from '@floegence/floe-webapp-core/icons';
-import { FlowerIcon } from "../icons/FlowerIcon";
+import { RediIcon } from "../icons/RediIcon";
 import {
   useRedevenRpc,
   type GitBranchSummary,
@@ -506,7 +506,7 @@ function BranchCompareFilesTable(props: BranchCompareFilesTableProps) {
         group: "assistant",
         rank: 10,
         label: i18n.t("git.contextMenu.askFlower"),
-        icon: FlowerIcon,
+        icon: RediIcon,
         onSelect: () => {
           if (context.kind === 'compare') {
             props.onAskFlower?.({
@@ -807,7 +807,7 @@ function BranchStatusTable(props: BranchStatusTableProps) {
         group: "assistant",
         rank: 10,
         label: i18n.t("git.contextMenu.askFlower"),
-        icon: FlowerIcon,
+        icon: RediIcon,
         onSelect: () => props.onAskFlower?.({
           kind: "branch_status_item",
           repoRootPath: context.repoRootPath,
@@ -1113,7 +1113,7 @@ function BranchHistoryCommitDetails(props: BranchHistoryCommitDetailsProps) {
                       <GitShortcutOrbButton
                         label={props.askFlowerLabel}
                         tone="flower"
-                        icon={FlowerIcon}
+                        icon={RediIcon}
                         size="sm"
                         disabled={loading()}
                         onClick={() =>
@@ -2208,7 +2208,7 @@ export function GitBranchesPanel(props: GitBranchesPanelProps) {
         key: "ask-flower",
         label: i18n.t('git.changes.askFlower'),
         tone: "flower",
-        icon: FlowerIcon,
+        icon: RediIcon,
         disabled: !canAskFlowerStatus(),
         disabledReason: askFlowerStatusDisabledReason(),
         onPress: () => {
@@ -2362,7 +2362,7 @@ export function GitBranchesPanel(props: GitBranchesPanelProps) {
         group: "assistant",
         rank: 10,
         label: i18n.t("git.contextMenu.askFlower"),
-        icon: FlowerIcon,
+        icon: RediIcon,
         onSelect: () => props.onAskFlower?.({
           kind: "branch",
           repoRootPath: target.repoRootPath,
@@ -2504,7 +2504,7 @@ export function GitBranchesPanel(props: GitBranchesPanelProps) {
     if (props.onAskFlower) {
       items.push({
         id: 'ask-flower', kind: 'action', group: 'assistant', rank: 10,
-        label: i18n.t('git.contextMenu.askFlower'), icon: FlowerIcon,
+        label: i18n.t('git.contextMenu.askFlower'), icon: RediIcon,
         onSelect: () => props.onAskFlower?.({
           kind: 'branch_status',
           repoRootPath: target.repoRootPath,

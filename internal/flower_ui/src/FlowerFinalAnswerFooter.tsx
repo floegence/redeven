@@ -155,7 +155,7 @@ export function FlowerFinalAnswerFooter(props: {
       const blocks = answerBlocks(parts);
       const html = flowerAnswerHTML({
         content: blocks.length ? '' : copyText(parts), blocks, sources: parts.flatMap(part => part.message.sources ?? []),
-        title: props.title || 'Flower', timestamp: timestamp(), sourcesLabel: props.copy.chat.citationSources,
+        title: props.title || 'Redi', timestamp: timestamp(), sourcesLabel: props.copy.chat.citationSources,
         unavailableLabel: props.copy.chat.citationUnavailable,
       });
       await downloadFlowerAnswer(html, timestamp(), props.exportFile);

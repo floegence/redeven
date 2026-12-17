@@ -302,7 +302,7 @@ check_focused_changed_tests`], { cwd: root, encoding: 'utf8' });
   }
 });
 
-test("Flower UI gate provisions Node 26 webstorage backing without discarding caller options", () => {
+test("Redi UI gate provisions Node 26 webstorage backing without discarding caller options", () => {
   assert.match(flowerGate, /case " \$\{NODE_OPTIONS:-\} "/);
   assert.match(flowerGate, /--localstorage-file=/);
   assert.match(flowerGate, /mktemp .*redeven-flower-localstorage/);
@@ -330,7 +330,7 @@ test("release workflow validates exact main and contains no test gate", () => {
     assert.doesNotMatch(readFileSync(new URL(file, workflows), 'utf8'), /flower-history-qualification|check_flower_history_local|TestFlowerEveryHistoricalWriter|vitest\.flower-isolation/);
   }
   assert.doesNotMatch(quickGate, /check_flower_history_local/);
-  assert.match(finalGate, /run_step "qualifying Flower history and thread isolation" .\/scripts\/check_flower_history_local\.sh/u);
+  assert.match(finalGate, /run_step "qualifying Redi history and thread isolation" .\/scripts\/check_flower_history_local\.sh/u);
   assert.equal(
     [...releaseJobsSource.matchAll(/^  ([a-z][a-z0-9-]*):$/gm)].length,
     [...releaseJobsSource.matchAll(/^    timeout-minutes: [0-9]+$/gm)].length,
@@ -491,9 +491,9 @@ fi
 }
 
 // Keep the behavioral suite registered without adding browser work to quick CI.
-test('Flower qualification includes parent event scope, recovery and real fork boundaries', () => {
+test('Redi qualification includes parent event scope, recovery and real fork boundaries', () => {
   for (const path of ['internal/flower_ui/src/parentEventPage.test.ts', 'src/ui/FlowerSurface.parentEventRecovery.test.tsx', 'src/ui/FlowerSurface.fork.test.tsx', 'src/ui/FlowerSurface.parentEvents.browser.test.tsx']) {
-    assert.ok(flowerGate.includes(path), 'missing Flower qualification: ' + path);
+    assert.ok(flowerGate.includes(path), 'missing Redi qualification: ' + path);
   }
   assert.match(flowerGate, /REDEVEN_FORK_PARENT_EVENTS_UI=1 GOWORK=off go test .*TestFlowerForkParentEventsUI/u);
 });

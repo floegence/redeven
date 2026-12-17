@@ -37,7 +37,7 @@ func TestSampledSafetyPauseReturnsFailureWithOriginalTarget(t *testing.T) {
 	for _, nextTool := range []string{"computer_observe", "computer_exec", "computer_select_target", "computer_list_targets"} {
 		t.Run(nextTool, func(t *testing.T) {
 			host, _, store, _ := computerBindingFixture(t)
-			target := TargetDescriptor{ID: "browser-main", Kind: "browser.managed", Ready: true, DisplayName: "Flower browser"}
+			target := TargetDescriptor{ID: "browser-main", Kind: "browser.managed", Ready: true, DisplayName: "Redi browser"}
 			if err := host.registry.Update(target); err != nil {
 				t.Fatal(err)
 			}

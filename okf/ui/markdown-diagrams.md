@@ -7,7 +7,7 @@ reviewed_at: "2026-11-02"
 ---
 # Summary
 
-Flower and file Markdown render authored Mermaid through published Floe/Pele. Keep incomplete streaming fences copyable as code. Each closed fence owns one diagram. Retain SVG, focus and selection through later prose, terminal completion and identical snapshots.
+Redi and file Markdown render authored Mermaid through published Floe/Pele. Keep incomplete streaming fences copyable as code. Each closed fence owns one diagram. Retain SVG, focus and selection through later prose, terminal completion and identical snapshots.
 
 # Contract
 
@@ -24,6 +24,6 @@ Disable images and diagram links. Sanitize SVG and formula MathML upstream. Reta
 # Evidence
 
 - [File adapter](../../internal/envapp/ui_src/src/ui/file-markdown/mermaidPlugin.tsx) and adjacent tests verify source, stale roots, inherited ownership and disposal.
-- [Flower adapter](../../internal/flower_ui/src/chat/markdown/FlowerMarkdownBlock.tsx) retains incremental region ownership; FlowerMarkdownDiagrams tests cover fence closure and escaping.
+- [Redi adapter](../../internal/flower_ui/src/chat/markdown/FlowerMarkdownBlock.tsx) retains incremental region ownership; FlowerMarkdownDiagrams tests cover fence closure and escaping.
 - [Production acceptance](../../scripts/check_flower_diagrams.mjs) exercises published host builds in Chromium/Electron for file loading, stream/snapshot retention, copy, theme, zoom/Escape, errors, lazy history and narrow views. Close supervised resources.
 - Run [Explicit responsiveness qualification](../operations/flower-long-thread-gate.md) outside commit, integration and CI. Fixtures cannot certify arbitrary third-party syntax.

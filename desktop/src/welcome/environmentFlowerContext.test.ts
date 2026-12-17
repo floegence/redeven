@@ -46,7 +46,7 @@ function snapshotEnvironment(
   return environment;
 }
 
-describe('environment Flower context envelope', () => {
+describe('environment Redi context envelope', () => {
   it('captures inspection state and the selected operation failure with safe diagnostic excerpts', () => {
     const local = snapshotEnvironment(entry => entry.kind === 'local_environment');
     const environment = { ...local, runtime_health: {
@@ -223,7 +223,7 @@ describe('environment Flower context envelope', () => {
         surface_id: environment.id,
       },
       presentation: {
-        label: 'Ask Flower',
+        label: 'Ask Redi',
         priority: 100,
       },
     });

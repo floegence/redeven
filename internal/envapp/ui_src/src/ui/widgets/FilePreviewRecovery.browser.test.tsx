@@ -8,11 +8,11 @@ import { FilePreviewContent } from './FilePreviewContent';
 
 afterEach(() => document.body.replaceChildren());
 
-it.each([320, 1280])('preserves the complete file-open diagnostic inside a Flower notification at width %s', async width => {
+it.each([320, 1280])('preserves the complete file-open diagnostic inside a Redi notification at width %s', async width => {
   await page.viewport(width, 640);
   const path = `/workspace/${'long-directory/'.repeat(32)}${'x'.repeat(160)}.tsx`;
   function FileError() {
-    useNotification().error('Flower 未能完成请求', `文件不存在\n${path}`);
+    useNotification().error('Redi 未能完成请求', `文件不存在\n${path}`);
     return <NotificationContainer />;
   }
   const dispose = render(() => <NotificationProvider><FileError /></NotificationProvider>, document.body);

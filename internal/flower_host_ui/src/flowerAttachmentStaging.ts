@@ -26,7 +26,7 @@ export function normalizeFlowerAttachmentStagingScope(
     || !targetID || targetID !== trim(expectedTargetID)
     || !capability
     || !Number.isSafeInteger(expiresAt) || expiresAt <= 0) {
-    throw new Error('Flower attachment staging scope response is invalid.');
+    throw new Error('Redi attachment staging scope response is invalid.');
   }
   return {
     staging_scope_id: stagingScopeID,
@@ -42,7 +42,7 @@ export function flowerAttachmentStagingHeaders(
   const scopeID = trim(scope.staging_scope_id);
   const capability = boundedSecret(scope.capability);
   if (!scopeID || scopeID.length > 200 || /[\r\n\0]/u.test(scopeID) || !capability) {
-    throw new Error('Flower attachment staging scope is invalid.');
+    throw new Error('Redi attachment staging scope is invalid.');
   }
   return {
     [STAGING_SCOPE_HEADER]: scopeID,

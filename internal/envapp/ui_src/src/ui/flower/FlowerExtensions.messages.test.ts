@@ -7,7 +7,7 @@ import { skillsMessages } from '../../../../../flower_ui/src/extensions/skillsMe
 const locales = ['en-US', 'zh-CN', 'zh-TW', 'de-DE', 'es-ES', 'fr-FR', 'ja-JP', 'ko-KR', 'pt-BR', 'ru-RU'];
 type Message = string | Readonly<Partial<Record<Intl.LDMLPluralRule, string>> & { other: string }>;
 const placeholders = (text: string) => [...text.matchAll(/\{(\w+)\}/gu)].map(match => match[1]).sort();
-describe('Flower extensions localized copy', () => {
+describe('Redi extensions localized copy', () => {
   for (const [name, catalog] of [['center', extensionMessages], ['skills', skillsMessages], ['plugins', agentPluginMessages]] as const) {
     it(`${name} defines explicit complete messages and aligned placeholders for every locale`, () => {
       expect(Object.keys(catalog)).toEqual(locales);

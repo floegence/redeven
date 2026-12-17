@@ -123,7 +123,7 @@ func TestPendingInputMigrationRunsBeforeServiceMaintenanceAndRemovesSource(t *te
 		Target:        ContextActionTarget{TargetID: "current", Locality: "auto"},
 		Source:        ContextActionSource{Surface: "git_browser"},
 		Context:       []ContextActionContextItem{{Kind: "text_snapshot", Title: "Migrated selection", Content: "selected migration text"}},
-		Presentation:  ContextActionPresentation{Label: "Ask Flower", Priority: 100},
+		Presentation:  ContextActionPresentation{Label: "Ask Redi", Priority: 100},
 	})
 	if err != nil {
 		t.Fatal(err)

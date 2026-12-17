@@ -212,7 +212,7 @@ test('keyboard and iframe input continue through incidental input; explicit canc
     const typed = await call('type', { text: 'Nested value' });
     assert.equal(typed.safety.level, 'routine', JSON.stringify(typed));
     assert.equal(await page.frameLocator('iframe').locator('input').inputValue(), 'Nested value');
-    // Incidental input is not an explicit Flower takeover request.
+    // Incidental input is not an explicit Redi takeover request.
     await page.keyboard.press('x');
     const continued = await call('fill', { selector, text: 'Continued' });
     assert.equal(continued.safety.level, 'routine');

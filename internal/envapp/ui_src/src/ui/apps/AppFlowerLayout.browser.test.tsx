@@ -55,7 +55,7 @@ it.each([
   { width: 1280, theme: 'dark', locale: 'zh-CN', started: true },
   { width: 390, theme: 'dark', locale: 'zh-CN', started: true },
   { width: 320, height: 480, theme: 'light', locale: 'zh-CN', started: true },
-])('integrates the actual Flower composer in the $width px $theme $locale workspace (started: $started)', async ({ width, height = 800, theme, locale, started }) => {
+])('integrates the actual Redi composer in the $width px $theme $locale workspace (started: $started)', async ({ width, height = 800, theme, locale, started }) => {
   localStorage.setItem(REDEVEN_LANGUAGE_PREFERENCE_STORAGE_KEY, locale ?? 'en-US');
   await page.viewport(width, height);
   document.documentElement.classList.remove('light', 'dark');
@@ -97,7 +97,7 @@ it.each([
   expect(host.scrollWidth).toBeLessThanOrEqual(width);
   if (locale === 'zh-CN') {
     await expect.element(page.getByRole('button', { name: '返回创建历史', exact: true })).toBeVisible();
-    await expect.element(page.getByPlaceholder('告诉 Flower 你希望应用实现什么功能…')).toBeVisible();
+    await expect.element(page.getByPlaceholder('告诉 Redi 你希望应用实现什么功能…')).toBeVisible();
   }
   const toolbar = host.querySelector<HTMLElement>('.plugin-creation-toolbar')!;
   expect(toolbar.scrollWidth).toBeLessThanOrEqual(toolbar.clientWidth);

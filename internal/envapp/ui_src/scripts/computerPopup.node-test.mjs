@@ -7,7 +7,7 @@ import { chromium } from 'playwright';
 import { BrowserComputerController } from './computerBrowserController.mjs';
 
 // Popups preserve native web behavior. The originating action can create a
-// window, but never grants Flower control of that new target.
+// window, but never grants Redi control of that new target.
 test('native popup workflows preserve effects and require separate target authority', async t => {
   const server = http.createServer((request, response) => {
     response.setHeader('content-type', 'text/html');

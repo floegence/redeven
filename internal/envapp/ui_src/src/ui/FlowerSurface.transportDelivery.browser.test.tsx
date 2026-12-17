@@ -358,7 +358,7 @@ it('keeps queue feedback below 100 ms at P95 while the server response is delaye
   const p95 = sorted[Math.ceil(sorted.length * 0.95) - 1];
   expect(p95).toBeLessThanOrEqual(100);
   expect(s.launch).toHaveBeenCalledTimes(1);
-  console.info('Flower pending queue feedback P95 (ms):', p95);
+  console.info('Redi pending queue feedback P95 (ms):', p95);
 });
 
 

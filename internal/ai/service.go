@@ -307,7 +307,7 @@ func (s *Service) ConnectComputerBrowser(ctx context.Context, meta *session.Meta
 }
 
 // ResolveTargetToolAttachment exposes a short-lived target screenshot to the
-// authenticated Flower media boundary. The executor remains the sole owner
+// authenticated Redi media boundary. The executor remains the sole owner
 // of the bytes; Service only provides the runtime access boundary.
 func (s *Service) ResolveTargetToolAttachment(ctx context.Context, resourceRef string) ([]byte, error) {
 	s.mu.Lock()
@@ -1001,7 +1001,7 @@ func (s *Service) SetAutoUpdateModelCatalog(enabled bool, persist func(next *con
 	return nil
 }
 
-// SetDefaultPermissionType updates the default permission for future Flower
+// SetDefaultPermissionType updates the default permission for future Redi
 // threads without changing the environment model profile or active runs.
 func (s *Service) SetDefaultPermissionType(permissionType string, persist func(next *config.AIConfig) error) error {
 	if s == nil {
@@ -1072,7 +1072,7 @@ func (s *Service) SetComputerUseEnabled(enabled bool, persist func(next *config.
 }
 
 // SetModelProfile replaces the environment model profile while preserving
-// Flower defaults and runtime recovery settings. Passing nil clears only the
+// Redi defaults and runtime recovery settings. Passing nil clears only the
 // model profile.
 func (s *Service) SetModelProfile(profile *config.AIModelProfile, persist func(next *config.AIConfig) error) error {
 	if s == nil {

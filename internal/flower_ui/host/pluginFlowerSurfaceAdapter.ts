@@ -52,7 +52,7 @@ export async function createPluginFlowerSurfaceAdapter(options: {
   };
   options.signal.addEventListener('abort',()=>favorites?.dispose(),{once:true});
   const runtimeID = `plugin-flower:${options.bindingID}`;
-  const runtime = { runtime_id: runtimeID, runtime_kind: 'env_local' as const, carrier_kind: 'runtime' as const, display_name: description.title || 'Flower', subtitle: '' };
+  const runtime = { runtime_id: runtimeID, runtime_kind: 'env_local' as const, carrier_kind: 'runtime' as const, display_name: description.title || 'Redi', subtitle: '' };
   const loadThread: FlowerRuntimeTransport['loadThread'] = (id, signal) => thread('read', 'thread.get', id, {}, signal);
   const configureThread = async (area: 'models' | 'permissions' | 'computer', threadID: string, proposal?: unknown) => {
     const scope = await identity(threadID);
@@ -208,7 +208,7 @@ export async function createPluginFlowerSurfaceAdapter(options: {
         input: { text: '', attachments: [] },
         options: { ...(input.reasoning_selection ? { reasoning_selection: serializeFlowerReasoningSelection(input.reasoning_selection) } : {}) },
       });
-      if (response.kind !== 'accepted' || response.consumed_waiting_prompt_id !== input.prompt_id) throw new Error('Flower input response did not confirm prompt consumption.');
+      if (response.kind !== 'accepted' || response.consumed_waiting_prompt_id !== input.prompt_id) throw new Error('Redi input response did not confirm prompt consumption.');
       return { thread_id: input.thread_id, consumed_prompt_id: input.prompt_id, current: response.current };
     },
   });

@@ -56,7 +56,7 @@ async function imageFile(name: string): Promise<File> {
   return new File([blob], name, { type: 'image/png' });
 }
 
-describe('Flower composer attachment browser presentation', () => {
+describe('Redi composer attachment browser presentation', () => {
   it.each([
     ['positions.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'tool_read'],
     ['diagram.png', 'image/png', 'attachment_manifest'],

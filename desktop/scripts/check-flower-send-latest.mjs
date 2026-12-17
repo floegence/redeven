@@ -32,7 +32,7 @@ try {
       window.redevenDesktopLanguage = { getSnapshot: () => language, setPreference: () => language, subscribe: () => () => {} };
     }, { snapshot, locale });
     await page.goto(new URL('flower-navigation.html?send-latest', server.resolvedUrls.local[0]).href);
-    await page.locator('.redeven-flower-topbar-button[aria-label="Flower"]').click();
+    await page.locator('.redeven-flower-topbar-button[aria-label="Redi"]').click();
     await page.evaluate(() => window.navigationFixture.releaseRuntime());
     await page.locator('[data-thread-id="navigation-thread"] button').first().click();
     const viewport = page.locator('.flower-chat-transcript');

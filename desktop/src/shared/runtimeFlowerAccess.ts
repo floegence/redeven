@@ -19,10 +19,10 @@ export function runtimeFlowerBlocker(snapshot: RuntimeServiceSnapshot | null | u
   if (snapshot) {
     const epoch = snapshot.compatibility_epoch;
     if (runtimeServiceNeedsDesktopUpdate(snapshot) || (typeof epoch === 'number' && epoch > RUNTIME_SERVICE_COMPATIBILITY_EPOCH)) {
-      return { code: 'desktop_update_required', message: 'Update Redeven Desktop before using Flower with this Runtime.' };
+      return { code: 'desktop_update_required', message: 'Update Redeven Desktop before using Redi with this Runtime.' };
     }
     if (epoch !== RUNTIME_SERVICE_COMPATIBILITY_EPOCH || snapshot.protocol_version !== RUNTIME_SERVICE_PROTOCOL_VERSION || runtimeServiceNeedsRuntimeUpdate(snapshot)) {
-      return { code: 'runtime_update_required', message: 'Update this Runtime before using Desktop Flower. Your draft is kept.' };
+      return { code: 'runtime_update_required', message: 'Update this Runtime before using Desktop Redi. Your draft is kept.' };
     }
   }
   return runtimeServiceIsOpenable(snapshot) ? null : { code: 'runtime_not_ready', message: runtimeServiceOpenReadinessLabel(snapshot) };

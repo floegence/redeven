@@ -166,7 +166,7 @@ it.each(['official', 'community'] as const)('uses one upfront consent for %s mar
   await capture('market-' + sourceKind + '-complete');
 });
 
-it.each([{ width: 390, theme: 'dark' }, { width: 1180, theme: 'light' }])('keeps Chinese Flower consent and the final action visible at $width', async ({ width, theme }) => {
+it.each([{ width: 390, theme: 'dark' }, { width: 1180, theme: 'light' }])('keeps Chinese Redi consent and the final action visible at $width', async ({ width, theme }) => {
   await page.viewport(width, 844);
   await media.emulateMediaPreferences({ reducedMotion: 'reduce' });
   document.documentElement.classList.toggle('dark', theme === 'dark');
@@ -183,7 +183,7 @@ it.each([{ width: 390, theme: 'dark' }, { width: 1180, theme: 'light' }])('keeps
     onCommand={vi.fn()} onRefresh={vi.fn()} onInspectExternal={async () => reviewed} onCommitExternal={onCommit} /></I18nProvider>, host());
   await expect.poll(() => document.querySelector('[data-app-center-install]')).not.toBeNull();
   await userEvent.click(document.querySelector<HTMLButtonElement>('[data-app-center-install]')!);
-  const execute = page.getByRole('checkbox', { name: '运行 Flower', exact: true });
+  const execute = page.getByRole('checkbox', { name: '运行 Redi', exact: true });
   await expect.element(execute).not.toBeChecked();
   await execute.click();
   await expect.element(page.getByRole('button', { name: '安装并允许', exact: true })).toBeVisible();

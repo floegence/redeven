@@ -452,7 +452,7 @@ func TestFlowerWorkspaceStreamBaselinesAndBroadcastsCanonicalComputerStatus(t *t
 		}},
 		Interactions: []flruntime.ThreadInteraction{{
 			ID: interactionID, TurnID: turnID, RunID: runID, Kind: flruntime.ThreadInteractionInput, ToolCallID: callID,
-			Input: &flruntime.InputPresentation{Summary: "External step", Questions: []flruntime.InputQuestion{{ID: "computer_control", Kind: "select", Options: []string{"Return control to Flower"}}}},
+			Input: &flruntime.InputPresentation{Summary: "External step", Questions: []flruntime.InputQuestion{{ID: "computer_control", Kind: "select", Options: []string{"Return control to Redi"}}}},
 		}},
 	}
 	canonical, err := svc.threadRuntime.List(ctx, flruntime.ThreadScope{})
@@ -1400,7 +1400,7 @@ func readFlowerLiveStreamEnvelope(ctx context.Context, subscription *FlowerLiveS
 		}
 		var fragment FlowerLiveStreamFragment
 		if err := json.Unmarshal(frame.Data, &fragment); err != nil {
-			return nil, fmt.Errorf("decode Flower live stream fragment: %w", err)
+			return nil, fmt.Errorf("decode Redi live stream fragment: %w", err)
 		}
 		if index == 0 {
 			first, kind = fragment, frame.Kind
@@ -1410,7 +1410,7 @@ func readFlowerLiveStreamEnvelope(ctx context.Context, subscription *FlowerLiveS
 		}
 		data, err := base64.StdEncoding.Strict().DecodeString(fragment.DataBase64)
 		if err != nil || len(data) > flowerLiveFragmentByteLimit {
-			return nil, fmt.Errorf("decode raw Flower fragment: bytes=%d error=%v", len(data), err)
+			return nil, fmt.Errorf("decode raw Redi fragment: bytes=%d error=%v", len(data), err)
 		}
 		assembled = append(assembled, data...)
 		if index+1 == first.FragmentCount {

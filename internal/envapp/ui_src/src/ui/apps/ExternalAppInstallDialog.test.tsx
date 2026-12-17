@@ -194,7 +194,7 @@ async function flush(): Promise<void> {
 }
 
 describe('ExternalAppInstallDialog', () => {
-  it.each([true, false])('submits only the access selected on the final review (keep Flower: %s)', async keepFlower => {
+  it.each([true, false])('submits only the access selected on the final review (keep Redi: %s)', async keepFlower => {
     const inspected = { ...inspection(), grantable_permissions: ['agent.conversation.execute', 'workspace.read'] };
     const props = renderDialog({ onInspect: vi.fn(async () => inspected) });
     typeInto(inputWithPlaceholder('https://example.com/app.redevplugin'), 'https://plugins.example.com/toolbox.redevplugin');

@@ -91,7 +91,7 @@ if (process.argv.includes('--build')) {
     });
     const assertConverged = async () => {
       await Promise.all(diagnosticReads);
-      assert.ok(!consoleErrors.some(error => error.message.startsWith('Flower thread detail convergence failed.')), 'thread detail must converge without synchronization errors');
+      assert.ok(!consoleErrors.some(error => error.message.startsWith('Redi thread detail convergence failed.')), 'thread detail must converge without synchronization errors');
     };
     await page.locator('.flower-composer textarea').waitFor({ timeout: 30000 });
     await page.locator('[data-flower-message-id]:visible').first().waitFor({ timeout: 30000 });

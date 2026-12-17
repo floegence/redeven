@@ -8,12 +8,12 @@ Repository knowledge derived from current source, generated contracts and releas
 
 ## Architecture
 
-- [Scheduled workflows and shared Flower work](architecture/automation-workflows.md)
+- [Scheduled workflows and shared Redi work](architecture/automation-workflows.md)
 - [Automation canvas and run inspection](architecture/automation-interaction.md)
 - [Automation run history and execution inspection](architecture/automation-run-inspection.md)
 - [Precise automation definition editing](architecture/automation-definition-editing.md)
-- [Flower work profiles and installed-plugin Agent work](architecture/flower-work-profiles.md)
-- [Project workspaces and Flower scope](architecture/project-workspaces.md)
+- [Redi work profiles and installed-plugin Agent work](architecture/flower-work-profiles.md)
+- [Project workspaces and Redi scope](architecture/project-workspaces.md)
 - [Project manager and specialist assignments](architecture/project-management.md)
 - [Project workspace interaction](architecture/project-interaction.md)
 - [Project repositories, Materials and shared resources](architecture/project-sources.md)
@@ -197,7 +197,7 @@ Repository knowledge derived from current source, generated contracts and releas
 
 - [working files and deliverables](ai/flower-task-files.md)
 - [MCP runtime](ai/mcp-runtime.md)
-- [Flower conversations embedded in user plugins](ai/flower-plugin-conversations.md)
+- [Redi conversations embedded in user plugins](ai/flower-plugin-conversations.md)
 - [Agent Plugins](ai/flower-agent-plugins.md)
 - [plugin catalog integration](ai/flower-plugin-catalogs.md)
 - [thread Goals](ai/flower-goals.md)

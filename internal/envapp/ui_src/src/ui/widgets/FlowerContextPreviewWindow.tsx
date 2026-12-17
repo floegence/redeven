@@ -29,7 +29,7 @@ export type FlowerContextPreviewState = Readonly<{
   actionDisabled?: boolean;
 }>;
 
-/** One preview presentation for Ask Flower and composer/chat snapshots. */
+/** One preview presentation for Ask Redi and composer/chat snapshots. */
 export function FlowerContextPreviewWindow(props: { preview: FlowerContextPreviewState | null; onClose: () => void }) {
   const i18n = useI18n();
   let opener: HTMLElement | null = null;

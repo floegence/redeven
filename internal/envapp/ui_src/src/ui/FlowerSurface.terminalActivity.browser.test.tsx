@@ -141,7 +141,7 @@ describe('SSH terminal activity', () => {
     toggleFor(runtime, 'read').click();
     await waitFor(() => rowFor(runtime, 'read').textContent?.includes('The command outcome is unknown.') === true);
     expect(rowFor(runtime, 'read').textContent).toContain('Retained historical output');
-    expect(runtime.textContent).not.toContain('Flower contract error');
+    expect(runtime.textContent).not.toContain('Redi contract error');
     expect(runtime.querySelector('[data-flower-sync-state="failed"]')).toBeNull();
     expect(rowFor(runtime, 'read').closest('[data-flower-tool-sequence]')).toBeNull();
     await new Promise(resolve => setTimeout(resolve, 450));

@@ -44,7 +44,7 @@ export async function createPluginFlowerDrafts(transport: PluginFlowerTransport,
   };
   for (const item of saved) {
     if (Object.keys(item.value).length === 0) continue;
-    if (item.value?.version !== 1 || !item.value.draft || typeof item.value.draft.text !== 'string' || !Array.isArray(item.value.files) || !Array.isArray(item.value.draft.attachments) || !Array.isArray(item.value.draft.references)) throw new Error('Unsupported saved Flower draft.');
+    if (item.value?.version !== 1 || !item.value.draft || typeof item.value.draft.text !== 'string' || !Array.isArray(item.value.files) || !Array.isArray(item.value.draft.attachments) || !Array.isArray(item.value.draft.references)) throw new Error('Unsupported saved Redi draft.');
     const files: { local_id: string; file: File }[] = [];
     for (const descriptor of item.value.files) {
       try { files.push(await readFile(item.scope_id, descriptor)); }
@@ -77,7 +77,7 @@ export async function createPluginFlowerDrafts(transport: PluginFlowerTransport,
         const value = hasContent ? { version: 1, draft: intent, files: descriptors } : {};
         const result = await transport.request<SavedDraft>('write', 'draft.save', { scope_id: scope,
           thread_id: scope.startsWith('thread-') ? scope : scope.startsWith('message-edit:') ? scope.split(':')[1] : '', revision: revisions.get(scope) ?? 0, value }, signal);
-        if (result.scope_id !== scope || result.revision !== (revisions.get(scope) ?? 0) + 1) throw new Error('Flower draft acknowledgement changed.');
+        if (result.scope_id !== scope || result.revision !== (revisions.get(scope) ?? 0) + 1) throw new Error('Redi draft acknowledgement changed.');
         revisions.set(scope, result.revision);
         for (const [index, entry] of restart.files.entries()) {
           const descriptor = descriptors[index]!;

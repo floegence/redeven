@@ -86,7 +86,7 @@ try {
     page = desktop.contexts()[0].pages().find(value => value.url().includes('/_redeven_proxy/env/'));
   } else await welcome.reload();
   await page.setViewportSize({ width: 1280, height: 900 });
-  if (!await page.locator('.flower-surface').count()) await page.getByRole('button', { name: /^Flower(?: \+)?$/ }).click();
+  if (!await page.locator('.flower-surface').count()) await page.getByRole('button', { name: /^Redi(?: \+)?$/ }).click();
   threadID = await createComputerTask({ page, request, origin });
   await page.locator('.flower-surface textarea').first().fill('Use my system browser to open the fixture and verify it.');
   await page.locator('.flower-surface textarea').first().press('Enter');
@@ -119,7 +119,7 @@ try {
   const profile = path.join(directory, 'profile'); await mkdir(path.join(profile, 'NativeMessagingHosts'), { recursive: true });
   await writeFile(path.join(profile, 'NativeMessagingHosts', `${nativeHost}.json`), manifest);
   personal = await chromium.launchPersistentContext(profile, { channel: 'chrome', headless: false, chromiumSandbox: true, ignoreDefaultArgs: ['--disable-extensions'] });
-  previousExtension = await mkdtemp(path.join(os.homedir(), 'Redeven', 'Flower Previous Connection Test '));
+  previousExtension = await mkdtemp(path.join(os.homedir(), 'Redeven', 'Redi Previous Connection Test '));
   stageBrowserExtension(previousExtension);
   const previousManifest = JSON.parse(await readFile(path.join(previousExtension, 'manifest.json'), 'utf8'));
   previousManifest.version = '1.0.0';

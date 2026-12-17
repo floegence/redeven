@@ -110,7 +110,7 @@ it('keeps the canvas available during AI startup and loads its configured model 
   await vi.waitFor(() => expect(document.querySelector<HTMLTextAreaElement>('.flower-composer textarea')?.value).toBe('Keep the horizontal layout request'));
 });
 
-it('opens Flower on the click while IPC and runtime preparation are pending', async () => {
+it('opens Redi on the click while IPC and runtime preparation are pending', async () => {
   const h = await mount('connect_environment', 'inspecting');
   expect(h.requestRuntimeFlower.mock.calls.map(([request]) => request.path)).toEqual(['/_redeven_proxy/api/fs/directory_favorites']);
   click('.redeven-flower-topbar-button');
@@ -140,7 +140,7 @@ it('returns during AI startup and initializes the retained page only when the ru
   expect(h.performAction).not.toHaveBeenCalled();
 });
 
-it.each(['.redeven-flower-back-button', '.flower-sidebar-leading-action'])('returns immediately through %s and retains Flower while host IPC is pending', async selector => {
+it.each(['.redeven-flower-back-button', '.flower-sidebar-leading-action'])('returns immediately through %s and retains Redi while host IPC is pending', async selector => {
   const sidebar = selector === '.flower-sidebar-leading-action';
   const h = await mount('flower', 'ready', sidebar ? request => {
     if (request.path === '/_redeven_proxy/api/settings') return { ai: { current_model_id: 'deepseek/deepseek-flash', permission_type: 'full_access', providers: [{ id: 'deepseek', name: 'DeepSeek', type: 'deepseek', model_selection: { selected_models: ['deepseek-flash'] } }] }, ai_secrets: { provider_api_key_set: { deepseek: true } } };
@@ -182,7 +182,7 @@ it('keeps local navigation across background snapshots and honors repeated expli
   expect(flower()?.dataset.flowerEngaged).toBe('true');
 });
 
-it('releases the previous Flower when the selected runtime identity changes', async () => {
+it('releases the previous Redi when the selected runtime identity changes', async () => {
   const h = await mount();
   const card = document.querySelector('[data-environment-group]');
   click('.redeven-flower-topbar-button');

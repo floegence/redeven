@@ -389,7 +389,7 @@ describe('LauncherOperationRegistry', () => {
     expect(update.lifecycle_progress?.steps.map((step) => step.id)).not.toContain('runtime_ready');
   });
 
-  it('carries Flower warmup presentation context through snapshots and progress', () => {
+  it('carries Redi warmup presentation context through snapshots and progress', () => {
     const changed: string[] = [];
     const registry = new LauncherOperationRegistry((snapshot) => {
       changed.push(`${snapshot.operation_key}:${snapshot.presentation_context ?? 'none'}:${snapshot.phase}`);

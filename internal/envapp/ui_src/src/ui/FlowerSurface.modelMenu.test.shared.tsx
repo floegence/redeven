@@ -100,8 +100,8 @@ it('saves a missing selected model without inventing capacity or losing its iden
     return snapshot;
   });
   const surface = renderSurfaceWithAdapter({ ...adapter(), loadSettings: async () => snapshot, saveModelProfile, listThreads: async () => [] });
-  await waitFor(() => Boolean(surface.querySelector('button[aria-label="Flower settings"]')));
-  surface.querySelector<HTMLButtonElement>('button[aria-label="Flower settings"]')!.click();
+  await waitFor(() => Boolean(surface.querySelector('button[aria-label="Redi settings"]')));
+  surface.querySelector<HTMLButtonElement>('button[aria-label="Redi settings"]')!.click();
   await waitFor(() => Boolean(document.querySelector('button[aria-label="Edit provider"]')));
   document.querySelector<HTMLButtonElement>('button[aria-label="Edit provider"]')!.click();
   await waitFor(() => [...document.querySelectorAll('button')].some((button) => button.textContent === 'Save provider'));

@@ -16,7 +16,7 @@ export function messageAttachmentPath(source: string): string {
     })
     || parsed.searchParams.getAll('preview').length > 1
     || (parsed.searchParams.has('preview') && parsed.searchParams.get('preview') !== '1')) {
-    throw new Error('Invalid Flower attachment preview URL.');
+    throw new Error('Invalid Redi attachment preview URL.');
   }
   parsed.searchParams.set('preview', '1');
   return `${parsed.pathname}${parsed.search}`;

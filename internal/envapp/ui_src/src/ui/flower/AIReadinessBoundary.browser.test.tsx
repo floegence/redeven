@@ -120,7 +120,7 @@ function mountHarness(
 	        canReviewIssues
 	        canRetryGeneration
         focusEnabled
-        renderContent={() => <button type="button">Flower child</button>}
+        renderContent={() => <button type="button">Redi child</button>}
       />
     </I18nProvider>
   ), host));
@@ -373,8 +373,8 @@ describe('AIReadinessBoundary browser layout', () => {
 
   it.each([
     [blockedReason('', { state: 'backing_up' }), 'Backing up your conversations'],
-    [blockedReason('', { state: 'restoring' }), 'Restoring Flower'],
-    [blockedReason('', { state: 'inspecting' }), 'Getting Flower ready'],
+    [blockedReason('', { state: 'restoring' }), 'Restoring Redi'],
+    [blockedReason('', { state: 'inspecting' }), 'Getting Redi ready'],
     [blockedReason('', { state: 'optimizing' }), 'Preparing your conversations'],
     [blockedReason('', { state: 'migrating' }), 'Updating your conversations'],
     [blockedReason('', { state: 'verifying' }), 'Validating data'],
@@ -431,55 +431,29 @@ describe('AIReadinessBoundary browser layout', () => {
     await expect.element(page.getByRole('heading', { name: 'Backing up your conversations' })).toBeVisible();
     const surface = host.querySelector<HTMLElement>('.ai-readiness-surface')!;
     expect(surface.scrollWidth).toBeLessThanOrEqual(surface.clientWidth + 1);
-    for (const selector of ['.flower-readiness-art__bloom', '.ai-readiness-progress__track > span', '.ai-readiness-surface__inner']) {
+    for (const selector of ['.flower-readiness-art__mark', '.ai-readiness-progress__track > span', '.ai-readiness-surface__inner']) {
       expect(getComputedStyle(host.querySelector(selector)!).animationName).toBe('none');
     }
     await expectAuditedVisualEvidence(320, 720);
   });
 
-  it.each(['light', 'dark'])('rotates the loading flower and respects reduced motion in %s mode', async (mode) => {
+  it.each(['light', 'dark'])('animates the Redi portrait and respects reduced motion in %s mode', async (mode) => {
     document.documentElement.classList.toggle('dark', mode === 'dark');
     await mediaCommands.emulateMediaPreferences({ reducedMotion: 'no-preference' });
     const { host } = mountHarness(blockedReason('', { state: 'verifying' }));
     await sizeReadinessSurface(1280, 720);
     await expect.element(page.getByRole('heading', { name: 'Validating data' })).toBeVisible();
-    const bloom = host.querySelector<HTMLElement>('.flower-readiness-art__bloom')!;
-    const style = getComputedStyle(bloom);
-    expect(style.animationName).toBe('flower-model-status-flower-twirl');
-    expect(style.animationDuration).toBe('2.6s');
+    const bloom = host.querySelector<HTMLElement>('.flower-readiness-art__mark')!;
+    await expect.poll(() => bloom.querySelector('[data-part="head"]')).not.toBeNull();
+    const head = bloom.querySelector('[data-part="head"]')!;
+    const style = getComputedStyle(head);
+    expect(style.animationName).toBe('redi-working-head');
+    expect(style.animationDuration).toBe('2.4s');
     expect(style.animationIterationCount).toBe('infinite');
-
-    const animations = bloom.getAnimations();
-    expect(animations).toHaveLength(1);
-    const animation = animations[0];
-    expect(animation.playState).toBe('running');
-    animation.pause();
-    animation.currentTime = 0;
-    const initialTransform = getComputedStyle(bloom).transform;
-    animation.currentTime = 884;
-    const rotatedTransform = getComputedStyle(bloom).transform;
-    expect(rotatedTransform).not.toBe(initialTransform);
-    const matrix = new DOMMatrixReadOnly(rotatedTransform);
-    expect(Math.atan2(matrix.b, matrix.a) * 180 / Math.PI).toBeCloseTo(142, 1);
-    for (const part of bloom.querySelectorAll('path, circle')) {
-      expect(getComputedStyle(part).animationName).toBe('none');
-    }
-    const petals = bloom.querySelectorAll('path');
-    expect(petals).toHaveLength(5);
-    petals.forEach((petal, index) => {
-      const petalStyle = getComputedStyle(petal);
-      expect(petalStyle.fill).toBe('rgb(255, 255, 255)');
-      expect(petalStyle.stroke).toBe(mode === 'dark' ? petalStyle.color : 'rgb(105, 119, 136)');
-      expect(parseFloat(petalStyle.strokeWidth)).toBe(mode === 'dark' ? 0.45 : 1.15);
-      expect(Number(petalStyle.opacity)).toBe(mode === 'dark' ? (index % 2 === 0 ? 0.95 : 0.85) : 1);
-    });
-    const centerStyle = getComputedStyle(bloom.querySelector('.redeven-flower-icon-center')!);
-    if (mode === 'dark') {
-      expect(centerStyle.fill).toContain('url(');
-      expect(centerStyle.stroke).toBe('none');
-    } else {
-      expect(centerStyle.fill).toBe('rgb(233, 177, 59)');
-    }
+    expect(getComputedStyle(bloom).transform).toBe('none');
+    expect(getComputedStyle(head).fill).toBe(mode === 'dark' ? 'rgb(240, 238, 234)' : 'rgb(41, 44, 51)');
+    expect(head.querySelectorAll('[data-part="dots"] rect')).toHaveLength(2);
+    expect(head.querySelectorAll('[data-part="a"], [data-part="b"]')).toHaveLength(2);
 
     await mediaCommands.emulateMediaPreferences({ reducedMotion: 'reduce' });
     expect(bloom.getAnimations({ subtree: true })).toHaveLength(0);
@@ -511,13 +485,13 @@ describe('AIReadinessBoundary browser layout', () => {
     await settleFrames();
   });
 
-  it('unmounts Flower while blocked and mounts a fresh surface after readiness returns', async () => {
+  it('unmounts Redi while blocked and mounts a fresh surface after readiness returns', async () => {
     await page.viewport(1280, 720);
     const ready = blockedReason('', { state: 'ready' });
     const { host, setSnapshot } = mountHarness(ready);
     await sizeReadinessSurface(1280, 720);
     const child = host.querySelector<HTMLButtonElement>('[data-ai-readiness-content] button')!;
-    expect(child.textContent).toBe('Flower child');
+    expect(child.textContent).toBe('Redi child');
     expect(child.offsetParent).not.toBeNull();
 
     setSnapshot(blockedReason('store_integrity_error'));
@@ -548,7 +522,7 @@ it('keeps an embedded canvas visible during readiness and confines recovery to t
   expect(rect.bottom).toBeGreaterThan(750);
   expect(getComputedStyle(recovery).pointerEvents).toBe('auto');
   runtime.setSnapshot({ state: 'ready', reason_code: '', retryable: false, safe_to_retry: false });
-  await expect.element(page.getByRole('button', { name: 'Flower child' })).toBeVisible();
+  await expect.element(page.getByRole('button', { name: 'Redi child' })).toBeVisible();
   expect(getComputedStyle(root).backgroundColor).toBe('rgba(0, 0, 0, 0)');
 });
 

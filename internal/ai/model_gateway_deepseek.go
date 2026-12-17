@@ -17,7 +17,7 @@ import (
 )
 
 // DeepSeek wire rendering, stream parsing, and opaque history are owned by
-// Floret. This adapter only maps Flower's product-neutral model DTOs.
+// Floret. This adapter only maps Redi's product-neutral model DTOs.
 type deepSeekProvider struct {
 	imageFiles      *flprovider.DeepSeekImageFiles
 	baseURL, apiKey string

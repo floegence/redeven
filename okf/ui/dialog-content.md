@@ -21,7 +21,7 @@ Redeven overrides Floe's inline top padding once in shared CSS. Reserve the grea
 
 Compact desktop height includes the divider. Other visible headers reserve `h-10` plus one border pixel. Exclude headerless mobile and inactive KeepAlive headers. Surface-local dialogs and Workbench confirmations already sit below the header. Keep side drawers edge-attached.
 
-Scroll long bodies with headers, Close and footer actions reachable. Use published Dialog for Flower settings, nested editors and conversation rename. Preserve bounded [page-loading continuity](page-loading-continuity.md#page-continuity).
+Scroll long bodies with headers, Close and footer actions reachable. Use published Dialog for Redi settings, nested editors and conversation rename. Preserve bounded [page-loading continuity](page-loading-continuity.md#page-continuity).
 
 Floe owns height observation, animation and reduced motion. Its default scrolling body reserves a stable gutter to keep panel and body widths fixed across scroll thresholds during smooth transitions. Custom scroll layouts retain full width.
 

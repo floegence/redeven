@@ -1,13 +1,13 @@
 ---
 type: UI Contract
-title: Flower setup and settings
+title: Redi setup and settings
 tags: [ai, flower, settings, onboarding]
 lifecycle: contract
 reviewed_at: "2026-12-15"
 ---
 # Summary
 
-Desktop and Environment share one canvas-level Flower welcome with mark, setup title, short explanation and available settings destinations. Use published Floe ink and Button interactions without cards, icon tiles, heavy headings or filled primary actions.
+Desktop and Environment share one canvas-level Redi welcome with mark, setup title, short explanation and available settings destinations. Use published Floe ink and Button interactions without cards, icon tiles, heavy headings or filled primary actions.
 
 # Contract
 
@@ -19,7 +19,7 @@ Show welcome only without selected thread, configured provider or usable model a
 Four editable drafts cover current-folder understanding, connected computer, installed applications and folder organization. Names/dates alone never justify deletion. The [companion](flower-activity-companion.md#companion) omits the grid.
 
 ## Settings composition
-Flower settings include Models (`ai`), Providers (`flower_providers`) and Permissions (`flower_permissions`). Environment/Desktop add Browser and desktop and Extensions. Route setup, model management, credentials, recovery and valid legacy `ai` provider resources to Providers.
+Redi settings include Models (`ai`), Providers (`flower_providers`) and Permissions (`flower_permissions`). Environment/Desktop add Browser and desktop and Extensions. Route setup, model management, credentials, recovery and valid legacy `ai` provider resources to Providers.
 
 Share snapshot, drafts and pending saves. Separate personal defaults, suggestions and global rules from environment model even with Desktop source. Order Providers by Add, connections, catalog updates and model files. Permissions sets new-chat tools/approvals independently of Environment Permission Policy. Keep disclosure in switch rows, block duplicate changes and revert failed immediate saves.
 

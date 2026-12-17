@@ -33,7 +33,7 @@ function boundedCache<T>(budget: number) {
     get bytes() { return bytes; },
   };
 }
-function invalid(message: string): never { throw new Error('Flower activity field contract: ' + message); }
+function invalid(message: string): never { throw new Error('Redi activity field contract: ' + message); }
 function integer(value: number | undefined) { return value !== undefined && Number.isSafeInteger(value) && value >= 0; }
 function validateField(field: FlowerActivityField) {
   if (!field || typeof field.path !== 'string' || !['object', 'array', 'string', 'scalar'].includes(field.kind)) invalid('invalid field kind');

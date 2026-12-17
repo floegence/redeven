@@ -191,7 +191,7 @@ func (s *Service) GetPluginFlowerConfiguration(ctx context.Context, meta *sessio
 }
 
 // UpdatePluginFlowerConfiguration commits exactly one settings area. Updating a
-// role's configuration never changes ordinary Flower defaults or MCP credentials.
+// role's configuration never changes ordinary Redi defaults or MCP credentials.
 func (s *Service) UpdatePluginFlowerConfiguration(ctx context.Context, meta *session.Meta, patch PluginFlowerConfigurationPatch) (PluginFlowerBinding, error) {
 	if s.temporaryParent == nil && strings.HasPrefix(patch.ConversationID, "pft_") {
 		child, release, err := s.temporaryDialog(ctx, meta, patch.PluginFlowerConfigurationScope)

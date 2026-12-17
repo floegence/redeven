@@ -28,9 +28,9 @@ One preflight names service, action, risk and impact. Bind name, server identity
 
 Drive controls by current health. Preserve historical result, error and duration. Clear live failure after observed target state. Retain recovery on unknown/config faults. Stop timer at completion or cancellation.
 
-### Ask Flower
+### Ask Redi
 
-With readiness and Read offer anchored [Ask Flower](../ui/flower-activity-companion.md#shared-input-card) on permission, unreachable, error or stopped without Start. Preserve active operations. Open blank with removable `container_services` `text_snapshot` of Environment, service, state, version, rootless/remote, capabilities, config-source IDs, diagnostic, summary, guidance and time. Exclude secrets, raw config and guesses. Verified recovery clears fault. Send and effects require current target and server approval.
+With readiness and Read offer anchored [Ask Redi](../ui/flower-activity-companion.md#shared-input-card) on permission, unreachable, error or stopped without Start. Preserve active operations. Open blank with removable `container_services` `text_snapshot` of Environment, service, state, version, rootless/remote, capabilities, config-source IDs, diagnostic, summary, guidance and time. Exclude secrets, raw config and guesses. Verified recovery clears fault. Send and effects require current target and server approval.
 
 # Boundaries
 

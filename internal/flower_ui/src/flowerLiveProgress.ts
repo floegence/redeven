@@ -26,7 +26,7 @@ export function flowerRunProgress(
   const runID = trimString(thread.run_progress.run_id);
   const turnID = trimString(thread.run_progress.turn_id);
   if (!runID || !turnID || runID !== trimString(thread.active_run_id)) {
-    throw new Error('Flower contract error: run progress does not match the active run identity.');
+    throw new Error('Redi contract error: run progress does not match the active run identity.');
   }
   const { phase, compaction } = thread.run_progress;
   const compacting = compaction || (phase !== 'retrying' && phase !== 'awaiting_confirmation'

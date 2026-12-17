@@ -12,7 +12,7 @@ afterEach(() => { dispose?.(); root?.remove(); });
 const frame = () => new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
 const report = '**为什么值得关注：**这不是单纯增加模型支持，而是降低“接入应用—运行任务—观察子代理—处理异常”的操作成本。\n\n**注意：**该版本汇总此前补丁周期的改动。\n\n**边界：**5.8 个百分点不是完整任务成功率。\n\n这是**“调用工具”**的例子。';
 
-describe('Flower CJK emphasis in Chromium', () => {
+describe('Redi CJK emphasis in Chromium', () => {
   it('renders report labels with the existing strong style at narrow and desktop widths', async () => {
     root = document.createElement('div'); root.style.width = '320px'; document.body.appendChild(root);
     dispose = render(() => <FlowerMarkdownBlock content={report} copyCodeLabel="Copy" codeCopiedLabel="Copied" />, root);

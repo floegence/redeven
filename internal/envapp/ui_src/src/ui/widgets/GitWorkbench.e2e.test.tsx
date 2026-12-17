@@ -388,7 +388,7 @@ describe('GitWorkbench interactions', () => {
       };
 
       let actions = await openMenu();
-      actions.find((item) => item.textContent?.includes('Ask Flower'))!.click();
+      actions.find((item) => item.textContent?.includes('Ask Redi'))!.click();
       expect(onAskFlower).toHaveBeenCalledWith(expect.objectContaining({
         kind: 'repository',
         repoRootPath: '/workspace/repo',

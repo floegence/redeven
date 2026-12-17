@@ -31,7 +31,7 @@ try {
       window.redevenDesktopLanguage = { getSnapshot: () => language, setPreference: () => language, subscribe: () => () => {} };
     }, { snapshot, locale });
     await page.goto(new URL('flower-navigation.html?progressive', report.url).href);
-    await page.locator('.redeven-flower-topbar-button[aria-label="Flower"]').waitFor();
+    await page.locator('.redeven-flower-topbar-button[aria-label="Redi"]').waitFor();
     await page.evaluate(() => document.fonts.ready);
 
     // Sample the second animation frame so a paint opportunity separates the
@@ -48,18 +48,18 @@ try {
       assert.ok(elapsed < 250, `${locale}: ${destination} must paint within 250ms; took ${elapsed.toFixed(1)}ms`);
       return elapsed;
     }
-    const timings = [await navigate('.redeven-flower-topbar-button[aria-label="Flower"]', 'flower')];
+    const timings = [await navigate('.redeven-flower-topbar-button[aria-label="Redi"]', 'flower')];
     await page.locator('[data-flower-runtime-availability="preparing"]').waitFor();
-    assert.equal(await page.locator('[data-flower-engaged]').count(), 0, 'AI startup does not mount Flower requests');
+    assert.equal(await page.locator('[data-flower-engaged]').count(), 0, 'AI startup does not mount Redi requests');
     assert.deepEqual(await page.evaluate(() => window.navigationFixture.requests.filter(request => request === 'GET settings' || request.startsWith('GET ai/'))), []);
     await page.screenshot({ path: `${output}/${locale}-preparing.png`, animations: 'disabled' });
     timings.push(await navigate('.redeven-flower-back-button', 'environments'));
-    await page.locator('.redeven-flower-topbar-button[aria-label="Flower"]').focus();
+    await page.locator('.redeven-flower-topbar-button[aria-label="Redi"]').focus();
     await page.keyboard.press('Enter');
     assert.equal(await page.locator('.redeven-flower-back-button').evaluate(el => document.activeElement === el), true, 'keyboard entry preserves a visible navigation focus');
     await page.keyboard.press('Enter');
-    assert.equal(await page.locator('.redeven-flower-topbar-button[aria-label="Flower"]').evaluate(el => document.activeElement === el), true, 'keyboard return restores the Flower entry');
-    timings.push(await navigate('.redeven-flower-topbar-button[aria-label="Flower"]', 'flower'));
+    assert.equal(await page.locator('.redeven-flower-topbar-button[aria-label="Redi"]').evaluate(el => document.activeElement === el), true, 'keyboard return restores the Redi entry');
+    timings.push(await navigate('.redeven-flower-topbar-button[aria-label="Redi"]', 'flower'));
     await page.evaluate(() => window.navigationFixture.releaseRuntime());
     await page.locator('[data-flower-engaged]').waitFor();
     assert.equal(await page.locator('[data-flower-runtime-availability]').count(), 0, 'AI readiness replaces preparation automatically');
@@ -68,7 +68,7 @@ try {
       height: header.getBoundingClientRect().height,
       family: getComputedStyle(header).fontFamily,
     }));
-    assert.equal(scale.height, 32, 'Desktop Flower uses the shared 32px header');
+    assert.equal(scale.height, 32, 'Desktop Redi uses the shared 32px header');
     assert.ok(scale.family.includes('Inter Variable'), 'Desktop and Env App use the same UI font');
     assert.equal(await page.getByText('AI service is unavailable', { exact: false }).count(), 0);
     for (const width of [1024, 800, 640, 1440]) {
@@ -127,11 +127,11 @@ try {
       assert.equal(await page.locator('[data-desktop-page="flower"]').evaluate(el => {
         const button = el.querySelector('button'); button.focus();
         return el.inert && getComputedStyle(el).display === 'none' && document.activeElement !== button;
-      }), true, 'hidden Flower cannot receive keyboard focus');
+      }), true, 'hidden Redi cannot receive keyboard focus');
       // An environment refresh describes the host's original surface, without
       // being a new request to leave the user's selected page.
       await page.evaluate(() => window.navigationFixture.publish({ surface: 'connect_environment' }));
-      timings.push(await navigate('.redeven-flower-topbar-button[aria-label="Flower"]', 'flower'));
+      timings.push(await navigate('.redeven-flower-topbar-button[aria-label="Redi"]', 'flower'));
       await page.evaluate(() => window.navigationFixture.publish({ surface: 'connect_environment' }));
       assert.equal(await composer.inputValue(), 'Keep this unsent draft');
       assert.equal(await page.locator('[data-flower-engaged]').getAttribute('data-flower-selected-thread-id'), 'navigation-thread');
@@ -141,10 +141,10 @@ try {
     }
     await page.screenshot({ path: `${output}/${locale}-flower.png`, animations: 'disabled' });
     await page.evaluate(() => window.navigationFixture.publish({ surface: 'connect_environment', navigation_revision: 2 }));
-    await page.locator('.redeven-flower-topbar-button[aria-label="Flower"]').waitFor();
-    await navigate('.redeven-flower-topbar-button[aria-label="Flower"]', 'flower');
+    await page.locator('.redeven-flower-topbar-button[aria-label="Redi"]').waitFor();
+    await navigate('.redeven-flower-topbar-button[aria-label="Redi"]', 'flower');
     await page.evaluate(() => window.navigationFixture.publish({ surface: 'connect_environment', navigation_revision: 3 }));
-    await page.locator('.redeven-flower-topbar-button[aria-label="Flower"]').waitFor();
+    await page.locator('.redeven-flower-topbar-button[aria-label="Redi"]').waitFor();
     await page.screenshot({ path: `${output}/${locale}-environments.png`, animations: 'disabled' });
     const counters = await page.evaluate(() => ({ requests: window.navigationFixture.requests,
       streams: window.navigationFixture.streams, cancellations: window.navigationFixture.cancellations,
@@ -153,7 +153,7 @@ try {
     assert.equal(counters.requests.filter(value => value === 'GET settings').length, 1, 'settings load once across visits');
     assert.equal(counters.requests.filter(value => value === 'GET ai/threads').length, 0, 'live baseline owns initial thread loading across visits');
     assert.equal(counters.streams, 1, 'one workspace stream survives navigation');
-    assert.equal(counters.cancellations, 0, 'returning to Environments does not tear down Flower');
+    assert.equal(counters.cancellations, 0, 'returning to Environments does not tear down Redi');
     assert.ok(!counters.requests.some(value => ['snapshot', 'open_flower', 'open_environment_center'].includes(value)), 'local navigation needs no Launcher IPC');
     await page.evaluate(() => window.navigationFixture.dispose());
     assert.ok(await page.evaluate(() => window.navigationFixture.cancellations > 0), 'disposing Welcome releases the workspace stream');

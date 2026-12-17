@@ -12,7 +12,7 @@ const consumers = { '--build-unified': 'unified-flower-client.mjs', '--build-bus
 if (Object.hasOwn(consumers, mode)) {
   const fixture = consumers[mode];
   await mkdir(destination, { recursive: true });
-  await writeFile(path.join(destination, 'index.html'), '<!doctype html><html lang="en"><title>Custom Flower client</title><ol></ol><output></output><p role="alert"></p><script type="module" src="./client.js"></script></html>');
+  await writeFile(path.join(destination, 'index.html'), '<!doctype html><html lang="en"><title>Custom Redi client</title><ol></ol><output></output><p role="alert"></p><script type="module" src="./client.js"></script></html>');
   await build({entryPoints: [path.join(root, 'internal/redevpluginintegration/testdata', fixture)], outfile: path.join(destination, 'client.js'), bundle: true, format: 'esm', platform: 'browser', nodePaths: [path.join(root, 'internal/envapp/ui_src/node_modules')]});
 } else if (['--run-unified', '--run-business', '--run-selected'].includes(mode)) {
   const browser = await chromium.launch();
@@ -62,7 +62,7 @@ html,body{margin:0;height:100%;font:13px system-ui}body{display:flex;flex-direct
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, locale: 'en-US' });
   const errors = [];
   const sentRequests = [];
-  const report = { passed: false, scope: 'Installed user plugin, public SDK, official Flower bundle and real product surface components', assertions: [] };
+  const report = { passed: false, scope: 'Installed user plugin, public SDK, official Redi bundle and real product surface components', assertions: [] };
   page.on('pageerror', error => errors.push(error.message));
   page.on('request', request => { try {const rpc=request.postDataJSON();if(rpc?.params?.operation==='turn.send')sentRequests.push(JSON.parse(rpc.params.input_json).client_request_id);}catch{/* Non-RPC requests carry no send identity. */} });
   page.on('response', async response => {

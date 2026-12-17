@@ -106,7 +106,7 @@ function mount(section: 'terminal' | 'ai' | 'flower_providers' | 'flower_permiss
       <EnvSettingsDialog onOpenAutomation={storageNavigation.automation} onOpenServiceCanvas={storageNavigation.canvas} onOpenPluginCenter={storageNavigation.plugins} session={session} panels={registrations()} onThemeSourceChange={() => true} onShellThemeChange={() => true} /></SettingsPanelContext.Provider></TerminalSettingsAttachmentsProvider></FloeProvider></I18nProvider>;
   }, host);
 }
-it.each([1440, 390])('keeps Flower suggestions compact and the disclosure inset at %ipx', async width => {
+it.each([1440, 390])('keeps Redi suggestions compact and the disclosure inset at %ipx', async width => {
   writeStoredLanguagePreference('zh-CN');
   await page.viewport(width, 960);
   vi.spyOn(env, 'createSettingsFlowerAdapter').mockResolvedValue({ ...adapter,
@@ -237,7 +237,7 @@ it('keeps personal changes, rule saves and model exports scoped to the presented
   expect(modelFile).toHaveBeenCalledExactlyOnceWith({ action: 'export', provider: undefined });
 });
 
-it('shares one Flower settings read and keeps the last provider switch confirmed through a failed refresh', async () => {
+it('shares one Redi settings read and keeps the last provider switch confirmed through a failed refresh', async () => {
   let current: FlowerSettingsSnapshot = { ...snapshot, conversation_preferences: { working_dir: '/personal', reasoning_by_model: {}, revision: 3 } };
   let failRefresh!: (reason: Error) => void;
   const read = vi.fn(async () => current);
@@ -269,9 +269,9 @@ it('shares one Flower settings read and keeps the last provider switch confirmed
   expect(defaults?.textContent).toContain('/personal');
   failRefresh(new Error('private transport detail'));
   const notice = page.getByRole('alert');
-  await expect.element(notice).toHaveTextContent('Could not refresh Flower settings. Showing the last confirmed settings.');
+  await expect.element(notice).toHaveTextContent('Could not refresh Redi settings. Showing the last confirmed settings.');
   expect(document.body.textContent).not.toContain('private transport detail');
-  expect(document.body.textContent).not.toContain('Flower settings are still loading.');
+  expect(document.body.textContent).not.toContain('Redi settings are still loading.');
   expect(switchNode.getAttribute('aria-checked')).toBe('false');
   await page.getByRole('button', { name: 'Retry loading' }).click();
   await expect.element(notice).not.toBeInTheDocument();
@@ -280,13 +280,13 @@ it('shares one Flower settings read and keeps the last provider switch confirmed
   expect(document.querySelector('[data-testid="conversation-defaults-settings"] fieldset')).toBe(defaults);
 });
 
-it.each([1440, 390])('groups the localized Flower load error and read-only retry at %ipx', async width => {
+it.each([1440, 390])('groups the localized Redi load error and read-only retry at %ipx', async width => {
   writeStoredLanguagePreference('zh-CN');
   await page.viewport(width, 900);
   const load = vi.spyOn(adapter, 'loadSettings').mockRejectedValueOnce(new Error('private transport detail'));
   mount('ai');
   const alert = page.getByRole('alert');
-  await expect.element(alert).toHaveTextContent('无法加载 Flower 设置。');
+  await expect.element(alert).toHaveTextContent('无法加载 Redi 设置。');
   const retry = page.getByRole('button', { name: '重新加载' });
   const text = alert.element().getBoundingClientRect();
   const button = retry.element().getBoundingClientRect();
@@ -297,7 +297,7 @@ it.each([1440, 390])('groups the localized Flower load error and read-only retry
     expect(button.left).toBeGreaterThanOrEqual(text.right);
     expect(button.top).toBeLessThan(text.bottom);
   }
-  expect(document.body.textContent).not.toContain('Flower 设置仍在加载');
+  expect(document.body.textContent).not.toContain('Redi 设置仍在加载');
   await page.screenshot();
   await retry.click();
   await expect.element(alert).not.toBeInTheDocument();
@@ -305,7 +305,7 @@ it.each([1440, 390])('groups the localized Flower load error and read-only retry
   expect(save).not.toHaveBeenCalled();
 });
 
-it('retires personal defaults when read authority changes during a Flower refresh', async () => {
+it('retires personal defaults when read authority changes during a Redi refresh', async () => {
   const [allowed, setAllowed] = createSignal(true);
   const [revision, setRevision] = createSignal(0);
   vi.spyOn(env, 'env').mockImplementation(() => ({ permissions: { can_read: allowed(), can_write: true, can_execute: true, can_admin: true } }));
@@ -430,7 +430,7 @@ it('uses one close action without unrelated refresh or root back navigation', as
   fromFlower = true; mount('appearance');
   await expect.element(page.getByRole('dialog', { name: 'Settings', exact: true })).toBeVisible();
   const header = document.querySelector<HTMLElement>('[data-floe-dialog-header]')!;
-  expect(header.querySelector('[aria-label="Back to Flower"]')).toBeNull();
+  expect(header.querySelector('[aria-label="Back to Redi"]')).toBeNull();
   expect(header.querySelector('[aria-label="Refresh"]')).toBeNull();
   await page.getByRole('button', { name: 'Close', exact: true }).click();
   await expect.poll(() => document.querySelectorAll('[role="dialog"]').length).toBe(0);
@@ -444,7 +444,7 @@ it('presents language, canvas and markdown as compact Floe setting rows', async 
   expect(panel.querySelectorAll('.floe-setting-row').length).toBeGreaterThanOrEqual(3);
   expect(panel.querySelector('h1')).toBeNull();
 });
-it('hands the unsaved studio document to Flower from appearance settings', async () => {
+it('hands the unsaved studio document to Redi from appearance settings', async () => {
   await page.viewport(1280, 900);
   writeStoredLanguagePreference('zh-CN');
   mount('appearance');
@@ -455,8 +455,8 @@ it('hands the unsaved studio document to Flower from appearance settings', async
   await create.click();
   const studio = page.getByRole('dialog', { name: '新建主题', exact: true });
   await studio.getByRole('textbox', {name: '主题名称'}).fill('Harbor');
-  await studio.getByRole('button', {name: '用 Flower 设计'}).click();
-  const designer = page.getByRole('dialog', {name: '用 Flower 设计', exact: true});
+  await studio.getByRole('button', {name: '用 Redi 设计'}).click();
+  const designer = page.getByRole('dialog', {name: '用 Redi 设计', exact: true});
   await expect.element(designer).toBeVisible();
   await expect.element(designer.getByRole('textbox')).toHaveValue('请设计一个新主题，并将它直接导入当前 Redeven。');
   expect(designer.element().textContent).not.toContain('工作目录');
@@ -468,8 +468,8 @@ it('hands the unsaved studio document to Flower from appearance settings', async
   await expect.element(designer.getByRole('textbox')).toBeVisible();
   await userEvent.keyboard('{Escape}');
   await expect.element(studio.getByRole('textbox', {name: '主题名称'})).toHaveValue('Harbor');
-  const launch = studio.getByRole('button', {name: '用 Flower 设计'});
-  expect(launch.element().querySelector('svg.redeven-flower-icon')).toBeTruthy();
+  const launch = studio.getByRole('button', {name: '用 Redi 设计'});
+  expect(launch.element().querySelector('svg.redeven-redi-icon')).toBeTruthy();
   await launch.click();
   await designer.getByRole('textbox').fill('Design a harbor palette');
   env.sendFlowerTurn.mockRejectedValueOnce(new Error('Disconnected'));
@@ -510,14 +510,14 @@ it.for([390, 1280])('designs, exchanges and installs a terminal-only palette at 
   const preview = rect('.terminal-palette-preview'), fields = rect('.terminal-palette-fields');
   expect(width < 600 ? preview.bottom <= fields.top + 1 : preview.right <= fields.left + 1).toBe(true);
   await editor.screenshot();
-  await editor.getByRole('button',{name:'用 Flower 设计'}).click();
-  const designer = page.getByRole('dialog',{name:'用 Flower 设计',exact:true});
+  await editor.getByRole('button',{name:'用 Redi 设计'}).click();
+  const designer = page.getByRole('dialog',{name:'用 Redi 设计',exact:true});
   await expect.element(designer.getByRole('textbox')).toHaveValue('请设计一个新的终端主题，并将它直接导入当前 Redeven。');
   expect(designer.element().textContent).not.toContain('工作目录');
   await userEvent.keyboard('{Escape}'); await expect.element(name).toHaveValue('Tide');
   await editor.getByRole('button',{name:'保存主题'}).click(); const prefs = useTerminalPreferences();
   await expect.poll(() => prefs.customTheme(prefs.userTheme())?.name).toBe('Tide');
-  await settings.getByRole('button',{name:'用 Flower 设计'}).click();
+  await settings.getByRole('button',{name:'用 Redi 设计'}).click();
   await designer.getByTestId('flower-turn-launcher-inline-send').click();
   await expect.poll(() => env.openFlowerConversation.mock.calls).toEqual([['theme-thread']]);
   await expect.poll(() => document.querySelectorAll('[role=dialog]').length).toBe(0);
@@ -696,7 +696,7 @@ it('keeps separate native radio groups for retained terminal targets and updates
   expect(terminals.attach).not.toHaveBeenCalled(); expect(terminals.takeover).not.toHaveBeenCalled();
 });
 
-it('allows re-enabling from a disabled browser deep link without probing or opening Flower basic settings', async () => {
+it('allows re-enabling from a disabled browser deep link without probing or opening Redi basic settings', async () => {
   const disabled = { ...snapshot, defaults: { ...snapshot.defaults, computer_use_enabled: false } };
   vi.spyOn(adapter, 'loadSettings').mockResolvedValue(disabled);
   window.history.replaceState({}, '', '?settings=browser');
@@ -734,7 +734,7 @@ it.each([1440, 390])('keeps AI browser navigation, deep links and shared cadence
   await expect.element(page.getByRole('switch', { name: 'Enable computer use' })).toBeChecked();
   const browserNavigation = document.querySelector<HTMLElement>('[data-settings-nav-item=browser]')!;
   const aiGroup = browserNavigation.closest('.floe-settings-navigation__group')!;
-  expect(aiGroup.querySelector('.floe-settings-navigation__label')?.textContent).toBe('Flower');
+  expect(aiGroup.querySelector('.floe-settings-navigation__label')?.textContent).toBe('Redi');
   expect([...aiGroup.querySelectorAll('[data-settings-nav-item]')].map(item => item.getAttribute('data-settings-nav-item'))).toEqual(['ai', 'flower_providers', 'flower_permissions', 'browser', 'extensions']);
   expect(document.querySelector('[data-settings-nav-item=apps]')?.closest('.floe-settings-navigation__group')?.querySelector('.floe-settings-navigation__label')?.textContent).toBe('Apps & services');
   expect(browserNavigation.textContent).toBe('Browser and desktop');
@@ -779,8 +779,8 @@ it('keeps storage overview separate and opens exact owner destinations', async (
   await panel.getByRole('button', { name: 'Open App Center', exact: true }).click();
   expect(storageNavigation.plugins).toHaveBeenCalledOnce();
   expect(document.querySelector('button[aria-label="Manage Recovery snapshots"]')).toBeNull();
-  await panel.getByRole('button', { name: 'View Flower storage' }).click();
-  await panel.getByRole('button', { name: 'Open Flower', exact: true }).click();
+  await panel.getByRole('button', { name: 'View Redi storage' }).click();
+  await panel.getByRole('button', { name: 'Open Redi', exact: true }).click();
   expect(session.target()).toBeNull();
   expect(storageNavigation.surface).toHaveBeenCalledWith('ai');
 });
@@ -911,19 +911,19 @@ it.each([1440, 320])('renders storage in the actual retained dialog with one cat
   await page.screenshot();
 });
 
-it('opens the exact Flower conversation from storage and closes Settings', async () => {
+it('opens the exact Redi conversation from storage and closes Settings', async () => {
   mount('storage');
-  await page.getByRole('button', { name: 'View Flower storage' }).click();
+  await page.getByRole('button', { name: 'View Redi storage' }).click();
   await page.getByRole('button', { name: 'Working files by conversation', exact: true }).click();
   await page.getByRole('button', { name: 'Open conversation: Storage conversation' }).click();
   expect(storageNavigation.thread).toHaveBeenCalledWith('thread-storage');
   expect(session.target()).toBeNull();
 });
 
-it('opens a storage conversation in its canvas owner without falling back to ordinary Flower', async () => {
+it('opens a storage conversation in its canvas owner without falling back to ordinary Redi', async () => {
   storageTaskOwner.canvasID = 'commerce';
   mount('storage');
-  await page.getByRole('button', { name: 'View Flower storage' }).click();
+  await page.getByRole('button', { name: 'View Redi storage' }).click();
   await page.getByRole('button', { name: 'Working files by conversation', exact: true }).click();
   await page.getByRole('button', { name: 'Open conversation: Storage conversation' }).click();
   expect(storageNavigation.canvas).toHaveBeenCalledWith({ canvasID: 'commerce', threadID: 'thread-storage', nonce: expect.any(Number) });
@@ -933,13 +933,13 @@ it('opens a storage conversation in its canvas owner without falling back to ord
 
 it('dismisses a storage explanation with Escape while retaining Settings and its detail', async () => {
   mount('storage');
-  await page.getByRole('button', { name: 'View Flower storage' }).click();
+  await page.getByRole('button', { name: 'View Redi storage' }).click();
   await page.getByRole('button', { name: 'About Storage breakdown', exact: true }).click();
-  await expect.element(page.getByRole('tooltip')).toHaveTextContent('Flower conversation data');
+  await expect.element(page.getByRole('tooltip')).toHaveTextContent('Redi conversation data');
   await userEvent.keyboard('{Escape}');
   await expect.element(page.getByRole('tooltip')).not.toBeInTheDocument();
   expect(session.target()?.section).toBe('storage');
-  await expect.element(page.getByRole('region', { name: 'Storage details for Flower' })).toBeVisible();
+  await expect.element(page.getByRole('region', { name: 'Storage details for Redi' })).toBeVisible();
   await userEvent.keyboard('{Escape}');
   expect(session.target()).toBeNull();
 });

@@ -26,7 +26,7 @@ Accepted text, paste and keypress/repeat return live unless `terminal:follow_inp
 Only admins save future Runtime defaults. Applying limits to the selected session requires interaction permission and confirmed irreversible pruning. Row and byte limits jointly bound page storage, excluding live screen; blank uses native defaults, zero no budget. Preserve process and geometry. Fence reads/confirmation by session; reconcile late default saves. Unknown writes block further changes until explicit read-only reload. Old runtimes show unavailable.
 
 ## Product state
-Dormant sessions are metadata-only; catalog has no renderer. Ask Flower reads selection or bounded visible semantic text; cwd requires current local-path capability. Canonical active/running/idle state and saved activity indicators remain authoritative. Opaque bodies/neutral static shadows stay unchanged during activation/drag/resize.
+Dormant sessions are metadata-only; catalog has no renderer. Ask Redi reads selection or bounded visible semantic text; cwd requires current local-path capability. Canonical active/running/idle state and saved activity indicators remain authoritative. Opaque bodies/neutral static shadows stay unchanged during activation/drag/resize.
 
 # Boundaries
 

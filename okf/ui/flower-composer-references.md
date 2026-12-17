@@ -1,6 +1,6 @@
 ---
 type: UI Contract
-title: Flower references, origin context and canonical admission
+title: Redi references, origin context and canonical admission
 tags: [ui, flower, composer, references, floret]
 lifecycle: contract
 reviewed_at: "2026-12-14"
@@ -29,7 +29,7 @@ Quote pairs one settled selection with editable comment in a removable chip. Kee
 
 Side Ask freezes selection and full published UTF-8 SHA-256 across adjacent loaded parts of one message/resource. Read full source by identity/revision on action only. First Send captures committed parent history. Keep admitted question until published. Reauthorize from parent header after close releases observer. Fill narrow region. Freeze ordered child quotes/comments locally with Send key. No nested side panels. [Membership](../ai/flower-thread-fork-coordination.md#parent-scoped-membership) · [Read confirmation](flower-read-state.md)
 
-## Global Ask Flower
+## Global Ask Redi
 
 Floe chooses nearest declared source/keyboard owner across portals, no fallback page. Palette/Mod+Shift+J accepts valid or empty source; open creates nothing, repeat focuses. Retarget replaces auto refs/capture, preserves text/model/manual files. Pending/unknown Send locks target; new editable target gets new key.
 

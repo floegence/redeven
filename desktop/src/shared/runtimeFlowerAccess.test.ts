@@ -6,7 +6,7 @@ function snapshot(overrides: Record<string, unknown> = {}) {
   return normalizeRuntimeServiceSnapshot({ compatibility: 'compatible', compatibility_epoch: epoch, protocol_version: protocol, open_readiness: { state: 'openable' }, ...overrides });
 }
 
-describe('Desktop Flower protocol access', () => {
+describe('Desktop Redi protocol access', () => {
   it.each([epoch - 1, undefined, null, '24', 24.5, 0, -1, Number.NaN])('blocks incompatible Runtime epoch %s while allowing its own Env App', (compatibility_epoch) => {
     const runtime = snapshot({ compatibility_epoch });
     expect(runtimeServiceIsOpenable(runtime)).toBe(true);

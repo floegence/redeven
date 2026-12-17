@@ -18,7 +18,7 @@ function holdFrames() {
 }
 afterEach(() => vi.restoreAllMocks());
 
-describe('Flower navigation intent', () => {
+describe('Redi navigation intent', () => {
   it('acknowledges a cold target before committing its header, projection or request', async () => {
     const detail = deferred<ReturnType<typeof liveBootstrap>>();
     const loadThread = vi.fn(() => detail.promise);

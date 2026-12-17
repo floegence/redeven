@@ -281,7 +281,7 @@ await session.run(async () => {
   assert.ok(digest);
   const image = `node:26.7.0-bookworm@${digest}`;
   const server =
-    "require('http').createServer((q,s)=>s.end('Ask Flower acceptance fixture')).listen(Number(process.env.REDEVEN_SERVICE_PORT||8080),'0.0.0.0')";
+    "require('http').createServer((q,s)=>s.end('Ask Redi acceptance fixture')).listen(Number(process.env.REDEVEN_SERVICE_PORT||8080),'0.0.0.0')";
   await mkdir(path.join(workspace, 'host'));
   const hostScript = path.join(workspace, 'host/server.cjs');
   await writeFile(hostScript, server);
@@ -313,7 +313,7 @@ await session.run(async () => {
     const template = await api('managed-web-service-templates', 'POST', {
       request_id: `template-${deployment}`,
       name: `Harness ${deployment} fixture`,
-      description: `Node.js HTTP acceptance service returning the fixed text Ask Flower acceptance fixture; ${deployment} deployment.`,
+      description: `Node.js HTTP acceptance service returning the fixed text Ask Redi acceptance fixture; ${deployment} deployment.`,
       spec,
     });
     await mkdir(path.join(workspace, deployment), { recursive: true });
@@ -406,7 +406,7 @@ await session.run(async () => {
         scenario === 'manual' ? `[data-forward-id="${id}"]` : `[data-managed-service-id="${id}"]`,
       );
       await row.click({ button: 'right' });
-      await page.getByRole('menuitem', { name: 'Ask Flower', exact: true }).click();
+      await page.getByRole('menuitem', { name: 'Ask Redi', exact: true }).click();
       await card.waitFor();
       await card.locator('.flower-composer-context-source').first().click();
       const preview = page.locator('.flower-context-preview-window');
@@ -439,7 +439,7 @@ await session.run(async () => {
           assert.notEqual(value.current.last_outcome, 'failed', JSON.stringify(value.current.error));
           return value.current.activity === 'idle' && value.current.last_outcome === 'completed' && value;
         },
-        'Flower answer',
+        'Redi answer',
         180000,
       );
       const finalIDs = new Set(detail.current.turns.flatMap((turn) => turn.final_item_ids ?? []));

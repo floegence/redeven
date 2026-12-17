@@ -80,7 +80,7 @@ describe('statePaths', () => {
     expect(runtimeControlSocketPath(stateDir, platform)).toBe(socketPath);
   });
 
-  it('does not expose a second local Flower state layout', async () => {
+  it('does not expose a second local Redi state layout', async () => {
     const paths = await import('./statePaths');
     expect(Object.keys(paths).filter((key) => key.toLowerCase().includes('flower'))).toEqual([]);
   });

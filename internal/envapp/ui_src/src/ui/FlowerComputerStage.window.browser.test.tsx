@@ -294,7 +294,7 @@ for (const [projected, portrait] of [[false, false], [true, false], [false, true
 }
 
 for (const projected of [false, true]) {
-  it(`moves across the Flower surface and preserves window and launcher geometry (projected=${projected})`, async () => {
+  it(`moves across the Redi surface and preserves window and launcher geometry (projected=${projected})`, async () => {
     await page.viewport(1440, 1000);
     const host = document.createElement('div'); document.body.append(host);
     const [open, setOpen] = createSignal(true);
@@ -423,7 +423,7 @@ it('does not show endless loading when a waiting conversation has no frame subsc
   const host = document.createElement('div'); document.body.append(host);
   const dispose = render(() => <FloeConfigProvider><LayoutProvider>
     <FlowerComputerStage threadID="waiting-thread" open sessionState="awaiting_user"
-      snapshot={{ item: { item_id: 'observe', kind: 'tool', status: 'success', severity: 'quiet', needs_attention: false, requires_approval: false }, status: 'success', targetID: 'task-page', target: 'Flower managed browser', action: 'Read results' }}
+      snapshot={{ item: { item_id: 'observe', kind: 'tool', status: 'success', severity: 'quiet', needs_attention: false, requires_approval: false }, status: 'success', targetID: 'task-page', target: 'Redi managed browser', action: 'Read results' }}
       onClose={() => {}} onRestore={() => {}}
       copy={{ frameRate: 'Frame rate', frameRateHint: 'Preview rate', receivedFrameRate: 'Receiving {fps} FPS', title: 'Computer', close: 'Close', maximize: 'Maximize', restoreSize: 'Restore', zoomIn: 'Actual size', zoomOut: 'Fit', restore: 'Restore viewer', move: 'Move viewer', noFrame: 'No screenshot available', loading: 'Loading the view…', retry: 'Retry', resumeControl: 'Resume control', state: states }} />
   </LayoutProvider></FloeConfigProvider>, host);

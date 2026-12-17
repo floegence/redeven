@@ -4,7 +4,7 @@ import { canonicalFlowerThreadTitle, flowerForkTitle, flowerThreadDisplayTitle }
 import { createThreadCache } from './threadCache';
 import type { FlowerThreadSnapshot } from './contracts/flowerSurfaceContracts';
 
-describe('Flower thread titles', () => {
+describe('Redi thread titles', () => {
   it('consumes canonical titles in pending and failed states', () => {
     expect(canonicalFlowerThreadTitle({ title: ' Pending fallback ', title_status: 'pending' })).toBe('Pending fallback');
     expect(canonicalFlowerThreadTitle({ title: 'Failed fallback', title_status: 'failed' })).toBe('Failed fallback');

@@ -48,7 +48,7 @@ func (r *run) activateSkill(ctx context.Context, name string) (SkillActivation, 
 		profile = work.Profile
 	}
 	if !profile.AllowsSkill(strings.TrimSpace(name), flowerWorkProfiles) {
-		return SkillActivation{}, false, errors.New("skill is unavailable in the current Flower work profile")
+		return SkillActivation{}, false, errors.New("skill is unavailable in the current Redi work profile")
 	}
 	var selected func(SkillMeta) bool
 	if work != nil && work.Binding.Kind == "project.role" {

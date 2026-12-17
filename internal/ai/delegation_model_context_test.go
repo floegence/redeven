@@ -50,7 +50,7 @@ func delegationContextThread(t *testing.T, gateway *florettest.ScriptedGateway, 
 	t.Helper()
 	agent, err := flruntime.NewAgent(flconfig.AgentConfig{
 		Profile:      flconfig.AgentProfile{ID: "delegation-context", Name: "Delegation Context"},
-		SystemPrompt: "Test Flower context and canonical management results.",
+		SystemPrompt: "Test Redi context and canonical management results.",
 		Context:      flconfig.ContextPolicy{ContextWindowTokens: flconfig.DefaultContextWindowTokens},
 	}, gateway, flruntime.WithAgentDynamicToolSurface(surface), flruntime.WithAgentEffectAuthorization(floretAllowTestEffect))
 	if err != nil {
@@ -358,7 +358,7 @@ func TestFlowerProviderContextKeepsCapabilityAndPermissionRefresh(t *testing.T) 
 	requests := gateway.Requests()
 	for index, request := range requests {
 		if !strings.HasPrefix(request.Messages[0].Text, flowerIdentityIntroduction) {
-			t.Fatalf("request %d omitted the Flower introduction", index)
+			t.Fatalf("request %d omitted the Redi introduction", index)
 		}
 		hasSubagents := false
 		for _, def := range request.Tools {

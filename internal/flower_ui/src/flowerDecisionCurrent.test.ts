@@ -22,7 +22,7 @@ describe('published runtime decision content', () => {
   it('preserves the rich question and explicit mode even without a custom label', () => {
     const result = applyFlowerRuntimeCurrentView(summary, fixtures.ask_rich as FlowerRuntimeCurrentView);
     expect(result.input_request?.questions[0]).toMatchObject({
-      header: 'Release channel', question: 'Which release channel should Flower use?',
+      header: 'Release channel', question: 'Which release channel should Redi use?',
       response_mode: 'select_or_write', choices_exhaustive: false, write_placeholder: 'Describe another channel',
       choices: [{ choice_id: 'stable', value: 'Stable', label: 'Stable', description: 'Use the version tested for production.' },
         { choice_id: 'beta', value: 'Beta', label: 'Beta', description: 'Try new features before general release.' }],

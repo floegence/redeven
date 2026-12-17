@@ -204,7 +204,7 @@ export function EnvAIPage(props: EnvAIPageProps) {
     } : undefined,
   });
 
-  return (<FlowerContextSource id="flower:conversation" pageID="ai" pageName="Flower" mode="overlay">
+  return (<FlowerContextSource id="flower:conversation" pageID="ai" pageName="Redi" mode="overlay">
     <AIReadinessBoundary
       controller={readinessController}
       embedded={Boolean(props.embeddedConversation)}

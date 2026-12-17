@@ -28,7 +28,7 @@ func builtInTessivenToolDefinitions() []ToolDef {
 		}
 		defs = append(defs, ToolDef{Name: name, Description: description, InputSchema: toolSchemaRaw(map[string]any{"type": "object", "properties": properties, "required": required, "additionalProperties": false}), Mutating: mutating, RequiresApproval: mutating, Visibility: visibility, Capabilities: capabilities, Source: "builtin", Namespace: "builtin.tessiven", Priority: 100})
 	}
-	add("tessiven_list_runtimes", "Discover registered Runtime paths on the Desktop device and Flower execution machine without starting a process or session.", map[string]any{}, []string{}, false)
+	add("tessiven_list_runtimes", "Discover registered Runtime paths on the Desktop device and Redi execution machine without starting a process or session.", map[string]any{}, []string{}, false)
 	runtimeProperties := map[string]any{"runtime_ref": str("Exact runtime_ref returned by discovery"), "generation": str("Exact observed path generation"), "identity": str("Verified identity returned by discovery; omit when unverified"), "operation_id": str("Original Desktop owner operation ID")}
 	inspectProperties := map[string]any{}
 	for key, value := range runtimeProperties {

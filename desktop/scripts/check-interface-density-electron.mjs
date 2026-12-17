@@ -108,7 +108,7 @@ await session.run(async () => {
       const url = new URL('flower-navigation.html?density', server.resolvedUrls.local[0]);
       url.searchParams.set('material', material);
       await page.goto(url.href);
-      await page.getByRole('button', { name: 'Flower', exact: true }).click();
+      await page.getByRole('button', { name: 'Redi', exact: true }).click();
       await page.evaluate(() => window.navigationFixture.releaseRuntime());
       await page.locator('[data-thread-id="navigation-thread"] .flower-thread-card-select-button').click();
       await paragraph.waitFor();

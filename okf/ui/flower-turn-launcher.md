@@ -1,6 +1,6 @@
 ---
 type: UI Contract
-title: Flower turn submission, outbox and input recall
+title: Redi turn submission, outbox and input recall
 tags: [ui, flower, composer, commands]
 lifecycle: contract
 reviewed_at: "2026-12-16"
@@ -47,7 +47,7 @@ Capture storage generation even while paused. Rejected input stays copyable/rest
 
 ### Context preview presentation
 
-Focus insertion and raise draft above source. Mobile files use modal band; Ask/inspector above, command menu higher. `FlowerContextPreviewWindow` serves launcher/draft/canonical snapshots. Launcher owns I/O/order/URL, Flower validity. Markers preserve input; Escape closes preview first.
+Focus insertion and raise draft above source. Mobile files use modal band; Ask/inspector above, command menu higher. `FlowerContextPreviewWindow` serves launcher/draft/canonical snapshots. Launcher owns I/O/order/URL, Redi validity. Markers preserve input; Escape closes preview first.
 
 ## Input recall
 

@@ -4,7 +4,7 @@ import { parseFlowerSourceFence, renderFlowerSourceCards } from './flowerSourceC
 const bibliography = '[1] Hermes v0.22.0\nhttps://github.com/NousResearch/hermes-agent/releases/tag/v0.22.0\n\n[14] Bemula\nhttps://arxiv.org/abs/2610.18052';
 const fence = (text = bibliography, lang = 'text') => ({ text, lang, raw: `\`\`\`${lang}\n${text}\n\`\`\`\n` });
 
-describe('Flower source cards', () => {
+describe('Redi source cards', () => {
   it('starts collapsed with a deduplicated website icon summary and compact rows', () => {
     const html = renderFlowerSourceCards([
       { url: 'https://github.com/one' }, { url: 'https://github.com/two' },

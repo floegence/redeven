@@ -92,7 +92,7 @@ import { GitHistoryModeSwitch, type GitHistoryMode } from './GitHistoryModeSwitc
 import { FileBrowserWorkspace, type FileBrowserPathSubmitResult } from './FileBrowserWorkspace';
 import { FileBrowserPageLoading, PAGE_SIDEBAR_DEFAULT_WIDTH, PAGE_SIDEBAR_WIDTH_STORAGE_KEY, normalizePageSidebarWidth } from '../pages/FileBrowserPageLoading';
 import { FileBrowserRecoveryView } from './FileBrowserRecoveryView';
-import { FlowerContextMenuIcon } from '../icons/FlowerSoftAuraIcon';
+import { RediContextMenuIcon } from '../icons/RediSoftAuraIcon';
 import { GitStashWindow } from './GitStashWindow';
 import { RedevenLoadingCurtain } from '../primitives/RedevenLoadingCurtain';
 import { ArchiveExtractionDialog, type ArchiveExtractionRequest } from './ArchiveExtractionDialog';
@@ -5492,7 +5492,7 @@ export function RemoteFileBrowser(props: RemoteFileBrowserProps = {}) {
     contextActionId: 'assistant.ask.flower',
     label: i18n.t('files.menuAskFlower'),
     type: 'custom',
-    icon: (props) => <FlowerContextMenuIcon class={props.class} />,
+    icon: (props) => <RediContextMenuIcon class={props.class} />,
     separator: options?.separator,
     onAction: (items, event) => {
       if (options?.onAction) {

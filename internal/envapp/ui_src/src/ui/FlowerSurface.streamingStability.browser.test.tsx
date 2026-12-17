@@ -32,7 +32,7 @@ function liveStream(summary: ReturnType<typeof thread>) {
   };
 }
 
-describe('Flower streaming presentation stability', () => {
+describe('Redi streaming presentation stability', () => {
   it('bounds offscreen layout inside one long active turn and retains reading identity', async () => {
     const fixture = streamingFixture(160, 0);
     const root = await mountFixture(fixture);
@@ -243,7 +243,7 @@ async function unrelatedUpdates(fixture: ReturnType<typeof streamingFixture>, co
   }
 }
 
-describe('Flower complete interaction subtree stability', () => {
+describe('Redi complete interaction subtree stability', () => {
   it('animates edit previews only while live presentation is confirmed', async () => {
     await page.viewport(1280, 900);
     const fixture = streamingFixture(8, 0);

@@ -53,7 +53,7 @@ func TestNewMigratesAutomationBeforeReadiness(t *testing.T) {
 						t.Fatal(err)
 					}
 				}
-				blank, err := store.Create(t.Context(), owner, "blank", automation.Definition{Title: "Blank canvas", Goal: "Design with Flower", MaxConcurrent: 1, TimeoutSeconds: 60})
+				blank, err := store.Create(t.Context(), owner, "blank", automation.Definition{Title: "Blank canvas", Goal: "Design with Redi", MaxConcurrent: 1, TimeoutSeconds: 60})
 				if err != nil {
 					t.Fatal(err)
 				}

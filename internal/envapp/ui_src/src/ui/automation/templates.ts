@@ -2,7 +2,7 @@ import type { Definition } from './api';
 
 export type Starter = 'blank' | 'guided';
 
-/** Creation methods share an empty draft; Flower owns generated steps. */
+/** Creation methods share an empty draft; Redi owns generated steps. */
 export function starterDefinition(
   t: (key: string) => string,
   model: string,

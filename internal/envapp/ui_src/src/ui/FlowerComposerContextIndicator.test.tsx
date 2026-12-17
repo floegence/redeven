@@ -24,7 +24,7 @@ function mount(usage?: () => FlowerContextUsage) {
  trigger.focus(); return { host: panel, trigger, panel };
 }
 
-describe('Flower context source breakdown', () => {
+describe('Redi context source breakdown', () => {
  it('keeps the popup focused on usage and source bars without explanatory blocks', () => {
   const value=fixture();
   const {host}=mount(()=>({...value,confirmed:{...value.confirmed!,threshold_tokens:397000,request_output_tokens:1000,output_control:'client'}}));
@@ -112,7 +112,7 @@ describe('Flower context source breakdown', () => {
  });
 });
 
-describe('Flower request input comparison', () => {
+describe('Redi request input comparison', () => {
  it('compares confirmed input to capacity without claiming exact remaining space', () => {
   expect(buildFlowerContextWindow({ confirmed: sample })).toEqual({ input: 800, capacity: 1000, share: 80 });
   expect(buildFlowerContextWindow({ confirmed: sample, estimate: { ...sample, input_tokens: 900 } })?.input).toBe(800);
@@ -122,7 +122,7 @@ describe('Flower request input comparison', () => {
  });
 });
 
-describe('Flower compact context popup', () => {
+describe('Redi compact context popup', () => {
  it('keeps measured input and unscaled amounts without showing request budgets', () => {
   const usage=fixture();
   const {host}=mount(()=>({...usage, confirmed:{...usage.confirmed!, input_tokens:68400,context_window_tokens:950000,threshold_tokens:855000,request_output_tokens:393216,output_control:'client',safety_margin_tokens:4096}}));

@@ -143,11 +143,11 @@ describe('File preview action presentations', () => {
       select(body);
       open();
       window.getSelection()!.removeAllRanges();
-      button(host, 'Ask Flower').click();
+      button(host, 'Ask Redi').click();
       expect(ask).toHaveBeenLastCalledWith('Preview selection', { x: 720, y: 444 });
       select(other);
       open();
-      button(host, 'Ask Flower').click();
+      button(host, 'Ask Redi').click();
       expect(ask).toHaveBeenLastCalledWith('', { x: 720, y: 444 });
       select(body);
       open();
@@ -170,7 +170,7 @@ it.each(['header', 'icons'] as const)('freezes exact selected text before %s act
   try {
     const range = document.createRange(); range.selectNodeContents(content);
     window.getSelection()!.removeAllRanges(); window.getSelection()!.addRange(range);
-    const action = button(host, 'Ask Flower');
+    const action = button(host, 'Ask Redi');
     action.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, button: 0 }));
     window.getSelection()!.removeAllRanges();
     action.click();

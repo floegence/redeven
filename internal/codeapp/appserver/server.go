@@ -6259,7 +6259,7 @@ func (g *Server) handleAPI(w http.ResponseWriter, r *http.Request) {
 				case errors.Is(err, ai.ErrFlowerReadThreadNotFound):
 					writeJSON(w, http.StatusNotFound, apiResp{OK: false, Error: err.Error()})
 				default:
-					writeJSON(w, http.StatusInternalServerError, apiResp{OK: false, Error: "failed to mark Flower thread read"})
+					writeJSON(w, http.StatusInternalServerError, apiResp{OK: false, Error: "failed to mark Redi thread read"})
 				}
 				return
 			}

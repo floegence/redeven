@@ -114,7 +114,7 @@ function Harness() {
 function PreviewWindowHarness() {
   const controller = createGitEntityContextMenuController<{ id: string }>();
   const items = (target: { id: string }): GitContextMenuActionItem[] => [
-    { id: 'ask', kind: 'action', group: 'assistant', rank: 10, label: `Ask Flower about ${target.id}`, icon: FileText, onSelect: () => undefined },
+    { id: 'ask', kind: 'action', group: 'assistant', rank: 10, label: `Ask Redi about ${target.id}`, icon: FileText, onSelect: () => undefined },
     { id: 'diff', kind: 'action', group: 'inspect', rank: 10, label: 'View Diff', icon: FileText, onSelect: () => undefined },
     { id: 'preview', kind: 'action', group: 'inspect', rank: 20, label: 'Preview Current File', icon: FileText, onSelect: () => undefined },
     { id: 'terminal', kind: 'action', group: 'navigate', rank: 10, label: 'Open Terminal', icon: FileText, onSelect: () => undefined },

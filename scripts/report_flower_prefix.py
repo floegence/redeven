@@ -59,7 +59,7 @@ def summarize(root):
 
 
 def report_matrix(root, paired):
-    lines = ["# Flower prefix compaction: live results", "", "[Build and module identity](build.txt) · [Exit status](result.txt) · [Resource release](cleanup.txt)", "",
+    lines = ["# Redi prefix compaction: live results", "", "[Build and module identity](build.txt) · [Exit status](result.txt) · [Resource release](cleanup.txt)", "",
              paired["scope"], "", "Injected requests are not upstream completions. Unknown billing and cache writes are not zero. Wire differences are observed, not inferred engine decisions. Host code and reasoning settings can differ; latency, output and cost differences cannot be attributed solely to caching."]
     lines.extend(["", "Protected and full matches both require ordered tools, system instructions, native history, reasoning, tool choice and the remaining request surface to match. Later batches start with a checkpoint and continue from the next history range."])
     for route, builds in paired["routes"].items():

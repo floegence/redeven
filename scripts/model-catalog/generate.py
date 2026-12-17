@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate the offline Flower catalog. Network access requires --update."""
+"""Generate the offline Redi catalog. Network access requires --update."""
 import argparse
 import datetime
 import urllib.parse
@@ -159,7 +159,7 @@ def generate(data, rules):
         if not output:
             raise ValueError(f'{pid}: empty catalog')
         result['providers'][pid] = output
-    # Both the Go resolver and Flower import this exact generated file.
+    # Both the Go resolver and Redi import this exact generated file.
     for pid, models in result['providers'].items():
         for model in models:
             wire = model.pop('id')

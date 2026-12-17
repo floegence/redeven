@@ -41,7 +41,7 @@ try {
   await expect(page.locator('[role="menu"][data-floe-dropdown]')).toHaveCount(0);
   await firstView.click({ button: 'right' });
   for (const label of viewActions) await expect(menuItem(label.trim())).toBeVisible();
-  await expect(menuItem('Ask Flower')).toBeVisible();
+  await expect(menuItem('Ask Redi')).toBeVisible();
   await menuItem('Rename view').click();
   const nameInput = page.getByRole('textbox', { name: 'View name', exact: true });
   await expect(nameInput).toBeFocused();
@@ -99,7 +99,7 @@ try {
     const surface = sourcePane.locator('.redeven-terminal-surface');
     const bounds = await surface.boundingBox();
     await surface.click({ button: 'right', position: { x: bounds.width - 14, y: bounds.height - 15 } });
-    await expect(menuItem('Ask Flower')).toBeVisible();
+    await expect(menuItem('Ask Redi')).toBeVisible();
     const split = menuItem('Split pane');
     await expect(menuItem('Split right')).toHaveCount(0);
     await split.hover();

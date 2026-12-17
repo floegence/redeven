@@ -93,7 +93,7 @@ function createController() {
   return { controller, raf };
 }
 
-describe('Flower scroll tail controller', () => {
+describe('Redi scroll tail controller', () => {
   it.each([false, true])('keeps a paused disclosure inside the shrinking content range (reduced motion: %s)', reduced => {
     const raf = createRafHarness();
     const controller = createFlowerScrollTailController({ ...raf, reducedMotionPreferred: () => reduced });

@@ -255,7 +255,7 @@ export function buildEnvironmentFlowerContextAction(
     execution_context: environmentExecutionContext(environment, targetID),
     context: contextItems,
     presentation: {
-      label: 'Ask Flower',
+      label: 'Ask Redi',
       priority: 100,
     },
   };

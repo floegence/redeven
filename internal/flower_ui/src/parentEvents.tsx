@@ -268,7 +268,7 @@ export function createParentEventReading(props: Readonly<{
       if (!result.events.length && (request.query.after_event_id || request.query.before_event_id)) {
         if (request.query.after_event_id === result.last_event_id) setCursor('');
         else if (request.query.before_event_id === result.first_event_id) setBeforeCursor('');
-        else throw new Error('Flower contract error: event continuation made no progress.');
+        else throw new Error('Redi contract error: event continuation made no progress.');
         setState({ status: 'idle' }); return;
       }
       const loaded = new Set(retained().map(event => event.id));
@@ -279,9 +279,9 @@ export function createParentEventReading(props: Readonly<{
       if (!replaceInterval && anchorIndex >= 0) {
         const forbidden = new Set((request.query.after_event_id ? retained().slice(0, anchorIndex + 1)
           : retained().slice(anchorIndex)).map(event => event.id));
-        if (result.events.some(event => forbidden.has(event.id))) throw new Error('Flower contract error: event continuation crossed its cursor.');
+        if (result.events.some(event => forbidden.has(event.id))) throw new Error('Redi contract error: event continuation crossed its cursor.');
       }
-      if (!replaceInterval && result.events.length && result.events.every(event => loaded.has(event.id))) throw new Error('Flower contract error: event continuation repeated loaded events.');
+      if (!replaceInterval && result.events.length && result.events.every(event => loaded.has(event.id))) throw new Error('Redi contract error: event continuation repeated loaded events.');
       if (request.query.after_ordinal !== undefined && request.query.before_ordinal !== undefined && result.events.length < (request.query.limit ?? 50)) {
         const coverage = { after: request.query.after_ordinal, before: request.query.before_ordinal };
         for (const [key, value] of coveredEmpty) {

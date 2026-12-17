@@ -1,6 +1,6 @@
 ---
 type: UI Contract
-title: Flower failure recovery
+title: Redi failure recovery
 tags: [ai, flower, recovery, interaction]
 lifecycle: contract
 reviewed_at: "2026-12-16"

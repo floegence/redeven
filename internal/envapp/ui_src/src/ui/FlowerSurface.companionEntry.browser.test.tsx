@@ -18,7 +18,7 @@ import { createTestI18nHelpers } from './i18n/locales/testDictionaries';
 beforeEach(async () => { await page.viewport(1280, 800); });
 
 const companionCopy = {
-  label: 'Switch Flower conversation', searchPlaceholder: 'Search conversations...',
+  label: 'Switch Redi conversation', searchPlaceholder: 'Search conversations...',
   newConversation: 'New conversation', empty: 'No matching conversations', queued: 'Queued',
   threadList: DEFAULT_FLOWER_SURFACE_COPY.threadList,
 };
@@ -83,7 +83,7 @@ function mountCompanion(selected: FlowerThreadSnapshot, summary?: FlowerSurfaceP
   });
   const dispose = render(() => (
     <BottomBarCompanion retained visible open={open()} anchor={anchor} mount={mount}
-      id="companion-entry-test" label="Flower" class={`flower-activity-companion${geometry.terminal ? ' flower-activity-companion-terminal' : ''}`} expandedWidth={544} onPhaseChange={setPhase}
+      id="companion-entry-test" label="Redi" class={`flower-activity-companion${geometry.terminal ? ' flower-activity-companion-terminal' : ''}`} expandedWidth={544} onPhaseChange={setPhase}
       onDismiss={(reason) => {
         if (reason !== 'escape') outside.focus();
         setOpen(false);
@@ -93,7 +93,7 @@ function mountCompanion(selected: FlowerThreadSnapshot, summary?: FlowerSurfaceP
         presentation="companion" companionPresenceOwner engaged={open()} transcriptVisible={open()}
         companionOpen={open() || phase() !== 'collapsed'}
         companionRegionID="companion-entry-test" companionCopy={companionCopy}
-        companionActionLabel="Open Flower to continue" onCompanionOpenRequest={requestOpen}
+        companionActionLabel="Open Redi to continue" onCompanionOpenRequest={requestOpen}
         companionSummary={presentedSummary()}
         focusThreadRequest={focusRequest()} onFocusThreadRequestConsumed={() => setFocusRequest(null)}
         focusComposerRequest={focusComposerRequest()}
@@ -133,7 +133,7 @@ async function closeWithEscape(fixture: Fixture) {
   await waitFor(() => fixture.phase() === 'collapsed');
 }
 
-describe('Flower companion entry with the published shell', () => {
+describe('Redi companion entry with the published shell', () => {
   it.each([
     { targetThreadID: 'thread-idle', title: 'Background review' },
     { targetThreadID: 'thread-idle', title: 'Workspace review' },
@@ -166,7 +166,7 @@ describe('Flower companion entry with the published shell', () => {
       const reason = 'Model connection interrupted';
       const targetThreadID = background ? 'thread-idle' : selected.thread_id;
       const fixture = mountCompanion(selected, {
-        visualText: `Flower failed: ${reason}`, accessibleText: `Run checks failed: ${reason}`, running: false,
+        visualText: `Redi failed: ${reason}`, accessibleText: `Run checks failed: ${reason}`, running: false,
         priorityStatus: 'failed', progressKind: 'error', targetThreadID,
         task: { title: selected.title, detail: reason, statusLabel: 'Failed', additionalCount: 0 },
       }, undefined, { width: terminal ? 280 : 360, terminal });
@@ -534,7 +534,7 @@ describe('Flower companion entry with the published shell', () => {
     }) });
     const fixture = mountCompanion(selected);
     const action = await collapsedAction(fixture);
-    expect(action.textContent).toBe('Open Flower to continue');
+    expect(action.textContent).toBe('Open Redi to continue');
     action.focus();
     await userEvent.keyboard('{Enter}');
     await waitFor(() => fixture.phase() === 'expanded');

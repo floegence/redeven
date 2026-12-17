@@ -1,6 +1,6 @@
 ---
 type: Runtime Contract
-title: Flower MCP runtime
+title: Redi MCP runtime
 tags: [ai, flower, mcp, permissions]
 lifecycle: contract
 reviewed_at: "2026-12-15"

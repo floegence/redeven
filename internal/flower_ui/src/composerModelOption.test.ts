@@ -9,7 +9,7 @@ const model: FlowerModelDirectoryModel = {
   source: 'runtime_config', state: 'ready', alias_group: 'sonnet',
 };
 
-describe('shared Flower model presentation', () => {
+describe('shared Redi model presentation', () => {
   it('preserves provider identity, complete model name and request identity', () => {
     expect(flowerComposerModelOption(model, DEFAULT_FLOWER_SURFACE_COPY)).toMatchObject({
       id: 'team/sonnet', label: model.label, name: 'Claude / Sonnet', group: 'Team Provider',

@@ -60,9 +60,9 @@ type FloretStoreStartupError struct {
 
 func (e *FloretStoreStartupError) Error() string {
 	if e == nil {
-		return "Flower storage startup failed"
+		return "Redi storage startup failed"
 	}
-	return fmt.Sprintf("Flower storage startup failed: class=%s", e.Class)
+	return fmt.Sprintf("Redi storage startup failed: class=%s", e.Class)
 }
 
 func (e *FloretStoreStartupError) Unwrap() error {

@@ -12,7 +12,7 @@
       "context": [
         { "kind": "file_path", "path": "/workspace/src/index.ts", "is_directory": false }
       ],
-      "presentation": { "label": "Ask Flower", "priority": 100 }
+      "presentation": { "label": "Ask Redi", "priority": 100 }
     }
   },
   {
@@ -28,7 +28,7 @@
       "context": [
         { "kind": "file_path", "path": "/workspace/src", "is_directory": true }
       ],
-      "presentation": { "label": "Ask Flower", "priority": 100 }
+      "presentation": { "label": "Ask Redi", "priority": 100 }
     }
   },
   {
@@ -44,7 +44,7 @@
       "context": [
         { "kind": "file_path", "path": "/workspace/src/index.ts" }
       ],
-      "presentation": { "label": "Ask Flower", "priority": 100 }
+      "presentation": { "label": "Ask Redi", "priority": 100 }
     }
   },
   {
@@ -60,7 +60,7 @@
       "context": [
         { "kind": "terminal_selection", "working_dir": "/workspace", "selection": "", "selection_chars": 0 }
       ],
-      "presentation": { "label": "Ask Flower", "priority": 100 }
+      "presentation": { "label": "Ask Redi", "priority": 100 }
     }
   },
   {
@@ -76,7 +76,7 @@
       "context": [
         { "kind": "terminal_selection", "working_dir": "/workspace", "selection_chars": 12000 }
       ],
-      "presentation": { "label": "Ask Flower", "priority": 100 }
+      "presentation": { "label": "Ask Redi", "priority": 100 }
     }
   },
   {
@@ -101,7 +101,7 @@
           "captured_at_ms": 1783831569000
         }
       ],
-      "presentation": { "label": "Ask Flower", "priority": 100 }
+      "presentation": { "label": "Ask Redi", "priority": 100 }
     }
   },
   {
@@ -124,7 +124,7 @@
           "captured_at_ms": 1783831569000
         }
       ],
-      "presentation": { "label": "Ask Flower", "priority": 100 }
+      "presentation": { "label": "Ask Redi", "priority": 100 }
     }
   }
 ]

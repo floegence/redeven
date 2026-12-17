@@ -159,7 +159,7 @@ func (r *run) buildRunToolSurface(cfg runToolSurfaceConfig, permissionType Flowe
 			prompt += " Use file_search first for code and text searches. Pass the source root in paths when searching a draft. Use the shell for searches only if the user requests a command or the search needs shell features."
 		}
 		if permissionType == FlowerPermissionAutoApproval && r.canRequestAccess() {
-			prompt += " Flower automatically reviews file_write, file_apply_patch, terminal_exec and requests for additional file access before execution. If the user asks for confirmation through Flower, submit the exact proposed call once so Flower can display the approval request. Never assume approval. For terminal_exec request the narrowest extra access with access_reason. Host execution always requires separate human approval. A rejection stops that action."
+			prompt += " Redi automatically reviews file_write, file_apply_patch, terminal_exec and requests for additional file access before execution. If the user asks for confirmation through Redi, submit the exact proposed call once so Redi can display the approval request. Never assume approval. For terminal_exec request the narrowest extra access with access_reason. Host execution always requires separate human approval. A rejection stops that action."
 		} else {
 			prompt += " The sandbox is fixed. Only the user can configure access. When blocked, use available alternatives or explain the required resource."
 		}

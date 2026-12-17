@@ -51,7 +51,7 @@ it('adds an owned-window action on blank content while keeping native frame edit
   const window = Object.assign(new EventEmitter(), { webContents: contents, isDestroyed: () => false });
   const ask = vi.fn();
   attachDesktopEditContextMenu(window as unknown as BrowserWindow, () => 'en-US', {
-    actions: origin => [{ id: 'assistant.ask.flower', label: 'Ask Flower', click: () => ask(origin.selectionText) }],
+    actions: origin => [{ id: 'assistant.ask.flower', label: 'Ask Redi', click: () => ask(origin.selectionText) }],
   });
   contents.emit('context-menu', {}, { ...params, isEditable: false, selectionText: '' });
   expect(native.build.mock.lastCall?.[0]).toEqual([expect.objectContaining({ id: 'assistant.ask.flower' })]);

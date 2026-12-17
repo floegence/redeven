@@ -258,7 +258,7 @@ class RuntimeFlowerResponseError extends Error {
 }
 
 function runtimeFlowerError(error: RuntimeFlowerError, failureKind: RuntimeFlowerFailureKind): RuntimeFlowerResponseError {
-  const out = new RuntimeFlowerResponseError(trim(error.message) || 'Flower request failed.', failureKind, error.data);
+  const out = new RuntimeFlowerResponseError(trim(error.message) || 'Redi request failed.', failureKind, error.data);
   if (trim(error.code)) out.code = trim(error.code);
   if (typeof error.status === 'number') out.status = error.status;
   if (typeof error.retryAfterMs === 'number') out.retryAfterMs = error.retryAfterMs;
@@ -287,7 +287,7 @@ async function runtimeJSON<T>(
   };
   const readID = signal && isRuntimeFlowerCancellableRead(request) ? crypto.randomUUID() : undefined;
   const cancel = () => { if (readID) bridge.cancelRuntimeFlowerRead(readID); };
-  const abortMessage = readID ? 'Flower read was cancelled.' : 'Waiting for the Flower request was cancelled.';
+  const abortMessage = readID ? 'Redi read was cancelled.' : 'Waiting for the Redi request was cancelled.';
   let abortWait: (() => void) | undefined;
   try {
     const operation = bridge.requestRuntimeFlower({
@@ -324,7 +324,7 @@ export function runtimeFlowerStreamFetch(
     const abort = () => {
       const reason = init?.signal?.reason instanceof Error
         ? init.signal.reason
-        : new DOMException('Flower stream was cancelled.', 'AbortError');
+        : new DOMException('Redi stream was cancelled.', 'AbortError');
       bodyController?.error(reason);
       cleanup(true);
     };
@@ -371,7 +371,7 @@ export function runtimeFlowerStreamFetch(
 async function loadDesktopAttachmentCapability(bridge: DesktopSettingsBridge, modelID: string): Promise<FlowerAttachmentCapability> {
   const capability = normalizeFlowerAttachmentCapability(await runtimeJSON<unknown>(bridge, 'GET',
     `/_redeven_proxy/api/ai/attachments/capabilities?model_id=${encodeURIComponent(trim(modelID))}`));
-  if (capability.model_id !== trim(modelID)) throw new Error('Flower attachment capability returned a different model identity.');
+  if (capability.model_id !== trim(modelID)) throw new Error('Redi attachment capability returned a different model identity.');
   return capability;
 }
 
@@ -592,7 +592,7 @@ async function sha256Hex(bytes: BufferSource): Promise<string> {
 }
 
 function abortError(): Error {
-  const error = new Error('Flower attachment upload was cancelled.');
+  const error = new Error('Redi attachment upload was cancelled.');
   error.name = 'AbortError';
   return error;
 }
@@ -609,7 +609,7 @@ function mapRuntimeStagedAttachment(raw: unknown, input: FlowerAttachmentUploadI
   const lines = Number(record.logical_line_count);
   if (!attachmentID || !name || !mimeType || !locator.startsWith('attachment://v1/') || !/^[0-9a-f]{64}$/u.test(digest) ||
       !Number.isSafeInteger(sizeBytes) || sizeBytes < 0) {
-    throw new Error('Flower attachment upload returned invalid metadata.');
+    throw new Error('Redi attachment upload returned invalid metadata.');
   }
   const source = input.source;
   return {
@@ -650,7 +650,7 @@ function mapRuntimeStagedLongText(
   const text = typeof record.text === 'string' ? record.text : '';
   if (attachmentID !== expected.attachment_id || name !== expected.name || mimeType !== expected.mime_type
     || digest !== expected.digest_sha256 || sizeBytes !== expected.size_bytes) {
-    throw new Error('Flower long-text restore returned mismatched attachment metadata.');
+    throw new Error('Redi long-text restore returned mismatched attachment metadata.');
   }
   return { attachment: expected, text };
 }
@@ -696,21 +696,21 @@ async function uploadRuntimeFlowerAttachment(
       content_sha256: contentSHA256,
       display_name_sha256: displayNameSHA256,
     });
-    if (!prepared.ok) throw new Error(trim(prepared.message) || 'Desktop could not start the Flower attachment upload.');
+    if (!prepared.ok) throw new Error(trim(prepared.message) || 'Desktop could not start the Redi attachment upload.');
     const chunkSize = Math.max(1, Math.floor(Number(prepared.chunk_size_bytes) || 256 * 1024));
     for (let offset = 0; offset < input.file.size; offset += chunkSize) {
       if (input.signal.aborted) throw abortError();
       const chunk = new Uint8Array(await input.file.slice(offset, Math.min(input.file.size, offset + chunkSize)).arrayBuffer());
       const written = await bridge.writeRuntimeFlowerAttachmentChunk({ operation_id: operationID, offset_bytes: offset, chunk });
       if (!written.ok || written.next_offset_bytes !== offset + chunk.byteLength) {
-        throw new Error(trim(written.message) || 'Desktop could not stream the Flower attachment.');
+        throw new Error(trim(written.message) || 'Desktop could not stream the Redi attachment.');
       }
     }
     if (input.signal.aborted) throw abortError();
     const committed = await bridge.commitRuntimeFlowerAttachment({ operation_id: operationID });
     if (!committed.ok) {
       if (committed.error) throw runtimeFlowerError(committed.error, committed.failureKind ?? 'local');
-      throw new Error('Desktop could not commit the Flower attachment upload.');
+      throw new Error('Desktop could not commit the Redi attachment upload.');
     }
     return mapRuntimeStagedAttachment(committed.data, input);
   } catch (error) {
@@ -722,7 +722,7 @@ async function uploadRuntimeFlowerAttachment(
   }
 }
 
-// Ask Flower retains this resolved input for an unknown-admission retry. It is
+// Ask Redi retains this resolved input for an unknown-admission retry. It is
 // per request, not personal memory, and never writes preferences.
 export async function prepareLocalEnvironmentFlowerTurnInput(
   bridge: DesktopSettingsBridge,
@@ -753,7 +753,7 @@ export async function launchLocalEnvironmentFlowerTurn(
   const snapshot = !existingThreadID && !trim(input.model_id) ? await (modelReadResource ?? createDesktopFlowerModelReadResource(bridge, () => 'launch')).loadSettings() : null;
   const preferences = snapshot ? await runtimeJSON<FlowerConversationPreferences>(bridge, 'GET', '/_redeven_proxy/api/ai/conversation_preferences') : null;
   const modelID = trim(input.model_id) || trim(preferences?.model_id) || trim(snapshot?.model_directory?.current_model_id) || trim(snapshot?.model_profile?.current_model_id);
-  if (!existingThreadID && !modelID) throw new Error('Select a Flower model before starting a chat.');
+  if (!existingThreadID && !modelID) throw new Error('Select a Redi model before starting a chat.');
   const permissionType = trim(input.permission_type)
     ? normalizePermissionType(input.permission_type)
     : undefined;
@@ -762,10 +762,10 @@ export async function launchLocalEnvironmentFlowerTurn(
   const stagingScope = input.staging_scope;
   const expectedStagingTargetID = existingThreadID || clientRequestID;
   if (stagingScope && trim(stagingScope.target_id) !== expectedStagingTargetID) {
-    throw new Error('Flower attachment staging scope targets a different request.');
+    throw new Error('Redi attachment staging scope targets a different request.');
   }
   if (attachmentIDs.length > 0 && !stagingScope) {
-    throw new Error('Flower attachments require a staging scope.');
+    throw new Error('Redi attachments require a staging scope.');
   }
   const requestBody = buildFlowerTurnHTTPBody({
     launch: input,
@@ -827,7 +827,7 @@ export function createLocalEnvironmentFlowerSurfaceAdapter(
   const loadSettings: FlowerSurfaceAdapter['loadSettings'] = (refresh = false, signal) => withFlowerReadDeadline(async readSignal => {
     const [settings, conversation_preferences] = await Promise.all([resource.loadSettings(refresh), preferences.load(readSignal)]);
     return { ...settings, conversation_preferences };
-  }, 'Flower settings read timed out.', signal && options.signal ? AbortSignal.any([signal, options.signal]) : signal ?? options.signal, 0);
+  }, 'Redi settings read timed out.', signal && options.signal ? AbortSignal.any([signal, options.signal]) : signal ?? options.signal, 0);
   const reloadSettings = () => { resource.invalidate(); return loadSettings(); };
   return createRuntimeFlowerSurfaceAdapter({
     directoryFavorites: failureMessage => options.directoryFavoritesClient?.view(failureMessage),
@@ -895,7 +895,7 @@ export function createLocalEnvironmentFlowerSurfaceAdapter(
           watchdog = setTimeout(() => {
             watchdog = undefined;
             watchdogExpired = true;
-            console.warn('Flower live stream watchdog expired.', { stream_id: streamID, timeout_ms: FLOWER_LIVE_STREAM_WATCHDOG_MS });
+            console.warn('Redi live stream watchdog expired.', { stream_id: streamID, timeout_ms: FLOWER_LIVE_STREAM_WATCHDOG_MS });
             streamController.abort();
           }, FLOWER_LIVE_STREAM_WATCHDOG_MS);
         };
@@ -918,7 +918,7 @@ export function createLocalEnvironmentFlowerSurfaceAdapter(
             yield frame;
           }
         } catch (error) {
-          if (watchdogExpired) throw Object.assign(new Error('Flower observation stream stopped receiving data.'), { code: 'flower_live_watchdog_timeout' });
+          if (watchdogExpired) throw Object.assign(new Error('Redi observation stream stopped receiving data.'), { code: 'flower_live_watchdog_timeout' });
           throw error;
         } finally {
           clearWatchdog();
@@ -1081,7 +1081,7 @@ export function createLocalEnvironmentFlowerSurfaceAdapter(
       input.signal.throwIfAborted();
       const preview = !input.private_frame && input.viewer_revision && input.target_id.startsWith('macos-window-');
       if (!(frame.bytes instanceof Uint8Array) || (frame.mime_type !== 'image/png' && !(preview && frame.mime_type === 'image/jpeg'))) {
-        throw new Error('Flower returned invalid computer media.');
+        throw new Error('Redi returned invalid computer media.');
       }
       return new Blob([new Uint8Array(frame.bytes)], { type: frame.mime_type });
     },
@@ -1103,11 +1103,11 @@ export function createLocalEnvironmentFlowerSurfaceAdapter(
     }, url => runtimeJSON<MessageTextPage>(bridge, 'GET', url, undefined, undefined, options.runtimeEnvironmentID, signal)),
     openMessageURL: options.openMessageURL,
     resolveCanonicalReference: async request => {
-      if (Boolean(request.turn_id) === Boolean(request.queue_id)) throw new Error('Missing exact Flower reference scope.');
+      if (Boolean(request.turn_id) === Boolean(request.queue_id)) throw new Error('Missing exact Redi reference scope.');
       const target = await runtimeJSON<{ kind: 'file' | 'directory'; label: string; path: string }>(bridge, 'POST',
         `/_redeven_proxy/api/ai/threads/${encodeURIComponent(request.thread_id)}/reference-open-target`,
         { ...(request.turn_id ? { turn_id: request.turn_id } : { queue_id: request.queue_id }), reference_id: request.reference_id }, undefined, options.runtimeEnvironmentID);
-      if (!target || (target.kind !== 'file' && target.kind !== 'directory') || !target.path || typeof target.label !== 'string') throw new Error('Invalid Flower reference preview target.');
+      if (!target || (target.kind !== 'file' && target.kind !== 'directory') || !target.path || typeof target.label !== 'string') throw new Error('Invalid Redi reference preview target.');
       return target;
     },
     loadMessageAttachment: ({ url, signal }) => loadAttachment(url, signal),
@@ -1213,7 +1213,7 @@ export function createLocalEnvironmentFlowerSurfaceAdapter(
     loadStagedAttachmentPreview: (attachment, scope, signal) => readAttachment(`/_redeven_proxy/api/ai/uploads/${encodeURIComponent(attachment.attachment_id)}`, signal, scope),
     resolveStorageGeneration: async () => {
       const result = await runtimeJSON<{ storage_generation: string }>(bridge, 'GET', '/_redeven_proxy/api/ai/storage-generation');
-      if (typeof result.storage_generation !== 'string' || (result.storage_generation && !/^[a-f0-9]{32}$/u.test(result.storage_generation))) throw new Error('Invalid Flower storage generation.');
+      if (typeof result.storage_generation !== 'string' || (result.storage_generation && !/^[a-f0-9]{32}$/u.test(result.storage_generation))) throw new Error('Invalid Redi storage generation.');
       return result.storage_generation;
     },
     launchTurn: async (input: FlowerTurnLaunchInput) => {
@@ -1283,7 +1283,7 @@ export function createLocalEnvironmentFlowerSurfaceAdapter(
 			trim(response.kind) !== 'accepted'
 			|| trim(response.consumed_waiting_prompt_id) !== promptID
 		) {
-			throw new Error('Flower input response did not confirm prompt consumption.');
+			throw new Error('Redi input response did not confirm prompt consumption.');
 		}
 		return {
 			thread_id: tid,
@@ -1292,6 +1292,6 @@ export function createLocalEnvironmentFlowerSurfaceAdapter(
 		} satisfies FlowerSubmitInputReceipt;
     },
     missingThreadID: 'Missing thread id.',
-    failedToCreateThread: 'Failed to create Flower chat.',
+    failedToCreateThread: 'Failed to create Redi chat.',
   });
 }

@@ -1,7 +1,7 @@
 import { Paperclip, Zap } from "@floegence/floe-webapp-core/icons";
 import { ClipboardCheck, Repeat } from "lucide-solid";
 import { Match, Switch } from "solid-js";
-import { FlowerIcon } from "../icons/FlowerIcon";
+import { RediIcon } from "../icons/RediIcon";
 import type { FlowNode } from "./api";
 import "./automation-icons.css";
 
@@ -25,7 +25,7 @@ export function NodeIcon(props: { kind: FlowNode["kind"]; size?: number }) {
     >
       <Switch>
         <Match when={props.kind === "agent"}>
-          <FlowerIcon size={size()} />
+          <RediIcon size={size()} />
         </Match>
         <Match when={props.kind === "trigger"}>
           <Zap size={size()} />

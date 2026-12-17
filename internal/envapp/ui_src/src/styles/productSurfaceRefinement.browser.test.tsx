@@ -7,7 +7,7 @@ import { render } from 'solid-js/web';
 import { afterEach, expect, it } from 'vitest';
 import { page } from 'vitest/browser';
 import axe from 'axe-core';
-import { FlowerNavigationIcon } from '../ui/icons/FlowerSoftAuraIcon';
+import { RediNavigationIcon } from '../ui/icons/RediSoftAuraIcon';
 import { FlowerThreadList } from '../../../../flower_ui/src/threads/FlowerThreadList';
 import { FlowerEmptyState } from '../../../../flower_ui/src/chat/FlowerEmptyState';
 
@@ -17,7 +17,7 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-it.each(['soft-neumorphic'] as const)('keeps Flower rail text and search readable in every %s theme', async (material) => {
+it.each(['soft-neumorphic'] as const)('keeps Redi rail text and search readable in every %s theme', async (material) => {
   await page.viewport(1000, 800);
   const host = document.createElement('main');
   document.body.append(host);
@@ -74,9 +74,9 @@ it.each(['soft-neumorphic'] as const)('keeps published palettes and quiet produc
   function Content() {
     theme = useTheme();
     return <div class="redeven-surface-main" style={{ padding: '24px' }}>
-      <Card><FlowerNavigationIcon /><Input aria-label="Workspace draft" value="Retained workspace" /></Card>
+      <Card><RediNavigationIcon /><Input aria-label="Workspace draft" value="Retained workspace" /></Card>
       <div class="flower-surface" data-flower-presentation="full"><div class="flower-chat-shell">
-        <div class="flower-composer" data-flower-bottom-mode="chat" data-floe-input-surface="" data-floe-surface="inset"><textarea aria-label="Flower draft" /></div>
+        <div class="flower-composer" data-flower-bottom-mode="chat" data-floe-input-surface="" data-floe-surface="inset"><textarea aria-label="Redi draft" /></div>
         <div class="flower-composer" data-flower-bottom-mode="input_request" data-floe-input-surface="" data-floe-surface="inset"><textarea aria-label="Requested answer" /></div>
       </div></div>
     </div>;
@@ -102,7 +102,7 @@ it.each(['soft-neumorphic'] as const)('keeps published palettes and quiet produc
     expect.soft([field.value, field.selectionStart, field.selectionEnd]).toEqual(['Retained workspace', 2, 8]);
   }
   field.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true }));
-  const glow = host.querySelector('.redeven-flower-soft-aura-glow');
+  const glow = host.querySelector('.redeven-redi-soft-aura-glow');
   expect(glow, 'navigation brand has no decorative glow layer').toBeNull();
   expect(host.getAnimations({ subtree: true }).filter((animation) => animation.effect?.getTiming().iterations === Infinity), 'idle surfaces have no persistent animation').toHaveLength(0);
 });

@@ -15,14 +15,14 @@ import (
 	"github.com/floegence/redeven/internal/storagecontract"
 )
 
-const flowerScopeInventoryHelp = `Usage: redeven env flower-scopes --state-root PATH
-Inspect a stopped Runtime's Flower settings partitions before planning a migration.
+const flowerScopeInventoryHelp = `Usage: redeven env redi-scopes --state-root PATH
+Inspect a stopped Runtime's Redi settings partitions before planning a migration.
 Returns the Runtime ID, original endpoint/namespace pairs and counts in JSON.
 Root candidates include dedicated conversations filtered from the ordinary sidebar.
 `
 
 func (c *cli) envFlowerScopesCmd(args []string) int {
-	flags := newCLIFlagSet("env flower-scopes")
+	flags := newCLIFlagSet("env redi-scopes")
 	root := flags.String("state-root", "", "Path to the existing Runtime state root")
 	if err := parseCommandFlags(flags, args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
@@ -42,7 +42,7 @@ func (c *cli) envFlowerScopesCmd(args []string) int {
 	}
 	lock, err := lockfile.Acquire(layout.LockPath)
 	if err != nil {
-		fmt.Fprintln(c.stderr, "Cannot inspect the selected Runtime. Stop it before inspecting Flower scopes:", err)
+		fmt.Fprintln(c.stderr, "Cannot inspect the selected Runtime. Stop it before inspecting Redi scopes:", err)
 		return 1
 	}
 	defer lock.Release()

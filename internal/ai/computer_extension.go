@@ -195,7 +195,7 @@ func (r *ComputerUseRuntime) restoreComputerInstallations(ctx context.Context, h
 func computerExtensionInstallLocation(userHome, profileDir string) ComputerExtensionSetup {
 	digest := sha256.Sum256([]byte(profileDir))
 	identity := hex.EncodeToString(digest[:8])
-	parts := []string{"Redeven", "Flower Browser " + identity}
+	parts := []string{"Redeven", "Redi Browser " + identity}
 	return ComputerExtensionSetup{NativeHost: "dev.floegence.redeven.r" + identity,
 		ExtensionID: browserbridge.ExtensionID, ExtensionPath: filepath.Join(userHome, parts[0], parts[1]),
 		ExtensionHomePath: parts, Platform: runtime.GOOS}
@@ -762,7 +762,7 @@ func (r *ComputerUseRuntime) connectExtensionBrowser(ctx context.Context, connec
 		}
 	}
 	// Reuse still passes through Chrome's current-selection validation. An
-	// existing source cannot authorize a stale Flower candidate.
+	// existing source cannot authorize a stale Redi candidate.
 	transition("native_bind")
 	raw, err := client.call(ctx, "bind", map[string]any{"tab_id": connection.TabID, "tab_title": connection.TabTitle, "tab_url": connection.TabURL, "native_target_id": connection.nativeTargetID})
 	if err != nil {

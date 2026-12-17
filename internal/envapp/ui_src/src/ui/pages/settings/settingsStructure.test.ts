@@ -16,7 +16,7 @@ describe('settingsStructure', () => {
       'Preferences',
       'Environment & tools',
       'Apps & services',
-      'Flower',
+      'Redi',
       'Access control',
       'Storage & diagnostics',
     ]);

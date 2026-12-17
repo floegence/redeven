@@ -108,7 +108,7 @@ export type FlowerTurnLauncherWindowCopyInput = Partial<FlowerTurnLauncherWindow
 }>;
 
 export const DEFAULT_FLOWER_TURN_LAUNCHER_WINDOW_COPY: FlowerTurnLauncherWindowCopy = {
-  window_title: 'Ask Flower',
+  window_title: 'Ask Redi',
   linked_context_label: 'Linked context',
   remove_reference: (name) => `Remove reference ${name}`,
   working_dir_label: 'Working dir',
@@ -122,7 +122,7 @@ export const DEFAULT_FLOWER_TURN_LAUNCHER_WINDOW_COPY: FlowerTurnLauncherWindowC
   select_model: 'Select model',
   models_failed: 'Could not load models. Try again.',
   empty_message: 'Enter a message before sending.',
-  launch_failed_title: 'Flower could not start this turn.',
+  launch_failed_title: 'Redi could not start this turn.',
   launch_unknown_title: 'Delivery is still being confirmed. Retry to check the same request.',
   context: {
     environment_fallback: 'Environment',

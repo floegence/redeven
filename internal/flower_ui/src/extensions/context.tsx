@@ -26,6 +26,6 @@ export function extensionI18n(locale = 'en-US'): ExtensionI18n {
 export const FlowerExtensionsContext = createContext<FlowerExtensionsAdapter & { i18n: ExtensionI18n; isPresented?: (section: 'skills' | 'mcp' | 'plugins') => boolean; openPlugin?: (id: string) => void; selectedPlugin?: () => { id: string }; catalogRevision?: () => number; catalogChanged?: () => void }>();
 export function useFlowerExtensions() {
   const context = useContext(FlowerExtensionsContext);
-  if (!context) throw new Error('Flower extensions context is unavailable');
+  if (!context) throw new Error('Redi extensions context is unavailable');
   return context;
 }

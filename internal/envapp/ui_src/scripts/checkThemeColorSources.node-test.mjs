@@ -139,7 +139,7 @@ test('does not treat TypeScript color template types as runtime colors', () => {
   ), []);
 });
 
-test('recursively discovers Desktop, Env App Git, and Flower production sources but excludes tests', () => {
+test('recursively discovers Desktop, Env App Git, and Redi production sources but excludes tests', () => {
   withFixtureRepository({
     'desktop/src/welcome/NestedWelcome.css': '.welcome { color: #abcdef; }',
     'desktop/src/welcome/NestedWelcome.test.tsx': 'export const fixture = "text-red-500";',
@@ -269,7 +269,7 @@ test('categorical supplement exceptions require exact root selectors and graph r
 });
 
 test('brand exceptions require both the exact path and authored SVG use', () => {
-  const iconPath = 'internal/flower_ui/src/icons/FlowerIcon.tsx';
+  const iconPath = 'internal/flower_ui/src/icons/RediIcon.tsx';
   assert.deepEqual(findThemeColorViolations(
     '<stop stop-color="#fde68a" />',
     iconPath,

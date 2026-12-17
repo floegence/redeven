@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { FLOWER_COMPACT_CONTEXT_COMMAND, FLOWER_PLUGIN_COMMAND, parseFlowerSlashCommand } from './flowerSlashCommands';
 
-describe('Flower slash commands', () => {
+describe('Redi slash commands', () => {
   it('parses only the exact compact command as an intent', () => {
     expect(parseFlowerSlashCommand('/compact')).toEqual({ kind: 'intent', command: FLOWER_COMPACT_CONTEXT_COMMAND });
     expect(parseFlowerSlashCommand('  /compact  ')).toEqual({ kind: 'intent', command: FLOWER_COMPACT_CONTEXT_COMMAND });

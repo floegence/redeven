@@ -2,7 +2,7 @@ import { For, Show, createEffect, createMemo, createSignal, lazy, onCleanup } fr
 import { Button, Dialog, Input } from '@floegence/floe-webapp-core/ui';
 import { Check, Download, Pencil, Plus, Terminal, Upload } from '@floegence/floe-webapp-core/icons';
 import type { TerminalThemeColors } from '@floegence/floeterm-terminal-web/semantic';
-import { FlowerIcon } from '../../../../../flower_ui/src/icons/FlowerIcon';
+import { RediIcon } from '../../../../../flower_ui/src/icons/RediIcon';
 import { themeStudioLabel } from '../../../../../settings_ui/src/themeStudioLocale';
 import { terminalPaletteLabel } from '../../../../../settings_ui/src/terminalPaletteLocale';
 import { terminalThemeIntent } from '../flower/terminalThemeIntent';
@@ -44,7 +44,7 @@ export default function TerminalThemeStudio(props: {active:boolean; current:Term
     try { setIntent(terminalThemeIntent(doc, label('terminalPrompt'), label('guide'))); }
     catch { setError(label('invalid')); }
   };
-  const flower = (from:() => TerminalThemeDocument, disabled = false) => <Show when={props.openThread}><Button icon={FlowerIcon} variant="secondary" size="sm" class="redeven-theme-design-action" disabled={disabled || !props.active} aria-haspopup="dialog" onClick={() => generate(from())}>{label('generate')}</Button></Show>;
+  const flower = (from:() => TerminalThemeDocument, disabled = false) => <Show when={props.openThread}><Button icon={RediIcon} variant="secondary" size="sm" class="redeven-theme-design-action" disabled={disabled || !props.active} aria-haspopup="dialog" onClick={() => generate(from())}>{label('generate')}</Button></Show>;
   const exportFile = () => {
     if (!props.active) return;
     try {

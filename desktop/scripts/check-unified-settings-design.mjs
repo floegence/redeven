@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from '../../internal/envapp/ui_src/node_modules/playwright/index.mjs';
 import { createSSHSettingsPreviewServer } from './ssh-settings-preview.mjs';
 
-// IMPORTANT: Mount the production Welcome host, appearance, Flower, extensions
+// IMPORTANT: Mount the production Welcome host, appearance, Redi, extensions
 // and computer owners. Only their external data/persistence boundary is a fixture.
 const output = process.env.REDEVEN_SETTINGS_DESIGN_OUTPUT || fileURLToPath(new URL('../dist/unified-settings-design/', import.meta.url));
 await mkdir(output, { recursive: true });
@@ -32,7 +32,7 @@ try {
     await page.locator('.floe-theme-picker').waitFor(); await settle();
     assert.ok(await page.evaluate(() => [...document.fonts].some(font => font.family === 'Inter Variable' && font.status === 'loaded')), 'Welcome renders with its published font');
     const dialog = page.locator('.redeven-unified-settings-dialog');
-    assert.deepEqual(await dialog.locator('.floe-settings-navigation__label').allTextContents(), [{ 'en-US': 'Preferences', 'zh-CN': '偏好设置', 'de-DE': 'Einstellungen' }[locale], 'Flower'], 'preferences and Flower capabilities have distinct groups');
+    assert.deepEqual(await dialog.locator('.floe-settings-navigation__label').allTextContents(), [{ 'en-US': 'Preferences', 'zh-CN': '偏好设置', 'de-DE': 'Einstellungen' }[locale], 'Redi'], 'preferences and Redi capabilities have distinct groups');
     if (width === 1280) {
       const search = dialog.getByRole('searchbox');
       await search.fill({ 'en-US': 'font', 'zh-CN': '字体', 'de-DE': 'Schriftart' }[locale]);

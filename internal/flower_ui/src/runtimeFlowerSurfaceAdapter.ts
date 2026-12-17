@@ -272,12 +272,12 @@ function mapRuntimeThreadDetailBase(thread: ThreadView, options: Pick<RuntimeFlo
 }
 
 function mapCatalogPage(rows: unknown, source: 'list' | 'live', options: RuntimeFlowerSurfaceAdapterOptions): FlowerThreadSummary[] {
-  if (!Array.isArray(rows)) throw new Error('Flower contract error: summaries must be an array.');
+  if (!Array.isArray(rows)) throw new Error('Redi contract error: summaries must be an array.');
   const seen = new Set<string>();
   return rows.map(thread => {
     const id = thread?.thread_id;
     if (typeof id !== 'string' || !id || id !== id.trim() || seen.has(id)) {
-      throw new Error('Flower contract error: summary page requires distinct thread identities.');
+      throw new Error('Redi contract error: summary page requires distinct thread identities.');
     }
     seen.add(id);
     try {
@@ -300,11 +300,11 @@ function mapHistoryWindow(raw: unknown, current?: FlowerRuntimeCurrentView): Non
   if (!value || typeof value.has_before !== 'boolean' || typeof value.has_after !== 'boolean'
     || value.outline_supported !== undefined && typeof value.outline_supported !== 'boolean'
     || value.first_item_id !== undefined && typeof value.first_item_id !== 'string'
-    || value.last_item_id !== undefined && typeof value.last_item_id !== 'string') throw new Error('Flower contract error: invalid history window.');
+    || value.last_item_id !== undefined && typeof value.last_item_id !== 'string') throw new Error('Redi contract error: invalid history window.');
   const skipped = value.skipped_range;
   if (value.reading_page && (!current || value.reading_page.thread_id !== current.thread_id || value.reading_page.leaf_id !== (value.leaf_id ?? '')
     || value.reading_page.generation !== value.reading_generation || value.reading_page.parent?.kind !== '' || value.reading_page.parent.id !== '' || !Array.isArray(value.reading_page.nodes) || value.reading_page.nodes.length > 40)) {
-    throw new Error('Flower contract error: invalid reading opening.');
+    throw new Error('Redi contract error: invalid reading opening.');
   }
   if (value.folded_ranges !== undefined) {
     if (!current || !value.leaf_id || !Array.isArray(value.folded_ranges) || value.folded_ranges.length > 24) throw new Error('Invalid history outline.');
@@ -325,10 +325,10 @@ function mapHistoryWindow(raw: unknown, current?: FlowerRuntimeCurrentView): Non
     || [skipped.turn_id, skipped.run_id, skipped.first_item_id, skipped.last_item_id].some(id => typeof id !== 'string' || !id)
     || !Number.isSafeInteger(skipped.first_ordinal) || skipped.first_ordinal < 1
     || !Number.isSafeInteger(skipped.last_ordinal) || skipped.last_ordinal < skipped.first_ordinal)) {
-    throw new Error('Flower contract error: invalid skipped history range.');
+    throw new Error('Redi contract error: invalid skipped history range.');
   }
   if (value.sequence_gaps !== undefined) {
-    const fail = (): never => { throw new Error('Flower contract error: invalid history sequence gaps.'); };
+    const fail = (): never => { throw new Error('Redi contract error: invalid history sequence gaps.'); };
     const identity = (id: unknown): id is string => typeof id === 'string' && id.length > 0 && id.trim() === id
       && !Array.from(id).some(character => character.charCodeAt(0) <= 32);
     if (!Array.isArray(value.sequence_gaps) || value.sequence_gaps.length > 0 && !identity(value.leaf_id)) fail();
@@ -349,7 +349,7 @@ function mapHistoryWindow(raw: unknown, current?: FlowerRuntimeCurrentView): Non
     || !Array.isArray(prefix.items) || ![2, 4].includes(prefix.items.length) || prefix.first_item_id !== prefix.items[0]?.id
     || prefix.last_item_id !== skipped.first_item_id || prefix.items.at(-1)?.id !== skipped.first_item_id
     || prefix.items.at(-2)?.kind !== 'user' || prefix.items.at(-2)?.ordinal !== skipped.first_ordinal - 1)) {
-    throw new Error('Flower contract error: invalid opening history page.');
+    throw new Error('Redi contract error: invalid opening history page.');
   }
   return value;
 }
@@ -368,11 +368,11 @@ export function mapRuntimeThreadView(raw: unknown, options: Pick<RuntimeFlowerSu
     const thread = applyFlowerRuntimeCurrentView(base, bounded);
     return { thread, current: bounded };
   }
-  throw new Error('Flower thread detail requires product metadata and a typed current view.');
+  throw new Error('Redi thread detail requires product metadata and a typed current view.');
 }
 
 function mapRuntimeUpdate(raw: unknown): FlowerRuntimeUpdate {
-  const fail = (): never => { throw Object.assign(new Error('Flower live update violates the published contract.'), { code: 'flower_live_contract_error' }); };
+  const fail = (): never => { throw Object.assign(new Error('Redi live update violates the published contract.'), { code: 'flower_live_contract_error' }); };
   const record = (value: unknown): Record<string, unknown> => value !== null && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : fail();
   const integer = (value: unknown): value is number => Number.isSafeInteger(value) && Number(value) >= 0;
   const identity = (value: unknown): value is string => typeof value === 'string' && value.length > 0 && value.trim() === value && !Array.from(value).some(character => character.charCodeAt(0) <= 32);
@@ -428,24 +428,24 @@ function mapRuntimeUpdate(raw: unknown): FlowerRuntimeUpdate {
 function mapRuntimeLiveStreamEnvelope(raw: unknown, options: RuntimeFlowerSurfaceAdapterOptions): FlowerLiveStreamEnvelope {
   const value = raw && typeof raw === 'object' ? raw as Record<string, unknown> : {};
   const kind = trim(value.kind);
-  if (value.schema_version !== 3) throw Object.assign(new Error('Flower live stream returned an unsupported schema version. Refresh or upgrade the application.'), { code: 'flower_live_version_error' });
+  if (value.schema_version !== 3) throw Object.assign(new Error('Redi live stream returned an unsupported schema version. Refresh or upgrade the application.'), { code: 'flower_live_version_error' });
   if (kind !== 'ready' && kind !== 'summary.batch' && kind !== 'thread.batch' && kind !== 'viewer.read_state' && kind !== 'computer.frame' && kind !== 'computer.status' && kind !== 'model_directory.changed' && kind !== 'settings.changed') {
-    throw new Error('Flower live stream returned an unsupported envelope.');
+    throw new Error('Redi live stream returned an unsupported envelope.');
   }
   if (kind === 'model_directory.changed' || kind === 'settings.changed') {
     if (Object.keys(value).some(key => key !== 'kind' && key !== 'schema_version' && key !== 'observer_id')) {
-      throw new Error('Flower model directory notification is invalid.');
+      throw new Error('Redi model directory notification is invalid.');
     }
     return { schema_version: 3, kind };
   }
   if (kind === 'ready' && typeof value.baseline_complete !== 'boolean'
     || value.baseline_complete !== undefined && (typeof value.baseline_complete !== 'boolean' || kind !== 'ready' && kind !== 'summary.batch')) {
-    throw new Error('Flower live stream returned an invalid baseline boundary.');
+    throw new Error('Redi live stream returned an invalid baseline boundary.');
   }
   const summaries = value.summaries === undefined ? undefined : mapCatalogPage(value.summaries, 'live', options);
   if (value.viewer_baseline_complete !== undefined && (value.viewer_baseline_complete !== true || !(kind === 'viewer.read_state' && trim(value.thread_id) && value.read_status
     || (kind === 'ready' || kind === 'summary.batch') && value.baseline_complete === true && !summaries?.length))) {
-    throw new Error('Flower live stream returned an invalid viewer baseline boundary.');
+    throw new Error('Redi live stream returned an invalid viewer baseline boundary.');
   }
   const current = value.current && typeof value.current === 'object'
     ? value.current as FlowerRuntimeCurrentView
@@ -504,11 +504,11 @@ function mapRuntimeLiveStreamEnvelope(raw: unknown, options: RuntimeFlowerSurfac
   const update = value.update === undefined ? undefined : mapRuntimeUpdate(value.update);
   const subagentUpdate = value.subagent_update === undefined ? undefined : mapRuntimeUpdate(value.subagent_update);
   if ((update || subagentUpdate) && (kind !== 'thread.batch' || !trim(value.thread_id) || current || subagentCurrent || update && subagentUpdate || update && update.thread_id !== value.thread_id)) {
-    throw Object.assign(new Error('Flower live update envelope has conflicting identity or payloads.'), { code: 'flower_live_contract_error' });
+    throw Object.assign(new Error('Redi live update envelope has conflicting identity or payloads.'), { code: 'flower_live_contract_error' });
   }
   const invalidated = value.history_invalidated === undefined ? undefined : (value.history_invalidated && typeof value.history_invalidated === 'object' ? value.history_invalidated as Record<string, unknown> : {});
   if (invalidated && (kind !== 'thread.batch' || typeof invalidated.thread_id !== 'string' || invalidated.parent_thread_id !== undefined && (typeof invalidated.parent_thread_id !== 'string' || !trim(invalidated.parent_thread_id)) || !trim(invalidated.thread_id) || invalidated.thread_id !== value.thread_id || !Number.isSafeInteger(value.reading_revision) || Number(value.reading_revision) <= 0 || update || subagentUpdate || current || subagentCurrent)) {
-    throw Object.assign(new Error('Flower history invalidation is invalid.'), { code: 'flower_live_contract_error' });
+    throw Object.assign(new Error('Redi history invalidation is invalid.'), { code: 'flower_live_contract_error' });
   }
   let childChange: FlowerLiveStreamEnvelope['child_change'];
   if (value.child_change !== undefined) {
@@ -516,7 +516,7 @@ function mapRuntimeLiveStreamEnvelope(raw: unknown, options: RuntimeFlowerSurfac
     const summary = change?.summary === null ? null : mapFlowerSubagents([change?.summary], 'live.child_change.summary')?.[0];
     if (kind !== 'thread.batch' || !trim(value.thread_id) || !trim(change?.thread_id) || !Number.isSafeInteger(change?.count) || Number(change?.count) < 0
       || summary === undefined || summary && (summary.thread_id !== change?.thread_id || summary.parent_thread_id !== value.thread_id)) {
-      throw new Error('Flower contract error: invalid live child change.');
+      throw new Error('Redi contract error: invalid live child change.');
     }
     childChange = { thread_id: trim(change!.thread_id), count: Number(change!.count), summary };
   }
@@ -552,7 +552,7 @@ function mapRuntimeLiveStreamEnvelope(raw: unknown, options: RuntimeFlowerSurfac
 function mapSubagentDetail(raw: LoadSubagentDetailResponse): FlowerSubagentDetail {
   if (!raw.detail?.current || !raw.detail.summary) throw new Error('Missing subagent detail.');
   const summary = mapFlowerSubagents([raw.detail.summary], 'subagent.detail.summary')?.[0];
-  if (!summary) throw new Error('Flower contract error: missing subagent summary.');
+  if (!summary) throw new Error('Redi contract error: missing subagent summary.');
   return { ...raw.detail, ...(raw.detail.window ? { window: mapHistoryWindow(raw.detail.window, raw.detail.current) } : {}), summary, model_context: raw.detail.model_context === undefined ? undefined : mapModelContext(raw.detail.model_context) ?? null, context_usage: raw.detail.context_usage === undefined ? undefined : mapContextUsage(raw.detail.context_usage), context_compactions: mapFlowerContextCompactions(raw.detail.context_compactions), timeline_decorations: mapFlowerTimelineDecorations(raw.detail.timeline_decorations) };
 }
 
@@ -743,7 +743,7 @@ export function createRuntimeFlowerSurfaceAdapter(options: RuntimeFlowerSurfaceA
         const queueIDs = orderedQueueIDs.map(trim);
         if (!tid) throw new Error(missingThreadIDMessage(options));
         if (queueIDs.length < 2 || queueIDs.some((queueID) => !queueID) || new Set(queueIDs).size !== queueIDs.length) {
-          throw new Error('Invalid Flower queued turn order.');
+          throw new Error('Invalid Redi queued turn order.');
         }
         await options.transport.reorderQueuedTurns!(tid, queueIDs);
         return;
@@ -754,7 +754,7 @@ export function createRuntimeFlowerSurfaceAdapter(options: RuntimeFlowerSurfaceA
         const tid = trim(threadID);
         const qid = trim(queueID);
         if (!tid) throw new Error(missingThreadIDMessage(options));
-        if (!qid) throw new Error('Missing Flower queued turn id.');
+        if (!qid) throw new Error('Missing Redi queued turn id.');
         await options.transport.deleteQueuedTurn!(tid, qid);
         return;
       },
@@ -766,8 +766,8 @@ export function createRuntimeFlowerSurfaceAdapter(options: RuntimeFlowerSurfaceA
         for (let attempt = 0; ; attempt++) {
           if (options.signal?.aborted || options.canMutate === false) {
             throw flowerTurnAdmissionError(attempt ? 'unknown' : 'rejected', options.signal?.aborted
-              ? new DOMException('Flower lifetime ended.', 'AbortError')
-              : new DOMException('Flower access is read-only.', 'NotAllowedError'));
+              ? new DOMException('Redi lifetime ended.', 'AbortError')
+              : new DOMException('Redi access is read-only.', 'NotAllowedError'));
           }
           try {
             return await options.transport.takeBackQueuedTurn!(tid, qid, fingerprint);
@@ -784,7 +784,7 @@ export function createRuntimeFlowerSurfaceAdapter(options: RuntimeFlowerSurfaceA
     ...(options.transport.prepareMessageEdit && options.transport.editLastMessage ? {
       prepareMessageEdit: (threadID: string, signal?: AbortSignal) => options.transport.prepareMessageEdit!(trim(threadID), signal),
       editLastMessage: async (threadID: string, input: FlowerMessageEditInput) => {
-        if (options.canMutate === false || options.signal?.aborted) throw flowerTurnAdmissionError('rejected', new DOMException('Flower is unavailable.', 'NotAllowedError'));
+        if (options.canMutate === false || options.signal?.aborted) throw flowerTurnAdmissionError('rejected', new DOMException('Redi is unavailable.', 'NotAllowedError'));
         try { await options.transport.editLastMessage!(trim(threadID), input); }
         catch (error) { const failure = error as { status?: number; failureKind?: string };
           throw flowerTurnAdmissionError((failure.status ?? 0) >= 400 && (failure.status ?? 0) < 500 ? 'rejected' : 'unknown', error); }
@@ -794,7 +794,7 @@ export function createRuntimeFlowerSurfaceAdapter(options: RuntimeFlowerSurfaceA
     ...(options.transport.editQueuedTurn ? {
       editQueuedTurn: async (threadID: string, queueID: string, input: FlowerQueuedTurnEditInput) => {
         const tid = trim(threadID), qid = trim(queueID);
-        if (!tid || !qid) throw new Error('Missing Flower queue edit identity.');
+        if (!tid || !qid) throw new Error('Missing Redi queue edit identity.');
         try {
           await options.transport.editQueuedTurn!(tid, qid, input);
         } catch (error) {
@@ -809,7 +809,7 @@ export function createRuntimeFlowerSurfaceAdapter(options: RuntimeFlowerSurfaceA
         const tid = trim(threadID);
         const qid = trim(queueID);
         if (!tid) throw new Error(missingThreadIDMessage(options));
-        if (!qid) throw new Error('Missing Flower queued turn id.');
+        if (!qid) throw new Error('Missing Redi queued turn id.');
         await options.transport.sendQueuedTurnNow!(tid, qid);
         return;
       },
@@ -821,10 +821,10 @@ export function createRuntimeFlowerSurfaceAdapter(options: RuntimeFlowerSurfaceA
       if (!requestID) throw new Error('Missing client request id.');
       const threadResp = await options.transport.forkThread(tid, { ...input, client_request_id: requestID });
       if (trim(threadResp.client_request_id) !== requestID) {
-        throw new Error('Flower fork returned a different client request identity.');
+        throw new Error('Redi fork returned a different client request identity.');
       }
       const nextID = trim(threadResp.thread?.thread_id);
-      if (!nextID || nextID === tid) throw new Error(trim(options.failedToCreateThread) || 'Failed to create Flower chat.');
+      if (!nextID || nextID === tid) throw new Error(trim(options.failedToCreateThread) || 'Failed to create Redi chat.');
       return mapRuntimeThread(threadResp.thread!, options);
     },
     ...(options.prepareThreadDeletion ? { prepareThreadDeletion: options.prepareThreadDeletion } : {}),
@@ -867,7 +867,7 @@ export function createRuntimeFlowerSurfaceAdapter(options: RuntimeFlowerSurfaceA
         const tid = trim(threadID);
         if (!tid) throw new Error(missingThreadIDMessage(options));
         const current = await options.compactThreadContext!(tid, input);
-        if (trim(current.thread_id) !== tid) throw new Error('Flower context compaction returned a different thread.');
+        if (trim(current.thread_id) !== tid) throw new Error('Redi context compaction returned a different thread.');
         return current;
       },
     } : {}),
@@ -963,7 +963,7 @@ export function createRuntimeFlowerSurfaceAdapter(options: RuntimeFlowerSurfaceA
     if (typeof operation !== 'function' || ['subscribeModelDirectory', 'connectLiveStream', 'workingDirectoryActionAvailability'].includes(key)) continue;
     const guarded = (...args: unknown[]) => {
       if (options.signal?.aborted || ((mutations.has(key) || requiredMutations.has(key)) && options.canMutate === false)) {
-        return Promise.reject(options.signal?.aborted ? new DOMException('Flower lifetime ended.', 'AbortError') : new DOMException('Flower access is read-only.', 'NotAllowedError'));
+        return Promise.reject(options.signal?.aborted ? new DOMException('Redi lifetime ended.', 'AbortError') : new DOMException('Redi access is read-only.', 'NotAllowedError'));
       }
       return (operation as (...input: unknown[]) => unknown)(...args);
     };

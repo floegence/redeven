@@ -91,7 +91,7 @@ function mountDialog(mode: 'create' | 'edit' = 'create', discover?: FlowerModelC
   return { host, dispose, button, type, selected, search, setOpen, setProvider, setCatalog, setDefaults, confirmed: () => confirmed! };
 }
 
-describe('shared Flower provider dialog', () => {
+describe('shared Redi provider dialog', () => {
   it('uses the native Interactions reasoning shape for manually configured Gemini models', () => {
     expect(manualReasoningCapability('google', 'https://generativelanguage.googleapis.com/v1beta', true)).toMatchObject({
       kind: 'effort', wire_shape: 'google_interactions_thinking_level',

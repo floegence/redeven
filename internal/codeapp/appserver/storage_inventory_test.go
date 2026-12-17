@@ -29,7 +29,7 @@ func TestStorageInventoryRequiresAdminAndNeverOpensFlower(t *testing.T) {
 		t.Fatal(denied.Code)
 	}
 	if acquires, _, _ := provider.counts(); acquires != 0 {
-		t.Fatal("storage inspection opened Flower")
+		t.Fatal("storage inspection opened Redi")
 	}
 }
 
@@ -114,10 +114,10 @@ func TestStorageInventoryPublishesBreakdownAndRetainsCachedValues(t *testing.T) 
 		locations[entry.ID] = entry
 	}
 	if media := locations["flower_media"]; !media.Complete || media.Bytes != 5 || media.Path != filepath.Join(srv.stateDir, "computer", "keyframes") {
-		t.Fatalf("wire Flower image ownership: %+v", media)
+		t.Fatalf("wire Redi image ownership: %+v", media)
 	}
 	if computer := locations["computer"]; !computer.Complete || computer.Bytes != 7 || len(computer.Parts) != 1 || computer.Parts[0].Name != "browser" {
-		t.Fatalf("wire browser statistics overlap Flower: %+v", computer)
+		t.Fatalf("wire browser statistics overlap Redi: %+v", computer)
 	}
 	if err := os.WriteFile(file, []byte("changed"), 0600); err != nil {
 		t.Fatal(err)
@@ -146,6 +146,6 @@ func TestStorageLocationsRequireAdminAndDoNotOpenFlowerForOtherOwners(t *testing
 		t.Fatal(response.Code)
 	}
 	if acquires, _, _ := provider.counts(); acquires != 0 {
-		t.Fatal("opened Flower", acquires)
+		t.Fatal("opened Redi", acquires)
 	}
 }

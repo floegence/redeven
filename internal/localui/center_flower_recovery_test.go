@@ -43,7 +43,7 @@ func newCenterFlowerRecoveryFixture(t *testing.T) (*centerFlowerRecoveryFixture,
 		if bytes.Contains(body, []byte("You generate concise thread titles")) {
 			f.titles.Add(1)
 			w.Header().Set("Content-Type", "text/event-stream")
-			fmt.Fprint(w, "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"Center Flower recovery\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n")
+			fmt.Fprint(w, "data: {\"choices\":[{\"index\":0,\"delta\":{\"content\":\"Center Redi recovery\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n")
 			w.(http.Flusher).Flush()
 			return
 		}

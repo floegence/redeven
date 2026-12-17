@@ -16,7 +16,7 @@ function summary(status: FlowerThreadSnapshot['status']): FlowerThreadSnapshot {
   };
 }
 
-describe('Flower thread summary identity', () => {
+describe('Redi thread summary identity', () => {
   it('changes when background status changes without requiring pointer input', () => {
     expect(sameThreadSnapshot(summary('running'), summary('waiting_approval'))).toBe(false);
   });

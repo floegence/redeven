@@ -19,7 +19,7 @@ function cssRule(css: string, selector: string): string {
   return css.slice(start, end + 2);
 }
 
-describe('Flower markdown readability', () => {
+describe('Redi markdown readability', () => {
   it('owns message wrapping above bubbles and thinking disclosures', () => {
     const css = flowerStyles();
     const blockStackRule = cssRule(css, '.flower-message-block-stack');

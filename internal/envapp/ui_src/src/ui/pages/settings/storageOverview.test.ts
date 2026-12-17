@@ -18,7 +18,7 @@ it('orders without mutating the server response and uses appropriate size units'
   expect(formatStorageBytes(2_500_000_000, 'en-US')).toBe('2.5 GB');
 });
 
-it('groups physical Flower locations without duplicate totals or partial numbers', () => {
+it('groups physical Redi locations without duplicate totals or partial numbers', () => {
   const source = [entry('flower', 20), entry('task_files', 30), entry('flower_media', 40), entry('apps', 5), entry('computer', 10)];
   const grouped = groupStorageEntries(source);
   expect(grouped).toHaveLength(3);

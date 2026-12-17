@@ -1,8 +1,8 @@
-# Using Flower in a Redeven plugin
+# Using Redi in a Redeven plugin
 
 Choose the history lifetime, whose conversation the user needs, and whether to
 draw your own interface. A business Agent can work entirely inside its plugin;
-it needs no access to the user's Flower library. No host source or second server
+it needs no access to the user's Redi library. No host source or second server
 is needed. The examples use a ready plugin bridge and the installed SDK:
 
 ```ts

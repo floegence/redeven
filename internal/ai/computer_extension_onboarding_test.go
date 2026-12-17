@@ -136,7 +136,7 @@ func TestExtensionStagingRejectsLinkedInstallDirectory(t *testing.T) {
 	if err := os.Symlink(outside, linked); err != nil {
 		t.Fatal(err)
 	}
-	if err := stageComputerExtension(source, filepath.Join(linked, "Flower")); err == nil {
+	if err := stageComputerExtension(source, filepath.Join(linked, "Redi")); err == nil {
 		t.Fatal("followed linked installation directory")
 	}
 	entries, err := os.ReadDir(outside)

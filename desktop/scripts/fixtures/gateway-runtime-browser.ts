@@ -57,16 +57,16 @@ export async function verifyRuntimeServices(): Promise<string[]> {
     const threads = await fetch('/_redeven_proxy/api/ai/threads', { headers });
     if (!threads.ok) {
       const failure = await threads.json().catch(() => ({}));
-      throw new Error(`Flower thread list failed: ${threads.status} ${failure.error_code ?? ''} ${failure.data?.readiness?.reason_code ?? ''}`);
+      throw new Error(`Redi thread list failed: ${threads.status} ${failure.error_code ?? ''} ${failure.data?.readiness?.reason_code ?? ''}`);
     }
     const abort = new AbortController();
     const stream = await fetch('/_redeven_proxy/api/ai/flower/stream', { headers, signal: AbortSignal.any([abort.signal, AbortSignal.timeout(10_000)]) });
-    if (!stream.ok || !stream.headers.get('content-type')?.includes('text/event-stream')) throw new Error(`Flower stream failed: ${stream.status}`);
+    if (!stream.ok || !stream.headers.get('content-type')?.includes('text/event-stream')) throw new Error(`Redi stream failed: ${stream.status}`);
     const reader = stream.body!.getReader();
     const first = await reader.read();
     abort.abort();
-    if (!first.value?.length) throw new Error('Flower stream did not flush');
-    return ['production Flowersec WSS handshake and liveness', 'Runtime file listing and terminal creation over Gateway', 'Flower thread list and workspace event stream over Gateway'];
+    if (!first.value?.length) throw new Error('Redi stream did not flush');
+    return ['production Flowersec WSS handshake and liveness', 'Runtime file listing and terminal creation over Gateway', 'Redi thread list and workspace event stream over Gateway'];
   } finally {
     try { if (terminalID) await rpc(2009, { session_id: terminalID }); }
     finally { await current.close(); }

@@ -37,7 +37,7 @@ function advanceMessage(prior: MessageRecord, message: FlowerChatMessage): boole
 }
 
 function invalid(message: string, diagnostic?: Readonly<Record<string, string | number | boolean>>): never {
-  throw Object.assign(new Error(`Flower contract error: ${message}.`), diagnostic ? { flowerRuntimeDiagnostic: Object.freeze(diagnostic) } : {});
+  throw Object.assign(new Error(`Redi contract error: ${message}.`), diagnostic ? { flowerRuntimeDiagnostic: Object.freeze(diagnostic) } : {});
 }
 function version(value: number) { return Number.isSafeInteger(value) && value >= 0; }
 
@@ -579,7 +579,7 @@ export function createRuntimeThreadRecord(current: FlowerRuntimeCurrentView, ini
       if (update.thread_id !== threadID || !version(update.base_version) || !version(update.view_version)
         || update.view_version <= update.base_version) invalid('invalid runtime update identity or version');
       if (update.view_version <= acceptedVersion) return undefined;
-      if (update.base_version !== acceptedVersion) throw new FlowerLiveSyncError('Flower runtime update lost its baseline.');
+      if (update.base_version !== acceptedVersion) throw new FlowerLiveSyncError('Redi runtime update lost its baseline.');
       if (!update.facts || !['idle', 'active'].includes(update.facts.activity ?? '')
         || !Number.isSafeInteger(update.facts.queue_count) || update.facts.queue_count < 0) invalid('invalid runtime update facts');
       const staged = new Map<string, ItemRecord | undefined>();
@@ -596,7 +596,7 @@ export function createRuntimeThreadRecord(current: FlowerRuntimeCurrentView, ini
             || before.item.turn_id !== update.turn_id || before.item.run_id !== update.run_id
             || !Number.isSafeInteger(append.offset_bytes) || append.offset_bytes < 0
             || typeof append.text !== 'string') invalid('runtime text append has invalid identity or UTF-8 offset');
-          if (append.offset_bytes !== before.bytes) throw new FlowerLiveSyncError('Flower runtime append lost its UTF-8 baseline.');
+          if (append.offset_bytes !== before.bytes) throw new FlowerLiveSyncError('Redi runtime append lost its UTF-8 baseline.');
           staged.set(id, { item: { ...before.item, text: (before.item.text ?? '') + append.text }, bytes: before.bytes + utf8.encode(append.text).length });
         } else if (change.kind === 'body') {
           if (!before || !change.body || change.item || change.append) invalid('invalid body locator update');

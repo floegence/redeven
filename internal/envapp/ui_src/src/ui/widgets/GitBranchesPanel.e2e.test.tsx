@@ -1854,7 +1854,7 @@ describe("GitBranchesPanel interactions", () => {
     }
   });
 
-  it("exposes Ask Flower, Terminal, and Files for linked branch worktrees", async () => {
+  it("exposes Ask Redi, Terminal, and Files for linked branch worktrees", async () => {
     const host = document.createElement("div");
     document.body.appendChild(host);
     const onAskFlower = vi.fn();
@@ -1939,7 +1939,7 @@ describe("GitBranchesPanel interactions", () => {
       await setBranchHeaderWidth(host, 1040);
 
       const askFlowerButton = host.querySelector(
-        'button[aria-label="Ask Flower"]',
+        'button[aria-label="Ask Redi"]',
       ) as HTMLButtonElement | null;
 
       expect(askFlowerButton).toBeTruthy();
@@ -2371,7 +2371,7 @@ describe("GitBranchesPanel interactions", () => {
       await setBranchHeaderWidth(host, 1040);
 
       const askFlowerButton = host.querySelector(
-        'button[aria-label="Ask Flower"]',
+        'button[aria-label="Ask Redi"]',
       ) as HTMLButtonElement | undefined;
       expect(askFlowerButton?.disabled).toBe(true);
 
@@ -3986,7 +3986,7 @@ describe("GitBranchesPanel interactions", () => {
       expect(inlineFiles?.className).not.toContain("rounded");
       expect(inlineFiles?.querySelector('[role="tree"]')).toBeTruthy();
       const askFlowerButton = historyPanel!.querySelector(
-        'button[aria-label="Ask Flower"]',
+        'button[aria-label="Ask Redi"]',
       ) as HTMLButtonElement | null;
       expect(askFlowerButton).toBeTruthy();
       expect(controlText(askFlowerButton)).toBe("");
@@ -4324,7 +4324,7 @@ describe("GitBranchesPanel interactions", () => {
       }));
       await flush();
       const askFlower = Array.from(document.body.querySelectorAll('[role="menuitem"]')).find((item) =>
-        controlText(item)?.includes("Ask Flower"),
+        controlText(item)?.includes("Ask Redi"),
       ) as HTMLButtonElement | undefined;
       expect(askFlower).toBeTruthy();
       askFlower!.click();
@@ -4490,7 +4490,7 @@ describe("GitBranchesPanel interactions", () => {
         return Array.from(document.body.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'));
       };
       let actions = await openScopeMenu();
-      actions.find((item) => controlText(item)?.includes('Ask Flower'))!.click();
+      actions.find((item) => controlText(item)?.includes('Ask Redi'))!.click();
       expect(onAskFlower).toHaveBeenCalledWith(expect.objectContaining({
         kind: 'branch_status',
         repoRootPath: '/workspace/repo',
@@ -4579,7 +4579,7 @@ describe("GitBranchesPanel interactions", () => {
 
       let actions = await openMenu();
       directoryItem.directoryPath = 'mutated-after-open';
-      actions.find((item) => controlText(item)?.includes('Ask Flower'))!.click();
+      actions.find((item) => controlText(item)?.includes('Ask Redi'))!.click();
       expect(onAskFlower).toHaveBeenCalledWith({
         kind: 'branch_status_item',
         repoRootPath: '/workspace/repo',
@@ -4669,7 +4669,7 @@ describe("GitBranchesPanel interactions", () => {
       compareResponse.baseRef = 'mutated-base';
       compareResponse.targetRef = 'mutated-target';
       let actions = Array.from(document.body.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'));
-      actions.find((item) => controlText(item)?.includes('Ask Flower'))!.click();
+      actions.find((item) => controlText(item)?.includes('Ask Redi'))!.click();
       expect(onAskFlower).toHaveBeenCalledWith(expect.objectContaining({
         kind: 'compare_file',
         baseRef: 'main',
@@ -4740,7 +4740,7 @@ describe("GitBranchesPanel interactions", () => {
       await flush();
       commit.subject = 'Mutated subject';
       let actions = Array.from(document.body.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'));
-      actions.find((item) => controlText(item)?.includes('Ask Flower'))!.click();
+      actions.find((item) => controlText(item)?.includes('Ask Redi'))!.click();
       expect(onAskFlower).toHaveBeenCalledWith(expect.objectContaining({
         kind: 'commit',
         repoRootPath: '/workspace/repo-linked',

@@ -79,7 +79,7 @@ try {
   await target.waitFor();
   assert.notEqual(new URL(await page.locator('iframe').getAttribute('src')).hostname, new URL(origin).hostname);
   const entry = page.getByRole('button', { name: 'Comment', exact: true });
-  const editor = page.getByRole('textbox', { name: 'What would you like Flower to change?' });
+  const editor = page.getByRole('textbox', { name: 'What would you like Redi to change?' });
   const outline = page.locator('[data-app-comment-hover]');
   const canvas = page.locator('.plugin-comment-frozen-canvas svg');
   const initial = await page.locator('iframe').boundingBox();
@@ -122,7 +122,7 @@ try {
   await expect(page.locator('.plugin-comment-count')).toHaveText('1');
   await expect(page.locator('.plugin-comment-region-chip')).toHaveCount(2);
   await editor.fill('Make both areas clearer');
-  await expect(page.getByRole('button', { name: 'Ask Flower to change', exact: true })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Ask Redi to change', exact: true })).toBeEnabled();
   assert.deepEqual(await page.locator('.plugin-snapshot-comment').boundingBox(), originalWindow);
   await page.screenshot({ path: evidence.replace('.json', '-grouped-light.png') });
   await page.getByRole('button', { name: 'Remove region 2', exact: true }).click();
@@ -276,7 +276,7 @@ try {
   await expect(page.locator('.plugin-snapshot-comment')).toHaveCount(0);
   await drawRegion({ x: .55, y: .4, width: .3, height: .2 });
   await editor.fill('One comment for both mobile regions');
-  await expect(page.getByRole('button', { name: 'Ask Flower to change', exact: true })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Ask Redi to change', exact: true })).toBeEnabled();
   assert.equal(await page.locator('.plugin-snapshot-comment').evaluate(element => element.scrollWidth > element.clientWidth), false);
   await page.screenshot({ path: evidence.replace('.json', '-mobile-dark.png') });
   const mobile = await canvas.boundingBox();

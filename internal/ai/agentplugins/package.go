@@ -1,4 +1,4 @@
-// Package agentplugins implements Flower's Agent Plugins 1.0.0 package admission.
+// Package agentplugins implements Redi's Agent Plugins 1.0.0 package admission.
 // It owns no conversation, tool execution, approval, or MCP protocol lifecycle.
 package agentplugins
 

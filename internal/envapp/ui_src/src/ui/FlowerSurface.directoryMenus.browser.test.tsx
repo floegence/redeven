@@ -20,7 +20,7 @@ function menuAction(label: string): HTMLButtonElement {
   return button!;
 }
 
-describe('Flower conversation directory menus', () => {
+describe('Redi conversation directory menus', () => {
   it('routes all header shortcuts by project path and never borrows a thread workspace', async () => {
     await page.viewport(1280, 900);
     const path = "/two/same folder's";

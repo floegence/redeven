@@ -138,7 +138,7 @@ func (s *Service) Activate(ctx context.Context) error {
 
 // ErrFlowerGenerationClose prevents another generation from opening storage
 // whose previous owner could not be conclusively closed.
-var ErrFlowerGenerationClose = errors.New("failed to close the Flower generation")
+var ErrFlowerGenerationClose = errors.New("failed to close the Redi generation")
 
 func flowerGenerationCloseError(err error) error {
 	if err == nil {

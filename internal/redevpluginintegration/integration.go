@@ -39,7 +39,7 @@ import (
 )
 
 type Options struct {
-	Flower               FlowerServiceProvider
+	Redi                 FlowerServiceProvider
 	FlowerStore          *pluginflower.Store
 	flowerAdapter        *agentConversationAdapter
 	Automation           *automation.Store
@@ -185,12 +185,12 @@ func openIntegration(ctx context.Context, opts Options) (opened *Integration, er
 		}
 	}
 
-	if opts.Flower != nil {
+	if opts.Redi != nil {
 		// ctx bounds construction and is canceled by the product after readiness.
 		// The integration owns observers/reconciliation until Close; failed or
 		// abandoned construction also closes this owner through closers below.
 		flowerCtx, cancel := context.WithCancel(context.WithoutCancel(ctx))
-		opts.flowerAdapter = &agentConversationAdapter{provider: opts.Flower, ctx: flowerCtx, cancel: cancel, lifecycleWake: make(chan struct{}, 1)}
+		opts.flowerAdapter = &agentConversationAdapter{provider: opts.Redi, ctx: flowerCtx, cancel: cancel, lifecycleWake: make(chan struct{}, 1)}
 		closers = append(closers, opts.flowerAdapter.Close)
 	}
 	hostConfig, sessions, cleanup, err := buildHostAdapters(ctx, root, opts, true)

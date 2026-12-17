@@ -230,7 +230,7 @@ describe('GitStashWindow', () => {
     try {
       const stashEntry = () => host.querySelector('[data-git-stash-id="stash-1"]');
       await openMouseContextMenu(stashEntry());
-      expect(findContextMenuItem('Ask Flower', 'git.contextMenu.askFlower')).toBeTruthy();
+      expect(findContextMenuItem('Ask Redi', 'git.contextMenu.askFlower')).toBeTruthy();
       expect(findContextMenuItem('Open Terminal', 'git.contextMenu.openTerminal')).toBeTruthy();
       expect(findContextMenuItem('Browse Files', 'git.contextMenu.browseFiles')).toBeTruthy();
       expect(findContextMenuItem('Apply Stash', 'git.contextMenu.applyStash')).toBeTruthy();
@@ -254,8 +254,8 @@ describe('GitStashWindow', () => {
       await flush();
       const detailHeader = host.querySelector<HTMLElement>('[data-git-stash-detail-header]');
       await openKeyboardContextMenu(detailHeader);
-      expect(document.activeElement).toBe(findContextMenuItem('Ask Flower', 'git.contextMenu.askFlower'));
-      findContextMenuItem('Ask Flower', 'git.contextMenu.askFlower')!.click();
+      expect(document.activeElement).toBe(findContextMenuItem('Ask Redi', 'git.contextMenu.askFlower'));
+      findContextMenuItem('Ask Redi', 'git.contextMenu.askFlower')!.click();
       await flush();
       expect(onAskFlower).toHaveBeenLastCalledWith(expect.objectContaining({
         kind: 'stash',
@@ -287,7 +287,7 @@ describe('GitStashWindow', () => {
       expect(onBrowseFiles).toHaveBeenLastCalledWith(expect.objectContaining({ path: '/workspace/repo/src' }));
 
       await openMouseContextMenu(renamedRow);
-      findContextMenuItem('Ask Flower', 'git.contextMenu.askFlower')!.click();
+      findContextMenuItem('Ask Redi', 'git.contextMenu.askFlower')!.click();
       await flush();
       expect(onAskFlower).toHaveBeenLastCalledWith(expect.objectContaining({
         kind: 'stash_file',

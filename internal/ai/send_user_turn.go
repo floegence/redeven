@@ -253,7 +253,7 @@ func (s *Service) admitScopedUserTurn(ctx context.Context, meta *session.Meta, r
 	return SendUserTurnResponse{}, errors.New("floret thread runtime not ready")
 }
 
-// sendTypedExistingThread is the direct Flower command boundary. It is kept
+// sendTypedExistingThread is the direct Redi command boundary. It is kept
 // deliberately small: product authorization and run preparation happen once,
 // then Floret owns the thread lifecycle. No Redeven admission/queue row is
 // created for this path.

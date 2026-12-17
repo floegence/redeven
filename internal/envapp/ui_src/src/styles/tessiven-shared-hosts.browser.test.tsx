@@ -35,7 +35,7 @@ function applyTheme(preset: (typeof builtInShellThemePresets)[number]) {
 }
 
 describe('shared host canvas interactions', () => {
-  it('shows a co-located call inside its host with exact relation details and Flower context', async () => {
+  it('shows a co-located call inside its host with exact relation details and Redi context', async () => {
     await page.viewport(1300, 800);
     const version = sharedHostsVersion();
     version.document.nodes = version.document.nodes!.slice(0, 1);
@@ -71,7 +71,7 @@ describe('shared host canvas interactions', () => {
       await page.getByRole('button', { name: 'Close', exact: true }).click();
     }
     await userEvent.click(row);
-    await page.getByRole('button', { name: 'Ask Flower', exact: true }).click();
+    await page.getByRole('button', { name: 'Ask Redi', exact: true }).click();
     expect(ask).toHaveBeenCalledWith({ canvas_id: 'hadoop', version_id: 3, object_refs: ['nn-zk'] });
     await page.getByRole('button', { name: 'Collapse group', exact: true }).click();
     await expect.poll(() => host.querySelectorAll('.tessiven-node').length).toBe(0);
@@ -276,7 +276,7 @@ describe('shared host canvas interactions', () => {
         await page.screenshot({path: `../../.vitest-attachments/shared-memberships-${theme.name}.png`});
       }
     }
-    await page.getByRole('button', {name:'Ask Flower',exact:true}).click();
+    await page.getByRole('button', {name:'Ask Redi',exact:true}).click();
     expect(ask).toHaveBeenCalledWith({canvas_id:'hadoop',version_id:3,object_refs:['node-1']});
   });
 
@@ -331,7 +331,7 @@ describe('shared host canvas interactions', () => {
     await userEvent.keyboard('{Shift>}{F10}{/Shift}');
     await expect.element(page.getByRole('menu')).toBeVisible();
     expect(document.querySelector('[role="menu"] .tessiven-ask-flower-mark svg')).not.toBeNull();
-    await page.getByRole('menuitem',{name:'Ask Flower'}).click();
+    await page.getByRole('menuitem',{name:'Ask Redi'}).click();
     expect(ask).toHaveBeenCalledWith({canvas_id:'hadoop',version_id:3,object_refs:['node-1']});
   });
 
@@ -349,7 +349,7 @@ describe('shared host canvas interactions', () => {
     await page.getByRole('button',{name:'Inspect service',exact:true}).click();
     expect(inspect).toHaveBeenCalledWith(version.document.instances![0]);
     await userEvent.click(copy.querySelector('.tessiven-service')!);
-    await page.getByRole('button',{name:'Ask Flower',exact:true}).click();
+    await page.getByRole('button',{name:'Ask Redi',exact:true}).click();
     expect(ask).toHaveBeenCalledWith({canvas_id:'hadoop',version_id:3,object_refs:['nn-1']});
   });
 

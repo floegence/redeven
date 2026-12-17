@@ -17,7 +17,7 @@ type CssRule = Readonly<{
 function companionRules(src: string): readonly CssRule[] {
   const start = src.indexOf('.flower-activity-companion {');
   const end = src.indexOf('.flower-activity-companion-icon-button {');
-  if (start < 0 || end < 0 || end <= start) throw new Error('Flower companion CSS section is missing.');
+  if (start < 0 || end < 0 || end <= start) throw new Error('Redi companion CSS section is missing.');
   return [...src.slice(start, end).matchAll(/([^{}]+)\{([^{}]*)\}/gu)].map((match) => ({
     selectors: match[1].trim(),
     body: match[2].trim(),
@@ -26,7 +26,7 @@ function companionRules(src: string): readonly CssRule[] {
 
 function findRule(rules: readonly CssRule[], selectorFragment: string): CssRule {
   const rule = rules.find((candidate) => candidate.selectors.includes(selectorFragment));
-  if (!rule) throw new Error(`Missing Flower companion CSS rule: ${selectorFragment}`);
+  if (!rule) throw new Error(`Missing Redi companion CSS rule: ${selectorFragment}`);
   return rule;
 }
 
@@ -37,7 +37,7 @@ function expectDrawerPhases(rule: CssRule): void {
   expect(rule.selectors).not.toContain("[data-companion-phase='collapsed']");
 }
 
-describe('Flower bottom companion visual contract', () => {
+describe('Redi bottom companion visual contract', () => {
   it('leaves application stacking ownership to the Env App floating-layer contract', () => {
     const src = readCompanionCss();
     const hostRule = [...src.matchAll(/([^{}]+)\{([^{}]*)\}/gu)]

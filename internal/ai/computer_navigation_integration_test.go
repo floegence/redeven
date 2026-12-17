@@ -22,7 +22,7 @@ import (
 	"github.com/floegence/redeven/internal/config"
 )
 
-// Use a real browser, QuickJS, Flower service and published Floret runtime.
+// Use a real browser, QuickJS, Redi service and published Floret runtime.
 // HTTPS against this local HTTP server fails deterministically without a proxy,
 // public website or real model. The script must stop, then the turn must recover.
 func TestComputerNavigationFailureContinuesProductionTurn(t *testing.T) {

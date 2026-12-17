@@ -18,7 +18,7 @@ afterEach(() => {
 });
 
 describe('debugConsoleCapture', () => {
-  it('keeps parent-scoped Flower traffic outside the global diagnostic ring', async () => {
+  it('keeps parent-scoped Redi traffic outside the global diagnostic ring', async () => {
     const original = globalThis.fetch;
     const transport = vi.fn(async () => new Response('private child response'));
     globalThis.fetch = transport as typeof fetch;

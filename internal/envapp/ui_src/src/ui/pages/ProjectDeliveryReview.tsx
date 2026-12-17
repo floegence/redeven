@@ -109,7 +109,7 @@ export function ProjectDeliveryReview(props: {
       </div>
       <p class="pr-review-note"><strong>{i18n.t('projectChrome.criteria')}</strong> {entry.acceptance_criteria}</p>
       <Show when={!review()?.blocked}><p class="pr-review-note">{i18n.t('projectReview.scope')}</p>
-        <div class="pr-review-line"><code>Flower · {entry.model_id}</code><code>{entry.worker_version}</code></div>
+        <div class="pr-review-line"><code>Redi · {entry.model_id}</code><code>{entry.worker_version}</code></div>
         <p class="pr-review-note">{i18n.t('projectReview.cliIdentity')}</p></Show>
       <Show when={blocked()}>{message => <p role="alert">{limited() || ['capacity','budget'].includes(review()?.blocked ?? '') ? projectExecution[i18n.locale()].limit : i18n.t(message())}</p>}</Show>
       <div class="pr-review-actions">
