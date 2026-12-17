@@ -6372,6 +6372,12 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         context_compactions: contextCompactions, timeline_decorations: timelineDecorations,
       });
       buildFlowerTimelineEntries(projected);
+      // receiveThreadDetail updates the existing reactive store in place.
+      // Resolve the transition while the previous operation is still visible.
+      const manualNoop = !restoring && threadID === selectedThreadID() && contextCompactions?.find(operation =>
+        operation.status === 'noop' && showCompaction(operation)
+        && base.context_compactions?.some(prior => prior.operation_id === operation.operation_id && prior.status === 'compacting')
+        && !timelineDecorations?.some(item => item.compaction.operation_id === operation.operation_id));
       const received = receiveThreadDetail({
         thread: projected,
         version: current.view_version,
@@ -6383,14 +6389,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           context_compactions: contextCompactions, timeline_decorations: timelineDecorations,
         });
       }
-      if (received.runtimeState === 'accepted' && threadID === selectedThreadID()) {
-        for (const operation of contextCompactions ?? []) {
-          const prior = base.context_compactions?.find((item) => item.operation_id === operation.operation_id);
-          const anchored = timelineDecorations?.some((item) => item.kind === 'context_compaction' && item.compaction.operation_id === operation.operation_id);
-          if (operation.status === 'noop' && showCompaction(operation) && prior?.status === 'compacting' && !anchored && !restoring) {
-            notifySuccess(compactionDividerDetail(operation, copy()));
-          }
-        }
+      if (received.runtimeState === 'accepted' && manualNoop) {
+        notifySuccess(compactionDividerDetail(manualNoop, copy()));
       }
       if (
         received.runtimeState === 'accepted'

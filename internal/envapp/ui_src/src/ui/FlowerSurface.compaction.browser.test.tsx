@@ -3,11 +3,11 @@ import './flower-feature.css';
 import '../../../../tessiven_ui/src/tessiven.css';
 import { page, userEvent } from 'vitest/browser';
 import { expect, it, vi } from 'vitest';
-import type { FlowerRuntimeCurrentView, FlowerThreadSnapshot } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
+import type { FlowerLiveStreamConnectInput, FlowerLiveStreamEnvelope, FlowerRuntimeCurrentView, FlowerThreadSnapshot } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
 import { createFlowerComposerDraftCoordinator } from '../../../../flower_ui/src/composer/createFlowerComposerDraftCoordinator';
 import { withModelDirectoryFixture } from '../../../../flower_ui/testing/modelDirectoryFixture';
 import { flowerTurnAdmissionError } from '../../../../flower_ui/src/flowerTurnAdmission';
-import { adapter, deferred, flowerSurfaceNotifications, liveBootstrap, thread, renderSurfaceWithAdapterProps, renderSurfaceWithDraftCoordinator, waitFor } from './FlowerSurface.navigation.testHarness';
+import { adapter, deferred, flowerSurfaceNotifications, flush, liveBootstrap, thread, renderSurfaceWithAdapterProps, renderSurfaceWithDraftCoordinator, waitFor } from './FlowerSurface.navigation.testHarness';
 
 const focus = { request_id: 'compact-focus', thread_id: 'thread-1' };
 const accepted = (): FlowerRuntimeCurrentView => ({ thread_id: 'thread-1', view_version: 2, activity: 'active', turn_kind: 'context_compaction', turn_id: 'compact-turn', run_id: 'compact-run', items: [], run_progress: { phase: 'preparing' } });
@@ -505,4 +505,37 @@ it('keeps admitted goal continuation working and exposes Stop without another se
   surface.querySelector<HTMLButtonElement>('.flower-composer-submit')!.click();
   await waitFor(() => stopThread.mock.calls.length === 1);
   expect(stopThread).toHaveBeenCalledWith('thread-1', expect.objectContaining({ expected_turn_id: expect.any(String), expected_run_id: expect.any(String), client_request_id: expect.any(String) }));
+});
+
+it('silences automatic noops and acknowledges an unanchored manual check once', async () => {
+  const snapshot = thread({ status: 'success' });
+  const start = deferred<void>();
+  const counts: number[] = [];
+  async function* connectLiveStream(input: FlowerLiveStreamConnectInput): AsyncIterable<FlowerLiveStreamEnvelope> {
+    yield { schema_version: 3, kind: 'ready', baseline_complete: true, summaries: [snapshot] };
+    await start.promise;
+    let version = 1;
+    for (let index = 0; index < 6; index++) {
+      const manual = index === 5;
+      for (const status of ['compacting', 'noop', 'noop'] as const) {
+        yield { schema_version: 3, kind: 'thread.batch', thread_id: snapshot.thread_id,
+          current: liveBootstrap(snapshot, ++version).current, timeline_decorations: [], context_compactions: [{
+            operation_id: 'check-' + index, turn_id: 'compact-turn', run_id: 'compact-run', canonical_ordinal: 2 + index,
+            trigger: manual ? 'manual' : 'pre_request', reason: manual ? 'context_too_small' : 'compaction_hosted_tools_conflict',
+            phase: status === 'compacting' ? 'start' : 'noop', status, updated_at_ms: version,
+          }] };
+        await flush();
+        counts.push(flowerSurfaceNotifications().length);
+      }
+    }
+    await new Promise<void>(resolve => input.signal.addEventListener('abort', () => resolve(), { once: true }));
+  }
+  const surface = renderSurfaceWithAdapterProps({ ...adapter(true), listThreads: async () => [snapshot],
+    loadThread: async () => liveBootstrap(snapshot, 1), connectLiveStream }, { focusThreadRequest: focus });
+  await waitFor(() => Boolean(surface.querySelector('[data-flower-selected-thread-loading="false"]')), 10000);
+  start.resolve();
+  await waitFor(() => counts.length === 18, 10000);
+  expect(counts).toEqual([...Array(16).fill(0), 1, 1]);
+  expect(flowerSurfaceNotifications()[0]?.message).toContain('below the compaction target');
+  expect(surface.querySelectorAll('.flower-compaction-divider')).toHaveLength(0);
 });
