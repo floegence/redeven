@@ -26,7 +26,7 @@ import { createFlowerSendMotion } from './flowerSendMotion';
 import { createFlowerMotionPreference } from './flowerMotionPreference';
 import { bindFlowerComposerMotion } from './composer/bindFlowerComposerMotion';
 import { createFlowerTimelineReceipt } from './flowerTimelineReceipt';
-import { activeFlowerReadingExecution, createFlowerReadingSession } from './flowerReadingSession';
+import { activeFlowerReadingExecution, createFlowerReadingSession, isSettlingFlowerReply } from './flowerReadingSession';
 import { FlowerReplyOutcome, FlowerTurnError } from './FlowerTurnError';
 import { FlowerFailureRetry, FlowerInlineFailure } from './FlowerInlineFailure';
 import { hasVisibleFlowerText } from './authoredText';
@@ -482,6 +482,9 @@ export function createFlowerSideConversations(options: {
         void releaseSubmissionScope(sent, adapter);
         changed();
       }
+      const previous = detail()?.current;
+      if (previous?.thread_id === view.current.thread_id && previous.activity === 'active'
+        && isSettlingFlowerReply(previous.run_id, view.current.run_id, view.current)) scroll.preserveReplyPosition();
       timeline.observe(live);
       setDetail(view);
       reading.publish(publication, live);
@@ -1088,5 +1091,5 @@ export function createFlowerSideConversations(options: {
     <ConfirmDialog open={Boolean(deletion())} onOpenChange={open => {if (!open) setDeletion(undefined);}} variant="destructive" title={copy().threadList.deleteDialogTitle} confirmText={copy().threadList.deleteConfirm} onConfirm={()=>void remove()}>{copy().threadList.deleteDialogDescription(deletion()?.title || copy().threadList.untitled)}</ConfirmDialog>
   </aside>;
   const count = () => titlesByID().size ? String(titlesByID().size) + (cursor() ? '+' : '') : '';
-  return {detail, scroll, remember: reading.remember, readOnly: quoteLocked, refresh: refreshAll, focusComposer: () => textarea?.focus({preventScroll:true}), mounted, active, close, openList, openDraft, body, count, statusRows};
+  return {detail, scroll, reading, remember: reading.remember, readOnly: quoteLocked, refresh: refreshAll, focusComposer: () => textarea?.focus({preventScroll:true}), mounted, active, close, openList, openDraft, body, count, statusRows};
 }

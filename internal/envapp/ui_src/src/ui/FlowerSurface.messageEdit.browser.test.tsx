@@ -10,6 +10,8 @@ import { applyFlowerRuntimeCurrentView } from '../../../../flower_ui/src/runtime
 import { flowerTurnAdmissionError } from '../../../../flower_ui/src/flowerTurnAdmission';
 import { adapter, thread, liveBootstrap, renderSurfaceWithAdapter, waitFor } from './FlowerSurface.media.test-support';
 import { withModelDirectoryFixture } from '../../../../flower_ui/testing/modelDirectoryFixture';
+import { deferred, renderSurfaceWithAdapterProps } from './FlowerSurface.navigation.testHarness';
+import { liveStream, publishedItem, publishedTranscript } from './FlowerSurface.publishedTranscript.testFixture';
 
 beforeEach(async () => {
  await new Promise<void>((resolve, reject) => { const request = indexedDB.deleteDatabase('redeven-flower-transport'); request.onsuccess = () => resolve(); request.onerror = () => reject(request.error); });
@@ -25,7 +27,8 @@ function view(active = false): FlowerThreadView {
 async function mount(extra: Partial<FlowerSurfaceAdapter> = {}, active = false) {
  await page.viewport(900, 800);
  const stop = vi.fn(async () => undefined);
- const surface = renderSurfaceWithAdapter({ ...adapter(true), loadSettings: async () => withModelDirectoryFixture(await adapter(true).loadSettings()), listThreads: async () => [initial], loadThread: async () => view(active), prepareMessageEdit: vi.fn(async () => draft), editLastMessage: vi.fn(async () => {}), stopThread: stop, ...extra });
+ const runtime = { ...adapter(true), loadSettings: async () => withModelDirectoryFixture(await adapter(true).loadSettings()), listThreads: async () => [initial], loadThread: async () => view(active), prepareMessageEdit: vi.fn(async () => draft), editLastMessage: vi.fn(async () => {}), stopThread: stop, ...extra };
+ const surface = extra.connectLiveStream ? renderSurfaceWithAdapterProps(runtime, { layout: true }) : renderSurfaceWithAdapter(runtime);
  surface.style.height = '760px';
  await waitFor(() => !!surface.querySelector('[data-thread-id="edit-message"] button'));
  (surface.querySelector('[data-thread-id="edit-message"] button') as HTMLButtonElement).click();
@@ -49,6 +52,96 @@ async function open(surface: HTMLElement) {
 function send(surface: HTMLElement) { composerScope(surface).querySelector<HTMLButtonElement>('[data-flower-primary-action="send"]')!.click(); }
 
 describe('Flower latest message editing', () => {
+ it.each(['receipt first', 'publication first', 'reader interruption', 'reduced motion'])('returns from a long superseded reply only when its edited replacement is published (%s)', async mode => {
+  if (mode === 'reduced motion') {
+   const media = commands as unknown as { emulateMediaPreferences: (input: { reducedMotion: 'reduce' | 'no-preference' }) => Promise<void> };
+   await media.emulateMediaPreferences({ reducedMotion: 'reduce' });
+   onTestFinished(() => media.emulateMediaPreferences({ reducedMotion: 'no-preference' }));
+  }
+  const earlier = publishedItem({ id: 'past', turn_id: 'past', run_id: 'past-run', ordinal: 1, canonical_ordinal: 1, kind: 'assistant',
+   text: 'Previous conversation.\n\n'.repeat(29) }, true);
+  const question = publishedItem({ ...view().current!.items![0]!, ordinal: 2, canonical_ordinal: 2 });
+  const old = publishedItem({ id: 'prior-reply', turn_id: 'old', run_id: 'old-run', ordinal: 3, canonical_ordinal: 3, kind: 'assistant',
+   text: 'Superseded paragraph.\n\n'.repeat(37) }, true);
+  const release = deferred<void>();
+  let next = '';
+  const history = () => publishedTranscript(initial, next ? [earlier, publishedItem({ id: next, turn_id: 'new', run_id: 'new-run',
+   kind: 'user', ordinal: 2, canonical_ordinal: 2, text: 'Edited question' })] : [earlier, question, old], 0, {
+   leaf: next ? 'replaced' : 'original', current: next ? { view_version: 3, activity: 'active', turn_id: 'new', run_id: 'new-run',
+    run_progress: { phase: 'preparing' } } : { view_version: 2, activity: 'idle' },
+  });
+  const snapshot = async () => (await history().loadHistory(initial.thread_id, { reading_tail: true }, AbortSignal.timeout(5000))).current;
+  const stream = liveStream(await snapshot());
+  stream.envelope({ schema_version: 3, kind: 'ready', observer_id: 'reader', baseline_complete: true, summaries: [initial] });
+  let subscription: number | undefined;
+  const { surface } = await mount({
+   connectLiveStream: stream.connect,
+   async editLastMessage(_id, command) {
+    next = 'user:edit-message:' + command.client_request_id;
+    if (mode !== 'publication first') return;
+    const current = await snapshot();
+    stream.envelope({ schema_version: 3, kind: 'thread.batch', thread_id: initial.thread_id, reading_revision: subscription, window: current.window, current });
+    await release.promise;
+   },
+   async loadHistory(id, request, signal) {
+    if (request.observer_id) subscription = request.reading_revision;
+    if (next) await release.promise;
+    return history().loadHistory(id, request, signal);
+   },
+   reading: { ...history().reading, page: (...args) => history().reading.page(...args) },
+  });
+  const viewport = surface.querySelector<HTMLElement>('.flower-chat-transcript')!;
+  const previous = () => viewport.querySelector<HTMLElement>('[data-flower-message-id="past"]')!.getBoundingClientRect().bottom;
+  const paint = () => new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+  const wheel = commands as unknown as { wheelScrollRegion: (input: { regionSelector: string; deltaY: number; preserveScroll: boolean }) => Promise<unknown> };
+  await wheel.wheelScrollRegion({ regionSelector: '.flower-chat-transcript', deltaY: viewport.getBoundingClientRect().top + 180 - previous(), preserveScroll: true });
+  await paint(); await paint();
+  await open(surface);
+  setText(surface, 'Edited question');
+  await paint(); await paint();
+  expect(previous()).toBeGreaterThan(viewport.getBoundingClientRect().top);
+  expect(previous()).toBeLessThan(viewport.getBoundingClientRect().bottom - 200);
+  const samples = [previous()];
+  const replacement = () => viewport.querySelector('[data-flower-message-id="' + next + '"]');
+  send(surface);
+  try {
+   for (let tick = 0; tick < 8; tick++) { await paint(); samples.push(previous()); }
+   expect(next).not.toBe('');
+   expect(Boolean(replacement())).toBe(mode === 'publication first');
+   expect.soft(Math.max(...samples) - Math.min(...samples), samples.join(',')).toBeLessThanOrEqual(1);
+   if (mode === 'reader interruption') {
+    await wheel.wheelScrollRegion({ regionSelector: '.flower-chat-transcript', deltaY: -430, preserveScroll: true });
+    await paint(); await paint();
+    expect(previous()).toBeGreaterThan(samples[0] + 300);
+    samples.splice(0, samples.length, previous());
+   }
+  } finally { release.resolve(); }
+  const atTail = () => viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop <= 1
+   && !viewport.style.getPropertyValue('--flower-reading-tail-space');
+  for (let frame = 0; frame < 60; frame++) {
+   await paint(); samples.push(previous());
+   if (replacement() && atTail()) break;
+  }
+  expect(replacement()?.textContent).toContain('Edited question');
+  expect(viewport.querySelector('[data-flower-message-id="prior-reply"]')).toBeNull();
+  if (mode === 'reader interruption') {
+   expect(atTail()).toBe(false);
+   expect(Math.max(...samples) - Math.min(...samples)).toBeLessThanOrEqual(1);
+   return;
+  }
+  expect(atTail()).toBe(true);
+  const steps = samples.slice(1).map((position, index) => position - samples[index]);
+  const distance = samples.at(-1)! - samples[0];
+  expect(distance).toBeGreaterThan(120);
+  expect(Math.min(...steps), samples.join(',')).toBeGreaterThanOrEqual(-1);
+  if (mode === 'reduced motion') {
+   expect(steps.filter(step => step > 1)).toHaveLength(1);
+   return;
+  }
+  expect(Math.max(...steps), samples.join(',')).toBeLessThan(distance / 3);
+  expect(new Set(samples).size).toBeGreaterThan(5);
+ });
+
  it.each([900, 390])('keeps both inputs independent and sends the ordinary draft at %ipx', async width => {
   const launch = vi.fn(async (input: FlowerTurnLaunchInput) => ({ client_request_id: input.client_request_id, thread_id: initial.thread_id }));
   const edit = vi.fn(async () => {});
@@ -702,13 +795,18 @@ describe('Flower latest message editing', () => {
  });
 
  it('keeps the source row in view above a long response and sizes the editor for desktop and mobile', async () => {
-  const current = { ...view().current!, items: [
+  let current: NonNullable<FlowerThreadView['current']> = { ...view().current!, items: [
    { id: 'user:earlier', turn_id: 'earlier', run_id: 'earlier-run', ordinal: 1, kind: 'user' as const, text: 'Summarize this project' },
    { id: 'answer:earlier', turn_id: 'earlier', run_id: 'earlier-run', ordinal: 2, kind: 'assistant' as const, text: 'The project contains a web application and an agent runtime.' },
    { ...view().current!.items![0]!, ordinal: 3 },
    { id: 'answer:old', turn_id: 'old', run_id: 'old-run', ordinal: 4, kind: 'assistant' as const, text: Array.from({ length: 30 }, (_, i) => `Paragraph ${i + 1}: A detailed explanation of the implementation and its validation.`).join('\n\n') },
   ] };
   const { surface } = await mount({ loadThread: async () => ({ current, thread: applyFlowerRuntimeCurrentView(initial, current) }),
+   editLastMessage: async (_id, command) => {
+    current = { ...current, view_version: 3, turn_id: 'new', run_id: 'new-run', items: [...current.items!.slice(0, 2),
+     { id: 'user:edit-message:' + command.client_request_id, ordinal: 3, kind: 'user', turn_id: 'new', run_id: 'new-run', text: command.prompt },
+     { id: 'answer:new', ordinal: 4, kind: 'assistant', turn_id: 'new', run_id: 'new-run', text: 'Replacement paragraph. '.repeat(130) }] };
+   },
    prepareMessageEdit: async () => ({ ...draft, attachments: [{ attachment_id: 'file', thread_id: 'edit-message', turn_id: 'old', name: 'implementation-notes.txt', mime_type: 'text/plain', size_bytes: 400 }] }),
   });
   surface.style.height = '760px';
@@ -739,6 +837,9 @@ describe('Flower latest message editing', () => {
   await page.screenshot({ element: surface, path: '__screenshots__/flower-message-edit-mobile.png' });
   setText(surface, 'Resend from this row'); send(surface);
   await waitFor(() => !surface.querySelector('[data-flower-message-editing]'));
+  await waitFor(() => !!viewport.querySelector('[data-flower-message-id="answer:new"]'));
+  expect(viewport.querySelector('[data-flower-message-id="answer:old"]')).toBeNull();
+  expect(viewport.querySelector('[data-flower-message-id^="user:edit-message:"]')?.textContent).toContain('Resend from this row');
   await waitFor(() => viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight < 5);
  });
 

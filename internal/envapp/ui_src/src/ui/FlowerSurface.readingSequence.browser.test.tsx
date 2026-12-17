@@ -137,6 +137,47 @@ async function openTurn(children: Map<string, ReadingNode[]>, turn: () => Readin
 const readingPanes = ['main', 'private', 'subagent'] as const;
 const livePanes = [...readingPanes, 'automation', 'automation-run', 'tessiven', 'plugin-creation'];
 
+it.each(readingPanes)('holds the last line steady when answer actions appear in %s', async pane => {
+  await page.viewport(1180, 900);
+  const children = new Map<string, ReadingNode[]>([['turn', []]]);
+  const draft = { ...thought, id: 'answer', kind: 'assistant' as const, text: 'Streamed paragraph.\n\n'.repeat(48) + 'Last line' };
+  const { root, seed, show } = await openTurn(children, () => process, false, [draft], undefined, pane);
+  const last = () => [...root.querySelectorAll('[data-flower-message-id="answer"] p')].find(row => row.textContent === 'Last line');
+  await expect.poll(last).toBeTruthy();
+  if (pane === 'subagent') {
+    const panel = root.closest<HTMLElement>('[data-floe-geometry-surface="floating-window"]')!;
+    await expect.poll(() => panel.dataset.floatingPresence).toBe('open');
+    await Promise.all(panel.getAnimations().map(animation => animation.finished));
+  }
+  const viewport = last()!.closest<HTMLElement>('.flower-chat-transcript, .flower-side-transcript, .flower-subagent-detail-transcript')!;
+  const atTail = () => viewport.scrollTop > 0 && viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight <= 1;
+  await expect.poll(atTail).toBe(true);
+  expect(viewport.querySelector('.flower-answer-actions')).toBeNull();
+  const bottom = () => last()?.getBoundingClientRect().bottom ?? -Infinity;
+  let prior = bottom();
+  await expect.poll(async () => {
+    await paint();
+    const change = Math.abs(prior - bottom());
+    prior = bottom();
+    return change;
+  }).toBeLessThan(0.1);
+  const positions = [bottom()];
+  const final = text(draft.id, draft.text, draft.ordinal);
+  let frame = requestAnimationFrame(function measure() { positions.push(bottom()); frame = requestAnimationFrame(measure); });
+  try {
+    await show(publishedTranscript(seed, [{ ...final, item: { ...final.item!, final: true } }], 0, {
+      leaf: 'done', children, current: { view_version: 2, turn_id: 'turn', run_id: 'run', items: [], activity: 'idle', last_outcome: 'completed' },
+      turns: { turn: { run_id: 'run', started_at: process.created_at, elapsed_ms: 0, waiting_ms: 0, work_duration_ms: 0,
+        outcome: 'completed', ended_at: process.created_at, final_boundary_complete: true } },
+    }));
+    await expect.poll(() => viewport.querySelector('.flower-answer-actions')).toBeTruthy();
+    await expect.poll(atTail).toBe(true);
+    await paint();
+    positions.push(bottom());
+    expect(Math.max(...positions) - Math.min(...positions), positions.join(',')).toBeLessThanOrEqual(1);
+  } finally { cancelAnimationFrame(frame); }
+});
+
 it.each(livePanes)('keeps the common prefix clear and reveals the disclosure last in %s', async pane => {
   await page.viewport(1180, 900);
   const started = Date.now() - 1200;

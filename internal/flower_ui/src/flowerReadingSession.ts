@@ -15,6 +15,11 @@ export function activeFlowerReadingExecution(thread?: FlowerThreadSnapshot) {
   return thread?.active_run_id && thread.active_run_id === thread.current_execution?.run_id ? thread.current_execution : undefined;
 }
 
+export function isSettlingFlowerReply(activeRunID: string | undefined, runID: string | undefined,
+  facts?: Pick<FlowerRuntimeCurrentView, 'activity' | 'last_outcome'>) {
+  return Boolean(runID && runID === activeRunID && facts?.activity === 'idle' && facts.last_outcome === 'completed');
+}
+
 function interruptedOpeningTurn(page: ReadingPage, current: FlowerRuntimeCurrentView) {
   const { thread_id, turn_id, run_id, activity, last_outcome } = current;
   if (thread_id !== page.thread_id || !turn_id || !run_id || activity === 'active') return;

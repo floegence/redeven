@@ -2,7 +2,7 @@ import { FlowerTurnHeader } from './FlowerTurnHeader';
 import type { FlowerTimelineReceipt } from './flowerTimelineReceipt';
 import { hasSelectedRange } from './flowerSelection';
 import { createFlowerKeyedSubscriptions, createFlowerMembershipSubscriptions, createFlowerEntrySubscriptions, createFlowerSequenceSubscriptions, createFlowerProcessSubscriptions } from './flowerPresentationSubscriptions';
-import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount, untrack, type Accessor, type JSX } from 'solid-js';
+import { For, Show, createEffect, createMemo, createSelector, createSignal, onCleanup, onMount, untrack, type Accessor, type JSX } from 'solid-js';
 import { Dynamic } from 'solid-js/web';
 import { createStore } from 'solid-js/store';
 import { AlertCircle, AlertTriangle, CircleStop } from '@floegence/floe-webapp-core/icons';
@@ -266,6 +266,12 @@ export function FlowerTurnTimeline(props: TimelineProps) {
   });
   const sections = createMemo<FlowerHistorySection[]>((previous = []) => projectFlowerHistorySections(readingPage().entries, props.thread, previous));
   const sectionKeys = createMemo(() => sections().map(section => section.key));
+  const answerTail = createSelector(() => {
+    const last = readingPage().entries.at(-1);
+    if (readingPage().after || last?.type !== 'message' || last.message.role !== 'assistant' || !last.message.live) return;
+    const block = last.blocks.at(-1);
+    if (block?.type === 'content' && block.block_type !== 'thinking') return last.key;
+  });
   const subscribeSection = createFlowerKeyedSubscriptions(() => new Map(sections().map(section => [section.key, section.entries])), Object.is, true);
   const sequenceTokens = createFlowerSequenceTokens(() => props.entries);
   const sequenceTurns = createFlowerSequenceTurns(() => props.thread?.turns ?? []);
@@ -514,7 +520,8 @@ export function FlowerTurnTimeline(props: TimelineProps) {
         <div id={contentID(key)} class="flower-turn-row-viewport" ref={motion.bindViewport}
           data-state={motion.state()} aria-hidden={!expanded() ? 'true' : undefined} inert={!expanded()}
           style={{ height: motion.height(), display: motion.state() === 'closed' ? 'none' : undefined }}>
-          <div class="flower-turn-row-content" ref={(node) => { motion.bindContent(node); nodes.set(key, node); }}
+          <div class="flower-turn-row-content" data-flower-answer-tail={answerTail(key) ? '' : undefined}
+            ref={(node) => { motion.bindContent(node); nodes.set(key, node); }}
             onPointerDown={(event) => startGesture(event.target as Element)}
             onKeyDown={(event) => startGesture(event.target as Element)}
             onContextMenu={event => { menuOwner = { turnID: state()?.turnID, target: event.target as Element }; }}>

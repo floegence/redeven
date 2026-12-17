@@ -1,4 +1,5 @@
 import { createEffect, onCleanup, onMount, type Accessor } from 'solid-js';
+import { createFlowerLayoutMotion } from '../flowerLayoutMotion';
 
 export function bindFlowerComposerMotion(surface: HTMLElement, disabled: Accessor<boolean>) {
   onMount(() => {
@@ -33,20 +34,15 @@ export function bindFlowerComposerMotion(surface: HTMLElement, disabled: Accesso
       const release = mode === 'chat' && (changed || active === 'release') && before.height > next.height;
       surface.dataset.flowerComposerMotion = release ? 'release' : 'resize';
       surface.style.setProperty('--flower-composer-target', next.height + 'px');
-      const duration = changed || release ? 220 : 160;
-      let elapsed = 0;
-      let last = performance.now();
+      const motion = createFlowerLayoutMotion(changed || release ? 220 : 160);
       const advance = (now: number) => {
-        elapsed += Math.min(24, Math.max(0, now - last));
-        last = now;
-        if (elapsed >= duration || document.hidden) return stop();
-        const fraction = elapsed / duration;
-        const progress = fraction * fraction * (3 - 2 * fraction);
+        const progress = motion(now);
+        if (progress === 1 || document.hidden) return stop();
         surface.style.setProperty('--flower-composer-height', (before.height + (next.height - before.height) * progress) + 'px');
         if (changed || release) surface.style.setProperty('--flower-composer-opacity', String(0.5 + 0.5 * progress));
         frame = requestAnimationFrame(advance);
       };
-      advance(last);
+      advance(performance.now());
     };
     const size = new ResizeObserver(() => {
       if (!frame) target = surface.getBoundingClientRect();

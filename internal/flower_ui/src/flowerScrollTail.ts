@@ -1,5 +1,6 @@
 import { createSignal, type Accessor } from 'solid-js';
 import { hasSelectedRange } from './flowerSelection';
+import { createFlowerLayoutMotion } from './flowerLayoutMotion';
 
 export const FLOWER_TRANSCRIPT_NEAR_BOTTOM_THRESHOLD_PX = 96;
 export const FLOWER_TRANSCRIPT_SCROLL_TO_LATEST_MS = 220;
@@ -128,7 +129,7 @@ export function createFlowerScrollTailController(
   let growthScrollEvent = false;
   let pendingScroll: Readonly<{ smooth?: boolean; force?: boolean; arrival?: boolean; send?: boolean }> | undefined;
   let lastLayoutLive = false;
-  let smoothScroll: { startedAt: number; startTop: number; send?: boolean } | undefined;
+  let smoothScroll: { progress: ReturnType<typeof createFlowerLayoutMotion>; startTop: number; send?: boolean } | undefined;
   const [followingLatest, setFollowingLatest] = createSignal(true);
   let userInterruptionRevision = 0;
   type Inspection = { trigger: HTMLElement; closing: boolean; resume?: 'always' | 'at-end' };
@@ -474,7 +475,7 @@ export function createFlowerScrollTailController(
     if (options.preparing?.() || automaticFold || presentationHidden) cancelSmoothScroll();
     else if ((request?.smooth || request?.send && scrollHeight - viewportHeight - scrollTop > viewportHeight) && !options.reducedMotionPreferred()) {
       growthScroll = undefined;
-      smoothScroll = { startedAt: timestamp, startTop: scrollTop, send: request.send };
+      smoothScroll = { progress: createFlowerLayoutMotion(FLOWER_TRANSCRIPT_SCROLL_TO_LATEST_MS), startTop: scrollTop, send: request.send };
     }
     let nextTop = scrollTop + anchorDelta;
     if (anchor?.range === 'content' || anchor?.inspection?.closing) {
@@ -497,8 +498,8 @@ export function createFlowerScrollTailController(
       const bottom = Math.max(0, scrollHeight - (returningWithSpace ? readingTailSpace : 0) - viewportHeight);
       if (returningWithSpace && smoothScroll?.send && bottom >= scrollTop) smoothScroll = undefined;
       if (smoothScroll && !options.reducedMotionPreferred()) {
-        const progress = Math.min(1, Math.max(0, (timestamp - smoothScroll.startedAt) / FLOWER_TRANSCRIPT_SCROLL_TO_LATEST_MS));
-        nextTop = smoothScroll.startTop + (bottom - smoothScroll.startTop) * (1 - (1 - progress) ** 3);
+        const progress = smoothScroll.progress(advanceInput ? timestamp : undefined);
+        nextTop = smoothScroll.startTop + (bottom - smoothScroll.startTop) * progress;
         if (bottom >= smoothScroll.startTop) nextTop = Math.max(scrollTop, nextTop);
         if (progress >= 1) smoothScroll = undefined;
       } else {

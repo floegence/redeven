@@ -11,7 +11,7 @@ import { FlowerReadingBody, FlowerReadingMessage, useReadingMessageOwner } from 
 import { FlowerConversationTimeline } from './FlowerConversationTimeline';
 import { FlowerComposerEntry, FlowerComposerFooter, FlowerMessageBubble } from './chat/FlowerConversationPresentation';
 import { createFlowerTimelineReceipt } from './flowerTimelineReceipt';
-import { activeFlowerReadingExecution, createFlowerReadingSession } from './flowerReadingSession';
+import { activeFlowerReadingExecution, createFlowerReadingSession, isSettlingFlowerReply } from './flowerReadingSession';
 import { readingIdentity, readingRoot } from './flowerReadingDocument';
 import { createFlowerReadingProcess } from './createFlowerReadingProcess';
 import { PrivateActivityScope } from './privateActivityScope';
@@ -2140,7 +2140,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     id: Accessor<string>; selection: Accessor<string>; api: Accessor<EditAPI | undefined>; thread: Accessor<FlowerThreadSnapshot | undefined | null>;
     scroll: FlowerScrollTailController; readOnly: Accessor<boolean>; waiting: Accessor<boolean>; revision: Accessor<unknown>;
     entries: () => readonly FlowerTimelineEntry[]; canStop: Accessor<boolean>; opened: () => void; focusComposer: () => void;
-    follow: () => void; refresh: (id: string) => unknown; directory: Accessor<string>; private?: boolean;
+    reading: ReturnType<typeof createFlowerReadingSession>; refresh: (id: string) => unknown; directory: Accessor<string>; private?: boolean;
     attachment: (value: FlowerMessageEditDraft['attachments'][number]) => FlowerMessageEditDraft['attachments'][number];
   }) {
     const currentMessageEdit = createMemo(() => {
@@ -2150,6 +2150,28 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     let messageEditInput: HTMLTextAreaElement | undefined;
     const [messageVersionLoading, setMessageVersionLoading] = createSignal(false);
     const [messageEditRefresh, setMessageEditRefresh] = createSignal(0);
+    const [returnToEdit, setReturnToEdit] = createSignal<{ threadID: string; itemID: string; offset: number; navigation: number; interruption: number }>();
+    const canReturn = (intent: NonNullable<ReturnType<typeof returnToEdit>>) => !surfaceDisposed
+      && scope.id() === intent.threadID && scope.selection() === intent.threadID && threadLoadSequence === intent.navigation
+      && scope.scroll.userInterruptionRevision() === intent.interruption;
+    createEffect(() => {
+      const intent = returnToEdit();
+      if (!intent) return;
+      if (!canReturn(intent)) { setReturnToEdit(undefined); return; }
+      scope.reading.revision();
+      const owner = scope.reading.current();
+      const latest = owner ? owner.document.latestUserAtTail() : flowerLatestUserMessageID(scope.thread()?.messages ?? []);
+      if (latest !== intent.itemID) return;
+      queueMicrotask(() => {
+        if (returnToEdit() !== intent || !canReturn(intent)) return;
+        const viewport = scope.scroll.viewport();
+        const row = viewport?.querySelector<HTMLElement>(`[data-flower-message-id="${CSS.escape(intent.itemID)}"]`);
+        if (!row || !viewport) return;
+        setReturnToEdit(undefined);
+        scope.scroll.restoreReadingAnchor(row, viewport.getBoundingClientRect().top + intent.offset);
+        scope.scroll.scrollToBottom({ smooth: true });
+      });
+    });
     const [messageVersion, setMessageVersion] = createSignal<{ entry: MessageEntry; threadID: string; key: string; history: FlowerMessageEditHistory }>();
     const eligibility = createMemo(() => JSON.stringify([scope.id(), scope.selection(), scope.thread()?.status,
       flowerLatestUserMessageID(scope.thread()?.messages ?? []), scope.readOnly(), scope.waiting(), scope.revision(), messageEditRefresh()]));
@@ -2253,14 +2275,16 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         edit = { ...edit, command };
       }
       const submitted = { ...edit, state: 'submitting' as const, error: undefined };
-      const navigationSequence = threadLoadSequence;
-      const interruption = scope.scroll.userInterruptionRevision();
+      const viewport = scope.scroll.viewport();
+      const source = viewport?.querySelector<HTMLElement>(`[data-flower-message-id="${CSS.escape(submitted.target.item_id)}"]`);
+      const intent = viewport && source && { threadID: submitted.threadID, itemID: 'user:edit-message:' + submitted.command!.client_request_id,
+        offset: source.getBoundingClientRect().top - viewport.getBoundingClientRect().top,
+        navigation: threadLoadSequence, interruption: scope.scroll.userInterruptionRevision() };
       putMessageEdit(submitted);
       try {
         await withFlowerRequestDeadline(() => adapter.editLastMessage!(submitted.threadID, submitted.command!), copy().chat.syncTimeout);
         closeMessageEdit(true, submitted);
-        if (!surfaceDisposed && scope.id() === submitted.threadID && threadLoadSequence === navigationSequence
-          && scope.scroll.userInterruptionRevision() === interruption) scope.follow();
+        if (intent && canReturn(intent)) setReturnToEdit(intent);
         setMessageEditRefresh(value => value + 1);
         if (!surfaceDisposed) await scope.refresh(submitted.threadID);
       } catch (error) {
@@ -2359,7 +2383,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const rootMessageEdit = createMessageEditScope({ id: selectedThreadID, selection: activeThreadID, thread: selectedThread, scroll: transcriptScroll,
     api: () => props.adapter, readOnly: selectedThreadReadOnly, waiting: () => selectedThreadLoading() || selectedThreadTailPreparing() || Boolean(pendingThreadSelection()),
     revision: latestRootUser, entries: () => selectedTimelineEntries(), canStop: () => selectedRootCanStop(), opened: () => { composerHistory.reset(); returnToChat(); },
-    follow: () => followLatestThread(), focusComposer: () => focusComposerIfConnected(), refresh: id => requestThreadDetail(id, 'background_refresh', true, true),
+    reading: mainReading, focusComposer: () => focusComposerIfConnected(), refresh: id => requestThreadDetail(id, 'background_refresh', true, true),
     directory: () => composerReferenceRoot(), attachment: value => value,
   });
   const currentMessageEdit = rootMessageEdit.currentMessageEdit;
@@ -4506,9 +4530,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     || thread.tessiven_canvas_id === props.embeddedConversation?.tessivenCanvasID;
 
   const settlingReplyScroll = (threadID: string, runID: string | undefined, facts?: Pick<FlowerRuntimeCurrentView, 'activity' | 'last_outcome'>) => {
-    if (!runID || facts?.activity !== 'idle' || facts.last_outcome !== 'completed') return;
     const previous = threadCache().views.get(threadID)?.thread ?? threadCache().summaries.get(threadID);
-    if (previous?.status !== 'running' || previous.current_execution?.run_id !== runID) return;
+    if (previous?.status !== 'running' || !isSettlingFlowerReply(previous.current_execution?.run_id, runID, facts)) return;
     if (threadID === selectedThreadID()) return transcriptScroll;
     if (threadID === activeSubagentID()) return subagentDetailScroll;
   };
@@ -5767,7 +5790,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const privateMessageEdit = createMessageEditScope({ private: true, id: privateID, selection: privateID, api: privateAPI,
     thread: () => sideChats.detail()?.thread, scroll: sideChats.scroll, readOnly: () => !privateID() || sideChats.readOnly() || selectedThreadReadOnly(),
     waiting: () => !sideChats.detail(), revision: () => sideChats.detail()?.leaf, entries: () => [], canStop: () => sideChats.detail()?.current.activity === 'active',
-    opened: () => {}, follow: () => sideChats.scroll.scrollToBottom(), focusComposer: sideChats.focusComposer,
+    opened: () => {}, reading: sideChats.reading, focusComposer: sideChats.focusComposer,
     refresh: id => { if (privateID() === id) sideChats.refresh(); }, directory: () => sideChats.detail()?.thread.working_dir ?? '',
     attachment: value => value.url ? {...value, url: sideMessageAttachmentPath(value.url, sideParent(), privateID())} : value,
   });

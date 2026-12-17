@@ -423,6 +423,34 @@ describe('Flower scroll tail controller', () => {
     controller.dispose();
   });
 
+  it('paces a return from a shortened transcript across a delayed frame', () => {
+    const raf = createRafHarness();
+    const metrics = createViewport();
+    const controller = createFlowerScrollTailController({ ...raf, reducedMotionPreferred: () => false });
+    const title = { getBoundingClientRect: () => ({ top: 440 - metrics.scrollTop(), height: 20 }), isConnected: true } as HTMLElement;
+    Object.assign(metrics.viewport, { contains: (candidate: unknown) => candidate === title, clientTop: 0,
+      firstElementChild: { getBoundingClientRect: () => ({ bottom: 300 - metrics.scrollTop() }) } });
+    vi.stubGlobal('getComputedStyle', () => ({ paddingBottom: '0px' }));
+    try {
+      controller.bind(metrics.viewport);
+      raf.flushAll();
+      controller.stopFollowing();
+      metrics.setScrollHeight(300);
+      metrics.setScrollTop(200);
+      controller.restoreReadingAnchor(title, 40);
+      controller.scrollToBottom({ smooth: true });
+      raf.flushFrame(); raf.flushFrame();
+      const before = metrics.scrollTop();
+      raf.flushFrame(250);
+      expect(before - metrics.scrollTop()).toBeGreaterThan(0);
+      expect(before - metrics.scrollTop()).toBeLessThan(40);
+      expect(metrics.tailSpace()).toBeGreaterThan(0);
+      raf.flushAll();
+      expect(metrics.scrollTop()).toBe(200);
+      expect(metrics.tailSpace()).toBe(0);
+    } finally { controller.dispose(); vi.unstubAllGlobals(); }
+  });
+
   it.each(['growth', 'return'])('continues %s from a faster downward wheel without reversing', mode => {
     const raf = createRafHarness();
     const controller = createFlowerScrollTailController({ ...raf, smoothContentGrowth: true, reducedMotionPreferred: () => false });

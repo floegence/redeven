@@ -24,6 +24,8 @@ it.each(['advance', 'invalidate'])('paces a hydrated reply through streaming and
     leaf, current: { ...execution, view_version: version, items: [],
       ...(leaf === 'done' ? { activity: 'idle', last_outcome: 'completed' } : { activity: 'active', run_progress: { phase: 'streaming' } }) },
     children: new Map([['turn', []]]),
+    turns: { turn: { run_id: execution.run_id, started_at: process.created_at, elapsed_ms: 0, waiting_ms: 0, work_duration_ms: 0,
+      ...(leaf !== 'writing' && { outcome: 'completed', ended_at: process.created_at, final_boundary_complete: true }) } },
     beforeRead: async () => { if (leaf !== 'writing') { reading.resolve(); await release.promise; } },
   });
   const live = liveStream((await history().loadHistory(seed.thread_id, { reading_tail: true }, AbortSignal.timeout(5000))).current);
@@ -61,12 +63,12 @@ it.each(['advance', 'invalidate'])('paces a hydrated reply through streaming and
       items: next === 'writing' ? [{ kind: 'body', item_id: draft.id, body: body() }] : next === 'sealed' ? [{ kind: 'remove', item_id: draft.id }] : [],
     } });
   };
-  const frames: { copies: number; offset: number; visible: boolean }[] = [];
+  const frames: { copies: number; offset: number; bottom?: number; visible: boolean }[] = [];
   let frame = 0;
   const sample = () => {
     const copies = [...viewport.querySelectorAll('p')].filter(node => node.textContent === 'Last line');
     const bounds = viewport.getBoundingClientRect(), rect = copies[0]?.getBoundingClientRect();
-    frames.push({ copies: copies.length, offset: viewport.scrollTop, visible: Boolean(rect?.height && rect.bottom > bounds.top && rect.top < bounds.bottom) });
+    frames.push({ copies: copies.length, offset: viewport.scrollTop, bottom: rect?.bottom, visible: Boolean(rect?.height && rect.bottom > bounds.top && rect.top < bounds.bottom) });
     frame = requestAnimationFrame(sample);
   };
   try {
@@ -83,7 +85,7 @@ it.each(['advance', 'invalidate'])('paces a hydrated reply through streaming and
       publish('writing');
       for (let index = 0; index < 70; index++) {
         await paint(); offsets.push(viewport.scrollTop);
-        if (paragraph()?.textContent === addition && atTail()) break;
+        if (paragraph()?.textContent === addition && atTail() && offsets.at(-2) === offsets.at(-1)) break;
       }
       resize.disconnect();
       expect(paragraph()?.textContent).toBe(addition);
@@ -102,8 +104,12 @@ it.each(['advance', 'invalidate'])('paces a hydrated reply through streaming and
     expect.soft(paragraph()?.textContent).toBe('Last line');
     release.resolve();
     await expect.poll(() => root.querySelector('[data-flower-reading-item="reply"]')?.textContent).toContain('Last line');
+    await expect.poll(() => viewport.querySelector('.flower-answer-actions')).toBeTruthy();
+    await expect.poll(atTail).toBe(true);
     await paint(); await paint();
     expect(frames.filter(point => point.copies !== 1 || !point.visible)).toEqual([]);
+    const bottoms = frames.map(point => point.bottom!);
+    expect(Math.max(...bottoms) - Math.min(...bottoms), bottoms.join(',')).toBeLessThanOrEqual(1);
     expect(Math.min(...frames.map(point => point.offset))).toBeGreaterThanOrEqual(frames[0].offset - 1);
   } finally { release.resolve(); cancelAnimationFrame(frame); }
 });
@@ -113,6 +119,11 @@ it.each([
   { width: 1200, transport: 'snapshot', long: true }, { width: 390, transport: 'snapshot', long: false },
 ])('keeps a direct reply and the preceding question steady through $transport completion at $width pixels', async ({ width, transport, long }) => {
   await page.viewport(width, 900);
+  if (transport === 'delta' && width === 390) {
+    const touch = commands as unknown as { emulateTouchInput: (enabled: boolean) => Promise<void> };
+    await touch.emulateTouchInput(true);
+    onTestFinished(() => touch.emulateTouchInput(false));
+  }
   if (transport === 'snapshot' && width === 390) {
     const media = commands as unknown as { emulateMediaPreferences: (input: { reducedMotion: 'reduce' | 'no-preference' }) => Promise<void> };
     await media.emulateMediaPreferences({ reducedMotion: 'reduce' });
@@ -131,7 +142,7 @@ it.each([
     leaf: finished ? 'done' : 'working', current: { view_version: finished ? 2 : 1, turn_id: 'turn', run_id: 'run', items: finished ? [] : [draft],
       ...(finished ? { activity: 'idle', last_outcome: 'completed' } : { activity: 'active', run_progress: { phase: 'streaming' } }) },
     turns: { turn: { run_id: 'run', started_at: process.created_at, elapsed_ms: 0, waiting_ms: 0, work_duration_ms: 0,
-      ...(finished && { outcome: 'completed', ended_at: process.created_at }) } },
+      ...(finished && { outcome: 'completed', ended_at: process.created_at, final_boundary_complete: true }) } },
     children: new Map([['turn', []]]), beforeRead: async () => { if (finished) { reading.resolve(); await publish.promise; } },
   });
   const live = liveStream((await history().loadHistory(seed.thread_id, { reading_tail: true }, AbortSignal.timeout(5000))).current);
@@ -170,6 +181,8 @@ it.each([
     }
     publish.resolve();
     await expect.poll(() => root.querySelector('[data-flower-reading-item="direct"] p')).toBeTruthy();
+    await expect.poll(() => viewport.querySelector('.flower-answer-actions')).toBeTruthy();
+    await expect.poll(() => viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop).toBeLessThanOrEqual(1);
     await paint(); await paint(); frames.push(sample());
     let maximumReversal = 0;
     for (const field of ['offset', 'question', 'answer', 'bottom'] as const) {
@@ -184,7 +197,9 @@ it.each([
       expect.soft(reversal, `${field} reversed in CSS pixels: ${JSON.stringify(frames)}`).toBeLessThanOrEqual(1);
       maximumReversal = Math.max(maximumReversal, reversal);
     }
-    const gap = Math.max(...frames.map(point => point.gap));
+    const gaps = frames.map(point => point.gap);
+    const gap = Math.max(...gaps);
+    expect.soft(gap - Math.min(...gaps), gaps.join(',')).toBeLessThanOrEqual(1);
     console.info('Direct reply completion', { width, transport, frames: frames.length, maximumReversal, gap });
     expect.soft(gap, 'blank area below text').toBeLessThanOrEqual(64);
     expect(frames.some(point => point.header), 'empty process disclosure').toBe(false);
