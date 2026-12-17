@@ -486,7 +486,8 @@ it.each([1280,390,320])('takes a newly created project straight to an editable f
   if (width === 1280) {
     const heading = host.querySelector('.pr-conversation__head')!.getBoundingClientRect();
     expect(heading.height).toBeLessThanOrEqual(41);
-    expect(heading.bottom).toBeCloseTo(host.querySelector('.pr-project-identity')!.getBoundingClientRect().bottom, 0);
+    if (heading.height) expect(heading.bottom).toBeCloseTo(host.querySelector('.pr-project-identity')!.getBoundingClientRect().bottom, 0);
+    expect(host.querySelector('.pr-title-line .pr-role-mark')).toBeNull();
     const current = host.querySelector('.pr-role-button[aria-current]')!;
     expect(getComputedStyle(current,'::before').content).toBe('none');
     expect(getComputedStyle(current.parentElement!).backgroundColor).not.toBe('rgba(0, 0, 0, 0)');
@@ -500,10 +501,9 @@ it.each([1280,390,320])('takes a newly created project straight to an editable f
   const welcome = host.querySelector<HTMLElement>('.pr-transcript .pr-kickoff')!;
   const mascot = welcome.querySelector<HTMLElement>('[data-icon="redeven"][data-style="pixel"]')!;
   expect(mascot).not.toBeNull();
-  for (const selector of width === 1280 ? ['.pr-title-line','.pr-role-button'] : ['.pr-title-line']) {
-    const mark = host.querySelector<HTMLElement>(selector + ' [data-icon="redeven"]')!;
-    expect(getComputedStyle(mark).backgroundImage).toBe(getComputedStyle(mascot).backgroundImage);
-  }
+  const identity = width === 1280 ? '.pr-role-button' : '.pr-title-line';
+  const mark = host.querySelector<HTMLElement>(identity + ' [data-icon="redeven"]')!;
+  expect(getComputedStyle(mark).backgroundImage).toBe(getComputedStyle(mascot).backgroundImage);
   const dock = host.querySelector<HTMLElement>('.pr-composer .flower-composer')!;
   const dockTop = dock.getBoundingClientRect().top;
   expect(welcome.contains(start.element())).toBe(true);
@@ -1188,11 +1188,8 @@ it('preserves role, history and action columns at both sidebar resize limits', a
     await capture(host);
     expectRailAlignment(host);
     expectAligned(host, '.pr-history summary svg, .pr-worker-link .pr-worker-icon', 'center');
-    const avatar = host.querySelector('.pr-title-line .pr-role-mark')!.getBoundingClientRect();
-    const status = host.querySelector('.pr-meta .pr-status')!;
-    const label = document.createRange();
-    label.selectNodeContents(status);
-    expect.soft(label.getBoundingClientRect().left).toBeCloseTo(avatar.right + parseFloat(getComputedStyle(status).columnGap), 0);
+    expect(host.querySelector('.pr-title-line .pr-role-mark,.pr-meta .pr-status')).toBeNull();
+    expect(host.querySelector('.pr-conversation__head')!.getBoundingClientRect().height).toBeLessThanOrEqual(41);
     const scroll = host.querySelector('.pr-nav-scroll')!;
     expect(scroll.scrollWidth).toBeLessThanOrEqual(scroll.clientWidth);
   }
@@ -1282,7 +1279,11 @@ it.each([[1280,'light'],[1100,'dark'],[390,'compact'],[320,'small'],[1200,'zh-CN
     await expect.element(panel.getByText('atlas-core',{exact:true})).toBeVisible();
     await capture(host);
     expectRailAlignment(host);
-    expectAligned(host, '.pr-title-line .pr-role-mark, .pr-meta [data-terminal-agent-glyph]', 'center');
+    const header = host.querySelector('.pr-conversation__head')!;
+    expect(header.querySelector('.pr-role-mark,.pr-worker-parent,.pr-worker-icon,.pr-status')).toBeNull();
+    expect(header.querySelector('h1')!.getBoundingClientRect().width).toBeLessThanOrEqual(1);
+    expect(header.querySelector('.pr-repository')?.textContent).toBe('atlas-mobile');
+    expect(header.querySelector('.pr-criteria-toggle')!.getBoundingClientRect().width).toBeGreaterThan(24);
     expectAligned(host, '.pr-panel-hide, .pr-files .pr-asset button:last-child', 'center');
     expectAligned(host, '.pr-panel-head .pr-icon:not(.pr-panel-hide), .pr-files .pr-asset button:first-of-type', 'center');
     expectAligned(host, '.pr-panel-tab svg:first-child:not(.pr-panel-close *), .pr-file-actions button:first-child svg, .pr-files .pr-asset > svg', 'center');
@@ -1293,8 +1294,8 @@ it.each([[1280,'light'],[1100,'dark'],[390,'compact'],[320,'small'],[1200,'zh-CN
     for (const icon of actionIcons) expect(icon.getBoundingClientRect().width).toBeGreaterThanOrEqual(14);
     const meta = host.querySelector('.pr-meta')!;
     expect(meta.textContent).not.toContain('Codex');
-    expect(meta.querySelector('[title="Codex"] [data-terminal-agent-glyph="codex"]')).not.toBeNull();
     const selectedWorker = host.querySelector<HTMLElement>('.pr-worker-link[aria-current]')!;
+    expect(selectedWorker.querySelector('[title="Codex"] [data-terminal-agent-glyph="codex"]')).not.toBeNull();
     expect(selectedWorker.textContent).toBe(fixture.task);
     expect(selectedWorker.getBoundingClientRect().height).toBeLessThanOrEqual(34);
     const size = (selector: string) => parseFloat(getComputedStyle(host.querySelector(selector)!).fontSize);
@@ -1303,8 +1304,7 @@ it.each([[1280,'light'],[1100,'dark'],[390,'compact'],[320,'small'],[1200,'zh-CN
     expect(size('.pr-title-line h1')).toBeLessThanOrEqual(13);
     expect(size('.pr-files .pr-asset strong')).toBeLessThanOrEqual(13);
     expect(meta.getBoundingClientRect().height).toBeLessThanOrEqual(32);
-    await expect.element(page.elementLocator(host.querySelector<HTMLElement>('.pr-worker-parent')!)).toBeVisible();
-    expect(host.querySelector('.pr-panel-head')!.getBoundingClientRect().bottom).toBeCloseTo(meta.getBoundingClientRect().top + parseFloat(getComputedStyle(meta).borderTopWidth),0);
+    expect(host.querySelector('.pr-panel-head')!.getBoundingClientRect().bottom).toBeCloseTo(header.getBoundingClientRect().bottom,0);
     expect(host.querySelector('.flower-composer')!.getBoundingClientRect().right).toBeLessThanOrEqual(panel.element().getBoundingClientRect().left);
     for (const icon of host.querySelectorAll<HTMLImageElement>('[data-terminal-agent-glyph] img')) expect(icon.naturalWidth).toBeGreaterThan(0);
     await page.getByRole('radio',{name:chinese ? '功能视图' : 'Features',exact:true}).click(); await expect.element(page.getByRole('heading',{name:'Atlas Studio'})).toBeVisible();

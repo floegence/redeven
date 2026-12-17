@@ -604,7 +604,8 @@ it.each([1280,320])('switches cartoon collections and saves a pixel companion at
   expect(trigger.element().querySelector('[data-portrait="pixel-object-20"]')).not.toBeNull();
   await dialog.getByRole('button',{name:'保存',exact:true}).click();
   await expect.poll(() => roleBody).toMatchObject({avatar:'pixel-object-20'});
-  await expect.poll(() => host.querySelector('.pr-title-line [data-portrait="pixel-object-20"]')).not.toBeNull();
+  const identity = width < 720 ? '.pr-title-line' : '.pr-role-button[aria-current]';
+  await expect.poll(() => host.querySelector(identity + ' [data-portrait="pixel-object-20"]')).not.toBeNull();
 });
 
 it('reads legacy template identities and reflects a saved portrait in the navigator and conversation', async () => {
@@ -622,7 +623,10 @@ it('reads legacy template identities and reflects a saved portrait in the naviga
   await dialog.getByRole('button',{name:'Save',exact:true}).click();
   await expect.element(dialog).not.toBeInTheDocument();
   expect(roleBody).toEqual({name:legacy.name,soul:legacy.soul,avatar:selected,revision:4,request_id:expect.any(String)});
-  await expect.poll(() => host.querySelectorAll(`.pr-role-button [data-portrait="${selected}"],.pr-title-line [data-portrait="${selected}"]`).length).toBe(2);
+  await expect.poll(() => host.querySelector(`.pr-role-button [data-portrait="${selected}"]`)).not.toBeNull();
+  await page.getByRole('button',{name:'Hide sidebar'}).click();
+  await expect.poll(() => host.querySelector(`.pr-title-line [data-portrait="${selected}"]`)).not.toBeNull();
+  await page.getByRole('button',{name:'Show sidebar'}).click();
   await page.getByRole('radio',{name:'Features'}).click();
   const portrait = host.querySelector<HTMLElement>(`.pr-overview-work [data-portrait="${selected}"]`)!;
   expect(getComputedStyle(portrait).width).toBe('30px');
@@ -659,7 +663,9 @@ it('restores the Redeven pixel manager after saving a human portrait without rel
   await expect.element(gallery.getByRole('radio',{name:'3D',exact:true})).toHaveAttribute('aria-checked','true');
   await gallery.getByRole('radio',{name:'Default',exact:true}).click();
   await save('');
-  await expect.poll(() => host.querySelectorAll('.pr-role-button [data-icon="redeven"],.pr-title-line [data-icon="redeven"]').length).toBe(2);
+  await expect.poll(() => host.querySelector('.pr-role-button [data-icon="redeven"]')).not.toBeNull();
+  await page.getByRole('button',{name:'Hide sidebar'}).click();
+  await expect.poll(() => host.querySelector('.pr-title-line [data-icon="redeven"]')).not.toBeNull();
 });
 
 it('edits the protected manager identity without granting or clearing worker capabilities', async () => {
@@ -953,9 +959,49 @@ it('groups running workers under their source work after the Redi turn ends', as
   expect(worker.element().querySelector('[title="Claude Code"] [data-terminal-agent-glyph="claude"]')).not.toBeNull();
   await worker.click();
   await expect.element(page.getByRole('heading', { name: 'Review navigation' })).toBeVisible();
-  const header = page.elementLocator(host.querySelector<HTMLElement>('.pr-conversation__head')!);
-  await expect.element(header.getByRole('img',{name:'Claude Code'})).toBeVisible();
-  expect(header.element().textContent).not.toContain('Claude Code');
+  const header = host.querySelector<HTMLElement>('.pr-conversation__head')!;
+  const identity = () => header.querySelector('.pr-role-mark,.pr-worker-icon,.pr-worker-parent,.pr-status');
+  await expect.poll(identity).toBeNull();
+  expect(header.getBoundingClientRect().height).toBeLessThanOrEqual(41);
+  await page.getByRole('button',{name:'Acceptance criteria'}).click();
+  await expect.element(page.getByText('Pass navigation tests')).toBeVisible();
+  await page.getByRole('button',{name:'Hide sidebar'}).click();
+  await expect.element(page.getByRole('img',{name:'Claude Code'})).toBeVisible();
+  expect(header.textContent).not.toContain('Claude Code');
+  await expect.element(page.getByRole('button',{name:'Mobile shell',exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'Show sidebar'}).click();
+  await expect.poll(identity).toBeNull();
+  await expect.element(page.getByText('Pass navigation tests')).toBeVisible();
+  await expect.element(page.getByRole('button',{name:'Continue in a new conversation'})).toBeVisible();
+});
+
+it('restores the conversation context when filtering, folding or scrolling the current row away', async () => {
+  await page.viewport(1200,820); seedSelection(); mount(1200);
+  const draft = page.getByRole('textbox',{name:'Project draft'});
+  await draft.fill('Keep this draft');
+  const editor = draft.element();
+  const title = () => host.querySelector('.pr-conversation__head h1')!.getBoundingClientRect().width;
+  const visible = () => expect.poll(title).toBeGreaterThan(10);
+  const compact = () => expect.poll(title).toBeLessThanOrEqual(1);
+  await compact();
+  const filter = page.getByRole('textbox',{name:'Find roles, work or workers'});
+  await filter.fill('Mobile shell');
+  await visible();
+  await filter.fill('');
+  await compact();
+  const fold = page.getByRole('button',{name:'Architect · In progress'});
+  await fold.click();
+  await visible();
+  await fold.click();
+  await compact();
+  host.style.height = '320px';
+  const scroll = host.querySelector<HTMLElement>('.pr-nav-scroll')!;
+  scroll.scrollTop = scroll.scrollHeight;
+  await visible();
+  scroll.scrollTop = 0;
+  await compact();
+  expect(draft.element()).toBe(editor);
+  await expect.element(draft).toHaveValue('Keep this draft');
 });
 
 it('keeps a continuation draft inside one work item while the same role works on another', async () => {
@@ -1698,6 +1744,8 @@ it('retains the chosen worker on transient failures without accepting a stale st
   await expect.poll(() => stop.getAttribute('aria-disabled'),{timeout:6800}).toBe('true');
   expect(worker.element().querySelector('time, .pr-running')).toBeNull();
   expect(worker.element().textContent).not.toContain('Running command');
+  expect(host.querySelector('.pr-meta .pr-status')?.textContent).toBeTruthy();
+  expect(host.querySelector('.pr-meta .pr-worker-icon')).toBeNull();
   expect(document.activeElement).toBe(stop); stop.click(); expect(stoppedWorker).toBe('');
   await expect.element(page.getByRole('heading',{name:'Review navigation'})).toBeVisible();
   workerRows = [{ ...runningWorker, started_at_ms: Date.now() - 20_000, progress:{phase:'verification',round:0,since_ms:Date.now()} }];
@@ -1706,6 +1754,7 @@ it('retains the chosen worker on transient failures without accepting a stale st
   expect(worker.element().querySelector('time')).toBeNull();
   expect(worker.element().querySelector('.pr-running')).not.toBeNull();
   await expect.element(worker).toHaveAccessibleDescription('Independent check');
+  expect(host.querySelector('.pr-meta .pr-status')).toBeNull();
   expect(document.activeElement).toBe(stop);
 },15000);
 

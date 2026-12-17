@@ -270,62 +270,76 @@ function ProjectFlowerConversation(props: {
   };
   const repository = () => props.repositories.find(repo => props.item ? repo.id === props.item.repository_id : repo.path === (props.thread?.project_dir || props.thread?.working_dir));
   const title = () => props.worker?.task || props.item?.goal || props.thread?.title || roleName();
+  const railContext = createMemo(() => {
+    const row = props.sidebar.visibleRow();
+    if (props.worker) return row === 'worker';
+    if (props.item) return row === 'work' || row === 'verified';
+    return props.thread?.title ? row === 'thread' : row === 'role';
+  });
+  const showStatus = () => !railContext() || props.sidebar.visibleRow() === 'verified' || (props.worker && props.workerFailed);
   const criteriaID = createUniqueId();
   return <div class="pr-conversation">
     <header class="pr-conversation__head">
-      <div class="pr-title-line">
-        <Show when={props.active}><props.sidebar.Reveal /></Show>
-        <Show when={props.role}>{member => <RoleMark avatar={member().avatar} manager={member().manager} />}</Show>
-        <Show when={title() !== roleName()}><span class="pr-role-name" title={roleName()}>{roleName()}</span><ChevronRight size={14} class="pr-separator" /></Show>
-        <Show when={props.worker && props.item}>{work => <>
-          <button type="button" class="pr-worker-parent pr-criteria-toggle" title={work().goal} onClick={() => props.openWork(work())}><Layers size={14}/><span class="pr-parent-goal">{work().goal}</span></button>
-          <ChevronRight size={14} class="pr-separator" />
-        </>}</Show>
-        <h1 title={title()}>{title()}</h1>
-        <div class="pr-inbox"><Show when={channelProject()} keyed>{project => <ProjectChannels project={project} team={props.team} repositories={props.repositories}
-          editRole={props.editRole} addRepository={trigger=>props.setup('repository',trigger)} remotes={props.remotes} materials={props.materials} addDocument={trigger=>props.sources.add({kind:'document'},trigger)} items={props.items} openWork={props.openWork} registerOpen={open => {openChannels = open;}}
-          assist={props.role?.manager && !props.item && !hasDraft() && activeParts()?.modelID?.() && !activeParts()?.conversationBusy?.() ? compose : undefined}
-          inspect={(role,source,goal) => setDelivery({scope:embedded.scope,role,source,goal,repository:'',model:activeParts()?.modelID?.() ?? ''})} />}</Show></div>
-        <Show when={props.thread && !props.readOnly}><Button size="sm" variant="ghost" class="pr-compose-action" aria-label={i18n.t(props.item ? 'projectWork.continue' : 'projects.newConversation')} title={i18n.t(props.item ? 'projectWork.continue' : 'projects.newConversation')} onClick={props.onNewConversation}><Pencil size={15} /></Button></Show>
-        {props.revealPanel()}
+      <div class="pr-context" data-in-rail={railContext()}>
+        <div class="pr-title-line">
+          <Show when={props.active}><props.sidebar.Reveal /></Show>
+          <Show when={!railContext()}>
+            <Show when={props.role}>{member => <RoleMark avatar={member().avatar} manager={member().manager} />}</Show>
+            <Show when={title() !== roleName()}><span class="pr-role-name" title={roleName()}>{roleName()}</span><ChevronRight size={14} class="pr-separator" /></Show>
+            <Show when={props.worker && props.item}>{work => <>
+              <button type="button" class="pr-worker-parent pr-criteria-toggle" title={work().goal} onClick={() => props.openWork(work())}><Layers size={14}/><span class="pr-parent-goal">{work().goal}</span></button>
+              <ChevronRight size={14} class="pr-separator" />
+            </>}</Show>
+          </Show>
+          <h1 title={title()}>{title()}</h1>
+        </div>
+        <div class="pr-context-actions">
+          <div class="pr-inbox"><Show when={channelProject()} keyed>{project => <ProjectChannels project={project} team={props.team} repositories={props.repositories}
+            editRole={props.editRole} addRepository={trigger=>props.setup('repository',trigger)} remotes={props.remotes} materials={props.materials} addDocument={trigger=>props.sources.add({kind:'document'},trigger)} items={props.items} openWork={props.openWork} registerOpen={open => {openChannels = open;}}
+            assist={props.role?.manager && !props.item && !hasDraft() && activeParts()?.modelID?.() && !activeParts()?.conversationBusy?.() ? compose : undefined}
+            inspect={(role,source,goal) => setDelivery({scope:embedded.scope,role,source,goal,repository:'',model:activeParts()?.modelID?.() ?? ''})} />}</Show></div>
+          <Show when={props.thread && !props.readOnly}><Button size="sm" variant="ghost" class="pr-compose-action" aria-label={i18n.t(props.item ? 'projectWork.continue' : 'projects.newConversation')} title={i18n.t(props.item ? 'projectWork.continue' : 'projects.newConversation')} onClick={props.onNewConversation}><Pencil size={15} /></Button></Show>
+          {props.revealPanel()}
+        </div>
+        <Show when={props.role?.disabled || props.item || repository()}><div class="pr-meta">
+          <Show when={props.role?.disabled}><span class="pr-status">{i18n.t('projectManager.disabled')}</span></Show>
+          <Show when={showStatus() && props.item}>{work => <span class="pr-status" data-state={workState(work())}>
+            <Show when={!railContext() && (props.worker?.worker_agent_id ?? work().queued_worker?.worker_agent_id)}>{agent => <WorkerIcon agent={agent()} />}</Show>
+            {props.workerFailed && props.worker ? i18n.t('projectRole.unavailable') : phaseLabel(i18n, props.worker?.progress) || workLabel(i18n, work())}
+          </span>}</Show>
+          <Show when={parent()}>{root => <button type="button" class="pr-criteria-toggle" onClick={() => props.openWork(root())} title={root().goal}>
+            <Layers size={14}/><span class="pr-parent-goal">{collaboration[i18n.locale()].parent} · {root().goal}</span>
+          </button>}</Show>
+          <Show when={children().length}><button type="button" class="pr-criteria-toggle" aria-controls={groupID} aria-expanded={groupOpen()} onClick={() => setGroupOpen(value => !value)}>
+            <Layers size={14}/>{collaboration[i18n.locale()].children} · {children().length}<ChevronDown size={12}/>
+          </button></Show>
+          <Show when={repository()}>{repo => <div class="pr-repository"><GitBranch size={14} /><span title={repo().path}>{repo().name}</span></div>}</Show>
+          <Show when={props.item?.acceptance_criteria || props.item?.acceptance_evidence}><button class="pr-criteria-toggle" type="button" aria-controls={criteriaID} aria-expanded={criteriaOpen()} onClick={() => setCriteriaOpen(value => !value)}><CheckCircle size={14} />{i18n.t(props.item?.acceptance_evidence ? 'projectChrome.evidence' : 'projectChrome.criteria')}<ChevronDown size={12} /></button></Show>
+          <Show when={props.item?.has_evidence}><button class="pr-criteria-toggle" type="button" onClick={() => setEvidenceOpen(true)}><GitBranch size={14} />{i18n.t('projectReview.inspect')}</button></Show>
+        </div></Show>
       </div>
-      <Show when={props.role?.disabled || props.item || repository()}><div class="pr-meta">
-        <Show when={props.role?.disabled}><span class="pr-status">{i18n.t('projectManager.disabled')}</span></Show>
-        <Show when={props.item}>{work => <span class="pr-status" data-state={workState(work())}>
-          <Show when={props.worker?.worker_agent_id ?? work().queued_worker?.worker_agent_id}>{agent => <WorkerIcon agent={agent()} />}</Show>
-          {props.workerFailed && props.worker ? i18n.t('projectRole.unavailable') : phaseLabel(i18n, props.worker?.progress) || workLabel(i18n, work())}
-        </span>}</Show>
-        <Show when={parent()}>{root => <button type="button" class="pr-criteria-toggle" onClick={() => props.openWork(root())} title={root().goal}>
-          <Layers size={14}/><span class="pr-parent-goal">{collaboration[i18n.locale()].parent} · {root().goal}</span>
-        </button>}</Show>
-        <Show when={children().length}><button type="button" class="pr-criteria-toggle" aria-controls={groupID} aria-expanded={groupOpen()} onClick={() => setGroupOpen(value => !value)}>
-          <Layers size={14}/>{collaboration[i18n.locale()].children} · {children().length}<ChevronDown size={12}/>
-        </button></Show>
-        <Show when={repository()}>{repo => <div class="pr-repository"><GitBranch size={14} /><span title={repo().path}>{repo().name}</span></div>}</Show>
-        <Show when={props.item?.acceptance_criteria || props.item?.acceptance_evidence}><button class="pr-criteria-toggle" type="button" aria-controls={criteriaID} aria-expanded={criteriaOpen()} onClick={() => setCriteriaOpen(value => !value)}><CheckCircle size={14} />{i18n.t(props.item?.acceptance_evidence ? 'projectChrome.evidence' : 'projectChrome.criteria')}<ChevronDown size={12} /></button></Show>
-        <Show when={props.item?.has_evidence}><button class="pr-criteria-toggle" type="button" onClick={() => setEvidenceOpen(true)}><GitBranch size={14} />{i18n.t('projectReview.inspect')}</button></Show>
-      </div>
-      <div id={groupID} class="pr-related pr-children" hidden={!groupOpen()}>
-        <For each={children()}>{row => {
-          const member = () => props.team.find(role => role.id === row.role_id);
-          return <button type="button" onClick={() => props.openWork(row)}>
-            <RoleMark avatar={member()?.avatar} manager={member()?.manager}/>
-            <span title={row.goal}>{displayName(member())} · {row.goal}</span><NewResult item={row}/>
-            <small class="pr-status" data-state={workState(row)}>{workLabel(i18n, row)}</small><ChevronRight size={14}/>
-          </button>;
-        }}</For>
-      </div>
-      <div id={criteriaID} class="pr-criteria" hidden={!criteriaOpen()}>
-        <Show when={props.item?.role_report || props.item?.assignment_summary}>{summary => <><strong>{collaboration[i18n.locale()].report}</strong><p>{summary()}</p></>}</Show>
-        <Show when={props.item?.acceptance_criteria}>{text => <><strong>{i18n.t('projectChrome.criteria')}</strong><p>{text()}</p></>}</Show>
-        <Show when={props.item?.acceptance_evidence}>{text => <><strong>{i18n.t('projectChrome.evidence')}</strong><p>{text()}</p></>}</Show>
-        <Show when={prerequisites().length}><strong>{workProgress[i18n.locale()].prerequisites}</strong>
-          <div class="pr-related"><For each={prerequisites()}>{row => <button type="button" onClick={() => props.openWork(row)}>
-            <CheckCircle size={14}/><span title={row.goal}>{row.goal}</span><Show when={row.last_run_id}>{run => <code title={run()}>{run().slice(0,8)}</code>}</Show><ChevronRight size={14}/>
-          </button>}</For></div>
-        </Show>
-      </div>
-      <Show when={props.item?.delivery_status && props.item.status === 'open' && props.item.delivery_status !== 'admitted'}><p role="alert" class="mt-2 text-xs">{i18n.t('projectDelivery.unknown')}</p></Show>
+      <Show when={props.item}>
+        <div id={groupID} class="pr-related pr-children" hidden={!groupOpen()}>
+          <For each={children()}>{row => {
+            const member = () => props.team.find(role => role.id === row.role_id);
+            return <button type="button" onClick={() => props.openWork(row)}>
+              <RoleMark avatar={member()?.avatar} manager={member()?.manager}/>
+              <span title={row.goal}>{displayName(member())} · {row.goal}</span><NewResult item={row}/>
+              <small class="pr-status" data-state={workState(row)}>{workLabel(i18n, row)}</small><ChevronRight size={14}/>
+            </button>;
+          }}</For>
+        </div>
+        <div id={criteriaID} class="pr-criteria" hidden={!criteriaOpen()}>
+          <Show when={props.item?.role_report || props.item?.assignment_summary}>{summary => <><strong>{collaboration[i18n.locale()].report}</strong><p>{summary()}</p></>}</Show>
+          <Show when={props.item?.acceptance_criteria}>{text => <><strong>{i18n.t('projectChrome.criteria')}</strong><p>{text()}</p></>}</Show>
+          <Show when={props.item?.acceptance_evidence}>{text => <><strong>{i18n.t('projectChrome.evidence')}</strong><p>{text()}</p></>}</Show>
+          <Show when={prerequisites().length}><strong>{workProgress[i18n.locale()].prerequisites}</strong>
+            <div class="pr-related"><For each={prerequisites()}>{row => <button type="button" onClick={() => props.openWork(row)}>
+              <CheckCircle size={14}/><span title={row.goal}>{row.goal}</span><Show when={row.last_run_id}>{run => <code title={run()}>{run().slice(0,8)}</code>}</Show><ChevronRight size={14}/>
+            </button>}</For></div>
+          </Show>
+        </div>
+        <Show when={props.item?.delivery_status && props.item.status === 'open' && props.item.delivery_status !== 'admitted'}><p role="alert" class="mt-2 text-xs">{i18n.t('projectDelivery.unknown')}</p></Show>
       </Show>
       <Show when={linkedItems().length}><div class="pr-related"><For each={linkedItems()}>{item => <button type="button" onClick={() => props.openWork(item)}>
         <ProjectWorkerMark agent={item.execution_scope!.worker} /><span title={item.goal}>{item.goal}</span><NewResult item={item}/><small class="pr-status" data-state={workState(item)}>{i18n.t(workStatusKey(workState(item)))}</small><ChevronRight size={14} />
@@ -984,7 +998,7 @@ export default function EnvProjectsPage() {
                 return <section class="pr-role" data-manager={!!item.manager} data-active={role()?.id === item.id} hidden={(!roleMatch() || liveOnly()) && !work().length && !verified().length && !recent().length && !automations().length}>
                   <Show when={index() === 1 && team()[0]?.manager && !filtering()}><div class="pr-team-divider">{i18n.t('projectManager.team')}<span>{team().length - 1}</span></div></Show>
                   <div class="pr-role-head">
-                    <button type="button" title={name()} aria-current={role()?.id === item.id && !selectedItem() && !currentHistory() ? 'true' : undefined} class="pr-role-button" onClick={() => {setExpanded(true); setFoldedMatch(false); selectRole(item);}}><RoleMark manager={item.manager} avatar={item.avatar} /><span class="truncate">{name()}</span><Show when={item.disabled || (item.manager && name() !== i18n.t('projectManager.name'))}><small>{i18n.t(item.disabled ? 'projectManager.disabled' : 'projectManager.name')}</small></Show></button>
+                    <button type="button" title={name()} {...sidebar.row('role', () => role()?.id === item.id && !selectedItem() && !currentHistory())} class="pr-role-button" onClick={() => {setExpanded(true); setFoldedMatch(false); selectRole(item);}}><RoleMark manager={item.manager} avatar={item.avatar} /><span class="truncate">{name()}</span><Show when={item.disabled || (item.manager && name() !== i18n.t('projectManager.name'))}><small>{i18n.t(item.disabled ? 'projectManager.disabled' : 'projectManager.name')}</small></Show></button>
                     <Show when={activeWorkers().length}><span role="img" title={i18n.t('projectRole.workers')} aria-label={`${i18n.t('projectRole.workers')}: ${activeWorkers().length}`} class="pr-worker-count" data-live={!workerFailed()}><Cpu size={13} />{activeWorkers().length}</span></Show>
                     <Show when={allowed()}><button type="button" class="pr-icon pr-edit-role" aria-label={i18n.t('projects.editRole')} title={`${i18n.t('projects.editRole')}: ${name()}`} onClick={event => edit('role', item, event.currentTarget)}><Settings size={15} /></button></Show>
                     <Show when={hasChildren()}><button class="pr-icon pr-role-disclosure" type="button" aria-controls={branchID} aria-expanded={isOpen()} aria-label={`${name()} · ${i18n.t('projects.activeWork')}`} title={i18n.t('projects.activeWork')} onClick={() => filtering() ? setFoldedMatch(value => !value) : setExpanded(value => !value)}><ChevronRight size={14} /></button></Show>
@@ -993,7 +1007,7 @@ export default function EnvProjectsPage() {
                     <Show when={work().length > 0}>
                       <For each={work()}>{row => <div role="group" aria-label={row.goal}>
                         <div classList={{'pr-waiting':!!row.queued_worker}}>
-                          <button type="button" title={row.goal} aria-current={currentWork(row) ? 'true' : undefined} class="pr-work" onClick={() => selectWork(row)}>
+                          <button type="button" title={row.goal} {...sidebar.row('work', () => currentWork(row))} class="pr-work" onClick={() => selectWork(row)}>
                             <span class="pr-work-title"><NewResult item={row}/>{row.goal}</span>
                             <span class="pr-status" data-state={workState(row)} title={workLabel(i18n,row)}>
                               <Show when={row.queued_worker}>{queued => <WorkerIcon agent={queued().worker_agent_id} />}</Show>
@@ -1014,7 +1028,7 @@ export default function EnvProjectsPage() {
                           const description = () => [phase(), elapsed()].filter(Boolean).join(' · ') || undefined;
                           return <div class="pr-worker">
                             <div class="pr-worker-row">
-                              <button type="button" class="pr-worker-link" aria-current={selectedWorker()?.work_id === worker.work_id ? 'true' : undefined} aria-label={label()} aria-description={description()} title={[label(), description()].filter(Boolean).join(' · ')} onClick={() => { selectWork(row, worker.thread_id); setWorkerID(worker.work_id); }}>
+                              <button type="button" class="pr-worker-link" {...sidebar.row('worker', () => selectedWorker()?.work_id === worker.work_id)} aria-label={label()} aria-description={description()} title={[label(), description()].filter(Boolean).join(' · ')} onClick={() => { selectWork(row, worker.thread_id); setWorkerID(worker.work_id); }}>
                                 <WorkerIcon agent={worker.worker_agent_id} running={!workerFailed()} />
                                 <span class="pr-worker-task">
                                   <span>{worker.task}</span>
@@ -1032,8 +1046,8 @@ export default function EnvProjectsPage() {
                     <For each={automations()}>{flow => <button type="button" class="pr-work pr-automation" title={`${i18n.t('automation.title')} · ${flow.title}`} onClick={() => chooseFeature('automation', flow.id)}>
                       <ActivityBarAutomationIcon size={15} /><span class="pr-work-title">{flow.title}</span><span class="pr-status">{automationText(i18n.locale(), flow.published ? 'published' : 'draft')}</span>
                     </button>}</For>
-                    <Show when={verified().length}><details class="pr-history" open={showVerified()}><summary><ChevronRight size={13} />{i18n.t('projectWork.verified')} · {verified().length}</summary><For each={verified()}>{row => <button type="button" title={row.goal} aria-current={currentWork(row) ? 'true' : undefined} onClick={() => selectWork(row)}><NewResult item={row}/>{row.goal}</button>}</For></details></Show>
-                    <Show when={recent().length > 0}><details class="pr-history" open={showRecent()}><summary><ChevronRight size={13} />{i18n.t('storage.conversations')}</summary><For each={recent()}>{thread => <button type="button" title={thread.title || undefined} aria-current={!selectedWorker() && roleThreadID() === thread.thread_id ? 'true' : undefined} onClick={() => selectThread(thread)}>{thread.title || i18n.t('projects.newConversation')}</button>}</For></details></Show>
+                    <Show when={verified().length}><details class="pr-history" open={showVerified()}><summary><ChevronRight size={13} />{i18n.t('projectWork.verified')} · {verified().length}</summary><For each={verified()}>{row => <button type="button" title={row.goal} {...sidebar.row('verified', () => currentWork(row))} onClick={() => selectWork(row)}><NewResult item={row}/>{row.goal}</button>}</For></details></Show>
+                    <Show when={recent().length > 0}><details class="pr-history" open={showRecent()}><summary><ChevronRight size={13} />{i18n.t('storage.conversations')}</summary><For each={recent()}>{thread => <button type="button" title={thread.title || undefined} {...sidebar.row('thread', () => !selectedWorker() && roleThreadID() === thread.thread_id)} onClick={() => selectThread(thread)}>{thread.title || i18n.t('projects.newConversation')}</button>}</For></details></Show>
                     <Show when={role()?.id === item.id && allowed() && !item.disabled && !filtering() && selectedItem()}><button type="button" class="pr-new-thread" onClick={() => startRoleConversation()}><Plus size={13} />{i18n.t('projects.newConversation')}</button></Show>
                   </div>
                 </section>;

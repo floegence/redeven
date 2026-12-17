@@ -15,7 +15,9 @@ Projects opens directly in the [manager](project-management.md) conversation. Ke
 
 Open the first Project (active, then latest update); show setup only for a confirmed empty index. Ignore stale responses. Use the Activity flag and searchable Floe switcher with archives. Distinguish selection, focus and hover.
 
-Align the chat title with the sidebar switcher. Place creation and Roles/Features there, not in a Project toolbar. Pin repositories, terminal, settings and collapse below the list. Keep icon centers, label starts and trailing actions on shared columns within each pane. Align status text to the end and wrap it within the row, including at the narrowest sidebar width.
+Align the chat header with the sidebar switcher. Place creation and Roles/Features there, not in a Project toolbar. Pin repositories, terminal, settings and collapse below the list. Align icons, labels, trailing actions and status columns even at minimum width.
+
+When the selected row is visible in the docked sidebar, let it identify the conversation. Keep an accessible heading, but do not repeat the visible role, work, Worker or status. Keep the checkout, checks, alerts and actions available. Restore context when the selection scrolls away, is folded or filtered out, or the sidebar closes or becomes a drawer. Preserve the conversation, draft and expanded evidence.
 
 Restore the matching role, item, draft or chat on return. Separate manager and specialists. Use full-row selection, creation beside search and disclosure only for parents. Load work before prompts.
 
@@ -31,7 +33,7 @@ No repository selector or dispatch form. List roots before files in [references]
 
 Role shortcuts open menus, not Features. Separate Terminal from launching in a named checkout. Show group creation until saved. Share panels with Features. Inactive tabs are inert; preserve chat, references, settings edits and live shells. Clear tabs on Project change.
 
-Align tabs with chat titles. Avoid duplicate headings; keep named actions clear of long paths. On narrow screens cover chat and offer Back. On tabs, Escape hides the pane; Delete closes and focuses a neighbor, then source or chat.
+Align tabs with the chat header. Avoid duplicate headings; keep named actions clear of long paths. On narrow screens cover chat and offer Back. On tabs, Escape hides the pane; Delete closes and focuses a neighbor, then source or chat.
 
 ## First delivery
 

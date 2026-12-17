@@ -1,4 +1,4 @@
-import { createEffect, createSignal, createUniqueId, onCleanup, Show, untrack, type JSX } from 'solid-js';
+import { createEffect, createMemo, createSignal, createUniqueId, onCleanup, Show, untrack, type JSX } from 'solid-js';
 import { createRetainedContent, useResizeObserver } from '@floegence/floe-webapp-core';
 import { ResizeHandle } from '@floegence/floe-webapp-core/layout';
 import { Dialog, DialogPlacementProvider } from '@floegence/floe-webapp-core/ui';
@@ -12,6 +12,7 @@ const widthKey = 'redeven.projects.sidebar-width.v1';
 const minWidth = 240;
 const maxWidth = 480;
 const minContent = 480;
+type Selection = 'role' | 'work' | 'worker' | 'verified' | 'thread';
 
 export function createProjectSidebar(focusContent: () => void) {
   const i18n = useI18n();
@@ -40,6 +41,42 @@ export function createProjectSidebar(focusContent: () => void) {
   const [open, setOpen] = createSignal(false);
   const [present, setPresent] = createSignal(false);
   const hidden = () => compact() || collapsed();
+  const [selected, setSelected] = createSignal<{button: HTMLButtonElement; kind: Selection}>();
+  const [visibleRow, setVisibleRow] = createSignal<Selection>();
+  const treeHead = createMemo(() => hidden() ? undefined : selected()?.button.closest('.pr-tree')?.querySelector<HTMLElement>('.pr-tree-head') ?? undefined);
+  const headSize = useResizeObserver(treeHead);
+  function row(kind: Selection, matches: () => boolean) {
+    const active = createMemo(matches);
+    return {
+      get 'aria-current'() { return active() ? 'true' as const : undefined; },
+      ref(button: HTMLButtonElement) {
+        createEffect(() => {
+          if (!active()) return;
+          setSelected({button, kind});
+          onCleanup(() => setSelected(value => value?.button === button ? undefined : value));
+        });
+      },
+    };
+  }
+  createEffect(() => {
+    const current = selected();
+    const head = treeHead();
+    const scroll = head?.closest('.pr-nav-scroll');
+    if (!current || !head || !scroll) {
+      setVisibleRow(undefined);
+      return;
+    }
+    const inset = headSize()?.height || head.offsetHeight;
+    const bounds = scroll.getBoundingClientRect();
+    const box = current.button.getBoundingClientRect();
+    setVisibleRow(box.height && box.top >= head.getBoundingClientRect().bottom && box.bottom <= bounds.bottom ? current.kind : undefined);
+    const observer = new IntersectionObserver(entries => {
+      const last = entries.at(-1);
+      if (last && selected() === current) setVisibleRow(last.boundingClientRect.height && last.intersectionRatio >= .99 ? current.kind : undefined);
+    }, {root:scroll, rootMargin:'-' + inset + 'px 0px 0px', threshold:.99});
+    observer.observe(current.button);
+    onCleanup(() => observer.disconnect());
+  });
   let reveal: HTMLButtonElement | undefined;
   let collapse: HTMLButtonElement | undefined;
   let afterClose: (() => void) | undefined;
@@ -138,5 +175,5 @@ export function createProjectSidebar(focusContent: () => void) {
       </div>
     </Show>;
   }
-  return {setRoot, compact, present, hidden, select, close: () => setOpen(false), Rail, Reveal, Collapse};
+  return {setRoot, row, visibleRow, compact, present, hidden, select, close: () => setOpen(false), Rail, Reveal, Collapse};
 }
