@@ -313,6 +313,11 @@ function mount(withManager = false) {
   onTestFinished(() => {dispose();release();host.remove();localStorage.clear();}); return host;
 }
 
+async function openProjectCreation() {
+  if (window.innerWidth <= 720) await page.getByRole('button',{name:'角色与工作'}).click();
+  await page.getByRole('button',{name:'新建项目',exact:true}).click();
+}
+
 async function capture(host: HTMLElement) {
   await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
   await Promise.all(host.getAnimations({subtree:true}).filter(animation => Number.isFinite(Number(animation.effect?.getComputedTiming().endTime))).map(animation => animation.finished.catch(() => undefined)));
@@ -433,7 +438,7 @@ it.each([1280,390,320])('takes a newly created project straight to an editable f
   localStorage.setItem('redeven_ui_language_preference','zh-CN');
   fixture=example(true);
   const host=mount(true);
-  await page.getByRole('button',{name:'新建项目',exact:true}).click();
+  await openProjectCreation();
   const creation=page.getByRole('dialog',{name:'新建项目'});
   await creation.getByRole('textbox',{name:'名称',exact:true}).fill('小岛书店');
   const goal=width === 390 ? '' : '让读者可以预约到店取书。';
@@ -443,6 +448,9 @@ it.each([1280,390,320])('takes a newly created project straight to an editable f
   await expect.element(start).toBeVisible();
   await expect.element(page.getByRole('button',{name:'安排开发工作'})).not.toBeInTheDocument();
   if (width === 1280) {
+    const heading = host.querySelector('.pr-conversation__head')!.getBoundingClientRect();
+    expect(heading.height).toBeLessThanOrEqual(41);
+    expect(heading.bottom).toBeCloseTo(host.querySelector('.pr-project-identity')!.getBoundingClientRect().bottom, 0);
     const current = host.querySelector('.pr-role-button[aria-current]')!;
     expect(getComputedStyle(current,'::before').content).toBe('none');
     expect(getComputedStyle(current.parentElement!).backgroundColor).not.toBe('rgba(0, 0, 0, 0)');
@@ -563,8 +571,11 @@ it.each([1280,390,320])('takes a newly created project straight to an editable f
   await page.getByRole('button',{name:'添加角色',exact:true}).click();
   await expect.element(page.getByRole('dialog',{name:'添加角色'})).toBeVisible();
   await userEvent.keyboard('{Escape}');
-  await expect.element(page.getByRole('dialog')).not.toBeInTheDocument();
-  if (width < 500 && navigation.element().getAttribute('aria-expanded') === 'true') await navigation.click();
+  await expect.element(page.getByRole('dialog',{name:'添加角色'})).not.toBeInTheDocument();
+  if (width < 500) {
+    await userEvent.keyboard('{Escape}');
+    await expect.element(navigation).toHaveFocus();
+  }
   expect(composer.value).toBe(text);
   await page.elementLocator(composer).fill('保留我自己写的内容');
   await expect.element(page.getByRole('button',{name:'继续编辑消息'})).not.toBeInTheDocument();
@@ -653,12 +664,14 @@ it.each([1280, 360, 320, 390])('keeps the original chat during isolated delivery
   fixture.platform='github'; fixture.proposal=true; fixture.unavailable=width===320;
   fixture.interrupted=width===390;
   const host=mount(true);
-  await page.getByRole('button',{name:'新建项目',exact:true}).click();
+  await openProjectCreation();
   const creation=page.getByRole('dialog',{name:'新建项目'});
   await creation.getByRole('textbox',{name:'名称',exact:true}).fill('小岛书店');
   await creation.getByRole('button',{name:'新建项目'}).click();
   await expect.element(page.getByRole('button',{name:'帮我理清需求'})).toBeVisible();
   const composer = page.elementLocator(host.querySelector<HTMLTextAreaElement>('.flower-composer textarea')!);
+  await composer.click();
+  await expect.element(composer).toHaveFocus();
   await composer.fill('修复重复预约，补上回归测试');
   await userEvent.keyboard('{Enter}');
   const card = page.getByRole('region',{name:'确认本次修改'});
@@ -758,12 +771,14 @@ it.each([1280, 360])('reviews an incoming delivery without granting the planning
   fixture = example(true);
   fixture.platform = 'github';
   const host = mount(true);
-  await page.getByRole('button',{name:'新建项目',exact:true}).click();
+  await openProjectCreation();
   const creation = page.getByRole('dialog',{name:'新建项目'});
   await creation.getByRole('textbox',{name:'名称',exact:true}).fill('小岛书店');
   await creation.getByRole('button',{name:'新建项目'}).click();
   await expect.element(page.getByRole('button',{name:'帮我理清需求'})).toBeVisible();
   const composer = page.elementLocator(host.querySelector<HTMLTextAreaElement>('.flower-composer textarea')!);
+  await composer.click();
+  await expect.element(composer).toHaveFocus();
   await composer.fill('修复重复预约，补上回归测试');
   const channels = page.getByRole('button',{name:/消息渠道/});
   await channels.click();
@@ -823,7 +838,7 @@ it('offers channel setup in the manager composer without sending or replacing a 
   await page.viewport(1280,820);
   localStorage.setItem('redeven_ui_language_preference','zh-CN');
   fixture=example(true);fixture.platform='setup';const host=mount(true);
-  await page.getByRole('button',{name:'新建项目',exact:true}).click();
+  await openProjectCreation();
   const creation=page.getByRole('dialog',{name:'新建项目'});
   await creation.getByRole('textbox',{name:'名称',exact:true}).fill('小岛书店');
   await creation.getByRole('button',{name:'新建项目'}).click();
@@ -846,7 +861,7 @@ it('reviews a Flower channel draft, preserves rejected fields and reuses an acco
   localStorage.setItem('redeven_ui_language_preference','zh-CN');
   await (commands as unknown as {installTerminalAgentIconRoutes: () => Promise<void>}).installTerminalAgentIconRoutes();
   fixture=example(true);fixture.platform='setup';mount(true);
-  await page.getByRole('button',{name:'新建项目',exact:true}).click();
+  await openProjectCreation();
   const creation=page.getByRole('dialog',{name:'新建项目'});
   await creation.getByRole('textbox',{name:'名称',exact:true}).fill('小岛书店');
   await creation.getByRole('button',{name:'新建项目'}).click();
@@ -956,7 +971,7 @@ it.each(['feishu','github'])('binds a %s source, reviews a mention and replies o
   fixture = example(true);
   fixture.platform = platform;
   mount(true);
-  await page.getByRole('button',{name:'新建项目',exact:true}).click();
+  await openProjectCreation();
   const creation = page.getByRole('dialog',{name:'新建项目'});
   await creation.getByRole('textbox',{name:'名称',exact:true}).fill('小岛书店');
   await creation.getByRole('button',{name:'新建项目'}).click();
@@ -1041,24 +1056,30 @@ it.each([[1280,'light'],[1100,'dark'],[390,'compact'],[320,'small'],[1200,'zh-CN
   const host=mount();
   if(appearance==='dark') {document.documentElement.classList.add('dark'); onTestFinished(() => document.documentElement.classList.remove('dark'));}
   await expect.element(page.getByText(fixture.question)).toBeVisible();
+  const readingNode = host.querySelector('.flower-chat-transcript')!;
+  const navigation = page.getByRole('button',{name:'Roles and work'});
+  const heading = host.querySelector('.pr-conversation__head')!.getBoundingClientRect();
+  expect(heading.top).toBeCloseTo(host.getBoundingClientRect().top, 0);
+  await capture(host);
+  if (width < 500) await navigation.click();
   const picker = page.getByRole('combobox',{name:chinese ? '项目' : 'Projects',exact:true});
   await expect.element(picker).toHaveTextContent('Atlas Studio');
-  const readingNode = host.querySelector('.flower-chat-transcript')!;
-  await capture(host);
   const create = page.getByRole('button',{name:chinese ? '新建项目' : 'New project',exact:true});
-  const modes = host.querySelector(width < 500 ? '.pr-compact' : '.pr-wide [role=radiogroup]')!.getBoundingClientRect();
+  const rail = page.getByRole('complementary');
+  const modes = rail.getByRole('radiogroup').element().getBoundingClientRect();
   const projectBounds = picker.element().getBoundingClientRect();
   const addBounds = create.element().getBoundingClientRect();
-  for (const bounds of [modes, addBounds]) expect(Math.abs(bounds.top + bounds.height / 2 - projectBounds.top - projectBounds.height / 2)).toBeLessThanOrEqual(1);
-  expect(modes.left).toBeGreaterThanOrEqual(addBounds.right);
-  expect(modes.right).toBeLessThanOrEqual(host.getBoundingClientRect().right);
+  expect(Math.abs(addBounds.top + addBounds.height / 2 - projectBounds.top - projectBounds.height / 2)).toBeLessThanOrEqual(1);
+  expect(modes.top).toBeGreaterThanOrEqual(addBounds.bottom);
+  expect(modes.width).toBeGreaterThan(rail.element().clientWidth - 30);
+  expect(rail.element().scrollWidth).toBeLessThanOrEqual(rail.element().clientWidth + 5);
   if (width > 720) {
-    expect(host.querySelector('.pr-rail')!.getBoundingClientRect().right).toBeCloseTo(host.querySelector('.pr-project-identity')!.getBoundingClientRect().right, 0);
-    const indicator = host.querySelector('.pr-wide .floe-segmented-control__pill')!;
+    expect(heading.left).toBeCloseTo(rail.element().getBoundingClientRect().right, 0);
+    const indicator = host.querySelector('.pr-modes .floe-segmented-control__pill')!;
     expect(getComputedStyle(indicator).backgroundColor).not.toBe(getComputedStyle(indicator.firstElementChild!).color);
     expect(host.querySelector('[data-terminal-agent-glyph=codex]')).not.toBeNull();
   }
-  await create.click(); const dialog = page.getByRole('dialog');
+  await create.click(); const dialog = page.getByRole('dialog',{name:chinese ? '新建项目' : 'New project'});
   await expect.element(dialog.getByRole('textbox').first()).toHaveFocus();
   await capture(document.body);
   expect(dialog.element().getBoundingClientRect().right).toBeLessThanOrEqual(width);
@@ -1066,6 +1087,10 @@ it.each([[1280,'light'],[1100,'dark'],[390,'compact'],[320,'small'],[1200,'zh-CN
   expect(readingNode.isConnected).toBe(true);
   await dialog.getByRole('button',{name:chinese ? '取消' : 'Cancel',exact:true}).click(); await expect.element(create).toHaveFocus();
   expect(host.querySelector('.flower-chat-transcript')).toBe(readingNode);
+  if (width < 500) {
+    await userEvent.keyboard('{Escape}');
+    await expect.element(navigation).toHaveFocus();
+  }
   const composer = host.querySelector<HTMLTextAreaElement>('.flower-composer textarea')!;
   expect(composer).toBeTruthy(); await document.fonts.ready;
   await page.elementLocator(composer).click();
@@ -1074,15 +1099,25 @@ it.each([[1280,'light'],[1100,'dark'],[390,'compact'],[320,'small'],[1200,'zh-CN
   expect(host.scrollWidth).toBe(host.clientWidth);
   await capture(host);
   if(width < 500) {
-    await page.getByRole('button',{name:'Roles and work'}).click();
+    const reading = host.querySelector<HTMLElement>('.flower-chat-transcript')!;
+    const height = reading.clientHeight;
+    const offset = reading.scrollTop;
+    await navigation.click();
     await expect.element(page.getByRole('button',{name:/Repository boundaries/})).toBeVisible();
     await expect.poll(() => composer.getBoundingClientRect().bottom).toBeLessThanOrEqual(host.clientHeight);
     await capture(host);
-    const reading = host.querySelector<HTMLElement>('.flower-chat-transcript')!;
+    expect(reading.closest('[inert]')).not.toBeNull();
+    expect(reading.clientHeight).toBe(height);
     expect(reading.getBoundingClientRect().bottom).toBeLessThanOrEqual(host.querySelector('.pr-composer')!.getBoundingClientRect().top + 1);
-    expect(reading.scrollHeight).toBeGreaterThan(reading.clientHeight); reading.scrollTop = reading.scrollHeight; expect(reading.scrollTop).toBeGreaterThan(0);
+    await userEvent.keyboard('{Escape}');
+    await expect.element(navigation).toHaveFocus();
+    expect(host.querySelector('.flower-chat-transcript')).toBe(reading);
+    expect(reading.scrollTop).toBe(offset);
+    await navigation.click();
     await page.getByRole('button',{name:/Offline migration/}).click();
     await expect.element(page.getByRole('heading',{name:'Offline migration'})).toBeVisible();
+    await expect.element(page.elementLocator(host.querySelector<HTMLElement>('.pr-main')!)).toHaveFocus();
+    await navigation.click();
   } else {
     await page.getByRole('button',{name:`Codex · ${fixture.task}`}).click();
     await expect.element(page.getByRole('heading',{name:fixture.task})).toBeVisible();
@@ -1096,7 +1131,8 @@ it.each([[1280,'light'],[1100,'dark'],[390,'compact'],[320,'small'],[1200,'zh-CN
   await expect.poll(() => Math.abs(document.querySelector('.pr-picker-menu')!.getBoundingClientRect().width - picker.element().getBoundingClientRect().width)).toBeLessThanOrEqual(1);
   await capture(document.body); await page.getByRole('option',{name:/Northline/}).click();
   await expect.element(page.getByRole('heading',{name:'Northline'})).toBeVisible();
-  expect(host.querySelector('.pr-rail')!.getBoundingClientRect().width).toBe(0);
+  if (width > 720) await expect.element(rail).toBeVisible();
+  else await expect.element(navigation).toHaveAttribute('aria-expanded','false');
   await expect.element(page.getByRole('button',{name:chinese ? '添加角色' : 'Add role',exact:true})).toBeVisible();
   expect(host.scrollWidth).toBe(host.clientWidth); await capture(host);
 });

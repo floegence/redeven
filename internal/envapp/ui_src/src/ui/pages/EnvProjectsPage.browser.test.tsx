@@ -41,8 +41,10 @@ vi.mock('./EnvAIPage', () => ({
 }));
 vi.mock('../services/terminalSessionCatalog', () => ({
   TerminalSessionCatalogProvider: (props: ParentProps) => props.children,
-  useTerminalSessionCatalog: () => ({ groups: () => [], hydrated: () => !terminalError(), permissionDenied: () => terminalError() === 'denied', error: terminalError, refresh: async () => {setTerminalError('');}, loading: () => false, createGroup: createTerminalGroup }),
+  useTerminalSessionCatalog: () => ({ groups: terminalGroups, hydrated: () => !terminalError(), permissionDenied: () => terminalError() === 'denied', error: terminalError, refresh: async () => {setTerminalError('');}, loading: () => false, createGroup: createTerminalGroup }),
 }));
+vi.mock('../widgets/TerminalPanel', () => ({ TerminalPanel: () => <div data-terminal-panel-variant="panel" /> }));
+const [terminalGroups, setTerminalGroups] = createSignal<{id: string; pending?: boolean}[]>([]);
 const [terminalError, setTerminalError] = createSignal('');
 const createTerminalGroup = vi.fn(async (_request: { defaultWorkingDir: string }) => {});
 
@@ -291,6 +293,7 @@ afterEach(() => {
   refreshProjectApps.mockClear(); setAppInventoryFailed(false);
   openFileBrowserAtPath.mockClear(); workflows = []; openedWorkflows.length = 0;
   setTerminalError('');
+  setTerminalGroups([]);
 });
 
 it('opens the manager before specialists and resumes an explicit specialist selection after reopening', async () => {
@@ -393,7 +396,7 @@ it.each([1280, 820, 360, 320])('offers localized role templates without granting
   mount(width);
   if (width < 720) await page.getByRole('button', {name:'角色与工作'}).click();
   await page.getByRole('button', {name:'添加角色',exact:true}).click();
-  const dialog = page.getByRole('dialog');
+  const dialog = page.getByRole('dialog', {name:'添加角色'});
   const role = '运维工程师';
   if (width === 1280) {
     const templates = dialog.getByRole('group', {name:'角色模板'});
@@ -806,7 +809,7 @@ it.each([1200, 360])('keeps the role definition and permission choices usable at
   if (width < 720) await page.getByRole('button', { name: 'Roles and work' }).click();
   const trigger = page.getByRole('button', { name: 'Edit role' }).first();
   await trigger.click();
-  const dialog = page.getByRole('dialog');
+  const dialog = page.getByRole('dialog', {name:'Edit role'});
   const soul = dialog.getByRole('textbox', { name: 'SOUL.md' });
   await expect.element(soul).toHaveValue(roleArchitect.soul);
   const workers = dialog.getByRole('group', {name:'Worker agents'});
@@ -867,6 +870,7 @@ it.each([1200, 360])('opens the exact role and returns to a coordinated item at 
   await page.viewport(width,820); mount(width);
   if (width === 360) await page.getByRole('button',{name:'Roles and work'}).click();
   await page.getByRole('button',{name:/Release review.*Verified 1\/2/}).click();
+  if (width === 360) await expect.element(page.getByRole('main')).toHaveFocus();
   const group = page.getByRole('button',{name:'Subtasks · 2'});
   (group.element() as HTMLButtonElement).focus();
   await userEvent.keyboard('{Enter}');
@@ -949,6 +953,61 @@ it('finds roles, work and workers without moving the conversation, and restores 
   await expect.element(page.getByRole('heading',{name:'API review'})).toBeVisible();
 });
 
+it('docks project navigation beside a compact chat and remembers the resized width without replacing the editor', async () => {
+  await page.viewport(1200, 800); seedSelection(); mount(1200);
+  const draft = page.getByRole('textbox', {name:'Project draft'});
+  await draft.fill('Preserve the draft');
+  const editor = draft.element();
+  const sidebar = () => host.querySelector('aside')!.getBoundingClientRect();
+  const header = host.querySelector('.pr-conversation__head')!.getBoundingClientRect();
+  expect(sidebar().top).toBeCloseTo(host.getBoundingClientRect().top, 0);
+  expect(header.top).toBeCloseTo(sidebar().top, 0);
+  expect(host.querySelector('.pr-title-line')!.getBoundingClientRect().bottom - header.top).toBeLessThanOrEqual(40);
+  const rail = page.getByRole('complementary');
+  const views = rail.getByRole('radiogroup').element().getBoundingClientRect();
+  expect(views.top).toBeGreaterThanOrEqual(rail.getByRole('combobox').element().getBoundingClientRect().bottom);
+  expect(views.bottom).toBeLessThanOrEqual(rail.getByRole('textbox').element().getBoundingClientRect().top);
+  const hide = rail.getByRole('button', {name:'Hide sidebar'});
+  expect(sidebar().bottom - hide.element().getBoundingClientRect().bottom).toBeLessThan(16);
+  const handle = page.getByRole('separator', {name:/sidebar/i});
+  const initial = sidebar().width;
+  await userEvent.dragAndDrop(handle, page.getByRole('main'), {targetPosition:{x:60,y:200}});
+  await expect.poll(() => sidebar().width).toBeGreaterThan(initial + 40);
+  await handle.dblClick();
+  await expect.poll(() => sidebar().width).toBe(initial);
+  (handle.element() as HTMLElement).focus();
+  await userEvent.keyboard('{ArrowRight}{ArrowRight}');
+  expect(sidebar().width).toBe(initial + 20);
+  await userEvent.keyboard('{Home}');
+  expect(sidebar().width).toBe(240);
+  host.style.height = '320px';
+  const scroll = host.querySelector<HTMLElement>('.pr-nav-scroll')!;
+  expect(scroll.scrollWidth).toBeLessThanOrEqual(scroll.clientWidth);
+  const before = hide.element().getBoundingClientRect().bottom;
+  scroll.scrollTop = scroll.scrollHeight;
+  expect(scroll.scrollTop).toBeGreaterThan(0);
+  expect(hide.element().getBoundingClientRect().bottom).toBe(before);
+  expect(rail.getByRole('radiogroup').element().getBoundingClientRect().top).toBe(views.top);
+  host.style.height = '800px';
+  await userEvent.keyboard('{End}');
+  expect(sidebar().width).toBe(480);
+  host.style.width = '780px';
+  await expect.poll(() => sidebar().width).toBe(300);
+  host.style.width = '720px';
+  await page.getByRole('button',{name:'Roles and work'}).click();
+  await expect.element(page.getByRole('dialog',{name:'Projects'})).toBeVisible();
+  host.style.width = '1200px';
+  await expect.element(page.getByRole('dialog',{name:'Projects'})).not.toBeInTheDocument();
+  expect(editor.closest('[inert]')).toBeNull();
+  await expect.poll(() => sidebar().width).toBe(480);
+  expect(draft.element()).toBe(editor);
+  await expect.element(draft).toHaveValue('Preserve the draft');
+  dispose?.(); host.remove(); mount(1200);
+  await expect.element(handle).toHaveAttribute('aria-valuenow','480');
+  await handle.dblClick();
+  await expect.poll(() => sidebar().width).toBe(initial);
+});
+
 it('focuses the conversation and opens a project shortcut without losing the selected worker', async () => {
   await page.viewport(1200,800); seedSelection(); mount(1200);
   const worker = page.getByRole('button',{name:'Claude Code · Review navigation'});
@@ -958,12 +1017,14 @@ it('focuses the conversation and opens a project shortcut without losing the sel
   const editor = draft.element();
   await page.getByRole('button',{name:'Hide sidebar'}).click();
   expect(host.querySelector('aside')!.getBoundingClientRect().width).toBe(0);
+  const restore = page.getByRole('button',{name:'Show sidebar'});
+  await expect.element(restore).toHaveFocus();
+  await restore.click();
   await page.getByRole('button',{name:'Repositories and directories', exact:true}).click();
   await expect.element(page.getByRole('heading',{name:'Repositories and directories'})).toBeVisible();
   await expect.element(page.getByRole('main')).toHaveFocus();
   await expect.element(page.getByRole('navigation')).toBeVisible();
   await page.getByRole('radio',{name:'Roles'}).click();
-  await page.getByRole('button',{name:'Show sidebar'}).click();
   await expect.element(worker).toHaveAttribute('aria-current','true');
   expect(host.querySelectorAll('aside [aria-current]')).toHaveLength(1);
   expect(draft.element()).toBe(editor);
@@ -1207,6 +1268,25 @@ it('recovers a failed terminal catalog and selects the first directory added in 
   expect(createTerminalGroup).toHaveBeenLastCalledWith(expect.objectContaining({defaultWorkingDir:'/workspace/studio'}));
 });
 
+it('waits for a saved group before exposing session creation through the terminal shortcut', async () => {
+  await page.viewport(1100, 800);
+  mount(1100);
+  await page.getByRole('button', {name:'Terminal',exact:true}).click();
+  const create = page.getByRole('button',{name:'New group',exact:true});
+  let finish!: () => void;
+  createTerminalGroup.mockImplementationOnce(() => new Promise<void>(resolve => {
+    setTerminalGroups([{id:'pending_group_1',pending:true}]);
+    finish = resolve;
+  }));
+  await create.click();
+  const panel = () => host.querySelector('[data-terminal-panel-variant="panel"]');
+  expect(panel()).toBeNull();
+  await expect.element(create).toBeDisabled();
+  setTerminalGroups([{id:'studio'}]);
+  finish();
+  expect(panel()).not.toBeNull();
+});
+
 it('opens the project terminal directory picker and uses the chosen repository', async () => {
   await page.viewport(1100, 800);
   workspace.repositories.push({ id:'mobile', name:'Mobile', path:'/workspace/mobile' });
@@ -1312,16 +1392,40 @@ it('keeps focus, open criteria and the composer mounted through a real polling i
 it('uses the pane width and returns keyboard focus when a compact navigator closes', async () => {
   await page.viewport(1280, 850); seedSelection(); mount(390);
   const roles = page.getByRole('button', { name: 'Roles and work' });
-  const features = page.getByRole('button', { name: 'Features', exact:true });
-  await features.click(); await roles.click();
-  await expect.element(roles).toHaveAttribute('aria-expanded','true');
-  const work = page.getByRole('button', { name: /Data model/ });
+  await roles.click();
+  const drawer = page.getByRole('dialog', { name: 'Projects' });
+  await expect.element(drawer).toBeVisible();
+  await drawer.getByRole('radio', {name:'Features'}).click();
+  await drawer.getByRole('radio', {name:'Roles'}).click();
+  const work = drawer.getByRole('button', { name: /Data model/ });
   (work.element() as HTMLElement).focus(); await userEvent.keyboard('{Escape}');
-  expect(getComputedStyle(host.querySelector('.pr-nav-clip')!).visibility).toBe('hidden');
-  expect(document.activeElement).toBe(roles.element()); await expect.element(roles).toHaveAttribute('aria-expanded','false');
+  await expect.element(drawer).not.toBeInTheDocument();
+  await expect.element(roles).toHaveFocus();
+  await expect.element(roles).toHaveAttribute('aria-expanded','false');
   await userEvent.keyboard('{Enter}'); await work.click();
-  expect(document.activeElement).toBe(host.querySelector('main')); await expect.element(roles).toHaveAttribute('aria-expanded','false');
+  await expect.element(page.getByRole('main')).toHaveFocus();
+  await expect.element(roles).toHaveAttribute('aria-expanded','false');
   await expect.element(page.getByRole('heading', { name:'Data model' })).toBeVisible();
+});
+
+it('returns from a compact feature shortcut to the same draft', async () => {
+  await page.viewport(390, 820); seedSelection(); mount(390);
+  const draft = page.getByRole('textbox',{name:'Project draft'});
+  await draft.fill('Resume planning');
+  const editor = draft.element();
+  const drawer = page.getByRole('dialog',{name:'Projects'});
+  const settings = drawer.getByRole('button',{name:'Settings', exact:true});
+  await page.getByRole('button',{name:'Roles and work'}).click();
+  await settings.click();
+  await expect.element(page.getByRole('heading',{name:'Settings',exact:true})).toBeVisible();
+  await page.getByRole('button',{name:'Show sidebar'}).click();
+  await expect.element(settings).toHaveAttribute('aria-current','page');
+  await expect.element(drawer.getByRole('radio',{name:'Features'})).toHaveAttribute('aria-checked','true');
+  await drawer.getByRole('radio',{name:'Roles'}).click();
+  await userEvent.keyboard('{Escape}');
+  await expect.element(page.getByRole('button',{name:'Roles and work'})).toHaveFocus();
+  expect(draft.element()).toBe(editor);
+  await expect.element(draft).toHaveValue('Resume planning');
 });
 
 it('enters the first project directly even if a different project was previously selected', async () => {
@@ -1332,7 +1436,7 @@ it('enters the first project directly even if a different project was previously
   expect(host.textContent).not.toContain('Project library'); expect(projectWrites).toHaveLength(0);
 });
 
-it('switches from the toolbar without leaking a late response or filter and restores the previous work', async () => {
+it('switches from the sidebar without leaking a late response or filter and restores the previous work', async () => {
   await page.viewport(1000,800); drafts = createFlowerComposerDraftCoordinator();
   libraryRows = [project,{...project,id:'north',name:'Northline',description:'Operations'}];
   let finish!: () => void; detailGate = new Promise(resolve => {finish = resolve;}); mount(1000);
@@ -1345,6 +1449,7 @@ it('switches from the toolbar without leaking a late response or filter and rest
   const filter = page.getByRole('textbox',{name:'Find roles, work or workers'});
   await filter.fill('Mobile');
   await page.getByRole('button',{name:'Hide sidebar'}).click();
+  await page.getByRole('button',{name:'Show sidebar'}).click();
   await picker.click(); await page.getByRole('option',{name:/Northline/}).click();
   await expect.element(page.getByRole('heading',{name:'Northline'})).toBeVisible(); await expect.element(draft).not.toBeInTheDocument();
   await picker.click(); await page.getByRole('option',{name:/Atlas/}).click();

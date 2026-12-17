@@ -2,7 +2,8 @@ import { batch, createEffect, createMemo, createSignal, createUniqueId, For, Mat
 import { createStore, reconcile } from 'solid-js/store';
 import { Button, FeedbackIndicator, Input, SegmentedControl } from '@floegence/floe-webapp-core/ui';
 import { ArchiveIcon, CheckCircle, ChevronDown, ChevronRight, Cpu, ExternalLink, GitBranch, Layers, Link, Minus, Pencil, Plus, Refresh, Search, Settings, Stop, Trash, User, X } from '@floegence/floe-webapp-core/icons';
-import { PanelLeft } from 'lucide-solid';
+import { Tooltip } from '../primitives/Tooltip';
+import { createProjectSidebar } from './ProjectSidebar';
 import { ActivityBarAutomationIcon, ActivityBarPluginsIcon, ActivityBarProjectsIcon, ActivityBarTerminalIcon } from '../icons/ActivityBarDockIcons';
 import { request as requestAutomation } from '../automation/api';
 import { automationText } from '../automation/messages';
@@ -109,6 +110,7 @@ function recoverableRead(reason: unknown) {
 }
 
 function ProjectFlowerConversation(props: {
+  sidebar: ReturnType<typeof createProjectSidebar>;
   active: boolean;
   item?: WorkItem;
   worker?: ActiveWorker;
@@ -257,6 +259,7 @@ function ProjectFlowerConversation(props: {
   return <div class="pr-conversation">
     <header class="pr-conversation__head">
       <div class="pr-title-line">
+        <Show when={props.active}><props.sidebar.Reveal /></Show>
         <Show when={props.role}>{member => <RoleMark avatar={member().avatar} manager={member().manager} />}</Show>
         <Show when={title() !== roleName()}><span class="pr-role-name" title={roleName()}>{roleName()}</span><ChevronRight size={14} class="pr-separator" /></Show>
         <Show when={props.worker}>{worker => <><ProjectWorkerMark agent={worker().worker_agent_id} /><span class="pr-agent-name">{projectWorkerName(worker().worker_agent_id)}</span><ChevronRight size={14} class="pr-separator" /></>}</Show>
@@ -355,8 +358,6 @@ export default function EnvProjectsPage() {
   const [roleFlows, setRoleFlows] = createStore<RoleWorkflow[]>([]);
   const [flowsFailed, setFlowsFailed] = createSignal(false);
   const [flowsRevision, refreshFlows] = createSignal(0);
-  const [mobileRoleListOpen, setMobileRoleListOpen] = createSignal(false);
-  const [focusMode, setFocusMode] = createSignal(false);
   const [filter, setFilter] = createSignal('');
   const [liveOnly, setLiveOnly] = createSignal(false);
   const query = createMemo(() => filter().trim().toLocaleLowerCase());
@@ -410,24 +411,16 @@ export default function EnvProjectsPage() {
     return roleThreadID() ? { thread_id: roleThreadID(), project_role_id: role()?.id, title: '', run_status: 'unknown' } : undefined;
   });
   const readyWorkspace = () => workspace()?.project.id === selected() ? workspace() : undefined;
-  const treeID = createUniqueId();
   let mainPane: HTMLElement | undefined;
   let focusNewProject = '';
-  let roleTrigger: HTMLButtonElement | undefined;
-  let featureTrigger: HTMLButtonElement | undefined;
   let projectTrigger: HTMLElement | undefined;
-  function closeNavigation(focusContent = false) {
-    if (focusContent || (mobileRoleListOpen() && roleTrigger?.offsetWidth)) queueMicrotask(() => mainPane?.focus({ preventScroll: true }));
-    setMobileRoleListOpen(false);
-  }
+  const sidebar = createProjectSidebar(() => mainPane?.focus({preventScroll:true}));
   function chooseFeature(next: Feature, workflow = '') {
-    const leavesNavigation = !features() || next === 'overview' || feature() === 'overview';
-    batch(() => { setWorkflowID(workflow); setFeatures(true); setFeature(next); closeNavigation(leavesNavigation); });
+    batch(() => { setWorkflowID(workflow); setFeatures(true); setFeature(next); sidebar.select(true); });
     mainPane?.scrollTo(0, 0);
   }
-  function toggleNavigation(next: boolean, mobile: boolean) {
+  function toggleNavigation(next: boolean) {
     if (!next) setWorkflowID('');
-    setMobileRoleListOpen(mobile && (next ? feature() !== 'overview' : !!role()) && (!mobileRoleListOpen() || features() !== next));
     setFeatures(next); edit(null);
   }
   function clearFilters() { setFilter(''); setLiveOnly(false); }
@@ -435,8 +428,6 @@ export default function EnvProjectsPage() {
     if (event.key !== 'Escape' || event.defaultPrevented) return;
     if (!features() && filtering()) {
       event.preventDefault(); event.stopPropagation(); clearFilters(); filterInput?.focus({preventScroll:true});
-    } else if (mobileRoleListOpen() && roleTrigger?.offsetWidth) {
-      event.preventDefault(); setMobileRoleListOpen(false); (features() ? featureTrigger : roleTrigger)?.focus();
     }
   }
   let projectGeneration = 0;
@@ -461,7 +452,7 @@ export default function EnvProjectsPage() {
     setSource(undefined);
     setTerminalTarget(undefined);
     setWorkflowID(''); setOpeningApp(''); setOpeningRepository(''); setRepositoryError('');
-    clearFilters(); setFocusMode(false);
+    clearFilters();
     setSelected(id); setWorkerID(''); setVisitedConversation(false); setFailed(false);
     setWorkspace(undefined);
     setThreads([]);
@@ -473,7 +464,7 @@ export default function EnvProjectsPage() {
     setRoleThreadID('');
     setNewRoleConversation(false);
     setItemID(''); setItems([]);
-    setMobileRoleListOpen(false);
+    sidebar.select();
     setAppToAdd(''); setAppError(false); setWriteError(false);
     edit(null);
     if (id) {
@@ -815,7 +806,7 @@ export default function EnvProjectsPage() {
     setRoleID(item.id);
     setRoleThreadID(selectedThread?.thread_id ?? '');
     setNewRoleConversation(!selectedThread);
-    closeNavigation();
+    sidebar.select();
     edit(null);
   });
   const markSeen = async (thread: ProjectThread) => {
@@ -840,7 +831,7 @@ export default function EnvProjectsPage() {
     if (thread.project_role_id) setRoleID(thread.project_role_id);
     setRoleThreadID(thread.thread_id);
     setNewRoleConversation(false);
-    closeNavigation();
+    sidebar.select();
     edit(null);
   });
   const startRoleConversation = (work?: WorkItem) => batch(() => {
@@ -848,7 +839,7 @@ export default function EnvProjectsPage() {
     setWorkerID('');
     setItemID(work?.work_item_id ?? ''); setRoleThreadID('');
     setNewRoleConversation(true);
-    closeNavigation();
+    sidebar.select();
     edit(null);
   });
   const selectWork = (work: WorkItem, threadID = work.latest_thread_id) => {
@@ -868,8 +859,9 @@ export default function EnvProjectsPage() {
   });
 
   const options = createMemo(() => projects().map(project => ({value:project.id, label:project.name, description:project.archived ? i18n.t('projects.archived') : project.description || undefined, keywords:[project.description]})));
-  const showRail = () => features() ? feature() !== 'overview' : !!readyWorkspace()?.roles.length;
+  const hasChatHeader = () => conversationActive() && readyWorkspace() && role() && threadLoaded() && (!itemID() || selectedItem());
   const shortcuts = projectFeatures.filter(entry => ['repositories', 'terminals', 'settings'].includes(entry.id));
+  const destinations = projectFeatures.filter(entry => !shortcuts.includes(entry));
   const featureCount = (id: Feature) => {
     const detail = readyWorkspace();
     if (id === 'repositories') return (detail?.repositories.length ?? 0) + (detail?.remotes?.length ?? 0);
@@ -880,8 +872,8 @@ export default function EnvProjectsPage() {
 
   return <div class="pr-page flex h-full min-h-0 flex-col text-sm text-foreground">
     <Show when={selected()} fallback={<main class="min-h-0 flex-1"><Show when={catalogReady() && !catalogFailed()} fallback={pending()}><ProjectStart writable={canWrite()} start={trigger => edit('create',undefined,trigger)} /></Show></main>}>
-      <div class="pr-desk" data-focused={focusMode() && !features()}>
-        <header class="pr-toolbar">
+      <div class="pr-desk" ref={sidebar.setRoot}>
+        <sidebar.Rail onKeyDown={handleEscape}>
           <div class="pr-project-identity"><div class="pr-project-picker">
             <ProjectSelect ref={node => { projectTrigger = node; }} ariaLabel={i18n.t('projects.title')} value={selected()} options={options()} popupClass="pr-picker-menu"
               search={{label:i18n.t('floeControls.searchPlaceholder'),placeholder:i18n.t('floeControls.searchPlaceholder')}}
@@ -895,33 +887,21 @@ export default function EnvProjectsPage() {
             ...(failed() || catalogFailed() || (writeError() && !editorOpen()) ? [{id:'project',severity:'error' as const,summary:i18n.t(failed() || catalogFailed() ? 'projects.failed' : 'projects.writeFailed'),actions:<Button size="sm" variant="outline" disabled={loading()} onClick={() => {setWriteError(false); refresh(value => value + 1);}}>{i18n.t('common.actions.refresh')}</Button>}] : []),
             ...(itemsFailed() || workerFailed() ? [{id:'work',severity:'warning' as const,summary:i18n.t(itemsFailed() ? 'projects.workFailed' : 'projectRole.workers') + (workerFailed() ? ` · ${i18n.t('projectRole.unavailable')}` : '')}] : []),
             ...(flowsFailed() ? [{id:'automation',severity:'warning' as const,summary:automationText(i18n.locale(),'loadError'),actions:<Button size="sm" variant="outline" onClick={() => refreshFlows(value => value+1)}>{i18n.t('common.actions.retry')}</Button>}] : []),
-          ]} /></div></div>
+          ]} /></div>
+            <Show when={sidebar.compact()}><button class="pr-icon" type="button" aria-label={i18n.t('uiCopy.shell.closeSidebar')} onClick={sidebar.close}><X size={16}/></button></Show>
+          </div>
           <Show when={readyWorkspace()}>
-          <div class="pr-wide"><SegmentedControl aria-label={i18n.t('projects.title')} role="radiogroup" size="md" value={features() ? 'features' : 'roles'} onChange={value => toggleNavigation(value === 'features', false)} onKeyDown={event => {
+          <div class="pr-modes"><SegmentedControl aria-label={i18n.t('projects.title')} role="radiogroup" size="md" value={features() ? 'features' : 'roles'} onChange={value => toggleNavigation(value === 'features')} onKeyDown={event => {
             if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
             event.preventDefault();
-            toggleNavigation(event.key === 'Home' ? false : event.key === 'End' ? true : !features(), false);
+            toggleNavigation(event.key === 'Home' ? false : event.key === 'End' ? true : !features());
             event.currentTarget.querySelector<HTMLButtonElement>('[aria-checked=true]')?.focus();
           }} options={[
             {value:'roles',label:i18n.t('projects.roles'),icon:User}, {value:'features',label:i18n.t('projects.features'),icon:Layers},
           ]} /></div>
-          <Show when={!features()}><div class="pr-tools">
-            <For each={shortcuts}>{entry => <button class="pr-icon" type="button" title={i18n.t(entry.label)} aria-label={i18n.t(entry.label)} onClick={() => chooseFeature(entry.id)}>
-              <entry.icon size={17} /><Show when={featureCount(entry.id)}><span>{featureCount(entry.id)}</span></Show>
-            </button>}</For>
-            <Show when={role()}><button type="button" class="pr-icon pr-focus" title={i18n.t(focusMode() ? 'projectDesk.show' : 'projectDesk.focus')} aria-label={i18n.t(focusMode() ? 'projectDesk.show' : 'projectDesk.focus')} aria-controls={treeID} aria-expanded={!focusMode()} onClick={() => setFocusMode(value => !value)}><PanelLeft size={16} /></button></Show>
-          </div></Show>
-          <div class="pr-compact" onKeyDown={handleEscape}>
-            <Button ref={roleTrigger} size="sm" variant="ghost" aria-label={i18n.t('projects.chooseRoleWork')} aria-controls={treeID} aria-expanded={!features() && mobileRoleListOpen()} aria-pressed={!features()} onClick={() => toggleNavigation(false, true)}><User size={16} /><span>{i18n.t('projects.roles')}</span></Button>
-            <Button ref={featureTrigger} size="sm" variant="ghost" aria-label={i18n.t('projects.features')} aria-controls={treeID} aria-expanded={features() && mobileRoleListOpen()} aria-pressed={features()} onClick={() => toggleNavigation(true, true)}><Layers size={16} /><span>{i18n.t('projects.features')}</span></Button>
-          </div>
-          </Show>
-        </header>
-        <div class="pr-shell">
-        <aside class="pr-rail" hidden={!showRail()} aria-label={i18n.t('projects.title')} onKeyDown={handleEscape}>
-          <Show when={readyWorkspace()}>
-          <div id={treeID} class="pr-nav-clip" data-open={mobileRoleListOpen()}><div class="pr-nav-scroll">
-          <Show when={features()} fallback={<div class="pr-tree pr-enter">
+          <div class="pr-navigation" role={features() ? 'navigation' : undefined} aria-label={features() ? i18n.t('projects.features') : undefined}>
+          <div class="pr-nav-scroll">
+          <Show when={features()} fallback={<Show when={team().length}><div class="pr-tree pr-enter">
             <div class="pr-tree-head">
               <Show when={!simpleTeam()} fallback={<h2 class="pr-tree-label">{i18n.t('projects.roles')}</h2>}>
               <div class="pr-search"><Input ref={filterInput} size="sm" aria-label={i18n.t('projectDesk.search')} title={i18n.t('projectDesk.search')} placeholder={i18n.t('floeControls.searchPlaceholder')} leftIcon={<Search size={15} />} value={filter()} onInput={event => setFilter(event.currentTarget.value)} />
@@ -1015,15 +995,26 @@ export default function EnvProjectsPage() {
             <Show when={filtering()}><div class="pr-no-results" role="status">{i18n.t('floeControls.noResults')}<Button size="sm" variant="ghost" onClick={clearFilters}>{i18n.t('floeControls.clear')}</Button></div></Show>
             <Show when={threadFailed()}><p role="alert" class="m-2 text-xs text-destructive">{i18n.t('projects.workFailed')} <Button size="sm" variant="ghost" onClick={() => refreshThreads(value => value + 1)}>{i18n.t('common.actions.retry')}</Button></p></Show>
             <Show when={threadCursor()}><Button size="sm" variant="ghost" class="m-2" disabled={loadingMoreThreads()} onClick={() => void loadMoreThreads()}>{i18n.t(loadingMoreThreads() ? 'projects.loadingWork' : 'projects.loadMoreWork')}</Button></Show>
-          </div>}>
-            <Show when={feature() !== 'overview'}><nav class="pr-feature-nav pr-enter" aria-label={i18n.t('projects.features')}>
-              <For each={projectFeatures}>{entry => <button type="button" aria-current={feature() === entry.id ? 'page' : undefined} onClick={() => chooseFeature(entry.id)}>
+          </div></Show>}>
+            <div class="pr-feature-nav pr-enter">
+              <For each={destinations}>{entry => <button type="button" aria-current={feature() === entry.id ? 'page' : undefined} onClick={() => chooseFeature(entry.id)}>
                 <entry.icon size={17} /><span>{i18n.t(entry.label)}</span><Show when={featureCount(entry.id) !== undefined}><small aria-hidden="true">{featureCount(entry.id)}</small></Show>
               </button>}</For>
-            </nav></Show>
-          </Show></div></div>
+            </div>
+          </Show></div>
+          <div class="pr-tools">
+            <For each={shortcuts}>{entry => <Tooltip placement="top" content={i18n.t(entry.label)} dismissOnTriggerClick>
+              <button class="pr-icon" type="button" aria-label={i18n.t(entry.label)} aria-current={features() && feature() === entry.id ? 'page' : undefined} onClick={() => chooseFeature(entry.id)}>
+                <entry.icon size={17} /><Show when={featureCount(entry.id)}><span>{featureCount(entry.id)}</span></Show>
+              </button>
+            </Tooltip>}</For>
+            <div class="pr-focus"><sidebar.Collapse /></div>
+          </div>
+          </div>
           </Show>
-        </aside>
+        </sidebar.Rail>
+        <div class="pr-content" inert={sidebar.present()}>
+        <Show when={sidebar.hidden() && !hasChatHeader()}><div class="pr-reopen"><sidebar.Reveal label={readyWorkspace()?.project.name} features={features()} /></div></Show>
         <main ref={mainPane} tabindex="-1" class={`pr-main ${!features() || feature() === 'automation' || feature() === 'terminals' ? 'pr-main--live' : 'pr-main--page'}`}>
           <Show when={readyWorkspace()} fallback={pending()}>{detail => <>
           <Show when={features() && feature() === 'terminals'}><ProjectTerminalWorkspace projectID={detail().project.id} projectName={detail().project.name} repositories={detail().repositories} writable={allowed()} onAddRepository={() => edit('repository')} openRepository={terminalTarget()} onOpenHandled={() => setTerminalTarget(undefined)} /></Show>
@@ -1123,7 +1114,7 @@ export default function EnvProjectsPage() {
                 {i18n.t(itemsLoaded() ? 'projects.workFailed' : 'projects.loadingWork')}
                 <Show when={itemsLoaded() && role()}><Button size="sm" variant="outline" class="ml-2" onClick={() => selectRole(role()!)}>{role()?.name}</Button></Show>
               </div>}>
-                <ProjectFlowerConversation active={conversationActive()} projectID={detail().project.id} projectName={detail().project.name}
+                <ProjectFlowerConversation sidebar={sidebar} active={conversationActive()} projectID={detail().project.id} projectName={detail().project.name}
                   team={team()} onDelivery={openDelivery} channels={!!detail().channels_enabled} remotes={detail().remotes} materials={detail().materials} items={items()} openWork={work => { clearFilters(); selectWork(work); mainPane?.focus({preventScroll:true}); }}
                   editRole={(id,trigger) => {const member = team().find(row => row.id === id); if (member) edit('role',member,trigger);}}
                   description={detail().project.description ?? ''} workCount={workCount()} setup={(kind,trigger) => edit(kind,undefined,trigger)}

@@ -42,11 +42,10 @@ export function ProjectStart(props: {project?: Project; writable: boolean; start
 
 export function ProjectOverview(props: { project: Project; count: (feature: Feature) => number | undefined; choose: (feature: Feature) => void; edit?: () => void; children: JSX.Element }) {
   const i18n = useI18n();
-  return <section class="pr-overview pr-enter"><nav aria-label={i18n.t('projects.features')}><header class="pr-overview__header">
+  return <section class="pr-overview pr-enter"><header class="pr-overview__header">
     <div><h1>{props.project.name}</h1><Show when={props.project.description}><p>{props.project.description}</p></Show>
       <div class="pr-overview-actions">
         <Show when={props.edit}><Button size="sm" variant="outline" onClick={props.edit}><Pencil size={14} />{i18n.t('projects.editProject')}</Button></Show>
-        <Button size="sm" variant="ghost" onClick={() => props.choose('settings')}><Settings size={14} />{i18n.t('projects.settings')}</Button>
       </div>
     </div><ProjectLandscape />
     </header>
@@ -57,7 +56,7 @@ export function ProjectOverview(props: { project: Project; count: (feature: Feat
           <Show when={props.count(entry.id) !== undefined}><small aria-hidden="true">{props.count(entry.id)}</small></Show><ChevronRight size={14} />
         </button>
       </li>}</For>
-    </ul></nav>
+    </ul>
     {props.children}
   </section>;
 }

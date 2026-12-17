@@ -97,7 +97,7 @@ export const enUS = defineDictionary({
     product: { name: 'Product manager', soul: 'Identify users, goals, blockers and success measures. Distinguish facts from assumptions.\n\nDefine a minimal release, exclusions, dependencies, acceptance examples, exceptions and open decisions.' },
     design: { name: 'Product designer', soul: 'Walk the user journey. Reuse components, type and spacing. Remove unnecessary choices and preserve input.\n\nSpecify loading, empty, error and recovery states. Test focus, narrow screens, contrast and reduced motion.' },
   },
-  projectDesk: { search: 'Find roles, work or workers', live: 'Only show work with running workers', focus: 'Hide sidebar', show: 'Show sidebar' },
+  projectDesk: { resize: 'Resize project sidebar', search: 'Find roles, work or workers', live: 'Only show work with running workers', focus: 'Hide sidebar', show: 'Show sidebar' },
   projectChrome: { firstRole: 'Add a Flower role to start a conversation about this project.', intro: 'Create a project, then add a role or link a repository.', criteria: 'Acceptance criteria', evidence: 'Acceptance evidence' },
   projectWork: { continue: 'Continue in a new conversation', open: 'Open', review: 'Awaiting review', verified: 'Verified', cancelled: 'Stopped', interrupted: 'Interrupted', failed: 'Failed' },
   projectWorker: { text: 'Supplied text only · no repository access', codexText: 'Supplied text only · built-in OpenAI provider, not the provider in config.toml', missing: 'Not installed on PATH', unverified: 'Non-interactive adapter not verified for this CLI', checkFailed: 'Could not verify the local executable' },

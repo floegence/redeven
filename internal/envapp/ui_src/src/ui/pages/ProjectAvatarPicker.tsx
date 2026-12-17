@@ -33,6 +33,7 @@ export function ProjectAvatarPicker(props: {
   const [collection, setCollection] = createSignal<AvatarCollection>('people');
   const [query, setQuery] = createSignal('');
   let gallery: HTMLDivElement | undefined;
+  let galleryTrigger: HTMLButtonElement | undefined;
   let search: HTMLInputElement | undefined;
   const sections = createMemo(() => ({
     people: [
@@ -68,7 +69,8 @@ export function ProjectAvatarPicker(props: {
     filter('');
     queueMicrotask(revealSelection);
   }
-  function showGallery() {
+  function showGallery(event: MouseEvent & {currentTarget: HTMLButtonElement}) {
+    galleryTrigger = event.currentTarget;
     setPreview(current().id);
     setStyle(current().style);
     chooseCollection(avatarCollection(current().id));
@@ -120,7 +122,14 @@ export function ProjectAvatarPicker(props: {
     <Button type="button" size="sm" variant="ghost" title={i18n.t('projectAvatars.random')} aria-label={i18n.t('projectAvatars.random')}
       onClick={() => props.change(styledAvatar(randomPortrait(current().id),current().style))}><Dices size={17} /></Button>
     <Dialog open={open()} onOpenChange={setOpen} title={i18n.t('projectAvatars.choose')} closeLabel={i18n.t('common.actions.close')}
-      class="pr-avatar-dialog" contentClass="pr-avatar-body" escapeKeyPhase="bubble" onPresenceChange={visible => {if (visible) queueMicrotask(revealSelection);}}
+      class="pr-avatar-dialog" contentClass="pr-avatar-body" escapeKeyPhase="bubble" onPresenceChange={visible => {
+        if (visible) queueMicrotask(revealSelection);
+        else if (galleryTrigger) {
+          const trigger = galleryTrigger;
+          galleryTrigger = undefined;
+          queueMicrotask(() => { if (document.activeElement === document.body) trigger.focus({preventScroll:true}); });
+        }
+      }}
       footer={<>
         <Button size="sm" variant="outline" type="button" onClick={() => setOpen(false)}>{i18n.t('common.actions.cancel')}</Button>
         <Button size="sm" type="button" onClick={() => {props.change(styledAvatar(preview(),style())); setOpen(false);}}>{i18n.t('common.actions.confirm')}</Button>

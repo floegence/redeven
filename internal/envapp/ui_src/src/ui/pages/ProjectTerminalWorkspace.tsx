@@ -29,6 +29,7 @@ function ProjectTerminalContent(props: ProjectTerminalProps) {
   let mounted = true;
   onCleanup(() => {mounted = false;});
   const groups = () => catalog?.groups() ?? [];
+  const hasSavedGroup = () => groups().some(group => !group.pending);
   const failed = () => !!catalog?.error?.() && !catalog.loading();
   const ready = () => catalog?.hydrated() === true && !catalog.loading() && !failed();
   const canCreate = () => props.writable && !!env.env()?.permissions?.can_execute && !creating() && !!repositoryID();
@@ -69,7 +70,7 @@ function ProjectTerminalContent(props: ProjectTerminalProps) {
     });
   });
   return <>
-    <Show when={ready() && groups().length === 0}>
+    <Show when={ready() && !hasSavedGroup()}>
       <section class="grid h-full min-h-0 grid-cols-[minmax(0,1fr)] place-items-center overflow-auto p-6">
         <div class="flex w-full max-w-sm flex-col items-center gap-3 text-center">
           <ActivityBarTerminalIcon class="h-8 w-8 text-muted-foreground" />
@@ -88,14 +89,14 @@ function ProjectTerminalContent(props: ProjectTerminalProps) {
         </div>
       </section>
     </Show>
-    <Show when={groups().length > 0}>
+    <Show when={hasSavedGroup()}>
       <div class="flex h-full min-h-0 flex-col overflow-hidden">
         <Show when={error()}><div role="alert" class="flex items-center justify-center gap-2 p-2 text-sm text-destructive">{i18n.t('projects.writeFailed')}<Button size="sm" variant="outline" disabled={!canCreate()} onClick={() => void initializeGroup(true)}>{i18n.t('common.actions.retry')}</Button></div></Show>
         <div class="min-h-0 flex-1"><TerminalPanel variant="panel" projectID={props.projectID} widgetId={`project-${props.projectID}`}
           openSessionRequest={session()} onOpenSessionRequestHandled={id => {if (session()?.requestId === id) setSession(undefined);}} /></div>
       </div>
     </Show>
-    <Show when={!groups().length && !ready()}><div class="grid h-full min-h-0 place-items-center p-6 text-sm text-muted-foreground">
+    <Show when={!hasSavedGroup() && !ready()}><div class="grid h-full min-h-0 place-items-center p-6 text-sm text-muted-foreground">
       <Show when={!catalog?.permissionDenied()} fallback={<p role="alert">{i18n.t('shell.notifications.rwxPermissionRequired')}</p>}>
         <Show when={failed()} fallback={<span role="status">{i18n.t('common.status.loading')}</span>}>
           <div role="alert" class="flex flex-col items-center gap-3 text-center"><ActivityBarTerminalIcon size={28} />{i18n.t('terminalPlacement.unavailable')}
