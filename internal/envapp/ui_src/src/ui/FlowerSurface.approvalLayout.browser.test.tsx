@@ -642,6 +642,21 @@ it.each(['zh-CN', 'en-US'] as const)('aligns host approval with the full compose
   }
 });
 
+it('shows a scope warning only for requests with additional access', async () => {
+  const fixture = mountApprovals(2, { full: true, workspace: true, transformAction: (action, index) => ({
+    ...action, tool_name: 'file_apply_patch', summary: { ...action.summary, command: undefined, targets: [
+      { kind: 'file', label: '/draft/source/ui/src/i18n.ts' },
+      ...(index ? [{ kind: 'workspace_write' as const, label: '/draft' }] : []),
+      { kind: 'review_reason', label: 'scope' },
+    ] },
+  }) });
+  await waitFor(() => fixture.mount.querySelectorAll('.flower-approval-risk').length === 2);
+  const warnings = [...fixture.mount.querySelectorAll('.flower-approval-risk')];
+  expect(warnings[0].textContent).toBe('Your confirmation is required.');
+  expect(warnings[1].textContent).toBe('The requested access may exceed the task.');
+  expect(fixture.surfaceAdapter.submitApproval).not.toHaveBeenCalled();
+});
+
 it('shows one-time file review reasons and offers only individual approvals', async () => {
   await page.viewport(390, 840);
   const fixture = mountApprovals(2, { full: true, workspace: true, transformAction: (action, index) => ({

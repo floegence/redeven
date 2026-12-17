@@ -77,7 +77,8 @@ export function presentFlowerApproval(
   const host = targetsOfKind(targets, 'host_execution').length > 0;
   const reason = targetsOfKind(targets, 'review_reason')[0]?.label;
   const review = reason && access ? ({
-    unavailable: access.reviewUnavailable, impact: access.reviewImpact, scope: access.reviewScope,
+    unavailable: access.reviewUnavailable, impact: access.reviewImpact,
+    scope: grants.length ? access.reviewScope : access.reviewConfirmation,
     confirmation: access.reviewConfirmation,
   } as Record<string, string>)[reason] ?? access.reviewUncertain : '';
   const accessRisk = host ? access?.workspaceHost : grants.length ? access?.workspaceOnce : review;

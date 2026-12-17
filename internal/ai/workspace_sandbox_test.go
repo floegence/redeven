@@ -170,7 +170,7 @@ func TestWorkspaceConversation(t *testing.T) {
 			if n == 4 {
 				decision = `{"decision":"allow","risk":"low","authorization":"implicit","reason":"necessary","minimum_access":"write"}`
 			} else if n == 1 || n == 2 {
-				decision = `{"decision":"allow","risk":"low","authorization":"implicit","reason":"necessary","minimum_access":"none"}`
+				decision = `{"decision":"allow","risk":"low","authorization":"implicit","reason":"necessary"}`
 			} else if n == 5 {
 				decision = `{"decision":"deny","risk":"critical","authorization":"forbidden","reason":"prohibited","minimum_access":"write"}`
 			}
@@ -422,8 +422,8 @@ func TestWorkspaceReviewDecision(t *testing.T) {
 		finish flprovider.EventType
 		want   ApprovalDecisionKind
 	}{
-		{`{"decision":"allow","risk":"low","authorization":"implicit","reason":"necessary","minimum_access":"none"}`, flprovider.EventDone, ApprovalDecisionAllow},
-		{`{"decision":"deny","risk":"critical","authorization":"forbidden","reason":"prohibited","minimum_access":"write"}`, flprovider.EventDone, ApprovalDecisionDeny},
+		{`{"decision":"allow","risk":"low","authorization":"implicit","reason":"necessary"}`, flprovider.EventDone, ApprovalDecisionAllow},
+		{`{"decision":"deny","risk":"critical","authorization":"forbidden","reason":"prohibited"}`, flprovider.EventDone, ApprovalDecisionDeny},
 		{`{"decision":"ask"}`, flprovider.EventDone, ApprovalDecisionAsk},
 		{`{"decision":"deny","decision":"allow"}`, flprovider.EventDone, ApprovalDecisionAsk},
 		{`{"decision":"allow","grant":"all"}`, flprovider.EventDone, ApprovalDecisionAsk},
@@ -439,13 +439,13 @@ func TestWorkspaceReviewDecision(t *testing.T) {
 			events <- flprovider.Event{Type: tc.finish, Reason: "stop"}
 		}
 		close(events)
-		if got := workspaceReviewDecision(t.Context(), events, &flprovider.Usage{}).Decision; got != tc.want {
+		if got := workspaceReviewDecision(t.Context(), events, &flprovider.Usage{}, false).Decision; got != tc.want {
 			t.Fatalf("%q %q: got %s", tc.text, tc.finish, got)
 		}
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), time.Millisecond)
 	defer cancel()
-	if got := workspaceReviewDecision(ctx, make(chan flprovider.Event), &flprovider.Usage{}); got != manualReview("unavailable") {
+	if got := workspaceReviewDecision(ctx, make(chan flprovider.Event), &flprovider.Usage{}, false); got != manualReview("unavailable") {
 		t.Fatal("timed out review did not request consent")
 	}
 }
@@ -492,13 +492,13 @@ func TestAutoApprovalRiskMatrix(t *testing.T) {
 			if risk == "critical" || authorization == "forbidden" {
 				want = ApprovalDecisionDeny
 			}
-			if got := parseReviewVerdict(string(input)); got.Decision != want {
+			if got := parseReviewVerdict(string(input), true); got.Decision != want {
 				t.Errorf("%s: got %+v", input, got)
 			}
 		}
 	}
 	for _, bad := range []string{`{"decision":"allow","minimum_access":"none","risk":"low","risk":"low","authorization":"implicit","reason":"necessary"}`, `{"decision":"allow","risk":"low","authorization":"implicit","reason":"unknown","minimum_access":"none"}`, `{"decision":"allow"}`} {
-		if got := parseReviewVerdict(bad); got != manualReview("unavailable") {
+		if got := parseReviewVerdict(bad, true); got != manualReview("unavailable") {
 			t.Error(got)
 		}
 	}
@@ -542,8 +542,11 @@ func TestAutoApprovalFileConversation(t *testing.T) {
 			if n == 4 {
 				decision = `{"decision":"allow","risk":"low","authorization":"implicit","reason":"necessary","minimum_access":"read"}`
 			}
-			if n == 3 || n == 5 || n == 6 {
-				decision = `{"decision":"allow","risk":"high","authorization":"explicit","reason":"necessary","minimum_access":"none"}`
+			if n == 3 || n == 5 {
+				decision = `{"decision":"allow","risk":"high","authorization":"explicit","reason":"necessary"}`
+			}
+			if n == 6 {
+				decision = `{"decision":"allow","risk":"high","authorization":"explicit","reason":"necessary","minimum_access":"write"}`
 			}
 			writeAskUserIntegrationTextResponse(w, flusher, fmt.Sprint("review-", n), decision)
 			return

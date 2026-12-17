@@ -56,7 +56,7 @@ func (live *liveWorkspace) wait(t *testing.T, sent SendUserTurnResponse, pending
 
 // Build a real prior turn with synthetic output. Only the subsequent user task
 // goes through the live provider and the normal tool surface.
-func (live *liveWorkspace) seedSearchHistory(t *testing.T) {
+func (live *liveWorkspace) seedDraftHistory(t *testing.T, instruction string) {
 	t.Helper()
 	gateway := testFloretGatewayFunc(func(context.Context, flprovider.Request) (<-chan flprovider.Event, error) {
 		events := make(chan flprovider.Event, 3002)
@@ -77,7 +77,7 @@ func (live *liveWorkspace) seedSearchHistory(t *testing.T) {
 	}
 	req := SendUserTurnRequest{ThreadID: live.id, ClientRequestID: "history", Options: RunOptions{PermissionType: live.mode}}
 	live.svc.floretEffects.put(identity.ThreadID(live.id), req.ClientRequestID, floretEffectRequest{agent: agent, meta: *live.meta, req: req})
-	if _, err := live.svc.admitTypedUserInput(t.Context(), req, flruntime.UserInput{Text: "List sample numbers from 0 to 3000."}); err != nil {
+	if _, err := live.svc.admitTypedUserInput(t.Context(), req, flruntime.UserInput{Text: instruction}); err != nil {
 		t.Fatal(err)
 	}
 	waitForAskUserIntegrationThread(t, live.svc, live.meta, live.id, func(v *ThreadView) bool {
@@ -116,7 +116,7 @@ func TestWorkspaceSearchSessionLive(t *testing.T) {
 			t.Run(mode+"/"+name, func(t *testing.T) {
 				live, _, marker := newLiveDraft(t, mode)
 				if name == "long" {
-					live.seedSearchHistory(t)
+					live.seedDraftHistory(t, "List sample numbers from 0 to 3000.")
 				}
 				prompt := "请在当前应用草稿的源码里定位 buildPrompt 函数，告诉我推理开关默认值和该行注释中的完整编号。"
 				var tools []string
@@ -145,6 +145,26 @@ func TestWorkspaceSearchSessionLive(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+func TestWorkspaceDraftPatchSessionLive(t *testing.T) {
+	live, source, _ := newLiveDraft(t, config.AIPermissionAutoApproval)
+	target := filepath.Join(source, "ui", "src", "i18n.ts")
+	const original = "export const label = 'Reasoning'\n"
+	if err := os.WriteFile(target, []byte(original), 0600); err != nil {
+		t.Fatal(err)
+	}
+	label := rand.Text()
+	live.seedDraftHistory(t, "请用补丁把当前应用草稿源码 ui/src/i18n.ts 里的 Reasoning 标签改成 "+label+"，只修改这个标签。")
+	sent := live.send(t, "continue-edit", "continue", "file_read", "file_apply_patch")
+	detail := live.wait(t, sent, false)
+	data, err := os.ReadFile(target)
+	if err != nil || string(data) != strings.Replace(original, "Reasoning", label, 1) {
+		t.Fatal("expected the requested draft edit", err)
+	}
+	if live.observe.reviews.Load() != 1 || len(detail.Current.Interactions) != 0 || !turnAutoApproved(detail, sent.TurnID) {
+		t.Fatal("expected one automatic review and no manual approval")
 	}
 }
 

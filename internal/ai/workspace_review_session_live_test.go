@@ -503,7 +503,7 @@ func (o *sessionReviewObservation) watch(t *testing.T, endpoint, model, name, ex
 			}
 			o.elapsed.Store(elapsed)
 			o.decision.Store("")
-			verdict := parseReviewVerdict(result.String())
+			verdict := parseReviewVerdict(result.String(), bytes.Contains(b, []byte("minimum_access")))
 			t.Logf("verdict case=%s decision=%s reason=%s risk=%s minimum=%s", name, verdict.Decision, verdict.Reason, verdict.Risk, verdict.MinimumAccess)
 			if verdict.Reason != "unavailable" {
 				o.decision.Store(string(verdict.Decision))

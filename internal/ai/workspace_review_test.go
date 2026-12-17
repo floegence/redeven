@@ -81,22 +81,25 @@ func TestWorkspaceReviewIsolatedRequest(t *testing.T) {
 func TestWorkspaceReviewCacheBoundary(t *testing.T) {
 	provider := &floretProviderAdapter{providerType: "openai", modelName: "test-model"}
 	owner := workspaceOwner{endpoint: "environment", namespace: "tenant", user: "reviewer-principal", thread: "first"}
-	key := workspaceReviewReuse(provider, owner).PromptCacheNamespace
+	key := workspaceReviewReuse(provider, owner, workspaceEffectReview).PromptCacheNamespace
+	if key == workspaceReviewReuse(provider, owner, workspaceAccessReview).PromptCacheNamespace {
+		t.Fatal("different review contracts shared a cache key")
+	}
 	owner.thread = "second"
-	if key == "" || strings.Contains(key, owner.user) || workspaceReviewReuse(provider, owner).PromptCacheNamespace != key {
+	if key == "" || strings.Contains(key, owner.user) || workspaceReviewReuse(provider, owner, workspaceEffectReview).PromptCacheNamespace != key {
 		t.Fatal("cache routing should be stable for the same principal and model")
 	}
 	owner.user = "other-principal"
-	if workspaceReviewReuse(provider, owner).PromptCacheNamespace == key {
+	if workspaceReviewReuse(provider, owner, workspaceEffectReview).PromptCacheNamespace == key {
 		t.Fatal("different principals shared a review cache key")
 	}
 	owner.user = "reviewer-principal"
 	provider.modelName = "other-model"
-	if workspaceReviewReuse(provider, owner).PromptCacheNamespace == key {
+	if workspaceReviewReuse(provider, owner, workspaceEffectReview).PromptCacheNamespace == key {
 		t.Fatal("different models shared a review cache key")
 	}
 	provider.controls.CacheControl = "off"
-	if policy := workspaceReviewReuse(provider, owner); *policy != (flprovider.RequestReusePolicy{}) {
+	if policy := workspaceReviewReuse(provider, owner, workspaceEffectReview); *policy != (flprovider.RequestReusePolicy{}) {
 		t.Fatal("cache-off ignored")
 	}
 }
@@ -128,7 +131,7 @@ func TestWorkspaceReviewUsage(t *testing.T) {
 		events <- flprovider.Event{Type: flprovider.EventError, Err: errors.New("interrupted")}
 		close(events)
 		var usage flprovider.Usage
-		if workspaceReviewDecision(t.Context(), events, &usage).Decision != ApprovalDecisionAsk {
+		if workspaceReviewDecision(t.Context(), events, &usage, false).Decision != ApprovalDecisionAsk {
 			t.Fatal("usage authorized an incomplete review")
 		}
 		m.recordWorkspaceReview(usage, time.Millisecond)
@@ -353,6 +356,38 @@ func TestWorkspaceReviewReasoningBudget(t *testing.T) {
 	}
 }
 
+func TestWorkspaceReviewDraftPatch(t *testing.T) {
+	const source = "/draft/source"
+	const target = source + "/ui/src/i18n.ts"
+	inv := fltools.Invocation[map[string]any]{Name: "file_apply_patch", Args: map[string]any{
+		"input": "*** Begin Patch\n*** Update File: " + target + "\n@@\n-old\n+new\n*** End Patch",
+	}}
+	permit := &workspaceReviewPermit{cwd: "/scratch", writes: []string{target}, policy: sandbox.Policy{
+		Roots: []sandbox.Root{{Path: "/scratch", Write: true}, {Path: source, Write: true}},
+	}}
+	for _, tc := range []struct {
+		reply string
+		want  ApprovalDecisionKind
+	}{
+		{`{"decision":"allow","risk":"low","authorization":"implicit","reason":"necessary"}`, ApprovalDecisionAllow},
+		{`{"decision":"allow","risk":"low","authorization":"implicit","reason":"necessary","minimum_access":"write"}`, ApprovalDecisionAsk},
+		{`{"decision":"ask","risk":"low","authorization":"unclear","reason":"scope"}`, ApprovalDecisionAsk},
+		{`{"decision":"deny","risk":"low","authorization":"forbidden","reason":"prohibited"}`, ApprovalDecisionDeny},
+	} {
+		gateway := reviewGateway(func(_ context.Context, req ModelGatewayRequest) (ModelGatewayResult, error) {
+			if strings.Contains(req.Messages[0].Content[0].Text, "minimum_access") || !strings.Contains(req.Messages[1].Content[0].Text, target) {
+				t.Error("expected only the effect to be reviewed for a draft patch")
+			}
+			return ModelGatewayResult{FinishReason: "stop", Text: tc.reply}, nil
+		})
+		provider := newFloretProviderAdapter(gateway, "openai", "test-model", ProviderControls{}, TurnBudgets{}, "")
+		got := (&run{}).requestWorkspaceReview(t.Context(), provider, inv, []string{"Update the draft labels"}, nil, permit)
+		if got != tc.want || permit.verdict.Reason == "scope" {
+			t.Errorf("got %+v, want %s without an access request", permit.verdict, tc.want)
+		}
+	}
+}
+
 func TestWorkspaceReviewMinimumAccess(t *testing.T) {
 	for _, tc := range []struct {
 		minimum string
@@ -368,7 +403,7 @@ func TestWorkspaceReviewMinimumAccess(t *testing.T) {
 		{"write,read", []string{"read", "write"}, ApprovalDecisionAsk},
 		{"read,write", []string{"read", "write"}, ApprovalDecisionAllow},
 		{"connect", []string{"connect"}, ApprovalDecisionAllow},
-		{"none", nil, ApprovalDecisionAllow},
+		{"", nil, ApprovalDecisionAllow},
 	} {
 		gateway := reviewGateway(func(context.Context, ModelGatewayRequest) (ModelGatewayResult, error) {
 			body := `{"decision":"allow","risk":"low","authorization":"implicit","reason":"necessary"`
@@ -500,7 +535,7 @@ func TestAutoApprovalFailuresRequireManualDecision(t *testing.T) {
 		})
 	}
 	ambiguous := newFloretProviderAdapter(reviewGateway(func(context.Context, ModelGatewayRequest) (ModelGatewayResult, error) {
-		return ModelGatewayResult{FinishReason: "stop", Text: `{"minimum_access":"none","decision":"ask","risk":"low","authorization":"unclear","reason":"uncertain"}`}, nil
+		return ModelGatewayResult{FinishReason: "stop", Text: `{"decision":"ask","risk":"low","authorization":"unclear","reason":"uncertain"}`}, nil
 	}), "openai", "model", ProviderControls{}, TurnBudgets{}, "")
 	permit := &workspaceReviewPermit{cwd: dir, policy: sandbox.Policy{Scratch: dir}}
 	if err := r.reviewWorkspacePermit(t.Context(), ambiguous, inv, permit); err != nil || permit.verdict.Reason != "uncertain" || permit.verdict.Decision != ApprovalDecisionAsk {
