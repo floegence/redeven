@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"reflect"
+	"strings"
 	"testing"
 )
 
@@ -100,5 +101,88 @@ func TestComputerDiagnosticCheckpointIsClosedAndPartialInputIsNotCompletion(t *t
 	}
 	if got := computerActivityFailurePhase(map[string]any{"action_executed": true, "input_progress": map[string]any{"observed": float64(3), "posted": float64(3)}}); got != "effect_confirmed" {
 		t.Fatalf("completed input mislabeled partial: %s", got)
+	}
+}
+
+func TestComputerBrowserActionAndVerifiedSnapshot(t *testing.T) {
+	for _, failure := range []string{"none", "read", "value", "stale", "ordinary"} {
+		t.Run(failure, func(t *testing.T) {
+			var actions []string
+			runtime, call := scriptRuntimeFixture(t, func(_ context.Context, c TargetToolCall) (TargetToolResult, error) {
+				var args map[string]any
+				if err := json.Unmarshal(c.Arguments, &args); err != nil {
+					t.Fatal(err)
+				}
+				out := map[string]any{}
+				if c.ToolName == "computer_observe" {
+					if failure == "read" && len(actions) > 0 {
+						return computerObservationFailure(c, map[string]any{"action_executed": false, "observation_stage": "semantic_read"}, "fixture")
+					}
+					out["observation"] = semanticTestTree()
+				} else {
+					action := args["action"].(string)
+					actions = append(actions, action)
+					if args["selector"].(map[string]any)["ref"] != "input" {
+						t.Fatalf("unresolved handle: %v", args)
+					}
+					if action == "wait" {
+						out["state"] = "value"
+						if failure == "value" {
+							out["state"] = "timeout"
+						}
+					} else {
+						out["action_executed"] = true
+						out["observation_invalidated"] = true
+						out["needs_observation"] = true
+					}
+				}
+				return TargetToolResult{TargetID: c.TargetID, Result: out, Safety: &InteractionSafetyDecision{Level: "routine", SafeToCapture: true, SafeToSendToModel: true}}, nil
+			})
+			target, err := runtime.registry.ResolveTarget(t.Context(), call.TargetID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			target.Kind = "browser.connected"
+			if err = runtime.registry.Update(target); err != nil {
+				t.Fatal(err)
+			}
+			initial, err := executeTestScript(t.Context(), runtime, call, "await ui.snapshot({lean:true});")
+			if err != nil {
+				t.Fatal(err)
+			}
+			view := initial.Result.(map[string]any)["observation"].(map[string]any)
+			line := strings.TrimSpace(strings.Split(view["tree"].(string), "\n")[1])
+			var refs []string
+			if err = json.Unmarshal([]byte(strings.SplitN(line, " ", 2)[0]), &refs); err != nil || len(refs) != 1 || !strings.HasPrefix(refs[0], "e") {
+				t.Fatal(line)
+			}
+			stale := failure == "stale" || failure == "ordinary"
+			if stale {
+				refresh := "await ui.snapshot();"
+				if failure == "stale" {
+					refresh = "await ui.snapshot({lean:true});"
+				}
+				if _, err = executeTestScript(t.Context(), runtime, call, refresh); err != nil {
+					t.Fatal(err)
+				}
+			}
+			result, err := executeTestScript(t.Context(), runtime, call, "const item=ui.ref('"+refs[0]+"');await item.fill('ABC',{verify:true});await item.click({snapshot:true});")
+			facts := result.Result.(map[string]any)
+			expected := []string{"fill", "wait", "click"}
+			if stale {
+				expected = nil
+			} else if failure == "value" {
+				expected = expected[:2]
+			}
+			if (err == nil) != (failure == "none") || !reflect.DeepEqual(actions, expected) || facts["action_executed"] != !stale {
+				t.Fatalf("actions=%v err=%v facts=%+v", actions, err, facts)
+			}
+			if failure == "read" && (!reflect.DeepEqual(facts["completed_actions"], expected) || facts["needs_observation"] != true || facts["observation"] != nil) {
+				t.Fatal(facts)
+			}
+			if failure == "none" && (facts["observation"] == nil || facts["needs_observation"] == true) {
+				t.Fatal(facts)
+			}
+		})
 	}
 }

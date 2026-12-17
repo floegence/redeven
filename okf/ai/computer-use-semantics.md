@@ -3,7 +3,7 @@ type: Protocol Contract
 title: Computer semantic snapshots
 tags: [ai, computer-use, accessibility, protocol]
 lifecycle: contract
-reviewed_at: "2026-11-04"
+reviewed_at: "2026-12-17"
 ---
 # Summary
 
@@ -24,6 +24,10 @@ Browser `document_id` covers the page. Child navigation may advance revision wit
 Share Runtime aliases for landmarks, structural and live-region roles. Restrict `other` to refs. Reject invalid selectors predispatch with safe field/expected/recovery. Hash browser refs over controller, revision, frame, native identity, role and name digest. Keep one 2,000-entry access-ordered table. Refresh resolved and returned source refs. Retired documents can prove staleness. Missing refs yield `reference_not_retained` without inferred change or replay.
 
 Browser `actions_scope:declared_only` excludes inferred abilities. Check actionability live and retain native semantics. Omitted/ignored targets may retain safe names/descriptions only.
+
+## Browser presentation
+
+Default snapshots retain the usual tree and controller references. Browser snapshots with `lean:true` require emission and exclude full output. They fold only redundant text leaves in the same frame without state or loss, mark the count in `folded_text` and issue decimal handles for emitted nodes. Guest nodes keep their original references. Only the current thread, turn and target namespace resolves handles to controller refs. Each emitted tree replaces the map. Every operation still checks identity, authority and document at the source. Read long fields through source pages. See [verified browser edits](computer-use-scripts.md#verified-browser-edits).
 
 ## Reading order
 

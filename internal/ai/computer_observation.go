@@ -6,7 +6,7 @@ import (
 
 // Every emitted observation is self-contained. The guest selects the scope and
 // representation; presentation does not choose an implicit diff or reading policy.
-type computerObservationOutput struct{}
+type computerObservationOutput struct{ refs map[string]string }
 
 func (*computerObservationOutput) render(value any, _ string, full bool) any {
 	body, err := json.Marshal(value)

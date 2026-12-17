@@ -399,7 +399,11 @@ func (r *ComputerUseRuntime) executeComputerScript(ctx context.Context, call Tar
 					return result, &computerScriptExecutionError{code: "SCRIPT_OUTPUT_LIMIT"}
 				}
 			}
+			resolved := !computerBrowserTarget(target.Kind) || p.observations.resolveBrowserRefs(msg.Operation)
 			inner, err := computerScriptOperation(call, msg.Operation)
+			if !resolved {
+				err = computerTargetFailure(call, "STALE_REFERENCE")
+			}
 			var observed TargetToolResult
 			if msg.Operation["action"] == "help" {
 				target, resolveErr := r.registry.ResolveTarget(ctx, call.TargetID)
@@ -604,7 +608,13 @@ func (r *ComputerUseRuntime) executeComputerScript(ctx context.Context, call Tar
 						observationScope, fullObservation = string(scope), msg.Operation["full"] == true
 						if err == nil && (observed.Safety == nil || observed.Safety.SafeToSendToModel) {
 							nextObservations := p.observations
-							projection := nextObservations.render(observation, observationScope, fullObservation)
+							var projection any
+							if computerBrowserTarget(target.Kind) && msg.Operation["lean"] == true {
+								projection = nextObservations.renderBrowser(observation, fullObservation)
+							} else {
+								nextObservations = computerObservationOutput{}
+								projection = nextObservations.render(observation, observationScope, fullObservation)
+							}
 							emission := map[string]any{"operation_index": operations - 1, "target_id": call.TargetID, "observation": projection}
 							encoded, encodeErr := json.Marshal(emission)
 							if encodeErr != nil {
@@ -628,7 +638,11 @@ func (r *ComputerUseRuntime) executeComputerScript(ctx context.Context, call Tar
 					lastObservation = nil
 					result.Attachments = nil
 					observationInvalidated = true
-					p.observations = computerObservationOutput{}
+					// A receipt invalidates the screen, not the identity of a retained
+					// field. The controller still revalidates every resolved reference.
+					if payload["action_executed"] != true {
+						p.observations = computerObservationOutput{}
+					}
 				}
 			}
 			if stopped == nil {
@@ -781,7 +795,7 @@ func computerScriptOperation(parent TargetToolCall, operation map[string]any) (T
 		call.ToolName = "computer_observe"
 		delete(args, "action")
 
-		for _, option := range []string{"emit", "full"} {
+		for _, option := range []string{"emit", "full", "lean"} {
 			if value, exists := args[option]; exists {
 				if _, ok := value.(bool); !ok {
 					return TargetToolCall{}, computerTargetFailure(parent, "INVALID_REQUEST")

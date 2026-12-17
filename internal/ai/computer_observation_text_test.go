@@ -408,3 +408,56 @@ func TestComputerObservationTextMalformedActivity(t *testing.T) {
 		}
 	}
 }
+
+func TestComputerBrowserCompactScope(t *testing.T) {
+	tree := map[string]any{"document_id": "d", "focus_ref": "r1", "nodes": []any{
+		map[string]any{"ref": "r1", "role": "button", "name": "Send", "child_refs": []any{"r2"}, "frame_id": "f", "frame_document_id": "fd"},
+		map[string]any{"ref": "r2", "parent_ref": "r1", "role": "text", "name": "Send", "frame_id": "f", "frame_document_id": "fd"},
+		map[string]any{"ref": "r3", "role": "textbox", "name": "Subject", "value": "", "states": map[string]any{"invalid": false}},
+	}}
+	var view, other computerObservationOutput
+	render := func(v *computerObservationOutput) map[string]any {
+		return v.renderBrowser(tree, false).(map[string]any)
+	}
+	out := render(&view)
+	text := out["tree"].(string)
+	if strings.Count(text, "Send") != 1 || !strings.Contains(text, `value=""`) || !strings.Contains(text, `"invalid":false`) || out["folded_text"] != 1 || out["output_truncated"] != nil {
+		t.Fatal(out)
+	}
+	alias := out["focus_ref"].(string)
+	if alias == "r1" || !strings.Contains(text, alias) || !strings.Contains(text, "fd") {
+		t.Fatal(text)
+	}
+	resolve := func(v *computerObservationOutput) bool {
+		sel := map[string]any{"ref": alias}
+		op := map[string]any{"selector": sel, "root_ref": alias, "text": alias}
+		return v.resolveBrowserRefs(op) && sel["ref"] == "r1" && op["root_ref"] == "r1" && op["text"] == alias
+	}
+	render(&other)
+	if !resolve(&view) || resolve(&other) {
+		t.Fatal("incorrect scope")
+	}
+	render(&view)
+	if resolve(&view) {
+		t.Fatal("previous snapshot alias reused")
+	}
+	if tree["focus_ref"] != "r1" || tree["nodes"].([]any)[0].(map[string]any)["ref"] != "r1" {
+		t.Fatal("guest changed")
+	}
+	for _, key := range []string{"value", "description", "name_truncated", "children_truncated", "frame_document_id", "states"} {
+		n := tree["nodes"].([]any)[1].(map[string]any)
+		prev, ok := n[key]
+		n[key] = "other"
+		if key == "states" {
+			n[key] = map[string]any{"selected": true}
+		}
+		if strings.Count(render(&view)["tree"].(string), "Send") != 2 {
+			t.Errorf("lost %s", key)
+		}
+		if ok {
+			n[key] = prev
+		} else {
+			delete(n, key)
+		}
+	}
+}

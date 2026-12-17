@@ -67,6 +67,7 @@ const probe = extended ? `<script>
   }
 </script>` : '';
 let step = 'setup';
+let saveRef;
 const listen = async server => {
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   return 'http://127.0.0.1:' + server.address().port;
@@ -78,13 +79,14 @@ const site = http.createServer((req, res) => {
   }
   if (req.url.startsWith('/applied?')) {
     report.effects++;
+    report.savedValue = new URL(req.url, 'http://localhost').searchParams.get('value');
     const query = new URL(req.url, 'http://localhost').searchParams;
     report.hit = ['x','y','w','h'].map(key => Number(query.get(key)));
   }
   if (req.url !== '/') { res.writeHead(204); res.end(); return; }
   report.pageLoads++;
   res.setHeader('Content-Type', 'text/html');
-  res.end('<!doctype html><title>Project board</title><style>body{background:#eff7f4;color:#174b49;padding:7%;font:28px system-ui}button{font:inherit}</style><h1>Project board</h1><button onclick="this.disabled=true;fetch(\'/applied?x=\'+event.clientX+\'&y=\'+event.clientY+\'&w=\'+innerWidth+\'&h=\'+innerHeight);setTimeout(()=>document.querySelector(\'h1\').textContent=\'Saved\',1300)">Save</button>' + (reconnect ? '<h2>Tab ' + report.pageLoads + '</h2>' : '') + probe);
+  res.end('<!doctype html><title>Project board</title><style>body{background:#eff7f4;color:#174b49;padding:7%;font:28px system-ui}button{font:inherit}</style><h1>Project board</h1><input aria-label="Project code" style="display:block;margin-bottom:12px"/><button onclick="this.disabled=true;fetch(\'/applied?x=\'+event.clientX+\'&y=\'+event.clientY+\'&w=\'+innerWidth+\'&h=\'+innerHeight+\'&value=\'+document.querySelector(\'input\').value);setTimeout(()=>document.querySelector(\'h1\').textContent=\'Saved\',1300)">Save</button>' + (reconnect ? '<h2>Tab ' + report.pageLoads + '</h2>' : '') + probe);
 });
 const url = await listen(site);
 function findCandidate(value) {
@@ -105,6 +107,20 @@ const provider = http.createServer(async (req, res) => {
       const last = body.input.findLast(item => item.type === 'function_call_output');
       if (last) {
         const text = typeof last.output === 'string' ? last.output : JSON.stringify(last.output);
+        if (!native && !recovery && n === 8) {
+          const plain = text.replaceAll('\\', '');
+          saveRef = plain.match(/\["(e[0-9]+)"\] "button" "Save"/u)?.[1];
+          assert(saveRef, 'Save handle must reach the provider');
+          report.handleRead = true;
+        }
+        if (!native && !recovery && n === 9) {
+          assert.match(text, /tree_text/u);
+          assert.match(text, /Project code/u);
+          assert.match(text, /Q41/u);
+          assert.match(text, /completed_actions/u);
+          assert.match(text, /Saved/u);
+          report.combinedObservation = true;
+        }
         if (native && n === 2) console.log('Isolated fixture discovery', text.includes(process.env.REDEVEN_PREVIEW_FIXTURE_ID), text.includes('Preview Lab'), text.match(/(?:TARGET_[A-Z_]+|desktop[.]window|candidate_ref|desktop[.]application)/gu));
         if (recovery && n === 2) {
           assert.match(text, /TARGET_CONNECTION_REQUIRED/u);
@@ -136,9 +152,9 @@ const provider = http.createServer(async (req, res) => {
         : recovery ? { description: 'Check the original page without navigating', code: "const state=await ui.snapshot({limit:20,emit:false,on_invalidated:'return'});if(!state.nodes?.some(node=>node.name==='Tab 1')) throw new Error('wrong page');log('viewer-check-original');" }
         : { description: 'Inspect the project board ' + (n - 2), code:
           (n === 3 ? 'await browser.navigate(' + JSON.stringify(url) + ');' : '') +
-          (n === 8 ? "await ui.getByRole('button',{name:'Save',exact:true}).click();await ui.getByRole('heading',{name:'Saved',exact:true}).requireState({timeout_ms:5000});" : '') +
+          (n === 8 ? "await ui.getByRole('textbox',{name:'Project code',exact:true}).fill('Q41',{verify:true});const delivery=await ui.ref(" + JSON.stringify(saveRef) + ").click({snapshot:true});ui.assert(delivery.receipt.action_executed && delivery.snapshot.nodes.some(n=>n.value==='Q41'));await ui.getByRole('heading',{name:'Saved',exact:true}).requireState({timeout_ms:5000});" : '') +
           (gestures[n - 11] ? 'await ' + gestures[n - 11][1] + ';' : '') +
-          "const state=await ui.snapshot({limit:20,emit:false,on_invalidated:'return'});if(!state.nodes?.some(node=>node.name===" + JSON.stringify(n >= 8 ? 'Saved' : 'Project board') + ")) throw new Error('unexpected board');log('viewer-check-" + n + "');" };
+          "const state=await ui.snapshot({limit:20,lean:" + (n === 7) + ",emit:" + (n === 7 || n === 8) + ",on_invalidated:'return'});if(!state.nodes?.some(node=>node.name===" + JSON.stringify(n >= 8 ? 'Saved' : 'Project board') + ")) throw new Error('unexpected board');log('viewer-check-" + n + "');" };
       if (!recovery && n === 2) assert(args.candidate_ref, native ? 'Missing isolated native fixture' : 'Missing installed managed candidate');
       const item = { type: 'function_call', id: 'fc_view_' + n, call_id: 'view-' + n, name, arguments: JSON.stringify(args) };
       send({ type: 'response.output_item.added', output_index: 0, item });
@@ -585,6 +601,8 @@ try {
     report.hiddenThroughCalls = 13;
   }
   assert.equal(report.effects, 1);
+  assert.equal(report.savedValue, 'Q41');
+  assert(report.handleRead && report.combinedObservation);
   assert.equal(report.pageLoads, 1);
   assert.equal(report.verifiedReads, 69);
   await page.screenshot({ path: path.join(output, 'stable-viewer.png') });

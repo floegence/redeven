@@ -3,7 +3,7 @@ type: Execution Contract
 title: Computer script execution and semantic observations
 tags: [ai, computer-use, scripts, accessibility]
 lifecycle: contract
-reviewed_at: "2026-12-15"
+reviewed_at: "2026-12-17"
 ---
 # Summary
 
@@ -30,6 +30,10 @@ Invocation read_outcomes<=50 indexes/actions/status/source/invalidation even emi
 Bounds:snapshot256KiB/helper512KiB/final1MiB/log64KiBUTF8/explicit observation384KiB. Logs encode array with independent budget,emit:false saves no log cost. Oversize rejects without emission,OUTPUT_LIMIT stops/resets retaining earlier output/reads/stage,not replay permission. Publish logs before next op;failed read discards own pixels/content/seals further calls/logs. Distinguish delivery outer/data.truncated from source-page loss,no readiness inference. Prefix retains tree/index/target,output_order indexes logs/observations/images,exact duplicate replacement only. output_limit reports stage/count/remaining,ui.budget JSON<=65536. emit only snapshot/observe/locator.snapshot;false preserves shape/identity/budget. Screenshot/help always emit,old images grant no coordinates.
 
 Automatic tree_text is self-contained parent-first DFS/sibling order,32KiB including escaped metadata,URL/title4KiB each with loss/document. Legacy full/node structured. JSON-quote refs/roles/names/key-values against injection;indent ancestry,parent_ref sparse/depth>8,frame inheritance only full tree with explicit frame_absent. Preserve false/mixed/empty. source_truncated collection,output_truncated rendering,truncated either;node/full fields<=2000codepoints,linear accounting reserves omissions. Floret tokens/adapters collection remain owners,no advisor/diff.
+
+## Verified browser edits
+
+Browser locator fill with `verify:true` pins a role match by reading its ref before input, then checks the same field for exact equality within 1 s (up to 2,000 UTF-16 units). A failed check seals the script, even if caught. Click and fill can request `snapshot:true` or [lean output](computer-use-semantics.md#browser-presentation) with `snapshot:'lean'`. Both return `{receipt,snapshot}`. Budget each lookup, action, check and snapshot separately before dispatch. Ordinary calls add no reads. Match record identity, units and values before committing. Observe the business outcome separately, including delayed updates. A failed read preserves confirmed delivery and cannot repeat the action.
 
 ## Delivery and reads
 

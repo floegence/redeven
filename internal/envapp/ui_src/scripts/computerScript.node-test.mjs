@@ -358,3 +358,105 @@ test('retired lossy link summaries reject before reading and name the exact repl
  const script=await createComputerScript();let calls=0;
  try{await assert.rejects(script.execute("await ui.ref('r').linkSummary();",async()=>{calls++;return {};}),e=>e.result?.diagnostic?.expected==='precise_attribute_read'&&e.result?.diagnostic?.method==='locator.linkSummary');assert.equal(calls,0);}finally{script.dispose();}
 });
+
+test('browser action snapshots keep delivery, read and field checks separate',async()=>{
+  const script=await createComputerScript(), ops=[];
+  try {
+    const result=await script.execute("await ui.ref('f').fill('ABC',{verify:true});const r=await ui.ref('x').click({button:'left',snapshot:true}); log(r.receipt.action_executed,r.snapshot.nodes[0].role)", async op=>{
+      ops.push(op);
+      if(op.action==='snapshot')return {observation:{nodes:[{canonical_role:'heading'}]}};
+      if(op.action==='wait')return {state:'value'};
+      return {action_executed:true};
+    });
+    assert.deepEqual(ops.map(o=>o.action),['fill','wait','click','snapshot']);
+    assert.deepEqual(ops[1],{action:'wait',selector:{ref:'f'},state:'value',equals:'ABC',timeout_ms:1000});
+    assert.deepEqual(ops[2],{action:'click',selector:{ref:'x'},button:'left'});
+    assert.deepEqual(result.logs,[[true,'heading']]);
+  }finally{script.dispose();}
+});
+
+test('failed verification or failed post-action read seals the batch without resubmission',async()=>{
+  for(const action of ['fill','click']){
+    const script=await createComputerScript(),ops=[];
+    try {
+      const step=action==='fill'?"fill('new',{verify:true})":"click({snapshot:true})";
+      await assert.rejects(script.execute("try {await ui.ref('item')."+step+"}catch{} await ui.ref('submit').click()",async op=>{
+        ops.push(op.action);
+        if(op.action==='wait')return {state:'timeout'};
+        if(op.action==='snapshot')throw Error('observation unavailable');
+        return {action_executed:true};
+      }));
+      assert.deepEqual(ops,action==='fill'?['fill','wait']:['click','snapshot']);
+    }finally{script.dispose();}
+  }
+});
+
+test('browser action options and operation budget are checked before the first input',async()=>{
+  for(const [browser,code] of [[true,"await ui.ref('x').click({snapshot:'yes'})"],[false,"await ui.ref('x').click({snapshot:true})"],[true,"await ui.ref('x').fill('abc',{verify:1})"],[true,"for(let i=0;i<49;i++)await ui.ref('x').node();await ui.ref('x').click({snapshot:true})"]]){
+    const script=await createComputerScript({browser}),ops=[];
+    try{
+      await assert.rejects(script.execute(code,async op=>{ops.push(op.action);return {node:{role:'button'}};}));
+      assert.ok(ops.every(op=>op==='read'));if(code.startsWith('for'))assert.equal(ops.length,49);
+    }finally{script.dispose();}
+  }
+});
+
+test('lean presentation keeps guest nodes and never reaches an input operation', async () => {
+  const script = await createComputerScript(), ops = [];
+  try {
+    const result = await script.execute(
+      "const a=await ui.snapshot({lean:true}); const b=await ui.ref(a.nodes[0].ref).fill('A',{verify:true,snapshot:'lean'}); log(b.snapshot.nodes[0].ref, typeof __reserveOperations)",
+      async op => {
+        ops.push(op);
+        if (op.action === 'snapshot') return {observation:{nodes:[{ref:'real',role:'textbox'}]}};
+        if (op.action === 'wait') return {state:'value'};
+        return {action_executed:true};
+      });
+    assert.deepEqual(ops, [
+      {action:'snapshot',lean:true},
+      {action:'fill',selector:{ref:'real'},text:'A'},
+      {action:'wait',selector:{ref:'real'},state:'value',equals:'A',timeout_ms:1000},
+      {action:'snapshot',lean:true},
+    ]);
+    assert.deepEqual(result.logs, [['real','undefined']]);
+  } finally { script.dispose(); }
+});
+
+test('invalid lean combinations and unsupported checks fail before any operation', async () => {
+  for (const [browser, code] of [
+    [true, 'ui.snapshot({lean:true,full:true})'],
+    [true, "ui.snapshot({lean:'yes'})"],
+    [true, 'ui.snapshot({lean:true,emit:false})'],
+    [true, 'ui.observe({lean:true})'],
+    [false, 'ui.snapshot({lean:true})'],
+    [false, "ui.ref('x').fill('A',{verify:true})"],
+    [true, "ui.ref('x').fill('A'.repeat(2001),{verify:true})"],
+    [true, "ui.ref('x').snapshot({lean:true,full:true})"],
+  ]) {
+    const script = await createComputerScript({browser});
+    let calls = 0;
+    try {
+      await assert.rejects(script.execute('await '+code, async () => { calls++; return {}; }));
+      assert.equal(calls, 0, code);
+    } finally { script.dispose(); }
+  }
+});
+
+test('a verified role edit stays on the same field even if a replacement has the same label', async () => {
+  const script = await createComputerScript(), ops = [];
+  try {
+    await assert.rejects(script.execute(
+      "await ui.getByRole('textbox',{name:'Code'}).fill('A',{verify:true}); await ui.ref('submit').click()",
+      async op => {
+        ops.push(op);
+        if (op.action === 'read') return {node:{ref:'original'}};
+        if (op.action === 'wait') {
+          if (op.selector.ref === 'original') throw Error('STALE_REFERENCE');
+          return {state:'value'};
+        }
+        return {action_executed:true};
+      }));
+    assert.deepEqual(ops.map(op => op.action), ['read','fill','wait']);
+    assert.deepEqual(ops.slice(1).map(op => op.selector), [{ref:'original'},{ref:'original'}]);
+  } finally { script.dispose(); }
+});

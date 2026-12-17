@@ -71,7 +71,7 @@ func TestComputerScriptExamplesQualification(t *testing.T) {
 	if os.Getenv("REDEVEN_COMPUTER_RELIABILITY_E2E") != "1" {
 		t.Skip("explicit real-browser qualification required")
 	}
-	var exports atomic.Int32
+	var exports, saves atomic.Int32
 	content := bytes.Repeat([]byte("Orchid,40,820\n"), 100000)
 	site := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
@@ -80,6 +80,12 @@ func TestComputerScriptExamplesQualification(t *testing.T) {
 			w.Header().Set("Content-Type", "text/csv")
 			w.Header().Set("Content-Disposition", "attachment; filename=domains.csv")
 			_, _ = w.Write(content)
+		case "/edited":
+			w.Header().Set("Content-Type", "text/html")
+			_, _ = io.WriteString(w, `<input aria-label="Reference" oninput="this.value=this.value.toUpperCase()"><button onclick="fetch('/save')">Save</button>`)
+		case "/save":
+			saves.Add(1)
+			w.WriteHeader(http.StatusNoContent)
 		case "/report":
 			page, _ := strconv.Atoi(r.URL.Query().Get("page"))
 			w.Header().Set("Content-Type", "text/html")
@@ -250,5 +256,18 @@ func TestComputerScriptExamplesQualification(t *testing.T) {
 	read = data["read_outcomes"].([]any)[0].(map[string]any)
 	if model["truncated"] != false || data["truncated"] != false || read["source_truncated"] != true || read["truncated"] != true || !strings.Contains(published.Text, "Source text") || len(toAnySlice(data["logs"])) != 0 {
 		t.Fatalf("large example lost output or conflated truncation: %#v", model)
+	}
+
+	// A real page can rewrite an accepted input. Even a caught verification
+	// failure must prevent the rest of the script from submitting that value.
+	execute("await browser.navigate(" + string(quoted) + " + '/edited');")
+	failed, err := executeTestScript(t.Context(), host, call, `try { await ui.getByRole('textbox',{name:'Reference'}).fill('ref',{verify:true}) } catch {} await ui.getByRole('button',{name:'Save'}).click()`)
+	facts := failed.Result.(map[string]any)
+	if err == nil || facts["script_error"] != "CONDITION_TIMEOUT" || facts["action_executed"] != true || saves.Load() != 0 {
+		t.Fatalf("unexpected verified edit outcome: %#v %v saves=%d", facts, err, saves.Load())
+	}
+	execute(`await ui.getByRole('textbox',{name:'Reference'}).requireState({state:'value',equals:'REF',timeout_ms:1000});`)
+	if saves.Load() != 0 {
+		t.Fatal("verification failure submitted the form")
 	}
 }

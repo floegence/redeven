@@ -6,7 +6,7 @@ import { getQuickJS } from 'quickjs-emscripten';
 // Explicit arity includes optional/default parameters; function.length cannot.
 export const computerScriptMethods = Object.freeze({
   ui: {capabilities:[0,0],hover:[2,3],input:[1,1],clipboard:[1,2],budget:[0,0],observe:[0,1],snapshot:[0,1],screenshot:[0,1],help:[0,1],type:[1,1],doubleClick:[2,2],scroll:[1,2],scrollAt:[3,4],getByRole:[1,2],ref:[1,1],click:[2,3],drag:[4,6],key:[1,1],assert:[1,2]},
-  locator: {geometry:[0,1],setFiles:[1,1],source:[0,1],hover:[0,1],selection:[0,1],selectText:[1,2],selectRange:[2,3],selectAll:[0,0],replaceSelection:[1,1],copy:[0,0],cut:[0,0],paste:[0,1],setValue:[1,1],performAction:[1,1],node:[0,1],snapshot:[0,1],read:[0,1],text:[0,1],query:[0,1],count:[0,1],rows:[0,1],attribute:[1,2],linkSummary:[0,1],getAttribute:[1,2],click:[0,1],fill:[1,1],press:[1,1],scroll:[1,2],waitFor:[0,1],requireState:[0,1]},
+  locator: {geometry:[0,1],setFiles:[1,1],source:[0,1],hover:[0,1],selection:[0,1],selectText:[1,2],selectRange:[2,3],selectAll:[0,0],replaceSelection:[1,1],copy:[0,0],cut:[0,0],paste:[0,1],setValue:[1,1],performAction:[1,1],node:[0,1],snapshot:[0,1],read:[0,1],text:[0,1],query:[0,1],count:[0,1],rows:[0,1],attribute:[1,2],linkSummary:[0,1],getAttribute:[1,2],click:[0,1],fill:[1,2],press:[1,1],scroll:[1,2],waitFor:[0,1],requireState:[0,1]},
   browser: {navigate:[1,2],back:[0,1],reload:[0,1],saveDownload:[1,1],readDownload:[1,2],downloadCursor:[0,0],waitForDownload:[0,1]},
   image: {hover:[2,2],click:[2,3],doubleClick:[2,2],drag:[4,5],scroll:[3,4]},
   downloadCursor: {wait:[0,1]},
@@ -26,6 +26,14 @@ export async function createComputerScript({ browser = true } = {}) {
     handle.dispose();
   };
   install('__budget', () => vm.newString(JSON.stringify({remaining_ms:Math.max(0, active.deadline-Date.now()),remaining_operations:Math.max(0,50-active.count),remaining_log_bytes:65536-active.outputBytes,log_limit_bytes:65536})));
+  install('__reserveOperations', (count) => {
+    if (active.count + vm.getNumber(count) > 50) {
+      active.sealed = true;
+      active.diagnostic = 'SCRIPT_OPERATION_LIMIT';
+      return {error:vm.newError(active.diagnostic)};
+    }
+    return vm.undefined;
+  });
   install('__invalidArgument', (method, field, expected) => {
     if (active) { active.sealed = true; active.diagnostic = 'SCRIPT_ARGUMENT_ERROR'; active.argumentDiagnostic={method:vm.getString(method),field:vm.getString(field),expected:vm.getString(expected)}; }
     return { error: vm.newError('SCRIPT_ARGUMENT_ERROR') };
@@ -90,7 +98,7 @@ export async function createComputerScript({ browser = true } = {}) {
   active = { deadline: Date.now() + 5000 };
   const bootstrap = vm.evalCode(`
     (() => {
-      const invoke = __operation, emit = __log, reject = __invalidArgument, timedOut = __conditionTimeout, budget = __budget;
+      const reserve = __reserveOperations, invoke = __operation, emit = __log, reject = __invalidArgument, timedOut = __conditionTimeout, budget = __budget;
       let currentMethod = 'ui';
       const invalid = (field='arguments',expected='documented_fields') => reject(currentMethod,field,expected);
       const methodContracts = ${JSON.stringify(computerScriptMethods)};
@@ -103,7 +111,7 @@ export async function createComputerScript({ browser = true } = {}) {
           return method(...args);
         }];
       })));
-      delete globalThis.__operation; delete globalThis.__log; delete globalThis.__invalidArgument; delete globalThis.__conditionTimeout; delete globalThis.__budget;
+      delete globalThis.__reserveOperations; delete globalThis.__operation; delete globalThis.__log; delete globalThis.__invalidArgument; delete globalThis.__conditionTimeout; delete globalThis.__budget;
       const options = (value, keys) => {
         if (!value || Object.getPrototypeOf(value) !== Object.prototype) invalid();
         const unknown = Object.keys(value).find(key => !keys.includes(key));
@@ -132,8 +140,9 @@ export async function createComputerScript({ browser = true } = {}) {
         return value;
       };
       const readOptions = (value={}) => {options(value,['on_invalidated']);return invalidationOptions(value);};
-      const observeOptions = (value) => {
-        options(value, ['root_ref', 'limit', 'emit', 'full', 'screenshot', 'on_invalidated']);
+      const observeOptions = (value, canFold=false) => {
+        options(value, ['root_ref', 'limit', 'emit', 'full', 'screenshot', 'on_invalidated',...(canFold && ${browser ? 'true' : 'false'} ? ['lean']:[])]);
+        if(value.lean!==undefined && (typeof value.lean!=='boolean'||(value.lean&&(value.full||value.emit===false))))invalid();
         invalidationOptions(value);
         if (value.root_ref !== undefined) string(value.root_ref,'root_ref');
         if (value.limit !== undefined && (!Number.isInteger(value.limit) || value.limit < 1 || value.limit > 1000)) invalid('limit','integer_1_1000');
@@ -147,7 +156,7 @@ export async function createComputerScript({ browser = true } = {}) {
         return {...node, role: canonical_role || node.role};
       };
       const snapshot = async (value = {}) => {
-        const result = await call({action:'snapshot', ...observeOptions(value)});
+        const result = await call({action:'snapshot', ...observeOptions(value,true)});
         if (result.status === 'invalidated') return result;
         const observation = result.observation;
         return {...observation, ...(result.url === undefined ? {} : {url:result.url}), ...(result.title === undefined ? {} : {title:result.title}), nodes:observation.nodes.map(canonicalNode)};
@@ -203,6 +212,38 @@ export async function createComputerScript({ browser = true } = {}) {
           scroll:(x,y,delta_y,delta_x=0)=>call({action:'scroll',x:number(x),y:number(y),delta_y:number(delta_y),delta_x:number(delta_x),...imageOptions(identity)}),
         })});
       };
+      const checkedWait = async (selector, condition) => {
+        const result=await call({action:'wait',selector,...condition});
+        if(result.state==='timeout') timedOut(condition.state ?? 'visible',condition.timeout_ms ?? 10000);
+      };
+      // These are independent host operations. A rejected read can never retry input.
+      const edit = async (operation, value) => {
+        if(!value||Object.getPrototypeOf(value)!==Object.prototype)invalid();
+        const {snapshot:read=false,verify=false,...rest}=value;
+        const fill=operation.action==='fill';
+        if(!(${browser ? 'true' : 'false'})&&('snapshot' in value || 'verify' in value))invalid();
+        if(typeof read!=='boolean'&&read!=='lean')invalid();
+        if(typeof verify!=='boolean'||(!fill && 'verify' in value))invalid('verify','boolean');
+        if(fill)options(rest,[]);
+        else Object.assign(operation,clickOptions(rest,true));
+        const condition=verify && waitOptions({state:'value',equals:operation.text,timeout_ms:1000});
+        // Pin a role match before editing. A replacement may have the same
+        // label and value but it cannot confirm delivery to the original field.
+        const pin=verify && operation.selector.ref===undefined;
+        reserve(1+Number(pin)+Number(verify)+Number(Boolean(read)));
+        if(pin){
+          const field=await call({action:'read',selector:operation.selector});
+          if(!field.node?.ref)invalid();
+          operation.selector={ref:field.node.ref};
+        }
+        const receipt=await call(operation);
+        if(verify){
+          const result=await call({action:'wait',selector:operation.selector,...condition});
+          if(result.state!=='value')timedOut(condition.state,condition.timeout_ms);
+        }
+        if(read)return {receipt,snapshot:await snapshot(read==='lean'?{lean:true}:{})};
+        return receipt;
+      };
       const locator = (selector) => expose('locator',{
         source:(value={})=>call({action:'source',selector,...sourceOptions(value)}),
         hover:(value={})=>{options(value,['point','scroll_into_view','stability_timeout_ms']);return call({action:'hover',selector,...pointerOptions(value)});},
@@ -218,7 +259,7 @@ export async function createComputerScript({ browser = true } = {}) {
         performAction:(name)=>call({action:'perform_action',selector,name:string(name)}),
         node: async (value={}) => {const result=await call({action:'read',selector,...readOptions(value)});return result.status==='invalidated'?result:canonicalNode(result.node);},
         snapshot: async (value={}) => {
-          observeOptions(value);
+          observeOptions(value,true);
           const result=await call({action:'read',selector,...(value.on_invalidated===undefined?{}:{on_invalidated:value.on_invalidated})});
           if(result.status==='invalidated')return result;
           return snapshot({...value,root_ref:result.node.ref});
@@ -235,16 +276,12 @@ export async function createComputerScript({ browser = true } = {}) {
           linkSummary: (value={}) => {readOptions(value);invalid('method','precise_attribute_read');},
           getAttribute: (attribute,value={}) => { string(attribute,'attribute'); if(!attribute.length||attribute.length>2000) invalid('attribute','attribute_name'); return call({action:'attribute',selector,attribute,...readOptions(value)}); },
         } : {}),
-        click: (value={}) => call({action: 'click', selector,...clickOptions(value,true)}),
-        fill: (text) => call({action: 'fill', selector, text: string(text)}),
+        click: (value={}) => edit({action:'click',selector},value),
+        fill: (text,value={}) => edit({action:'fill',selector,text:string(text)},value),
         press: (key) => call({action: 'key', selector, key: string(key,'key')}),
         scroll: (delta_y, delta_x = 0) => call({action: 'scroll', selector, delta_y: number(delta_y), delta_x: number(delta_x)}),
         waitFor: (value = {}) => call({action: 'wait', selector, ...waitOptions(value)}),
-        requireState: async (value={}) => {
-          const condition=waitOptions(value), state=condition.state ?? 'visible', timeout=condition.timeout_ms ?? 10000;
-          const result=await call({action:'wait',selector,...condition});
-          if(result.state==='timeout') timedOut(state,timeout);
-        },
+        requireState: (value={}) => checkedWait(selector,waitOptions(value)),
       });
       Object.defineProperties(globalThis, {
         ui: {value: expose('ui',{
