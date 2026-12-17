@@ -168,7 +168,7 @@ export function TessivenFlowerPanel(props: {
         )}</For>
       </FlowerComposerContextReferences>
     </Show>,
-    emptyContent: <div class="tessiven-flower-welcome"><RediIcon />
+    emptyContent: <div class="tessiven-flower-welcome"><RediIcon portrait scene="peek" />
       <strong>{props.t('flowerWelcome')}</strong><p>{props.t('flowerWelcomeHint')}</p></div>,
     onSubmit: () => {
       const id = canvasID();

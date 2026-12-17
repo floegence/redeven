@@ -1,7 +1,7 @@
 .redeven-redi-icon {
   --redi-ink: #292c33;
   --redi-screen: #fff;
-  --redi-signal: #5361db;
+  --redi-signal: var(--primary, #5361db);
   flex: none;
   vertical-align: middle;
 }
@@ -9,11 +9,14 @@
 .dark .redeven-redi-icon {
   --redi-ink: #f0eeea;
   --redi-screen: #292c33;
-  --redi-signal: #a7b2ff;
+  --redi-signal: var(--primary, #a7b2ff);
 }
 
+/* Floe supplies the selected, hovered and resting ink for each rail theme. */
 .redeven-redi-icon[data-redi-variant="navigation"] { --redi-ink: currentColor; }
-.redeven-redi-icon[data-redi-active="true"] { --redi-ink: var(--redi-signal); }
+/* High contrast inverts the selected control's foreground and background. */
+:root:where([data-floe-theme-features~="high-contrast"], :is([data-floe-shell-theme="hc-light"], [data-floe-shell-theme="hc-dark"]):not([data-floe-theme-features]))
+  .redeven-redi-icon[data-redi-active="true"] { --redi-screen: var(--primary); }
 
 @media (forced-colors: active) {
   .redeven-redi-icon:where(svg)[data-redi-scene] {
@@ -22,7 +25,7 @@
     --redi-ink: CanvasText;
     --redi-signal: Highlight;
   }
-  .redeven-redi-icon[data-redi-active="true"][data-redi-scene] { --redi-ink: Canvas; --redi-screen: CanvasText; }
+  :root .redeven-redi-icon[data-redi-active="true"][data-redi-scene] { --redi-ink: Canvas; --redi-screen: CanvasText; }
 }
 
 .redeven-redi-soft-aura {
@@ -32,20 +35,60 @@
   flex-shrink: 0;
 }
 .redeven-redi-soft-aura-svg { width: 100%; height: 100%; flex-shrink: 0; }
+.redeven-redi-soft-aura-nav-svg { width: 84%; height: 84%; }
 .redeven-redi-soft-aura-current > svg { --redi-ink: currentColor; }
 
 /* The viewport stays fixed. Each joint moves in local artwork units. */
-.redeven-redi-icon :is([data-part], .redi-glance) {
+.redeven-redi-icon :is([data-part], .redi-glance, .redi-cap, .redi-aerial) {
   transform-box: fill-box;
   transform-origin: center;
 }
-.redeven-redi-icon :is([data-part="a"], [data-part="b"]) { transform-origin: 50% 90%; }
+.redeven-redi-icon :is([data-part="a"], [data-part="b"], .redi-aerial) { transform-origin: 50% 90%; }
+.redeven-redi-icon .redi-cap { transform-origin: 50% 78%; }
 .redeven-redi-icon [data-part="wave"] { transform-origin: 16% 86%; }
 .redeven-redi-icon [data-part^="row"] { transform-origin: left center; }
 :root:is([data-floe-hot-interaction~="drag"], [data-floe-hot-interaction~="resize"])
-  .redeven-redi-icon :is([data-part], .redi-glance) { animation-play-state: paused !important; }
+  .redeven-redi-icon {
+  &, & :is([data-part], .redi-glance, .redi-cap, .redi-aerial) { animation-play-state: paused !important; }
+}
 
-/* Small optical sizes animate only the eyes. */
+/* Keep the feet planted and the hit target fixed. The second antenna follows
+   the first, then both settle. Live progress always owns its own motion. */
+@keyframes redi-notice {
+  0%, 100% { transform: none; }
+  32% { transform: translateY(-4%) rotate(-7deg); }
+  64% { transform: translateY(-2%) rotate(2deg); }
+}
+@keyframes redi-perk {
+  0%, 100% { transform: none; }
+  34% { transform: rotate(-15deg); }
+  68% { transform: rotate(8deg); }
+}
+@keyframes redi-look {
+  0%, 100% { transform: none; }
+  18% { transform: scaleY(.18); }
+  38%, 66% { transform: translateX(10%); }
+}
+@keyframes redi-lean {
+  0%, 100% { rotate: 0deg; translate: 0; }
+  38% { rotate: 7deg; translate: 0 -4%; }
+  70% { rotate: -2deg; translate: 0 -1%; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :where(button, a[href], [role="button"], [role="menuitem"], [role="option"], [role="tab"]):is(:hover, :focus-visible, [role="option"][aria-selected="true"]):not(:disabled, [aria-disabled="true"])
+    .redeven-redi-icon[data-redi-scene="idle"]:not([data-redi-still]) {
+    & .redi-cap, & [data-part="head"] { animation: redi-notice 520ms ease-in-out; }
+    & .redi-aerial { animation: redi-perk 460ms ease-in-out; }
+    & .redi-aerial + .redi-aerial { animation-delay: 65ms; }
+    & .redi-glance { animation: redi-look 490ms ease-in-out; }
+  }
+  .redeven-redi-icon:is([data-redi-scene="hello"], [data-redi-scene="peek"], [data-redi-scene="listen"]):hover:not([data-redi-still]),
+  .flower-chat-header[data-quiet] .redeven-redi-icon[data-redi-scene="idle"]:hover:not([data-redi-still]) {
+    animation: redi-lean 580ms ease-in-out;
+  }
+}
+
+/* Progress at small optical sizes animates only the eyes. */
 @keyframes redi-scan {
   0%, 88%, 100% { transform: none; }
   17%, 33% { transform: translateX(-1px); }

@@ -26,11 +26,15 @@ function Compact(props: { size: 16 | 20 | 24 }) {
   }[s];
   const tip = s * .085;
   return <>
-    {[tx,s-tx].map((cx,i) => <g><path d={`M${cx} ${ty}l${i ? -.6 : .6} ${y-ty+1}`} stroke={ink} stroke-width={tip} />
-      <circle cx={cx} cy={ty-i*.4} r={tip} /></g>)}
-    <rect x={x} y={y} width={w} height={h} rx={r} />
-    <rect x={eyeX-2} y={eyeY-1} width={s-2*eyeX+4} height={eyeH+2} rx={r*.52} fill={paper} />
-    <g class="redi-glance">{[eyeX,s-eyeX-eyeW].map(cx => <rect x={cx} y={eyeY} width={eyeW} height={eyeH} rx={eyeW/2} />)}</g>
+    <g class="redi-cap">
+      {[tx,s-tx].map((cx,i) => <g class="redi-aerial">
+        <path d={`M${cx} ${ty}l${i ? -.6 : .6} ${y-ty+1}`} stroke={ink} stroke-width={tip} />
+        <circle cx={cx} cy={ty-i*.4} r={tip} />
+      </g>)}
+      <rect x={x} y={y} width={w} height={h} rx={r} />
+      <rect x={eyeX-2} y={eyeY-1} width={s-2*eyeX+4} height={eyeH+2} rx={r*.52} fill={paper} />
+      <g class="redi-glance">{[eyeX,s-eyeX-eyeW].map(cx => <rect x={cx} y={eyeY} width={eyeW} height={eyeH} rx={eyeW/2} />)}</g>
+    </g>
     <path d={`M.65 ${ledge}H${s-.65}`} stroke={ink} stroke-width="1" />
     {[pad,s-pad-pw].map(cx => <rect x={cx} y={ledge-ph/2+.14} width={pw} height={ph} rx={ph/2} stroke={paper} stroke-width={s === 16 ? .9 : 1.1} />)}
   </>;

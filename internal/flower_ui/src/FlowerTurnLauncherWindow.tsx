@@ -581,7 +581,7 @@ export function FlowerTurnLauncherWindow(props: FlowerTurnLauncherWindowProps) {
       anchor={props.anchor}
       viewportInsets={props.viewportInsets}
       title={presentedIntent()?.window_title || copyValue(props.copy, 'window_title')}
-      icon={<RediIcon />}
+      icon={<RediIcon scene={controller.sending() ? 'send' : 'peek'} />}
       closeLabel={copyValue(props.copy, 'close')}
       busy={controller.sending()}
       zIndex={props.zIndex}

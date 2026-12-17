@@ -79,7 +79,7 @@ export function AutomationFlowerPanel(props: GalleryHost & {
           data-floating-presence={presence.state()} hidden={!presence.mounted()}
           inert={!visible() || !initial()} aria-hidden={!visible() || !initial()}>
             <div class="automation-entry-content"><header class="automation-flower-welcome">
-              <span><RediIcon size={24} /></span>
+              <span><RediIcon size={40} scene="peek" /></span>
               <h2>{copy().welcome}</h2>
             </header>
             <Show when={initial()}>

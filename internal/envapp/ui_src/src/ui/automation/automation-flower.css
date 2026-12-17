@@ -44,7 +44,7 @@
 .automation-body:has(.automation-flower-entry[aria-hidden="false"]) .automation-view-tools { visibility: hidden; }
 .automation-body:has(.automation-flower-entry[aria-hidden="false"]) .automation-dock { box-shadow: none; background: transparent; border-color: transparent; }
 .automation-flower-welcome { text-align: center; margin-bottom: 20px; }
-.automation-flower-welcome > span { display: inline-flex; margin-bottom: 12px; }
+.automation-flower-welcome > span { display: flex; justify-content: center; margin-bottom: 4px; }
 .automation-flower-welcome h2 { margin: 0 0 8px; font-size: 22px; font-weight: 560; letter-spacing: 0; }
 .automation-flower-window [data-floe-floating-window-content] { display: flex; overflow: hidden; padding: 0; }
 .automation-flower-chat { display: flex; flex: 1; min-height: 0; min-width: 0; background: transparent; }

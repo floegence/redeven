@@ -56,6 +56,32 @@ function mount(mode: 'light' | 'dark' = 'light') {
   dispose = () => { renderDispose(); sources.dispose(); };
   return Object.assign(workspace, { contextSources: sources });
 }
+it('greets on Ask Redi hover without shifting the Markdown preview toolbar', async () => {
+  await page.viewport(1280, 800);
+  const workspace = mount();
+  await workspace.openPreview(file('project-notes.md'));
+  const ask = page.getByRole('button', { name: 'Ask Redi', exact: true });
+  await expect.element(ask).toBeEnabled();
+  const icon = ask.element().querySelector<SVGSVGElement>('svg')!;
+  // The floating window can still be entering. Measure in button coordinates.
+  const placement = () => {
+    const box = ask.element().getBoundingClientRect();
+    const mark = icon.getBoundingClientRect();
+    return [mark.left - box.left, mark.top - box.top, mark.width, mark.height];
+  };
+  const bounds = placement();
+  expect(bounds[2]).toBeLessThan(ask.element().getBoundingClientRect().width);
+  await userEvent.hover(ask);
+  const motions = icon.getAnimations({ subtree: true });
+  expect(motions.map(a => (a as CSSAnimation).animationName).sort()).toEqual(['redi-look', 'redi-notice', 'redi-perk', 'redi-perk']);
+  for (const motion of motions) { motion.pause(); motion.currentTime = 160; }
+  expect(placement()).toEqual(bounds);
+  expect(getComputedStyle(icon.querySelector('.redi-cap')!).transform).not.toBe('none');
+  await page.screenshot({ element: ask.element().parentElement! });
+  await userEvent.unhover(ask);
+  await expect.poll(() => icon.getAnimations({ subtree: true }).length).toBe(0);
+});
+
 it.each([390, 1280])('pages a large log, searches one section and stays read-only at %i', async width => {
   const warnings = vi.spyOn(console, 'warn');
   onTestFinished(() => warnings.mockRestore());

@@ -12803,7 +12803,7 @@ button.flower-attachment-preview-trigger:disabled {
 .flower-empty-hero {
   min-width: 0;
   max-width: min(32rem, 100%);
-  margin-bottom: 2rem;
+  margin-bottom: 1.5rem;
   text-align: center;
 }
 
@@ -12967,9 +12967,45 @@ button.flower-attachment-preview-trigger:disabled {
 }
 
 .flower-empty-hero-badge {
-  border: 0;
-  background: transparent;
-  box-shadow: none;
+  /* The portrait includes room for the antennae and hands in every pose. */
+  display: flex;
+  justify-content: center;
+  --redi-welcome-size: 6rem;
+  width: var(--redi-welcome-size);
+  height: calc(var(--redi-welcome-size) * .78);
+  align-items: center;
+  margin-inline: auto;
+}
+.flower-empty-hero-badge > svg { width: 100%; height: auto; }
+.redi-introduction {
+  margin: 0 auto 1rem;
+  color: var(--foreground);
+  text-wrap: balance;
+}
+.redi-introduction > span {
+  display: block;
+  font-size: .75rem;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: .045em;
+  color: var(--muted-foreground);
+}
+.redi-introduction h2 {
+  margin: .125rem 0 .25rem;
+  font-size: 1.625rem;
+  font-weight: 650;
+  letter-spacing: -.035em;
+  line-height: 1.2;
+}
+.redi-introduction p {
+  margin: 0;
+  font-size: .875rem;
+  font-weight: 500;
+  line-height: 1.5;
+  color: var(--muted-foreground);
+}
+.flower-empty-state[data-flower-empty-suggestions='hidden'] .flower-empty-hero-badge {
+  --redi-welcome-size: 4.5rem;
 }
 
 .flower-empty-suggestions {
@@ -13310,7 +13346,8 @@ button.flower-attachment-preview-trigger:disabled {
 @container flower-chat (width < 768px) {
   .flower-empty-state { padding: 1rem; }
   .flower-empty-hero { margin-bottom: 1.25rem; }
-  .flower-empty-hero-badge { margin-bottom: 1rem; }
+  .flower-empty-hero-badge { --redi-welcome-size: 5.25rem; }
+  .redi-introduction h2 { font-size: 1.5rem; }
   .flower-empty-hint { margin-top: 1.25rem; flex-wrap: wrap; justify-content: center; }
 }
 
@@ -13325,7 +13362,7 @@ button.flower-attachment-preview-trigger:disabled {
   .flower-empty-state { justify-content: center; padding: 12px; }
   .flower-empty-suggestion-label { display: flex; align-items: center; gap: 6px; margin-bottom: 12px; font-size: 12px; color: var(--muted-foreground); }
   .flower-empty-hero { margin-bottom: 12px; max-width: 100%; }
-  .flower-empty-hero-badge, .flower-empty-hero > h2, .flower-empty-hint { display: none; }
+  .flower-empty-hero-badge, .flower-empty-hero > h2, .redi-introduction, .flower-empty-hint { display: none; }
   .flower-new-working-directory { max-width: 100%; }
   .flower-new-working-directory .flower-working-directory-control { min-height: 44px; }
   .flower-working-directory-clear { min-width: 44px; flex-shrink: 0; justify-content: center; }

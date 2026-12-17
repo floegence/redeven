@@ -23,8 +23,20 @@ describe('Redi desktop space allocation', () => {
       <div class="flower-chat-shell"><FlowerEmptyState workingDirectory={<button>Project directory</button>} onSuggestionClick={prompt => { draft = prompt; }} /></div>
     </div>, host);
     disposers.push(() => { dispose(); host.remove(); });
-    await page.screenshot({ element: host, path: `__screenshots__/desktop-welcome-${width}.png` });
+    await expect.poll(() => host.querySelector('.flower-empty-hero-badge [data-part="head"]')).toBeTruthy();
+    await Promise.all(host.querySelector('.flower-empty-hero-badge')!.getAnimations({ subtree: true }).map(animation => animation.finished));
+    await page.screenshot({ element: host.querySelector<HTMLElement>('.flower-empty-state')! });
     const hero = host.querySelector<HTMLElement>('.flower-empty-hero')!;
+    const mark = hero.querySelector<SVGSVGElement>('svg')!;
+    const intro = hero.querySelector<HTMLElement>('.redi-introduction')!;
+    expect(intro.querySelector('span')?.textContent).toBe('Redeven');
+    expect(intro.querySelector('h2')?.textContent).toBe('Meet Redi.');
+    expect(intro.querySelector('em')?.textContent).toBe('Always ready. Always by your side.');
+    expect(mark.getBoundingClientRect().width).toBeGreaterThanOrEqual(80);
+    const feet = mark.querySelector('[data-part="right"]')!.getBoundingClientRect();
+    const gap = intro.getBoundingClientRect().top - feet.bottom;
+    expect(gap).toBeGreaterThanOrEqual(0);
+    expect(gap).toBeLessThan(16);
     expect(getComputedStyle(hero).display).not.toBe('none');
     expect(getComputedStyle(host.querySelector('.flower-empty-hint')!).display).not.toBe('none');
     const cards = [...host.querySelectorAll<HTMLButtonElement>('.flower-empty-suggestion')];

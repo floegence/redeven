@@ -3,7 +3,7 @@ import '../ui/flower-feature.css';
 
 import { builtInShellThemePresets } from '@floegence/floe-webapp-core/themes';
 import { render } from 'solid-js/web';
-import { commands, page } from 'vitest/browser';
+import { commands, page, userEvent } from 'vitest/browser';
 import { afterEach, expect, it } from 'vitest';
 import { RediIcon } from '../../../../flower_ui/src/icons/RediIcon';
 import { RediNavigationIcon, RediWorkbenchIcon } from '../../../../flower_ui/src/icons/RediSoftAuraIcon';
@@ -63,6 +63,42 @@ it.each(builtInShellThemePresets)('keeps the compact silhouette readable in $nam
     expect(icon.getAttribute('aria-hidden')).toBe('true');
     expect(icon.getBoundingClientRect().width).toBeGreaterThan(0);
   }
+});
+
+it('acknowledges pointer and keyboard entry once without interrupting status or disabled icons', async () => {
+  const host = document.createElement('div');
+  document.body.append(host);
+  dispose = render(() => <>
+    <button>Before</button>
+    <button role="menuitem"><RediWorkbenchIcon class="size-4" />Ask Redi</button>
+    <button disabled><RediIcon size={16} />Disabled</button>
+    <button aria-disabled="true"><RediIcon size={20} />Unavailable</button>
+    <button><RediIcon size={20} still />Still</button>
+    <button><RediIcon size={16} scene="working" />Working</button>
+  </>, host);
+  const [before, ask, disabled, unavailable, still, working] = host.querySelectorAll('button');
+  const motion = (target: HTMLElement) => target.querySelector('svg')!.getAnimations({ subtree: true });
+  await userEvent.hover(before);
+  before.focus();
+  await userEvent.tab();
+  expect(document.activeElement).toBe(ask);
+  const first = motion(ask);
+  expect(first).toHaveLength(4);
+  expect(first.every(a => a.effect?.getTiming().iterations === 1)).toBe(true);
+  await Promise.all(first.map(a => a.finished));
+  expect(motion(ask)).toHaveLength(0);
+  before.focus();
+  for (const button of [disabled, unavailable, still]) {
+    await userEvent.hover(button);
+    expect(motion(button)).toHaveLength(0);
+  }
+  const running = motion(working)[0];
+  await userEvent.hover(working);
+  expect(motion(working)).toEqual([running]);
+  await userEvent.hover(ask);
+  expect(motion(ask)).toHaveLength(4);
+  await media.emulateMediaPreferences({ reducedMotion: 'reduce' });
+  await expect.poll(() => host.getAnimations({ subtree: true }).length).toBe(0);
 });
 
 it('renders every scene in the SVG namespace and leaves every pose visible without motion', async () => {

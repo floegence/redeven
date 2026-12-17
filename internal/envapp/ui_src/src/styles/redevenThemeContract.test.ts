@@ -222,10 +222,9 @@ describe('Redeven Env App surface theme contract', () => {
     expect(src).not.toContain('.redeven-redi-soft-aura');
   });
 
-  it('retains compact Workbench brand sizing without glow', () => {
+  it('keeps the navigation mark inset in its hit target without glow', () => {
     const src = fs.readFileSync(new URL('../../../../flower_ui/src/icons/redi-icon.css', import.meta.url), 'utf8');
-    expect(src).toContain('.redeven-redi-soft-aura-workbench-svg');
-    expect(src).toContain('width: 84%');
+    expect(src).toContain('.redeven-redi-soft-aura-nav-svg { width: 84%; height: 84%; }');
     const brandRules = src.match(/\.redeven-redi-soft-aura[^{}]*\{[^}]*\}/g)?.join('\n') ?? '';
     expect(brandRules).not.toMatch(/blur|animation|box-shadow/);
   });

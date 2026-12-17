@@ -56,6 +56,7 @@ it.each(builtInShellThemePresets)('keeps every product icon readable and selecte
   const eyes = [...flower.querySelectorAll('.redi-glance rect')];
   expect(eyes).toHaveLength(2);
   const idleInk = getComputedStyle(eyes[0]).fill;
+  expect(idleInk).toBe(getComputedStyle(flower).color);
   const eyeGeometry = () => eyes.map(eye => ['x', 'y', 'width', 'height', 'rx', 'transform'].map(key => eye.getAttribute(key)));
   const shape = eyeGeometry();
   expect(flower.getAttribute('data-redi-active')).toBe('false');
@@ -79,6 +80,7 @@ it.each(builtInShellThemePresets)('keeps every product icon readable and selecte
       expect([...flower.querySelectorAll('.redi-glance rect')]).toEqual(eyes);
       expect(eyeGeometry()).toEqual(shape);
       await expect.poll(() => getComputedStyle(eyes[0]).fill).not.toBe(idleInk);
+      expect(getComputedStyle(eyes[0]).fill).toBe(getComputedStyle(flower).color);
       await expect.poll(() => {
         const style = getComputedStyle(eyes[0]);
         const fill = paint(style.fill);

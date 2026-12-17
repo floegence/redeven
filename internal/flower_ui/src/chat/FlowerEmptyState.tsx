@@ -5,7 +5,7 @@ import { Files, FolderOpen, Grid, MonitorPointer, Sparkles } from '@floegence/fl
 
 import type { FlowerEmptyStateCopy } from '../copy';
 import { DEFAULT_FLOWER_SURFACE_COPY } from '../copy';
-import { RediSoftAuraIcon } from '../icons/RediSoftAuraIcon';
+import { RediIcon } from '../icons/RediIcon';
 
 type FlowerEmptySuggestion = Readonly<{
   copy: FlowerEmptyStateCopy['suggestions'][number];
@@ -35,11 +35,8 @@ export type FlowerEmptyStateProps = Readonly<{
 }>;
 
 export const FlowerHeroBadge: Component<{ class?: string; scene?: 'hello' | 'peek' | 'listen' }> = (props) => (
-  <span class={cn('flower-empty-hero-badge mb-5 inline-flex h-20 w-20 items-center justify-center', props.class)}>
-    <RediSoftAuraIcon
-      class="redeven-redi-soft-aura-lg h-16 w-16"
-      size={64} scene={props.scene ?? 'peek'}
-    />
+  <span class={cn('flower-empty-hero-badge', props.class)}>
+    <RediIcon size={96} scene={props.scene ?? 'peek'} />
   </span>
 );
 
@@ -58,7 +55,13 @@ export const FlowerEmptyState: Component<FlowerEmptyStateProps> = (props) => {
     >
       <div class="flower-empty-hero">
         <FlowerHeroBadge scene={listening() ? 'listen' : greeting} />
-        <h2 class="mb-2 text-base font-medium text-foreground">{copy().title}</h2>
+        <Show when={suggestionsVisible()} fallback={<h2 class="text-base font-medium text-foreground">{copy().title}</h2>}>
+          <div class="redi-introduction" lang="en">
+            <span>Redeven</span>
+            <h2>Meet Redi.</h2>
+            <p><em>Always ready. Always by your side.</em></p>
+          </div>
+        </Show>
         {props.workingDirectory}
       </div>
 

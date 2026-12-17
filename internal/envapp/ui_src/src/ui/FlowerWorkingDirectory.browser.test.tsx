@@ -41,28 +41,35 @@ async function fixture(width: number, dark = false, projected = false, presentat
 }
 
 describe('Redi working directory presentation', () => {
-  it('restores one playful hero turn with overshoot and honors reduced motion', async () => {
+  it('peeks once on return, listens without replaying on typing and honors reduced motion', async () => {
     const media = commands as unknown as { emulateMediaPreferences: (input: { reducedMotion: 'reduce' | 'no-preference' }) => Promise<void> };
     await media.emulateMediaPreferences({ reducedMotion: 'no-preference' });
     try {
       const { surface } = await fixture(720);
       const icon = surface.querySelector<SVGElement>('.flower-empty-hero-badge svg')!;
-      const animation = icon.getAnimations()[0];
-      expect(animation).toBeDefined();
+      await waitFor(() => Boolean(icon.querySelector('[data-part="head"]')));
+      const head = icon.querySelector('[data-part="head"]')!;
+      expect(icon.dataset.rediScene).toBe('peek');
+      const animation = head.getAnimations()[0];
+      expect((animation as CSSAnimation).animationName).toBe('redi-peek-head');
       animation.pause();
       const timing = animation.effect!.getTiming();
       expect(timing.iterations).toBe(1);
-      expect(timing.duration).toBe(1200);
-      await userEvent.fill(surface.querySelector<HTMLTextAreaElement>('textarea')!, 'Keep the welcome animation stable');
+      expect(timing.duration).toBe(720);
+      animation.currentTime = Number(timing.duration) * .61;
+      expect(new DOMMatrix(getComputedStyle(head).transform).f).toBeCloseTo(-15, 1);
+      animation.currentTime = Number(timing.duration);
+      expect(new DOMMatrix(getComputedStyle(head).transform).isIdentity).toBe(true);
+      const input = surface.querySelector<HTMLTextAreaElement>('textarea')!;
+      await userEvent.fill(input, 'Hello');
+      await waitFor(() => icon.dataset.rediScene === 'listen');
+      const listening = icon.querySelector('[data-part="head"]')!.getAnimations()[0];
+      expect((listening as CSSAnimation).animationName).toBe('redi-listen-head');
+      await userEvent.fill(input, 'Hello Redi');
       expect(surface.querySelector('.flower-empty-hero-badge svg')).toBe(icon);
-      expect(icon.getAnimations()[0]).toBe(animation);
-      animation.currentTime = Number(timing.delay) + 840;
-      const peak = new DOMMatrix(getComputedStyle(icon).transform);
-      expect(Math.hypot(peak.a, peak.b)).toBeCloseTo(1.12, 2);
-      expect(Math.atan2(peak.b, peak.a) * 180 / Math.PI).toBeCloseTo(30, 1);
-      animation.currentTime = Number(timing.delay) + 1200;
-      expect(new DOMMatrix(getComputedStyle(icon).transform).isIdentity).toBe(true);
+      expect(icon.querySelector('[data-part="head"]')!.getAnimations()[0]).toBe(listening);
       await media.emulateMediaPreferences({ reducedMotion: 'reduce' });
+      expect(icon.getAnimations({ subtree: true })).toHaveLength(0);
       expect(getComputedStyle(icon).animationName).toBe('none');
       expect(getComputedStyle(icon).transform).toBe('none');
     } finally {
@@ -109,6 +116,10 @@ describe('Redi working directory presentation', () => {
 
   it.each([false, true])('distinguishes the editable directory with theme-aware blue in dark=%s', async (dark) => {
     const { surface } = await fixture(720, dark);
+    const hero = surface.querySelector<HTMLElement>('.flower-empty-hero-badge')!;
+    await waitFor(() => Boolean(hero.querySelector('[data-part="head"]')));
+    await Promise.all(hero.getAnimations({ subtree: true }).map(animation => animation.finished));
+    await page.screenshot({ element: surface });
     const select = surface.querySelector<HTMLButtonElement>('.flower-working-directory-select')!;
     const label = surface.querySelector('.flower-new-working-directory-label')!;
     const probe = document.createElement('span');
