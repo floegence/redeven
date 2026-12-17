@@ -1677,6 +1677,11 @@
   border-bottom-color: color-mix(in srgb, var(--foreground) 8%, transparent);
 }
 
+/* Let the portrait's transparent edges share the header border space. */
+.flower-chat-header[data-quiet] .redeven-redi-icon {
+  margin-block: -1px;
+}
+
 .flower-chat-header[data-quiet] .flower-chat-header-title {
   display: block;
   font-size: 0.75rem;
