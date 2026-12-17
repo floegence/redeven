@@ -250,7 +250,7 @@ it('keeps nested permission focus and exits immediate with reduced motion', asyn
   await userEvent.click(trigger);
   await waitFor(() => document.querySelector<HTMLElement>('.flower-permission-menu')?.contains(document.activeElement) === true);
   const menu = document.querySelector<HTMLElement>('.flower-permission-menu')!;
-  expect(menu.dataset.floeSurface).toBe('floating');
+  expect(menu.closest<HTMLElement>('.flower-composer-more-panel')?.dataset.floeSurface).toBe('floating');
   expect(new DOMMatrixReadOnly(getComputedStyle(menu).transform).isIdentity).toBe(true);
   expect(menu.getAnimations()).toHaveLength(0);
   const bounds = menu.getBoundingClientRect();

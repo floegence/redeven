@@ -1,7 +1,15 @@
 import '../index.css';
+import { expectFlowerColumn } from './flowerConversationLayout.test-support';
 import './flower-feature.css';
+import './flower/flower-header-island.css';
+import './activity-flower-shell.css';
+import './automation/automation.css';
+import './automation/automation-changes.css';
+import { I18nProvider } from './i18n';
+import { AppCreationWorkspace } from './apps/AppCreationWorkspace';
+import { AutomationFlowerPanel } from './automation/AutomationFlowerPanel';
 import '../../../../tessiven_ui/src/tessiven.css';
-import { createSignal, onCleanup } from 'solid-js';
+import { createSignal, onCleanup, type Component, type JSX } from 'solid-js';
 import { render } from 'solid-js/web';
 import { FloeConfigProvider, LayoutProvider } from '@floegence/floe-webapp-core';
 import { builtInShellThemePresets } from '@floegence/floe-webapp-core/themes';
@@ -26,7 +34,7 @@ afterEach(() => {
   document.documentElement.classList.remove('dark', 'light');
 });
 
-function mount(embedded: boolean) {
+function mount(embedded: boolean, wrap?: (Surface: Component<Partial<Parameters<typeof FlowerSurface>[0]>>, drafts: ReturnType<typeof createFlowerComposerDraftCoordinator>) => JSX.Element) {
   host = document.createElement('div');
   host.className = embedded ? 'tessiven' : '';
   host.style.cssText = 'position:absolute;inset:20px;width:calc(100% - 40px);height:700px';
@@ -48,8 +56,8 @@ function mount(embedded: boolean) {
       await new Promise<void>(resolve => { wake = resolve; signal.addEventListener('abort', () => resolve(), { once: true }); });
     }
   } };
+  const drafts = createFlowerComposerDraftCoordinator();
   const Surface = (props: Partial<Parameters<typeof FlowerSurface>[0]>) => {
-    const drafts = createFlowerComposerDraftCoordinator();
     onCleanup(() => drafts.dispose());
     return <FlowerSurface adapter={adapter} draftCoordinator={drafts} notify={() => {}} {...props} />;
   };
@@ -57,7 +65,7 @@ function mount(embedded: boolean) {
     selection: { canvas_id: 'commerce', version_id: 1, object_refs: [] }, labels: {}, nonce: 0,
   });
   dispose = render(() => <FloeConfigProvider><LayoutProvider>
-    {embedded ? <TessivenFlowerPanel request={request()} visible t={tessivenText('en-US')}
+    {wrap ? wrap(Surface, drafts) : embedded ? <TessivenFlowerPanel request={request()} visible t={tessivenText('en-US')}
       onRemoveReference={() => {}}
       renderSurface={props => <Surface {...props} presentation="companion" />} /> : <Surface />}
   </LayoutProvider></FloeConfigProvider>, host);
@@ -212,7 +220,7 @@ for (const embedded of [false, true]) {
     await editor().fill('Draw a service architecture');
     await page.getByRole('button', { name: 'Send', exact: true }).click();
     await expect.poll(() => runtime.sent.mock.calls.length).toBe(1);
-    const boundary = embedded ? '.tessiven-flower-conversation' : '.flower-chat-bottom-dock';
+    const boundary = '.flower-chat-bottom-dock';
     const indicator = () => document.querySelector<HTMLElement>(`${boundary} .flower-model-status-indicator`);
     await expect.element(editor()).toHaveValue('');
     expect(document.querySelector('[data-flower-pending-message]')?.textContent).toContain('Draw a service architecture');
@@ -223,6 +231,7 @@ for (const embedded of [false, true]) {
     const userID = `user:${runtime.sent.mock.calls[0][0].client_request_id}`;
     await expect.poll(() => indicator()?.dataset.flowerProgressRunId).toBe('run');
     expect(indicator()?.textContent).toContain('Waiting for model response');
+    await expectFlowerColumn(document);
     const retained = indicator();
     runtime.push({ schema_version: 3, kind: 'thread.batch', thread_id: 'canvas-thread', current: {
       thread_id: 'canvas-thread', view_version: 2, activity: 'active', turn_id: 'turn', run_id: 'run',
@@ -232,7 +241,7 @@ for (const embedded of [false, true]) {
     await expect.poll(() => indicator()?.dataset.flowerProgressKind).toBe('streaming');
     expect(indicator()).toBe(retained);
     if (embedded) {
-      expect(host.querySelector('.tessiven-flower-composer .flower-model-status-lane')).toBeNull();
+      expect(document.querySelector('.tessiven-flower-conversation .flower-model-status-lane')).toBeNull();
       const window = document.querySelector<HTMLElement>('[data-floe-geometry-surface="floating-window"]')!;
       const rect = indicator()!.getBoundingClientRect(), bounds = window.getBoundingClientRect();
       expect(rect.top).toBeGreaterThan(bounds.top);
@@ -355,4 +364,77 @@ it('keeps Shift+Enter and IME input unsent and explains shortcuts at desktop and
   await page.getByRole('button', { name: 'Send', exact: true }).click();
   await expect.poll(() => runtime.sent.mock.calls.length).toBe(1);
   expect(runtime.sent.mock.calls[0][0]).toMatchObject({ submission_mode: 'steer' });
+});
+
+async function startWorking(runtime: ReturnType<typeof mount>) {
+  await expect.element(editor()).toBeVisible();
+  await editor().fill('Adjust the layout');
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect.poll(() => runtime.sent.mock.calls.length).toBe(1);
+  runtime.accept();
+  await expect.poll(() => document.querySelector<HTMLElement>('.flower-model-status-indicator')?.dataset.flowerProgressRunId).toBe('run');
+  await expectFlowerColumn(document);
+  expect(document.querySelectorAll('.flower-model-status-lane')).toHaveLength(1);
+}
+
+it('keeps Studio progress with its editor across split resizing and mobile preview', async () => {
+  await page.viewport(1280, 800);
+  const runtime = mount(false, (Surface, drafts) => <I18nProvider><AppCreationWorkspace draftCoordinator={drafts} draftID="new" visible canManage
+    onBack={() => {}} onSaved={() => {}} onInstalled={() => {}} renderFlower={options => {
+      // Exercise the actual landing transition without saving a draft to a server.
+      const embedded = Object.create(options.embeddedConversation, {
+        onDraftPresence: { value: undefined }, onDraftChange: { value: undefined }, onAccepted: { value: undefined },
+      });
+      return <div class="ai-readiness-boundary h-full min-h-0" data-embedded="true">
+        <div class="h-full min-h-0" data-ai-readiness-content>
+          <Surface embeddedConversation={embedded} engaged transcriptVisible={options.transcriptVisible} />
+        </div>
+      </div>;
+    }} /></I18nProvider>);
+  await expect.element(editor()).toBeVisible();
+  const input = host.querySelector('textarea')!;
+  expect(host.querySelector('.flower-model-status-lane')!.getBoundingClientRect().height).toBe(0);
+  await startWorking(runtime);
+  const handle = host.querySelector<HTMLElement>('[data-app-conversation-resizer]')!;
+  for (const key of ['Home', 'End']) {
+    handle.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+    await expectFlowerColumn(host);
+  }
+  await page.screenshot({ element: host.querySelector('.flower-embedded-layout')!, path: '__screenshots__/flower-studio-layout.png' });
+  await page.viewport(390, 800);
+  await editor().fill('First line\nSecond line\nThird line');
+  await expectFlowerColumn(host);
+  await page.getByRole('tab', { name: 'Preview', exact: true }).click();
+  await page.getByRole('tab', { name: 'Conversation', exact: true }).click();
+  await expectFlowerColumn(host);
+  expect(host.querySelector('textarea')).toBe(input);
+  expect(input.value).toContain('Third line');
+  expect(host.scrollWidth).toBeLessThanOrEqual(host.clientWidth);
+});
+
+it('keeps workflow changes above progress as the receipt comes and goes', async () => {
+  await page.viewport(1200, 800);
+  const [changed, setChanged] = createSignal(false);
+  const runtime = mount(false, Surface => <I18nProvider><AutomationFlowerPanel workflowID="design" threadID="" open canvasActive
+    initialComposer={false} locale="en-US" t={key => key} storageKey="flow" directory="/work" boundary={host}
+    changeSummary={changed() && <div class="automation-edit-receipt"><div><span>Workflow updated</span><small>r3</small></div></div>}
+    onChanged={() => {}} onOpenChange={() => {}} prepareTurnRoute={async () => ''}
+    renderSurface={props => <Surface presentation="companion" engaged={props.engaged} transcriptVisible={props.transcriptVisible}
+      embeddedConversation={props.embeddedConversation} />} /></I18nProvider>);
+  await startWorking(runtime);
+  const line = document.querySelector('.flower-model-status-indicator')!;
+  setChanged(true);
+  await expectFlowerColumn(document);
+  expect(document.querySelector('.automation-edit-receipt')!.getBoundingClientRect().bottom).toBeLessThanOrEqual(line.getBoundingClientRect().top);
+  setChanged(false);
+  await expectFlowerColumn(document);
+  expect(document.querySelector('.flower-model-status-indicator')).toBe(line);
+});
+
+it.each(['companion', 'island'])('aligns the expanded %s with the transcript', async presentation => {
+  await page.viewport(1200, 800);
+  const runtime = mount(false, Surface => presentation === 'companion'
+    ? <div class="flower-activity-companion" data-companion-phase="expanded" style={{ width: '480px', height: '680px' }}><Surface presentation="companion" /></div>
+    : <div class="flower-island-chat" style={{ width: '420px', height: '620px' }}><Surface presentation="companion" islandOverlay /></div>);
+  await startWorking(runtime);
 });

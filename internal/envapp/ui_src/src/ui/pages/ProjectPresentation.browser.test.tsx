@@ -1,3 +1,4 @@
+import { expectFlowerColumn } from '../flowerConversationLayout.test-support';
 import '../../index.css';
 import '../flower-feature.css';
 import { FloeProvider } from '@floegence/floe-webapp-core';
@@ -387,10 +388,7 @@ it.each([1680, 390])('keeps role progress aligned and the answer before the fina
   const working = '.flower-model-status-indicator';
   await expect.poll(() => host.querySelector(working)).not.toBeNull();
   await capture(host);
-  const indicator = host.querySelector(working)!.getBoundingClientRect();
-  const composer = host.querySelector('.pr-composer .flower-composer')!.getBoundingClientRect();
-  expect(Math.abs(indicator.left - composer.left)).toBeLessThanOrEqual(1);
-  expect(indicator.bottom).toBeLessThanOrEqual(composer.top);
+  await expectFlowerColumn(host);
   await publish(2);
   const choice = page.getByText(answer, { exact: true });
   await expect.element(choice).toBeVisible();

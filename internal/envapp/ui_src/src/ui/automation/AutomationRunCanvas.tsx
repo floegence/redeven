@@ -74,6 +74,7 @@ export function AutomationRunCanvas(props: {
     get engaged() { return props.active !== false && !!selected() && !!attempt()?.thread_id; },
     get transcriptVisible() { return props.active !== false && !!selected() && !!attempt()?.thread_id; },
     embeddedConversation: {
+      progressPlacement: 'conversation',
       get scope() { return `automation-run:${props.run.id}`; },
       get threadID() { return threadID(); },
       render: parts => <><div class="automation-run-flower flower-surface flower-surface-companion"><div class="flower-chat-main" data-flower-action-layout={parts.actionLayout()}><div class="automation-flower-conversation">{parts.conversation}</div></div></div>{parts.actionOverlays}</>,

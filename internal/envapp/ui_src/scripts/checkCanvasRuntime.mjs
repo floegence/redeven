@@ -335,11 +335,11 @@ async function verifyReplies(page, name, newConversation) {
     && request.postDataJSON()?.input?.text === 'Explain the storefront and database relationship.');
   await composer.fill('Explain the storefront and database relationship.');
   await replies.getByRole('button', { name: 'Send', exact: true }).click();
-  const feedbackStyle = await replies.locator('.flower-model-status-lane--conversation').evaluate(lane => {
+  const feedbackStyle = await replies.locator('.flower-chat-bottom-dock .flower-model-status-lane').evaluate(lane => {
     const style = lane.ownerDocument.defaultView.getComputedStyle(lane);
     return { border: style.borderTopWidth, top: style.paddingTop, bottom: style.paddingBottom };
   });
-  assert.deepEqual(feedbackStyle, { border: '0px', top: '4px', bottom: '8px' }, 'Live feedback uses compact spacing without a divider');
+  assert.deepEqual(feedbackStyle, { border: '0px', top: '0px', bottom: '5.6px' }, 'Live feedback uses compact spacing without a divider');
   await until(async () => (await replies.innerText()).split(reply).length > replyCount, 'new visible streamed Flower reply');
   await until(() => surface.locator('[data-flower-selected-thread-status="success"]').count(), 'canonical Flower completion');
   const initialContext = (await firstRequest).postDataJSON().input.context_action;

@@ -97,7 +97,7 @@ it('keeps equal composer insets inside the canvas conversation window', async ()
   await expect.element(editor()).toBeVisible();
   const output = document.querySelector<HTMLElement>('.tessiven-flower-output')!;
   await expect.poll(() => output.dataset.floatingPresence).toBe('open');
-  for (const [width, height, inset] of [[1100, 700, 12], [390, 700, 12], [320, 240, 8]]) {
+  for (const [width, height, minInset] of [[1100, 700, 12], [390, 700, 12], [320, 240, 8]]) {
     host.style.cssText = `position:absolute;left:0;top:0;width:${width}px;height:${height}px`;
     await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     const content = output.querySelector<HTMLElement>('[data-floe-floating-window-content]')!;
@@ -107,6 +107,8 @@ it('keeps equal composer insets inside the canvas conversation window', async ()
     const left = input.left - bounds.left;
     const right = bounds.right - input.right;
     const dock = getComputedStyle(output.querySelector('.flower-chat-bottom-dock')!);
+    const transcript = output.querySelector<HTMLElement>('.flower-chat-transcript')!;
+    const inset = Math.max(minInset, transcript.offsetWidth - transcript.clientWidth);
     expect({ width, height, left, right, paddingLeft: dock.paddingLeft, paddingRight: dock.paddingRight }).toMatchObject({
       left: inset, right: inset, paddingLeft: `${inset}px`, paddingRight: `${inset}px`,
     });
@@ -118,10 +120,10 @@ it('keeps equal composer insets inside the canvas conversation window', async ()
 it('keeps the response status lane visually continuous and compact', async () => {
   await page.viewport(1200, 800);
   mount();
-  const lane = document.querySelector<HTMLElement>('.flower-model-status-lane--conversation')!;
+  const lane = document.querySelector<HTMLElement>('.flower-chat-bottom-dock .flower-model-status-lane')!;
   expect(getComputedStyle(lane).borderTopWidth).toBe('0px');
-  expect(getComputedStyle(lane).paddingTop).toBe('4px');
-  expect(getComputedStyle(lane).paddingBottom).toBe('8px');
+  expect(getComputedStyle(lane).paddingTop).toBe('0px');
+  expect(getComputedStyle(lane).paddingBottom).toBe('5.6px');
 });
 
 it('distinguishes Ask Flower by color without framing its icon or action row', async () => {

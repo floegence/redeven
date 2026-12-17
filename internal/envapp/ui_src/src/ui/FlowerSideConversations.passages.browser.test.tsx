@@ -1,3 +1,4 @@
+import { expectFlowerColumn } from './flowerConversationLayout.test-support';
 import '../index.css';
 import './flower-feature.css';
 import { createSignal } from 'solid-js';
@@ -1179,6 +1180,7 @@ it.each([true, false])('keeps live tools in the private turn without exposing re
   expect(root.querySelector('button[aria-label="' + labels.chat.expandThinking + '"]')).toBeNull();
   const progress = root.querySelector('.flower-side-conversation .flower-model-status-lane');
   expect(progress?.textContent).toContain(labels.chat.modelStatus.streaming);
+  const reservedHeight = progress!.getBoundingClientRect().height;
   expect(progress?.closest('.flower-side-transcript')).toBeNull();
   expect(root.querySelector('.flower-side-message')).toBeNull();
   expect(root.querySelector('[data-flower-primary-action="stop"]')).toBeTruthy();
@@ -1189,7 +1191,9 @@ it.each([true, false])('keeps live tools in the private turn without exposing re
   await userEvent.click(stopButton);
   expect(stop).toHaveBeenCalledExactlyOnceWith('parent', child.thread_id, {expected_turn_id: 'turn', expected_run_id: 'run', client_request_id: expect.any(String)});
   settle.resolve();
-  await expect.poll(() => root.querySelector('.flower-side-conversation .flower-model-status-lane')).toBeNull();
+  await expect.poll(() => root.querySelector('.flower-side-conversation .flower-model-status-indicator')).toBeNull();
+  expect(progress!.textContent).toBe('');
+  expect(progress!.getBoundingClientRect().height).toBe(reservedHeight);
   expect(root.querySelector('.flower-side-compose button[aria-label="' + labels.chat.stop + '"]')).toBeNull();
   expect(input.value).toBe('Keep my draft');
   releaseStop.resolve();
@@ -1688,14 +1692,8 @@ it('keeps the admitted first question in the child until its published user row 
   const indicator = status()!.getBoundingClientRect();
   expect(indicator.height).toBeGreaterThan(0);
   expect(indicator.bottom).toBeLessThanOrEqual(field.getBoundingClientRect().top);
-  const parentLane = root.querySelector<HTMLElement>('.flower-chat-bottom-dock-track .flower-model-status-lane')!;
-  const parentComposer = root.querySelector<HTMLElement>('.flower-chat-bottom-dock-track .flower-composer-anchor')!;
-  const sideLane = status()!.closest<HTMLElement>('.flower-model-status-lane')!;
-  const sideComposer = root.querySelector<HTMLElement>('.flower-side-detail > .flower-side-compose')!;
-  const parentGap = parentComposer.getBoundingClientRect().top - parentLane.getBoundingClientRect().bottom;
-  const sideGap = sideComposer.getBoundingClientRect().top - sideLane.getBoundingClientRect().bottom;
-  expect(parentLane.querySelector('.flower-model-status-indicator')).not.toBeNull();
-  expect(sideGap).toBeCloseTo(parentGap, 0);
+  await expectFlowerColumn(root.querySelector('.flower-chat-main')!);
+  await expectFlowerColumn(root.querySelector('.flower-side-conversation')!, true);
   expect(status()!.contains(document.elementFromPoint(indicator.x + indicator.width / 2, indicator.y + indicator.height / 2))).toBe(true);
   await page.screenshot({path:'__screenshots__/private-first-send-progress-zh.png'});
   await openThreadStatus(root);

@@ -1,5 +1,9 @@
 # Redeven OKF Update Log
 
+## 2026-12-17
+
+- Share the [Flower conversation column](ui/flower-message-appearance.md#conversation-layout) and progress placement across embedded editors, preserving compact entry and read-only inspection.
+
 ## 2026-12-16
 
 - Anchor [edited messages](ui/flower-message-editing.md#interaction-and-reading-position) through replacement and keep the last line steady when [answer actions](ui/flower-message-appearance.md#completed-assistant-answers) appear.

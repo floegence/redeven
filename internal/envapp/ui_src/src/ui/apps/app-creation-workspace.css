@@ -68,10 +68,6 @@
   .plugin-creation-atmosphere { display: none; }
 }
 .plugin-creation-flower-surface { display: flex; flex-direction: column; height: 100%; min-width: 0; min-height: 0; pointer-events: auto; }
-.plugin-creation-flower-conversation { flex: 1; min-width: 0; min-height: 0; overflow: hidden; }
-.plugin-creation-flower-conversation > .flower-component-main { height: 100%; }
-.plugin-creation-flower-composer { flex: 0 0 auto; min-width: 0; }
-.plugin-creation-flower-composer .flower-chat-bottom-dock { padding: 8px 12px 12px; }
 .plugin-creation-checks { max-height: 65vh; overflow: auto; padding: 12px 16px; font-size: 12px; }
 .plugin-creation-checks > div { display: flex; align-items: center; gap: 8px; padding: 6px 0; }
 .plugin-creation-checks > div > span:last-child { margin-left: auto; color: var(--muted-foreground); }
@@ -80,7 +76,7 @@
 [data-landing='true'] .plugin-creation-main { height: 100%; }
 [data-landing='true'] .plugin-creation-identity { flex: 1; }
 [data-landing='true'] .plugin-creation-toolbar-space { flex: none; }
-[data-landing='true'] .plugin-creation-preview, [data-landing='true'] .plugin-creation-mobile-tabs, [data-landing='true'] .plugin-creation-flower-conversation { display: none; }
+[data-landing='true'] .plugin-creation-preview, [data-landing='true'] .plugin-creation-mobile-tabs { display: none; }
 [data-landing='true'] .plugin-creation-flower-surface { justify-content: center; width: 100%; max-width: 620px; height: 100%; margin: auto; padding: 24px 16px 64px; }
 [data-landing='true'] .plugin-creation-intro { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 0 20px 26px; text-align: center; }
 .plugin-creation-intro h2 { margin: 0; font-size: clamp(21px, 2.3vw, 26px); font-weight: 500; letter-spacing: -.04em; line-height: 1.4; }
@@ -89,7 +85,6 @@
 .plugin-creation-intro-mark { display: grid; grid-template-columns: repeat(2, 8px); gap: 4px; padding: 12px; }
 .plugin-creation-intro-mark span { width: 8px; height: 8px; border-radius: 2px; background: color-mix(in srgb, var(--primary) 65%, var(--muted)); }
 .plugin-creation-intro-mark span:nth-child(2) { opacity: .5; transform: translate(2px,-2px); }
-[data-landing='true'] .plugin-creation-flower-composer .flower-chat-bottom-dock { padding: 0; }
 [data-landing='true'] .plugin-creation-flower-composer .flower-composer { background: var(--card); box-shadow: 0 6px 24px color-mix(in srgb, var(--foreground) 4%, transparent); }
 [data-landing='true'] .flower-surface-embedded { background: transparent; }
 [data-landing='true'] .plugin-creation-standard-toolbar > button:not([aria-label]) { display: none; }

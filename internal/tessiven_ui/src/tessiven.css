@@ -1819,7 +1819,7 @@
 }
 .tessiven-flower-canvas .flower-component-rail-resizer { display: none; }
 .tessiven-flower-output-boundary { min-height: 0; }
-.tessiven-flower-composer {
+.tessiven-flower-composer--initial {
   position: absolute;
   left: 50%;
   bottom: 18px;
@@ -1831,28 +1831,6 @@
   user-select: text;
 }
 .tessiven-flower-composer--initial { animation: tessiven-flower-composer-enter 220ms ease-out both; }
-/* Canvas placement owns dock insets over Flower's transcript rail padding. */
-.tessiven-flower-canvas .tessiven-flower-composer .flower-chat-bottom-dock {
-  padding: 0;
-  background: none;
-  border: 0;
-}
-.tessiven-flower-composer .flower-chat-bottom-dock-track { width: 100%; max-width: none; padding: 0; }
-.tessiven-flower-composer .flower-composer { background: color-mix(in srgb, var(--foreground) 3%, var(--card)); }
-.tessiven-flower-output .tessiven-flower-composer {
-  position: relative;
-  left: auto;
-  bottom: auto;
-  transform: none;
-  width: 100%;
-  min-height: 0;
-  max-height: 100%;
-  display: flex;
-  flex-direction: column;
-  padding: 0;
-  flex: 0 0 auto;
-}
-.tessiven-flower-output .tessiven-flower-composer .flower-chat-bottom-dock { padding: 0 12px 12px; }
 .tessiven-flower-chat {
   display: flex;
   flex: 1 1 0;
@@ -1860,31 +1838,6 @@
   min-height: 0;
   --flower-chat-surface: var(--tessiven-flower-surface);
   --flower-chat-surface-elevated: var(--tessiven-flower-surface);
-}
-.tessiven-flower-chat > .flower-chat-main[data-flower-action-layout='chat'] { container: tessiven-flower-chat / size; }
-.tessiven-flower-chat .flower-chat-bottom-dock[data-flower-action-layout='chat'] {
-  display: flex;
-  min-height: 0;
-  max-height: 100cqh;
-}
-.tessiven-flower-chat .flower-chat-bottom-dock[data-flower-action-layout='chat'] :is(.flower-chat-bottom-dock-track, .flower-composer-anchor, .flower-composer) {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-}
-.tessiven-flower-chat .flower-composer textarea { flex: 0 1 auto; }
-.tessiven-flower-chat .flower-composer-entry { min-height: 0; flex: 0 1 auto; }
-.tessiven-flower-chat .flower-composer-entry > textarea { max-height: 100%; }
-.tessiven-flower-chat .flower-composer-footer { flex: 0 0 auto; }
-.tessiven-flower-chat .flower-input-request-actions { border-top: 0; }
-.tessiven-flower-chat .flower-input-request-questions {
-  /* End padding lets the last choice scroll beyond the fading edge. */
-  padding-bottom: 16px;
-  mask-image: linear-gradient(to bottom, black calc(100% - min(16px, 25%)), transparent);
-}
-@container (max-height: 179px) {
-  .tessiven-flower-chat .tessiven-flower-composer .flower-chat-bottom-dock { padding: 0 8px 8px; }
-  .tessiven-flower-chat .flower-chat-bottom-dock .flower-composer[data-flower-bottom-mode] { padding: 6px; gap: 4px; }
 }
 .tessiven-flower-output {
   --tessiven-flower-surface: var(--redeven-surface-main, var(--background));
@@ -1949,35 +1902,6 @@
 .tessiven-flower-output .tessiven-icon-button { width: 27px; height: 27px; border-radius: 5px; color: var(--foreground); }
 .tessiven-flower-output .tessiven-icon-button svg { width: 14px; height: 14px; }
 .tessiven-flower-menu-trigger { display: grid; place-items: center; }
-.tessiven-flower-conversation,
-.tessiven-flower-conversation .flower-component-main { height: 100%; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
-.tessiven-flower-conversation { height: auto; flex: 1 1 0; }
-.tessiven-flower-conversation {
-  --flower-chat-surface: var(--tessiven-flower-surface);
-  --flower-chat-surface-elevated: var(--tessiven-flower-surface);
-  background: var(--tessiven-flower-surface);
-  user-select: text;
-  pointer-events: auto;
-}
-.tessiven-flower-conversation .flower-chat-shell { flex: 1; min-height: 0; }
-.tessiven-flower-conversation .flower-chat-main { min-height: 0; flex: 1; }
-.tessiven-flower-conversation .flower-chat-transcript { padding: 6px 18px 16px; flex: 1; min-height: 0; }
-.tessiven-flower-conversation .flower-transcript-stack { max-width: 100%; gap: 14px; }
-.tessiven-flower-conversation :is(.flower-body-copy, .flower-message-bubble) { font-size: 13px; line-height: 1.85; }
-.tessiven-flower-conversation .flower-message-bubble-user {
-  font-size: 12px;
-  line-height: 1.65;
-  max-width: 86%;
-  padding: 9px 12px;
-  border-radius: 10px 10px 3px 10px;
-  background: color-mix(in srgb, var(--foreground) 8%, var(--tessiven-flower-surface));
-  color: var(--foreground);
-}
-.tessiven-flower-conversation .flower-model-status-lane--conversation {
-  margin: 0 18px;
-  padding: 4px 0 8px;
-  border: 0;
-}
 .tessiven-flower-welcome { display: flex; flex-direction: column; align-items: flex-start; padding: 20px 4px; gap: 14px; }
 .tessiven-flower-welcome > svg { width: 28px; height: 28px; }
 .tessiven-flower-welcome strong { font-size: 16px; font-weight: 550; letter-spacing: -.02em; }
@@ -2043,8 +1967,7 @@
 }
 @media (max-width: 850px) {
   .tessiven-canvas-tools { left: 12px; bottom: 12px; }
-  .tessiven-flower-composer { width: calc(100% - 24px); margin-bottom: 12px; }
-  .tessiven-flower-output .tessiven-flower-composer { width: 100%; margin: 0; }
+  .tessiven-flower-composer--initial { width: calc(100% - 24px); margin-bottom: 12px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .tessiven-group[data-expanded='false'] > .tessiven-group-services { animation: none; }

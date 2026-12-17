@@ -1,3 +1,4 @@
+import { FlowerConversationLayout } from '../../flower_ui/src/FlowerConversationLayout';
 import { For, Show, createEffect, createMemo, createSignal, on, onCleanup, type JSX } from 'solid-js';
 import { Check, Clock, Layers, MoreHorizontal, Plus } from '@floegence/floe-webapp-core/icons';
 import { Dropdown, FloatingWindow } from '@floegence/floe-webapp-core/ui';
@@ -129,10 +130,7 @@ export function TessivenFlowerPanel(props: {
             </>}>
             <Show when={switchError()}><p role="alert" class="tessiven-error">{switchError()}</p></Show>
             <div class="tessiven-flower-chat flower-surface flower-surface-companion">
-              <div class="flower-chat-main" data-flower-action-layout={parts.actionLayout()}>
-                <div class="tessiven-flower-conversation">{parts.conversation}</div>
-                <div class="tessiven-flower-composer">{parts.composer}</div>
-              </div>
+              <FlowerConversationLayout parts={parts} transcriptClass="tessiven-flower-conversation" composerClass="tessiven-flower-composer" />
             </div>
           </FloatingWindow>
         </Show>
@@ -140,7 +138,7 @@ export function TessivenFlowerPanel(props: {
           <Show when={props.initialContent}>
             <div class="tessiven-canvas-welcome">{props.initialContent}</div>
           </Show>
-          <div ref={measureInitialComposer} class="tessiven-flower-composer tessiven-flower-composer--initial">{parts.composer}</div>
+          <div ref={measureInitialComposer} data-flower-starter="" class="tessiven-flower-composer tessiven-flower-composer--initial">{parts.composer}</div>
         </Show>
       </>
     );

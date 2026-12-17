@@ -46,17 +46,10 @@
 .automation-flower-welcome { text-align: center; margin-bottom: 20px; }
 .automation-flower-welcome > span { display: inline-flex; margin-bottom: 12px; }
 .automation-flower-welcome h2 { margin: 0 0 8px; font-size: 22px; font-weight: 560; letter-spacing: 0; }
-.automation-flower-composer { min-width: 0; flex: none; }
-.automation-flower-composer .flower-chat-bottom-dock { padding: 0; border: 0; background: none; }
-.automation-flower-composer .flower-chat-bottom-dock-track { max-width: none; width: 100%; padding: 0; }
-.automation-flower-composer .flower-composer { background: var(--card); }
 .automation-flower-window [data-floe-floating-window-content] { display: flex; overflow: hidden; padding: 0; }
 .automation-flower-chat { display: flex; flex: 1; min-height: 0; min-width: 0; background: transparent; }
-.automation-flower-chat .flower-chat-main { display: flex; flex: 1; flex-direction: column; min-height: 0; }
-.automation-flower-conversation { flex: 1; min-height: 0; overflow: hidden; }
-/* Bound Flower's nested scroll viewport to the space above the composer. */
-.automation-flower-conversation > .flower-component-main { height: 100%; }
-.automation-flower-window .automation-flower-composer { padding: 0 12px 12px; }
+.automation-run-flower .automation-flower-conversation { flex: 1; min-height: 0; overflow: hidden; }
+.automation-run-flower .flower-component-main { height: 100%; }
 .automation-flower-window .flower-component-rail-resizer { display: none; }
 @media (max-width: 720px) {
   .automation-flower-welcome h2 { font-size: 19px; }

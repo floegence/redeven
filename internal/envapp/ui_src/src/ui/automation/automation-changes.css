@@ -80,7 +80,7 @@
   font-size: 12px;
 }
 .automation-edit-receipt {
-  margin: 0 12px 8px;
+  flex: none;
   padding: 10px 12px;
   border: 1px solid color-mix(in srgb, var(--border) 65%, transparent);
   border-radius: 12px;
@@ -141,9 +141,6 @@
   .automation-change-values > section { padding-block: 3px; }
 }
 
-.automation-edit-receipt {
-  flex: none;
-}
 .automation-change-list {
   container-type: inline-size;
 }

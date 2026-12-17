@@ -317,11 +317,14 @@ it('retains extensions tabs and filters while its shared header closes the compa
   await ready(fixture);
   const editor = editorFor(fixture);
   fixture.root().querySelector<HTMLButtonElement>('.flower-sidebar-extensions-button')!.click();
-  await waitFor(() => !!fixture.root().querySelector('.flower-extension-search input'));
+  await waitFor(() => !!fixture.root().querySelector('.flower-extensions'));
   const panel = fixture.root().querySelector<HTMLElement>('.flower-extensions')!;
-  const search = panel.querySelector<HTMLInputElement>('.flower-extension-search input')!;
+  panel.querySelector<HTMLButtonElement>('[role="tab"][id$="-skills-tab"]')!.click();
+  await waitFor(() => !!panel.querySelector('[id$="-skills-panel"] .flower-extension-search input'));
+  const search = panel.querySelector<HTMLInputElement>('[id$="-skills-panel"] .flower-extension-search input')!;
   await userEvent.fill(search, 'Retained filter');
-  panel.querySelectorAll<HTMLButtonElement>('[role="tab"]')[1].click();
+  const mcpTab = panel.querySelector<HTMLButtonElement>('[role="tab"][id$="-mcp-tab"]')!;
+  mcpTab.click();
   await waitFor(() => vi.mocked(extensions.listMCP).mock.calls.length === 1);
   fixture.setOpen(true);
   fixture.setFull(false);
@@ -340,7 +343,7 @@ it('retains extensions tabs and filters while its shared header closes the compa
   fixture.root().querySelector<HTMLButtonElement>('.flower-sidebar-extensions-button')!.click();
   expect(fixture.root().querySelector('.flower-extensions')).toBe(panel);
   expect(search.value).toBe('Retained filter');
-  expect(panel.querySelectorAll('[role="tab"]')[1].getAttribute('aria-selected')).toBe('true');
+  expect(mcpTab.getAttribute('aria-selected')).toBe('true');
   expect(extensions.listMCP).toHaveBeenCalledTimes(1);
   expect(fixture.root().querySelectorAll('.flower-composer textarea')).toHaveLength(1);
   expect(editorFor(fixture)).toBe(editor);

@@ -1,3 +1,4 @@
+import { expectFlowerColumn } from "../flowerConversationLayout.test-support";
 import { GlobalFlowerContextMenu } from "../../../../../flower_ui/src/GlobalFlowerContextMenu";
 import "../../index.css";
 import { DialogPlacementProvider } from "@floegence/floe-webapp-core/ui";
@@ -428,6 +429,7 @@ it.each([
     expect(tail().getBoundingClientRect().top).toBeGreaterThanOrEqual(viewport.getBoundingClientRect().top - 1);
   };
   await assertReachable();
+  await expectFlowerColumn(document.querySelector('.automation-flower-window')!);
   const editor = document.querySelector<HTMLTextAreaElement>(".automation-flower-window textarea")!;
   const initialHeight = transcript().clientHeight;
   const draft = Array.from({ length: 6 }, (_, index) => `Keep draft line ${index + 1}.`).join("\n");
@@ -896,6 +898,7 @@ it.each([{ theme: "light", width: 1440 }, { theme: "dark", width: 1440 }, { them
     expect(transcript().getBoundingClientRect().bottom).toBeLessThanOrEqual(document.querySelector('.automation-run-inspector')!.getBoundingClientRect().bottom);
   };
   await assertTail();
+  await expect.poll(() => document.querySelector('.automation-run-inspector .flower-model-status-lane--conversation .flower-model-status-indicator')?.getBoundingClientRect().height ?? 0).toBeGreaterThan(0);
   const beforeWheel = transcript().scrollTop;
   await commands.automationWheel(".automation-run-inspector .flower-chat-transcript", -420);
   await expect.poll(() => transcript().scrollTop).toBeLessThan(beforeWheel - 100);

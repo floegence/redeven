@@ -1,3 +1,4 @@
+import { FlowerConversationLayout } from '../../../../../flower_ui/src/FlowerConversationLayout';
 import { For, Show, Suspense, batch, createEffect, createMemo, createSignal, createUniqueId, onCleanup, onMount, untrack, type JSX } from 'solid-js';
 import { ArrowLeft, AlertTriangle, Check, MoreHorizontal, Refresh } from '@floegence/floe-webapp-core/icons';
 import { Monitor, Smartphone, MessageSquare, CircleCheck, CircleDashed, ChevronDown, History, X } from 'lucide-solid';
@@ -1106,11 +1107,9 @@ export function AppCreationWorkspace(props: AppCreationWorkspaceProps): JSX.Elem
         <h2>{i18n.t('uiCopy.app.creation.question')}</h2>
         <p>{i18n.t('uiCopy.app.creation.intro')}</p>
       </div>
-      <div class="plugin-creation-flower-conversation">{parts.conversation}</div>
+      <FlowerConversationLayout parts={parts} starter={landing()}
+        transcriptClass="plugin-creation-flower-conversation" composerClass="plugin-creation-flower-composer" />
       {parts.actionOverlays}
-      <div class="plugin-creation-flower-composer">
-        {parts.composer}
-      </div>
     </div>
   );
   };

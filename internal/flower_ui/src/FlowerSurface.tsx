@@ -648,6 +648,7 @@ export type FlowerSurfaceNotification = Readonly<{
 /** Two placements over the same Flower conversation, drafts and live runtime. */
 export type FlowerEmbeddedConversation = Readonly<{
   scope: string;
+  /** Readers without an editor keep progress in the transcript panel. */
   progressPlacement?: 'conversation' | 'composer';
   fullAccessScope?: Readonly<{ label: string; description: string }>;
   allowFork?: boolean;
@@ -1606,8 +1607,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const [expandedDetails, setExpandedDetails] = createStore<Record<string, boolean>>({});
   const detailDisclosureKey = (threadID: string, kind: string, id: string) =>
     JSON.stringify([props.adapter.runtime.runtime_id, threadID, kind, id]);
-  let transcriptGutter: number | undefined;
-  let pendingTranscriptGutter: number | undefined;
   const transcriptScroll = createFlowerTranscriptScroll({
     document: () => mainReading.current()?.document,
     liveContentGrowing: () => selectedThreadLiveStatus() === 'running',
@@ -1620,24 +1619,11 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     },
     onScrollIntent: (direction, pixels) => requestWindowReading(false, direction, pixels),
     canReadBefore: () => Boolean(selectedThread()?.history_window?.has_before),
+    columnHost: viewport => viewport.closest<HTMLElement>('.flower-embedded-layout') ?? surfaceRef,
     onViewportResize: viewport => {
-      // Reuse the viewport's resize delivery; streamed rows never measure or
-      // rewrite the horizontal layout of the status/composer column.
-      // Cached Activity pages have no box while hidden. That is not a change
-      // to scrollbar allocation; retain the last visible measurement.
-      if (viewport.getClientRects().length === 0) return;
       if (!props.embeddedConversation) statusLayout.resize(viewport);
-      const gutter = viewport.offsetWidth - viewport.clientWidth;
-      if (gutter === transcriptGutter) return;
-      transcriptGutter = gutter;
-      pendingTranscriptGutter = gutter;
     },
     onLayout: () => {
-      // Publish outside ResizeObserver delivery through the existing frame.
-      if (surfaceRef && pendingTranscriptGutter !== undefined) {
-        surfaceRef.style.setProperty('--flower-transcript-gutter', pendingTranscriptGutter + 'px');
-        pendingTranscriptGutter = undefined;
-      }
       const pending = selectedThreadTailReveal();
       if (pending) settleSelectedThreadTailReveal(pending.threadID, pending.sequence);
     },
@@ -16447,7 +16433,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     </Show>
   );
 
-  const progressInConversation = () => Boolean(props.embeddedConversation && props.embeddedConversation.progressPlacement !== 'composer');
+  const progressInConversation = () => props.embeddedConversation?.progressPlacement === 'conversation';
   const progressLane = (conversation = false) => (
     <div class={cn('flower-model-status-lane', conversation && 'flower-model-status-lane--conversation')} data-flower-goal-visible={showGoalControl() ? '' : undefined}>
       <Show when={selectedThreadStopPending()} fallback={

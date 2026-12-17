@@ -1,3 +1,4 @@
+import { FlowerConversationLayout } from '../../../../../flower_ui/src/FlowerConversationLayout';
 import { batch, createEffect, createMemo, createSignal, createUniqueId, For, type JSX, Match, on, onCleanup, Show, Switch, untrack } from 'solid-js';
 import { createStore, reconcile } from 'solid-js/store';
 import { Button, FeedbackIndicator, Input, SegmentedControl } from '@floegence/floe-webapp-core/ui';
@@ -194,16 +195,12 @@ function ProjectFlowerConversation(props: {
     setActiveParts(parts);
     onCleanup(() => setActiveParts(current=>current===parts ? undefined : current));
     return <div class="flower-surface flower-surface-companion flex h-full min-h-0 flex-col">
-    <div class="flower-chat-main flex min-h-0 flex-1 flex-col" data-flower-action-layout={parts.actionLayout()}>
-      <div class="pr-transcript">{parts.conversation}</div>
-      <div class="pr-composer">
+    <FlowerConversationLayout parts={parts} transcriptClass="pr-transcript" composerClass="pr-composer">
         <Show when={props.active && !props.item && !props.readOnly && env.env()?.permissions?.can_execute && props.thread?.thread_id && parts.threadID() === props.thread.thread_id && props.thread.thread_id} keyed>{thread =>
           <ProjectDeliveryReview project={props.projectID} thread={thread} busy={!!parts.conversationBusy?.()} team={props.team} repositories={props.repositories}
             inspectRole={props.editRole} inspectRepositories={() => props.sources.manage('repositories')} received={work => props.onDelivery(work, false)} />
         }</Show>
-        {parts.composer}
-      </div>
-    </div>
+    </FlowerConversationLayout>
     {parts.actionOverlays}
   </div>;
   };
@@ -245,7 +242,6 @@ function ProjectFlowerConversation(props: {
   });
   const embedded: FlowerEmbeddedConversation = {
     controlledThread: true,
-    progressPlacement: 'composer',
     get fullAccessScope() {
       return props.item?.execution_scope ? {label:i18n.t('projectReview.itemOnly'),description:i18n.t('projectReview.scope')} : undefined;
     },

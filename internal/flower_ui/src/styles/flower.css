@@ -616,8 +616,6 @@
   background: var(--redeven-surface-main, var(--background));
 }
 
-.flower-surface-embedded .flower-chat-bottom-dock-track { width: 100%; max-width: var(--flower-chat-text-column-width); }
-
 .flower-surface-embedded,
 .flower-surface-companion {
   grid-template-columns: minmax(0, 1fr);
@@ -5009,11 +5007,10 @@
   padding: 0.5rem 1rem 0.75rem;
 }
 
-.flower-side-conversation > .flower-model-status-lane--conversation {
-  padding-block: 0 0.35rem;
-}
-
-.flower-model-status-lane--conversation:empty {
+.flower-side-detail[data-first-entry] .flower-model-status-lane:empty,
+.flower-model-status-lane--conversation:empty,
+[data-flower-starter] .flower-model-status-lane:empty,
+.flower-embedded-layout:not([data-flower-action-layout='chat']) .flower-model-status-lane:empty {
   display: none;
 }
 
@@ -9818,6 +9815,7 @@ button.flower-chat-md-link {
 /* The actual chat body, including a bounded companion or widget, owns the height budget. */
 .flower-surface:not(.flower-surface-companion-collapsed) .flower-chat-main[data-flower-action-layout='approval'] {
   container: flower-approval-host / size;
+  &.flower-embedded-layout { container-name: flower-embedded flower-approval-host; }
 }
 
 .flower-chat-main:is([data-flower-action-layout='approval'], [data-flower-action-layout='input_request']) .flower-chat-transcript {
@@ -10159,6 +10157,7 @@ button.flower-chat-md-link {
 /* Reply content scrolls inside the real host; collapsed companions retain their shell layout. */
 .flower-surface:not(.flower-surface-companion-collapsed) .flower-chat-main[data-flower-action-layout='input_request'] {
   container: flower-reply-host / size;
+  &.flower-embedded-layout { container-name: flower-embedded flower-reply-host; }
 }
 .flower-surface:not(.flower-surface-companion-collapsed) .flower-chat-bottom-dock[data-flower-action-layout='input_request']:has(.flower-input-request-surface:not(.flower-computer-control-panel)) {
   display: flex;
@@ -10305,11 +10304,6 @@ button.flower-chat-md-link {
   resize: none;
 }
 
-.flower-surface:where(:not(.flower-surface-companion-collapsed)) .flower-composer[data-flower-bottom-mode='chat'] {
-  min-height: 5.25rem;
-  padding: 0.625rem;
-}
-
 .flower-surface:not(.flower-surface-companion-collapsed) :is(.flower-composer-anchor, .flower-side-detail) > .flower-composer[data-flower-bottom-mode='chat'] {
   display: flex;
   flex-direction: column;
@@ -10350,19 +10344,20 @@ button.flower-chat-md-link {
   --floe-input-focus-color: var(--floe-field-edge);
 }
 
-.flower-surface[data-flower-presentation='full'] .flower-composer {
+.flower-surface:not(.flower-surface-companion-collapsed) .flower-composer {
   --flower-composer-control-size: 2rem;
   --flower-composer-control-inset: 0.5rem;
+  --flower-composer-pad: 0.875rem;
   /* The outer arc and the nested controls share a center, including the border. */
   border-radius: calc(var(--flower-composer-control-size) / 2 + var(--flower-composer-control-inset) + 1px);
 }
 
-.flower-surface[data-flower-presentation='full'] .flower-composer[data-flower-bottom-mode='chat'] {
+.flower-surface:not(.flower-surface-companion-collapsed) .flower-composer[data-flower-bottom-mode='chat'] {
   min-height: 5.5rem;
-  padding: 0.875rem 0.875rem 0.5rem;
+  padding: var(--flower-composer-pad) var(--flower-composer-pad) var(--flower-composer-control-inset);
 }
 
-.flower-surface[data-flower-presentation='full']:where(:not(.flower-surface-embedded, [data-flower-warmup='true']))
+.flower-surface:not(.flower-surface-companion-collapsed):where(:not([data-flower-warmup='true']))
   .flower-composer[data-flower-bottom-mode='chat']:where(:not([data-flower-attachment-drag='true'])) {
   --flower-writing-fill: color-mix(in srgb, var(--foreground) 12%, var(--flower-chat-surface));
   --flower-writing-edge: transparent;
@@ -10387,7 +10382,7 @@ button.flower-chat-md-link {
     color: color-mix(in srgb, var(--floe-ink-soft) 84%, currentColor);
   }
 
-  :where(:root:not(.dark)) &:where(:has(textarea:read-write)) {
+  :where(:root:not(.dark)) &:where(:has(textarea:read-write):not([data-floe-theme='dark'] *)) {
     --flower-writing-fill: color-mix(in srgb, var(--redeven-surface-highlight-source) 70%, var(--flower-chat-surface));
     --flower-writing-edge: var(--floe-line);
   }
@@ -10403,19 +10398,19 @@ button.flower-chat-md-link {
   }
 }
 
-.flower-surface[data-flower-presentation='full'] .flower-composer[data-flower-bottom-mode='chat'] .flower-composer-footer {
+.flower-surface:not(.flower-surface-companion-collapsed) .flower-composer[data-flower-bottom-mode='chat'] .flower-composer-footer {
   align-items: center;
-  margin-inline: calc(var(--flower-composer-control-inset) - 0.875rem);
+  margin-inline: calc(var(--flower-composer-control-inset) - var(--flower-composer-pad));
 }
 
-.flower-surface[data-flower-presentation='full'] .flower-composer[data-flower-bottom-mode='chat'] :is(.flower-composer-submit, .flower-composer-stop-inline) {
+.flower-surface:not(.flower-surface-companion-collapsed) .flower-composer[data-flower-bottom-mode='chat'] :is(.flower-composer-submit, .flower-composer-stop-inline) {
   width: var(--flower-composer-control-size);
   height: var(--flower-composer-control-size);
   flex-basis: var(--flower-composer-control-size);
 }
 
 @media (max-width: 767px), (pointer: coarse) {
-  .flower-surface[data-flower-presentation='full'] .flower-composer {
+  .flower-surface:not(.flower-surface-companion-collapsed) .flower-composer {
     --flower-composer-control-size: 44px;
   }
 }
@@ -14223,16 +14218,86 @@ fieldset.flower-provider-workspace { margin: 0; padding: 0; border: 0; min-width
   --flower-sequence-rail-width: 1.5rem;
   --flower-sequence-indent: 2rem;
 }
+/* The reader and its editor share one column. The scrollbar occupies part
+   of the outer inset in narrow hosts, leaving the full measure for text. */
 .flower-chat-transcript, .flower-chat-bottom-dock,
 .flower-surface-companion .flower-chat-transcript,
 .flower-surface-companion:not(.flower-surface-companion-collapsed) .flower-chat-bottom-dock,
 .flower-subagent-detail-transcript { padding-inline-start: max(2rem, calc(var(--flower-sequence-rail-width) + 0.5rem)); }
-/* Once the full measure and both tool rails fit, balance the tracks even
-   while the status card is unmounted during conversation selection. */
 @container flower-chat (min-width: 62rem) {
-  .flower-surface:not(.flower-surface-embedded) .flower-chat-transcript,
+  .flower-component-shell:not(.flower-surface-embedded) .flower-chat-transcript,
   .flower-subagent-detail-transcript { padding-inline-end: 2rem; }
-  .flower-surface:not(.flower-surface-embedded) .flower-chat-bottom-dock { padding-inline-end: calc(2rem + var(--flower-transcript-gutter, 0px)); }
+  .flower-component-shell:not(.flower-surface-embedded) .flower-chat-bottom-dock { padding-inline-end: calc(2rem + var(--flower-transcript-gutter, 0px)); }
+}
+
+.flower-embedded-layout {
+  container: flower-embedded / size;
+  --flower-column-inset: 2rem;
+  user-select: text;
+  pointer-events: auto;
+}
+.flower-embedded-layout[data-flower-starter] { display: contents; }
+.flower-embedded-layout[data-flower-starter] > .flower-embedded-transcript { display: none; }
+[data-flower-starter] .flower-chat-bottom-dock[data-flower-action-layout] { padding: 0; }
+.flower-embedded-feedback { display: contents; }
+.flower-embedded-feedback > * {
+  width: min(calc(100% - 2 * var(--flower-column-inset)), var(--flower-chat-text-column-width));
+  align-self: center;
+  margin-block-end: .5rem;
+}
+.flower-embedded-transcript { flex: 1 1 0; min-width: 0; min-height: 0; overflow: hidden; }
+.flower-embedded-transcript > .flower-component-main { height: 100%; }
+.flower-embedded-composer { flex: none; min-width: 0; min-height: 0; }
+.flower-embedded-layout:has([data-flower-composer-motion='release']) > .flower-embedded-transcript { z-index: 2; }
+.flower-embedded-layout .flower-embedded-transcript .flower-chat-transcript,
+.flower-side-detail:not([data-first-entry]) .flower-side-transcript {
+  padding-inline: var(--flower-column-inset) max(0px, calc(var(--flower-column-inset) - var(--flower-transcript-gutter, 0px)));
+  scrollbar-width: thin;
+}
+.flower-embedded-layout:not([data-flower-starter]) .flower-embedded-composer .flower-chat-bottom-dock {
+  padding: 0 var(--flower-column-inset) .75rem;
+  padding-inline-end: max(var(--flower-column-inset), var(--flower-transcript-gutter, 0px));
+}
+.flower-side-detail { --flower-column-inset: .75rem; }
+.flower-side-detail:not([data-first-entry]) > :is(.flower-model-status-lane, .flower-side-compose) {
+  margin-inline: var(--flower-column-inset) max(var(--flower-column-inset), var(--flower-transcript-gutter, 0px));
+}
+.flower-embedded-layout:not([data-flower-starter])[data-flower-action-layout='chat'] .flower-chat-bottom-dock {
+  display: flex;
+  min-height: 0;
+  max-height: 100cqh;
+}
+.flower-embedded-composer :is(.flower-chat-bottom-dock-track, .flower-composer-anchor) {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.flower-embedded-composer .flower-composer-entry { min-height: 0; flex: 0 1 auto; }
+.flower-embedded-composer .flower-composer-entry > textarea { max-height: 100%; }
+.flower-embedded-composer .flower-composer-footer { flex: none; }
+.flower-embedded-composer .flower-input-request-actions { border-top: 0; }
+.flower-embedded-composer .flower-input-request-questions {
+  padding-bottom: 16px;
+  mask-image: linear-gradient(to bottom, var(--foreground) calc(100% - min(16px, 25%)), transparent);
+}
+/* Compact density follows the actual panel, including portaled windows. */
+@container flower-embedded (max-width: 36rem) {
+  .flower-embedded-layout > * { --flower-column-inset: .75rem; }
+  .flower-embedded-layout .flower-embedded-composer .flower-composer[data-flower-bottom-mode='chat'] { --flower-composer-pad: .625rem; min-height: 5.25rem; }
+}
+@container flower-embedded (max-height: 359px) {
+  .flower-embedded-composer .flower-model-status-lane:empty { display: none; }
+}
+@container flower-embedded (max-height: 179px) {
+  .flower-embedded-layout > * { --flower-column-inset: max(.5rem, var(--flower-transcript-gutter, 0px)); }
+  .flower-embedded-layout:not([data-flower-starter]) .flower-embedded-composer .flower-chat-bottom-dock { padding-bottom: .5rem; }
+  .flower-embedded-composer .flower-chat-bottom-dock .flower-composer[data-flower-bottom-mode] { padding: 6px; gap: 4px; min-height: 0; }
+}
+@container flower-chat (max-width: 36rem) {
+  .flower-surface-companion:not(.flower-surface-companion-collapsed) .flower-composer[data-flower-bottom-mode='chat'] { --flower-composer-pad: .625rem; min-height: 5.25rem; }
+}
+@media (pointer: coarse) {
+  .flower-side-detail, .flower-embedded-layout > :is(.flower-embedded-transcript, .flower-embedded-feedback, .flower-embedded-composer) { --flower-column-inset: max(1rem, 4cqi); }
 }
 :is(.flower-tool-sequence-header, .flower-reading-fold:has(> .flower-tool-sequence-header)) + .flower-tool-sequence-body { margin-inline-start: var(--flower-sequence-indent); }
 .flower-tool-sequence-toggle {

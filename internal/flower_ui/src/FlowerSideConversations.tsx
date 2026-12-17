@@ -179,6 +179,7 @@ export function createFlowerSideConversations(options: {
   const sendMotion = createFlowerSendMotion();
   const reducedMotion = createFlowerMotionPreference();
   const scroll = createFlowerTranscriptScroll({
+    columnHost: () => panel,
     document: () => reading.current()?.document,
     reducedMotionPreferred: reducedMotion,
     liveContentGrowing: () => visibleReader() && detail()?.current.activity === 'active',
@@ -1014,11 +1015,6 @@ export function createFlowerSideConversations(options: {
         blocked={scroll.latestPointerBlocked()} onPointerDown={scroll.onPointerDown} onKeyDown={scroll.onKeyDown}
         activate={() => void reading.latest({ smooth: true }, fail)} />
       </div>
-      <Show when={progress() || delivery()}><div class="flower-model-status-lane flower-model-status-lane--conversation">
-        <FlowerProgressIndicator progress={progress()} delivery={delivery()} outputCopy={copy().chat.outputProgress}
-          label={progress() ? flowerLiveProgressLabel(copy(), (options.clock ?? Date.now)(), progress()!.kind, progress()!.retry, progress()!.compaction)
-            : delivery() === 'syncing' ? copy().chat.sendAcceptedSyncing : copy().chat.pendingSending} />
-      </div></Show>
       <Show when={draft()?.workspaceBusy || submission()?.workspaceBusy}>
         <FlowerInlineFailure class="flower-side-failure flower-side-workspace-busy" label={copy().threadList.sideWorkspaceBusy}
           detailsLabel={copy().chat.runErrorDetails} hasDetails={false} action={<>
@@ -1026,6 +1022,13 @@ export function createFlowerSideConversations(options: {
             <Show when={!submission()}><FlowerFailureRetry disabled={sendDisabled()} onClick={() => void submit()}>{copy().chat.retrySend}</FlowerFailureRetry></Show>
           </>}>{null}</FlowerInlineFailure>
       </Show>
+      <div class="flower-model-status-lane">
+        <Show when={progress() || delivery()}>
+          <FlowerProgressIndicator progress={progress()} delivery={delivery()} outputCopy={copy().chat.outputProgress}
+            label={progress() ? flowerLiveProgressLabel(copy(), (options.clock ?? Date.now)(), progress()!.kind, progress()!.retry, progress()!.compaction)
+              : delivery() === 'syncing' ? copy().chat.sendAcceptedSyncing : copy().chat.pendingSending} />
+        </Show>
+      </div>
       <div ref={surface => bindFlowerComposerMotion(surface, reducedMotion)} class="flower-side-compose flower-composer p-3" data-floe-input-surface="" data-floe-surface="inset" data-flower-bottom-mode="chat">
         <div class="flower-composer-content">
         <Show when={draft()?.quotes.length}><ul class="flower-side-files" aria-label={copy().threadList.quotedText}><For each={draft()?.quotes}>{q => <li>

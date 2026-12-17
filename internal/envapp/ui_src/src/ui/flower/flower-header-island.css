@@ -181,8 +181,6 @@
 .flower-island-actions [data-island-action] + [data-island-collapse] { margin-inline-start: 4px; }
 .flower-island-chat .flower-chat-shell { --flower-chat-surface: var(--island-paper); background: var(--island-paper); }
 .flower-island-chat :is(.flower-surface, .flower-component-main, .flower-chat-main) { background: var(--island-paper); }
-.flower-island-chat .flower-surface:not(.flower-surface-companion-collapsed) .flower-chat-bottom-dock[data-flower-action-layout='chat'] { padding: 0 14px 10px; }
-.flower-island-chat .flower-surface:not(.flower-surface-companion-collapsed) .flower-composer[data-flower-bottom-mode='chat'] { padding: 9px 8px 2px; border: 0; border-top: 1px solid var(--island-edge); border-radius: 0; background: transparent; box-shadow: none; }
 .flower-island :is(.flower-island-back, .flower-island-tool, .flower-island-filters button, .flower-island-row) { border-radius: var(--island-pill); }
 .flower-island-chat .flower-surface :is(.flower-composer-reference-chip, .flower-attachment-item) { background: var(--island-inlay); border-radius: var(--island-pill); border-color: color-mix(in srgb, var(--foreground) 8%, transparent); }
 .flower-island-chat .flower-surface :is(.flower-composer-reference-chip, .flower-attachment-item[data-attachment-kind='file']) { gap: 3px; padding-inline: 10px 2px; }
@@ -201,7 +199,7 @@
 .flower-island-chat .flower-surface :is(.flower-attachment-file-icon, .flower-composer-reference-chip-icon) { width: 18px; height: 18px; flex: none; }
 .flower-island-chat .flower-surface :is(.flower-attachment-icon-button, .flower-composer-reference-chip-remove) > svg { width: 15px; height: 15px; flex: none; }
 .flower-island-chat .flower-attachment-name { font-size: 12px; }
-.flower-island-chat .flower-model-status-lane:not(:has(*)) { display: none; }
+.flower-island[data-compact-draft] .flower-model-status-lane:empty { display: none; }
 .flower-island-chat .flower-surface .flower-attachment-item[data-attachment-kind='image'] { border-radius: 18px; }
 .flower-island-chat .flower-surface .flower-attachment-item[data-attachment-kind='image'] .flower-attachment-actions { inset: 3px 3px auto auto; }
 .flower-island-chat .flower-surface .flower-attachment-item:is([data-attachment-status='upload_error'], [data-attachment-status='validation_error'], [data-attachment-status='incompatible']) { --badge-tone: var(--island-coral); }

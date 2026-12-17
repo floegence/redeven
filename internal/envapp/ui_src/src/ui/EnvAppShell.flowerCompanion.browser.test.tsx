@@ -3679,7 +3679,7 @@ describe('EnvAppShell Activity Flower browser integration', () => {
       </FloatingWindow>
       <FloatingWindow open onOpenChange={() => undefined} title="Unrelated preview"
         class="unrelated-window-resize-test"
-        defaultPosition={{ x: 920, y: 20 }} defaultSize={{ width: 320, height: 240 }}>
+        defaultPosition={{ x: 20, y: 360 }} defaultSize={{ width: 320, height: 240 }}>
         <button type="button">Unrelated content</button>
       </FloatingWindow>
     </>, fixture.host));

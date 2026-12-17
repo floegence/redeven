@@ -1,3 +1,4 @@
+import { FlowerConversationLayout } from '../../../../../flower_ui/src/FlowerConversationLayout';
 import { Show, Suspense, createEffect, createMemo, createSignal, untrack, type JSX } from "solid-js";
 import { Dropdown, FloatingWindow, createFloatingPresence } from "@floegence/floe-webapp-core/ui";
 import type { FlowerConversationParts, FlowerEmbeddedConversation } from "../../../../../flower_ui/src/FlowerSurface";
@@ -72,7 +73,6 @@ export function AutomationFlowerPanel(props: GalleryHost & {
     const presence = createFloatingPresence({ open: () => visible() && initial(), element: entry });
     // The composer and transcript belong to Flower, outside the window's presence lifecycle.
     const composer = parts.composer;
-    const conversation = parts.conversation;
     return (
       <>
         <div ref={setEntry} class="automation-flower-entry floe-floating-presence floe-floating-menu"
@@ -83,7 +83,7 @@ export function AutomationFlowerPanel(props: GalleryHost & {
               <h2>{copy().welcome}</h2>
             </header>
             <Show when={initial()}>
-              <div ref={setComposerHost} class="automation-flower-composer">{composer}</div>
+              <div ref={setComposerHost} data-flower-starter="" class="automation-flower-composer">{composer}</div>
               <Show when={props.galleryEnabled && `${props.storageKey}:${props.locale}:${props.workflowID}`} keyed>{owner => <AutomationTemplateGallery
                 locale={props.locale} storageKey={props.storageKey} bindingKey={owner} directory={props.directory}
                 onInputSelected={props.onInputSelected}
@@ -99,11 +99,10 @@ export function AutomationFlowerPanel(props: GalleryHost & {
           labels={{ close: props.t("close"), maximize: props.t("expand"), restore: props.t("restore") }}
           class="automation-flower-window" zIndex={25} headerActions={header}>
           <div class="automation-flower-chat flower-surface flower-surface-companion">
-            <div class="flower-chat-main" data-flower-action-layout={parts.actionLayout()}>
-              <div class="automation-flower-conversation">{conversation}</div>
+            <FlowerConversationLayout parts={parts} composerElsewhere={initial()}
+              transcriptClass="automation-flower-conversation" composerClass="automation-flower-composer">
               {props.changeSummary}
-              <Show when={!initial()}><div class="automation-flower-composer">{composer}</div></Show>
-            </div>
+            </FlowerConversationLayout>
           </div>
         </FloatingWindow>
         {parts.actionOverlays}
