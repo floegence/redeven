@@ -399,7 +399,21 @@ it.each([1680, 390])('keeps role progress aligned and the answer before the fina
   await expect.poll(() => toggle().ariaExpanded).toBe('false');
   await capture(host);
   await choice.click();
-  await page.elementLocator(host.querySelector<HTMLButtonElement>('.flower-composer-continue')!).click();
+  const resume = host.querySelector<HTMLButtonElement>('.flower-composer-continue')!;
+  await expect.element(page.elementLocator(resume)).toBeEnabled();
+  await expect.poll(() => host.querySelector('[data-flower-composer-motion]')).toBeNull();
+  resume.click();
+  const gaps: number[] = [];
+  for (let frame = 0; frame < 60; frame++) {
+    await new Promise(resolve => requestAnimationFrame(resolve));
+    const indicator = host.querySelector(working)?.getBoundingClientRect();
+    const editor = host.querySelector('.pr-composer .flower-composer')!;
+    if (indicator?.height) gaps.push(editor.getBoundingClientRect().top - indicator.bottom);
+    if (gaps.length > 1 && !editor.hasAttribute('data-flower-composer-motion')) break;
+  }
+  expect(gaps.length).toBeGreaterThan(1);
+  expect(Math.min(...gaps), gaps.join(',')).toBeGreaterThanOrEqual(0);
+  await expectFlowerColumn(host);
   await expect.poll(() => submitInput.mock.calls.length).toBe(1);
   await expect.poll(() => host.querySelector('[data-flower-input-response] dd')?.textContent).toBe(answer);
   await expect.poll(() => host.querySelector(working)).not.toBeNull();

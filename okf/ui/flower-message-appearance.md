@@ -15,7 +15,7 @@ Shared Redi uses Floe colors for compact reading and continuous native selection
 
 Use [FlowerConversationLayout](../../internal/flower_ui/src/FlowerConversationLayout.tsx) for App Studio, projects, automation and canvas conversations. Keep one editor and transcript through placement changes. Place workflow changes and delivery review above the entire composer dock. A reader without an editor, such as run inspection, explicitly places progress with the transcript.
 
-Align text, progress and editor to one column, accounting for the actual scroll gutter in each viewport. The single-line progress indicator leaves 0.35rem above the editor when no queue intervenes. Preserve its space in established conversations. Omit unused space on starter screens and in very short embedded panels. Size compact panels by their own bounds. Preserve collapsed companion controls and scrollable approval and reply actions.
+Align text, progress and editor to one column, accounting for each scroll gutter. Keep 0.35rem between single-line progress and the editor without a queue. In embedded conversations keep progress above the shrinking editor throughout the return from a question or approval. Reserve the lane in established conversations, not starters or very short panels. Size compact panels by their own bounds. Preserve collapsed companion controls and scrollable approval and reply actions.
 
 ## Transcript reading scale
 Show admitted user text literally across live, queued and ranged history, preserving numbering, indentation, tabs and blank lines. Preview Markdown from the toolbar. Formatted lists use native markers.

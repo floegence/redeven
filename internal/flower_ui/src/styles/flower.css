@@ -10262,7 +10262,7 @@ button.flower-chat-md-link {
   height: calc(100% + var(--flower-composer-target) - var(--flower-composer-height));
 }
 
-.flower-composer[data-flower-composer-motion='release'] {
+.flower-composer[data-flower-composer-motion='release']:not(.flower-embedded-composer *) {
   margin-top: calc(var(--flower-composer-target) - var(--flower-composer-height));
 }
 
@@ -14212,7 +14212,6 @@ fieldset.flower-provider-workspace { margin: 0; padding: 0; border: 0; min-width
 .flower-embedded-transcript { flex: 1 1 0; min-width: 0; min-height: 0; overflow: hidden; }
 .flower-embedded-transcript > .flower-component-main { height: 100%; }
 .flower-embedded-composer { flex: none; min-width: 0; min-height: 0; }
-.flower-embedded-layout:has([data-flower-composer-motion='release']) > .flower-embedded-transcript { z-index: 2; }
 .flower-embedded-layout .flower-embedded-transcript .flower-chat-transcript,
 .flower-side-detail:not([data-first-entry]) .flower-side-transcript {
   padding-inline: var(--flower-column-inset) max(0px, calc(var(--flower-column-inset) - var(--flower-transcript-gutter, 0px)));
