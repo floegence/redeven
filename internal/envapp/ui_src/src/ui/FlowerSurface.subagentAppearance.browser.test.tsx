@@ -104,12 +104,27 @@ describe('Subagent identity and reading surfaces', () => {
       const summary = '.flower-turn-summary-button';
       const sequence = '.flower-tool-sequence-toggle';
       const transcript = (root: HTMLElement) => [question, summary, answer].map(selector => root.querySelector<HTMLElement>(selector)!.innerText);
+      const readingMetrics = (root: HTMLElement) => {
+        const node = (selector: string) => root.querySelector<HTMLElement>(selector)!;
+        const process = node(summary).getBoundingClientRect();
+        const typography = ['.flower-message-plain-text', '.flower-chat-md-block p', '.flower-chat-md-block ul', '.flower-chat-md-block li + li'].map(selector => {
+          const { fontSize, lineHeight, fontWeight, marginTop } = getComputedStyle(node(selector));
+          return { selector, fontSize, lineHeight, fontWeight, marginTop };
+        });
+        return {
+          typography,
+          bubbleLimit: getComputedStyle(node('.flower-message-bubble-user')).maxWidth,
+          beforeProcess: process.top - node(question).getBoundingClientRect().bottom,
+          afterProcess: node(answer).getBoundingClientRect().top - process.bottom,
+        };
+      };
       expect(transcript(main)[0]).toContain(prompt);
       expect(transcript(panel)).toEqual(transcript(main));
       expect(get(answer + ' .flower-message-copy-button-assistant')).toBeEnabled();
       expect(get(summary).getAttribute('aria-expanded')).toBe('false');
       expect(get(question + ' .flower-message-copy-button-user')).toBeEnabled();
       await screenshot('focus');
+      expect(readingMetrics(panel)).toEqual(readingMetrics(main));
       checkHeader();
       const format = get(question + ' button[aria-pressed]');
       await userEvent.click(format);
@@ -147,6 +162,12 @@ describe('Subagent identity and reading surfaces', () => {
         expect(getComputedStyle(directory).transitionDuration).toBe('0s');
         expect(transcript(panel)).toEqual(transcript(main));
         await screenshot('maximized');
+        // Both readers have room for the full column. The same text must wrap identically.
+        for (const selector of ['.flower-transcript-flow', '.flower-message-bubble-user', answer]) {
+          const reference = main.querySelector<HTMLElement>(selector)!;
+          expect(get(selector).offsetWidth, selector).toBe(reference.offsetWidth);
+          expect(get(selector).offsetHeight, selector).toBe(reference.offsetHeight);
+        }
         checkHeader();
         checkSelection();
       } finally { await media.emulateMediaPreferences({ reducedMotion: 'no-preference' }); }
@@ -154,6 +175,7 @@ describe('Subagent identity and reading surfaces', () => {
       await waitFor(() => getComputedStyle(picker).display !== 'none');
       expect(panel.scrollWidth).toBeLessThanOrEqual(panel.clientWidth + 1);
       await screenshot('compact');
+      expect(readingMetrics(panel)).toEqual(readingMetrics(main));
       checkHeader(true);
       await page.viewport(1320, 920);
       await waitFor(() => getComputedStyle(directory).position === 'static');

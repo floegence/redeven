@@ -1604,18 +1604,23 @@
   --flower-subagents-danger: var(--flower-reading-error);
 }
 
-.flower-chat-shell {
+/* The floating reader is portaled outside the main chat shell. */
+.flower-chat-shell,
+.flower-subagent-reader {
   container: flower-chat / inline-size;
+  --flower-chat-user-bubble-width: 44rem;
   --flower-chat-surface: var(--redeven-surface-main, var(--background));
   --flower-chat-surface-soft: var(--redeven-surface-panel-soft, var(--card));
   --flower-chat-surface-elevated: var(--redeven-surface-panel-elevated, var(--card));
   --flower-chat-surface-border: var(--redeven-surface-panel-border, var(--border));
+}
+
+.flower-chat-shell {
   --flower-layer-chat-main: 0;
   --flower-layer-chat-header: 30;
   --flower-layer-subagent-dropdown: 120;
   --flower-layer-subagent-window: 160;
   --flower-chat-dock-track-max-width: 112rem;
-  --flower-chat-user-bubble-width: 44rem;
   display: flex;
   min-width: 0;
   min-height: 0;
@@ -3950,7 +3955,8 @@
   flex: 1 1 auto;
 }
 
-.flower-chat-transcript {
+.flower-chat-transcript,
+.flower-subagent-detail-transcript {
   --flower-transcript-insets: clamp(0.875rem, 1.8vw, 1.5rem) 1rem;
   min-width: 0;
   min-height: 0;
@@ -3967,7 +3973,8 @@
   box-shadow: none;
 }
 
-.flower-transcript-stack {
+.flower-transcript-stack,
+.flower-subagent-detail-timeline {
   position: relative;
   display: flex;
   width: min(100%, var(--flower-chat-text-column-width));
@@ -12180,19 +12187,7 @@ button.flower-attachment-preview-trigger:disabled {
 
 .flower-subagent-detail-transcript {
   position: relative;
-  min-height: 0;
-  flex: 1 1 auto;
-  overflow-y: auto;
   scrollbar-color: color-mix(in srgb, var(--flower-subagent-window-border) 70%, transparent) transparent;
-  scrollbar-width: thin;
-}
-
-.flower-subagent-detail-timeline {
-  position: relative;
-  width: min(100%, 54rem);
-  min-height: 100%;
-  margin: 0 auto;
-  padding: 1.5rem 1.875rem 2rem;
 }
 
 .flower-subagent-detail-transcript-region .flower-scroll-to-latest-button {
@@ -12222,12 +12217,6 @@ button.flower-attachment-preview-trigger:disabled {
   }
   .flower-subagent-detail-window [data-floe-floating-window-header-actions] > span { display: none; }
   .flower-subagent-detail-overview-meta { min-height: 1.5rem; gap: 0.5rem; }
-}
-
-@container flower-subagent-window (max-width: 560px) {
-  .flower-subagent-detail-window .flower-subagent-detail-timeline {
-    padding: 1rem 0.875rem;
-  }
 }
 
 @media (pointer: coarse) {
@@ -14223,11 +14212,12 @@ fieldset.flower-provider-workspace { margin: 0; padding: 0; border: 0; min-width
 .flower-chat-transcript, .flower-chat-bottom-dock,
 .flower-surface-companion .flower-chat-transcript,
 .flower-surface-companion:not(.flower-surface-companion-collapsed) .flower-chat-bottom-dock,
-.flower-subagent-detail-timeline { padding-inline-start: max(2rem, calc(var(--flower-sequence-rail-width) + 0.5rem)); }
+.flower-subagent-detail-transcript { padding-inline-start: max(2rem, calc(var(--flower-sequence-rail-width) + 0.5rem)); }
 /* Once the full measure and both tool rails fit, balance the tracks even
    while the status card is unmounted during conversation selection. */
 @container flower-chat (min-width: 62rem) {
-  .flower-surface:not(.flower-surface-embedded) .flower-chat-transcript { padding-inline-end: 2rem; }
+  .flower-surface:not(.flower-surface-embedded) .flower-chat-transcript,
+  .flower-subagent-detail-transcript { padding-inline-end: 2rem; }
   .flower-surface:not(.flower-surface-embedded) .flower-chat-bottom-dock { padding-inline-end: calc(2rem + var(--flower-transcript-gutter, 0px)); }
 }
 :is(.flower-tool-sequence-header, .flower-reading-fold:has(> .flower-tool-sequence-header)) + .flower-tool-sequence-body { margin-inline-start: var(--flower-sequence-indent); }
