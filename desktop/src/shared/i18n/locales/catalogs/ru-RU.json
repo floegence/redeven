@@ -1344,6 +1344,8 @@
       "statusRunning": "Выполняется",
       "statusWaitingUser": "Ожидает ответа",
       "statusWaitingApproval": "Ожидает подтверждения",
+      "replyBadge": "Ответить",
+      "approvalBadge": "Проверить",
       "statusFailed": "Ошибка",
       "statusSuccess": "Готово",
       "statusCanceled": "Отменено",

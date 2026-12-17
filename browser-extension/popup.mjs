@@ -18,6 +18,7 @@ function show(state) {
   byID('disconnect').hidden = !state.connected;
   byID('repair').hidden = !updateRequired;
   byID('connect').hidden = connected || updateRequired;
+  byID('connect').setAttribute('aria-busy', String(busy));
   byID('connect-button').disabled = busy || !nativeHost;
   if (state.profileName && !byID('profile').value) byID('profile').value = state.profileName;
 }

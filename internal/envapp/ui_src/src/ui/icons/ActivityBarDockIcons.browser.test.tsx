@@ -34,7 +34,7 @@ it.each(builtInShellThemePresets)('keeps every product icon readable and selecte
     ActivityBarPluginsIcon, ActivityBarSwitchIcon, ActivityBarSettingsIcon, ActivityBarAutomationIcon, ActivityBarMoreIcon];
   const items = icons.map((icon, index) => ({ id: String(index), icon, label: 'Activity ' + index, collapseBehavior: 'preserve' as const }));
   const host = document.createElement('div'); document.body.append(host);
-  const [active, setActive] = createSignal('0');
+  const [active, setActive] = createSignal('1');
   dispose = render(() => <div class="bg-background text-foreground flex min-h-screen">
     <ActivityBar items={items} activeId={active()} onActiveChange={setActive} />
   </div>, host);
@@ -56,8 +56,8 @@ it.each(builtInShellThemePresets)('keeps every product icon readable and selecte
   const eyes = [...flower.querySelectorAll('.redi-glance rect')];
   expect(eyes).toHaveLength(2);
   const idleInk = getComputedStyle(eyes[0]).fill;
-  const shape = eyes.map(eye => [eye.getAttribute('d'), eye.getAttribute('transform')]);
-  setActive('1');
+  const eyeGeometry = () => eyes.map(eye => ['x', 'y', 'width', 'height', 'rx', 'transform'].map(key => eye.getAttribute(key)));
+  const shape = eyeGeometry();
   expect(flower.getAttribute('data-redi-active')).toBe('false');
   await expect.poll(() => {
     const style = getComputedStyle(eyes[0]);
@@ -77,8 +77,8 @@ it.each(builtInShellThemePresets)('keeps every product icon readable and selecte
       if (name === 'porcelain-light') await page.screenshot({ element: flower.closest('button')! });
       expect(flower.getAttribute('data-redi-active')).toBe('true');
       expect([...flower.querySelectorAll('.redi-glance rect')]).toEqual(eyes);
-      expect(eyes.map(eye => [eye.getAttribute('d'), eye.getAttribute('transform')])).toEqual(shape);
-      expect(getComputedStyle(eyes[0]).fill).not.toBe(idleInk);
+      expect(eyeGeometry()).toEqual(shape);
+      await expect.poll(() => getComputedStyle(eyes[0]).fill).not.toBe(idleInk);
       await expect.poll(() => {
         const style = getComputedStyle(eyes[0]);
         const fill = paint(style.fill);

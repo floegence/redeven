@@ -1317,6 +1317,8 @@
       "statusRunning": "実行中",
       "statusWaitingUser": "返信待ち",
       "statusWaitingApproval": "承認待ち",
+      "replyBadge": "返信待ち",
+      "approvalBadge": "承認待ち",
       "statusFailed": "失敗",
       "statusSuccess": "完了",
       "statusCanceled": "キャンセル済み",

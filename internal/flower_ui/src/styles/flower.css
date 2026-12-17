@@ -9142,6 +9142,13 @@ button.flower-chat-md-link {
   margin-left: auto;
 }
 
+/* Larger rails can fit a full reply badge and still reserve room for the title. */
+@container flower-thread-row (min-width: 15rem) {
+  :where([data-flower-thread-action-required='true']) .flower-thread-card-trailing {
+    max-width: min(46%, calc(100% - 8.5rem));
+  }
+}
+
 /* The title yields space to complete dates and relative times, even in narrow rails. */
 .flower-thread-card-trailing[data-has-timestamp='true'] {
   flex-shrink: 0;

@@ -6369,6 +6369,8 @@
       "statusRunning": "실행 중",
       "statusWaitingUser": "응답 대기",
       "statusWaitingApproval": "승인 대기",
+      "replyBadge": "응답 대기",
+      "approvalBadge": "승인 대기",
       "statusFailed": "실패",
       "statusSuccess": "완료",
       "statusCanceled": "취소됨",

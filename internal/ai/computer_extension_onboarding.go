@@ -2,6 +2,7 @@ package ai
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io/fs"
 	"log/slog"
@@ -9,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"time"
 
 	"github.com/floegence/redeven/internal/browserbridge"
@@ -130,6 +132,65 @@ func computerExtensionOpenCommand(platform, action string, setup ComputerExtensi
 	default:
 		return "", nil, errors.New("browser extension platform unavailable")
 	}
+}
+
+// Chrome keeps the original unpacked folder until the user loads the new one.
+// Recognize only the same profile and the packaged extension key. Never create
+// an old folder on a new installation or let a shortcut redirect the refresh.
+func priorExtensionFolder(current, source string) string {
+	parent, name := filepath.Dir(current), filepath.Base(current)
+	if !strings.HasPrefix(name, "Redi Browser ") {
+		return ""
+	}
+	previous := filepath.Join(parent, "Flower Browser "+strings.TrimPrefix(name, "Redi Browser "))
+	for _, dir := range []string{parent, previous} {
+		if info, err := os.Lstat(dir); err != nil || !info.IsDir() {
+			return ""
+		}
+	}
+	key := func(dir string) string {
+		path := filepath.Join(dir, "manifest.json")
+		if info, err := os.Lstat(path); err != nil || !info.Mode().IsRegular() || info.Size() > 64<<10 {
+			return ""
+		}
+		var manifest struct {
+			Key string `json:"key"`
+		}
+		if body, err := os.ReadFile(path); err != nil || json.Unmarshal(body, &manifest) != nil {
+			return ""
+		}
+		return manifest.Key
+	}
+	if k := key(previous); k == "" || k != key(source) {
+		return ""
+	}
+	return previous
+}
+
+// Refresh only packaged files in the prior location. Preserve other files and
+// publish the manifest last so an interrupted update remains retryable.
+func refreshPriorExtension(current, previous string) error {
+	entries, err := os.ReadDir(current)
+	if err != nil {
+		return err
+	}
+	staged, err := os.MkdirTemp(filepath.Dir(previous), ".extension-")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(staged)
+	if err := os.CopyFS(staged, os.DirFS(current)); err != nil {
+		return err
+	}
+	for _, item := range entries {
+		if item.Name() == "manifest.json" {
+			continue
+		}
+		if err := os.Rename(filepath.Join(staged, item.Name()), filepath.Join(previous, item.Name())); err != nil {
+			return err
+		}
+	}
+	return os.Rename(filepath.Join(staged, "manifest.json"), filepath.Join(previous, "manifest.json"))
 }
 
 // Chrome retains this path across Runtime builds. Stage the complete packaged

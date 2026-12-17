@@ -751,6 +751,8 @@ export const flowerSurfaceEnUS = {
     statusRunning: 'Running',
     statusWaitingUser: 'Reply needed',
     statusWaitingApproval: 'Waiting for approval',
+    replyBadge: 'Reply needed',
+    approvalBadge: 'Review',
     statusFailed: 'Failed',
     statusSuccess: 'Done',
     statusCanceled: 'Canceled',

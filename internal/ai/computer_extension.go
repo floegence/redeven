@@ -163,25 +163,32 @@ func (r *ComputerUseRuntime) restoreComputerExtension(ctx context.Context) error
 	if err != nil {
 		return err
 	}
-	return r.restoreComputerInstallations(ctx, userHome, managed.ProfileDir, installations)
+	return r.restoreComputerInstallations(ctx, userHome, managed, installations)
 }
 
-func (r *ComputerUseRuntime) restoreComputerInstallations(ctx context.Context, home, profile string, installations []browserbridge.Installation) error {
+func (r *ComputerUseRuntime) restoreComputerInstallations(ctx context.Context, home string, managed *PlaywrightTargetExecutor, installations []browserbridge.Installation) error {
 	var failures []error
 	for _, installation := range installations {
 		if err := ctx.Err(); err != nil {
 			return errors.Join(append(failures, err)...)
 		}
-		setup := computerExtensionLocation(home, profile, installation)
+		setup := computerExtensionLocation(home, managed.ProfileDir, installation)
+		previous := priorExtensionFolder(setup.ExtensionPath, filepath.Join(filepath.Dir(managed.HelperPath), "extension"))
 		info, err := os.Lstat(filepath.Join(setup.ExtensionPath, "manifest.json"))
 		if os.IsNotExist(err) {
-			continue
+			if previous == "" {
+				continue
+			}
+			info, err = os.Lstat(filepath.Join(previous, "manifest.json"))
 		}
 		if err == nil && !info.Mode().IsRegular() {
 			err = errors.New("invalid browser extension installation manifest")
 		}
 		if err == nil {
 			_, err = r.setupComputerExtension(ctx, installation.ID)
+			if err == nil && previous != "" {
+				err = refreshPriorExtension(setup.ExtensionPath, previous)
+			}
 		}
 		if err != nil {
 			failure := extensionFailure("prepare", "extension_setup_failed", err)

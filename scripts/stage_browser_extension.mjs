@@ -11,6 +11,7 @@ export function stageBrowserExtension(destination) {
   for (const size of [16, 32, 48, 128]) {
     copyFileSync(path.join(repo, 'assets/brand/redi/png', `app-icon-${size}.png`), path.join(destination, `icon-${size}.png`));
   }
+  copyFileSync(path.join(repo, 'internal/envapp/ui_src/public/redi.svg'), path.join(destination, 'redi.svg'));
   const requireUI = createRequire(path.join(repo, 'internal/envapp/ui_src/package.json'));
   copyFileSync(requireUI.resolve('@floegence/floe-webapp-core/input-focus.css'), path.join(destination, 'input-focus.css'));
 }

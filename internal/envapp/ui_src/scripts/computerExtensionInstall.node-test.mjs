@@ -15,6 +15,13 @@ test('staged extension ships Redeven branding and every declared icon from the c
     const manifest = JSON.parse(await readFile(path.join(extension, 'manifest.json'), 'utf8'));
     assert.equal(manifest.name, 'Redeven Redi');
     assert.equal(manifest.action.default_title, 'Redeven Redi');
+    const popup = await readFile(path.join(extension, manifest.action.default_popup), 'utf8');
+    assert.match(popup, /<img src="redi\.svg"/u);
+    assert.deepEqual(await readFile(path.join(extension, 'redi.svg')),
+      await readFile(new URL('../public/redi.svg', import.meta.url)));
+    for (const asset of ['manifest.json', 'popup.html', 'popup.mjs', 'messages.mjs']) {
+      assert.doesNotMatch(await readFile(path.join(extension, asset), 'utf8'), /flower/iu);
+    }
     assert.deepEqual(Object.keys(manifest.icons), ['16', '32', '48', '128']);
     for (const [size, asset] of [...Object.entries(manifest.icons), ...Object.entries(manifest.action.default_icon)]) {
       const icon = await readFile(path.join(extension, asset));

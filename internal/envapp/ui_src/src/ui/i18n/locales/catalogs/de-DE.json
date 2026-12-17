@@ -6369,6 +6369,8 @@
       "statusRunning": "Läuft",
       "statusWaitingUser": "Antwort ausstehend",
       "statusWaitingApproval": "Wartet auf Freigabe",
+      "replyBadge": "Antwort",
+      "approvalBadge": "Freigabe",
       "statusFailed": "Fehlgeschlagen",
       "statusSuccess": "Fertig",
       "statusCanceled": "Abgebrochen",

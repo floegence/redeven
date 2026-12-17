@@ -145,6 +145,91 @@ func TestExtensionStagingRejectsLinkedInstallDirectory(t *testing.T) {
 	}
 }
 
+func TestExtensionRestorePreviousProfile(t *testing.T) {
+	root := t.TempDir()
+	home, profile := filepath.Join(root, "user"), filepath.Join(root, "profiles")
+	t.Setenv("HOME", home)
+	installations, err := browserbridge.Installations()
+	if err != nil || len(installations) == 0 {
+		t.Fatal("browser discovery unavailable", err)
+	}
+	setup := computerExtensionLocation(home, profile, installations[0])
+	previous := filepath.Join(filepath.Dir(setup.ExtensionPath), strings.Replace(filepath.Base(setup.ExtensionPath), "Redi Browser ", "Flower Browser ", 1))
+	resources := filepath.Join(root, "resources")
+	extension := filepath.Join(resources, "extension")
+	for _, dir := range []string{previous, extension} {
+		if err := os.MkdirAll(dir, 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	manifest, err := os.ReadFile("../../browser-extension/manifest.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := strings.ReplaceAll(string(manifest), "Redi", "Flower")
+	for file, body := range map[string]string{
+		filepath.Join(resources, "helper.mjs"):    "fixture",
+		filepath.Join(extension, "manifest.json"): string(manifest),
+		filepath.Join(extension, "popup.html"):    "current",
+		filepath.Join(previous, "manifest.json"):  old,
+		filepath.Join(previous, "popup.html"):     "old",
+		filepath.Join(previous, "notes.txt"):      "local notes",
+	} {
+		if err := os.WriteFile(file, []byte(body), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for range 2 {
+		registry := NewTargetRegistry()
+		if err := registry.Register(TargetDescriptor{ID: "browser-main", Kind: "browser.managed"}); err != nil {
+			t.Fatal(err)
+		}
+		host := NewComputerUseRuntime(registry, map[string]TargetToolExecutor{"browser-main": NewPlaywrightTargetExecutor("/bin/sh", filepath.Join(resources, "helper.mjs"), profile)}, filepath.Join(root, "media"))
+		t.Cleanup(func() { _ = host.Close() })
+		if status := host.extensionStatus(); !status.Prepared || len(status.Profiles) != 0 {
+			t.Fatal("restart must restore only the native registration")
+		}
+		for _, folder := range []string{setup.ExtensionPath, previous} {
+			raw, err := os.ReadFile(filepath.Join(folder, "popup.html"))
+			if err != nil || string(raw) != "current" {
+				t.Fatalf("stale popup: %s %v", folder, err)
+			}
+		}
+		if raw, err := os.ReadFile(filepath.Join(previous, "notes.txt")); err != nil || string(raw) != "local notes" {
+			t.Fatal("changed an unrelated file")
+		}
+		if err := host.Close(); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func TestPriorExtensionFolderRejectsForeignOrLinkedPackages(t *testing.T) {
+	root := t.TempDir()
+	current, previous := filepath.Join(root, "Redi Browser 123"), filepath.Join(root, "Flower Browser 123")
+	source := t.TempDir()
+	for dir, key := range map[string]string{source: "expected", previous: "unknown"} {
+		if err := os.MkdirAll(dir, 0700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(dir, "manifest.json"), []byte(`{"key":"`+key+`"}`), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if priorExtensionFolder(current, source) != "" {
+		t.Fatal("foreign key identified as prior installation")
+	}
+	if err := os.Rename(previous, previous+"-other"); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(source, previous); err != nil {
+		t.Fatal(err)
+	}
+	if priorExtensionFolder(current, source) != "" {
+		t.Fatal("followed symlink to installation")
+	}
+}
+
 func TestExtensionSetupRepairsRegistrationAndAssetsAfterRestart(t *testing.T) {
 	root := t.TempDir()
 	t.Setenv("HOME", filepath.Join(root, "user"))
@@ -354,7 +439,7 @@ func TestExtensionRestoreKeepsOtherInstallationsAvailable(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := host.restoreComputerInstallations(t.Context(), filepath.Join(root, "user"), profile, []browserbridge.Installation{bad, good}); err == nil {
+	if err := host.restoreComputerInstallations(t.Context(), filepath.Join(root, "user"), host.executors["browser-main"].(*PlaywrightTargetExecutor), []browserbridge.Installation{bad, good}); err == nil {
 		t.Fatal("lost failed installation diagnostic")
 	}
 	hub := host.extension

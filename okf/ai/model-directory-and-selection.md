@@ -25,7 +25,7 @@ Group searchable keyboard rows by provider with unavailable reasons, 44px touch 
 
 ## Portable model profiles
 
-Version-1 [JSON](../../examples/flower-model-profile.json) requires a Runtime-reachable endpoint. Provider ID binds credentials, model name binds threads, `wire_model_name` is literal. Declare serving limits and ordered `models` or reviewed `model_selection.selected_models` with sparse overrides/custom entries. Discovery grants neither selection nor entitlement.
+Version-1 [JSON](../../examples/redi-model-profile.json) requires a Runtime-reachable endpoint. Provider ID binds credentials, model name binds threads, `wire_model_name` is literal. Declare serving limits and ordered `models` or reviewed `model_selection.selected_models` with sparse overrides/custom entries. Discovery grants neither selection nor entitlement.
 
 Review endpoints, default, selected and removed models. Add preserves other sources/default. Replace retains original local profile for Restore. Preserve Desktop and authorized Cloud sources, thread IDs and credential ownership. Mark existing local sources connected once. `redeven://flower/models/import` opens Settings for file choice and review. On switching retain only connection fingerprint beside stored secrets. Never transfer keys across endpoints. Account profiles require authorized local registration.
 

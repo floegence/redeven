@@ -282,6 +282,23 @@ describe('Redi status motion and thread menu', () => {
     expect(getComputedStyle(summary).opacity).toBe('1');
   });
 
+  it.each(['waiting_user', 'waiting_approval'] as const)('keeps %s readable in the default Desktop rail', async status => {
+    const host = document.createElement('div');
+    host.style.width = '272px';
+    document.body.appendChild(host);
+    disposers.push(render(() => <FlowerThreadList
+      items={[thread({ title: 'Release notes', status })]}
+      copy={DEFAULT_FLOWER_SURFACE_COPY.threadList} query="" onQueryChange={() => undefined}
+      onSelect={() => undefined} onRefresh={() => undefined} onMenuAction={() => undefined} canPin
+    />, host));
+    await nextFrame();
+    const badge = host.querySelector<HTMLElement>('.flower-thread-card-action-badge')!;
+    expect(badge.textContent).toBe(status === 'waiting_user' ? 'Reply needed' : 'Review');
+    expect(badge.parentElement?.title).toBe(DEFAULT_FLOWER_SURFACE_COPY.threadList.statuses[status]);
+    expect(badge.clientWidth).toBeGreaterThan(0);
+    expect(badge.scrollWidth).toBeLessThanOrEqual(badge.clientWidth);
+  });
+
   it.each([false, true])('fits long titles and localized action labels with touch=%s', async (touch) => {
     await page.viewport(800, 600);
     await mediaCommands.emulateTouchInput(touch);
@@ -294,7 +311,7 @@ describe('Redi status motion and thread menu', () => {
     const copy = DEFAULT_FLOWER_SURFACE_COPY.threadList;
     disposers.push(render(() => <FlowerThreadList
       items={[thread({ title, status: 'waiting_user' })]}
-      copy={{ ...copy, statuses: { ...copy.statuses, waiting_user: label } }}
+      copy={{ ...copy, replyBadge: label, statuses: { ...copy.statuses, waiting_user: label } }}
       query="" onQueryChange={() => undefined} onSelect={() => undefined} onRefresh={() => undefined}
       onMenuAction={() => undefined} canPin
     />, host));

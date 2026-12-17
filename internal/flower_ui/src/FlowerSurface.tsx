@@ -15506,13 +15506,10 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     </div>
   </Show>;
 
-  // Consume the welcome once per mounted surface, independently of focus, drafts and settings refreshes.
-  let welcomed = false;
-  const welcomeScene = () => {
-    const first = !welcomed && !untrack(threads).length;
-    welcomed = true;
-    return first ? 'hello' as const : 'peek' as const;
-  };
+  // Setup and draft content can replace each other during initialization.
+  // Keep the first greeting stable across that handoff, even on a slow host.
+  const firstDraft = createMemo<boolean>(initial => initial && !selectedThreadID() && !threads().length, true);
+  const welcomeScene = () => untrack(firstDraft) ? 'hello' as const : 'peek' as const;
   const selectedThreadFallbackState = () => {
     if (selectedThreadLoadFailed()) return null;
     if (selectedThread()) return threadEmptyState();

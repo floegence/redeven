@@ -1034,6 +1034,8 @@ export function createLocalizedFlowerSurfaceCopy(i18n: FlowerSurfaceTranslator):
       minutes: (count) => t(i18n, k('threadList.minutes'), { count }),
       hours: (count) => t(i18n, k('threadList.hours'), { count }),
       days: (count) => t(i18n, k('threadList.days'), { count }),
+      replyBadge: t(i18n, k('threadList.replyBadge')),
+      approvalBadge: t(i18n, k('threadList.approvalBadge')),
       statuses: {
         idle: t(i18n, k('threadList.statusIdle')),
         running: t(i18n, k('threadList.statusRunning')),

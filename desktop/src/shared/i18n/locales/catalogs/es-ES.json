@@ -1317,6 +1317,8 @@
       "statusRunning": "En ejecución",
       "statusWaitingUser": "Respuesta pendiente",
       "statusWaitingApproval": "Esperando aprobación",
+      "replyBadge": "Responder",
+      "approvalBadge": "Revisar",
       "statusFailed": "Falló",
       "statusSuccess": "Hecho",
       "statusCanceled": "Cancelado",

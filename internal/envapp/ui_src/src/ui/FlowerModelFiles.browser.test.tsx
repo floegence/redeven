@@ -14,6 +14,7 @@ it('exports only the chosen provider without applying a profile', async () => {
     await userEvent.selectOptions(page.getByRole('combobox', { name: DEFAULT_FLOWER_SURFACE_COPY.settings.providersTitle }), 'team');
     await userEvent.click(page.getByRole('button', { name: DEFAULT_FLOWER_SURFACE_COPY.settings.files.download }));
     await expect.poll(() => download.mock.calls.length).toBe(1);
+    expect((download.mock.contexts[0] as HTMLAnchorElement).download).toBe('redi-model-profile.json');
     expect(command.mock.calls).toEqual([[{ action: 'export', provider: 'team' }]]);
   } finally { stop(); host.remove(); download.mockRestore(); }
 });

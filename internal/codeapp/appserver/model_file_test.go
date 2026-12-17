@@ -58,7 +58,7 @@ func TestPortableModelAdminExportApplyRestore(t *testing.T) {
 	if _, err := config.DecodeModelFile(raw); err != nil {
 		t.Fatal(err)
 	}
-	example, err := os.ReadFile("../../../examples/flower-model-profile.json")
+	example, err := os.ReadFile("../../../examples/redi-model-profile.json")
 	if err != nil {
 		t.Fatal(err)
 	}

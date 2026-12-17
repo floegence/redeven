@@ -6072,7 +6072,7 @@
       ],
       "frontmatter": {
         "lifecycle": "contract",
-        "reviewed_at": "2026-10-22",
+        "reviewed_at": "2026-12-17",
         "tags": [
           "ai",
           "browser-use",
@@ -6082,15 +6082,15 @@
         "title": "Chrome connection diagnostics and recovery",
         "type": "Runtime and Product Contract"
       },
-      "body_length": 1363,
+      "body_length": 1772,
       "summary": "Runtime owns readiness/handshakes; both carriers provide host-specific recovery. Installed Chrome/accepted launch proves neither control nor continuation. Browser target selection belongs to Redi; no separate browser source preference or product database is read during startup.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "## Readiness and diagnostics\n`extension/status` reports hostname/platform, available Runtime version, installations, live profiles, prior preparation and bounded per-install diagnostics.\n\n## Recovery on the environment host\nOverview and guide share `environment.chrome` diagnostics. Show specific blockers. Observe only in the open guide. Connect or copying the manual link renews observation after install, timeout or failure.",
-          "char_count": 427
+          "body": "## Readiness and diagnostics\n`extension/status` reports hostname/platform, available Runtime version, installations, live profiles, prior preparation and bounded per-install diagnostics.\n\nSetup shows the Redi folder. At startup restore the same native registration for a previous profile only when its unpacked package matches the shipped key. Chrome retains its original path until the user loads the new folder. Refresh packaged files there, preserve unrelated files and never create a previous folder. An already running browser may need an extension reload. Preparation grants no connection.\n\n## Recovery on the environment host\nOverview and guide share `environment.chrome` diagnostics. Show specific blockers. Observe only in the open guide. Connect or copying the manual link renews observation after install, timeout or failure.",
+          "char_count": 836
         },
         {
           "id": "boundaries",
@@ -9404,15 +9404,15 @@
         "title": "Model directory and selection",
         "type": "AI Configuration Contract"
       },
-      "body_length": 3837,
+      "body_length": 3835,
       "summary": "Runtime owns atomic metadata. Background refresh is disclosed, opt-in and excludes OpenRouter. Runtime uses `runtime/model-catalog` and resolves shipped defaults on read. Identity-only unreviewed models require configuration. OpenAI-compatible inventories use Floret's public `ParseOpenAIModelMetadata`.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "Separate selection, sparse overrides, custom models and defaults from visibility and metadata. Reject refresh conflicts atomically. Persist full wire IDs, provenance and explicit limits, modalities, tools and efforts. Only reported fields override reviewed defaults. Unknown models require explicit serving facts and selection. Cloud uses its catalog without dispatch discovery. Special inventories follow their own contracts.\n\nStore endpoint names. ID-only responses and older snapshots matching shipped name, wire ID and historical reasoning provenance inherit current names. Keep retired presets unavailable. Validate saved effort against historical capabilities only for that identity.\n\nFloret filters unknown OpenAI inventory efforts, preserving recognized levels including advertised `persistent`. All-unknown lists suppress shipped controls. A boolean implies no levels. Reject unsupported user selections.\n\nShow unknowns, usable input budget and endpoint-limit warnings. Reset restores endpoint facts. Provider editor and personal defaults share one read per revision with distinct edit rights. Use acknowledged config. Disabling retains model ID. Same-owner failure keeps confirmed settings. Retry reads only. Authority change retires forms and results.\n\nBoth `GET /api/ai/models` modes expose unfiltered `provider_catalogs` and `provider_defaults` independently of availability. Allow edits before setup. Failed selected-platform discovery offers model check without substitution. `LoadForStartup` freezes supported legacy choices without waiting or migrating current profiles.\n\nGroup searchable keyboard rows by provider with unavailable reasons, 44px touch targets and stable focus/aliases. Shared Redi uses notice-verified theSVG marks from `assets/flower_provider_icons.json` only. Mask monochrome, preserve color. Both Kimi sources share one mark. Show `chatglm` as Z.ai and compatible endpoints by protocol only.\n\n## Portable model profiles\n\nVersion-1 [JSON](../../examples/flower-model-profile.json) requires a Runtime-reachable endpoint. Provider ID binds credentials, model name binds threads, `wire_model_name` is literal. Declare serving limits and ordered `models` or reviewed `model_selection.selected_models` with sparse overrides/custom entries. Discovery grants neither selection nor entitlement.\n\nReview endpoints, default, selected and removed models. Add preserves other sources/default. Replace retains original local profile for Restore. Preserve Desktop and authorized Cloud sources, thread IDs and credential ownership. Mark existing local sources connected once. `redeven://flower/models/import` opens Settings for file choice and review. On switching retain only connection fingerprint beside stored secrets. Never transfer keys across endpoints. Account profiles require authorized local registration.\n\n`redeven models schema` and `validate --file` work offline. `diff --mode replace|restore` avoids provider calls and writes. `apply` requires reviewed revision, re-diff on conflict. `--file -` reads stdin. `export [--provider ID]` writes JSON to stdout excluding secrets, account IDs, leases, history and URL credentials/query secrets. `--state-root` targets a running Runtime.",
-          "char_count": 3215
+          "body": "Separate selection, sparse overrides, custom models and defaults from visibility and metadata. Reject refresh conflicts atomically. Persist full wire IDs, provenance and explicit limits, modalities, tools and efforts. Only reported fields override reviewed defaults. Unknown models require explicit serving facts and selection. Cloud uses its catalog without dispatch discovery. Special inventories follow their own contracts.\n\nStore endpoint names. ID-only responses and older snapshots matching shipped name, wire ID and historical reasoning provenance inherit current names. Keep retired presets unavailable. Validate saved effort against historical capabilities only for that identity.\n\nFloret filters unknown OpenAI inventory efforts, preserving recognized levels including advertised `persistent`. All-unknown lists suppress shipped controls. A boolean implies no levels. Reject unsupported user selections.\n\nShow unknowns, usable input budget and endpoint-limit warnings. Reset restores endpoint facts. Provider editor and personal defaults share one read per revision with distinct edit rights. Use acknowledged config. Disabling retains model ID. Same-owner failure keeps confirmed settings. Retry reads only. Authority change retires forms and results.\n\nBoth `GET /api/ai/models` modes expose unfiltered `provider_catalogs` and `provider_defaults` independently of availability. Allow edits before setup. Failed selected-platform discovery offers model check without substitution. `LoadForStartup` freezes supported legacy choices without waiting or migrating current profiles.\n\nGroup searchable keyboard rows by provider with unavailable reasons, 44px touch targets and stable focus/aliases. Shared Redi uses notice-verified theSVG marks from `assets/flower_provider_icons.json` only. Mask monochrome, preserve color. Both Kimi sources share one mark. Show `chatglm` as Z.ai and compatible endpoints by protocol only.\n\n## Portable model profiles\n\nVersion-1 [JSON](../../examples/redi-model-profile.json) requires a Runtime-reachable endpoint. Provider ID binds credentials, model name binds threads, `wire_model_name` is literal. Declare serving limits and ordered `models` or reviewed `model_selection.selected_models` with sparse overrides/custom entries. Discovery grants neither selection nor entitlement.\n\nReview endpoints, default, selected and removed models. Add preserves other sources/default. Replace retains original local profile for Restore. Preserve Desktop and authorized Cloud sources, thread IDs and credential ownership. Mark existing local sources connected once. `redeven://flower/models/import` opens Settings for file choice and review. On switching retain only connection fingerprint beside stored secrets. Never transfer keys across endpoints. Account profiles require authorized local registration.\n\n`redeven models schema` and `validate --file` work offline. `diff --mode replace|restore` avoids provider calls and writes. `apply` requires reviewed revision, re-diff on conflict. `--file -` reads stdin. `export [--provider ID]` writes JSON to stdout excluding secrets, account IDs, leases, history and URL credentials/query secrets. `--state-root` targets a running Runtime.",
+          "char_count": 3213
         },
         {
           "id": "boundaries",
@@ -27998,5 +27998,5 @@
       ]
     }
   ],
-  "source_sha256": "107f92fd47f95e4fdc6c04eb52e31e989aed57bb74bd35a5b8252085ba2341c9"
+  "source_sha256": "eaaa47606a9eec130c11e878856e066e1e960b199bbfa5bab0038f95e2fe9aa5"
 }

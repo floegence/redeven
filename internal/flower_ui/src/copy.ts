@@ -184,6 +184,8 @@ export type FlowerThreadListCopy = Readonly<{
   minutes: (count: number) => string;
   hours: (count: number) => string;
   days: (count: number) => string;
+  replyBadge: string;
+  approvalBadge: string;
   statuses: Readonly<Record<FlowerThreadStatus, string>>;
   groups: Readonly<Record<FlowerThreadTimeGroup, string>>;
 }>;
@@ -1816,6 +1818,8 @@ export const DEFAULT_FLOWER_SURFACE_COPY: FlowerSurfaceCopy = {
     minutes: (count) => `${count}m`,
     hours: (count) => `${count}h`,
     days: (count) => `${count}d`,
+    replyBadge: 'Reply needed',
+    approvalBadge: 'Review',
     statuses: {
       idle: 'Idle',
       running: 'Running',

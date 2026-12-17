@@ -114,7 +114,7 @@ func (s *Service) logInitialTurnFailure(phase, clientRequestID, turnID string, e
 	if s == nil || s.log == nil || err == nil {
 		return
 	}
-	s.log.Warn("flower initial turn failed", "phase", logsafe.Text(phase, 128), "client_request_id", logsafe.Text(clientRequestID, 256), "turn_id", logsafe.Text(turnID, 256), "error_class", classifyInitialTurnError(err))
+	s.log.Warn("Redi initial turn failed", "phase", logsafe.Text(phase, 128), "client_request_id", logsafe.Text(clientRequestID, 256), "turn_id", logsafe.Text(turnID, 256), "error_class", classifyInitialTurnError(err))
 }
 
 func classifyInitialTurnError(err error) string {

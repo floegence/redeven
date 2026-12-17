@@ -191,7 +191,7 @@ export const FlowerThreadCard: Component<FlowerThreadCardProps> = (props) => {
               <Show when={props.item.status === 'waiting_approval'} fallback={<MessageSquare class="flower-thread-card-action-icon" />}>
                 <ShieldCheck class="flower-thread-card-action-icon" />
               </Show>
-              <span class="flower-thread-card-action-badge">{indicator().ariaStatus}</span>
+              <span class="flower-thread-card-action-badge">{props.item.status === 'waiting_approval' ? copy().approvalBadge : copy().replyBadge}</span>
             </span>
           </Show>
         </div>

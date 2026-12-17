@@ -431,7 +431,7 @@ func (s *Service) sendTypedExistingThread(ctx context.Context, meta *session.Met
 	if time.Since(started) >= time.Second {
 		level = slog.LevelInfo
 	}
-	s.log.Log(ctx, level, "flower send admission", "started_at", started.UTC(), "thread_id", result.ThreadID, "turn_id", result.TurnID, "run_id", result.RunID,
+	s.log.Log(ctx, level, "Redi send admission", "started_at", started.UTC(), "thread_id", result.ThreadID, "turn_id", result.TurnID, "run_id", result.RunID,
 		"scope_and_lock_ms", lookupStarted.Sub(started).Milliseconds(), "lookup_ms", settingsStarted.Sub(lookupStarted).Milliseconds(),
 		"settings_ms", inputStarted.Sub(settingsStarted).Milliseconds(), "input_and_rules_ms", authorityStarted.Sub(inputStarted).Milliseconds(),
 		"authority_ms", authorityReady.Sub(authorityStarted).Milliseconds(), "prepare_ms", authorityReady.Sub(started).Milliseconds(),

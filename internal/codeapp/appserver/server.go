@@ -7282,7 +7282,7 @@ func (g *Server) handleAPI(w http.ResponseWriter, r *http.Request) {
 		if err != nil {
 			var failure *ai.UploadError
 			if r.Context().Err() == nil && errors.As(err, &failure) {
-				g.log.Warn("flower attachment read failed", "scope", readScope, "code", failure.Code, "duration_ms", time.Since(readStarted).Milliseconds())
+				g.log.Warn("Redi attachment read failed", "scope", readScope, "code", failure.Code, "duration_ms", time.Since(readStarted).Milliseconds())
 			}
 			writeUploadError(w, err)
 			return

@@ -41,7 +41,7 @@ export function FlowerModelFiles(props: { copy: FlowerSettingsCopy; command: Non
     const file = await props.command({ action: 'export', provider: exportProvider() || undefined });
     if (disposed || !('version' in file)) return;
     const url = URL.createObjectURL(new Blob([JSON.stringify(file, null, 2) + '\n'], { type: 'application/json' }));
-    const link = document.createElement('a'); link.download = 'flower-model-profile.json'; link.href = url; link.click();
+    const link = document.createElement('a'); link.download = 'redi-model-profile.json'; link.href = url; link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   });
   return <section class="flower-settings-section" aria-label={copy().title}>

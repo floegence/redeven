@@ -26,6 +26,7 @@ describe('Redi setup browser presentation', () => {
     });
     await waitFor(() => runtime.textContent?.includes('Redeven AI / Available') === true);
     expect(runtime.querySelector('.flower-setup-welcome')).toBeNull();
+    expect(runtime.querySelector('.flower-empty-hero [data-redi-scene="hello"]')).toBeTruthy();
     expect(runtime.querySelector<HTMLTextAreaElement>('textarea')?.disabled).toBe(false);
   });
   it('keeps both setup destinations readable inside the expanded companion', async () => {
