@@ -40,8 +40,9 @@
   "projectKickoff": {
     "mention":"Écrivez à {role} ou tapez @ pour indiquer un dépôt",
     "brief":"Facultatif : que souhaitez-vous créer et pour qui ?", "create":"Le responsable du projet vous aidera à préciser votre objectif. Vous pourrez ajouter le dépôt et l’équipe plus tard.",
-    "heading":"Par quoi commencer ?", "guide":"Décrivez votre idée ci-dessous à {role}. Une phrase suffit pour définir ensemble la première étape.",
-    "fromBrief":"Rédiger à partir de la description", "clarify":"Préciser mon idée",
+    "heading":"Bienvenue dans {project}", "guide":"Mon rôle : {role}. Par quoi souhaitez-vous commencer ? Une simple idée suffit.",
+    "withBrief":"Mon rôle : {role}. Préparons un plan à partir de la description du projet, à moins que vous ayez une question.", "organize":"Vous pouvez déjà ajouter votre code, vos documents ou vos outils.",
+    "fromBrief":"Planifier à partir de la description", "clarify":"Préciser mon idée",
     "plan":"Propose une première version simple et utile. Décompose-la en tâches avec des critères de validation et conseille-moi par où commencer. Attends ma confirmation avant d’attribuer des tâches ou de modifier des fichiers.",
     "questions":"Pose-moi d’abord deux questions courtes sur le public visé et le résultat recherché. Définissons ensuite la première tâche et ses critères de validation. N’attribue encore aucune tâche et ne modifie aucun fichier.",
     "link":"Lier un dossier de code"

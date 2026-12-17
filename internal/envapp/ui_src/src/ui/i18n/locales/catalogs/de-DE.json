@@ -40,8 +40,9 @@
   "projectKickoff": {
     "mention":"Nachricht an {role} schreiben oder mit @ ein Repository angeben",
     "brief":"Optional: Was möchtest du für wen entwickeln?", "create":"Die Projektleitung hilft dir nach dem Erstellen, dein Ziel zu konkretisieren. Repository und Team kannst du später hinzufügen.",
-    "heading":"Was möchtest du zuerst erreichen?", "guide":"Dein Gegenüber: {role}. Beschreibe unten kurz deine Idee und legt gemeinsam den ersten Schritt fest.",
-    "fromBrief":"Nachricht aus Beschreibung entwerfen", "clarify":"Idee konkretisieren",
+    "heading":"Willkommen bei {project}", "guide":"Meine Rolle: {role}. Was möchtest du zuerst angehen? Eine grobe Idee reicht.",
+    "withBrief":"Meine Rolle: {role}. Sollen wir aus der Projektbeschreibung einen Plan machen oder mit einer Frage beginnen?", "organize":"Du kannst schon jetzt Code, Unterlagen oder Tools einbinden.",
+    "fromBrief":"Plan aus Beschreibung erstellen", "clarify":"Idee konkretisieren",
     "plan":"Schlage eine möglichst kleine, nützliche erste Version vor. Gliedere sie in Aufgaben mit Abnahmekriterien und empfehle, womit wir anfangen. Warte auf meine Bestätigung, bevor du Aufgaben vergibst oder Dateien änderst.",
     "questions":"Stelle mir zuerst zwei kurze Fragen zur Zielgruppe und zum gewünschten Ergebnis. Hilf mir dann, die erste Aufgabe und ihre Abnahmekriterien festzulegen. Vergib noch keine Aufgaben und ändere keine Dateien.",
     "link":"Codeordner verknüpfen"

@@ -13,13 +13,17 @@ Projects opens directly in the [manager](project-management.md) conversation. Ke
 
 ## Entry and layout
 
-Select the first Project (active first, then latest update). Show setup only after confirming an empty index. Ignore stale responses and retain valid selections. Use the Activity flag and a searchable Floe switcher with archived choices. Distinguish selection from focus and hover. No library page.
+Open the first Project (active, then latest update), not a library. Show setup only for a confirmed empty index. Ignore stale responses and retain valid selections. Use the Activity flag and searchable Floe switcher with archived choices. Distinguish selection, focus and hover.
 
-Keep the Project switcher, creation and Roles/Features controls at the top of the sidebar. Pin repositories, terminal, settings and collapse below the scrolling list. Align the compact chat title with the switcher and show contextual details only when relevant. Keep the global shell and omit a separate Project toolbar.
+Place the switcher, creation and Roles/Features atop the sidebar. Pin repositories, terminal, settings and collapse below the list. Align the compact chat title with the switcher. Show only relevant details. Keep the global shell without a Project toolbar.
 
-Keep the first terminal group form visible during creation. Show the session panel only when the Project catalog contains a saved group.
+Keep the initial terminal group form visible until the catalog has a saved group, then show sessions.
 
-Start with the manager's general chat or a fresh composer. Restore a matching role, item, draft or conversation on return. Separate the manager from specialists. Use full-row selection, create beside search and disclosure only for parents. Load work before prompts. A description cannot replace or submit input. Each of repository, material and services expands in place, one at a time. Show linked counts; services cover infrastructure, extensions, Apps and channels. Model setup never blocks organizing assets.
+Start with manager chat; restore the matching role, item, draft or conversation on return. Separate manager and specialists. Use full-row selection, create beside search and disclosure only for parents. Load work before prompts.
+
+In a writable manager draft without work, greet by Project name in the transcript, not as a saved message. Offer to clarify or plan from the description. Fill and focus only blank drafts. Neither entry nor suggestions send, call a model or create a thread. Anchor the composer through first turn and review.
+
+Expand repositories, materials or services inline, one at a time. Escape closes and restores focus. Show counts; services include infrastructure, extensions, Apps and channels. Without a model, retain these actions alongside Flower setup or diagnostics.
 
 Keep progress above the composer and aligned with its left edge throughout the transition from a question back to chat. A pending question replaces running feedback. Resume progress on confirmed execution and keep the [answer before the final reply](../ui/flower-timeline-ordering.md). The shell's attention count covers multiple conversations.
 
@@ -51,7 +55,7 @@ Select shared skills, MCP and Flower plugins per group. Open the exact [Settings
 
 Start blank or retain separate localized drafts per specialist template. Save an independent role. Keep the localized manager's lead mark after renaming. Its profile is editable, not removable or disableable. Disabled specialists retain history and profile editing, not new chats or turns.
 
-Use the same unframed transparent character throughout. Manager, neutral and seven specialist defaults are distinct. Resolve former flower keys without rewriting them. Empty means manager or neutral, not name inference. The gallery pairs 3D and pixel art for portrait-001…100, animal-01…20 and object-01…20. Prefix pixel- selects pixel art; pixel-default follows context. Preserve character across style changes and selection while browsing. Search localized names and specialties; shuffle within style and collection excluding the current character. Escape clears focused search then discards preview. Confirm into the draft, save to persist. Avatar-only edits advance Project revision, not role permissions or version. Pinned chats show the current avatar.
+Keep portraits transparent and unframed. An empty avatar shows the pixel Redeven mascot for managers, neutral otherwise, regardless of name. Explicit clay-default and pixel-default retain human portraits. Resolve old flower keys without rewriting. Pair 3D and pixel styles (pixel- prefix) for seven specialists, portrait-001…100, animal-01…20 and object-01…20. Keep identity on style changes. Search localized names and specialties; shuffle within style and collection excluding the current portrait. Escape clears search then discards preview. Confirm into draft, save to persist. Avatar edits alone advance Project revision, not permissions or role version. Pinned chats show current avatars.
 
 # Boundaries
 
@@ -60,5 +64,5 @@ Navigation, previews, templates and editors neither grant authority nor launch w
 # Evidence
 
 - `EnvProjectsPage.browser.test.tsx`: sidebar resizing, shortcuts, selection, stale responses, focus, filters, drafts, templates and retries.
-- `ProjectPresentation.browser.test.tsx`: real composer and transcript, compact and desktop layouts, light and dark themes.
-- `checkProjectWorkspace.mjs`: authenticated Runtime, sidebar drag and reset, drawer focus, scoped terminal, settings deep links, two specialists and combined review.
+- `ProjectPresentation.browser.test.tsx`: manager greeting, draft preservation, reduced motion, compact and desktop layouts, light and dark themes.
+- `checkProjectWorkspace.mjs`: authenticated Runtime, model setup, first turn and review alignment, sidebar resize, focus, terminal, settings, two specialists and combined review.

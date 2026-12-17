@@ -38,7 +38,8 @@ export function ProjectAvatarPicker(props: {
   const sections = createMemo(() => ({
     people: [
       { title: i18n.t('projectAvatars.icons'), items: [
-        { value: '', label: i18n.t(props.manager ? 'projectManager.name' : 'projectManager.default') },
+        { value: props.manager ? 'redeven' : '', label: i18n.t('projectManager.default') },
+        ...(props.manager ? [{value:'manager', label:i18n.t('projectManager.name')}] : []),
         ...specialistIcons.map(value => ({value, label: i18n.t(`projectTemplates.${value}.name`)})),
       ] },
       ...portraitThemes.map(([key, names], row) => ({
@@ -61,7 +62,7 @@ export function ProjectAvatarPicker(props: {
       `${section.title} ${item.label}`.toLocaleLowerCase().includes(term),
     )})).filter(section => section.items.length);
   });
-  const current = createMemo(() => roleAvatar(props.value));
+  const current = createMemo(() => roleAvatar(props.value, props.manager));
   const searchLabel = () => i18n.t(collection() === 'people' ? 'projectAvatars.search' : 'projectGallery.search');
   function chooseCollection(value: string) {
     if (value !== 'people' && value !== 'animals' && value !== 'objects') return;

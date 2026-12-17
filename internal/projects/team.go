@@ -44,7 +44,7 @@ var portraitID = regexp.MustCompile(`^(portrait-(00[1-9]|0[1-9][0-9]|100)|(anima
 
 func validAvatar(value string) bool {
 	switch value {
-	case "", "pixel-default", "bloom", "iris", "aster", "lotus", "daisy", "poppy", "cosmos":
+	case "", "clay-default", "pixel-default", "bloom", "iris", "aster", "lotus", "daisy", "poppy", "cosmos":
 		return true
 	}
 	value = strings.TrimPrefix(value, "pixel-")

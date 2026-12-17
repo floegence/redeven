@@ -185,9 +185,20 @@ async function checkManagerReference() {
     await page.getByRole('tab',{name:'Activity',exact:true}).click();
     await button(page.locator('nav[data-floe-shell-slot="activity-bar"]'),'Projects').click();
     await createProject('References');
-    await expandSources('repositories');
+    const welcome = project().locator('.pr-transcript .pr-kickoff');
+    await expect(welcome.getByRole('heading', {name:'Hi, welcome to References'})).toBeVisible();
+    const starter = button(welcome,'Help me shape my idea');
+    await expect(starter).toBeVisible();
+    await page.screenshot({path:path.join(reports,'welcome.png'), animations:'disabled'});
     const composer = project().locator('.flower-composer textarea');
-    await expect(composer).toBeEnabled();
+    await starter.click();
+    await expect(composer).toBeFocused();
+    await expect(composer).toHaveValue(/^Ask me two questions/);
+    assert.equal(seen.length,0);
+    await expandSources('repositories');
+    await expect(composer).toHaveValue(/^Ask me two questions/);
+    await expect(starter).toHaveCount(0);
+    result.checks.push('Manager welcome creates an editable draft without a model request and keeps it through repository setup');
     for (const [name,folder] of [['Studio checkout',checkout],['Docs',docs]]) {
       await mkdir(folder,{recursive:true});
       await button(project(),'Link a code directory').click();
@@ -197,6 +208,7 @@ async function checkManagerReference() {
       await expect(dialog()).toHaveCount(0);
       await expect(page.locator('[role="dialog"]:visible')).toHaveCount(0);
     }
+    await expect(composer).toHaveValue(/^Ask me two questions/);
     await composer.fill(`${prompt} @studio`);
     const option = page.getByRole('option',{name:/Studio checkout/});
     await expect(option).toBeVisible();
@@ -263,7 +275,7 @@ async function checkManagerReference() {
         const motion = composer.dataset.flowerComposerMotion;
         samples.push({ offset: input.left - status.left, gap: input.top - status.bottom, motion });
         if (!motion && samples.length >= 2) break;
-        await new Promise(resolve => requestAnimationFrame(resolve));
+        await new Promise(resolve => globalThis.requestAnimationFrame(resolve));
       } while (samples.length < 60);
       return samples;
     });
@@ -292,7 +304,9 @@ async function checkManagerReference() {
     await button(project().locator('.pr-conversation__head'),'New conversation').click();
     await expect(project().locator('.pr-kickoff')).toBeVisible();
     await composer.fill(development);
-    await project().locator('[data-flower-primary-action="send"]').click();
+    const submit = project().locator('[data-flower-primary-action="send"]');
+    const initialSend = await submit.boundingBox();
+    await submit.click();
     await expect(project().getByText(development,{exact:true}).first()).toBeVisible({timeout:15000});
     await expect.poll(() => prepared,{timeout:15000}).toBe(1);
     await expect.poll(() => reviewed,{timeout:15000}).toBe(true);
@@ -301,6 +315,11 @@ async function checkManagerReference() {
     await expect(review.getByRole('alert')).toContainText('Git checkout');
     await expect(button(review,'Allow once')).toHaveCount(0);
     await composer.fill('Draft to keep');
+    await expect(submit).toBeVisible();
+    const reviewSend = await submit.boundingBox();
+    assert.ok(Math.abs(initialSend.x - reviewSend.x) <= 1, 'Send moved horizontally between welcome and review');
+    await expect(project().locator('.pr-kickoff')).toHaveCount(0);
+    await expect(page.locator('.flower-context-heading')).not.toBeVisible();
     await page.screenshot({path:path.join(reports,'delivery-blocked.png')});
     await button(review,'Decline').click();
     await expect(review).toHaveCount(0);
@@ -554,6 +573,18 @@ try {
   await createProject('Studio');
   result.checks.push('Password login and new project');
   await expect(button(project(), 'Link repository')).toBeVisible({timeout:15000});
+  const setup = project().locator('.pr-transcript .pr-kickoff');
+  await expect(setup.getByRole('heading', {name:'Hi, welcome to Studio'})).toBeVisible();
+  await expect(setup.locator('.flower-setup-action').first()).toBeVisible();
+  const setupLines = await setup.locator('.flower-setup-action-label').first().evaluate(label => {
+    const style = label.ownerDocument.defaultView.getComputedStyle(label);
+    return Math.round(label.getBoundingClientRect().height / parseFloat(style.lineHeight));
+  });
+  assert.equal(setupLines,1);
+  await expect(setup.locator('.pr-starter')).toHaveCount(0);
+  await expect(project().locator('.pr-sources:visible')).toHaveCount(1);
+  await expect(project().locator('.pr-composer .pr-sources')).toHaveCount(0);
+  result.checks.push('No model: manager greeting, one set of sources and the real Flower setup action');
   const currentRole = project().locator('.pr-role-button[aria-current]');
   await expect(currentRole).toBeVisible();
   assert.equal(await currentRole.evaluate(element => element.ownerDocument.defaultView.getComputedStyle(element, '::before').content), 'none');
@@ -561,7 +592,7 @@ try {
   await expect(button(project(),'Arrange development work')).toHaveCount(0);
   await expect(project().getByRole('combobox',{name:'Repository',exact:true})).toHaveCount(0);
   result.checks.push('Selected manager row and first request without a manual handoff, repository picker or duplicate model prompt');
-  await page.screenshot({path:path.join(reports,'start.png')});
+  await page.screenshot({path:path.join(reports,'start.png'), animations:'disabled'});
   const rail = project().getByRole('complementary', {name:'Projects'});
   const divider = rail.getByRole('separator',{name:/sidebar/i});
   const heading = project().locator('.pr-conversation__head');

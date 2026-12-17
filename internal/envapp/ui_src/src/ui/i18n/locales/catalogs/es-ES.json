@@ -40,8 +40,9 @@
   "projectKickoff": {
     "mention":"Escribe a {role} o usa @ para indicar un repositorio",
     "brief":"Opcional: ¿qué quieres crear y para quién?", "create":"Al crear el proyecto podrás definir el objetivo con su responsable. Puedes añadir el repositorio y el equipo más adelante.",
-    "heading":"¿Qué quieres conseguir primero?", "guide":"Cuéntale tu idea a {role} en el cuadro de abajo. Basta una frase para definir juntos el primer paso.",
-    "fromBrief":"Redactar a partir de la descripción", "clarify":"Concretar mi idea",
+    "heading":"Hola, te doy la bienvenida a {project}", "guide":"Mi función es {role}. ¿Por dónde te gustaría empezar? Basta con una idea general.",
+    "withBrief":"Mi función es {role}. ¿Hacemos un plan a partir de la descripción o prefieres empezar con una pregunta?", "organize":"Puedes empezar por añadir tu código, tus documentos o tus herramientas.",
+    "fromBrief":"Planificar a partir de la descripción", "clarify":"Concretar mi idea",
     "plan":"Propón una primera versión mínima y útil. Divídela en tareas con criterios de aceptación y recomienda por dónde empezar. Espera mi confirmación antes de asignar tareas o modificar archivos.",
     "questions":"Hazme dos preguntas breves sobre el público y el resultado que busco. Después, definamos la primera tarea y sus criterios de aceptación. No asignes tareas ni modifiques archivos todavía.",
     "link":"Vincular carpeta de código"

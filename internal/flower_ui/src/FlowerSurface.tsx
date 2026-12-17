@@ -663,6 +663,7 @@ export type FlowerEmbeddedConversation = Readonly<{
   request?: Readonly<{ nonce: number; prompt?: string; context?: FlowerPageContextSnapshot }>;
   placeholder?: string;
   emptyContent?: JSX.Element;
+  renderSetup?: (setup?: JSX.Element) => JSX.Element;
   composerContext?: JSX.Element;
   /** Opt into an explicit directory-reference picker owned by the canonical draft. */
   directoryReferencePicker?: Readonly<{ label: string; confirmText: string }>;
@@ -15476,11 +15477,13 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     if (selectedThreadLoadFailed()) return null;
     if (selectedThread()) return threadEmptyState();
     if (selectedThreadLoading() || selectedThreadID()) return null;
-    if (props.embeddedConversation?.emptyContent && !needsSetup() && !surfaceWarmupActive()) return props.embeddedConversation.emptyContent;
-    if (showSetupWelcome()) return (
-      <FlowerSetupWelcome copy={copy()} actions={noModelProfileSetupActions()} onOpenSettings={openProviderSettings}
-        onAction={(action) => void action.run().catch((error) => notifyComposerError(getErrorMessage(error)))} />
-    );
+    if (!needsSetup() && !surfaceWarmupActive() && props.embeddedConversation?.emptyContent) return props.embeddedConversation.emptyContent;
+    if (showSetupWelcome() || (needsSetup() && !surfaceWarmupActive() && props.embeddedConversation?.renderSetup)) {
+      const setup = showSetupWelcome() ? <FlowerSetupWelcome copy={copy()} actions={noModelProfileSetupActions()} onOpenSettings={openProviderSettings}
+        onAction={(action) => void action.run().catch((error) => notifyComposerError(getErrorMessage(error)))} /> : undefined;
+      const content = props.embeddedConversation?.renderSetup?.(setup) ?? setup;
+      if (content) return content;
+    }
     if (headerIsland() && !warmupCanReplaceTranscript()) return null;
     return warmupCanReplaceTranscript()
       ? warmupPanel()

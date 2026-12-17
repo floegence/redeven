@@ -432,6 +432,41 @@ it.each([1680, 390])('keeps role progress aligned and the answer before the fina
   await expect.element(page.getByText(result)).not.toBeInTheDocument();
 });
 
+it('keeps setup actions reachable with an empty model catalog and reduced motion', async () => {
+  await page.viewport(360, 640);
+  const media = commands as unknown as { emulateMediaPreferences: (preferences: { reducedMotion: 'reduce' | 'no-preference' }) => Promise<void> };
+  await media.emulateMediaPreferences({reducedMotion:'reduce'});
+  onTestFinished(async () => {
+    document.documentElement.classList.remove('dark');
+    await media.emulateMediaPreferences({reducedMotion:'no-preference'});
+  });
+  localStorage.setItem('redeven_ui_language_preference','zh-CN');
+  fixture = example(true);
+  const settings = await adapter(true).loadSettings();
+  const profile = settings.model_profile!;
+  const empty = withModelDirectoryFixture({...settings,model_profile:{...profile,providers:[{...profile.providers[0],models:[]}]}});
+  fixture.conversation = { loadSettings: async () => empty, loadModelDirectory: async () => empty.model_directory! };
+  const host = mount(true);
+  document.documentElement.classList.add('dark');
+  await openProjectCreation();
+  const creation = page.getByRole('dialog',{name:'新建项目'});
+  const name = 'NorthlineCommunityBookstoreReservationSystem';
+  await creation.getByRole('textbox',{name:'名称',exact:true}).fill(name);
+  await creation.getByRole('button',{name:'新建项目'}).click();
+  const welcome = page.getByRole('region',{name:'你好，欢迎来到「' + name + '」'});
+  await expect.element(welcome).toBeVisible();
+  expect(welcome.element().querySelector('.pr-starter')).toBeNull();
+  expect(getComputedStyle(welcome.element().querySelector('.pr-kickoff-heading')!).animationName).toBe('none');
+  await welcome.getByRole('button',{name:'关联仓库'}).click();
+  await welcome.getByRole('button',{name:'添加资料'}).click();
+  await expect.element(welcome.getByRole('button',{name:'关联代码目录'})).not.toBeInTheDocument();
+  await expect.element(welcome.getByRole('button',{name:'上传文件'})).toBeVisible();
+  expect(welcome.element().scrollWidth).toBeLessThanOrEqual(welcome.element().clientWidth);
+  expect(host.scrollWidth).toBe(host.clientWidth);
+  expect(fixture.launches).toHaveLength(0);
+  await capture(host);
+});
+
 it.each([1280,390,320])('takes a newly created project straight to an editable first request at %ipx', async width => {
   await page.viewport(width,width === 320 ? 568 : 820);
   await (commands as unknown as {installTerminalAgentIconRoutes: () => Promise<void>}).installTerminalAgentIconRoutes();
@@ -440,11 +475,14 @@ it.each([1280,390,320])('takes a newly created project straight to an editable f
   const host=mount(true);
   await openProjectCreation();
   const creation=page.getByRole('dialog',{name:'新建项目'});
+  expect(creation.element().querySelector('.pr-create-intro [data-icon="redeven"][data-style="pixel"]')).not.toBeNull();
   await creation.getByRole('textbox',{name:'名称',exact:true}).fill('小岛书店');
   const goal=width === 390 ? '' : '让读者可以预约到店取书。';
   if (goal) await creation.getByRole('textbox',{name:'简介',exact:true}).fill(goal);
   await creation.getByRole('button',{name:'新建项目'}).click();
-  const start=page.getByRole('button',{name:goal ? '用简介起草第一条消息' : '帮我理清需求'});
+  const greeting = page.getByRole('heading', {name:'你好，欢迎来到「小岛书店」'});
+  await expect.element(greeting).toBeVisible();
+  const start=page.getByRole('button',{name:goal ? '从简介起草计划' : '帮我理清需求'});
   await expect.element(start).toBeVisible();
   await expect.element(page.getByRole('button',{name:'安排开发工作'})).not.toBeInTheDocument();
   if (width === 1280) {
@@ -461,6 +499,30 @@ it.each([1280,390,320])('takes a newly created project straight to an editable f
   await expect.poll(() => composer.disabled).toBe(false);
   expect(composer.value).toBe('');
   await capture(host);
+  const welcome = host.querySelector<HTMLElement>('.pr-transcript .pr-kickoff')!;
+  const mascot = welcome.querySelector<HTMLElement>('[data-icon="redeven"][data-style="pixel"]')!;
+  expect(mascot).not.toBeNull();
+  for (const selector of width === 1280 ? ['.pr-title-line','.pr-role-button'] : ['.pr-title-line']) {
+    const mark = host.querySelector<HTMLElement>(selector + ' [data-icon="redeven"]')!;
+    expect(getComputedStyle(mark).backgroundImage).toBe(getComputedStyle(mascot).backgroundImage);
+  }
+  const dock = host.querySelector<HTMLElement>('.pr-composer .flower-composer')!;
+  const dockTop = dock.getBoundingClientRect().top;
+  expect(welcome.contains(start.element())).toBe(true);
+  expect(welcome.querySelectorAll('[data-source]')).toHaveLength(3);
+  expect(host.querySelector('.pr-composer .pr-sources')).toBeNull();
+  expect(welcome.getBoundingClientRect().bottom).toBeLessThan(dockTop);
+  expect(host.getBoundingClientRect().bottom - dock.getBoundingClientRect().bottom).toBeLessThan(36);
+  expect(fixture.launches).toHaveLength(0);
+  expect(fixture.preparations).toHaveLength(0);
+  const assets = page.elementLocator(welcome).getByRole('button', {name:'添加资料'});
+  await assets.click();
+  await expect.element(assets).toHaveAttribute('aria-expanded','true');
+  expect(dock.getBoundingClientRect().top).toBeCloseTo(dockTop, 0);
+  await capture(host);
+  await userEvent.keyboard('{Escape}');
+  await expect.element(assets).toHaveAttribute('aria-expanded','false');
+  await expect.element(assets).toHaveFocus();
   for (const target of [start.element(),composer]) {
     const bounds=target.getBoundingClientRect();
     expect(target.contains(document.elementFromPoint(bounds.left+bounds.width/2,bounds.top+bounds.height/2))).toBe(true);
@@ -471,10 +533,10 @@ it.each([1280,390,320])('takes a newly created project straight to an editable f
   const text = composer.value;
   const sources = host.querySelector<HTMLElement>('.pr-sources')!;
   expect(sources.querySelectorAll('.pr-source-row')).toHaveLength(0);
-  expect(sources.querySelectorAll('.pr-source-choices button')).toHaveLength(3);
+  expect(sources.querySelectorAll('.pr-source-choices [data-source]')).toHaveLength(3);
   expect(sources.scrollWidth).toBeLessThanOrEqual(sources.clientWidth);
   const inputBox = host.querySelector('.flower-composer')!.getBoundingClientRect();
-  expect(Math.abs(inputBox.right - sources.getBoundingClientRect().right)).toBeLessThan(2);
+  expect(Math.abs(inputBox.left - sources.getBoundingClientRect().left)).toBeLessThan(2);
   await page.elementLocator(sources).getByRole('button',{name:'添加资料'}).click();
   for (const name of ['本地文件','本地文件夹','上传文件','文档网页','云账号','SSH 服务器','数据库','自定义设施','技能','MCP 连接','Flower 插件']) {
     if (name==='云账号') await page.elementLocator(sources).getByRole('button',{name:'接入服务'}).click();
@@ -578,9 +640,14 @@ it.each([1280,390,320])('takes a newly created project straight to an editable f
   }
   expect(composer.value).toBe(text);
   await page.elementLocator(composer).fill('保留我自己写的内容');
+  await expect.element(start).not.toBeInTheDocument();
   await expect.element(page.getByRole('button',{name:'继续编辑消息'})).not.toBeInTheDocument();
   expect(composer.value).toBe('保留我自己写的内容');
   await capture(host);
+  await page.elementLocator(composer).fill('');
+  await expect.element(start).toBeVisible();
+  await page.elementLocator(composer).fill('保留我自己写的内容');
+  await expect.element(start).not.toBeInTheDocument();
   if (width === 1280) {
     await link.click();
     const directory = page.getByRole('dialog',{name:'添加目录'});
@@ -609,6 +676,9 @@ it.each([1280,390,320])('takes a newly created project straight to an editable f
   expect(fixture.preparations[0].repository_id).toBe(width === 1280 ? 'books' : undefined);
   await expect.poll(() => page.getByText(prompt,{exact:true}).elements().length).toBe(1);
   expect(host.querySelector('.pr-kickoff')).toBeNull();
+  const nextInput = host.querySelector('.flower-composer')!.getBoundingClientRect();
+  expect(nextInput.left).toBeCloseTo(inputBox.left,0);
+  expect(nextInput.right).toBeCloseTo(inputBox.right,0);
   if (width === 1280) {
     expect(fixture.launches[0].context_action).toMatchObject({context:[{kind:'file_path',is_directory:true,path:'/workspace/books'}]});
     await expect.element(page.getByRole('button',{name:'安排开发工作'})).not.toBeInTheDocument();

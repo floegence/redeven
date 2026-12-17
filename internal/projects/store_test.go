@@ -136,7 +136,7 @@ func TestProjectAvatarOnlyKeepsThePinnedRole(t *testing.T) {
 			t.Fatalf("%q: %v", invalid, err)
 		}
 	}
-	for _, avatar := range []string{"portrait-100", "portrait-001", "animal-02", "pixel-animal-02", "pixel-object-20", "pixel-default", ""} {
+	for _, avatar := range []string{"portrait-100", "portrait-001", "animal-02", "pixel-animal-02", "pixel-object-20", "pixel-default", "clay-default", ""} {
 		change.Avatar = &avatar
 		change.RequestID = uuid.NewString()
 		for range 2 {

@@ -1,4 +1,4 @@
-import { batch, createEffect, createMemo, createSignal, createUniqueId, For, Match, on, onCleanup, Show, Switch, untrack } from 'solid-js';
+import { batch, createEffect, createMemo, createSignal, createUniqueId, For, type JSX, Match, on, onCleanup, Show, Switch, untrack } from 'solid-js';
 import { createStore, reconcile } from 'solid-js/store';
 import { Button, FeedbackIndicator, Input, SegmentedControl } from '@floegence/floe-webapp-core/ui';
 import { ArchiveIcon, CheckCircle, ChevronDown, ChevronRight, Cpu, ExternalLink, GitBranch, Layers, Link, Minus, Pencil, Plus, Refresh, Search, Settings, Stop, Trash, User, X } from '@floegence/floe-webapp-core/icons';
@@ -185,7 +185,7 @@ function ProjectFlowerConversation(props: {
   const brief = () => props.description.trim();
   const channelProject = () => props.active && props.channels && !props.readOnly && env.env()?.permissions?.can_execute ? props.projectID : '';
   let openChannels: (() => void) | undefined;
-  const sources = () => <ProjectSources {...props.sources} channels={channelProject() ? () => openChannels?.() : undefined} />;
+  const sources = (starter?: JSX.Element) => <ProjectSources {...props.sources} starter={starter} channels={channelProject() ? () => openChannels?.() : undefined} />;
   const [activeParts,setActiveParts] = createSignal<FlowerConversationParts>();
   function compose(prompt?: string) {
     setSuggestion({scope:embedded.scope,nonce:++suggestionID,prompt:hasDraft() ? undefined : prompt});
@@ -202,22 +202,31 @@ function ProjectFlowerConversation(props: {
             inspectRole={props.editRole} inspectRepositories={() => props.sources.manage('repositories')} received={work => props.onDelivery(work, false)} />
         }</Show>
         {parts.composer}
-        <Show when={kickoff()}>{sources()}</Show>
       </div>
     </div>
     {parts.actionOverlays}
   </div>;
   };
+  const welcome = (mode: 'chat' | 'setup', setup?: JSX.Element) => {
+    const heading = createUniqueId();
+    const draftPlan = () => compose(brief() ? [brief(), i18n.t('projectKickoff.plan')].join('\n\n') : i18n.t('projectKickoff.questions'));
+    return <section class="pr-kickoff" aria-labelledby={heading}>
+      <div class="pr-kickoff-heading">
+        <RoleMark manager avatar={props.role?.avatar} />
+        <h2 id={heading}>{i18n.t('projectKickoff.heading', {project:props.projectName})}</h2>
+      </div>
+      <p>{mode === 'setup' ? i18n.t('projectKickoff.organize') : i18n.t(brief() ? 'projectKickoff.withBrief' : 'projectKickoff.guide', {role:roleName()})}</p>
+      {sources(<Show when={mode === 'chat' && !hasDraft()}>
+        <button type="button" class="pr-starter" onClick={draftPlan}>
+          <Pencil size={15} />{i18n.t(brief() ? 'projectKickoff.fromBrief' : 'projectKickoff.clarify')}
+        </button>
+      </Show>)}
+      {setup}
+    </section>;
+  };
   const managerWelcome = createMemo(() => {
     if (!managerDraft()) return;
-    if (kickoff()) return <section class="pr-kickoff pr-enter">
-      <div class="pr-kickoff-heading"><RoleMark manager avatar={props.role?.avatar} />
-        <div><h2>{i18n.t('projectKickoff.heading')}</h2><p>{i18n.t('projectKickoff.guide',{role:roleName()})}</p></div>
-      </div>
-      <Show when={!hasDraft()}><Button type="button" size="sm" variant="ghost" onClick={() => compose(brief() ? `${brief()}\n\n${i18n.t('projectKickoff.plan')}` : i18n.t('projectKickoff.questions'))}>
-        <Pencil size={14} />{i18n.t(brief() ? 'projectKickoff.fromBrief' : 'projectKickoff.clarify')}
-      </Button></Show>
-    </section>;
+    if (kickoff()) return welcome('chat');
     if (!props.workCount) return;
     return <div class="pr-manager-welcome pr-enter">
       <div>
@@ -243,6 +252,7 @@ function ProjectFlowerConversation(props: {
     get scope() { return scope(); },
     get threadID() { return props.thread?.thread_id; },
     get emptyContent() { return managerWelcome(); },
+    renderSetup: setup => kickoff() ? welcome('setup', setup) : setup,
     get request() { const current = suggestion(); return current?.scope === embedded.scope ? current : undefined; },
     onDraftPresence: present => {setHasDraft(present); if (present) setSuggestion(undefined);},
     get repositories() { return references(); },

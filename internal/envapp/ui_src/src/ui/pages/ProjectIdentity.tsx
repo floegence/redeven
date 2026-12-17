@@ -3,6 +3,7 @@ import { Cpu } from '@floegence/floe-webapp-core/icons';
 import type { TerminalAgentCliIdentity } from '@floegence/floeterm-terminal-web/sessions';
 import { TerminalAgentGlyph } from '../widgets/TerminalAgentGlyph';
 import { useI18n } from '../i18n';
+import managerPortrait from '../icons/project-portraits/redeven-manager.svg';
 
 export type ProjectRoleIdentity = { id: string; name: string; manager?: boolean; avatar?: string; disabled?: boolean };
 
@@ -72,12 +73,18 @@ export function avatarCollection(id: string): AvatarCollection {
 }
 
 export function styledAvatar(id: string, style: AvatarStyle) {
+  if (id === 'redeven') return '';
+  if (id === 'manager') return `${style}-default`;
   return style === 'pixel' ? `pixel-${id || 'default'}` : id;
 }
 
-export function roleAvatar(value = ''): {id:string; style:AvatarStyle} {
+export function roleAvatar(value = '', manager = false): {id:string; style:AvatarStyle} {
+  if (manager && (value === 'clay-default' || value === 'pixel-default')) {
+    return {id:'manager', style:value === 'pixel-default' ? 'pixel' : 'clay'};
+  }
   const id = legacyIcons.get(value) ?? value.replace(/^pixel-/, '');
   const valid = tiles.has(id) || specialistIcons.some(icon => icon === id);
+  if (manager && !valid) return {id:'redeven', style:'pixel'};
   return {
     id: valid ? id : '',
     style: value === 'pixel-default' || (valid && value.startsWith('pixel-')) ? 'pixel' : 'clay',
@@ -85,21 +92,29 @@ export function roleAvatar(value = ''): {id:string; style:AvatarStyle} {
 }
 
 export function RoleMark(props: { manager?: boolean; avatar?: string }) {
-  const avatar = createMemo(() => roleAvatar(props.avatar));
-  const tile = createMemo(() => {
-    const {id} = avatar();
-    const name = id || (props.manager ? 'manager' : 'custom');
-    return tiles.get(id) ?? {name, sheet:'roles', index:roles.indexOf(name), collection:'people'};
+  const avatar = createMemo(() => roleAvatar(props.avatar, props.manager));
+  const tile = createMemo(() => tiles.get(avatar().id));
+  const name = () => tile()?.name ?? (avatar().id || 'custom');
+  const background = createMemo(() => {
+    const {id, style} = avatar();
+    if (id === 'redeven') return {
+      'background-image': `url("${managerPortrait}")`,
+      'background-size': '100% 100%',
+      'background-position': '0% 0%',
+    };
+    const portrait = tile();
+    const index = portrait?.index ?? roles.indexOf(name());
+    const columns = portrait ? 5 : 3;
+    const rows = portrait && portrait.collection !== 'people' ? 4 : columns;
+    const source = sheets[`../icons/project-portraits/${style}-${portrait?.sheet ?? 'roles'}.webp`];
+    return {
+      'background-image': `url("${source}")`,
+      'background-size': `${columns * 100}% ${rows * 100}%`,
+      'background-position': `${index % columns * 100 / (columns - 1)}% ${Math.floor(index / columns) * 100 / (rows - 1)}%`,
+    };
   });
-  const columns = () => tile().sheet === 'roles' ? 3 : 5;
-  const rows = () => tile().collection === 'people' ? columns() : 4;
-  const source = () => sheets[`../icons/project-portraits/${avatar().style}-${tile().sheet}.webp`];
-  return <span class="pr-role-mark" data-icon={tile().name} data-style={avatar().style} aria-hidden="true"
-    data-portrait={tile().sheet !== 'roles' ? props.avatar : undefined} style={{
-      'background-image': `url("${source()}")`,
-      'background-size': `${columns() * 100}% ${rows() * 100}%`,
-      'background-position': `${tile().index % columns() * 100 / (columns() - 1)}% ${Math.floor(tile().index / columns()) * 100 / (rows() - 1)}%`,
-    }} />;
+  return <span class="pr-role-mark" data-icon={name()} data-style={avatar().style} aria-hidden="true"
+    data-portrait={tile() ? props.avatar : undefined} style={background()} />;
 }
 
 const contours = Array.from({length: 19}, (_, index) => index);

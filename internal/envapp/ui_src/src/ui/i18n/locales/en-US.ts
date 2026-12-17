@@ -58,8 +58,9 @@ export const enUS = defineDictionary({
   projectKickoff: {
     mention:'Message {role} or type @ to reference a repository',
     brief:'Optional: what are you building, and for whom?', create:'Start with the project manager. Add code or teammates later.',
-    heading:'What would you like to do first?', guide:'Describe your goal. {role} can help define the first step.',
-    fromBrief:'Draft a message from the description', clarify:'Help me shape my idea',
+    heading:'Hi, welcome to {project}', guide:'I’m your {role}. What would you like to tackle first? A rough idea is enough.',
+    withBrief:'I’m your {role}. Shall we turn the project description into a plan, or start with a question?', organize:'You can start by bringing in your code, notes, or tools.',
+    fromBrief:'Plan from description', clarify:'Help me shape my idea',
     plan:'Outline a minimal release, tasks and acceptance criteria. Recommend a first task. Wait for approval before delegating or editing files.',
     questions:'Ask me two questions about users and goals. Define a first task and test. Wait for approval before delegating or editing files.',
     link:'Link a code directory',

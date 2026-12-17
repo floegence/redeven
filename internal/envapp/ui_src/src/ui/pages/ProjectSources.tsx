@@ -1,4 +1,4 @@
-import { createSignal, createUniqueId, For, onCleanup, Show } from 'solid-js';
+import { createSignal, createUniqueId, For, type JSX, onCleanup, Show } from 'solid-js';
 import { Button, Input, SegmentedControl, Textarea } from '@floegence/floe-webapp-core/ui';
 import { FileItemIcon } from '@floegence/floe-webapp-core/file-browser';
 import { ProjectDirectoryPicker, ProjectFilePicker } from './ProjectPicker';
@@ -46,10 +46,18 @@ export type SourceActions = {
   channels?: () => void;
 };
 
-export function ProjectSources(props: SourceActions) {
+export function ProjectSources(props: SourceActions & {starter?: JSX.Element}) {
   const i18n = useI18n();
   const [expanded, setExpanded] = createSignal('');
   const panel = createUniqueId();
+  let trigger: HTMLButtonElement | undefined;
+  const closePanel = (event: KeyboardEvent) => {
+    if (event.key !== 'Escape' || event.defaultPrevented || !expanded()) return;
+    event.preventDefault();
+    event.stopPropagation();
+    setExpanded('');
+    trigger?.focus();
+  };
   const choices = [
     { id: 'repositories', icon: GitBranch, label: 'projectReview.repositories' },
     { id: 'materials', icon: FileText, label: 'projectAssets.add' },
@@ -61,11 +69,21 @@ export function ProjectSources(props: SourceActions) {
     { id: 'resources', icon: Layers, title: 'projectInfrastructure.title', actions: [] },
     { id: 'extensions', icon: Zap, title: 'projectSetup.extensions', actions: [] },
   ] as const;
-  return <div class="pr-sources">
-    <div class="pr-source-choices"><For each={choices}>{choice => <button type="button" data-source={choice.id} aria-controls={panel} aria-expanded={expanded() === choice.id}
-      onClick={() => setExpanded(current => current === choice.id ? '' : choice.id)}><choice.icon size={15} />{i18n.t(choice.label)}<ChevronDown size={12} /></button>}</For></div>
-    <div id={panel} hidden={!expanded()}>
-    <For each={rows}>{row => <Show when={expanded() === (row.id === 'extensions' ? 'resources' : row.id)}><div class="pr-source-row pr-enter">
+  return <div class="pr-sources" onKeyDown={closePanel}>
+    <div class="pr-source-choices">{props.starter}<For each={choices}>{choice => {
+      const count = () => choice.id === 'resources'
+        ? (props.count('resources') ?? 0) + (props.count('extensions') ?? 0) + (props.count('apps') ?? 0)
+        : props.count(choice.id);
+      return <button type="button" data-source={choice.id} aria-controls={panel} aria-expanded={expanded() === choice.id}
+        onClick={event => {
+          trigger = event.currentTarget;
+          setExpanded(current => current === choice.id ? '' : choice.id);
+        }}>
+        <choice.icon size={15} />{i18n.t(choice.label)}<Show when={count()}><span class="pr-source-count" aria-hidden="true">{count()}</span></Show><ChevronDown size={12} />
+      </button>;
+    }}</For></div>
+    <div id={panel} class="pr-source-panel" hidden={!expanded()}>
+    <For each={rows}>{row => <Show when={expanded() === (row.id === 'extensions' ? 'resources' : row.id)}><div class="pr-source-row">
       <button type="button" class="pr-source-title" onClick={() => props.manage(row.id)}>
         <row.icon size={16} />{i18n.t(row.title)}<Show when={props.count(row.id)}><span aria-live="polite">{props.count(row.id)}</span></Show><ChevronRight size={13} />
       </button>

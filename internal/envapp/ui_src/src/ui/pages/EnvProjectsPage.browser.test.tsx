@@ -439,10 +439,10 @@ it('ships distinct, transparent high-resolution cartoon and pixel portraits with
   const ids = ['', ...specialistIcons, ...Object.values(avatarIDs).flat()];
   const container = document.createElement('div');
   document.body.append(container);
-  const unmount = render(() => (['clay','pixel'] as const).map(style => <>
-    <RoleMark manager avatar={styledAvatar('',style)} />
+  const unmount = render(() => <><RoleMark manager />{(['clay','pixel'] as const).map(style => <>
+    <RoleMark manager avatar={style === 'pixel' ? 'pixel-default' : 'clay-default'} />
     {ids.map(id => <RoleMark avatar={styledAvatar(id,style)} />)}
-  </>), container);
+  </>)}</>, container);
   onTestFinished(() => {unmount(); container.remove();});
   const marks = Array.from(container.querySelectorAll<HTMLElement>('.pr-role-mark'));
   const sheets = new Map<string, HTMLImageElement>();
@@ -472,7 +472,7 @@ it('ships distinct, transparent high-resolution cartoon and pixel portraits with
     expect([alpha[0],alpha[47],alpha.at(-48),alpha.at(-1)]).toEqual([0,0,0,0]);
     samples.add(pixels.filter((_,index) => index % 37 === 0).join(','));
   }
-  expect(samples.size).toBe(298);
+  expect(samples.size).toBe(299);
   expect(['iris','bloom','aster','poppy','daisy','cosmos','lotus'].map(value => roleAvatar(value).id)).toEqual(specialistIcons);
   for (const invalid of ['portrait-101','pixel-animal-00','object-21','pixel-pixel-default','pixel-iris']) {
     expect(roleAvatar(invalid)).toEqual({id:'',style:'clay'});
@@ -494,12 +494,14 @@ it.each([1280, 360, 320])('previews all 100 portraits, shuffles and restores the
   const trigger = editor.getByRole('button',{name:'选择头像'});
   await trigger.click();
   const gallery = page.getByRole('dialog',{name:'选择头像'});
-  await expect.element(gallery.getByRole('radio',{name:'项目管理者'})).toBeChecked();
+  await expect.element(gallery.getByRole('radio',{name:'默认'})).toBeChecked();
+  await expect.element(gallery.getByRole('radio',{name:'像素'})).toHaveAttribute('aria-checked','true');
+  expect(gallery.element().querySelector('.pr-gallery-preview [data-icon="redeven"]')).not.toBeNull();
   const marks = Array.from(gallery.element().querySelectorAll<HTMLElement>('.pr-gallery-grid [data-portrait]'));
   expect(new Set(marks.map(mark => mark.dataset.portrait)).size).toBe(100);
   expect(new Set(marks.map(mark => mark.parentElement?.title)).size).toBe(100);
   const icons = Array.from(gallery.element().querySelectorAll<HTMLElement>('.pr-gallery-grid [data-icon]'));
-  expect(new Set(icons.map(icon => icon.dataset.icon)).size).toBe(108);
+  expect(new Set(icons.map(icon => icon.dataset.icon)).size).toBe(109);
   expect(icons.every(icon => icon.clientWidth >= 50 && icon.clientHeight === icon.clientWidth)).toBe(true);
   expect(icons.every(icon => getComputedStyle(icon).backgroundColor === 'rgba(0, 0, 0, 0)' && getComputedStyle(icon).borderWidth === '0px')).toBe(true);
   await Promise.allSettled(gallery.element().getAnimations({subtree:true}).filter(animation => Number.isFinite(Number(animation.effect?.getComputedTiming().endTime))).map(animation => animation.finished));
@@ -529,17 +531,17 @@ it.each([1280, 360, 320])('previews all 100 portraits, shuffles and restores the
   await userEvent.keyboard('{Escape}');
   await expect.element(gallery).not.toBeInTheDocument();
   await expect.element(trigger).toHaveFocus();
-  expect(trigger.element().querySelector('[data-icon="manager"]')).not.toBeNull();
+  expect(trigger.element().querySelector('[data-icon="redeven"]')).not.toBeNull();
   const shuffle = editor.getByRole('button',{name:'随机换一个'});
   await shuffle.click();
   const first = trigger.element().querySelector<HTMLElement>('[data-portrait]')!.dataset.portrait;
   await shuffle.click();
   expect(trigger.element().querySelector<HTMLElement>('[data-portrait]')!.dataset.portrait).not.toBe(first);
   await trigger.click();
-  await gallery.getByRole('radio',{name:'项目管理者'}).click();
+  await gallery.getByRole('radio',{name:'默认'}).click();
   await gallery.getByRole('button',{name:'确认',exact:true}).click();
   await expect.element(gallery).not.toBeInTheDocument();
-  expect(trigger.element().querySelector('[data-icon="manager"]')).not.toBeNull();
+  expect(trigger.element().querySelector('[data-icon="redeven"]')).not.toBeNull();
   expect(roleBody).toBeUndefined();
 });
 
@@ -563,6 +565,7 @@ it.each([1280,320])('switches cartoon collections and saves a pixel companion at
     if (width === 1280) expect(grid.scrollHeight).toBeLessThanOrEqual(grid.clientHeight + 1);
     await page.screenshot({element:gallery.element()});
   }
+  await option('高清 3D').click();
   await option('小动物').click();
   expect(gallery.element().querySelectorAll('.pr-gallery-grid label')).toHaveLength(20);
   await option('耳机小熊猫').click();
@@ -629,6 +632,36 @@ it('reads legacy template identities and reflects a saved portrait in the naviga
   expect(dialog.element().querySelector(`[data-portrait="${selected}"]`)).not.toBeNull();
 });
 
+it('restores the Redeven pixel manager after saving a human portrait without relying on the role name', async () => {
+  const renamed = {...manager, name:'Coordinator', avatar:'pixel-default'};
+  workspace.roles = [renamed];
+  await page.viewport(1200,820);
+  mount(1200);
+  const edit = page.getByRole('button',{name:'Edit role'}).first();
+  const editor = page.getByRole('dialog',{name:'Edit role'});
+  const gallery = page.getByRole('dialog',{name:'Choose avatar'});
+  const open = async () => {
+    await edit.click();
+    await editor.getByRole('button',{name:'Choose avatar'}).click();
+    await expect.element(gallery.getByRole('radio',{name:'Project manager',exact:true})).toBeChecked();
+  };
+  const save = async (value: string) => {
+    await gallery.getByRole('button',{name:'Confirm',exact:true}).click();
+    await editor.getByRole('button',{name:'Save',exact:true}).click();
+    await expect.element(editor).not.toBeInTheDocument();
+    expect(roleBody).toMatchObject({name:'Coordinator', avatar:value});
+  };
+  await open();
+  await expect.element(gallery.getByRole('radio',{name:'Pixel',exact:true})).toHaveAttribute('aria-checked','true');
+  await gallery.getByRole('radio',{name:'3D',exact:true}).click();
+  await save('clay-default');
+  await open();
+  await expect.element(gallery.getByRole('radio',{name:'3D',exact:true})).toHaveAttribute('aria-checked','true');
+  await gallery.getByRole('radio',{name:'Default',exact:true}).click();
+  await save('');
+  await expect.poll(() => host.querySelectorAll('.pr-role-button [data-icon="redeven"],.pr-title-line [data-icon="redeven"]').length).toBe(2);
+});
+
 it('edits the protected manager identity without granting or clearing worker capabilities', async () => {
   workspace.roles.push(manager);
   await page.viewport(1200,820); mount(1200);
@@ -636,9 +669,13 @@ it('edits the protected manager identity without granting or clearing worker cap
   const dialog=page.getByRole('dialog');
   await expect.element(dialog.getByRole('group',{name:'Role templates'})).not.toBeInTheDocument();
   await expect.element(dialog.getByRole('checkbox',{name:'Disable role'})).not.toBeInTheDocument();
-  expect(dialog.element().querySelector('.pr-avatar-trigger [data-icon="manager"]')).not.toBeNull();
+  expect(dialog.element().querySelector('.pr-avatar-trigger [data-icon="redeven"]')).not.toBeNull();
   await dialog.getByRole('button',{name:'Choose avatar'}).click();
   const gallery=page.getByRole('dialog',{name:'Choose avatar'});
+  await gallery.getByRole('radio',{name:'Project manager'}).click();
+  expect(gallery.element().querySelector('.pr-gallery-preview [data-icon="manager"][data-style="pixel"]')).not.toBeNull();
+  await gallery.getByRole('radio',{name:'3D',exact:true}).click();
+  expect(gallery.element().querySelector('.pr-gallery-preview [data-icon="manager"][data-style="clay"]')).not.toBeNull();
   const avatar=gallery.getByRole('radio',{name:'Front-end engineer'});
   await avatar.click(); await expect.element(avatar).toBeChecked();
   await userEvent.keyboard('{ArrowRight}');
