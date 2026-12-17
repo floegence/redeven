@@ -3,7 +3,7 @@ type: UI Contract
 title: Redi streaming stability
 tags: [flower, streaming, performance, interaction]
 lifecycle: contract
-reviewed_at: "2026-12-16"
+reviewed_at: "2026-12-17"
 ---
 # Summary
 
@@ -41,7 +41,7 @@ Session retains visible draft through invalidation and stale page completion. Re
 
 Read ≤16 KiB contiguous UTF-8 chunks, yielding per chunk and retrying from accepted offset. Use one assistant loading boundary until complete. Publish Markdown at any size including cold/private history. Preserve literal selection. Ordered appends check last segment and retain mounted blocks. Activate media on viewport demand.
 
-Streamed link labels in lists and blockquotes retain layout through destination completion. Preserve tail follow and manual reading position.
+Streamed links in tables, lists and blockquotes share [icon geometry](flower-citations.md#website-icons). When an automatic turn fold removes a preview above a paused answer, the transcript anchors the answer at the viewport center through the contraction. Preserve live follow, manual disclosure, selection and active gestures.
 
 [Streamdown](https://github.com/vercel/streamdown/tree/main/packages/streamdown) repairs syntax, [VS Code Chat](https://github.com/microsoft/vscode/blob/main/src/vs/workbench/contrib/chat/browser/widget/chatContentParts/chatMarkdownContentPart.ts) morphs DOM, [Streaming Markdown](https://github.com/thetarnav/streaming-markdown) favors append-only selection. Seal DOM with one published parser.
 
@@ -76,6 +76,7 @@ Ease live lines toward measured bottom through height changes and retarget burst
 - [Indexed records](../../internal/flower_ui/src/runtimeThreadRecord.test.ts)
 - [Visible prose across delayed page/body reads](../../internal/envapp/ui_src/src/ui/FlowerSurface.assistantPublication.browser.test.tsx) checks one answer per frame during publication.
 - [Link completion, scroll extent, offset and paragraph position](../../internal/envapp/ui_src/src/ui/FlowerSurface.streamingLinkScroll.browser.test.tsx)
+- [Table link wrapping](../../internal/envapp/ui_src/src/ui/FlowerMarkdown.liveGeometry.browser.test.tsx) and [paused table drift during automatic folds](../../internal/envapp/ui_src/src/ui/FlowerSurface.readingSequence.browser.test.tsx) (≤1 CSS px in main, private and SubAgent readers).
 - [Streaming CSS optimizer regression](../../scripts/flower_streaming_css.test.mjs)
 - [First overflow, manual reading and range contraction across transcripts](../../internal/envapp/ui_src/src/ui/FlowerSurface.scrollContinuity.browser.test.tsx) · [Event order/momentum](../../internal/envapp/ui_src/src/ui/flower/flowerScrollInteraction.test.ts)
 - FlowerSurface.contextErrors shared/browser and i18n tests cover completed-response feedback.

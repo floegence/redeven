@@ -3,7 +3,7 @@ type: UI Contract
 title: Redi citations
 tags: [ai, flower, markdown, citations]
 lifecycle: contract
-reviewed_at: "2026-11-25"
+reviewed_at: "2026-12-17"
 ---
 # Summary
 
@@ -30,7 +30,7 @@ Collapse sources initially. Show count, up to four distinct stacked site icons a
 ## Website icons
 Redi bundles [200 website brands](../../assets/flower_source_icons.json) from pinned theSVG assets with audited per-icon licenses. Prefix recognized credential-free HTTP(S) Markdown links by most specific domain regardless of label (`cloud.google.com` gets Google Cloud, `google.com` Google). For local paths use file-browser art and filename rules, ignoring line/column suffixes and fragments for icon choice. Decorative marks preserve authored destinations, selection, copy and accessible names.
 
-Leave pending and unknown links unmarked. Never fetch prose favicons. Enhance source cards independently after Markdown rendering without restarting on toggle. Pass image bytes only to the renderer.
+Keep pending links inert and unmarked. Reserve the same inline space for the pending slot, website mark and local file art so resolving a marked link does not rewrap its label. Remove the slot for unrecognized destinations. Never fetch prose favicons. Enhance source cards independently after Markdown rendering without restarting on toggle. Pass image bytes only to the renderer.
 
 ## Authored bibliography
 Only assistant Markdown supports display-only bibliographies in unlabelled, `text` or `plaintext` fences. Never synthesize annotations or link prose numbers to provider metadata. Exclude user and external Markdown.

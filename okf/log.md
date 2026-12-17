@@ -2,6 +2,7 @@
 
 ## 2026-12-17
 
+- Keep [marked links](ui/flower-citations.md#website-icons) in place during streaming and [paused answers](ui/flower-streaming-stability.md#incremental-owners) steady while a turn folds.
 - Document [verified browser edits and optional observations](ai/computer-use-scripts.md#verified-browser-edits) and [temporary browser references](ai/computer-use-semantics.md#browser-presentation).
 - Share the [Redi conversation column](ui/flower-message-appearance.md#conversation-layout) and progress placement across embedded editors, preserving compact entry and read-only inspection.
 
