@@ -1888,6 +1888,7 @@
       "setupInstallTitle": "Installer l’extension",
       "setupConfirmTitle": "Connecter le navigateur",
       "setupConfirmHint": "Cliquez sur Connecter dans le navigateur, puis revenez à la conversation pour continuer.",
+      "nativeFeedback": "Afficher le pointeur de l’agent et le contour de la fenêtre",
       "manualReply": "Répondre manuellement",
       "hideReply": "Masquer la réponse",
       "resumeReply": "Modifier le brouillon",

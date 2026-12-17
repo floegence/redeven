@@ -215,6 +215,7 @@ export type RuntimeFlowerSurfaceAdapterOptions = Readonly<{
   openMessageURL?: FlowerSurfaceAdapter['openMessageURL'];
   messageLink?: FlowerSurfaceAdapter['messageLink'];
   loadMessageFile?: FlowerSurfaceAdapter['loadMessageFile'];
+  nativePreview?: FlowerSurfaceAdapter['nativePreview'];
   computerFrameRate?: FlowerSurfaceAdapter['computerFrameRate'];
   computerManagement?: FlowerSurfaceAdapter['computerManagement'];
   setComputerViewer?: FlowerSurfaceAdapter['setComputerViewer'];
@@ -465,6 +466,7 @@ function mapRuntimeLiveStreamEnvelope(raw: unknown, options: RuntimeFlowerSurfac
       ...(typeof rawFrame.viewport_key === 'string' && rawFrame.viewport_key.length === 36 ? { viewport_key: rawFrame.viewport_key } : {}),
       ...(pointer ? { pointer } : {}),
       ...(rawFrame.busy === true ? { busy: true } : {}),
+      ...(rawFrame.suspended === true ? { suspended: true } : {}),
       target_id: rawFrame.target_id,
       viewer_revision: Number(rawFrame.viewer_revision),
       ...(typeof rawFrame.resource_ref === 'string' ? { resource_ref: rawFrame.resource_ref } : {}),
@@ -843,6 +845,7 @@ export function createRuntimeFlowerSurfaceAdapter(options: RuntimeFlowerSurfaceA
     ...(options.readStagedLongText ? { readStagedLongText: options.readStagedLongText } : {}),
     ...(options.loadStagedAttachmentPreview ? { loadStagedAttachmentPreview: options.loadStagedAttachmentPreview } : {}),
     ...(options.previewStagedAttachment ? { previewStagedAttachment: options.previewStagedAttachment } : {}),
+    ...(options.nativePreview ? { nativePreview: options.nativePreview } : {}),
     ...(options.computerFrameRate ? { computerFrameRate: options.computerFrameRate } : {}),
     ...(options.loadComputerFrame ? { loadComputerFrame: options.loadComputerFrame } : {}),
     ...(options.loadToolImage ? { loadToolImage: options.loadToolImage } : {}),

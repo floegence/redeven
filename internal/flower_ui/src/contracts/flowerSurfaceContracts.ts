@@ -1303,6 +1303,7 @@ export type FlowerLiveStreamEnvelope = Readonly<{
     viewport_key?: string;
     pointer?: FlowerComputerPointer;
     busy?: boolean;
+    suspended?: boolean;
     session_id: string;
     target_id: string;
     viewer_revision: number;
@@ -1973,11 +1974,12 @@ export type FlowerSurfaceAdapter = Readonly<{
   openMessageURL?: (input: Readonly<{ url: string; signal: AbortSignal }>) => Promise<void>;
   messageLink?: Readonly<{ matches: (href: string) => boolean; open: (href: string) => Promise<void>; openLabel: string; copyLabel: string }>;
   loadMessageFile?: (input: Readonly<{ path: string; signal: AbortSignal } & PreviewRead>) => Promise<PreviewBlob>;
+  nativePreview?: Readonly<{ feedback: () => boolean; setFeedback: (enabled: boolean) => void }>;
   computerFrameRate?: Readonly<{ read: () => number; write: (fps: number) => void; subscribe?: (listener: (fps: number) => void) => () => void }>;
   inputComputerControl?: (input: FlowerComputerUserInput) => Promise<void>;
   setComputerViewer?: (input: Readonly<{
     observer_id: string; revision: number; thread_id?: string; turn_id?: string; run_id?: string; target_id?: string; resource_ref?: string;
-    interaction_id?: string; fps?: number;
+    interaction_id?: string; fps?: number; preview_width?: number; preview_height?: number; hide_feedback?: boolean;
   }>) => Promise<void>;
   computerManagement?: FlowerComputerManagement;
   /** A trusted carrier may host the official computer settings outside the view. */

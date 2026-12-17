@@ -38,6 +38,10 @@ const report = { calls: 0, verifiedReads: 0, effects: 0, errors: [], pageLoads: 
 const task = Promise.withResolvers(), finish = Promise.withResolvers();
 const reconnect = process.env.REDEVEN_COMPUTER_RECOVERY === 'restart';
 const recovery = reconnect || process.env.REDEVEN_COMPUTER_RECOVERY === '1';
+const native = process.env.REDEVEN_COMPUTER_NATIVE_VIEWER === '1';
+if (native) assert.match(process.env.REDEVEN_PREVIEW_FIXTURE_ID ?? '', /^dev[.]floegence[.]preview[.]p[0-9]+$/u);
+const nativeSteps = ['await ui.snapshot({emit:false});', 'await ui.hover(140,105);', 'await ui.click(165,135);', 'await ui.doubleClick(260,145);', "await ui.click(290,155,{button:'right'});", 'await ui.drag(80,125,325,198,410);', 'await ui.scrollAt(315,185,90);'];
+const nativeGates = nativeSteps.map(() => Promise.withResolvers());
 const extended = process.env.REDEVEN_COMPUTER_VIEWER_INTERACTIONS === '1';
 const closing = Promise.withResolvers(), reopening = Promise.withResolvers();
 // Pause only the scripted provider between gestures. Browser input, transport
@@ -86,7 +90,8 @@ const url = await listen(site);
 function findCandidate(value) {
   if (typeof value === 'string') { try { return findCandidate(JSON.parse(value)); } catch { return; } }
   if (!value || typeof value !== 'object') return;
-  if (value.kind === 'browser.managed' && value.new_tab && value.state === 'ready') return value.candidate_ref;
+  if (native && value.kind === 'desktop.window' && value.app_bundle_id === process.env.REDEVEN_PREVIEW_FIXTURE_ID && value.display_name?.includes('Preview Lab')) return value.candidate_ref;
+  if (!native && value.kind === 'browser.managed' && value.new_tab && value.state === 'ready') return value.candidate_ref;
   for (const entry of Object.values(value)) { const ref = findCandidate(entry); if (ref) return ref; }
 }
 const provider = http.createServer(async (req, res) => {
@@ -100,12 +105,13 @@ const provider = http.createServer(async (req, res) => {
       const last = body.input.findLast(item => item.type === 'function_call_output');
       if (last) {
         const text = typeof last.output === 'string' ? last.output : JSON.stringify(last.output);
+        if (native && n === 2) console.log('Isolated fixture discovery', text.includes(process.env.REDEVEN_PREVIEW_FIXTURE_ID), text.includes('Preview Lab'), text.match(/(?:TARGET_[A-Z_]+|desktop[.]window|candidate_ref|desktop[.]application)/gu));
         if (recovery && n === 2) {
           assert.match(text, /TARGET_CONNECTION_REQUIRED/u);
           assert.match(text, /system browser/u);
           report.systemDiscoveryFailed = true;
         } else if (text.includes('viewer-check-')) report.verifiedReads++;
-        if (!recovery && (text.includes('"status":"error"') || text.includes('ERROR:'))) throw new Error(text.slice(0, 420));
+        if (!recovery && (text.includes('"status":"error"') || text.includes('ERROR:'))) throw new Error(native ? 'Native step ' + n + ' failed ' + text.match(/[A-Z_]{5,}/gu)?.join(' ') : text.slice(0, 420));
       }
       if (n <= 4 || n % 10 === 0) console.log('Provider step', n, last?.call_id);
     }
@@ -114,14 +120,17 @@ const provider = http.createServer(async (req, res) => {
       assert.match(JSON.stringify(answer), /Connected/u);
       report.replyVerified = true;
     }
-    if (n && n <= (recovery ? 3 : 71)) {
-      if (n === 4) await task.promise;
+    if (n && n <= (native ? nativeSteps.length + 2 : recovery ? 3 : 71)) {
+      if (native && n >= 3) await nativeGates[n - 3].promise;
+      if (!native && n === 4) await task.promise;
       if (extended && gates[n - 11]) await gates[n - 11].promise;
       if (extended && n === 43) await closing.promise;
       if (extended && n === 56) await reopening.promise;
       const name = recovery && n === 2 ? 'user_ask' : n === 1 ? 'computer_list_targets' : n === 2 ? 'computer_select_target' : 'computer_exec';
       assert(body.tools.some(tool => tool.name === name), 'Missing ' + name + ': ' + body.tools.map(t => t.name).filter(s => /computer|browser/iu.test(s)));
-      const args = recovery && n === 2 ? { evidence_refs: [], questions: [{ id: 'browser', header: 'Review browser', question: 'Which browser should I use?', response_mode: 'write', is_secret: false, write_placeholder: 'Your reply' }] }
+      const args = native && n === 1 ? { application: process.env.REDEVEN_PREVIEW_FIXTURE_ID, description: 'Locate Preview Lab' }
+        : native && n > 2 ? { description: 'Verify directed preview feedback', code: nativeSteps[n - 3] }
+        : recovery && n === 2 ? { evidence_refs: [], questions: [{ id: 'browser', header: 'Review browser', question: 'Which browser should I use?', response_mode: 'write', is_secret: false, write_placeholder: 'Your reply' }] }
         : n === 1 ? { browser_source: recovery ? 'system' : 'managed', description: 'List browser profiles' }
         : n === 2 ? { candidate_ref: findCandidate(body.input), description: 'Open the test workspace' }
         : recovery ? { description: 'Check the original page without navigating', code: "const state=await ui.snapshot({limit:20,emit:false,on_invalidated:'return'});if(!state.nodes?.some(node=>node.name==='Tab 1')) throw new Error('wrong page');log('viewer-check-original');" }
@@ -130,7 +139,7 @@ const provider = http.createServer(async (req, res) => {
           (n === 8 ? "await ui.getByRole('button',{name:'Save',exact:true}).click();await ui.getByRole('heading',{name:'Saved',exact:true}).requireState({timeout_ms:5000});" : '') +
           (gestures[n - 11] ? 'await ' + gestures[n - 11][1] + ';' : '') +
           "const state=await ui.snapshot({limit:20,emit:false,on_invalidated:'return'});if(!state.nodes?.some(node=>node.name===" + JSON.stringify(n >= 8 ? 'Saved' : 'Project board') + ")) throw new Error('unexpected board');log('viewer-check-" + n + "');" };
-      if (!recovery && n === 2) assert(args.candidate_ref, 'Missing installed managed candidate');
+      if (!recovery && n === 2) assert(args.candidate_ref, native ? 'Missing isolated native fixture' : 'Missing installed managed candidate');
       const item = { type: 'function_call', id: 'fc_view_' + n, call_id: 'view-' + n, name, arguments: JSON.stringify(args) };
       send({ type: 'response.output_item.added', output_index: 0, item });
       send({ type: 'response.output_item.done', output_index: 0, item });
@@ -199,6 +208,108 @@ try {
   id = await createComputerTask({ page, request: (method, route, body) => request(method, route.split('/api/ai/')[1], body), origin: url });
   report.thread = id;
   const composer = page.locator('.flower-surface textarea').first();
+  if (native) {
+    step = 'native selection';
+    await composer.fill('Inspect only Preview Lab. Verify its pointer and animation with the test pad.');
+    await composer.press('Enter');
+    await wait(() => report.calls >= 3, 'native target');
+    nativeGates[0].resolve();
+    await wait(() => report.calls >= 4, 'native observation');
+    await openComputerStage(page);
+    const stage = page.locator('.flower-computer-stage');
+    const canvas = stage.locator('canvas[data-native-preview=webgl2]');
+    step = 'native Metal to WebGL';
+    await delay(2000);
+    report.transport = await stage.evaluate(async element => {
+      const img = element.querySelector('img.flower-computer-stage-frame');
+      const blob = img && await (await fetch(img.src)).blob();
+      const gl = document.createElement('canvas').getContext('webgl2', {failIfMajorPerformanceCaveat:true});
+      return { webgl: Boolean(gl), format: blob?.type, width: img?.naturalWidth, dpr: window.devicePixelRatio, pixels: element.querySelector('canvas')?.width };
+    });
+    console.log('Active presentation', report.transport);
+    await canvas.waitFor({ timeout: 10000 });
+    report.renderer = await canvas.evaluate(el => {
+      const gl = el.getContext('webgl2');
+      const info = gl.getExtension('WEBGL_debug_renderer_info');
+      return { device: info && gl.getParameter(info.UNMASKED_RENDERER_WEBGL), size: [el.width, el.height], dpr: window.devicePixelRatio };
+    });
+    assert(!/swiftshader|llvmpipe/iu.test(report.renderer.device));
+    const pointer = stage.locator('.flower-agent-pointer');
+    assert.equal(await pointer.count(), 0);
+    report.gestures = [];
+    for (const [index, kind] of ['move', 'release', 'release', 'release', 'release', 'scroll'].entries()) {
+      step = nativeSteps[index+1];
+      nativeGates[index+1].resolve();
+      await wait(() => report.calls >= 5 + index, 'native receipt');
+      await wait(async () => await pointer.count() && await pointer.getAttribute('data-kind') === kind, 'native pointer', 6000);
+      await delay(240);
+      report.gestures.push(await pointer.evaluate(el => ({ ...el.dataset, left: el.style.left, top: el.style.top })));
+      if (index === 2) await page.screenshot({path: path.join(output, 'native-pointer.png')});
+    }
+    for (const [index, [x, y]] of [[140,105],[165,135],[260,145],[290,155],[325,198],[315,185]].entries()) {
+      const { left, top } = report.gestures[index];
+      assert(Math.abs(parseFloat(left)*6.4 - x) < 0.1 && Math.abs(parseFloat(top)*3.92 - y) < 0.1);
+    }
+    assert.equal(report.gestures[2].count, '2');
+    assert.equal(report.gestures[3].button, 'right');
+    const toggle = stage.getByRole('button', {name:'Show agent pointer and window outline'});
+    await toggle.click(); await wait(async () => !(await pointer.count()), 'feedback off');
+    await delay(550);
+    await toggle.click(); assert.equal(await pointer.count(), 0);
+    const control = process.env.REDEVEN_PREVIEW_FIXTURE_CONTROL;
+    assert.equal(control, path.join(process.env.FLOEGENCE_TEST_RUN_DIR, 't/lab-command'));
+    const fixture = async command => {
+      step = 'native ' + command;
+      await writeFile(control, command, {flag: 'wx'});
+      await delay(910);
+      assert.equal(await stage.count(), 1);
+    };
+    const shape = () => canvas.evaluate(el => [el.width, el.height]);
+    const rootRatio = 640/392;
+    const ratio = async expected => {
+      await canvas.waitFor({timeout:4000});
+      const [width, height] = await shape();
+      assert(Math.abs(width / height - expected) < .02, step + ' ' + [width,height]);
+    };
+    await ratio(rootRatio);
+    await fixture('sheet');
+    await ratio(372/184);
+    await page.screenshot({path: path.join(output, 'native-sheet.png')});
+    report.sheet = await shape();
+    await fixture('dismiss'); await ratio(rootRatio);
+    await fixture('menu'); await ratio(rootRatio);
+    await fixture('move'); await ratio(rootRatio);
+    await fixture('resize'); await ratio(720/412);
+    report.resized = await shape();
+    for (let cycle = 0; cycle < 3; cycle++) {
+      await fixture('minimize');
+      await wait(async () => !(await canvas.count()), 'minimize clears preview', 3500);
+      await fixture('restore'); await canvas.waitFor({timeout:5000}); await ratio(720/412);
+    }
+    report.minimizedAndRestored = true;
+    assert.equal(await pointer.count(), 0);
+    step = 'close and reopen native viewer';
+    await stage.locator('[data-floe-floating-window-control="close"]').click();
+    await stage.waitFor({state:'detached',timeout:5000});
+    const closedAt = Date.now();
+    await delay(1500);
+    assert.equal(await stage.count(), 0);
+    report.hidden = [closedAt, Date.now()];
+    await openComputerStage(page);
+    await canvas.waitFor({timeout:6000});
+    assert.equal(await pointer.count(), 0);
+    await ratio(720/412);
+    const pad = await readFile(path.join(process.env.FLOEGENCE_TEST_REPORTS, 'pad.log'), 'utf8');
+    assert.match(pad, /^outline true 1 .* false$/mu);
+    assert.match(pad, /^outline false 0 /mu);
+    for (const [type,x,y] of [[1,165,135],[2,165,135],[1,260,145],[3,290,155],[4,290,155],[1,80,125],[2,325,198],[22,315,185]]) {
+      assert(pad.includes('event ' + type + ' ' + x + '.0 ' + y + '.0'));
+    }
+    report.confirmedByWindow = true;
+    finish.resolve();
+    await wait(async () => !(await stage.count()), 'native completion');
+    report.passed = true; return;
+  }
   if (recovery) {
     step = 'browser recovery';
     await composer.fill('Inspect available system browser pages. Ask me which browser to use if none are available.');
@@ -491,13 +602,25 @@ try {
   await page.screenshot({ path: path.join(output, 'failure.png') }).catch(() => {});
   throw error;
 } finally {
+  if (native) {
+    const evidence = await page.evaluate(() => window.__stopComputerLiveEvidence());
+    await writeFile(path.join(output, 'live.json'), JSON.stringify(evidence));
+    if (report.hidden) {
+      report.hiddenFrames = evidence.frames.filter(f => f.at > report.hidden[0]+300 && f.at < report.hidden[1]).length;
+      if (report.hiddenFrames || evidence.frames.some(f => f.error)) {
+        report.passed = false;
+        report.errors.push('Unexpected frame while hidden or interrupted native observation');
+      }
+    }
+  }
   await external?.close();
-  for (const gate of gates) gate.resolve();
+  for (const gate of [...gates, ...nativeGates]) gate.resolve();
   task.resolve(); closing.resolve(); reopening.resolve(); finish.resolve();
   if (id) await request('DELETE', 'threads/' + id + '?force=true').catch(() => { report.cleanupPending = true; });
 
   for (const server of [site, provider]) { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); }
   await writeFile(path.join(output, 'report.json'), JSON.stringify(report, null, 2));
   console.log(report);
+  if (native && !report.failure) assert(report.passed);
 }
 }

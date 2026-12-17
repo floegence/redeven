@@ -26,7 +26,7 @@ func (r *ComputerUseRuntime) pointerObserver(call TargetToolCall) func(computerP
 	defer r.mu.RUnlock()
 	for _, sampler := range r.liveFrames {
 		req := sampler.request
-		if req.InteractionID != "" || req.TargetID != call.TargetID || req.ThreadID != call.ThreadID || req.TurnID != call.TurnID || req.RunID != call.RunID || sampler.ctx.Err() != nil || len(sampler.frames) == 0 {
+		if req.HideFeedback || req.InteractionID != "" || req.TargetID != call.TargetID || req.ThreadID != call.ThreadID || req.TurnID != call.TurnID || req.RunID != call.RunID || sampler.ctx.Err() != nil || len(sampler.frames) == 0 {
 			continue
 		}
 		frame := sampler.frames[len(sampler.frames)-1].frame
@@ -57,16 +57,26 @@ func (r *ComputerUseRuntime) pointerObserver(call TargetToolCall) func(computerP
 	}
 }
 
+// Caller holds r.mu. Never wait for helper I/O under the observation lock.
+func (s *computerLiveSampler) clearFeedback() {
+	if end := s.endFeedback; end != nil {
+		s.endFeedback, s.feedbackScope = nil, ""
+		go end()
+	}
+}
+
 type computerLiveSampler struct {
-	pointers     chan livePointer
-	awaitingRead bool
-	refresh      chan struct{}
-	disconnect   func()
-	ctx          context.Context
-	cancel       context.CancelFunc
-	done         chan struct{}
-	request      ComputerViewerRequest
-	frames       []computerLiveImage
+	feedbackScope string
+	endFeedback   func()
+	pointers      chan livePointer
+	awaitingRead  bool
+	refresh       chan struct{}
+	disconnect    func()
+	ctx           context.Context
+	cancel        context.CancelFunc
+	done          chan struct{}
+	request       ComputerViewerRequest
+	frames        []computerLiveImage
 }
 type computerLiveImage struct {
 	frame FlowerComputerFrame
@@ -91,6 +101,7 @@ func computerFrameInterval(fps int) (time.Duration, error) {
 	return 0, errors.New("invalid computer frame rate")
 }
 
+var errNativePreviewSuspended = errors.New("native preview surface hidden")
 var errComputerViewerDisconnected = errors.New("computer viewer disconnected")
 
 // The map is indexed by observer, not target. Callers hold r.mu for reading
@@ -116,9 +127,13 @@ func (r *ComputerUseRuntime) updateComputerFrameRate(previous, next ComputerView
 		return false
 	}
 	expected := previous
+	expected.PreviewWidth, expected.PreviewHeight, expected.HideFeedback = next.PreviewWidth, next.PreviewHeight, next.HideFeedback
 	expected.FPS, expected.Revision, expected.ResourceRef = next.FPS, next.Revision, next.ResourceRef
 	if next != expected {
 		return false
+	}
+	if next.HideFeedback || next.PreviewWidth == 0 {
+		sampler.clearFeedback()
 	}
 	sampler.request = next
 	sampler.awaitingRead = false
@@ -236,6 +251,7 @@ func (r *ComputerUseRuntime) startComputerLiveFrames(ctx context.Context, reques
 		defer func() {
 			cancel()
 			r.mu.Lock()
+			sampler.clearFeedback()
 			if r.liveFrames[key] == sampler {
 				delete(r.liveFrames, key)
 			}
@@ -243,6 +259,7 @@ func (r *ComputerUseRuntime) startComputerLiveFrames(ctx context.Context, reques
 			close(sampler.done)
 		}()
 		var sequence, frames, skips, invalidated uint64
+		suspended := false
 		started := time.Now()
 		lastSignal := started
 		var first, slowest time.Duration
@@ -273,6 +290,11 @@ func (r *ComputerUseRuntime) startComputerLiveFrames(ctx context.Context, reques
 		capture := func() bool {
 			r.mu.RLock()
 			waiting := sampler.awaitingRead
+			if !private {
+				// The owner identity is checked under control.mu at admission.
+				// Passive reads use current grants, never a model invocation snapshot.
+				call.previewWidth, call.previewHeight = sampler.request.PreviewWidth, sampler.request.PreviewHeight
+			}
 			request.Revision = sampler.request.Revision
 			r.mu.RUnlock()
 			if waiting {
@@ -331,7 +353,7 @@ func (r *ComputerUseRuntime) startComputerLiveFrames(ctx context.Context, reques
 						}
 						if err == nil {
 							body = result.frameBytes
-							dimensions, err = checkedComputerFrame(result.Attachments[0], body)
+							dimensions, err = checkedComputerPreview(call, result.Attachments[0], body)
 						}
 					}
 					slowest = max(slowest, time.Since(began))
@@ -342,8 +364,25 @@ func (r *ComputerUseRuntime) startComputerLiveFrames(ctx context.Context, reques
 				return false
 			}
 			r.mu.Lock()
+			if err == nil && request.Revision != sampler.request.Revision && !private && (call.previewWidth != sampler.request.PreviewWidth || call.previewHeight != sampler.request.PreviewHeight) {
+				r.mu.Unlock()
+				return true
+			}
 			request.Revision = sampler.request.Revision
 			frame := nextFrame()
+			if !private && errors.Is(err, errNativePreviewSuspended) {
+				sampler.frames = nil
+				sampler.clearFeedback()
+				r.mu.Unlock()
+				if !suspended || time.Since(lastSignal) >= time.Second {
+					frame.Suspended, frame.Busy = true, true
+					publish(frame)
+					lastSignal = time.Now()
+				}
+				suspended = true
+				return true
+			}
+			suspended = false
 			if err != nil {
 				cancel()
 			}
@@ -369,6 +408,7 @@ func (r *ComputerUseRuntime) startComputerLiveFrames(ctx context.Context, reques
 			} else {
 				frame.ResourceRef, frame.SHA256 = result.Attachments[0].ResourceRef, result.Attachments[0].SHA256
 				frame.ViewportKey = result.viewportKey
+				frame.MIMEType = result.Attachments[0].MIMEType
 				frame.Width, frame.Height = dimensions.Width, dimensions.Height
 			}
 			r.mu.Lock()
@@ -418,7 +458,11 @@ func (r *ComputerUseRuntime) startComputerLiveFrames(ctx context.Context, reques
 					return
 				}
 			}
-			timer.Reset(interval)
+			if suspended {
+				timer.Reset(max(interval, 500*time.Millisecond))
+			} else {
+				timer.Reset(interval)
+			}
 		}
 	}()
 	return stop, nil

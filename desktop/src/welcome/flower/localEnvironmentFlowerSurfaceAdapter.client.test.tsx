@@ -417,6 +417,16 @@ describe('Local Environment Flower surface adapter', () => {
     expect(await adapter.movePinnedThread!('thread/source', input)).toEqual([{ thread_id: pin.thread_id, pinned_at_ms: 10, pin_rank: 3, settings_revision: 20 }]);
     expect(bridge.requestRuntimeFlower).toHaveBeenCalledExactlyOnceWith({ method: 'PATCH', path: '/_redeven_proxy/api/ai/threads/thread%2Fsource/pin-position', body: input });
   });
+  it('limits JPEG transport to transient native frames and keeps remote preferences separate', async () => {
+    const bridge = bridgeFor(() => ({ bytes: new Uint8Array([255, 216, 255]), mime_type: 'image/jpeg' }));
+    const adapter = createLocalEnvironmentFlowerSurfaceAdapter(bridge);
+    const input = { thread_id: 'thread-1', target_id: 'macos-window-one', viewer_revision: 2, sequence: 10,
+      resource_ref: 'computer://macos-window-one/' + 'a'.repeat(64), sha256: 'a'.repeat(64), signal: new AbortController().signal };
+    expect((await adapter.loadComputerFrame!(input)).type).toBe('image/jpeg');
+    await expect(adapter.loadComputerFrame!({ ...input, viewer_revision: undefined })).rejects.toThrow();
+    await expect(adapter.loadComputerFrame!({ ...input, target_id: 'browser-main' })).rejects.toThrow();
+    expect(createLocalEnvironmentFlowerSurfaceAdapter(bridge, { runtimeEnvironmentID: 'remote' }).nativePreview).toBeUndefined();
+  });
   it('loads computer media through the Desktop runtime bridge', async () => {
     const bytes = new Uint8Array([137, 80, 78, 71]);
     const bridge = bridgeFor(() => ({ bytes, mime_type: 'image/png' }));

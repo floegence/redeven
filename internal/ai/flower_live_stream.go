@@ -114,6 +114,7 @@ type FlowerComputerFrame struct {
 	ViewportKey    string           `json:"viewport_key,omitempty"`
 	Pointer        *computerPointer `json:"pointer,omitempty"`
 	Busy           bool             `json:"busy,omitempty"`
+	Suspended      bool             `json:"suspended,omitempty"`
 	AssistanceKind string           `json:"assistance_kind,omitempty"`
 	ViewerRevision uint64           `json:"viewer_revision"`
 	InteractionID  string           `json:"interaction_id,omitempty"`

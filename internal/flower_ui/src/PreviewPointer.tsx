@@ -3,7 +3,7 @@ import type { FlowerComputerPointer } from './contracts/flowerSurfaceContracts';
 
 // This plane shares the image's scroll container. Normalized coordinates
 // address the painted pixels, including when object-fit adds letterboxing.
-export function PreviewPointer(props: { image: HTMLImageElement; event: FlowerComputerPointer }) {
+export function PreviewPointer(props: { image: HTMLImageElement | HTMLCanvasElement; native?: boolean; event: FlowerComputerPointer }) {
   let plane!: HTMLDivElement, cursor!: HTMLDivElement, ring!: HTMLSpanElement, glyph!: SVGSVGElement;
   let previous: FlowerComputerPointer | undefined;
   let arrival = 0;
@@ -11,8 +11,11 @@ export function PreviewPointer(props: { image: HTMLImageElement; event: FlowerCo
   createEffect(() => {
     const image = props.image;
     const place = () => {
-      const scale = Math.min(image.clientWidth / image.naturalWidth, image.clientHeight / image.naturalHeight);
-      const width = image.naturalWidth * scale, height = image.naturalHeight * scale;
+      const w = image instanceof HTMLCanvasElement ? image.width : image.naturalWidth;
+      const h = image instanceof HTMLCanvasElement ? image.height : image.naturalHeight;
+      if (!w || !h) return;
+      const scale = Math.min(image.clientWidth / w, image.clientHeight / h);
+      const width = w * scale, height = h * scale;
       Object.assign(plane.style, {
         left: (image.offsetLeft + (image.clientWidth - width) / 2) + 'px',
         top: (image.offsetTop + (image.clientHeight - height) / 2) + 'px', width: width + 'px', height: height + 'px',
@@ -41,7 +44,10 @@ export function PreviewPointer(props: { image: HTMLImageElement; event: FlowerCo
     cursor.dataset.button = event.button ?? '';
     cursor.dataset.count = String(event.count ?? 0);
     for (const animation of plane.getAnimations()) animation.cancel();
-    plane.animate([{ opacity: 1 }, { opacity: 0 }], { delay: 1600, duration: reduced.matches ? 0 : 200, fill: 'forwards' });
+    if (props.native) plane.animate(reduced.matches ? [{ opacity: 1 }, { opacity: 0 }] : [
+      { opacity: 1, offset: 0 }, { opacity: 1, offset: 2 / 15 }, { opacity: 0.55, offset: 8 / 15 }, { opacity: 0, offset: 1 },
+    ], { delay: reduced.matches ? 8000 : 0, duration: reduced.matches ? 0 : 15000, fill: 'forwards' });
+    else plane.animate([{ opacity: 1 }, { opacity: 0 }], { delay: 1600, duration: reduced.matches ? 0 : 200, fill: 'forwards' });
     if (event.kind === 'scroll') cursor.style.setProperty('--wheel-angle', Math.atan2(event.dy ?? 0, event.dx ?? 0) + 'rad');
     if (event.kind === 'release' || event.kind === 'scroll') {
       for (const animation of ring.getAnimations()) animation.cancel();

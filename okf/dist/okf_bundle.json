@@ -6205,7 +6205,7 @@
       ],
       "frontmatter": {
         "lifecycle": "contract",
-        "reviewed_at": "2026-12-15",
+        "reviewed_at": "2026-12-16",
         "tags": [
           "accessibility",
           "ai",
@@ -6215,15 +6215,15 @@
         "title": "Semantic desktop operations and explicit control",
         "type": "Desktop Integration Contract"
       },
-      "body_length": 3179,
+      "body_length": 4088,
       "summary": "ComputerUseRuntime owns explicit macOS windows and private Linux Xvfb/D-Bus. HostApplicationCatalog supplies discovery. Check permission and bounded readiness on launch and selection. Published adapters deliver events under host control of identity, cancellation and privacy.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "## macOS windows\n\nSwift inventories regular/accessory windows and bounded AX roles, labels, public values, actions, bounds and subtrees. Restore once and settle. List candidates unless unique. No shell launch or forced global attributes. Secrets require private takeover. `macos_accessibility/application_provided` and `truncated:false` describe collected AX only. Supplement sparse trees with screenshots or scoped scrolling.\n\n## Explicit interaction and effects\n\nfloe-native-apps (0.26 contract, v0.27.1 pin) owns PID/window routing, pointer timing and pasteboard. Verify process, route, grants and cancellation. Serialize receipts. Missing WindowServer fails. Release only owned transitions at last position. AX activation needs consent.\n\nSupport hover, buttons, modifiers, holds, bounded sequences, text, selection, replacement and discovered actions/values. Reject split UTF-16 surrogates, directed AX ranges and unsupported controls before mutation. Require consented foreground for keys and clipboard, preserving repeat, modifiers and cleanup. Never retry directed input in foreground.\n\nUse real copy/cut and distinct paste/fill. Require Full access, platform permission and explicit bytes/formats. Preserve concurrent copies and supplied clipboard on unknown consumption. Browser uses CDP/DOM with explicit synthetic controls. `setFiles` accepts supplied bytes only (16 files, 256 KiB encoded). Retain discovery, download and native-dialog authorization.\n\n## Linux private desktop\n\nIsolate Xvfb, D-Bus and AT-SPI from external sockets, environments and users. Report missing paths read-only. [Ask Flower to install](computer-use-environment-settings.md) starts same-host repair from canonical failure with current adapter, model, permission, cwd and bounded untrusted facts. Retain original input, refs and draft. No injected commands or UI installers.\n\nRecover exact outbox identity without rebinding changed drafts or selection. Check host, confirm custom paths, require normal terminal approval and private permission. Inspect interruptions. Never request passwords or replay failed work.\n\nExplicit RWX verification serializes control, refuses occupied desktops and checks X11, buses and screenshot. Success allows normal selection handshake. Failure dispatches nothing. Preserve questions, preferences and history. Discovery is independent. Passive refresh never launches.",
-          "char_count": 2384
+          "body": "## macOS windows\n\nSwift inventories regular/accessory windows and bounded AX roles, labels, public values, actions, bounds and subtrees. Restore once and settle. List candidates unless unique. No shell launch or forced global attributes. Secrets require private takeover. `macos_accessibility/application_provided` and `truncated:false` describe collected AX only. Supplement sparse trees with screenshots or scoped scrolling.\n\n## Native presentation\n\nDesktop requests live display sizes in device pixels. A verified local session may use ScreenCaptureKit and Metal on macOS 14.2 or later. Each pull checks the admitted AX window, owning PID, WindowServer ID, visibility, geometry and safety. Only a unique, same-process attached AX sheet or popover can replace the visible surface. Its parent remains the input target. Rediscovery and focus do not authorize a sibling. Clear on minimization and check the same owner again before resuming.\n\nThe helper draws non-activating feedback only for a public local viewer. Directed pointer receipts share their normalized coordinates with [Flower](../ui/flower-computer-viewer.md). AX-only operations and keyboard delivery do not imply pointer input. Targeted screenshots exclude the decoration. Private control, scope changes, opt-out and viewer teardown remove it without cancelling the task.\n\n## Explicit interaction and effects\n\nfloe-native-apps (0.26 contract, v0.27.1 pin) owns PID/window routing, pointer timing and pasteboard. Verify process, route, grants and cancellation. Serialize receipts. Missing WindowServer fails. Release only owned transitions at last position. AX activation needs consent.\n\nSupport hover, buttons, modifiers, holds, bounded sequences, text, selection, replacement and discovered actions/values. Reject split UTF-16 surrogates, directed AX ranges and unsupported controls before mutation. Require consented foreground for keys and clipboard, preserving repeat, modifiers and cleanup. Never retry directed input in foreground.\n\nUse real copy/cut and distinct paste/fill. Require Full access, platform permission and explicit bytes/formats. Preserve concurrent copies and supplied clipboard on unknown consumption. Browser uses CDP/DOM with explicit synthetic controls. `setFiles` accepts supplied bytes only (16 files, 256 KiB encoded). Retain discovery, download and native-dialog authorization.\n\n## Linux private desktop\n\nIsolate Xvfb, D-Bus and AT-SPI from external sockets, environments and users. Report missing paths read-only. [Ask Flower to install](computer-use-environment-settings.md) starts same-host repair from canonical failure with current adapter, model, permission, cwd and bounded untrusted facts. Retain original input, refs and draft. No injected commands or UI installers.\n\nRecover exact outbox identity without rebinding changed drafts or selection. Check host, confirm custom paths, require normal terminal approval and private permission. Inspect interruptions. Never request passwords or replay failed work.\n\nExplicit RWX verification serializes control, refuses occupied desktops and checks X11, buses and screenshot. Success allows normal selection handshake. Failure dispatches nothing. Preserve questions, preferences and history. Discovery is independent. Passive refresh never launches.",
+          "char_count": 3293
         },
         {
           "id": "boundaries",
@@ -6247,6 +6247,12 @@
           "path": "ai/computer-use-environment-settings.md",
           "concept_id": "ai.computer-use-environment-settings",
           "title": "Browser and desktop settings"
+        },
+        {
+          "label": "Flower",
+          "path": "ui/flower-computer-viewer.md",
+          "concept_id": "ui.flower-computer-viewer",
+          "title": "Flower computer viewer presentation"
         }
       ],
       "backlinks": [
@@ -6260,6 +6266,12 @@
           "label": "Redeven OKF Bundle",
           "path": "index.md",
           "title": "Redeven OKF Bundle"
+        },
+        {
+          "label": "Flower computer viewer presentation",
+          "path": "ui/flower-computer-viewer.md",
+          "concept_id": "ui.flower-computer-viewer",
+          "title": "Flower computer viewer presentation"
         }
       ]
     },
@@ -23518,7 +23530,7 @@
       ],
       "frontmatter": {
         "lifecycle": "contract",
-        "reviewed_at": "2026-12-15",
+        "reviewed_at": "2026-12-16",
         "tags": [
           "computer-use",
           "flower",
@@ -23528,15 +23540,15 @@
         "title": "Flower computer viewer presentation",
         "type": "Architecture Contract"
       },
-      "body_length": 2170,
+      "body_length": 3035,
       "summary": "Floe owns Stage geometry/launcher; Flower projects canonical status and decoded media. Viewing, moving, closing or restoring grants no target/execution authority. Interrupted/private frames retain recovery and cannot borrow unrelated images. The media contract remains the sole authorization/sampling owner.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "Use Floe FloatingWindow for drag, resize, maximize and close. Center proportional full-width screenshot with notices outside.\n\nMatch live computer_view to thread/turn/run/target. Preserve geometry, visibility and decoded public pixels through ReadingTail eviction and model waits. Detail optional. Bind private control to pending interaction. Stay hidden until reopened. Close once on completion. Show retained captures only in history.\n\nSeparate decoded/requested FPS. Busy keeps viewer alive. Mark only interrupted in-scope public frames stale. Discard pixels and late decodes on close, scope change, takeover, revocation or private disconnect.\n\n## Browser pointer\n\nPublic live frames may include an opaque `viewport_key` for a single document and measured capture geometry. The controller emits normalized top-level points only after CDP mouse acknowledgement. An individual viewer receives these short-lived `computer.frame` records with `pointer` and no pixels. They share the sampler sequence, bypass image decoding and FPS accounting, and never enter history or model screenshots. The observer bounds queued samples and coalesces motion independently of the pending image. Scope or viewport changes clear feedback. Reopening starts without replay.\n\nThe dark viewer paints the page unmodified. Interpolation and click feedback run on a noninteractive overlay aligned to the decoded image. A pulse denotes input delivery only. Reading, keyboard input and private control do not create pointer gestures.",
-          "char_count": 1507
+          "body": "Use Floe FloatingWindow for drag, resize, maximize and close. Center proportional full-width screenshot with notices outside.\n\nMatch live computer_view to thread/turn/run/target. Preserve geometry, visibility and decoded public pixels through ReadingTail eviction and model waits. Detail optional. Bind private control to pending interaction. Stay hidden until reopened. Close once on completion. Show retained captures only in history.\n\nSeparate decoded/requested FPS. Busy keeps viewer alive. Mark only interrupted in-scope public frames stale. Discard pixels and late decodes on close, scope change, takeover, revocation or private disconnect.\n\n## Browser pointer\n\nPublic live frames may include an opaque `viewport_key` for a single document and measured capture geometry. The controller emits normalized top-level points only after CDP mouse acknowledgement. An individual viewer receives these short-lived `computer.frame` records with `pointer` and no pixels. They share the sampler sequence, bypass image decoding and FPS accounting, and never enter history or model screenshots. The observer bounds queued samples and coalesces motion independently of the pending image. Scope or viewport changes clear feedback. Reopening starts without replay.\n\nThe dark viewer paints the page unmodified. Interpolation and click feedback run on a noninteractive overlay aligned to the decoded image. A pulse denotes input delivery only. Reading, keyboard input and private control do not create pointer gestures.\n\n## Native window preview\n\nThe local Desktop viewer coalesces size changes over 120 ms and caps native display at 15 FPS. ScreenCaptureKit supplies a single-window IOSurface to Metal. The helper sends a bounded JPEG after its control header. Runtime checks the active target, dimensions and digest and retains only transient viewer frames. WebGL2 uploads decoded bitmaps, with image fallback on unsupported contexts. This path still encodes and decodes JPEG. Model, private, remote and unsupported capture paths retain PNG.\n\nA single viewer follows [verified attached windows](../ai/computer-use-desktop.md#native-presentation). Surface transitions invalidate old pointer coordinates. Hiding or closing cancels sampling and releases display resources. Disabling feedback clears both the native outline and viewer pointer. Resizing and reopening never replay input.",
+          "char_count": 2372
         },
         {
           "id": "boundaries",
@@ -23566,7 +23578,21 @@
         }
       ],
       "snippet": "Floe owns Stage geometry/launcher; Flower projects canonical status and decoded media. Viewing, moving, closing or restoring grants no target/execution authority. Interrupted/private frames retain recovery and cannot borrow unrelated images",
+      "links": [
+        {
+          "label": "verified attached windows",
+          "path": "ai/computer-use-desktop.md",
+          "concept_id": "ai.computer-use-desktop",
+          "title": "Semantic desktop operations and explicit control"
+        }
+      ],
       "backlinks": [
+        {
+          "label": "Semantic desktop operations and explicit control",
+          "path": "ai/computer-use-desktop.md",
+          "concept_id": "ai.computer-use-desktop",
+          "title": "Semantic desktop operations and explicit control"
+        },
         {
           "label": "Redeven OKF Bundle",
           "path": "index.md",
@@ -27972,5 +27998,5 @@
       ]
     }
   ],
-  "source_sha256": "53396703ec0135c95472b637c527a610932db6b77aa3dd2aca918622ec82943d"
+  "source_sha256": "5859e4452ce09f2026ff65b6316d02b1b1d226d1c052686af9db959a932add30"
 }

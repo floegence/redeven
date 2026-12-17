@@ -1079,7 +1079,8 @@ export function createLocalEnvironmentFlowerSurfaceAdapter(
       const frame = await runtimeJSON<RuntimeFlowerMedia>(bridge, 'GET',
         computerFramePath(input));
       input.signal.throwIfAborted();
-      if (!(frame.bytes instanceof Uint8Array) || frame.mime_type !== 'image/png') {
+      const preview = !input.private_frame && input.viewer_revision && input.target_id.startsWith('macos-window-');
+      if (!(frame.bytes instanceof Uint8Array) || (frame.mime_type !== 'image/png' && !(preview && frame.mime_type === 'image/jpeg'))) {
         throw new Error('Flower returned invalid computer media.');
       }
       return new Blob([new Uint8Array(frame.bytes)], { type: frame.mime_type });
@@ -1110,6 +1111,10 @@ export function createLocalEnvironmentFlowerSurfaceAdapter(
       return target;
     },
     loadMessageAttachment: ({ url, signal }) => loadAttachment(url, signal),
+    nativePreview: !options.runtimeEnvironmentID || options.runtimeEnvironmentID === 'local' ? {
+      feedback: () => window.redevenDesktopStateStorage?.getItem('flower.computer-viewer.native-feedback') !== 'off',
+      setFeedback: enabled => window.redevenDesktopStateStorage?.setItem('flower.computer-viewer.native-feedback', enabled ? 'on' : 'off'),
+    } : undefined,
     computerFrameRate: {
       read: () => computerFrameRate(window.redevenDesktopStateStorage?.getItem(COMPUTER_FRAME_RATE_KEY)),
       write: (fps) => { window.redevenDesktopStateStorage?.setItem(COMPUTER_FRAME_RATE_KEY, String(fps)); },

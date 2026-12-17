@@ -6896,6 +6896,7 @@
       "setupInstallTitle": "安裝擴充功能",
       "setupConfirmTitle": "連線至瀏覽器",
       "setupConfirmHint": "在瀏覽器開啟的頁面中點選「連線」，然後返回對話繼續。",
+      "nativeFeedback": "顯示代理程式指標與視窗外框",
       "manualReply": "手動回覆",
       "hideReply": "收合回覆",
       "resumeReply": "繼續編輯",

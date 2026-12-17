@@ -6896,6 +6896,7 @@
       "setupInstallTitle": "Instalar extensão",
       "setupConfirmTitle": "Conectar navegador",
       "setupConfirmHint": "Clique em Conectar na página aberta no navegador e volte à conversa para continuar.",
+      "nativeFeedback": "Mostrar ponteiro do agente e contorno da janela",
       "manualReply": "Responder manualmente",
       "hideReply": "Ocultar resposta",
       "resumeReply": "Editar rascunho",

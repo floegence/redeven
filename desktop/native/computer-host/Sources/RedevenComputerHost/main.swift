@@ -31,7 +31,9 @@ do {
 let outputLock = NSLock()
 let execution = NativeExecution()
 
-func emit(_ value: [String: Any]) {
+func emit(_ value: [String: Any]) { emit(value, media: nil) }
+
+func emit(_ value: [String: Any], media: Data?) {
     guard let data = try? JSONSerialization.data(withJSONObject: value),
           let line = String(data: data, encoding: .utf8) else { return }
     outputLock.lock(); defer { outputLock.unlock() }
@@ -39,13 +41,14 @@ func emit(_ value: [String: Any]) {
        let requestID = value["request_id"] as? String { execution.finish(requestID) }
     print(line)
     fflush(stdout)
+    if let media { do { try FileHandle.standardOutput.write(contentsOf: media) } catch { exit(3) } }
 }
 
-func screenshot(_ window: NativeWindow, modelAnchor: Bool = false) throws -> [String: Any] {
+func screenshot(_ window: NativeWindow, modelAnchor: Bool = false, surface: NativePreviewSurface? = nil) throws -> [String: Any] {
     try window.validate()
-    guard let bounds = axRect(window.element) else { throw NativeInput.unavailable() }
+    guard let bounds = surface?.bounds ?? axRect(window.element) else { throw NativeInput.unavailable() }
     let excluded = try NativeScreenCapture.excludedOwner(environment: ProcessInfo.processInfo.environment)
-    let image = try NativeScreenCapture.captureWindow(windowID: window.windowID, owner: window.app.processIdentifier, excludedOwner: excluded)
+    let image = try NativeScreenCapture.captureWindow(windowID: surface?.id ?? window.windowID, owner: window.app.processIdentifier, excludedOwner: excluded)
     let width = Int(bounds.width), height = Int(bounds.height)
     guard width > 0, height > 0, width <= 16384, height <= 16384,
           let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8,
@@ -83,6 +86,7 @@ let foreground = NativeForegroundInput()
 
 func handle(_ line: String) {
     foreground.resetProgress()
+    defer { foreground.confirmedPointer = nil }
     var envelope: [String: Any] = ["type": "error", "request_id": "", "target_id": ""]
     var window: NativeWindow?
     var effectStarted = false
@@ -92,6 +96,7 @@ func handle(_ line: String) {
     var requestFullAccess = false
     var observationStage = "safety_scan"
     var observing = false
+    var passivePreview = false
     do {
         try execution.check()
         guard line.utf8.count <= 262144,
@@ -102,7 +107,7 @@ func handle(_ line: String) {
               let args = request["args"] as? [String: Any] else { throw NativeInput.invalid("Expected a versioned JSONL request.") }
         envelope["request_id"] = id; envelope["target_id"] = target
         guard request["protocol_version"] as? Int == 4 else { throw HostFailure(code: "PROTOCOL_VERSION_MISMATCH", message: "Computer host protocol version 4 is required.") }
-        if tool == "computer.targets" && target == "desktop-main" {
+        if tool == "computer_list_targets" && target == "desktop-main" {
             emit(["type": "result", "request_id": id, "target_id": target, "payload": ["targets": try accessibility.inventory()]])
             return
         }
@@ -129,21 +134,56 @@ func handle(_ line: String) {
         let allowForeground = fullAccess || request["allow_foreground"] as? Bool == true
         let allowedApps = request["allowed_apps"] as? [String] ?? []
         requestAllowedApps = allowedApps; requestFullAccess = fullAccess
+        let scope = request["feedback_scope"] as? String ?? ""
+        let live = request["live_frame"] as? Bool == true
+        if returning || privateInput { NativeFeedback.shared.clear(target: target) }
         if returning {
-            guard ["computer.observe", "computer.screenshot"].contains(tool) else { throw NativeInput.invalid("Recovery requires a fresh observation.") }
+            guard ["computer_observe", "computer_capture_screenshot"].contains(tool) else { throw NativeInput.invalid("Recovery requires a fresh observation.") }
             selected.resumeObservation()
         }
         if privateInput {
-            guard ["computer.screenshot", "computer.click", "computer.key", "computer.type", "computer.scroll"].contains(tool) else { throw NativeInput.invalid("Unsupported private input.") }
+            guard ["computer_capture_screenshot", "computer_click", "computer_press_key", "computer_type_text", "computer_scroll"].contains(tool) else { throw NativeInput.invalid("Unsupported private input.") }
         }
         func pause(_ safety: [String: Any]) {
             selected.pause(Set(safety["reason_codes"] as? [String] ?? []))
             emit(["type": "result", "request_id": id, "target_id": target, "safety": safety,
                   "payload": ["code": "TAKEOVER_REQUIRED", "action_executed": inputConfirmed && effectStarted, "input_progress": foreground.inputProgress]])
         }
+        func suspendPreview(reset: Bool = true) {
+            NativeFeedback.shared.clear(target: target)
+            if reset { selected.resetViewport() }
+            emit(["type": "result", "request_id": id, "target_id": target,
+                  "payload": ["preview_suspended": true, "action_executed": false]])
+        }
+        // Minimized windows may lose their AX children or backing store. Do
+        // not treat that as a failed input, or even request their pixel data.
+        if live && !privateInput && !returning && tool == "computer_capture_screenshot" {
+            passivePreview = true
+            guard AXIsProcessTrusted(), CGPreflightScreenCaptureAccess() else {
+                throw HostFailure(code: "TARGET_PERMISSION_REQUIRED", message: "Desktop access is unavailable.")
+            }
+            if !selected.app.isTerminated && !selected.destructionObserved &&
+                (selected.app.isHidden || axValue(selected.element, kAXMinimizedAttribute) as? Bool == true) {
+                suspendPreview(); return
+            }
+        }
         observing = true
         let before = try selected.safety(allowedApps: allowedApps, fullAccess: fullAccess, privateInput: privateInput)
         if before["level"] as? String == "takeover" { pause(before); return }
+        var hasPointer = false
+        let publishPointer = request["observe_pointer"] as? Bool == true
+        if (!scope.isEmpty || publishPointer) && !privateInput && !returning && !live, let bounds = axRect(selected.element) {
+            let key = selected.viewport(bounds)
+            foreground.confirmedPointer = { event in
+                guard isPointerEvent(event), !selected.isPaused, !selected.destructionObserved,
+                      let pointer = NativePointer(event, bounds: bounds) else { return }
+                hasPointer = true
+                NativeFeedback.shared.show(pointer, on: selected, scope: scope)
+                if publishPointer {
+                    emit(["type":"pointer", "request_id":id, "target_id":target, "pointer":pointer.payload(key:key)])
+                }
+            }
+        }
         func number(_ key: String, default fallback: Double? = nil) throws -> Double {
             guard let value = args[key] as? NSNumber, CFGetTypeID(value) != CFBooleanGetTypeID() else {
                 if let fallback, args[key] == nil { return fallback }
@@ -169,10 +209,11 @@ func handle(_ line: String) {
             return CGPoint(x: bounds.minX + local.x, y: bounds.minY + local.y)
         }
         var payload: [String: Any] = [:]
+        var media: Data?
         var input = NativeInputSequence(events: [])
         var focusElement: AXUIElement?
         var mode = "background"
-        var directedInput = false
+        var directedInput = ["computer_click", "computer_double_click", "computer_scroll"].contains(tool)
         var clipboardBefore: Int?
         var editingAction: String?
         var editingValueBefore: String?
@@ -203,8 +244,8 @@ func handle(_ line: String) {
         let beforePointer = CGEvent(source: nil)?.location
         observing = false
         switch tool {
-        case "computer.screenshot": break
-        case "computer.observe":
+        case "computer_capture_screenshot": break
+        case "computer_observe":
             observing = true
             observationStage = "semantic_read"
             payload["observation"] = try selected.observe(args)
@@ -274,19 +315,20 @@ func handle(_ line: String) {
                 }
                 input = NativeInputSequence(events: try NativeInput.key(text("key")))
             } else if action == "scroll" {
+                directedInput = true
                 guard let selector = args["selector"] as? [String: Any], let rect = axRect(try selected.resolve(selector)) else { throw NativeInput.invalid("A scroll control is required.") }
                 input = NativeInputSequence(events: try NativeInput.scroll(at: CGPoint(x: rect.midX, y: rect.midY), x: number("delta_x", default: 0), y: number("delta_y"), naturalScrolling: UserDefaults.standard.bool(forKey: "com.apple.swipescrolldirection")))
             } else { throw NativeInput.invalid("Unsupported semantic action.") }
-        case "computer.wait":
+        case "computer_wait":
             let milliseconds = try number("milliseconds", default: 0)
             guard (0...30000).contains(milliseconds) else { throw NativeInput.invalid("Wait exceeds its limit.") }
             let until = Date().addingTimeInterval(milliseconds / 1000)
             while Date() < until && !selected.isPaused { try execution.check(); CFRunLoopRunInMode(.defaultMode, until.timeIntervalSinceNow, true) }
-        case "computer.click", "computer.double_click": input = NativeInputSequence(events: try NativeInput.click(at: point("x", "y"), count: tool == "computer.double_click" ? 2 : 1))
-        case "computer.drag": input = try NativeInput.dragSequence(from: point("from_x", "from_y"), to: point("to_x", "to_y"), durationMilliseconds: nativeDragDuration(number("duration_ms", default: 0)))
-        case "computer.type": input = NativeInputSequence(events: try NativeInput.text(text("text")))
-        case "computer.key": input = NativeInputSequence(events: try NativeInput.key(text("key")))
-        case "computer.scroll":
+        case "computer_click", "computer_double_click": input = NativeInputSequence(events: try NativeInput.click(at: point("x", "y"), count: tool == "computer_double_click" ? 2 : 1))
+        case "computer_drag": input = try NativeInput.dragSequence(from: point("from_x", "from_y"), to: point("to_x", "to_y"), durationMilliseconds: nativeDragDuration(number("duration_ms", default: 0)))
+        case "computer_type_text": input = NativeInputSequence(events: try NativeInput.text(text("text")))
+        case "computer_press_key": input = NativeInputSequence(events: try NativeInput.key(text("key")))
+        case "computer_scroll":
             guard let bounds = axRect(selected.element) else { throw NativeInput.unavailable() }
             let scrollPoint = args["x"] != nil || args["y"] != nil ? try point("x", "y") : CGPoint(x: bounds.midX, y: bounds.midY)
             input = NativeInputSequence(events: try NativeInput.scroll(at: scrollPoint, x: number("delta_x", default: 0), y: number("delta_y"), naturalScrolling: UserDefaults.standard.bool(forKey: "com.apple.swipescrolldirection")))
@@ -334,7 +376,7 @@ func handle(_ line: String) {
         try execution.check()
         if privateInput {
             selected.pause(["user_control"])
-            let privatePayload: [String: Any] = tool == "computer.screenshot" ? try screenshot(selected) : ["acknowledged": true]
+            let privatePayload: [String: Any] = tool == "computer_capture_screenshot" ? try screenshot(selected) : ["acknowledged": true]
             emit(["type": "result", "request_id": id, "target_id": target,
                   "payload": privatePayload])
             return
@@ -348,21 +390,64 @@ func handle(_ line: String) {
         observationStage = "safety_scan"
         let after = try selected.safety(allowedApps: allowedApps, fullAccess: fullAccess)
         if after["level"] as? String == "takeover" { pause(after); return }
-        if tool == "computer.screenshot" || (tool == "computer.observe" ? args["screenshot"] as? Bool == true : request["script_operation"] as? Bool != true) {
+        if effectStarted && !hasPointer && !scope.isEmpty && !live && !returning {
+            NativeFeedback.shared.show(nil, on: selected, scope: scope)
+        }
+        if tool == "computer_capture_screenshot" || (tool == "computer_observe" ? args["screenshot"] as? Bool == true : request["script_operation"] as? Bool != true) {
             observationStage = "capture"
-            payload.merge(try screenshot(selected, modelAnchor: !privateInput && request["live_frame"] as? Bool != true)) { _, new in new }
+            let surface = live ? try selected.previewSurface() : nil
+            if live && surface == nil { suspendPreview(); return }
+            if let surface, !selected.admitVisibleSurface(surface) { suspendPreview(reset: false); return }
+            if let surface, surface.id != selected.windowID { NativeFeedback.shared.clear(target: target) }
+            guard let frameBounds = surface?.bounds ?? axRect(selected.element) else { throw NativeInput.unavailable() }
+            if #available(macOS 14.2, *), let surface, live, tool == "computer_capture_screenshot", !returning,
+               let width = request["preview_width"] as? Int, let height = request["preview_height"] as? Int,
+               (1...4096).contains(width), (1...4096).contains(height),
+               let frame = try NativePreview.shared?.frame(window: selected, surface: surface, limit: CGSize(width: width, height: height)) {
+                media = frame.bytes
+                payload["screenshot_mime"] = "image/jpeg"; payload["width"] = frame.width; payload["height"] = frame.height
+                payload["metal_ms"] = frame.gpuMS
+            } else {
+                payload.merge(try screenshot(selected, modelAnchor: !privateInput && !live, surface: surface)) { _, new in new }
+            }
+            if !live && axRect(selected.element) != frameBounds { throw NativeInput.unavailable() }
             CFRunLoopRunInMode(.defaultMode, 0, true)
             observationStage = "safety_scan"
             let captured = try selected.safety(allowedApps: allowedApps, fullAccess: fullAccess)
             if captured["level"] as? String == "takeover" { pause(captured); return }
+            if let surface {
+                guard CGPreflightScreenCaptureAccess(), AXIsProcessTrusted(), surface.matches(try selected.previewSurface()) else {
+                    suspendPreview(); return
+                }
+                selected.previewFailureSince = nil
+                payload["viewport_key"] = selected.viewport(surface.bounds, surface: surface.id)
+            }
         }
         payload["input_progress"] = foreground.inputProgress
         payload["summary"] = tool; payload["action_executed"] = effectStarted
         payload["execution_mode"] = mode; payload["execution_location"] = "macos_desktop"
-        emit(["type": "result", "request_id": id, "target_id": target, "payload": payload, "safety": after])
+        var response: [String: Any] = ["type": "result", "request_id": id, "target_id": target, "payload": payload, "safety": after]
+        if let media { response["media_bytes"] = media.count }
+        emit(response, media: media)
     } catch {
+        if let window { NativeFeedback.shared.clear(target: window.id) }
         let receiptFailure = error as? NativeInputDeliveryFailure
         let failure = error as? HostFailure ?? HostFailure(code: receiptFailure == nil ? "INVALID_REQUEST" : "INPUT_UNCONFIRMED", message: receiptFailure == nil ? "Unable to process the computer host request." : "macOS input delivery was not confirmed.")
+        // AX trees can disappear during sheet transitions. Drop pixels at once.
+        // Retry only independent read-only samples within a short bounded window.
+        if passivePreview && !effectStarted && observing, let window, !window.destructionObserved, !window.app.isTerminated,
+           ["TARGET_OBSERVATION_UNAVAILABLE", "FRAME_UNAVAILABLE", "TARGET_NOT_READY", "TARGET_CONNECTION_REQUIRED"].contains(failure.code),
+           CGPreflightScreenCaptureAccess(), AXIsProcessTrusted() {
+            let now = ProcessInfo.processInfo.systemUptime
+            let start = window.previewFailureSince ?? now
+            window.previewFailureSince = start
+            if now - start < 2 {
+                window.resetViewport()
+                envelope["type"] = "result"
+                envelope["payload"] = ["preview_suspended": true, "action_executed": false]
+                emit(envelope); return
+            }
+        }
         if ["TAKEOVER_REQUIRED", "FOREGROUND_PERMISSION_REQUIRED"].contains(failure.code) {
             if failure.code == "FOREGROUND_PERMISSION_REQUIRED" { window?.pause(["foreground_permission"]) }
             envelope["type"] = "result"
@@ -443,6 +528,11 @@ if CommandLine.arguments.contains("--capabilities") {
                 }
                 if request["type"] as? String == "cancel" && request["protocol_version"] as? Int == 4 {
                     execution.cancel(requestID); continue
+                }
+                if request["type"] as? String == "end_feedback", request["protocol_version"] as? Int == 4,
+                   let target = request["target_id"] as? String, let owner = request["feedback_scope"] as? String {
+                    DispatchQueue.main.async { NativeFeedback.shared.clear(target: target, scope: owner) }
+                    continue
                 }
                 guard execution.begin(requestID) else {
                     emit(["type": "error", "request_id": requestID, "target_id": request["target_id"] as? String ?? "",

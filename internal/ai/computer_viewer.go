@@ -118,6 +118,9 @@ func (s *Service) withComputerView(evidence *FlowerComputerEvidence, current flr
 // ComputerViewerRequest selects ephemeral media on an existing workspace
 // observer. A blank ThreadID closes viewing; it never cancels a model turn.
 type ComputerViewerRequest struct {
+	PreviewWidth  int    `json:"preview_width,omitempty"`
+	PreviewHeight int    `json:"preview_height,omitempty"`
+	HideFeedback  bool   `json:"hide_feedback,omitempty"`
 	TurnID        string `json:"turn_id,omitempty"`
 	RunID         string `json:"run_id,omitempty"`
 	FPS           int    `json:"fps,omitempty"`
@@ -132,6 +135,16 @@ type ComputerViewerRequest struct {
 func (s *Service) SetComputerViewer(ctx context.Context, meta *session.Meta, request ComputerViewerRequest) error {
 	if err := requireRead(meta); err != nil {
 		return err
+	}
+	if request.PreviewWidth < 0 || request.PreviewWidth > 4096 || request.PreviewHeight < 0 || request.PreviewHeight > 4096 || (request.PreviewWidth == 0) != (request.PreviewHeight == 0) || request.InteractionID != "" && (request.PreviewWidth != 0 || request.HideFeedback) {
+		return errors.New("invalid preview geometry")
+	}
+	// Only Desktop's authenticated local window may opt in to native presentation.
+	// Other observers keep PNG transport and cannot control the overlay.
+	if !meta.LocalAppSession || (!meta.NativePersonalProfile && meta.LocalHostAccess == "") || !strings.HasPrefix(request.TargetID, "macos-window-") {
+		request.PreviewWidth, request.PreviewHeight, request.HideFeedback = 0, 0, false
+	} else if request.PreviewWidth > 0 && request.FPS > 15 {
+		request.FPS = 15
 	}
 	if _, err := computerFrameInterval(request.FPS); err != nil {
 		return err
@@ -299,6 +312,9 @@ func (s *Service) setComputerViewer(ctx context.Context, meta *session.Meta, req
 		if frame.Pointer != nil {
 			enqueueComputerPointerLocked(s, subscriber, frame.Pointer.Kind, batch)
 			return
+		}
+		if frame.Suspended {
+			clearComputerPointersLocked(s, subscriber)
 		}
 		if frame.ErrorCode != "" {
 			clearComputerPointersLocked(s, subscriber)

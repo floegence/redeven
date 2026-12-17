@@ -2,8 +2,8 @@ package ai
 
 import (
 	"bufio"
-	"bytes"
 	"context"
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
@@ -16,6 +16,40 @@ import (
 	"sync"
 	"time"
 )
+
+// Scope the native decoration to the same owner as the passive sampler. The
+// helper never sees conversation IDs, and teardown cannot clear a later run.
+func (r *ComputerUseRuntime) nativeFeedbackScope(call TargetToolCall, native *NativeDesktopTargetExecutor) string {
+	if call.ThreadID == "" || call.TurnID == "" || call.RunID == "" || call.userInput || call.liveFrame || call.interactionID != "" || call.recoveryObservation {
+		return ""
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for _, sampler := range r.liveFrames {
+		req := sampler.request
+		if req.PreviewWidth == 0 || req.HideFeedback || req.InteractionID != "" || req.ThreadID != call.ThreadID || req.TurnID != call.TurnID || req.RunID != call.RunID || req.TargetID != call.TargetID || sampler.ctx.Err() != nil {
+			continue
+		}
+		if sampler.feedbackScope == "" {
+			// Even a resume at the same viewer revision gets a fresh token.
+			scope := rand.Text()
+			sampler.feedbackScope = scope
+			sampler.endFeedback = func() { native.endFeedback(req.TargetID, scope) }
+		}
+		return sampler.feedbackScope
+	}
+	return ""
+}
+
+func (e *NativeDesktopTargetExecutor) endFeedback(target, scope string) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if e.stdin == nil || scope == "" {
+		return
+	}
+	line, _ := json.Marshal(map[string]any{"protocol_version": 4, "request_id": "feedback", "type": "end_feedback", "target_id": target, "feedback_scope": scope})
+	_, _ = e.stdin.Write(append(line, 10))
+}
 
 // NativeDesktopTargetExecutor speaks the versioned JSONL protocol implemented
 // by desktop/native/computer-host. The helper owns macOS Accessibility,
@@ -154,7 +188,7 @@ func (e *NativeDesktopTargetExecutor) executeTargetTool(ctx context.Context, cal
 		}
 	}()
 	requestID := fmt.Sprintf("%s-%d", strings.TrimSpace(call.ToolCallID), time.Now().UnixNano())
-	payload, err := json.Marshal(map[string]any{"protocol_version": 4, "request_id": requestID, "target_id": call.TargetID, "tool_name": call.ToolName, "args": args, "full_access": call.fullAccess, "allowed_apps": call.allowedApps, "allow_foreground": call.allowForeground, "script_operation": call.scriptOperation, "live_frame": call.liveFrame, "user_control": userControl, "recovery_observation": call.recoveryObservation})
+	payload, err := json.Marshal(map[string]any{"protocol_version": 4, "request_id": requestID, "target_id": call.TargetID, "tool_name": call.ToolName, "args": args, "full_access": call.fullAccess, "allowed_apps": call.allowedApps, "allow_foreground": call.allowForeground, "script_operation": call.scriptOperation, "live_frame": call.liveFrame, "user_control": userControl, "recovery_observation": call.recoveryObservation, "feedback_scope": call.feedbackScope, "observe_pointer": call.observePointer != nil && !userControl, "preview_width": call.previewWidth, "preview_height": call.previewHeight})
 	if err != nil {
 		return TargetToolResult{}, err
 	}
@@ -172,34 +206,7 @@ func (e *NativeDesktopTargetExecutor) executeTargetTool(ctx context.Context, cal
 	if deadline <= 0 {
 		deadline = 30 * time.Second
 	}
-	readCh := make(chan []byte, 1)
-	errCh := make(chan error, 1)
-	readerDone := make(chan struct{})
-	defer close(readerDone)
-	reader := e.reader
-	go func() {
-		for {
-			line, err := readComputerLine(reader, 24<<20)
-			if err != nil {
-				errCh <- err
-				return
-			}
-			select {
-			case readCh <- bytes.TrimSpace(line):
-			case <-readerDone:
-				return
-			}
-			var envelope struct {
-				Type string `json:"type"`
-			}
-			if json.Unmarshal(line, &envelope) != nil || envelope.Type != "started" {
-				return
-			}
-		}
-	}()
-	timer := time.NewTimer(deadline)
-	defer timer.Stop()
-	var event struct {
+	type response struct {
 		RequestID     string                     `json:"request_id"`
 		Type          string                     `json:"type"`
 		TargetID      string                     `json:"target_id"`
@@ -209,20 +216,63 @@ func (e *NativeDesktopTargetExecutor) executeTargetTool(ctx context.Context, cal
 		Reason        string                     `json:"reason"`
 		Payload       map[string]any             `json:"payload"`
 		Safety        *InteractionSafetyDecision `json:"safety"`
+		Pointer       json.RawMessage
+		MediaBytes    int `json:"media_bytes"`
+		size          int
+		media         []byte
+		err           error
 	}
+	// Decode each envelope once. A fresh value prevents a prior started or
+	// pointer record from supplying missing provenance on the final result.
+	responses := make(chan response, 1)
+	readerDone := make(chan struct{})
+	defer close(readerDone)
+	reader := e.reader
+	go func() {
+		for {
+			line, err := readComputerLine(reader, 24<<20)
+			item := response{size: len(line), err: err}
+			if err == nil {
+				item.err = json.Unmarshal(line, &item)
+			}
+			if item.err == nil && item.MediaBytes != 0 {
+				if item.RequestID != requestID || item.TargetID != call.TargetID || item.Type != "result" || !call.liveFrame || userControl || call.previewWidth < 1 || call.previewHeight < 1 || item.MediaBytes < 1 || item.MediaBytes > 10<<20 {
+					item.err = errors.New("invalid native preview packet")
+				} else {
+					item.media = make([]byte, item.MediaBytes)
+					_, item.err = io.ReadFull(reader, item.media)
+				}
+			}
+			select {
+			case responses <- item:
+			case <-readerDone:
+				return
+			}
+			if item.err != nil || item.Type != "started" && item.Type != "pointer" {
+				return
+			}
+		}
+	}()
+	timer := time.NewTimer(deadline)
+	defer timer.Stop()
+	var event response
 	for {
-		var line []byte
 		select {
 		case <-ctx.Done():
 			return TargetToolResult{}, ctx.Err()
 		case <-timer.C:
 			return TargetToolResult{}, context.DeadlineExceeded
-		case err := <-errCh:
-			return TargetToolResult{}, err
-		case line = <-readCh:
+		case event = <-responses:
 		}
-		if err := json.Unmarshal(line, &event); err != nil {
-			return TargetToolResult{}, err
+		if event.err != nil {
+			return TargetToolResult{}, event.err
+		}
+		if event.Type == "pointer" {
+			p := computerPointer{X: -1, Y: -1}
+			if call.observePointer != nil && !userControl && !call.liveFrame && ctx.Err() == nil && event.size <= 4096 && event.RequestID == requestID && event.TargetID == call.TargetID && json.Unmarshal(event.Pointer, &p) == nil && p.valid() {
+				call.observePointer(p)
+			}
+			continue
 		}
 		if event.RequestID != requestID || event.TargetID != call.TargetID {
 			return TargetToolResult{}, errors.New("desktop helper response provenance mismatch")
@@ -237,6 +287,7 @@ func (e *NativeDesktopTargetExecutor) executeTargetTool(ctx context.Context, cal
 	if event.Type != "result" && event.Type != "error" {
 		return TargetToolResult{}, errors.New("desktop target helper returned no result")
 	}
+	media := event.media
 	resultReceived = true
 	if event.Type == "error" || strings.TrimSpace(event.Error) != "" {
 		healthy = true
@@ -260,6 +311,22 @@ func (e *NativeDesktopTargetExecutor) executeTargetTool(ctx context.Context, cal
 		}
 		healthy = true
 		return TargetToolResult{}, nil
+	}
+	if call.liveFrame && !userControl && !call.recoveryObservation && call.ToolName == "computer_capture_screenshot" && event.Payload["preview_suspended"] == true && len(media) == 0 && event.Payload["action_executed"] == false && event.Payload["screenshot_base64"] == nil && result.Safety == nil {
+		healthy = true
+		return TargetToolResult{}, errNativePreviewSuspended
+	}
+	if call.liveFrame && !userControl && result.Safety != nil && result.Safety.SafeToCapture && result.Safety.SafeToSendToModel {
+		if key, ok := event.Payload["viewport_key"].(string); ok && len(key) == 36 {
+			result.viewportKey = key
+		}
+		if len(media) > 0 && result.viewportKey != "" && event.Payload["screenshot_mime"] == "image/jpeg" {
+			hash := fmt.Sprintf("%x", sha256.Sum256(media))
+			result.frameBytes = media
+			result.Attachments = []TargetToolAttachment{{ResourceRef: "computer://" + event.TargetID + "/" + hash, Name: "preview.jpg", MIMEType: "image/jpeg", SizeBytes: int64(len(media)), SHA256: hash}}
+			healthy = true
+			return result, nil
+		}
 	}
 	if mime := strings.TrimSpace(anyToString(event.Payload["screenshot_mime"])); mime != "" {
 		if raw := strings.TrimSpace(anyToString(event.Payload["screenshot_base64"])); raw != "" {

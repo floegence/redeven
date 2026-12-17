@@ -1,7 +1,8 @@
+import { nativePreviewCanvas } from './nativePreview';
 import { PreviewPointer } from './PreviewPointer';
 import { COMPUTER_FRAME_RATES } from './computerViewer';
 import type { Component } from 'solid-js';
-import { Show, createEffect, createMemo, createSignal, createUniqueId, onCleanup, untrack } from 'solid-js';
+import { Show, batch, createEffect, createMemo, createSignal, createUniqueId, onCleanup, untrack } from 'solid-js';
 import { ActualSize, AlertTriangle, Clock, ExternalLink, MonitorPointer, Refresh, Scan } from '@floegence/floe-webapp-core/icons';
 
 import { Button, FloatingWindow, Select, SurfaceFloatingPanel } from '@floegence/floe-webapp-core/ui';
@@ -46,6 +47,10 @@ export type FlowerComputerStageProps = Readonly<{
   snapshot: FlowerComputerStageSnapshot;
   frame?: FlowerComputerFrameSource;
   pointer?: FlowerComputerPointer;
+  nativeFeedback?: boolean;
+  feedbackLabel?: string;
+  onToggleFeedback?: () => void;
+  onPreviewSize?: (width: number, height: number) => void;
   loading?: boolean;
   clearFrame?: boolean;
   blocked?: boolean;
@@ -81,8 +86,13 @@ export const FlowerComputerStage: Component<FlowerComputerStageProps> = (props) 
   const [failed, setFailed] = createSignal(false);
   const [actualSize, setActualSize] = createSignal(false);
   let image: HTMLImageElement | undefined;
+  let gpu: ReturnType<typeof nativePreviewCanvas>;
+  const [canvas, setCanvas] = createSignal<HTMLCanvasElement>();
+  const releaseGPU = () => { gpu?.dispose(); gpu = undefined; setCanvas(undefined); };
+  const hasFrame = () => Boolean(canvas() || resolvedURL());
+  let unsupported = false;
   const [viewport, setViewport] = createSignal<string>();
-  let frameWrap: HTMLDivElement | undefined;
+  const [frameWrap, setFrameWrap] = createSignal<HTMLDivElement>();
   const [retry, setRetry] = createSignal(0);
   const targetID = createMemo(() => props.snapshot.targetID || '');
   const threadID = createMemo(() => props.threadID || '');
@@ -109,11 +119,29 @@ export const FlowerComputerStage: Component<FlowerComputerStageProps> = (props) 
   });
   createEffect(() => {
     if (!props.open || !props.restoreFocus) return;
-    const frame = requestAnimationFrame(() => frameWrap?.closest('[data-floe-geometry-surface]')
+    const frame = requestAnimationFrame(() => frameWrap()?.closest('[data-floe-geometry-surface]')
       ?.querySelector<HTMLButtonElement>('[data-floe-floating-window-control="close"]')?.focus({ preventScroll: true }));
     onCleanup(() => cancelAnimationFrame(frame));
   });
   let frameGeneration = 0;
+  createEffect(() => {
+    const notify = props.onPreviewSize;
+    const wrap = frameWrap();
+    if (!props.open || !notify || !wrap || props.historical || props.onInput) return;
+    const actual = actualSize();
+    let timer: ReturnType<typeof setTimeout>;
+    const resize = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        if (!wrap.isConnected || wrap.clientWidth <= 0 || wrap.clientHeight <= 0) return;
+        const pixels = (v: number) => actual ? 4096 : Math.min(4096, Math.ceil(v * window.devicePixelRatio));
+        notify(pixels(wrap.clientWidth), pixels(wrap.clientHeight));
+      }, 120);
+    };
+    const observer = new ResizeObserver(resize);
+    observer.observe(wrap); window.addEventListener('resize', resize); resize();
+    onCleanup(() => { observer.disconnect(); clearTimeout(timer); window.removeEventListener('resize', resize); });
+  });
   let pendingFrame: FlowerComputerFrameSource | undefined;
   let loading = false;
   let controller: AbortController | undefined;
@@ -136,6 +164,26 @@ export const FlowerComputerStage: Component<FlowerComputerStageProps> = (props) 
         try {
           const blob = await props.loadFrame!({ ...frame, signal: request.signal });
           if (request.signal.aborted || generation !== frameGeneration) continue;
+          if (!unsupported && !frame.private_frame && frame.viewer_revision && blob.type === 'image/jpeg' && props.onPreviewSize) {
+            try {
+              const bitmap = await createImageBitmap(blob);
+              try {
+                if (request.signal.aborted || generation !== frameGeneration) continue;
+                gpu ??= nativePreviewCanvas();
+                if (gpu?.paint(bitmap)) {
+                  if (currentURL) URL.revokeObjectURL(currentURL);
+                  currentURL = ''; currentFrame = frame;
+                  gpu.canvas.setAttribute('aria-label', props.snapshot.action);
+                  gpu.canvas.dataset.frameSequence = String(frame.sequence);
+                  const surface = gpu.canvas;
+                  batch(() => { setCanvas(surface); setResolvedURL(undefined); setViewport(frame.viewport_key); setFailed(false); });
+                  props.onFrameReady?.(frame);
+                  continue;
+                }
+              } finally { bitmap.close(); }
+            } catch { /* Reuse the same authorized image when WebGL is unavailable. */ }
+            unsupported = true;
+          }
           const nextURL = URL.createObjectURL(blob);
           const image = new Image(); image.src = nextURL;
           try { if (typeof image.decode === 'function') await image.decode(); }
@@ -144,7 +192,7 @@ export const FlowerComputerStage: Component<FlowerComputerStageProps> = (props) 
           const previous = currentURL;
           currentURL = nextURL;
           currentFrame = frame;
-          setResolvedURL(nextURL); setFailed(false);
+          batch(() => { setResolvedURL(nextURL); releaseGPU(); setFailed(false); });
           if (previous) URL.revokeObjectURL(previous);
           props.onFrameReady?.(frame);
         } catch {
@@ -155,6 +203,7 @@ export const FlowerComputerStage: Component<FlowerComputerStageProps> = (props) 
   };
   onCleanup(() => {
     frameGeneration++; pendingFrame = undefined; controller?.abort();
+    releaseGPU();
     if (currentURL) URL.revokeObjectURL(currentURL);
   });
   createEffect(() => {
@@ -163,7 +212,7 @@ export const FlowerComputerStage: Component<FlowerComputerStageProps> = (props) 
     const privacy = !props.open || props.blocked || props.clearFrame ? 'blocked' : props.privateInteractionID ?? '';
     if (thread !== currentThread || target !== currentTarget || run !== currentRun || privacy !== currentPrivacy) {
       currentThread = thread; currentTarget = target; currentRun = run; currentPrivacy = privacy; lastOfferedFrame = '';
-      currentFrame = undefined;
+      currentFrame = undefined; releaseGPU(); unsupported = false;
       setViewport(undefined);
       frameGeneration++; pendingFrame = undefined; controller?.abort();
       setResolvedURL(undefined); setFailed(false);
@@ -176,7 +225,7 @@ export const FlowerComputerStage: Component<FlowerComputerStageProps> = (props) 
     // Retired live references cannot be loaded again, but their decoded public
     // pixels remain valid until the viewer closes. Do not rewind them to an
     // earlier model keyframe merely because the task completed.
-    if (props.retainLiveFrame && !privacy && currentURL && currentFrame && !currentFrame.private_frame
+    if (props.retainLiveFrame && !privacy && (currentURL || gpu) && currentFrame && !currentFrame.private_frame
       && currentFrame.viewer_revision !== undefined && !frame.private_frame && frame.viewer_revision === undefined) {
       frameGeneration++; pendingFrame = undefined; controller?.abort(); return;
     }
@@ -195,7 +244,7 @@ export const FlowerComputerStage: Component<FlowerComputerStageProps> = (props) 
   const framePending = createMemo(() => props.open && !props.blocked && !failed() && !viewInterrupted() && Boolean(props.loading || decoding()));
   const frameRetryAvailable = () => !props.blocked && (failed() || (viewInterrupted() && Boolean(props.onRetry)));
   const retryLabel = () => props.sessionState === 'disconnected' ? props.copy.resumeControl : props.copy.retry;
-  const showFrameTools = createMemo(() => Boolean(resolvedURL()) && Boolean(props.staleLabel || !props.onInput));
+  const showFrameTools = createMemo(() => hasFrame() && Boolean(props.staleLabel || !props.onInput));
   return (
   <Show when={threadID() || 'computer-viewer'} keyed>
     {(viewerThread) => <>
@@ -224,17 +273,19 @@ export const FlowerComputerStage: Component<FlowerComputerStageProps> = (props) 
           </Show>
         </div>}
         headerActions={<div class="flower-computer-header-actions">
+          <Show when={props.onToggleFeedback}><button type="button" title={props.feedbackLabel} aria-label={props.feedbackLabel} aria-pressed={props.nativeFeedback}
+            onClick={() => props.onToggleFeedback?.()}><MonitorPointer size={16} aria-hidden="true" /></button></Show>
           <Show when={props.onReveal}><button type="button" title={props.revealLabel} aria-label={props.revealLabel} onClick={() => props.onReveal?.()}><ExternalLink size={15} aria-hidden="true" /></button></Show>
           <Show when={!props.historical && props.onFrameRateChange}><label class="flower-computer-frame-rate" title={`${props.copy.frameRateHint}\n${props.copy.receivedFrameRate.replace('{fps}', String(props.receivedFrameRate ?? 0))}`}>
             <span class="sr-only">{props.copy.frameRate}</span>
             <span onPointerDown={event => event.stopPropagation()} onClick={event => event.stopPropagation()}>
               <span id={frameRateHintID} class="sr-only">{props.copy.frameRateHint} {props.copy.receivedFrameRate.replace('{fps}', String(props.receivedFrameRate ?? 0))}</span>
-              <Select ariaLabel={props.copy.frameRate} ariaDescribedBy={frameRateHintID} popupClass="flower-computer-rate-menu" value={String(props.frameRate ?? 3)}
-                options={COMPUTER_FRAME_RATES.map(fps => ({ value: String(fps), label: `${fps} FPS` }))}
+              <Select ariaLabel={props.copy.frameRate} ariaDescribedBy={frameRateHintID} popupClass="flower-computer-rate-menu" value={String(props.onPreviewSize ? Math.min(15, props.frameRate ?? 3) : props.frameRate ?? 3)}
+                options={COMPUTER_FRAME_RATES.filter(fps => !props.onPreviewSize || fps <= 15).map(fps => ({ value: String(fps), label: `${fps} FPS` }))}
                 onChange={value => props.onFrameRateChange?.(Number(value))} />
             </span>
           </label></Show>
-          <Show when={resolvedURL() && viewInterrupted()}><button type="button" aria-label={retryLabel()} title={retryLabel()} onClick={retryFrames}><Refresh class="h-4 w-4" /></button></Show>
+          <Show when={hasFrame() && viewInterrupted()}><button type="button" aria-label={retryLabel()} title={retryLabel()} onClick={retryFrames}><Refresh class="h-4 w-4" /></button></Show>
         </div>}
         footer={showFrameTools() ?
           <div class="flower-computer-viewer-toolbar">
@@ -252,7 +303,7 @@ export const FlowerComputerStage: Component<FlowerComputerStageProps> = (props) 
           </div>
         : undefined}
         class="flower-computer-stage">
-    <div ref={frameWrap} class="flower-computer-stage-frame-wrap" data-empty={!resolvedURL() ? 'true' : undefined} data-zoomed={actualSize() ? 'true' : undefined} data-computer-viewer-thread={viewerThread} data-computer-target={targetID()}>
+    <div ref={setFrameWrap} class="flower-computer-stage-frame-wrap" data-empty={!hasFrame() ? 'true' : undefined} data-zoomed={actualSize() ? 'true' : undefined} data-computer-viewer-thread={viewerThread} data-computer-target={targetID()}>
       <Show when={props.onInput}>
         <textarea
           ref={keyboard}
@@ -279,7 +330,7 @@ export const FlowerComputerStage: Component<FlowerComputerStageProps> = (props) 
           }}
         />
       </Show>
-      <Show when={resolvedURL()} fallback={<div class="flower-computer-stage-no-frame" data-loading={framePending() ? 'true' : undefined} data-interrupted={frameRetryAvailable() ? 'true' : undefined}>
+      <Show when={hasFrame()} fallback={<div class="flower-computer-stage-no-frame" data-loading={framePending() ? 'true' : undefined} data-interrupted={frameRetryAvailable() ? 'true' : undefined}>
         <div class="flower-computer-placeholder-indicator" aria-hidden="true">
           <Show when={frameRetryAvailable()} fallback={
             <><span class="flower-computer-placeholder-dot" /><span class="flower-computer-placeholder-dot" /><span class="flower-computer-placeholder-dot" /></>
@@ -292,12 +343,12 @@ export const FlowerComputerStage: Component<FlowerComputerStageProps> = (props) 
           <Button variant="secondary" size="sm" icon={Refresh} onClick={retryFrames}>{retryLabel()}</Button>
         </Show>
       </div>}>
-        {(url) => (
+        <Show when={canvas()} fallback={
           <img
             ref={image}
             onLoad={() => setViewport(currentFrame?.viewport_key)}
             class="flower-computer-stage-frame"
-            src={url()}
+            src={resolvedURL()}
             alt={props.snapshot.action}
             tabIndex={props.onInput ? 0 : undefined}
             onFocus={() => keyboard?.focus({ preventScroll: true })}
@@ -323,11 +374,11 @@ export const FlowerComputerStage: Component<FlowerComputerStageProps> = (props) 
               setFailed(true);
             }}
           />
-        )}
+        }>{canvas()}</Show>
       </Show>
-      <Show when={props.open && Boolean(resolvedURL()) && !props.onInput && !props.historical && !props.blocked && !viewInterrupted()
-        && props.pointer && props.pointer.kind !== 'hide' && props.pointer.viewport_key === viewport() && image}>
-        {(element) => <PreviewPointer image={element()} event={props.pointer!} />}
+      <Show when={props.open && hasFrame() && !props.onInput && !props.historical && !props.blocked && !viewInterrupted()
+        && props.pointer && props.pointer.kind !== 'hide' && props.pointer.viewport_key === viewport() && (canvas() ?? image)} keyed>
+        {(element) => <PreviewPointer image={element} native={targetID().startsWith('macos-window-')} event={props.pointer!} />}
       </Show>
     </div>
     </FloatingWindow>

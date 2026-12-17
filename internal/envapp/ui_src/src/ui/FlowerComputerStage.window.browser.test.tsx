@@ -433,3 +433,38 @@ it('does not show endless loading when a waiting conversation has no frame subsc
     expect(document.querySelector('.flower-computer-stage-no-frame')?.textContent).toContain('No screenshot available');
   } finally { dispose(); host.remove(); }
 });
+
+it('measures a native viewer, falls back without WebGL, and never restores revoked pixels', async () => {
+  await page.viewport(1200, 900);
+  const host = document.createElement('div'); document.body.append(host);
+  const [boundary, setBoundary] = createSignal<HTMLElement>();
+  const [clear, setClear] = createSignal(false);
+  const [sequence, setSequence] = createSignal(1);
+  const measure = vi.fn();
+  const template = document.createElement('canvas'); template.width = 120; template.height = 80;
+  const blob = await new Promise<Blob>((resolve) => template.toBlob(data => resolve(data!), 'image/jpeg'));
+  const unavailable = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(null);
+  const loadFrame = vi.fn(async () => blob);
+  const target = 'macos-window-one';
+  const dispose = render(() => <FloeConfigProvider><LayoutProvider>
+    <div ref={setBoundary} style={{ position:'relative', width:'1000px', height:'700px' }}>
+      <FlowerComputerStage threadID="native" boundary={boundary()} open sessionState="running" clearFrame={clear()}
+        onPreviewSize={measure} loadFrame={loadFrame} frame={clear() ? undefined : {thread_id:'native', target_id:target, viewer_revision:1, sequence:sequence(), resource_ref:'fixture', sha256:'test'}}
+        snapshot={{ targetID:target, target:'App', action:'Inspect' }}
+        copy={{ frameRate:'Rate', frameRateHint:'Preview rate', receivedFrameRate:'Receiving {fps} FPS', title:'Computer', close:'Close', maximize:'Maximize', restoreSize:'Restore size', zoomIn:'Actual size', zoomOut:'Fit', restore:'Restore viewer', move:'Move viewer', noFrame:'No frame', loading:'Loading', retry:'Retry', resumeControl:'Reconnect', state:states }}
+        onClose={() => {}} onRestore={() => {}} />
+    </div>
+  </LayoutProvider></FloeConfigProvider>, host);
+  try {
+    const image = () => document.querySelector<HTMLImageElement>('img.flower-computer-stage-frame');
+    await waitFor(() => image()?.naturalWidth === 120 && measure.mock.calls.length > 0);
+    expect(unavailable).toHaveBeenCalled();
+    expect(measure.mock.calls.at(-1)?.every(n => n > 0 && n <= 4096)).toBe(true);
+    const first = image()?.src;
+    setClear(true);
+    await waitFor(() => !image());
+    setSequence(2); setClear(false);
+    await waitFor(() => image()?.naturalWidth === 120 && image()?.src !== first);
+    expect(loadFrame).toHaveBeenCalledTimes(2);
+  } finally { dispose(); unavailable.mockRestore(); host.remove(); }
+});

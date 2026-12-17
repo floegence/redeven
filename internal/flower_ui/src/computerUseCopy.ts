@@ -208,6 +208,7 @@ export const computerUseEnUS = {
   setupInstallTitle: "Install extension",
   setupConfirmTitle: "Connect your browser",
   setupConfirmHint: "On the page that opens in your browser, click Connect. Return to the conversation to continue.",
+  nativeFeedback: "Show agent pointer and window outline",
   manualReply: "Reply manually",
   hideReply: "Hide reply",
   resumeReply: "Edit draft",

@@ -125,31 +125,33 @@ type TargetToolAttachmentResolver interface {
 }
 
 type TargetToolCall struct {
-	downloadWriter        func(context.Context, func(context.Context, int) (map[string]any, error)) (map[string]any, error)
-	bindSelection         bool
-	fullAccess            bool
-	progress              func(mode, reason string)
-	allowedApps           []string
-	allowForeground       bool
-	allowedOrigins        []string
-	allowedNavigationURLs []string
-	revalidate            func(context.Context) error
-	scriptOperation       bool
-	liveFrame             bool
-	observePointer        func(computerPointer)
-	recoveryObservation   bool
-	recoverySelection     bool
-	interactionID         string
-	userInput             bool
-	passiveCapture        bool
-	ThreadID              string          `json:"thread_id,omitempty"`
-	TurnID                string          `json:"turn_id,omitempty"`
-	RunID                 string          `json:"run_id,omitempty"`
-	ToolCallID            string          `json:"tool_call_id"`
-	TargetID              string          `json:"target_id"`
-	ToolName              string          `json:"tool_name"`
-	Arguments             json.RawMessage `json:"arguments"`
-	RequiredCapabilities  []string        `json:"required_capabilities"`
+	downloadWriter              func(context.Context, func(context.Context, int) (map[string]any, error)) (map[string]any, error)
+	bindSelection               bool
+	fullAccess                  bool
+	progress                    func(mode, reason string)
+	allowedApps                 []string
+	allowForeground             bool
+	allowedOrigins              []string
+	allowedNavigationURLs       []string
+	revalidate                  func(context.Context) error
+	scriptOperation             bool
+	liveFrame                   bool
+	previewWidth, previewHeight int
+	feedbackScope               string
+	observePointer              func(computerPointer)
+	recoveryObservation         bool
+	recoverySelection           bool
+	interactionID               string
+	userInput                   bool
+	passiveCapture              bool
+	ThreadID                    string          `json:"thread_id,omitempty"`
+	TurnID                      string          `json:"turn_id,omitempty"`
+	RunID                       string          `json:"run_id,omitempty"`
+	ToolCallID                  string          `json:"tool_call_id"`
+	TargetID                    string          `json:"target_id"`
+	ToolName                    string          `json:"tool_name"`
+	Arguments                   json.RawMessage `json:"arguments"`
+	RequiredCapabilities        []string        `json:"required_capabilities"`
 }
 
 type TargetToolResult struct {

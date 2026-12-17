@@ -1888,6 +1888,7 @@
       "setupInstallTitle": "拡張機能を追加",
       "setupConfirmTitle": "ブラウザーに接続",
       "setupConfirmHint": "ブラウザで開いたページで「接続」をクリックし、会話に戻って続けてください。",
+      "nativeFeedback": "エージェントのポインターとウィンドウ枠を表示",
       "manualReply": "手動で返信",
       "hideReply": "返信欄を閉じる",
       "resumeReply": "下書きを編集",

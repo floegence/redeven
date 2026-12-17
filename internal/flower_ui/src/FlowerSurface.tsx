@@ -6818,7 +6818,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       if (envelope.thread_id !== selectedThreadID() || !frame || frame.session_id !== computerObserverID()
         || frame.target_id !== selectedComputerStage()?.targetID || !computerViewerKey()
         || frame.viewer_revision !== activeComputerViewerRevision()) return;
-      if (frame.error_code) { batch(() => { setComputerViewRevoked(frame.error_code === 'computer_view_disconnected'); setComputerViewerAssistance(frame.error_code === 'computer_control_required' ? frame.assistance_kind || 'inspection' : undefined); setComputerLiveFrame(undefined); setComputerViewFailed(true); }); return; }
+      if (frame.error_code) { batch(() => { setComputerViewRevoked(frame.error_code !== 'computer_view_unavailable' || frame.target_id.startsWith('macos-window-')); setComputerPointer(undefined); setComputerViewerAssistance(frame.error_code === 'computer_control_required' ? frame.assistance_kind || 'inspection' : undefined); setComputerLiveFrame(undefined); setComputerViewFailed(true); }); return; }
       const previous = computerLiveFrame()?.computer_frame;
       if (previous?.session_id === frame.session_id && previous.viewer_revision === frame.viewer_revision && previous.sequence >= frame.sequence) return;
       if (frame.pointer) {
@@ -6833,9 +6833,12 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       if (!frame.busy && previous?.viewport_key !== frame.viewport_key) setComputerPointer(undefined);
       computerLastFrameAt = Date.now();
       setComputerViewBusy(Boolean(frame.busy));
+      if (frame.suspended) {
+        batch(() => { setComputerViewRevoked(true); setComputerLiveFrame(undefined); setComputerPointer(undefined); });
+      }
       if (frame.busy) { setReceivedComputerFPS(0); return; }
       pictureLayouts().observeFrame(envelope.thread_id, frame);
-      setComputerLiveFrame(envelope);
+      batch(() => { setComputerViewRevoked(false); setComputerLiveFrame(envelope); });
       return;
     }
     if (envelope.workspace_review && envelope.thread_id) {
@@ -8780,6 +8783,10 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   };
   const [computerStageBoundary, setComputerStageBoundary] = createSignal<HTMLElement>();
   const [computerLauncherBoundary, setComputerLauncherBoundary] = createSignal<HTMLElement>();
+  const [nativeFeedback, setNativeFeedback] = createSignal(props.adapter.nativePreview?.feedback() ?? true);
+  const [nativeSize, setNativeSize] = createSignal({ preview_width: 0, preview_height: 0 });
+  const measureNative = (preview_width: number, preview_height: number) => setNativeSize(previous =>
+    previous.preview_width === preview_width && previous.preview_height === preview_height ? previous : { preview_width, preview_height });
   const [viewerFPS, setViewerFPS] = createSignal(computerFrameRate(props.adapter.computerFrameRate?.read()));
   const [privateControlRequested, setPrivateControlRequested] = createSignal(false);
   const [computerControlDisconnected, setComputerControlDisconnected] = createSignal(false);
@@ -9052,11 +9059,13 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     // Public rate changes update the existing observer in place. Private
     // changes still retire input and pixels at the previous revision.
     createEffect(() => {
-      const fps = privateFPS || viewerFPS();
+      const native = !interaction_id && props.adapter.nativePreview && target_id.startsWith('macos-window-');
+      const fps = native ? Math.min(viewerFPS(), 15) : privateFPS || viewerFPS();
+      const preview = native ? { ...nativeSize(), hide_feedback: !nativeFeedback() } : {};
       const revision = ++computerViewerRevision;
       setComputerPointer(undefined); computerPointerSequence = 0;
       setActiveComputerViewerRevision(revision);
-      void update({ observer_id, revision, thread_id, turn_id, run_id, target_id, resource_ref, ...(interaction_id ? { interaction_id } : {}), fps })
+      void update({ observer_id, revision, thread_id, turn_id, run_id, target_id, resource_ref, ...(interaction_id ? { interaction_id } : {}), fps, ...preview })
         .catch(() => { if (!disposed && revision === activeComputerViewerRevision()) setComputerViewFailed(true); });
     });
     onCleanup(() => {
@@ -18029,7 +18038,12 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
               } : undefined}
               historical={computerStageHistorical()}
               frame={computerStageFrame()}
-              pointer={computerPointer()}
+              pointer={stage().targetID?.startsWith('macos-window-') && !nativeFeedback() ? undefined : computerPointer()}
+              nativeFeedback={nativeFeedback()} feedbackLabel={copy().computer.nativeFeedback}
+              onPreviewSize={!privateControlRequested() && props.adapter.nativePreview && stage().targetID?.startsWith('macos-window-') ? measureNative : undefined}
+              onToggleFeedback={!privateControlRequested() && !computerStageHistorical() && props.adapter.nativePreview && stage().targetID?.startsWith('macos-window-') ? () => {
+                const next = !nativeFeedback(); props.adapter.nativePreview?.setFeedback(next); setNativeFeedback(next); setComputerPointer(undefined);
+              } : undefined}
               retainLiveFrame={!computerViewerKey() || Boolean(selectedThread()?.computer_view)}
               clearFrame={computerViewRevoked() || computerControlDisconnected() || (privateControlRequested() && computerViewFailed())}
               loading={Boolean(computerViewerKey()) && !computerViewFailed()}

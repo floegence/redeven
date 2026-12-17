@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"image"
+	"image/jpeg"
 	"image/png"
 	"io"
 	"os"
@@ -42,6 +43,32 @@ func (s toolMediaStore) path(ref string) (string, error) {
 	}
 	parts := strings.Split(strings.TrimPrefix(ref, "computer://"), "/")
 	return filepath.Join(s.directory, parts[0], parts[1]+".png"), nil
+}
+
+func checkedComputerPreview(call TargetToolCall, a TargetToolAttachment, body []byte) (image.Config, error) {
+	if a.MIMEType != "image/jpeg" {
+		return checkedComputerFrame(a, body)
+	}
+	if !call.liveFrame || call.userInput || !strings.HasPrefix(call.TargetID, "macos-window-") || call.previewWidth < 1 || call.previewHeight < 1 || len(body) > 10<<20 || int64(len(body)) != a.SizeBytes || !computerFrameResourcePattern.MatchString(a.ResourceRef) {
+		return image.Config{}, errors.New("invalid native preview")
+	}
+	hash := sha256.Sum256(body)
+	if a.SHA256 != hex.EncodeToString(hash[:]) || a.ResourceRef != "computer://"+call.TargetID+"/"+a.SHA256 {
+		return image.Config{}, errors.New("native preview changed")
+	}
+	c, err := jpeg.DecodeConfig(bytes.NewReader(body))
+	if err != nil || c.Width < 1 || c.Height < 1 || c.Width > call.previewWidth || c.Height > call.previewHeight || c.Width*c.Height > 4096*4096 {
+		return image.Config{}, errors.New("invalid native preview dimensions")
+	}
+	return c, nil
+}
+
+func validateComputerResultFrame(call TargetToolCall, a TargetToolAttachment, body []byte) error {
+	if !call.liveFrame {
+		return validateComputerFrame(a, body)
+	}
+	_, err := checkedComputerPreview(call, a, body)
+	return err
 }
 
 func validateComputerFrame(attachment TargetToolAttachment, body []byte) error {

@@ -2,10 +2,18 @@ import AppKit
 import ApplicationServices
 import FloeNativeDesktop
 
+func isPointerEvent(_ event: CGEvent) -> Bool {
+    switch event.type {
+    case .mouseMoved, .leftMouseDragged, .rightMouseDragged, .otherMouseDragged, .leftMouseDown, .rightMouseDown, .otherMouseDown, .leftMouseUp, .rightMouseUp, .otherMouseUp, .scrollWheel: return true
+    default: return false
+    }
+}
+
 // Marked events acknowledge delivery; other input only suppresses optional
 // focus restoration. Explicit Stop/takeover owns pausing. Key contents are never read.
 final class NativeForegroundInput {
     var target: NativeWindow?
+    var confirmedPointer: ((CGEvent) -> Void)?
     private var tap: CFMachPort?
     private var source: CFRunLoopSource?
     private var pending = NativePendingInput()
@@ -49,7 +57,7 @@ final class NativeForegroundInput {
         guard delivery.available else {throw HostFailure(code:"TARGET_CAPABILITY_UNAVAILABLE",message:"Directed input observation is unavailable for this application.")}
         inputProgress=["posted":0,"observed":0,"expected":sequence.events.count,"stage":"preparation"]
         var owned=NativePendingInput()
-        var lastPoint=sequence.events.first?.location ?? .zero
+        var lastPoint = CGPoint.zero
         defer {
             let progress=delivery.progress
             inputProgress["posted"]=progress.posted;inputProgress["observed"]=progress.observed
@@ -64,7 +72,8 @@ final class NativeForegroundInput {
         try check();started();try prepare()
         try sequence.deliver(check:check,post:{event in
             self.inputProgress["stage"]="input_delivery"
-            try delivery.post(event,check:check,didPost:{lastPoint=event.location;owned.posted(event);didPost()})
+            try delivery.post(event,check:check,didPost:{if isPointerEvent(event) { lastPoint = event.location }; owned.posted(event); didPost()})
+            self.confirmedPointer?(event)
         })
         inputProgress["stage"]="input_observed"
     }
@@ -87,10 +96,11 @@ final class NativeForegroundInput {
         let originalPointer = CGEvent(source: nil)?.location
         target = window
         let initialInputCount = inputCount
+        var lastPoint = originalPointer ?? .zero
         started()
         defer {
             // Complete only outstanding releases, even after user intervention.
-            for release in pending.takeReleases(at: CGEvent(source: nil)?.location ?? .zero, flags: CGEventSource.flagsState(.hidSystemState)) {
+            for release in pending.takeReleases(at: lastPoint, flags: CGEventSource.flagsState(.hidSystemState)) {
                 try? NativeInputDelivery.markAuxiliary(release)
                 release.post(tap: .cghidEventTap)
             }
@@ -156,9 +166,11 @@ final class NativeForegroundInput {
                 try execution.check()
                 guard !window.isPaused || privateInput else { throw HostFailure(code: "TAKEOVER_REQUIRED", message: "Automation is paused.") }
             }, didPost: {
+                if isPointerEvent(event) { lastPoint = event.location }
                 self.pending.posted(event)
                 didPost()
             })
+            if !privateInput { self.confirmedPointer?(event) }
         })
         inputProgress["stage"] = "input_observed"
         // Event-tap receipt precedes the application's editor. Observe requested

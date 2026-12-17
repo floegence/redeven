@@ -472,8 +472,14 @@ func (r *ComputerUseRuntime) executeComputerToolLocked(ctx context.Context, call
 		}
 		result = TargetToolResult{TargetID: call.TargetID, Result: payload}
 	} else {
+		if native, ok := executor.(*NativeDesktopTargetExecutor); ok && !call.liveFrame {
+			call.feedbackScope = r.nativeFeedbackScope(call, native)
+		}
 		call.observePointer = r.pointerObserver(call)
 		result, err = executor.ExecuteTargetTool(captureCtx, call)
+		if call.liveFrame && errors.Is(err, errNativePreviewSuspended) {
+			return result, err
+		}
 	}
 	// Release every transient executor frame once, including validation failures.
 	for _, attachment := range result.Attachments {
@@ -567,7 +573,7 @@ func (r *ComputerUseRuntime) executeComputerToolLocked(ctx context.Context, call
 			return computerObservationFailure(call, map[string]any{"action_executed": payload["action_executed"] == true, "observation_stage": "semantic_read"}, result.ExecutionLocation)
 		}
 	}
-	if err == nil && !takeoverResult(result, err) && call.ToolName == "computer_capture_screenshot" && payload["target_changed"] != true && (result.TargetID != call.TargetID || len(result.Attachments) != 1 || !strings.HasPrefix(result.Attachments[0].ResourceRef, "computer://"+call.TargetID+"/") || validateComputerFrame(result.Attachments[0], result.frameBytes) != nil) {
+	if err == nil && !takeoverResult(result, err) && call.ToolName == "computer_capture_screenshot" && payload["target_changed"] != true && (result.TargetID != call.TargetID || len(result.Attachments) != 1 || !strings.HasPrefix(result.Attachments[0].ResourceRef, "computer://"+call.TargetID+"/") || validateComputerResultFrame(call, result.Attachments[0], result.frameBytes) != nil) {
 		return TargetToolResult{}, computerTargetFailure(call, "FRAME_UNAVAILABLE")
 	}
 	if err == nil && len(result.Attachments) > 0 {

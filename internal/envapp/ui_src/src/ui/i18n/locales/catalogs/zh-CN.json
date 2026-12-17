@@ -6904,6 +6904,7 @@
       "setupInstallTitle": "安装扩展",
       "setupConfirmTitle": "连接浏览器",
       "setupConfirmHint": "在浏览器打开的页面中点击「连接」，然后返回对话继续。",
+      "nativeFeedback": "显示智能体指针与窗口轮廓",
       "manualReply": "手动回复",
       "hideReply": "收起回复",
       "resumeReply": "继续编辑",

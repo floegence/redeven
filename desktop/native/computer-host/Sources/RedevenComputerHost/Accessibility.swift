@@ -61,10 +61,38 @@ final class NativeWindow {
     private var referenceOrder:[String]=[]
     private(set) var pauseReasons: Set<String> = []
     var isPaused: Bool { !pauseReasons.isEmpty }
-    func pause(_ reasons: Set<String>) { pauseReasons.formUnion(reasons); invalidate() }
+    func pause(_ reasons: Set<String>) { pauseReasons.formUnion(reasons); invalidate(); NativeFeedback.shared.clear(target: id) }
     func resumeObservation() { pauseReasons.removeAll(); invalidate() }
     var changed = false
     var modelImage: ModelImageGeometry?
+    private var previewSize = CGSize.zero
+    private var previewID = UUID().uuidString
+    var previewFailureSince: TimeInterval?
+    private var previewSurfaceID: CGWindowID?
+    private var resuming = false
+    private var resumeCandidate: NativePreviewSurface?
+    func resetViewport() {
+        previewSurfaceID = nil
+        resuming = true
+        resumeCandidate = nil
+    }
+    // During Dock restoration both AX and WindowServer may agree on an
+    // intermediate, clipped rectangle. Require two independent observations
+    // of the same visible surface after suspension, without blocking input.
+    func admitVisibleSurface(_ candidate: NativePreviewSurface) -> Bool {
+        guard resuming else { return true }
+        guard candidate.matches(resumeCandidate) else { resumeCandidate = candidate; return false }
+        resumeCandidate = nil
+        resuming = false
+        return true
+    }
+    func viewport(_ bounds: CGRect, surface: CGWindowID? = nil) -> String {
+        let currentID = surface ?? windowID
+        if previewSize != bounds.size || currentID != previewSurfaceID {
+            previewSurfaceID = currentID; previewSize = bounds.size; previewID = UUID().uuidString
+        }
+        return previewID
+    }
 
     init(app: NSRunningApplication, application: AXUIElement, element: AXUIElement, windowID: CGWindowID, identity: String? = nil) {
         self.id = identity ?? "macos-window-" + UUID().uuidString.lowercased()
@@ -110,13 +138,18 @@ final class NativeWindow {
     func invalidate() { modelImage = nil; revision += 1; clearReferences(); changed = true }
 
     func validate() throws {
-        guard !app.isTerminated,
+        guard !destructionObserved, !app.isTerminated,
               let windows = axValue(application, kAXWindowsAttribute) as? [AXUIElement],
               windows.contains(where: { CFEqual($0, element) }),
               let list = CGWindowListCopyWindowInfo(.optionIncludingWindow, windowID) as? [[String: Any]],
               list.contains(where: { ($0[kCGWindowNumber as String] as? NSNumber)?.uint32Value == windowID && ($0[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value == app.processIdentifier }) else {
             invalidate()
             throw HostFailure(code: "TARGET_CONNECTION_REQUIRED", message: "Select an available application window.")
+        }
+        guard let bounds = axRect(element), !bounds.isEmpty,
+              HostApplicationWindows.matchingWindowID(bounds, candidates: list) == windowID else {
+            invalidate()
+            throw HostFailure(code: "TARGET_OBSERVATION_UNAVAILABLE", message: "Window geometry is not stable.")
         }
     }
 
@@ -146,7 +179,8 @@ final class NativeWindow {
                 let node = queue.removeLast()
                 visited += 1
                 if axString(node, kAXSubroleAttribute) == kAXSecureTextFieldSubrole { reasons.insert("secret_input") }
-                if let children = axValue(node, kAXChildrenAttribute) as? [AXUIElement] { queue.append(contentsOf: children.prefix(5001)) }
+                let children = try axChildren(node)
+                queue.append(contentsOf: children.prefix(5001))
                 if queue.count > 10000 { break }
             }
             try validateNativeSafetyScan(remainingNodes: queue.count, confirmedReasons: reasons)
@@ -434,7 +468,7 @@ final class NativeAccessibility {
         guard let cgWindows = CGWindowListCopyWindowInfo(.optionAll, kCGNullWindowID) as? [[String: Any]] else { throw NativeInput.unavailable() }
         windows = windows.filter { (try? $0.value.validate()) != nil }
         var result: [[String: Any]] = []
-        for app in NSWorkspace.shared.runningApplications where app.activationPolicy != .prohibited && app.processIdentifier != excluded && (onlyOwner == nil || app.processIdentifier == onlyOwner) {
+        for app in NSWorkspace.shared.runningApplications where app.processIdentifier != getpid() && app.activationPolicy != .prohibited && app.processIdentifier != excluded && (onlyOwner == nil || app.processIdentifier == onlyOwner) {
             guard let bundle = app.bundleIdentifier else { continue }
             let application = AXUIElementCreateApplication(app.processIdentifier)
             AXUIElementSetMessagingTimeout(application, 0.5)
@@ -451,7 +485,7 @@ final class NativeAccessibility {
                 // Public AX has no window-number contract. Bind only an exact,
                 // unique geometry match and retain the actual AX window object.
                 guard candidates.count == 1, let number = candidates[0][kCGWindowNumber as String] as? NSNumber else { continue }
-                let window = windows.values.first(where: { CFEqual($0.element, element) && $0.app.processIdentifier == app.processIdentifier }) ?? NativeWindow(app: app, application: application, element: element, windowID: number.uint32Value)
+                let window = windows.values.first(where: { CFEqual($0.element, element) && $0.windowID == number.uint32Value && $0.app.processIdentifier == app.processIdentifier }) ?? NativeWindow(app: app, application: application, element: element, windowID: number.uint32Value)
                 windows[window.id] = window
                 result.append(["id": window.id, "kind": "desktop.window", "display_name": "\(app.localizedName ?? bundle) — \(axString(element, kAXTitleAttribute))", "app_bundle_id": bundle,
                                "locality": "local", "capabilities": ["observe", "interaction"], "state": "ready", "ready": true, "permission_state": "granted"])

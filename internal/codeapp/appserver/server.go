@@ -5379,7 +5379,11 @@ func (g *Server) handleAPI(w http.ResponseWriter, r *http.Request) {
 			writeJSON(w, http.StatusConflict, apiResp{OK: false, Error: "computer frame digest mismatch"})
 			return
 		}
-		w.Header().Set("Content-Type", "image/png")
+		mime := "image/png"
+		if strings.HasPrefix(mediaParts[0], "macos-window-") && http.DetectContentType(body) == "image/jpeg" {
+			mime = "image/jpeg"
+		}
+		w.Header().Set("Content-Type", mime)
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("ETag", `"`+digest+`"`)
 		w.WriteHeader(http.StatusOK)

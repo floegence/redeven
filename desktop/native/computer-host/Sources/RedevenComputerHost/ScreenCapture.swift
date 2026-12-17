@@ -6,7 +6,7 @@ import ScreenCaptureKit
 // capture must never fall back to an unrestricted screenshot.
 enum NativeScreenCapture {
     static func captureWindow(windowID: CGWindowID, owner: pid_t, excludedOwner: pid_t?) throws -> CGImage {
-        guard owner != excludedOwner, CGPreflightScreenCaptureAccess() else { throw unavailable() }
+        guard owner != getpid(), owner != excludedOwner, CGPreflightScreenCaptureAccess() else { throw unavailable() }
         if #available(macOS 14.0, *) {
             let completion = DispatchSemaphore(value: 0)
             let result = CaptureResult()
@@ -19,6 +19,8 @@ enum NativeScreenCapture {
                 configuration.width = max(1, Int(window.frame.width))
                 configuration.height = max(1, Int(window.frame.height))
                 configuration.showsCursor = false
+                configuration.ignoreShadowsSingleWindow = true
+                if #available(macOS 14.2, *) { configuration.includeChildWindows = false }
                 SCScreenshotManager.captureImage(contentFilter: filter, configuration: configuration) { image, _ in
                     result.set(image); completion.signal()
                 }
@@ -44,17 +46,15 @@ enum NativeScreenCapture {
         // macOS 13 does not provide SCScreenshotManager.
         let bounds = CGDisplayBounds(displayID)
         let image: CGImage?
-        if let excludedOwner {
+        do {
             guard let windows = CGWindowListCopyWindowInfo(.optionOnScreenOnly, kCGNullWindowID) as? [[String: Any]] else {
                 throw HostFailure(code: "FRAME_UNAVAILABLE", message: "macOS could not enumerate visible windows.")
             }
             let included = windows.compactMap { window -> NSNumber? in
-                guard (window[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value != excludedOwner else { return nil }
+                guard (window[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value != getpid(), (window[kCGWindowOwnerPID as String] as? NSNumber)?.int32Value != excludedOwner else { return nil }
                 return window[kCGWindowNumber as String] as? NSNumber
             }
             image = CGImage(windowListFromArrayScreenBounds: bounds, windowArray: included as CFArray, imageOption: .bestResolution)
-        } else {
-            image = CGDisplayCreateImage(displayID)
         }
         guard let image else { throw unavailable() }
         return image
@@ -73,7 +73,7 @@ enum NativeScreenCapture {
                 completion.signal()
                 return
             }
-            let excludedApplications = content.applications.filter { $0.processID == excludedOwner }
+            let excludedApplications = content.applications.filter { $0.processID == excludedOwner || $0.processID == getpid() }
             let filter = SCContentFilter(display: display, excludingApplications: excludedApplications, exceptingWindows: [])
             let configuration = SCStreamConfiguration()
             let bounds = CGDisplayBounds(displayID)
