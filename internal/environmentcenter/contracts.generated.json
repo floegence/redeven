@@ -546,6 +546,9 @@
             "listener_running": {
               "type": "boolean"
             },
+            "network_version": {
+              "type": "string"
+            },
             "permissions": {
               "additionalProperties": false,
               "properties": {
