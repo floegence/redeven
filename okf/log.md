@@ -2,6 +2,7 @@
 
 ## 2026-12-16
 
+- Anchor [edited messages](ui/flower-message-editing.md#interaction-and-reading-position) through replacement and keep the last line steady when [answer actions](ui/flower-message-appearance.md#completed-assistant-answers) appear.
 - Share [visible body reads](ui/flower-live-timeline.md#bodies-and-transport) across Flower transcripts so private replies advance past the live preview before settlement.
 - Document [native window identity and input feedback](ai/computer-use-desktop.md#native-presentation) and [local preview capture and display](ui/flower-computer-viewer.md#native-window-preview).
 - Keep [Flower live readers](ui/flower-live-timeline.md) connected during concurrent parent and side progress and [recover facts and reading interests](ui/flower-failure-recovery.md) independently.

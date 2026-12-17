@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower message appearance
 tags: [flower, themes, accessibility, selection]
 lifecycle: contract
-reviewed_at: "2026-12-14"
+reviewed_at: "2026-12-16"
 ---
 # Summary
 
@@ -30,6 +30,8 @@ User messages, queue, final answers and SubAgent events show local `HH:mm`. At m
 Fine pointers reveal user and final actions/times on message or toolbar hover or visible keyboard focus. Preserve hit area, tab order and layout. Always show touch controls, delivery and recovery. Respect reduced motion.
 
 ## Completed assistant answers
+
+In main, private and SubAgent readers, reserve the action row's size and gap under the last live assistant text, excluding thinking. Use the same dimensions for the final controls, including touch targets. Keep actions unavailable until the final boundary is confirmed. When following a completed reply with unchanged text, keep the last line within 1 CSS px across publication.
 
 In root/private transcripts place actions under the last confirmed final text. Copy Markdown, View original and HTML export include all final segments in order. Copy preserves whitespace and fences, joining with blank lines. Original opens selectable plain text over the reply. Escape refocuses trigger. Scope deferred bodies and export citations to displayed conversation. Show turn end at right, falling back to message time. Require Fork authorization. Private sides cannot source ordinary forks.
 

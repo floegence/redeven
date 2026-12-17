@@ -3,7 +3,7 @@ type: UI Contract
 title: Flower latest user message editing
 tags: [flower, composer, revisions, history]
 lifecycle: contract
-reviewed_at: "2026-12-13"
+reviewed_at: "2026-12-16"
 ---
 # Summary
 
@@ -15,7 +15,9 @@ Edit the latest eligible user message in place. Opening only reads. Send creates
 
 Replace only the eligible row with full text/resources. Preserve composer draft and selection. Route refs to last focused editor. Scope previews/uploads by session. Cancel releases edit staging only and restores focus. Share input/IME, 44px touch targets and 120ms opacity-only entry, static during reduced motion/direct manipulation.
 
-Enter reading before replacing trigger. Focus synchronously. Stay mounted through previews/history and preserve extent during zero-height autosize. Correct existing scroll owner before paint within 1 CSS px. Avoid height animation and release follow. Only Send freezes, validates generation/source/fingerprint, gracefully stops exact running source, revalidates and replaces. Enter cannot answer old input. Keep slash literal. Block IME submission and recall overwrite. Inspect versions read-only. Use restores unsent. Reveal exact draft via bounded history. Follow Latest only on acceptance without intervening reading/navigation. Hide Edit when read-only.
+Enter reading before replacing trigger. Focus synchronously. Stay mounted through previews/history and preserve extent during zero-height autosize. Correct existing scroll owner before paint within 1 CSS px. Avoid height animation and release follow. Only Send freezes, validates generation/source/fingerprint, gracefully stops exact running source, revalidates and replaces. Enter cannot answer old input. Keep slash literal. Block IME submission and recall overwrite. Inspect versions read-only. Use restores unsent. Reveal exact draft via bounded history. Hide Edit when read-only.
+
+On Send, remember the edited row's position in its viewport. Wait for both acceptance and publication of the exact replacement as the latest user message, in either order. Restore the anchor on that row before easing to Latest. Cap animation progress at 24 ms per frame and honor reduced motion. Reading or navigating elsewhere cancels the return.
 
 ## Canonical admission and transport
 
