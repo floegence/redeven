@@ -41,6 +41,23 @@ async function fixture(width: number, dark = false, projected = false, presentat
 }
 
 describe('Redi working directory presentation', () => {
+  it('keeps the directory picker visible when mobile hides the welcome content', async () => {
+    const touch = commands as unknown as { emulateTouchInput: (enabled: boolean) => Promise<void> };
+    const { surface } = await fixture(390);
+    await touch.emulateTouchInput(true);
+    try {
+      await waitFor(() => Boolean(surface.querySelector('[data-flower-interaction-mode="mobile"]')));
+      for (const selector of ['.flower-empty-hero-badge', '.redi-introduction', '.flower-empty-hint']) {
+        expect(getComputedStyle(surface.querySelector(selector)!).display).toBe('none');
+      }
+      const picker = surface.querySelector<HTMLButtonElement>('.flower-working-directory-select')!;
+      expect(picker.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+      expect(picker.disabled).toBe(false);
+    } finally {
+      await touch.emulateTouchInput(false);
+    }
+  });
+
   it('peeks once on return, listens without replaying on typing and honors reduced motion', async () => {
     const media = commands as unknown as { emulateMediaPreferences: (input: { reducedMotion: 'reduce' | 'no-preference' }) => Promise<void> };
     await media.emulateMediaPreferences({ reducedMotion: 'no-preference' });

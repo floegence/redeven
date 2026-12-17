@@ -13362,6 +13362,7 @@ button.flower-attachment-preview-trigger:disabled {
   .flower-empty-state { justify-content: center; padding: 12px; }
   .flower-empty-suggestion-label { display: flex; align-items: center; gap: 6px; margin-bottom: 12px; font-size: 12px; color: var(--muted-foreground); }
   .flower-empty-hero { margin-bottom: 12px; max-width: 100%; }
+  .flower-empty-hero:not(:has(.flower-new-working-directory)) { display: none; }
   .flower-empty-hero-badge, .flower-empty-hero > h2, .redi-introduction, .flower-empty-hint { display: none; }
   .flower-new-working-directory { max-width: 100%; }
   .flower-new-working-directory .flower-working-directory-control { min-height: 44px; }
