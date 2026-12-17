@@ -103,8 +103,34 @@ app.enableSandbox(); app.whenReady().then(() => new BrowserWindow({width:1280,he
   });
   await waitForReply('Live after local recovery. Live after local recovery.');
   await page.waitForFunction(() => window.navigationFixture.sideReads.length >= 4);
+  const liveExtents = [512, 4096, 16384, 65536];
+  for (const extent of liveExtents) {
+    await page.evaluate(target => {
+      window.navigationFixture.growSide(target);
+      window.navigationFixture.publishRecoveredReply();
+    }, extent);
+    const marker = sidePanel.getByText('Live ' + extent, { exact: true });
+    await marker.waitFor({state: 'visible'});
+    await page.waitForFunction(target => {
+      const viewport = document.querySelector('.flower-side-transcript');
+      const cell = [...viewport.querySelectorAll('td')].find(value => value.textContent.trim() === 'Live ' + target);
+      if (!cell) return false;
+      const rect = cell.getBoundingClientRect(), bounds = viewport.getBoundingClientRect();
+      return rect.top >= bounds.top && rect.bottom <= bounds.bottom;
+    }, extent);
+    assert.equal(await sideComposer.inputValue(), 'Keep the child draft');
+    assert.equal(await composer.inputValue(), draft);
+  }
+  await waitForReply('Live after local recovery. '.repeat(6).trim());
+  const sideBodies = await page.evaluate(() => window.navigationFixture.sideBodies);
+  assert.equal(sideBodies[0].offset_bytes, 512);
+  assert.deepEqual(sideBodies[0], sideBodies[1]);
+  assert.ok(sideBodies.at(-1).through_bytes > 65536);
+  assert.equal(await sidePanel.getByText('Final side response.', { exact: true }).count(), 0);
+  await page.screenshot({ path: path.join(output, 'live-child.png') });
   await page.evaluate(() => window.navigationFixture.completeSide());
   await sidePanel.getByText('Final side response.', { exact: true }).waitFor();
+  assert.equal(await sidePanel.getByText('Live 65536', { exact: true }).count(), 1);
   await page.evaluate(() => { for (let index = 0; index < 6; index++) window.navigationFixture.refreshFacts(); });
   await sideComposer.press('End');
   await sideComposer.pressSequentially(' too');
@@ -148,6 +174,7 @@ app.enableSandbox(); app.whenReady().then(() => new BrowserWindow({width:1280,he
   await session.writeEvidence(path.join(output, 'summary-isolation.json'), { status: 'passed', platform: process.platform, streams: after.streams,
     observers: [...new Set(after.observers)], explicitSubmissions: before.turns.length, additionalMutations: after.mutations.length - before.mutations.length,
     sideStreams: side.streams, sideStarts: side.starts.length, sideReads: side.reads.length, interruptions: 0, sideDraftPreserved: true,
+    liveExtents, liveBytes: sideBodies.at(-1).through_bytes, bodyRequests: sideBodies.length, failedBodyReads: 1,
     peerReadOnly: true, draftPreserved: true, failedLocalReads: 2, localRecoveryStreams: repaired.streams,
     receivedLiveReplyAfterRepair: true, editableAfterReconnect: true });
 });

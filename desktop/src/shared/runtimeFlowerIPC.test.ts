@@ -8,6 +8,15 @@ import {
 } from './runtimeFlowerIPC';
 
 describe('runtime Flower read cancellation', () => {
+  it('cancels only the exact private body read, never a side mutation or a staged request', () => {
+    const side = '/_redeven_proxy/api/ai/threads/parent/side/';
+    const read = {method: 'POST' as const, path: side + 'child/history-body', body: {}};
+    expect(isRuntimeFlowerCancellableRead(read)).toBe(true);
+    expect(isRuntimeFlowerCancellableRead({...read, staging_scope_id: 'scope'})).toBe(false);
+    for (const suffix of ['start', 'deletion', 'child/turns', 'child/cancel', 'child/retry', 'child/history-body/extra', 'start/history-body', 'child%2Fother/history-body']) {
+      expect(isRuntimeFlowerCancellableRead({...read, path: side + suffix})).toBe(false);
+    }
+  });
   it.each(['history', 'history-page', 'history-item', 'history-body', 'turn-error', 'reading-page', 'reading-details', 'reading-locate', 'reading-children', 'reading-controls', 'reading-stop-scope', 'activity-value', 'activity-field', 'activity-structure', 'subagent-events', 'composer-prediction'])('cancels the canonical %s read without authorizing mutation routes', suffix => {
     expect(isRuntimeFlowerCancellableRead({ method: 'POST', path: `/_redeven_proxy/api/ai/threads/thread-1/${suffix}`, body: {} })).toBe(true);
     expect(isRuntimeFlowerCancellableRead({ method: 'POST', path: `/_redeven_proxy/api/ai/threads/thread-1/${suffix}/extra`, body: {} })).toBe(false);

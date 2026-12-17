@@ -2,8 +2,8 @@
 
 ## 2026-12-16
 
+- Share [visible body reads](ui/flower-live-timeline.md#bodies-and-transport) across Flower transcripts so private replies advance past the live preview before settlement.
 - Document [native window identity and input feedback](ai/computer-use-desktop.md#native-presentation) and [local preview capture and display](ui/flower-computer-viewer.md#native-window-preview).
-
 - Keep [Flower live readers](ui/flower-live-timeline.md) connected during concurrent parent and side progress and [recover facts and reading interests](ui/flower-failure-recovery.md) independently.
 - Document [answer geometry, scrolling and composer transitions](ui/flower-turn-launcher.md#immediate-send-feedback) during submission and follow-up questions.
 - Preserve [effective summary prefixes](ai/model-context-usage-and-compaction.md#foreground-summary) with Floret v7.168.0 and Desktop RPC v9. Expose hosted search conflicts before dispatch.

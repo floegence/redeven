@@ -1,13 +1,14 @@
-import { Show, createEffect, createMemo, createSignal, on, onCleanup, onMount, untrack, type Accessor } from 'solid-js';
+import { Show, batch, createEffect, createMemo, createSignal, on, onCleanup, onMount, untrack, type Accessor } from 'solid-js';
 import { Button } from '@floegence/floe-webapp-core/ui';
 import type { ActivityReadQueue, ActivityReadPriority } from './activityReadQueue';
-import type { FlowerSurfaceAdapter } from './contracts/flowerSurfaceContracts';
+import type { FlowerChatMessage, FlowerSurfaceAdapter } from './contracts/flowerSurfaceContracts';
+import type { ThreadCache } from './threadCache';
 import type { FlowerSurfaceCopy } from './copy';
 import { HistoryReadPending } from './FlowerHistoryLoading';
 import { readingIdentity } from './flowerReadingDocument';
 import type { ReadingMessageOwner } from './FlowerReadingMessage';
 import type { FlowerScrollTailController } from './flowerScrollTail';
-import { createHistoryBodyLoader, createHistoryBodyVisibility } from './historyBodyLoader';
+import { createHistoryBodyLoader, createHistoryBodyVisibility, HISTORY_BODY_VIEWPORT_MARGIN_PX } from './historyBodyLoader';
 import { HISTORY_EDGE_MARGIN_PX } from './historyReadingWindow';
 
 export function createFlowerHistoryBodies(options: {
@@ -15,11 +16,17 @@ export function createFlowerHistoryBodies(options: {
   queue: ActivityReadQueue;
   connection: Accessor<number>;
   load: Accessor<FlowerSurfaceAdapter['loadHistoryBody']>;
+  cache: Accessor<ThreadCache>;
+  lifetime: Accessor<AbortSignal>;
+  loadItem?: Accessor<FlowerSurfaceAdapter['loadHistoryItem']>;
+  itemHydrated?: (threadID: string) => void;
+  layoutChanged?: () => void;
   scroll: (threadID: string) => FlowerScrollTailController | undefined;
 }) {
   const { copy } = options;
   const [historyBodyRevision, setHistoryBodyRevision] = createSignal(0);
   const historyBodies = createHistoryBodyLoader(() => copy().chat.syncTimeout, () => setHistoryBodyRevision(value => value + 1), options.queue);
+  const historyBodyVisibility = createHistoryBodyVisibility();
   const historyBoundaryVisibility = createHistoryBodyVisibility(HISTORY_EDGE_MARGIN_PX);
   let surfaceDisposed = false;
   onMount(() => {
@@ -87,5 +94,114 @@ export function createFlowerHistoryBodies(options: {
     return historyProseBoundary(() => reading.threadID, scroll, reading.node.key.id, direction,
       signal => requestReadingText(reading, direction, signal, 'visible'), handoff);
   };
-  return { historyBodies, historyBodyKey, historyBodyState, historyBodyRevision, historyBodyControl, historyProseBoundary, readingBoundary, requestReadingText };
+  const loadHistoryItem = (threadID: string, itemID: string, visibleSignal?: AbortSignal, viewportScope?: FlowerScrollTailController, priority?: ActivityReadPriority) => {
+    const currentItem = () => options.cache().runtimeItem(threadID, itemID);
+    const initial = currentItem();
+    if (!initial || !initial.body && !initial.activity_bodies?.length) return;
+    const lifetime = options.lifetime();
+    const signal = visibleSignal ? [lifetime, visibleSignal] : lifetime;
+    const epoch = options.connection();
+    const identity = initial.body ? JSON.stringify([initial.turn_id, initial.run_id, initial.body.run_id, initial.body.source_id, initial.body.entry_id, initial.body.field]) : initial;
+    historyBodies.request(historyBodyKey(threadID, itemID), identity, signal, async readSignal => {
+      const expected = currentItem();
+      if (!expected || !expected.body && !expected.activity_bodies?.length) return;
+      const body = expected.body;
+      const offset = options.cache().bodyOffset(threadID, itemID);
+      const read = options.load();
+      const loadItem = options.loadItem?.();
+      const incremental = body && offset !== undefined && read;
+      const chunk = incremental ? await read(threadID, {
+        item_id: itemID, run_id: body.run_id, source_id: body.source_id, entry_id: body.entry_id,
+        field: body.field, through_bytes: body.bytes, offset_bytes: offset,
+      }, readSignal) : undefined;
+      if (chunk?.source_changed) return 'source_changed' as const;
+      const item = !incremental && loadItem ? await loadItem(threadID, itemID, readSignal) : undefined;
+      readSignal.throwIfAborted();
+      if (epoch !== options.connection()) throw new DOMException('Read was superseded.', 'AbortError');
+      if (!chunk && !item) throw new Error('Body transport unavailable.');
+      if (chunk && (!body || chunk.thread_id !== threadID || chunk.item_id !== itemID || chunk.run_id !== body.run_id
+        || chunk.source_id !== body.source_id || chunk.entry_id !== body.entry_id || chunk.field !== body.field
+        || chunk.offset_bytes !== offset || chunk.through_bytes !== (body.run_id ? body.bytes : Math.min(body.bytes, chunk.bytes)))) {
+        throw new Error('Body response differs from its request.');
+      }
+      const reading = viewportScope && !viewportScope.followingLatest() ? viewportScope : undefined;
+      reading?.preserveLayoutAnchor();
+      const hydrated = batch(() => {
+        const cache = options.cache();
+        if (chunk) return cache.appendBody(threadID, chunk);
+        if (!item || !cache.hydrateItem(threadID, expected, item)) return 'rejected';
+        options.itemHydrated?.(threadID);
+        return 'applied';
+      });
+      if (hydrated === 'superseded') return;
+      const remaining = currentItem();
+      const pending = Boolean(remaining?.body || remaining?.activity_bodies?.length);
+      if (hydrated === 'rejected' && pending) throw new Error('Body changed during read.');
+      if (hydrated === 'applied') {
+        options.layoutChanged?.();
+        if (!remaining?.body) reading?.flushLayout(false);
+      }
+      return pending;
+    }, priority ?? (initial.live ? 'interactive' : 'visible'));
+  };
+  const observeMessageBody = (input: {
+    threadID: Accessor<string>;
+    message: Accessor<FlowerChatMessage>;
+    element: Accessor<HTMLElement | undefined>;
+    scroll: FlowerScrollTailController;
+    reading?: ReadingMessageOwner;
+    enabled?: Accessor<boolean>;
+    thinking?: Accessor<boolean>;
+    expanded?: Accessor<boolean>;
+  }) => {
+    const { message, scroll, reading } = input;
+    const [visible, setVisible] = createSignal(false);
+    const needsBody = createMemo(() => message().body_pending?.kind === 'text'
+      && (!input.thinking?.() || message().live === true || input.expanded?.() === true));
+    const observesBody = createMemo(() => (input.enabled?.() ?? true) && (message().live === true || needsBody()));
+    onMount(() => createEffect(() => {
+      if (!observesBody()) return;
+      const element = input.element();
+      const viewport = scroll.viewport();
+      if (element && viewport) {
+        onCleanup(historyBodyVisibility.observe(element, viewport, setVisible));
+        onCleanup(() => setVisible(false));
+      }
+    }));
+    const owner = createMemo(() => JSON.stringify([input.threadID(), message().id, options.connection()]));
+    const readController = createMemo(() => {
+      owner();
+      if (!visible() || !observesBody()) return;
+      const controller = new AbortController();
+      onCleanup(() => controller.abort());
+      return controller;
+    });
+    let verifiedLiveReader: AbortController | undefined;
+    createEffect(() => {
+      const pending = message().body_pending;
+      void pending?.bytes;
+      void message().canonical_ordinal;
+      const threadID = input.threadID();
+      const itemID = message().id;
+      const node = reading?.node;
+      if (!needsBody() || node?.textRange || node?.item?.kind === 'assistant' || !reading && scroll.isPreparing()) return;
+      const controller = readController();
+      if (!controller) return;
+      if (!message().live || verifiedLiveReader !== controller) {
+        const viewport = scroll.viewport();
+        const element = input.element();
+        if (!element || !viewport) return;
+        const bounds = viewport.getBoundingClientRect();
+        const rect = element.getBoundingClientRect();
+        if (rect.height <= 0 || rect.bottom <= bounds.top - HISTORY_BODY_VIEWPORT_MARGIN_PX || rect.top >= bounds.bottom + HISTORY_BODY_VIEWPORT_MARGIN_PX) return;
+        verifiedLiveReader = message().live ? controller : undefined;
+      }
+      untrack(() => {
+        const priority = input.thinking?.() ? 'interactive' : 'visible';
+        if (reading && node) requestReadingText(reading, 'after', controller.signal, priority);
+        else loadHistoryItem(threadID, itemID, controller.signal, scroll, priority);
+      });
+    });
+  };
+  return { historyBodies, historyBodyKey, historyBodyState, historyBodyRevision, historyBodyControl, historyProseBoundary, readingBoundary, loadHistoryItem, observeMessageBody };
 }

@@ -14,7 +14,7 @@ import { DEFAULT_FLOWER_SURFACE_COPY as labels } from '../../../../flower_ui/src
 import { sideConversationAdapter, type SideConversationAdapter } from '../../../../flower_ui/src/sideConversation';
 import { createFlowerSideConversations } from '../../../../flower_ui/src/FlowerSideConversations';
 import { readingRoot, type ReadingNode, type ReadingPage } from '../../../../flower_ui/src/flowerReadingDocument';
-import { fixtureChunk, publishedTranscript } from './FlowerSurface.publishedTranscript.testFixture';
+import { fixtureChunk, liveStream, publishedTranscript } from './FlowerSurface.publishedTranscript.testFixture';
 import type { FlowerSurfaceAdapter } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
 
 beforeEach(checkFlowerComputationOwnership);
@@ -576,6 +576,133 @@ function mountPrivateReader(child: ReturnType<typeof thread>, nodes: readonly Re
   onTestFinished(() => { dispose(); root.remove(); });
   return root;
 }
+
+async function mountStreamingSide(preview: string) {
+  const child = thread({ thread_id: 'private-growth', messages: [] });
+  const identity = { turn_id: 'turn', run_id: 'run' };
+  const draft = { id: 'draft', ...identity, kind: 'assistant' as const, ordinal: 2, live: true, text: preview };
+  const current = { ...identity, thread_id: child.thread_id, view_version: 1, activity: 'active' as const,
+    run_progress: { phase: 'streaming' as const }, items: [draft] };
+  const history = publishedTranscript(child, [], 0, { current });
+  const transport = reader();
+  transport.page.mockImplementation(history.reading.page);
+  const stream = liveStream(current);
+  const connect = vi.fn<NonNullable<SideConversationAdapter['connect']>>((_parent, _id, signal) => stream.connect({signal}));
+  stream.envelope({schema_version: 3, kind: 'ready', observer_id: 'side-stream', baseline_complete: true});
+  const root = mountPrivateReader(child, [], transport, {
+    open: (_parent, id, request, signal) => history.loadHistory(id, request, signal), connect,
+  });
+  await waitFor(() => !!root.querySelector('.flower-side-row'));
+  await userEvent.click(root.querySelector('.flower-side-row')!);
+  const viewport = root.querySelector<HTMLElement>('.flower-side-transcript')!;
+  const row = () => viewport.querySelector<HTMLElement>('[data-flower-message-id="draft"]')!;
+  await waitFor(() => !!row()?.textContent);
+  const size = (text: string) => new TextEncoder().encode(text).length;
+  const bodies = new Map<number, string>();
+  let version = 1;
+  const publish = (text: string) => {
+    const body = { field: 'content', source_id: draft.id, run_id: identity.run_id, bytes: size(text), preview_bytes: size(preview) };
+    bodies.set(body.bytes, text);
+    stream.envelope({ schema_version: 3, kind: 'thread.batch', reading_revision: 1, thread_id: child.thread_id,
+      update: { ...identity, thread_id: child.thread_id, base_version: version, view_version: version + 1,
+        facts: { activity: 'active', queue_count: 0, run_progress: current.run_progress },
+        items: [version === 1 ? { kind: 'replace', item_id: draft.id, item: { ...draft, body } } : { kind: 'body', item_id: draft.id, body }] } });
+    version++;
+  };
+  const read: NonNullable<FlowerSurfaceAdapter['loadHistoryBody']> = async (id, request) =>
+    fixtureChunk(id, request, bodies.get(request.through_bytes)!);
+  transport.loadHistoryBody.mockImplementation(read);
+  return { root, viewport, row, publish, size, read, load: transport.loadHistoryBody, connect, history: history.loadHistory };
+}
+
+it.each(['table', 'code', 'plain'])('reads live private %s past the preview without a terminal frame', async kind => {
+  const header = kind === 'table' ? '\n\n|项目|说明|\n|---|---|\n|索引|' : kind === 'code' ? '\n\n```text\n' : '\n\n';
+  const prefix = '文'.repeat(Math.floor((512 - new TextEncoder().encode(header).length) / 3)) + header;
+  const side = await mountStreamingSide(prefix);
+  const field = side.root.querySelector<HTMLTextAreaElement>('.flower-side-compose textarea')!;
+  await userEvent.fill(field, 'keep this draft');
+  let text = prefix;
+  for (const extent of [512, 4096, 16384, 65536]) {
+    const marker = 'visible-' + extent;
+    const line = kind === 'table' ? '|索引|增量🌸|\n' : '中文与图标🌸 '.repeat(12) + '\n';
+    text += '🌸' + (kind === 'table' ? '|\n' : '\n') + line.repeat(Math.ceil((extent - side.size(text)) / side.size(line)))
+      + (kind === 'table' ? '|项目|' + marker : marker);
+    side.publish(text);
+    await expect.poll(() => side.row().textContent?.includes(marker), {timeout: 3000}).toBe(true);
+    expect(side.row().textContent?.split(marker)).toHaveLength(2);
+    expect(field.value).toBe('keep this draft');
+  }
+  let offset = side.size(prefix);
+  for (const [id, request] of side.load.mock.calls) {
+    expect(id).toBe('private-growth');
+    expect(request).toMatchObject({item_id: 'draft', run_id: 'run', source_id: 'draft', offset_bytes: offset});
+    const chunk = await side.read(id, request, new AbortController().signal);
+    offset += side.size(chunk.text);
+  }
+  expect(offset).toBe(side.size(text));
+  expect(side.connect).toHaveBeenCalledTimes(1);
+  expect(side.history).toHaveBeenCalledTimes(1);
+});
+
+it('keeps one private body read during growth and retries only the interrupted range', async () => {
+  const prefix = 'x'.repeat(512);
+  const side = await mountStreamingSide(prefix);
+  const pending = deferred<void>();
+  side.load.mockRejectedValueOnce(Object.assign(new Error('Unavailable'), {status: 503}));
+  side.load.mockImplementationOnce(async (id, input, signal) => {
+    await pending.promise;
+    return side.read(id, input, signal);
+  });
+  side.publish(prefix + '早期');
+  await waitFor(() => side.load.mock.calls.length === 2);
+  for (let index = 1; index <= 40; index++) side.publish(prefix + '早期' + '🌸'.repeat(index));
+  await new Promise(resolve => setTimeout(resolve, 120));
+  expect(side.load).toHaveBeenCalledTimes(2);
+  expect(side.load.mock.calls[0]![1]).toEqual(side.load.mock.calls[1]![1]);
+  expect(side.load.mock.calls[1]![2].aborted).toBe(false);
+  pending.resolve();
+  await expect.poll(() => side.row().textContent).toContain('早期' + '🌸'.repeat(40));
+  expect(side.load.mock.calls[2]![1].offset_bytes).toBe(518);
+  expect(side.connect).toHaveBeenCalledTimes(1);
+  expect(side.history).toHaveBeenCalledTimes(1);
+});
+
+it('cancels a private live body on close and ignores the late result', async () => {
+  const prefix = 'x'.repeat(512);
+  const side = await mountStreamingSide(prefix);
+  const pending = deferred<void>();
+  side.load.mockImplementationOnce(async (id, input, signal) => {
+    await pending.promise;
+    return side.read(id, input, signal);
+  });
+  side.publish(prefix + 'late-result');
+  await waitFor(() => side.load.mock.calls.length === 1);
+  const signal = side.load.mock.calls[0]![2];
+  const row = side.row();
+  await userEvent.click(side.root.querySelector('.flower-side-close')!);
+  await waitFor(() => signal.aborted);
+  pending.resolve();
+  await new Promise(resolve => requestAnimationFrame(resolve));
+  expect(row.textContent).not.toContain('late-result');
+  expect(side.load).toHaveBeenCalledTimes(1);
+});
+
+it.each(['wrong source', 'wrong offset', 'denied'])('does not append or silently retry a private live body with %s', async fault => {
+  const prefix = 'x'.repeat(512);
+  const side = await mountStreamingSide(prefix);
+  side.load.mockImplementationOnce(async (id, input, signal) => {
+    if (fault === 'denied') throw Object.assign(new Error('Denied'), {status: 403});
+    const chunk = await side.read(id, input, signal);
+    return fault === 'wrong source' ? {...chunk, source_id: 'foreign'} : {...chunk, offset_bytes: 511};
+  });
+  side.publish(prefix + 'unverified');
+  await waitFor(() => !!side.row().querySelector('.flower-history-body-control button'));
+  side.publish(prefix + 'unverified more');
+  await new Promise(resolve => setTimeout(resolve, 300));
+  expect(side.load).toHaveBeenCalledTimes(1);
+  expect(side.row().textContent).not.toContain('unverified');
+  expect(side.connect).toHaveBeenCalledTimes(1);
+});
 
 it('paces a private send through the receipt without moving the bubble relative to history', async () => {
   await page.viewport(1200, 850);

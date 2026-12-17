@@ -56,6 +56,9 @@ func TestFlowerFactsParentAndSideShareSlowProjectDirectory(t *testing.T) {
 	var calls atomic.Int64
 	started := make(chan int64, 4)
 	release, finish := make(chan struct{}), make(chan struct{})
+	prefix := strings.Repeat("a", 384)
+	sideParts := []string{strings.Repeat("中文🌸", 416), strings.Repeat("索引🌸", 6400)}
+	consumed := make(chan struct{})
 	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		var payload struct {
 			Instructions string
@@ -93,20 +96,31 @@ func TestFlowerFactsParentAndSideShareSlowProjectDirectory(t *testing.T) {
 		case <-ctx.Done():
 			return
 		}
-		for index := range 384 {
+		for index := range len(prefix) {
 			writeTestRealtimeSSE(writer, flusher, map[string]any{"type": "response.output_text.delta", "delta": "a"})
 			if index%64 == 63 {
 				time.Sleep(2 * time.Millisecond)
 			}
 		}
+		answer := prefix
 		if ordinal == 1 {
 			select {
 			case <-finish:
 			case <-ctx.Done():
 				return
 			}
+		} else {
+			for _, part := range sideParts {
+				answer += part
+				writeTestRealtimeSSE(writer, flusher, map[string]any{"type": "response.output_text.delta", "delta": part})
+				select {
+				case <-consumed:
+				case <-ctx.Done():
+					return
+				}
+			}
 		}
-		writeTestRealtimeSSE(writer, flusher, map[string]any{"type": "response.output_item.done", "output_index": 0, "item": map[string]any{"type": "message", "id": responseID + "-message", "role": "assistant", "status": "completed", "content": []any{map[string]any{"type": "output_text", "text": strings.Repeat("a", 384), "annotations": []any{}}}}})
+		writeTestRealtimeSSE(writer, flusher, map[string]any{"type": "response.output_item.done", "output_index": 0, "item": map[string]any{"type": "message", "id": responseID + "-message", "role": "assistant", "status": "completed", "content": []any{map[string]any{"type": "output_text", "text": answer, "annotations": []any{}}}}})
 		writeAskUserIntegrationCompletedResponse(writer, flusher, responseID)
 	}))
 	defer server.Close()
@@ -143,6 +157,7 @@ func TestFlowerFactsParentAndSideShareSlowProjectDirectory(t *testing.T) {
 	defer func() { stop(); group.Wait() }()
 	terminals := make(chan string, 8)
 	refreshed := make(chan string, 8)
+	locators := make(chan FlowerHistoryBodyRequest, 2)
 	observe := func(scope context.Context, id string) *FlowerLiveStreamSubscription {
 		t.Helper()
 		sub, err := service.SubscribeFlowerLiveStream(scope, meta, FlowerLiveStreamRequest{})
@@ -201,6 +216,21 @@ func TestFlowerFactsParentAndSideShareSlowProjectDirectory(t *testing.T) {
 					t.Errorf("unexpected boundary on %q: %s %v", id, frame.Data, err)
 					return
 				}
+				if id != "" && id != parent.ThreadID && event.ThreadID == id && event.Revision == 1 && event.Update != nil {
+					for _, change := range event.Update.Items {
+						body := change.Body
+						if change.Item != nil {
+							body = change.Item.Body
+						}
+						if body != nil && body.Field == flruntime.ThreadBodyContent && body.RunID != "" {
+							select {
+							case locators <- FlowerHistoryBodyRequest{ItemID: change.ItemID, RunID: body.RunID, SourceID: body.SourceID, Field: body.Field, ThroughBytes: body.Bytes, OffsetBytes: body.PreviewBytes}:
+							case <-feed.Done():
+								return
+							}
+						}
+					}
+				}
 				if event.Revision > 0 && event.Update != nil && event.Update.Facts.Activity == flruntime.ThreadActivityIdle && event.Update.Facts.LastOutcome != nil {
 					if event.ThreadID != id || event.Revision != 1 || *event.Update.Facts.LastOutcome != flruntime.TurnOutcomeCompleted {
 						t.Errorf("wrong terminal publication: %s", frame.Data)
@@ -242,6 +272,43 @@ func TestFlowerFactsParentAndSideShareSlowProjectDirectory(t *testing.T) {
 			t.Fatalf("missing observer refresh: %v", pending)
 		}
 	}
+	sideAnswer := prefix
+	offset := 0
+	for _, part := range sideParts {
+		sideAnswer += part
+		var request FlowerHistoryBodyRequest
+		select {
+		case request = <-locators:
+		case <-ctx.Done():
+			t.Fatalf("no live body at %d bytes", len(sideAnswer))
+		}
+		if offset == 0 {
+			offset = request.OffsetBytes
+			if offset < len(prefix) || offset > 512 {
+				t.Fatalf("unexpected preview extent %d", offset)
+			}
+		}
+		request.OffsetBytes = offset
+		if request.ThroughBytes != len(sideAnswer) {
+			t.Fatalf("live extent %d, want %d", request.ThroughBytes, len(sideAnswer))
+		}
+		if _, err := service.GetFlowerHistoryBody(ctx, meta, ack.ThreadID, request); !errors.Is(err, flruntime.ErrThreadNotFound) {
+			t.Fatalf("side body without side scope: %v", err)
+		}
+		for offset < len(sideAnswer) {
+			request.OffsetBytes = offset
+			chunk, err := service.GetFlowerHistoryBody(scope, meta, ack.ThreadID, request)
+			if err != nil || chunk.SourceChanged || chunk.OffsetBytes != offset || chunk.RunID != request.RunID || chunk.SourceID != request.SourceID || chunk.Text == "" || len(chunk.Text) > flowerHistoryBodyChunkBytes || !strings.HasPrefix(sideAnswer[offset:], chunk.Text) {
+				t.Fatalf("invalid live body at %d: %v", offset, err)
+			}
+			offset += len(chunk.Text)
+		}
+		select {
+		case consumed <- struct{}{}:
+		case <-ctx.Done():
+			t.Fatal(ctx.Err())
+		}
+	}
 	for _, id := range []string{ack.ThreadID, parent.ThreadID} {
 		for {
 			select {
@@ -258,7 +325,11 @@ func TestFlowerFactsParentAndSideShareSlowProjectDirectory(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if view.Activity != flruntime.ThreadActivityIdle || len(view.Items) != 2 || view.Items[1].Text != strings.Repeat("a", 384) {
+		want := prefix
+		if id == ack.ThreadID {
+			want = sideAnswer
+		}
+		if view.Activity != flruntime.ThreadActivityIdle || len(view.Items) != 2 || view.Items[1].Text != want {
 			t.Fatalf("incomplete answer for %s: %d items, activity %s", id, len(view.Items), view.Activity)
 		}
 		if id == ack.ThreadID {

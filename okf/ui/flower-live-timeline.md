@@ -29,6 +29,8 @@ One observer installs navigation and collapsed rows. Exact turn/run proof permit
 
 ## Bodies and transport
 
+Root, SubAgent and private messages use the [same visible body reader](../../internal/flower_ui/src/flowerHistoryBodies.tsx). Live text beyond Floret’s 512-byte UTF-8 preview advances by locator. Read from the accepted offset as the extent grows, without waiting for settlement or reopening history. Private reads retain parent and side scope. Closing the pane cancels reads, not execution.
+
 Match progress to active run. Terminal facts release composer before equal-version detail. Preserve admitted prose/media, anchors and follow on refresh. Stage sealed chunks until complete Markdown geometry settles. Restore anchors before paint. Dispose corrections with owner. Scroll tables horizontally. Defer only clipped trailing text/empty margins.
 
 One observer admits within 160 px. Share two text/disclosure slots prioritizing live/interactive, visible then background, aging every eight admissions. Cancel offscreen or on navigation. Read ≤16 KiB at accepted UTF-8 offsets per item/turn/run/source. Coalesce, yield and detach parent cancellation on completion. Preserve content across source/seal changes and progress within source. `source_changed` releases slot pending authoritative ItemBody. `live:false` alone retains source. Publish text, pending state and locator atomically. Preserve layout/offset on overlap. Reject invalid identity/range/prefix and empty nonterminal chunks. Retry read.

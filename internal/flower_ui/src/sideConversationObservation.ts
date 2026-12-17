@@ -6,9 +6,9 @@ import { historyTransportRead, recoverHistoryRead } from './historyReadRecovery'
 import { createLiveTransport } from './liveTransport';
 import { applyFlowerRuntimeCurrentView } from './runtimeCurrentView';
 import type { SideConversationAdapter } from './sideConversation';
-import { createThreadCache, type ThreadObservation, type ThreadReadingPublication } from './threadCache';
+import { createThreadCache, type ThreadCache, type ThreadObservation, type ThreadReadingPublication } from './threadCache';
 
-export type SideDetail = Pick<FlowerThreadView, 'thread' | 'current'> & {observation: ThreadObservation; opening: ReadingPage; leaf: string; openingActivityRevision: number};
+export type SideDetail = Pick<FlowerThreadView, 'thread' | 'current'> & {cache: ThreadCache; lifetime: AbortSignal; observation: ThreadObservation; opening: ReadingPage; leaf: string; openingActivityRevision: number};
 
 // One mounted side transcript owns one observer, with its own root reading
 // slot. Closing the stream releases that slot without cancelling a turn.
@@ -25,7 +25,7 @@ export function observeSideConversation(api: SideConversationAdapter, parent: st
   const show = (live = false, reading?: ThreadReadingPublication) => {
     const thread = cache.views.get(child)?.thread;
     if (reading?.leaf) leaf = reading.leaf;
-    if (opening && current && thread && observer) publish({current, thread, observation:observer, opening, leaf, openingActivityRevision}, live, reading);
+    if (opening && current && thread && observer) publish({cache, lifetime: attempt, current, thread, observation:observer, opening, leaf, openingActivityRevision}, live, reading);
   };
   const receive = (thread: FlowerThreadSnapshot, next: FlowerRuntimeCurrentView, detail: boolean) => batch(() => {
     const page = next.window?.reading_page;

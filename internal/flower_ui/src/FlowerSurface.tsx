@@ -29,14 +29,14 @@ import { historyItemNeedsObservation } from './historyWindowRetention';
 import { createFlowerHistoryGapSubscriptions, createFlowerFinalAnswerActionSubscriptions, createFlowerTurnEndSubscriptions, createFlowerValueSubscription } from './flowerPresentationSubscriptions';
 import type { FlowerTaskFilePreviewContentProps } from './FlowerTaskFilePreview';
 import { FlowerTaskFiles } from './FlowerTaskFiles';
-import { createActivityReadQueue, type ActivityReadPriority } from './activityReadQueue';
+import { createActivityReadQueue } from './activityReadQueue';
 import { createActivityFieldReader, pinnedActivityReader } from './activityFieldReader';
 import { readingToolBlock, readToolFields, readingToolTargetSelection, readToolTargets } from './flowerReadingTool';
 import type { ReadingNode, ReadingKey } from './flowerReadingDocument';
 import { createHistoryHandoffQueue } from './historyHandoffQueue';
 import { clampThreadRailWidth, createThreadRailResize, loadThreadRailWidth, saveThreadRailWidth, THREAD_RAIL_WIDTH_MIN, THREAD_RAIL_WIDTH_MAX, THREAD_CONTENT_MIN } from './threadRailResize';
 import { createFlowerHistoryBodies } from './flowerHistoryBodies';
-import { createHistoryBodyVisibility, HISTORY_BODY_CONCURRENCY, HISTORY_BODY_VIEWPORT_MARGIN_PX } from './historyBodyLoader';
+import { HISTORY_BODY_CONCURRENCY } from './historyBodyLoader';
 import { createFlowerThreadBaseline } from './threadBaseline';
 import { loadFlowerThreadList } from './threadListLoad';
 import { createThreadReadSync } from './threadReadSync';
@@ -1162,10 +1162,12 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const activityReads = createActivityReadQueue();
   const surfaceActivityFields = createActivityFieldReader(props.adapter, undefined, activityReads);
   const bodies = createFlowerHistoryBodies({
+    cache: threadCache, lifetime: () => navigationReadController.signal, loadItem: () => props.adapter.loadHistoryItem,
+    itemHydrated: id => recordTimelineReceipt(id, false), layoutChanged: () => setTranscriptLayoutRevision(value => value + 1),
     copy, queue: activityReads, connection: () => liveSyncState().connectionEpoch, load: () => props.adapter.loadHistoryBody,
     scroll: id => id === selectedThreadID() ? transcriptScroll : id === activeSubagentID() ? subagentDetailScroll : undefined,
   });
-  const { historyBodies, historyBodyKey, historyBodyState, historyBodyRevision, historyBodyControl, historyProseBoundary, requestReadingText } = bodies;
+  const { historyBodies, historyBodyKey, historyBodyState, historyBodyRevision, historyBodyControl, historyProseBoundary, loadHistoryItem } = bodies;
   onMount(() => {
     const recover = () => {
       if (historyEdgeRecoverable) {
@@ -1179,7 +1181,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     onCleanup(() => window.removeEventListener('online', recover));
   });
   onCleanup(surfaceActivityFields.dispose);
-  const historyBodyVisibility = createHistoryBodyVisibility();
   const [threadDetailLoadingIDs, setThreadDetailLoadingIDs] = createSignal<ReadonlySet<string>>(new Set());
   const [localReadVisibilityRevision, setLocalReadVisibilityRevision] = createSignal(0);
   const [threadActionBusy, setThreadActionBusy] = createSignal<{ threadID: string; action: FlowerThreadMenuAction } | null>(null);
@@ -4803,57 +4804,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     });
   };
 
-  const loadHistoryItem = (threadID: string, itemID: string, visibleSignal?: AbortSignal, viewportScope?: FlowerScrollTailController, priority?: ActivityReadPriority) => {
-    const initial = threadCache().runtimeItem(threadID, itemID);
-    if (!initial || (!initial.body && !initial.activity_bodies?.length) || !props.adapter.loadHistoryItem) return;
-    const signal = visibleSignal ? [navigationReadController.signal, visibleSignal] : navigationReadController.signal;
-    const epoch = liveTransport.connectionEpoch();
-    const identity = initial.body ? JSON.stringify([initial.turn_id, initial.run_id, initial.body.run_id, initial.body.source_id, initial.body.entry_id, initial.body.field]) : initial;
-    historyBodies.request(historyBodyKey(threadID, itemID), identity, signal, async readSignal => {
-      const expected = threadCache().runtimeItem(threadID, itemID);
-      if (!expected || !expected.body && !expected.activity_bodies?.length) return;
-      const body = expected.body;
-      const offset = threadCache().bodyOffset(threadID, itemID);
-      const incremental = Boolean(body && offset !== undefined && props.adapter.loadHistoryBody);
-      const chunk = incremental ? await props.adapter.loadHistoryBody!(threadID, { item_id: itemID, run_id: body!.run_id, source_id: body!.source_id, entry_id: body!.entry_id, field: body!.field, through_bytes: body!.bytes, offset_bytes: offset! }, readSignal) : undefined;
-      if (chunk?.source_changed) {
-        // The source owner sealed this live body. Wait for its authoritative
-        // observation; never append canonical bytes at a live-source offset.
-        return 'source_changed' as const;
-      }
-      const item = chunk ? undefined : await props.adapter.loadHistoryItem!(threadID, itemID, readSignal);
-      readSignal.throwIfAborted();
-      if (epoch !== liveTransport.connectionEpoch()) throw new DOMException('Read was superseded.', 'AbortError');
-      // A stale read can be covered by newer cache progress, but a malformed
-      // response must never be mistaken for normal source supersession.
-      if (chunk && (chunk.thread_id !== threadID || chunk.item_id !== itemID || chunk.run_id !== body!.run_id
-        || chunk.source_id !== body!.source_id || chunk.entry_id !== body!.entry_id || chunk.field !== body!.field
-        || chunk.offset_bytes !== offset || chunk.through_bytes !== (body!.run_id ? body!.bytes : Math.min(body!.bytes, chunk.bytes)))) {
-        throw new Error('Body response differs from its request.');
-      }
-      const reading = viewportScope && !viewportScope.followingLatest() ? viewportScope : undefined;
-      reading?.preserveLayoutAnchor();
-      const hydrated = batch(() => {
-        const accepted = chunk ? threadCache().appendBody(threadID, chunk) : threadCache().hydrateItem(threadID, expected, item!) ? 'applied' : 'rejected';
-        // Byte chunks extend an already admitted body; they do not restore
-        // timeline membership or introduce historical title identities. Keep
-        // current arrival/fold owners intact while the body catches up.
-        if (accepted === 'applied' && !chunk) recordTimelineReceipt(threadID, false);
-        return accepted;
-      });
-      if (hydrated === 'superseded') return;
-      if (hydrated === 'rejected') {
-        if (threadCache().runtimeItem(threadID, itemID)?.body || threadCache().runtimeItem(threadID, itemID)?.activity_bodies?.length) throw new Error('Body changed during read.');
-        return;
-      }
-      if (hydrated === 'applied') {
-        setTranscriptLayoutRevision(value => value + 1);
-        if (!threadCache().runtimeItem(threadID, itemID)?.body) reading?.flushLayout(false);
-      }
-      const remaining = threadCache().runtimeItem(threadID, itemID);
-      return Boolean(remaining?.body || remaining?.activity_bodies?.length);
-    }, priority ?? (initial.live ? 'interactive' : 'visible'));
-  };
   const releaseHistoryInterest = (threadID: string, revision: number, subagent = false) => {
     const observer = computerObserverID();
     if (threadID && observer) void props.adapter.releaseHistory?.(threadID, { observer_id: observer, reading_revision: revision, subagent }).catch(() => undefined);
@@ -14515,61 +14465,10 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                 const readElement = () => isThinking() ? thinkingElement() : shell;
                 onMount(() => observeHistoryBodyLayout(() => contentBlock().block_type !== 'thinking'
                   && message().body_pending?.kind === 'text' && !message().body_pending?.retained && !message().live, viewportScope));
-                const [visible, setVisible] = createSignal(false);
-                const hasPendingText = createMemo(() => message().body_pending?.kind === 'text');
-                const needsBody = createMemo(() => hasPendingText() && (!isThinking() || message().live === true
-                  || expandedDetails[detailDisclosureKey(message().thread_id ?? '', 'thinking', contentBlock().key)] === true));
-                const observesBody = createMemo(() => message().live === true || needsBody());
-                onMount(() => createEffect(() => {
-                  if (!observesBody()) return;
-                  const element = readElement();
-                  const viewport = viewportScope.viewport();
-                  if (element && viewport) {
-                    onCleanup(historyBodyVisibility.observe(element, viewport, setVisible));
-                    onCleanup(() => setVisible(false));
-                  }
-                }));
-                // Read ownership changes only on visibility/navigation/connection,
-                // never on a new byte extent. Slow reads can finish during growth.
-                const readOwner = createMemo(() => JSON.stringify([thread()?.thread_id, message().id, liveSyncState().connectionEpoch]));
-                const readController = createMemo(() => {
-                  readOwner();
-                  if (!visible() || !observesBody()) return;
-                  const controller = new AbortController();
-                  onCleanup(() => controller.abort());
-                  return controller;
-                });
-                let verifiedLiveReader: AbortController | undefined;
-                createEffect(() => {
-                  const pending = message().body_pending;
-                  void pending?.bytes;
-                  void message().live;
-                  void message().canonical_ordinal;
-                  const tid = thread()?.thread_id ?? '';
-                  const itemID = message().id;
-                  // Reconnection establishes new read authority even when the same
-                  // retained message stays mounted. Failed reads wait for Retry.
-                  void liveSyncState().connectionEpoch;
-                  const node = reading?.node;
-                  if (!visible() || !needsBody() || pending?.kind !== 'text' || node?.textRange || node?.item?.kind === 'assistant' || !reading && viewportScope.isPreparing()) return;
-                  // Hydration can move a previously intersecting placeholder
-                  // offscreen before the observer delivers its next notification.
-                  const controller = readController();
-                  if (!controller) return;
-                  if (!message().live || verifiedLiveReader !== controller) {
-                    const viewport = viewportScope.viewport();
-                    const element = readElement();
-                    if (!element || !viewport) return;
-                    const bounds = viewport.getBoundingClientRect();
-                    const rect = element.getBoundingClientRect();
-                    if (rect.height <= 0 || rect.bottom <= bounds.top - HISTORY_BODY_VIEWPORT_MARGIN_PX || rect.top >= bounds.bottom + HISTORY_BODY_VIEWPORT_MARGIN_PX) return;
-                    verifiedLiveReader = message().live ? controller : undefined;
-                  }
-                  untrack(() => {
-                    const priority = contentBlock().block_type === 'thinking' ? 'interactive' : 'visible';
-                    if (!reading || !node) { loadHistoryItem(tid, itemID, controller.signal, viewportScope, priority); return; }
-                    requestReadingText(reading, 'after', controller.signal, priority);
-                  });
+                bodies.observeMessageBody({
+                  threadID: () => thread()?.thread_id ?? '', message, element: readElement, scroll: viewportScope, reading,
+                  thinking: isThinking,
+                  expanded: () => expandedDetails[detailDisclosureKey(message().thread_id ?? '', 'thinking', contentBlock().key)] === true,
                 });
                 return <div ref={shell} class="flower-history-message" data-flower-history-body-pending={!reading?.node.textRange && contentBlock().block_type !== 'thinking' && message().body_pending?.kind === 'text' && !message().body_pending?.retained && !message().live ? '' : undefined}><div class="flower-history-message-content">
                   {messageContentBubble(message, contentBlock, streaming, showAnswerFooter, thread, media, viewportScope, setThinkingElement, formattedUser, finalAnswer)}

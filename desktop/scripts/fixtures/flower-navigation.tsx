@@ -4,7 +4,7 @@ import { render } from 'solid-js/web';
 import { DesktopWelcomeShell, type DesktopWelcomeRuntime } from '../../src/welcome/App';
 import type { DesktopWelcomeSnapshot } from '../../src/shared/desktopLauncherIPC';
 import type { RuntimeFlowerStreamEvent } from '../../src/shared/runtimeFlowerIPC';
-import type { FlowerGoal, FlowerGoalInput, FlowerHistoryRequest, FlowerRuntimeCurrentView } from '../../../internal/flower_ui/src/contracts/flowerSurfaceContracts';
+import type { FlowerGoal, FlowerGoalInput, FlowerHistoryBodyRequest, FlowerHistoryRequest, FlowerRuntimeCurrentView } from '../../../internal/flower_ui/src/contracts/flowerSurfaceContracts';
 import { flowerLiveWireFixture } from '../../../internal/flower_ui/src/test/flowerLiveWireFixture';
 import { sideFirstMessageKey } from '../../../internal/flower_ui/src/sideConversation';
 import { mediaReadingView } from './flower-media-reading.mjs';
@@ -22,6 +22,8 @@ declare global {
       sideStreams: number;
       sideReads: FlowerHistoryRequest[];
       sideStarts: string[];
+      sideBodies: FlowerHistoryBodyRequest[];
+      growSide: (extent: number) => void;
       refreshFacts: () => void;
       invalidateSide: () => void;
       completeSide: () => void;
@@ -58,6 +60,8 @@ const receiveStream = (event: RuntimeFlowerStreamEvent) => { for (const listener
 let sideStreamID = '';
 let sideReadFailures = 0;
 let sideView: FlowerRuntimeCurrentView;
+let sideText = '';
+const sideEncoder = new TextEncoder();
 const sideID = 'side-reading';
 const sideSummary = () => ({ ...thread, thread_id: sideID, title: 'Side conversation', persistent_side_threads: undefined, run_status: sideView.activity === 'active' ? 'running' : 'success',
   turn_id: 'child-turn', run_id: 'child-run', active_run_id: sideView.activity === 'active' ? 'child-run' : '', run_progress: undefined });
@@ -89,6 +93,26 @@ const fixture = window.navigationFixture = {
   turnRequests: [] as unknown[], uploads: [] as RuntimeFlowerAttachmentPrepareRequest[],
   requests: [] as string[], streams: 0, cancellations: 0, prematureRequests: 0, dispose: () => {},
   sideStreams: 0, sideReads: [] as FlowerHistoryRequest[], sideStarts: [] as string[],
+  sideBodies: [] as FlowerHistoryBodyRequest[],
+  growSide(extent: number) {
+    const base = sideView.view_version;
+    const id = 'child-answer';
+    const identity = { turn_id: 'child-turn', run_id: 'child-run' };
+    const first = !sideText;
+    const preview = 'Side reply in progress.\n\n' + '索引示例。'.repeat(32) + '说明:';
+    const line = '中文检索与增量显示🌸 '.repeat(10) + '\n\n';
+    if (first) sideText = preview;
+    const remaining = Math.max(0, extent - sideEncoder.encode(sideText).length);
+    sideText += line.repeat(Math.ceil(remaining / sideEncoder.encode(line).length));
+    sideText += '\n\n| 内容 | 读取进度 |\n|---|---|\n| 子对话 | Live ' + extent + ' |\n\n';
+    const body = { field: 'content', source_id: id, run_id: identity.run_id, preview_bytes: sideEncoder.encode(preview).length, bytes: sideEncoder.encode(sideText).length };
+    const item = { id, ...identity, kind: 'assistant' as const, ordinal: 2, live: true, text: preview, body };
+    sideView = { ...sideView, view_version: base + 1, items: sideView.items?.map(row => row.id === id ? item : row) };
+    emitStream(sideStreamID, { kind: 'thread.batch', thread_id: sideID, reading_revision: fixture.sideReads.at(-1)?.reading_revision,
+      update: { thread_id: sideID, ...identity, base_version: base, view_version: base + 1,
+        facts: { activity: 'active', queue_count: 0, run_progress: sideView.run_progress },
+        items: [first ? { kind: 'replace', item_id: id, item } : { kind: 'body', item_id: id, body }] } });
+  },
   refreshFacts() {
     emitStream(receiveStreamID, { kind: 'summary.batch', observer_id: readingInterest.observer_id, summaries: [peerSummary(), thread] });
     emitStream(sideStreamID, { kind: 'summary.batch', observer_id: fixture.sideReads.at(-1)?.observer_id, summaries: [sideSummary()] });
@@ -100,11 +124,12 @@ const fixture = window.navigationFixture = {
     emitStream(sideStreamID, notice);
   },
   completeSide() {
-    sideView = { ...sideView, view_version: 2, activity: 'idle', last_outcome: 'completed', run_progress: undefined,
-      items: sideView.items?.map(row => row.kind === 'assistant' ? { ...row, text: 'Final side response.', live: false } : row) };
+    const base = sideView.view_version;
+    sideView = { ...sideView, view_version: base + 1, activity: 'idle', last_outcome: 'completed', run_progress: undefined,
+      items: sideView.items?.map(row => row.kind === 'assistant' ? { ...row, body: undefined, text: sideText + 'Final side response.', live: false } : row) };
     emitStream(sideStreamID, { kind: 'thread.batch', thread_id: sideID, reading_revision: fixture.sideReads.at(-1)?.reading_revision,
-      update: { thread_id: sideID, turn_id: 'child-turn', run_id: 'child-run', base_version: 1, view_version: 2,
-        reading_changed: true, reading_leaf: 'media-2', facts: { activity: 'idle', last_outcome: 'completed', queue_count: 0 } } });
+      update: { thread_id: sideID, turn_id: 'child-turn', run_id: 'child-run', base_version: base, view_version: base + 1,
+        reading_changed: true, reading_leaf: 'media-' + sideView.view_version, facts: { activity: 'idle', last_outcome: 'completed', queue_count: 0 } } });
   },
   historyRequests: [] as FlowerHistoryRequest[],
   growSentReply() {
@@ -287,6 +312,17 @@ const settings: DesktopWelcomeRuntime['settings'] = {
         items: [{ id: 'user:' + key, ordinal: 1, kind: 'user', turn_id: 'child-turn', run_id: 'child-run', text: input.question },
           { id: 'child-answer', ordinal: 2, kind: 'assistant', turn_id: 'child-turn', run_id: 'child-run', text: 'Side reply in progress.', live: true }] };
       return { ok: true, data: { parent_id: thread.thread_id, child_id: sideID, first_turn_ack: { client_request_id: input.client_request_id, kind: 'start', turn_id: 'child-turn', run_id: 'child-run' } } };
+    }
+    if (summaryIsolation && route === sidePath + '/' + sideID + '/history-body') {
+      const input = request.body as FlowerHistoryBodyRequest;
+      if (!request.read_id || input.item_id !== 'child-answer' || input.run_id !== 'child-run' || input.source_id !== input.item_id) throw new Error('Unexpected private body request');
+      fixture.sideBodies.push(input);
+      if (fixture.sideBodies.length === 1) return unavailableReading();
+      const bytes = sideEncoder.encode(sideText);
+      let end = Math.min(input.offset_bytes + 16384, input.through_bytes);
+      while (end < bytes.length && (bytes[end] & 0xc0) === 0x80) end--;
+      const text = new TextDecoder('utf-8', {fatal: true}).decode(bytes.subarray(input.offset_bytes, end));
+      return { ok: true, data: { ...input, thread_id: sideID, bytes: bytes.length, text } };
     }
     if (summaryIsolation && route === sidePath + '/' + sideID + '/history') {
       fixture.sideReads.push(request.body as FlowerHistoryRequest);

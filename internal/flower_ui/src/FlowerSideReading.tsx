@@ -61,6 +61,7 @@ export function FlowerSideReading(props: {
   });
   const connection = () => props.view.observation.epoch;
   const bodies = createFlowerHistoryBodies({
+    cache: () => props.view.cache, lifetime: () => props.view.lifetime,
     queue, connection, copy: () => props.copy, scroll: () => props.scroll, load: () => api().loadHistoryBody,
   });
   const project = createFlowerTimelineProjection();
@@ -97,8 +98,10 @@ export function FlowerSideReading(props: {
   const tailRef = (marker:HTMLElement) => { props.tail(marker); onCleanup(() => props.tail(undefined)); };
   const renderMessage = (entry:Accessor<MessageEntry>, parent?:ReadingKey, node?:Accessor<ReadingNode>) => {
     const message = () => entry().message;
+    let shell!: HTMLDivElement;
     const [formatted, setFormatted] = createSignal(false);
     const reading = useReadingMessageOwner();
+    bodies.observeMessageBody({threadID: () => props.child, message, element: () => shell, scroll: props.scroll, reading, enabled: props.visible});
     const finalItem = createMemo(() => {
       const m = message();
       if (m.role !== 'assistant') return () => false;
@@ -117,6 +120,7 @@ export function FlowerSideReading(props: {
     const edge = (direction: 'before' | 'after') => reading && bodies.readingBoundary(reading, props.scroll, direction, props.visible);
     return <div class={`flower-side-message flower-message-row flower-message-row-${message().role}`} data-role={message().role} data-flower-message-id={message().id}
       ref={element => {
+        shell = element;
         if (message().role === 'user') props.sendMotion.bind(element, message().id);
         if (node) createEffect(() => {
           const item = node(), key = admittedMessageRequestKey(item.item?.kind, item.key.id);
@@ -132,9 +136,13 @@ export function FlowerSideReading(props: {
       </Show>
       <FlowerReadingBody boundary={edge}>
         <Show when={message().role === 'user' && !formatted()} fallback={<FlowerMarkdownBlock userLineBreaks={message().role === 'user'} content={presented() ?? message().content} streaming={message().live || presented() !== undefined}
+          textSource={presented() === undefined ? message().text_source : undefined}
           footer={<Footer/>} codePreviews mediaLabels={props.copy.chat.media} mediaEnabled={false} diagramLabels={props.copy.chat.diagram}
           copyCodeLabel={props.copy.chat.copyCode} codeCopiedLabel={props.copy.chat.codeCopied}/>}><span class="flower-message-plain-text">{message().content}</span></Show>
       </FlowerReadingBody>
+      <Show when={!reading && message().body_pending?.kind === 'text' && bodies.historyBodyState(props.child, message().id) === 'failed'}>
+        {bodies.historyBodyControl(() => props.child, () => message().id)}
+      </Show>
       <For each={message().references}>{ref => ref.kind === 'text' && ref.text && <blockquote>{ref.text}</blockquote>}</For>
       </FlowerMessageBubble>
       <Show when={message().role === 'user'}>
