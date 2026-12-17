@@ -272,7 +272,8 @@ export function FlowerTurnTimeline(props: TimelineProps) {
     // Sealing a text item before a tool call does not end the run. Keep the
     // action space until a new row takes the tail or this run settles.
     if (!last.message.live && !(props.thread?.status === 'running' && last.message.run_id
-      && last.message.run_id === props.thread.current_execution?.run_id)) return;
+      && last.message.run_id === props.thread.current_execution?.run_id
+      && last.message.turn_id === props.thread.current_execution.turn_id)) return;
     const block = last.blocks.at(-1);
     if (block?.type === 'content' && block.block_type !== 'thinking') return last.key;
   });
