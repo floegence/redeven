@@ -247,18 +247,31 @@ async function checkManagerReference() {
     await expect(decision).toContainText(channelQuestion,{timeout:15000});
     await expect(working).toHaveCount(0);
     await expect(summary).toBeVisible();
-    if (await summary.getAttribute('aria-expanded') === 'true') await summary.click();
+    await expect(summary).toHaveAttribute('aria-expanded','true');
+    await summary.click();
     await expect(summary).toHaveAttribute('aria-expanded','false');
     await decision.getByRole('textbox').fill(channelAnswer);
     await page.screenshot({path:path.join(reports,'manager-question.png')});
     await decision.locator('.flower-input-request-submit').click();
+    const alignment = await working.evaluate(async indicator => {
+      const panel = indicator.closest('.pr-composer');
+      const samples = [];
+      do {
+        const composer = panel.querySelector('.flower-composer');
+        const status = indicator.getBoundingClientRect();
+        const input = composer.getBoundingClientRect();
+        const motion = composer.dataset.flowerComposerMotion;
+        samples.push({ offset: input.left - status.left, gap: input.top - status.bottom, motion });
+        if (!motion && samples.length >= 2) break;
+        await new Promise(resolve => requestAnimationFrame(resolve));
+      } while (samples.length < 60);
+      return samples;
+    });
     await expect.poll(() => receivedChannel,{timeout:15000}).toBe(true);
     await expect(decision).toHaveCount(0);
     await expect(working).toBeVisible();
-    const indicatorBounds = await working.boundingBox();
-    const composerBounds = await project().locator('.pr-composer .flower-composer').boundingBox();
-    assert.ok(Math.abs(indicatorBounds.x - composerBounds.x) <= 1);
-    assert.ok(indicatorBounds.y + indicatorBounds.height <= composerBounds.y);
+    assert.ok(alignment.every(({offset, gap}) => Math.abs(offset) <= 1 && gap >= 0), JSON.stringify(alignment));
+    assert.ok(!alignment.at(-1).motion);
     await page.screenshot({path:path.join(reports,'manager-progress.png')});
     finishTurn.resolve();
     const response = project().locator('[data-flower-input-response]');
