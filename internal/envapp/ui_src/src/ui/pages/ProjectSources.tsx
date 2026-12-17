@@ -2,7 +2,8 @@ import { createSignal, createUniqueId, For, type JSX, onCleanup, Show } from 'so
 import { Button, Input, SegmentedControl, Textarea } from '@floegence/floe-webapp-core/ui';
 import { FileItemIcon } from '@floegence/floe-webapp-core/file-browser';
 import { ProjectDirectoryPicker, ProjectFilePicker } from './ProjectPicker';
-import { CheckCircle, ChevronDown, ChevronRight, FileText, FolderOpen, GitBranch, Layers, Link, Upload, X, Zap } from '@floegence/floe-webapp-core/icons';
+import { CheckCircle, ChevronDown, Cloud, Database, FileText, FolderOpen, GitBranch, Layers, Link, Pencil, Plus, Upload, X, Zap } from '@floegence/floe-webapp-core/icons';
+import { Cable, PanelRight, Puzzle } from 'lucide-solid';
 import { formatStorageBytes } from './settings/storageOverview';
 import { MaterialTransfer } from './projectMaterialTransfer';
 import { extensionGroups, type ExtensionGroup } from './ProjectRoleExtensions';
@@ -42,6 +43,7 @@ export type SourceActions = {
   add: (target: SourceTarget, trigger: HTMLButtonElement) => void;
   manage: (feature: Feature) => void;
   count: (feature: Feature) => number | undefined;
+  preview: (feature: Feature) => string;
   link: (trigger: HTMLButtonElement) => void;
   channels?: () => void;
 };
@@ -51,6 +53,11 @@ export function ProjectSources(props: SourceActions & {starter?: JSX.Element}) {
   const [expanded, setExpanded] = createSignal('');
   const panel = createUniqueId();
   let trigger: HTMLButtonElement | undefined;
+  function manage(feature: Feature) {
+    trigger?.focus({preventScroll:true});
+    setExpanded('');
+    props.manage(feature);
+  }
   const closePanel = (event: KeyboardEvent) => {
     if (event.key !== 'Escape' || event.defaultPrevented || !expanded()) return;
     event.preventDefault();
@@ -64,11 +71,14 @@ export function ProjectSources(props: SourceActions & {starter?: JSX.Element}) {
     { id: 'resources', icon: Layers, label: 'projectReview.services' },
   ] as const;
   const rows = [
-    { id: 'repositories', icon: GitBranch, title: 'projects.repositoryContext', actions: ['repository', 'remote'] },
-    { id: 'materials', icon: FileText, title: 'projects.materials', actions: ['file', 'directory', 'upload', 'link'] },
-    { id: 'resources', icon: Layers, title: 'projectInfrastructure.title', actions: [] },
-    { id: 'extensions', icon: Zap, title: 'projectSetup.extensions', actions: [] },
+    { id: 'repositories', title: 'projects.repositoryContext', actions: ['repository', 'remote'] },
+    { id: 'materials', title: 'projects.materials', actions: ['file', 'directory', 'upload', 'link', 'document'] },
+    { id: 'resources', title: 'projectInfrastructure.title', actions: [] },
+    { id: 'extensions', title: 'projectSetup.extensions', actions: [] },
   ] as const;
+  const icons = {repository: FolderOpen, remote: Link, file: FileText, directory: FolderOpen, upload: Upload, link: Link, document: Pencil};
+  const extensions = {skills: Zap, mcp_connections: Cable, agent_plugins: Puzzle};
+  const accessChoices = [{kind:'account',icon:Cloud}, {kind:'ssh',icon:ActivityBarTerminalIcon}, {kind:'database',icon:Database}] as const;
   return <div class="pr-sources" onKeyDown={closePanel}>
     <div class="pr-source-choices">{props.starter}<For each={choices}>{choice => {
       const count = () => choice.id === 'resources'
@@ -84,23 +94,33 @@ export function ProjectSources(props: SourceActions & {starter?: JSX.Element}) {
     }}</For></div>
     <div id={panel} class="pr-source-panel" hidden={!expanded()}>
     <For each={rows}>{row => <Show when={expanded() === (row.id === 'extensions' ? 'resources' : row.id)}><div class="pr-source-row">
-      <button type="button" class="pr-source-title" onClick={() => props.manage(row.id)}>
-        <row.icon size={16} />{i18n.t(row.title)}<Show when={props.count(row.id)}><span aria-live="polite">{props.count(row.id)}</span></Show><ChevronRight size={13} />
+      <button type="button" class="pr-source-title" title={i18n.t('projectPanels.show')} onClick={() => manage(row.id)}>
+        {i18n.t(row.title)}<Show when={props.count(row.id)}><span aria-live="polite">{props.count(row.id)}</span></Show>
+        <Show when={props.preview(row.id)}>{names => <small class="truncate" title={names()}>{names()}</small>}</Show>
+        <PanelRight size={14} />
       </button>
       <div class="pr-source-actions">
         <Show when={row.id === 'resources'}>
-          <Show when={props.canConnect}><For each={['account','ssh','database'] as const}>{access => <button type="button" onClick={event => props.add({kind:'access',access},event.currentTarget)}>{i18n.t(`projectAccess.${access}`)}</button>}</For></Show>
-          <button type="button" onClick={event=>props.add({kind:'cloud'},event.currentTarget)}>{i18n.t('projectSetup.custom')}</button>
+          <Show when={props.canConnect}><For each={accessChoices}>{choice => <button type="button" onClick={event => props.add({kind:'access',access:choice.kind},event.currentTarget)}>
+            <choice.icon size={15} />{i18n.t(`projectAccess.${choice.kind}`)}
+          </button>}</For></Show>
+          <button type="button" onClick={event=>props.add({kind:'cloud'},event.currentTarget)}><Plus size={15} />{i18n.t('projectSetup.custom')}</button>
         </Show>
-        <Show when={row.id === 'extensions' && props.canConnect}><For each={extensionGroups}>{group => <button type="button" onClick={event => props.add({kind:'extensions',group:group.key},event.currentTarget)}>{i18n.t(group.label)}</button>}</For></Show>
-        <For each={row.actions}>{action => <button type="button" onClick={event => action === 'repository' ? props.link(event.currentTarget) : props.add({kind:action}, event.currentTarget)}>
-          {i18n.t(action === 'repository' ? 'projectKickoff.link' : `projectSources.${action}`)}
-        </button>}</For>
+        <Show when={row.id === 'extensions' && props.canConnect}><For each={extensionGroups}>{group => {
+          const Icon = extensions[group.key];
+          return <button type="button" onClick={event => props.add({kind:'extensions',group:group.key},event.currentTarget)}><Icon size={15} />{i18n.t(group.label)}</button>;
+        }}</For></Show>
+        <For each={row.actions}>{action => {
+          const Icon = icons[action];
+          return <button type="button" onClick={event => action === 'repository' ? props.link(event.currentTarget) : props.add({kind:action}, event.currentTarget)}>
+            <Icon size={15} />{i18n.t(action === 'repository' ? 'projectKickoff.link' : action === 'document' ? 'projectAssets.document' : `projectSources.${action}`)}
+          </button>;
+        }}</For>
       </div>
     </div></Show>}</For>
     <Show when={expanded() === 'resources'}><div class="pr-source-actions pr-source-more">
-      <button type="button" onClick={() => props.manage('apps')}>{i18n.t('projectApps.title')}<ChevronRight size={13} /></button>
-      <Show when={props.channels}><button type="button" onClick={() => props.channels?.()}>{i18n.t('projectChannels.title')}<ChevronRight size={13} /></button></Show>
+      <button type="button" onClick={() => manage('apps')}>{i18n.t('projectApps.title')}<PanelRight size={14} /></button>
+      <Show when={props.channels}><button type="button" onClick={() => props.channels?.()}>{i18n.t('projectChannels.title')}</button></Show>
     </div></Show>
     </div>
   </div>;

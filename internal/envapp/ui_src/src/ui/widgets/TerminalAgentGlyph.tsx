@@ -1,6 +1,7 @@
 import type { TerminalAgentCliIdentity } from '@floegence/floeterm-terminal-web/sessions';
 import { Show } from 'solid-js';
 import { TERMINAL_AGENT_CLI_PRESENTATIONS } from './terminalAgentSessionPresentation';
+import './terminal-glyphs.css';
 
 export function TerminalAgentGlyph(props: { identity: TerminalAgentCliIdentity; class?: string }) {
   const mark = () => TERMINAL_AGENT_CLI_PRESENTATIONS[props.identity];

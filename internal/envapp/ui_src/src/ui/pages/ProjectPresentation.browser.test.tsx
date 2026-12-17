@@ -536,7 +536,7 @@ it.each([1280,390,320])('takes a newly created project straight to an editable f
   const inputBox = host.querySelector('.flower-composer')!.getBoundingClientRect();
   expect(Math.abs(inputBox.left - sources.getBoundingClientRect().left)).toBeLessThan(2);
   await page.elementLocator(sources).getByRole('button',{name:'添加资料'}).click();
-  for (const name of ['本地文件','本地文件夹','上传文件','文档网页','云账号','SSH 服务器','数据库','自定义设施','技能','MCP 连接','Redi 插件']) {
+  for (const name of ['本地文件','本地文件夹','上传文件','文档网页','文档','云账号','SSH 服务器','数据库','自定义设施','技能','MCP 连接','Redi 插件']) {
     if (name==='云账号') await page.elementLocator(sources).getByRole('button',{name:'接入服务'}).click();
     const action = page.elementLocator(sources).getByRole('button',{name,exact:true});
     await action.click();
@@ -656,7 +656,26 @@ it.each([1280,390,320])('takes a newly created project straight to an editable f
     await expect.element(page.getByRole('option',{name:/bookstore.*\/workspace\/books/})).toBeVisible();
     await userEvent.keyboard('{Enter}');
     await expect.poll(() => composer.value.trim()).toBe('请梳理预约流程');
-    await expect.element(page.getByText('bookstore',{exact:true})).toBeVisible();
+    await expect.element(page.elementLocator(host.querySelector<HTMLElement>('.flower-composer')!).getByText('bookstore',{exact:true})).toBeVisible();
+    const inventory = page.elementLocator(sources.querySelector<HTMLButtonElement>('.pr-source-title')!);
+    await expect.element(inventory).toHaveTextContent('bookstore');
+    await inventory.click();
+    const repositoryChoice = page.elementLocator(sources).getByRole('button',{name:'关联仓库'});
+    await expect.element(repositoryChoice).toHaveAttribute('aria-expanded','false');
+    await expect.element(page.getByRole('tabpanel').getByText('/workspace/books')).toBeVisible();
+    const savedClone = page.getByRole('tabpanel').getByRole('button',{name:'克隆到本地'});
+    await expect.element(savedClone).toBeVisible();
+    expect(savedClone.element().scrollWidth).toBeLessThanOrEqual(savedClone.element().clientWidth + 1);
+    await savedClone.click();
+    await expect.element(page.getByRole('dialog').getByRole('textbox').first()).toHaveValue('https://example.org/org/books.git');
+    await userEvent.keyboard('{Escape}');
+    await expect.element(page.getByRole('dialog')).not.toBeInTheDocument();
+    await page.getByRole('tab',{name:/仓库/}).click();
+    await expect.element(page.getByRole('radio',{name:'角色',exact:true})).toHaveAttribute('aria-checked','true');
+    expect(host.querySelector('.flower-composer textarea')).toBe(composer);
+    await capture(host);
+    await userEvent.keyboard('{Delete}');
+    await expect.element(repositoryChoice).toHaveFocus();
     expect(host.querySelector('.flower-composer-reference-chip[data-repository]')?.getAttribute('title')).toBe('/workspace/books');
     await capture(host);
   }
@@ -707,6 +726,9 @@ it('keeps a new result unread until its exact prerequisite is opened', async () 
   const host=mount();
   await expect.element(page.getByRole('img',{name:'有新结果'})).toBeVisible();
   await expect.element(page.getByRole('button',{name:'取消: 优化构建缓存'})).toBeVisible();
+  expect(host.querySelector('.pr-waiting')?.textContent).not.toContain('Codex');
+  await expect.element(page.elementLocator(host.querySelector<HTMLElement>('.pr-waiting')!).getByRole('img',{name:'Codex'})).toBeVisible();
+  expectAligned(host, '.pr-waiting > .pr-icon, .pr-stop, .pr-role-disclosure', 'center');
   expect(host.querySelectorAll('.pr-running')).toHaveLength(1);
   await page.getByRole('button',{name:'取消: 优化构建缓存'}).click();
   await expect.poll(()=>host.querySelector('.pr-waiting')).toBeNull();
@@ -1115,6 +1137,67 @@ it('opens the localized manager composer and restores its draft after visiting a
   expect(fixture.preparations).toHaveLength(0);
 });
 
+function expectAligned(root: Element, selector: string, edge: 'center' | 'right' | 'text') {
+  const positions = [...root.querySelectorAll(selector)].map(element => {
+    if (edge === 'text') {
+      const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+      let label = walker.nextNode();
+      while (label && !label.textContent?.trim()) label = walker.nextNode();
+      if (!label) throw new Error('Missing label: ' + selector);
+      const range = document.createRange();
+      range.selectNodeContents(label);
+      return range.getBoundingClientRect().left;
+    }
+    const box = element.getBoundingClientRect();
+    return edge === 'center' ? box.left + box.width / 2 : box[edge];
+  });
+  expect(positions.length, selector).toBeGreaterThan(1);
+  expect.soft(Math.max(...positions) - Math.min(...positions), edge + ' ' + selector + ' ' + positions.join(', ')).toBeLessThanOrEqual(1);
+}
+
+function expectRailAlignment(host: HTMLElement) {
+  const rail = host.querySelector('.pr-rail')!;
+  const endAction = rail.querySelector('.pr-focus button') ? '.pr-create, .pr-focus button' : '.pr-project-identity > .pr-icon';
+  expectAligned(rail, '.pr-picker-mark, .pr-role-head .pr-role-mark', 'center');
+  expectAligned(rail, '.pr-project-picker [role=combobox], .pr-role-button .truncate, .pr-work:not(.pr-automation) .pr-work-title', 'text');
+  expectAligned(rail, '.pr-worker-link .pr-worker-icon, .pr-automation > svg, .pr-new-thread > svg, .pr-history summary svg', 'center');
+  expectAligned(rail, '.pr-worker-task > span, .pr-automation .pr-work-title, .pr-new-thread, .pr-history summary', 'text');
+  expectAligned(rail, '.pr-tree-head > .pr-icon, .pr-role-disclosure, .pr-stop, ' + endAction, 'center');
+  expectAligned(rail, '.pr-live-filter, .pr-worker-count', 'center');
+  expectAligned(rail, '.pr-work .pr-status:not([data-state=running],[data-state=queued])', 'right');
+  for (const status of rail.querySelectorAll('.pr-work .pr-status:not([data-state=running])')) {
+    const text = document.createRange();
+    text.selectNodeContents(status);
+    expect.soft(text.getBoundingClientRect().right, status.textContent ?? '').toBeLessThanOrEqual(status.getBoundingClientRect().right + 1);
+  }
+}
+
+it('preserves role, history and action columns at both sidebar resize limits', async () => {
+  await page.viewport(1280, 900);
+  await (commands as unknown as {installTerminalAgentIconRoutes: () => Promise<void>}).installTerminalAgentIconRoutes();
+  fixture = example(false);
+  fixture.works[1].status = 'verified';
+  const host = mount();
+  await expect.element(page.getByText('Release review')).toBeVisible();
+  await expect.element(page.getByRole('button',{name:'Codex · ' + fixture.task})).toBeVisible();
+  const handle = host.querySelector<HTMLElement>('.pr-rail .pr-resize')!;
+  handle.focus();
+  for (const [key, width] of [['Home',240],['End',480]] as const) {
+    await userEvent.keyboard('{' + key + '}');
+    await expect.poll(() => host.querySelector('.pr-rail')!.clientWidth).toBe(width);
+    await capture(host);
+    expectRailAlignment(host);
+    expectAligned(host, '.pr-history summary svg, .pr-worker-link .pr-worker-icon', 'center');
+    const avatar = host.querySelector('.pr-title-line .pr-role-mark')!.getBoundingClientRect();
+    const status = host.querySelector('.pr-meta .pr-status')!;
+    const label = document.createRange();
+    label.selectNodeContents(status);
+    expect.soft(label.getBoundingClientRect().left).toBeCloseTo(avatar.right + parseFloat(getComputedStyle(status).columnGap), 0);
+    const scroll = host.querySelector('.pr-nav-scroll')!;
+    expect(scroll.scrollWidth).toBeLessThanOrEqual(scroll.clientWidth);
+  }
+});
+
 it.each([[1280,'light'],[1100,'dark'],[390,'compact'],[320,'small'],[1200,'zh-CN']] as const)('keeps the production Redi transcript and composer inside the Project pane at %ipx (%s)', async (width,appearance) => {
   await page.viewport(width,800);
   await (commands as unknown as {installTerminalAgentIconRoutes: () => Promise<void>}).installTerminalAgentIconRoutes();
@@ -1174,6 +1257,7 @@ it.each([[1280,'light'],[1100,'dark'],[390,'compact'],[320,'small'],[1200,'zh-CN
     await expect.element(page.getByRole('button',{name:/Repository boundaries/})).toBeVisible();
     await expect.poll(() => composer.getBoundingClientRect().bottom).toBeLessThanOrEqual(host.clientHeight);
     await capture(host);
+    expectRailAlignment(host);
     expect(reading.closest('[inert]')).not.toBeNull();
     expect(reading.clientHeight).toBe(height);
     expect(reading.getBoundingClientRect().bottom).toBeLessThanOrEqual(host.querySelector('.pr-composer')!.getBoundingClientRect().top + 1);
@@ -1184,12 +1268,45 @@ it.each([[1280,'light'],[1100,'dark'],[390,'compact'],[320,'small'],[1200,'zh-CN
     await navigation.click();
     await page.getByRole('button',{name:/Offline migration/}).click();
     await expect.element(page.getByRole('heading',{name:'Offline migration'})).toBeVisible();
-    await expect.element(page.elementLocator(host.querySelector<HTMLElement>('.pr-main')!)).toHaveFocus();
+    await expect.element(page.elementLocator(host.querySelector<HTMLElement>('.pr-split')!)).toHaveFocus();
     await navigation.click();
   } else {
     await page.getByRole('button',{name:`Codex · ${fixture.task}`}).click();
     await expect.element(page.getByRole('heading',{name:fixture.task})).toBeVisible();
     await expect.element(page.getByText(fixture.followup)).toBeVisible(); await capture(host);
+    const repositories = chinese ? '仓库与目录' : 'Repositories and directories';
+    const open = rail.getByRole('button',{name:repositories,exact:true});
+    await open.click();
+    await page.getByRole('menuitem',{name:repositories,exact:true}).click();
+    const panel = page.getByRole('tabpanel');
+    await expect.element(panel.getByText('atlas-core',{exact:true})).toBeVisible();
+    await capture(host);
+    expectRailAlignment(host);
+    expectAligned(host, '.pr-title-line .pr-role-mark, .pr-meta [data-terminal-agent-glyph]', 'center');
+    expectAligned(host, '.pr-panel-hide, .pr-files .pr-asset button:last-child', 'center');
+    expectAligned(host, '.pr-panel-head .pr-icon:not(.pr-panel-hide), .pr-files .pr-asset button:first-of-type', 'center');
+    expectAligned(host, '.pr-panel-tab svg:first-child:not(.pr-panel-close *), .pr-file-actions button:first-child svg, .pr-files .pr-asset > svg', 'center');
+    expectAligned(host, '.pr-panel-tab, .pr-file-actions button:first-child, .pr-files .pr-asset strong', 'text');
+    expect(panel.element().scrollWidth).toBeLessThanOrEqual(panel.element().clientWidth + 1);
+    const actionIcons = panel.element().querySelectorAll('.pr-asset button svg');
+    expect(actionIcons).toHaveLength(4);
+    for (const icon of actionIcons) expect(icon.getBoundingClientRect().width).toBeGreaterThanOrEqual(14);
+    const meta = host.querySelector('.pr-meta')!;
+    expect(meta.textContent).not.toContain('Codex');
+    expect(meta.querySelector('[title="Codex"] [data-terminal-agent-glyph="codex"]')).not.toBeNull();
+    const selectedWorker = host.querySelector<HTMLElement>('.pr-worker-link[aria-current]')!;
+    expect(selectedWorker.textContent).toBe(fixture.task);
+    expect(selectedWorker.getBoundingClientRect().height).toBeLessThanOrEqual(34);
+    const size = (selector: string) => parseFloat(getComputedStyle(host.querySelector(selector)!).fontSize);
+    expect(size('.pr-work-title')).toBeLessThanOrEqual(12);
+    for (const title of host.querySelectorAll<HTMLElement>('.pr-work-title')) expect(title.scrollWidth).toBeLessThanOrEqual(title.clientWidth + 1);
+    expect(size('.pr-title-line h1')).toBeLessThanOrEqual(13);
+    expect(size('.pr-files .pr-asset strong')).toBeLessThanOrEqual(13);
+    expect(meta.getBoundingClientRect().height).toBeLessThanOrEqual(32);
+    await expect.element(page.elementLocator(host.querySelector<HTMLElement>('.pr-worker-parent')!)).toBeVisible();
+    expect(host.querySelector('.pr-panel-head')!.getBoundingClientRect().bottom).toBeCloseTo(meta.getBoundingClientRect().top + parseFloat(getComputedStyle(meta).borderTopWidth),0);
+    expect(host.querySelector('.flower-composer')!.getBoundingClientRect().right).toBeLessThanOrEqual(panel.element().getBoundingClientRect().left);
+    for (const icon of host.querySelectorAll<HTMLImageElement>('[data-terminal-agent-glyph] img')) expect(icon.naturalWidth).toBeGreaterThan(0);
     await page.getByRole('radio',{name:chinese ? '功能视图' : 'Features',exact:true}).click(); await expect.element(page.getByRole('heading',{name:'Atlas Studio'})).toBeVisible();
     const entries = page.getByRole('list',{name:chinese ? '功能视图' : 'Features'}).getByRole('button').elements(); expect(entries).toHaveLength(7);
     for (const entry of entries) expect(entry.scrollWidth).toBeLessThanOrEqual(entry.clientWidth + 1);
@@ -1199,6 +1316,7 @@ it.each([[1280,'light'],[1100,'dark'],[390,'compact'],[320,'small'],[1200,'zh-CN
   await expect.poll(() => Math.abs(document.querySelector('.pr-picker-menu')!.getBoundingClientRect().width - picker.element().getBoundingClientRect().width)).toBeLessThanOrEqual(1);
   await capture(document.body); await page.getByRole('option',{name:/Northline/}).click();
   await expect.element(page.getByRole('heading',{name:'Northline'})).toBeVisible();
+  expect(host.querySelector('.pr-panels')).toBeNull();
   if (width > 720) await expect.element(rail).toBeVisible();
   else await expect.element(navigation).toHaveAttribute('aria-expanded','false');
   await expect.element(page.getByRole('button',{name:chinese ? '添加角色' : 'Add role',exact:true})).toBeVisible();

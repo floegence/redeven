@@ -1,4 +1,5 @@
 {
+  "projectPanels": {"title":"Onglets du projet","add":"Ouvrir un onglet","hide":"Masquer les onglets du projet","show":"Afficher les onglets du projet"},
   "profileLink": { "reviewExpires": "Vérification valable jusqu’à {time}","title":"Préférences associées","detail":"Associez cette session à l’application de bureau pour partager les dossiers favoris et les préférences de navigation. La dissociation rétablit vos préférences initiales.","request":"Associer à l’application de bureau","code":"Code d’association","linked":"Préférences de bureau actives","unlink":"Dissocier","review":"Vérifier la session","approve":"Partager les préférences","expires":"Saisissez ce code dans l’application de bureau avant {time}.","failed":"Impossible de mettre à jour l’association. Vérifiez le code et actualisez la vue."},
   "projectReview": {
     "itemOnly":"Cette tâche uniquement","cliIdentity":"La CLI gère son propre compte et son modèle. Redeven n’a vérifié ni l’un ni l’autre.",

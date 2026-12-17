@@ -42,16 +42,16 @@ export function createProjectSidebar(focusContent: () => void) {
   const hidden = () => compact() || collapsed();
   let reveal: HTMLButtonElement | undefined;
   let collapse: HTMLButtonElement | undefined;
-  let focusAfterClose = false;
+  let afterClose: (() => void) | undefined;
 
   function presenceChanged(visible: boolean) {
     const closing = present() && !visible;
     setPresent(visible);
     if (closing) {
-      const selected = focusAfterClose;
-      focusAfterClose = false;
+      const selected = afterClose;
+      afterClose = undefined;
       queueMicrotask(() => {
-        if (selected) focusContent();
+        if (selected) selected();
         else if (document.activeElement === document.body) reveal?.focus({preventScroll:true});
       });
     }
@@ -62,11 +62,12 @@ export function createProjectSidebar(focusContent: () => void) {
       presenceChanged(false);
     }
   });
-  function select(focus = false) {
+  function select(focus: boolean | (() => void) = false) {
+    const action = typeof focus === 'function' ? focus : focusContent;
     if (open()) {
-      focusAfterClose = true;
+      afterClose = action;
       setOpen(false);
-    } else if (focus) queueMicrotask(focusContent);
+    } else if (focus) queueMicrotask(action);
   }
   function resize(delta: number) {
     setPreferred(Math.max(minWidth, Math.min(limit(), width() + delta)));

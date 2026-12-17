@@ -1,4 +1,5 @@
 {
+  "projectPanels": {"title":"專案分頁","add":"開啟分頁","hide":"收合專案分頁","show":"展開專案分頁"},
   "profileLink": { "reviewExpires": "核對結果於 {time} 前有效","title":"連結個人偏好","detail":"將這次登入與桌面版連結，共用資料夾收藏與導覽偏好。解除連結後會恢復這次登入原有的偏好。","request":"與桌面版配對","code":"配對碼","linked":"目前使用桌面版偏好","unlink":"解除連結","review":"核對登入身分","approve":"共用偏好","expires":"請於 {time} 前在桌面版輸入此碼。","failed":"無法更新連結。請檢查配對碼並重新整理。"},
   "projectReview": {
     "itemOnly":"僅限此工作項目","cliIdentity":"執行代理使用本機 CLI 設定的帳號及模型，Redeven 尚未確認這兩項資訊。",

@@ -1,4 +1,5 @@
 {
+  "projectPanels": {"title":"Pestañas del proyecto","add":"Abrir pestaña","hide":"Ocultar pestañas del proyecto","show":"Mostrar pestañas del proyecto"},
   "profileLink": { "reviewExpires": "Verificación válida hasta las {time}","title":"Preferencias vinculadas","detail":"Vincula esta sesión con la aplicación de escritorio para compartir carpetas favoritas y preferencias de navegación. Al desvincularla recuperarás tus preferencias originales.","request":"Vincular con la aplicación de escritorio","code":"Código de vinculación","linked":"Preferencias de escritorio activas","unlink":"Desvincular","review":"Revisar sesión","approve":"Compartir preferencias","expires":"Introduce este código en la aplicación de escritorio antes de las {time}.","failed":"No se pudo actualizar el vínculo. Comprueba el código y actualiza la vista."},
   "projectReview": {
     "itemOnly":"Solo esta tarea","cliIdentity":"La CLI gestiona su propia cuenta y su modelo. Redeven no ha verificado ninguno de los dos.",

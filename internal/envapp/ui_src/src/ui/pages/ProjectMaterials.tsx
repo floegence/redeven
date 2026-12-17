@@ -73,19 +73,25 @@ export function ProjectMaterials(props: {
     link.click();
     setTimeout(()=>URL.revokeObjectURL(link.href),1000);
   }
-  return <section class="pr-inventory pr-enter">
-    <header><h1>{i18n.t('projectAssets.materials')}</h1><Show when={props.writable}><Button size="sm" variant="outline" onClick={event => {closePreview(); props.add(event.currentTarget);}}><Plus size={14} />{i18n.t('projectAssets.add')}</Button></Show></header>
+  return <section class="pr-inventory pr-files pr-enter">
+    <header><h1>{i18n.t('projectAssets.materials')}</h1><Show when={props.writable}><div class="pr-file-actions"><Button size="sm" variant="outline" onClick={event => {closePreview(); props.add(event.currentTarget);}}><Plus size={14} />{i18n.t('projectAssets.add')}</Button></div></Show></header>
     <Show when={!props.items.length}><ProjectEmpty title={i18n.t('projectRole.none')} icon={<FileText size={26} />} /></Show>
     <Show when={error() && !preview()}><p role="alert">{i18n.t('projectAssets.failed')}</p></Show>
     <For each={props.items}>{item => <div class="pr-asset">
       {item.kind === 'link' ? <Link size={18} /> : item.kind === 'directory' ? <FolderOpen size={18} /> : item.kind === 'document' ? <FileText size={18} /> : <Files size={18} />}
-      <div><strong>{item.name}</strong><small class="truncate" title={item.url || item.path}>{item.url || item.path || (item.kind === 'upload' ? formatStorageBytes(item.size,i18n.locale()) : i18n.t(item.kind === 'file' || item.kind === 'directory' ? `projectSources.${item.kind}` : `projectAssets.${item.kind}`))}</small></div>
+      <div><strong>{item.name}</strong><small class="truncate" title={item.url || item.path}>
+        <Show when={item.path} fallback={item.url || (item.kind === 'upload' ? formatStorageBytes(item.size,i18n.locale()) : i18n.t(item.kind === 'file' || item.kind === 'directory' ? `projectSources.${item.kind}` : `projectAssets.${item.kind}`))}>
+          <bdi dir="ltr">{item.path}</bdi>
+        </Show>
+      </small></div>
       <Show when={item.kind === 'link'} fallback={
-        <Button size="sm" variant="ghost" loading={item.kind === 'upload' && reading() === item.id} onClick={event => {event.currentTarget.focus(); void open(item);}}>
-          <Show when={item.kind === 'upload'} fallback={i18n.t('common.actions.open')}><Download size={14} />{i18n.t('uiCopy.chat.download')}</Show>
+        <Button size="sm" variant="ghost" class="pr-file-icon" title={i18n.t(item.kind === 'upload' ? 'uiCopy.chat.download' : 'common.actions.open')}
+          loading={item.kind === 'upload' && reading() === item.id} onClick={event => {event.currentTarget.focus(); void open(item);}}>
+          <Show when={item.kind === 'upload'} fallback={<ExternalLink size={15} />}><Download size={15} /></Show>
+          <span>{i18n.t(item.kind === 'upload' ? 'uiCopy.chat.download' : 'common.actions.open')}</span>
         </Button>
-      }><a href={item.url} target="_blank" rel="noopener noreferrer"><ExternalLink size={14} />{i18n.t('common.actions.open')}</a></Show>
-      <Show when={props.writable}><Button variant="ghost" size="sm" disabled={props.busy} aria-label={i18n.t('projectInfrastructure.removeResource')} title={i18n.t('projectInfrastructure.removeResource')} onClick={() => setRemoving(item)}><Minus size={15} /></Button></Show>
+      }><a class="pr-file-icon" href={item.url} title={i18n.t('common.actions.open')} target="_blank" rel="noopener noreferrer"><ExternalLink size={15} /><span>{i18n.t('common.actions.open')}</span></a></Show>
+      <Show when={props.writable}><Button variant="ghost" class="pr-file-icon" size="sm" disabled={props.busy} aria-label={i18n.t('projectInfrastructure.removeResource')} title={i18n.t('projectInfrastructure.removeResource')} onClick={() => setRemoving(item)}><Minus size={15} /></Button></Show>
     </div>}</For>
     <Dialog open={!!removing()} onOpenChange={visible=>{if(!visible && !props.busy)setRemoving();}} title={removing()?.name ?? ''} closeLabel={i18n.t('common.actions.close')} class="max-w-sm"
       footer={<><Button size="sm" variant="ghost" disabled={props.busy} onClick={()=>setRemoving()}>{i18n.t('common.actions.cancel')}</Button><Button size="sm" loading={props.busy} onClick={async()=>{const row=removing();if(row && await props.remove(row.id))setRemoving();}}>{i18n.t('common.actions.confirm')}</Button></>}>

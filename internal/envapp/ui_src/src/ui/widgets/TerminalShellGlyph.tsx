@@ -5,6 +5,7 @@ import bash from './shell-icons/bash.svg';
 import nu from './shell-icons/nu.svg';
 import pwsh from './shell-icons/pwsh.svg';
 import zsh from './shell-icons/zsh.svg';
+import './terminal-glyphs.css';
 
 const masks = new Map(Object.entries({ bash, nu, zsh }));
 

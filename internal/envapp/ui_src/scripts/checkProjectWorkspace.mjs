@@ -25,6 +25,15 @@ let runtime, browser, page, linked = false;
 const button = (scope, name) => scope.getByRole('button', { name, exact: true });
 const input = (scope, name) => scope.getByRole('textbox', { name, exact: true });
 const project = () => page.locator('.pr-page');
+const activePanel = () => project().locator('.pr-panel-body:visible');
+async function shortcut(label) {
+  await button(project().locator('.pr-tools'), label).click();
+  await page.getByRole('menuitem', {name:label, exact:true}).click();
+  await expect(project().getByRole('radio', {name:'Roles', exact:true})).toHaveAttribute('aria-checked','true');
+  const tab = project().getByRole('tab',{name:label === 'Repositories and directories' ? /^Repository\b/ : new RegExp('^'+label+'\\b')});
+  await expect(tab).toHaveAttribute('aria-selected','true');
+  await expect(activePanel()).toHaveAttribute('aria-labelledby',await tab.getAttribute('id'));
+}
 async function expandSources(group) {
   const control = project().locator(`.pr-sources:visible [data-source="${group}"]`);
   await expect(control).toBeVisible({timeout:15000});
@@ -505,7 +514,7 @@ async function checkConnections() {
   await captureDialog('fingerprint');
   await button(dialog(),'Trust and connect').click();
   await expect(manage).toBeVisible();
-  await expect(project().locator('.pr-asset strong')).toHaveCount(2);
+  await expect(activePanel().locator('.pr-asset strong')).toHaveCount(2);
   await expect(project().getByText('studio-shell',{exact:true})).toBeVisible();
   await page.screenshot({path:path.join(reports,'linked.png')});
   result.checks.push('SSH paste, real handshake, exact host fingerprint, consent and login');
@@ -522,10 +531,21 @@ async function save() {
   await expect(dialog()).toHaveCount(0);
 }
 async function terminal() {
-  await project().getByRole('radio', { name: 'Features', exact: true }).click();
-  await button(project().getByRole('navigation'), 'Terminal').click();
-  await expect(button(project().getByRole('main'), 'Add directory')).toBeVisible({timeout:15000});
+  await shortcut('Terminal');
+  await expect(button(activePanel(), 'Add directory')).toBeVisible({timeout:15000});
   await expect(project()).not.toContainText('RPC transport');
+}
+async function checkTerminalCatalog(panel, groups, sessions) {
+  const drawer = panel.getByTestId('terminal-session-drawer-open');
+  const overlay = await drawer.isVisible();
+  if (overlay) await drawer.click();
+  const catalog = overlay ? page.getByRole('dialog').filter({has:page.locator('[data-terminal-group-header]')}) : panel;
+  await expect(catalog.locator('[data-terminal-group-header]')).toHaveCount(groups);
+  await expect(catalog.locator('[data-terminal-session-id]:visible')).toHaveCount(sessions);
+  if (overlay) {
+    await page.keyboard.press('Escape');
+    await expect(catalog).toBeHidden();
+  }
 }
 async function checkClone(panel, folder, count) {
   const dir = path.join(clones,folder);
@@ -535,7 +555,7 @@ async function checkClone(panel, folder, count) {
   assert.equal(head,'7fd1a60b01f91b314f59955a4e4d4e80d8edf11d');
   assert.equal((await readFile(path.join(dir,'README'),'utf8')).trim(),'Hello World!');
   assert.equal(git('status','--porcelain'),'');
-  await expect(panel.locator('[data-terminal-group-header]')).toHaveCount(count);
+  await checkTerminalCatalog(panel,count,count);
   const runtime = panel.locator('[data-terminal-runtime-session]:visible').last();
   await sendTerminalCommand(page, 'pwd -P > terminal-proof; git rev-parse HEAD >> terminal-proof', runtime);
   await expect.poll(async () => (await readFile(path.join(dir,'terminal-proof'),'utf8').catch(() => '')).trim(), {timeout:15000}).toBe(`${await realpath(dir)}\n${head}`);
@@ -721,9 +741,13 @@ try {
   await expect(project().locator('.pr-source-title span')).toHaveText(['1','1']);
   await expandSources('materials');
   await project().locator('.pr-source-title').click();
-  await expect(project().locator('.pr-asset strong')).toHaveText(['Uploaded brief.bin','example.org','brief.md','studio']);
-  await expect(project().getByRole('link', {name:'Open'})).toHaveAttribute('href','https://example.org/docs');
-  const upload = project().locator('.pr-asset').filter({hasText:'Uploaded brief'});
+  await expect(project().getByRole('radio',{name:'Roles',exact:true})).toHaveAttribute('aria-checked','true');
+  await expect(project().locator('.flower-composer textarea')).toBeVisible();
+  await page.screenshot({path:path.join(reports,'materials-split.png'),animations:'disabled'});
+  result.checks.push('Open materials from the welcome conversation while keeping the manager composer visible');
+  await expect(activePanel().locator('.pr-asset strong')).toHaveText(['Uploaded brief.bin','example.org','brief.md','studio']);
+  await expect(activePanel().getByRole('link', {name:'Open'})).toHaveAttribute('href','https://example.org/docs');
+  const upload = activePanel().locator('.pr-asset').filter({hasText:'Uploaded brief'});
   const [download] = await Promise.all([page.waitForEvent('download',{timeout:90000}),button(upload,'Download').click()]);
   assert.equal(download.suggestedFilename(),'Uploaded brief.bin');
   const checksum = createHash('sha256').update(original).digest('hex');
@@ -740,11 +764,11 @@ try {
     assert.ok(original.equals(await readFile(await download.path())));
     result.checks.push('Browser download saved to disk and contents verified');
   }
-  await button(project(),'Add material').click();
+  await button(activePanel(),'Add material').click();
   await input(dialog(),'Name').fill('Reader policy');
   await input(dialog(),'Document').fill('Edition one');
   await save();
-  const note=project().locator('.pr-asset').filter({hasText:'Reader policy'});
+  const note=activePanel().locator('.pr-asset').filter({hasText:'Reader policy'});
   await button(note,'Open').click();
   await expect(dialog()).toContainText('Edition one');
   await button(dialog(),'Edit document').click();
@@ -758,7 +782,7 @@ try {
   await button(dialog(),'Confirm').click();
   await expect(note).toHaveCount(0);
   result.checks.push('Stored document opened, revised, reopened and removed with confirmation');
-  await button(project().getByRole('navigation'),'Settings').click();
+  await shortcut('Settings');
   const policy=project().locator('.pr-policy');
   await policy.getByRole('combobox').first().click();
   await page.getByRole('option',{name:/Prefer · Codex/}).click();
@@ -766,17 +790,18 @@ try {
   await policy.getByRole('spinbutton').last().fill('9');
   await button(policy,'Save').click();
   await expect(button(policy,'Save')).toHaveCount(0);
-  await button(project().getByRole('navigation'),'Materials').click();
-  await button(project().getByRole('navigation'),'Settings').click();
+  await button(project(),'Close Settings').click();
+  await shortcut('Settings');
   await expect(policy.getByRole('combobox').first()).toContainText('Prefer · Codex');
   await expect(policy.getByRole('spinbutton').first()).toHaveValue('2');
   await expect(policy.getByRole('spinbutton').last()).toHaveValue('9');
   await page.screenshot({path:path.join(reports,'routing.png'),animations:'disabled'});
   result.checks.push('Worker routing, concurrent runs and rolling start budget saved and reopened');
-  await button(project().getByRole('navigation'),'Repositories and directories').click();
-  await expect(project().getByRole('link',{name:'Open'})).toHaveAttribute('href',link);
+  await shortcut('Repositories and directories');
+  await expect(activePanel().getByRole('link',{name:'Open'})).toHaveAttribute('href',link);
+  await project().getByRole('radio',{name:'Features',exact:true}).click();
   await button(project().getByRole('navigation'), 'Infrastructure').click();
-  await expect(project().locator('.pr-asset strong')).toHaveText('Release queue');
+  await expect(activePanel().locator('.pr-asset strong')).toHaveText('Release queue');
   await button(project(),'Edit resource').click();
   await expect(input(dialog(),'Usage instructions')).toHaveValue(guide);
   await input(dialog(),'Usage instructions').fill('Check the release queue with the monitoring MCP.');
@@ -787,8 +812,8 @@ try {
   await input(dialog(), 'Console URL').fill('https://example.org/console');
   await input(dialog(), 'Name').fill('Main database');
   await save();
-  await expect(project().locator('.pr-asset strong')).toHaveText('Main database');
-  await expect(project().getByRole('link',{name:'Console URL'})).toHaveAttribute('href','https://example.org/console');
+  await expect(activePanel().locator('.pr-asset strong')).toHaveText('Main database');
+  await expect(activePanel().getByRole('link',{name:'Console URL'})).toHaveAttribute('href','https://example.org/console');
   result.checks.push('Instructions alone create a resource with a suggested name and optional metadata can be added later');
   await button(project(),'Usage instructions').click();
   await expect(project().getByText('Check the release queue with the monitoring MCP.')).toBeVisible();
@@ -799,19 +824,27 @@ try {
   await project().getByRole('radio', {name:'Roles',exact:true}).click();
   await terminal();
   result.checks.push('Empty terminal catalog with no local checkout');
-  await button(project().getByRole('main'), 'Add directory').click();
+  await button(activePanel(), 'Add directory').click();
   await input(dialog(),'Name').fill('Studio checkout');
   await input(dialog(),'Directory path').fill(checkout);
   await button(dialog(),'Add directory').click();
   await button(project(), 'New group').click();
   const panel = project().locator('[data-terminal-panel-variant="panel"]:visible');
-  await expect(panel.locator('[data-terminal-group-header]')).toHaveCount(1);
+  await expect(panel.getByTestId('terminal-empty-create')).toBeVisible();
   const created = await createSession(page, panel);
+  const originalShell = panel.locator(`[data-terminal-runtime-session="${created.sessionID}"]`);
   const marker = path.join(checkout, 'terminal-proof');
   await sendTerminalCommand(page, 'pwd -P | tee terminal-proof', created.runtime);
   const expected = await realpath(checkout);
   await expect.poll(async () => (await readFile(marker, 'utf8').catch(() => '')).trim(), {timeout:10000}).toBe(expected);
-  await page.screenshot({path:path.join(reports,'terminal.png')});
+  await shortcut('Settings');
+  await expect(panel).toHaveCount(0);
+  await project().getByRole('tab',{name:/^Terminal/}).click();
+  await expect(originalShell).toBeVisible();
+  await checkTerminalCatalog(panel,1,1);
+  await expect(project().locator('.flower-composer textarea')).toBeVisible();
+  await page.screenshot({path:path.join(reports,'terminal.png'),animations:'disabled'});
+  result.checks.push('Switch between project tabs without losing the original live terminal session');
   result.checks.push('Real shell created and pwd matches the linked directory');
   await createProject('Separate');
   await terminal();
@@ -827,9 +860,10 @@ try {
     await expect(success).toContainText(path.join(clones,'Hello-World'),{timeout:60000});
     await button(success,'Open in Terminal').click();
     await checkClone(panel,'Hello-World',1);
-    await expect(panel.locator(`[data-terminal-session-id="${created.sessionID}"]`)).toHaveCount(0);
+    await expect(originalShell).toHaveCount(0);
     result.checks.push('First project terminal opens directly without a pre-existing group');
   }
+  await project().getByRole('radio',{name:'Features',exact:true}).click();
   await button(project().getByRole('navigation'), 'Infrastructure').click();
   if (process.env.REDEVEN_TEST_DATABASE_PORTS) {
     await button(project(),'Link existing').click();
@@ -858,7 +892,7 @@ try {
     await dialog().getByRole('button',{name:/Main database/}).click();
     await expect(dialog()).toHaveCount(0);
     await expect(page.locator('[role="dialog"]:visible')).toHaveCount(0);
-    await expect(project().locator('.pr-asset strong')).toHaveText('Main database');
+    await expect(activePanel().locator('.pr-asset strong')).toHaveText('Main database');
     const instructions = button(project(),'Usage instructions');
     await expect(instructions).toHaveAttribute('aria-expanded','false');
     await instructions.click();
@@ -871,8 +905,9 @@ try {
   await button(project(),'Show linked projects').click();
   await button(project(),'Studio').click();
   await expect(project().getByRole('combobox',{name:'Projects',exact:true})).toContainText('Studio');
-  await expect(panel.locator(`[data-terminal-session-id="${created.sessionID}"]`).first()).toBeVisible({timeout:15000});
-  await project().getByRole('radio',{name:'Roles',exact:true}).click();
+  await expect(project().getByRole('tab')).toHaveCount(0);
+  await shortcut('Terminal');
+  await expect(originalShell).toBeVisible({timeout:15000});
   const composer = project().locator('.flower-composer textarea');
   await expect(composer).toHaveAttribute('placeholder', /@/);
   await expect(project().getByRole('combobox',{name:'Repository',exact:true})).toHaveCount(0);
@@ -914,14 +949,13 @@ try {
     await expect(page.getByRole('dialog',{name:'Repository linked'})).toContainText(path.join(clones,'Second'),{timeout:60000});
     await page.keyboard.press('Escape');
     await expect(dialog()).toHaveCount(0);
-    await expect(project().getByRole('link',{name:'Open'})).toHaveCount(0);
-    const second = project().locator('.pr-asset').filter({hasText:path.join(clones,'Second')});
+    await expect(activePanel().getByRole('link',{name:'Open'})).toHaveCount(0);
+    const second = activePanel().locator('.pr-asset').filter({hasText:path.join(clones,'Second')});
     await button(second,'Open in Terminal').click();
     await checkClone(panel,'Second',3);
-    await button(project().getByRole('navigation'),'Repositories and directories').click();
+    await shortcut('Repositories and directories');
     await button(second,'Open in Terminal').click();
-    await expect(panel.locator('[data-terminal-session-id]:visible')).toHaveCount(4);
-    await expect(panel.locator('[data-terminal-group-header]')).toHaveCount(3);
+    await checkTerminalCatalog(panel,3,4);
     result.checks.push('Saved link converted once; repeated shell launch reuses the correct project group');
   }
   await button(activity,'Terminal').click();

@@ -3,7 +3,7 @@ type: Interaction Contract
 title: Project workspace interaction
 tags: [projects, flower, ui]
 lifecycle: contract
-reviewed_at: "2026-12-16"
+reviewed_at: "2026-12-17"
 ---
 # Summary
 
@@ -13,21 +13,25 @@ Projects opens directly in the [manager](project-management.md) conversation. Ke
 
 ## Entry and layout
 
-Open the first Project (active, then latest update), not a library. Show setup only for a confirmed empty index. Ignore stale responses and retain valid selections. Use the Activity flag and searchable Floe switcher with archived choices. Distinguish selection, focus and hover.
+Open the first Project (active, then latest update); show setup only for a confirmed empty index. Ignore stale responses. Use the Activity flag and searchable Floe switcher with archives. Distinguish selection, focus and hover.
 
-Place the switcher, creation and Roles/Features atop the sidebar. Pin repositories, terminal, settings and collapse below the list. Align the compact chat title with the switcher. Show only relevant details. Keep the global shell without a Project toolbar.
+Align the chat title with the sidebar switcher. Place creation and Roles/Features there, not in a Project toolbar. Pin repositories, terminal, settings and collapse below the list. Keep icon centers, label starts and trailing actions on shared columns within each pane. Align status text to the end and wrap it within the row, including at the narrowest sidebar width.
 
-Keep the initial terminal group form visible until the catalog has a saved group, then show sessions.
+Restore the matching role, item, draft or chat on return. Separate manager and specialists. Use full-row selection, creation beside search and disclosure only for parents. Load work before prompts.
 
-Start with manager chat; restore the matching role, item, draft or conversation on return. Separate manager and specialists. Use full-row selection, create beside search and disclosure only for parents. Load work before prompts.
+In writable manager drafts without work, greet by Project name without persisting. Offer clarification or planning from the description. Fill and focus only blank drafts. Never auto-send, call a model or create a thread. Anchor the composer through first turn and review.
 
-In a writable manager draft without work, greet by Project name in the transcript, not as a saved message. Offer to clarify or plan from the description. Fill and focus only blank drafts. Neither entry nor suggestions send, call a model or create a thread. Anchor the composer through first turn and review.
+Expand one collection inline with counts, names and direct add dialogs. Its heading opens the panel and collapses choices. Escape restores focus. Keep repositories, materials and services (infrastructure, extensions, Apps, channels) available alongside Redi setup or diagnostics.
 
-Expand repositories, materials or services inline, one at a time. Escape closes and restores focus. Show counts; services include infrastructure, extensions, Apps and channels. Without a model, retain these actions alongside Redi setup or diagnostics.
+Align progress above the composer's left edge. Replace it with pending questions until execution resumes. Keep the [answer before the final reply](../ui/flower-timeline-ordering.md). Shell attention spans chats.
 
-Keep progress above the composer and aligned with its left edge throughout the transition from a question back to chat. A pending question replaces running feedback. Resume progress on confirmed execution and keep the [answer before the final reply](../ui/flower-timeline-ordering.md). The shell's attention count covers multiple conversations.
+No repository selector or dispatch form. List roots before files in [references](../ui/flower-composer-references.md). One removable reference pins a validated root on submission. Never choose by order or retarget follow-ups. Items offer only their checkout. Show the actual directory. New chat restores the role or item draft, not history or checkout. History never sends. Reconcile by ID without stealing input or focus.
 
-No repository selector or dispatch form. Offer local roots before files in the [reference menu](../ui/flower-composer-references.md). One removable reference on first submission pins a validated root. Never select by order or retarget a follow-up. Items offer only their bound checkout. Show the actual directory in the header. New conversation restores the role or item draft, not an old thread or checkout. History never sends. Reconcile late results by ID without stealing pointer input or focus.
+## Companion panels
+
+Role shortcuts open menus, not Features. Separate Terminal from launching in a named checkout. Show group creation until saved. Share panels with Features. Inactive tabs are inert; preserve chat, references, settings edits and live shells. Clear tabs on Project change.
+
+Align tabs with chat titles. Avoid duplicate headings; keep named actions clear of long paths. On narrow screens cover chat and offer Back. On tabs, Escape hides the pane; Delete closes and focuses a neighbor, then source or chat.
 
 ## First delivery
 
@@ -39,11 +43,11 @@ Open [channels](project-channels.md) with write and execute rights even without 
 
 ## Work and focus
 
-Group by role; count running Workers. Distinguish queue, execution, receipt and verification. Show model or command round, check and elapsed whole minutes when known. A failed refresh preserves selection but hides live indicators and disables stop. Reconcile by durable ID without remounting focused rows or replaying entrances. Link parent, children and verified counts to exact item chats and Worker sources. Expand criteria, dependencies, reports and evidence in place. Opening clears only that result marker, never a newer result or role receipt.
+Indent work under roles with running counts. In navigation and chat headers use named Worker icons, not repeated labels. Lead with the task; show actual progress and elapsed minutes when known. Distinguish queue, execution, receipt and verification. Refresh failures preserve selection but hide live indicators and disable stop. Reconcile by ID without remounting focused rows or replaying entrances. Link parents, children and counts to exact chats and Worker sources. Expand criteria, dependencies, reports and evidence in place. Clear only the opened marker, never newer results or role receipts.
 
 Search loaded roles, work, conversations, role-authored workflows and Worker names/tasks. Live filtering requires running Workers. Temporarily expand matches without changing drafts, selection or disclosure preferences. Project switching resets filters. Show only non-archived workflows with authenticated origin under their author. Indicate current revision publication, not trigger state. Open that workflow only. Preserve Project scope across history, version comparisons, previews and deferred downloads.
 
-Drag the divider or use arrows, Home and End. Remember the preferred width locally and limit it to leave room for content. Double-click or Enter restores automatic sizing. Allow collapse and reopening. At pane widths up to 720px, use a drawer over the conversation without shifting it. Escape clears filtering, then closes and restores trigger focus. Focus content after selection without summoning the keyboard. Preserve unsent text across views. Respect reduced motion.
+Drag either divider or use arrows, Home and End. Double-click or Enter resets sizing. Remember sidebar width locally, preserving room for chat. Allow collapse and reopening. Up to 720px use a sidebar drawer without shifting chat. Escape clears filters then closes and restores focus. Focus selected content without opening the keyboard. Preserve drafts and respect reduced motion.
 
 ## Editing
 
@@ -63,6 +67,6 @@ Navigation, previews, templates and editors neither grant authority nor launch w
 
 # Evidence
 
-- `EnvProjectsPage.browser.test.tsx`: sidebar resizing, shortcuts, selection, stale responses, focus, filters, drafts, templates and retries.
-- `ProjectPresentation.browser.test.tsx`: manager greeting, draft preservation, reduced motion, compact and desktop layouts, light and dark themes.
-- `checkProjectWorkspace.mjs`: authenticated Runtime, model setup, first turn and review alignment, sidebar resize, focus, terminal, settings, two specialists and combined review.
+- `EnvProjectsPage.browser.test.tsx`: sidebar and panel resizing, shortcuts, tab lifecycle, selection, stale responses, focus, filters, drafts, templates and retries.
+- `ProjectPresentation.browser.test.tsx`: manager greeting, draft preservation, reduced motion, compact and desktop layouts, column alignment at both resize limits, light and dark themes.
+- `checkProjectWorkspace.mjs`: authenticated Runtime, model setup, first turn and review alignment, sidebar resize, focus, shell identity across tabs, settings, two specialists and combined review.

@@ -759,10 +759,15 @@ it('reports a vanished role automation without substituting a different workflow
   await expect.element(entry).not.toBeInTheDocument();
 });
 
+async function openShortcut(name: string) {
+  await page.getByRole('button',{name,exact:true}).click();
+  await page.getByRole('menuitem',{name,exact:true}).click();
+}
+
 it('opens the registered repository in Files and does not leave dead directory rows', async () => {
   openFileBrowserAtPath.mockRejectedValueOnce(new Error('offline'));
   seedSelection(); mount();
-  await page.getByRole('button',{name:'Repositories and directories'}).click();
+  await openShortcut('Repositories and directories');
   await page.getByRole('button',{name:'Open',exact:true}).click();
   expect(openFileBrowserAtPath.mock.calls[0]?.[0]).toBe('/workspace/main');
   await page.getByRole('button',{name:'Retry',exact:true}).click();
@@ -773,7 +778,7 @@ it('opens the registered repository in Files and does not leave dead directory r
 it('starts in the authorized filesystem root and returns the selected directory to the project dialog', async () => {
   await page.viewport(1100, 800);
   mount(1100);
-  await page.getByRole('button', {name:'Repositories and directories'}).click();
+  await openShortcut('Repositories and directories');
   await page.getByRole('button', {name:'Add directory'}).click();
   const editor = page.getByRole('dialog', {name:'Add directory'});
   await editor.getByRole('button', {name:'Choose directory'}).click();
@@ -882,7 +887,14 @@ it('keeps long running Codex work and its stop action visible on a narrow rail',
   await page.getByRole('button', { name: 'Only show work with running workers' }).click();
   const worker = page.getByRole('button', { name: 'Codex · ' + task });
   await expect.element(worker).toHaveAccessibleDescription('Waiting for model · Round 2 · Elapsed: 17m');
-  await expect.element(worker.getByText('Waiting for model · Round 2')).toBeVisible();
+  const glyph = worker.element().querySelector('.terminal-agent-mask')!;
+  expect(getComputedStyle(glyph).maskRepeat).toBe('no-repeat');
+  expect(getComputedStyle(glyph).backgroundImage).not.toBe('none');
+  expect(worker.element().textContent).not.toContain('Codex');
+  await expect.element(worker.getByText(task,{exact:true})).toBeVisible();
+  const phase = worker.getByText('Waiting for model · Round 2');
+  await expect.element(phase).toBeVisible();
+  expect(phase.element().scrollWidth).toBeLessThanOrEqual(phase.element().clientWidth + 1);
   const stop = page.getByRole('button', { name: 'Stop: ' + task });
   await expect.element(stop).toBeVisible();
   expect(worker.element().scrollWidth).toBeLessThanOrEqual(worker.element().clientWidth);
@@ -935,8 +947,15 @@ it('groups running workers under their source work after the Redi turn ends', as
   await expect.element(group.getByRole('button', { name: 'Claude Code · Review navigation' })).toBeVisible();
   await expect.element(page.getByLabelText('Worker agents: 1', { exact: true })).toBeVisible();
   expect(host.querySelector('aside')?.textContent).not.toContain('Not launched yet');
-  await group.getByRole('button', { name: 'Claude Code · Review navigation' }).click();
+  const worker = group.getByRole('button', { name: 'Claude Code · Review navigation' });
+  expect(worker.element().textContent).toBe('Review navigation');
+  expect(worker.element().getBoundingClientRect().height).toBeLessThanOrEqual(34);
+  expect(worker.element().querySelector('[title="Claude Code"] [data-terminal-agent-glyph="claude"]')).not.toBeNull();
+  await worker.click();
   await expect.element(page.getByRole('heading', { name: 'Review navigation' })).toBeVisible();
+  const header = page.elementLocator(host.querySelector<HTMLElement>('.pr-conversation__head')!);
+  await expect.element(header.getByRole('img',{name:'Claude Code'})).toBeVisible();
+  expect(header.element().textContent).not.toContain('Claude Code');
 });
 
 it('keeps a continuation draft inside one work item while the same role works on another', async () => {
@@ -1045,7 +1064,7 @@ it('docks project navigation beside a compact chat and remembers the resized wid
   await expect.poll(() => sidebar().width).toBe(initial);
 });
 
-it('focuses the conversation and opens a project shortcut without losing the selected worker', async () => {
+it('keeps the worker and unsent drafts in place across shortcut menus and side tabs', async () => {
   await page.viewport(1200,800); seedSelection(); mount(1200);
   const worker = page.getByRole('button',{name:'Claude Code · Review navigation'});
   await worker.click();
@@ -1058,10 +1077,42 @@ it('focuses the conversation and opens a project shortcut without losing the sel
   await expect.element(restore).toHaveFocus();
   await restore.click();
   await page.getByRole('button',{name:'Repositories and directories', exact:true}).click();
-  await expect.element(page.getByRole('heading',{name:'Repositories and directories'})).toBeVisible();
-  await expect.element(page.getByRole('main')).toHaveFocus();
-  await expect.element(page.getByRole('navigation')).toBeVisible();
-  await page.getByRole('radio',{name:'Roles'}).click();
+  await expect.element(page.getByRole('radio',{name:'Roles'})).toHaveAttribute('aria-checked','true');
+  await expect.element(page.getByRole('menuitem',{name:'Add directory'})).toBeVisible();
+  await page.getByRole('menuitem',{name:'Repositories and directories'}).click();
+  const repos = page.getByRole('tab',{name:/^Repository\b/});
+  await expect.element(repos).toHaveAttribute('aria-selected','true');
+  await expect.element(draft).toBeVisible();
+  const bounds = page.getByRole('tabpanel').element().getBoundingClientRect();
+  expect(bounds.left).toBeGreaterThanOrEqual(editor.getBoundingClientRect().right);
+  expect(bounds.width).toBeGreaterThan(300);
+  const handle = page.elementLocator(host.querySelector<HTMLElement>('.pr-panel-resize')!);
+  const width = () => page.getByRole('tabpanel').element().getBoundingClientRect().width;
+  await userEvent.dragAndDrop(handle, page.getByRole('tabpanel'), {targetPosition:{x:25,y:70}});
+  await expect.poll(width).toBeLessThan(bounds.width - 15);
+  await handle.dblClick();
+  await expect.poll(width).toBe(bounds.width);
+  (handle.element() as HTMLElement).focus();
+  await userEvent.keyboard('{ArrowLeft}{ArrowLeft}');
+  expect(width()).toBe(bounds.width + 20);
+  await page.getByRole('button',{name:'Hide project tabs'}).click();
+  await expect.element(repos).not.toBeInTheDocument();
+  await page.getByRole('button',{name:'Show project tabs'}).click();
+  await expect.element(repos).toBeVisible();
+  expect(width()).toBe(bounds.width + 20);
+  await page.getByRole('button',{name:'Open a tab'}).click();
+  await page.getByRole('menu').getByText('Settings',{exact:true}).click();
+  const limit = page.getByRole('spinbutton').first();
+  await limit.fill('3');
+  await repos.click();
+  await userEvent.keyboard('{ArrowRight}');
+  await expect.element(limit).toHaveValue(3);
+  await openShortcut('Settings');
+  expect(host.querySelectorAll('.pr-panel-head [role=tab]')).toHaveLength(2);
+  await page.getByRole('button',{name:'Close Settings'}).click();
+  await expect.element(repos).toHaveFocus();
+  await userEvent.keyboard('{Delete}');
+  await expect.element(repos).not.toBeInTheDocument();
   await expect.element(worker).toHaveAttribute('aria-current','true');
   expect(host.querySelectorAll('aside [aria-current]')).toHaveLength(1);
   expect(draft.element()).toBe(editor);
@@ -1283,7 +1334,7 @@ it('explains unavailable process permission rather than spinning or retrying', a
   await page.viewport(1100,800);
   setTerminalError('denied');
   mount(1100);
-  await page.getByRole('button',{name:'Terminal',exact:true}).click();
+  await openShortcut('Terminal');
   await expect.element(page.getByText('Read/write/execute permission required.')).toBeVisible();
   await expect.element(page.getByRole('button',{name:'Retry'})).not.toBeInTheDocument();
 });
@@ -1293,7 +1344,7 @@ it('recovers a failed terminal catalog and selects the first directory added in 
   setTerminalError('Terminal catalog offline');
   workspace.repositories = [];
   mount(1100);
-  await page.getByRole('button',{name:'Terminal',exact:true}).click();
+  await openShortcut('Terminal');
   await expect.element(page.getByText('Terminal unavailable')).toBeVisible();
   await page.getByRole('button',{name:'Retry'}).click();
   await page.getByRole('button',{name:'Add directory'}).click();
@@ -1306,9 +1357,10 @@ it('recovers a failed terminal catalog and selects the first directory added in 
 });
 
 it('waits for a saved group before exposing session creation through the terminal shortcut', async () => {
+  createTerminalGroup.mockClear();
   await page.viewport(1100, 800);
   mount(1100);
-  await page.getByRole('button', {name:'Terminal',exact:true}).click();
+  await openShortcut('Terminal');
   const create = page.getByRole('button',{name:'New group',exact:true});
   let finish!: () => void;
   createTerminalGroup.mockImplementationOnce(() => new Promise<void>(resolve => {
@@ -1322,6 +1374,11 @@ it('waits for a saved group before exposing session creation through the termina
   setTerminalGroups([{id:'studio'}]);
   finish();
   expect(panel()).not.toBeNull();
+  const original = panel();
+  await openShortcut('Settings');
+  await page.getByRole('tab',{name:/^Terminal\b/}).click();
+  expect(panel()).toBe(original);
+  expect(createTerminalGroup).toHaveBeenCalledTimes(1);
 });
 
 it('opens the project terminal directory picker and uses the chosen repository', async () => {
@@ -1454,13 +1511,15 @@ it('returns from a compact feature shortcut to the same draft', async () => {
   const settings = drawer.getByRole('button',{name:'Settings', exact:true});
   await page.getByRole('button',{name:'Roles and work'}).click();
   await settings.click();
-  await expect.element(page.getByRole('heading',{name:'Settings',exact:true})).toBeVisible();
-  await page.getByRole('button',{name:'Show sidebar'}).click();
-  await expect.element(settings).toHaveAttribute('aria-current','page');
-  await expect.element(drawer.getByRole('radio',{name:'Features'})).toHaveAttribute('aria-checked','true');
-  await drawer.getByRole('radio',{name:'Roles'}).click();
-  await userEvent.keyboard('{Escape}');
-  await expect.element(page.getByRole('button',{name:'Roles and work'})).toHaveFocus();
+  await page.getByRole('menuitem',{name:'Settings',exact:true}).click();
+  await expect.element(page.getByRole('tab',{name:/^Settings\b/})).toHaveAttribute('aria-selected','true');
+  await expect.element(page.getByRole('tabpanel').getByRole('heading',{name:project.name,exact:true})).toBeVisible();
+  await expect.element(drawer).not.toBeInTheDocument();
+  expect(editor.closest('[inert]')).not.toBeNull();
+  const pane = page.getByRole('tabpanel').element();
+  expect(pane.scrollWidth).toBeLessThanOrEqual(pane.clientWidth + 1);
+  await page.getByRole('button',{name:'Back to chat'}).click();
+  await expect.element(page.getByRole('button',{name:'Roles and work'})).toBeVisible();
   expect(draft.element()).toBe(editor);
   await expect.element(draft).toHaveValue('Resume planning');
 });
