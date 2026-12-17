@@ -25,7 +25,7 @@ Preserve question IDs, choices and editor. Setup failure allows retry, close, an
 ## Recover a browser connection
 A thread keeps its selected target ID across Runtime restarts. An extension may retry the confirmed transport five times with increasing delays before relying on its periodic alarm. Discovery matches the browser library and native page identity. A match without a live executor requires reselection. Recheck identity, permissions and ownership at selection and observe before further input. Never repeat an uncertain effect or substitute a similar tab.
 
-A published browser failure in the same turn can expose settings even if a question omits evidence references. This shortcut grants no authority. Recheck availability after returning from settings and before an explicit reply. Preserve drafts and reject stale results after thread, prompt or target changes.
+A published browser failure in the same turn can expose settings even if a question omits evidence references. This shortcut grants no authority. Recheck availability after returning from settings and before an explicit reply. For a single public write-in question, reveal the editor on request. Folding it preserves the draft. Offer a connection reply only for a ready target with an empty, folded editor. Reject stale results after thread, prompt or target changes.
 
 Built-in Chromium admission verifies the exact target and context. Retry only transient read-only page probes. Release failed directory connections and retain the failure stage, completed actions and cleanup outcome. Keep debugger details private.
 

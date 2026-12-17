@@ -105,9 +105,9 @@ export function FlowerBrowserRecovery(props: {
             {[page.requires_reselection ? props.copy.currentTarget : '', page.profile_name, page.title || page.display_name, page.url].filter(Boolean).join(' · ')}
           </option>}</For>
         </select>
-        <Button size="sm" variant="secondary" disabled={busy() || !choice()} onClick={() => void refresh(true)}>{props.copy.confirmTarget}</Button>
+        <Button size="sm" variant="primary" disabled={busy() || !choice()} onClick={() => void refresh(true)}>{props.copy.confirmTarget}</Button>
       </div>
     </Show>
-    <Show when={props.onContinue && props.management}><Button size="sm" disabled={!props.mutable || busy() || !ready()} onClick={() => void refresh(false, true)}>{props.continueLabel}</Button></Show>
+    <Show when={props.onContinue && props.management && ready()}><Button size="sm" disabled={!props.mutable || busy()} onClick={() => void refresh(false, true)}>{props.continueLabel}</Button></Show>
   </div>;
 }

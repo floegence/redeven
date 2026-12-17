@@ -35,7 +35,7 @@ it('keeps transport and page identity separate and requires confirmation before 
   expect(host.querySelector('select')?.value).toBe('exact');
   expect(host.querySelector('option:checked')?.textContent).toContain(copy.currentTarget);
   expect(host.querySelector('[value=new]')).toBeNull();
-  expect(button('Proceed').disabled).toBe(true);
+  expect(button('Proceed')).toBeUndefined();
   button(copy.browserSettings).click();
   expect(settings).toHaveBeenCalledWith(true);
   expect(selectCandidate).not.toHaveBeenCalled();
@@ -62,7 +62,7 @@ it('ignores stale reads, does not queue parallel probes and never auto-selects a
   await old;
   expect(host.querySelector('select')?.value).toBe('');
   expect(button(copy.confirmTarget).disabled).toBe(true);
-  expect(button('Proceed').disabled).toBe(true);
+  expect(button('Proceed')).toBeUndefined();
   expect(selectCandidate).not.toHaveBeenCalled();
   expect(resume).not.toHaveBeenCalled();
 });
@@ -92,6 +92,6 @@ it('distinguishes a connected profile with a permission issue from an offline ex
   const list = vi.fn().mockResolvedValue({ current_target_id: 'old', candidates: [{ ...page, state: 'permission_required' }] });
   const { host, resume, button } = mount(list);
   await vi.waitFor(() => expect(host.textContent).toContain(copy.permissionRequired));
-  expect(button('Proceed').disabled).toBe(true);
+  expect(button('Proceed')).toBeUndefined();
   expect(resume).not.toHaveBeenCalled();
 });

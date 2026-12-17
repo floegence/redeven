@@ -8194,6 +8194,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       return;
     }
     if (selectedInputRequest()) {
+      if (browserReplyQuestion() && !manualBrowserReply()) return;
       await submitInputRequest();
       return;
     }
@@ -10461,12 +10462,28 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     });
   };
 
-  // Offer an explicit, labelled reply only for a single empty public text
-  // field. Never choose a model-defined option or overwrite a user's draft.
-  const canReplyConnected = (request: FlowerInputRequest) => {
-    const [question] = request.questions;
-    return request.tool_name === 'user_ask' && request.questions.length === 1 && !!question
-      && !question.is_secret && questionMode(question) === 'write' && !questionDraft(question.id).text;
+  // A single public write-in question can offer an alternative to recovery.
+  // Keep drafts in the composer when the user folds the editor.
+  const browserReplyQuestion = createMemo(() => {
+    const request = selectedInputRequest();
+    if (!pendingBrowserFailure() || request?.tool_name !== 'user_ask' || request.questions.length !== 1) return;
+    const question = request.questions[0];
+    if (question && !question.is_secret && questionMode(question) === 'write') return question;
+  });
+  const [manualBrowserReply, setManualBrowserReply] = createSignal(false);
+  const browserReplyOwner = createMemo(() => browserReplyQuestion()
+    ? JSON.stringify([selectedThreadID(), selectedInputRequest()?.prompt_id, browserReplyQuestion()?.id]) : undefined);
+  createEffect(on(browserReplyOwner, () => setManualBrowserReply(false)));
+  const browserReplyDraft = () => {
+    const question = browserReplyQuestion();
+    return question && questionDraft(question.id).text;
+  };
+  const canReplyConnected = () => !!browserReplyQuestion() && !manualBrowserReply() && !browserReplyDraft();
+  const toggleBrowserReply = () => {
+    setManualBrowserReply(open => !open);
+    if (manualBrowserReply()) queueMicrotask(() => {
+      if (manualBrowserReply() && browserReplyQuestion()) composerRef?.focus({ preventScroll: true });
+    });
   };
 
   const selectInputCustomAnswer = (question: FlowerInputRequestQuestion) => {
@@ -10859,7 +10876,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     if (goalCommand()) return true;
     const question = activeInputQuestion();
     if (!question) return false;
-    if (questionMode(question) === 'write') return true;
+    if (questionMode(question) === 'write') return !browserReplyQuestion() || manualBrowserReply();
     return questionMode(question) === 'select_or_write' && questionDraft(question.id).answer_kind === 'custom';
   });
   const bottomActionFocusIdentity = () => JSON.stringify([
@@ -12265,15 +12282,15 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
               management={props.adapter.computerManagement} copy={copy().computer} revision={browserCheckRevision()}
               mutable={props.adapter.canMutate !== false && !surfaceReadOnly() && selectedDecisionAvailable() && !inputRequestIsSubmitting()}
               settings={connected => setComputerDialog(connected ? 'settings' : 'connection')}
-              continueLabel={canReplyConnected(inputRequest()) ? copy().computer.replyConnected : copy().chat.computerContinueCheck}
+              continueLabel={canReplyConnected() ? copy().computer.replyConnected : copy().chat.computerContinueCheck}
               onContinue={isToolOriginComputerInput(inputRequest()) && isBrowserConnectionInput(inputRequest()) ? () => {
                 const request = inputRequest();
                 if (request.prompt_id !== selectedInputRequest()?.prompt_id || !selectedDecisionAvailable() || inputRequestIsSubmitting()) return;
                 const question = request.questions[0], choice = question?.choices?.[0];
                 if (question && choice) { selectInputChoice(question, choice); void submitInputRequest(); }
-              } : canReplyConnected(inputRequest()) ? () => {
+              } : canReplyConnected() ? () => {
                 const request = inputRequest();
-                if (request.prompt_id !== selectedInputRequest()?.prompt_id || !canReplyConnected(request)
+                if (request.prompt_id !== selectedInputRequest()?.prompt_id || !canReplyConnected()
                   || !selectedDecisionAvailable() || pendingThreadSelection() || inputRequestIsSubmitting()) return;
                 updateInputText(request.questions[0], copy().computer.connected);
                 void submitInputRequest();
@@ -16526,6 +16543,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                 )}
                 aria-busy={composerReferenceMutationCount() > 0 ? 'true' : undefined}
                 data-flower-bottom-mode={bottomActionMode()}
+                data-browser-reply={bottomActionMode() === 'input_request' && browserReplyQuestion() ? (manualBrowserReply() ? 'open' : 'closed') : undefined}
                 data-flower-companion-compact={companionCompactComposer() ? 'true' : undefined}
                 data-flower-attachment-drag={attachmentDragActive() ? 'true' : undefined}
                 data-flower-text-entry={(bottomActionMode() === 'chat' || (bottomActionMode() === 'input_request' && activeInputQuestionUsesTextEditor())) && !composerTextareaDisabled() ? 'true' : undefined}
@@ -16750,17 +16768,27 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                         loading={selectedThreadStopPending()}
                         onClick={() => void stopSelectedThreadFromComposer()}
                       />
-                      <Button
-                        variant="primary"
-                        icon={ArrowUp}
-                        size="icon"
-                        class="flower-composer-continue flower-input-request-submit rounded-full"
-                        aria-label={chatCopyValue('inputRequestSubmit', 'Continue')}
-                        title={chatCopyValue('inputRequestSubmit', 'Continue')}
-                        disabled={!selectedDecisionAvailable() || inputRequestIsSubmitting() || !inputRequestReadyToSubmit()}
-                        loading={inputRequestIsSubmitting()}
-                        onClick={() => void submitChat()}
-                      />
+                      <Show when={browserReplyQuestion()}>
+                        <Button size="sm" variant="ghost" icon={manualBrowserReply() ? ChevronDown : Pencil}
+                          data-browser-reply-toggle aria-expanded={manualBrowserReply()}
+                          disabled={!selectedDecisionAvailable() || inputRequestIsSubmitting()}
+                          onClick={toggleBrowserReply}>
+                          {manualBrowserReply() ? copy().computer.hideReply : browserReplyDraft() ? copy().computer.resumeReply : copy().computer.manualReply}
+                        </Button>
+                      </Show>
+                      <Show when={!browserReplyQuestion() || manualBrowserReply()}>
+                        <Button
+                          variant="primary"
+                          icon={ArrowUp}
+                          size="icon"
+                          class="flower-composer-continue flower-input-request-submit rounded-full"
+                          aria-label={chatCopyValue('inputRequestSubmit', 'Continue')}
+                          title={chatCopyValue('inputRequestSubmit', 'Continue')}
+                          disabled={!selectedDecisionAvailable() || inputRequestIsSubmitting() || !inputRequestReadyToSubmit()}
+                          loading={inputRequestIsSubmitting()}
+                          onClick={() => void submitChat()}
+                        />
+                      </Show>
                     </div></Show>
                   </Match>
                   <Match when={bottomActionMode() === 'chat'}>
