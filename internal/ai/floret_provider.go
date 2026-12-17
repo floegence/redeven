@@ -238,17 +238,7 @@ func (p *floretProviderAdapter) prepare(ctx context.Context, req flprovider.Requ
 		return nil, err
 	}
 	// Keep the ordinary declarations, aliases, and native state together.
-	// Hosted tools require an explicit protocol guarantee before image preparation.
 	original := req
-	if compaction && len(req.HostedTools) > 0 && p.providerType != DesktopModelSourceProviderType {
-		mode, err := p.requestWebSearchMode(req.HostedTools)
-		if err != nil {
-			return nil, err
-		}
-		if err := validateSummaryTools(p.base, ModelGatewayRequest{Compaction: true, Model: p.modelName, WebSearchMode: mode, Protocol: config.AIProviderProtocol(p.providerType, mode)}); err != nil {
-			return nil, err
-		}
-	}
 	if compaction && req.PreviousState == nil {
 		policy := *req.ReusePolicy
 		policy.ProviderStateAllowed = false
@@ -930,6 +920,11 @@ func (p *floretProviderAdapter) requestWebSearchMode(hosted []flprovider.HostedT
 		}
 	}
 
+	// Only the Desktop executor can validate a frozen native declaration
+	// against the selected local profile. Never infer one from the client.
+	if p.providerType == DesktopModelSourceProviderType && len(hosted[0].Options) > 0 && mode != "" && mode != providerWebSearchModeDisabled {
+		return mode, nil
+	}
 	supportedMode := config.NativeAIWebSearchMode(p.providerType)
 	if p.providerType == "deepseek" {
 		cap, _ := flprovider.DeepSeekModelCapabilities(p.modelName)

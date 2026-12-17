@@ -6072,7 +6072,7 @@
       "runErrorContextBudgetInvalid": "이 요청의 컨텍스트와 출력 설정이 호환되지 않습니다. 모델의 컨텍스트 창, 출력 한도, 추론 설정과 공급자의 출력 제어 지원을 확인한 뒤 다시 시도하세요. Ollama는 Modelfile에서 num_ctx를 설정하고 모델을 다시 로드하세요.",
       "runErrorContextFixedOverhead": "시스템 지침과 도구 정의가 모델의 사용 가능한 컨텍스트 용량을 초과합니다. 서버의 컨텍스트 창을 늘리거나 컨텍스트 용량이 더 큰 모델을 선택한 후 다시 시도하세요. 대화 기록을 압축해도 해결되지 않습니다.",
       "runErrorContextCompactionLimit": "압축 후에도 대화가 모델의 컨텍스트 한도를 초과합니다. 입력을 줄이거나 컨텍스트 용량이 더 큰 모델을 선택한 후 다시 시도하세요.",
-      "runErrorCompactionHostedToolsConflict": "호스팅 검색이 켜져 있어 이 모델은 압축 중에 캐시를 재사용하면서 도구를 비활성화할 수 없습니다. 호스팅 검색을 끄거나 호환되는 모델을 선택한 후 다시 시도하세요. 원래 대화는 보존됩니다.",
+      "runErrorCompactionHostedToolsConflict": "이 연결에서 요약을 생성할 때 호스팅 검색을 비활성화할 수 없어 압축을 중단했습니다. 대화는 그대로 유지됩니다. 다시 시도하거나 모델 설정을 확인하세요.",
       "preparingSend": "메시지 준비 중",
       "sendFailed": "전송 실패",
       "threadWorkspaceUnavailable": "대화 작업 폴더를 사용할 수 없습니다. 메시지가 전송되지 않았습니다. 폴더를 복원한 후 다시 시도하세요.",

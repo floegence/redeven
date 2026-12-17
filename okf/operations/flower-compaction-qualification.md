@@ -3,7 +3,7 @@ type: Runtime Qualification
 title: Redi context qualification methods and historical attribution limits
 tags: [ai, flower, context, compaction, qualification]
 lifecycle: active_evidence
-reviewed_at: "2026-12-15"
+reviewed_at: "2026-12-17"
 ---
 # Summary
 
@@ -20,6 +20,7 @@ Qualify published Floret context on production Runtime surfaces with isolated sc
 
 Set `REDEVEN_FLOWER_CONTEXT_SOURCE_STATE_ROOT` to local Environment config. Run `floegence-test bash scripts/check_flower_prefix_compaction.sh` from checkout. Preflight (`--build-only` without credentials) builds release and pre-feature host `1d2155797` (fetch if shallow) with separate read-only locks, four identical current Go tests and verified linked checksums. Never downgrade an incompatible host.
 
+- Use `--astra-hosted` for three independent synthetic runs through local Magpie `bps/gpt-6.3-astra` with native search and xhigh reasoning. Require the same ordered input through the cut, system, tools and cache key, an explicit disabled tool choice, no tool events, successful installation and independent recall. Check at least 200,000 native first-batch input tokens and 95% native cache reads there. Report the all-batch ratio separately. This is a qualification target, not a provider guarantee.
 - Run both routes with synthetic stores and read-only credentials, preserving installed models/manifests. Default `group/mag-gpt-6.2-sol`, override `REDEVEN_FLOWER_SOL_ROUTE=bps/gpt-6.2-sol`. Match connection-bound model, window, output budget and local tools for three paired controls per route. Baseline retains stricter wire equality.
 - Require configured-surface single summary >200k native input plus two successive automatic installations on a local-tools fork. Match both predecessors' protected fields and ordered heads. Require first shared input >200k, one previous checkpoint on second, verbatim tails and recall of original and added facts. `--shared` and `--over-200k` only probe.
 - Shared control fixes short reasoning and scales disposable manual input to window. Configured windows exercise independent summary reasoning. Separately probe `automatic_window_generations` for smaller windows with measured increments, short trigger, two installations and 180,000-token first-summary minimum. `REDEVEN_FLOWER_PREFIX_RECALL=1` measures independent 18-fact recall in long and configured-window lanes.

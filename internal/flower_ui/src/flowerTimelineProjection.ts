@@ -1,3 +1,4 @@
+import { showCompaction } from './chat/flowerContextPresentation';
 import { historicalToolName } from './historicalToolName';
 import { untrack } from 'solid-js';
 import { readPresentationValue } from './presentationIdentity';
@@ -299,6 +300,7 @@ function decorationsByTimelineAnchor(
 ): ReadonlyMap<string, readonly FlowerTimelineDecorationEntry[]> {
   const byAnchor = new Map<string, FlowerTimelineDecorationEntry[]>();
   const entries = decorations
+    .filter(item => showCompaction(item.compaction))
     .map(timelineDecorationEntry)
     .sort((left, right) => left.decoration.compaction.canonical_ordinal - right.decoration.compaction.canonical_ordinal
       || left.decoration.decoration_id.localeCompare(right.decoration.decoration_id));

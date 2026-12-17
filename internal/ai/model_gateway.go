@@ -133,33 +133,7 @@ func (p *openAIProvider) allowThreadSampleHostedTools() bool {
 	return !p.chatGPT && (p.officialOpenAI || p.providerType == "openai")
 }
 
-// OpenAI's prompt caching guide explicitly permits disabling tools without
-// removing definitions on Responses. Compatible gateways have their own templates.
-func (p *openAIProvider) canDisableSummaryTools(req ModelGatewayRequest) bool {
-	if p == nil || !p.officialOpenAI || p.providerType != "openai" || p.chatGPT || p.googleInteractions != nil {
-		return false
-	}
-	if req.Protocol != "openai-responses" && (req.Protocol != "" || p.forceChat) {
-		return false
-	}
-	model, ok := config.AIModelCatalogEntry("openai", req.Model)
-	return ok && model.Status != "needs_configuration" && model.Status != "unsupported" && (model.SupportsTools == nil || *model.SupportsTools)
-}
-
-func validateSummaryTools(gateway ModelGateway, req ModelGatewayRequest) error {
-	if !req.Compaction || req.WebSearchMode == "" || req.WebSearchMode == providerWebSearchModeDisabled {
-		return nil
-	}
-	if p, ok := gateway.(*openAIProvider); ok && req.WebSearchMode == providerWebSearchModeOpenAIResponsesBuiltin && p.canDisableSummaryTools(req) {
-		return nil
-	}
-	return flprovider.ErrCompactionHostedToolsConflict
-}
-
 func (p *openAIProvider) prepareTurn(ctx context.Context, req ModelGatewayRequest) (preparedModelGatewayTurn, error) {
-	if err := validateSummaryTools(p, req); err != nil {
-		return nil, err
-	}
 	preparedImages, imageErr := prepareModelGatewayImages(ctx, req)
 	if imageErr != nil {
 		return nil, imageErr
@@ -314,10 +288,16 @@ func (p *openAIProvider) prepareTurn(ctx context.Context, req ModelGatewayReques
 	if err := applyResponsesReasoning(&params, req.ProviderControls); err != nil {
 		return nil, err
 	}
+	localCount := len(tools)
 	decorateResponsesParams(&params, req.WebSearchMode, &tools)
+	if req.Compaction && req.WebSearchMode != "" && req.WebSearchMode != providerWebSearchModeDisabled && len(tools) == localCount {
+		return nil, flprovider.ErrCompactionHostedToolsConflict
+	}
 	if len(tools) > 0 {
 		params.Tools = tools
-		if req.threadSample || req.Compaction && p.canDisableSummaryTools(req) {
+		// Keep the ordinary tool prefix. The selected protocol can express
+		// isolation even when the gateway or deployment is not in a catalog.
+		if req.threadSample || req.Compaction && (len(tools) > localCount || p.officialOpenAI) {
 			params.ToolChoice.OfToolChoiceMode = param.NewOpt(oresponses.ToolChoiceOptionsNone)
 		}
 	}
@@ -556,6 +536,11 @@ func (p *openAIProvider) streamResponsesTurn(ctx context.Context, aliases provid
 	for !gotCompleted && stream.Next() {
 		event := stream.Current()
 		diag.responseEvent(event.Type, event.Response.ID)
+		// Some gateways report hosted execution only through progress events,
+		// without an output item that could be forwarded to the summary writer.
+		if native.Request.Compaction && strings.HasPrefix(event.Type, "response.web_search_call.") {
+			return ModelGatewayResult{}, &providerValidationError{code: responseOutputInvalid}
+		}
 		if event.Response.JSON.Usage.Valid() {
 			usage, err := turnUsageFromOpenAIResponse(event.Response.Usage)
 			if err != nil {
@@ -905,7 +890,9 @@ func (p *openAIProvider) prepareChatTurn(ctx context.Context, req ModelGatewayRe
 	if err := applyChatReasoning(&params, req.ProviderControls); err != nil {
 		return nil, err
 	}
-	decorateChatCompletionParams(&params, req.WebSearchMode, &tools)
+	if err := decorateChatCompletionParams(&params, req, &tools); err != nil {
+		return nil, err
+	}
 	if len(tools) > 0 {
 		params.Tools = tools
 	}
@@ -1102,9 +1089,6 @@ func (p *moonshotProvider) StreamTurn(ctx context.Context, req ModelGatewayReque
 }
 
 func (p *moonshotProvider) prepareTurn(ctx context.Context, req ModelGatewayRequest) (preparedModelGatewayTurn, error) {
-	if err := validateSummaryTools(p, req); err != nil {
-		return nil, err
-	}
 	preparedImages, imageErr := prepareModelGatewayImages(ctx, req)
 	if imageErr != nil {
 		return nil, imageErr
@@ -1168,7 +1152,9 @@ func (p *moonshotProvider) prepareTurn(ctx context.Context, req ModelGatewayRequ
 	if err := applyChatReasoning(&params, req.ProviderControls); err != nil {
 		return nil, err
 	}
-	decorateChatCompletionParams(&params, req.WebSearchMode, &tools)
+	if err := decorateChatCompletionParams(&params, req, &tools); err != nil {
+		return nil, err
+	}
 	if len(tools) > 0 {
 		params.Tools = tools
 	}
@@ -1436,7 +1422,9 @@ func (p *moonshotProvider) Turn(ctx context.Context, req ModelGatewayRequest) (M
 	if err := applyChatReasoning(&params, req.ProviderControls); err != nil {
 		return ModelGatewayResult{}, err
 	}
-	decorateChatCompletionParams(&params, req.WebSearchMode, &tools)
+	if err := decorateChatCompletionParams(&params, req, &tools); err != nil {
+		return ModelGatewayResult{}, err
+	}
 	if len(tools) > 0 {
 		params.Tools = tools
 	}
@@ -1616,12 +1604,11 @@ func thinkingTypeForSelection(selection config.AIReasoningSelection) string {
 	return "enabled"
 }
 
-func decorateChatCompletionParams(params *openai.ChatCompletionNewParams, webSearchMode string, tools *[]openai.ChatCompletionToolUnionParam) {
+func decorateChatCompletionParams(params *openai.ChatCompletionNewParams, req ModelGatewayRequest, tools *[]openai.ChatCompletionToolUnionParam) error {
 	if params == nil {
-		return
+		return nil
 	}
-	extraFields := params.ExtraFields()
-	switch strings.TrimSpace(webSearchMode) {
+	switch strings.TrimSpace(req.WebSearchMode) {
 	case providerWebSearchModeKimiBuiltin:
 		if tools != nil {
 			*tools = append(*tools, openAIChatToolOverride(map[string]any{
@@ -1640,10 +1627,16 @@ func decorateChatCompletionParams(params *openai.ChatCompletionNewParams, webSea
 				},
 			}))
 		}
+	default:
+		if req.Compaction && req.WebSearchMode != "" && req.WebSearchMode != providerWebSearchModeDisabled {
+			return flprovider.ErrCompactionHostedToolsConflict
+		}
+		return nil
 	}
-	if len(extraFields) > 0 {
-		params.SetExtraFields(extraFields)
+	if req.Compaction {
+		params.ToolChoice.OfAuto = openai.String("none")
 	}
+	return nil
 }
 
 func openAIChatToolOverride(v map[string]any) openai.ChatCompletionToolUnionParam {

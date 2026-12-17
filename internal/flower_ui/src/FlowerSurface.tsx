@@ -160,7 +160,7 @@ import {
   flowerTurnAdmissionFailureKind,
 } from './flowerTurnAdmission';
 import { FlowerContextCompactionDivider } from './chat/FlowerContextCompactionDivider';
-import { compactionDividerDetail, readingCompactionDisplayFacts } from './chat/flowerContextPresentation';
+import { compactionDividerDetail, readingCompactionDisplayFacts, showCompaction } from './chat/flowerContextPresentation';
 import { SubagentAvatar } from './SubagentAvatar';
 import { FlowerSequenceHeadingPart, FlowerToolSequenceNode, useStaticFlowerToolRow } from './FlowerToolSequenceNode';
 import { FlowerThinkingDisclosure } from './FlowerThinkingDisclosure';
@@ -6387,7 +6387,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         for (const operation of contextCompactions ?? []) {
           const prior = base.context_compactions?.find((item) => item.operation_id === operation.operation_id);
           const anchored = timelineDecorations?.some((item) => item.kind === 'context_compaction' && item.compaction.operation_id === operation.operation_id);
-          if (operation.status === 'noop' && prior?.status === 'compacting' && !anchored) {
+          if (operation.status === 'noop' && showCompaction(operation) && prior?.status === 'compacting' && !anchored && !restoring) {
             notifySuccess(compactionDividerDetail(operation, copy()));
           }
         }

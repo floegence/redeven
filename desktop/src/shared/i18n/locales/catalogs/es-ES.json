@@ -1003,7 +1003,7 @@
       "runErrorContextBudgetInvalid": "La configuración de contexto y salida de esta solicitud es incompatible. Revisa la ventana de contexto, el límite de salida, el razonamiento y el control de salida del proveedor y vuelve a intentarlo. En Ollama, configura num_ctx en el Modelfile y recarga el modelo.",
       "runErrorContextFixedOverhead": "Las instrucciones del sistema y las definiciones de herramientas superan el contexto disponible del modelo. Amplíe la ventana de contexto del servidor o elija un modelo con más contexto y vuelva a intentarlo. Comprimir el historial del chat no resuelve este problema.",
       "runErrorContextCompactionLimit": "La conversación sigue superando el límite de contexto del modelo después de la compresión. Acorte la entrada o elija un modelo con más contexto y vuelva a intentarlo.",
-      "runErrorCompactionHostedToolsConflict": "Con la búsqueda alojada activa, este modelo no puede reutilizar la caché y desactivar las herramientas a la vez al comprimir. Desactiva la búsqueda alojada o elige un modelo compatible y vuelve a intentarlo. La conversación se ha conservado.",
+      "runErrorCompactionHostedToolsConflict": "Se detuvo la compresión porque esta conexión no pudo desactivar la búsqueda alojada para el resumen. La conversación se conserva. Vuelve a intentarlo o revisa la configuración del modelo.",
       "preparingSend": "Preparando mensaje",
       "threadWorkspaceUnavailable": "La carpeta de trabajo de la conversación no está disponible. Tu mensaje no se ha enviado. Restaura la carpeta e inténtalo de nuevo.",
       "pluginWorkspaceUnavailable": "La carpeta del proyecto de la aplicación no está disponible. Tu mensaje no se ha enviado. Restaura el espacio de trabajo e inténtalo de nuevo.",

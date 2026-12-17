@@ -277,3 +277,23 @@ it('keeps the mounted button and its focus when a closed group receives a late r
     expect(mount.querySelectorAll('button[aria-expanded="false"]')).toHaveLength(24);
   } finally { dispose(); model.dispose(); scroll.dispose(); mount.remove(); }
 });
+
+it('keeps automatic noops in the reading document without rendering rows on reopen', async () => {
+  const mount = document.body.appendChild(document.createElement('div'));
+  const [revision, notify] = createSignal(0);
+  const nodes: ReadingNode[] = ['legacy', 'auto', 'manual', 'done'].map(id => ({
+    key: { kind: 'compaction', id }, turn_id: 'turn', run_id: 'run', revision: 1, created_at: '2026-12-17T00:00:00Z',
+    compaction: { phase: 'complete', status: id === 'done' ? 'compacted' : 'noop',
+      trigger: id === 'manual' ? 'manual' : id === 'legacy' ? undefined : 'pre_request' },
+  }));
+  const model = createFlowerReadingDocument('test', async ({ parent }) => ({ thread_id: 'test', generation: 1, leaf_id: 'leaf', parent, nodes }), () => notify(n => n + 1));
+  const scroll = createFlowerScrollTailController({ reducedMotionPreferred: () => true, requestAnimationFrame: () => 0, cancelAnimationFrame: () => {} });
+  const shown: string[] = [];
+  const dispose = render(() => createComponent(FlowerReadingTimeline, { document: model, revision, scroll, copy: DEFAULT_FLOWER_SURFACE_COPY.chat,
+    renderNode: (_, node) => { shown.push(node().key.id); return node().key.id; } }), mount);
+  try {
+    await model.read(readingRoot, 'before');
+    expect(model.rows(readingRoot)).toHaveLength(4);
+    expect(shown).toEqual(['manual', 'done']);
+  } finally { dispose(); mount.remove(); }
+});

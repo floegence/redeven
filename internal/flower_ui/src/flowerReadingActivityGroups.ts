@@ -1,3 +1,4 @@
+import { showCompaction } from './chat/flowerContextPresentation';
 import type { createFlowerReadingDocument, ReadingKey, ReadingNode } from './flowerReadingDocument';
 import type { FlowerTimelineEntry } from './flowerTimelineProjection';
 import { flowerSequenceMembers, formsToolSequence, isSequenceCancellation, sequenceGoalOperation } from './flowerToolSequences';
@@ -62,6 +63,7 @@ function projectReadingActivities(rows: readonly ReadingNode[], tail?: ProcessTa
     parts = []; drafts = []; draftMembers = 0; draftTools = 0; priorFailure = undefined; bridge = false;
   }
   for (const row of rows) {
+    if (row.compaction && !showCompaction(row.compaction)) continue;
     if (row.turn_id !== turn || row.run_id !== run) flush();
     turn = row.turn_id; run = row.run_id;
     if (row.item?.kind === 'thinking') continue;

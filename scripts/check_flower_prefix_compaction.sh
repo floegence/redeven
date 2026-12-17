@@ -15,7 +15,7 @@ cleanup() {
 }
 trap cleanup EXIT
 export GOWORK=off
-[[ $# == 0 || ( $# == 1 && ( $1 == --build-only || $1 == --probe || $1 == --boundaries || $1 == --shared || $1 == --over-200k ) ) ]] || exit 2
+[[ $# == 0 || ( $# == 1 && ( $1 == --build-only || $1 == --probe || $1 == --boundaries || $1 == --shared || $1 == --over-200k || $1 == --astra-hosted ) ) ]] || exit 2
 if [[ $mode != --build-only ]]; then
   : "${REDEVEN_FLOWER_CONTEXT_SOURCE_STATE_ROOT:?set the read-only local Environment source directory}"
 fi
@@ -57,6 +57,12 @@ done
 cd "$source_root"
 if [[ $mode == --build-only ]]; then exit 0; fi
 export REDEVEN_FLOWER_PREFIX_LIVE=1
+unset REDEVEN_FLOWER_PREFIX_ASTRA
+routes=(DeepSeek magpie)
+if [[ $mode == --astra-hosted ]]; then
+  routes=(magpie)
+  export REDEVEN_FLOWER_PREFIX_ASTRA=1
+fi
 if [[ $mode == matrix || $mode == --probe ]]; then
   export REDEVEN_PREFIX_UI_ROOT="$source_root"
   (
@@ -71,13 +77,14 @@ fi
 status=0
 for construction in "${constructions[@]}"; do
   pids=()
-  for route in DeepSeek magpie; do
+  for route in "${routes[@]}"; do
     mkdir -p "$reports/$construction/$route"
     (
       export REDEVEN_FLOWER_PREFIX_CONSTRUCTION=$construction REDEVEN_FLOWER_COMPACTION_REPORT_DIR="$reports/$construction"
       scenarios=(manual_1 manual_2 manual_3); [[ $construction != release ]] || scenarios+=(small_history manual_configured_surface automatic_configured_window automatic_explicit_output summary_faults multibatch_media lineage_boundaries long_native_summary automatic_shared_generations)
       if [[ ${1:-} == --probe ]]; then scenarios=(manual_1); fi
       if [[ ${1:-} == --boundaries ]]; then scenarios=(lineage_boundaries); fi
+      if [[ $mode == --astra-hosted ]]; then scenarios=(automatic_hosted_1 automatic_hosted_2 automatic_hosted_3); fi
       if [[ $mode == --shared ]]; then scenarios=(automatic_shared_generations); fi
       if [[ $mode == --over-200k ]]; then scenarios=(long_native_summary automatic_shared_generations); fi
       tests=$(IFS='|'; echo "${scenarios[*]}")

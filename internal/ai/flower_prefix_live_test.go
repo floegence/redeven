@@ -51,10 +51,17 @@ func TestFlowerPrefixLive(t *testing.T) {
 	if requested := os.Getenv("REDEVEN_FLOWER_SOL_ROUTE"); requested != "" && requested != solWire {
 		t.Fatal("unsupported explicit Sol route")
 	}
-	for _, route := range []struct {
+	type routeSpec struct {
 		name, kind, model, wire string
 		window, output          int
-	}{{"DeepSeek", "deepseek", "deepseek-flash", "deepseek-flash", 400000, 393216}, {"magpie", "openai", solModel, solWire, 322700, 128000}} {
+	}
+	routes := []routeSpec{{"DeepSeek", "deepseek", "deepseek-flash", "deepseek-flash", 400000, 393216}, {"magpie", "openai", solModel, solWire, 322700, 128000}}
+	astra := os.Getenv("REDEVEN_FLOWER_PREFIX_ASTRA") == "1"
+	if astra {
+		const wire = "bps/gpt-6.3-astra"
+		routes = []routeSpec{{"magpie", "openai", config.AIModelLocalName(wire), wire, 295040, 128000}}
+	}
+	for _, route := range routes {
 		t.Run(route.name, func(t *testing.T) {
 			var selected []config.AIProvider
 			for _, p := range cfg.AI.Providers {
@@ -66,6 +73,12 @@ func TestFlowerPrefixLive(t *testing.T) {
 				t.Fatal("expected exactly one enabled local connection")
 			}
 			p := selected[0]
+			if astra {
+				endpoint, err := url.Parse(p.BaseURL)
+				if err != nil || (endpoint.Hostname() != "127.0.0.1" && endpoint.Hostname() != "localhost" && endpoint.Hostname() != "::1") {
+					t.Fatal("expected local Magpie")
+				}
+			}
 			key, ok, err := settings.NewSecretsStore(filepath.Join(root, "secrets.json")).SnapshotAIProviderKey(p.ID)
 			if err != nil || !ok {
 				t.Fatal("configured provider credential unavailable")
@@ -94,10 +107,13 @@ func TestFlowerPrefixLive(t *testing.T) {
 			dir := filepath.Join(os.Getenv("REDEVEN_FLOWER_COMPACTION_REPORT_DIR"), route.name)
 			scenarios := []string{"automatic_shared_generations", "automatic_window_generations", "long_native_summary", "small_history", "manual_configured_surface", "manual_1", "manual_2", "manual_3", "automatic_configured_window", "automatic_explicit_output", "summary_faults", "multibatch_media", "lineage_boundaries"}
 			if route.name == "magpie" {
-				scenarios = append(scenarios, "hosted_conflict")
+				scenarios = append(scenarios, "automatic_hosted")
 			}
 			if os.Getenv("REDEVEN_FLOWER_PREFIX_CONSTRUCTION") == "baseline" {
 				scenarios = []string{"manual_1", "manual_2", "manual_3"}
+			}
+			if astra {
+				scenarios = []string{"automatic_hosted_1", "automatic_hosted_2", "automatic_hosted_3"}
 			}
 			t.Logf("route=%s wire=%s window=%d output=%d", route.name, route.wire, model.EffectiveInputWindowTokens(), model.MaxOutputTokens)
 			runFlowerCompactionCases(t, cfg, p, model, key, dir, scenarios, true)
@@ -163,7 +179,7 @@ func checkPrefixLineage(t *testing.T, ctx context.Context, svc *Service, meta *s
 	detail = sendDeepSeekQualificationInput(t, ctx, svc, meta, thread, "lineage-recall", RunInput{Text: "What durable marker and rollout port were agreed? Return only those exact values. No tools."})
 	assertOllamaContextRecall(t, detail, marker)
 	for _, request := range recorder.snapshot()[count:] {
-		if request.OverlayPresent || request.HasPreviousResponseID || (request.Kind == "summary" && !summaryHasNoHostedTools(request)) {
+		if request.OverlayPresent || request.HasPreviousResponseID || (request.Kind == "summary" && !summarySearchDisabled(request)) {
 			t.Fatal("incompatible state escaped the isolated lineage")
 		}
 	}
@@ -345,8 +361,11 @@ func observePrefixEndpoint(t *testing.T, endpoint, model string, recorder *deepS
 			}
 		}
 		recorder.mu.Unlock()
-		if obs.Kind == "summary" && canonicalWriterAvailable() && !summaryHasNoHostedTools(*obs) {
-			return nil, errors.New("blocked hosted tools in a summary before dispatch")
+		if strings.Contains(t.Name(), "/automatic_hosted") && (obs.Kind == "main" || obs.Kind == "summary") && obs.NativeSearchTools != 1 {
+			return nil, errors.New("hosted search missing from qualification request")
+		}
+		if obs.Kind == "summary" && canonicalWriterAvailable() && !summarySearchDisabled(*obs) {
+			return nil, errors.New("summary did not disable hosted tool execution")
 		}
 		if obs.Kind == "summary" && bytes.Contains(body, []byte(prefixSecret)) {
 			return nil, errors.New("blocked synthetic overlay in summary")
@@ -526,11 +545,12 @@ func canonicalWriterAvailable() bool {
 	return ok
 }
 
-func summaryHasNoHostedTools(request deepSeekContextObservation) bool {
-	return request.NativeSearchTools == 0
+func summarySearchDisabled(request deepSeekContextObservation) bool {
+	return request.NativeSearchTools == 0 || request.ToolChoiceNone
 }
 
 type prefixSample struct {
+	ChoiceChanged       bool   `json:"tool_choice_changed"`
 	Business            int    `json:"business"`
 	Summary             int    `json:"summary"`
 	Difference          string `json:"first_wire_difference,omitempty"`
@@ -557,9 +577,13 @@ func prefixDifference(previous, summary deepSeekContextObservation) string {
 		return "system"
 	case !bytes.Equal(previous.Reasoning, summary.Reasoning):
 		return "reasoning"
-	case previous.ToolChoiceHash != summary.ToolChoiceHash:
+	case summary.NativeSearchTools > 0 && !summary.ToolChoiceNone:
+		return "hosted_tool_execution"
+	case summary.NativeSearchTools == 0 && previous.ToolChoiceHash != summary.ToolChoiceHash:
 		return "tool_choice"
-	case previous.SurfaceHash == "" || previous.SurfaceHash != summary.SurfaceHash:
+	case previous.ToolChoiceHash == summary.ToolChoiceHash && (previous.SurfaceHash == "" || previous.SurfaceHash != summary.SurfaceHash):
+		return "request_surface"
+	case previous.SampleSurfaceHash == "" || previous.SampleSurfaceHash != summary.SampleSurfaceHash:
 		return "request_surface"
 	case !summary.PrefixInstructionLast || len(summary.MessageHashes) <= 1:
 		return "writer_instruction"
@@ -588,12 +612,15 @@ func prefixSamples(records []deepSeekContextObservation) []prefixSample {
 			last = record
 		case "summary":
 			if record.Injected == "" {
-				difference := prefixDifference(last, record)
-				// Keep the historical report keys with the same strict comparison.
+				protected := prefixDifference(last, record)
+				difference := protected
+				if difference == "" && last.ToolChoiceHash != record.ToolChoiceHash {
+					difference = "tool_choice"
+				}
 				samples = append(samples, prefixSample{
-					Business: last.Index, Summary: record.Index, Difference: difference,
-					Shared: difference == "", HistoryShared: difference == "",
-					ProtectedDifference: difference,
+					ChoiceChanged: last.ToolChoiceHash != record.ToolChoiceHash, Business: last.Index, Summary: record.Index, Difference: difference,
+					Shared: difference == "", HistoryShared: protected == "",
+					ProtectedDifference: protected,
 				})
 			}
 		}
@@ -602,7 +629,7 @@ func prefixSamples(records []deepSeekContextObservation) []prefixSample {
 }
 
 func (sample prefixSample) matchesWriter() bool {
-	return sample.Shared
+	return sample.Shared || sample.ChoiceChanged && sample.Difference == "tool_choice" && sample.HistoryShared && sample.ProtectedDifference == ""
 }
 
 func assertPrefixSamples(t *testing.T, records []deepSeekContextObservation, window int64, requireShared bool) {
@@ -639,7 +666,7 @@ func assertPrefixSamples(t *testing.T, records []deepSeekContextObservation, win
 	for _, sample := range samples {
 		request := records[sample.Summary]
 		if canonicalWriterAvailable() {
-			if !request.PrefixInstructionLast || !summaryHasNoHostedTools(request) {
+			if !request.PrefixInstructionLast || !summarySearchDisabled(request) {
 				t.Fatalf("summary lacks a final directive or permits execution: %+v", sample)
 			}
 		} else if !sample.Shared && (request.PrefixInstructionLast || request.ToolCount > 0) {

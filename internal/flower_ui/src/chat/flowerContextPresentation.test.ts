@@ -5,6 +5,7 @@ import { DEFAULT_FLOWER_SURFACE_COPY } from '../copy';
 import type { FlowerContextCompaction, FlowerContextUsage, FlowerContextSample } from '../contracts/flowerSurfaceContracts';
 import {
   buildFlowerComposerContextIndicatorView,
+  showCompaction,
   compactionDividerDetail,
   compactionDividerLabel,
   readingCompactionDisplayFacts,
@@ -338,4 +339,13 @@ it('explains image capacity independently of token utilization', () => {
  const detail=compactionDividerDetail(state,DEFAULT_FLOWER_SURFACE_COPY);
  expect(detail).toContain('17 images'); expect(detail).toContain('15-image');
  expect(detail).not.toContain('HTTP 413'); expect(detail).not.toContain('100%');
+});
+
+it('reserves noop feedback for explicit manual checks, including unanchored notifications', () => {
+  for (const trigger of ['pre_request', 'overflow', undefined]) {
+    expect(showCompaction(compaction({ status: 'noop', trigger }))).toBe(false);
+    expect(showCompaction(compaction({ status: 'failed', trigger }))).toBe(true);
+  }
+  expect(showCompaction(compaction({ status: 'noop', trigger: 'manual', reason: 'context_too_small' }))).toBe(true);
+  expect(showCompaction(compaction({ status: 'noop', trigger: 'manual', reason: 'compaction_hosted_tools_conflict' }))).toBe(false);
 });

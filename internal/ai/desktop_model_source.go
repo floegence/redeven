@@ -2092,23 +2092,18 @@ func (e *desktopModelSourceExecutor) resolveTurn(ctx context.Context, req ModelG
 		return nil, req, providerType, err
 	}
 	req.Model = strings.TrimSpace(entry.WireModelName)
-	if req.Compaction {
-		if req.ReusePolicy == nil || req.ReusePolicy.PreferContinuation {
-			return nil, req, providerType, errors.New("compaction cannot continue a provider response")
+	if req.Compaction && (req.ReusePolicy == nil || req.ReusePolicy.PreferContinuation) {
+		return nil, req, providerType, errors.New("compaction cannot continue a provider response")
+	}
+	// The executor owns both authorization and transport. A frozen search
+	// declaration uses the same native protocol for ordinary and summary input.
+	req.Protocol = ""
+	if req.WebSearchMode != "" && req.WebSearchMode != providerWebSearchModeDisabled {
+		allowed := resolveProviderWebSearchCapability(entry.ProviderCfg, entry.ModelName)
+		if !allowed.HostedTool() || allowed.Mode != req.WebSearchMode {
+			return nil, req, providerType, errors.New("search declaration is unavailable for the selected Desktop model")
 		}
-		// The server selects the ordinary transport and validates the hosted
-		// declaration against its own current model profile. Local schemas are
-		// historical input. Floret rejects local tool events during summaries.
-		req.Protocol = ""
-		if req.WebSearchMode != "" && req.WebSearchMode != providerWebSearchModeDisabled {
-			allowed := resolveProviderWebSearchCapability(entry.ProviderCfg, entry.ModelName)
-			if !allowed.HostedTool() || allowed.Mode != req.WebSearchMode {
-				return nil, req, providerType, errors.New("summary search declaration is unavailable for the selected Desktop model")
-			}
-		}
-		if err := validateSummaryTools(adapter, req); err != nil {
-			return nil, req, providerType, err
-		}
+		req.Protocol = config.AIProviderProtocol(providerType, allowed.Mode)
 	}
 	return adapter, req, providerType, nil
 }

@@ -96,7 +96,7 @@ func TestFlowerPrefixRejectsExecutionAndReasoningDrift(t *testing.T) {
 		{"short_reasoning", `"tools":[{"type":"web_search"}],"tool_choice":"auto","reasoning":{"effort":"low"},`},
 		{"executable", `"tools":[{"type":"web_search"}],`},
 		{"unrecognized_tool", `"tools":[{"type":"unknown"}],`},
-		{"foreign_cache", `"prompt_cache_key":"different",`},
+		{"foreign_cache", `"tools":[{"type":"web_search"}],"tool_choice":"none","prompt_cache_key":"different",`},
 		{"continuation", `"previous_response_id":"old",`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -108,7 +108,7 @@ func TestFlowerPrefixRejectsExecutionAndReasoningDrift(t *testing.T) {
 				rec.ResponseFinishReasons = []string{"stop"}
 			}
 			samples := prefixSamples([]deepSeekContextObservation{*ordinary, *writer})
-			if len(samples) != 1 || samples[0].Shared || samples[0].HistoryShared || writer.NativeCacheRead != nil {
+			if len(samples) != 1 || samples[0].Shared || samples[0].matchesWriter() != (tc.name == "disable") || samples[0].HistoryShared != (tc.name == "disable") || writer.NativeCacheRead != nil {
 				t.Fatalf("wrong wire evidence: %+v", samples)
 			}
 			writer.MessageHashes[0] = "changed"

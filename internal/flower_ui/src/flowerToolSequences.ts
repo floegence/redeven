@@ -1,3 +1,4 @@
+import { showCompaction } from './chat/flowerContextPresentation';
 import { historicalToolName } from './historicalToolName';
 import { isPresentedToolFailure } from './computerActivityOutcome';
 import { createComputed, createMemo, createSignal, mapArray, onCleanup, untrack, type Accessor } from 'solid-js';
@@ -284,7 +285,7 @@ export function projectFlowerToolSequences(
       // compactions. Known decorations still pass through the normal tokenizer.
       const certified = gap?.sequence && before?.id === gap.beforeID && after?.id === gap.afterID
         && scoped(before) && scoped(after) && lower !== undefined && upper !== undefined && lower < upper
-        && !coverage.compactions?.some(value => value.canonical_ordinal > lower && value.canonical_ordinal < upper)
+        && !coverage.compactions?.some(value => showCompaction(value) && value.canonical_ordinal > lower && value.canonical_ordinal < upper)
         && !coverage.missingEvents?.some(value => lower < value.before && upper > value.after);
       visit(certified ? { continuity: gap } : { gap: true });
     }

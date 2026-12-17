@@ -120,6 +120,20 @@ describe('buildFlowerTimelineEntries', () => {
       .toEqual(messages.slice(0, 3).map(message => 'message:' + message.id));
   });
 
+  it('hides repeated automatic noops without losing manual feedback or completed checkpoints', () => {
+    const entries = buildFlowerTimelineEntries(thread({
+      messages: [{ id: 'tail', role: 'assistant', content: 'answer', status: 'complete', created_at_ms: 1 }],
+      timeline_decorations: Array.from({ length: 7 }, (_, index) => ({
+        decoration_id: String(index), kind: 'context_compaction' as const, ordinal: index,
+        anchor: { target_kind: 'message' as const, message_id: 'tail', edge: 'after' as const },
+        compaction: { operation_id: String(index), turn_id: 'turn', canonical_ordinal: index + 1, phase: 'complete' as const,
+          trigger: index === 5 ? 'manual' : 'pre_request', status: index === 6 ? 'compacted' as const : 'noop' as const,
+          reason: index < 5 ? 'compaction_hosted_tools_conflict' : 'context_too_small', updated_at_ms: 3 },
+      })),
+    }));
+    expect(entries.map(entry => entry.key)).toEqual(['message:tail', 'timeline-decoration:5', 'timeline-decoration:6']);
+  });
+
   it('keeps an uncommitted message and its after-decoration together in the tail', () => {
     const value = thread({
       messages: [

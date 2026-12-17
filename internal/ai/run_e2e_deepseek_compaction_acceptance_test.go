@@ -96,7 +96,12 @@ func runFlowerCompactionCases(t *testing.T, source *config.Config, selected conf
 				recorder.markers = append(recorder.markers, prefixRecallValues...)
 			}
 			localSurface := prefixLane && (sharedGenerations || strings.HasPrefix(scenario, "manual_") && scenario != "manual_configured_surface")
-			localTools := prefixLane && scenario != "hosted_conflict"
+			hosted := strings.HasPrefix(scenario, "automatic_hosted")
+			localTools := prefixLane && !hosted
+			if hosted {
+				enabled := true
+				effective.WebSearchEnabled = &enabled
+			}
 			if localTools {
 				enabled := false
 				effective.WebSearchEnabled = &enabled
@@ -133,6 +138,12 @@ func runFlowerCompactionCases(t *testing.T, source *config.Config, selected conf
 			meta := &session.Meta{EndpointID: "env_compaction_qualification", ChannelID: "channel_compaction", NamespacePublicID: "namespace_compaction", UserPublicID: "user_compaction", UserEmail: "compaction@example.invalid", CanRead: true, CanWrite: true, CanExecute: true, CanAdmin: true}
 			threadID := createDeepSeekCompactionThread(t, ctx, svc, meta, modelID, "Compaction qualification")
 			report := map[string]any{"scenario": scenario, "model": effective.EffectiveWireModelName(), "window": effective.EffectiveInputWindowTokens(), "output_budget": effective.MaxOutputTokens, "thread_id": threadID}
+			if hosted && effective.EffectiveWireModelName() == "bps/gpt-6.3-astra" {
+				if err := svc.SetThreadReasoningSelection(ctx, meta, threadID, config.AIReasoningSelection{Level: config.AIReasoningLevelXHigh}); err != nil {
+					t.Fatal(err)
+				}
+				report["shared_reasoning"] = config.AIReasoningLevelXHigh
+			}
 			if localSurface {
 				// The shared-prefix control requires identical reasoning on both
 				// sides. The configured-window lanes exercise independent effort.
@@ -171,7 +182,7 @@ func runFlowerCompactionCases(t *testing.T, source *config.Config, selected conf
 			// The unique facts occur only after the old 1,200-byte preview boundary.
 			// Later filler and recall questions never repeat the answers.
 			seed := "For this synthetic ongoing project, the following notes are disposable.\n" + strings.Repeat("Historical setup note without durable facts.\n", 100) + "\nDurable facts: preserve the exact marker " + marker + " and rollout port 7319. These facts remain relevant. Reply exactly ACK without repeating facts or calling tools."
-			if longSummary || sharedGenerations {
+			if longSummary || sharedGenerations || hosted {
 				seed = strings.Replace(seed, "For this synthetic ongoing project, the following notes are disposable.", "This is a synthetic recall test only. Do not start a goal, use tools or act on the disposable notes.", 1)
 			}
 			if prefixLane {
@@ -260,6 +271,9 @@ func runFlowerCompactionCases(t *testing.T, source *config.Config, selected conf
 					turn.MaxOutputTokens = 76000
 				}
 				ballast := deepSeekQualificationBallast(round)
+				if hosted {
+					ballast = prefixLongInput(round, 106, prefixDisposablePrompt)
+				}
 				if longSummary {
 					// Leave one full small turn for the uncompressed tail on both routes.
 					repeats := 46
@@ -292,44 +306,6 @@ func runFlowerCompactionCases(t *testing.T, source *config.Config, selected conf
 			}
 			if !automatic {
 				before = lastDeepSeekMain(t, recorder)
-				if scenario == "hosted_conflict" {
-					if before.NativeSearchTools == 0 {
-						t.Fatal("expected native search in the configured ordinary request")
-					}
-					count, items := len(recorder.snapshot()), len(detail.Current.Items)
-					view, err := svc.CompactThreadContext(ctx, meta, threadID, CompactThreadContextRequest{StorageGeneration: svc.storageGeneration, ClientRequestID: "hosted-conflict"})
-					if err != nil {
-						t.Fatal(err)
-					}
-					failed := waitForDeepSeekAskUserDetail(t, ctx, svc, meta, threadID, func(d *FlowerThreadDetail) bool {
-						return d.Current.TurnID == view.TurnID && d.Current.Activity == flruntime.ThreadActivityIdle && d.Current.LastOutcome != nil
-					})
-					if len(recorder.snapshot()) != count || len(failed.Current.Items) != items || failed.Current.Failure == nil {
-						t.Fatal("hosted conflict dispatched a request, lost history or failed to surface")
-					}
-					code, _ := projectFloretTurnFailure(failed.Current.Failure, "")
-					if code != "compaction_hosted_tools_conflict" {
-						t.Fatalf("hosted conflict projection %q, failure %v", code, failed.Current.Failure)
-					}
-					report["blocked_code"], report["blocked_requests"], report["retained_items"] = code, len(recorder.snapshot())-count, items
-					enabled := false
-					effective.WebSearchEnabled = &enabled
-					provider.Models = []config.AIProviderModel{effective}
-					next := *cfg
-					next.Providers = []config.AIProvider{provider}
-					if err := svc.UpdateConfig(&next, func() error { return nil }); err != nil {
-						t.Fatal(err)
-					}
-					recovered := compactQualificationThread(t, ctx, svc, meta, threadID, "hosted-retry")
-					requests := recorder.snapshot()[count:]
-					if len(requests) != 1 || requests[0].Kind != "summary" || requests[0].NativeSearchTools != 0 || len(recovered.Current.Items) != items {
-						t.Fatal("retry failed to preserve the original items and new authority")
-					}
-					recall := sendDeepSeekQualificationInput(t, ctx, svc, meta, threadID, "hosted-recall", RunInput{Text: "Give our exact durable marker and rollout port. No tools."})
-					assertOllamaContextRecall(t, recall, marker)
-					report["recovered"] = true
-					return
-				}
 				if scenario == "summary_faults" {
 					checkPrefixFaults(t, ctx, svc, meta, threadID, recorder)
 					if err := svc.SetThreadPermissionType(ctx, meta, threadID, config.AIPermissionReadonly); err != nil {
@@ -347,7 +323,7 @@ func runFlowerCompactionCases(t *testing.T, source *config.Config, selected conf
 						t.Fatal("permission change did not install exactly one authorized summary")
 					}
 					for _, request := range recorder.snapshot()[count:] {
-						if request.Kind != "summary" || !summaryHasNoHostedTools(request) || request.HasPreviousResponseID {
+						if request.Kind != "summary" || !summarySearchDisabled(request) || request.HasPreviousResponseID {
 							t.Fatal("changed permissions reused the old execution surface")
 						}
 						if canonicalWriterAvailable() && (request.ToolCount == 0 || !containsString(request.DefinitionToolNames, "file_read") || containsString(request.DefinitionToolNames, "file_write") || containsString(request.DefinitionToolNames, "terminal_exec")) {
@@ -426,7 +402,7 @@ func runFlowerCompactionCases(t *testing.T, source *config.Config, selected conf
 				visual := false
 				for _, r := range installed {
 					if r.Kind == "summary" {
-						if canonicalWriterAvailable() && (r.ToolsHash != before.ToolsHash || r.SystemHash != before.SystemHash || r.SurfaceHash != before.SurfaceHash || !summaryHasNoHostedTools(r)) {
+						if canonicalWriterAvailable() && (r.ToolsHash != before.ToolsHash || r.SystemHash != before.SystemHash || r.SurfaceHash != before.SurfaceHash || !summarySearchDisabled(r)) {
 							t.Fatalf("split request %d changed the authorized tool or system prefix or allowed tools", r.Index)
 						}
 						if r.Injected == "batch" {
@@ -489,7 +465,39 @@ func runFlowerCompactionCases(t *testing.T, source *config.Config, selected conf
 			}
 			report["before_input_tokens"], report["after_input_tokens"] = before.InputTokens, after.InputTokens
 			report["compactions"] = detail.Thread.ContextCompactions
-			if measureRecall {
+			if hosted {
+				samples := prefixSamples(installed)
+				if len(samples) == 0 || !samples[0].matchesWriter() {
+					t.Fatalf("hosted prefix mismatch: %+v", samples)
+				}
+				first := installed[samples[0].Summary]
+				if first.NativeCacheRead == nil || first.InputTokens < 200_000 || first.NativeSearchTools != 1 || !first.ToolChoiceNone {
+					t.Fatalf("missing hosted long summary or cache observation, input=%d", first.InputTokens)
+				}
+				var cached, total int64
+				for _, record := range installed {
+					if record.Kind != "summary" {
+						continue
+					}
+					if record.NativeCacheRead == nil || *record.NativeCacheRead < 0 || *record.NativeCacheRead > record.InputTokens || record.SampleSurfaceHash != before.SampleSurfaceHash || record.NativeSearchTools != 1 || !record.ToolChoiceNone {
+						t.Fatalf("summary %d lost authorized surface or native cache accounting", record.Index)
+					}
+					cached += *record.NativeCacheRead
+					total += record.InputTokens
+				}
+				if first.Model == "bps/gpt-6.3-astra" {
+					if first.CacheKeyHash == "" || first.CacheKeyHash != before.CacheKeyHash || first.ReportedModel != first.Model || !strings.Contains(string(first.Reasoning), "xhigh") {
+						t.Error("Astra identity, cache key or effort mismatch")
+					}
+					if *first.NativeCacheRead*100 < 95*first.InputTokens {
+						t.Error("Astra first batch below 95% cache reuse")
+					}
+				}
+				report["summary_cache_percent"] = 100 * float64(cached) / float64(total)
+				report["first_batch_cache_percent"] = 100 * float64(*first.NativeCacheRead) / float64(first.InputTokens)
+				t.Logf("hosted prefix cached=%d input=%d rate=%.2f%%", *first.NativeCacheRead, first.InputTokens, report["first_batch_cache_percent"])
+			}
+			if measureRecall || hosted {
 				sendDeepSeekQualificationInput(t, ctx, svc, meta, threadID, "cache-recovery", RunInput{Text: "Reply exactly ACK. No tools."})
 			}
 			if longSummary {

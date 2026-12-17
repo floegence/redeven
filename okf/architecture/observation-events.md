@@ -7,7 +7,7 @@ reviewed_at: "2026-10-22"
 ---
 # Summary
 
-Publish running, result and error as ordinary Redi tool observations with tool and target IDs, location, approval, summary and attachment descriptor. Render from the existing workspace stream and resolve screenshots via canonical attachment preview.
+Publish running, result and error as ordinary Redi tool observations with tool and target IDs, location, approval, summary and attachment descriptor. Render these observations from the existing workspace stream and resolve screenshots through the canonical attachment preview.
 
 # Contract
 

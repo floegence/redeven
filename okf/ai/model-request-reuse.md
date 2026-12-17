@@ -3,7 +3,7 @@ type: AI Runtime Contract
 title: Model request reuse
 tags: [ai, providers, cache, usage]
 lifecycle: contract
-reviewed_at: "2026-12-15"
+reviewed_at: "2026-12-17"
 ---
 # Summary
 
@@ -12,6 +12,8 @@ Floret controls reuse of canonical state. Redeven runs one prepared request with
 # Contract
 
 Estimate and fingerprint full input. OpenAI Responses (including custom `openai` API-key endpoints) and official OpenAI Chat Completions send deterministic URL-safe prompt keys up to 64 ASCII characters. Hash Floret namespace, provider, normalized endpoint and account identity. Omit keys for disabled reuse or generic `openai_compatible`.
+
+[Compaction](model-context-usage-and-compaction.md#timeline) keeps the ordinary prompt key, ordered declarations and eligible native input. Compare the execution control separately. The first batch may reuse the covered prefix. A later checkpoint or a new post-installation prefix can reduce reuse. Report native cached input divided by total input per batch and across all batches, retaining missing counts as unknown.
 
 ## Composer predictions
 

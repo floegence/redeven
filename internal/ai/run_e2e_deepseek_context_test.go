@@ -29,6 +29,7 @@ type deepSeekContextObservation struct {
 	SurfaceHash             string
 	SampleSurfaceHash       string
 	ToolChoiceHash          string
+	CacheKeyHash            string   `json:"cache_key_hash,omitempty"`
 	NativeOutputHashes      []string `json:"native_output_hashes,omitempty"`
 	ToolCount               int
 	ToolChoiceNone          bool
@@ -161,12 +162,15 @@ func (r *deepSeekContextRecorder) record(body []byte) *deepSeekContextObservatio
 	normalized, _ := json.Marshal(surface)
 	observation.SurfaceHash = sha256Hex(normalized)
 	observation.ToolCount = len(envelope.Tools)
+	if key, ok := surface["prompt_cache_key"].(string); ok && key != "" {
+		observation.CacheKeyHash = sha256Hex([]byte(key))
+	}
 	observation.ToolChoiceNone = surface["tool_choice"] == "none"
 	if choice, present := surface["tool_choice"]; present {
 		encoded, _ := json.Marshal(choice)
 		observation.ToolChoiceHash = sha256Hex(encoded)
 	}
-	// Composer prediction alone has a separate tool selection contract.
+	// Read-only generation has a separate tool selection contract.
 	delete(surface, "tool_choice")
 	normalized, _ = json.Marshal(surface)
 	observation.SampleSurfaceHash = sha256Hex(normalized)
@@ -688,6 +692,9 @@ func observeDeepSeekResponseLine(line []byte, toolNames *[]string, finishReasons
 		return
 	}
 	var event struct {
+		Item struct {
+			Type string `json:"type"`
+		} `json:"item"`
 		Type     string `json:"type"`
 		Response struct {
 			Status string `json:"status"`
@@ -700,11 +707,17 @@ func observeDeepSeekResponseLine(line []byte, toolNames *[]string, finishReasons
 	if json.Unmarshal(payload, &event) != nil {
 		return
 	}
+	if strings.HasPrefix(event.Type, "response.web_search_call.") || event.Item.Type == "web_search_call" {
+		*toolNames = append(*toolNames, "web_search")
+	}
 	if event.Type != "response.completed" && event.Type != "response.incomplete" && event.Type != "response.failed" {
 		return
 	}
 	reason := "stop"
 	for _, item := range event.Response.Output {
+		if item.Type == "web_search_call" {
+			*toolNames = append(*toolNames, "web_search")
+		}
 		if item.Type == "function_call" {
 			*toolNames = append(*toolNames, item.Name)
 			reason = "tool_calls"

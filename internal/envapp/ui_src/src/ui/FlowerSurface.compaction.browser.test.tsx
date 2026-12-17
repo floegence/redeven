@@ -119,7 +119,7 @@ it('routes canvas compaction independently and preserves edited draft and canvas
   await waitFor(() => input.value === 'Keep this draft');
   expect(surface.querySelector('[data-testid="canvas-reference"]')?.textContent).toBe('Orders API');
   expect(input.disabled).toBe(false);
-  expect(surface.querySelector('.flower-composer-command-menu')).toBeNull();
+  await waitFor(() => !surface.querySelector('.flower-composer-command-menu'));
   expect(input.getBoundingClientRect().width).toBeGreaterThan(100);
   expect(input.getBoundingClientRect().height).toBeGreaterThan(20);
   await page.screenshot({ element: input, path: '__screenshots__/redeven-compaction-canvas.png' });
@@ -235,7 +235,7 @@ it('offers model settings and exactly one manual retry for hosted search conflic
   const surface = renderSurfaceWithAdapterProps({ ...adapter(true), listThreads: async () => [snapshot],
     loadThread: async () => compactionView(snapshot), compactThreadContext: compact }, { focusThreadRequest: focus });
   await waitFor(() => Boolean(surface.querySelector('.flower-compaction-divider-retry')), 10000);
-  expect(surface.textContent).toContain('Turn off hosted search');
+  expect(surface.textContent).toContain('could not disable hosted search for the summary');
   expect((page.getByRole('button', { name: 'Configure current model' }).element() as HTMLButtonElement).disabled).toBe(false);
   expect(compact).not.toHaveBeenCalled();
   const retry = page.getByRole('button', { name: 'Retry compression' }).element() as HTMLButtonElement;
@@ -318,6 +318,23 @@ it('retains preparation-failure recovery without a divider and uses a fresh requ
   await waitFor(() => keys.length === 2);
   expect(keys[1]).not.toBe(keys[0]);
   expect(base.retryThread).not.toHaveBeenCalled();
+});
+
+it('shows only the installed checkpoint when reopening five automatic noops', async () => {
+  const base = failedCompaction('failed');
+  const decorations = Array.from({ length: 6 }, (_, index) => ({ ...base.timeline_decorations![0],
+    decoration_id: 'checkpoint-' + index, ordinal: index + 2,
+    compaction: { ...base.context_compactions![0], operation_id: 'checkpoint-' + index, canonical_ordinal: index + 2,
+      status: index === 5 ? 'compacted' as const : 'noop' as const, trigger: 'pre_request', error: undefined,
+      reason: index === 5 ? 'threshold' : 'compaction_hosted_tools_conflict' },
+  }));
+  const snapshot = { ...base, status: 'success' as const, error: undefined, current_execution: undefined,
+    context_compactions: decorations.map(item => item.compaction), timeline_decorations: decorations };
+  const surface = renderSurfaceWithAdapterProps({ ...adapter(true), loadThread: async () => compactionView(snapshot) }, { focusThreadRequest: focus });
+  await waitFor(() => Boolean(surface.querySelector('.flower-compaction-divider')), 10000);
+  expect(surface.querySelectorAll('.flower-compaction-divider')).toHaveLength(1);
+  expect(surface.textContent).not.toContain('Context does not need compression');
+  expect(flowerSurfaceNotifications()).toHaveLength(0);
 });
 
 it('keeps completed compaction diagnostics without exposing a stale retry', async () => {

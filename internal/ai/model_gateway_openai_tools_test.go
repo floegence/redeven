@@ -844,7 +844,9 @@ func TestDecorateChatCompletionParams_WebSearchPayloads(t *testing.T) {
 				Messages: []openai.ChatCompletionMessageParamUnion{openai.UserMessage("hello")},
 			}
 			tools := []openai.ChatCompletionToolUnionParam{}
-			decorateChatCompletionParams(&params, tc.mode, &tools)
+			if err := decorateChatCompletionParams(&params, ModelGatewayRequest{WebSearchMode: tc.mode}, &tools); err != nil {
+				t.Fatal(err)
+			}
 			if len(tools) > 0 {
 				params.Tools = tools
 			}

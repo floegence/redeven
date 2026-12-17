@@ -195,6 +195,12 @@ export type CompactionDisplayFacts = Pick<FlowerContextCompaction, 'status' | 'r
   decision?: Pick<FlowerCompactionDecision, 'pressure' | 'capacity'> & Readonly<{ before?: Partial<Pick<FlowerCompactionRequestSnapshot, 'pressure' | 'provider_input' | 'calibration_invalid_reason'>>; after?: Readonly<{ pressure: FlowerCompactionPressure }> }>;
 }>;
 
+// Automatic no-ops are diagnostic facts, including old records without a
+// trigger. Only an explicit manual request needs feedback when nothing changed.
+export function showCompaction(facts: { status: string; trigger?: string; reason?: string }): boolean {
+  return facts.status !== 'noop' || (facts.trigger === 'manual' && facts.reason !== 'compaction_hosted_tools_conflict');
+}
+
 export function readingCompactionDisplayFacts(facts: NonNullable<ReadingNode['compaction']>): CompactionDisplayFacts {
   return {
     status: facts.status === 'running' ? 'compacting' : facts.status,

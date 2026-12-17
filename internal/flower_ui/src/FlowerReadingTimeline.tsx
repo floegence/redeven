@@ -1,3 +1,4 @@
+import { showCompaction } from './chat/flowerContextPresentation';
 import { For, Show, batch, children, createEffect, createMemo, createSignal, createUniqueId, onCleanup, onMount, untrack, type Accessor, type JSX } from 'solid-js';
 import { ChevronRight, Layers } from '@floegence/floe-webapp-core/icons';
 import { readingIdentity, readingRoot, type createFlowerReadingDocument, type ReadingKey, type ReadingNode } from './flowerReadingDocument';
@@ -89,8 +90,8 @@ function SiblingList(props: Props & { parent: ReadingKey; directSequence?: strin
     }
     const nodes = props.document.rows(props.parent);
     if (props.parent.kind === 'process') return projectReadingProcess(props.document, props.parent).rows;
-    return (props.parent.kind === 'sequence' ? nodes.filter(node => !blankAssistant(node) && node.item?.kind !== 'thinking')
-      : nodes.filter(node => node.item?.kind !== 'thinking')) as readonly ReadingDisplayNode[];
+    return nodes.filter(node => (!node.compaction || showCompaction(node.compaction))
+      && node.item?.kind !== 'thinking' && (props.parent.kind !== 'sequence' || !blankAssistant(node))) as readonly ReadingDisplayNode[];
   });
   const byKey = createMemo(() => new Map(rows().map(row => [readingIdentity(row.key), row])));
   type Edge = { key: string; node: ReadingNode };

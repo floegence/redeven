@@ -3,7 +3,7 @@ type: AI Runtime Contract
 title: Context usage, measurement and compaction
 tags: [ai, models, context, compaction]
 lifecycle: contract
-reviewed_at: "2026-12-15"
+reviewed_at: "2026-12-17"
 ---
 # Summary
 
@@ -26,16 +26,16 @@ Reconstruct typed causes before Engine recovery. Localize the image-history divi
 ### Foreground summary
 Main and side conversations show phase and one monotonic server-sampled clock across retries, reconnects and batches. From batch two show merging while preparing, sending, waiting or writing. Label retry, validation and installation separately. Announce phase changes only. Elapsed time shows batch numbers from the second batch, current attempt first-text latency, retry count and latest classified reason. Keep composer and Stop available. Accept a matching active timeline entry from older runtimes.
 
-Floret v7.168.0 measures the covered request and may shrink client output reserve to 8,192 or 4,096 tokens. Truncation resumes full-budget splitting at the same cursor. Keep the active reasoning selection and reserve room for text above any explicit thinking budget. Classified HTTP/2 interruption permits bounded frozen replay. Log only accounting, timing, classification and operation ID. Redi summarizes in foreground. Speculation requires concurrent gateway and stable run authority.
+Floret measures the covered request and may shrink client output reserve to 8,192 or 4,096 tokens. Truncation resumes full-budget splitting at the same cursor. Keep the active reasoning selection and reserve room for text above any explicit thinking budget. Classified HTTP/2 interruption permits bounded frozen replay. Log only accounting, timing, classification and operation ID. Redi summarizes in foreground. Speculation requires concurrent gateway and stable run authority.
 
-Preserve ordered local/hosted tools, system instructions and covered native history for identical route, authority and tool surface. Rebuild after permission changes. Preserve selection, including omitted fields, and cache identity. Only reviewed models on direct [OpenAI Responses](https://developers.openai.com/api/docs/guides/prompt-caching/) may switch to `tool_choice: none`. Floret rejects local calls and tool events. Block other active hosted tools before dispatch with `compaction_hosted_tools_conflict`. Optional compression yields to a legal turn. At the limit or on manual failure, keep history and offer model settings and Retry.
+Preserve ordered local and hosted tools, instructions, reasoning and cache identity on the authorized route. Rebuild after permission changes. Desktop validates the frozen search declaration against the executing profile. With hosted search, Responses and Chat send `tool_choice: none` alongside the original tools. Use the selected protocol regardless of endpoint or catalog membership. Tool activity or provider rejection fails the summary and preserves history. Reserve `compaction_hosted_tools_conflict` for protocols unable to represent isolation. Floret reports this failure once under optional pressure on an unchanged tool surface and proceeds with the legal request. Manual and required compaction surface the failure.
 
 Validate native ranges against prior input/output using consumed history and unsplit fragment sources. Keep each response's reasoning, text and calls together. Append only the final directive to the covered head (developer role for OpenAI Responses). Later batches carry checkpoint and next range. Allow one same-cursor correction per malformed split checkpoint. Install after full coverage. Exclude remote continuation and provider state publication. Use Floret ranges and cache reports directly. Distinguish reads from input measurement and absent counts from zero.
 
 ### Timeline
 Threshold tooltip shows measurement kind (calibrated, whole-request or provider preflight), previous input and scope, and protocol prefix changes. Execution usage may span calls. Retain decision-time evidence.
 
-Show one compact divider per installed checkpoint. Localize lifecycle and missing data, wrapping original errors. Live and paged success show frozen trigger and validated replacement projections only together. Include retained history, summary and overhead. Never substitute message-text estimates. Token triggers show projected input, threshold and window. Omit unsupported tooltips. Follow surface/global theme, prefer above within bounds and delay exit for hover/selection. Dismiss on Escape, Tab, blur, outside action or process collapse. Support touch, keyboard and independent Retry.
+Show one divider per installed checkpoint. Keep automatic no-ops, including historical hosted conflicts, out of live rows, reading pages, activity boundaries and notifications. Keep canonical records and paging intact. Only explicit manual no-ops receive feedback, once at the anchor or on a live unanchored completion. Localize lifecycle and missing data, wrapping original errors. Live and paged success show frozen trigger and validated replacement projections only together. Include retained history, summary and overhead. Never substitute message-text estimates. Token triggers show projected input, threshold and window. Omit unsupported tooltips. Follow surface/global theme, prefer above within bounds and delay exit for hover/selection. Dismiss on Escape, Tab, blur, outside action or process collapse. Support touch, keyboard and independent Retry.
 
 ## Request measurement
 
