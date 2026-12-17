@@ -145,6 +145,17 @@ async function qualify() {
   const context = await browser.newContext({ viewport: report.viewport, deviceScaleFactor: report.dpr, locale: 'en-US', colorScheme: 'dark' });
   await context.addInitScript(() => localStorage.setItem('redeven_envapp_desktop_view_mode', 'activity'));
   const { page, problems } = await openEnvPage(context, new URL('_redeven_proxy/env/', origin).href);
+  if (pressureEngine === 'webkit' && !flowerPan && process.platform === 'darwin') {
+    // Under load, macOS ImageIO can block WebContent on its first analytics
+    // lookup. Initialize it before building the fixture, without loading any app icons.
+    const width = await page.evaluate(async () => {
+      const pixel = new globalThis.Image();
+      pixel.src = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+ip1sAAAAASUVORK5CYII=';
+      await pixel.decode();
+      return pixel.naturalWidth;
+    });
+    assert.equal(width, 1, 'WebKit image decoder is unavailable');
+  }
   const input = pressureEngine === 'webkit' ? null : await context.newCDPSession(page);
   const moveHeldPointer = input
     ? (x, y) => input.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y, button: 'left', buttons: 1, force: 0.5 })
