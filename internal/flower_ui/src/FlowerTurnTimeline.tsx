@@ -268,7 +268,11 @@ export function FlowerTurnTimeline(props: TimelineProps) {
   const sectionKeys = createMemo(() => sections().map(section => section.key));
   const answerTail = createSelector(() => {
     const last = readingPage().entries.at(-1);
-    if (readingPage().after || last?.type !== 'message' || last.message.role !== 'assistant' || !last.message.live) return;
+    if (readingPage().after || last?.type !== 'message' || last.message.role !== 'assistant') return;
+    // Sealing a text item before a tool call does not end the run. Keep the
+    // action space until a new row takes the tail or this run settles.
+    if (!last.message.live && !(props.thread?.status === 'running' && last.message.run_id
+      && last.message.run_id === props.thread.current_execution?.run_id)) return;
     const block = last.blocks.at(-1);
     if (block?.type === 'content' && block.block_type !== 'thinking') return last.key;
   });
