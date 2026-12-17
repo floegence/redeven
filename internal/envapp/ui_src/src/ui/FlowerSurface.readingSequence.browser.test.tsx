@@ -137,6 +137,52 @@ async function openTurn(children: Map<string, ReadingNode[]>, turn: () => Readin
 const readingPanes = ['main', 'private', 'subagent'] as const;
 const livePanes = [...readingPanes, 'automation', 'automation-run', 'tessiven', 'plugin-creation'];
 
+it.each(readingPanes)('keeps a paused answer stable across the automatic tool fold in %s', async pane => {
+  await page.viewport(1180, 900);
+  const turn = { ...process, tool_count: 1 };
+  const children = new Map<string, ReadingNode[]>([['turn', [tool('fetch')]]]);
+  const { root, seed, show, turnButton } = await openTurn(children, () => turn, false, [], undefined, pane);
+  const earlier = { ...text('earlier', 'Earlier reply.\n\n'.repeat(30), 1), turn_id: 'earlier', run_id: 'old' };
+  const question: ReadingNode = { ...process, key: { kind: 'item', id: 'question' }, item: { kind: 'user', canonical_ordinal: 2, text: 'Compare these options.' } };
+  const table = '| Stage | Approach |\n| --- | --- |\n' +
+    '| Embeddings | For example, [`multilingual-e5-small`](https://huggingface.co/intfloat/multilingual-e5-small) |\n' +
+    '| Vectors | An embedded index with [`sqlite-vec`](https://github.com/asg017/sqlite-vec) |';
+  const draft = { ...thought, id: 'answer', ordinal: 4, kind: 'assistant' as const, text: 'Options:\n\n' + table + '\n\nMore details.'.repeat(40) };
+  const final = text(draft.id, draft.text, draft.ordinal);
+  const history = (done: boolean) => publishedTranscript(seed, [earlier, question, turn, ...(done ? [{ ...final, item: { ...final.item!, final: true } }] : [])], 0, {
+    leaf: done ? 'done' : 'writing', children, current: { view_version: done ? 3 : 2, turn_id: 'turn', run_id: 'run',
+      ...(done ? { activity: 'idle', last_outcome: 'completed', items: [] } : { activity: 'active', run_progress: { phase: 'streaming' }, items: [draft] }) },
+    turns: { turn: { run_id: 'run', started_at: process.created_at, elapsed_ms: 5000, waiting_ms: 0, work_duration_ms: 5000,
+      ...(done && { outcome: 'completed', ended_at: '2026-12-06T09:00:05Z', final_boundary_complete: true }) } },
+  });
+  await show(history(false));
+  const answer = () => root.querySelector<HTMLElement>('[data-flower-message-id="answer"]')!;
+  await expect.poll(() => answer()?.querySelectorAll('td a').length).toBe(2);
+  const viewport = answer().closest<HTMLElement>('.flower-chat-transcript, .flower-side-transcript, .flower-subagent-detail-transcript')!;
+  const preview = () => turnButton().closest('.flower-turn-row')!.querySelector<HTMLElement>('.flower-reading-process-viewport')!;
+  await expect.poll(() => preview().offsetHeight).toBeGreaterThan(30);
+  await expect.poll(() => viewport.scrollTop > 0 && viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight <= 1, { timeout: 5000 }).toBe(true);
+  const toolsTop = () => turnButton().getBoundingClientRect().top - viewport.getBoundingClientRect().top;
+  const input = commands as unknown as { wheelScrollRegion: (request: { regionSelector: string; deltaY: number; preserveScroll: boolean }) => Promise<unknown> };
+  await input.wheelScrollRegion({ regionSelector: '.' + viewport.classList[0], deltaY: toolsTop() - 100, preserveScroll: true });
+  await expect.poll(toolsTop).toBeCloseTo(100, -1);
+  await paint();
+  const position = () => answer()?.querySelector('table')?.getBoundingClientRect().top ?? -Infinity;
+  const samples = [position()];
+  const record = new ResizeObserver(() => samples.push(position()));
+  record.observe(preview());
+  try {
+    expect([...answer().querySelectorAll('td a')].map(link => link.getAttribute('data-flower-link-icon'))).toEqual(['color', 'mono']);
+    await show(history(true));
+    await expect.poll(() => preview().hidden).toBe(true);
+    await paint();
+    samples.push(position());
+    expect(toolsTop()).toBeGreaterThan(125);
+    expect(Math.max(...samples) - Math.min(...samples), samples.join(',')).toBeLessThanOrEqual(1);
+    expect(viewport.style.getPropertyValue('--flower-reading-tail-space')).toBe('');
+  } finally { record.disconnect(); }
+});
+
 it.each(readingPanes)('holds the last line steady when answer actions appear in %s', async pane => {
   await page.viewport(1180, 900);
   const children = new Map<string, ReadingNode[]>([['turn', []]]);

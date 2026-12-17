@@ -26,7 +26,7 @@ export type FlowerScrollTailController = Readonly<{
   retainTailExtent: () => (() => void) | undefined;
   preserveReplyPosition: () => void;
   activateReading: (title: HTMLElement) => void;
-  beginAutomaticFold: (moving?: () => boolean) => void;
+  beginAutomaticFold: (moving?: () => boolean, preview?: HTMLElement) => void;
   restoreReadingAnchor: (title: HTMLElement, screenTop: number, range?: 'content') => void;
   transferReadingAnchor: (previous: HTMLElement, next: HTMLElement, screenTop: number) => void;
   showLatest: Accessor<boolean>;
@@ -174,7 +174,7 @@ export function createFlowerScrollTailController(
     return result;
   };
 
-  const visibleReadingTarget = () => {
+  const visibleReadingTarget = (band: 'start' | 'center' = 'start') => {
     if (!node?.ownerDocument) return;
     const bounds = node.getBoundingClientRect();
     const nextVisibleMessage = () => [...node!.querySelectorAll<HTMLElement>('[data-flower-message-id], [data-parent-event]')].find(row => {
@@ -201,7 +201,8 @@ export function createFlowerScrollTailController(
         && message.getBoundingClientRect().top < bounds.top) return outerReadingTarget(nextVisibleMessage() ?? target);
       return outerReadingTarget(target);
     };
-    for (const y of [bounds.top + 12, bounds.top + 40, bounds.top + bounds.height / 2]) {
+    const center = bounds.top + bounds.height / 2;
+    for (const y of band === 'center' ? [center] : [bounds.top + 12, bounds.top + 40, center]) {
       let shell: HTMLElement | undefined;
       for (const x of [bounds.left + bounds.width / 2, bounds.left + 96, bounds.left + bounds.width / 3]) {
         const hit = node.ownerDocument.elementFromPoint(x, y);
@@ -214,6 +215,7 @@ export function createFlowerScrollTailController(
       }
       if (shell) return resolveTarget(shell);
     }
+    if (band === 'center') return;
     return [...node.querySelectorAll<HTMLElement>('[data-flower-reading-node]')].find(row => {
       const rect = row.getBoundingClientRect();
       return rect.height > 0 && rect.top >= bounds.top && rect.top < bounds.bottom;
@@ -1080,8 +1082,17 @@ export function createFlowerScrollTailController(
     nearBottom,
     followingLatest,
     viewport: () => node,
-    beginAutomaticFold: (moving) => {
-      if (!node || !followingLatest() || options.preparing?.()) return;
+    beginAutomaticFold: (moving, preview) => {
+      if (!node || options.preparing?.()) return;
+      if (!followingLatest()) {
+        if (!preview || !node.contains(preview) || gesture() || anchor?.inspection || (anchor && !anchor.reading) || hasTranscriptSelection()) return;
+        const target = visibleReadingTarget('center');
+        if (!target?.closest('.flower-message-row-assistant') || preview.contains(target)
+          || !(preview.compareDocumentPosition(target) & Node.DOCUMENT_POSITION_FOLLOWING)) return;
+        anchor = readingAnchor(target);
+        scheduleLayout();
+        return;
+      }
       automaticFold = moving ?? (() => false);
       // Disclosure effects settle in this checkpoint. Correct the shrunken
       // range before rAF callbacks or the first exposed frame can observe it.
