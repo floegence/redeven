@@ -1,5 +1,5 @@
 import { controlText } from '../testSupport/controlText';
-import type { FlowerChromeStatus, FlowerComputerEnvironment, FlowerTurnLaunchInput } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
+import type { FlowerChromeStatus, FlowerComputerEnvironment, FlowerComputerInventory, FlowerTurnLaunchInput } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
 import '../index.css';
 import './flower-feature.css';
 import { beforeEach, expect, it, onTestFinished, vi } from 'vitest';
@@ -38,6 +38,7 @@ async function setup(kind: 'site' | 'captcha' | 'unknown' | 'connection' | 'inst
   const other = thread({ thread_id: 'other-conversation' });
   const saveAccess = vi.fn(() => gate.promise);
   const loadExtensionStatus = vi.fn(async (): Promise<FlowerChromeStatus> => ({ installations: [{ id: "browser-aaaaaaaaaaaaaaaaaaaaaaaa", kind: "google_chrome" as const, name: "Google Chrome", installed: true, prepared: true, connected: false }], profiles: [{ installation_id: "browser-aaaaaaaaaaaaaaaaaaaaaaaa", library_id: "chrome-library", id: 'personal', name: 'Personal' }] }));
+  const listCandidates = vi.fn<(threadID: string) => Promise<FlowerComputerInventory>>().mockResolvedValue({ current_target_id: '', candidates: [] });
   const loadAccess = vi.fn(async () => ({ origins: ['https://existing.test'], apps: ['dev.Notes'], allow_foreground: false }));
   const submitInput = vi.fn(async () => ({ thread_id: threadID, consumed_prompt_id: 'tool-input:step', current: { ...current, view_version: 2, activity: 'idle' as const, last_outcome: 'completed' as const, interactions: [] } }));
   const inputComputerControl = vi.fn(async (_input: FlowerComputerUserInput) => undefined);
@@ -61,7 +62,7 @@ async function setup(kind: 'site' | 'captcha' | 'unknown' | 'connection' | 'inst
   const publish = (value: FlowerLiveStreamEnvelope) => deliver(value);
   const loadThread = vi.fn(async (id: string) => id === threadID ? { thread: applyFlowerRuntimeCurrentView(snapshot, current), current } : liveBootstrap(thread({ thread_id: id })));
   const source = { ...adapter(true), launchTurn, submitInput, inputComputerControl, setComputerViewer,
-    computerManagement: { loadEnvironment, verifyDesktop, loadBrowserInstallation, subscribeBrowserInstallation, installBrowser, saveBrowserEnabled: vi.fn(), openExtension: vi.fn(), loadExtensionStatus, setupExtension: vi.fn(), listCandidates: vi.fn().mockResolvedValue({current_target_id:"",candidates:[]}), selectCandidate:vi.fn(), loadAccess, saveAccess,     },
+    computerManagement: { loadEnvironment, verifyDesktop, loadBrowserInstallation, subscribeBrowserInstallation, installBrowser, saveBrowserEnabled: vi.fn(), openExtension: vi.fn(), loadExtensionStatus, setupExtension: vi.fn(), listCandidates, selectCandidate: vi.fn(), loadAccess, saveAccess },
     listThreads: vi.fn(async () => [snapshot, other]), loadThread,
     connectLiveStream: async function* ({ signal }: { signal: AbortSignal }) {
       yield { schema_version: 3 as const, kind: 'ready' as const, baseline_complete: true, observer_id: 'assistance-observer', summaries: [snapshot, other] };
@@ -79,8 +80,8 @@ async function setup(kind: 'site' | 'captcha' | 'unknown' | 'connection' | 'inst
   const surface = draftCoordinator ? renderSurfaceWithDraftCoordinator(source, draftCoordinator, { focusThreadRequest })
     : renderSurfaceWithAdapterProps(source, { focusThreadRequest, layout: true });
   Object.assign(surface.style, { width: '1200px', height: '800px' });
-  await waitFor(() => !!surface.querySelector('.flower-computer-control-heading'));
-  return { surface, gate, saveAccess, loadAccess, submitInput, inputComputerControl, setComputerViewer, publishStatus, publish, loadThread, loadExtensionStatus, loadBrowserInstallation, installBrowser, browser, publishInstallation, unsubscribeInstallation, verifyDesktop, loadEnvironment, launchTurn };
+  await waitFor(() => !!surface.querySelector(kind === 'connection' ? '[data-browser-recovery="system"]' : '.flower-computer-control-heading'));
+  return { surface, gate, listCandidates, saveAccess, loadAccess, submitInput, inputComputerControl, setComputerViewer, publishStatus, publish, loadThread, loadExtensionStatus, loadBrowserInstallation, installBrowser, browser, publishInstallation, unsubscribeInstallation, verifyDesktop, loadEnvironment, launchTurn };
 }
 
 async function requestDesktopRepair(s: Awaited<ReturnType<typeof setup>>) {
@@ -404,25 +405,55 @@ it('keeps actual CAPTCHA instructions in full access mode', async () => {
 });
 
 
-it('opens the system-browser connection guide and resumes the canonical request once without private control', async () => {
- const s = await setup('connection', 'full_access');
- const card = s.surface.querySelector('.flower-computer-control-heading')!.closest('section')!;
- expect(card.textContent).toContain('Connect your browser');
- expect(card.querySelector('[data-computer-control-action="take"]')).toBeNull();
- expect(card.querySelector('[data-computer-control-action="return"]')).toBeNull();
- const button = Array.from(card.querySelectorAll<HTMLButtonElement>('button')).find(value => value.textContent === 'Connect your browser')!;
- button.click();
- await waitFor(() => s.submitInput.mock.calls.length === 1);
- expect(s.saveAccess).not.toHaveBeenCalled();
- expect(document.querySelector('.flower-computer-stage')).toBeNull();
+async function startBrowserContinuation() {
+  const s = await setup('connection', 'full_access');
+  const card = s.surface.querySelector('[data-browser-recovery="system"]')!;
+  expect(card.textContent).toContain('Connect your browser');
+  expect(s.surface.querySelector('.flower-computer-control-heading')).toBeNull();
+  expect(s.surface.querySelector('[data-computer-control-action]')).toBeNull();
+  expect(card.textContent).not.toContain('Continue check');
+  const inventory: FlowerComputerInventory = { current_target_id: 'page-a', candidates: [
+    { kind: 'browser.connected', target_id: 'page-a', state: 'ready', candidate_ref: 'source-a', display_name: 'Chrome' },
+  ] };
+  s.listCandidates.mockResolvedValue(inventory);
+  await page.getByRole('button', { name: 'Connect your browser', exact: true }).click();
+  await waitFor(() => s.loadExtensionStatus.mock.calls.length > 0 && !document.querySelector('[role="dialog"]') && card.getAttribute('data-ready') === 'true');
+  expect(s.submitInput).not.toHaveBeenCalled();
+  const check = deferred<FlowerComputerInventory>();
+  s.listCandidates.mockReturnValueOnce(check.promise);
+  await page.getByRole('button', { name: 'Continue check', exact: true }).click();
+  await waitFor(() => card.getAttribute('aria-busy') === 'true');
+  expect(s.listCandidates).toHaveBeenLastCalledWith('assistance-fixture');
+  expect(s.submitInput).not.toHaveBeenCalled();
+  return { s, check, inventory };
+}
+
+it('rechecks the connected page on explicit continuation and resumes the canonical request once without private control', async () => {
+  const { s, check, inventory } = await startBrowserContinuation();
+  check.resolve(inventory);
+  await waitFor(() => s.submitInput.mock.calls.length === 1);
+  expect(s.submitInput).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+    thread_id: 'assistance-fixture', prompt_id: 'tool-input:step', answers: { browser_connection: { choice_id: 'Continue with connected browser' } },
+  }));
+  expect(s.saveAccess).not.toHaveBeenCalled();
+  expect(document.querySelector('.flower-computer-stage')).toBeNull();
+});
+
+it('discards the final page check if the user switches conversations before it returns', async () => {
+  const { s, check, inventory } = await startBrowserContinuation();
+  s.surface.querySelector<HTMLButtonElement>('[data-thread-id="other-conversation"] .flower-thread-card-select-button')!.click();
+  await waitFor(() => s.surface.querySelector('[data-thread-id="other-conversation"]')?.getAttribute('data-flower-thread-active') === 'true');
+  check.resolve(inventory);
+  await new Promise(resolve => requestAnimationFrame(resolve));
+  expect(s.submitInput).not.toHaveBeenCalled();
+  expect(s.saveAccess).not.toHaveBeenCalled();
 });
 
 it('closes the connection guide when its conversation changes during a connection check', async () => {
   const s = await setup('connection', 'full_access');
   const check = deferred<FlowerChromeStatus>();
   s.loadExtensionStatus.mockImplementationOnce(() => check.promise);
-  const card = s.surface.querySelector('.flower-computer-control-heading')!.closest('section')!;
-  Array.from(card.querySelectorAll<HTMLButtonElement>('button')).find(value => value.textContent === 'Connect your browser')!.click();
+  await page.getByRole('button', { name: 'Connect your browser', exact: true }).click();
   await waitFor(() => s.loadExtensionStatus.mock.calls.length === 1);
   s.surface.querySelector<HTMLButtonElement>('[data-thread-id="other-conversation"] .flower-thread-card-select-button')!.click();
   await waitFor(() => s.surface.querySelector('[data-thread-id="other-conversation"]')?.getAttribute('data-flower-thread-active') === 'true');

@@ -12121,6 +12121,29 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const isSubagentAttention = (request: FlowerInputRequest) => historicalToolName(request.tool_name ?? '') === 'subagent_manage' && request.questions.some(question => question.id === 'subagent_attention');
   const subagentAttentionChoice = (label: string) => label === 'Continue after handling the child thread' ? copy().chat.subagentWaitAfterHandling : label === 'Continue using available results' ? copy().chat.subagentWaitAvailable : label;
 
+  // Recovery reads these after an asynchronous target check. Keep the decision
+  // outside JSX so reading it cannot create unowned reactive computations.
+  const browserRecoveryMutable = () => props.adapter.canMutate !== false && !surfaceReadOnly()
+    && !pendingThreadSelection() && selectedDecisionAvailable() && !inputRequestIsSubmitting();
+  const browserContinuation = (request: FlowerInputRequest) => {
+    const connection = isToolOriginComputerInput(request) && isBrowserConnectionInput(request);
+    if (!connection && !canReplyConnected()) return;
+    return () => {
+      if (request.prompt_id !== selectedInputRequest()?.prompt_id || !browserRecoveryMutable()) return;
+      const question = request.questions[0];
+      if (!question) return;
+      if (connection) {
+        const choice = question.choices?.[0];
+        if (!choice) return;
+        selectInputChoice(question, choice);
+      } else {
+        if (!canReplyConnected()) return;
+        updateInputText(question, copy().computer.connected);
+      }
+      void submitInputRequest();
+    };
+  };
+
   const inputRequestPrompt = (
     request: Accessor<FlowerInputRequest | null | undefined>,
     options: Readonly<{ surface?: 'history' | 'composer' }> = {},
@@ -12273,21 +12296,10 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           <Show when={composerSurface && pendingBrowserFailure() === 'system'}>
             <FlowerBrowserRecovery threadID={selectedThreadID()} promptID={inputRequest().prompt_id}
               management={props.adapter.computerManagement} copy={copy().computer} revision={browserCheckRevision()}
-              mutable={props.adapter.canMutate !== false && !surfaceReadOnly() && selectedDecisionAvailable() && !inputRequestIsSubmitting()}
+              mutable={browserRecoveryMutable()}
               settings={connected => setComputerDialog(connected ? 'settings' : 'connection')}
               continueLabel={canReplyConnected() ? copy().computer.replyConnected : copy().chat.computerContinueCheck}
-              onContinue={isToolOriginComputerInput(inputRequest()) && isBrowserConnectionInput(inputRequest()) ? () => {
-                const request = inputRequest();
-                if (request.prompt_id !== selectedInputRequest()?.prompt_id || !selectedDecisionAvailable() || inputRequestIsSubmitting()) return;
-                const question = request.questions[0], choice = question?.choices?.[0];
-                if (question && choice) { selectInputChoice(question, choice); void submitInputRequest(); }
-              } : canReplyConnected() ? () => {
-                const request = inputRequest();
-                if (request.prompt_id !== selectedInputRequest()?.prompt_id || !canReplyConnected()
-                  || !selectedDecisionAvailable() || pendingThreadSelection() || inputRequestIsSubmitting()) return;
-                updateInputText(request.questions[0], copy().computer.connected);
-                void submitInputRequest();
-              } : undefined} />
+              onContinue={browserContinuation(inputRequest())} />
           </Show>
           <Show when={isComputerAssistanceInput(inputRequest())}>
             <Show when={!(composerSurface && pendingBrowserFailure() === 'system')}>
