@@ -15,9 +15,9 @@ await session.run(async () => {
   execFileSync('../scripts/check_desktop_electron_test_runtime.sh', [], { stdio: 'inherit' });
   const directory = await mkdtemp(path.join(tmpdir(), 'redeven-progress-electron-'));
   await session.directory(directory);
-  const output = path.resolve('dist/progress-shimmer-electron');
+  const output = path.resolve(process.env.FLOEGENCE_TEST_REPORTS ?? 'dist', 'progress-shimmer-electron');
   const runMarker = randomUUID();
-  const server = await createSSHSettingsPreviewServer(0);
+  const server = await createSSHSettingsPreviewServer(0, ['progress-shimmer.html']);
   await session.defer('preview server', () => server.close());
   await session.port(new URL(server.resolvedUrls.local[0]).port);
   await mkdir(output, { recursive: true });

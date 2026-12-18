@@ -14,14 +14,26 @@ void app.whenReady().then(async () => {
     await window.loadURL(url);
     assert.equal(window.webContents.getURL(), url);
     await window.webContents.executeJavaScript(`new Promise(resolve => {
-      const check = () => window.progressFixture ? resolve(true) : requestAnimationFrame(check); check();
+      const check = () => window.progressFixture && document.querySelector('.flower-activity-inline-title[data-floe-progress-shimmer="text"]')
+        ? resolve(true) : requestAnimationFrame(check);
+      check();
     })`);
-    for (const [name, mode] of [['classic-light', 'light'], ['classic-dark', 'dark'], ['nord', 'dark'], ['hc-light', 'light'], ['github-light', 'light']]) {
+    for (const [name, mode] of [['paper', 'light'], ['classic-light', 'light'], ['classic-dark', 'dark'], ['nord', 'dark'], ['hc-light', 'light'], ['github-light', 'light']]) {
       await window.webContents.executeJavaScript(`window.progressFixture.theme.selectShellTheme(${JSON.stringify(mode)}, ${JSON.stringify(name)})`);
-      await new Promise(resolve => setTimeout(resolve, 800));
+      await window.webContents.executeJavaScript(`(async () => {
+        await document.fonts.ready;
+        for (const animation of document.getAnimations()) {
+          if (animation instanceof CSSTransition) animation.finish();
+          if (animation.animationName === 'floe-progress-shimmer') {
+            animation.pause();
+            animation.currentTime = 1200;
+          }
+        }
+        await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      })()`);
       const state = await window.webContents.executeJavaScript(`(() => {
         const button = document.querySelector('.redeven-split-action-primary button');
-        const text = document.querySelector('.flower-model-status-text');
+        const text = document.querySelector('.flower-activity-inline-title');
         return { buttonAnimation: getComputedStyle(button, '::before').animationName,
           textAnimation: getComputedStyle(text).animationName, clip: getComputedStyle(text).backgroundClip,
           background: getComputedStyle(text).backgroundColor, enabled: !button.disabled };

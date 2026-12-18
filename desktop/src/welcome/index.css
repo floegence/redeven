@@ -4027,19 +4027,19 @@ html.dark .redeven-gateway-mark {
  * thing, so a filled accent on each one would compete with the page-level
  * create action and leave the view without a single focal point. Progress,
  * attention and blocked faces keep their own treatment. */
-.redeven-environment-card .redeven-split-action-primary button:not(.redeven-split-action-trigger--blocked):not(.redeven-split-action-trigger--progress):not(.redeven-split-action-trigger--attention) {
+.redeven-environment-card .redeven-split-action-primary button:not(.redeven-split-action-trigger--blocked, .redeven-split-action-trigger--progress, .redeven-split-action-trigger--attention) {
   border: 0;
   background: var(--secondary);
   color: var(--secondary-foreground);
   box-shadow: none;
 }
 
-.redeven-environment-card .redeven-split-action-primary button:not(.redeven-split-action-trigger--blocked):not(.redeven-split-action-trigger--progress):not(.redeven-split-action-trigger--attention):hover {
+.redeven-environment-card .redeven-split-action-primary button:not(.redeven-split-action-trigger--blocked, .redeven-split-action-trigger--progress, .redeven-split-action-trigger--attention):hover {
   background: var(--secondary);
   background: color-mix(in srgb, var(--foreground) 7%, var(--secondary));
 }
 
-.redeven-environment-card .redeven-split-action-primary button:not(.redeven-split-action-trigger--blocked):not(.redeven-split-action-trigger--progress):not(.redeven-split-action-trigger--attention):active {
+.redeven-environment-card .redeven-split-action-primary button:not(.redeven-split-action-trigger--blocked, .redeven-split-action-trigger--progress, .redeven-split-action-trigger--attention):active {
   background: var(--secondary);
   background: color-mix(in srgb, var(--foreground) 12%, var(--secondary));
 }
@@ -4055,24 +4055,6 @@ html.dark .redeven-gateway-mark {
   }
 }
 
-/* The loading shimmer paints a full-bleed sweep behind the label. Upstream
- * sizes that sweep from --floe-progress-surface-base, which follows the theme's
- * accent primary: #dddcd7 in the dark theme and #202a37 in the light one. A
- * card action's fill is --secondary with --secondary-foreground ink, so the
- * opaque sweep replaced the surface with the label's own colour — 1.10:1 in
- * dark, 1.00:1 in light — and the label vanished. Paint a translucent sheen
- * over the button's own fill instead: it reads on the secondary card action,
- * the filled progress trigger and the gateway action alike, in both themes,
- * and never alters the surface colour under the label. */
-.redeven-environment-card .redeven-split-action-primary button[data-floe-progress-shimmer='surface']::before,
-.redeven-gateway-card button[data-floe-progress-shimmer='surface']::before {
-  background-image: linear-gradient(
-    100deg in srgb,
-    transparent 46%,
-    color-mix(in srgb, var(--muted-foreground) 28%, transparent) 50%,
-    transparent 54%
-  );
-}
 .redeven-environment-card .redeven-split-action-primary button > svg { flex-shrink: 0; }
 .redeven-environment-owner-status .redeven-status-indicator { min-width: 0; flex: 0 1 auto; }
 .redeven-environment-owner-status .redeven-card-runtime-age { flex: 0 1 auto; }

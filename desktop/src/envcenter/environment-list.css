@@ -16,6 +16,20 @@
 .redeven-gateway-environment__actions { display: flex; flex-wrap: wrap; align-items: center; gap: .375rem; margin-inline-start: auto; }
 .redeven-gateway-environment__mode { font-size: var(--floe-type-caption); color: var(--muted-foreground); }
 
+/* Filled progress triggers use Floe's calibrated primary and white reflection.
+ * Keep neutral actions on their own surface, including with motion disabled. */
+:is(
+  .redeven-environment-card .redeven-split-action-primary button:not(.redeven-split-action-trigger--progress),
+  .redeven-gateway-card__primary-button[data-floe-variant='ghost'],
+  .redeven-gateway-environment > button
+)[data-floe-progress-shimmer='surface'] {
+  --floe-progress-surface-background: transparent;
+  --floe-progress-surface-peak: color-mix(in srgb, currentColor 17%, transparent);
+  color: var(--floe-progress-text-base);
+
+  .dark & { color: var(--floe-progress-text-peak); }
+}
+
 @media (max-width: 640px) {
   .redeven-gateway-environment { gap: .75rem; }
   .redeven-gateway-environment__identity { flex-basis: 100%; }

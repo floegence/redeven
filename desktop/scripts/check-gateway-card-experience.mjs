@@ -44,6 +44,12 @@ try {
     const card = page.locator('[data-gateway-id="local-preview"]');
     const library = page.locator('.redeven-gateway-library');
     await card.waitFor();
+    const waitForCardMotion = () => library.evaluate(async el => {
+      await Promise.allSettled(el.getAnimations({ subtree: true })
+        .filter(animation => animation.effect?.getTiming().iterations !== Infinity)
+        .map(animation => animation.finished));
+    });
+    await waitForCardMotion();
     const rows = await library.locator('[data-gateway-id]').evaluateAll(cards => cards.map(card => {
       const rect = card.getBoundingClientRect();
       const parent = card.parentElement;
@@ -74,7 +80,7 @@ try {
       assert.ok(geometry.overflow <= 1, 'Control labels fit without clipping');
       if (!geometry.enrollment) assert.equal(geometry.whiteSpace, 'nowrap');
     }
-    await library.evaluate(async el => { await Promise.all(el.getAnimations({ subtree: true }).filter(a => a.effect?.getTiming().iterations !== Infinity).map(a => a.finished)); });
+    await waitForCardMotion();
     assert.equal(await card.locator('[data-gateway-mark]').count(), 1);
     assert.equal(await card.locator('.redeven-gateway-card__endpoint').count(), 0, 'Local host is identified once');
     await page.screenshot({ path: `${output}/cards-${width}.png`, fullPage: true });
@@ -93,6 +99,16 @@ try {
     await page.waitForFunction(() => document.querySelector('.redeven-gateway-card__primary-button[aria-busy="true"]'));
     assert.equal(await primary.locator('svg').count(), 1, 'Background update must show one loading icon');
     assert.equal(await primary.getAttribute('data-floe-progress-shimmer'), 'surface');
+    const reflection = await primary.evaluate(button => {
+      const reference = document.createElement('button');
+      reference.dataset.floeProgressShimmer = 'surface';
+      document.body.append(reference);
+      const expected = getComputedStyle(reference, '::before').backgroundImage;
+      reference.remove();
+      return { expected, actual: getComputedStyle(button, '::before').backgroundImage };
+    });
+    assert.notEqual(reflection.expected, 'none');
+    assert.equal(reflection.actual, reflection.expected, 'Gateway updates must use the theme’s filled progress reflection');
     await primary.click();
     const recovered = page.locator('.redeven-gateway-action-popover-surface');
     await recovered.locator('[aria-current="step"]').getByText(i18n.t('progress.installingGatewayPackage'), { exact: true }).waitFor();

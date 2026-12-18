@@ -2,11 +2,13 @@ import { createMemo, createSignal, onMount } from 'solid-js';
 import { render } from 'solid-js/web';
 import { FloeProvider, useTheme, builtInShellThemePresets } from '@floegence/floe-webapp-core';
 import { EnvironmentSplitActionButton } from '../../src/welcome/App';
+import { GatewayEnvironmentList } from '../../src/envcenter/GatewayEnvironmentList';
 import { createDesktopI18n } from '../../src/shared/i18n';
 import type { DesktopLauncherActionProgress } from '../../src/shared/desktopLauncherIPC';
 import type { DesktopComponentTaskProgress } from '../../src/shared/desktopComponentTaskProgress';
 import { runtimeLifecycleProgress } from '../../src/shared/desktopRuntimeLifecycleProgress';
 import { FlowerProgressIndicator } from '../../../internal/flower_ui/src/chat/FlowerProgressIndicator';
+import { FlowerThinkingDisclosure } from '../../../internal/flower_ui/src/FlowerThinkingDisclosure';
 import '../../src/welcome/index.css';
 
 function Fixture() {
@@ -55,7 +57,13 @@ function Fixture() {
         onRunAction={() => undefined} onRunGuidanceAction={() => undefined}
       />
     </section>
+    <GatewayEnvironmentList i18n={createDesktopI18n('zh-CN')} disabled={false} open={() => undefined}
+      environments={[{ id: 'member', connection_id: 'gateway', gateway_env_id: 'remote', label: 'Gateway Environment',
+        runtime_operations: { open: { availability: 'available' } } }]}
+      progress={[{ action: 'open_gateway_environment', connection_id: 'gateway', environment_id: 'member', status: status() }]} />
     <div class="flower-component-shell" style={{ display: 'block', padding: '24px', width: '700px' }}>
+      <FlowerThinkingDisclosure contentID="progress" content={() => ''} live={active} liveConfirmed={active}
+        label={() => 'Thinking'} expandLabel={() => 'Expand'} collapseLabel={() => 'Collapse'} contentBody={() => null} />
       <div class="flower-model-status-lane"><FlowerProgressIndicator progress={active() ? { kind: 'waiting_response', runID: 'run-acceptance' } : null} label="正在等待模型响应..." /></div>
     </div>
   </main>;

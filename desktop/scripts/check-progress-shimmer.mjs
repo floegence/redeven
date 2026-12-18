@@ -1,15 +1,47 @@
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+import { PNG } from '../../internal/envapp/ui_src/node_modules/pngjs/lib/png.js';
 import { chromium } from '../../internal/envapp/ui_src/node_modules/playwright/index.mjs';
 import { createSSHSettingsPreviewServer } from './ssh-settings-preview.mjs';
 
-const output = fileURLToPath(new URL('../dist/progress-shimmer-acceptance/', import.meta.url));
+const output = path.join(process.env.FLOEGENCE_TEST_REPORTS ?? fileURLToPath(new URL('../dist/', import.meta.url)), 'progress-shimmer-acceptance');
 await mkdir(output, { recursive: true });
-const server = await createSSHSettingsPreviewServer(0);
+const server = await createSSHSettingsPreviewServer(0, ['progress-shimmer.html']);
 const browser = await chromium.launch({ headless: true });
 const report = { cases: [], errors: [], status: 'running' };
-function sample() {
+async function samplePaint(page) {
+  await page.evaluate(async () => {
+    await new Promise(requestAnimationFrame);
+    for (const animation of document.getAnimations()) {
+      if (animation instanceof CSSTransition) animation.finish();
+    }
+  });
+  const bounds = await page.locator('[data-floe-progress-shimmer="surface"]').evaluateAll(buttons =>
+    buttons.map(button => button.getBoundingClientRect().toJSON()));
+  const frames = [];
+  for (const time of [0, 1200]) {
+    await page.evaluate(time => document.getAnimations().forEach(animation => {
+      if (animation.animationName === 'floe-progress-shimmer') { animation.pause(); animation.currentTime = time; }
+    }), time);
+    const image = PNG.sync.read(await page.screenshot({ animations: 'allow' }));
+    frames.push(bounds.map(({ x, y, width }) => {
+      // The tilted reflection crosses the strip above the label just off center.
+      const start = (Math.floor(y + 4) * image.width + Math.floor(x + width / 2) - 5) * 4;
+      return Array.from({ length: 11 }, (_, i) => [...image.data.subarray(start + i * 4, start + i * 4 + 3)]);
+    }));
+  }
+  const pixels = frames[0].map((strip, index) => {
+    const base = strip[5];
+    const distance = rgb => Math.hypot(...rgb.map((v, i) => v - base[i]));
+    const peak = frames[1][index].sort((a, b) => distance(b) - distance(a))[0];
+    return { base, peak };
+  });
+  return page.evaluate(sample, pixels);
+}
+
+function sample(pixels) {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 1;
   const ctx = canvas.getContext('2d');
@@ -57,8 +89,9 @@ function sample() {
       swatch.remove();
       return result;
     };
-    const base = token(surface ? '--floe-progress-surface-base' : '--floe-progress-text-base');
-    const peak = token(surface ? '--floe-progress-surface-peak' : '--floe-progress-text-peak');
+    const { base, peak } = surface ? pixels.shift() : {
+      base: token('--floe-progress-text-base'), peak: token('--floe-progress-text-peak'),
+    };
     const ink = color(style.color);
     const bg = background(el);
     const minimumContrast = Math.min(
@@ -72,7 +105,7 @@ function sample() {
       .getAnimations({ subtree: true })
       .find((a) => a.animationName === 'floe-progress-shimmer');
     return {
-      name: el.dataset.floeProgressShimmer,
+      name: !surface ? 'text' : el.closest('.redeven-gateway-environment') ? 'member' : el.disabled ? 'submission' : 'progress',
       base,
       peak,
       luminanceGain: luminance(peak) - luminance(base),
@@ -86,24 +119,22 @@ function sample() {
   });
 }
 try {
-  const context = await browser.newContext({ viewport: { width: 1100, height: 760 }, recordVideo: { dir: output } });
+  const context = await browser.newContext({ viewport: { width: 1100, height: 760 } });
   const page = await context.newPage();
   page.on('pageerror', error => report.errors.push(error.message));
   await page.goto(new URL('progress-shimmer.html', server.resolvedUrls.local[0]).href);
   await page.waitForFunction(() => Boolean(window.progressFixture));
   const themes = await page.evaluate(() => window.progressFixture.themes.map(({ name, mode }) => ({ name, mode })));
+  const primary = page.locator('.redeven-split-action-primary button');
+  const text = page.locator('.flower-activity-inline-title[data-floe-progress-shimmer="text"]');
+  await text.waitFor();
+  await page.evaluate(() => document.fonts.ready);
   for (const material of ['standard', 'soft-neumorphic']) {
     await page.evaluate(value => window.progressFixture.theme.setSurfaceStyle(value), material);
     for (const theme of themes) {
       await page.evaluate(value => window.progressFixture.theme.selectShellTheme(value.mode, value.name), theme);
-      const primary = page.locator('.redeven-split-action-primary button').first();
+      await page.evaluate(() => window.progressFixture.setSubmitting(false));
       await primary.hover();
-      await page.evaluate(async () => {
-        await new Promise(requestAnimationFrame);
-        await Promise.all(document.getAnimations()
-          .filter(animation => animation.effect?.getTiming().iterations !== Infinity)
-          .map(animation => animation.finished.catch(() => {})));
-      });
       const result = await primary.evaluate(button => {
         const before = getComputedStyle(button, '::before');
         return { disabled: button.disabled, cursor: getComputedStyle(button).cursor, animation: before.animationName, pointerEvents: before.pointerEvents, background: before.backgroundImage, width: button.getBoundingClientRect().width };
@@ -112,44 +143,37 @@ try {
       assert.equal(result.cursor, 'pointer');
       assert.equal(result.animation, 'floe-progress-shimmer');
       assert.equal(result.pointerEvents, 'none');
-      const text = page.locator('.flower-model-status-text');
+      assert.equal(await page.locator('.flower-model-status-text').getAttribute('data-floe-progress-shimmer'), null);
       const paint = await text.evaluate(el => ({ background: getComputedStyle(el).backgroundColor, clip: getComputedStyle(el).backgroundClip, animation: getComputedStyle(el).animationName }));
       assert.deepEqual(paint, { background: 'rgba(0, 0, 0, 0)', clip: 'text', animation: 'floe-progress-shimmer' });
-      const measurements = await page.evaluate(sample);
+      const measurements = await samplePaint(page);
+      if (['paper', 'classic-light', 'classic-dark', 'nord'].includes(theme.name)) {
+        await page.locator('.redeven-environment-card').screenshot({ path: `${output}/${material}-${theme.name}.png`, animations: 'allow' });
+      }
+      await page.mouse.move(0, 0);
+      await page.evaluate(() => window.progressFixture.setSubmitting(true));
+      measurements.push(...(await samplePaint(page)).filter(value => value.name === 'submission'));
+      assert.deepEqual(measurements.map(value => value.name).sort(), ['member', 'progress', 'submission', 'text']);
       for (const value of measurements) {
+        const description = theme.name + '/' + value.name + ' ' + JSON.stringify(value);
+        assert.equal(value.duration, 2400, description);
+        assert.ok(value.minimumContrast >= 4.5, description);
+        assert.ok(value.deltaEOK >= 0.08, description);
+        if (['member', 'submission'].includes(value.name)) {
+          assert.ok(theme.mode === 'light' ? value.luminanceGain < 0 : value.luminanceGain > 0, description);
+          continue;
+        }
         assert.ok(value.luminanceGain > 0 && value.lightnessGain > 0, `${theme.name}/${value.name}: shimmer must brighten its carrier`);
         assert.ok(value.peak.slice(0, 3).every((channel, index) => channel >= value.base[index]), `${theme.name}/${value.name}: reflection only adds white`);
         if (value.name === 'text') {
           assert.ok(value.deltaEOK >= 0.2, `${theme.name}: text has a clearly separated bright core`);
           if (theme.mode === 'dark') assert.deepEqual(value.peak.slice(0, 3), [255, 255, 255]);
         }
-        assert.ok(value.minimumContrast >= 4.5, `${theme.name}/${value.name}: contrast ${value.minimumContrast}`);
-        assert.ok(value.deltaEOK >= 0.08, `${theme.name}/${value.name}: color separation ${value.deltaEOK}`);
       }
-      const frames = [];
-      for (const time of [0, 1200]) {
-        await page.evaluate(time => document.getAnimations().forEach(animation => {
-          if (animation.animationName === 'floe-progress-shimmer') { animation.pause(); animation.currentTime = time; }
-        }), time);
-        frames.push(await primary.screenshot({ animations: 'allow' }));
-      }
-      assert.equal(frames[0].equals(frames[1]), false, `${theme.name}: actual button pixels move`);
-      await page.evaluate(() => document.getAnimations().forEach(animation => animation.play()));
       report.cases.push({ material, ...theme, result, paint, measurements });
-      if (['classic-light', 'classic-dark', 'github-light', 'nord'].includes(theme.name)) {
-        await page.waitForTimeout(2450);
-        if (theme.name === 'github-light') {
-          await page.evaluate(() => document.getAnimations().forEach(animation => {
-            if (animation.animationName === 'floe-progress-shimmer') { animation.pause(); animation.currentTime = 1200; }
-          }));
-          await page.locator('.redeven-environment-card').screenshot({ path: `${output}/${material}-blue-peak.png`, animations: 'allow' });
-          await page.evaluate(() => document.getAnimations().forEach(animation => animation.play()));
-        }
-        await page.screenshot({ path: `${output}/${material}-${theme.name}.png` });
-      }
     }
   }
-  const primary = page.locator('.redeven-split-action-primary button').first();
+  await page.evaluate(() => window.progressFixture.setSubmitting(false));
   await primary.click();
   assert.equal(await primary.getAttribute('aria-expanded'), 'true');
   const cancel = page.getByRole('button', { name: /取消更新|停止更新|取消操作/ });
@@ -168,12 +192,26 @@ try {
   await page.evaluate(() => { window.progressFixture.setStatus('running'); window.progressFixture.setSubmitting(true); });
   assert.equal(await primary.isDisabled(), true);
   assert.equal(await primary.getAttribute('data-floe-progress-shimmer'), 'surface');
-  await page.evaluate(() => window.progressFixture.setSubmitting(false));
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  assert.equal(await primary.evaluate(el => getComputedStyle(el, '::before').animationName), 'none');
-  assert.equal(await page.locator('.flower-model-status-text').evaluate(el => getComputedStyle(el).animationName), 'none');
+  const surfaces = page.locator('[data-floe-progress-shimmer="surface"]');
+  for (const submitting of [true, false]) {
+    await page.evaluate(value => window.progressFixture.setSubmitting(value), submitting);
+    const styles = await surfaces.evaluateAll(buttons => buttons.map(button => {
+      const before = getComputedStyle(button, '::before');
+      return [before.animationName, before.backgroundImage, before.backgroundColor];
+    }));
+    assert.equal(styles.length, 2);
+    for (const [animation, image] of styles) {
+      assert.equal(animation, 'none');
+      assert.equal(image, 'none');
+    }
+    assert.equal(styles[0][2] === 'rgba(0, 0, 0, 0)', submitting);
+    assert.equal(styles[1][2], 'rgba(0, 0, 0, 0)');
+  }
+  assert.equal(await text.evaluate(el => getComputedStyle(el).animationName), 'none');
   await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'no-preference' });
-  assert.equal(await page.locator('.flower-model-status-text').evaluate(el => getComputedStyle(el).webkitTextFillColor === 'rgba(0, 0, 0, 0)'), false);
+  assert.deepEqual(await surfaces.evaluateAll(buttons => buttons.map(button => getComputedStyle(button, '::before').content)), ['none', 'none']);
+  assert.equal(await text.evaluate(el => getComputedStyle(el).webkitTextFillColor === 'rgba(0, 0, 0, 0)'), false);
   assert.deepEqual(report.errors, []);
   report.status = 'passed';
   await context.close();
