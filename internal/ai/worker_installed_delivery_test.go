@@ -14,6 +14,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -32,6 +33,63 @@ type installedWorkerModel struct {
 type nopWorkerInput struct{ io.Writer }
 
 func (nopWorkerInput) Close() error { return nil }
+
+func TestWorkerPiSelectsOnlyExactModel(t *testing.T) {
+	for _, tc := range []struct {
+		response string
+		ok       bool
+	}{
+		{`{"id":"model","type":"response","command":"set_model","success":true,"data":{"provider":"local","id":"ns/model"}}`, true},
+		{`{"id":"model","type":"response","command":"set_model","success":true,"data":{"provider":"local","id":"ns/model-new"}}`, false},
+		{`{"id":"model","type":"response","command":"set_model","success":false}`, false},
+	} {
+		var sent strings.Builder
+		dialogue := piDialogue{input: nopWorkerInput{&sent}, output: bufio.NewScanner(strings.NewReader(tc.response))}
+		if err := dialogue.selectModel("local/ns/model"); (err == nil) != tc.ok || strings.Contains(sent.String(), "prompt") || !strings.Contains(sent.String(), `"modelId":"ns/model"`) {
+			t.Fatal(err, sent.String())
+		}
+	}
+}
+
+func TestWorkerWorkspaceIsPrivateToOneAttempt(t *testing.T) {
+	manager := &workerAgentManager{}
+	w, url, token, err := manager.openWorkerWorkspace(t.Context(), workerAgentStartRequest{}, "", "", &workerAgentOutputCapture{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer w.close()
+	client := &http.Client{Timeout: 2 * time.Second}
+	for _, tc := range []struct{ bearer, origin, host string }{{}, {"unrelated", "", ""}, {token, "https://example.invalid", ""}, {token, "", "example.invalid"}} {
+		req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, url, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Header.Set("Authorization", "Bearer "+tc.bearer)
+		req.Header.Set("Origin", tc.origin)
+		if tc.host != "" {
+			req.Host = tc.host
+		}
+		resp, err := client.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		if resp.StatusCode != http.StatusForbidden {
+			t.Fatal(resp.StatusCode)
+		}
+	}
+	if err := w.close(); err != nil {
+		t.Fatal(err)
+	}
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, url, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resp, err := client.Do(req); err == nil {
+		resp.Body.Close()
+		t.Fatal("workspace remained open")
+	}
+}
 
 func TestPiRPCRequiresConfirmedAnswer(t *testing.T) {
 	accepted := `{"type":"response","id":"1","command":"prompt","success":true,"data":{"disposition":"started"}}`
@@ -210,6 +268,9 @@ func configureInstalledWorker(t *testing.T, id, scenario string, fixture func(ht
 		}
 		if strings.Contains(string(raw), "REPOSITORY_CONTEXT_MUST_NOT_LEAK") {
 			t.Error("CLI loaded unselected repository context")
+		}
+		if strings.Count(string(raw), "Bounded fixture assignment") != 1 {
+			t.Error("duplicated assignment")
 		}
 		if id == "codex" && !strings.Contains(string(raw), "CODEX_ACCOUNT_GUIDANCE") {
 			t.Error("CLI account-level guidance was discarded")
@@ -392,7 +453,7 @@ func TestInstalledWorkerModelCatalog(t *testing.T) {
 			if err != nil || len(models) == 0 || model.calls.Load() != 0 {
 				t.Fatalf("catalog count=%d requests=%d err=%v", len(models), model.calls.Load(), err)
 			}
-			if id != "codex" && strings.Join(models, ",") != "qualification/fixture" {
+			if id != "codex" && !slices.Contains(models, "qualification/fixture") {
 				t.Fatal(models)
 			}
 			t.Logf("%s returned %d IDs without a model request", id, len(models))

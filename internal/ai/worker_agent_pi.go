@@ -70,7 +70,13 @@ func (dialogue *piDialogue) selectModel(model string) error {
 }
 
 func (dialogue *piDialogue) run(ctx context.Context, cmd *exec.Cmd, request workerAgentStartRequest, capture *workerAgentOutputCapture) (err error) {
-	defer func() { err = errors.Join(err, dialogue.finish(cmd, err == nil)) }()
+	// A forced shutdown after an RPC rejection must not replace the rejection
+	// with a misleading signal interruption.
+	defer func() {
+		if waitErr := dialogue.finish(cmd, err == nil); err == nil || errors.Is(waitErr, exec.ErrWaitDelay) {
+			err = waitErr
+		}
+	}()
 	if request.WorkerModel != "" {
 		if err := dialogue.selectModel(request.WorkerModel); err != nil {
 			return err
@@ -133,7 +139,6 @@ func (dialogue *piDialogue) prompt(ctx context.Context, message string) (string,
 			for _, block := range blocks {
 				if block.Type == "text" {
 					answer.WriteString(block.Text)
-
 				}
 			}
 			finished = true
@@ -142,7 +147,7 @@ func (dialogue *piDialogue) prompt(ctx context.Context, message string) (string,
 				return "", errors.New("Pi did not complete its answer")
 			}
 		case "agent_settled":
-			if event.Aborted || !finished || settled || answer.Len() == 0 {
+			if event.Aborted || !finished || settled || strings.TrimSpace(answer.String()) == "" {
 				return "", errors.New("Pi stopped without a confirmed answer")
 			}
 			settled = true

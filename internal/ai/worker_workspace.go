@@ -1,12 +1,14 @@
 package ai
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"crypto/subtle"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"os"
@@ -28,9 +30,22 @@ type workerWorkspace struct {
 	server  *http.Server
 	cancel  context.CancelFunc
 	mu      sync.Mutex
-	closed  bool
+	stopped chan struct{}
+	stop    sync.Once
 	failure error
 	count   int
+}
+
+// Command evidence and CLI text share the output journal. Track the CLI
+// reply separately so a successful command cannot stand in for an answer.
+type workerReply struct {
+	io.Writer
+	received bool
+}
+
+func (r *workerReply) Write(data []byte) (int, error) {
+	r.received = r.received || len(bytes.TrimSpace(data)) > 0
+	return r.Writer.Write(data)
 }
 
 type workspaceCommand struct {
@@ -42,12 +57,14 @@ func (w *workerWorkspace) close() error {
 	if w == nil {
 		return nil
 	}
-	w.cancel()
-	_ = w.server.Close()
+	w.stop.Do(func() {
+		w.cancel()
+		_ = w.server.Close()
+		close(w.stopped)
+	})
 	// Drain any active command before taking a patch snapshot or removing state.
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	w.closed = true
 	return w.failure
 }
 
@@ -57,16 +74,14 @@ func (m *workerAgentManager) openWorkerWorkspace(ctx context.Context, request wo
 		return nil, "", "", err
 	}
 	token := rand.Text()
-	// Stop the CLI before notifying an active command. A cancellation result
-	// delivered to a live client could otherwise trigger another inference.
-	lifetime, cancel := context.WithCancel(context.WithoutCancel(ctx))
-	w := &workerWorkspace{cancel: cancel, started: make(chan int, 1)}
+	lifetime, cancel := context.WithCancel(ctx)
+	w := &workerWorkspace{cancel: cancel, started: make(chan int, 1), stopped: make(chan struct{})}
 	server := mcp.NewServer(&mcp.Implementation{Name: "redeven", Version: "1"}, nil)
 	mcp.AddTool(server, &mcp.Tool{Name: "run", Description: "Run a shell command in the offline, authorized repository. Each call starts at its root. Files persist. Returns the observed exit code and bounded output."}, func(call context.Context, _ *mcp.CallToolRequest, input workspaceCommand) (*mcp.CallToolResult, workerCommandObservation, error) {
 		w.mu.Lock()
 		defer w.mu.Unlock()
 		var empty workerCommandObservation
-		if w.closed || w.failure != nil || ctx.Err() != nil || lifetime.Err() != nil || call.Err() != nil {
+		if w.failure != nil || lifetime.Err() != nil || call.Err() != nil {
 			return nil, empty, errors.New("workspace closed")
 		}
 		if strings.TrimSpace(input.Command) == "" || len(input.Command) > 8192 || strings.ContainsRune(input.Command, 0) {
@@ -100,6 +115,11 @@ func (m *workerAgentManager) openWorkerWorkspace(ctx context.Context, request wo
 		observed, err := runRepositoryCommand(step, request.WorkingDir, scratch, identity, input.Command)
 		if err != nil {
 			w.failure = err
+			// Never deliver another observation to a client being stopped. Closing
+			// the transport after CLI exit also releases disconnected MCP calls.
+			if ctx.Err() != nil {
+				<-w.stopped
+			}
 			return nil, empty, errors.New("repository command interrupted. Inspect any partial changes before continuing")
 		}
 		fmt.Fprintf(capture, "Exit code: %d\n%s\n", observed.Code, observed.Output)
@@ -164,14 +184,16 @@ func (m *workerAgentManager) prepareWorker(ctx context.Context, cli workerAgentC
 	}
 	launcher, argv := workerProcessInvocation(request.WorkingDir, identity, execDir, binary, args)
 	cmd := workerCommandProcess(ctx, launcher, argv, request.WorkingDir, env)
-	if workspace != nil {
-		cmd.Cancel = func() error { err := terminateWorkerProcessGroup(cmd); workspace.cancel(); return err }
+	if cli.id == "opencode" && workspace != nil {
+		// Allow the standalone client to stop its private server before exit.
+		// CommandContext enforces WaitDelay if the client fails to exit.
+		cmd.Cancel = func() error { return cmd.Process.Signal(os.Interrupt) }
 	}
 	if cli.id == "pi" && workspace != nil {
 		return cmd, workspace, nil
 	}
 	cmd.Stdin = strings.NewReader(buildWorkerAgentPrompt(request))
-	cmd.Stdout = capture
+	cmd.Stdout = &workerReply{Writer: capture}
 	if cli.id == "opencode" {
 		cmd.Stdout = &openCodeWorkerOutput{answer: capture}
 	}
@@ -193,7 +215,12 @@ func openCodeWorkspacePolicy(endpoint string) string {
 	if endpoint != "" {
 		permissions = append(permissions, rule{"redeven_run", "*", "allow"})
 		policies = append(policies, rule{"mcp.use", "redeven", "allow"}, rule{"tool.use", "redeven_run:*", "allow"})
-		config["mcp"] = map[string]any{"servers": map[string]any{"redeven": map[string]any{"type": "remote", "url": endpoint, "headers": map[string]string{"Authorization": "Bearer {env:REDEVEN_WORKSPACE_TOKEN}"}, "oauth": false, "codemode": false, "timeout": map[string]int{"execution": 135000}}}}
+		workspace := map[string]any{
+			"type": "remote", "url": endpoint, "oauth": false, "codemode": false,
+			"headers": map[string]string{"Authorization": "Bearer {env:REDEVEN_WORKSPACE_TOKEN}"},
+			"timeout": map[string]int{"execution": 135000},
+		}
+		config["mcp"] = map[string]any{"servers": map[string]any{"redeven": workspace}}
 	}
 	config["permissions"], config["policies"] = permissions, policies
 	data, _ := json.Marshal(config)

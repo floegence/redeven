@@ -460,7 +460,13 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 		if err != nil || len(models) == 0 {
 			t.Fatal("worker models unavailable", err)
 		}
-		workerModel = models[0]
+		workerModel = "qualification/fixture"
+		if agent == "codex" {
+			workerModel = "gpt-5.5"
+		}
+		if !slices.Contains(models, workerModel) {
+			t.Fatal("test model missing from CLI catalog")
+		}
 		policy.WorkerModels = map[string]string{agent: workerModel}
 		apply(project, "execution", projects.Change{Revision: ws.Project.Revision, Execution: &policy})
 	}

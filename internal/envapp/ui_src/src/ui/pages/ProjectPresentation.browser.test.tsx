@@ -288,7 +288,7 @@ function mount(withManager = false) {
         break;
       }
       case `${api}/atlas`: data = state; break;
-      case `${api}/atlas/workers/catalog`: data = {items:['codex','opencode','pi'].map(id => ({id,available:true,task_mode:'development',version:'1.0'}))}; break;
+      case `${api}/atlas/workers/catalog`: data = {items:['codex','opencode','pi'].map(id => fixture.sandboxBlocked && id === 'codex' ? {id,available:false,reason:'sandbox_unavailable'} : {id,available:true,task_mode:'development',version:'1.0'})}; break;
       case `${api}/atlas/workers/codex/models`:
       case `${api}/atlas/workers/pi/models`: {
         expect(init?.method).toBe('POST');
@@ -401,11 +401,12 @@ it('explains who delegates development and saves separate manager and specialist
   expect(fixture.launches).toHaveLength(0);
 },30000);
 
-it('loads task Worker models only on demand and keeps them separate from delegation', async () => {
+it('loads task Worker models on demand even when the execution sandbox is unavailable', async () => {
   await page.viewport(1380,1120);
   await (commands as unknown as {installTerminalAgentIconRoutes: () => Promise<void>}).installTerminalAgentIconRoutes();
   localStorage.setItem('redeven_ui_language_preference','zh-CN');
   fixture = example(true);
+  fixture.sandboxBlocked = true;
   const host = mount(true);
   const settings = page.getByRole('button',{name:'设置',exact:true});
   await settings.click();

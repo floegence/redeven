@@ -366,7 +366,7 @@ func workerAgentEnvironment(id string, environment []string, privateDir, repo st
 		}
 	}
 	if id == "opencode" {
-		result = append(result, "OPENCODE_DISABLE_PROJECT_CONFIG=1", "OPENCODE_DISABLE_MODELS_FETCH=1", "OPENCODE_DISABLE_AUTOUPDATE=1", "OPENCODE_DISABLE_CLAUDE_CODE=1", "OPENCODE_DISABLE_FREE_MODELS=1", "XDG_CACHE_HOME="+privateDir+"/cache", "XDG_STATE_HOME="+privateDir+"/state")
+		result = append(result, "OPENCODE_DISABLE_PROJECT_CONFIG=1", "OPENCODE_DISABLE_MODELS_FETCH=1", "OPENCODE_DISABLE_AUTOUPDATE=1", "OPENCODE_DISABLE_CLAUDE_CODE=1", "XDG_CACHE_HOME="+privateDir+"/cache", "XDG_STATE_HOME="+privateDir+"/state")
 	}
 	result = append(result, "PATH="+trustedWorkerPath(repo), "TMPDIR="+privateDir, "TEMP="+privateDir, "TMP="+privateDir, "TERM=dumb")
 	return result
@@ -389,7 +389,7 @@ func (m *workerAgentManager) runWorkerProcess(ctx context.Context, cancel contex
 	if stream, ok := cmd.Stdout.(*openCodeWorkerOutput); ok && status == "completed" && !stream.completed() {
 		status, reason = "failed", "OpenCode did not confirm a complete answer. No automatic replay was attempted."
 	}
-	if status == "completed" && cli.id != "claude_code" && capture.preview() == "" {
+	if reply, ok := cmd.Stdout.(*workerReply); ok && status == "completed" && cli.id != "claude_code" && !reply.received {
 		status, reason = "failed", "The CLI exited without returning an answer. Verify the CLI account and model settings; the task was not replayed."
 	}
 	if workerProcessGroupUnconfirmed(cmd) || errors.Is(err, exec.ErrWaitDelay) {
