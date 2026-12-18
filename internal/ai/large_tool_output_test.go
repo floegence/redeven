@@ -51,3 +51,23 @@ func TestAutomationContextPreservesBoundedPageAndCursorAtModelBoundary(t *testin
 		t.Fatal("bounded page lost cursor at model boundary")
 	}
 }
+
+func TestWorkerReportPagePreservesEvidenceAndCursors(t *testing.T) {
+	chunk := strings.Repeat("evidence", 1024)
+	page := map[string]any{"latest_seq": 4, "has_more": true, "chunks": []any{map[string]any{"seq": 1, "text": chunk}}}
+	result := ToolResult{ToolID: "report", ToolName: "worker_agent_report", Status: toolResultStatusSuccess, Data: map[string]any{"page": page, "next_after_seq": 1, "final_chunk_after_seq": 3}}
+	encoded, err := encodeModelToolResult(result)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var report struct {
+		Data struct {
+			Next  int `json:"next_after_seq"`
+			Final int `json:"final_chunk_after_seq"`
+			Page  struct{ Chunks []struct{ Text string } }
+		}
+	}
+	if json.Unmarshal(encoded.text, &report) != nil || report.Data.Next != 1 || report.Data.Final != 3 || len(report.Data.Page.Chunks) != 1 || report.Data.Page.Chunks[0].Text != chunk {
+		t.Fatal("bounded worker report lost its evidence or continuation at the model boundary")
+	}
+}

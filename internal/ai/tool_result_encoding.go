@@ -258,6 +258,10 @@ func ownsModelOutputBoundary(name string) bool {
 		return true
 	}
 	switch name {
+	case "worker_agent_report":
+		// The Worker journal already bounds each page. A second preview would
+		// discard its structured continuation and final-chunk coordinates.
+		return true
 	case "app_author_read_guide":
 		// A closed, versioned catalog owns this bounded reference. Keep complete
 		// declarations with their explanation, as with an activated Skill.
