@@ -17,7 +17,11 @@ async function api(op: string, threadID = id, body?: unknown, signal?: AbortSign
     method: body ? 'POST' : 'GET', signal,
     ...(body ? { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}),
   });
-  if (!response.ok) throw Object.assign(new Error(await response.text()), { status: response.status });
+  if (!response.ok) {
+    const failure = response.headers.get('content-type')?.includes('application/json')
+      ? await response.json() : { error: await response.text() };
+    throw Object.assign(new Error(failure.error), { status: response.status, code: failure.error_code });
+  }
   const value = await response.json();
   // The product HTTP boundary adds viewer-owned read metadata after Service.
   if (!liveReadState && value?.thread) value.thread = { ...value.thread, read_status: readStatus };

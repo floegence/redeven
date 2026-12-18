@@ -66,6 +66,7 @@ try {
   const otherRun = await send(peer, 'Hold until stopped');
   await message(parts[2]).waitFor();
   await page.locator('[data-flower-primary-action="stop"]').click();
+  await page.locator('main[data-flower-selected-thread-status="canceled"]').waitFor();
   await page.locator('[data-flower-primary-action="stop"]').waitFor({ state: 'hidden' });
   assert.equal(stops, 1);
   await select(thread);
@@ -87,6 +88,7 @@ try {
   await message(parts[1]).waitFor({ timeout: 40000 });
   const elapsedMs = Math.round(performance.now() - pausedAt);
   assert.ok(performance.now() - startedAt >= 120000);
+  await page.locator('main[data-flower-selected-thread-status="success"]').waitFor();
   await page.locator('[data-flower-primary-action="stop"]').waitFor({ state: 'hidden' });
   await settled(thread).waitFor();
   assert.equal(await composer.inputValue(), draft + ' after switching');
