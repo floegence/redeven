@@ -3,7 +3,7 @@ type: AI Tool Contract
 title: AI terminal tool runtime
 tags: [ai, terminal, tools, runtime]
 lifecycle: contract
-reviewed_at: "2026-12-15"
+reviewed_at: "2026-12-18"
 ---
 # Summary
 
@@ -11,7 +11,17 @@ Redeven owns PTYs and bounded output; Floret v7 owns canonical tool calls, inter
 
 # Contract
 
-PTYs bind Floret execution/effect identity. `terminal_exec` waits 5 seconds for omitted/zero `yield_ms`, at most 30 for positive values. Yield returns a live ID. Disclose the 30-minute command lifetime.
+## Shared interactive shells
+
+Use `terminal_create_session` for a user-visible shell, `terminal_observe` for its current semantic frame or an authorized history page, and `terminal_input` for one semantic input. Floeterm owns the real PTY, parser, sequence and geometry. No tool attaches a view or controls dimensions. An initially unviewed shell uses 80×24 and a detached shell keeps its last dimensions. A live Runtime, model source and valid authorization are required even with no client. Ending a turn releases control and leaves the shell available.
+
+The authenticated interactive Env App grants access for one personal owner, project, thread and turn. Idle steering preserves the live admission. Active steering keeps the original execution principal. Durable identity, a terminal reference or a model context item cannot authorize a session. Existing shells require explicit sharing and exclude scrollback. Read-only mode allows observation alone. Approval-required mode asks separately for creation and exact input. Workspace, automatic approval, delegated children and automated runs have no shared shell tools. Project shells require an existing group and an authorized directory.
+
+A live observation is single-use for input and bound to the exact presentation and reservation. Reject stale, partial, graphics-omitted or historical input bases. A bounded wait can expire without completion. A successful write means PTY delivery. Uncertain delivery must never be replayed automatically. Takeover cancels pending reads under the previous revision and invalidates outstanding input. Stop revokes both capabilities. Reopening historical results never mints a grant.
+
+## Command tools
+
+Command PTYs bind Floret execution/effect identity. `terminal_exec` waits 5 seconds for omitted/zero `yield_ms`, at most 30 for positive values. Yield returns a live ID. Disclose the 30-minute command lifetime.
 
 Distinguish invocation success, running/exited/unconfirmed `status` and `exit_code`, and output coverage. Foreground exec preserves confirmed cleanup and exit when a page fails. Report unavailable output without cached substitution or replay. Explicit reads report independent errors.
 
@@ -50,6 +60,8 @@ Page whole contiguous sequences up to 8,000 bytes for model or 256,000 for UI. I
 No authority barriers, admission receipts, recovery handles or projection-cursor waits. Read polling refreshes bytes only, never retries settlement or dispatch.
 
 # Evidence
+
+- [Shared shell integration](../../internal/ai/shared_terminal_integration_test.go) checks the real PTY, provider wire, approval, takeover and revocation.
 
 - [Passive completion](../../internal/ai/terminal_delivery_integration_test.go) covers real PTY success/failure, cancellation, timeout, read, shutdown, large/synchronous output, Activity, restart and follow-up.
 - [Provider](../../internal/ai/tool_evidence_integration_test.go) checks running status, invocation, incremental exit and omitted-middle search/read.

@@ -3,13 +3,19 @@ type: UI Contract
 title: Redi terminal activity presentation
 tags: [ai, flower, terminal, presentation]
 lifecycle: contract
-reviewed_at: "2026-11-03"
+reviewed_at: "2026-12-18"
 ---
 # Summary
 
 Redi renders canonical Floret Activity with host task labels and safe details for every terminal operation, including writes/empty reads. Disclosure/scroll are ephemeral; no stdin/private paths/effect internals or invented lifecycle. An omitted output field is pending content, never an empty canonical frame with a nonzero first sequence.
 
 # Contract
+
+## Shared shell controls
+
+[Shared shells](../ai/terminal-tool-runtime.md#shared-interactive-shells) use the ordinary Terminal surface. Opening it never takes the keyboard. The user can resize while Redi controls input, take over while keeping observation enabled, hand input back or stop sharing. Stop before entering private information. Previously delivered observations remain part of the conversation. The sharing dialog offers active tasks in the same scope. Existing terminals default to no history access.
+
+Shared tool Activity loads the confirmed observation or the exact Redi input on disclosure by thread, turn, run and tool call. Keep physical text rows and the saved structured result. The live link targets the exact session in the corresponding catalog. A missing target must never create a substitute. Human keystrokes are never collected by this preview. Echoed output can be visible in a shared screen. The following command-specific rules concern the separate command tools.
 
 ## Terminal facts
 
@@ -36,6 +42,8 @@ Desktop and Env App show the selected conversation's status in the upper-right h
 Designed details, not a payload inspector. Presentation never changes Floret status/order/persistence, acknowledgements, audit or settlement.
 
 # Evidence
+
+- [Shared terminal acceptance](../../internal/envapp/ui_src/scripts/checkSharedTerminal.mjs) compares the model and browser, exercises ownership transitions, offline work, cancellation and cold restart.
 
 - `redeven:internal/envapp/ui_src/src/ui/flower/envLocalFlowerSurfaceAdapter.ts` - Source.
 - `redeven:internal/ai/terminal_activity_test.go` - Tests.
