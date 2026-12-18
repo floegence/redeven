@@ -148,6 +148,26 @@ it.each(transcripts)('follows the first overflow and releases live output to a r
     content.append('\nLast line');
     await expect.poll(gap).toBe(0);
     expect(scroll.showLatest()).toBe(false);
+
+    const atRest = viewport.scrollTop;
+    const revision = scroll.userInterruptionRevision();
+    await wheel.wheelScrollRegion({ regionSelector: '[data-stream-continuity-test]', deltaY: -0.05, preserveScroll: true });
+    expect(viewport.scrollTop).toBe(atRest);
+    content.append('\nAfter a subpixel wheel'.repeat(6));
+    await expect.poll(gap).toBe(0);
+    expect(scroll.userInterruptionRevision()).toBe(revision);
+
+    await wheel.wheelScrollRegion({ regionSelector: '[data-stream-continuity-test]', deltaY: -160, preserveScroll: true });
+    expect(scroll.followingLatest()).toBe(false);
+    const prior = viewport.scrollTop;
+    // Shrink the content before the native return reaches the controller.
+    viewport.addEventListener('scroll', () => content.lastChild!.remove(), { capture: true, once: true });
+    await wheel.wheelScrollRegion({ regionSelector: '[data-stream-continuity-test]', deltaY: 500, preserveScroll: true });
+    expect(viewport.scrollTop).toBeGreaterThan(prior);
+    expect(scroll.followingLatest()).toBe(true);
+    content.append('\nAfter a concurrent fold'.repeat(8));
+    await expect.poll(gap).toBe(0);
+    expect(scroll.showLatest()).toBe(false);
   } finally {
     viewport.removeEventListener('wheel', scroll.onWheel);
     viewport.removeEventListener('scroll', scroll.onScroll);

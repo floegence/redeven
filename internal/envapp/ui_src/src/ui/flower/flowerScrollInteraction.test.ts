@@ -6,7 +6,7 @@ import { createFlowerScrollTailController } from '../../../../../flower_ui/src/f
 const cleanups: (() => void)[] = [];
 afterEach(() => { cleanups.splice(0).forEach((cleanup) => cleanup()); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
-function harness(options: { onLayout?: () => void; smoothContentGrowth?: boolean } = {}) {
+function harness(options: { onLayout?: () => void; onUserInteraction?: () => void; smoothContentGrowth?: boolean } = {}) {
   const frames = new Map<number, FrameRequestCallback>();
   let nextID = 0;
   const viewport = document.createElement('div');
@@ -21,6 +21,8 @@ function harness(options: { onLayout?: () => void; smoothContentGrowth?: boolean
   viewport.scrollTop = 300;
   const controller = createFlowerScrollTailController({
     onLayout: options.onLayout,
+    onUserInteraction: options.onUserInteraction,
+    liveContentGrowing: () => Boolean(options.smoothContentGrowth),
     smoothContentGrowth: options.smoothContentGrowth,
     reducedMotionPreferred: () => !options.smoothContentGrowth,
     requestAnimationFrame: (callback) => { frames.set(++nextID, callback); return nextID; },
@@ -62,6 +64,76 @@ function touchMove(target: Element, clientY: number) {
 }
 
 describe('Redi viewport input ownership', () => {
+  it.each([{ deltaY: -0.05 }, { deltaX: 41, deltaY: -0.0625 }, { deltaY: -1 }])(
+    'keeps live follow and pending navigation after a wheel without movement %o', init => {
+      const onUserInteraction = vi.fn();
+      const { controller, viewport, frame, grow, pending } = harness({ smoothContentGrowth: true, onUserInteraction });
+      controller.scrollToBottom();
+      const revision = controller.userInterruptionRevision();
+      viewport.dispatchEvent(new WheelEvent('wheel', init));
+      frame(); frame();
+      expect(viewport.scrollTop).toBe(400);
+      grow();
+      for (let i = 0; i < 48; i++) frame();
+      expect(viewport.scrollTop).toBe(520);
+      expect(controller.followingLatest()).toBe(true);
+      expect(controller.userInterruptionRevision()).toBe(revision);
+      expect(onUserInteraction).not.toHaveBeenCalled();
+      expect(pending()).toBe(0);
+    },
+  );
+
+  it.each(['scroll first', 'layout first'])('resumes at the contracted tail after real downward travel (%s)', order => {
+    const { controller, viewport, grow } = harness();
+    controller.flushLayout();
+    viewport.dispatchEvent(new WheelEvent('wheel', { deltaY: 200 }));
+    Object.defineProperty(viewport, 'scrollHeight', { configurable: true, value: 450 });
+    viewport.scrollTop = 350;
+    if (order === 'layout first') controller.flushLayout(false);
+    viewport.dispatchEvent(new Event('scroll'));
+    grow();
+    expect(viewport.scrollTop).toBe(520);
+    expect(controller.followingLatest()).toBe(true);
+  });
+
+  it('keeps up during repeated horizontal noise and yields to a single pixel of real movement', () => {
+    const { controller, viewport, frame, grow } = harness({ smoothContentGrowth: true });
+    controller.scrollToBottom();
+    for (let i = 1; i <= 24; i++) {
+      viewport.dispatchEvent(new WheelEvent('wheel', { deltaX: 50, deltaY: -0.05 }));
+      Object.defineProperty(viewport, 'scrollHeight', { configurable: true, value: 500 + i * 3 });
+      controller.measureAfterLayout(); frame();
+    }
+    expect(viewport.scrollTop).toBeGreaterThan(420);
+    viewport.dispatchEvent(new WheelEvent('wheel', { deltaY: -0.5 }));
+    const reading = viewport.scrollTop - 1;
+    viewport.scrollTop = reading;
+    controller.flushLayout(false);
+    viewport.dispatchEvent(new Event('scroll'));
+    grow();
+    expect(viewport.scrollTop).toBe(reading);
+    expect(controller.followingLatest()).toBe(false);
+  });
+
+  it.each(['blur', 'click', 'wheel without movement'])('recovers after temporary inspection and %s', action => {
+    const { controller, viewport, title, frame, grow } = harness({ smoothContentGrowth: true });
+    const paragraph = document.createElement('p');
+    viewport.append(paragraph);
+    vi.spyOn(title, 'getBoundingClientRect').mockReturnValue({ top: 10, height: 20 } as DOMRect);
+    controller.scrollToBottom();
+    title.click(); title.setAttribute('aria-expanded', 'true'); controller.finishDisclosure(title); frame();
+    expect(controller.followingLatest()).toBe(false);
+    if (action === 'blur') window.dispatchEvent(new Event('blur'));
+    if (action === 'click') { pointer(paragraph, 'pointerdown'); pointer(paragraph, 'pointerup'); }
+    if (action === 'wheel without movement') viewport.dispatchEvent(new WheelEvent('wheel', { deltaY: -0.05 }));
+    frame(); frame();
+    title.click(); title.setAttribute('aria-expanded', 'false'); controller.finishDisclosure(title); frame();
+    grow();
+    for (let i = 0; i < 48; i++) frame();
+    expect(viewport.scrollTop).toBe(520);
+    expect(controller.followingLatest()).toBe(true);
+  });
+
   it.each(['mouse', 'touch'])('retains an activated reading position after a %s control replaces itself', async input => {
     const { controller, viewport, title, frame, grow } = harness();
     title.removeAttribute('data-flower-disclosure-trigger');

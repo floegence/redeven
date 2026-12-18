@@ -468,6 +468,18 @@ describe('tool disclosure scroll continuity', () => {
     await appendAndFollow(true);
   });
 
+  it.each(['blur', 'plain click', 'wheel without movement'])('resumes a live group after %s and collapse', async action => {
+    const { viewport, toggle, appendAndFollow } = await openStreamingTools('main');
+    await toggle('open');
+    if (action === 'blur') window.dispatchEvent(new Event('blur'));
+    if (action === 'plain click') await userEvent.click([...viewport.querySelectorAll('p')].find(p => p.textContent === 'Checking the next file.')!);
+    if (action === 'wheel without movement') viewport.dispatchEvent(new WheelEvent('wheel', { deltaY: -0.05 }));
+    await paint();
+    await toggle('closed');
+    await paint();
+    await appendAndFollow();
+  });
+
   it.each(['reading', 'selection'])('keeps the reading position after tool inspection interrupted by %s', async mode => {
     const { viewport, toggle, wheel, append } = await openStreamingTools('main');
     await toggle('open');

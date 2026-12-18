@@ -376,6 +376,8 @@ describe('Redi scroll tail controller', () => {
     controller.flushLayout();
     expect(metrics.scrollTop()).toBe(position);
     controller.onWheel({ target: metrics.viewport, deltaY: -80 } as unknown as WheelEvent);
+    metrics.setScrollTop(metrics.scrollTop() - 80);
+    controller.onScroll();
     const interrupted = metrics.scrollTop();
     raf.flushAll();
     expect(metrics.scrollTop()).toBe(interrupted);
@@ -804,6 +806,8 @@ describe('Redi scroll tail controller', () => {
     raf.flushFrame();
     raf.flushFrame();
     controller.onWheel({ deltaY: -1, target: metrics.viewport } as unknown as WheelEvent);
+    metrics.setScrollTop(metrics.scrollTop() - 1);
+    controller.onScroll();
     const reading = metrics.scrollTop();
     expect(controller.prepareArrival()).toBe(0);
     raf.flushAll();
@@ -1240,6 +1244,27 @@ it.each(['scroll-first', 'layout-first'])('consumes native reading movement once
   } finally { controller.dispose(); }
 });
 
+
+it('accepts a return before a contracting row above can reapply the reading anchor', () => {
+  const { controller, raf } = createController();
+  const metrics = createViewport(2000);
+  metrics.setScrollTop(1700);
+  let documentTop = 1720;
+  const title = { isConnected: true, closest: () => null,
+    getBoundingClientRect: () => ({ top: documentTop - metrics.scrollTop(), height: 20 }) } as unknown as HTMLElement;
+  Object.assign(metrics.viewport, { contains: () => true });
+  controller.bind(metrics.viewport); controller.stopFollowing(); controller.flushLayout();
+  controller.onWheel({ target: metrics.viewport, deltaY: 240 } as unknown as WheelEvent);
+  controller.preserveLayoutAnchor(title);
+  documentTop -= 50;
+  metrics.setScrollHeight(1950); metrics.setScrollTop(1850);
+  controller.flushLayout(false);
+  controller.onScroll();
+  metrics.setScrollHeight(2190); controller.measureAfterLayout(); raf.flushAll();
+  expect(metrics.scrollTop()).toBe(2090);
+  expect(controller.followingLatest()).toBe(true);
+  controller.dispose();
+});
 
 it('samples the native offset once before an unchanged tail layout', () => {
   const { controller } = createController();
