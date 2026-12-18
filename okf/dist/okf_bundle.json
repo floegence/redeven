@@ -27944,7 +27944,7 @@
         "title": "Workbench composition, input and surface lifetime",
         "type": "UI Contract"
       },
-      "body_length": 5571,
+      "body_length": 5750,
       "summary": "Published Floe owns canvas composition and generic input mechanics; Redeven supplies permission, persistence and selected-widget adapters. Pristine runtimes receive one English welcome canvas: two editable notes beside Files, Terminal and Monitoring in three unnamed regions.",
       "sections": [
         {
@@ -27965,8 +27965,8 @@
           "id": "evidence",
           "title": "Evidence",
           "level": 1,
-          "body": "`scripts/check_ui_tests.sh --workbench` installs Desktop dependencies before building Env App. Changed UI/toolchain/gate sources trigger local production measurements; ordinary CI checks registration. From the Env App UI package:\n\n- `test:workbench-frames`: three rounds on 19 widgets at 40% (nine Files, four Markdown, offscreen monitor). Require ≥50 frames per rolling second including 1.25s post-input, ≥50 camera changes/s while moving, interval P95 ≤20 ms and max ≤50 ms (0.1 ms tolerance). Activity content ≤200 ms; Activity/Workbench ready ≤500 ms. Verify retained draft and record browser, fixture and timestamps.\n- `test:workbench-webkit-pressure` / `test:workbench-chromium-pressure`: on macOS, 12s held drags across 23 overlapping windows and 5,200 rendered rows. Score first/final displacement and first accessible paint on initial and repeat Activity visits including More/plugin routes. Verify focus in the Web Services address and App Center search fields on each visit. Same frame budgets; workspace readiness ≤2.5s. Preserve unscorable raw input in `incompleteSample` and fail. WebKit is not Safari application qualification.\n- `test:workbench-flower-pan` / `test:workbench-webkit-flower-pan`: two widgets, local simulated model, 145 initial paragraphs and 20 ms deltas. Score idle, running, three 12s streaming drags and completion during drag. Require visible updates, pointer capture, exact paragraphs and original draft. `scripts/checkWorkbenchFrames.mjs --chromium-flower-markdown` / `--webkit-flower-markdown` adds growing tables and split links with the same budgets and source-to-render checks. No phase waives another; invalid timestamps prove nothing.\n- `redeven:internal/envapp/ui_src/src/ui/workbench/surface/RedevenWorkbenchSurface.composition.browser.test.tsx` - Published 35%/100% canvas colors, themes, localization/accessibility.\n- `redeven:internal/envapp/ui_src/src/ui/workbench/workbenchInitialCanvas.test.ts` - Tests.",
-          "char_count": 1955
+          "body": "`scripts/check_ui_tests.sh --workbench` installs Desktop dependencies before building Env App. Changed UI/toolchain/gate sources trigger local production measurements; ordinary CI checks registration. From the Env App UI package:\n\n- `test:workbench-frames`: three rounds on 19 widgets at 40% (nine Files, four Markdown, offscreen monitor). Require ≥50 frames per rolling second including 1.25s post-input, ≥50 camera changes/s while moving, interval P95 ≤20 ms and max ≤50 ms (0.1 ms tolerance). Activity content ≤200 ms; Activity/Workbench ready ≤500 ms. Verify retained draft and record browser, fixture and timestamps.\n- `test:workbench-webkit-pressure` / `test:workbench-chromium-pressure`: on macOS, 12s held drags across 23 overlapping windows and 5,200 rendered rows. Score first/final displacement and first accessible paint on initial and repeat Activity visits including More/plugin routes. Verify focus in the Web Services address and App Center search fields on each visit. Same frame budgets; workspace readiness ≤2.5s. One input session owns each held drag. Require continuous pointer capture and left-button motion through release. Record interrupted input including button state and coordinates. Preserve unscorable raw input in `incompleteSample` and fail. WebKit is not Safari application qualification.\n- `test:workbench-flower-pan` / `test:workbench-webkit-flower-pan`: two widgets, local simulated model, 145 initial paragraphs and 20 ms deltas. Score idle, running, three 12s streaming drags and completion during drag. Require visible updates, pointer capture, exact paragraphs and original draft. `scripts/checkWorkbenchFrames.mjs --chromium-flower-markdown` / `--webkit-flower-markdown` adds growing tables and split links with the same budgets and source-to-render checks. No phase waives another; invalid timestamps prove nothing.\n- `redeven:internal/envapp/ui_src/src/ui/workbench/surface/RedevenWorkbenchSurface.composition.browser.test.tsx` - Published 35%/100% canvas colors, themes, localization/accessibility.\n- `redeven:internal/envapp/ui_src/src/ui/workbench/workbenchInitialCanvas.test.ts` - Tests.",
+          "char_count": 2134
         }
       ],
       "evidence": [
@@ -28114,5 +28114,5 @@
       ]
     }
   ],
-  "source_sha256": "90e783e5e8d69c50c9590aae63517b3b0348fefb167eaa4d9259cfb91bad8a85"
+  "source_sha256": "ccabe57da21f3fb093aa7c3b84b4164808d6028c04e1190b2098ab0f7044b156"
 }

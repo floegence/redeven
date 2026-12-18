@@ -66,18 +66,24 @@ async function sample(page, name, action, landmark, visit) {
       trace.interruptions = [];
       const lifecycle = new globalThis.AbortController();
       const observerOptions = { capture: true, signal: lifecycle.signal };
+      const record = (kind, event) => trace.interruptions.push({
+        kind, time: event.timeStamp, visibility: globalThis.document.visibilityState, connected: camera?.isConnected,
+        pointerId: event.pointerId, buttons: event.buttons, x: event.clientX, y: event.clientY,
+      });
       for (const kind of ['gotpointercapture', 'lostpointercapture', 'pointercancel', 'visibilitychange', 'blur']) {
         globalThis.addEventListener(kind, event => {
           if (trace.pointerDown === undefined || (kind === 'blur' && event.target !== globalThis)) return;
-          trace.interruptions.push({ kind, time: event.timeStamp, visibility: globalThis.document.visibilityState, connected: camera?.isConnected, pointerId: event.pointerId });
+          record(kind, event);
         }, observerOptions);
       }
-      const recordMove = event => { if (event.isTrusted && event.buttons) trace.moves.push(event.timeStamp); };
-      globalThis.addEventListener('pointermove', recordMove, true);
+      globalThis.addEventListener('pointermove', event => {
+        if (!event.isTrusted || trace.pointerDown === undefined) return;
+        if (event.buttons === 1) trace.moves.push(event.timeStamp);
+        else record('unexpected-buttons', event);
+      }, observerOptions);
       globalThis.addEventListener('pointerup', event => {
         if (event.isTrusted) trace.pointerUp = event.timeStamp;
         lifecycle.abort();
-        globalThis.removeEventListener('pointermove', recordMove, true);
       }, {once:true, capture:true});
     }
     const frame = now => {
@@ -157,16 +163,24 @@ async function qualify() {
     assert.equal(width, 1, 'WebKit image decoder is unavailable');
   }
   const input = pressureEngine === 'webkit' ? null : await context.newCDPSession(page);
-  const moveHeldPointer = input
-    ? (x, y) => input.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y, button: 'left', buttons: 1, force: 0.5 })
-    : (x, y) => page.mouse.move(x, y);
-  const pan = point => panUnderPressure(point, moveHeldPointer);
+  // Keep the entire held gesture on one input session. Playwright's mouse
+  // state must not diverge from direct CDP moves during a drag.
+  const mouse = input ? {
+    down: ({x, y}) => input.send('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', buttons: 1, clickCount: 1, force: 0.5 }),
+    move: (x, y) => input.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y, button: 'left', buttons: 1, force: 0.5 }),
+    up: ({x, y}) => input.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', buttons: 0, clickCount: 1 }),
+  } : {
+    down: () => page.mouse.down(),
+    move: (x, y) => page.mouse.move(x, y),
+    up: () => page.mouse.up(),
+  };
+  const pan = point => panUnderPressure(point, mouse.move);
   const passwordInput = page.locator('input[type="password"]');
   await passwordInput.fill(accessPassword);
   await passwordInput.press('Enter');
   await passwordInput.waitFor({ state: 'detached' });
   if (flowerPan) {
-    await qualifyFlowerPan({ page, problems, origin, fixtureHome, report, markdownPan, measure: (page, phase, action) => sample(page, 'pan', action, undefined, phase), pan });
+    await qualifyFlowerPan({ page, problems, origin, fixtureHome, report, markdownPan, mouse, measure: (page, phase, action) => sample(page, 'pan', action, undefined, phase), pan });
     assert(report.samples.every(result => result.passed), 'Redi pan frame budget exceeded');
     return;
   }
@@ -315,17 +329,17 @@ async function qualify() {
     const box = await widget.first().boundingBox();
     await page.mouse.move(point.x, point.y);
     await sample(page, 'pan', async () => {
-      await page.mouse.down();
+      await mouse.down(point);
       try {
         if (pressure) {
           await pan(point);
         } else {
           const destination = { x: point.x + 540, y: point.y + 100 };
-          await panBetween(point, destination, moveHeldPointer);
+          await panBetween(point, destination, mouse.move);
           assert((await widget.first().boundingBox()).x > box.x + 500, 'camera did not pan');
-          await panBetween(destination, point, moveHeldPointer);
+          await panBetween(destination, point, mouse.move);
         }
-      } finally { await page.mouse.up(); }
+      } finally { await mouse.up(point); }
     });
     assert(Math.abs((await widget.first().boundingBox()).x - box.x) <= 1, 'camera did not return');
     for (const [name, control, content] of [['Activity', tab('Activity'), terminal], ['Redi', rail('ai'), flower], ['Terminal', rail('terminal'), terminal], ['Workbench', tab('Workbench'), file]]) {

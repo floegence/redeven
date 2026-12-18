@@ -28,6 +28,11 @@ export function recordWorkbenchSample(report, {name, visit, actionMs, pressure},
     const result = { name, visit, actionMs, ...frameBudget(times), times };
     if (name === 'pan') {
       assert(moves.length && pointerDown <= moves[0] && moves.at(-1) <= pointerUp, 'missing trusted held pointer input');
+      // The capture listener is removed on pointerup. A prior loss is an
+      // interrupted gesture even if a short stall would fit the frame budget.
+      const interrupted = interruptions.find(event => event.kind !== 'gotpointercapture');
+      assert(!interrupted, `interrupted held gesture: ${interrupted?.kind}`);
+      assert.equal(interruptions.length, 1, 'expected continuous pointer capture');
       const moving = pressure ? motion.filter(stamp => stamp > pointerDown && stamp < pointerUp) : motion;
       result.trustedMoves = moves.length;
       result.heldTrace = { pointerDown, pointerUp, motion: moving, moves, interruptions };

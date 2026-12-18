@@ -41,7 +41,7 @@ function streamingModel(markdownPan) {
   return { server, stream: () => { flowing = true; }, finish: () => finish(), count: () => count, text: () => text };
 }
 
-export async function qualifyFlowerPan({ page, problems, origin, fixtureHome, report, measure, pan, markdownPan = false }) {
+export async function qualifyFlowerPan({ page, problems, origin, fixtureHome, report, measure, pan, mouse, markdownPan = false }) {
   const provider = streamingModel(markdownPan);
   provider.server.listen(0, '127.0.0.1');
   await once(provider.server, 'listening');
@@ -85,7 +85,7 @@ export async function qualifyFlowerPan({ page, problems, origin, fixtureHome, re
       let providerDeltas;
       await page.mouse.move(point.x, point.y);
       await measure(page, phase, async () => {
-        await page.mouse.down();
+        await mouse.down(point);
         const before = provider.count();
         const completion = finish ? setTimeout(provider.finish, 4000) : undefined;
         try {
@@ -93,12 +93,11 @@ export async function qualifyFlowerPan({ page, problems, origin, fixtureHome, re
         } finally {
           clearTimeout(completion);
           providerDeltas = provider.count() - before;
-          await page.mouse.up();
+          await mouse.up(point);
         }
       });
       const sample = report.samples.at(-1);
       sample.providerDeltas = providerDeltas;
-      assert(!sample.heldTrace.interruptions.some(event => ['blur', 'pointercancel', 'visibilitychange', 'lostpointercapture'].includes(event.kind) && event.time < sample.heldTrace.pointerUp), `${phase}: interrupted gesture`);
       assert.equal(await host.locator(editor).inputValue(), 'Retained pan draft');
     };
     await drag('idle');
