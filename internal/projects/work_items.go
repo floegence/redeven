@@ -33,34 +33,35 @@ func createWorkItems(tx *sql.Tx) error {
 }
 
 type WorkItem struct {
-	WorkerModel       string           `json:"worker_model,omitempty"`
-	Parent            string           `json:"parent_work_item_id,omitempty"`
-	Children          int              `json:"child_count,omitempty"`
-	VerifiedChildren  int              `json:"verified_children,omitempty"`
-	ReportThread      string           `json:"report_thread_id,omitempty"`
-	Report            string           `json:"role_report,omitempty"`
-	WorkerReviewed    bool             `json:"reviewed_and_acknowledged,omitempty"`
-	Generation        string           `json:"-"`
-	Editing           bool             `json:"user_editing,omitempty"`
-	ReturnedDigest    string           `json:"returned_sha256,omitempty"`
-	Queued            *WaitingWorker   `json:"queued_worker,omitempty"`
-	Dependencies      []WorkDependency `json:"depends_on,omitempty"`
-	Update            string           `json:"unread_update,omitempty"`
-	Scope             *DeliveryScope   `json:"execution_scope,omitempty"`
-	HasEvidence       bool             `json:"has_evidence,omitempty"`
-	DeliveryStatus    string           `json:"delivery_status,omitempty"`
-	AssignmentStatus  string           `json:"assignment_status,omitempty"`
-	AssignmentSummary string           `json:"assignment_summary,omitempty"`
-	ID                string           `json:"work_item_id"`
-	RoleID            string           `json:"role_id"`
-	RepositoryID      string           `json:"repository_id"`
-	Goal              string           `json:"goal"`
-	Criteria          string           `json:"acceptance_criteria"`
-	ThreadID          string           `json:"latest_thread_id"`
-	LastRun           string           `json:"last_run_id,omitempty"`
-	Status            string           `json:"status"`
-	Evidence          string           `json:"acceptance_evidence,omitempty"`
-	AcceptedThread    string           `json:"accepted_thread_id,omitempty"`
+	WorkerModel        string           `json:"worker_model,omitempty"`
+	Parent             string           `json:"parent_work_item_id,omitempty"`
+	Children           int              `json:"child_count,omitempty"`
+	VerifiedChildren   int              `json:"verified_children,omitempty"`
+	ReportThread       string           `json:"report_thread_id,omitempty"`
+	Report             string           `json:"role_report,omitempty"`
+	WorkerAcknowledged bool             `json:"worker_acknowledged,omitempty"`
+	WorkerReviewed     bool             `json:"reviewed_and_acknowledged,omitempty"`
+	Generation         string           `json:"-"`
+	Editing            bool             `json:"user_editing,omitempty"`
+	ReturnedDigest     string           `json:"returned_sha256,omitempty"`
+	Queued             *WaitingWorker   `json:"queued_worker,omitempty"`
+	Dependencies       []WorkDependency `json:"depends_on,omitempty"`
+	Update             string           `json:"unread_update,omitempty"`
+	Scope              *DeliveryScope   `json:"execution_scope,omitempty"`
+	HasEvidence        bool             `json:"has_evidence,omitempty"`
+	DeliveryStatus     string           `json:"delivery_status,omitempty"`
+	AssignmentStatus   string           `json:"assignment_status,omitempty"`
+	AssignmentSummary  string           `json:"assignment_summary,omitempty"`
+	ID                 string           `json:"work_item_id"`
+	RoleID             string           `json:"role_id"`
+	RepositoryID       string           `json:"repository_id"`
+	Goal               string           `json:"goal"`
+	Criteria           string           `json:"acceptance_criteria"`
+	ThreadID           string           `json:"latest_thread_id"`
+	LastRun            string           `json:"last_run_id,omitempty"`
+	Status             string           `json:"status"`
+	Evidence           string           `json:"acceptance_evidence,omitempty"`
+	AcceptedThread     string           `json:"accepted_thread_id,omitempty"`
 }
 
 type workItemCreationKey struct{}
@@ -71,7 +72,7 @@ func WithWorkItemCreation(ctx context.Context, id string) context.Context {
 
 const itemSelect = `SELECT ` + workGroupFields + `COALESCE((SELECT admission FROM project_deliveries WHERE item_id=i.id),''),COALESCE((SELECT status FROM project_assignments WHERE item_id=i.id),''),COALESCE((SELECT summary FROM project_assignments WHERE item_id=i.id),''),i.id,i.role_id,i.repository_id,i.goal,i.criteria,
  (SELECT t.thread_id FROM project_work_threads b JOIN project_threads t ON t.thread_id=b.thread_id WHERE b.item_id=i.id ORDER BY t.created DESC,b.rowid DESC LIMIT 1),
- COALESCE(w.id,''),CASE WHEN i.accepted_thread IS NOT NULL THEN 'verified' WHEN w.status='completed' THEN 'review' ELSE COALESCE(w.status,'open') END,i.evidence,COALESCE(i.accepted_thread,''),
+ COALESCE(w.id,''),COALESCE(w.ack_thread<>'',0),CASE WHEN i.accepted_thread IS NOT NULL THEN 'verified' WHEN w.status='completed' THEN 'review' ELSE COALESCE(w.status,'open') END,i.evidence,COALESCE(i.accepted_thread,''),
  COALESCE(wm.model,''),COALESCE(s.source_thread,''),COALESCE(s.baseline,''),COALESCE(s.worker,''),COALESCE(s.version,''),COALESCE(s.reason,''),COALESCE(s.expires,0),EXISTS(SELECT 1 FROM project_delivery_evidence WHERE run_id=w.id),
  COALESCE((SELECT dependencies FROM project_work_progress WHERE item_id=i.id),'[]'),COALESCE((SELECT seen FROM project_work_progress WHERE item_id=i.id),''),
  ` + currentCopySQL + `,EXISTS(SELECT 1 FROM project_handoffs WHERE run_id=w.id AND returned=0),COALESCE((SELECT digest FROM project_handoffs WHERE run_id=w.id),'')
@@ -81,7 +82,7 @@ func scanItem(row interface{ Scan(...any) error }) (WorkItem, error) {
 	var item WorkItem
 	var scope DeliveryScope
 	var dependencies, seen string
-	err := row.Scan(&item.Parent, &item.Children, &item.VerifiedChildren, &item.ReportThread, &item.Report, &item.WorkerReviewed, &item.DeliveryStatus, &item.AssignmentStatus, &item.AssignmentSummary, &item.ID, &item.RoleID, &item.RepositoryID, &item.Goal, &item.Criteria, &item.ThreadID, &item.LastRun, &item.Status, &item.Evidence, &item.AcceptedThread, &item.WorkerModel, &scope.SourceThread, &scope.Baseline, &scope.Worker, &scope.Version, &scope.Reason, &scope.Expires, &item.HasEvidence, &dependencies, &seen, &item.Generation, &item.Editing, &item.ReturnedDigest)
+	err := row.Scan(&item.Parent, &item.Children, &item.VerifiedChildren, &item.ReportThread, &item.Report, &item.WorkerReviewed, &item.DeliveryStatus, &item.AssignmentStatus, &item.AssignmentSummary, &item.ID, &item.RoleID, &item.RepositoryID, &item.Goal, &item.Criteria, &item.ThreadID, &item.LastRun, &item.WorkerAcknowledged, &item.Status, &item.Evidence, &item.AcceptedThread, &item.WorkerModel, &scope.SourceThread, &scope.Baseline, &scope.Worker, &scope.Version, &scope.Reason, &scope.Expires, &item.HasEvidence, &dependencies, &seen, &item.Generation, &item.Editing, &item.ReturnedDigest)
 	if err == nil {
 		if err = json.Unmarshal([]byte(dependencies), &item.Dependencies); err != nil {
 			return WorkItem{}, err

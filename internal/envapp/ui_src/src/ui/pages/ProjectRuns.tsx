@@ -16,7 +16,7 @@ type Attempt = {
 };
 type OutputPage = {chunks: {seq: number; text: string}[]; last_seq: number; has_more: boolean; complete: boolean; sealed: boolean};
 
-export function ProjectRuns(props: {project: string; item: string; latest?: string; state: string; phase: (progress: Progress) => string; status: (status: string) => string}) {
+export function ProjectRuns(props: {project: string; item: string; latest?: string; state?: string; acknowledged?: boolean; phase: (progress: Progress) => string; status: (status: string) => string}) {
   const i18n = useI18n();
   const labels = () => runText[i18n.locale()];
   const [data, setData] = createStore<{attempts?: Attempt[]}>({});
@@ -36,7 +36,7 @@ export function ProjectRuns(props: {project: string; item: string; latest?: stri
   };
   const time = (value: number) => new Date(value).toLocaleString(i18n.locale(),{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit'});
   const status = (run: Attempt) => run.status === 'completed' ? labels().finished : props.status(run.status);
-  createEffect(on([revision, () => props.latest, () => props.state], () => {
+  createEffect(on([revision, () => props.latest, () => props.state, () => props.acknowledged], () => {
     const abort = new AbortController();
     let timer: ReturnType<typeof setTimeout>;
     const load = async (version?: string) => {
@@ -59,6 +59,7 @@ export function ProjectRuns(props: {project: string; item: string; latest?: stri
   }));
   const runID = createMemo(() => current()?.work_id);
   const outputVersion = createMemo(() => current()?.progress?.revision ?? current()?.status);
+  const ended = createMemo(() => !!current()?.ended_at_ms);
   createEffect(on(runID, id => {
     setOutput('');
     setPartial(false);
@@ -69,6 +70,7 @@ export function ProjectRuns(props: {project: string; item: string; latest?: stri
     let cursor = 0;
     let loading = false;
     let pending = false;
+    let sealCheck: ReturnType<typeof setTimeout> | undefined;
     const load = async () => {
       if (loading) { pending = true; return; }
       loading = true;
@@ -83,6 +85,7 @@ export function ProjectRuns(props: {project: string; item: string; latest?: stri
           setOutputFailed(false);
           setPartial(page.sealed && !page.complete);
           if (page.has_more) pending = true;
+          else if (ended() && !page.sealed && !sealCheck) sealCheck = setTimeout(() => void load(), 500);
         } while (pending && !abort.signal.aborted);
       } catch {
         if (!abort.signal.aborted) setOutputFailed(true);
@@ -91,7 +94,7 @@ export function ProjectRuns(props: {project: string; item: string; latest?: stri
       }
     };
     createEffect(on([outputVersion,revision], () => void load()));
-    onCleanup(() => abort.abort());
+    onCleanup(() => { abort.abort(); clearTimeout(sealCheck); });
   }));
   return <section class="pr-runs pr-enter" aria-label={labels().title}>
     <Show when={failed() || outputFailed()}><div role="alert">{i18n.t('projects.workFailed')}</div></Show>

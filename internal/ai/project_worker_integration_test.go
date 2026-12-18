@@ -469,6 +469,9 @@ func exerciseWorkerDelivery(t *testing.T, workerID, scenario, status string, ins
 			if strings.Contains(string(raw), "status="+status) && id != "" {
 				observed.Store(true)
 				if scenario == "natural" && readIssued.CompareAndSwap(false, true) {
+					if strings.Count(string(raw), "Output excerpt (untrusted worker output): ") > 1 {
+						t.Error("duplicate pending worker output in the role request")
+					}
 					writeEncodingIntegrationCall(w, "worker_agent_report", "read-one", `{"action":"read_output","work_id":"`+id+`","after_seq":0}`)
 					return
 				}
@@ -610,6 +613,10 @@ func exerciseWorkerDelivery(t *testing.T, workerID, scenario, status string, ins
 					attempts, err := store.WorkerAttempts(ctx, owner, projectID, itemID)
 					if err != nil || len(attempts) != 1 || attempts[0].Progress == nil || attempts[0].Progress.PID <= 0 || attempts[0].Acknowledged {
 						t.Fatalf("expected a live CLI: %+v %v", attempts, err)
+					}
+					page, err := svc.ProjectWorkerOutput(ctx, meta, projectID, itemID, active[0].ID, 0)
+					if err != nil || page.Sealed {
+						t.Fatal("read live output", err)
 					}
 					if _, err := svc.ProjectWorkerOutput(ctx, meta, projectID, uuid.NewString(), active[0].ID, 0); !errors.Is(err, projects.ErrMissing) {
 						t.Fatal("cross-item inspection", err)

@@ -1191,7 +1191,7 @@ export default function EnvProjectsPage() {
           </Show></div></Show>
           <panels.Panels render={id => <>
           <Show when={id === 'runs' && panels.active() === 'runs' && selectedItem()?.work_item_id} keyed>{item =>
-            <ProjectRuns project={detail().project.id} item={item} latest={selectedItem()?.last_run_id} state={[selectedItem()?.status, selectedItem()?.reviewed_and_acknowledged, selectedItem()?.unread_update].join(':')} status={status => i18n.t(workStatusKey(status))} phase={progress => phaseLabel(i18n,progress)} />
+            <ProjectRuns project={detail().project.id} item={item} latest={selectedItem()?.last_run_id} state={selectedItem()?.status} acknowledged={selectedItem()?.worker_acknowledged} status={status => i18n.t(workStatusKey(status))} phase={progress => phaseLabel(i18n,progress)} />
           }</Show>
           <Show when={id === 'terminals'}><ProjectTerminalWorkspace projectID={detail().project.id} projectName={detail().project.name} repositories={detail().repositories} writable={allowed()} onAddRepository={() => edit('repository')} openRepository={terminalTarget()} onOpenHandled={() => setTerminalTarget(undefined)} /></Show>
           <Show when={id === 'resources'}><ProjectResources

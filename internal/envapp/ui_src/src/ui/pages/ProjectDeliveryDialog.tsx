@@ -20,7 +20,7 @@ export type WorkItem = {
   queued_worker?: {work_id:string;worker_agent_id:string};
   user_editing?: boolean; returned_sha256?: string;
   parent_work_item_id?: string; child_count?: number; verified_children?: number;
-  reviewed_and_acknowledged?: boolean; assignment_summary?: string; role_report?: string;
+  worker_acknowledged?: boolean; reviewed_and_acknowledged?: boolean; assignment_summary?: string; role_report?: string;
 };
 export type DeliveryBrief = { scope: string; role: string; repository: string; goal: string; model: string; source?: string };
 

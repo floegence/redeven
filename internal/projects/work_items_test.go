@@ -86,6 +86,10 @@ func TestProjectWorkItemConcurrentContinuation(t *testing.T) {
 	if err := store.AcknowledgeWorker(ctx, owner, project, role, "new-alpha", "first"); err != nil {
 		t.Fatal(err)
 	}
+	acknowledged, err := store.ProjectWorkItem(ctx, owner, project, alpha)
+	if err != nil || !acknowledged.WorkerAcknowledged || acknowledged.WorkerReviewed || acknowledged.Status != "interrupted" {
+		t.Fatal("receipt changed review or attempt status", acknowledged, err)
+	}
 	policy := workspace.Execution
 	policy.WorkerModels = map[string]string{"codex": "new-model"}
 	apply(project, "execution", Change{Revision: 4, Execution: &policy})

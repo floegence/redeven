@@ -82,6 +82,7 @@ let workerRows: Array<typeof runningWorker & { started_at_ms?: number; progress?
 let workLoads = 0;
 let workerStatus = 200;
 let runRequests: string[] = [];
+let observingRun: AbortSignal | undefined;
 let detailStatus = 200;
 let libraryStatus = 200;
 let detailGate: Promise<void> | undefined;
@@ -184,8 +185,15 @@ function bind() {
         const route = path.slice(runs.length);
         runRequests.push(route);
         const common = {...runningWorker, project_id:projectID, started_at_ms:Date.now()-3000, worker_agent_id:'pi'};
+        if (!route && new Headers(init?.headers).get('X-Redeven-Run-Revision') === 'rev-1') {
+          const signal = init?.signal;
+          if (!signal) throw new Error('Missing cancellation');
+          observingRun = signal;
+          await new Promise<void>(resolve => signal.addEventListener('abort', () => resolve(), {once:true}));
+          return json([]);
+        }
         if (!route) return json([
-          {...common,work_id:'worker-1',progress:{pid:2178,phase:'command',round:2}},
+          {...common,work_id:'worker-1',progress:{pid:2178,phase:'command',round:2,revision:'rev-1'}},
           {...common,work_id:'worker-0',status:'failed',ended_at_ms:Date.now(),acknowledged:true,notice:'Interrupted test'}
         ]);
         if (route === '/worker-0/0') return json({sealed:true,complete:false,last_seq:1,chunks:[{seq:1,text:'previous error'}]});
@@ -1089,6 +1097,7 @@ it('keeps new conversation on each role while filtering or folded and offers jus
 
 it.each([1280,360])('inspects paged live and interrupted attempts without sending or losing a draft at %ipx', async width => {
   runRequests = [];
+  observingRun = undefined;
   workerRows = [{...runningWorker,worker_agent_id:'pi'}];
   workItems = [{...mobileItem}];
   Object.assign(workItems[0],{last_run_id:'worker-1'});
@@ -1106,6 +1115,8 @@ it.each([1280,360])('inspects paged live and interrupted attempts without sendin
   await expect.element(panel.getByText('Running command · Round 2')).toBeVisible();
   await expect.element(panel.getByText('first part · second part')).toBeVisible();
   expect(panel.element().scrollWidth).toBeLessThanOrEqual(panel.element().clientWidth+1);
+  await expect.poll(() => observingRun?.aborted).toBe(false);
+  expect(runRequests.filter(request => request)).toEqual(['/worker-1/0','/worker-1/1']);
   await page.screenshot({element:host});
   await panel.getByRole('button',{name:/Failed/}).click();
   await expect.element(panel.getByText('previous error')).toBeVisible();
@@ -1115,6 +1126,7 @@ it.each([1280,360])('inspects paged live and interrupted attempts without sendin
   expect(panel.element().textContent).not.toContain('first part');
   expect(runRequests).toContain('/worker-1/1');
   await page.getByRole('button',{name:'Close Execution'}).click();
+  await expect.poll(() => observingRun?.aborted).toBe(true);
   await expect.element(draft).toHaveValue('Still typing');
   expect(createBody).toBeUndefined();
   expect(stoppedWorker).toBe('');
