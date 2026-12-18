@@ -72,6 +72,7 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 90*time.Second)
 	defer cancel()
+	const instruction = "Use Codex for the isolation check."
 	markers := []string{"ALPHA_PRIVATE", "BRAVO_PRIVATE"}
 	barrier := make(chan string, 2)
 	release := make(chan struct{})
@@ -85,7 +86,7 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 	configureInstalledWorker(t, agent, scenario, func(w http.ResponseWriter, req *http.Request, body map[string]any) {
 		raw, _ := json.Marshal(body)
 		text := string(raw)
-		if strings.Contains(text, "ORIGINAL_TURN_ONLY") {
+		if strings.Contains(text, "ORIGINAL_TURN_ONLY") || strings.Contains(text, instruction) {
 			t.Error("worker received conversation-private input outside its assignment")
 		}
 		key := ""
@@ -169,9 +170,8 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 		writeWorkerModelReply(w, req.URL.Path, string(reply))
 	})
 	var mu sync.Mutex
-	const instruction = "Use Codex for the isolation check."
 	directRouting := !reviewed && agent == "codex"
-	var routingCalls int
+	byDescription := agent == "codex" && !clone
 	stage := map[string]int{}
 	var interruptedID string
 	repoIDs := map[string]string{}
@@ -189,14 +189,16 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 		mu.Lock()
 		defer mu.Unlock()
 		done := func() { writeAskUserIntegrationTextResponse(w, w.(http.Flusher), "done", "Fixture response.") }
-		if defs, _ := body["tools"].([]any); len(defs) == 0 {
-			if (bothFromChat || directRouting) && strings.Contains(text, instruction) {
-				routingCalls++
-				if routingCalls != 1 || strings.Contains(text, "PREVIEW_ONLY") || strings.Contains(text, "ORIGINAL_TURN_ONLY") || !strings.Contains(text, markers[0]) || strings.Contains(text, markers[1]) || !strings.Contains(text, "active_runs") {
-					t.Error("unexpected routing request", text)
+		checkDecision := func() {
+			for _, want := range []string{instruction, "active_runs", "development", "worker_agent_id", agent} {
+				if !strings.Contains(text, want) {
+					t.Errorf("missing role routing context %q", want)
 				}
-				writeAskUserIntegrationTextResponse(w, w.(http.Flusher), "routing", agent)
-				return
+			}
+		}
+		if defs, _ := body["tools"].([]any); len(defs) == 0 {
+			if strings.Contains(text, instruction) || strings.Contains(text, "routing_instruction") {
+				t.Error("unexpected independent routing request")
 			}
 			done()
 			return
@@ -210,7 +212,8 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 					marker = markers[1]
 				}
 				args := map[string]string{"goal": marker, "acceptance_criteria": "CHECK_PASSED and isolation", "repository_id": repoIDs[marker]}
-				if marker == markers[1] {
+				if byDescription {
+					checkDecision()
 					args["worker_agent_id"] = agent
 				}
 				payload, _ := json.Marshal(args)
@@ -220,6 +223,9 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 			}
 			return
 		} else if reviewed {
+			if strings.Contains(text, instruction) {
+				t.Error("approved work received a new routing choice")
+			}
 			for _, def := range defs {
 				tool := def.(map[string]any)
 				name, _ := tool["name"].(string)
@@ -261,7 +267,7 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 			return ""
 		}
 		call := func(tool string, args map[string]string) {
-			if tool == "worker_agent_delegate" && (isolated || directRouting && (key == markers[0] || resume)) {
+			if tool == "worker_agent_delegate" && (isolated || directRouting && resume) {
 				delete(args, "worker_agent_id")
 			}
 			stage[key]++
@@ -284,6 +290,9 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 		}
 		item := match[1]
 		if !resume && step == 1 {
+			if directRouting {
+				checkDecision()
+			}
 			call("worker_agent_delegate", map[string]string{"work_item_id": item, "repository_id": repo, "worker_agent_id": agent, "task": "Bounded fixture assignment " + key})
 			return
 		}
@@ -416,7 +425,7 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 	if !reviewed {
 		role = ws.Roles[1].ID
 	}
-	if bothFromChat || directRouting {
+	if byDescription {
 		policy := ws.Execution
 		pref := projects.WorkerPreference{Mode: "instruction", Instruction: instruction}
 		if directRouting {
@@ -425,13 +434,6 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 			policy.Roles[role] = pref
 		}
 		apply(project, "execution", projects.Change{Revision: ws.Project.Revision, Execution: &policy})
-		defer func() {
-			mu.Lock()
-			defer mu.Unlock()
-			if routingCalls != 1 {
-				t.Errorf("expected one routing call, got %d", routingCalls)
-			}
-		}()
 	}
 	for index, repo := range ws.Repositories {
 		repoIDs[markers[index]] = repo.ID
@@ -490,7 +492,7 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 							t.Fatalf("wrong scope: %+v", preview)
 						}
 						request = preview.ProjectDeliveryRequest
-						if bothFromChat && (marker == markers[0] && preview.Reason != "instruction" || marker == markers[1] && preview.Reason != "specified") {
+						if byDescription && preview.Reason != "instruction" {
 							t.Fatal("wrong routing reason", preview.Reason)
 						}
 						if request.ModelID != "openai/gpt-5-mini" {
@@ -524,7 +526,17 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 				if _, err := svc.BeginProjectDelivery(ctx, meta, project, request); !errors.Is(err, projects.ErrInvalid) {
 					t.Fatal("unreviewed request", err)
 				}
+				if byDescription {
+					unpinned := request
+					unpinned.Workers = []string{agent, "opencode"}
+					if _, err := svc.PreviewChannelDelivery(ctx, meta, project, unpinned); !errors.Is(err, projects.ErrInvalid) {
+						t.Fatal("channel accepted multiple Workers", err)
+					}
+				}
 				preview, err := svc.PreviewChannelDelivery(ctx, meta, project, request)
+				if byDescription && preview.Reason != "specified" {
+					t.Fatalf("channel choice: %q, %v", preview.Reason, err)
+				}
 				if err != nil || preview.Baseline == "" || preview.WorkerVersion == "" || !slices.Equal(preview.Workers, []string{agent}) {
 					t.Fatal("missing channel scope", err)
 				}

@@ -15,6 +15,10 @@ const defaults: ExecutionPolicy = { default: { mode: 'auto' }, roles: {}, concur
 const instructionLimit = 280;
 const developmentWorkers = ['codex', 'opencode', 'pi'];
 
+export function effectivePreference(policy: ExecutionPolicy = defaults, roleID?: string) {
+  return !roleID || policy.default.mode === 'fixed' ? policy.default : policy.roles?.[roleID] ?? policy.default;
+}
+
 function invalidInstruction(pref?: Preference) {
   return pref?.mode === 'instruction' && (!pref.instruction?.trim() || Array.from(pref.instruction).length > instructionLimit);
 }
@@ -73,7 +77,7 @@ export function ProjectExecution(props: {
     const source = () => role ? name(role) : labels().projectDefault;
     const own = () => role ? policy().roles?.[role.id] : policy().default;
     const fixedByProject = () => !!role && locked();
-    const effective = () => fixedByProject() ? policy().default : own() ?? policy().default;
+    const effective = () => effectivePreference(policy(), role?.id);
     const allowed = (id: string) => !role || role.worker_agents?.includes(id);
     const excluded = () => {
       const worker = effective().worker;

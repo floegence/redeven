@@ -29,7 +29,6 @@ type runHostCapabilities struct {
 	automationAuthorize      func(context.Context, automation.Owner, automation.Run) (*session.Meta, error)
 	projectThreads           ProjectThreadDirectory
 	projectCatalog           func(*session.Meta, string) ([]projectCapability, error)
-	workerRoutingModel       workerRoutingModel
 	projectAssignment        func(context.Context, *session.Meta, teamAssignment) (assignmentReceipt, error)
 	projectResources         func(context.Context) ([]ProjectResource, error)
 	openAIConnections        *openAIResponsesPool
@@ -68,7 +67,6 @@ func (s *Service) bindRunHostCapabilities(meta *session.Meta, settings *threadst
 	if s.temporaryParent == nil {
 		host.extensionCall = s.ExtensionOperation
 		host.projectCatalog = s.projectCapabilityCatalog
-		host.workerRoutingModel = s.workerRoutingModel
 		host.projectAssignment = s.sendProjectAssignment
 		host.projectResources = s.projectResources
 		host.resolveExtensionSession = s.resolveExtensionSession

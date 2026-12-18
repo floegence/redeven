@@ -3,6 +3,8 @@ package ai
 import (
 	"context"
 	"errors"
+	"os/exec"
+	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -13,6 +15,8 @@ import (
 	"github.com/google/uuid"
 )
 
+var errWorkerChoiceRequired = errors.New("no work started or proposed: select worker_agent_id from the recipient role's authorized development candidates using its current routing instruction")
+
 type ProjectDeliveryPreview struct {
 	ProjectDeliveryRequest
 	Reason  string `json:"reason"`
@@ -22,14 +26,40 @@ type ProjectDeliveryPreview struct {
 	pin     string
 }
 
-func chooseDevelopmentWorker(candidates []WorkerAgentCatalogItem, load map[string]int, pin, previous string) (WorkerAgentCatalogItem, string, error) {
+// A reviewed scope or a continuation already has a target. For other direct
+// delegations, only an omitted automatic, preferred or fixed route needs a
+// candidate search. Start probes the chosen CLI after waiting for admission.
+func (manager *workerAgentManager) delegationWorker(ctx context.Context, route projects.WorkerRoute, repo, stateDir, pin, previous string) (string, string, error) {
+	if previous != "" {
+		if pin != "" && pin != previous {
+			return "", "", projects.ErrConflict
+		}
+		pin = previous
+	}
+	if pin == "" {
+		if route.Preference.Mode == "instruction" {
+			return "", "", errWorkerChoiceRequired
+		}
+		selected, reason, err := manager.routeDevelopment(ctx, route.Workers, repo, stateDir, "", route.Preference)
+		return selected.ID, reason, err
+	}
+	if !slices.Contains(route.Workers, pin) || route.Preference.Mode == "fixed" && pin != route.Preference.Worker {
+		return "", "", ErrDeliveryWorker
+	}
+	if previous != "" {
+		return pin, "continuation", nil
+	}
+	if route.Preference.Mode == "instruction" && (workerAgentCLI{id: pin}).usesCommandProtocol() {
+		return pin, "instruction", nil
+	}
+	return pin, "specified", nil
+}
+
+func chooseDevelopmentWorker(candidates []WorkerAgentCatalogItem, load map[string]int, pin string) (WorkerAgentCatalogItem, string, error) {
 	var selected WorkerAgentCatalogItem
 	reason := "available"
 	if pin != "" {
 		reason = "specified"
-	} else if previous != "" {
-		pin = previous
-		reason = "continuation"
 	}
 	var busy, sandboxBlocked bool
 	for _, candidate := range candidates {
@@ -59,22 +89,31 @@ func chooseDevelopmentWorker(candidates []WorkerAgentCatalogItem, load map[strin
 	return selected, reason, nil
 }
 
-func (task workerRoutingTask) choosePolicyWorker(ctx context.Context, candidates []WorkerAgentCatalogItem, load map[string]int, pin, previous string, preference projects.WorkerPreference) (WorkerAgentCatalogItem, string, error) {
-	if preference.Mode == "instruction" && pin == "" && previous == "" {
-		return task.selectWorker(ctx, preference, candidates, load)
-	}
+func choosePolicyWorker(candidates []WorkerAgentCatalogItem, load map[string]int, pin string, preference projects.WorkerPreference) (WorkerAgentCatalogItem, string, error) {
 	if preference.Mode == "fixed" {
-		if pin != "" && pin != preference.Worker || pin == "" && previous != "" && previous != preference.Worker {
+		if pin != "" && pin != preference.Worker {
 			return WorkerAgentCatalogItem{}, "", ErrDeliveryWorker
 		}
-		selected, _, err := chooseDevelopmentWorker(candidates, load, preference.Worker, "")
+		selected, _, err := chooseDevelopmentWorker(candidates, load, preference.Worker)
 		return selected, "fixed", err
 	}
-	selected, reason, err := chooseDevelopmentWorker(candidates, load, pin, previous)
-	if err != nil || pin != "" || previous != "" || preference.Mode != "prefer" {
+	selected, reason, err := chooseDevelopmentWorker(candidates, load, pin)
+	if err == nil && preference.Mode == "instruction" {
+		if pin != "" {
+			return selected, "instruction", nil
+		}
+		var choices []string
+		for _, item := range candidates {
+			if item.Available && item.TaskMode == "development" && item.ID != "" {
+				choices = append(choices, item.ID)
+			}
+		}
+		return WorkerAgentCatalogItem{}, "", &WorkerPinRequired{Workers: choices}
+	}
+	if err != nil || pin != "" || preference.Mode != "prefer" {
 		return selected, reason, err
 	}
-	preferred, _, err := chooseDevelopmentWorker(candidates, load, preference.Worker, "")
+	preferred, _, err := chooseDevelopmentWorker(candidates, load, preference.Worker)
 	if err == nil && load[preferred.ID] <= load[selected.ID] {
 		return preferred, "prefer", nil
 	}
@@ -84,13 +123,13 @@ func (task workerRoutingTask) choosePolicyWorker(ctx context.Context, candidates
 	return selected, reason, nil
 }
 
-func (manager *workerAgentManager) routeDevelopment(ctx context.Context, allowed []string, repo, stateDir, pin, previous string, preference projects.WorkerPreference, task workerRoutingTask) (WorkerAgentCatalogItem, string, error) {
+func (manager *workerAgentManager) routeDevelopment(ctx context.Context, allowed []string, repo, stateDir, pin string, preference projects.WorkerPreference) (WorkerAgentCatalogItem, string, error) {
 	var candidates []WorkerAgentCatalogItem
 	for _, id := range allowed {
 		if ctx.Err() != nil {
 			return WorkerAgentCatalogItem{}, "", ctx.Err()
 		}
-		if pin != "" && id != pin || pin == "" && previous != "" && id != previous || preference.Mode == "fixed" && id != preference.Worker || !(workerAgentCLI{id: id}).usesCommandProtocol() {
+		if pin != "" && id != pin || preference.Mode == "fixed" && id != preference.Worker || !(workerAgentCLI{id: id}).usesCommandProtocol() {
 			continue
 		}
 		cli, _, err := resolveWorkerAgent(id, repo, stateDir)
@@ -100,17 +139,42 @@ func (manager *workerAgentManager) routeDevelopment(ctx context.Context, allowed
 			candidates = append(candidates, WorkerAgentCatalogItem{ID: id, TaskMode: "development", Reason: ErrWorkerSandbox.Error()})
 		}
 	}
+	return choosePolicyWorker(candidates, manager.workerLoad(""), pin, preference)
+}
+
+func (manager *workerAgentManager) workerLoad(project string) map[string]int {
 	manager.mu.Lock()
+	defer manager.mu.Unlock()
 	load := map[string]int{}
 	for _, process := range manager.processes {
-		load[process.workerID]++
+		if project == "" || process.projectID == project {
+			load[process.workerID]++
+		}
 	}
-	manager.mu.Unlock()
-	return task.choosePolicyWorker(ctx, candidates, load, pin, previous, preference)
+	return load
+}
+
+// Runtime facts are refreshed with the role context. Never start a CLI just to
+// compose a prompt. Version, working tree and sandbox checks belong to dispatch.
+func routingFacts(role string, preference projects.WorkerPreference, workers []string, load map[string]int, inspect bool) map[string]any {
+	candidates := make([]map[string]any, 0, len(workers))
+	for _, id := range workers {
+		if preference.Mode == "fixed" && id != preference.Worker {
+			continue
+		}
+		cli := workerAgentCLI{id: id}
+		candidate := map[string]any{"id": id, "task_mode": cli.taskMode(), "active_runs": load[id]}
+		if inspect && cli.usesCommandProtocol() {
+			path, err := exec.LookPath(id)
+			candidate["on_path"] = err == nil && filepath.IsAbs(path)
+		}
+		candidates = append(candidates, candidate)
+	}
+	return map[string]any{"role_id": role, "policy": preference, "candidates": candidates}
 }
 
 func (r *run) canProposeDelivery() bool {
-	return r.permissionType != FlowerPermissionReadonly && r.projectToolRoot() && session.AllowsProcessLaunch(r.sessionMeta)
+	return r.projectToolRoot() && r.currentPermissionType() != FlowerPermissionReadonly && r.projectMutationAllowed()
 }
 
 func (r *run) prepareProjectDelivery(ctx context.Context, binding projects.ThreadBinding, args map[string]any) (any, error) {
@@ -152,52 +216,44 @@ func (r *run) prepareProjectDelivery(ctx context.Context, binding projects.Threa
 		return nil, ErrDeliveryWorker
 	}
 	preview := ProjectDeliveryPreview{ProjectDeliveryRequest: ProjectDeliveryRequest{PolicyRevision: workspace.Execution.Revision, RequestID: uuid.NewString(), ModelID: r.currentModelID, SourceThread: binding.ThreadID, RoleID: role.ID, Version: role.Version, Delivery: projects.Delivery{Goal: input.Goal, Criteria: input.Criteria, Repository: input.Repository}}, project: binding.ProjectID, owner: owner, until: time.Now().Add(15 * time.Minute), pin: input.Worker}
-	// Resolve instructions during the authorized proposal, never on a poll or approval.
 	preference := workspace.Execution.ForRole(role.ID)
-	if preference.Mode == "instruction" && input.Worker == "" {
-		manager.mu.Lock()
-		err := manager.checkPreviewSlotLocked(binding.ThreadID)
-		manager.mu.Unlock()
-		if err != nil {
-			return nil, err
+	if preference.Mode == "instruction" {
+		if input.Worker == "" {
+			return nil, errWorkerChoiceRequired
 		}
 		repos, err := r.workerRepositories(ctx, owner, binding.ProjectID)
 		idx := slices.IndexFunc(repos, func(repo projects.Repository) bool { return repo.ID == input.Repository })
 		if err != nil || idx < 0 {
 			return nil, ErrDeliveryRepository
 		}
-		task := workerRoutingTask{resolve: r.host.workerRoutingModel, meta: r.sessionMeta, model: r.currentModelID, Role: role.Name, Repository: repos[idx].Name, Goal: input.Goal, Criteria: input.Criteria}
-		selected, reason, err := manager.routeDevelopment(ctx, role.WorkerAgents, repos[idx].Path, r.stateDir, "", "", preference, task)
+		selected, _, err := manager.routeDevelopment(ctx, role.WorkerAgents, repos[idx].Path, r.stateDir, input.Worker, preference)
 		if err != nil {
 			return nil, err
 		}
-		preview.pin, preview.Reason, preview.WorkerVersion = selected.ID, reason, selected.Version
+		preview.WorkerVersion = selected.Version
 	}
 	manager.mu.Lock()
 	defer manager.mu.Unlock()
-	if err := manager.checkPreviewSlotLocked(binding.ThreadID); err != nil {
-		return nil, err
-	}
 	if manager.previews == nil {
 		manager.previews = make(map[string]ProjectDeliveryPreview)
 	}
-	manager.previews[binding.ThreadID] = preview
-	return map[string]any{"status": "awaiting_user_review", "repository_id": input.Repository, "role_id": role.ID, "started": false}, nil
-}
-
-func (manager *workerAgentManager) checkPreviewSlotLocked(thread string) error {
 	for key, entry := range manager.previews {
 		if time.Now().After(entry.until) {
 			delete(manager.previews, key)
 		}
 	}
-	if _, exists := manager.previews[thread]; exists {
-		return errors.New("review already pending; ask the user to decline it before changing the scope")
+	if _, exists := manager.previews[binding.ThreadID]; exists {
+		return nil, errors.New("review already pending; ask the user to decline it before changing the scope")
 	}
 	if len(manager.previews) >= 128 {
-		return errors.New("too many pending reviews")
+		return nil, errors.New("too many pending reviews")
 	}
-	return nil
+	manager.previews[binding.ThreadID] = preview
+	receipt := map[string]any{"status": "awaiting_user_review", "repository_id": input.Repository, "role_id": role.ID, "started": false}
+	if input.Worker != "" {
+		receipt["worker_agent_id"] = input.Worker
+	}
+	return receipt, nil
 }
 
 func (s *Service) ConsumeDeliveryPreview(meta *session.Meta, project, thread, request string) error {
@@ -267,15 +323,12 @@ func (s *Service) ProjectDeliveryPreview(ctx context.Context, meta *session.Meta
 	if err != nil {
 		return &preview, ErrDeliveryRepository
 	}
-	selected, reason, err := manager.routeDevelopment(ctx, workspace.Roles[index].WorkerAgents, path, s.stateDir, preview.pin, "", workspace.Execution.ForRole(preview.RoleID), workerRoutingTask{})
+	selected, reason, err := manager.routeDevelopment(ctx, workspace.Roles[index].WorkerAgents, path, s.stateDir, preview.pin, workspace.Execution.ForRole(preview.RoleID))
 	if err != nil {
 		return &preview, err
 	}
-	if preview.Reason == "instruction" {
-		if selected.Version != preview.WorkerVersion {
-			return &preview, projects.ErrConflict
-		}
-		reason = preview.Reason
+	if preview.WorkerVersion != "" && selected.Version != preview.WorkerVersion {
+		return &preview, projects.ErrConflict
 	}
 	preview.Baseline, preview.WorkerVersion, preview.Reason, preview.Workers = baseline, selected.Version, reason, []string{selected.ID}
 	if err := manager.store.CheckExecution(ctx, owner, project, preview.RoleID, selected.ID); err != nil {

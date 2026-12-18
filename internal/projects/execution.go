@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"maps"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -50,6 +51,45 @@ func (policy ExecutionPolicy) ForRole(role string) WorkerPreference {
 		return override
 	}
 	return policy.Default
+}
+
+// WorkerRoute is the live policy and the overlap between this conversation's
+// pinned permissions and the enabled role. Never grant a newly added Worker.
+type WorkerRoute struct {
+	Preference WorkerPreference
+	Workers    []string
+	Revision   int64
+}
+
+func (store *Store) WorkerRoute(ctx context.Context, owner session.PersonalDataOwner, project, role string, pinned []string) (WorkerRoute, error) {
+	var route WorkerRoute
+	if !validOwner(owner) {
+		return route, ErrInvalid
+	}
+	tx, err := store.db.BeginTx(ctx, nil)
+	if err != nil {
+		return route, err
+	}
+	defer tx.Rollback()
+	var raw string
+	err = tx.QueryRowContext(ctx, `SELECT e.worker_agents FROM projects p JOIN project_team m ON m.project_id=p.id
+ JOIN project_role_extensions e ON e.project_id=p.id AND e.role_id=m.role_id
+ WHERE `+owned+` AND p.id=? AND p.archived=0 AND m.role_id=? AND m.disabled=0 ORDER BY e.version DESC LIMIT 1`, owner.Namespace, owner.Environment, owner.User, project, role).Scan(&raw)
+	if errors.Is(err, sql.ErrNoRows) {
+		return route, ErrMissing
+	}
+	if err != nil {
+		return route, err
+	}
+	var current []string
+	if err := json.Unmarshal([]byte(raw), &current); err != nil {
+		return route, err
+	}
+	policy, err := loadExecution(ctx, tx, project)
+	if err != nil {
+		return route, err
+	}
+	return WorkerRoute{Preference: policy.ForRole(role), Revision: policy.Revision, Workers: slices.DeleteFunc(current, func(id string) bool { return !slices.Contains(pinned, id) })}, nil
 }
 
 func (pref WorkerPreference) valid() bool {

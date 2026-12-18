@@ -54,12 +54,12 @@ export const workProgress = {
 
 export const editDocument = {'en-US':'Edit document','zh-CN':'编辑文档','zh-TW':'編輯文件','de-DE':'Dokument bearbeiten','es-ES':'Editar documento','fr-FR':'Modifier le document','ja-JP':'ドキュメントを編集','ko-KR':'문서 편집','pt-BR':'Editar documento','ru-RU':'Изменить документ'} satisfies Record<RedevenLocale,string>;
 
-type Labels = Record<'instruction'|'example'|'hint'|'invalidInstruction'|'selectionFailed'|'pinWorker'|'title'|'delegation'|'projectDefault'|'sender'|'worker'|'limits'|'clearOverrides'|'unconfigured'|'excluded'|'auto'|'prefer'|'fixed'|'inherit'|'alternative'|'concurrent'|'starts'|'limit'|'review'|'apply'|'applied'|'blocked'|'unknown'|'remove'|'reply'|'send'|'receipts'|'grant'|'revoke'|'until'|'policy'|'saveError',string>;
+type Labels = Record<'instruction'|'example'|'hint'|'invalidInstruction'|'chooseWorker'|'pinWorker'|'title'|'delegation'|'projectDefault'|'sender'|'worker'|'limits'|'clearOverrides'|'unconfigured'|'excluded'|'auto'|'prefer'|'fixed'|'inherit'|'alternative'|'concurrent'|'starts'|'limit'|'review'|'apply'|'applied'|'blocked'|'unknown'|'remove'|'reply'|'send'|'receipts'|'grant'|'revoke'|'until'|'policy'|'saveError',string>;
 
 export const projectExecution = {
   'zh-CN': {
     title:'任务 Worker 委派', delegation:'管理者可直接委派给 Worker，也可先分配给其他角色。按发起委派的角色选择 Worker，不会改变对话模型。',
-    instruction:'按描述选择', example:'例如，界面任务优先用 OpenCode，其他任务用 Codex。', hint:'新任务会额外调用一次当前模型，从已授权且可用的 Worker 中选择。', invalidInstruction:'请输入 1 至 280 个字符的委派策略。', selectionFailed:'未能按描述选出 Worker。请检查策略和可用的 Worker，再重试。', pinWorker:'无人值守任务需要预先固定一个 Worker。',
+    instruction:'按描述选择', example:'例如，界面任务优先用 OpenCode，其他任务用 Codex。', hint:'委派时，角色会根据任务和这段描述，从已授权的 Worker 中选择。', invalidInstruction:'请输入 1 至 280 个字符的委派策略。', chooseWorker:'选择任务 Worker Agent', pinWorker:'无人值守任务需要预先固定一个 Worker。',
     projectDefault:'项目默认', sender:'发起角色', worker:'任务 Worker Agent', limits:'运行限额',
     clearOverrides:'保存后，所有角色都只能使用此 Worker，角色各自的委派策略将被清除。', unconfigured:'未启用任务 Worker', excluded:'此角色未启用该 Worker。',
     auto:'自动选择',prefer:'优先使用',fixed:'固定使用',inherit:'跟随项目',alternative:'首选不可用，改用备选',concurrent:'同时运行',starts:'每 24 小时启动次数（0 不限）',limit:'已达并发或启动上限，稍后再试。',
@@ -68,7 +68,7 @@ export const projectExecution = {
   },
   'zh-TW': {
     title:'任務 Worker 委派', delegation:'管理者可以直接委派給 Worker，也可以先將任務交給其他角色。系統會依委派角色的設定選擇 Worker，不會變更對話模型。',
-    instruction:'依描述選擇', example:'例如，介面任務優先使用 OpenCode，其餘任務使用 Codex。', hint:'新任務會額外呼叫一次目前的模型，從已獲授權且可用的 Worker 中選擇。', invalidInstruction:'請輸入 1 至 280 個字元的委派策略。', selectionFailed:'無法依描述選出 Worker。請檢查策略及可用的 Worker，再試一次。', pinWorker:'無人值守任務需事先指定一個固定的 Worker。',
+    instruction:'依描述選擇', example:'例如，介面任務優先使用 OpenCode，其餘任務使用 Codex。', hint:'委派時，角色會根據任務和這段描述，從已授權的 Worker 中選擇。', invalidInstruction:'請輸入 1 至 280 個字元的委派策略。', chooseWorker:'選擇任務 Worker Agent', pinWorker:'無人值守任務需事先指定一個固定的 Worker。',
     projectDefault:'專案預設', sender:'發起角色', worker:'任務 Worker Agent', limits:'執行上限',
     clearOverrides:'儲存後，所有角色都只能使用這個 Worker，並會清除各角色的委派策略。', unconfigured:'未啟用任務 Worker', excluded:'此角色未啟用這個 Worker。',
     auto:'自動選擇',prefer:'優先使用',fixed:'固定使用',inherit:'依專案設定',alternative:'首選無法使用，改用備選',concurrent:'同時執行數',starts:'每 24 小時啟動次數（0 不限）',limit:'已達並行或啟動上限，請稍後再試。',
@@ -77,7 +77,7 @@ export const projectExecution = {
   },
   'en-US': {
     title:'Task Worker delegation', delegation:'The manager can delegate directly or assign a specialist. Each role uses its own Worker settings. Chat models stay the same.',
-    instruction:'By description', example:'For example, prefer OpenCode for UI tasks and use Codex for everything else.', hint:'New tasks make one extra call to the current model to choose an available, authorized Worker.', invalidInstruction:'Enter a routing policy of 1–280 characters.', selectionFailed:'No Worker selected. Check the policy and available Workers, then try again.', pinWorker:'Choose one fixed Worker for unattended tasks.',
+    instruction:'By description', example:'For example, prefer OpenCode for UI tasks and use Codex for everything else.', hint:'The role uses the task and this description to choose an authorized Worker when delegating.', invalidInstruction:'Enter a routing policy of 1–280 characters.', chooseWorker:'Choose a task Worker Agent', pinWorker:'Choose one fixed Worker for unattended tasks.',
     projectDefault:'Project default', sender:'Delegating role', worker:'Task Worker Agent', limits:'Run limits',
     clearOverrides:'Saving will restrict all roles to this Worker and remove individual preferences.', unconfigured:'No development Worker configured', excluded:'This role does not have this Worker enabled.',
     auto:'Automatic',prefer:'Prefer',fixed:'Only',inherit:'Project default',alternative:'Preferred Worker unavailable',concurrent:'Concurrent runs',starts:'Starts per 24 hours (0 for unlimited)',limit:'Run or start limit reached. Try again later.',
@@ -86,7 +86,7 @@ export const projectExecution = {
   },
   'de-DE': {
     title:'Entwicklungsaufgaben', delegation:'Die Projektleitung kann direkt delegieren oder Aufgaben einer anderen Rolle zuweisen. Die delegierende Rolle bestimmt den Worker. Das Chatmodell bleibt unverändert.',
-    instruction:'Nach Beschreibung', example:'Zum Beispiel OpenCode für die Oberfläche bevorzugen, sonst Codex verwenden.', hint:'Bei neuen Aufgaben wählt ein zusätzlicher Aufruf des aktuellen Modells einen verfügbaren, zugelassenen Worker aus.', invalidInstruction:'Beschreibe die Regel in 1 bis 280 Zeichen.', selectionFailed:'Kein Worker ausgewählt. Prüfe die Regel und die verfügbaren Worker und versuche es erneut.', pinWorker:'Wähle für unbeaufsichtigte Aufgaben einen festen Worker.',
+    instruction:'Nach Beschreibung', example:'Zum Beispiel OpenCode für die Oberfläche bevorzugen, sonst Codex verwenden.', hint:'Die Rolle wählt bei der Delegation anhand der Aufgabe und dieser Beschreibung einen zugelassenen Worker aus.', invalidInstruction:'Beschreibe die Regel in 1 bis 280 Zeichen.', chooseWorker:'Worker für die Aufgabe auswählen', pinWorker:'Wähle für unbeaufsichtigte Aufgaben einen festen Worker.',
     projectDefault:'Projektstandard', sender:'Delegierende Rolle', worker:'Worker', limits:'Ausführungslimits',
     clearOverrides:'Beim Speichern werden alle Rollen auf diesen Worker beschränkt und individuelle Einstellungen gelöscht.', unconfigured:'Kein Entwicklungs-Worker eingerichtet', excluded:'Für diese Rolle ist dieser Worker nicht aktiviert.',
     auto:'Automatisch',prefer:'Bevorzugt',fixed:'Nur',inherit:'Projektstandard',alternative:'Bevorzugter Worker nicht verfügbar',concurrent:'Gleichzeitige Läufe',starts:'Starts pro 24 Stunden (0 = unbegrenzt)',limit:'Limit erreicht. Versuche es später erneut.',
@@ -95,7 +95,7 @@ export const projectExecution = {
   },
   'es-ES': {
     title:'Tareas de desarrollo', delegation:'El responsable puede delegar directamente o asignar el trabajo a otro rol. El rol que delega elige el Worker. El modelo del chat no cambia.',
-    instruction:'Por descripción', example:'Por ejemplo, usa OpenCode de preferencia para la interfaz y Codex para lo demás.', hint:'Cada tarea nueva hace una consulta adicional al modelo actual para elegir un Worker disponible y autorizado.', invalidInstruction:'Describe la regla en 1 a 280 caracteres.', selectionFailed:'No se eligió ningún Worker. Revisa la regla y los Workers disponibles e inténtalo de nuevo.', pinWorker:'Elige un Worker fijo para las tareas sin supervisión.',
+    instruction:'Por descripción', example:'Por ejemplo, usa OpenCode de preferencia para la interfaz y Codex para lo demás.', hint:'Al delegar, el rol elige un Worker autorizado según la tarea y esta descripción.', invalidInstruction:'Describe la regla en 1 a 280 caracteres.', chooseWorker:'Elige un Worker para la tarea', pinWorker:'Elige un Worker fijo para las tareas sin supervisión.',
     projectDefault:'Valor del proyecto', sender:'Rol que delega', worker:'Worker', limits:'Límites de ejecución',
     clearOverrides:'Al guardar, todos los roles solo podrán usar este Worker y se borrarán las preferencias individuales.', unconfigured:'Sin Worker de desarrollo', excluded:'Este rol no tiene habilitado ese Worker.',
     auto:'Automático',prefer:'Preferir',fixed:'Solo',inherit:'Usar valor del proyecto',alternative:'Worker preferido no disponible',concurrent:'Ejecuciones simultáneas',starts:'Inicios en 24 horas (0 sin límite)',limit:'Límite alcanzado. Inténtalo más tarde.',
@@ -104,7 +104,7 @@ export const projectExecution = {
   },
   'fr-FR': {
     title:'Tâches de développement', delegation:'Le responsable peut déléguer directement ou confier la tâche à un autre rôle. Le rôle qui délègue choisit le Worker. Le modèle de conversation reste inchangé.',
-    instruction:'Par description', example:'Par exemple, privilégier OpenCode pour l’interface et utiliser Codex pour le reste.', hint:'Pour chaque nouvelle tâche, un appel supplémentaire au modèle actuel sélectionne un Worker disponible et autorisé.', invalidInstruction:'Décrivez la règle en 1 à 280 caractères.', selectionFailed:'Aucun Worker sélectionné. Vérifiez la règle et les Workers disponibles, puis réessayez.', pinWorker:'Choisissez un Worker fixe pour les tâches sans surveillance.',
+    instruction:'Par description', example:'Par exemple, privilégier OpenCode pour l’interface et utiliser Codex pour le reste.', hint:'Lors de la délégation, le rôle choisit un Worker autorisé en fonction de la tâche et de cette description.', invalidInstruction:'Décrivez la règle en 1 à 280 caractères.', chooseWorker:'Choisir un Worker pour la tâche', pinWorker:'Choisissez un Worker fixe pour les tâches sans surveillance.',
     projectDefault:'Par défaut', sender:'Rôle qui délègue', worker:'Worker', limits:'Limites d’exécution',
     clearOverrides:'L’enregistrement limitera tous les rôles à ce Worker et effacera les préférences individuelles.', unconfigured:'Aucun Worker de développement configuré', excluded:'Ce Worker n’est pas activé pour ce rôle.',
     auto:'Automatique',prefer:'Préférer',fixed:'Uniquement',inherit:'Par défaut du projet',alternative:'Worker préféré indisponible',concurrent:'Exécutions simultanées',starts:'Démarrages par 24 h (0 sans limite)',limit:'Limite atteinte. Réessayez plus tard.',
@@ -113,7 +113,7 @@ export const projectExecution = {
   },
   'ja-JP': {
     title:'開発タスクの委任', delegation:'管理者は直接委任することも、ほかのロールにタスクを割り当てることもできます。委任するロールの設定で Worker が決まります。チャットのモデルは変わりません。',
-    instruction:'説明に従う', example:'例として、UI のタスクは OpenCode を優先し、ほかは Codex を使う。', hint:'新規タスクでは現在のモデルを追加で 1 回呼び出し、許可済みで利用可能な Worker から選びます。', invalidInstruction:'選択ルールを 1～280 文字で入力してください。', selectionFailed:'Worker を選べませんでした。ルールと利用可能な Worker を確認して再試行してください。', pinWorker:'無人実行のタスクには固定の Worker を指定してください。',
+    instruction:'説明に従う', example:'例として、UI のタスクは OpenCode を優先し、ほかは Codex を使う。', hint:'委任時に、ロールがタスクとこの説明に基づいて承認済みの Worker を選びます。', invalidInstruction:'選択ルールを 1～280 文字で入力してください。', chooseWorker:'タスクを担当する Worker を選択', pinWorker:'無人実行のタスクには固定の Worker を指定してください。',
     projectDefault:'プロジェクト既定', sender:'委任するロール', worker:'Worker', limits:'実行上限',
     clearOverrides:'保存すると全ロールがこの Worker のみに制限され、ロールごとの設定は削除されます。', unconfigured:'開発用 Worker が未設定', excluded:'このロールではこの Worker が有効になっていません。',
     auto:'自動選択',prefer:'優先',fixed:'指定のみ',inherit:'プロジェクトの設定を使用',alternative:'優先 Worker を利用できません',concurrent:'同時実行数',starts:'24 時間の起動回数（0 は無制限）',limit:'実行上限に達しました。後で再試行してください。',
@@ -122,7 +122,7 @@ export const projectExecution = {
   },
   'ko-KR': {
     title:'개발 작업 위임', delegation:'관리자는 직접 위임하거나 다른 역할에 작업을 배정할 수 있습니다. 위임하는 역할의 설정에 따라 Worker가 결정됩니다. 채팅 모델은 바뀌지 않습니다.',
-    instruction:'설명에 따라 선택', example:'예를 들어 UI 작업에는 OpenCode를 우선 사용하고 나머지는 Codex를 사용하세요.', hint:'새 작업마다 현재 모델을 한 번 더 호출해 사용 가능하고 승인된 Worker 중에서 선택합니다.', invalidInstruction:'선택 규칙을 1~280자로 입력하세요.', selectionFailed:'Worker를 선택하지 못했습니다. 규칙과 사용 가능한 Worker를 확인한 후 다시 시도하세요.', pinWorker:'무인 작업에 사용할 Worker 하나를 고정하세요.',
+    instruction:'설명에 따라 선택', example:'예를 들어 UI 작업에는 OpenCode를 우선 사용하고 나머지는 Codex를 사용하세요.', hint:'위임할 때 역할이 작업과 이 설명을 바탕으로 승인된 Worker 중 하나를 선택합니다.', invalidInstruction:'선택 규칙을 1~280자로 입력하세요.', chooseWorker:'작업을 맡을 Worker 선택', pinWorker:'무인 작업에 사용할 Worker 하나를 고정하세요.',
     projectDefault:'프로젝트 기본값', sender:'위임하는 역할', worker:'Worker', limits:'실행 한도',
     clearOverrides:'저장하면 모든 역할이 이 Worker만 사용하도록 제한되고 역할별 설정이 삭제됩니다.', unconfigured:'개발용 Worker 미설정', excluded:'이 역할에는 해당 Worker가 활성화되어 있지 않습니다.',
     auto:'자동 선택',prefer:'우선 사용',fixed:'지정한 항목만',inherit:'프로젝트 기본값',alternative:'선호하는 Worker를 사용할 수 없음',concurrent:'동시 실행 수',starts:'24시간당 시작 횟수(0은 무제한)',limit:'실행 한도에 도달했습니다. 나중에 다시 시도하세요.',
@@ -131,7 +131,7 @@ export const projectExecution = {
   },
   'pt-BR': {
     title:'Tarefas de desenvolvimento', delegation:'O gerente pode delegar diretamente ou atribuir a tarefa a outra função. A função que delega escolhe o Worker. O modelo da conversa permanece o mesmo.',
-    instruction:'Por descrição', example:'Por exemplo, prefira o OpenCode para a interface e use o Codex para as demais tarefas.', hint:'Cada nova tarefa faz uma chamada extra ao modelo atual para escolher um Worker autorizado e disponível.', invalidInstruction:'Descreva a regra em 1 a 280 caracteres.', selectionFailed:'Nenhum Worker selecionado. Confira a regra e os Workers disponíveis e tente novamente.', pinWorker:'Escolha um Worker fixo para tarefas sem supervisão.',
+    instruction:'Por descrição', example:'Por exemplo, prefira o OpenCode para a interface e use o Codex para as demais tarefas.', hint:'Ao delegar, a função escolhe um Worker autorizado com base na tarefa e nesta descrição.', invalidInstruction:'Descreva a regra em 1 a 280 caracteres.', chooseWorker:'Escolha um Worker para a tarefa', pinWorker:'Escolha um Worker fixo para tarefas sem supervisão.',
     projectDefault:'Padrão do projeto', sender:'Função que delega', worker:'Worker', limits:'Limites de execução',
     clearOverrides:'Ao salvar, todas as funções ficarão restritas a este Worker e as preferências individuais serão removidas.', unconfigured:'Nenhum Worker de desenvolvimento configurado', excluded:'Este Worker não está habilitado para a função.',
     auto:'Automático',prefer:'Preferir',fixed:'Apenas',inherit:'Padrão do projeto',alternative:'Worker preferido indisponível',concurrent:'Execuções simultâneas',starts:'Inícios em 24 horas (0 sem limite)',limit:'Limite atingido. Tente novamente mais tarde.',
@@ -140,7 +140,7 @@ export const projectExecution = {
   },
   'ru-RU': {
     title:'Задачи разработки', delegation:'Руководитель может делегировать задачу напрямую или поручить её другой роли. Выбор исполнителя зависит от роли, которая делегирует работу. Модель чата не меняется.',
-    instruction:'По описанию', example:'Например, для интерфейса предпочитай OpenCode, для остальных задач используй Codex.', hint:'Для новой задачи текущая модель получает дополнительный запрос на выбор доступного и разрешённого исполнителя.', invalidInstruction:'Введите правило выбора длиной от 1 до 280 символов.', selectionFailed:'Исполнитель не выбран. Проверьте правило и доступных исполнителей, затем повторите попытку.', pinWorker:'Выберите постоянного исполнителя для задач без присмотра.',
+    instruction:'По описанию', example:'Например, для интерфейса предпочитай OpenCode, для остальных задач используй Codex.', hint:'При делегировании роль выбирает разрешённого исполнителя с учётом задачи и этого описания.', invalidInstruction:'Введите правило выбора длиной от 1 до 280 символов.', chooseWorker:'Выберите исполнителя задачи', pinWorker:'Выберите постоянного исполнителя для задач без присмотра.',
     projectDefault:'По умолчанию', sender:'Кто делегирует', worker:'Исполнитель', limits:'Лимиты запусков',
     clearOverrides:'После сохранения всем ролям будет доступен только этот исполнитель. Индивидуальные настройки будут удалены.', unconfigured:'Исполнитель для разработки не настроен', excluded:'Для этой роли исполнитель не включён.',
     auto:'Автоматически',prefer:'Предпочитать',fixed:'Только',inherit:'Настройки проекта',alternative:'Предпочтительный Worker недоступен',concurrent:'Одновременные запуски',starts:'Запусков за 24 часа (0 — без ограничений)',limit:'Достигнут лимит запусков. Повторите попытку позже.',

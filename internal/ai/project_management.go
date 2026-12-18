@@ -364,6 +364,17 @@ func (r *run) inspectProject(ctx context.Context, owner session.PersonalDataOwne
 		}
 		page = projectPage(workspace.Roles, req.Offset)
 		page["project_extensions"] = workspace.Extensions
+		if auth, ok := toolAuthorizationSnapshotFromContext(ctx); ok && auth.PermissionType != FlowerPermissionReadonly && r.canProposeDelivery() && r.allowsBuiltinCapability("project_prepare_delivery") {
+			load := r.host.workerAgents.workerLoad(project)
+			routes := map[string]any{}
+			for _, role := range page["items"].([]projects.Role) {
+				if role.Manager || role.Disabled {
+					continue
+				}
+				routes[role.ID] = routingFacts(role.ID, workspace.Execution.ForRole(role.ID), role.WorkerAgents, load, auth.PermissionType == FlowerPermissionFullAccess)
+			}
+			page["worker_routing"] = routes
+		}
 	case "repositories":
 		page = projectPage(workspace.Repositories, req.Offset)
 	case "remotes":

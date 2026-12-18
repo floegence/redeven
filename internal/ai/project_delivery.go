@@ -69,6 +69,14 @@ func (s *Service) PreviewChannelDelivery(ctx context.Context, meta *session.Meta
 			return preview, ErrDeliveryWorker
 		}
 	}
+	pref := workspace.Execution.ForRole(request.RoleID)
+	pin := ""
+	if pref.Mode == "instruction" {
+		if len(request.Workers) != 1 {
+			return preview, projects.ErrInvalid
+		}
+		pin = request.Workers[0]
+	}
 	repos, err := eligibleWorkerRepositories(ctx, manager.store, scope, s.stateDir, owner, project)
 	position := slices.IndexFunc(repos, func(repo projects.Repository) bool { return repo.ID == request.Repository })
 	if err != nil || position < 0 {
@@ -79,10 +87,12 @@ func (s *Service) PreviewChannelDelivery(ctx context.Context, meta *session.Meta
 	if err != nil {
 		return preview, ErrDeliveryRepository
 	}
-	task := workerRoutingTask{resolve: s.workerRoutingModel, meta: meta, model: request.ModelID, Role: workspace.Roles[index].Name, Repository: repos[position].Name, Goal: request.Goal, Criteria: request.Criteria}
-	worker, reason, err := manager.routeDevelopment(ctx, request.Workers, path, s.stateDir, "", "", workspace.Execution.ForRole(request.RoleID), task)
+	worker, reason, err := manager.routeDevelopment(ctx, request.Workers, path, s.stateDir, pin, pref)
 	if err != nil {
 		return preview, err
+	}
+	if pin != "" {
+		reason = "specified"
 	}
 	if err := manager.store.CheckExecution(ctx, owner, project, request.RoleID, worker.ID); err != nil {
 		return preview, err

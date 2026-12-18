@@ -62,7 +62,7 @@ func (r *run) delegateProjectWorker(ctx context.Context, toolID string, args map
 	if err != nil || item.ID != anyToString(args["work_item_id"]) || item.RepositoryID != repositoryID {
 		return nil, errors.New("delegate only within the work item and repository bound to this conversation; open a work item first")
 	}
-	reason := "specified"
+	var reason string
 	var routeRevision *int64
 	if item.Editing || item.ReturnedDigest != strings.TrimSpace(anyToString(args["returned_sha256"])) {
 		return nil, errors.New("the user is editing or returned a different snapshot; inspect the current item and report before requesting a follow-up")
@@ -70,10 +70,12 @@ func (r *run) delegateProjectWorker(ctx context.Context, toolID string, args map
 	if item.LastRun != strings.TrimSpace(anyToString(args["previous_run_id"])) || item.Status == "running" || item.Status == "accepted" || item.Status == "unknown" || item.Status == "verified" {
 		return nil, fmt.Errorf("worker was not newly admitted; inspect the latest attempt before continuing, do not replay: %w", projects.ErrConflict)
 	}
-	if item.Scope != nil && workerID == "" {
-		workerID = item.Scope.Worker
-	}
-	if workerID == "" {
+	if item.Scope != nil {
+		if workerID != "" && workerID != item.Scope.Worker {
+			return nil, projects.ErrConflict
+		}
+		workerID, reason = item.Scope.Worker, item.Scope.Reason
+	} else {
 		previous := ""
 		if item.LastRun != "" {
 			latest, err := r.host.workerAgents.store.ThreadWorker(ctx, owner, binding.ProjectID, binding.RoleID, threadID, item.LastRun)
@@ -82,25 +84,15 @@ func (r *run) delegateProjectWorker(ctx context.Context, toolID string, args map
 			}
 			previous = latest.WorkerID
 		}
-		workspace, err := r.host.workerAgents.store.Workspace(ctx, owner, binding.ProjectID)
+		route, err := r.host.workerAgents.store.WorkerRoute(ctx, owner, binding.ProjectID, binding.RoleID, binding.RoleWorkers)
 		if err != nil {
 			return nil, err
 		}
-		indexRole := slices.IndexFunc(workspace.Roles, func(role projects.Role) bool { return role.ID == binding.RoleID && !role.Disabled })
-		if indexRole < 0 {
-			return nil, projects.ErrConflict
-		}
-		allowed := slices.DeleteFunc(slices.Clone(binding.RoleWorkers), func(id string) bool { return !slices.Contains(workspace.Roles[indexRole].WorkerAgents, id) })
-		taskInfo := workerRoutingTask{resolve: r.host.workerRoutingModel, meta: r.sessionMeta, model: r.currentModelID, Role: binding.RoleName, Repository: repositories[index].Name, Goal: item.Goal, Criteria: item.Criteria, Task: task}
-		selected, decision, err := r.host.workerAgents.routeDevelopment(ctx, allowed, repositories[index].Path, r.stateDir, "", previous, workspace.Execution.ForRole(binding.RoleID), taskInfo)
+		routeRevision = &route.Revision
+		workerID, reason, err = r.host.workerAgents.delegationWorker(ctx, route, repositories[index].Path, r.stateDir, workerID, previous)
 		if err != nil {
 			return nil, err
 		}
-		workerID, reason = selected.ID, decision
-		routeRevision = &workspace.Execution.Revision
-	}
-	if item.Scope != nil {
-		reason = item.Scope.Reason
 	}
 	var authorize func(context.Context) error
 	if developmentRequest(meta) != "" {

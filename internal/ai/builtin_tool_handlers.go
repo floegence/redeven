@@ -763,9 +763,9 @@ func builtInToolDefinitionsForWorkspace(managedOutputs bool) []ToolDef {
 		},
 		{
 			Name:        "worker_agent_delegate",
-			Description: "Delegate one bounded assignment to a configured local CLI and one authorized project repository by ID. On macOS Codex (built-in OpenAI account), OpenCode and Pi can inspect and edit the selected Git working tree and run local tests under a network-denied sandbox. On Linux these three adapters analyze supplied text only. Claude Code has restricted file tools without a shell. Workers do not inherit role extensions. Review the asynchronous result and acknowledge it; never automatically replay an interrupted assignment.",
+			Description: "Delegate one bounded assignment to a configured local CLI and one authorized project repository by ID. On macOS Codex (built-in OpenAI account), OpenCode and Pi can inspect and edit the selected Git working tree and run local tests under a network-denied sandbox. On Linux these three adapters analyze supplied text only. Claude Code has restricted file tools without a shell. For a distinct non-development capability, specify its authorized Worker ID. Workers do not inherit role extensions. Review the asynchronous result and acknowledge it; never automatically replay an interrupted assignment.",
 			InputSchema: toSchema(map[string]any{"type": "object", "properties": map[string]any{
-				"worker_agent_id": map[string]any{"type": "string", "minLength": 1, "description": "Optional hard restriction. Omit to use the runtime's authorized development route. Never substitute an alternative after an uncertain launch."},
+				"worker_agent_id": workerSelectionSchema(),
 				"work_item_id":    map[string]any{"type": "string", "description": "The work item bound to this conversation."},
 				"previous_run_id": map[string]any{"type": "string", "description": "Only for a deliberate follow-up: supply the latest terminal work_id after reviewing its effects and acknowledging it. Never replay an uncertain effect."},
 				"returned_sha256": map[string]any{"type": "string", "description": "Required only after the user edits and returns this attempt. Review the current item and user_return in read_output. Preserve their edits; the old tests no longer apply. Never delegate while user_editing."},

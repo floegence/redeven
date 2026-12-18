@@ -130,6 +130,7 @@ function ProjectFlowerConversation(props: {
   worker?: ActiveWorker;
   workerFailed: boolean;
   projectID: string;
+  execution?: ExecutionPolicy;
   projectName: string;
   description: string;
   workCount?: number;
@@ -384,7 +385,7 @@ function ProjectFlowerConversation(props: {
       </Show>
     </Show>
     <Show when={delivery()} keyed>{initial => <Show when={channelProject() && initial.scope === embedded.scope}>
-      <ProjectDeliveryDialog project={props.projectID} initial={initial} team={props.team} repositories={props.repositories} setup={props.setup} editRole={props.editRole}
+      <ProjectDeliveryDialog execution={props.execution} project={props.projectID} initial={initial} team={props.team} repositories={props.repositories} setup={props.setup} editRole={props.editRole}
         close={() => setDelivery(undefined)} complete={work => { setDelivery(undefined); props.onDelivery(work); }} />
     </Show>}</Show>
   </div>;
@@ -1173,7 +1174,7 @@ export default function EnvProjectsPage() {
                 {i18n.t(itemsLoaded() ? 'projects.workFailed' : 'projects.loadingWork')}
                 <Show when={itemsLoaded() && role()}><Button size="sm" variant="outline" class="ml-2" onClick={() => selectRole(role()!)}>{role()?.name}</Button></Show>
               </div>}>
-                <ProjectFlowerConversation sidebar={sidebar} revealPanel={panels.Reveal} active={conversationActive()} archived={detail().project.archived}
+                <ProjectFlowerConversation execution={detail().execution} sidebar={sidebar} revealPanel={panels.Reveal} active={conversationActive()} archived={detail().project.archived}
                   onManagerScene={setManagerScene} projectID={detail().project.id} projectName={detail().project.name}
                   team={team()} onDelivery={openDelivery} channels={!!detail().channels_enabled} remotes={detail().remotes} materials={detail().materials} items={items()} openWork={work => { clearFilters(); selectWork(work); mainPane?.focus({preventScroll:true}); }}
                   editRole={(id,trigger) => {const member = team().find(row => row.id === id); if (member) edit('role',member,trigger);}}

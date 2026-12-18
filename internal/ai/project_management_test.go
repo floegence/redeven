@@ -84,6 +84,8 @@ func exerciseManagerAssignment(t *testing.T, interrupt bool) {
 		t.Fatal(err)
 	}
 	defer store.Close()
+	const managerRule = "Pick Codex for documentation changes."
+	const defaultRule = "Prefer OpenCode for review."
 	var project, role string
 	var managerCalls, specialistCalls, globalCalls atomic.Int32
 	var remembered, notice, submitted, reportVisible atomic.Bool
@@ -130,7 +132,10 @@ func exerciseManagerAssignment(t *testing.T, interrupt bool) {
 			}
 			switch managerCalls.Add(1) {
 			case 1:
-				writeEncodingIntegrationCall(writer, "project_manage", "create_role", `{"action":"create_role","revision":1,"request_id":"reviewer","name":"Reviewer","soul":"SPECIALIST_PRIVATE_PROFILE"}`)
+				if !strings.Contains(text, managerRule) || strings.Contains(text, defaultRule) || !strings.Contains(text, "active_runs") {
+					t.Error("manager did not receive its own effective Worker policy")
+				}
+				writeEncodingIntegrationCall(writer, "project_manage", "create_role", `{"action":"create_role","revision":2,"request_id":"reviewer","name":"Reviewer","soul":"SPECIALIST_PRIVATE_PROFILE"}`)
 				return
 			case 2:
 				writeEncodingIntegrationCall(writer, "project_manage", "decision", `{"action":"record_decision","request_id":"decide","note":"PLAN_42"}`)
@@ -139,7 +144,7 @@ func exerciseManagerAssignment(t *testing.T, interrupt bool) {
 				writeEncodingIntegrationCall(writer, "project_inspect", "team", `{"view":"team"}`)
 				return
 			case 4:
-				if !strings.Contains(text, role) || !strings.Contains(text, "project_extensions") {
+				if !strings.Contains(text, role) || !strings.Contains(text, "project_extensions") || !strings.Contains(text, "worker_routing") || !strings.Contains(text, defaultRule) {
 					t.Errorf("missing team id or shared extensions: %v", collectOpenAIFunctionOutputs(body["input"]))
 				}
 				writeEncodingIntegrationCall(writer, "project_manage", "prepare_channel", fmt.Sprintf(`{"request_id":"inbox","action":"prepare_channel","platform":"github","target":"owner/bookshop","role_id":%q,"senders":["editor"],"mention":"reader"}`, role))
@@ -162,7 +167,7 @@ func exerciseManagerAssignment(t *testing.T, interrupt bool) {
 				}
 			}
 		case strings.Contains(text, "SPECIALIST_PRIVATE_PROFILE") && len(toAnySlice(body["tools"])) > 0:
-			if has("project_assign") || has("project_inspect") || strings.Contains(text, "PRIVATE_MANAGER_CHAT") || strings.Contains(text, "PLAN_42") || !strings.Contains(text, "Check release readiness") || !strings.Contains(text, "Provide evidence") || !strings.Contains(text, "work_item_id") {
+			if strings.Contains(text, managerRule) || has("project_assign") || has("project_inspect") || strings.Contains(text, "PRIVATE_MANAGER_CHAT") || strings.Contains(text, "PLAN_42") || !strings.Contains(text, "Check release readiness") || !strings.Contains(text, "Provide evidence") || !strings.Contains(text, "work_item_id") {
 				t.Error("specialist did not receive an isolated work item")
 			}
 			if strings.Contains(text, "FINISH_REVIEW") {
@@ -259,6 +264,11 @@ func exerciseManagerAssignment(t *testing.T, interrupt bool) {
 		t.Fatal(err)
 	}
 	manager := workspace.Roles[0].ID
+	workspace.Execution.Default = projects.WorkerPreference{Mode: "instruction", Instruction: defaultRule}
+	workspace.Execution.Roles[manager] = projects.WorkerPreference{Mode: "instruction", Instruction: managerRule}
+	if _, err := store.Apply(ctx, owner, project, "execution", "", projects.Change{Revision: 1, RequestID: uuid.NewString(), Execution: &workspace.Execution}); err != nil {
+		t.Fatal(err)
+	}
 	source := start(manager, "PRIVATE_MANAGER_CHAT")
 	if interrupt {
 		await(source, func() bool { return specialistCalls.Load() == 1 })
@@ -304,7 +314,7 @@ func exerciseManagerAssignment(t *testing.T, interrupt bool) {
 	if _, err := svc.sendProjectAssignment(ctx, meta, req); err == nil {
 		t.Fatal("changed request replayed")
 	}
-	if _, err := store.Apply(ctx, owner, project, "roles", role, projects.Change{RequestID: uuid.NewString(), Revision: 2, Name: "Reviewer", Soul: "Paused", Disabled: new(true)}); err != nil {
+	if _, err := store.Apply(ctx, owner, project, "roles", role, projects.Change{RequestID: uuid.NewString(), Revision: 3, Name: "Reviewer", Soul: "Paused", Disabled: new(true)}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := svc.SendUserTurn(ctx, meta, SendUserTurnRequest{ClientRequestID: uuid.NewString(), ThreadID: items[0].ThreadID, Input: RunInput{Text: "do not run"}}); err == nil {

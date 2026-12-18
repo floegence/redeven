@@ -47,7 +47,7 @@ function example(chinese: boolean) {
   const launches: Parameters<FlowerSurfaceAdapter['launchTurn']>[0][] = [];
   const preparations: Record<string,unknown>[] = [];
   const deliveries: Record<string,unknown>[] = [];
-  return {project,roles,works,task,summaries,branches,question,followup,conversation,launches,preparations,deliveries,unavailable:false,sandboxBlocked:false,dropReceipt:false,platform:'',replies:0,proposal:false,staleEvidence:false,seen:0,applied:0,interrupted:false,editID:'',returned:''};
+  return {project,roles,works,task,summaries,branches,question,followup,conversation,launches,preparations,deliveries,execution:undefined as ExecutionPolicy | undefined,unavailable:false,sandboxBlocked:false,dropReceipt:false,platform:'',replies:0,proposal:false,staleEvidence:false,seen:0,applied:0,interrupted:false,editID:'',returned:''};
 }
 
 let fixture: ReturnType<typeof example>;
@@ -78,7 +78,7 @@ function mount(withManager = false) {
   const host = document.createElement('div'); host.style.cssText = 'height:100dvh;width:100%;'; document.body.append(host);
   const api = '/_redeven_proxy/api/projects';
   const manager = {id:'manager', name:'Project Manager', version:1, soul:'Coordinate this project.', manager:true, worker_agents:['codex','pi']};
-  const state = {project,roles:withManager ? [manager,...roles] : roles,execution:undefined as ExecutionPolicy | undefined,repositories:[{id:'core',name:'atlas-core',path:'/workspace/atlas-core'},{id:'mobile',name:'atlas-mobile',path:'/workspace/atlas-mobile'}],materials:[],apps:[],resources:[]};
+  const state = {project,roles:withManager ? [manager,...roles] : roles,execution:fixture.execution,repositories:[{id:'core',name:'atlas-core',path:'/workspace/atlas-core'},{id:'mobile',name:'atlas-mobile',path:'/workspace/atlas-mobile'}],materials:[],apps:[],resources:[]};
   let created: typeof project | undefined;
   const directories: typeof state.repositories = [];
   const remotes: {id:string; name:string; url:string}[] = fixture.platform === 'setup' ? [
@@ -255,8 +255,9 @@ function mount(withManager = false) {
         break;
       case `${api}/fresh/channel-preview`: {
         expect(new Headers(init?.headers).get('X-Redeven-Project-ID')).toBe('fresh');
-        if (fixture.unavailable) return Response.json({ok:false,error_code:'instruction'},{status:424});
-        data={...JSON.parse(String(init?.body)),baseline:'db2aaf14'.repeat(5),worker_agents:['codex'],worker_version:'codex-cli 0.172.0',reason:'instruction'};
+        const request = JSON.parse(String(init?.body));
+        expect(request.worker_agents).toEqual(['codex']);
+        data={...request,baseline:'db2aaf14'.repeat(5),worker_version:'codex-cli 0.172.0',reason:fixture.execution?.default.mode === 'fixed' ? 'fixed' : fixture.execution ? 'specified' : 'available'};
         break;
       }
       case `${api}/fresh/deliveries`: {
@@ -435,7 +436,7 @@ it('routes new tasks by description at project and role level without touching c
   await settings.click();
   await expect.element(description).toHaveValue(text);
   await expect.element(override).toHaveValue(rule);
-  await expect.element(page.getByText(/新任务会额外调用一次/)).toBeVisible();
+  await expect.element(page.getByText(/角色会根据任务和这段描述/)).toBeVisible();
   expect(host.querySelectorAll('.pr-instruction-workers')[1].textContent).toBe('CodexOpenCode');
   await capture(host.querySelector<HTMLElement>('.pr-settings')!);
   await override.fill('临时改动');
@@ -1103,12 +1104,16 @@ it.each([1280, 360, 320, 390])('keeps the original chat during isolated delivery
   await expect.element(evidence).not.toBeInTheDocument();
 });
 
-it.each([1280, 360])('reviews an incoming delivery without granting the planning conversation full access at %ipx', async width => {
+it.each([1280, 360, 768])('reviews an incoming delivery without granting the planning conversation full access at %ipx', async width => {
   await page.viewport(width, width === 360 ? 680 : 820);
   await (commands as unknown as {installTerminalAgentIconRoutes: () => Promise<void>}).installTerminalAgentIconRoutes();
   localStorage.setItem('redeven_ui_language_preference','zh-CN');
   fixture = example(true);
   fixture.platform = 'github';
+  const manual = width === 360;
+  const rule = '界面任务优先用 OpenCode，其他任务用 Codex。';
+  if (width === 768) fixture.execution = {default:{mode:'fixed',worker:'codex'},roles:{},concurrent:8,per_day:0};
+  if (manual) fixture.execution = {default:{mode:'auto'},roles:{manager:{mode:'instruction',instruction:rule}},concurrent:8,per_day:0};
   const host = mount(true);
   await openProjectCreation();
   const creation = page.getByRole('dialog',{name:'新建项目'});
@@ -1140,27 +1145,37 @@ it.each([1280, 360])('reviews an incoming delivery without granting the planning
   await expect.element(dialog.getByText(/仓库沙箱不可用/)).toBeVisible();
   fixture.unavailable = false;
   await dialog.getByRole('button',{name:'重试'}).click();
-  await expect.element(dialog.getByText('Codex',{exact:true})).toBeVisible();
+  const worker = dialog.getByRole('combobox',{name:'任务 Worker Agent'});
+  if (manual) await expect.element(dialog.getByText(rule)).toBeVisible();
+  else await expect.element(dialog.getByText('Codex',{exact:true})).toBeVisible();
   await dialog.getByRole('textbox',{name:'工作目标'}).fill('修复重复预约，补上回归测试');
   const confirm = dialog.getByRole('button',{name:'查看授权范围'});
   await expect.element(confirm).toBeDisabled();
   await dialog.getByRole('combobox',{name:'仓库'}).click();
   await page.getByRole('option',{name:/atlas-mobile/}).click();
   await dialog.getByRole('textbox',{name:'验收标准'}).fill('重复点击只会生成一条预约记录');
-  await expect.element(confirm).toBeEnabled();
-  await dialog.getByText('Codex',{exact:true}).click();
-  await expect.element(confirm).toBeDisabled();
-  await dialog.getByText('Codex',{exact:true}).click();
+  if (manual) {
+    await expect.element(confirm).toBeDisabled();
+    await worker.click();
+    await expect.element(page.getByRole('option',{name:'Pi'})).not.toBeInTheDocument();
+    await expect.element(page.getByRole('option',{name:'OpenCode'})).not.toBeInTheDocument();
+    await page.getByRole('option',{name:'Codex'}).click();
+  } else if (width === 768) {
+    await expect.element(dialog.getByRole('checkbox')).toBeDisabled();
+    await expect.element(dialog.getByRole('checkbox')).toBeChecked();
+  } else {
+    await expect.element(confirm).toBeEnabled();
+    await dialog.getByText('Codex',{exact:true}).click();
+    await expect.element(confirm).toBeDisabled();
+    await dialog.getByText('Codex',{exact:true}).click();
+  }
   await expect.element(confirm).toBeEnabled();
   await expect.element(dialog.getByText('/workspace/atlas-mobile')).toBeVisible();
   await capture(document.body);
   fixture.dropReceipt = width === 1280;
-  fixture.unavailable = true;
   await confirm.click();
-  await expect.element(dialog.getByRole('alert')).toHaveTextContent('未能按描述选出 Worker');
-  fixture.unavailable = false;
-  await confirm.click();
-  await expect.element(dialog.getByText(/按描述选择/)).toBeVisible();
+  await expect.element(dialog.getByText(/codex-cli 0.172.0/)).toBeVisible();
+  await expect.element(worker).not.toBeInTheDocument();
   await expect.element(dialog.getByText(/db2aaf14db2a/)).toBeVisible();
   expect(fixture.deliveries).toHaveLength(0);
   await dialog.getByRole('button',{name:'确认并交给角色'}).click();

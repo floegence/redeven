@@ -15,6 +15,7 @@ import (
 
 	"github.com/floegence/redeven/internal/ai/threadstore"
 	"github.com/floegence/redeven/internal/config"
+	"github.com/floegence/redeven/internal/filesystemscope"
 	"github.com/floegence/redeven/internal/projects"
 	"github.com/floegence/redeven/internal/session"
 	"github.com/google/uuid"
@@ -81,6 +82,122 @@ func projectThreadBindingFromProjects(binding projects.ThreadBinding) ProjectThr
 		RoleSkills: append([]string(nil), binding.RoleSkills...), RoleMCP: connections, RolePlugins: plugins,
 		RoleWorkers: append([]string(nil), binding.RoleWorkers...), ThreadID: binding.ThreadID, Archived: binding.Archived,
 		Namespace: binding.Namespace, Environment: binding.Environment, Actor: binding.Actor}
+}
+
+func TestProjectRoleWorkerRoutingContext(t *testing.T) {
+	ctx := t.Context()
+	meta := testSendTurnMeta()
+	owner := meta.PersonalOwner()
+	store, err := projects.Open(filepath.Join(t.TempDir(), "projects.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	apply := func(project, action, target string, change projects.Change) string {
+		change.RequestID = uuid.NewString()
+		id, err := store.Apply(ctx, owner, project, action, target, change)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	project := apply("", "create", "", projects.Change{Name: "Team"})
+	apply(project, "roles", "", projects.Change{Revision: 1, Name: "Developer", Soul: "Original role profile", WorkerAgents: []string{"codex", "pi"}})
+	ws, err := store.Workspace(ctx, owner, project)
+	if err != nil {
+		t.Fatal(err)
+	}
+	role := ws.Roles[1].ID
+	request := uuid.NewString()
+	digest := sha256.Sum256([]byte(request))
+	if err := store.PrepareThread(ctx, owner, project, role, 1, request, digest[:]); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.BindThread(ctx, owner, project, role, 1, request, "worker-context"); err != nil {
+		t.Fatal(err)
+	}
+	home := t.TempDir()
+	scope, err := filesystemscope.NewDefaultRegistry(home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := newRun(runOptions{WorkingDir: home, AgentHomeDir: home, FilesystemScope: scope, ThreadID: "worker-context"})
+	r.sessionMeta = meta
+	r.endpointID = meta.EndpointID
+	r.host.authorityThreadID = r.threadID
+	r.currentModelID = "fixture/role"
+	r.host.projectCatalog = func(*session.Meta, string) ([]projectCapability, error) {
+		t.Fatal("building the routing context must not probe CLIs")
+		return nil, nil
+	}
+	r.host.projectAssignment = func(context.Context, *session.Meta, teamAssignment) (assignmentReceipt, error) {
+		t.Fatal("unexpected assignment")
+		return assignmentReceipt{}, nil
+	}
+	r.host.projectThreads = projectThreadDirectoryTestAdapter{store: store}
+	r.host.workerAgents = newWorkerAgentManager(ctx, nil)
+	r.host.workerAgents.store = store
+	r.host.workerAgents.processes["other"] = &workerAgentProcess{workerID: "codex", projectID: "another-project"}
+	r.host.workerAgents.processes["busy"] = &workerAgentProcess{workerID: "codex", projectID: project}
+	snapshot := func(permission FlowerPermissionType) string {
+		snap, err := r.collectModelContextSnapshot(ctx, permission, time.Now)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, section := range snap.Sections {
+			if section.Key == "project_worker_routing" {
+				return section.Text
+			}
+		}
+		return ""
+	}
+	policy := ws.Execution
+	policy.Default = projects.WorkerPreference{Mode: "instruction", Instruction: "Choose the least busy Worker"}
+	policy.Roles[ws.Roles[0].ID] = projects.WorkerPreference{Mode: "instruction", Instruction: "Manager-only rule"}
+	apply(project, "execution", "", projects.Change{Revision: 2, Execution: &policy})
+	if got := snapshot(FlowerPermissionFullAccess); !strings.Contains(got, policy.Default.Instruction) || strings.Contains(got, "Manager-only") || !strings.Contains(got, "codex") || !strings.Contains(got, "pi") || !strings.Contains(got, "\"active_runs\":1") || strings.Contains(got, "\"active_runs\":2") {
+		t.Fatalf("missing or unscoped inherited routing: %s", got)
+	}
+	if got := snapshot(FlowerPermissionApprovalRequired); !strings.Contains(got, policy.Default.Instruction) || strings.Contains(got, "on_path") {
+		t.Fatalf("approval-required role must see policy without executable inspection: %s", got)
+	}
+	apply(project, "repositories", "", projects.Change{Revision: 3, Name: "Code", Path: home})
+	ws, err = store.Workspace(ctx, owner, project)
+	if err != nil || len(ws.Repositories) != 1 {
+		t.Fatal(ws.Repositories, err)
+	}
+	repo := ws.Repositories[0].ID
+	binding, found, err := store.Thread(ctx, owner, r.threadID)
+	if err != nil || !found {
+		t.Fatal(binding, err)
+	}
+	args := map[string]any{"repository_id": repo, "goal": "review", "acceptance_criteria": "tests pass"}
+	if _, err := r.prepareProjectDelivery(ctx, binding, args); !errors.Is(err, errWorkerChoiceRequired) {
+		t.Fatal("missing choice", err)
+	}
+	args["worker_agent_id"] = "opencode"
+	if _, err := r.prepareProjectDelivery(ctx, binding, args); !errors.Is(err, ErrDeliveryWorker) || len(r.host.workerAgents.previews) != 0 {
+		t.Fatal("unauthorized preview", err)
+	}
+	policy.Roles[role] = projects.WorkerPreference{Mode: "instruction", Instruction: "Prefer the faster candidate"}
+	apply(project, "execution", "", projects.Change{Revision: 4, Execution: &policy})
+	apply(project, "roles", role, projects.Change{Revision: 5, WorkerAgents: []string{"codex", "opencode"}, Name: "Developer", Soul: "Updated profile"})
+	if got := snapshot(FlowerPermissionFullAccess); !strings.Contains(got, policy.Roles[role].Instruction) || strings.Contains(got, policy.Default.Instruction) || !strings.Contains(got, "codex") || strings.Contains(got, "opencode") || strings.Contains(got, "\"pi\"") {
+		t.Fatalf("stale role routing: %s", got)
+	}
+	if got := snapshot(FlowerPermissionReadonly); got != "" {
+		t.Fatalf("routing exposed to read-only session: %s", got)
+	}
+	r.toolAllowlist = map[string]struct{}{"project_resources": {}}
+	if got := snapshot(FlowerPermissionFullAccess); got != "" {
+		t.Fatalf("routing exposed with delegation and proposals excluded: %s", got)
+	}
+	r.toolAllowlist = nil
+	policy.Roles[role] = projects.WorkerPreference{Mode: "auto"}
+	apply(project, "execution", "", projects.Change{Revision: 6, Execution: &policy})
+	if got := snapshot(FlowerPermissionFullAccess); strings.Contains(got, "instruction") || strings.Contains(got, "faster") {
+		t.Fatalf("old rule after switching: %s", got)
+	}
 }
 
 func TestProjectRoleSoulIsFrozenIntoFlowerModelContext(t *testing.T) {
