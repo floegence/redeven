@@ -245,7 +245,12 @@ describe('Redeven Env App surface theme contract', () => {
     expect(src).toContain('contain: paint;');
     expect(src).not.toContain('redeven-terminal-freeze-snapshot');
     expect(src).not.toContain("data-redeven-terminal-freeze");
-    expect(src).toContain(".redeven-workbench-page[data-redeven-workbench-layout-interacting='true'] .workbench-widget {");
+    expect(src).toContain('.redeven-workbench-page.is-layout-interacting .workbench-widget {');
+    expect(src).not.toContain('[data-redeven-workbench-layout-interacting');
+    // WebKit rechecks unrelated retained trees on each gesture when a
+    // negated document attribute scopes relational heading selectors.
+    const flower = fs.readFileSync(new URL('../../../../flower_ui/src/styles/flower.css', import.meta.url), 'utf8');
+    expect(flower).not.toContain(':not([data-floe-hot-interaction');
     // The interaction transition keeps its lightweight intent while reading the
     // shared motion tokens, so the fast tier and easing stay one definition.
     expect(src).toContain('scale var(--floe-duration-fast) var(--floe-ease-out)');

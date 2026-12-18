@@ -3,7 +3,7 @@ type: UI Contract
 title: Workbench composition, input and surface lifetime
 tags: [ui, workbench, composition, editing, persistence]
 lifecycle: contract
-reviewed_at: "2026-12-14"
+reviewed_at: "2026-12-18"
 ---
 # Summary
 
@@ -26,6 +26,10 @@ Local-scroll props expose `data-floe-canvas-wheel-interactive="true"` and role. 
 Keep dense canvas cursor layer allocated and pointer-transparent between pans. Shared canvas owns capture and grabbing cursor.
 
 Preserve widgets through selection/load/recovery. Floe owns Dock focus/sort, [navigation placement](activity-navigation-restoration.md) pins and windows. Selected terminals own wheel even unfocused. Others yield to canvas. Overlays disable retained content. Only Activity activation focuses Web Services address. Keep focus local. Separate hover and `:focus-within` selectors to avoid WebKit traversing hidden trees for ancestor `:is()` or `:not()`.
+
+Use the page interaction class for widget transitions. Keep Redi heading selectors local and suppress decorative motion through positive Floe gesture selectors. Negating the gesture on the document above relational selectors makes WebKit traverse unrelated retained content on every press and release.
+
+For large Activity features, separate first stylesheet adoption and page mount by a paint inside the existing lazy boundary. Return visits reuse the resolved component. Readiness still requires accessible content.
 
 Below 100% zoom project Files/Preview via Floe compact frames at display geometry around isolated world-size documents. Round breadcrumb widths to CSS pixels. Keep authorized Monitoring samples/history offscreen. Preserve Redi transcript/draft and operation during pan. Respect Floe drag motion. Show new text immediately at full contrast until selected. Reveal future text locally after selection.
 

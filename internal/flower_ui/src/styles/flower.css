@@ -7,7 +7,7 @@
 :root:is([data-floe-hot-interaction~='drag'], [data-floe-hot-interaction~='resize'])
   :is(.flower-thread-wave-bar, .flower-activity-inline-loader-square,
     .flower-activity-waiting-clock, .flower-subagent-status-indicator-running,
-    .flower-chat-md-streaming-fade-in) {
+    .flower-chat-md-streaming-fade-in, .flower-tool-sequence-rail) {
   animation: none !important;
 }
 :root:is([data-floe-hot-interaction~='drag'], [data-floe-hot-interaction~='resize'])
@@ -16,8 +16,13 @@
   :is(.flower-activity-waiting-clock, .flower-compaction-divider-running-clock)::after {
   animation: none !important;
 }
-:root:is([data-floe-hot-interaction~='drag'], [data-floe-hot-interaction~='resize'])
-  :is(.flower-activity-inline-chevron, .flower-tool-sequence-chevron) {
+/* Keep :has() local to the heading. Negating the gesture on the document
+   above those selectors invalidates even unrelated retained widget trees. */
+:root[data-floe-hot-interaction]
+  :is(.flower-turn-summary-chevron, .flower-activity-inline-chevron, .flower-tool-sequence-chevron,
+    .flower-activity-inline-duration, .flower-activity-inline-change-stats) {
+  opacity: 1 !important;
+  filter: none !important;
   transition: none !important;
 }
 
@@ -7404,16 +7409,16 @@ button.flower-chat-md-link {
   mask-image: linear-gradient(to right, transparent var(--flower-focus-left), black var(--flower-focus-right));
 }
 @media (prefers-reduced-motion: no-preference) {
-  :root:not([data-floe-hot-interaction]) :is(.flower-turn-summary-chevron, .flower-tool-sequence-chevron, .flower-activity-inline-chevron) {
+  :root :is(.flower-turn-summary-chevron, .flower-tool-sequence-chevron, .flower-activity-inline-chevron) {
     transition: transform 150ms ease, opacity 145ms ease var(--flower-focus-delay, 0ms), filter 145ms ease var(--flower-focus-delay, 0ms);
   }
-  :root:not([data-floe-hot-interaction]) :is(.flower-tool-sequence-toggle, .flower-activity-inline-button):has(.flower-activity-inline-duration, .flower-activity-inline-change-stats) {
+  :root :is(.flower-tool-sequence-toggle, .flower-activity-inline-button):has(.flower-activity-inline-duration, .flower-activity-inline-change-stats) {
     --flower-focus-delay: 90ms;
   }
-  :root:not([data-floe-hot-interaction]) :is(.flower-activity-inline-duration, .flower-activity-inline-change-stats) {
+  :root :is(.flower-activity-inline-duration, .flower-activity-inline-change-stats) {
     transition: opacity 90ms ease, filter 90ms ease;
   }
-  :root:not([data-floe-hot-interaction]) :is(.flower-turn-summary-button, .flower-tool-sequence-toggle, .flower-activity-inline-button):has([data-flower-focus])
+  :root :is(.flower-turn-summary-button, .flower-tool-sequence-toggle, .flower-activity-inline-button):has([data-flower-focus])
     :is(.flower-turn-summary-chevron, .flower-tool-sequence-chevron, .flower-activity-inline-chevron) {
     opacity: 0;
     filter: blur(1.8px);
@@ -14354,7 +14359,7 @@ fieldset.flower-provider-workspace { margin: 0; padding: 0; border: 0; min-width
 }
 @keyframes flower-sequence-reveal { from { opacity: 0.65; } to { opacity: 1; } }
 @media (prefers-reduced-motion: no-preference) {
-  :root:not([data-floe-hot-interaction]) .flower-tool-sequence-rail { animation: flower-sequence-reveal 150ms ease-out; }
+  :root .flower-tool-sequence-rail { animation: flower-sequence-reveal 150ms ease-out; }
 }
 @media (prefers-reduced-motion: reduce) {
   .flower-tool-sequence-toggle, .flower-standalone-tool .flower-activity-inline-button, .flower-tool-sequence-chevron, .flower-tool-sequence-rail::before { transition: none; }

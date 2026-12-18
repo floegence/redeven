@@ -27933,7 +27933,7 @@
       ],
       "frontmatter": {
         "lifecycle": "contract",
-        "reviewed_at": "2026-12-14",
+        "reviewed_at": "2026-12-18",
         "tags": [
           "composition",
           "editing",
@@ -27944,15 +27944,15 @@
         "title": "Workbench composition, input and surface lifetime",
         "type": "UI Contract"
       },
-      "body_length": 5053,
+      "body_length": 5571,
       "summary": "Published Floe owns canvas composition and generic input mechanics; Redeven supplies permission, persistence and selected-widget adapters. Pristine runtimes receive one English welcome canvas: two editable notes beside Files, Terminal and Monitoring in three unnamed regions.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "## Composition\nUse published matte palette and drag/preview mechanics. Preserve responsive actions on sibling changes. Dark canvas floor is 0.21 OKLCH lightness. Use #181819 around #0C0C0D Porcelain Dark body through overview zoom. Preserve header, border, shadow, grid and light canvas geometry/colors.\n\nExisting layouts, including intentionally empty advanced revisions, never reseed. Published controls own placeholders; locale changes update copy.\n\n`workbench_layout_runtime` v6 added sticky-note titles. Schema v7 atomically updates saved App widget types, identity fields and replay events. Widget IDs, geometry, revisions and event order survive restart. Conflicting identity rolls back; layout grants no execution authority.\n\n## Input ownership\nLocal-scroll props expose `data-floe-canvas-wheel-interactive=\"true\"` and role. Text-selection markers alone confer no wheel access. Guard canvas zoom by selected widget. Scope deterministic image fit/actual size, Ctrl/Cmd-wheel and keyboard `+`, `-`, `0`, `1` to image viewport.\n\n## Surface lifetime\n\nKeep dense canvas cursor layer allocated and pointer-transparent between pans. Shared canvas owns capture and grabbing cursor.\n\nPreserve widgets through selection/load/recovery. Floe owns Dock focus/sort, [navigation placement](activity-navigation-restoration.md) pins and windows. Selected terminals own wheel even unfocused. Others yield to canvas. Overlays disable retained content. Only Activity activation focuses Web Services address. Keep focus local. Separate hover and `:focus-within` selectors to avoid WebKit traversing hidden trees for ancestor `:is()` or `:not()`.\n\nBelow 100% zoom project Files/Preview via Floe compact frames at display geometry around isolated world-size documents. Round breadcrumb widths to CSS pixels. Keep authorized Monitoring samples/history offscreen. Preserve Redi transcript/draft and operation during pan. Respect Floe drag motion. Show new text immediately at full contrast until selected. Reveal future text locally after selection.\n\n[Page loading](page-loading-continuity.md#page-continuity) owns per-widget Suspense; [companion](flower-activity-companion.md#companion) owns Redi placement. Never pre-mount inactive features or eagerly start providers.\n\n## Integration boundary\nUse shared floating layers. Never infer ownership from incidental DOM or convert projected coordinates manually. Floeterm and floe-webapp supply shared mechanics.",
-          "char_count": 2441
+          "body": "## Composition\nUse published matte palette and drag/preview mechanics. Preserve responsive actions on sibling changes. Dark canvas floor is 0.21 OKLCH lightness. Use #181819 around #0C0C0D Porcelain Dark body through overview zoom. Preserve header, border, shadow, grid and light canvas geometry/colors.\n\nExisting layouts, including intentionally empty advanced revisions, never reseed. Published controls own placeholders; locale changes update copy.\n\n`workbench_layout_runtime` v6 added sticky-note titles. Schema v7 atomically updates saved App widget types, identity fields and replay events. Widget IDs, geometry, revisions and event order survive restart. Conflicting identity rolls back; layout grants no execution authority.\n\n## Input ownership\nLocal-scroll props expose `data-floe-canvas-wheel-interactive=\"true\"` and role. Text-selection markers alone confer no wheel access. Guard canvas zoom by selected widget. Scope deterministic image fit/actual size, Ctrl/Cmd-wheel and keyboard `+`, `-`, `0`, `1` to image viewport.\n\n## Surface lifetime\n\nKeep dense canvas cursor layer allocated and pointer-transparent between pans. Shared canvas owns capture and grabbing cursor.\n\nPreserve widgets through selection/load/recovery. Floe owns Dock focus/sort, [navigation placement](activity-navigation-restoration.md) pins and windows. Selected terminals own wheel even unfocused. Others yield to canvas. Overlays disable retained content. Only Activity activation focuses Web Services address. Keep focus local. Separate hover and `:focus-within` selectors to avoid WebKit traversing hidden trees for ancestor `:is()` or `:not()`.\n\nUse the page interaction class for widget transitions. Keep Redi heading selectors local and suppress decorative motion through positive Floe gesture selectors. Negating the gesture on the document above relational selectors makes WebKit traverse unrelated retained content on every press and release.\n\nFor large Activity features, separate first stylesheet adoption and page mount by a paint inside the existing lazy boundary. Return visits reuse the resolved component. Readiness still requires accessible content.\n\nBelow 100% zoom project Files/Preview via Floe compact frames at display geometry around isolated world-size documents. Round breadcrumb widths to CSS pixels. Keep authorized Monitoring samples/history offscreen. Preserve Redi transcript/draft and operation during pan. Respect Floe drag motion. Show new text immediately at full contrast until selected. Reveal future text locally after selection.\n\n[Page loading](page-loading-continuity.md#page-continuity) owns per-widget Suspense; [companion](flower-activity-companion.md#companion) owns Redi placement. Never pre-mount inactive features or eagerly start providers.\n\n## Integration boundary\nUse shared floating layers. Never infer ownership from incidental DOM or convert projected coordinates manually. Floeterm and floe-webapp supply shared mechanics.",
+          "char_count": 2959
         },
         {
           "id": "boundaries",
@@ -28114,5 +28114,5 @@
       ]
     }
   ],
-  "source_sha256": "958d5d3081eef63a029adff446151e74a1ad6c43ebe42abf4ddc9737a5ae86a8"
+  "source_sha256": "90e783e5e8d69c50c9590aae63517b3b0348fefb167eaa4d9259cfb91bad8a85"
 }

@@ -354,22 +354,28 @@ const MobileShellTools = lazy(() => import('./MobileShellTools').then(module => 
 // opened. Keep Suspense inside the retained drawer so loading cannot suspend
 // the work surface or replace the modal placement owner.
 const AppPanel = lazy(() => import('./apps/AppPanel').then(module => ({ default: module.AppPanel })));
-const AppCenterView = lazy(() => import('./apps/AppCenterView').then(module => ({ default: module.AppCenterView })));
+// A cold feature import installs styles across the retained workspace. Give
+// the browser a paint before mounting the new tree in the same Suspense slot.
+// Solid caches the resolved module, so returning to a page never waits here.
+function afterFeatureStyles<T>(module: T): Promise<T> {
+  return new Promise(resolve => deferAfterPaint(() => resolve(module)));
+}
+const AppCenterView = lazy(() => import('./apps/AppCenterView').then(afterFeatureStyles).then(module => ({ default: module.AppCenterView })));
 const AppCreationPage = lazy(() => import('./apps/AppCreationPage').then(module => ({ default: module.AppCreationPage })));
 const ActivityAppSurfacePage = lazy(() => import('./apps/ActivityAppSurfacePage').then(module => ({ default: module.ActivityAppSurfacePage })));
 const AppWorkspaceNavigation = lazy(() => import('./apps/AppWorkspaceNavigation').then(module => ({ default: module.AppWorkspaceNavigation })));
 const AppPageViewport = lazy(() => import('./apps/AppPageViewport').then(module => ({ default: module.AppPageViewport })));
 const AppDraftLibrary = lazy(() => import('./apps/AppDraftLibrary').then(module => ({ default: module.AppDraftLibrary })));
-const EnvAutomationPage = lazy(() => import('./pages/EnvAutomationPage'));
-const EnvProjectsPage = lazy(() => import('./pages/EnvProjectsPage'));
-const EnvTessivenPage = lazy(() => import('./pages/EnvTessivenPage'));
+const EnvAutomationPage = lazy(() => import('./pages/EnvAutomationPage').then(afterFeatureStyles));
+const EnvProjectsPage = lazy(() => import('./pages/EnvProjectsPage').then(afterFeatureStyles));
+const EnvTessivenPage = lazy(() => import('./pages/EnvTessivenPage').then(afterFeatureStyles));
 const EnvTerminalPage = lazy(() => import('./pages/EnvTerminalPage').then((module) => ({ default: module.EnvTerminalPage })));
 const EnvMonitorPage = lazy(() => import('./pages/EnvMonitorPage').then((module) => ({ default: module.EnvMonitorPage })));
 const EnvFileBrowserPage = lazy(() => import('./pages/EnvFileBrowserPage').then((module) => ({ default: module.EnvFileBrowserPage })));
 const EnvCodespacesPage = lazy(() => import('./pages/EnvCodespacesPage').then((module) => ({ default: module.EnvCodespacesPage })));
 const EnvHostApplicationsPage = lazy(() => import('./pages/EnvHostApplicationsPage').then((module) => ({ default: module.EnvHostApplicationsPage })));
-const EnvPortForwardsPage = lazy(() => import('./pages/EnvPortForwardsPage').then((module) => ({ default: module.EnvPortForwardsPage })));
-const EnvContainersPage = lazy(() => import('./pages/EnvContainersPage').then((module) => ({ default: module.EnvContainersPage })));
+const EnvPortForwardsPage = lazy(() => import('./pages/EnvPortForwardsPage').then(afterFeatureStyles).then((module) => ({ default: module.EnvPortForwardsPage })));
+const EnvContainersPage = lazy(() => import('./pages/EnvContainersPage').then(afterFeatureStyles).then((module) => ({ default: module.EnvContainersPage })));
 const EnvAIPage = lazy(() => import('./pages/EnvAIPage').then((module) => ({ default: module.EnvAIPage })));
 const EnvSettingsDialog = lazy(() => import('./pages/settings/EnvSettingsDialog').then((module) => ({ default: module.EnvSettingsDialog })));
 const ActivityAppSurfaceWindow = lazy(() => import('./apps/ActivityAppSurfaceWindow').then((module) => ({ default: module.ActivityAppSurfaceWindow })));

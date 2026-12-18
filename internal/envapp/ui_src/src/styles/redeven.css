@@ -179,7 +179,7 @@
   }
 }
 
-.redeven-workbench-page[data-redeven-workbench-layout-interacting='true'] .workbench-widget {
+.redeven-workbench-page.is-layout-interacting .workbench-widget {
   transition:
     opacity var(--floe-duration-fast) var(--floe-ease-out), scale var(--floe-duration-fast) var(--floe-ease-out), border-color var(--floe-duration-fast) var(--floe-ease-out) !important;
 }

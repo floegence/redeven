@@ -1033,6 +1033,27 @@ it.each(['turn', 'sequence'])('introduces the new live %s disclosure progressive
   expect(row.querySelector('.flower-reading-fold')!.getAnimations({ subtree: true }).filter(animation => animation.id === 'flower-heading-focus' || (animation.effect as KeyframeEffect).getKeyframes().some(frame => 'height' in frame))).toEqual([]);
 });
 
+it.each(['drag', 'resize'])('keeps the active Redi heading readable through %s and restores disclosure motion', async kind => {
+  const { turnButton, publish } = await openTurn(new Map([['turn', []]]), () => process, false, [occurrence('one', 1)]);
+  const header = turnButton();
+  const chevron = header.querySelector('.flower-turn-summary-chevron')!;
+  const style = () => getComputedStyle(chevron);
+  const top = header.getBoundingClientRect().top;
+  await publish([occurrence('one', 1), occurrence('two', 2)]);
+  expect(style().opacity).toBe('0');
+  try {
+    document.documentElement.setAttribute('data-floe-hot-interaction', kind);
+    expect(style().transitionProperty).toBe('none');
+    expect(style().filter).toBe('none');
+    expect(style().opacity).toBe('1');
+    await paint();
+    expect(header.textContent).toContain('2 tool calls');
+    expect(header.getBoundingClientRect().top).toBeCloseTo(top, 1);
+  } finally { document.documentElement.removeAttribute('data-floe-hot-interaction'); }
+  await expect.poll(() => style().transitionProperty).toContain('opacity');
+  expect(turnButton()).toBe(header);
+});
+
 it('honors reduced motion during a folded transition and on subsequent arrivals', async () => {
   const media = commands as unknown as { emulateMediaPreferences(preference: { reducedMotion: 'reduce' | 'no-preference' }): Promise<void> };
   const { root, publish } = await openFoldedTurnForMotion();
