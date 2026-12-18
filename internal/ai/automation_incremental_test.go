@@ -172,16 +172,22 @@ func TestAutomationGuidedDesignerTurnsAnswerIntoUnpublishedDraft(t *testing.T) {
 					t.Errorf("designer lacks %s", name)
 				}
 			}
-			writeEncodingIntegrationCall(w, "user_ask", "ask-goal", `{"evidence_refs":[],"questions":[{"id":"goal","header":"Goal","question":"What should this workflow do?","response_mode":"write","is_secret":false,"write_label":"Outcome","write_placeholder":"Describe the outcome"}]}`)
+			writeEncodingIntegrationCall(w, "skill_use", "authoring", `{"name":"redeven-automation-authoring"}`)
 		case 2:
+			raw, _ := json.Marshal(request["input"])
+			if !strings.Contains(string(raw), "Design the smallest useful workflow") {
+				t.Error("designer did not receive the bundled workflow guide")
+			}
+			writeEncodingIntegrationCall(w, "user_ask", "ask-goal", `{"evidence_refs":[],"questions":[{"id":"goal","header":"Goal","question":"What should this workflow do?","response_mode":"write","is_secret":false,"write_label":"Outcome","write_placeholder":"Describe the outcome"}]}`)
+		case 3:
 			raw, _ := json.Marshal(request["input"])
 			if !requestContainsPairedToolHistory(request, "user_ask") || !strings.Contains(string(raw), "Extract decisions") {
 				t.Error("designer did not receive the answer")
 			}
 			writeEncodingIntegrationCall(w, "automation_read_schema", "schema", `{}`)
-		case 3:
-			writeEncodingIntegrationCall(w, "automation_read_definition", "outline", `{}`)
 		case 4:
+			writeEncodingIntegrationCall(w, "automation_read_definition", "outline", `{}`)
+		case 5:
 			writeEncodingIntegrationCall(w, "automation_edit_definition", "draft", `{"request_id":"after-answer","expected_revision":1,"summary":"Create the requested draft","operations":[{"op":"set","target":{"node_path":[]},"path":"/title","value_json":"\"Decision list\""},{"op":"insert","target":{"node_path":[]},"path":"/nodes","value_json":"{\"id\":\"extract\",\"kind\":\"task\",\"title\":\"Extract decisions\",\"instruction\":\"Extract decisions from the supplied notes.\"}"}]}`)
 		default:
 			writeAskUserIntegrationTextResponse(w, w.(http.Flusher), "done", "The draft is saved.")
@@ -210,17 +216,38 @@ func TestAutomationGuidedDesignerTurnsAnswerIntoUnpublishedDraft(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := svc.SetThreadPermissionType(t.Context(), meta, thread.ThreadID, string(FlowerPermissionFullAccess)); err != nil {
+	if err := svc.SetThreadPermissionType(t.Context(), meta, thread.ThreadID, string(FlowerPermissionApprovalRequired)); err != nil {
 		t.Fatal(err)
 	}
 	_, err = svc.SendAutomationDesignerTurn(t.Context(), meta, flow.ID, SendUserTurnRequest{StorageGeneration: svc.StorageGeneration(), ClientRequestID: "begin-interview", Input: RunInput{Text: "Ask what I want to accomplish, then create a draft."}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	waiting := waitForAskUserIntegrationThread(t, svc, meta, thread.ThreadID, func(view *ThreadView) bool { return view.WaitingPrompt != nil })
+	waiting := waitForAskUserIntegrationThread(t, svc, meta, thread.ThreadID, func(view *ThreadView) bool {
+		return view.WaitingPrompt != nil || view.ApprovalPendingCount != 0
+	})
+	if waiting.WaitingPrompt == nil || waiting.ApprovalPendingCount != 0 {
+		t.Fatal("reading the bundled guide blocked the interview on approval")
+	}
 	_, err = svc.SubmitRequestUserInputResponse(t.Context(), meta, SubmitRequestUserInputResponseRequest{ThreadID: thread.ThreadID, Response: RequestUserInputResponse{PromptID: waiting.WaitingPrompt.PromptID, Answers: map[string]RequestUserInputAnswer{"goal": {Text: "Extract decisions"}}}})
 	if err != nil {
 		t.Fatal(err)
+	}
+	waitForAskUserIntegrationThread(t, svc, meta, thread.ThreadID, func(view *ThreadView) bool { return view.ApprovalPendingCount == 1 })
+	detail, err := svc.GetFlowerThreadDetail(t.Context(), meta, thread.ThreadID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, interaction := range detail.Current.Interactions {
+		if interaction.Resolved || interaction.Approval == nil {
+			continue
+		}
+		if interaction.Approval.ToolName != "automation_edit_definition" {
+			t.Fatalf("unexpected approval for %s", interaction.Approval.ToolName)
+		}
+		if _, err = svc.SubmitFlowerApproval(meta, SubmitFlowerApprovalRequest{ThreadID: thread.ThreadID, InteractionID: interaction.ID, Approved: true}); err != nil {
+			t.Fatal(err)
+		}
 	}
 	waitForAskUserIntegrationThread(t, svc, meta, thread.ThreadID, func(view *ThreadView) bool { return view.RunStatus == "success" })
 	saved, err := store.Get(t.Context(), owner, flow.ID)

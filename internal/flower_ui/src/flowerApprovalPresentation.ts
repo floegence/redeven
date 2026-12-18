@@ -1,4 +1,7 @@
 import type { FlowerSettingsCopy } from './copy';
+import { builtinSkills } from './extensions/skillsMessages';
+import type { ExtensionI18n } from './extensions/context';
+import type { FlowerToolActivityCopy } from './toolActivityCopy';
 import type { FlowerApprovalAction, FlowerSafeTarget } from './contracts/flowerSurfaceContracts';
 
 export type FlowerApprovalPresentationCopy = Readonly<{
@@ -6,6 +9,8 @@ export type FlowerApprovalPresentationCopy = Readonly<{
   editFile: string;
   runCommand: string;
   accessNetwork: string;
+  toolActivity: Pick<FlowerToolActivityCopy, 'skill' | 'canvasEdit'>;
+  extensions: ExtensionI18n;
   workspace?: Pick<FlowerSettingsCopy, 'workspaceRead' | 'workspaceWrite' | 'workspaceConnect' | 'workspaceOnce' | 'workspaceHost' | 'workspaceHostAction' | 'reviewUnavailable' | 'reviewImpact' | 'reviewUncertain' | 'reviewConfirmation' | 'reviewScope'>;
   outsideWorkspaceRisk: string;
   writesFilesRisk: string;
@@ -89,7 +94,15 @@ export function presentFlowerApproval(
   const description = action.summary.description?.trim() || '';
   const reasons = targetsOfKind(targets, 'access_reason').map(target => target.label);
   const label = safeSummaryLabel(action);
-  operationLabel = (label !== command.trim() ? label : '') || description || operationLabel;
+  if (toolName === 'skill_use') {
+    const name = targetsOfKind(targets, 'skill')[0]?.label.trim() || label;
+    const key = builtinSkills.get(name);
+    const title = key ? copy.extensions.t('skillsSettings.' + key) : name;
+    operationLabel = [copy.toolActivity.skill, title].filter(Boolean).join(' · ');
+  } else {
+    if (toolName === 'automation_edit_definition') operationLabel = copy.toolActivity.canvasEdit;
+    operationLabel = (label !== command.trim() ? label : '') || description || operationLabel;
+  }
 
   return {
     ...(review ? { review } : {}),

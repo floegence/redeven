@@ -3,6 +3,8 @@ import type { FlowerRuntimeCurrentView, FlowerThreadSnapshot } from './contracts
 import fixtures from './testdata/decisionCurrentViews.json';
 import { applyFlowerRuntimeCurrentView } from './runtimeCurrentView';
 import { presentFlowerApproval } from './flowerApprovalPresentation';
+import { extensionI18n } from './extensions/context';
+import { toolActivityEnUS } from './toolActivityCopy';
 
 const summary = {
   thread_id: 'thread-fixture', title: 'Decision', title_status: 'ready', title_generation: 1,
@@ -11,6 +13,8 @@ const summary = {
   read_status: { is_unread: false, snapshot: { activity_revision: 0 }, read_state: { last_seen_activity_revision: 0 } },
 } satisfies FlowerThreadSnapshot;
 const copy = {
+  toolActivity: toolActivityEnUS,
+  extensions: extensionI18n(),
   title: 'Allow this action?', editFile: 'Edit file', runCommand: 'Run command',
   accessNetwork: 'Access network', outsideWorkspaceRisk: 'Outside workspace', writesFilesRisk: 'Changes files',
   executeRequestedAction: 'Execute requested action', workingDirectory: (target: string) => `Working directory: ${target}`,

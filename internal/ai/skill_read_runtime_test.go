@@ -17,6 +17,7 @@ import (
 	"github.com/floegence/floret/v7/identity"
 	flprovider "github.com/floegence/floret/v7/provider"
 	flruntime "github.com/floegence/floret/v7/runtime"
+	fltools "github.com/floegence/floret/v7/tools"
 	"github.com/floegence/redeven/internal/config"
 )
 
@@ -416,6 +417,53 @@ func TestUseSkillReadsBodyAgainAfterRealCompaction(t *testing.T) {
 	unchanged, _ := json.Marshal(current.Items[:len(before.Items)])
 	if string(historical) != string(unchanged) || !strings.Contains(string(unchanged), "BODY_BEFORE_COMPACTION") {
 		t.Fatal("compaction or rereading rewrote historical skill results")
+	}
+}
+
+func TestUnapprovedSkillReadRechecksSourceAtActivation(t *testing.T) {
+	root := t.TempDir()
+	mgr := newSkillManager(root, root)
+	mgr.userHome = root
+	mgr.Discover()
+	const name = "redeven-environment"
+	r := newRun(runOptions{AgentHomeDir: root, WorkingDir: root, SkillManager: mgr})
+	defs := filterToolsByNames(builtInToolDefinitions(), []string{"skill_use"})
+	snapshot, err := r.freezePermissionSnapshot(buildPermissionSnapshot(FlowerPermissionApprovalRequired, defs, nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	tools, err := buildFloretTools(r, defs, nil, nil)
+	if err != nil || len(tools) != 1 {
+		t.Fatalf("skill tool unavailable: %v", err)
+	}
+	def := tools[0].Definition
+	if !def.ReadOnly || def.OpenWorld || len(def.Effects) != 1 || def.Effects[0] != fltools.EffectRead {
+		t.Fatal("skill activation must be a local read")
+	}
+	check := func(skill string, want fltools.PermissionMode) {
+		t.Helper()
+		got, err := def.PermissionFor(fltools.PermissionRequest{Name: def.Name, Args: map[string]any{"name": skill}})
+		if err != nil || got.Mode != want {
+			t.Fatalf("%s: permission %v, want %v, err=%v", skill, got.Mode, want, err)
+		}
+	}
+	check(name, fltools.PermissionAllow)
+	approved := contextWithToolAuthorizationSnapshot(t.Context(), snapshot)
+	ctx := context.WithValue(approved, bundledSkillOnlyKey{}, true)
+	if _, _, err := r.activateSkill(ctx, name); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := mgr.Create("user", name, "Local instructions", "USER_INSTRUCTIONS"); err != nil {
+		t.Fatal(err)
+	}
+	check(name, fltools.PermissionAsk)
+	check("unknown", fltools.PermissionAsk)
+	if _, _, err := r.activateSkill(ctx, name); err == nil {
+		t.Fatal("an unapproved read returned the replacement skill")
+	}
+	got, _, err := r.activateSkill(approved, name)
+	if err != nil || !strings.Contains(got.Content, "USER_INSTRUCTIONS") {
+		t.Fatalf("approved read did not return the selected user skill: %v", err)
 	}
 }
 

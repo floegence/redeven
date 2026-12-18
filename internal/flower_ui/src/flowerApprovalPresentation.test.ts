@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { FlowerApprovalAction } from './contracts/flowerSurfaceContracts';
 import { presentFlowerApproval } from './flowerApprovalPresentation';
+import { extensionI18n } from './extensions/context';
+import { toolActivityEnUS } from './toolActivityCopy';
 
 const copy = {
+  toolActivity: toolActivityEnUS,
+  extensions: extensionI18n(),
   title: 'Allow the following action?',
   editFile: 'Edit file',
   runCommand: 'Run command',
@@ -23,6 +27,19 @@ function action(input: Partial<FlowerApprovalAction> & Pick<FlowerApprovalAction
 }
 
 describe('presentFlowerApproval', () => {
+  it('names the requested skill even when only a legacy label is available', () => {
+    const skill = (label: string) => presentFlowerApproval(action({ tool_name: 'skill_use', summary: { label } }), copy);
+    expect(skill('redeven-automation-authoring').operationLabel).toBe('Load skill · Automation workflows');
+    expect(skill('skill_use').operationLabel).toBe('Load skill');
+    expect(presentFlowerApproval(action({ tool_name: 'skill_use', summary: {
+      label: 'Other name', targets: [{ kind: 'skill', label: 'notes@abc/organize' }],
+    } }), copy).operationLabel).toBe('Load skill · notes@abc/organize');
+  });
+
+  it('identifies workflow edits that have no human label', () => {
+    expect(presentFlowerApproval(action({ tool_name: 'automation_edit_definition', summary: { label: 'automation_edit_definition' } }), copy).operationLabel).toBe('Edit canvas');
+  });
+
   it('preserves command whitespace for exact inspection and copying', () => {
     const command = '  printf "first line"\n\nprintf "second line"\n';
     expect(presentFlowerApproval(action({ tool_name: 'terminal_exec', summary: { label: command.trim(), command } }), copy)).toMatchObject({

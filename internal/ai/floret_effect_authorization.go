@@ -173,6 +173,9 @@ func (r *run) withAuthorizedFloretEffect(ctx context.Context, req flruntime.Effe
 	if err := validateFloretEffectRequestAgainstSnapshot(req, currentSnapshot, review); err != nil {
 		return err
 	}
+	if bundledSkillRead(req, currentSnapshot) {
+		ctx = context.WithValue(ctx, bundledSkillOnlyKey{}, true)
+	}
 	authorityThreadID := strings.TrimSpace(req.HostContext[floretToolHostContextAuthorityThreadIDKey])
 	if authorityThreadID == "" {
 		return errors.New("floret effect permission authority is missing")
@@ -336,12 +339,22 @@ func floretEffectAuthorizationContext(ctx context.Context, base *run, req flrunt
 	return snapshot, nil
 }
 
+type bundledSkillOnlyKey struct{}
+
+func bundledSkillRead(req flruntime.EffectAuthorizationRequest, snapshot PermissionSnapshot) bool {
+	return req.ToolName == "skill_use" && snapshot.PermissionType == FlowerPermissionApprovalRequired && req.Permission.Mode == fltools.PermissionAllow
+}
+
 func validateFloretEffectRequestAgainstSnapshot(req flruntime.EffectAuthorizationRequest, snapshot PermissionSnapshot, review *workspaceReviewPermit) error {
 	policy, ok := snapshot.ToolPolicies[strings.TrimSpace(req.ToolName)]
 	if !ok || !stringSliceContains(snapshot.FloretToolNames, req.ToolName) {
 		return errors.New("floret effect tool is absent from its invocation permission snapshot")
 	}
 	decision := policy.ApprovalDecision
+	// Unconfirmed reads are restricted to embedded instructions at activation.
+	if decision == ApprovalDecisionAsk && bundledSkillRead(req, snapshot) {
+		decision = ApprovalDecisionAllow
+	}
 	if review != nil {
 		if snapshot.PermissionType != FlowerPermissionAutoApproval || review.tool != req.ToolName || req.ArgumentHash != floretEffectArgumentHash(req.Arguments) || decision != ApprovalDecisionAllow {
 			return errors.New("workspace review does not match effect")

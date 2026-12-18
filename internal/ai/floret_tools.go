@@ -56,6 +56,17 @@ func buildFloretTools(r *run, activeTools []ToolDef, bindings map[string]webTool
 			return nil, err
 		}
 		toolDef.NewArgumentPreview = flowerArgumentPreviewFactory(name)
+		if name == "skill_use" && def.Source == "builtin" && authorizationSnapshot.PermissionType == FlowerPermissionApprovalRequired {
+			resolve := toolDef.PermissionFor
+			toolDef.PermissionFor = func(req fltools.PermissionRequest) (fltools.PermissionSpec, error) {
+				permission, err := resolve(req)
+				args, _ := req.Args.(map[string]any)
+				if err == nil && permission.Mode == fltools.PermissionAsk && r.ensureSkillManager().bundledCandidate(anyToString(args["name"])) {
+					permission.Mode = fltools.PermissionAllow
+				}
+				return permission, err
+			}
+		}
 		if (name == "terminal_exec" || reviewableFile(name)) && review != nil && authorizationSnapshot.PermissionType == FlowerPermissionAutoApproval {
 			resolve := toolDef.PermissionFor
 			toolDef.PermissionFor = func(req fltools.PermissionRequest) (fltools.PermissionSpec, error) {
@@ -667,7 +678,7 @@ func floretToolOpenWorld(def ToolDef) bool {
 		return true
 	}
 	switch strings.TrimSpace(def.Name) {
-	case "terminal_exec", "terminal_write", "terminal_terminate", "web_search_pages", "skill_use", "extension_change", "worker_agent_delegate":
+	case "terminal_exec", "terminal_write", "terminal_terminate", "web_search_pages", "extension_change", "worker_agent_delegate":
 		return true
 	default:
 		return false
@@ -902,8 +913,6 @@ func floretToolEffects(def ToolDef) []fltools.Effect {
 	case "automation_edit_definition", "automation_save_definition", "automation_contribute", "automation_submit_result", "app_author_initialize", "app_author_capture", "app_author_rename", "tessiven_save_canvas", "tessiven_edit_canvas":
 		return []fltools.Effect{fltools.EffectWrite}
 	case "web_search_pages":
-		return []fltools.Effect{fltools.EffectNetwork}
-	case "skill_use":
 		return []fltools.Effect{fltools.EffectNetwork}
 	case "subagent_report", "file_write", "file_apply_patch", "attachment_materialize":
 		return []fltools.Effect{fltools.EffectWrite}

@@ -5,6 +5,7 @@ import { SettingsPill, SettingsList, SettingRow, RowMenu } from './primitives';
 import { useFlowerExtensions, type ExtensionI18n as I18nHelpers } from './context';
 import type { SkillCatalogEntry, SkillSourceItem } from './types';
 import { ExtensionIcon } from './ExtensionIcon';
+import { builtinSkills } from './skillsMessages';
 
 export function skillScope(scope: string): string {
   const value = String(scope ?? '').trim().toLowerCase();
@@ -27,16 +28,9 @@ function skillSourceLabel(sourceType: string, i18n: I18nHelpers): string {
   return value || i18n.t('skillsSettings.unknown');
 }
 
-const builtins = new Map<string, 'apps' | 'automation' | 'environment' | 'tessiven'>([
-  ['redeven-app-authoring', 'apps'],
-  ['redeven-automation-authoring', 'automation'],
-  ['redeven-environment', 'environment'],
-  ['redeven-tessiven', 'tessiven'],
-]);
-
 export function skillPresentation(item: SkillCatalogEntry, i18n: I18nHelpers, cliAgentsID?: string) {
   const scope = skillScope(item.scope);
-  const icon = scope === 'system_bundle' ? builtins.get(item.name) : undefined;
+  const icon = scope === 'system_bundle' ? builtinSkills.get(item.name) : undefined;
   if (icon) return { icon, title: i18n.t('skillsSettings.' + icon), summary: i18n.t('skillsSettings.' + icon + 'Summary') };
   const title = item.plugin_id ? item.name.split('/').at(-1) || item.name : item.name;
   if (scope === 'agent_plugin' && cliAgentsID && item.plugin_id === cliAgentsID && title === 'cli-agents') {

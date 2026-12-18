@@ -35,7 +35,7 @@ export function FlowerApprovalDecisionActions(props: Readonly<{
 type ApprovalContent = Readonly<{ id: string; presentation: FlowerApprovalPresentation }>;
 
 export function FlowerApprovalLabel(props: ApprovalContent) {
-  const title = () => <strong id={`${props.id}-title`} class="flower-approval-operation-label">{props.presentation.operationLabel}</strong>;
+  const title = () => <span id={`${props.id}-title`} class="flower-approval-operation-label">{props.presentation.operationLabel}</span>;
   return <Show when={props.presentation.access} fallback={title()}>{access =>
     <FlowerAccessHint descriptionID={`${props.id}-scope`} text={access().explanation}>{title()}</FlowerAccessHint>
   }</Show>;

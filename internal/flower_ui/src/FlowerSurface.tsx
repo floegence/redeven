@@ -12379,6 +12379,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       editFile: copy().chat.toolApprovalEditFile,
       runCommand: copy().chat.toolApprovalRunCommand,
       accessNetwork: copy().chat.toolApprovalAccessNetwork,
+      toolActivity: copy().chat.toolActivity,
+      extensions: copy().extensions,
       workspace: copy().settings,
       outsideWorkspaceRisk: copy().chat.toolApprovalOutsideWorkspaceRisk,
       writesFilesRisk: copy().chat.toolApprovalWritesFilesRisk,

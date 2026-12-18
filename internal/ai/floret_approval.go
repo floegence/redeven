@@ -35,7 +35,7 @@ func capabilitiesForToolName(toolName string) []ToolCapabilityClass {
 		return []ToolCapabilityClass{ToolCapabilityShell, ToolCapabilityOpenWorld}
 	case "file_write", "file_apply_patch", "attachment_materialize":
 		return []ToolCapabilityClass{ToolCapabilityMutation}
-	case "file_read", "file_read_many", "file_search", "path_find", "okf_get_index", "okf_search", "okf_open", "attachment_read", "image_read":
+	case "file_read", "file_read_many", "file_search", "path_find", "okf_get_index", "okf_search", "okf_open", "attachment_read", "image_read", "skill_use":
 		return []ToolCapabilityClass{ToolCapabilityReadonlyLocal}
 	case "web_fetch", "web_search_pages":
 		return []ToolCapabilityClass{ToolCapabilityReadonlyNetwork, ToolCapabilityOpenWorld}
@@ -43,8 +43,6 @@ func capabilitiesForToolName(toolName string) []ToolCapabilityClass {
 		return []ToolCapabilityClass{ToolCapabilityInteraction}
 	case "subagent_manage":
 		return []ToolCapabilityClass{ToolCapabilityDelegation}
-	case "skill_use":
-		return []ToolCapabilityClass{ToolCapabilityOpenWorld}
 	default:
 		return nil
 	}

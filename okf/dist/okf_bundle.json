@@ -12097,7 +12097,7 @@
       ],
       "frontmatter": {
         "lifecycle": "contract",
-        "reviewed_at": "2026-11-18",
+        "reviewed_at": "2026-12-17",
         "tags": [
           "flower",
           "ownership",
@@ -12106,15 +12106,15 @@
         "title": "Redi work profiles and installed-plugin Agent work",
         "type": "Architecture Contract"
       },
-      "body_length": 2722,
+      "body_length": 3199,
       "summary": "Redi adapts ordinary chat, [Project roles](project-workspaces.md#flower-membership), Tessiven, plugins and workflows to canonical Floret. Domain owners retain lifecycle and results. One catalog scopes tools, skills and required submissions subject to live owner checks.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "`flowerwork` resolves one profile per model-context snapshot. Reject conflicting/unavailable owners. Declare discovery, activation and tool scope centrally. Ordinary chat excludes domain tools. Bind `project.role` to owner, Project and role version. Designers/chat use [thread scratch](../ai/flower-task-files.md), workflow execution its retained attempt directory. Require explicit source and delivery bindings.\n\nDeclare result kind, requirement, tool and guidance. Optional results need no artifact. Tessiven and ReDevPlugin validate versions/packages. Automated publication requires canonical success and pinned-schema results. Fail missing/invalid submissions. No parallel artifact store.\n\nRead/save drafts without enabling. Reopen retained designer bindings without resubmitting creation. Workflow controls own run threads exclusively, blocking chat mutation, fork, retry, queue, goal, subagent, computer and uploads. Recheck permissions and original grants. Unattended Floret disables user input. Apply exact final allowlist to Goal and all built-ins.\n\nUse published `agent.work` via platform bridge. Recheck original instance, fingerprint, revisions, permissions and expiry on continuation. Owner fields and new bindings cannot renew. Each request requires visible host review, model/directory choice and authorization for at most one run. Analysis uses supplied materials without arbitrary tools. Preview cannot borrow installation authority.\n\nValidate escaped JSON against `agent.work` at submission and publication. Count `maxLength` in characters. Reject invalid candidates with schema feedback without retention. Cap workflow submissions at 65,536 bytes. Return intact results or `WORK_UNAVAILABLE` for missing/undeliverable history without rewrite or replay.",
-          "char_count": 1771
+          "body": "`flowerwork` resolves one profile per model-context snapshot. Reject conflicting/unavailable owners. Declare discovery, activation and tool scope centrally. Ordinary chat excludes domain tools. Bind `project.role` to owner, Project and role version. Designers/chat use [thread scratch](../ai/flower-task-files.md), workflow execution its retained attempt directory. Require explicit source and delivery bindings.\n\nDeclare result kind, requirement, tool and guidance. Optional results need no artifact. Tessiven and ReDevPlugin validate versions/packages. Automated publication requires canonical success and pinned-schema results. Fail missing/invalid submissions. No parallel artifact store.\n\nIn `approval_required`, `skill_use` reads an enabled bundled guide directly. [Activation](../../internal/ai/run_extensions.go) checks the current source again under the catalog lock and enforces profile and grant restrictions. Installed skills require confirmation even when they shadow a bundled name. Draft edits have their own permission decision. [Approval labels](../../internal/flower_ui/src/flowerApprovalPresentation.ts) pair the localized action with the skill name.\n\nRead/save drafts without enabling. Reopen retained designer bindings without resubmitting creation. Workflow controls own run threads exclusively, blocking chat mutation, fork, retry, queue, goal, subagent, computer and uploads. Recheck permissions and original grants. Unattended Floret disables user input. Apply exact final allowlist to Goal and all built-ins.\n\nUse published `agent.work` via platform bridge. Recheck original instance, fingerprint, revisions, permissions and expiry on continuation. Owner fields and new bindings cannot renew. Each request requires visible host review, model/directory choice and authorization for at most one run. Analysis uses supplied materials without arbitrary tools. Preview cannot borrow installation authority.\n\nValidate escaped JSON against `agent.work` at submission and publication. Count `maxLength` in characters. Reject invalid candidates with schema feedback without retention. Cap workflow submissions at 65,536 bytes. Return intact results or `WORK_UNAVAILABLE` for missing/undeliverable history without rewrite or replay.",
+          "char_count": 2248
         },
         {
           "id": "boundaries",
@@ -28078,5 +28078,5 @@
       ]
     }
   ],
-  "source_sha256": "17c27ddc640fd2989d855a686667b7ec6b11df384309f02a60f87c444cd0ca58"
+  "source_sha256": "7c6c78111ce697a5c7c874513d1a40a8d8fffac12fd1d861e4382db9af04a704"
 }

@@ -50,9 +50,14 @@ func (r *run) activateSkill(ctx context.Context, name string) (SkillActivation, 
 	if !profile.AllowsSkill(strings.TrimSpace(name), flowerWorkProfiles) {
 		return SkillActivation{}, false, errors.New("skill is unavailable in the current Redi work profile")
 	}
-	var selected func(SkillMeta) bool
-	if work != nil && work.Binding.Kind == "project.role" {
-		selected = func(meta SkillMeta) bool { return projectRoleAllowsSkill(profile, meta) }
+	// Resolve again under the catalog lock. An installed skill can shadow a
+	// bundled one between permission resolution and activation.
+	bundledOnly, _ := ctx.Value(bundledSkillOnlyKey{}).(bool)
+	selected := func(meta SkillMeta) bool {
+		if bundledOnly && !mgr.isBundledSkill(meta) {
+			return false
+		}
+		return work == nil || work.Binding.Kind != "project.role" || projectRoleAllowsSkill(profile, meta)
 	}
 
 	if r.pluginFlower != nil {

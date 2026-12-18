@@ -85,6 +85,28 @@ function mountApprovals(count: number, options: { workspace?: boolean; input?: R
   return { mount, phase, surfaceAdapter, replaceActions, actions: snapshot.approval_actions!, setOpen };
 }
 
+it('shows a localized skill action in regular body type in the narrow designer', async () => {
+  await page.viewport(900, 720);
+  const locale = 'zh-CN';
+  const i18n = createTestI18nHelpers(locale);
+  const copy = createLocalizedFlowerSurfaceCopy({ locale, t: (key, params) => i18n.t(key as EnvAppTranslationKey, params), tn: (key, count, params) => i18n.tn(key as EnvAppTranslationKey, count, params) });
+  const name = 'redeven-automation-authoring';
+  const fixture = mountApprovals(1, { full: true, copy, transformAction: action => ({
+    ...action, tool_name: 'skill_use', summary: { label: name, targets: [{ kind: 'skill', label: name }] },
+  }) });
+  fixture.mount.style.width = '380px';
+  await waitFor(() => Boolean(fixture.mount.querySelector('[data-flower-composer-approval] .flower-approval-operation-label')));
+  const row = fixture.mount.querySelector<HTMLElement>('[data-flower-composer-approval]')!;
+  const label = row.querySelector<HTMLElement>('.flower-approval-operation-label')!;
+  await page.screenshot({ element: row, path: '__screenshots__/approval-skill.png' });
+  expect(label.textContent).toBe('加载技能 · 自动化工作流');
+  expect(row.textContent).not.toContain(name);
+  expect(getComputedStyle(label).fontWeight).toBe('400');
+  expect(parseFloat(getComputedStyle(label).fontSize)).toBeLessThanOrEqual(parseFloat(getComputedStyle(document.documentElement).fontSize) * 0.8125);
+  expect(row.scrollWidth).toBeLessThanOrEqual(row.clientWidth);
+  expect(row.querySelector('.flower-approval-decision-approve')?.getAttribute('aria-label')).toContain(label.textContent);
+});
+
 it('keeps every approval footer control inside the published companion shell', async () => {
   await page.viewport(1280, 800);
   const fixture = mountApprovals(2);

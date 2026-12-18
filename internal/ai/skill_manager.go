@@ -753,6 +753,17 @@ func (m *skillManager) listLocked(mode string) []SkillMeta {
 	return out
 }
 
+func (m *skillManager) bundledCandidate(name string) bool {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	meta, ok := m.resolveCandidateLocked(name, string(FlowerPermissionApprovalRequired), false)
+	return ok && m.isBundledSkill(meta)
+}
+
+func (m *skillManager) isBundledSkill(meta SkillMeta) bool {
+	return meta.Scope == string(SkillSourceTypeSystem) && meta.PluginID == "" && m.embedded[meta.Path] != ""
+}
+
 func (m *skillManager) Activate(ctx context.Context, name string, mode string, implicit bool) (SkillActivation, bool, error) {
 	return m.activateSelected(ctx, name, mode, implicit, nil)
 }

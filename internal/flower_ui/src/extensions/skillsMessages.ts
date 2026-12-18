@@ -1,3 +1,10 @@
+export const builtinSkills = new Map<string, 'apps' | 'automation' | 'environment' | 'tessiven'>([
+  ['redeven-app-authoring', 'apps'],
+  ['redeven-automation-authoring', 'automation'],
+  ['redeven-environment', 'environment'],
+  ['redeven-tessiven', 'tessiven'],
+]);
+
 // Shared Redi skill copy, migrated from the runtime settings catalogs.
 export const skillsMessages = {
   "en-US": {

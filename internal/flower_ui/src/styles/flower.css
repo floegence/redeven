@@ -9688,7 +9688,7 @@ button.flower-chat-md-link {
   min-width: 0;
   color: var(--foreground);
   font-size: 0.8125rem;
-  font-weight: 500;
+  font-weight: 400;
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
@@ -9915,11 +9915,6 @@ button.flower-chat-md-link {
   align-items: center;
   gap: .375rem;
   padding-block-start: .25rem;
-}
-
-[data-flower-approval-layout='single'] .flower-approval-operation-label {
-  font-size: .875rem;
-  font-weight: 600;
 }
 
 [data-flower-approval-layout='single'] .flower-approval-decision-approve {
