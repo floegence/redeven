@@ -91,9 +91,10 @@ it.each(['release', 'cancel', 'blur'] as const)('keeps streaming progress live w
   await waitFor(() => Boolean(runtime.querySelector('[data-thread-id="' + fixture.thread.thread_id + '"] button')));
   runtime.querySelector<HTMLButtonElement>('[data-thread-id="' + fixture.thread.thread_id + '"] button')!.click();
   await waitFor(() => Boolean(runtime.querySelector('.flower-model-status-redi .redi-glance')));
-  const status = runtime.querySelector<SVGElement>('.flower-model-status-redi .redi-glance')!;
-  const animation = status.getAnimations()[0]!;
-  expect(animation.playState).toBe('running');
+  const eyes = runtime.querySelector<SVGElement>('.flower-model-status-redi .redi-glance')!;
+  const status = runtime.querySelector<HTMLElement>('.flower-model-status-text')!;
+  const animations = [eyes, status].map(node => ({ node, animation: node.getAnimations()[0] }));
+  for (const { animation } of animations) expect(animation.playState).toBe('running');
   const host = document.createElement('div'); document.body.appendChild(host);
   const dispose = render(() => <FloeConfigProvider><LayoutProvider>
     <PersistentFloatingWindow open onOpenChange={() => undefined} title="Live progress preview"
@@ -113,7 +114,8 @@ it.each(['release', 'cancel', 'blur'] as const)('keeps streaming progress live w
   let frame = 0;
   const observe = () => {
     if (document.documentElement.getAttribute('data-floe-hot-interaction') === 'drag') {
-      samples.push({ paused: animation.playState === 'paused', same: status.getAnimations().includes(animation),
+      samples.push({ paused: animations.every(({ animation }) => animation.playState === 'paused'),
+        same: animations.every(({ node, animation }) => node.getAnimations().includes(animation)),
         tokens: runtime.querySelector('.flower-model-status-metric')!.textContent! });
     }
     frame = requestAnimationFrame(observe);
@@ -127,9 +129,9 @@ it.each(['release', 'cancel', 'blur'] as const)('keeps streaming progress live w
   expect(new Set(samples.map(sample => sample.tokens)).size).toBeGreaterThan(1);
   expect(new Set(result.positions).size).toBeGreaterThanOrEqual(20);
   await waitFor(() => runtime.querySelector('[data-flower-message-id="streaming-tail"]')!.textContent!.includes('live' + additions));
-  await waitFor(() => animation.playState === 'running');
+  await waitFor(() => animations.every(({ animation }) => animation.playState === 'running'));
   expect(runtime.querySelector('.flower-model-status-text')).toBe(status);
-  expect(status.getAnimations()).toContain(animation);
+  for (const { node, animation } of animations) expect(node.getAnimations()).toContain(animation);
   expect(editor.value).toBe('Keep this edit');
   expect([editor.selectionStart, editor.selectionEnd]).toEqual([2, 6]);
   expect(fixture.calls.connections).toBe(1);

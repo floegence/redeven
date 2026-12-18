@@ -35,7 +35,7 @@ function cssRule(css: string, selector: string): string {
 }
 
 describe('Redi progress indicator', () => {
-  it('animates only the compact Redi beside a stable label', () => {
+  it('pairs the compact Redi with shared text shimmer and decorative progress dots', () => {
     const css = flowerStyles();
     const laneRule = cssRule(css, '.flower-model-status-lane');
     const indicatorRule = cssRule(css, '.flower-model-status-indicator');
@@ -66,8 +66,8 @@ describe('Redi progress indicator', () => {
     expect(textMarkupIndex).toBeGreaterThan(flowerMarkupIndex);
     expect(src).toContain('<span class="flower-model-status-redi" aria-hidden="true">');
     expect(src).toContain('<RediIcon size={16} scene={scene()} class="flower-model-status-redi-icon" />');
-    expect(src).not.toContain('data-floe-progress-shimmer');
-    expect(src).not.toContain('flower-model-status-dots');
+    expect(src).toContain('data-floe-progress-shimmer="text"');
+    expect(src).toContain('class="flower-model-status-dots" aria-hidden="true"');
     expect(textRule).toContain('font-size: 0.75rem');
     expect(textRule).toContain('font-weight: 500');
     expect(textRule).toContain('white-space: nowrap');

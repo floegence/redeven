@@ -24628,7 +24628,7 @@
       ],
       "frontmatter": {
         "lifecycle": "contract",
-        "reviewed_at": "2026-11-22",
+        "reviewed_at": "2026-12-17",
         "tags": [
           "flower",
           "progress",
@@ -24638,15 +24638,15 @@
         "title": "Redi progress and provisional edit presentation",
         "type": "UI Contract"
       },
-      "body_length": 3638,
+      "body_length": 3856,
       "summary": "Floret request facts drive output indicators; frozen tool schemas drive bounded provisional names/counts. Actual result names and counts replace previews on settlement. A failed patch shows only confirmed mutation diffs before its error, retaining the error status and stable disclosure row.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "## Output progress\n### Model request\n\nMeasure start, first output, last semantic progress and estimated received tokens by logical request/attempt. Show waiting after 3s without first output, stalled after 15s without progress. Update tokens immediately; announce phase only. One timer per indicator wakes at next visible boundary, checks current request and retires on settlement/unmount. Never apply model clocks to tools, approvals or user input.\n\n### Indicator geometry\n\nReserve stable track width: phase starts at fixed inset, token/clock ends at fixed inset, digits grow between. [Subagent detail](flower-subagent-detail.md#detail-window) owns footer track.\n\n### Progress symbol\n\nRedi is decorative beside a stable localized status. Only the eyes move in the 16 px progress lane. Waiting for first output or stalled output uses a slow blink. Respect reduced motion and pause decoration during drag or resize.\n\nThe portrait uses short antennae and five poses. Greet on setup, peek on a new chat and listen while editing. Derive the live pose from the admitted run. Use a terminal for tool work, sync, compaction and confirmation, a side peek for search and retry, and a distinct request for input or approval. Reserve a smile for observed success. Do not replay completion on history open, after a gap in live coverage or when switching threads. Unknown delivery never implies success.\n\n### Edit arguments\nThe frozen tool definition supplies one optional argument preview parser per call. Their input budget is 1 MiB per call, with bounded JSON depth and field counts.\n\n[Confirmed file Activity](#confirmed-file-activity) remains the durable outcome.\n\n## Edit preparation\n\nParse actual args under frozen schema, independent of field order. Until complete filename, show only model progress. Provisional row is inert; show basename(s), first target plus remaining count. For patches use complete operation or Git unified headers, never hunks. Replace in place with canonical Activity. Show only confirmed changes: failed validation has no edit; partial Move may be a destination write, not rename. Only confirmed targets have file actions.\n\n## Confirmed file activity\n[Task files](../ai/flower-task-files.md) add explicit verified delivery results and a\nshared Files panel. The structured result links to the confirmed user destination;\nintermediates remain in a separate expandable working-file section.\n\nPublished Floret v7.30.0 owns the product-neutral file Activity payload. A read carries bounded content and line metadata.\n\n[Preview recovery](file-preview-window-actions.md#window-actions) keeps unavailable targets actionable without changing historical content.",
-          "char_count": 2673
+          "body": "## Output progress\n### Model request\n\nMeasure start, first output, last semantic progress and estimated received tokens by logical request/attempt. Show waiting after 3s without first output, stalled after 15s without progress. Update tokens immediately; announce phase only. One timer per indicator wakes at next visible boundary, checks current request and retires on settlement/unmount. Never apply model clocks to tools, approvals or user input.\n\n### Indicator geometry\n\nReserve stable track width: phase starts at fixed inset, token/clock ends at fixed inset, digits grow between. [Subagent detail](flower-subagent-detail.md#detail-window) owns footer track.\n\n### Progress symbol\n\nOnly the eyes move inside the decorative 16 px Redi icon. Waiting for first output or stalled output uses a slow blink. Keep Floe text shimmer on the localized status across phase changes. Reveal three decorative dots in a fixed space until a metric appears. Omit dots for completion confirmation. Keep metrics steady and announce only the status. Pause motion during drag or resize. Use static text and dots for reduced motion and forced colors.\n\nThe portrait uses short antennae and five poses. Greet on setup, peek on a new chat and listen while editing. Derive the live pose from the admitted run. Use a terminal for tool work, sync, compaction and confirmation, a side peek for search and retry, and a distinct request for input or approval. Reserve a smile for observed success. Do not replay completion on history open, after a gap in live coverage or when switching threads. Unknown delivery never implies success.\n\n### Edit arguments\nThe frozen tool definition supplies one optional argument preview parser per call. Their input budget is 1 MiB per call, with bounded JSON depth and field counts.\n\n[Confirmed file Activity](#confirmed-file-activity) remains the durable outcome.\n\n## Edit preparation\n\nParse actual args under frozen schema, independent of field order. Until complete filename, show only model progress. Provisional row is inert; show basename(s), first target plus remaining count. For patches use complete operation or Git unified headers, never hunks. Replace in place with canonical Activity. Show only confirmed changes: failed validation has no edit; partial Move may be a destination write, not rename. Only confirmed targets have file actions.\n\n## Confirmed file activity\n[Task files](../ai/flower-task-files.md) add explicit verified delivery results and a\nshared Files panel. The structured result links to the confirmed user destination;\nintermediates remain in a separate expandable working-file section.\n\nPublished Floret v7.30.0 owns the product-neutral file Activity payload. A read carries bounded content and line metadata.\n\n[Preview recovery](file-preview-window-actions.md#window-actions) keeps unavailable targets actionable without changing historical content.",
+          "char_count": 2891
         },
         {
           "id": "boundaries",
@@ -28072,5 +28072,5 @@
       ]
     }
   ],
-  "source_sha256": "b1b76ee41263e0fc1612e1a0900f31cdda90d33c9e312ddb5c0af6ec88747ebf"
+  "source_sha256": "6c0fc93c53e1a58c9ce58336f8f61f35f6938aaff58b136083218261a97da090"
 }

@@ -17,6 +17,7 @@ import { DEFAULT_FLOWER_SURFACE_COPY } from '../../../../flower_ui/src/copy';
 const mediaCommands = commands as unknown as Readonly<{
   emulateMediaPreferences: (preferences: Readonly<{
     reducedMotion?: null | 'reduce' | 'no-preference';
+    forcedColors?: null | 'active' | 'none';
   }>) => Promise<void>;
   emulateTouchInput: (enabled: boolean) => Promise<void>;
 }>;
@@ -25,7 +26,7 @@ const disposers: Array<() => void> = [];
 afterEach(async () => {
   while (disposers.length > 0) disposers.pop()?.();
   document.body.replaceChildren();
-  await mediaCommands.emulateMediaPreferences({ reducedMotion: 'no-preference' });
+  await mediaCommands.emulateMediaPreferences({ reducedMotion: 'no-preference', forcedColors: 'none' });
   await mediaCommands.emulateTouchInput(false);
 });
 
@@ -85,7 +86,22 @@ describe('Redi status motion and thread menu', () => {
     const flower = indicator.querySelector('.flower-model-status-redi') as HTMLElement;
     const eyes = flower.querySelector<SVGElement>('.redi-glance')!;
     const text = indicator.querySelector<HTMLElement>('.flower-model-status-text')!;
-    expect(getComputedStyle(text).animationName).toBe('none');
+    const dots = text.querySelector<HTMLElement>('.flower-model-status-dots')!;
+    expect(getComputedStyle(text).animationName).toBe('floe-progress-shimmer');
+    expect(getComputedStyle(dots).animationName).toBe('flower-model-status-dots-reveal');
+    const shimmer = text.getAnimations()[0];
+    const reveal = dots.getAnimations()[0];
+    reveal.pause();
+    const widths = new Set<number>();
+    const clips = new Set<string>();
+    for (const time of [0, 375, 750, 1125]) {
+      reveal.currentTime = time;
+      widths.add(text.getBoundingClientRect().width);
+      clips.add(getComputedStyle(dots).clipPath);
+    }
+    expect(widths.size).toBe(1);
+    expect(clips.size).toBe(4);
+    reveal.play();
     expect(getComputedStyle(flower).animationName).toBe('none');
     expect(getComputedStyle(eyes).animationName).toBe('redi-blink');
     const bounds = flower.getBoundingClientRect();
@@ -95,6 +111,8 @@ describe('Redi status motion and thread menu', () => {
     });
     await nextFrame();
     expect(host.querySelector('.flower-model-status-indicator')).toBe(indicator);
+    expect(text.getAnimations()[0]).toBe(shimmer);
+    expect(dots.getAnimations()[0]).toBe(reveal);
     expect(flower.querySelector('.redi-glance')).toBe(eyes);
     expect(getComputedStyle(eyes).animationName).toBe('redi-type');
     const typing = eyes.getAnimations()[0];
@@ -110,7 +128,15 @@ describe('Redi status motion and thread menu', () => {
     await nextFrame();
     expect(getComputedStyle(flower).animationName).toBe('none');
     expect(getComputedStyle(eyes).animationName).toBe('none');
+    expect(getComputedStyle(dots).animationName).toBe('none');
+    expect(getComputedStyle(dots).clipPath).toBe('none');
     expect(getComputedStyle(text).animationName).toBe('none');
+    expect(getComputedStyle(text).webkitTextFillColor).not.toBe('rgba(0, 0, 0, 0)');
+
+    await mediaCommands.emulateMediaPreferences({ reducedMotion: 'no-preference', forcedColors: 'active' });
+    await nextFrame();
+    expect(getComputedStyle(text).animationName).toBe('none');
+    expect(getComputedStyle(dots).animationName).toBe('none');
     expect(getComputedStyle(text).webkitTextFillColor).not.toBe('rgba(0, 0, 0, 0)');
   });
 

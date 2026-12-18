@@ -58,7 +58,7 @@ export const FlowerProgressIndicator: Component<FlowerProgressIndicatorProps> = 
     return props.scene ?? rediProgressScene(props.progress);
   };
   const label = () => stalledSeconds() !== null && props.outputCopy
-    ? props.outputCopy.waitingForContinuation : props.label.replace(/\.\.\.$/, '');
+    ? props.outputCopy.waitingForContinuation : props.label.replace(/(?:\.{3}|…+)$/u, '');
   let timer: ReturnType<typeof setTimeout> | undefined;
   let dueAt = Infinity;
   const clearClock = () => {
@@ -134,8 +134,11 @@ export const FlowerProgressIndicator: Component<FlowerProgressIndicatorProps> = 
           <span class="flower-model-status-redi" aria-hidden="true">
             <RediIcon size={16} scene={scene()} class="flower-model-status-redi-icon" />
           </span>
-          <span class="flower-model-status-text" role="status" aria-live="polite" aria-atomic="true">
+          <span class="flower-model-status-text" data-floe-progress-shimmer="text" role="status" aria-live="polite" aria-atomic="true">
             {label()}
+            <Show when={!metric() && props.progress?.kind !== 'awaiting_confirmation'}>
+              <span class="flower-model-status-dots" aria-hidden="true">...</span>
+            </Show>
           </span>
           <Show when={metric()}>
             {(value) => <Show when={details().length > 0 && props.compactionCopy} fallback={

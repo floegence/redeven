@@ -91,10 +91,12 @@ describe('FlowerProgressIndicator', () => {
     setProgress({ kind: 'waiting_response', runID: 'run-1', request });
     await vi.advanceTimersByTimeAsync(2999);
     expect(host.querySelector('.flower-model-status-metric')).toBeNull();
-    expect(host.querySelector('.flower-model-status-text')?.textContent).toBe('Waiting for model response');
+    expect(host.querySelector('.flower-model-status-text')?.textContent).toBe('Waiting for model response...');
     await vi.advanceTimersByTimeAsync(1);
     expect(host.querySelector('.flower-model-status-metric')?.textContent).toContain('3 s');
     expect(host.querySelector('.flower-model-status-text')?.textContent).toBe('Waiting for model response');
+    expect(host.querySelector('.flower-model-status-dots')).toBeNull();
+    expect(host.querySelector('.flower-model-status-text')?.getAttribute('data-floe-progress-shimmer')).toBe('text');
     await vi.advanceTimersByTimeAsync(2000);
     expect(host.querySelector('.flower-model-status-metric')?.textContent).toContain('5 s');
     const indicator = host.querySelector('.flower-model-status-indicator');
@@ -110,11 +112,11 @@ describe('FlowerProgressIndicator', () => {
     expect(metric?.textContent).toContain('128 tokens');
     setProgress({ kind: 'retrying', runID: 'run-1', request });
     expect(host.querySelector('.flower-model-status-metric')).toBeNull();
-    expect(host.querySelector('.flower-model-status-text')?.textContent).toBe('Waiting for model response');
+    expect(host.querySelector('.flower-model-status-text')?.textContent).toBe('Waiting for model response...');
     setProgress({ kind: 'waiting_response', runID: 'run-1', request: { ...request, attempt_id: 'attempt-2', wait_anchor_monotonic_ms: performance.now() } });
     await vi.advanceTimersByTimeAsync(2999);
     expect(host.querySelector('.flower-model-status-metric')).toBeNull();
-    expect(host.querySelector('.flower-model-status-text')?.textContent).toBe('Waiting for model response');
+    expect(host.querySelector('.flower-model-status-text')?.textContent).toBe('Waiting for model response...');
     await vi.advanceTimersByTimeAsync(1);
     expect(host.querySelector('.flower-model-status-metric')?.textContent).toContain('3 s');
   });
@@ -147,18 +149,20 @@ describe('FlowerProgressIndicator', () => {
     expect(host.querySelector('.flower-model-status-indicator')).toBeNull();
   });
 
-  it('keeps the indicator, Redi, and eye DOM nodes while one run changes phase', async () => {
+  it('keeps Redi, the label and the dots mounted while one run changes phase', async () => {
     const { host, setProgress, setLabel } = renderIndicator();
     await flushEffects();
     const indicator = host.querySelector('.flower-model-status-indicator');
     const flower = indicator?.querySelector('.flower-model-status-redi');
     const eyes = indicator?.querySelector('.redi-glance');
     const text = indicator?.querySelector('.flower-model-status-text');
-    expect(text?.getAttribute('data-floe-progress-shimmer')).toBeNull();
+    const dots = text?.querySelector('.flower-model-status-dots');
+    expect(dots?.getAttribute('aria-hidden')).toBe('true');
+    expect(text?.getAttribute('data-floe-progress-shimmer')).toBe('text');
 
     batch(() => {
       setProgress({ kind: 'streaming', runID: 'run-1' });
-      setLabel('Thinking...');
+      setLabel('Thinking…');
     });
     await flushEffects();
 
@@ -167,7 +171,11 @@ describe('FlowerProgressIndicator', () => {
     expect(indicator?.querySelector('.redi-glance')).toBe(eyes);
     expect(indicator?.querySelector('.flower-model-status-text')).toBe(text);
     expect(indicator?.getAttribute('data-flower-progress-kind')).toBe('streaming');
-    expect(indicator?.textContent).toContain('Thinking');
+    expect(text?.querySelector('.flower-model-status-dots')).toBe(dots);
+    expect(text?.textContent).toBe('Thinking...');
+    setProgress({ kind: 'awaiting_confirmation', runID: 'run-1' });
+    setLabel('Waiting for confirmation.');
+    expect(text?.textContent).toBe('Waiting for confirmation.');
   });
 
   it('clears when upstream run progress clears', async () => {
@@ -229,11 +237,11 @@ it('keeps transport recovery details out of conversation progress', async () => 
   const transport = { logical_request_id: 'request', attempt_id: 'attempt-1', attempt_epoch: 1, transport: 'websocket' as const, phase: 'failed' as const, next_transport: 'http_sse' as const, reason: 'connection_lost' };
   setProgress({ kind: 'retrying', runID: 'run-1', transport });
   await flushEffects();
-  expect(host.textContent).toBe('Waiting for model response');
+  expect(host.textContent).toBe('Waiting for model response...');
   expect(host.querySelector('[data-flower-transport]')).toBeNull();
   const request = mapFlowerProviderRequestProgress({ logical_request_id: 'request', attempt_id: 'attempt-2', attempt_epoch: 2, started_at: '2026-01-01T00:00:00Z', estimated_output_tokens: 0 }, Date.parse('2026-01-01T00:00:00Z'));
   setProgress({ kind: 'waiting_response', runID: 'run-1', request, transport: { ...transport, attempt_id: 'attempt-2', attempt_epoch: 2, transport: 'http_sse', phase: 'sending' } });
-  expect(host.textContent).toBe('Waiting for model response');
+  expect(host.textContent).toBe('Waiting for model response...');
   expect(host.querySelector('[data-flower-transport]')).toBeNull();
   setProgress({ kind: 'streaming', runID: 'run-1', request: { ...request, first_output_at: '2026-01-01T00:00:01Z', estimated_output_tokens: 1 }, transport });
   expect(host.querySelector('[data-flower-transport]')).toBeNull();

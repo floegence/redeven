@@ -3,7 +3,7 @@ type: UI Contract
 title: Redi progress and provisional edit presentation
 tags: [flower, streaming, progress, tools]
 lifecycle: contract
-reviewed_at: "2026-11-22"
+reviewed_at: "2026-12-17"
 ---
 # Summary
 
@@ -22,7 +22,7 @@ Reserve stable track width: phase starts at fixed inset, token/clock ends at fix
 
 ### Progress symbol
 
-Redi is decorative beside a stable localized status. Only the eyes move in the 16 px progress lane. Waiting for first output or stalled output uses a slow blink. Respect reduced motion and pause decoration during drag or resize.
+Only the eyes move inside the decorative 16 px Redi icon. Waiting for first output or stalled output uses a slow blink. Keep Floe text shimmer on the localized status across phase changes. Reveal three decorative dots in a fixed space until a metric appears. Omit dots for completion confirmation. Keep metrics steady and announce only the status. Pause motion during drag or resize. Use static text and dots for reduced motion and forced colors.
 
 The portrait uses short antennae and five poses. Greet on setup, peek on a new chat and listen while editing. Derive the live pose from the admitted run. Use a terminal for tool work, sync, compaction and confirmation, a side peek for search and retry, and a distinct request for input or approval. Reserve a smile for observed success. Do not replay completion on history open, after a gap in live coverage or when switching threads. Unknown delivery never implies success.
 

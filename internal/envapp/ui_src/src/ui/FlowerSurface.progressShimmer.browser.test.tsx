@@ -86,9 +86,9 @@ describe('Redi progress shimmer', () => {
     expect(titles[0].textContent).toContain('https://example.com/long/forecast/path');
     expect(titles[1].textContent).toContain('node scripts/verify-progress.mjs');
     const status = runtime.querySelector<HTMLElement>('.flower-model-status-text')!;
-    expect(status.getAttribute('data-floe-progress-shimmer')).toBeNull();
+    expect(status.getAttribute('data-floe-progress-shimmer')).toBe('text');
     expect(runtime.querySelector('[data-floe-progress-shimmer="surface"]')).toBeNull();
-    const progressNodes = [titles[0], titles[1]];
+    const progressNodes = [titles[0], titles[1], status];
     const progressAnimations = progressNodes.map(text => text.getAnimations().find(animation => (animation as CSSAnimation).animationName === 'floe-progress-shimmer'));
     const root = document.documentElement;
     const originalClass = root.className;
