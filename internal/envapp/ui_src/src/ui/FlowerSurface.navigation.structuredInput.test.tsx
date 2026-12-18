@@ -596,7 +596,7 @@ describe('Redi poses follow explicit run state', () => {
     const progress = { kind: 'streaming', runID: 'r' };
     const thinking = { ...message, blocks: [{ type: 'thinking' }] } as const;
     expect(rediProgressScene(progress, thinking)).toBe('working');
-    expect(rediProgressScene(progress, { ...thinking, live: true })).toBe('think');
+    expect(rediProgressScene({ ...progress, kind: 'thinking' })).toBe('think');
     expect(rediProgressScene(progress, { ...thinking, live: true, run_id: 'previous' })).toBe('working');
     expect(rediProgressScene(progress, { ...message, content: 'web_search' })).toBe('write');
     const tool = { kind: 'tool_execution', runID: 'r' };

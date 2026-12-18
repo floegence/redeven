@@ -1179,7 +1179,8 @@ it.each([true, false])('keeps live tools in the private turn without exposing re
   expect(root.textContent).not.toContain('Inspect the tide chart');
   expect(root.querySelector('button[aria-label="' + labels.chat.expandThinking + '"]')).toBeNull();
   const progress = root.querySelector('.flower-side-conversation .flower-model-status-lane');
-  expect(progress?.querySelector('[role="status"]')?.textContent).toBe('Generating');
+  expect(progress?.querySelector('[role="status"]')?.textContent).toBe(labels.chat.thinkingActiveLabel);
+  expect(progress?.querySelector('[data-redi-scene="think"]')).not.toBeNull();
   expect(progress?.querySelectorAll('[data-redi-scene]')).toHaveLength(1);
   const reservedHeight = progress!.getBoundingClientRect().height;
   expect(progress?.closest('.flower-side-transcript')).toBeNull();

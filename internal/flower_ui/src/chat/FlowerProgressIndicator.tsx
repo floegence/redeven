@@ -47,7 +47,7 @@ export const FlowerProgressIndicator: Component<FlowerProgressIndicatorProps> = 
   const waiting = createMemo(() => props.progress?.kind === 'waiting_response'
     && props.progress.request != null && !props.progress.request.first_output_at);
   const streaming = createMemo(() => !!props.progress?.request?.first_output_at
-    && (props.progress.kind === 'streaming' || props.progress.kind === 'waiting_response'));
+    && (props.progress.kind === 'streaming' || props.progress.kind === 'thinking' || props.progress.kind === 'waiting_response'));
   const stalledSeconds = () => streaming() ? elapsedSeconds() : null;
   const stalled = createMemo(() => stalledSeconds() !== null);
   createEffect(() => props.onStallChange?.(stalled()));

@@ -16,6 +16,8 @@ Floret request facts drive output indicators; frozen tool schemas drive bounded 
 
 Measure start, first output, last semantic progress and estimated received tokens by logical request/attempt. Show waiting after 3s without first output, stalled after 15s without progress. Update tokens immediately; announce phase only. One timer per indicator wakes at next visible boundary, checks current request and retires on settlement/unmount. Never apply model clocks to tools, approvals or user input.
 
+During streaming, show “Thinking” with Redi’s thinking motion only while the last live assistant block is reasoning for the active turn and run. Keep one indicator, token count and stall clock across changes to and from prose. Do not show reasoning text or add a disclosure. Preserve [transcript boundaries](flower-live-timeline.md).
+
 ### Indicator geometry
 
 Reserve stable track width: phase starts at fixed inset, token/clock ends at fixed inset, digits grow between. [Subagent detail](flower-subagent-detail.md#detail-window) owns footer track.

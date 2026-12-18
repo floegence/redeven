@@ -105,7 +105,7 @@ function sample(pixels) {
       .getAnimations({ subtree: true })
       .find((a) => a.animationName === 'floe-progress-shimmer');
     return {
-      name: !surface ? 'text' : el.closest('.redeven-gateway-environment') ? 'member' : el.disabled ? 'submission' : 'progress',
+      name: el.matches('.flower-model-status-text') ? 'status' : !surface ? 'text' : el.closest('.redeven-gateway-environment') ? 'member' : el.disabled ? 'submission' : 'progress',
       base,
       peak,
       luminanceGain: luminance(peak) - luminance(base),
@@ -127,6 +127,7 @@ try {
   const themes = await page.evaluate(() => window.progressFixture.themes.map(({ name, mode }) => ({ name, mode })));
   const primary = page.locator('.redeven-split-action-primary button');
   const text = page.locator('.flower-activity-inline-title[data-floe-progress-shimmer="text"]');
+  const status = page.locator('.flower-model-status-text');
   await text.waitFor();
   await page.evaluate(() => document.fonts.ready);
   for (const material of ['standard', 'soft-neumorphic']) {
@@ -143,7 +144,7 @@ try {
       assert.equal(result.cursor, 'pointer');
       assert.equal(result.animation, 'floe-progress-shimmer');
       assert.equal(result.pointerEvents, 'none');
-      assert.equal(await page.locator('.flower-model-status-text').getAttribute('data-floe-progress-shimmer'), null);
+      assert.equal(await status.getAttribute('data-floe-progress-shimmer'), 'text');
       const paint = await text.evaluate(el => ({ background: getComputedStyle(el).backgroundColor, clip: getComputedStyle(el).backgroundClip, animation: getComputedStyle(el).animationName }));
       assert.deepEqual(paint, { background: 'rgba(0, 0, 0, 0)', clip: 'text', animation: 'floe-progress-shimmer' });
       const measurements = await samplePaint(page);
@@ -153,7 +154,7 @@ try {
       await page.mouse.move(0, 0);
       await page.evaluate(() => window.progressFixture.setSubmitting(true));
       measurements.push(...(await samplePaint(page)).filter(value => value.name === 'submission'));
-      assert.deepEqual(measurements.map(value => value.name).sort(), ['member', 'progress', 'submission', 'text']);
+      assert.deepEqual(measurements.map(value => value.name).sort(), ['member', 'progress', 'status', 'submission', 'text']);
       for (const value of measurements) {
         const description = theme.name + '/' + value.name + ' ' + JSON.stringify(value);
         assert.equal(value.duration, 2400, description);
@@ -165,7 +166,7 @@ try {
         }
         assert.ok(value.luminanceGain > 0 && value.lightnessGain > 0, `${theme.name}/${value.name}: shimmer must brighten its carrier`);
         assert.ok(value.peak.slice(0, 3).every((channel, index) => channel >= value.base[index]), `${theme.name}/${value.name}: reflection only adds white`);
-        if (value.name === 'text') {
+        if (value.name === 'text' || value.name === 'status') {
           assert.ok(value.deltaEOK >= 0.2, `${theme.name}: text has a clearly separated bright core`);
           if (theme.mode === 'dark') assert.deepEqual(value.peak.slice(0, 3), [255, 255, 255]);
         }
@@ -208,10 +209,10 @@ try {
     assert.equal(styles[0][2] === 'rgba(0, 0, 0, 0)', submitting);
     assert.equal(styles[1][2], 'rgba(0, 0, 0, 0)');
   }
-  assert.equal(await text.evaluate(el => getComputedStyle(el).animationName), 'none');
+  for (const label of [text, status]) assert.equal(await label.evaluate(el => getComputedStyle(el).animationName), 'none');
   await page.emulateMedia({ forcedColors: 'active', reducedMotion: 'no-preference' });
   assert.deepEqual(await surfaces.evaluateAll(buttons => buttons.map(button => getComputedStyle(button, '::before').content)), ['none', 'none']);
-  assert.equal(await text.evaluate(el => getComputedStyle(el).webkitTextFillColor === 'rgba(0, 0, 0, 0)'), false);
+  for (const label of [text, status]) assert.notEqual(await label.evaluate(el => getComputedStyle(el).webkitTextFillColor), 'rgba(0, 0, 0, 0)');
   assert.deepEqual(report.errors, []);
   report.status = 'passed';
   await context.close();

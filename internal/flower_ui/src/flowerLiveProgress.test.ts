@@ -44,6 +44,23 @@ describe('flowerRunProgress', () => {
     });
   });
 
+  it('only marks the current live assistant tail as thinking during streaming', () => {
+    const tail = { id: 'm', role: 'assistant', content: '', created_at_ms: 1, live: true, status: 'streaming',
+      run_id: 'run-live', turn_id: 'turn-live', blocks: [{ type: 'thinking' }] } as const;
+    const progress = (messages: FlowerThreadSnapshot['messages'], phase: FlowerRunProgressPhase = 'streaming') =>
+      flowerRunProgress(thread({ messages, run_progress: { phase, run_id: 'run-live', turn_id: 'turn-live' } }))!;
+    expect(progress([tail]).kind).toBe('thinking');
+    expect(progress([tail]).identity).toBe(progress([]).identity);
+    expect(progress([{ ...tail, blocks: [{ type: 'markdown', content: '**A' }, ...tail.blocks] }]).kind).toBe('thinking');
+    for (const other of [{ live: false }, { run_id: 'other' }, { turn_id: 'other' }, { role: 'user' } as const]) {
+      expect(progress([{ ...tail, ...other }]).kind).toBe('streaming');
+    }
+    expect(progress([tail, { ...tail, id: 'next', content: 'Thinking...', blocks: [] }]).kind).toBe('streaming');
+    for (const phase of ['tool_execution', 'awaiting_confirmation', 'retrying', 'waiting_response', 'finalizing'] as const) {
+      expect(progress([tail], phase).kind).toBe(phase);
+    }
+  });
+
   it('does not infer progress from messages or thread activity', () => {
     expect(flowerRunProgress(thread({ run_progress: null }))).toBeNull();
     expect(flowerRunProgress(thread({ status: 'waiting_approval', run_progress: null }))).toBeNull();

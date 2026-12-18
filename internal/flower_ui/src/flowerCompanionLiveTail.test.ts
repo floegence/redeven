@@ -13,7 +13,8 @@ const labels: Record<FlowerLiveProgressKind, string> = {
   preparing: 'Preparing...',
   compacting: 'Compacting context',
   waiting_response: 'Waiting for model response...',
-  streaming: 'Thinking...',
+  streaming: 'Generating...',
+  thinking: 'Thinking...',
   retrying: 'Retrying...',
   finalizing: 'Finalizing...',
   awaiting_confirmation: 'Completion unconfirmed',
@@ -123,7 +124,8 @@ describe('projectFlowerCompanionLiveTail', () => {
   it('does not expose raw thinking content', () => {
     expect(projectFlowerCompanionLiveTail(thread({
       run_progress: { phase: 'streaming', run_id: 'run-live', turn_id: 'turn-live' },
-      messages: [message({ live: true, blocks: [{ type: 'thinking', content: 'Private chain of thought' }] })],
+      messages: [message({ id: 'previous', live: true, content: 'Earlier answer' }),
+        message({ run_id: 'run-live', live: true, blocks: [{ type: 'thinking', content: 'Private chain of thought' }] })],
     }), label)).toMatchObject({ kind: 'status', text: 'Thinking...' });
   });
 

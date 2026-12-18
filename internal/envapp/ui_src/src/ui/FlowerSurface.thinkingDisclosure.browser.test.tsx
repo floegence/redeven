@@ -118,6 +118,7 @@ it.each(['full', 'companion'] as const)('retains source timing without exposing 
   const started = Date.parse('2026-10-23T12:00:00Z');
   const initial = current([question, { ...thought, created_at: new Date(started).toISOString() }]);
   const { root, push } = await mount(initial, presentation, true);
+  expect(root.querySelector('.flower-model-status-text')?.textContent).toBe('正在思考...');
   const first = applyFlowerRuntimeCurrentView(thread({ thread_id: initial.thread_id }), initial);
   const standalone = renderThinkingComponent(thought.text!, localized());
   const duration = () => standalone.toggle.querySelector<HTMLElement>('.flower-activity-inline-duration')!;
@@ -185,7 +186,10 @@ it('keeps standalone disclosure typography, icon motion and shimmer distinct fro
 it.each(['full', 'companion'] as const)('keeps a single progress indicator and no disclosure for live reasoning in %s', async presentation => {
   const { root, push, readBody } = await mount(current(), presentation);
   const indicator = root.querySelector('[data-flower-progress-run-id="run"]')!;
-  expect(indicator.querySelector('[role="status"]')?.textContent).toContain('Generating');
+  const status = indicator.querySelector('[role="status"]')!;
+  expect(status.textContent).toBe('Thinking...');
+  expect(indicator.querySelector('[data-redi-scene="think"]')).not.toBeNull();
+  expect(status.getAttribute('data-floe-progress-shimmer')).toBe('text');
   const prompt = row(root, 'user')!;
   const top = prompt.getBoundingClientRect().top;
   const text = 'Private reasoning grows. '.repeat(100);
@@ -194,6 +198,8 @@ it.each(['full', 'companion'] as const)('keeps a single progress indicator and n
     expect(ids(root)).toEqual(['user']);
     expect(root.querySelectorAll('.flower-model-status-indicator')).toHaveLength(1);
     expect(root.querySelector('.flower-model-status-indicator')).toBe(indicator);
+    expect(indicator.querySelector('[role="status"]')).toBe(status);
+    expect(status.textContent).toBe(live ? 'Thinking...' : 'Generating...');
     expect(row(root, 'user')).toBe(prompt);
     expect(prompt.getBoundingClientRect().top).toBe(top);
     expect(root.textContent).not.toContain('Private reasoning');
@@ -210,9 +216,13 @@ it.each([['assistant', 'collapsed'], ['assistant', 'expanded'], ['tool', 'collap
     await push(current([question, { ...thought, live: false }, tool, next], { view_version: 2 }));
     expect(toolButton(root)).toBe(toggle);
     expect(toggle.getAttribute('aria-expanded')).toBe(String(view === 'expanded'));
+    expect(root.querySelector('.flower-model-status-text')?.textContent).toBe('Thinking...');
     const follow = kind === 'assistant' ? { ...answer, live: true, ordinal: 5 } : { ...tool, ordinal: 5, id: 'next-tool',
       activity: { ...tool.activity, item_id: 'next-tool', tool_id: 'next-tool' } };
-    await push(current([question, { ...thought, live: false }, tool, { ...next, live: false }, follow], { view_version: 3 }));
+    await push(current([question, { ...thought, live: false }, tool, { ...next, live: false }, follow], {
+      view_version: 3, run_progress: { phase: kind === 'tool' ? 'tool_execution' : 'streaming' },
+    }));
+    expect(root.querySelector('.flower-model-status-text')?.textContent).toBe(kind === 'tool' ? 'Using a tool...' : 'Generating...');
     await waitFor(() => !!row(root, follow.id));
     const group = root.querySelector<HTMLButtonElement>('.flower-tool-sequence-toggle');
     if (kind === 'tool') {

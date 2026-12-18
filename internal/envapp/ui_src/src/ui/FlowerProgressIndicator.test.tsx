@@ -56,14 +56,14 @@ describe('FlowerProgressIndicator', () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  it('keeps one clock while token updates postpone the stall boundary', () => {
+  it.each(['streaming', 'thinking'] as const)('keeps one clock while %s token updates postpone the stall boundary', kind => {
     vi.useFakeTimers({ toFake: ['performance', 'setTimeout', 'clearTimeout'] });
     const { host, setProgress } = renderIndicator();
     const schedule = vi.spyOn(globalThis, 'setTimeout');
     try {
       for (let tokens = 1; tokens <= 200; tokens++) {
         vi.advanceTimersByTime(25);
-        setProgress({ kind: 'streaming', runID: 'run-1', request: {
+        setProgress({ kind, runID: 'run-1', request: {
           logical_request_id: 'request', attempt_id: 'attempt', attempt_epoch: 1,
           started_at: '2026-01-01T00:00:00Z', first_output_at: '2026-01-01T00:00:01Z',
           estimated_output_tokens: tokens, progress_anchor_monotonic_ms: performance.now(),
@@ -75,7 +75,7 @@ describe('FlowerProgressIndicator', () => {
       expect(host.textContent).not.toContain('Waiting for model to continue');
       vi.advanceTimersByTime(1);
       expect(host.textContent).toContain('15 s');
-  expect(host.querySelector('[data-redi-scene="wait"]')).toBeTruthy();
+      expect(host.querySelector('[data-redi-scene="wait"]')).toBeTruthy();
       setProgress(null);
       expect(vi.getTimerCount()).toBe(0);
     } finally {

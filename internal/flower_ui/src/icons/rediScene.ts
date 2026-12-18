@@ -2,12 +2,12 @@ import type { FlowerChatMessage, FlowerThreadStatus } from '../contracts/flowerS
 import type { FlowerLiveProgressKind } from '../flowerLiveProgress';
 
 const progressScenes = {
-  preparing: 'working', waiting_response: 'wait', streaming: 'write', retrying: 'retry',
+  preparing: 'working', waiting_response: 'wait', streaming: 'write', thinking: 'think', retrying: 'retry',
   finalizing: 'finish', awaiting_confirmation: 'confirm', tool_execution: 'tool', compacting: 'compact',
 } as const satisfies Record<FlowerLiveProgressKind, string>;
 
 export type RediScene = typeof progressScenes[FlowerLiveProgressKind]
-  | 'idle' | 'hello' | 'peek' | 'listen' | 'send' | 'sync' | 'think' | 'search'
+  | 'idle' | 'hello' | 'peek' | 'listen' | 'send' | 'sync' | 'search'
   | 'approval' | 'ask' | 'done' | 'failed' | 'stop';
 
 const searches = new Set(['web_search', 'web_search_pages', 'file_search', 'path_find', 'tool_output_search', 'tessiven_search_canvas', 'okf_search']);
@@ -19,7 +19,6 @@ export function rediProgressScene(progress: Readonly<{ kind: string; runID: stri
   // Only the live tail may refine the phase. Never scan or interpret transcript text.
   if (latest?.run_id === runID) {
     const block = latest.blocks?.at(-1);
-    if (kind === 'streaming' && latest.live && block?.type === 'thinking') return 'think';
     if (kind === 'tool_execution' && block?.type === 'activity-timeline') {
       const item = block.items.at(-1);
       if (item?.status === 'running' && (item.web_search || searches.has(item.tool_name ?? ''))) return 'search';

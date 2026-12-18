@@ -6,7 +6,7 @@ import type {
 } from './contracts/flowerSurfaceContracts';
 import { trimString } from './flowerSurfaceModel';
 
-export type FlowerLiveProgressKind = FlowerRunProgressPhase | 'compacting';
+export type FlowerLiveProgressKind = FlowerRunProgressPhase | 'compacting' | 'thinking';
 
 export type FlowerLiveProgress = Readonly<{
   kind: FlowerLiveProgressKind;
@@ -31,8 +31,12 @@ export function flowerRunProgress(
   const { phase, compaction } = thread.run_progress;
   const compacting = compaction || (phase !== 'retrying' && phase !== 'awaiting_confirmation'
     && thread.context_compactions?.some(item => item.run_id === runID && item.turn_id === turnID && item.status === 'compacting'));
+  // A live reasoning segment signals activity only. Its contents stay out of the UI.
+  const tail = phase === 'streaming' && !compacting ? thread.messages.at(-1) : undefined;
+  const thinking = tail?.live && tail.role === 'assistant' && tail.turn_id === turnID
+    && tail.run_id === runID && tail.blocks?.at(-1)?.type === 'thinking';
   return {
-    kind: compacting ? 'compacting' : phase,
+    kind: compacting ? 'compacting' : thinking ? 'thinking' : phase,
     compaction,
     request: thread.run_progress.request,
     transport: thread.run_progress.transport,

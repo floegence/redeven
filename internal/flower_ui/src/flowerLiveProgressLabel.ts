@@ -18,6 +18,7 @@ function modelStatusLabel(copy: FlowerSurfaceCopy, phase: FlowerRunProgressPhase
   return labels[phase];
 }
 export function flowerLiveProgressLabel(copy: FlowerSurfaceCopy, now: number, kind: FlowerLiveProgressKind, retry?: FlowerLiveProgress['retry'], compaction?: FlowerLiveProgress['compaction']): string {
+  if (kind === 'thinking') return copy.chat.thinkingActiveLabel;
   if (kind === 'retrying' && retry) {
     const seconds = flowerRetrySeconds(retry.next_attempt_at, now);
     const label = retry.reason === 'stream_interrupted' ? copy.chat.providerRetryRegenerating : copy.chat.providerRetryWaiting;

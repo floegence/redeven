@@ -84,7 +84,7 @@ export function projectFlowerCompanionLiveTail(
   if (progress.kind === 'compacting') {
     return { kind: 'status', text: liveProgressLabel(progress.kind, undefined, progress.compaction), identity: progress.identity };
   }
-  if (progress.kind === 'retrying' || progress.kind === 'awaiting_confirmation') return { kind: 'status', text: liveProgressLabel(progress.kind, progress.retry), identity: progress.identity };
+  if (progress.kind === 'thinking' || progress.kind === 'retrying' || progress.kind === 'awaiting_confirmation') return { kind: 'status', text: liveProgressLabel(progress.kind, progress.retry), identity: progress.identity };
   const messages = thread.messages;
   for (let messageIndex = messages.length - 1; messageIndex >= 0; messageIndex -= 1) {
     const message = messages[messageIndex];
