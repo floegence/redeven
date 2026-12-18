@@ -369,6 +369,46 @@ it('navigates by conversation identity and keeps internal execution out of the r
   await expect.element(draft).toHaveValue('Keep only here');
 });
 
+it('remembers the last user chat even after visiting an internal work thread', async () => {
+  const source = initialThreads[1];
+  const delivery = {...source,thread_id:'internal',work_item_id:'calculator',title:'Internal execution'};
+  const work = {...mobileItem,role_id:source.project_role_id,work_item_id:'calculator',goal:'Build calculator',latest_thread_id:delivery.thread_id,status:'verified',execution_thread_id:delivery.thread_id,source_thread_id:source.thread_id};
+  threads = [...initialThreads,delivery];
+  workItems = [work];
+  workerRows = [];
+  await page.viewport(1200,820); mount(1200);
+  const rail = page.getByRole('complementary',{name:'Projects'});
+  const chat = () => host.querySelector('[data-project-thread]')?.getAttribute('data-project-thread');
+  await rail.getByRole('button',{name:/Data model/}).click();
+  const draft = page.getByRole('textbox',{name:'Project draft'});
+  await draft.fill('Check decimals');
+  await page.getByRole('radio',{name:'Features'}).click();
+  await rail.getByRole('button',{name:/^Work\b/}).click();
+  await page.getByRole('button',{name:/^Build calculator/}).click();
+  expect(chat()).toBe('internal');
+  await rail.getByRole('button',{name:'Developer',exact:true}).click();
+  await rail.getByRole('button',{name:'Architect',exact:true}).click();
+  expect(chat()).toBe(source.thread_id);
+  await expect.element(draft).toHaveValue('Check decimals');
+});
+
+it('filters work by state rather than the number of verified subtasks', async () => {
+  const group = {...mobileItem,goal:'Review release',status:'open',child_count:3,verified_children:1};
+  workItems = [group, {...initialItems[1],status:'verified'}];
+  workerRows = [];
+  await page.viewport(1200,820); mount(1200);
+  await page.getByRole('radio',{name:'Features'}).click();
+  await page.getByRole('complementary',{name:'Projects'}).getByRole('button',{name:/^Work\b/}).click();
+  await page.getByRole('combobox',{name:'All statuses'}).click();
+  await expect.element(page.getByRole('option',{name:/1\/3/})).not.toBeInTheDocument();
+  await page.getByRole('option',{name:'Open',exact:true}).click();
+  const records = page.getByRole('button',{name:/^Review release/});
+  await expect.element(records).toHaveTextContent('1/3');
+  group.verified_children = 2;
+  await expect.element(records,{timeout:7200}).toHaveTextContent('2/3');
+  expect(host.querySelectorAll('.pr-work-record')).toHaveLength(1);
+});
+
 it('keeps the selected draft when inspecting concurrent deliveries from another conversation', async () => {
   const source = {...initialThreads[2],thread_id:'proposal',title:'Reservation request'};
   const first = {...mobileItem,source_thread_id:source.thread_id,execution_thread_id:'thread-c',last_run_id:'worker-1'};

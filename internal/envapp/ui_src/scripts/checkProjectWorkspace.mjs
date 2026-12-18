@@ -74,7 +74,8 @@ async function checkManagerReference() {
     const messages = JSON.stringify(input);
     const isTitle = body.includes('You generate concise thread titles');
     const plain = messages.includes(question);
-    let reply = isTitle ? (plain ? 'First release' : 'Studio conversation') : plain ? clarification : answer;
+    const title = messages.includes(approve) ? 'Verify reports' : messages.includes(release) ? 'Release review' : plain ? 'First release' : 'Studio conversation';
+    let reply = isTitle ? title : plain ? clarification : answer;
     if (!isTitle) {
       const user = JSON.stringify(input.filter(message => message.role === 'user'));
       const [submission, snapshot = ''] = user.split('Runtime context snapshots (effective');
@@ -250,6 +251,19 @@ async function checkManagerReference() {
     const activeChat = project().locator('.pr-thread:has([aria-current])');
     await activeChat.hover();
     await button(activeChat,'Conversation options').click();
+    await page.getByText('Archive on this device',{exact:true}).click({timeout:5000});
+    await expect(conversations).toHaveCount(1);
+    await expect(project().getByText(clarification,{exact:true})).toBeVisible();
+    await button(project(),'Archived on this device · 1').click();
+    await activeChat.hover();
+    await button(activeChat,'Conversation options').click();
+    await page.getByText('Restore',{exact:true}).click();
+    await expect(conversations).toHaveCount(2);
+    await expect(activeChat).toHaveAttribute('data-archived','false');
+    assert.equal(seen.length,2);
+    result.checks.push('Archived and restored a just-completed chat locally without losing the transcript or sending another turn');
+    await activeChat.hover();
+    await button(activeChat,'Conversation options').click();
     await page.getByText('Rename',{exact:true}).click();
     await input(dialog(),'Name').fill('Booking rules');
     await button(dialog(),'Save').click();
@@ -404,6 +418,14 @@ async function checkManagerReference() {
     await project().locator('.pr-feature-nav button').filter({hasText:/^Work/}).click();
     await expect(project().locator('.pr-work-record .pr-status[data-state=verified]')).toHaveCount(3);
     await page.screenshot({path:path.join(reports,'work-register.png'),animations:'disabled'});
+    const roleFilter = project().getByRole('combobox',{name:'All roles'});
+    await roleFilter.click();
+    await page.getByRole('option',{name:'Planner',exact:true}).click();
+    await expect(project().locator('.pr-work-record')).toHaveCount(1);
+    await expect(project().locator('.pr-work-record')).toContainText(team[0].goal);
+    await project().getByRole('combobox',{name:'All statuses'}).click();
+    await page.getByRole('option',{name:'Verified',exact:true}).click();
+    await expect(project().locator('.pr-work-record')).toHaveCount(1);
     await project().getByRole('radio',{name:'Roles'}).click();
     await expect(conversations).toHaveCount(2);
     await expect(header.getByText('API and notes agree on deduplication',{exact:true})).toBeVisible();

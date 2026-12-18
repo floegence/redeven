@@ -7,7 +7,7 @@ reviewed_at: "2026-12-18"
 ---
 # Summary
 
-Projects opens directly in the [manager](project-management.md) conversation. Keep roles, work and Workers in the navigator and Redi interactive in the main pane. Features organize assets and settings without replacing a user's conversation. [Project scope](project-workspaces.md) determines membership and authority.
+Open the [manager](project-management.md) chat directly. [Project scope](project-workspaces.md) determines membership and authority.
 
 # Contract
 
@@ -19,7 +19,7 @@ Align the chat header with the sidebar switcher. Place creation and Roles/Featur
 
 When the selected row is visible in the docked sidebar, let it identify the conversation. Keep an accessible heading, but do not repeat the visible role, work, Worker or status. Keep the checkout, checks, alerts and actions available. Restore context when the selection scrolls away, is folded or filtered out, or the sidebar closes or becomes a drawer. Preserve the conversation, draft and expanded evidence.
 
-Restore the matching role, item, draft or chat on return. Separate manager and specialists. Use full-row selection, creation beside search and disclosure only for parents. Load work before prompts.
+Use full-row selection, creation beside search and disclosure only for parents. Load work before prompts.
 
 In writable manager drafts without work, greet by Project name without persisting. Offer clarification or planning from the description. Fill and focus only blank drafts. Never auto-send, call a model or create a thread. Anchor the composer through first turn and review.
 
@@ -47,9 +47,11 @@ Open [channels](project-channels.md) with write and execute rights even without 
 
 ## Work and focus
 
-Keep New conversation beside every writable enabled role, even when folded. Clear filters and open its draft, not a work continuation. Indent one selectable row per item under its role. Fold the live Worker icon, stage, elapsed minutes and separate stop control into that row. Open the latest conversation; keep earlier threads in history. For items with attempts, show Execution alongside wide chats or on demand in compact layouts. Inspect attempts, PID, plain output and receipts without sending or changing the draft. Distinguish queue, execution, receipt and verification. Refresh failures preserve selection but hide live indicators and disable stop. Reconcile by ID without remounting focused rows or replaying entrances. Link parents, children and counts to exact chats and Worker sources. Expand criteria, dependencies, reports and evidence in place. Clear only the opened marker, never newer results or role receipts.
+List user conversations directly under roles by thread ID, not title. Remember each role's last user chat or draft independently of execution views. New conversation clears filters and opens a fresh draft even when folded. Keep continuations separate. Rename the thread; pin and archive locally without deleting history. Show active work despite archival. Refresh thread summaries when the current Redi turn settles, without a model call.
 
-Search loaded roles, work, conversations, role-authored workflows and Worker names/tasks. Live filtering requires running Workers. Temporarily expand matches without changing drafts, selection or disclosure preferences. Project switching resets filters. Show only non-archived workflows with authenticated origin under their author. Indicate current revision publication, not trigger state. Open that workflow only. Preserve Project scope across history, version comparisons, previews and deferred downloads.
+Exclude explicit delivery origins and assignment targets from chat navigation. Surface execution on the latest user thread or its source. Open details via related work or Features → Work, filterable by role and state, not progress text. Selecting a chat never opens Execution. Inspect attempts, PID, phase, output and receipts independently without sending. Distinguish queue, execution, receipt and verification. Stop only the chosen run. On refresh failure retain focus but suppress live indicators and stop. Only clear the exact opened update. Keep links to parents, children and prerequisites.
+
+Search loaded roles, chats, work, Worker names/tasks and authored workflows. Temporarily expand matches. Filter live conversations by running Workers. Reset on Project change. Show non-archived workflows under authenticated authors with revision publication, not trigger state. Open only that workflow, retaining scope through history, previews and downloads.
 
 Drag either divider or use arrows, Home and End. Double-click or Enter resets sizing. Remember sidebar width locally, preserving room for chat. Allow collapse and reopening. Up to 720px use a sidebar drawer without shifting chat. Escape clears filters then closes and restores focus. Focus selected content without opening the keyboard. Preserve drafts and respect reduced motion.
 
@@ -75,6 +77,6 @@ Navigation, previews, templates and editors neither grant authority nor launch w
 
 # Evidence
 
-- `EnvProjectsPage.browser.test.tsx`: sidebar and panel resizing, shortcuts, tab lifecycle, selection, stale responses, focus, filters, drafts, templates and retries.
+- `EnvProjectsPage.browser.test.tsx`: conversation identity, concurrent inspection, drafts, focus, resizing and filters.
 - `ProjectPresentation.browser.test.tsx`: delegation, routing descriptions, Project locks, manager greeting, drafts, reduced motion, compact and desktop layouts, column alignment at both resize limits and both themes.
 - `checkProjectWorkspace.mjs`: authenticated Runtime, model setup, first turn and review alignment, sidebar resize, focus, shell identity across tabs, settings, two specialists and combined review.

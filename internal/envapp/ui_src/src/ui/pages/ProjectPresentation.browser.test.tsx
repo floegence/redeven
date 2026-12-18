@@ -266,7 +266,7 @@ function mount(withManager = false) {
         fixture.deliveries.push(request);
         if (fixture.dropReceipt) { fixture.dropReceipt = false; throw new Error('Receipt lost'); }
         summaries.push(thread({thread_id:'delivery-thread',title:request.goal,messages:[{id:'result',role:'assistant',turn_id:'review',status:'complete',content:'已修复重复预约。',created_at_ms:Date.now()}]}));
-        data = {...request,work_item_id:'delivery-item',latest_thread_id:'delivery-thread',delivery_status:'admitted',status:'verified',acceptance_evidence:'npm test · 12 passed'};
+        data = {...request,work_item_id:'delivery-item',latest_thread_id:'delivery-thread',execution_thread_id:'delivery-thread',source_thread_id:request.source_thread,delivery_status:'admitted',status:'verified',acceptance_evidence:'npm test · 12 passed'};
         if (request.source_thread) {
           fixture.proposal=false;
           data={...data as object,last_run_id:'latest-run',has_evidence:true,execution_scope:{source_thread:request.source_thread,baseline:request.baseline,worker:request.worker_agents[0],version:request.worker_version,reason:'available'}};
@@ -1155,6 +1155,11 @@ it.each([1280, 360, 320, 390])('keeps the original chat during isolated delivery
   expect(fixture.applied).toBe(1);
   await userEvent.keyboard('{Escape}');
   await expect.element(evidence).not.toBeInTheDocument();
+  await page.getByRole('button',{name:'来源对话'}).click();
+  await expect.element(page.getByRole('heading',{name:'预约取书'})).toBeVisible();
+  await expect.element(composer).toHaveValue('保留我的下一条问题');
+  expect(fixture.launches).toHaveLength(1);
+  expect(fixture.deliveries).toHaveLength(2);
 });
 
 it.each([1280, 360, 768])('reviews an incoming delivery without granting the planning conversation full access at %ipx', async width => {

@@ -64,7 +64,7 @@ function workStatusKey(status: string): EnvAppTranslationKey {
 
 function workState(item: WorkItem) {
   if (item.queued_worker) return 'queued';
-  if (item.status === 'open' && item.role_report) return 'review';
+  if (item.status === 'open' && (item.role_report || (item.child_count && item.child_count === item.verified_children))) return 'review';
   if (item.status === 'open' && item.delivery_status && item.delivery_status !== 'admitted') return 'unknown';
   if (item.status !== 'open' || !item.assignment_status) return item.status;
   switch (item.assignment_status) {
@@ -90,8 +90,7 @@ function groupCount(item: WorkItem) {
 function workLabel(i18n: ReturnType<typeof useI18n>, item: WorkItem) {
   if (item.user_editing) return handoffText[i18n.locale()].editing;
   if (item.status === 'review' && item.last_run_id && !item.reviewed_and_acknowledged) return collaboration[i18n.locale()].pending;
-  if (item.status === 'open' && item.child_count) {
-    if (item.child_count === item.verified_children) return i18n.t('projectWork.review');
+  if (item.child_count && workState(item) === 'open') {
     return `${i18n.t('projectWork.verified')} ${groupCount(item)}`;
   }
   return i18n.t(workStatusKey(workState(item)));
@@ -146,6 +145,7 @@ function ProjectFlowerConversation(props: {
   thread?: ProjectThread;
   repositories: Repository[];
   onThreadAccepted: (threadID: string) => void;
+  onThreadSettled: () => void;
   onNewConversation: () => void;
   archived: boolean;
   readOnly: boolean;
@@ -170,8 +170,9 @@ function ProjectFlowerConversation(props: {
   const parent = createMemo(() => props.item?.parent_work_item_id ? props.items.find(row => row.work_item_id === props.item?.parent_work_item_id) : undefined);
   const children = createMemo(() => !props.item?.child_count ? [] : props.items.filter(row => row.parent_work_item_id === props.item?.work_item_id));
   const [evidenceOpen, setEvidenceOpen] = createSignal(false);
-  createEffect(on(() => [scope(), props.item?.last_run_id, props.active], () => { setCriteriaOpen(false); setEvidenceOpen(false); setGroupOpen(false); }));
-  const linkedItems = createMemo(() => !props.thread ? [] : props.items.filter(item => !item.parent_work_item_id && (item.source_thread_id ?? item.execution_scope?.source_thread) === props.thread?.thread_id));
+  createEffect(on([scope, () => props.item?.last_run_id], () => { setCriteriaOpen(false); setEvidenceOpen(false); setGroupOpen(false); }));
+  createEffect(() => { if (!props.active) setEvidenceOpen(false); });
+  const linkedItems = createMemo(() => !props.thread ? [] : props.items.filter(item => !item.parent_work_item_id && item.work_item_id !== props.item?.work_item_id && (item.source_thread_id ?? item.execution_scope?.source_thread) === props.thread?.thread_id));
   const prerequisites = createMemo(() => (props.item?.depends_on ?? []).flatMap(ref => props.items.filter(row =>
     row.work_item_id === ref.work_item_id && row.status === 'verified' && row.last_run_id === ref.last_run_id)));
   onCleanup(() => { if (!env.flowerDraftCoordinator) drafts.dispose(); });
@@ -201,6 +202,12 @@ function ProjectFlowerConversation(props: {
   let openChannels: (() => void) | undefined;
   const sources = (starter?: JSX.Element) => <ProjectSources {...props.sources} starter={starter} channels={channelProject() ? () => openChannels?.() : undefined} />;
   const [activeParts,setActiveParts] = createSignal<FlowerConversationParts>();
+  createEffect(on(() => {
+    const parts = activeParts();
+    return parts?.conversationBusy?.() ? parts.threadID() : undefined;
+  }, (busy, previous) => {
+    if (!busy && previous && previous === props.thread?.thread_id && previous === activeParts()?.threadID()) props.onThreadSettled();
+  }));
   const liveScene = createMemo(() => {
     const parts = activeParts();
     if (!props.active || !props.role?.manager || props.readOnly || !parts || parts.threadID() !== (props.thread?.thread_id ?? '')) return;
@@ -677,7 +684,9 @@ export default function EnvProjectsPage() {
   createEffect(() => {
     if (!selected()) return;
     const position = {threadID:roleThreadID(),itemID:selectedItem()?.work_item_id ?? itemID(),draft:newRoleConversation()};
-    if (roleID() && (position.threadID || position.draft)) positions[roleID()] = position;
+    if (roleID() && (position.draft || (itemsLoaded() && !itemsFailed() && conversations().get(position.threadID)?.thread.project_role_id === roleID()))) {
+      positions[roleID()] = position;
+    }
     writeUIStorageJSON(selectionKey(selected()), {
       roleID: roleID(), ...position, positions, features: features(), feature: feature(),
     } satisfies Selection);
@@ -942,7 +951,7 @@ export default function EnvProjectsPage() {
     const draft = remembered?.draft || !current;
     setFeatures(false);
     setRoleID(item.id);
-    setItemID(draft ? remembered?.itemID ?? '' : current.work_item_id ?? '');
+    setItemID(remembered?.draft ? remembered.itemID ?? '' : current?.work_item_id ?? '');
     setRoleThreadID(draft ? '' : current.thread_id);
     setNewRoleConversation(draft);
     focusConversation();
@@ -1106,6 +1115,7 @@ export default function EnvProjectsPage() {
                 const automations = createMemo(() => liveOnly() ? [] : roleFlows.filter(flow => flow.role_id === item.id && (roleMatch() || matches(flow.title))));
                 const matching = createMemo(() => {
                   const ids: string[] = [];
+                  if (!itemsLoaded()) return ids;
                   for (const [id, entry] of conversations()) {
                     if (entry.thread.project_role_id !== item.id) continue;
                     if (!filtering() && !includeArchive() && archivedThread(id)) continue;
@@ -1153,7 +1163,7 @@ export default function EnvProjectsPage() {
                       return <div role="group" aria-label={title()} class="pr-thread" data-archived={!!archivedThread(id)} data-pinned={preferences()[id] === 'pinned'} classList={{'pr-waiting':!!queued(),'pr-worker-row':!!running().length}}>
                         <button type="button" title={thread().title || title()} {...sidebar.row('thread', () => roleThreadID() === id)} class="pr-work" classList={{'pr-worker-link':!!running().length}}
                           onClick={() => selectThread({...thread(),work_item_id:thread().work_item_id ?? direct()?.work_item_id})}>
-                          <span class="pr-work-title"><Show when={entry().work.find(row => row.unread_update)}>{row => <NewResult item={row()}/>}</Show>{title()}</span>
+                          <span class="pr-work-title"><Show when={entry().work.find(row => row.unread_update && !row.parent_work_item_id)}>{row => <NewResult item={row()}/>}</Show>{title()}</span>
                           <Show when={!running().length && work()}>{row => <span class="pr-status" data-state={workState(row())} title={workLabel(i18n,row())}>
                             <Show when={queued()}>{pending => <WorkerIcon agent={pending().worker_agent_id} />}</Show>
                             <span>{workLabel(i18n,row())}</span>
@@ -1233,13 +1243,16 @@ export default function EnvProjectsPage() {
                   editRole={(id,trigger) => {const member = team().find(row => row.id === id); if (member) edit('role',member,trigger);}}
                   description={detail().project.description ?? ''} workCount={workCount()} setup={(kind,trigger) => edit(kind,undefined,trigger)}
                   sources={{add:addSource, canConnect:canExecute(), manage:panels.open, count:featureCount, preview:sourcePreview, link:trigger => edit('repository',undefined,trigger)}}
-                  role={role()} item={selectedItem()} worker={selectedWorker()} workerFailed={workerFailed()} thread={selectedRoleThread()} repositories={detail().repositories} onThreadAccepted={acceptRoleThread} source={threads().find(thread => thread.thread_id === selectedItem()?.source_thread_id)} openSource={selectThread} inspect={() => inspectWorks(selectedItem() ? [selectedItem()!] : [])} onNewConversation={() => startRoleConversation(role(),selectedItem())} readOnly={detail().project.archived || !!role()?.disabled || !canWrite() || (!!selectedItem() && itemsFailed())} />
+                  role={role()} item={selectedItem()} worker={selectedWorker()} workerFailed={workerFailed()} thread={selectedRoleThread()} repositories={detail().repositories}
+                  onThreadAccepted={acceptRoleThread} onThreadSettled={() => refreshThreads(value => value + 1)}
+                  source={conversations().get(selectedItem()?.source_thread_id ?? '')?.thread} openSource={selectThread} inspect={() => inspectWorks(selectedItem() ? [selectedItem()!] : [])}
+                  onNewConversation={() => startRoleConversation(role(),selectedItem())} readOnly={detail().project.archived || !!role()?.disabled || !canWrite() || (!!selectedItem() && itemsFailed())} />
               </Show>
             </Show>
           </Show></div></Show>
           <panels.Panels render={id => <>
           <Show when={id === 'work'}><ProjectWorkList items={items()} team={team()} repositories={detail().repositories} loading={!itemsLoaded()} failed={itemsFailed()}
-            state={workState} label={row => workLabel(i18n,row)} inspect={row => inspectWorks([row])}
+            state={workState} statusKey={workStatusKey} label={row => workLabel(i18n,row)} inspect={row => inspectWorks([row])}
             open={row => {clearFilters(); selectWork(row); mainPane?.focus({preventScroll:true});}} /></Show>
           <Show when={id === 'runs' && panels.active() === 'runs' && inspected()?.work_item_id} keyed>{item =>
             <>

@@ -61,7 +61,7 @@ func TestProjectDeliveryScopeMigrationAndEvidence(t *testing.T) {
 	for _, thread := range []string{"first", "second"} {
 		bindTestThread(t, WithDelivery(ctx, brief), store, owner, project, role, 1, thread)
 		item, err := store.ThreadWorkItem(ctx, owner, project, role, thread)
-		if err != nil || item.WorkerModel != "fixture" || item.Scope == nil || *item.Scope != *brief.Scope {
+		if err != nil || item.ExecutionThread != thread || item.SourceThread != "source" || item.WorkerModel != "fixture" || item.Scope == nil || *item.Scope != *brief.Scope {
 			t.Fatal(item, err)
 		}
 		attempt := WorkerRun{ID: uuid.NewString(), ThreadID: thread, WorkItemID: item.ID, ProjectID: project, RoleID: role, RepositoryID: repo.ID, WorkerID: "codex", Task: brief.Goal}
