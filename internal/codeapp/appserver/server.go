@@ -1673,6 +1673,9 @@ func (g *Server) handleAPIWithDiagnostics(w http.ResponseWriter, r *http.Request
 	if rw.ErrorCode != "" {
 		detail["error_code"] = rw.ErrorCode
 	}
+	if len(rw.ReadMetrics) != 0 {
+		detail["reading"] = rw.ReadMetrics
+	}
 	g.diag.Append(diagnostics.Event{
 		Scope:      diagnostics.ScopeLocalAPI,
 		Kind:       "request",
@@ -5828,6 +5831,10 @@ func (g *Server) handleAPI(w http.ResponseWriter, r *http.Request) {
 			if !ok || !g.requireAIService(w, aiSvc) {
 				return
 			}
+			if action == "history-body" {
+				serveFlowerBodyRead(w, r, meta, threadID, aiSvc.GetFlowerHistoryBody)
+				return
+			}
 			requestLimit := int64(8 << 10)
 			if action == "history" {
 				requestLimit = flowerHistoryRequestMaxBytes
@@ -5864,20 +5871,6 @@ func (g *Server) handleAPI(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 
-			if action == "history-body" {
-				var input ai.FlowerHistoryBodyRequest
-				if err := dec.Decode(&input); err != nil || input.ItemID == "" || dec.Decode(&struct{}{}) != io.EOF {
-					writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: "invalid history body"})
-					return
-				}
-				chunk, err := aiSvc.GetFlowerHistoryBody(r.Context(), meta, threadID, input)
-				if err != nil {
-					writeJSON(w, aiThreadActionHTTPStatus(err), apiResp{OK: false, Error: err.Error()})
-					return
-				}
-				writeJSON(w, http.StatusOK, apiResp{OK: true, Data: chunk})
-				return
-			}
 			if action == "history-item" {
 				var input struct {
 					ItemID string `json:"item_id"`

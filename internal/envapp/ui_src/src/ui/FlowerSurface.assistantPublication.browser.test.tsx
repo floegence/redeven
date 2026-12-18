@@ -274,3 +274,68 @@ it.each(['tool', 'tool body', 'completed', 'body', 'long body', 'short draft', '
     expect(new Set(frames)).toEqual(new Set([1]));
   } finally { gate.resolve(); bodyGate.resolve(); cancelAnimationFrame(frame); }
 });
+
+it.each(['retired first', 'publication first', 'unchanged source'] as const)('keeps long prose visible when the final answer moves out of the process (%s)', async order => {
+  await page.viewport(1180, 900);
+  const seed = thread({ thread_id: 'publication', messages: [] });
+  const text = 'Facts. '.repeat(855) + 'end.\n\nLast line.';
+  const execution = { turn_id: 'turn', run_id: 'run' };
+  const process: ReadingNode = { key: { kind: 'process', id: 'turn' }, ...execution, revision: 1, created_at: '2026-12-06T18:00:00Z' };
+  const draft = { id: 'answer-item', kind: 'assistant' as const, ordinal: 1, live: true, text, ...execution };
+  const body = { field: 'content', bytes: text.length, preview_bytes: 0, source_id: draft.id };
+  const published = (done: boolean) => ({ ...publishedItem({ ...draft, canonical_ordinal: 2, body }, done), revision: done ? 4 : 3 });
+  let phase = 1, subscription: number | undefined;
+  const gate = deferred<void>(), finalBody = deferred<void>();
+  const reads: number[] = [];
+  const history = () => publishedTranscript(seed, phase === 3 ? [{ ...process, revision: 4 }, published(true)] : [{ ...process, revision: phase }], 0, {
+    leaf: 'leaf-' + phase, current: { view_version: phase, ...execution, items: phase === 1 ? [draft] : [],
+      ...(phase === 3 ? { activity: 'idle', last_outcome: 'completed' } : { activity: 'active', run_progress: { phase: phase === 1 ? 'streaming' : 'finalizing' } }) },
+    turns: { turn: { run_id: 'run', started_at: process.created_at, elapsed_ms: 0, waiting_ms: 0, work_duration_ms: 0,
+      ...(phase === 3 ? { outcome: 'completed', ended_at: '2026-12-06T18:00:09Z', final_boundary_complete: true } : {}) } },
+    children: new Map([['turn', phase === 2 ? [published(false)] : []]]),
+  });
+  const live = liveStream((await history().loadHistory(seed.thread_id, { reading_tail: true }, AbortSignal.timeout(5000))).current);
+  live.envelope({ schema_version: 3, kind: 'ready', observer_id: 'reader', baseline_complete: true, summaries: [seed] });
+  const root = renderSurfaceWithAdapterProps({ ...adapter(true), listThreads: async () => [seed], connectLiveStream: live.connect,
+    loadHistory: (id, request, signal) => { if (request.observer_id) subscription = request.reading_revision; return history().loadHistory(id, request, signal); },
+    loadHistoryBody: async (id, request) => {
+      reads.push(request.reading!.revision);
+      if (request.reading?.revision === 3) {
+        await gate.promise;
+        if (order !== 'unchanged source') return { thread_id: id, item_id: request.item_id, bytes: 0, offset_bytes: 0, through_bytes: 0, field: '', text: '', source_changed: true, reading_leaf: 'leaf-3' };
+      } else await finalBody.promise;
+      return fixtureChunk(id, request, text);
+    }, reading: { ...history().reading, page: (...args) => history().reading.page(...args) } }, { focusThreadRequest: { request_id: 'open', thread_id: seed.thread_id } });
+  root.style.height = '740px';
+  const advance = (version: number) => live.envelope({ schema_version: 3, kind: 'thread.batch', thread_id: seed.thread_id, reading_revision: subscription,
+    update: { thread_id: seed.thread_id, ...execution, base_version: version - 1, view_version: version, reading_leaf: 'leaf-' + version, reading_changed: true,
+      facts: version === 3 ? { activity: 'idle', last_outcome: 'completed', queue_count: 0 } : { activity: 'active', queue_count: 0, run_progress: { phase: 'finalizing' } },
+      items: version === 2 ? [{ kind: 'remove', item_id: draft.id }] : [] } });
+  const paragraphs = () => [...root.querySelectorAll<HTMLElement>('[data-flower-message-id="answer-item"] p')].filter(row => row.textContent === 'Last line.');
+  await expect.poll(() => paragraphs().length).toBe(1);
+  const viewport = root.querySelector<HTMLElement>('.flower-chat-transcript')!;
+  const violations: string[] = [];
+  const sample = () => {
+    if (root.querySelector('.flower-history-body-control, .flower-chat-notices [role="alert"]')) violations.push('failure');
+    if (paragraphs().length !== 1) violations.push('missing or duplicate prose');
+  };
+  const observer = new MutationObserver(sample);
+  observer.observe(root, { subtree: true, childList: true });
+  try {
+    phase = 2; advance(2);
+    await expect.poll(() => reads).toEqual([3]);
+    phase = 3;
+    if (order === 'publication first') { advance(3); await expect.poll(() => reads).toEqual([3, 4]); }
+    gate.resolve();
+    if (order === 'retired first') await expect.poll(() => reads).toEqual([3, 4]);
+    await paint(); await paint();
+    if (order !== 'publication first') advance(3);
+    await expect.poll(() => reads).toEqual([3, 4]);
+    await paint(); await paint();
+    finalBody.resolve();
+    await expect.poll(() => viewport.querySelector('[data-flower-reading-item="answer-item"] [data-flower-prose-boundary]')).toBeNull();
+    await paint(); await paint(); sample();
+    expect(violations).toEqual([]);
+    expect(reads).toEqual([3, 4]);
+  } finally { gate.resolve(); finalBody.resolve(); observer.disconnect(); }
+});

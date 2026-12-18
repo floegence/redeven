@@ -3,7 +3,7 @@ type: UI Contract
 title: Redi streaming stability
 tags: [flower, streaming, performance, interaction]
 lifecycle: contract
-reviewed_at: "2026-12-17"
+reviewed_at: "2026-12-18"
 ---
 # Summary
 
@@ -38,6 +38,8 @@ Mutations read zero geometry. Tail and disclosure share one prepaint correction 
 Published `createIncrementalMarkdownParser` owns Marked/CJK/GFM reset/append/finish. Preserve tokens, offsets and authored blocks across fold, completion and replacement. Disable lexer-confirmed unfinished links. Reconcile final escapes. Update changed table cells/rows at stable widths, scroll and selection. Delivery and viewport remain independent. Media resolution, decode and error preserve geometry until expansion. [Code](flower-code-highlighting.md) · [Diagrams](markdown-diagrams.md) · [Media](flower-inline-media.md)
 
 Session retains visible draft through invalidation and stale page completion. Replace once with complete canonical row by document/generation/turn/run/item. Retire on authorized withdrawal, removal without pending read or attempt replacement.
+
+A final marker can move a committed assistant item from its process to the root. On a typed stale read, confirm a newer final revision in the authorized root page with matching generation, turn, item, source and extent. Return byte-free `source_changed` and `reading_leaf`. Refresh through the reading session without advancing observation. Preserve visible prose for the same execution and ordinal until fresh bytes are complete. Never transfer an offset or poll a retired pin. [Failure recovery](flower-failure-recovery.md#live-reading-recovery)
 
 Read ≤16 KiB contiguous UTF-8 chunks, yielding per chunk and retrying from accepted offset. Use one assistant loading boundary until complete. Publish Markdown at any size including cold/private history. Preserve literal selection. Ordered appends check last segment and retain mounted blocks. Activate media on viewport demand.
 

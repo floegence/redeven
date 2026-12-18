@@ -47,7 +47,7 @@ export function createFlowerReadingProcess(session: ReturnType<typeof createFlow
     return text;
   });
   const presentedText = (node: ReadingNode) => node.item?.kind === 'assistant'
-    ? liveText().get(JSON.stringify([node.turn_id, node.run_id, node.key.id])) : undefined;
+    ? session.current()?.document.presentedAnswer(node) ?? liveText().get(JSON.stringify([node.turn_id, node.run_id, node.key.id])) : undefined;
   const observedHeadings = createMemo(() => {
     const process = activeProcess();
     const entries = process ? tail().filter((entry): entry is Extract<FlowerTimelineEntry, { type: 'message' }> => entry.type === 'message'

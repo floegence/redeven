@@ -1,10 +1,11 @@
 import '../index.css';
 import './flower-feature.css';
-import { createSignal } from 'solid-js';
+import { Show, createSignal } from 'solid-js';
 import { render } from 'solid-js/web';
 import { expect, it } from 'vitest';
 import { page } from 'vitest/browser';
 import { createFlowerReadingDocument, readingRoot, type ReadingNode, type ReadingPage } from '../../../../flower_ui/src/flowerReadingDocument';
+import { createHistoryLoadingScope, HistoryLoadingContext, FlowerHistoryFailure, FlowerHistoryLoading } from '../../../../flower_ui/src/FlowerHistoryLoading';
 import { FlowerReadingTimeline } from '../../../../flower_ui/src/FlowerReadingTimeline';
 import { createFlowerScrollTailController } from '../../../../flower_ui/src/flowerScrollTail';
 import { DEFAULT_FLOWER_SURFACE_COPY } from '../../../../flower_ui/src/copy';
@@ -62,21 +63,33 @@ it.each([false, true])('reopens historical details under the same header with re
     requestAnimationFrame: callback => window.requestAnimationFrame(callback), cancelAnimationFrame: handle => window.cancelAnimationFrame(handle) });
   scroll.bind(viewport);
   const copy = DEFAULT_FLOWER_SURFACE_COPY.chat;
-  const dispose = render(() => <><div style={{ height: '500px' }} /><FlowerReadingTimeline document={model} revision={revision} scroll={scroll} copy={copy}
-    renderNode={(_parent, node) => <div>{node().item?.text}</div>} /><div style={{ height: '600px' }} /></>, viewport);
+  const dispose = render(() => {
+    const scope = createHistoryLoadingScope(() => false);
+    return <HistoryLoadingContext.Provider value={scope}>
+      <div class="flower-chat-notices"><FlowerHistoryFailure scope={scope} copy={copy} />
+        <Show when={!scope.failed() && scope.visible()}><FlowerHistoryLoading label={copy.history.loading} /></Show></div>
+      <div style={{ height: '500px' }} /><FlowerReadingTimeline document={model} revision={revision} scroll={scroll} copy={copy}
+    renderNode={(_parent, node) => <div>{node().item?.text}</div>} /><div style={{ height: '600px' }} /></HistoryLoadingContext.Provider>;
+  }, viewport);
   try {
     const header = viewport.querySelector<HTMLButtonElement>('.flower-turn-summary-button')!;
     const body = document.getElementById(header.getAttribute('aria-controls')!)!;
     scroll.stopFollowing();
     viewport.scrollTop = 450;
     const top = header.getBoundingClientRect().top;
+    const height = viewport.scrollHeight;
     header.focus(); header.click();
     expect(header.getAttribute('aria-expanded')).toBe('true');
     expect(viewport.querySelector('[role="status"]')).toBeNull();
     await expect.poll(() => viewport.querySelector('[role="status"]')?.textContent).toBe(copy.history.loading);
+    expect(viewport.scrollHeight).toBe(height);
     rejectPage(new Error('Read failed'));
-    await expect.poll(() => body.querySelector('button')?.textContent).toBe(copy.history.failed);
-    body.querySelector('button')!.click();
+    const alert = () => viewport.querySelector('.flower-chat-notices [role=alert]');
+    await expect.poll(() => alert()?.textContent).toContain(copy.history.failed);
+    expect(viewport.scrollHeight).toBe(height);
+    expect(body.querySelector('button')).toBeNull();
+    alert()!.querySelector('button')!.click();
+    expect(alert()).toBeNull();
     await expect.poll(() => requests).toBe(2);
     resolvePage({ ...rootPage, parent: process.key, nodes: details, turns: undefined });
     await expect.poll(() => body.style.height).toBe('auto');

@@ -4,8 +4,9 @@ import { createSignal } from 'solid-js';
 import { expect, it, vi } from 'vitest';
 import { page } from 'vitest/browser';
 import type { FlowerSettingsSnapshot, FlowerSubagentDetail } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
+import { fixtureChunk, publishedItem, publishedTranscript } from './FlowerSurface.publishedTranscript.testFixture';
 import { withModelDirectoryFixture } from '../../../../flower_ui/testing/modelDirectoryFixture';
-import { adapter, deferred, liveBootstrap, openThreadStatus, renderSurfaceWithAdapterProps, settingsSnapshot, subagentSummary, thread, waitFor } from './FlowerSurface.navigation.testHarness';
+import { adapter, deferred, liveBootstrap, openThreadStatus, renderSurfaceWithAdapterProps, settingsSnapshot, subagentDetail, subagentSummary, thread, waitFor } from './FlowerSurface.navigation.testHarness';
 
 const frames = () => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
 it.each([1280, 390])('floats settings loading and recovery without resizing a new chat at %i pixels', async width => {
@@ -116,4 +117,37 @@ it('keeps child loading and retry in the same floating stack without resizing it
   expect(loadSubagentDetail).toHaveBeenCalledTimes(2);
   expect(window.querySelector('.flower-subagent-detail-loading')).toBeNull();
   expect(Math.abs(region.getBoundingClientRect().height - before.height)).toBeLessThanOrEqual(1);
+});
+
+it('keeps a SubAgent body failure and its retry inside the child window', async () => {
+  await page.viewport(1280, 900);
+  const child = subagentSummary();
+  const parent = thread({ thread_id: child.parent_thread_id, subagents: [child] });
+  const text = 'Recovered child answer.';
+  const answer = publishedItem({ id: 'answer', kind: 'assistant', ordinal: 1, canonical_ordinal: 1, turn_id: 'turn', run_id: 'run',
+    body: { field: 'content', source_id: 'answer', bytes: text.length, preview_bytes: 0 } }, true);
+  const history = publishedTranscript(thread({ thread_id: child.thread_id, messages: [] }), [answer], 0);
+  const { current } = await history.loadHistory(child.thread_id, { reading_tail: true }, new AbortController().signal);
+  const loadSubagentDetail = vi.fn(async () => subagentDetail({ summary: child, current }));
+  const attempts: string[] = [];
+  const root = renderSurfaceWithAdapterProps({ ...adapter(), listThreads: async () => [parent], loadThread: async () => liveBootstrap(parent),
+    loadSubagentDetail, reading: history.reading, loadHistoryBody: async (id, input) => {
+      attempts.push(id);
+      if (attempts.length === 1) throw Object.assign(new Error('Read failed'), {status: 422});
+      return fixtureChunk(id, input, text);
+    } }, { focusThreadRequest: { request_id: 'child-body', thread_id: parent.thread_id } });
+  root.style.height = '780px';
+  await openThreadStatus(root);
+  await waitFor(() => Boolean(root.querySelector('[data-flower-subagent-row]')));
+  root.querySelector<HTMLButtonElement>('[data-flower-subagent-row]')!.click();
+  const pane = () => document.querySelector<HTMLElement>('.flower-subagent-detail-window');
+  const retry = () => pane()?.querySelector<HTMLButtonElement>('.flower-chat-notices .flower-history-navigation[role=alert] button');
+  await waitFor(() => Boolean(retry()));
+  expect(document.querySelectorAll('.flower-history-navigation')).toHaveLength(1);
+  expect(pane()!.querySelector('[data-flower-prose-boundary] button')).toBeNull();
+  retry()!.click();
+  await expect.poll(() => pane()?.textContent).toContain(text);
+  expect(retry()).toBeNull();
+  expect(attempts).toEqual([child.thread_id, child.thread_id]);
+  expect(loadSubagentDetail).toHaveBeenCalledOnce();
 });

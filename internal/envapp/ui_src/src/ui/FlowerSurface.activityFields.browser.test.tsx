@@ -81,6 +81,7 @@ describe('field-backed activity in the product surface', () => {
       const initialHeight = pendingHeight();
       expect(initialHeight).toBeGreaterThan(0);
       sample();
+      await new Promise(requestAnimationFrame);
       structure.resolve();
       await vi.waitFor(() => expect(loadActivityValue.mock.calls.map(([, request]) => request.path)).toContain('/payload'));
       expect(pendingHeight()).toBe(initialHeight);
@@ -189,12 +190,12 @@ describe('field-backed activity in the product surface', () => {
     expect(root.querySelector('[data-flower-sync-state="failed"]')).toBeNull();
     expect(row.querySelector('.flower-activity-terminal-output')?.textContent ?? '').toBe(initial);
     release!();
-    await waitFor(() => Boolean(row.querySelector('.flower-activity-detail-recovery button')));
+    await waitFor(() => Boolean(root.querySelector('.flower-chat-notices .flower-history-navigation button')));
     await new Promise(resolve => setTimeout(resolve, 300));
     expect(loadActivityValue).toHaveBeenCalledTimes(2);
     expect(root.textContent).not.toContain('Private optional detail error');
     fail = false; hold = false;
-    row.querySelector<HTMLButtonElement>('.flower-activity-detail-recovery button')!.click();
+    root.querySelector<HTMLButtonElement>('.flower-chat-notices .flower-history-navigation button')!.click();
     await waitFor(() => row.querySelector('.flower-activity-terminal-output')?.textContent === 'complete output');
     expect(loadActivityValue).toHaveBeenCalledTimes(3);
     expect(loadHistory).toHaveBeenCalledTimes(1);

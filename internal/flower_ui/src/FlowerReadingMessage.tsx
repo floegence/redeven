@@ -2,6 +2,7 @@ import { For, Show, createContext, createEffect, createMemo, createSignal, on, o
 import type { FlowerReadingTransport, ReadingKey, ReadingNode, createFlowerReadingDocument } from './flowerReadingDocument';
 import type { FlowerScrollTailController } from './flowerScrollTail';
 import type { FlowerTimelineEntry } from './flowerTimelineProjection';
+import { HistoryLoadingContext } from './FlowerHistoryLoading';
 import { readingMessage } from './flowerReadingMessageProjection';
 import type { FlowerSurfaceCopy } from './copy';
 
@@ -68,13 +69,15 @@ export function FlowerReadingMessage(props: {
   }));
   const expandable = () => {
     const ref = props.node.item?.deferred;
-    return ref && (!ref.steering || ref.context || ref.attachments || ref.references || ref.sources || ref.interaction || ref.goal || failed());
+    return ref && (!ref.steering || ref.context || ref.attachments || ref.references || ref.sources || ref.interaction || ref.goal);
   };
+  const loading = useContext(HistoryLoadingContext);
+  createEffect(() => { if (failed()) loading?.failure(() => void details()); });
   return <Show when={entry() || expandable()}><div class="flower-reading-message" data-flower-reading-item={props.node.key.id}>
     <ReadingOwner.Provider value={props}><Show when={entry()}>{value => props.render(value)}</Show></ReadingOwner.Provider>
     <Show when={expandable()}>
       <button type="button" class="flower-history-gap-button" aria-busy={opening()} onClick={event => void details(event.currentTarget)}>
-        {failed() ? props.copy.history.failed : props.copy.history.expand}
+        {props.copy.history.expand}
       </button>
     </Show>
   </div></Show>;

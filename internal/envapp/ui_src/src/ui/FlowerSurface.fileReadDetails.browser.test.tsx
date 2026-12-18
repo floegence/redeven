@@ -73,10 +73,10 @@ it.each([503, 403])('offers a detail reload only for a transient read failure (%
   const { surface, row, toggle } = await mountRead(load);
   try {
     toggle.click();
-    await waitFor(() => Boolean(row.querySelector('.flower-activity-detail-recovery')));
+    await waitFor(() => Boolean(surface.querySelector('.flower-chat-notices .flower-history-navigation')));
     expect(row.textContent).not.toContain('private detail');
     expect(row.querySelector('.flower-activity-file-read, .flower-activity-empty-detail')).toBeNull();
-    const action = row.querySelector<HTMLButtonElement>('.flower-activity-detail-recovery button');
+    const action = surface.querySelector<HTMLButtonElement>('.flower-chat-notices .flower-history-navigation button');
     if (status === 503) {
       expect(action?.textContent).toBe('重新加载详情');
       action!.click();

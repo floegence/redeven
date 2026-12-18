@@ -10,6 +10,7 @@ import (
 type StatusWriter struct {
 	http.ResponseWriter
 	ErrorCode   string
+	ReadMetrics map[string]int64
 	statusCode  int
 	wroteHeader bool
 }

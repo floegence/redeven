@@ -131,7 +131,8 @@ type FlowerHistoryBodyRequest struct {
 // read only after the canonical observation supplies its new identity/offset.
 type FlowerHistoryBodyChunk struct {
 	flruntime.ThreadItemTextChunk
-	SourceChanged bool `json:"source_changed,omitempty"`
+	SourceChanged bool   `json:"source_changed,omitempty"`
+	ReadingLeaf   string `json:"reading_leaf,omitempty"`
 }
 
 func (s *Service) GetFlowerHistoryBody(ctx context.Context, meta *session.Meta, threadID string, input FlowerHistoryBodyRequest) (FlowerHistoryBodyChunk, error) {
@@ -148,6 +149,17 @@ func (s *Service) GetFlowerHistoryBody(ctx context.Context, meta *session.Meta, 
 		return empty, errors.New("published Floret item text contract is unavailable")
 	}
 	chunk, err := reader.ReadItemText(ctx, scope, flruntime.ThreadItemTextInput{Before: input.Before, Reading: input.Reading, ThreadID: identity.ThreadID(threadID), ItemID: input.ItemID, RunID: input.RunID, SourceID: input.SourceID, EntryID: input.EntryID, Field: input.Field, ThroughBytes: input.ThroughBytes, OffsetBytes: input.OffsetBytes, LimitBytes: flowerHistoryBodyChunkBytes})
+	if input.Reading != nil && (errors.Is(err, threadquery.ErrRecordUnavailable) || errors.Is(err, threadquery.ErrCursorInvalid)) {
+		// A final answer moves from its turn's process to the root. Only a
+		// current authorized page can confirm this move. Never serve bytes
+		// from the replacement at the obsolete request's offset.
+		if leaf := s.publishedAnswerLeaf(ctx, scope, identity.ThreadID(threadID), input); leaf != "" {
+			return FlowerHistoryBodyChunk{ThreadItemTextChunk: flruntime.ThreadItemTextChunk{ThreadID: identity.ThreadID(threadID), ItemID: input.ItemID}, SourceChanged: true, ReadingLeaf: leaf}, nil
+		}
+		if ctx.Err() != nil {
+			return empty, ctx.Err()
+		}
+	}
 	if input.Reading == nil && errors.Is(err, threadquery.ErrRecordUnavailable) && input.RunID != "" && input.SourceID == input.ItemID && input.EntryID == "" {
 		// Floret owns the transition and rejects the retired live locator. Only
 		// its authorized current locator can confirm this expected handoff;
@@ -160,6 +172,35 @@ func (s *Service) GetFlowerHistoryBody(ctx context.Context, meta *session.Meta, 
 		}
 	}
 	return FlowerHistoryBodyChunk{ThreadItemTextChunk: chunk}, err
+}
+
+func (s *Service) publishedAnswerLeaf(ctx context.Context, scope threadquery.Scope, thread identity.ThreadID, input FlowerHistoryBodyRequest) string {
+	pin := input.Reading
+	if pin.Parent.Kind != flruntime.ThreadReadingProcess || pin.Parent.ID == "" || pin.Generation < 1 || pin.Revision < 1 || input.Field != flruntime.ThreadBodyContent || input.RunID != "" || input.EntryID != "" || input.SourceID != input.ItemID {
+		return ""
+	}
+	reader, ok := s.threadRuntime.(flruntime.ThreadReadingPageReader)
+	if !ok {
+		return ""
+	}
+	scope, err := flowerReadingScope(ctx, scope, thread.String())
+	if err != nil {
+		return ""
+	}
+	key := flruntime.ThreadReadingKey{Kind: flruntime.ThreadReadingItem, ID: input.ItemID}
+	page, err := reader.ReadPage(ctx, scope, flruntime.ThreadReadingPageInput{ThreadID: thread, Generation: pin.Generation, StartAt: &key, Direction: flruntime.ThreadWindowAfter, Limit: 1})
+	if err != nil || page.ThreadID != thread || page.Parent != (flruntime.ThreadReadingKey{}) || page.Generation != pin.Generation || len(page.Nodes) != 1 {
+		return ""
+	}
+	node := page.Nodes[0]
+	if node.Key != key || node.Revision <= pin.Revision || node.TurnID.String() != pin.Parent.ID || node.Item == nil || !node.Item.Final || node.Item.Kind != flruntime.ThreadItemAssistant {
+		return ""
+	}
+	body := node.Item.Body
+	if body == nil || body.RunID != "" || body.EntryID != "" || body.SourceID != input.SourceID || body.Field != input.Field || body.Bytes != input.ThroughBytes {
+		return ""
+	}
+	return page.LeafID
 }
 
 func (s *Service) flowerHistoryScope(ctx context.Context, meta *session.Meta, threadID string) (threadquery.Scope, error) {

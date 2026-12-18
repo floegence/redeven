@@ -1119,3 +1119,84 @@ func TestFlowerHistoryRequestedRevisionCannotMoveBackwards(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+type publishingBodyRuntime struct {
+	*flowerHistoryChunkRuntime
+	flruntime.ThreadReadingPageReader
+	page  flruntime.ThreadReadingPage
+	pages int
+}
+
+func (r *publishingBodyRuntime) ReadPage(ctx context.Context, scope threadquery.Scope, input flruntime.ThreadReadingPageInput) (flruntime.ThreadReadingPage, error) {
+	r.pages++
+	if len(scope.ThreadIDs) != 1 || scope.ThreadIDs[0] != input.ThreadID || input.ThreadID != r.page.ThreadID || input.StartAt == nil || *input.StartAt != (flruntime.ThreadReadingKey{Kind: flruntime.ThreadReadingItem, ID: "output"}) || input.Limit != 1 || input.Generation != 1 || input.Direction != flruntime.ThreadWindowAfter || input.Parent != (flruntime.ThreadReadingKey{}) {
+		return flruntime.ThreadReadingPage{}, threadquery.ErrInvalidQuery
+	}
+	return r.page, ctx.Err()
+}
+
+func TestFlowerHistoryBodyFinalPublication(t *testing.T) {
+	svc := newSendTurnTestServiceWithActivation(t, true)
+	rt := &publishingBodyRuntime{flowerHistoryChunkRuntime: &flowerHistoryChunkRuntime{ThreadService: svc.threadRuntime, ThreadFactsSource: svc.threadRuntime.(flruntime.ThreadFactsSource), ThreadSummaryReader: svc.threadRuntime.(flruntime.ThreadSummaryReader)}}
+	svc.threadRuntime = rt
+	if err := svc.Activate(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	meta := testSendTurnMeta()
+	thread, err := svc.CreateThread(t.Context(), meta, "Published answer", "", "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	input := FlowerHistoryBodyRequest{ItemID: "output", SourceID: "output", Field: flruntime.ThreadBodyContent, ThroughBytes: 6000, Reading: &flruntime.ThreadReadingVersion{Parent: flruntime.ThreadReadingKey{Kind: flruntime.ThreadReadingProcess, ID: "turn"}, Generation: 1, Revision: 3}}
+	answer := flruntime.ThreadReadingNode{Key: flruntime.ThreadReadingKey{Kind: flruntime.ThreadReadingItem, ID: "output"}, TurnID: "turn", RunID: "run", Revision: 4, Item: &flruntime.ThreadReadingMessage{Kind: flruntime.ThreadItemAssistant, Final: true, Body: &flruntime.ThreadItemBody{SourceID: "output", Bytes: 6000, Field: flruntime.ThreadBodyContent}}}
+	rt.page = flruntime.ThreadReadingPage{ThreadID: identity.ThreadID(thread.ThreadID), Generation: 1, LeafID: "published", Nodes: []flruntime.ThreadReadingNode{answer}}
+	other := *meta
+	other.NamespacePublicID = "unauthorized"
+	if _, err := svc.GetFlowerHistoryBody(t.Context(), &other, thread.ThreadID, input); err == nil || rt.pages != 0 {
+		t.Fatal("unauthorized publication lookup")
+	}
+	for _, change := range []func(*flruntime.ThreadReadingNode){
+		func(n *flruntime.ThreadReadingNode) { n.TurnID = "other" },
+		func(n *flruntime.ThreadReadingNode) { n.Key.ID = "other" },
+		func(n *flruntime.ThreadReadingNode) { n.Revision = 3 },
+		func(n *flruntime.ThreadReadingNode) { n.Item.Final = false },
+		func(n *flruntime.ThreadReadingNode) { n.Item.Body.Bytes++ },
+		func(n *flruntime.ThreadReadingNode) { n.Item.Body.SourceID = "other" },
+		func(n *flruntime.ThreadReadingNode) { n.Item.Body = nil },
+		func(n *flruntime.ThreadReadingNode) { n.Item = nil },
+	} {
+		invalid := answer
+		item := *answer.Item
+		body := *item.Body
+		item.Body = &body
+		invalid.Item = &item
+		change(&invalid)
+		rt.page.Nodes[0] = invalid
+		if got, err := svc.GetFlowerHistoryBody(t.Context(), meta, thread.ThreadID, input); !errors.Is(err, threadquery.ErrRecordUnavailable) || got.SourceChanged {
+			t.Fatalf("invalid handoff: %+v %v", got, err)
+		}
+	}
+	rt.page.Nodes[0] = answer
+	for _, change := range []func(*FlowerHistoryBodyRequest){
+		func(in *FlowerHistoryBodyRequest) { in.Reading.Parent = flruntime.ThreadReadingKey{} },
+		func(in *FlowerHistoryBodyRequest) { in.Reading.Generation++ },
+		func(in *FlowerHistoryBodyRequest) { in.Reading.Revision = 0 },
+		func(in *FlowerHistoryBodyRequest) { in.EntryID = "other" },
+		func(in *FlowerHistoryBodyRequest) { in.RunID = "other" },
+	} {
+		invalid, pin := input, *input.Reading
+		invalid.Reading = &pin
+		change(&invalid)
+		if got, err := svc.GetFlowerHistoryBody(t.Context(), meta, thread.ThreadID, invalid); !errors.Is(err, threadquery.ErrRecordUnavailable) || got.SourceChanged {
+			t.Fatalf("invalid pin accepted: %+v %v", got, err)
+		}
+	}
+	for _, before := range []bool{false, true} {
+		input.Before = before
+		input.OffsetBytes = 4500
+		got, err := svc.GetFlowerHistoryBody(t.Context(), meta, thread.ThreadID, input)
+		if err != nil || !got.SourceChanged || got.ReadingLeaf != "published" || got.ItemID != "output" || got.ThreadID != rt.page.ThreadID || got.Text != "" || len(rt.reads) != 0 {
+			t.Fatalf("missing byte-free handoff: %+v %v", got, err)
+		}
+	}
+}

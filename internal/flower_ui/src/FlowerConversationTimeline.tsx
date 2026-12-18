@@ -1,4 +1,4 @@
-import { Show, splitProps, type ComponentProps, type JSX } from 'solid-js';
+import { Show, splitProps, type ComponentProps } from 'solid-js';
 import type { FlowerSurfaceCopy } from './copy';
 import type { createFlowerReadingProcess } from './createFlowerReadingProcess';
 import type { createFlowerHistoryBodies } from './flowerHistoryBodies';
@@ -18,7 +18,6 @@ export function FlowerConversationTimeline(props: Omit<Tail, 'copy' | 'errorStat
   process: Process;
   bodies: ReturnType<typeof createFlowerHistoryBodies>;
   chat: FlowerSurfaceCopy['chat'];
-  before?: JSX.Element;
   currentFailure?: Published['currentFailure'];
   activeExecution?: Published['activeExecution'];
   published: (owner: NonNullable<ReturnType<Session['current']>>) => {
@@ -26,14 +25,10 @@ export function FlowerConversationTimeline(props: Omit<Tail, 'copy' | 'errorStat
     renderNode: Published['renderNode'];
   };
 }) {
-  const [reading, tail] = splitProps(props, ['session', 'process', 'bodies', 'chat', 'before', 'currentFailure', 'activeExecution', 'published']);
+  const [reading, tail] = splitProps(props, ['session', 'process', 'bodies', 'chat', 'currentFailure', 'activeExecution', 'published']);
   const { session, process, bodies } = reading;
   const { scroll, visible } = tail;
   return <div class="flower-transcript-flow">
-    {reading.before}
-    <Show when={session.failure()}>
-      <button type="button" class="flower-history-gap-button" onClick={() => void session.open()}>{reading.chat.history.failed}</button>
-    </Show>
     <Show when={session.current()} keyed>{owner => {
       const { activity, renderNode } = reading.published(owner);
       const bodyBoundary: NonNullable<Published['renderBodyBoundary']> = (parent, node, direction) => {

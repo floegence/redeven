@@ -37,7 +37,7 @@ import { FlowerComposerEntry, FlowerComposerFooter, FlowerMessageBubble } from '
 import { composerQueueShortcut, FlowerComposerTextarea, submitComposerOnEnter } from './composer/FlowerComposerTextarea';
 import { createFlowerTranscriptScroll } from './flowerTranscriptViewport';
 import { FlowerScrollToLatest } from './FlowerScrollToLatest';
-import { createHistoryLoadingScope, FlowerHistoryLoading, HistoryLoadingContext } from './FlowerHistoryLoading';
+import { createHistoryLoadingScope, FlowerHistoryFailure, FlowerHistoryLoading, HistoryLoadingContext } from './FlowerHistoryLoading';
 import { createActivityReadQueue } from './activityReadQueue';
 import { transcriptPassage } from './chat/transcriptPassage';
 import { FlowerContextMenu } from './FlowerContextMenu';
@@ -159,6 +159,7 @@ export function createFlowerSideConversations(options: {
     return <FlowerMessageImage src={file.name} alt={file.name} name={file.name} localImage={file} staged load={load} unavailableLabel={copy().chat.media.unavailable}
       thumbnail={!options.openImage} onOpen={() => options.openImage?.({id: crypto.randomUUID(), name: file.name, mimeType: file.type, load})} />;
   }}</For>;
+  const [readError, setReadError] = createSignal('');
   const [actionError, setProblem] = createSignal('');
   const [listError, setListError] = createSignal('');
   const problem = () => actionError() || (place()?.child === null ? listError() : '');
@@ -470,6 +471,7 @@ export function createFlowerSideConversations(options: {
   };
   createEffect(() => {
     const p = place(), adapter = options.adapter().sideConversations; reload();
+    setReadError('');
     if (!p?.child || !active() || !adapter) {setLoading(false); return;}
     setLoading(true);
     const reader = observeSideConversation(adapter, p.parent, p.child, (view, live, publication) => {
@@ -495,7 +497,7 @@ export function createFlowerSideConversations(options: {
       if (!current(p)) return;
       reading.forget(draftKey(p));
       setAdmitted([]); setMenu(undefined); setEditor(undefined); setDetail(undefined); setLoading(false);
-      fail(error);
+      setReadError(errorLabel(error));
     }, () => {
       // A transport interruption retires the observer, not the authorized reader.
       if (current(p)) setLoading(true);
@@ -558,7 +560,7 @@ export function createFlowerSideConversations(options: {
       submissions.set(key, d);
     }
     d.busy = true; d.deliveryError = undefined; changed(); setProblem('');
-    if (p.child) void reading.latest({ send: true }, fail);
+    if (p.child) void reading.latest({ send: true });
     let dispatched = false;
     const recovering = !!(d.first || d.next);
     const model = () => p.child ? detail()?.thread.model_id : options.parentModel();
@@ -958,7 +960,12 @@ export function createFlowerSideConversations(options: {
       <div class="flower-side-detail" data-first-entry={composingFirst() ? '' : undefined}>
       <div class="flower-transcript-region">
       <div class="flower-chat-notices">
-        <Show when={historyLoading.visible() && place()?.child}>
+        <Show when={readError()}>{message => <div class="flower-chat-notice flower-side-failure">
+          <FlowerInlineFailure label={copy().chat.loadErrorTitle} detailsLabel={copy().chat.runErrorDetails}
+            action={<FlowerFailureRetry onClick={() => refresh(n => n + 1)}>{copy().chat.handlerRetry}</FlowerFailureRetry>}>{message()}</FlowerInlineFailure>
+        </div>}</Show>
+        <FlowerHistoryFailure scope={historyLoading} session={reading} copy={copy().chat} />
+        <Show when={!historyLoading.failed() && historyLoading.visible() && place()?.child}>
           <FlowerHistoryLoading label={detail() && loading() ? copy().threadList.sideSyncing : copy().chat.history.loading} />
         </Show>
       </div>
@@ -981,7 +988,7 @@ export function createFlowerSideConversations(options: {
               </div>
             </Show>
           </div>
-          <HistoryLoadingContext.Provider value={historyLoading.retain}>
+          <HistoryLoadingContext.Provider value={historyLoading}>
           <Show when={detail()}>{view => <FlowerSideReading sendMotion={sendMotion} activityReads={activityReads} visible={visibleReader} exportFile={options.adapter().exportFile} editScope={options.editScope?.()} onError={fail} child={view().thread.thread_id} view={view()} receipt={timeline.receipt()} scroll={scroll} copy={copy()} api={readingAPI()!} session={reading} execution={execution} tail={setReadMarker}
             renderTool={options.renderTool} renderImage={(src, name, messageID) => {
               const parent = place()!.parent, child = view().thread.thread_id, host = options.adapter();
@@ -1014,7 +1021,7 @@ export function createFlowerSideConversations(options: {
         </div>
       <FlowerScrollToLatest visible={!!detail() && scroll.showLatest()} label={copy().chat.scrollToLatest}
         blocked={scroll.latestPointerBlocked()} onPointerDown={scroll.onPointerDown} onKeyDown={scroll.onKeyDown}
-        activate={() => void reading.latest({ smooth: true }, fail)} />
+        activate={() => void reading.latest({ smooth: true })} />
       </div>
       <Show when={draft()?.workspaceBusy || submission()?.workspaceBusy}>
         <FlowerInlineFailure class="flower-side-failure flower-side-workspace-busy" label={copy().threadList.sideWorkspaceBusy}

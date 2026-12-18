@@ -8,8 +8,8 @@ import { FloeConfigProvider, LayoutProvider } from '@floegence/floe-webapp-core'
 import { FlowerSurface, createFlowerComposerDraftCoordinator, type FlowerSurfaceAdapter } from '../../../../../flower_ui/src';
 import { I18nProvider } from '../i18n';
 import { REDEVEN_LANGUAGE_PREFERENCE_STORAGE_KEY } from '../i18n/storageKey';
-import { checkFlowerComputationOwnership, liveBootstrap, thread } from '../FlowerSurface.navigation.testHarness';
-import { liveStream } from '../FlowerSurface.publishedTranscript.testFixture';
+import { checkFlowerComputationOwnership, deferred, liveBootstrap, thread } from '../FlowerSurface.navigation.testHarness';
+import { fixtureChunk, liveStream, publishedItem, publishedTranscript } from '../FlowerSurface.publishedTranscript.testFixture';
 import { AppCreationWorkspace } from './AppCreationWorkspace';
 import { canvasFlowerAdapter } from '../../styles/tessiven-flower.test-support';
 
@@ -190,4 +190,63 @@ it('acknowledges a warm Studio update only after returning from the mobile previ
   await expect.poll(() => launchTurn.mock.calls.length).toBe(1);
   expect(launchTurn.mock.calls[0][0].thread_id).toBe(seed.thread_id);
   expect(transcript.scrollWidth).toBeLessThanOrEqual(transcript.clientWidth);
+});
+
+it('floats one retry above the mobile Studio transcript without resizing its composer or replaying successful reads', async () => {
+  await page.viewport(390, 800);
+  localStorage.setItem(REDEVEN_LANGUAGE_PREFERENCE_STORAGE_KEY, 'en-US');
+  host = document.createElement('div');
+  host.style.cssText = 'height:800px;width:390px';
+  document.body.append(host);
+  const [id, setID] = createSignal('');
+  let begin!: () => void;
+  const seed = thread({ thread_id: 'studio-body', messages: [] });
+  const text = 'A complete answer.';
+  const items = ['second', 'last'].map((key, index) => publishedItem({ id: key, kind: 'assistant', ordinal: index + 1,
+    canonical_ordinal: index + 1, turn_id: 'turn-' + key, run_id: 'run-' + key,
+    body: { field: 'content', source_id: key, bytes: text.length, preview_bytes: 0 } }, true));
+  const history = publishedTranscript(seed, items, 0);
+  const stream = liveStream(liveBootstrap(seed, 1).current);
+  stream.envelope({schema_version: 3, kind: 'ready', baseline_complete: true, summaries: [seed]});
+  const gate = deferred<void>();
+  const attempts: string[] = [];
+  let released = false;
+  const runtime: FlowerSurfaceAdapter = { ...canvasFlowerAdapter(), ...history, listThreads: async () => [seed], connectLiveStream: stream.connect,
+    loadHistoryBody: async (id, input) => {
+      attempts.push(input.item_id);
+      if (input.item_id !== 'last' && !released) { await gate.promise; throw new Error('Rejected body'); }
+      return fixtureChunk(id, input, text);
+    } };
+  dispose = render(() => {
+    const coordinator = createFlowerComposerDraftCoordinator();
+    onCleanup(() => coordinator.dispose());
+    return <FloeConfigProvider><LayoutProvider><I18nProvider><AppCreationWorkspace
+      draftCoordinator={coordinator} draftID="new" visible canManage onBack={() => {}} onSaved={() => {}} onInstalled={() => {}}
+      renderFlower={options => {
+        begin = () => options.embeddedConversation.onSubmit?.();
+        const embedded = Object.create(options.embeddedConversation, { threadID: {get: id}, onDraftPresence: {value: undefined} });
+        return <div class="ai-readiness-boundary h-full min-h-0" data-embedded="true"><div class="h-full min-h-0" data-ai-readiness-content>
+          <FlowerSurface adapter={runtime} draftCoordinator={coordinator} embeddedConversation={embedded}
+            engaged transcriptVisible={options.transcriptVisible} notify={() => {}} />
+        </div></div>;
+      }} /></I18nProvider></LayoutProvider></FloeConfigProvider>;
+  }, host);
+  await expect.element(page.getByRole('textbox')).toBeVisible();
+  begin(); setID(seed.thread_id);
+  await expect.poll(() => attempts.length).toBe(2);
+  const viewport = host.querySelector<HTMLElement>('.flower-chat-transcript')!;
+  const editor = host.querySelector<HTMLTextAreaElement>('textarea')!;
+  const geometry = () => [editor.getBoundingClientRect().top, viewport.clientHeight, viewport.scrollTop, viewport.scrollHeight];
+  const before = geometry();
+  released = true; gate.resolve();
+  const retry = () => host.querySelector<HTMLButtonElement>('.flower-chat-notices .flower-history-navigation[role=alert] button');
+  await expect.poll(() => retry()?.checkVisibility()).toBe(true);
+  expect(host.querySelectorAll('.flower-history-navigation')).toHaveLength(1);
+  expect(viewport.querySelector('[role=alert], [data-flower-prose-boundary] button')).toBeNull();
+  expect(geometry()).toEqual(before);
+  await userEvent.click(retry()!);
+  await expect.poll(() => viewport.querySelectorAll('[data-flower-reading-item] p').length).toBe(2);
+  expect(attempts.sort()).toEqual(['last', 'second', 'second']);
+  expect(retry()).toBeNull();
+  expect(host.scrollWidth).toBeLessThanOrEqual(390);
 });

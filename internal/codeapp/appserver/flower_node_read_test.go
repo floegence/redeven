@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -63,6 +64,38 @@ func TestFlowerNodeReadIdentifiesFailureInDiagnostics(t *testing.T) {
 		})
 		if writer.ErrorCode != test.code {
 			t.Errorf("got diagnostic %q, want %q", writer.ErrorCode, test.code)
+		}
+	}
+}
+
+func TestFlowerBodyReadDiagnostics(t *testing.T) {
+	const body = `{"item_id":"private-item","reading":{"parent":{"kind":"process","id":"private-turn"},"generation":1,"revision":3},"through_bytes":6000,"offset_bytes":42}`
+	for _, tc := range []struct {
+		err     error
+		retired bool
+		status  int
+		code    string
+	}{
+		{nil, false, 200, ""},
+		{nil, true, 200, ""},
+		{threadquery.ErrInvalidQuery, false, 400, "flower_reading_invalid_query"},
+		{threadquery.ErrRecordUnavailable, false, 404, "flower_reading_node_unavailable"},
+		{threadquery.ErrCursorInvalid, false, 409, "flower_reading_cursor_invalid"},
+	} {
+		writer := diagnostics.NewStatusWriter(httptest.NewRecorder())
+		request := httptest.NewRequest(http.MethodPost, "/history-body", strings.NewReader(body))
+		serveFlowerBodyRead(writer, request, nil, "authorized", func(context.Context, *session.Meta, string, ai.FlowerHistoryBodyRequest) (ai.FlowerHistoryBodyChunk, error) {
+			return ai.FlowerHistoryBodyChunk{SourceChanged: tc.retired}, tc.err
+		})
+		var want map[string]int64
+		if tc.err != nil || tc.retired {
+			want = map[string]int64{"offset_bytes": 42, "through_bytes": 6000, "process": 1, "generation": 1, "revision": 3}
+			if tc.retired {
+				want["source_changed"] = 1
+			}
+		}
+		if writer.StatusCode() != tc.status || writer.ErrorCode != tc.code || !reflect.DeepEqual(writer.ReadMetrics, want) {
+			t.Errorf("unexpected diagnostic %d %q %+v", writer.StatusCode(), writer.ErrorCode, writer.ReadMetrics)
 		}
 	}
 }

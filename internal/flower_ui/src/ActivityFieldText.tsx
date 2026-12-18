@@ -3,7 +3,7 @@ import type { FlowerActivityField } from './contracts/flowerSurfaceContracts';
 import { activityFieldIdentity, type createActivityFieldReader } from './activityFieldReader';
 import { createActivityTextWindow, type ActivityTextChunk } from './activityTextWindow';
 import { recoverableHistoryRead } from './historyReadRecovery';
-import { HistoryReadPending } from './FlowerHistoryLoading';
+import { HistoryReadFailure, HistoryReadPending } from './FlowerHistoryLoading';
 
 // The enclosing tool owns disclosure. Within a visible text field, navigation
 // is ordinary scrolling; no action downloads or replaces the entire field.
@@ -175,6 +175,7 @@ export function ActivityFieldText(props: {
       schedule();
     });
   });
+  const retry = () => { recoverable = false; setFailed(false); schedule(); };
   onMount(() => {
     const observer = new IntersectionObserver(entries => {
       visible = entries.some(entry => entry.isIntersecting);
@@ -183,7 +184,7 @@ export function ActivityFieldText(props: {
     }, { rootMargin: '160px' });
     observer.observe(viewport);
     const resize = new ResizeObserver(schedule); resize.observe(viewport);
-    const online = () => { if (recoverable) { recoverable = false; setFailed(false); schedule(); } };
+    const online = () => { if (recoverable) retry(); };
     globalThis.addEventListener('online', online);
     onCleanup(() => { observer.disconnect(); resize.disconnect(); globalThis.removeEventListener('online', online); });
   });
@@ -208,7 +209,7 @@ export function ActivityFieldText(props: {
       </>}</For>
       <Show when={atEnd() && props.tail}>{tail => <span data-field-live-output>{tail()}</span>}</Show>
     </div>
-    <Show when={failed()}><span role="status">{props.failedLabel}</span></Show>
+    <Show when={failed() && active()}><HistoryReadFailure retry={retry}><span role="status">{props.failedLabel}</span></HistoryReadFailure></Show>
     <Show when={loading() && !chunks().length}><HistoryReadPending><span role="status">{props.loadingLabel}</span></HistoryReadPending></Show>
   </div>;
 }

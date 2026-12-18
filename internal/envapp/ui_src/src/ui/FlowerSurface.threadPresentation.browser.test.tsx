@@ -425,8 +425,8 @@ describe('Redi destination presentation', () => {
 
   it('reveals local body failures with explicit retry and lets another selection supersede preparation', async () => {
     const failed = await fixture({ failBody: true });
-    await waitFor(() => !preparing(failed.root) && Boolean(failed.root.querySelector('.flower-history-body-control[aria-busy="false"]')), 5000);
-    const retry = failed.root.querySelector<HTMLButtonElement>('.flower-history-body-control button')!;
+    await waitFor(() => !preparing(failed.root) && Boolean(failed.root.querySelector('.flower-chat-notices .flower-history-navigation[role=alert]')), 5000);
+    const retry = failed.root.querySelector<HTMLButtonElement>('.flower-chat-notices .flower-history-navigation button')!;
     expect(retry.textContent).toContain('Retry');
     const reads = failed.loadHistoryItem.mock.calls.length;
     retry.click();
@@ -435,5 +435,6 @@ describe('Redi destination presentation', () => {
     select(failed.root, 'peer');
     await waitFor(() => !preparing(failed.root) && Boolean(failed.root.querySelector('[data-flower-message-id="peer-message"]')));
     expect(preparing(failed.root)).toBe(false);
+    expect(failed.root.querySelector('.flower-history-navigation')).toBeNull();
   });
 });

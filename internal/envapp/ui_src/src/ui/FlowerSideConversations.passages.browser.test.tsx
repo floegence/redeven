@@ -697,7 +697,7 @@ it.each(['wrong source', 'wrong offset', 'denied'])('does not append or silently
     return fault === 'wrong source' ? {...chunk, source_id: 'foreign'} : {...chunk, offset_bytes: 511};
   });
   side.publish(prefix + 'unverified');
-  await waitFor(() => !!side.row().querySelector('.flower-history-body-control button'));
+  await waitFor(() => !!side.root.querySelector('.flower-side-detail .flower-chat-notices .flower-history-navigation button'));
   side.publish(prefix + 'unverified more');
   await new Promise(resolve => setTimeout(resolve, 300));
   expect(side.load).toHaveBeenCalledTimes(1);
@@ -1335,7 +1335,7 @@ it.each(['pending', 'answered', 'deferred'] as const)('spaces only visible inter
   expect(measurements).toEqual([expected, expected]);
 });
 
-it('retries a failed private body in place using the authorized child endpoint', async () => {
+it('retries a failed private body from the floating notice using the authorized child endpoint', async () => {
   const child = thread({thread_id: 'private-body-retry', messages: []});
   const text = 'Ready after retry.';
   const answer: ReadingNode = {...messageNode('answer', ''), item: {kind: 'assistant', canonical_ordinal: 2, final: true,
@@ -1346,7 +1346,7 @@ it('retries a failed private body in place using the authorized child endpoint',
   const root = mountPrivateReader(child, [answer], transport);
   await waitFor(() => !!root.querySelector('.flower-side-row'));
   await userEvent.click(root.querySelector('.flower-side-row')!);
-  const retry = () => root.querySelector<HTMLButtonElement>('.flower-history-body-control button');
+  const retry = () => root.querySelector<HTMLButtonElement>('.flower-side-detail .flower-chat-notices .flower-history-navigation button');
   await waitFor(() => !!retry());
   const viewport = root.querySelector('.flower-side-transcript');
   await userEvent.click(retry()!);
@@ -1372,9 +1372,16 @@ it('retires the private reader when a reconnect loses authorization', async () =
   await userEvent.click(root.querySelector('.flower-side-row')!);
   await expect.poll(() => root.textContent).toContain('Authorized reply');
   interrupt.resolve();
-  await waitFor(() => !!root.querySelector('.flower-side-failure'));
+  const retry = () => root.querySelector<HTMLButtonElement>('.flower-chat-notices .flower-side-failure .flower-failure-retry');
+  await waitFor(() => !!retry());
   expect(root.textContent).not.toContain('Authorized reply');
+  expect(root.querySelector('.flower-side-transcript [role=alert]')).toBeNull();
   expect(open).toHaveBeenCalledTimes(2);
+  open.mockResolvedValueOnce(published(child, [answer]));
+  await userEvent.click(retry()!);
+  await expect.poll(() => root.textContent).toContain('Authorized reply');
+  expect(retry()).toBeNull();
+  expect(open).toHaveBeenCalledTimes(3);
 });
 
 it('reads public prose from the selected private child without fetching saved reasoning', async () => {

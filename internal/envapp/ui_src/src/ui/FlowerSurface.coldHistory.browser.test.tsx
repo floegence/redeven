@@ -135,9 +135,10 @@ it('retries the missing chunk of a large answer without publishing a suffix or r
       return fixtureChunk(id, input, text);
     },
   }, { focusThreadRequest: { request_id: 'open', thread_id: seed.thread_id } });
-  const retry = () => root.querySelector<HTMLButtonElement>('[data-flower-prose-boundary] button');
+  const retry = () => root.querySelector<HTMLButtonElement>('.flower-chat-notices .flower-history-navigation button');
   await expect.poll(() => retry()?.checkVisibility()).toBe(true);
   expect(root.querySelector('[data-flower-reading-item="answer"]')).toBeNull();
+  expect(root.querySelector('[data-flower-prose-boundary] button')).toBeNull();
   expect(offsets).toEqual([bytes, bytes - 16384]);
   retry()!.click();
   await expect.poll(() => root.querySelector('[data-flower-reading-item="answer"] strong')?.textContent).toBe('End marker');
@@ -386,8 +387,8 @@ it.each([false, true])('never paints a clipped answer on either side of a histor
     expect(prose('first')).toBeNull();
     held.first.resolve();
     if (!cold) {
-      await waitFor(() => Boolean(root.querySelector('[data-flower-prose-boundary] button')));
-      root.querySelector<HTMLButtonElement>('[data-flower-prose-boundary] button')!.click();
+      await waitFor(() => Boolean(root.querySelector('.flower-chat-notices .flower-history-navigation button')));
+      root.querySelector<HTMLButtonElement>('.flower-chat-notices .flower-history-navigation button')!.click();
     }
     await waitFor(() => prose('first')?.textContent === complete);
     await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));

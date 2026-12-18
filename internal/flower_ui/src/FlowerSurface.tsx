@@ -168,7 +168,7 @@ import { FlowerReplyOutcome, FlowerTerminalExit, FlowerTurnError } from './Flowe
 import { createFlowerStatusLayout, FlowerThreadStatusCard, StatusDisclosure } from './FlowerThreadStatus';
 import { FlowerFailureRetry, FlowerInlineFailure } from './FlowerInlineFailure';
 import { observeHistoryBodyLayout } from './historyBodyLayout';
-import { createHistoryLoadingScope, FlowerHistoryLoading, HistoryLoadingContext, HistoryReadPending } from './FlowerHistoryLoading';
+import { createHistoryLoadingScope, FlowerHistoryFailure, FlowerHistoryLoading, HistoryLoadingContext, HistoryReadFailure, HistoryReadPending } from './FlowerHistoryLoading';
 import { useFlowerActivityTitleReveal } from './flowerActivityTitleReveal';
 import { createFlowerTurnDisclosureStore } from './flowerTurnDisclosure';
 import type { FlowerComputerStageSessionState, FlowerComputerStageSnapshot } from './FlowerComputerStage';
@@ -1161,14 +1161,13 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const [mainPreview, setMainPreview] = createSignal<AbortController>();
   const [childPreview, setChildPreview] = createSignal<AbortController>();
   const mainHistoryLoading = createHistoryLoadingScope(historyBusy);
-  const [historyError, setHistoryError] = createSignal('');
+  const [historyRetry, setHistoryRetry] = createSignal<() => void>();
   const activityReads = createActivityReadQueue();
   const surfaceActivityFields = createActivityFieldReader(props.adapter, undefined, activityReads);
   const bodies = createFlowerHistoryBodies({
     cache: threadCache, lifetime: () => navigationReadController.signal, loadItem: () => props.adapter.loadHistoryItem,
     itemHydrated: id => recordTimelineReceipt(id, false), layoutChanged: () => setTranscriptLayoutRevision(value => value + 1),
     copy, queue: activityReads, connection: () => liveSyncState().connectionEpoch, load: () => props.adapter.loadHistoryBody,
-    scroll: id => id === selectedThreadID() ? transcriptScroll : id === activeSubagentID() ? subagentDetailScroll : undefined,
   });
   const { historyBodies, historyBodyKey, historyBodyState, historyBodyRevision, historyBodyControl, historyProseBoundary, loadHistoryItem } = bodies;
   onMount(() => {
@@ -5152,7 +5151,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const epoch = liveTransport.connectionEpoch();
     let release: (() => void) | undefined;
     mainHistoryLoading.read(viewport, gap ? 'gap' : historyScrollDirection ?? 'before');
-    setHistoryBusy(true); setHistoryError('');
+    setHistoryBusy(true); setHistoryRetry(undefined);
     try {
       const quiet = hasReadingTail(window, historyReadingInput);
       const outline = outlinePreview(tid, input, window, Boolean(gap));
@@ -5233,7 +5232,11 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     } catch (error) {
       if (!signal.aborted && tid === selectedThreadID()) {
         historyEdgeRecoverable = recoverableHistoryRead(error);
-        setHistoryError(copy().chat.history.failed);
+        setHistoryRetry(() => () => {
+          if (tid !== selectedThreadID()) return;
+          explicitHistoryRead = gap;
+          retryHistoryEdge();
+        });
         if ((error as { code?: string })?.code === 'flower_live_sync_error') liveTransport.fail(error, epoch);
       }
     } finally {
@@ -5340,17 +5343,19 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const timer = setTimeout(() => setReceiptCompletion({ main, child }), 150);
     onCleanup(() => clearTimeout(timer));
   });
-  const historyReadNotice = () => <Show when={historyError()}>
-    <div class="flower-history-navigation flower-chat-notice" role="alert">
-      <span>{historyError()}</span>
-      <Button size="sm" variant="outline" icon={Refresh} disabled={historyBusy()} onClick={() => {
-        historyEdgeKey = '';
-        historyReadingPending = true;
-        historyEdgeRecoverable = false;
-        scheduleHistoryReading();
-      }}>{copy().chat.handlerRetry}</Button>
-    </div>
-  </Show>;
+  const retryHistoryEdge = () => {
+    setHistoryRetry(undefined);
+    historyEdgeKey = '';
+    historyReadingPending = true;
+    historyEdgeRecoverable = false;
+    scheduleHistoryReading();
+  };
+  createEffect(() => {
+    const retry = historyRetry();
+    if (retry && !historyBusy()) mainHistoryLoading.failure(retry);
+  });
+  createEffect(() => { if (groupCompletion().mainFailed) mainHistoryLoading.failure(() => mainGroupCompletion?.retry()); });
+  createEffect(() => { if (groupCompletion().childFailed) childHistoryLoading.failure(() => childGroupCompletion?.retry()); });
   const threadDetailRuntimeKey = (thread: FlowerThreadSnapshot | undefined) => thread
     ? JSON.stringify([thread.status, thread.active_run_id, thread.approval_pending, thread.approval_pending_count]) : '';
   const canUseCachedDetail = (tid: string, mode: ThreadDetailTarget['mode']) => threadCache().hasCurrentDetail(tid)
@@ -5456,7 +5461,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     explicitHistoryRead = undefined;
     mainHistoryLoading.finish();
     setHistoryBusy(false);
-    setHistoryError('');
+    setHistoryRetry(undefined);
     if (threadID) beginThreadDetailDisplayCycle(threadID);
   };
   // Sending and explicit Latest share one reading-window transition. Merely
@@ -5467,7 +5472,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const threadID = selectedThreadID();
     const sequence = threadLoadSequence;
     if (mainReading.current()) {
-      void mainReading.latest({ send: true }, error => notifyThreadActionError(getErrorMessage(error)));
+      void mainReading.latest({ send: true });
       return;
     }
     const needsWindow = threadID && props.adapter.loadHistory && needsLatestWindow();
@@ -8612,7 +8617,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         }
       }
     }
-    await session.latest({ smooth }, error => notifyThreadActionError(getErrorMessage(error)));
+    await session.latest({ smooth });
   };
 
   const measureTranscriptNearBottomAfterLayout = () => transcriptScroll.measureAfterLayout();
@@ -9943,7 +9948,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         if (!request.signal.aborted) notifyThreadActionError(getErrorMessage(error));
       } finally { setBusy(false); }
     }
-    return <Show when={cursor() && props.adapter.reading?.controls}><button type="button" class="flower-history-body-control" disabled={busy()} onClick={() => void more()}>{copy().chat.media.more}</button></Show>;
+    return <Show when={cursor() && props.adapter.reading?.controls}><button type="button" class="flower-history-control-more" disabled={busy()} onClick={() => void more()}>{copy().chat.media.more}</button></Show>;
   };
   const queuedTurnsDock = () => (
     <Show when={selectedQueueDockRows().length > 0}>
@@ -13102,11 +13107,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
               ? new TextEncoder().encode(terminal().output).length : undefined}
             terminalBytes={(detailProps.outputField?.()?.bytes ?? 0) + new TextEncoder().encode(visibleOutput() === payloadOutput() ? terminal().output : visibleOutput()).length} />
         </Show>
-        <Show when={liveError()}>
-          <div class="flower-activity-detail-recovery" role="status">
-            <span>{copy().chat.history.failed}</span>
-            <Button size="sm" variant="ghost" onClick={() => batch(() => { setLiveError(''); applyCanonicalOutput(); })}>{copy().chat.handlerRetry}</Button>
-          </div>
+        <Show when={liveError() && (detailProps.detailActive?.() ?? true)}>
+          <HistoryReadFailure retry={() => batch(() => { setLiveError(''); applyCanonicalOutput(); })} />
         </Show>
       </section>
     );
@@ -13957,14 +13959,17 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                   <div class="flower-workspace-approved"><ShieldCheck aria-hidden="true" />{reviewLabel()}</div>
                 </Show>
                 <Show when={activityFields()} keyed>{reader => <>
-                <Show when={awaitingStructure()}><Show when={toolReadError()} fallback={<HistoryReadPending />}><Button size="sm" variant="ghost" onClick={() => setToolRetry(value => value + 1)}>{copy().chat.handlerRetry}</Button></Show></Show>
+                <Show when={awaitingStructure() && !toolReadError()}><HistoryReadPending /></Show>
                 <Show when={item().body_pending}>{historyBodyControl(() => timeline().thread_id ?? '', messageID)}</Show>
-                <Show when={targetsFailed()}><Button size="sm" variant="ghost" onClick={() => setToolRetry(value => value + 1)}>{copy().chat.toolActivity.reloadDetails}</Button></Show>
+                <Show when={open() && (awaitingStructure() && toolReadError() || targetsFailed())}>
+                  <HistoryReadFailure retry={() => setToolRetry(value => value + 1)} />
+                </Show>
                 <Show when={selectedTool() && awaitingImageTarget() && !targetsFailed()}><HistoryReadPending /></Show>
-                <Show when={fieldPresentation.failed()}><div class="flower-activity-detail-recovery" role="status">
-                  <span>{item().renderer === 'file' ? copy().chat.toolActivity.detailUnavailable : copy().chat.history.failed}</span>
-                  <Show when={fieldPresentation.failed() === 'retryable'}><Button size="sm" variant="ghost" disabled={fieldPresentation.loading()} onClick={fieldPresentation.retry}>{item().renderer === 'file' ? copy().chat.toolActivity.reloadDetails : copy().chat.handlerRetry}</Button></Show>
-                </div></Show>
+                <Show when={open() && fieldPresentation.failed() && !fieldPresentation.loading()}>
+                  <HistoryReadFailure retry={fieldPresentation.failed() === 'retryable' ? fieldPresentation.retry : undefined}
+                    label={item().renderer === 'file' ? copy().chat.toolActivity.detailUnavailable : undefined}
+                    retryLabel={item().renderer === 'file' ? copy().chat.toolActivity.reloadDetails : undefined} />
+                </Show>
                 <Show when={item().approval_state === 'rejected' && !terminalDisclosure()}>
                   <div class="flower-activity-approval-rejected-detail">
                     {copy().chat.toolApprovalRejectedDetail}
@@ -13975,7 +13980,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                     failed={Boolean(toolPreview.error)} retry={() => { void reloadToolPreview(); }} copy={copy().chat} />
                 </Show>
                 <Show when={!threadPreviewTool() || !previewRequest()}>
-                  <Show when={!detailsConfirmed() && !detailKeys().length && !fieldCollections().length && !otherFieldCollections().length && !toolReadError() && !fieldPresentation.failed()}>
+                  <Show when={!detailsConfirmed() && !detailKeys().length && !fieldCollections().length && !otherFieldCollections().length}>
                     <div class="flower-activity-detail-placeholder" aria-hidden="true" />
                   </Show>
                   <Show when={detailsConfirmed() && !hasDetails() && !(item().renderer === 'file' && item().field_summary && (!fieldPresentation.sourcePayload() || fieldPresentation.failed()))}>
@@ -14926,9 +14931,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       return remainingTail().filter(entry => entry !== published?.entry);
     });
     return <FlowerConversationTimeline session={session} process={process} bodies={bodies} chat={copy().chat}
-      before={<Show when={child ? groupCompletion().childFailed : groupCompletion().mainFailed}>
-        <button type="button" class="flower-history-gap-button" onClick={() => (child ? childGroupCompletion : mainGroupCompletion)?.retry()}>{copy().chat.history.failed}</button>
-      </Show>}
       currentFailure={publishedFailure()} activeExecution={activeReadingExecution(thread()?.thread_id ?? '')}
       published={owner => {
         const render = (parent: ReadingKey, node: Accessor<ReadingNode>) => {
@@ -15306,6 +15308,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       loading={subagentDetailLoading()}
       historyLoading={childHistoryLoading.visible() || groupCompletion().child || receiptCompletion().child}
       preparing={subagentTailPreparing()}
+      historyFailure={<FlowerHistoryFailure scope={childHistoryLoading} session={childReading} copy={copy().chat} />}
+      historyFailed={childHistoryLoading.failed()}
       preparationNotice={receiptReadNotice(subagentParentEventReading)}
       error={subagentDetailError()}
       detailAvailable={Boolean(subagentDetailThread())}
@@ -15344,7 +15348,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       </Show></>}
 
       contextIndicator={<Show when={subagentDetailThread()?.context_usage ?? subagentDetailThread()?.model_context}><FlowerComposerContextIndicator placement="below-start" usage={subagentDetailThread()?.context_usage ?? {}} copy={copy()} /></Show>}
-      renderTimeline={() => <HistoryLoadingContext.Provider value={childHistoryLoading.retain}>{readingTimeline(true)}</HistoryLoadingContext.Provider>}
+      renderTimeline={() => <HistoryLoadingContext.Provider value={childHistoryLoading}>{readingTimeline(true)}</HistoryLoadingContext.Provider>}
       bindScroll={bindSubagentDetailViewport}
       onScroll={updateSubagentHistoryScroll}
       onWheel={subagentDetailScroll.onWheel}
@@ -16997,10 +17001,10 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     if (!owner) return;
     setTaskFilesOpen(false);
     transcriptScroll.stopFollowing();
-    setHistoryBusy(true); setHistoryError('');
+    setHistoryBusy(true); setHistoryRetry(undefined);
     try {
-      if (!await mainReading.reveal({ kind: 'item', id: itemID }) && mainReading.current() === owner) setHistoryError(copy().chat.history.failed);
-    } catch (error) { if (mainReading.current() === owner && !(error instanceof DOMException && error.name === 'AbortError')) setHistoryError(copy().chat.history.failed); }
+      if (!await mainReading.reveal({ kind: 'item', id: itemID }) && mainReading.current() === owner) setHistoryRetry(() => () => void showTaskMaterialSource(itemID));
+    } catch (error) { if (mainReading.current() === owner && !(error instanceof DOMException && error.name === 'AbortError')) setHistoryRetry(() => () => void showTaskMaterialSource(itemID)); }
     finally { if (mainReading.current() === owner) setHistoryBusy(false); }
   };
 
@@ -17280,12 +17284,12 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           <Show when={!companionCollapsed()}>{settingsReadNotice(true)}</Show>
           {initialThreadErrorNotice()}
           {threadSyncErrorNotice()}
-          {historyReadNotice()}
+          <FlowerHistoryFailure scope={mainHistoryLoading} session={mainReading} copy={copy().chat} />
           {receiptReadNotice(parentEventReading)}
           <Show when={attentionNavigation() && selectedThreadID() === attentionNavigation()?.childThreadID}>
             <div class="flower-chat-notice flower-error-actions"><Button size="sm" variant="ghost" onClick={() => { const navigation = attentionNavigation(); if (navigation) { selectThread(navigation.parentThreadID); setAttentionNavigation(null); } }}>{copy().chat.subagentReturnParent}</Button></div>
           </Show>
-          <Show when={!threadLoadError() && !historyError() && !parentEventReading.recovering() && settingsReady()
+          <Show when={!threadLoadError() && !mainHistoryLoading.failed() && !parentEventReading.recovering() && settingsReady()
             && (!props.adapter.connectLiveStream || livePresentationConfirmed())
             && (threadLoadingFeedbackVisible() || !selectedThreadTailPreparing() && (mainHistoryLoading.visible() || groupCompletion().main || receiptCompletion().main || !parentEventReading.initialReady()))}>
             <FlowerHistoryLoading label={copy().chat.history.loading} />
@@ -17334,7 +17338,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
               when={selectedThreadHasContent() || selectedThreadHasLiveProgress() || visibleTransportOutbox().length > 0 || composerPreviews().length > 0}
               fallback={selectedThreadFallbackState()}
             >
-              <HistoryLoadingContext.Provider value={mainHistoryLoading.retain}>{readingTimeline(false)}</HistoryLoadingContext.Provider>
+              <HistoryLoadingContext.Provider value={mainHistoryLoading}>{readingTimeline(false)}</HistoryLoadingContext.Provider>
               {threadLevelApprovalPanel()}
             </Show>
           </div>

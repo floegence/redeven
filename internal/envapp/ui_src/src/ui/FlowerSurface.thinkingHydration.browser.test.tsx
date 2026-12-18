@@ -4,7 +4,7 @@ import { page } from 'vitest/browser';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { FlowerLiveStreamEnvelope, FlowerRuntimeCurrentItem, FlowerRuntimeCurrentView, FlowerSurfaceAdapter } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
 import { applyFlowerRuntimeCurrentView } from '../../../../flower_ui/src/runtimeCurrentView';
-import { adapter, deferred, disposeRenderedSurface, renderSurfaceWithAdapter, thread, waitFor } from './FlowerSurface.navigation.testHarness';
+import { adapter, disposeRenderedSurface, renderSurfaceWithAdapter, thread, waitFor } from './FlowerSurface.navigation.testHarness';
 
 const text = 'Synthetic reasoning with retained context. '.repeat(45);
 const thinking = (id: string): FlowerRuntimeCurrentItem => ({ id, kind: 'thinking', ordinal: 0, turn_id: 'turn', run_id: 'run',
@@ -16,7 +16,7 @@ const tool = (id: string): FlowerRuntimeCurrentItem => ({ id, kind: 'tool', ordi
 const frames = async (count = 3) => { for (let i = 0; i < count; i++) await new Promise<void>(resolve => requestAnimationFrame(() => resolve())); };
 afterEach(() => vi.restoreAllMocks());
 
-async function mount(items: FlowerRuntimeCurrentItem[], pending = false, live = false) {
+async function mount(items: FlowerRuntimeCurrentItem[], live = false) {
   await page.viewport(1280, 900);
   let current: FlowerRuntimeCurrentView = { thread_id: 'thinking-hydration', view_version: 1, turn_id: 'turn', run_id: 'run',
     activity: live ? 'active' : 'idle', ...(live ? { run_progress: { phase: 'streaming' as const } } : { last_outcome: 'completed' as const }), turns: [], interactions: [], queue: [],
@@ -26,9 +26,7 @@ async function mount(items: FlowerRuntimeCurrentItem[], pending = false, live = 
     window: { first_item_id: items[0].id, last_item_id: 'answer', has_before: false, has_after: false } };
   const seed = thread({ thread_id: current.thread_id, title: 'Thinking hydration', messages: [] });
   const result = () => ({ thread: applyFlowerRuntimeCurrentView(seed, current), current });
-  const finish = deferred<void>();
   const read = vi.fn<NonNullable<FlowerSurfaceAdapter['loadHistoryBody']>>(async (_tid, input, signal) => {
-    if (pending) await finish.promise;
     signal.throwIfAborted();
     return { ...input, thread_id: current.thread_id, bytes: text.length, text: text.slice(input.offset_bytes, input.through_bytes) };
   });
@@ -50,43 +48,33 @@ async function mount(items: FlowerRuntimeCurrentItem[], pending = false, live = 
   await waitFor(() => root.querySelector('.flower-chat-transcript')?.getAttribute('data-flower-tail-preparing') !== 'true');
   await frames();
   const header = root.querySelector<HTMLButtonElement>('.flower-tool-sequence-toggle')!;
-  const disclosure = (id: string) => root.querySelector<HTMLElement>('[data-flower-thinking-id="' + id + ':block:0"]')!;
   const openGroup = async () => {
     if (header.getAttribute('aria-expanded') === 'false') header.click();
     await waitFor(() => header.closest('.flower-tool-sequence-node')?.getAttribute('data-state') === 'open');
     await frames();
   };
-  return { root, header, disclosure, openGroup, read, itemRead, finish, seal() {
+  return { root, header, openGroup, read, itemRead, seal() {
     current = { ...current, view_version: current.view_version + 1, activity: 'idle', last_outcome: 'completed', run_progress: undefined,
       items: current.items?.map(item => ({ ...item, live: false })) };
     values.push({ schema_version: 3, kind: 'thread.batch', thread_id: current.thread_id, current }); wake?.();
   } };
 }
 
-it.each(['leading', 'middle', 'last'] as const)('hydrates an explicitly expanded %s thinking segment without reading hidden tools', async position => {
+it.each(['leading', 'middle', 'last'] as const)('keeps %s reasoning out of expanded groups and the history read queue', async position => {
   const items = [tool('tool-a'), tool('tool-b')];
   items.splice(position === 'leading' ? 0 : position === 'middle' ? 1 : 2, 0, thinking('reasoning'));
-  const { root, disclosure, openGroup, read, itemRead, finish } = await mount(items, true);
+  const { root, header, openGroup, read, itemRead } = await mount(items);
+  read.mockRejectedValue({ status: 403 });
+  for (let visit = 0; visit < 2; visit++) {
+    await openGroup();
+    expect(root.querySelector('.flower-activity-inline-button')).not.toBeNull();
+    expect(root.querySelector('[data-flower-thinking-id], .flower-thinking-toggle, .flower-chat-notices [role="alert"]')).toBeNull();
+    expect(root.textContent).not.toContain('Synthetic reasoning');
+    expect(root.textContent).toContain('Completed answer.');
+    header.click(); await frames(15);
+  }
   expect(read).not.toHaveBeenCalled();
-  await openGroup();
-  expect(read).not.toHaveBeenCalled();
-  const row = disclosure('reasoning');
-  const button = row.querySelector<HTMLButtonElement>('.flower-thinking-toggle')!;
-  button.click();
-  expect(button.getAttribute('aria-expanded')).toBe('true');
-  await waitFor(() => read.mock.calls.length === 1);
-  expect(row.querySelector('[aria-busy="true"]')).not.toBeNull();
-  await waitFor(() => Boolean(root.querySelector('.flower-chat-notices .flower-history-loading-notice')));
-  expect(row.querySelector('[role="status"]')).toBeNull();
-  expect(read.mock.calls[0][1]).toMatchObject({ item_id: 'reasoning', offset_bytes: 1024, through_bytes: text.length });
-  finish.resolve();
-  await waitFor(() => row.querySelector('.flower-message-plain-text')?.textContent === text);
-  expect(disclosure('reasoning')).toBe(row);
-  expect(row.querySelector('.flower-history-body-control')).toBeNull();
-  button.click(); button.click(); await frames();
-  expect(read).toHaveBeenCalledOnce();
   expect(itemRead).not.toHaveBeenCalled();
-  expect(root.querySelector('.flower-activity-inline-details')).toBeNull();
 });
 
 it('keeps long unopened tool sequences and collapsed thinking free of body reads and thinking visibility observers', async () => {
@@ -107,76 +95,19 @@ it('keeps long unopened tool sequences and collapsed thinking free of body reads
   expect(read).not.toHaveBeenCalled(); expect(itemRead).not.toHaveBeenCalled();
 });
 
-it('cancels a moved thinking read on fold, resumes once, and releases its observer on disposal', async () => {
+it('keeps hidden reasoning out of live and completed body reads across folding and disposal', async () => {
   const observe = vi.spyOn(IntersectionObserver.prototype, 'observe');
-  const unobserve = vi.spyOn(IntersectionObserver.prototype, 'unobserve');
-  const { root, header, disclosure, openGroup, read, itemRead, finish } = await mount([tool('tool'), thinking('reasoning')], true);
+  const { root, header, openGroup, read, itemRead, seal } = await mount([tool('first'), thinking('reasoning'), tool('last')], true);
   await openGroup();
-  const row = disclosure('reasoning');
-  const button = row.querySelector<HTMLButtonElement>('.flower-thinking-toggle')!;
-  button.click(); await waitFor(() => read.mock.calls.length === 1);
-  expect(observe.mock.calls.some(([element]) => element === row)).toBe(true);
-  button.click();
-  await waitFor(() => read.mock.calls[0][2].aborted);
-  expect(unobserve.mock.calls.some(([element]) => element === row)).toBe(true);
-  expect(row.querySelector('[aria-busy="true"]')).toBeNull();
-  button.click(); await waitFor(() => read.mock.calls.length === 2);
-  header.click();
-  await waitFor(() => read.mock.calls[1][2].aborted);
-  finish.resolve(); await frames(12);
-  expect(read).toHaveBeenCalledTimes(2);
-  await openGroup();
-  await waitFor(() => row.querySelector('.flower-message-plain-text')?.textContent === text);
-  expect(read).toHaveBeenCalledTimes(3);
-  expect(itemRead).not.toHaveBeenCalled();
-  const observed = observe.mock.calls.filter(([element]) => element === row).length;
+  expect(root.querySelector('.flower-thinking-disclosure')).toBeNull();
+  seal(); await frames(12);
+  expect(root.textContent).toContain('Completed answer.');
+  expect(root.textContent).not.toContain('Synthetic reasoning');
+  expect(root.querySelector('[data-flower-thinking-id], .flower-chat-notices [role="alert"]')).toBeNull();
+  if (header.getAttribute('aria-expanded') === 'true') header.click();
+  await frames(12);
   disposeRenderedSurface(root); await frames();
-  expect(unobserve.mock.calls.filter(([element]) => element === row)).toHaveLength(observed);
-});
-
-it('waits for an expanded thinking segment to enter its transcript viewport', async () => {
-  const { root, disclosure, openGroup, read, itemRead } = await mount([tool('first'), thinking('reasoning'),
-    ...Array.from({ length: 35 }, (_, index) => tool('later-' + index))]);
-  await openGroup();
-  const row = disclosure('reasoning');
-  const scroll = root.querySelector<HTMLElement>('.flower-chat-transcript')!;
-  scroll.scrollTop = scroll.scrollHeight; scroll.dispatchEvent(new Event("scroll")); await frames();
-  expect(scroll.scrollTop).toBeGreaterThan(0);
-  row.querySelector<HTMLButtonElement>('.flower-thinking-toggle')!.click();
-  await frames(15);
+  expect(observe.mock.calls.filter(([element]) => element.matches('[data-flower-thinking-id], .flower-thinking-disclosure'))).toHaveLength(0);
   expect(read).not.toHaveBeenCalled();
-  scroll.scrollTop = 0; scroll.dispatchEvent(new Event('scroll'));
-  await waitFor(() => row.querySelector('.flower-message-plain-text')?.textContent === text);
-  expect(read).toHaveBeenCalledOnce(); expect(itemRead).not.toHaveBeenCalled();
-});
-
-it('keeps one read and the same thinking node when an expanded live source becomes history', async () => {
-  const { disclosure, openGroup, read, itemRead, finish, seal } = await mount([tool('tool'), thinking('reasoning')], true, true);
-  await openGroup();
-  const row = disclosure('reasoning');
-  row.querySelector<HTMLButtonElement>('.flower-thinking-toggle')!.click();
-  await waitFor(() => read.mock.calls.length === 1);
-  seal();
-  await waitFor(() => row.getAttribute('data-flower-thinking-active') === 'false');
-  expect(read.mock.calls[0][2].aborted).toBe(false);
-  finish.resolve();
-  await waitFor(() => row.querySelector('.flower-message-plain-text')?.textContent === text);
-  expect(disclosure('reasoning')).toBe(row);
-  expect(row.querySelector('.flower-thinking-toggle')?.getAttribute('aria-expanded')).toBe('true');
-  expect(read).toHaveBeenCalledOnce(); expect(itemRead).not.toHaveBeenCalled();
-});
-
-it('shows a retryable failure for the actual moved thinking request and reuses the loaded body', async () => {
-  const { disclosure, openGroup, read, itemRead } = await mount([tool('tool'), thinking('reasoning')]);
-  read.mockRejectedValueOnce({ status: 400 });
-  await openGroup();
-  const row = disclosure('reasoning');
-  const toggle = row.querySelector<HTMLButtonElement>('.flower-thinking-toggle')!;
-  toggle.click();
-  await waitFor(() => Boolean(row.querySelector('.flower-history-body-control button')));
-  expect(row.querySelector('.flower-history-body-control')?.getAttribute('aria-busy')).toBe('false');
-  row.querySelector<HTMLButtonElement>('.flower-history-body-control button')!.click();
-  await waitFor(() => row.querySelector('.flower-message-plain-text')?.textContent === text);
-  toggle.click(); toggle.click(); await frames();
-  expect(read).toHaveBeenCalledTimes(2); expect(itemRead).not.toHaveBeenCalled();
+  expect(itemRead).not.toHaveBeenCalled();
 });

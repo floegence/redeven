@@ -156,7 +156,7 @@ describe('SSH terminal activity', () => {
         output: '', first_seq: 2, last_seq: 2, latest_seq: 2, has_more: false });
     });
     toggleFor(runtime, 'read').click();
-    await waitFor(() => Boolean(rowFor(runtime, 'read').querySelector('.flower-activity-detail-recovery button')));
+    await waitFor(() => Boolean(runtime.querySelector('.flower-chat-notices .flower-history-navigation button')));
     expect(rowFor(runtime, 'read').textContent).toContain('first');
     expect(runtime.textContent).not.toContain('first_seq');
     await new Promise(resolve => setTimeout(resolve, 450));
@@ -164,10 +164,10 @@ describe('SSH terminal activity', () => {
     expect(runtime.querySelector('[data-flower-sync-state="failed"]')).toBeNull();
     vi.mocked(base.readTerminalProcess!).mockResolvedValueOnce({ process_id: 'process-1', status: 'success',
       output: ' second', first_seq: 2, last_seq: 2, latest_seq: 2, has_more: false });
-    rowFor(runtime, 'read').querySelector<HTMLButtonElement>('.flower-activity-detail-recovery button')!.click();
+    runtime.querySelector<HTMLButtonElement>('.flower-chat-notices .flower-history-navigation button')!.click();
     await waitFor(() => rowFor(runtime, 'read').querySelector('.flower-activity-terminal-output')?.textContent === 'first second');
     expect(vi.mocked(base.readTerminalProcess!).mock.calls.map(([request]) => request.after_seq)).toEqual([1, 1]);
-    expect(rowFor(runtime, 'read').querySelector('.flower-activity-detail-recovery')).toBeNull();
+    expect(runtime.querySelector('.flower-chat-notices .flower-history-navigation')).toBeNull();
   });
 
   it('keeps write acknowledgements independent of hidden process output ranges', async () => {
@@ -175,7 +175,7 @@ describe('SSH terminal activity', () => {
     toggleFor(runtime, 'write').click();
     await waitFor(() => rowFor(runtime, 'write').textContent?.includes('Input sent') === true);
     expect(runtime.textContent).not.toContain('private echo');
-    expect(runtime.querySelector('.flower-activity-detail-recovery')).toBeNull();
+    expect(runtime.querySelector('.flower-chat-notices .flower-history-navigation')).toBeNull();
     expect(base.readTerminalProcess).not.toHaveBeenCalled();
   });
   it('drains remaining output when the canonical tool is already complete', async () => {

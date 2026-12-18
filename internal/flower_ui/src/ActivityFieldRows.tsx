@@ -3,7 +3,7 @@ import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount, 
 import type { createActivityFieldReader } from './activityFieldReader';
 import { readActivityRowSnapshot, readActivityValue } from './activityFieldValue';
 import { ActivityFieldText } from './ActivityFieldText';
-import { HistoryReadPending } from './FlowerHistoryLoading';
+import { HistoryReadFailure, HistoryReadPending } from './FlowerHistoryLoading';
 import type { FlowerActivityField, FlowerActivityItem, FlowerActivityTargetRef } from './contracts/flowerSurfaceContracts';
 import type { FlowerSurfaceCopy } from './copy';
 import { mapFlowerActivityItem } from './flowerLiveMapper';
@@ -211,6 +211,7 @@ export function ActivityFieldRows(props: {
     setFailed(false);
     schedule();
   });
+  const retry = () => { recoverable = false; setFailed(false); schedule(); };
   onMount(() => {
     const observer = new IntersectionObserver(entries => {
       visible = entries.some(entry => entry.isIntersecting);
@@ -219,7 +220,7 @@ export function ActivityFieldRows(props: {
     }, { rootMargin: '320px' });
     observer.observe(viewport);
     const resize = new ResizeObserver(schedule); resize.observe(viewport);
-    const online = () => { if (recoverable) { recoverable = false; setFailed(false); schedule(); } };
+    const online = () => { if (recoverable) retry(); };
     globalThis.addEventListener('online', online);
     onCleanup(() => { observer.disconnect(); resize.disconnect(); globalThis.removeEventListener('online', online); });
   });
@@ -232,7 +233,7 @@ export function ActivityFieldRows(props: {
         if (Math.abs(viewport.scrollTop - previousTop) > 1) direction = viewport.scrollTop < previousTop ? 'before' : 'after';
         previousTop = viewport.scrollTop; schedule();
       }}>
-      <Show when={!props.inline && !failed() && !rows().length && (props.field.count ?? 0) > 0}>
+      <Show when={!props.inline && !rows().length && (props.field.count ?? 0) > 0}>
         <div class="flower-activity-detail-placeholder" role={loading() ? 'status' : undefined}
           aria-label={loading() ? props.copy.history.loading : undefined} aria-busy={loading() || undefined} />
       </Show>
@@ -249,7 +250,7 @@ export function ActivityFieldRows(props: {
             failedLabel={props.copy.history.failed} active={active()} connection={props.connection} /> : undefined} />}>{render => render()(row().raw, index)}</Show></div></>;
       }}</For>
     </div>
-    <Show when={failed()}><span role="status" title={props.inline ? props.copy.history.failed : undefined}>{props.copy.history.failed}</span></Show>
+    <Show when={failed() && active()}><HistoryReadFailure retry={retry}><span role="status" title={props.inline ? props.copy.history.failed : undefined}>{props.copy.history.failed}</span></HistoryReadFailure></Show>
     <Show when={loading() && !rows().length}>
       <HistoryReadPending><Show when={props.inline}><span role="status" title={props.copy.history.loading}>{props.copy.history.loading}</span></Show></HistoryReadPending>
     </Show>

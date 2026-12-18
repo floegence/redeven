@@ -1,4 +1,4 @@
-import { FeedbackIndicator, Button, FloatingWindow } from '@floegence/floe-webapp-core/ui';
+import { FloatingWindow } from '@floegence/floe-webapp-core/ui';
 import type { JSX } from 'solid-js';
 import { Show, createEffect, createSignal, createUniqueId, onCleanup } from 'solid-js';
 import { cn } from '@floegence/floe-webapp-core';
@@ -27,6 +27,8 @@ export type SubagentDetailWindowProps = Readonly<{
   description: string;
   loading: boolean;
   historyLoading?: boolean;
+  historyFailure?: JSX.Element;
+  historyFailed?: boolean;
   preparing?: boolean;
   preparationNotice?: JSX.Element;
   error: string;
@@ -55,7 +57,6 @@ export type SubagentDetailWindowProps = Readonly<{
 }>;
 
 export function SubagentDetailWindow(props: SubagentDetailWindowProps): JSX.Element {
-  let overview: HTMLElement | undefined;
   let trigger: HTMLButtonElement | undefined;
   let directory: HTMLElement | undefined;
   const directoryID = createUniqueId();
@@ -125,12 +126,9 @@ export function SubagentDetailWindow(props: SubagentDetailWindowProps): JSX.Elem
         </div>
       }
       headerActions={
-        <header ref={overview} tabIndex={-1} class="flower-subagent-detail-overview">
+        <header tabIndex={-1} class="flower-subagent-detail-overview">
           <div class="flower-subagent-detail-overview-meta">
             <div class="flower-subagent-detail-context">{props.contextIndicator}</div>
-            <FeedbackIndicator label={props.title} closeLabel={props.copy.feedbackClose} restoreFocus={() => overview}
-              entries={props.detailAvailable && props.error ? [{ id: 'detail', severity: 'error', summary: props.error,
-                actions: <Button size="sm" variant="outline" disabled={props.loading} onClick={props.onRetryLoad}>{props.copy.detailRetry}</Button> }] : []} />
             <span class={cn('flower-subagent-status-label', 'flower-subagent-status-label-' + props.status)} title={props.statusLabel}>
               {props.statusIndicator}<span class="flower-subagent-status-text">{props.statusLabel}</span>
             </span>
@@ -167,11 +165,12 @@ export function SubagentDetailWindow(props: SubagentDetailWindowProps): JSX.Elem
             <div class="flower-chat-notices">
               {props.syncNotice}
               <Show when={props.preparationNotice}>{props.preparationNotice}</Show>
-              <Show when={!props.error && (props.historyLoading || props.loading && !props.detailAvailable || props.preparing && !props.preparationNotice)}>
+              {props.historyFailure}
+              <Show when={!props.error && !props.historyFailed && (props.historyLoading || props.loading && !props.detailAvailable || props.preparing && !props.preparationNotice)}>
                 <FlowerHistoryLoading child label={props.threadLoadingLabel} />
               </Show>
 
-              <Show when={props.error && !props.detailAvailable}>
+              <Show when={props.error}>
                 <div class="flower-subagent-detail-state-error flower-chat-notice">
                   <FlowerInlineFailure label={props.loadFailureLabel} detailsLabel={props.detailsLabel} action={
                     <FlowerFailureRetry class="flower-subagent-detail-retry" disabled={props.loading} onClick={props.onRetryLoad}>{props.copy.detailRetry}</FlowerFailureRetry>

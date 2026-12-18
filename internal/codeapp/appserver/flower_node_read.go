@@ -7,7 +7,9 @@ import (
 	"io"
 	"net/http"
 
+	flruntime "github.com/floegence/floret/v7/runtime"
 	"github.com/floegence/floret/v7/threadquery"
+	"github.com/floegence/redeven/internal/ai"
 	"github.com/floegence/redeven/internal/diagnostics"
 	"github.com/floegence/redeven/internal/session"
 )
@@ -47,4 +49,28 @@ func serveFlowerNodeRead[Input, Result any](w http.ResponseWriter, r *http.Reque
 		return
 	}
 	writeJSON(w, http.StatusOK, apiResp{OK: true, Data: value})
+}
+
+func serveFlowerBodyRead(w http.ResponseWriter, r *http.Request, meta *session.Meta, id string, read func(context.Context, *session.Meta, string, ai.FlowerHistoryBodyRequest) (ai.FlowerHistoryBodyChunk, error)) {
+	serveFlowerNodeRead(w, r, meta, id, func(ctx context.Context, meta *session.Meta, id string, body ai.FlowerHistoryBodyRequest) (ai.FlowerHistoryBodyChunk, error) {
+		if body.ItemID == "" {
+			return ai.FlowerHistoryBodyChunk{}, threadquery.ErrInvalidQuery
+		}
+		chunk, err := read(ctx, meta, id, body)
+		if writer, enabled := w.(*diagnostics.StatusWriter); enabled && (err != nil || chunk.SourceChanged) {
+			// Never record locators, message text, or the request payload.
+			metrics := map[string]int64{"offset_bytes": int64(body.OffsetBytes), "through_bytes": int64(body.ThroughBytes)}
+			if pin := body.Reading; pin != nil {
+				metrics["generation"], metrics["revision"] = pin.Generation, pin.Revision
+				if pin.Parent.Kind == flruntime.ThreadReadingProcess {
+					metrics["process"] = 1
+				}
+			}
+			if chunk.SourceChanged {
+				metrics["source_changed"] = 1
+			}
+			writer.ReadMetrics = metrics
+		}
+		return chunk, err
+	})
 }

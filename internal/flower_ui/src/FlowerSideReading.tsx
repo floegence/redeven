@@ -62,7 +62,7 @@ export function FlowerSideReading(props: {
   const connection = () => props.view.observation.epoch;
   const bodies = createFlowerHistoryBodies({
     cache: () => props.view.cache, lifetime: () => props.view.lifetime,
-    queue, connection, copy: () => props.copy, scroll: () => props.scroll, load: () => api().loadHistoryBody,
+    queue, connection, copy: () => props.copy, load: () => api().loadHistoryBody,
   });
   const project = createFlowerTimelineProjection();
   const liveEntries = createMemo(() => project(props.view.thread).filter(entry => entry.type !== 'input_request' && belongsInReadingTail(entry)));

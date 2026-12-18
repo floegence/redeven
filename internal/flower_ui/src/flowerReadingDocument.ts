@@ -111,6 +111,13 @@ async function readCommittedPart(threadID: string, node: ReadingNode, reading: R
   signal.throwIfAborted();
   const chunk = await fetch(threadID, { reading, before: before || undefined, item_id: node.key.id, field: body.field, entry_id: body.entry_id, source_id: body.source_id, run_id: body.run_id, through_bytes: body.bytes, offset_bytes: offset }, signal);
   signal.throwIfAborted();
+  if (chunk.source_changed === true && reading.parent.kind === 'process' && node.item?.kind === 'assistant'
+    && body.field === 'content' && body.source_id === node.key.id && !body.entry_id && !body.run_id
+    && !chunk.run_id && !chunk.source_id && !chunk.entry_id && chunk.field === '' && chunk.offset_bytes === 0 && chunk.through_bytes === 0
+    && chunk.thread_id === threadID && chunk.item_id === node.key.id && chunk.text === '' && chunk.bytes === 0
+    && typeof chunk.reading_leaf === 'string' && chunk.reading_leaf) {
+    return { retired: chunk.reading_leaf } as const;
+  }
   if (chunk.source_changed || chunk.thread_id !== threadID || chunk.item_id !== node.key.id || chunk.field !== body.field || chunk.run_id !== body.run_id || chunk.entry_id !== body.entry_id || chunk.source_id !== body.source_id
     || typeof chunk.text !== 'string' || !Number.isSafeInteger(chunk.bytes) || chunk.bytes < 0 || chunk.through_bytes !== chunk.bytes || chunk.bytes > body.bytes || prior && prior.extent !== chunk.bytes) throw new Error('Committed body source changed.');
   const size = utf8.encode(chunk.text).length;
@@ -120,7 +127,9 @@ async function readCommittedPart(threadID: string, node: ReadingNode, reading: R
 }
 
 export function createFlowerReadingDocument(threadID: string, load: (request: ReadingRequest, signal: AbortSignal) => Promise<ReadingPage>, changed: () => void,
-  protect: (key: ReadingKey) => boolean = () => false, beforePublish: () => void = () => {}, retained?: ReadingWindow) {
+  protect: (key: ReadingKey) => boolean = () => false, beforePublish: () => void = () => {}, retained?: ReadingWindow, refreshSource?: (leaf: string, stillRetired: () => boolean) => void) {
+  // Scoped to this authorized document. No bytes or offsets enter the replacement range.
+  const previousAnswer = new WeakMap<NonNullable<FlowerRuntimeCurrentItem['body']>, string>();
   let opened = new Map<string, Siblings>([[readingIdentity(readingRoot), siblings()]]);
   let generation = 0, disposed = false;
   let leaf = '';
@@ -432,6 +441,18 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
           }
           if (previous?.revision === row.revision) return retainReadingNode(previous, row);
           const item = row.item;
+          if (!list.owner && !previous && item?.final && item.kind === 'assistant' && item.body && row.turn_id && row.run_id) {
+            // The final marker moves an existing message out of its process.
+            // Its earlier body may already have replaced the streaming draft.
+            const process = opened.get(readingIdentity({ kind: 'process', id: row.turn_id }));
+            const old = process?.rows.find(value => sameKey(value.key, row.key));
+            if (old?.item?.kind === 'assistant' && old.turn_id === row.turn_id && old.run_id === row.run_id
+              && old.item.canonical_ordinal === item.canonical_ordinal && old.revision < row.revision && old.item.text
+              && !old.item.body && item.body.source_id === row.key.id && item.body.field === 'content'
+              && utf8.encode(old.item.text).length === item.body.bytes) {
+              previousAnswer.set(item.body, old.item.text);
+            }
+          }
           if (followLatest && !previous?.item?.canonical_ordinal && leaf !== sampledLeaf && !result.after && item?.kind === 'assistant'
             && item.canonical_ordinal > 0 && !item.body && item.text?.trim()) {
             const revision = Date.parse(row.created_at);
@@ -510,6 +531,7 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
 
   return {
     retainedRowHeights: retained?.offscreen,
+    presentedAnswer: (node: ReadingNode) => node.item?.body && previousAnswer.get(node.item.body),
     claimTitle(id: string) {
       const deadline = titleArrivals.get(id);
       titleArrivals.delete(id);
@@ -586,6 +608,7 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
       let offset = 0, extent = node.textRange?.extent ?? node.item.body.bytes;
       while (offset < extent) {
         const part = await readCommittedPart(threadID, node, version, fetch, interest, false, offset);
+        if (part.retired !== undefined) throw new Error('Reading source changed.');
         if (part.extent !== extent) throw new Error('Committed body extent changed.');
         parts.push(part.text);
         offset = part.end;
@@ -605,6 +628,12 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
       const offset = before ? prior?.start ?? node.item.body.bytes : prior?.end ?? 0;
       const version = { parent, generation, revision: node.revision };
       const chunk = await readCommittedPart(threadID, node, version, fetch, interest, before, offset);
+      if (chunk.retired !== undefined) {
+        if (disposed || !currentTextNode(list, node)) return;
+        if (!refreshSource || chunk.retired === leaf) throw new Error('Unconfirmed reading transition.');
+        refreshSource(chunk.retired, () => !list.lifetime.signal.aborted && Boolean(currentTextNode(list, node)));
+        return 'source_changed' as const;
+      }
       const part = { start: chunk.start, text: chunk.text };
       const textRange = { start: before ? chunk.start : prior?.start ?? chunk.start, end: before ? prior?.end ?? chunk.end : chunk.end, extent: chunk.extent,
         parts: before ? [part, ...(prior?.parts ?? [])] : [...(prior?.parts ?? []), part] };

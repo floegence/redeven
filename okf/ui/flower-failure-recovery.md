@@ -3,7 +3,7 @@ type: UI Contract
 title: Redi failure recovery
 tags: [ai, flower, recovery, interaction]
 lifecycle: contract
-reviewed_at: "2026-12-16"
+reviewed_at: "2026-12-18"
 ---
 # Summary
 
@@ -24,6 +24,8 @@ Before accepted detail, float one rejection/Retry outside automatic repair. [Not
 Full child reports bypass previews within provider budget. Retry reuses confirmations without dispatch. [Compatibility](../ai/flower-upgrade-compatibility.md) owns migration evidence. UI pins no schema.
 
 ## Live reading recovery
+
+Use one floating notice stack per transcript, including private children, SubAgent windows and embedded hosts. Register pending and failed reads outside message flow. Combine simultaneous history failures. Retry only the failed, still-mounted reads, preserving accepted ranges, focus and scroll. Release obsolete actions on recovery, collapse, selection or source change. Keep turn outcomes and command delivery separate. [Publication](flower-streaming-stability.md#incremental-owners)
 
 Release slots before visible read retries at 200/600/1200/2500/5000/10000 ms. Surface denial/incompatibility. Coalesce interested retries per scope/revision independently of siblings/workspace. Preserve content, drafts, DOM, disclosure and anchor.
 

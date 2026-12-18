@@ -1,7 +1,23 @@
-import { createContext, createEffect, createSignal, onCleanup, useContext, type JSX } from 'solid-js';
+import { Show, batch, createContext, createEffect, createSignal, onCleanup, useContext, type JSX } from 'solid-js';
+import type { createFlowerReadingSession } from './flowerReadingSession';
+import type { FlowerSurfaceCopy } from './copy';
+import { FlowerFailureRetry } from './FlowerInlineFailure';
 import { FlowerThreadWave } from './FlowerThreadWave';
 
+type ReadFailure = { retry?: () => void; label?: string; retryLabel?: string };
+
 export function createHistoryLoadingScope(readingPage: () => boolean) {
+  // The reader that failed owns its retry. Leaving the view, changing the
+  // source or recovering removes that action with the Solid owner.
+  const [failures, setFailures] = createSignal<readonly ReadFailure[]>([]);
+  function failure(retry?: () => void, label?: string, retryLabel?: string) {
+    const entry = { retry, label, retryLabel };
+    setFailures(entries => [...entries, entry]);
+    onCleanup(() => setFailures(entries => entries.filter(value => value !== entry)));
+  }
+  function retry() {
+    batch(() => { for (const entry of failures()) if (failures().includes(entry)) entry.retry?.(); });
+  }
   const [count, setCount] = createSignal(0);
   const [visible, setVisible] = createSignal(false);
   type Edge = { viewport: HTMLElement; direction: 'before' | 'after' | 'gap' };
@@ -32,7 +48,7 @@ export function createHistoryLoadingScope(readingPage: () => boolean) {
     background?.viewport?.addEventListener('scroll', evaluate, { passive: true });
     onCleanup(() => { clearTimeout(timer); background?.viewport?.removeEventListener('scroll', evaluate); });
   });
-  return { visible, read: (viewport: HTMLElement, direction: Edge['direction']) => setEdge(previous =>
+  return { failed: () => failures().length > 0, failures, failure, retry, visible, read: (viewport: HTMLElement, direction: Edge['direction']) => setEdge(previous =>
     previous?.viewport === viewport && previous.direction === direction ? previous : { viewport, direction }),
   finish: () => setEdge(undefined), retain: () => {
     setCount(value => value + 1);
@@ -40,12 +56,38 @@ export function createHistoryLoadingScope(readingPage: () => boolean) {
   } };
 }
 
-export const HistoryLoadingContext = createContext<() => void>();
+export const HistoryLoadingContext = createContext<ReturnType<typeof createHistoryLoadingScope>>();
+
+export function HistoryReadFailure(props: ReadFailure & { children?: JSX.Element }) {
+  const scope = useContext(HistoryLoadingContext);
+  if (!scope) return props.children;
+  createEffect(() => scope.failure(props.retry, props.label, props.retryLabel));
+  return null;
+}
+
+export function FlowerHistoryFailure(props: { scope: ReturnType<typeof createHistoryLoadingScope>; session?: ReturnType<typeof createFlowerReadingSession>; copy: FlowerSurfaceCopy['chat'] }) {
+  createEffect(() => {
+    const session = props.session, owner = session?.current();
+    if (!session || !owner) return;
+    if (owner.failure()) props.scope.failure(() => void session.open());
+    const latest = owner.latestRetry();
+    if (latest) props.scope.failure(latest);
+  });
+  const single = () => props.scope.failures().length === 1 ? props.scope.failures()[0] : undefined;
+  return <Show when={props.scope.failed()}>
+    <div class="flower-history-navigation flower-chat-notice" role="alert">
+      <span>{single()?.label ?? props.copy.history.failed}</span>
+      <Show when={props.scope.failures().some(entry => entry.retry)}>
+        <FlowerFailureRetry onClick={props.scope.retry}>{single()?.retryLabel ?? props.copy.handlerRetry}</FlowerFailureRetry>
+      </Show>
+    </div>
+  </Show>;
+}
 
 export function HistoryReadPending(props: { children?: JSX.Element }) {
-  const retain = useContext(HistoryLoadingContext);
-  if (!retain) return props.children;
-  retain();
+  const scope = useContext(HistoryLoadingContext);
+  if (!scope) return props.children;
+  scope.retain();
   return null;
 }
 

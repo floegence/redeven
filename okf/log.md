@@ -1,5 +1,9 @@
 # Redeven OKF Update Log
 
+## 2026-12-18
+
+- Document [final answer publication](ui/flower-streaming-stability.md#incremental-owners) and [floating conversation read failures](ui/flower-failure-recovery.md#live-reading-recovery).
+
 ## 2026-12-17
 
 - Document [automation model usage](architecture/automation-run-inspection.md#model-usage) from authorized Floret summaries.

@@ -1,10 +1,9 @@
-import { Show, batch, createEffect, createMemo, createSignal, on, onCleanup, onMount, untrack, type Accessor } from 'solid-js';
-import { Button } from '@floegence/floe-webapp-core/ui';
+import { Show, batch, createEffect, createMemo, createSignal, onCleanup, onMount, untrack, type Accessor } from 'solid-js';
 import type { ActivityReadQueue, ActivityReadPriority } from './activityReadQueue';
 import type { FlowerChatMessage, FlowerSurfaceAdapter } from './contracts/flowerSurfaceContracts';
 import type { ThreadCache } from './threadCache';
 import type { FlowerSurfaceCopy } from './copy';
-import { HistoryReadPending } from './FlowerHistoryLoading';
+import { HistoryReadFailure, HistoryReadPending } from './FlowerHistoryLoading';
 import { readingIdentity } from './flowerReadingDocument';
 import type { ReadingMessageOwner } from './FlowerReadingMessage';
 import type { FlowerScrollTailController } from './flowerScrollTail';
@@ -21,40 +20,27 @@ export function createFlowerHistoryBodies(options: {
   loadItem?: Accessor<FlowerSurfaceAdapter['loadHistoryItem']>;
   itemHydrated?: (threadID: string) => void;
   layoutChanged?: () => void;
-  scroll: (threadID: string) => FlowerScrollTailController | undefined;
 }) {
   const { copy } = options;
   const [historyBodyRevision, setHistoryBodyRevision] = createSignal(0);
   const historyBodies = createHistoryBodyLoader(() => copy().chat.syncTimeout, () => setHistoryBodyRevision(value => value + 1), options.queue);
   const historyBodyVisibility = createHistoryBodyVisibility();
   const historyBoundaryVisibility = createHistoryBodyVisibility(HISTORY_EDGE_MARGIN_PX);
-  let surfaceDisposed = false;
   onMount(() => {
     window.addEventListener('online', historyBodies.resume);
     onCleanup(() => window.removeEventListener('online', historyBodies.resume));
   });
-  onCleanup(() => { surfaceDisposed = true; historyBodies.dispose(); });
+  onCleanup(historyBodies.dispose);
   const historyBodyKey = (threadID: string, itemID: string) => JSON.stringify([threadID, itemID]);
   const historyBodyState = (threadID: string, itemID: string) => {
     historyBodyRevision();
     return historyBodies.state(historyBodyKey(threadID, itemID));
   };
-  const historyBodyControl = (threadID: Accessor<string>, itemID: Accessor<string>) => {
+  const historyBodyControl = (threadID: Accessor<string>, itemID: Accessor<string>, retained?: Accessor<boolean>) => {
     const state = () => historyBodyState(threadID(), itemID());
-    const correctFailureLayout = () => {
-      if (surfaceDisposed) return;
-      const scroll = options.scroll(threadID());
-      if (!scroll) return;
-      if (scroll.followingLatest()) scroll.scrollToBottom({ smooth: false });
-      else scroll.flushLayout(false);
-    };
-    createEffect(on(() => state() === 'failed', () => queueMicrotask(correctFailureLayout), { defer: true }));
-    return <Show when={state()}><Show when={state() === 'failed'} fallback={<HistoryReadPending />}>
-      <div class="flower-history-body-control" role="status" aria-busy="false">
-        <span>{copy().chat.history.failed}</span>
-        <Button size="xs" variant="ghost" onClick={() => historyBodies.retry(historyBodyKey(threadID(), itemID()))}>{copy().chat.handlerRetry}</Button>
-      </div>
-    </Show></Show>;
+    return <Show when={state() === 'failed'} fallback={<Show when={state() === 'loading' && !retained?.()}><HistoryReadPending /></Show>}>
+      <HistoryReadFailure retry={() => historyBodies.retry(historyBodyKey(threadID(), itemID()))} />
+    </Show>;
   };
   const historyProseBoundary = (threadID: Accessor<string>, scroll: FlowerScrollTailController, itemID: string, direction: 'before' | 'after', request: (signal: AbortSignal) => void, handoff?: Accessor<boolean>) => {
     let marker!: HTMLDivElement;
@@ -73,7 +59,7 @@ export function createFlowerHistoryBodies(options: {
       onCleanup(() => controller.abort());
       untrack(() => request(controller.signal));
     });
-    return <div ref={marker} data-flower-prose-boundary={direction} data-flower-reading-boundary={direction}>{historyBodyControl(threadID, () => itemID)}</div>;
+    return <div ref={marker} data-flower-prose-boundary={direction} data-flower-reading-boundary={direction}>{historyBodyControl(threadID, () => itemID, handoff)}</div>;
   };
   const requestReadingText = (reading: Omit<ReadingMessageOwner, 'transport'>, direction: 'before' | 'after', signal: AbortSignal, priority: ActivityReadPriority) => {
     const node = reading.node;

@@ -107,14 +107,41 @@ describe('bounded Redi history', () => {
         : fault === 'extent' ? { through_bytes: input.through_bytes + 1 } : { text: '' }),
     }));
     const { root, body } = await mount(false, false, { loadHistoryBody: incremental });
-    await waitFor(() => Boolean(root.querySelector('.flower-history-body-control button')));
+    await waitFor(() => Boolean(root.querySelector('.flower-chat-notices .flower-history-navigation[role=alert] button')));
     expect(incremental).toHaveBeenCalledOnce();
     expect(body).not.toHaveBeenCalled();
     incremental.mockImplementation(async (_tid, input) => ({ ...input, thread_id: 'history', bytes: input.through_bytes, text: ' expanded body!!' }));
-    root.querySelector<HTMLButtonElement>('.flower-history-body-control button')!.click();
+    root.querySelector<HTMLButtonElement>('.flower-chat-notices .flower-history-navigation[role=alert] button')!.click();
     await waitFor(() => root.textContent?.includes('Preview text expanded body!!') === true);
     expect(incremental).toHaveBeenCalledTimes(2);
-    expect(root.querySelector('.flower-history-body-control')).toBeNull();
+    expect(root.querySelector('.flower-history-body-control, .flower-history-navigation[role=alert]')).toBeNull();
+  });
+
+  it('coalesces multiple failed visible reads without replaying successful ones or affecting scroll', async () => {
+    const gate = deferred<void>();
+    const calls: string[] = [];
+    const { root } = await mount(false, false, { count: 3, live: true, loadHistoryBody: async (id, input) => {
+      calls.push(input.item_id);
+      if (input.item_id !== '1' && calls.indexOf(input.item_id) === calls.length - 1) {
+        await gate.promise;
+        throw Object.assign(new Error('Read failed'), {status: 422});
+      }
+      return { ...input, thread_id: id, bytes: input.through_bytes, text: ' expanded body!!' };
+    } });
+    const viewport = root.querySelector<HTMLElement>('.flower-chat-transcript')!;
+    const alerts = () => root.querySelectorAll('.flower-chat-notices .flower-history-navigation[role=alert]');
+    await waitFor(() => calls.length >= 2);
+    const height = viewport.scrollHeight, top = viewport.scrollTop;
+    gate.resolve();
+    await waitFor(() => calls.length === 3 && alerts().length === 1);
+    await new Promise(requestAnimationFrame);
+    expect(alerts()).toHaveLength(1);
+    expect(viewport.querySelector('[role=alert], .flower-history-body-control')).toBeNull();
+    expect([viewport.scrollHeight, viewport.scrollTop]).toEqual([height, top]);
+    alerts()[0].querySelector('button')!.click();
+    await expect.poll(() => viewport.textContent?.match(/expanded body!!/g)?.length).toBe(3);
+    expect(calls.sort()).toEqual(['0', '0', '1', '2', '2']);
+    expect(alerts()).toHaveLength(0);
   });
 
   it.each(['replacement-first', 'response-first', 'overlap'] as const)('keeps same-source completion readable without retry (%s)', async order => {
@@ -136,9 +163,9 @@ describe('bounded Redi history', () => {
     const before = row.getBoundingClientRect();
     const samples: { skeleton: boolean; error: boolean; readable: boolean }[] = [];
     const sample = () => samples.push({ skeleton: Boolean(row.querySelector('.flower-history-text-loading')),
-      error: Boolean(row.querySelector('.flower-history-body-control button')), readable: row.textContent?.includes(prefix) === true });
+      error: Boolean(root.querySelector('.flower-history-body-control button, .flower-history-navigation[role=alert]')), readable: row.textContent?.includes(prefix) === true });
     const observer = new MutationObserver(sample);
-    observer.observe(row, { childList: true, subtree: true, characterData: true });
+    observer.observe(root, { childList: true, subtree: true, characterData: true });
     const frame = () => new Promise<void>(resolve => requestAnimationFrame(() => { sample(); resolve(); }));
     try {
       if (order === 'response-first') { held.resolve(); await waitFor(() => row.textContent?.includes('。') === true); }
@@ -151,8 +178,8 @@ describe('bounded Redi history', () => {
       await frame(); await frame();
       held.resolve();
       if (order === 'overlap') {
-        await waitFor(() => incremental.mock.calls.length === 2 || Boolean(row.querySelector('.flower-history-body-control button')));
-        expect(row.querySelector('.flower-history-body-control button')).toBeNull();
+        await waitFor(() => incremental.mock.calls.length === 2 || Boolean(root.querySelector('.flower-history-body-control button, .flower-history-navigation[role=alert]')));
+        expect(root.querySelector('.flower-history-body-control button, .flower-history-navigation[role=alert]')).toBeNull();
         expect(incremental.mock.calls[1][1]).toMatchObject({ offset_bytes: 48, through_bytes: 56 });
         last.resolve();
       }
@@ -197,7 +224,7 @@ describe('bounded Redi history', () => {
     await waitFor(() => incremental.mock.calls.length === 1);
     release();
     await new Promise(resolve => setTimeout(resolve, 60));
-    expect(root.querySelector('.flower-history-body-control button')).toBeNull();
+    expect(root.querySelector('.flower-chat-notices .flower-history-navigation[role=alert] button')).toBeNull();
     expect(root.textContent).toContain('Preview text');
     const canonical = { ...fixture('latest', true), canonical_ordinal: 4, body: { field: 'content', source_id: 'latest', bytes: text.length, preview_bytes: 12 } };
     const readingRevision = history.mock.calls.at(-1)![1].reading_revision;
@@ -209,7 +236,7 @@ describe('bounded Redi history', () => {
     expect(incremental.mock.calls.at(-1)![1]).toMatchObject({ offset_bytes: 12, source_id: 'latest' });
     expect(incremental.mock.calls.at(-1)![1].run_id).toBeUndefined();
     expect(body).not.toHaveBeenCalled();
-    expect(root.querySelector('.flower-history-body-control button')).toBeNull();
+    expect(root.querySelector('.flower-chat-notices .flower-history-navigation[role=alert] button')).toBeNull();
   });
 
   it('reveals newly visited historical Markdown once, fully formatted and without height motion', async () => {
@@ -549,7 +576,7 @@ describe('bounded Redi history', () => {
     release();
     await waitFor(() => root.textContent?.includes(canonicalText) === true);
     expect(root.textContent).not.toContain(liveText);
-    expect(root.querySelector('.flower-history-body-control')).toBeNull();
+    expect(root.querySelector('.flower-history-body-control, .flower-history-navigation[role=alert]')).toBeNull();
     expect(body).not.toHaveBeenCalled();
     const reads = incremental.mock.calls.length;
     viewport.scrollTop = 0; viewport.dispatchEvent(new Event('scroll'));
@@ -578,7 +605,7 @@ describe('bounded Redi history', () => {
     expect(signal.aborted).toBe(true);
     expect(incremental).toHaveBeenCalledTimes(2);
     expect(incremental.mock.calls[1][1]).toMatchObject({ entry_id: 'sealed-entry', offset_bytes: 12 });
-    expect(root.querySelector('.flower-history-body-control')).toBeNull();
+    expect(root.querySelector('.flower-history-body-control, .flower-history-navigation[role=alert]')).toBeNull();
   });
 
   it('keeps user previews and hydrated text aligned to the transcript right edge', async () => {
@@ -611,7 +638,7 @@ describe('bounded Redi history', () => {
     expect(body).not.toHaveBeenCalled();
     const toggle = () => root.querySelector<HTMLButtonElement>('[data-flower-activity-item-id="history-tool"] .flower-activity-inline-button')!;
     toggle().click();
-    expect(root.querySelector('.flower-history-body-control button')).toBeNull();
+    expect(root.querySelector('.flower-chat-notices .flower-history-navigation[role=alert] button')).toBeNull();
     await waitFor(() => root.textContent?.includes('Explicitly requested tool output') === true);
     expect(body).toHaveBeenCalledTimes(2);
     toggle().click(); toggle().click();
@@ -629,7 +656,7 @@ describe('bounded Redi history', () => {
     expect(root.textContent).toContain('Final report section');
     expect(root.querySelector('code')?.textContent).toBe('inline code');
     expect(root.querySelector('.flower-history-text-loading')).toBeNull();
-    expect(root.querySelector('.flower-history-body-control')).toBeNull();
+    expect(root.querySelector('.flower-history-body-control, .flower-history-navigation[role=alert]')).toBeNull();
     expect(root.querySelector('.flower-history-text-preview')).toBeNull();
     expect(body).toHaveBeenCalledTimes(1);
     await page.screenshot({ element: root, path: '__screenshots__/flower-history-readable.png' });
@@ -700,7 +727,7 @@ describe('bounded Redi history', () => {
 
   it('recovers a transient read automatically without stopping workspace sync', async () => {
     const { root, body } = await mount(false, false, { fail: true });
-    expect(root.querySelector('.flower-history-body-control button')).toBeNull();
+    expect(root.querySelector('.flower-chat-notices .flower-history-navigation[role=alert] button')).toBeNull();
     await waitFor(() => !root.querySelector('.flower-workspace-sync'));
     await waitFor(() => root.textContent?.includes('Preview text expanded body!!') === true);
     expect(body).toHaveBeenCalledTimes(2);
@@ -712,15 +739,15 @@ describe('bounded Redi history', () => {
       return { thread_id: 'history', bytes: input.through_bytes, ...input, text: ' expanded body!!' };
     });
     const { root, body } = await mount(false, false, { loadHistoryBody: incremental });
-    await waitFor(() => Boolean(root.querySelector('.flower-history-body-control button')));
+    await waitFor(() => Boolean(root.querySelector('.flower-chat-notices .flower-history-navigation[role=alert] button')));
     expect(incremental).toHaveBeenCalledOnce();
     ready = true;
-    root.querySelector<HTMLButtonElement>('.flower-history-body-control button')!.click();
+    root.querySelector<HTMLButtonElement>('.flower-chat-notices .flower-history-navigation[role=alert] button')!.click();
     await waitFor(() => root.textContent?.includes('Preview text expanded body!!') === true);
     expect(incremental).toHaveBeenCalledTimes(2);
     expect(incremental.mock.calls[1][1].offset_bytes).toBe(12);
     expect(body).not.toHaveBeenCalled();
-    expect(root.querySelector('.flower-history-body-control')).toBeNull();
+    expect(root.querySelector('.flower-history-body-control, .flower-history-navigation[role=alert]')).toBeNull();
   });
 
   it('cancels an expanded body read when switching conversations and rejects its late result', async () => {
@@ -732,7 +759,7 @@ describe('bounded Redi history', () => {
     complete({ ...fixture('latest'), text: 'Late stale body must not appear' });
     await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
     expect(root.textContent).not.toContain('Late stale body must not appear');
-    expect(root.querySelector('.flower-history-body-control button')).toBeNull();
+    expect(root.querySelector('.flower-chat-notices .flower-history-navigation[role=alert] button')).toBeNull();
   });
 
   it('retries a failed older-page handoff without resetting the transcript or draft', async () => {

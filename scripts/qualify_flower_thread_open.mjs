@@ -436,12 +436,12 @@ try {
           await page.mouse.move(box.x + 16, box.y + box.height / 2);
           await page.mouse.wheel(0, direction * historyScrollPixels);
           await page.waitForTimeout(700);
-          if (await viewport.locator('.flower-history-navigation[role="alert"],.flower-history-body-control[aria-busy="false"]').count()) {
+          if (await page.locator('.flower-history-navigation[role="alert"],.flower-history-body-control[aria-busy="false"]').count()) {
             await Promise.all(pending);
             await page.screenshot({ path: output + '.failure.png' });
-            evidence.errors.push({ historyAlert: await viewport.locator('.flower-history-navigation[role="alert"],.flower-history-body-control[aria-busy="false"]').allTextContents() });
+            evidence.errors.push({ historyAlert: await page.locator('.flower-history-navigation[role="alert"],.flower-history-body-control[aria-busy="false"]').allTextContents() });
           }
-          assert.equal(await viewport.locator('.flower-history-navigation[role="alert"],.flower-history-body-control[aria-busy="false"]').count(), 0, 'Historical reading failed.');
+          assert.equal(await page.locator('.flower-history-navigation[role="alert"],.flower-history-body-control[aria-busy="false"]').count(), 0, 'Historical reading failed.');
           assert.equal(await page.locator('.flower-thread-load-error,.flower-thread-sync-error').count(), 0);
           const state = await viewport.evaluate(element => ({
             top: element.scrollTop, height: element.scrollHeight,

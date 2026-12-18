@@ -4,7 +4,7 @@ import type { FlowerScrollTailController, FlowerTailScrollOptions } from './flow
 import type { FlowerRuntimeCurrentView, FlowerThreadSnapshot } from './contracts/flowerSurfaceContracts';
 import type { ThreadReadingPublication } from './threadCache';
 
-type ReadingDemand = Readonly<{ leaf: string; live: boolean; page?: ReadingPage }>;
+type ReadingDemand = Readonly<{ leaf: string; live: boolean; page?: ReadingPage; stillRetired?: () => boolean }>;
 
 function invalidReadingBoundary(error: unknown) {
   const code = (error as { code?: unknown } | null)?.code;
@@ -60,11 +60,24 @@ export function createFlowerReadingSession(thread: Accessor<string>, transport: 
     const saved = bookmarks.get(key)?.window;
     const [pending, setPending] = createSignal<ReadingDemand | 'opening'>();
     const document = createFlowerReadingDocument(threadID, (request, signal) => api.page(threadID, request, signal),
-      () => { if (!retired) notify(value => value + 1); }, key => protectedNode(scroll.viewport(), key), () => scroll.preserveLayoutAnchor(), saved);
+      () => { if (!retired) notify(value => value + 1); }, key => protectedNode(scroll.viewport(), key), () => scroll.preserveLayoutAnchor(), saved, (leaf, stillRetired) => {
+        if (retired) return;
+        // A body response can request a fresh page, never advance the
+        // observation watermark. Discard any older in-flight page.
+        const expected = untrack(pending);
+        if (expected && expected !== 'opening' && expected.leaf === leaf) {
+          setPending({ ...expected, stillRetired });
+        } else {
+          document.cancelRefresh();
+          setPending({ leaf, live: false, stillRetired });
+        }
+        notify(value => value + 1);
+      });
     onCleanup(() => { retired = true; document.dispose(); });
     const [failure, setFailure] = createSignal<unknown>();
+    const [latestRetry, setLatestRetry] = createSignal<() => void>();
     return { threadID, key, document, api, opening: undefined as ReadingPage | undefined, interruptedTurn: undefined as ReturnType<typeof interruptedOpeningTurn>, initialAnchor: undefined as ReadingKey | undefined,
-      preparing: false, observed: '', failure, setFailure, pending, setPending,
+      preparing: false, observed: '', failure, setFailure, latestRetry, setLatestRetry, pending, setPending,
       refreshing: false, restored: false, prepared: Boolean(saved) };
   });
   const failure = () => current()?.failure();
@@ -159,7 +172,8 @@ export function createFlowerReadingSession(thread: Accessor<string>, transport: 
     if (owner.prepared && invalidReadingBoundary(untrack(owner.failure))) owner.setFailure(undefined);
     const authorizedPage = page?.leaf_id === leaf ? page : undefined;
     if (authorizedPage) owner.document.cancelRefresh();
-    owner.setPending({ leaf, live, page: authorizedPage });
+    const pending = untrack(owner.pending);
+    owner.setPending({ leaf, live, page: authorizedPage, stillRetired: pending && pending !== 'opening' ? pending.stillRetired : undefined });
     void synchronize(owner);
   };
   async function synchronize(owner: NonNullable<ReturnType<typeof current>>) {
@@ -170,7 +184,7 @@ export function createFlowerReadingSession(thread: Accessor<string>, transport: 
       while (current() === owner && owner.document.canRefresh()) {
         const expected = untrack(owner.pending);
         if (!expected || expected === 'opening') return;
-        if (expected.leaf === owner.document.leaf()) { owner.setPending(undefined); return; }
+        if (expected.leaf === owner.document.leaf() && !expected.stillRetired?.()) { owner.setPending(undefined); return; }
         let result;
         try {
           result = await owner.document.refresh(scroll.followingLatest(), activeExecution(owner.threadID), expected.page, expected.live);
@@ -180,10 +194,14 @@ export function createFlowerReadingSession(thread: Accessor<string>, transport: 
         }
         if (current() !== owner) return;
         if (owner.pending() !== expected || result === false) continue;
-        if (result === true) { owner.setPending(undefined); return; }
+        if (result === true) {
+          if (expected.stillRetired?.()) throw new Error('Reading page retained the retired answer.');
+          owner.setPending(undefined);
+          return;
+        }
         if (result.from === superseded) throw new Error('Reading pages returned a superseded journal leaf.');
         superseded = result.from;
-        owner.setPending({ leaf: result.to, live: expected.live });
+        owner.setPending({ leaf: result.to, live: expected.live, stillRetired: expected.stillRetired });
       }
     } catch (error) { if (current() === owner) owner.setFailure(error); }
     finally { owner.refreshing = false; }
@@ -198,6 +216,7 @@ export function createFlowerReadingSession(thread: Accessor<string>, transport: 
   const reveal = async (key: ReadingKey) => {
     const owner = current();
     if (!owner) return false;
+    owner.setLatestRetry(undefined);
     await owner.document.reveal(key, owner.api.locate);
     if (owner !== current()) return false;
     const viewport = scroll.viewport();
@@ -208,14 +227,21 @@ export function createFlowerReadingSession(thread: Accessor<string>, transport: 
     scroll.preserveLayoutAnchor(target);
     return true;
   };
-  const latest = async (motion: FlowerTailScrollOptions, failed: (error: unknown) => void) => {
+  const latest = async (motion: FlowerTailScrollOptions) => {
     const owner = current();
+    owner?.setLatestRetry(undefined);
     const moved = scroll.userInterruptionRevision();
     const stillRequested = () => current() === owner && moved === scroll.userInterruptionRevision();
     try {
       if (owner) await owner.document.latest(activeExecution(owner.threadID), stillRequested);
       if (stillRequested()) scroll.scrollToBottom(motion);
-    } catch (error) { if (current() === owner && !(error instanceof DOMException && error.name === 'AbortError')) failed(error); }
+    } catch (error) {
+      if (!owner || !stillRequested() || error instanceof DOMException && error.name === 'AbortError') return;
+      owner.setLatestRetry(() => () => {
+        if (stillRequested()) void latest(motion);
+        else owner.setLatestRetry(undefined);
+      });
+    }
   };
   const hasWindow = (id: string) => Boolean(endpoint && endpoint === transport() && scope === authority() && bookmarks.get(id)?.window);
   return { current, revision, failure, open, latest, publish, reveal, remember, restorePosition, hasWindow, forget: (id: string) => bookmarks.delete(id) };

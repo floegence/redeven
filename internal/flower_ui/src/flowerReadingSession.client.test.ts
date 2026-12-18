@@ -150,3 +150,38 @@ it('keeps denied reads actionable without retrying on deltas or replacing the la
   expect(displayed()).toEqual(['later', 2, 'success']);
   expect(session.failure()).toBeUndefined();
 });
+
+it('requires an authorized replacement after retirement and never polls the retired body', async () => {
+  const { read, session, document: model, publish } = await reader();
+  const source = { ...row, key: { kind: 'item', id: 'answer' } as const, revision: 3,
+    item: { kind: 'assistant' as const, canonical_ordinal: 3, body: { field: 'content', source_id: 'answer', bytes: 6, preview_bytes: 0 } } };
+  const page = (parent: ReadingKey, done: boolean): ReadingPage => ({ thread_id: 'thread', generation: 1, parent,
+    leaf_id: done ? 'final' : 'process', nodes: parent.kind ? (done ? [] : [source]) : [{ ...row, key: processKey, revision: 3 },
+      ...(done ? [{ ...source, revision: 4, item: { ...source.item, final: true } }] : [])] });
+  read.mockImplementation(async (_id, request) => page(request.parent, false));
+  publish('process');
+  await vi.advanceTimersByTimeAsync(0);
+  read.mockClear();
+  const response = { thread_id: 'thread', item_id: 'answer', bytes: 0, field: '', text: '', offset_bytes: 0, through_bytes: 0,
+    source_changed: true, reading_leaf: 'final' };
+  const signal = new AbortController().signal;
+  for (const invalid of [{ reading_leaf: '' }, { thread_id: 'other' }, { item_id: 'other' }, { text: 'data' }, { offset_bytes: 1 }, { reading_leaf: 'process' }]) {
+    await expect(model.hydrateText(processKey, source, async () => ({ ...response, ...invalid }), signal)).rejects.toThrow();
+  }
+  expect(read).not.toHaveBeenCalled();
+  const body = vi.fn(async () => response);
+  expect(await model.hydrateText(processKey, source, body, signal)).toBe('source_changed');
+  await vi.advanceTimersByTimeAsync(60000);
+  expect(session.failure()).toBeInstanceOf(Error);
+  expect(read).toHaveBeenCalledTimes(2);
+  expect(body).toHaveBeenCalledOnce();
+  read.mockImplementation(async (_id, request) => page(request.parent, true));
+  await session.open();
+  expect(session.failure()).toBeUndefined();
+  expect(model.rows(readingRoot).at(-1)?.revision).toBe(4);
+  expect(model.rows(processKey)).toEqual([]);
+  publish('final');
+  await vi.advanceTimersByTimeAsync(0);
+  expect(read).toHaveBeenCalledTimes(4);
+  expect(body).toHaveBeenCalledOnce();
+});

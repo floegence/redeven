@@ -1510,12 +1510,14 @@ it('keeps published tool previews visible through a failed member read and retry
   await userEvent.click(header);
   const body = root.querySelector<HTMLElement>(`[id="${header.getAttribute('aria-controls')}"]`)!;
   expect(header.innerText).toContain('3 tool calls');
-  expect(body.querySelector('[role="status"]')?.textContent).toBe('Loading…');
+  await expect.poll(() => root.querySelector('.flower-chat-notices .flower-history-loading-notice')?.textContent).toBe('Loading…');
+  expect(body.querySelector('[role="status"]')).toBeNull();
   expect(body.querySelector('[data-flower-member-preview="read-3"]')?.checkVisibility()).toBe(true);
   expect(body.querySelector('[data-flower-reading-draft="thought"]')).toBeNull();
   pending.reject(new Error('reading failed'));
-  const retry = () => body.querySelector<HTMLButtonElement>('.flower-history-gap-button');
-  await expect.poll(() => retry()?.textContent).toContain('Try again');
+  const retry = () => root.querySelector<HTMLButtonElement>('.flower-chat-notices .flower-history-navigation button');
+  await expect.poll(() => retry()?.textContent).toContain('Retry');
+  expect(body.querySelector('.flower-history-gap-button')).toBeNull();
   expect(body.querySelector('[data-flower-member-preview="read-3"]')?.checkVisibility()).toBe(true);
   const beforeRetry = read.mock.calls.length;
   const next = hold('sequence');

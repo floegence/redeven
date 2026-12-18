@@ -20,7 +20,7 @@ try {
   await page.locator(`main[data-flower-selected-thread-id="${thread}"][data-flower-selected-thread-loading="false"]`).waitFor();
   await page.evaluate(() => {
     window.failedBodyReads = 0;
-    const failures = '.flower-history-body-control[aria-busy="false"]';
+    const failures = '.flower-history-navigation[role="alert"],.flower-history-body-control[aria-busy="false"]';
     new MutationObserver(records => {
       for (const record of records) for (const node of record.addedNodes) {
         if (node instanceof Element && (node.matches(failures) || node.querySelector(failures))) window.failedBodyReads++;
@@ -50,7 +50,7 @@ try {
       committed = page.waitForResponse(response => {
         if (new URL(response.url()).searchParams.get('op') !== 'history_body') return false;
         const request = response.request().postDataJSON();
-        return request.item_id === source && !request.run_id && request.reading && response.ok();
+        return request.item_id === source && !request.run_id && request.reading?.parent?.kind === '' && response.ok();
       });
       await page.evaluate(({ source, parts }) => {
         const row = `[data-flower-message-id="${CSS.escape(source)}"]`;
@@ -91,10 +91,25 @@ try {
   const { current } = await history.json();
   assert.equal(current.run_id, receipt.run_id);
   assert.equal(current.last_outcome, 'completed');
+  // Exercise the real HTTP and Floret transition even if the browser skipped
+  // the intermediate process page in this run.
+  const final = current.window.reading_page.nodes.find(node => node.key.id === source);
+  assert.ok(final?.item?.final && final.revision > 1);
+  const stale = await page.request.post(url + '/fixture?op=history_body&id=' + thread, { data: {
+    item_id: source, field: 'content', source_id: source, through_bytes: bytes, offset_bytes: 0,
+    reading: { parent: { kind: 'process', id: final.turn_id }, generation: current.window.reading_page.generation, revision: final.revision - 1 },
+  } });
+  assert.equal(stale.status(), 200, await stale.text());
+  const handoff = await stale.json();
+  assert.equal(handoff.source_changed, true);
+  assert.equal(handoff.reading_leaf, current.window.reading_page.leaf_id);
+  assert.equal(handoff.item_id, source);
+  assert.equal(handoff.text, '');
+  assert.equal(handoff.bytes, 0);
   assert.ok(reads.every(read => read.status === 200), JSON.stringify(reads));
   assert.equal(await page.evaluate(() => window.failedBodyReads), 0);
   assert.deepEqual(errors, []);
-  console.log(JSON.stringify({ visibleBytes: bytes, liveReads: reads.filter(read => read.run_id).length, committedReads: reads.filter(read => read.reading).length, publicationFrames: frames.length, failedReads: 0 }));
+  console.log(JSON.stringify({ visibleBytes: bytes, liveReads: reads.filter(read => read.run_id).length, committedReads: reads.filter(read => read.reading).length, publicationFrames: frames.length, retiredRevision: final.revision - 1, finalRevision: final.revision, failedReads: 0 }));
 } finally {
   await browser.close();
 }
