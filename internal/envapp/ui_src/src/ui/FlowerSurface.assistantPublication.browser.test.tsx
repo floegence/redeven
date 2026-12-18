@@ -275,10 +275,12 @@ it.each(['tool', 'tool body', 'completed', 'body', 'long body', 'short draft', '
   } finally { gate.resolve(); bodyGate.resolve(); cancelAnimationFrame(frame); }
 });
 
-it.each(['retired first', 'publication first', 'unchanged source'] as const)('keeps long prose visible when the final answer moves out of the process (%s)', async order => {
+it.each((['retired first', 'publication first', 'unchanged source'] as const).flatMap(order =>
+  (['paused', 'following'] as const).map(mode => ({ order, mode })),
+))('keeps long prose visible when the final answer moves out of the process ($order, $mode)', async ({ order, mode }) => {
   await page.viewport(1180, 900);
   const seed = thread({ thread_id: 'publication', messages: [] });
-  const text = 'Facts. '.repeat(855) + 'end.\n\nLast line.';
+  const text = 'Continued delivery keeps this paragraph intact, with **stable formatting** and source links. '.repeat(140) + 'end.\n\nLast line.';
   const execution = { turn_id: 'turn', run_id: 'run' };
   const process: ReadingNode = { key: { kind: 'process', id: 'turn' }, ...execution, revision: 1, created_at: '2026-12-06T18:00:00Z' };
   const draft = { id: 'answer-item', kind: 'assistant' as const, ordinal: 1, live: true, text, ...execution };
@@ -314,6 +316,24 @@ it.each(['retired first', 'publication first', 'unchanged source'] as const)('ke
   const paragraphs = () => [...root.querySelectorAll<HTMLElement>('[data-flower-message-id="answer-item"] p')].filter(row => row.textContent === 'Last line.');
   await expect.poll(() => paragraphs().length).toBe(1);
   const viewport = root.querySelector<HTMLElement>('.flower-chat-transcript')!;
+  await expect.poll(() => viewport.scrollTop).toBeGreaterThan(0);
+  await paint(); await paint();
+  const tailGap = () => viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop;
+  await expect.poll(tailGap).toBeLessThanOrEqual(1);
+  if (mode === 'paused') {
+    viewport.dispatchEvent(new WheelEvent('wheel', { deltaY: -250, bubbles: true }));
+    viewport.scrollTop = Math.floor((viewport.scrollHeight - viewport.clientHeight) / 2);
+    viewport.dispatchEvent(new Event('scroll'));
+    await new Promise(resolve => setTimeout(resolve, 240));
+  }
+  const words = () => viewport.querySelectorAll<HTMLElement>('[data-flower-message-id="answer-item"] strong');
+  const middle = [...words()].findIndex(word => word.getBoundingClientRect().top > viewport.getBoundingClientRect().top + 200);
+  expect(middle).toBeGreaterThan(0);
+  const positions: number[] = [];
+  let frame = requestAnimationFrame(function tick() {
+    positions.push(words()[middle]?.getBoundingClientRect().top);
+    frame = requestAnimationFrame(tick);
+  });
   const violations: string[] = [];
   const sample = () => {
     if (root.querySelector('.flower-history-body-control, .flower-chat-notices [role="alert"]')) violations.push('failure');
@@ -324,6 +344,8 @@ it.each(['retired first', 'publication first', 'unchanged source'] as const)('ke
   try {
     phase = 2; advance(2);
     await expect.poll(() => reads).toEqual([3]);
+    // Keep the process revision mounted throughout its header entrance.
+    await new Promise(resolve => setTimeout(resolve, 280));
     phase = 3;
     if (order === 'publication first') { advance(3); await expect.poll(() => reads).toEqual([3, 4]); }
     gate.resolve();
@@ -336,6 +358,9 @@ it.each(['retired first', 'publication first', 'unchanged source'] as const)('ke
     await expect.poll(() => viewport.querySelector('[data-flower-reading-item="answer-item"] [data-flower-prose-boundary]')).toBeNull();
     await paint(); await paint(); sample();
     expect(violations).toEqual([]);
+    expect(positions.length).toBeGreaterThan(2);
+    if (mode === 'paused') expect(Math.max(...positions) - Math.min(...positions)).toBeLessThanOrEqual(1);
+    else await expect.poll(tailGap).toBeLessThanOrEqual(1);
     expect(reads).toEqual([3, 4]);
-  } finally { gate.resolve(); finalBody.resolve(); observer.disconnect(); }
+  } finally { cancelAnimationFrame(frame); gate.resolve(); finalBody.resolve(); observer.disconnect(); }
 });

@@ -379,7 +379,12 @@ function SiblingList(props: Props & { parent: ReadingKey; directSequence?: strin
           onCleanup(() => props.document.releaseMembers(key));
           return null;
         }}</For>
-        <div class="flower-reading-fold" ref={node => bindFlowerFoldSpace(node, { lines, enabled, expanded, active: () => Boolean(execution()), appended: arrival === 'insert', gap: () => [node.parentElement!, 'marginBlockStart'] })}>
+        <div class="flower-reading-fold" ref={node => bindFlowerFoldSpace(node, {
+          // A paused reader needs a single anchored height change. The header
+          // can temporarily appear onscreen while the draft changes parents.
+          lines, enabled: () => enabled() && props.scroll.followingLatest(), expanded, active: () => Boolean(execution()),
+          appended: arrival === 'insert', gap: () => [node.parentElement!, 'marginBlockStart'],
+        })}>
         <Show when={!direct() && !emptyProcess()}><div class={sequence ? 'flower-tool-sequence-header' : 'flower-turn-summary'} data-flower-turn-header={sequence ? undefined : row().turn_id}>
           <button type="button" data-flower-disclosure-trigger class={sequence ? 'flower-tool-sequence-toggle' : 'flower-turn-summary-button'}
             aria-expanded={expanded()} aria-controls={controls} title={timing()} aria-description={timing()} aria-label={hasSequencePreview() ? undefined : `${action()}: ${label()}`}

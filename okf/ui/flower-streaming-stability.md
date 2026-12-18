@@ -43,7 +43,7 @@ A final marker can move a committed assistant item from its process to the root.
 
 Read ≤16 KiB contiguous UTF-8 chunks, yielding per chunk and retrying from accepted offset. Use one assistant loading boundary until complete. Publish Markdown at any size including cold/private history. Preserve literal selection. Ordered appends check last segment and retain mounted blocks. Activate media on viewport demand.
 
-Streamed links in tables, lists and blockquotes share [icon geometry](flower-citations.md#website-icons). When an automatic turn fold removes a preview above a paused answer, the transcript anchors the answer at the viewport center through the contraction. Preserve live follow, manual disclosure, selection and active gestures.
+Streamed links in tables, lists and blockquotes share [icon geometry](flower-citations.md#website-icons). When an answer moves from its process to the root, apply header height in one anchored layout for paused readers. Animate header entrance during live follow. When an automatic turn fold removes a preview above a paused answer, the transcript anchors the answer at the viewport center through the contraction. Preserve live follow, manual disclosure, selection and active gestures.
 
 [Streamdown](https://github.com/vercel/streamdown/tree/main/packages/streamdown) repairs syntax, [VS Code Chat](https://github.com/microsoft/vscode/blob/main/src/vs/workbench/contrib/chat/browser/widget/chatContentParts/chatMarkdownContentPart.ts) morphs DOM, [Streaming Markdown](https://github.com/thetarnav/streaming-markdown) favors append-only selection. Seal DOM with one published parser.
 
