@@ -28,7 +28,7 @@ const project = () => page.locator('.pr-page');
 const activePanel = () => project().locator('.pr-panel-body:visible');
 async function shortcut(label) {
   await button(project().locator('.pr-tools'), label).click();
-  await page.getByRole('menuitem', {name:label, exact:true}).click();
+  await expect(page.getByRole('menu')).toHaveCount(0);
   await expect(project().getByRole('radio', {name:'Roles', exact:true})).toHaveAttribute('aria-checked','true');
   const tab = project().getByRole('tab',{name:label === 'Repositories and directories' ? /^Repository\b/ : new RegExp('^'+label+'\\b')});
   await expect(tab).toHaveAttribute('aria-selected','true');
@@ -764,7 +764,8 @@ try {
     assert.ok(original.equals(await readFile(await download.path())));
     result.checks.push('Browser download saved to disk and contents verified');
   }
-  await button(activePanel(),'Add material').click();
+  await shortcut('Materials');
+  await button(project().locator('.pr-rail'),'Document').click();
   await input(dialog(),'Name').fill('Reader policy');
   await input(dialog(),'Document').fill('Edition one');
   await save();

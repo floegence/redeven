@@ -65,13 +65,28 @@
 .pr-icon:disabled,.pr-icon[aria-disabled=true] { opacity: .5; }
 .pr-rail :is(.pr-icon,.pr-create,.pr-live-filter,.pr-worker-count) { min-width: var(--pr-rail-action); }
 .pr-tools .pr-icon { height: 32px; font-size: var(--floe-type-supporting); font-weight: 500; font-variant-numeric: tabular-nums; }
-.pr-tools .pr-shortcut { padding-inline: 9px; }
+.pr-tools .pr-shortcut { padding-inline: 6px; gap: 5px; }
+.pr-tools .pr-shortcut span { max-width: 4ch; overflow: hidden; text-overflow: ellipsis; }
 .pr-tools .pr-focus { margin-inline-start: auto; display: flex; }
-.pr-shortcut-icon { display: flex; align-items: center; gap: 6px; }
-.floe-floating-menu:has(.pr-launch) { max-width: min(24rem,calc(100vw - 24px)); }
-.floe-floating-menu [role=menuitem]:has(.pr-launch) { white-space: normal; overflow-wrap: anywhere; text-align: start; }
-.floe-floating-menu [role=menuitem]:has(.pr-launch) > span:last-child { min-width: 0; white-space: normal; }
-.pr-tools .pr-shortcut:is([aria-expanded=true],:has([data-current=true])) { background: var(--floe-state-selected-strong); color: var(--foreground); }
+.pr-tools .pr-shortcut[aria-expanded=true] { color: var(--floe-accent-ink); background: var(--floe-state-selected-strong); }
+.pr-shortcut-shelf { flex: none; height: min(44%,246px,var(--pr-shortcut-height)); margin-inline: var(--pr-rail-inset); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.pr-shortcut-actions { padding-block: 6px; border-block-start: 1px solid var(--pr-edge); }
+.pr-shortcut-actions strong { display: block; padding: 4px var(--pr-row-inset); color: var(--pr-quiet); font-size: var(--floe-type-caption); font-weight: 550; }
+.pr-shortcut-actions button {
+  display: grid; grid-template-columns: var(--pr-role-size) minmax(0,1fr); gap: 8px; align-items: center;
+  width: 100%; min-height: 33px; padding: 6px var(--pr-row-inset); border-radius: var(--floe-radius-md);
+  font-size: var(--floe-type-supporting); line-height: 1.4; text-align: start; overflow-wrap: anywhere;
+}
+.pr-shortcut-actions button svg { justify-self: center; color: var(--pr-quiet); }
+.pr-shortcut-actions button:is(:hover,:focus-visible) { background: var(--floe-state-hover); }
+.pr-shortcut-actions button:is(:hover,:focus-visible) svg { color: var(--foreground); }
+.pr-shortcut-actions button:disabled { opacity: .5; }
+@media (prefers-reduced-motion:no-preference) {
+  .pr-shortcut-shelf { transition: height 180ms cubic-bezier(.2,.8,.2,1); }
+  .pr-shortcut-actions { animation: pr-unfold 155ms ease-out; }
+  .pr-shortcut-actions button,.pr-tools .pr-shortcut { transition: background-color 120ms ease, color 120ms ease; }
+}
+@keyframes pr-unfold { from { opacity: 0; transform: translateY(4px); } }
 .pr-page [data-floe-dropdown-trigger]:focus-visible,.pr-panel-body:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
 .pr-reopen { padding: 4px 10px; flex: none; min-width: 0; }
 .pr-reopen .pr-reveal { padding-inline: 8px; max-width: 100%; font-weight: 550; }
@@ -176,7 +191,7 @@
 .pr-panels--cover .pr-panel-hide { order: -1; }
 .pr-panel-tabs { flex: 1; min-width: 0; }
 .pr-panel-head .pr-panel-tab { min-height: 29px; max-width: 13rem; gap: 8px; padding-inline: 8px 5px; margin-inline: 1px; border-radius: var(--floe-radius-md); font-size: var(--floe-type-supporting); }
-.pr-panel-head .pr-panel-tab[aria-selected=true] { background: var(--card); color: var(--foreground); font-weight: 600; box-shadow: 0 1px 3px rgb(0 0 0 / .08), inset 0 0 0 1px var(--pr-edge); }
+.pr-panel-head .pr-panel-tab[aria-selected=true] { background: var(--card); color: var(--foreground); font-weight: 600; box-shadow: 0 1px 3px var(--pr-edge), inset 0 0 0 1px var(--pr-edge); }
 .pr-panel-tab .pr-panel-close { margin: 0; opacity: .72; }
 .pr-panel-tab:is([aria-selected=true],:hover,:focus-within) .pr-panel-close { opacity: 1; }
 .pr-panels:not(.pr-panels--full) .pr-main--page { padding: 18px 16px; }
@@ -245,7 +260,7 @@
 .pr-source-choices button[aria-expanded=true] svg:last-child { transform: rotate(180deg); }
 .pr-source-choices button[aria-expanded=true] svg,.pr-source-choices .pr-starter svg { color: currentColor; }
 .pr-source-count,.pr-source-title span { color: var(--floe-accent-ink); font-variant-numeric: tabular-nums; }
-.pr-source-panel:not([hidden]) { width: min(100%,27rem); margin-top: 10px; padding: 3px 6px; background: var(--card); border: 1px solid var(--pr-edge); border-radius: var(--floe-radius-group,14px); box-shadow: 0 2px 6px rgb(0 0 0 / .035); }
+.pr-source-panel:not([hidden]) { width: min(100%,27rem); margin-top: 10px; padding: 3px 6px; background: var(--card); border: 1px solid var(--pr-edge); border-radius: var(--floe-radius-group,14px); box-shadow: 0 2px 6px color-mix(in srgb,var(--pr-edge) 40%,transparent); }
 .pr-source-row { padding-block: 4px; }
 .pr-source-row + .pr-source-row,.pr-source-more { border-top: 1px solid var(--pr-edge); }
 .pr-source-title { width: 100%; font-weight: 600; }

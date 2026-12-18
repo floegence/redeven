@@ -1,15 +1,27 @@
 import { For, Show, type JSX } from 'solid-js';
-import { ChevronRight, FileText, GitBranch, Layers, LayoutDashboard, Pencil, Plus, Settings, Zap, type IconProps } from '@floegence/floe-webapp-core/icons';
+import { ActivityRailGlyph, ChevronRight, GitBranch, Layers, LayoutDashboard, Pencil, Plus, Settings, Zap, type ActivityRailIconProps, type IconProps } from '@floegence/floe-webapp-core/icons';
 import { ActivityBarAutomationIcon, ActivityBarPluginsIcon, ActivityBarProjectsIcon, ActivityBarTerminalIcon } from '../icons/ActivityBarDockIcons';
 import { Button, Select, type SelectProps } from '@floegence/floe-webapp-core/ui';
 import { ProjectLandscape } from './ProjectIdentity';
 import { useI18n, type EnvAppTranslationKey } from '../i18n';
 
+export function ProjectMaterialsIcon(props: ActivityRailIconProps) {
+  return (
+    <ActivityRailGlyph
+      aria-hidden="true"
+      {...props}
+      identity="project-materials"
+      shape={() => <path d="M7 3h12a1 1 0 0 1 1 1v12q-1.5 2.5 0 5H6.5A2.5 2.5 0 0 1 4 18.5V6a3 3 0 0 1 3-3Z" />}
+      detail={() => <path d="M4 18.5A2.5 2.5 0 0 1 6.5 16H20M10 3v7.5l3-2 3 2V3" fill="none" />}
+    />
+  );
+}
+
 export type Project = { id: string; name: string; description: string; archived: boolean; revision: number; updated_at_ms?: number };
 export const projectFeatures = [
   { id: 'overview', label: 'projects.overview', icon: LayoutDashboard },
   { id: 'repositories', label: 'projects.repositories', icon: GitBranch },
-  { id: 'materials', label: 'projects.materials', icon: FileText },
+  { id: 'materials', label: 'projects.materials', icon: ProjectMaterialsIcon },
   { id: 'resources', label: 'projectInfrastructure.title', icon: Layers },
   { id: 'extensions', label: 'projectSetup.extensions', icon: Zap },
   { id: 'automation', label: 'automation.title', icon: ActivityBarAutomationIcon },

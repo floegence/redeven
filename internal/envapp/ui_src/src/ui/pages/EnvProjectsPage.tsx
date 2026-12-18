@@ -455,6 +455,7 @@ export default function EnvProjectsPage() {
     full: () => features() ? feature() : undefined,
     focusChat: () => mainPane?.focus({preventScroll:true}),
     select: sidebar.select,
+    canExpand: id => !sidebar.hidden() && allowed() && (id !== 'terminals' || canExecute()),
   });
   function chooseFeature(next: Feature, workflow = '') {
     batch(() => { setWorkflowID(workflow); setFeatures(true); setFeature(next); sidebar.select(true); });
@@ -1063,19 +1064,13 @@ export default function EnvProjectsPage() {
               </button>}</For>
             </div>
           </Show></div>
-          <div class="pr-tools">
-            <Show when={!features()}><ProjectShortcuts count={featureCount('repositories') ?? 0} active={panels.active()}
-              repositories={readyWorkspace()?.repositories ?? []} writable={allowed()} executable={canExecute()}
-              open={panels.open} terminal={openTerminal} edit={kind => {
-                const id = selected();
-                sidebar.select(() => {
-                  if (id !== selected()) return;
-                  if (kind === 'remote') addSource({kind});
-                  else edit(kind);
-                });
-              }} /></Show>
-            <div class="pr-focus"><sidebar.Collapse /></div>
-          </div>
+          <Show when={!features()} fallback={<div class="pr-tools"><div class="pr-focus"><sidebar.Collapse /></div></div>}>
+            <ProjectShortcuts panels={panels} count={featureCount('repositories') ?? 0} repositories={readyWorkspace()?.repositories ?? []}
+              busy={saving()} terminal={openTerminal} add={addSource} link={trigger => edit('repository',undefined,trigger)}
+              edit={trigger => edit('project',undefined,trigger)}>
+              <div class="pr-focus"><sidebar.Collapse /></div>
+            </ProjectShortcuts>
+          </Show>
           </div>
           </Show>
         </sidebar.Rail>
@@ -1115,7 +1110,7 @@ export default function EnvProjectsPage() {
             <Match when={id === 'extensions'}><ProjectExtensions project={detail().project.id} value={detail().extensions ?? {}} writable={canExecute()} edit={(group,trigger) => addSource({kind:'extensions',group},trigger)} /></Match>
             <Match when={id === 'settings'}><section class="pr-settings pr-enter">
               <header><h1>{features() ? i18n.t('projects.settings') : detail().project.name}</h1>
-                <Show when={allowed()}><Button size="sm" variant="outline" onClick={event => edit('project', undefined, event.currentTarget)}><Pencil size={14} />{i18n.t('projects.editProject')}</Button></Show>
+                <Show when={allowed() && panels.expanded() !== 'settings'}><Button size="sm" variant="outline" onClick={event => edit('project', undefined, event.currentTarget)}><Pencil size={14} />{i18n.t('projects.editProject')}</Button></Show>
               </header>
               <dl>
                 <Show when={features()}><div><dt>{i18n.t('projects.name')}</dt><dd>{detail().project.name}</dd></div></Show>
@@ -1132,9 +1127,9 @@ export default function EnvProjectsPage() {
             </section></Match><Match when={id === 'automation'}>
               <div class="h-full min-h-0"><EnvAutomationPage projectID={detail().project.id} initialWorkflowID={workflowID()} readOnly={!allowed()} /></div>
             </Match><Match when={id === 'materials'}>
-              <Show when={detail().project.id} keyed>{id => <ProjectMaterials project={id} items={detail().materials} writable={allowed()} busy={saving()} add={trigger => addSource({kind:'document'},trigger)} remove={item => mutate(`materials/${item}`,{},'DELETE',id)} revise={(item,text)=>mutate(`materials/${item.id}`,{name:item.name,previous_sha256:item.sha256,material:{kind:'document',text}},'PATCH',id)} />}</Show>
+              <Show when={detail().project.id} keyed>{id => <ProjectMaterials project={id} items={detail().materials} writable={allowed()} busy={saving()} add={panels.expanded() === 'materials' ? undefined : trigger => addSource({kind:'document'},trigger)} remove={item => mutate(`materials/${item}`,{},'DELETE',id)} revise={(item,text)=>mutate(`materials/${item.id}`,{name:item.name,previous_sha256:item.sha256,material:{kind:'document',text}},'PATCH',id)} />}</Show>
             </Match><Match when={id === 'repositories'}>
-              <section class="pr-inventory pr-files pr-enter"><header><h1>{i18n.t('projects.repositories')}</h1><Show when={allowed()}><div class="pr-file-actions">
+              <section class="pr-inventory pr-files pr-enter"><header><h1>{i18n.t('projects.repositories')}</h1><Show when={allowed() && panels.expanded() !== 'repositories'}><div class="pr-file-actions">
                 <Button size="sm" variant={features() ? 'outline' : 'ghost'} onClick={event => edit('repository', undefined, event.currentTarget)}><Plus size={14} />{i18n.t('projects.addRepo')}</Button>
                 <Button size="sm" variant={features() ? 'outline' : 'ghost'} onClick={event => addSource({kind:'remote'},event.currentTarget)}><Link size={14} />{i18n.t('projectSources.remote')}</Button></div></Show></header>
               <Show when={!featureCount('repositories')}><ProjectEmpty title={i18n.t('projects.noRepositories')} icon={<GitBranch class="pr-empty__icon" />} /></Show>

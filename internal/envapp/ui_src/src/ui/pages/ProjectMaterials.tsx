@@ -3,7 +3,7 @@ import { Button, Textarea } from '@floegence/floe-webapp-core/ui';
 import { editDocument, projectExecution } from '../i18n/locales/projectExecution';
 import { Download, ExternalLink, FileText, Files, FolderOpen, Link, Minus, Plus } from '@floegence/floe-webapp-core/icons';
 import { Dialog } from '../primitives/EnvAppModal';
-import { ProjectEmpty } from './ProjectChrome';
+import { ProjectEmpty, ProjectMaterialsIcon } from './ProjectChrome';
 import { useEnvContext } from './EnvContext';
 import { useI18n } from '../i18n';
 import { fetchSessionHTTP } from '../services/sessionHTTP';
@@ -13,7 +13,7 @@ import { formatStorageBytes } from './settings/storageOverview';
 export type ProjectMaterial = { id: string; kind: 'document' | 'link' | 'upload' | 'file' | 'directory'; name: string; url?: string; path?: string; size: number; sha256?: string };
 
 export function ProjectMaterials(props: {
-  project: string; items: ProjectMaterial[]; writable: boolean; busy: boolean; add: (trigger: HTMLButtonElement) => void; remove: (id: string) => Promise<boolean>; revise:(item:ProjectMaterial,text:string)=>Promise<boolean>;
+  project: string; items: ProjectMaterial[]; writable: boolean; busy: boolean; add?: (trigger: HTMLButtonElement) => void; remove: (id: string) => Promise<boolean>; revise:(item:ProjectMaterial,text:string)=>Promise<boolean>;
 }) {
   const i18n = useI18n();
   const env = useEnvContext();
@@ -74,8 +74,8 @@ export function ProjectMaterials(props: {
     setTimeout(()=>URL.revokeObjectURL(link.href),1000);
   }
   return <section class="pr-inventory pr-files pr-enter">
-    <header><h1>{i18n.t('projectAssets.materials')}</h1><Show when={props.writable}><div class="pr-file-actions"><Button size="sm" variant="outline" onClick={event => {closePreview(); props.add(event.currentTarget);}}><Plus size={14} />{i18n.t('projectAssets.add')}</Button></div></Show></header>
-    <Show when={!props.items.length}><ProjectEmpty title={i18n.t('projectRole.none')} icon={<FileText size={26} />} /></Show>
+    <header><h1>{i18n.t('projectAssets.materials')}</h1><Show when={props.writable && props.add}><div class="pr-file-actions"><Button size="sm" variant="outline" onClick={event => {closePreview(); props.add?.(event.currentTarget);}}><Plus size={14} />{i18n.t('projectAssets.add')}</Button></div></Show></header>
+    <Show when={!props.items.length}><ProjectEmpty title={i18n.t('projectAssets.empty')} icon={<ProjectMaterialsIcon size={26} />} /></Show>
     <Show when={error() && !preview()}><p role="alert">{i18n.t('projectAssets.failed')}</p></Show>
     <For each={props.items}>{item => <div class="pr-asset">
       {item.kind === 'link' ? <Link size={18} /> : item.kind === 'directory' ? <FolderOpen size={18} /> : item.kind === 'document' ? <FileText size={18} /> : <Files size={18} />}

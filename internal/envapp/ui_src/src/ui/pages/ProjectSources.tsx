@@ -13,7 +13,7 @@ import { fetchSessionJSON } from '../services/sessionHTTP';
 import { ActivityBarTerminalIcon } from '../icons/ActivityBarDockIcons';
 import { Dialog } from '../primitives/EnvAppModal';
 import { useEnvFilesystemPicker } from '../services/filesystemPicker';
-import { ProjectSelect, type Feature } from './ProjectChrome';
+import { ProjectMaterialsIcon, ProjectSelect, type Feature } from './ProjectChrome';
 import type { ProjectMaterial } from './ProjectMaterials';
 
 const cloudKinds = ['server', 'database', 'middleware', 'cdn', 'dns', 'storage', 'kubernetes', 'other'] as const;
@@ -48,6 +48,26 @@ export type SourceActions = {
   channels?: () => void;
 };
 
+const sourceGroups = {
+  repositories: ['repository', 'remote'],
+  materials: ['file', 'directory', 'upload', 'link', 'document'],
+} as const;
+const sourceIcons = {repository: FolderOpen, remote: Link, file: FileText, directory: FolderOpen, upload: Upload, link: Link, document: Pencil};
+
+export function ProjectSourceActions(props: Pick<SourceActions,'add'|'link'> & {
+  group: keyof typeof sourceGroups;
+  repositoryLabel?: 'projectKickoff.link' | 'projects.addRepo';
+  disabled?: boolean;
+}) {
+  const i18n = useI18n();
+  return <For each={sourceGroups[props.group]}>{action => {
+    const Icon = sourceIcons[action];
+    return <button type="button" disabled={props.disabled} onClick={event => action === 'repository' ? props.link(event.currentTarget) : props.add({kind:action}, event.currentTarget)}>
+      <Icon size={15} /><span>{i18n.t(action === 'repository' ? props.repositoryLabel ?? 'projectKickoff.link' : action === 'document' ? 'projectAssets.document' : `projectSources.${action}`)}</span>
+    </button>;
+  }}</For>;
+}
+
 export function ProjectSources(props: SourceActions & {starter?: JSX.Element}) {
   const i18n = useI18n();
   const [expanded, setExpanded] = createSignal('');
@@ -67,16 +87,15 @@ export function ProjectSources(props: SourceActions & {starter?: JSX.Element}) {
   };
   const choices = [
     { id: 'repositories', icon: GitBranch, label: 'projectReview.repositories' },
-    { id: 'materials', icon: FileText, label: 'projectAssets.add' },
+    { id: 'materials', icon: ProjectMaterialsIcon, label: 'projectAssets.add' },
     { id: 'resources', icon: Layers, label: 'projectReview.services' },
   ] as const;
   const rows = [
-    { id: 'repositories', title: 'projects.repositoryContext', actions: ['repository', 'remote'] },
-    { id: 'materials', title: 'projects.materials', actions: ['file', 'directory', 'upload', 'link', 'document'] },
-    { id: 'resources', title: 'projectInfrastructure.title', actions: [] },
-    { id: 'extensions', title: 'projectSetup.extensions', actions: [] },
+    { id: 'repositories', title: 'projects.repositoryContext' },
+    { id: 'materials', title: 'projects.materials' },
+    { id: 'resources', title: 'projectInfrastructure.title' },
+    { id: 'extensions', title: 'projectSetup.extensions' },
   ] as const;
-  const icons = {repository: FolderOpen, remote: Link, file: FileText, directory: FolderOpen, upload: Upload, link: Link, document: Pencil};
   const extensions = {skills: Zap, mcp_connections: Cable, agent_plugins: Puzzle};
   const accessChoices = [{kind:'account',icon:Cloud}, {kind:'ssh',icon:ActivityBarTerminalIcon}, {kind:'database',icon:Database}] as const;
   return <div class="pr-sources" onKeyDown={closePanel}>
@@ -110,12 +129,7 @@ export function ProjectSources(props: SourceActions & {starter?: JSX.Element}) {
           const Icon = extensions[group.key];
           return <button type="button" onClick={event => props.add({kind:'extensions',group:group.key},event.currentTarget)}><Icon size={15} />{i18n.t(group.label)}</button>;
         }}</For></Show>
-        <For each={row.actions}>{action => {
-          const Icon = icons[action];
-          return <button type="button" onClick={event => action === 'repository' ? props.link(event.currentTarget) : props.add({kind:action}, event.currentTarget)}>
-            <Icon size={15} />{i18n.t(action === 'repository' ? 'projectKickoff.link' : action === 'document' ? 'projectAssets.document' : `projectSources.${action}`)}
-          </button>;
-        }}</For>
+        {(row.id === 'repositories' || row.id === 'materials') && <ProjectSourceActions group={row.id} link={props.link} add={props.add} />}
       </div>
     </div></Show>}</For>
     <Show when={expanded() === 'resources'}><div class="pr-source-actions pr-source-more">

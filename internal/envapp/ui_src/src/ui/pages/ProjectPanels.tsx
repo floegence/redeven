@@ -1,15 +1,17 @@
-import { batch, createMemo, createSignal, createUniqueId, For, Show, type JSX } from 'solid-js';
+import { batch, createEffect, createMemo, createSignal, createUniqueId, For, Show, type JSX } from 'solid-js';
 import { useResizeObserver } from '@floegence/floe-webapp-core';
 import { ResizeHandle } from '@floegence/floe-webapp-core/layout';
-import { Dropdown, Tabs, type DropdownItem } from '@floegence/floe-webapp-core/ui';
+import { Dropdown, Tabs } from '@floegence/floe-webapp-core/ui';
 import { ArrowLeft, Link, Pencil, Plus } from '@floegence/floe-webapp-core/icons';
 import { PanelRight } from 'lucide-solid';
 import { ActivityBarTerminalIcon } from '../icons/ActivityBarDockIcons';
+import { ProjectSourceActions, type SourceActions } from './ProjectSources';
 import { useI18n } from '../i18n';
 import { projectFeatures, type Feature } from './ProjectChrome';
 
 const panelFeatures = projectFeatures.filter(entry => entry.id !== 'automation' && entry.id !== 'overview');
-const shortcuts = panelFeatures.filter(entry => ['repositories','terminals','settings'].includes(entry.id));
+const shortcuts = panelFeatures.filter(entry => entry.id === 'repositories' || entry.id === 'materials' || entry.id === 'terminals' || entry.id === 'settings');
+type Shortcut = typeof shortcuts[number]['id'];
 const minimum = 352;
 const chatWidth = 410;
 
@@ -17,6 +19,7 @@ export function createProjectPanels(options: {
   full: () => Feature | undefined;
   focusChat: () => void;
   select: (action: () => void) => void;
+  canExpand: (id: Shortcut) => boolean;
 }) {
   const i18n = useI18n();
   const prefix = createUniqueId();
@@ -33,6 +36,11 @@ export function createProjectPanels(options: {
   const visible = () => !!current() && !collapsed() && !options.full();
   const covered = () => visible() && compact();
   const active = () => options.full() ?? (visible() ? current() : undefined);
+  const [expanded, setExpanded] = createSignal<Shortcut>();
+  createEffect(() => {
+    const id = expanded();
+    if (id && (id !== active() || options.full() || !options.canExpand(id))) setExpanded(undefined);
+  });
   const mounted = createMemo(() => {
     const full = options.full();
     return full && !tabs().includes(full) ? [...tabs(), full] : tabs();
@@ -50,7 +58,7 @@ export function createProjectPanels(options: {
     const id = current();
     if (visible() && id) document.getElementById(tabID(id))?.focus({preventScroll:true});
   }
-  function open(id: Feature) {
+  function open(id: Feature, keepFocus = false) {
     if (!panelFeatures.some(entry => entry.id === id)) return;
     const trigger = document.activeElement;
     if (trigger instanceof HTMLElement && trigger.closest('.pr-conversation,.pr-start')) returnTarget = trigger;
@@ -60,7 +68,18 @@ export function createProjectPanels(options: {
       setCurrent(id);
       setCollapsed(false);
     });
-    options.select(focusTab);
+    if (!keepFocus) options.select(focusTab);
+  }
+  function toggleShortcut(id: Shortcut) {
+    if (expanded() === id) {
+      setExpanded(undefined);
+      return;
+    }
+    batch(() => {
+      const expand = options.canExpand(id);
+      open(id, expand);
+      setExpanded(expand ? id : undefined);
+    });
   }
   function restore() {
     queueMicrotask(() => {
@@ -84,6 +103,7 @@ export function createProjectPanels(options: {
     else restore();
   }
   function reset() {
+    setExpanded(undefined);
     setCurrent(undefined);
     setTabs([]);
     setCollapsed(false);
@@ -155,46 +175,87 @@ export function createProjectPanels(options: {
   function uncover() {
     if (compact()) setCollapsed(true);
   }
-  return {setRoot, covered, active, reset, open, uncover, Reveal, Panels};
+  return {setRoot, covered, active, reset, open, uncover, Reveal, Panels, expanded, toggleShortcut, canExpand:options.canExpand};
 }
 
-export function ProjectShortcuts(props: {
-  active?:Feature;
-  count:number;
-  writable:boolean;
-  executable:boolean;
-  repositories:{id:string;name:string;path:string}[];
-  open:(id:Feature)=>void;
-  edit:(kind:'repository'|'project'|'remote')=>void;
-  terminal:(id:string)=>void;
+export function ProjectShortcuts(props: Pick<SourceActions,'link'|'add'> & {
+  panels: ReturnType<typeof createProjectPanels>;
+  count: number;
+  busy: boolean;
+  repositories: {id:string;name:string;path:string}[];
+  edit: (trigger: HTMLButtonElement) => void;
+  terminal: (id: string) => void;
+  children: JSX.Element;
 }) {
   const i18n = useI18n();
-  function items(entry:typeof shortcuts[number]): DropdownItem[] {
-    const actions:DropdownItem[] = [{id:entry.id,label:i18n.t(entry.label),icon:() => <entry.icon size={15} />}];
-    if (entry.id === 'repositories' && props.writable) {
-      actions.push({id:'repository',label:i18n.t('projects.addRepo'),icon:() => <Plus size={15} />},
-        {id:'remote',label:i18n.t('projectSources.remote'),icon:() => <Link size={15} />});
+  const groupID = createUniqueId();
+  let shelf!: HTMLDivElement;
+  const [list, setList] = createSignal<HTMLDivElement>();
+  const expanded = props.panels.expanded;
+  const size = useResizeObserver(() => expanded() && list()?.isConnected ? list() : undefined);
+  const names = createMemo(() => {
+    const counts = new Map<string,number>();
+    for (const repo of props.repositories) counts.set(repo.name,(counts.get(repo.name) ?? 0) + 1);
+    return counts;
+  });
+  let trigger: HTMLButtonElement | undefined;
+  function navigate(event: KeyboardEvent) {
+    const id = expanded();
+    if (!id || event.defaultPrevented) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      props.panels.toggleShortcut(id);
+      trigger?.focus({preventScroll:true});
+      return;
     }
-    if (entry.id === 'settings' && props.writable) actions.push({id:'project',label:i18n.t('projects.editProject'),icon:() => <Pencil size={15} />});
-    if (entry.id === 'terminals' && props.executable) {
-      const counts = new Map<string,number>();
-      for (const repo of props.repositories) counts.set(repo.name,(counts.get(repo.name) ?? 0) + 1);
-      for (const repo of props.repositories) {
-        const label = i18n.t('git.changes.openInTerminal') + ' · ' + (counts.get(repo.name) === 1 ? repo.name : repo.path);
-        actions.push({id:'launch:'+repo.id,label,icon:() => <span class="pr-launch" title={i18n.t('git.changes.openInTerminal') + ' · ' + repo.path}><ActivityBarTerminalIcon size={15} /></span>});
-      }
-      if (!props.repositories.length && props.writable) actions.push({id:'repository',label:i18n.t('projects.addRepo'),icon:() => <Plus size={15} />});
-    }
-    return actions;
+    if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+    const actions = Array.from(list()?.querySelectorAll<HTMLButtonElement>('button:enabled') ?? []);
+    const index = actions.findIndex(button => button === event.target);
+    if (index === -1 && (event.key !== 'ArrowUp' || event.target !== trigger)) return;
+    event.preventDefault();
+    const next = index === -1 ? actions.length - 1 : index + (event.key === 'ArrowUp' ? -1 : 1);
+    (actions[next] ?? trigger)?.focus();
   }
-  return <For each={shortcuts}>{entry => <Dropdown align="start" triggerAriaLabel={i18n.t(entry.label)}
-    triggerClass="pr-icon pr-shortcut" items={() => items(entry)}
-    trigger={<span class="pr-shortcut-icon" title={i18n.t(entry.label)} data-current={props.active === entry.id}>
-      <entry.icon size={17} /><Show when={entry.id === 'repositories' && props.count}><span>{props.count}</span></Show>
-    </span>}
-    onSelect={value => {
-      if (value === entry.id) props.open(entry.id);
-      else if (value === 'repository' || value === 'project' || value === 'remote') props.edit(value);
-      else if (entry.id === 'terminals' && value.startsWith('launch:')) props.terminal(value.slice(7));
-    }} />}</For>;
+  return <>
+    <div ref={shelf} class="pr-shortcut-shelf" style={{'--pr-shortcut-height':(expanded() ? size()?.height ?? 0 : 0) + 'px'}} inert={!expanded()} onKeyDown={navigate}>
+      <div ref={setList} id={groupID} role="group" aria-labelledby={expanded() ? groupID + '-' + expanded() : undefined}>
+        <Show when={expanded()} keyed>{id => <div class="pr-shortcut-actions">
+          {(id === 'repositories' || id === 'materials') && <ProjectSourceActions group={id} disabled={props.busy}
+            add={props.add} link={props.link} repositoryLabel="projects.addRepo" />}
+          <Show when={id === 'settings'}>
+            <button type="button" disabled={props.busy} onClick={event => props.edit(event.currentTarget)}><Pencil size={15} /><span>{i18n.t('projects.editProject')}</span></button>
+          </Show>
+          <Show when={id === 'terminals'}>
+            <Show when={props.repositories.length} fallback={
+              <button type="button" disabled={props.busy} onClick={event => props.add({kind:'remote'},event.currentTarget)}><Link size={15} /><span>{i18n.t('projectSources.remote')}</span></button>
+            }>
+              <strong>{i18n.t('git.changes.openInTerminal')}</strong>
+              <For each={props.repositories}>{repo => {
+                const label = () => names().get(repo.name) === 1 ? repo.name : repo.path;
+                return <button type="button" title={repo.path} aria-label={i18n.t('git.changes.openInTerminal') + ' · ' + label()} onClick={() => props.terminal(repo.id)}>
+                  <ActivityBarTerminalIcon size={15} /><span class="truncate" dir="auto">{label()}</span>
+                </button>;
+              }}</For>
+            </Show>
+          </Show>
+        </div>}</Show>
+      </div>
+    </div>
+    <div class="pr-tools" onKeyDown={navigate}>
+      <For each={shortcuts}>{entry => {
+        const label = () => i18n.t(entry.label);
+        const expandable = () => props.panels.canExpand(entry.id);
+        return <button type="button" class="pr-icon pr-shortcut" id={groupID + '-' + entry.id} title={label()} aria-label={label()}
+          aria-pressed={props.panels.active() === entry.id} aria-expanded={expandable() ? expanded() === entry.id : undefined}
+          aria-controls={expandable() ? groupID : undefined} onClick={event => {
+            trigger = event.currentTarget;
+            shelf.scrollTop = 0;
+            props.panels.toggleShortcut(entry.id);
+          }}>
+          <entry.icon size={17} /><Show when={entry.id === 'repositories' && props.count}><span aria-hidden="true">{props.count}</span></Show>
+        </button>;
+      }}</For>
+      {props.children}
+    </div>
+  </>;
 }

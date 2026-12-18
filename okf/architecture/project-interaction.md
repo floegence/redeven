@@ -15,7 +15,7 @@ Projects opens directly in the [manager](project-management.md) conversation. Ke
 
 Open the first Project (active, then latest update); show setup only for a confirmed empty index. Ignore stale responses. Use the Activity flag and searchable Floe switcher with archives. Distinguish selection, focus and hover.
 
-Align the chat header with the sidebar switcher. Place creation and Roles/Features there, not in a Project toolbar. Pin repositories, terminal, settings and collapse below the list. Align icons, labels, trailing actions and status columns even at minimum width.
+Align the chat header with the sidebar switcher. Place creation and Roles/Features there, not in a Project toolbar. Pin repositories, materials, terminal, settings and collapse below the list. Align icons, labels, trailing actions and status columns even at minimum width.
 
 When the selected row is visible in the docked sidebar, let it identify the conversation. Keep an accessible heading, but do not repeat the visible role, work, Worker or status. Keep the checkout, checks, alerts and actions available. Restore context when the selection scrolls away, is folded or filtered out, or the sidebar closes or becomes a drawer. Preserve the conversation, draft and expanded evidence.
 
@@ -31,7 +31,9 @@ No repository selector or dispatch form. List roots before files in [references]
 
 ## Companion panels
 
-Role shortcuts open menus, not Features. Separate Terminal from launching in a named checkout. Show group creation until saved. Share panels with Features. Inactive tabs are inert; preserve chat, references, settings edits and live shells. Clear tabs on Project change.
+Each shortcut activates its companion tab immediately. In the docked sidebar, expand available actions above the fixed buttons, keeping the role list and longer action lists independently scrollable. Avoid duplicate add and edit actions in the tab. Repeat the shortcut or press Escape within its controls to fold the actions while keeping the tab. Arrow Up from the trigger enters the list. Clear the expansion on a tab change, hidden sidebar or loss of permission. In the compact drawer, go straight to the full-width tab with its actions.
+
+Separate Terminal from launching in a named checkout. Show group creation until saved. Share panels with Features. Inactive tabs are inert. Preserve chat, references, settings edits and live shells. Clear tabs on Project change.
 
 Align tabs with the chat header. Avoid duplicate headings; keep named actions clear of long paths. On narrow screens cover chat and offer Back. On tabs, Escape hides the pane; Delete closes and focuses a neighbor, then source or chat.
 

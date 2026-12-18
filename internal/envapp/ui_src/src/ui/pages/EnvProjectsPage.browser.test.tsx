@@ -766,8 +766,11 @@ it('reports a vanished role automation without substituting a different workflow
 });
 
 async function openShortcut(name: string) {
-  await page.getByRole('button',{name,exact:true}).click();
-  await page.getByRole('menuitem',{name,exact:true}).click();
+  const shortcut = page.getByRole('complementary',{name:'Projects'}).getByRole('button',{name,exact:true});
+  await shortcut.click();
+  expect(document.querySelector('[role=menu]:not([aria-hidden=true])')).toBeNull();
+  await expect.element(shortcut).toHaveAttribute('aria-pressed','true');
+  await expect.element(page.getByRole('tabpanel')).toBeVisible();
 }
 
 it('opens the registered repository in Files and does not leave dead directory rows', async () => {
@@ -1110,7 +1113,87 @@ it('docks project navigation beside a compact chat and remembers the resized wid
   await expect.poll(() => sidebar().width).toBe(initial);
 });
 
-it('keeps the worker and unsent drafts in place across shortcut menus and side tabs', async () => {
+it('expands material shortcuts above a fixed toolbar and keeps the tab open on dismissal', async () => {
+  await page.viewport(1200,840);
+  const [writable,setWritable] = createSignal(true);
+  seedSelection(); mount(1200,writable);
+  const rail = page.getByRole('complementary',{name:'Projects'});
+  const materials = rail.getByRole('button',{name:'Materials',exact:true});
+  await expect.element(materials).toBeVisible();
+  const bounds = (selector:string) => host.querySelector(selector)!.getBoundingClientRect();
+  const baseline = bounds('.pr-tools').top;
+  const initial = bounds('.pr-nav-scroll').height;
+  await openShortcut('Materials');
+  const tab = page.getByRole('tab',{name:/^Materials/});
+  await expect.element(tab).toHaveAttribute('aria-selected','true');
+  await expect.element(page.getByRole('tabpanel').getByText('No materials yet.')).toBeVisible();
+  const actions = rail.getByRole('group',{name:'Materials',exact:true});
+  await expect.element(actions).toBeVisible();
+  expect(actions.element().id).toBe(materials.element().getAttribute('aria-controls'));
+  expect(actions.getByRole('button').elements().map(item => item.textContent)).toEqual(['Local file','Local folder','Upload','Documentation page','Document']);
+  await expect.poll(() => bounds('.pr-shortcut-shelf').height).toBeCloseTo(actions.element().getBoundingClientRect().height,0);
+  expect(bounds('.pr-tools').top).toBe(baseline);
+  expect(bounds('.pr-nav-scroll').bottom).toBeCloseTo(bounds('.pr-shortcut-shelf').top,0);
+  expect(bounds('.pr-shortcut-shelf').bottom).toBeCloseTo(baseline,0);
+  await expect.element(page.getByRole('button',{name:'Add material'})).not.toBeInTheDocument();
+  const upload = actions.getByRole('button',{name:'Upload'});
+  await upload.click();
+  const dialog = page.getByRole('dialog');
+  await expect.element(dialog.getByRole('button',{name:/Choose a file/})).toBeVisible();
+  await dialog.getByRole('button',{name:'Cancel'}).click();
+  await expect.element(upload).toHaveFocus();
+  await materials.click();
+  await expect.element(materials).toHaveAttribute('aria-expanded','false');
+  await expect.poll(() => bounds('.pr-nav-scroll').height).toBe(initial);
+  await expect.element(tab).toHaveAttribute('aria-selected','true');
+  await expect.element(page.getByRole('button',{name:'Add material'})).toBeVisible();
+  await materials.click();
+  await userEvent.keyboard('{ArrowUp}');
+  await expect.element(actions.getByRole('button',{name:'Document',exact:true})).toHaveFocus();
+  await userEvent.keyboard('{ArrowUp}{ArrowDown}{Escape}');
+  await expect.element(materials).toHaveFocus();
+  await expect.element(materials).toHaveAttribute('aria-expanded','false');
+  await openShortcut('Settings');
+  await expect.element(rail.getByRole('button',{name:'Edit project'})).toBeVisible();
+  await tab.click();
+  await expect.element(rail.getByRole('button',{name:'Edit project'})).not.toBeInTheDocument();
+  await expect.element(page.getByRole('button',{name:'Add material'})).toBeVisible();
+  await materials.click();
+  setWritable(false);
+  await expect.element(actions).not.toBeInTheDocument();
+  await expect.element(materials).not.toHaveAttribute('aria-expanded');
+  await openShortcut('Repositories and directories');
+  await expect.element(page.getByRole('button',{name:'Add directory'})).not.toBeInTheDocument();
+});
+
+it('scrolls terminal shortcuts independently and only starts the selected checkout', async () => {
+  await page.viewport(1100,500);
+  workspace.repositories = Array.from({length:20},(_,index) => ({id:'repo-'+index,name:'Main',path:'/workspace/main-'+index}));
+  createTerminalGroup.mockClear();
+  mount(1100);
+  host.style.height = '460px';
+  await openShortcut('Terminal');
+  expect(createTerminalGroup).not.toHaveBeenCalled();
+  const actions = page.getByRole('complementary').getByRole('group',{name:'Terminal'});
+  const last = actions.getByRole('button',{name:'Open in Terminal · /workspace/main-19',exact:true});
+  await expect.element(last).toBeInTheDocument();
+  const shelf = host.querySelector('.pr-shortcut-shelf')!;
+  await expect.poll(() => shelf.clientHeight).toBeGreaterThan(80);
+  expect(shelf.clientHeight).toBeLessThan(shelf.scrollHeight);
+  expect(host.querySelector('.pr-nav-scroll')!.clientHeight).toBeGreaterThan(120);
+  await last.click();
+  expect(createTerminalGroup).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({defaultWorkingDir:'/workspace/main-19'}));
+  host.style.height = '340px';
+  shelf.scrollTop = shelf.scrollHeight;
+  expect(shelf.scrollTop).toBeGreaterThan(0);
+  await openShortcut('Materials');
+  const first = page.getByRole('complementary').getByRole('button',{name:'Local file',exact:true});
+  await expect.element(first).toBeVisible();
+  expect(shelf.scrollTop).toBe(0);
+  expect(first.element().getBoundingClientRect().top).toBeGreaterThanOrEqual(shelf.getBoundingClientRect().top);
+});
+
+it('keeps the worker and unsent drafts in place across inline shortcuts and side tabs', async () => {
   await page.viewport(1200,800); seedSelection(); mount(1200);
   const worker = page.getByRole('button',{name:'Claude Code · Review navigation'});
   await worker.click();
@@ -1124,8 +1207,7 @@ it('keeps the worker and unsent drafts in place across shortcut menus and side t
   await restore.click();
   await page.getByRole('button',{name:'Repositories and directories', exact:true}).click();
   await expect.element(page.getByRole('radio',{name:'Roles'})).toHaveAttribute('aria-checked','true');
-  await expect.element(page.getByRole('menuitem',{name:'Add directory'})).toBeVisible();
-  await page.getByRole('menuitem',{name:'Repositories and directories'}).click();
+  await expect.element(page.getByRole('complementary').getByRole('button',{name:'Add directory'})).toBeVisible();
   const repos = page.getByRole('tab',{name:/^Repository\b/});
   await expect.element(repos).toHaveAttribute('aria-selected','true');
   await expect.element(draft).toBeVisible();
@@ -1557,7 +1639,7 @@ it('returns from a compact feature shortcut to the same draft', async () => {
   const settings = drawer.getByRole('button',{name:'Settings', exact:true});
   await page.getByRole('button',{name:'Roles and work'}).click();
   await settings.click();
-  await page.getByRole('menuitem',{name:'Settings',exact:true}).click();
+  expect(document.querySelector('[role=menu]')).toBeNull();
   await expect.element(page.getByRole('tab',{name:/^Settings\b/})).toHaveAttribute('aria-selected','true');
   await expect.element(page.getByRole('tabpanel').getByRole('heading',{name:project.name,exact:true})).toBeVisible();
   await expect.element(drawer).not.toBeInTheDocument();

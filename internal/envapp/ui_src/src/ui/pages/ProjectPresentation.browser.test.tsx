@@ -1288,12 +1288,14 @@ it.each([[1280,'light'],[1100,'dark'],[390,'compact'],[320,'small'],[1200,'zh-CN
     const repositories = chinese ? '仓库与目录' : 'Repositories and directories';
     const open = rail.getByRole('button',{name:repositories,exact:true});
     await open.click();
-    await page.getByRole('menuitem',{name:repositories,exact:true}).click();
+    expect(document.querySelector('[role=menu]')).toBeNull();
+    await expect.element(open).toHaveAttribute('aria-expanded','true');
     const panel = page.getByRole('tabpanel');
     await expect.element(panel.getByText('atlas-core',{exact:true})).toBeVisible();
     await capture(host);
     expectRailAlignment(host);
     const header = host.querySelector('.pr-conversation__head')!;
+    expectAligned(host, '.pr-shortcut-actions button svg, .pr-picker-mark', 'center');
     expect(header.querySelector('.pr-role-mark,.pr-worker-parent,.pr-worker-icon,.pr-status')).toBeNull();
     expect(header.querySelector('h1')!.getBoundingClientRect().width).toBeLessThanOrEqual(1);
     expect(header.querySelector('.pr-repository')?.textContent).toBe('atlas-mobile');
@@ -1321,6 +1323,10 @@ it.each([[1280,'light'],[1100,'dark'],[390,'compact'],[320,'small'],[1200,'zh-CN
     expect(host.querySelector('.pr-panel-head')!.getBoundingClientRect().bottom).toBeCloseTo(header.getBoundingClientRect().bottom,0);
     expect(host.querySelector('.flower-composer')!.getBoundingClientRect().right).toBeLessThanOrEqual(panel.element().getBoundingClientRect().left);
     for (const icon of host.querySelectorAll<HTMLImageElement>('[data-terminal-agent-glyph] img')) expect(icon.naturalWidth).toBeGreaterThan(0);
+    await rail.getByRole('button',{name:chinese ? '资料' : 'Materials',exact:true}).click();
+    await expect.element(rail.getByRole('button',{name:chinese ? '上传文件' : 'Upload',exact:true})).toBeVisible();
+    await capture(host);
+    expectAligned(host, '.pr-shortcut-actions button svg, .pr-picker-mark', 'center');
     await page.getByRole('radio',{name:chinese ? '功能视图' : 'Features',exact:true}).click(); await expect.element(page.getByRole('heading',{name:'Atlas Studio'})).toBeVisible();
     const entries = page.getByRole('list',{name:chinese ? '功能视图' : 'Features'}).getByRole('button').elements(); expect(entries).toHaveLength(7);
     for (const entry of entries) expect(entry.scrollWidth).toBeLessThanOrEqual(entry.clientWidth + 1);
