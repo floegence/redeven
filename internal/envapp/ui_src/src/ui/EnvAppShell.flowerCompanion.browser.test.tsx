@@ -1945,6 +1945,19 @@ describe('EnvAppShell Activity Redi browser integration', () => {
     expect(JSON.parse(remembered![1])).toEqual({ version: 1, active: true, destination: { kind: 'creation', draftID: 'draft-saved' } });
   });
 
+  function expectSelectedRediIcon(svg: SVGSVGElement) {
+    expect(svg.getAttribute('data-redi-variant')).toBe('navigation');
+    expect(svg.getAttribute('data-redi-active')).toBe('true');
+    expect(svg.querySelectorAll('.redi-aerial circle')).toHaveLength(2);
+    const eyes = svg.querySelectorAll('.redi-glance rect');
+    expect(eyes).toHaveLength(2);
+    const screen = svg.querySelector('.redi-cap > rect[fill]')!;
+    for (const eye of eyes) {
+      expect(getComputedStyle(eye).fill).toBe(getComputedStyle(svg).color);
+      expect(getComputedStyle(eye).fill).not.toBe(getComputedStyle(screen).fill);
+    }
+  }
+
   it('fills every built-in Activity icon from real navigation state and keeps environment switching momentary', async () => {
     seedBuiltinPins();
     testRealFlowerPreview = true;
@@ -1967,9 +1980,7 @@ describe('EnvAppShell Activity Redi browser integration', () => {
         expect(button(identity).getAttribute('aria-pressed'), identity).toBe('true');
         expect(glyph(identity).getAttribute('data-floe-rail-active'), identity).toBe('true');
         if (identity === 'flower') {
-          expect(glyph(identity).getAttribute('data-flower-active')).toBe('true');
-          expect(glyph(identity).querySelectorAll('path')).toHaveLength(5);
-          expect(getComputedStyle(glyph(identity).querySelector('path')!).fill).toBe(getComputedStyle(glyph(identity)).color);
+          expectSelectedRediIcon(glyph(identity));
         } else {
           expect(glyph(identity).querySelector('[data-floe-rail-part="solid"]'), identity).toBeTruthy();
         }
@@ -2011,8 +2022,7 @@ describe('EnvAppShell Activity Redi browser integration', () => {
       expect(glyph(identity).getAttribute('data-floe-rail-active')).toBe('true');
       expect(glyph(identity).getBoundingClientRect().width, identity).toBe(20);
       if (identity === 'flower') {
-        expect(glyph(identity).querySelectorAll('path')).toHaveLength(5);
-        expect(glyph(identity).getAttribute('data-flower-active')).toBe('true');
+        expectSelectedRediIcon(glyph(identity));
       }
       expect(document.querySelector('[data-testid="activity-flower-composer"]')).toBe(editor);
     }
