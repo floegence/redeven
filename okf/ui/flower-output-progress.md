@@ -28,6 +28,8 @@ Only the eyes move inside the decorative 16 px Redi icon. Waiting for first outp
 
 The portrait uses short antennae and five poses. Greet on setup, peek on a new chat and listen while editing. Derive the live pose from the admitted run. Use a terminal for tool work, sync, compaction and confirmation, a side peek for search and retry, and a distinct request for input or approval. Reserve a smile for observed success. Do not replay completion on history open, after a gap in live coverage or when switching threads. Unknown delivery never implies success.
 
+Keep one portrait per surface. On a phase change, blend from the visible frame, including unfinished gestures. The eyes respond in 110 ms. During live work, a new phase must last 100 ms before replacing the current body loop. The head, paws and antennae settle over 200–250 ms. Input, approval, confirmation and outcomes take priority. Never delay status text or announcements. Pause during drag or resize and show the target directly for still, reduced motion and forced colors.
+
 ### Edit arguments
 The frozen tool definition supplies one optional argument preview parser per call. Their input budget is 1 MiB per call, with bounded JSON depth and field counts.
 

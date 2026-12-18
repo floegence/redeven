@@ -1,6 +1,7 @@
 import { createMemo, lazy, Suspense, Show, splitProps, type JSX } from 'solid-js';
 import { cn } from '@floegence/floe-webapp-core';
 import type { RediScene } from './rediScene';
+import { createRediMotion } from './rediMotion';
 import './redi-icon.css';
 
 interface RediIconProps extends Omit<JSX.SvgSVGAttributes<SVGSVGElement>, 'children'> {
@@ -17,7 +18,8 @@ const ink = 'var(--redi-ink)';
 const paper = 'var(--redi-screen)';
 
 // Optical sizes use a horizontal baseline and integer-aligned eyes.
-function Compact(props: { size: 16 | 20 | 24 }) {
+function Compact(props: { size: 16 | 20 | 24; scene?: RediScene; still?: boolean }) {
+  const motion = createRediMotion(() => props.scene ?? 'idle', () => props.still);
   const s = props.size;
   const [x,y,w,h,r,tx,ty,eyeX,eyeY,eyeW,eyeH,ledge,pad,pw,ph] = {
     16: [1,5,14,8.5,3,5,3.25,5,7,2,3,13,2,4,3.7],
@@ -26,7 +28,7 @@ function Compact(props: { size: 16 | 20 | 24 }) {
   }[s];
   const tip = s * .085;
   return <>
-    <g class="redi-cap">
+    <g class="redi-cap" ref={motion}>
       {[tx,s-tx].map((cx,i) => <g class="redi-aerial">
         <path d={`M${cx} ${ty}l${i ? -.6 : .6} ${y-ty+1}`} stroke={ink} stroke-width={tip} />
         <circle cx={cx} cy={ty-i*.4} r={tip} />
@@ -56,8 +58,8 @@ export function RediIcon(props: RediIconProps) {
     fill={ink} stroke="none" stroke-linecap="round">
     <Show keyed when={size()}>{s => s === 480
       ? <Suspense fallback={<g transform="translate(16 16) scale(20)"><Compact size={24} /></g>}>
-          <Show keyed when={scene()}>{current => <Portrait scene={current} />}</Show>
+          <Portrait scene={scene()} still={local.still} />
         </Suspense>
-      : <Compact size={s} />}</Show>
+      : <Compact size={s} scene={scene()} still={local.still} />}</Show>
   </svg>;
 }

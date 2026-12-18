@@ -1,3 +1,6 @@
+import { createMemo, createRenderEffect, createSignal, onCleanup, untrack, type Accessor } from 'solid-js';
+import { createFlowerMotionState } from '../flowerMotionPreference';
+import { createRediMotion } from './rediMotion';
 import type { RediScene } from './rediScene';
 
 // Rounded joins are part of the silhouette. The pivots sit at the shell, so
@@ -29,95 +32,233 @@ const paper = 'var(--redi-screen)';
 const ink = 'var(--redi-ink)';
 const accent = 'var(--redi-signal)';
 
-function Paw(props: { x: number; y: number; angle: number; side: 'left' | 'right'; w?: number; h?: number }) {
-  const w = props.w ?? 71;
-  const h = props.h ?? 61;
-  return <g data-part={props.side}><g transform={`translate(${props.x} ${props.y}) rotate(${props.angle})`}>
-    <rect x={-w/2} y={-h/2} width={w} height={h} rx={Math.min(w,h)/2} stroke={paper} stroke-width="12" />
-  </g></g>;
+const work = new Set<RediScene>(['sync','working','think','search','tool','write','wait','compact','finish']);
+const coordinates = /[\d.]+/g;
+const tips = antennae.map(pair => pair.map(path => path.match(coordinates)!.map(Number)));
+
+// Each paw follows the same four cubic curves, even when cupping the chin.
+const chinPaw = [-46,-28, -45,-57,-10,-58,-1,-34, 3.667,-21.333,13,-13,27,-9,
+  67,3,53,59,10,53, -28.667,47.667,-47.333,20.667,-46,-28];
+function paw(w: number, h: number) {
+  const points: number[] = [];
+  const xy = (angle: number, k: number) => [w/2*(Math.cos(angle)-k*Math.sin(angle)), h/2*(Math.sin(angle)+k*Math.cos(angle))];
+  let angle = -Math.PI * .8;
+  points.push(...xy(angle, 0));
+  for (let i = 0; i < 4; i++) {
+    points.push(...xy(angle, .552285));
+    angle += Math.PI/2;
+    points.push(...xy(angle, -.552285), ...xy(angle, 0));
+  }
+  return points;
+}
+const paws = [paw(71,61), chinPaw, paw(70,59), paw(66,74), paw(73,64)];
+
+// Head center, inclination, gaze and eye height in the 512 unit master.
+const centers = {
+  idle: [256,313,-7,7,-5,53], peek: [256,313,-7,7,-5,53], send: [256,313,-7,7,-5,53],
+  working: [256,307,-7,7,-6,53], write: [256,294,-2,3,-3,47], ask: [242,302,-11,7,-4,56],
+  done: [256,297,-5,7,-5,53], stop: [256,324,-2,0,-4,13], hello: [220,290,-10,15,-5,61],
+  listen: [252,265,15,1,6,54], wait: [252,265,6,6,3,52], think: [252,265,12,-10,-6,61],
+  failed: [252,265,-5,6,-1,49], search: [268,272,20,14,-2,61], retry: [232,272,10,18,-5,61],
+  tool: [256,222,-5,0,10,54], compact: [256,222,4,0,6,54], sync: [256,222,2,0,1,54],
+  approval: [256,217,0,3,-2,54], confirm: [256,217,4,3,-2,54], finish: [256,222,0,0,3,49],
+} satisfies Record<RediScene, number[]>;
+
+function poseIndex(scene: RediScene) {
+  if (scene === 'listen' || scene === 'wait' || scene === 'think' || scene === 'failed') return 1;
+  if (scene === 'search' || scene === 'retry') return 2;
+  if (['sync','tool','compact','approval','confirm','finish'].includes(scene)) return 3;
+  return scene === 'hello' ? 4 : 0;
 }
 
-function Terminal(props: { scene: RediScene }) {
-  const compact = props.scene === 'compact';
-  return <g data-part="panel">
-    <rect x="124" y="289" width="264" height="126" rx="30" stroke={paper} stroke-width="13" />
-    <g fill={paper}>
-      {props.scene === 'approval' ? <>
-        <path d="M235 350V339A21 21 0 0 1 277 339V350" fill="none" stroke={paper} stroke-width="11" />
-        <rect x="220" y="342" width="72" height="46" rx="12" />
-        <rect x="250" y="355" width="12" height="21" rx="6" fill={ink} />
-      </> : props.scene === 'confirm' ? [218,256,294].map((x,i) => <circle data-part={`dot${i+1}`} cx={x} cy="352" r="11" />) : <>
-        <rect data-part="row1" x="179" y={compact ? 313 : 321} width={compact ? 149 : props.scene === 'sync' ? 92 : 83} height={compact ? 13 : 17} rx="3" />
-        <rect data-part="row2" x="179" y={compact ? 344 : 356} width={compact ? 112 : props.scene === 'sync' ? 128 : 145} height={compact ? 13 : 17} rx="3" />
-        {compact && <rect data-part="row3" x="179" y="375" width="86" height="13" rx="3" />}
-      </>}
-    </g>
-    <Paw x={131} y={344} w={66} h={74} side="left" angle={-9} />
-    <Paw x={381} y={344} w={66} h={74} side="right" angle={9} />
-  </g>;
+function poseFor(scene: RediScene) {
+  const pose = poseIndex(scene);
+  const chin = pose === 1, edge = pose === 2, panel = pose === 3, wave = pose === 4;
+  const [x,y,angle] = centers[scene];
+  const hand = (side: number) => {
+    if (chin) {
+      const r = angle * Math.PI/180;
+      return [x + side*108*Math.cos(r) - 70*Math.sin(r), y + side*108*Math.sin(r) + 70*Math.cos(r), angle];
+    }
+    if (edge) return [105, side < 0 ? 254 : 370, -8];
+    if (panel) return [256+side*125,344,side*9];
+    if (wave) return side < 0 ? [135,365,0] : [351,365,-8];
+    if (scene === 'ask' && side > 0) return [388,326,-30];
+    return [side < 0 ? 148 : 352,360,side < 0 ? -5 : 6];
+  };
+  const compact = scene === 'compact';
+  return {
+    head: [x - (edge ? 24 : 0), y, angle, panel ? .875 : wave ? .95 : 1, [64,73,64,60,65][pose], [34,37,32,31,35][pose]],
+    a: tips[pose][0], b: tips[pose][1],
+    left: hand(-1), right: hand(1), paw: paws[pose],
+    props: [+(pose === 0 || wave), +edge, +panel, +wave, +chin],
+    rows: [compact ? 149 : scene === 'sync' ? 92 : 83, compact ? 112 : scene === 'sync' ? 128 : 145, +compact],
+    marks: [+(scene === 'approval'), +(scene === 'confirm'), +(scene === 'ask'), +(scene === 'failed'), +(scene === 'send'), +(scene === 'done')],
+  };
 }
 
-export default function RediPortrait(props: { scene: RediScene }) {
-  const scene = props.scene;
-  const chin = scene === 'listen' || scene === 'wait' || scene === 'think' || scene === 'failed';
-  const edge = scene === 'search' || scene === 'retry';
-  const wave = scene === 'hello';
-  const panel = ['sync','tool','compact','approval','confirm','finish'].includes(scene);
-  const pose = chin ? 1 : edge ? 2 : panel ? 3 : wave ? 4 : 0;
-  const [left, right] = antennae[pose];
-  // Head center, inclination, gaze and eye height in the 512 unit master.
-  const [x,y,angle,dx,dy,h] = {
-    idle: [256,313,-7,7,-5,53], peek: [256,313,-7,7,-5,53], send: [256,313,-7,7,-5,53],
-    working: [256,307,-7,7,-6,53], write: [256,294,-2,3,-3,47], ask: [242,302,-11,7,-4,56],
-    done: [256,297,-5,7,-5,53], stop: [256,324,-2,0,-4,13], hello: [220,290,-10,15,-5,61],
-    listen: [252,265,15,1,6,54], wait: [252,265,6,6,3,52], think: [252,265,12,-10,-6,61],
-    failed: [252,265,-5,6,-1,49], search: [268,272,20,14,-2,61], retry: [232,272,10,18,-5,61],
-    tool: [256,222,-5,0,10,54], compact: [256,222,4,0,6,54], sync: [256,222,2,0,1,54],
-    approval: [256,217,0,3,-2,54], confirm: [256,217,4,3,-2,54], finish: [256,222,0,0,3,49],
-  }[scene];
-  const gap = [99,100,98,102,92][pose];
-  const w = scene === 'stop' ? 42 : [37,36,37,36,35][pose];
-  const head = <g data-part="head">
-    <g transform={`translate(${x} ${y}) rotate(${angle}) scale(${panel ? .875 : wave ? .95 : 1}) translate(-256 -288)`}>
-      <path data-part="a" d={left} /><path data-part="b" d={right} />
-      <rect x="96" y="192" width="320" height="192" rx={[64,73,64,60,65][pose]} />
-      <rect x="140" y="235" width="232" height="106" rx={[34,37,32,31,35][pose]} fill={paper} />
-      <g data-part="gaze"><g data-part="blink">
-        <g data-part="dots" opacity={scene === 'done' ? 0 : 1}>
-          {[-1,1].map(side => <rect x={256+dx+(side*gap-w)/2} y={288+dy-h/2} width={w} height={h} rx={w/2} />)}
-        </g>
-        {scene === 'done' && <path data-part="smile" d="M191 292q22 -37 44 0M290 292q22 -37 44 0" fill="none" stroke={ink} stroke-width="20" />}
-      </g></g>
-    </g>
-  </g>;
-  if (panel) return <>{head}<Terminal scene={scene} /></>;
-  if (chin) return <>{head}<g data-part="chin"><g transform={`rotate(${angle} 252 265)`} stroke={paper} stroke-width="13">
-    <path d="M98 307C99 278 134 277 143 301Q150 320 171 326C211 338 197 394 154 388Q96 380 98 307Z" />
-    <path d="M406 307C405 278 370 277 361 301Q354 320 333 326C293 338 307 394 350 388Q408 380 406 307Z" />
-  </g></g>{scene === 'failed' && <g data-part="flair"><path d="M415 76V111" stroke={accent} stroke-width="18" /><circle cx="415" cy="141" r="9" fill={accent} /></g>}</>;
-  if (edge) return <g transform="translate(-24 0)">
-    <svg x="129" y="0" width="383" height="512" viewBox="129 0 383 512" overflow="hidden">{head}</svg>
-    <path d="M129 96V427" stroke={ink} stroke-width="16" />
-    <Paw x={129} y={254} side="left" w={70} h={59} angle={-8} /><Paw x={129} y={370} side="right" w={70} h={59} angle={-8} />
-  </g>;
+function ramp(value: number) {
+  const t = Math.max(0, Math.min(1, value));
+  return t*t*(3 - 2*t);
+}
+
+// Always start at the last painted coordinates. Each channel has at most one
+// destination and stops requesting frames as soon as it settles.
+function tween<T>(target: Accessor<T>, mode: Accessor<'still' | 'paused' | 'moving'>, duration: number, blend: (from: T, to: T, ms: number) => T) {
+  const [current, setCurrent] = createSignal<T>(untrack(target));
+  createRenderEffect(() => {
+    const to = target();
+    const from = untrack(current);
+    if (mode() === 'paused') return;
+    if (mode() === 'still' || from === to || typeof requestAnimationFrame === 'undefined') {
+      setCurrent(() => to);
+      return;
+    }
+    const start = performance.now();
+    const tick = (now: number) => {
+      const ms = now - start;
+      if (ms >= duration) setCurrent(() => to);
+      else {
+        setCurrent(() => blend(from, to, ms));
+        id = requestAnimationFrame(tick);
+      }
+    };
+    let id = requestAnimationFrame(tick);
+    onCleanup(() => cancelAnimationFrame(id));
+  });
+  return current;
+}
+
+function mix(from: number[], to: number[], t: number) {
+  if (from === to || t === 1) return to;
+  return from.map((v,i) => v + (to[i]-v)*t);
+}
+
+function tipPath(side: number, points: number[]) {
+  let i = 0;
+  return antennae[0][side].replace(coordinates, () => String(Math.round(points[i++]*1000)/1000));
+}
+
+export default function RediPortrait(props: { scene: RediScene; still?: boolean }) {
+  const preference = createFlowerMotionState();
+  const mode = () => props.still ? 'still' : preference();
+  const [body, setBody] = createSignal(props.scene);
+  const gaze = createMemo(() => {
+    const scene = props.scene;
+    const [,,,dx,dy,h] = centers[scene];
+    const pose = poseIndex(scene);
+    const gap = [99,100,98,102,92][pose];
+    const w = scene === 'stop' ? 42 : [37,36,37,36,35][pose];
+    return [dx,dy,h,w,gap];
+  });
+  createRenderEffect(() => {
+    const next = props.scene;
+    const previous = untrack(body);
+    // A momentary interruption should move the gaze without throwing away a
+    // tool loop. Decisions and outcomes always take over immediately.
+    if (mode() === 'paused' || previous === next) return;
+    if (mode() === 'moving' && work.has(next) && work.has(previous)) {
+      const timer = window.setTimeout(() => setBody(next), 100);
+      onCleanup(() => window.clearTimeout(timer));
+    } else setBody(next);
+  });
+  const motion = createRediMotion(body, () => mode() === 'still');
+  const eyes = tween(gaze, mode, 110, (a,b,ms) => mix(a,b,ramp(ms/110)));
+  const pose = tween(createMemo(() => poseFor(body())), mode, 250, (from,to,ms) => {
+    const hands = ramp(ms/220);
+    const tips = ramp(ms/250);
+    return {
+      head: mix(from.head,to.head,ramp(ms/200)),
+      a: mix(from.a,to.a,tips), b: mix(from.b,to.b,tips),
+      left: mix(from.left,to.left,hands), right: mix(from.right,to.right,hands), paw: mix(from.paw,to.paw,hands),
+      props: mix(from.props,to.props,hands), rows: mix(from.rows,to.rows,hands), marks: mix(from.marks,to.marks,ramp(ms/210)),
+    };
+  });
+  const leftTip = createMemo(() => pose().a);
+  const rightTip = createMemo(() => pose().b);
+  const head = () => pose().head;
+  const ledge = () => pose().props[0];
+  const edge = () => pose().props[1];
+  const board = () => pose().props[2];
+  const wave = () => pose().props[3];
+  const chin = () => pose().props[4];
+  const lock = () => pose().marks[0];
+  const confirm = () => pose().marks[1];
+  const ask = () => pose().marks[2];
+  const failed = () => pose().marks[3];
+  const send = () => pose().marks[4];
+  const done = () => pose().marks[5];
+  const base = () => 364 + 60*(1-ledge()) + 7*wave();
+  const side = () => 35 + 70*edge();
+  const rows = () => pose().rows;
+  const close = () => ramp(2*done());
+  const arc = () => ramp(2*done()-1);
+  const width = () => eyes()[3]*(1-close()) + 44*close();
+  const height = () => eyes()[2]*(1-close()) + 16*close();
+  const smile = () => [-1,1].map(sign => {
+    const half = 14 + 8*arc();
+    return `M${256+sign*eyes()[4]/2-half} ${288+9*arc()}q${half} ${-37*arc()} ${2*half} 0`;
+  }).join('');
+  const outline = createMemo(() => `M${pose().paw.slice(0,2).join(' ')}C${pose().paw.slice(2).join(' ')}Z`);
   const star = 'M-5-33Q0-48 5-33C9-14 14-9 33-5Q48 0 33 5C14 9 9 14 5 33Q0 48-5 33C-9 14-14 9-33 5Q-48 0-33-5C-14-9-9-14-5-33Z';
-  const ledge = wave ? 371 : 364;
-  return <>
-    <svg x="0" y="0" width="512" height={ledge} viewBox={`0 0 512 ${ledge}`} overflow="hidden">{head}</svg>
-    <path d={wave ? 'M47 371H462' : 'M64 364H448'} stroke={ink} stroke-width="16" />
-    {wave ? <>
-      <Paw x={135} y={365} w={73} h={64} angle={0} side="left" />
+  return <g ref={motion}>
+    <svg x={side()} y="0" width={512-side()} height={base()} overflow="hidden">
+      <g transform={`translate(${-side()} 0)`}>
+        <g data-part="head">
+          <g transform={`translate(${head()[0]} ${head()[1]}) rotate(${head()[2]}) scale(${head()[3]}) translate(-256 -288)`}>
+            <path data-part="a" d={tipPath(0, leftTip())} /><path data-part="b" d={tipPath(1, rightTip())} />
+            <rect x="96" y="192" width="320" height="192" rx={head()[4]} />
+            <rect x="140" y="235" width="232" height="106" rx={head()[5]} fill={paper} />
+            <g data-part="gaze"><g data-part="blink">
+              <g transform={`translate(${eyes()[0]} ${eyes()[1]})`}>
+                <g data-part="dots" opacity={done() < .5 ? 1 : 0}>
+                  {[-1,1].map(sign => <rect x={256+(sign*eyes()[4]-width())/2} y={288-height()/2} width={width()} height={height()} rx={width()/2} />)}
+                </g>
+                <path data-part="smile" opacity={done() < .5 ? 0 : 1} d={smile()} fill="none" stroke={ink} stroke-width={16+4*arc()} />
+              </g>
+            </g></g>
+          </g>
+        </g>
+      </g>
+    </svg>
+    <path opacity={ledge()} d={`M${170-106*ledge()-17*wave()} ${base()}H${342+106*ledge()+14*wave()}`} stroke={ink} stroke-width="16" />
+    <path opacity={edge()} d={`M${side()} ${230-edge()*134}V${320+edge()*107}`} stroke={ink} stroke-width="16" />
+    <g data-part="panel">
+      <g opacity={ramp(board())*(1-ramp(ledge()*1.7))} transform={`translate(256 ${352+56*(1-board())}) scale(${.78+.22*board()} ${.36+.64*board()}) translate(-256 -352)`}>
+        <rect x="124" y="289" width="264" height="126" rx="30" stroke={paper} stroke-width="13" />
+        <g fill={paper}>
+          <g opacity={lock()}>
+            <path d="M235 350V339A21 21 0 0 1 277 339V350" fill="none" stroke={paper} stroke-width="11" />
+            <rect x="220" y="342" width="72" height="46" rx="12" />
+            <rect x="250" y="355" width="12" height="21" rx="6" fill={ink} />
+          </g>
+          <g opacity={confirm()}>{[218,256,294].map((x,i) => <circle data-part={`dot${i+1}`} cx={x} cy="352" r="11" />)}</g>
+          <g opacity={1-lock()-confirm()}>
+            <rect data-part="row1" x="179" y={321-8*rows()[2]} width={rows()[0]} height={17-4*rows()[2]} rx="3" />
+            <rect data-part="row2" x="179" y={356-12*rows()[2]} width={rows()[1]} height={17-4*rows()[2]} rx="3" />
+            <g opacity={rows()[2]}><rect data-part="row3" x="179" y="375" width="86" height="13" rx="3" /></g>
+          </g>
+        </g>
+      </g>
+      <g data-part="chin" stroke={paper} stroke-width={12+chin()}>
+        {(['left','right'] as const).map(hand => {
+          const p = () => pose()[hand];
+          return <g data-part={hand} opacity={hand === 'right' ? 1-wave() : 1}>
+            <path transform={`translate(${p()[0]} ${p()[1]}) rotate(${p()[2]}) scale(${hand === 'right' ? -1 : 1} 1)`} d={outline()} />
+          </g>;
+        })}
+      </g>
+    </g>
+    <g data-accent="hello" opacity={wave()} transform={`translate(0 ${(1-wave())*54})`}>
       <path data-part="wave" stroke={paper} stroke-width="12" stroke-linejoin="round" d="M323 388C292 388 292 342 323 342Q383 342 388 308Q389 300 385 282C380 260 402 250 412 270L415 275L419 248C422 225 449 222 461 235C483 261 451 388 323 388Z" />
       <path data-part="flair" d="M394 223l-14-21M425 205l1-23" stroke-width="12" stroke={accent} />
-    </> : <>
-      <Paw x={148} y={360} side="left" angle={-5} />
-      <Paw x={scene === 'ask' ? 388 : 352} y={scene === 'ask' ? 326 : 360} side="right" angle={scene === 'ask' ? -30 : 6} />
-    </>}
-    {scene === 'ask' && <g data-part="flair"><path d="M392 112C392 85 439 82 439 108C439 125 414 124 414 140" stroke={accent} stroke-width="15" fill="none" /><circle cx="414" cy="164" r="8.5" fill={accent} /></g>}
-    {scene === 'done' && <g fill={accent}>
+    </g>
+    <g data-accent="failed" opacity={failed()}><g data-part="flair"><path d="M415 76V111" stroke={accent} stroke-width="18" /><circle cx="415" cy="141" r="9" fill={accent} /></g></g>
+    <g data-accent="ask" opacity={ask()}><g data-part="flair"><path d="M392 112C392 85 439 82 439 108C439 125 414 124 414 140" stroke={accent} stroke-width="15" fill="none" /><circle cx="414" cy="164" r="8.5" fill={accent} /></g></g>
+    <g data-accent="done" opacity={done()} fill={accent}>
       <g data-part="flair"><path transform="translate(409 132)" d={star} /></g>
       <g data-part="shine"><path transform="translate(111 189) scale(.57)" d={star} /></g>
-    </g>}
-    {scene === 'send' && <path data-part="flair" fill={accent} d="M367 109L460 67Q468 64 466 73L449 165Q447 174 440 168L409 140L445 92L397 131L367 120Q358 115 367 109Z" />}
-  </>;
+    </g>
+    <g data-accent="send" opacity={send()}><path data-part="flair" fill={accent} d="M367 109L460 67Q468 64 466 73L449 165Q447 174 440 168L409 140L445 92L397 131L367 120Q358 115 367 109Z" /></g>
+  </g>;
 }
