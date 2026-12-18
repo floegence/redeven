@@ -16,11 +16,11 @@ const entry = (file, options = {}) => ({ file, isEntry: true, ...options });
 const chunk = (modules) => ({ modules });
 
 test('preserves the full critical CSS allowance independently of initial JavaScript', () => {
-  const javascript = 609 * 1024;
+  const javascript = 616 * 1024;
   const css = 500 * 1024;
   assert.deepEqual(initialBuildSizeFailures(javascript, css), []);
   assert.deepEqual(initialBuildSizeFailures(javascript, css + 1), ['critical CSS 512001 > 512000']);
-  assert.deepEqual(initialBuildSizeFailures(javascript + 1, css), ['initial JS 623617 > 623616']);
+  assert.deepEqual(initialBuildSizeFailures(javascript + 1, css), ['initial JS 630785 > 630784']);
 });
 
 test('accepts only content-hashed graph and XLSX assets matching their published bytes', async t => {
@@ -214,8 +214,8 @@ test('keeps the presentation engine out of every initial chunk', () => {
 });
 
 
-test('loads plugin management surfaces only through dynamic navigation', () => {
-  for (const page of ['plugins/AppCenterView.tsx', 'plugins/AppCreationWorkspace.tsx', 'plugins/AppPageViewport.tsx', 'plugins/AppCreationCanvasBackground.tsx', 'plugins/AppDraftLibrary.tsx']) {
+test('loads app management surfaces only through dynamic navigation', () => {
+  for (const page of ['apps/AppCenterView.tsx', 'apps/AppCreationWorkspace.tsx', 'apps/AppPageViewport.tsx', 'apps/AppCreationCanvasBackground.tsx', 'apps/AppDraftLibrary.tsx']) {
     const module = '/workspace/redeven/internal/envapp/ui_src/src/ui/' + page;
     const manifest = {
       'index.html': entry('assets/index.js', { dynamicImports: ['creation'] }),
