@@ -285,7 +285,7 @@ describe('Redi destination presentation', () => {
     expect(loadHistoryItem).toHaveBeenCalledTimes(count);
   });
 
-  it.each(['reselect', 'switch', 'read', 'failure'] as const)('keeps delayed warm-entry ownership correct after %s', async action => {
+  it.each(['reselect', 'switch', 'read', 'wheel without movement', 'failure'] as const)('keeps delayed warm-entry ownership correct after %s', async action => {
     const { root, loadHistory, loadHistoryItem, delayNextRead, view } = await fixture({ fullText: true, count: 2 });
     await waitFor(() => !preparing(root));
     select(root, 'peer');
@@ -308,9 +308,17 @@ describe('Redi destination presentation', () => {
       await afterPaint();
       expect(preparing(root)).toBe(true);
       pending.resolve(view);
+    } else if (action === 'wheel without movement') {
+      viewport(root).dispatchEvent(new WheelEvent('wheel', { deltaY: -0.05, bubbles: true }));
+      await afterPaint();
+      expect(preparing(root)).toBe(true);
+      pending.resolve(view);
     } else if (action === 'read') {
-      viewport(root).dispatchEvent(new WheelEvent('wheel', { deltaY: -100, bubbles: true }));
-      viewport(root).scrollTop = 0;
+      const node = viewport(root);
+      expect(node.scrollTop).toBeGreaterThan(0);
+      node.dispatchEvent(new WheelEvent('wheel', { deltaY: -100, bubbles: true }));
+      node.scrollTop = 0;
+      node.dispatchEvent(new Event('scroll'));
       expect(preparing(root)).toBe(false);
       pending.resolve(view);
     } else {
