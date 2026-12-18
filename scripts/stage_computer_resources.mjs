@@ -93,6 +93,14 @@ export function stageComputerResources(destination, platform = process.platform,
     copyComputerPackage(path.dirname(packageFile), path.join(destination, 'node_modules', name));
   }
   if (platform === 'darwin') {
+    // Sign before recording the bundle inventory. Chrome starts this small
+    // relay directly, without loading the embedded Runtime for each profile.
+    const relay = path.join(destination, 'redeven-browser-bridge');
+    execFileSync('go', ['build', '-trimpath', '-buildvcs=false', '-ldflags=-s -w', '-o', relay, './cmd/redeven-browser-bridge'], {
+      cwd: repo, env: { ...process.env, GOWORK: 'off', GOOS: 'darwin', GOARCH: arch === 'x64' ? 'amd64' : arch }, stdio: 'inherit',
+    });
+    execFileSync('/usr/bin/codesign', ['--force', '--options', 'runtime', '--sign', signingIdentity, relay], { stdio: 'inherit' });
+    execFileSync('/usr/bin/codesign', ['--verify', '--strict', relay]);
     const nativePackage = path.join(repo, 'desktop/native/computer-host');
     const scratch = process.env.FLOEGENCE_TEST_RUN_DIR
       ? path.join(process.env.FLOEGENCE_TEST_RUN_DIR, 'computer-host-build')

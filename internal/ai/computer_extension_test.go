@@ -45,11 +45,17 @@ func extensionFixture(t *testing.T, owners ...*ComputerUseRuntime) (*computerExt
 	if _, err := browserbridge.ReadMessage(peer, 1<<20); err != nil {
 		t.Fatal(err)
 	}
-	// The ready response is written under the same lock that publishes the client.
-	hub.mu.Lock()
-	defer hub.mu.Unlock()
-	for _, client := range hub.profiles {
-		return hub, client, peer
+	// Readiness is published only after the peer's write succeeds. The reader
+	// can run before the writer resumes, especially under the race detector.
+	deadline := time.Now().Add(time.Second)
+	for time.Now().Before(deadline) {
+		hub.mu.Lock()
+		for _, client := range hub.profiles {
+			hub.mu.Unlock()
+			return hub, client, peer
+		}
+		hub.mu.Unlock()
+		time.Sleep(time.Millisecond)
 	}
 	t.Fatal("profile not admitted")
 	return nil, nil, nil

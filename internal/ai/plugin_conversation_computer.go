@@ -45,7 +45,7 @@ func (s *Service) ConfigurePluginFlowerComputer(ctx context.Context, meta *sessi
 	case "access.set":
 		return pluginEmpty{}, s.SetComputerAccess(ctx, meta, conversation.ThreadID, in.Access)
 	case "candidates.list":
-		return s.ComputerCandidates(ctx, meta, conversation.ThreadID)
+		return s.ComputerCandidates(ctx, meta, conversation.ThreadID, "")
 	case "candidates.discover":
 		return s.ComputerBrowserCandidates(ctx, meta, conversation.ThreadID, in.CDPURL)
 	case "candidate.select":

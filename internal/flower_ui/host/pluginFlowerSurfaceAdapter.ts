@@ -34,6 +34,7 @@ export async function createPluginFlowerSurfaceAdapter(options: {
   const bridge = options.transport;
   const request = <T,>(effect: PluginFlowerEffect, operation: string, input: unknown, signal?: AbortSignal) => bridge.request<T>(effect, operation, input, signal ? AbortSignal.any([signal, options.signal]) : options.signal);
   const thread = <T,>(effect: PluginFlowerEffect, operation: string, threadID: string, input: unknown = {}, signal?: AbortSignal) => request<T>(effect, operation, { thread_id: threadID, input }, signal);
+  const listCandidates = (id: string, source?: 'system') => thread<FlowerComputerInventory>('read','computer.candidates',id, source ? { browser_source: source } : {});
   const identity = (threadID: string) => thread<PluginFlowerConversationIdentity>('read', 'thread.conversation', threadID);
   const resolve = (conversationID: string) => request<PluginFlowerConversationIdentity>('read', 'conversation.resolve', { id: conversationID });
   const [initial, description] = await Promise.all([resolve(options.conversationID), request<BindingDescription>('read', 'binding.describe', {})]);
@@ -223,9 +224,9 @@ export async function createPluginFlowerSurfaceAdapter(options: {
     openComputerSettings: (id,kind) => configureThread('computer',id,{kind}),
     computerManagement: {
       loadEnvironment: () => thread('read','computer.environment',initial.thread_id),
-      listCandidates: id => thread('read','computer.candidates',id),
-      selectCandidate: async (id,candidateRef) => {
-        const inventory = await thread<FlowerComputerInventory>('read','computer.candidates',id);
+      listCandidates,
+      selectCandidate: async (id,candidateRef,source) => {
+        const inventory = await listCandidates(id,source);
         const candidate = inventory.candidates.find(item=>item.candidate_ref===candidateRef);
         if (!candidate?.target_id) throw new Error('The requested computer target is unavailable.');
         await configureThread('computer',id,{candidate_ref:candidateRef});

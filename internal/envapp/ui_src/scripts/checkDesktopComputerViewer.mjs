@@ -379,12 +379,14 @@ try {
     await toggle.click();
     report.manualReplyVerified = true;
     step = 'reopen conversation';
+    const reopenStart = performance.now();
     await page.reload({ waitUntil: 'domcontentloaded' });
     if (!await page.locator('.flower-surface').count()) await page.getByRole('button', { name: /^Redi(?: \+)?$/u }).click();
     await page.locator(`[data-flower-thread-id="${id}"] .flower-thread-card-select-button`).click({ timeout: 12000 });
     await card.getByText('Extension not connected').waitFor({ timeout: 12000 });
     await card.locator('[data-browser-settings]').click({trial:true,timeout:5000});
     report.reopened = true;
+    report.reopenMs = Math.round(performance.now() - reopenStart);
     assert.equal(report.calls, 2, 'settings must never submit the model question');
     if (reconnect) {
       step = 'native connection';
@@ -404,13 +406,14 @@ try {
       if (deployment) await mkdir(registration);
       else await symlink(hosts, registration);
       // Some hosts deny native execution from removable media. The test
-      // launcher can deploy the identical CLI inside a private local directory.
+      // launcher can deploy the identical signed relay inside a private local directory.
       const register = async () => {
         if (!deployment) return;
         const filename = setup.native_host + '.json';
         const manifest = JSON.parse(await readFile(path.join(hosts, filename), 'utf8'));
         const wrapper = await readFile(manifest.path, 'utf8');
-        const binary = path.join(deployment, 'redeven');
+        assert.match(wrapper, /\/redeven-browser-bridge' browser-bridge /u);
+        const binary = path.join(deployment, 'redeven-browser-bridge');
         assert(/^[/a-zA-Z0-9._-]+$/u.test(binary));
         const command = wrapper.replace(/^exec '[^']+' browser-bridge /mu, "exec '" + binary + "' browser-bridge ");
         assert.notEqual(wrapper, command);
@@ -428,12 +431,20 @@ try {
       await first.goto(url);
       const popup = await external.newPage();
       await popup.goto('chrome-extension://' + setup.extension_id + '/popup.html#' + setup.native_host);
+      const connectStart = performance.now();
       await popup.locator('#connect-button').click({ timeout: 5000 });
       await wait(async () => {
         const state = await popup.evaluate(() => globalThis.chrome.runtime.sendMessage({ command: 'status' }));
         if (state.error) throw new Error('Native Messaging: ' + state.error);
         return (await status()).profiles.length === 1;
       }, 'Native Messaging handshake', 10000);
+      report.initialConnectMs = Math.round(performance.now() - connectStart);
+      if (process.env.REDEVEN_COMPUTER_CONNECTION_LOAD_SECONDS) {
+        const { qualifyConnectionLoad } = await import('./computerBrowserConnectionLoad.mjs');
+        report.load = await qualifyConnectionLoad({ popup, status, url,
+          inventory: () => request('GET', 'computer/candidates?thread_id=' + id + '&browser_source=system'), file: path.join(output, 'load.jsonl'),
+          seconds: Number(process.env.REDEVEN_COMPUTER_CONNECTION_LOAD_SECONDS) });
+      }
       const original = (await inventory()).candidates.find(item => item.url === url + '/');
       assert(original && original.kind === 'browser.connected');
       const selected = await request('POST', 'computer/select', { thread_id: id, candidate_ref: original.candidate_ref });

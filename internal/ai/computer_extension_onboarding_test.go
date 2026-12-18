@@ -166,6 +166,7 @@ func TestExtensionRestorePreviousProfile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	writeExtensionBridgeFixture(t, resources)
 	old := strings.ReplaceAll(string(manifest), "Redi", "Flower")
 	for file, body := range map[string]string{
 		filepath.Join(resources, "helper.mjs"):    "fixture",
@@ -230,6 +231,13 @@ func TestPriorExtensionFolderRejectsForeignOrLinkedPackages(t *testing.T) {
 	}
 }
 
+func writeExtensionBridgeFixture(t *testing.T, resources string) {
+	t.Helper()
+	if err := os.WriteFile(filepath.Join(resources, "redeven-browser-bridge"), []byte("fixture"), 0700); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestExtensionSetupRepairsRegistrationAndAssetsAfterRestart(t *testing.T) {
 	root := t.TempDir()
 	t.Setenv("HOME", filepath.Join(root, "user"))
@@ -240,6 +248,7 @@ func TestExtensionSetupRepairsRegistrationAndAssetsAfterRestart(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(resources, "extension", "manifest.json"), []byte("current-package"), 0600); err != nil {
 		t.Fatal(err)
 	}
+	writeExtensionBridgeFixture(t, resources)
 	if err := os.WriteFile(filepath.Join(resources, "helper.mjs"), []byte("fixture"), 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -275,6 +284,9 @@ func TestExtensionSetupRepairsRegistrationAndAssetsAfterRestart(t *testing.T) {
 	}
 	// A deleted registration and a damaged package must both be repaired by the
 	// same explicit preparation path, even while the in-process hub exists.
+	if err := os.Remove(filepath.Join(registration.directory, "native-host")); err != nil {
+		t.Fatal(err)
+	}
 	if err := os.Remove(manifest); err != nil {
 		t.Fatal(err)
 	}
@@ -287,6 +299,9 @@ func TestExtensionSetupRepairsRegistrationAndAssetsAfterRestart(t *testing.T) {
 	repaired, err := host.setupComputerExtension(context.Background(), installationID)
 	if err != nil || !reflect.DeepEqual(repaired, setup) {
 		t.Fatalf("repair: %+v %v", repaired, err)
+	}
+	if _, err := os.Stat(filepath.Join(registration.directory, "native-host")); err != nil {
+		t.Fatal(err)
 	}
 	if body, err := os.ReadFile(filepath.Join(repaired.ExtensionPath, "manifest.json")); err != nil || string(body) != "current-package" {
 		t.Fatalf("package: %s %v", body, err)
@@ -417,6 +432,7 @@ func TestExtensionRestoreKeepsOtherInstallationsAvailable(t *testing.T) {
 	if err := registry.Register(TargetDescriptor{ID: "browser-main", Kind: "browser.managed"}); err != nil {
 		t.Fatal(err)
 	}
+	writeExtensionBridgeFixture(t, resources)
 	profile := filepath.Join(root, "profiles")
 	host := NewComputerUseRuntime(registry, map[string]TargetToolExecutor{"browser-main": NewPlaywrightTargetExecutor("/bin/sh", filepath.Join(resources, "helper.mjs"), profile)}, filepath.Join(root, "media"))
 	defer host.Close()

@@ -105,9 +105,7 @@ func (r *ComputerUseRuntime) BrowserTabs(ctx context.Context, endpoint string) (
 	if err != nil {
 		return nil, err
 	}
-	r.connectMu.Lock()
-	defer r.connectMu.Unlock()
-	tabs, err = r.browserInventoryPrivacy(ctx, endpoint, tabs)
+	tabs, err = r.personalInventoryPrivacy(ctx, endpoint, tabs)
 	return slices.DeleteFunc(tabs, func(tab ComputerBrowserTab) bool { return tab.Private }), err
 }
 

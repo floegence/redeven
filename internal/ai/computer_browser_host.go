@@ -77,8 +77,8 @@ func (r *ComputerUseRuntime) browserSourceHostLocked(ctx context.Context) (*brow
 		r.browserHostStopped(generation)
 		return nil, err
 	}
-	r.browserHost = host
 	r.mu.Lock()
+	r.browserHost = host
 	r.browserService.State = "ready"
 	r.mu.Unlock()
 	go func() { <-host.ctx.Done(); r.browserHostStopped(generation) }()

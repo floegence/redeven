@@ -212,8 +212,8 @@ func (r *ComputerUseRuntime) rebuildBrowser(operation *browserRecovery) {
 		consumers.Go(func() { _ = executor.Close() })
 	}
 	consumers.Wait()
-	r.browserHost = nil
 	r.mu.Lock()
+	r.browserHost = nil
 	for target := range retired {
 		delete(r.controls, target)
 	}

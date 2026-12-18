@@ -100,7 +100,20 @@ func (r *ComputerUseRuntime) computerCandidate(threadID, ref string) (computerCa
 }
 
 func (r *ComputerUseRuntime) extensionProfiles() []ComputerExtensionProfile {
-	return r.extensionStatus().Profiles
+	// Recovery needs live profiles only, not installation or launch diagnostics.
+	r.mu.RLock()
+	hub := r.extension
+	r.mu.RUnlock()
+	if hub == nil {
+		return nil
+	}
+	hub.mu.Lock()
+	defer hub.mu.Unlock()
+	profiles := make([]ComputerExtensionProfile, 0, len(hub.profiles))
+	for _, client := range hub.profiles {
+		profiles = append(profiles, client.profile)
+	}
+	return profiles
 }
 
 func (r *ComputerUseRuntime) extensionTabs(ctx context.Context, profileID string) ([]ComputerBrowserTab, error) {
@@ -112,9 +125,10 @@ func (r *ComputerUseRuntime) extensionTabs(ctx context.Context, profileID string
 	if err != nil {
 		return nil, err
 	}
-	r.connectMu.Lock()
-	defer r.connectMu.Unlock()
-	tabs, err = r.browserInventoryPrivacy(ctx, "extension:"+client.profile.LibraryID, tabs)
+	tabs, err = r.personalInventoryPrivacy(ctx, "extension:"+client.profile.LibraryID, tabs)
+	if current, lookupErr := r.extensionClient(profileID); lookupErr != nil || current != client {
+		return nil, errors.New("extension disconnected")
+	}
 	return slices.DeleteFunc(tabs, func(tab ComputerBrowserTab) bool { return tab.Private || tab.Availability != "" }), err
 }
 

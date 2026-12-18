@@ -31,7 +31,11 @@ export function FlowerBrowserRecovery(props: {
   const detail = () => {
     if (error()) return error();
     if (!inventory()) return busy() ? props.copy.checking : props.copy.connectionHint;
-    if (!connected()) return props.copy.chromeOffline;
+    if (!connected()) {
+      // A profile was found but its tabs could not be read. Only an empty
+      // system inventory confirms that there is no connection to offer.
+      return inventory()?.candidates.some(c => c.kind === 'browser.connected') ? props.copy.loadFailed : props.copy.chromeOffline;
+    }
     const page = current();
     if (page?.state === 'permission_required' || !page && !ready() && inventory()?.candidates.some(c => c.kind === 'browser.connected' && c.state === 'permission_required')) return props.copy.permissionRequired;
     if (!page) return inventory()?.current_target_id ? props.copy.currentMissing : props.copy.automatic;
@@ -53,12 +57,12 @@ export function FlowerBrowserRecovery(props: {
       if (select) {
         const page = pages().find(c => c.candidate_ref === choice() && c.state === 'ready');
         if (!props.mutable || !page) return;
-        const target = await management.selectCandidate(threadID, page.candidate_ref);
+        const target = await management.selectCandidate(threadID, page.candidate_ref, 'system');
         if (epoch !== owner) return;
         if (!target.ready || target.kind !== 'browser.connected' || page.target_id && target.id !== page.target_id) throw new Error();
         selected = target.id;
       }
-      const snapshot = await management.listCandidates(threadID);
+      const snapshot = await management.listCandidates(threadID, 'system');
       if (epoch !== owner) return;
       setInventory(snapshot);
       const exact = current();

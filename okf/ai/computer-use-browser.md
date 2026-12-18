@@ -3,7 +3,7 @@ type: Browser Integration Contract
 title: Managed browsers and authorized Chrome tabs
 tags: [ai, browser-use, chrome, profiles]
 lifecycle: contract
-reviewed_at: "2026-12-15"
+reviewed_at: "2026-12-17"
 ---
 # Summary
 
@@ -39,6 +39,10 @@ Before input take `browser.downloadCursor()` then sequentially call `waitForDown
 ## Chrome extension and CDP
 MV3 uses Native Messaging/chrome.debugger for the exact tab. Bounded webNavigation creation facts identify popup source. Ignore tab-group opener metadata for action provenance. Remote Linux uses remote managed browser/private desktop.
 
+Recovery requests system browser candidates only, including the plugin selection check. Ordinary discovery still lists all sources. Snapshot live profiles without installation probes. Filter through the captured privacy owner outside the desktop connection lock. Reject changed owners, generations and disconnected clients. Failed inventory does not prove disconnection. Recheck the exact page before continuing.
+
+Chrome launches the signed standalone relay on macOS and the Runtime CLI on Linux. Both use the same origin, private socket and protocol. Keep registration I/O and handshake writes outside the profile lock. Reserve capacity for pending acknowledgements within the 16-profile limit. Publish only after a successful ready write within the five-second handshake deadline. Shutdown interrupts pending writes.
+
 # Boundaries
 
 Drain internal cancellation before clearing its flag. Preserve `user_control`, private mode, permission and Stop barriers. Allow authorized same-target reads after drain. Uncertain writes stay terminal. Empty invalidated captures retain `observation_invalidated`/`needs_observation`. Reject inconsistent target/safety/frame payloads.
@@ -46,6 +50,8 @@ Drain internal cancellation before clearing its flag. Preserve `user_control`, p
 Use ordinary profile recovery. Private input cannot own another default profile. Passive sampling never launches. No forced reload or CSP rewrite per [design evidence](computer-use-design-evidence.md). Failures lacking identity cannot bind downloads. Generic unavailable events imply no global latch, name or time. Waits may time out.
 
 # Evidence
+
+- redeven:internal/ai/computer_extension_load_test.go covers stalled peers, capacity, shutdown and privacy changes. With Desktop restart qualification, set `REDEVEN_COMPUTER_CONNECTION_LOAD_SECONDS` to 1–180 for repeated real connections and concurrent status and inventory reads. Keep all samples in `load.jsonl`.
 
 - redeven:internal/ai/computer_managed_browser.go; computer_browser_process_unix.go; computer_browser_management.go.
 - Nov 2, macOS arm64/Chromium 153.0.8010.12: 100 cycles reaped all groups with keychain flags. Real checks: helper loss/hang, owner restart, idle release, retention, active-task denial, independent browser, sandbox and popups. Not Linux or uncatchable kill without restart. Git `282f5170020f` retains UI/locale counts. API tests fence authority, actions, fields and paths.

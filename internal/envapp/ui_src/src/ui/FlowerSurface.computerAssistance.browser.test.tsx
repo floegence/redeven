@@ -423,7 +423,7 @@ async function startBrowserContinuation() {
   s.listCandidates.mockReturnValueOnce(check.promise);
   await page.getByRole('button', { name: 'Continue check', exact: true }).click();
   await waitFor(() => card.getAttribute('aria-busy') === 'true');
-  expect(s.listCandidates).toHaveBeenLastCalledWith('assistance-fixture');
+  expect(s.listCandidates).toHaveBeenLastCalledWith('assistance-fixture', 'system');
   expect(s.submitInput).not.toHaveBeenCalled();
   return { s, check, inventory };
 }

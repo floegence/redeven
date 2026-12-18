@@ -126,7 +126,7 @@ func (s *Service) ComputerTarget(ctx context.Context, meta *session.Meta, thread
 	return s.snapshotThreadStore().GetComputerTarget(ctx, threadID)
 }
 
-func (s *Service) ComputerCandidates(ctx context.Context, meta *session.Meta, threadID string) (ComputerTargetInventory, error) {
+func (s *Service) ComputerCandidates(ctx context.Context, meta *session.Meta, threadID, browserSource string) (ComputerTargetInventory, error) {
 	ctx, finishOperation, admissionErr := s.beginComputerOperation(ctx)
 	if admissionErr != nil {
 		return ComputerTargetInventory{}, admissionErr
@@ -142,7 +142,15 @@ func (s *Service) ComputerCandidates(ctx context.Context, meta *session.Meta, th
 	if !ok {
 		return ComputerTargetInventory{}, errors.New("computer runtime is unavailable")
 	}
-	return host.ComputerTargets(ctx, TargetToolCall{ThreadID: threadID, ToolName: "computer_list_targets"}, s.ToolTargetPolicy())
+	call := TargetToolCall{ThreadID: threadID, ToolName: "computer_list_targets"}
+	switch browserSource {
+	case "":
+	case "system":
+		call.Arguments = []byte(`{"browser_source":"system"}`)
+	default:
+		return ComputerTargetInventory{}, errors.New("invalid discovery scope")
+	}
+	return host.ComputerTargets(ctx, call, s.ToolTargetPolicy())
 }
 
 func (s *Service) SelectComputerCandidate(ctx context.Context, meta *session.Meta, threadID, ref string) (TargetDescriptor, error) {

@@ -56,6 +56,7 @@ type computerExtensionHub struct {
 	mu            sync.Mutex
 	registrations map[string]*computerExtensionRegistration
 	profiles      map[string]*computerExtensionClient
+	admitting     map[net.Conn]struct{} // reserved slots, never visible as connected
 	closed        bool
 	wait          sync.WaitGroup
 }
@@ -135,7 +136,11 @@ func (r *ComputerUseRuntime) setupComputerExtension(ctx context.Context, install
 		r.extension = hub
 		r.mu.Unlock()
 	}
-	if err := hub.register(selected, setup); err != nil {
+	executable, err := computerExtensionBridge(managed)
+	if err != nil {
+		return result, err
+	}
+	if err := hub.register(selected, setup, executable); err != nil {
 		return result, err
 	}
 	hub.mu.Lock()
@@ -268,15 +273,28 @@ func (h *computerExtensionHub) admit(conn net.Conn, installationID string) {
 	}
 	libraryDigest := sha256.Sum256([]byte(installationID + "\x00" + hello.ProfileID))
 	client := &computerExtensionClient{hub: h, conn: conn, profile: ComputerExtensionProfile{ID: hex.EncodeToString(token), Name: hello.Name, InstallationID: installationID, LibraryID: "chrome-" + hex.EncodeToString(libraryDigest[:])}, done: make(chan struct{}), pending: make(map[string]chan json.RawMessage)}
+	// Reserve capacity, but never hold the directory lock across socket I/O.
+	// A blocked peer gets only its own original five-second deadline.
+	h.mu.Lock()
+	if h.closed || len(h.profiles)+len(h.admitting) >= 16 {
+		h.mu.Unlock()
+		return
+	}
+	if h.admitting == nil {
+		h.admitting = make(map[net.Conn]struct{})
+	}
+	h.admitting[conn] = struct{}{}
+	h.mu.Unlock()
+	err = browserbridge.WriteMessage(conn, map[string]any{"type": "ready", "protocol_version": browserbridge.ProtocolVersion}, 1<<20)
+	if err == nil {
+		err = conn.SetDeadline(time.Time{})
+	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	if h.closed || len(h.profiles) >= 16 {
+	delete(h.admitting, conn)
+	if h.closed || err != nil {
 		return
 	}
-	if browserbridge.WriteMessage(conn, map[string]any{"type": "ready", "protocol_version": browserbridge.ProtocolVersion}, 1<<20) != nil {
-		return
-	}
-	_ = conn.SetDeadline(time.Time{})
 	h.profiles[client.profile.ID] = client
 	if registration := h.registrations[installationID]; registration != nil {
 		registration.diagnostic = nil
@@ -476,6 +494,9 @@ func (c *computerExtensionClient) call(ctx context.Context, kind string, argumen
 func (h *computerExtensionHub) close() {
 	h.mu.Lock()
 	h.closed = true
+	for conn := range h.admitting {
+		_ = conn.Close()
+	}
 	for _, registration := range h.registrations {
 		if registration.listener != nil {
 			_ = registration.listener.Close()

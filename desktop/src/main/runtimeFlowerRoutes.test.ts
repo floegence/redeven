@@ -4,6 +4,21 @@ import { isRuntimeFlowerReadinessPath, runtimeFlowerMethodAllowed, runtimeFlower
 
 const base = '/_redeven_proxy/api/ai/computer';
 
+it('allows system-only discovery on exactly one conversation without expanding other routes', () => {
+  const list = base + '/candidates?thread_id=thread-1';
+  for (const suffix of ['', '&browser_source=system']) {
+    expect(runtimeFlowerPath(list + suffix)).toBe(list + suffix);
+    expect(runtimeFlowerMethodAllowed(list + suffix, 'GET')).toBe(true);
+    expect(runtimeFlowerMethodAllowed(list + suffix, 'POST')).toBe(false);
+  }
+  for (const suffix of ['&browser_source=managed', '&browser_source=', '&browser_source=system&browser_source=system',
+    '&browser_source=system&thread_id=other', '&browser_source=system&cdp_url=other']) {
+    expect(() => runtimeFlowerPath(list + suffix)).toThrow();
+  }
+  expect(() => runtimeFlowerPath(base + '/candidates?browser_source=system')).toThrow();
+  expect(() => runtimeFlowerPath(base + '/access?thread_id=thread-1&browser_source=system')).toThrow();
+});
+
 it('opens either immutable image reference scoped to one published item', () => {
   for (const resource of [`${'a'.repeat(64)}/png`, `locator/${'b'.repeat(64)}`]) {
     const path = `/_redeven_proxy/api/ai/threads/thread-1/tool-media/${resource}`;

@@ -21,7 +21,7 @@ export function computerManagementAdapter(request: <T>(method: 'GET' | 'PUT' | '
     verifyDesktop: () => request('POST', `${path}/desktop/verify`, {}),
     discoverBrowser: (threadID, cdpURL) => request('POST', `${path}/candidates`, { thread_id: threadID, cdp_url: cdpURL }),
     revealTarget: async (threadID, targetID) => { await request('POST', `${path}/reveal`, { thread_id: threadID, target_id: targetID }); },
-    listCandidates: threadID => request('GET', `${path}/candidates?thread_id=${encodeURIComponent(threadID)}`),
+    listCandidates: (threadID, source) => request('GET', `${path}/candidates?thread_id=${encodeURIComponent(threadID)}${source === 'system' ? '&browser_source=system' : ''}`),
     selectCandidate: (threadID, candidateRef) => request('POST', `${path}/select`, { thread_id: threadID, candidate_ref: candidateRef }),
     listManagedProfiles: () => request('GET', `${path}/managed/profiles`),
     createManagedProfile: name => request('POST', `${path}/managed/profiles`, { name }),

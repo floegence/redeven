@@ -13,6 +13,25 @@ func (r *ComputerUseRuntime) browserInventoryPrivacy(ctx context.Context, endpoi
 	return r.browserInventoryPrivacyAtHost(ctx, r.browserHost, endpoint, tabs)
 }
 
+// Read-only discovery must not queue behind a desktop scan or profile launch.
+// Host publication and retirement hold both connectMu and mu. Validate the
+// snapshot after filtering so a concurrent host change cannot expose raw tabs.
+func (r *ComputerUseRuntime) personalInventoryPrivacy(ctx context.Context, endpoint string, tabs []ComputerBrowserTab) ([]ComputerBrowserTab, error) {
+	r.mu.RLock()
+	host, generation := r.browserHost, r.browserService.Generation
+	r.mu.RUnlock()
+	filtered, err := r.browserInventoryPrivacyAtHost(ctx, host, endpoint, tabs)
+	if err != nil {
+		return nil, err
+	}
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	if r.closed || r.browserHost != host || r.browserService.Generation != generation || r.browserService.State == "recovering" || host != nil && host.ctx.Err() != nil {
+		return nil, errBrowserHostFailed
+	}
+	return filtered, ctx.Err()
+}
+
 // A captured helper identity is immutable. Its lifetime cancels in-flight I/O;
 // callers performing admission revalidate that identity before publication.
 func (r *ComputerUseRuntime) browserInventoryPrivacyAtHost(ctx context.Context, host *browserSourceHost, endpoint string, tabs []ComputerBrowserTab) ([]ComputerBrowserTab, error) {

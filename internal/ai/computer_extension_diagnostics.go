@@ -39,6 +39,18 @@ func ComputerExtensionDiagnosticForError(err error, stage string) ComputerExtens
 	return ComputerExtensionDiagnostic{Stage: stage, Reason: "extension_" + stage + "_failed"}
 }
 
+func computerExtensionBridge(managed *PlaywrightTargetExecutor) (string, error) {
+	if runtime.GOOS != "darwin" {
+		return os.Executable()
+	}
+	path := filepath.Join(filepath.Dir(managed.HelperPath), "redeven-browser-bridge")
+	info, err := os.Lstat(path)
+	if err != nil || !info.Mode().IsRegular() || info.Mode().Perm()&0111 == 0 {
+		return "", extensionFailure("prepare", "browser_resources_missing", err)
+	}
+	return path, nil
+}
+
 func (r *ComputerUseRuntime) extensionResources() (*PlaywrightTargetExecutor, error) {
 	if runtime.GOOS != "darwin" && runtime.GOOS != "linux" {
 		return nil, extensionFailure("prepare", "extension_platform_unsupported", nil)
@@ -59,6 +71,9 @@ func (r *ComputerUseRuntime) extensionResources() (*PlaywrightTargetExecutor, er
 	info, err := os.Stat(filepath.Join(filepath.Dir(managed.HelperPath), "extension", "manifest.json"))
 	if err != nil || !info.Mode().IsRegular() {
 		return nil, extensionFailure("prepare", "browser_extension_missing", err)
+	}
+	if _, err := computerExtensionBridge(managed); err != nil {
+		return nil, err
 	}
 	return managed, nil
 }

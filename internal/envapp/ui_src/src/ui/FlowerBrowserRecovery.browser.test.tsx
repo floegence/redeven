@@ -32,6 +32,7 @@ it('keeps transport and page identity separate and requires confirmation before 
   const list = vi.fn().mockResolvedValueOnce(inventory).mockResolvedValue({ current_target_id: 'old', candidates: [page] });
   const { host, button, selectCandidate, resume, settings } = mount(list);
   await vi.waitFor(() => expect(button(copy.confirmTarget)).toBeTruthy());
+  expect(list).toHaveBeenLastCalledWith('first', 'system');
   expect(host.querySelector('select')?.value).toBe('exact');
   expect(host.querySelector('option:checked')?.textContent).toContain(copy.currentTarget);
   expect(host.querySelector('[value=new]')).toBeNull();
@@ -42,7 +43,7 @@ it('keeps transport and page identity separate and requires confirmation before 
   button(copy.confirmTarget).click();
   await vi.waitFor(() => expect(button('Proceed').disabled).toBe(false));
   expect(host.textContent).toContain(page.title);
-  expect(selectCandidate).toHaveBeenCalledExactlyOnceWith('first', 'exact');
+  expect(selectCandidate).toHaveBeenCalledExactlyOnceWith('first', 'exact', 'system');
   expect(resume).not.toHaveBeenCalled();
   button('Proceed').click();
   await vi.waitFor(() => expect(resume).toHaveBeenCalledOnce());
@@ -86,6 +87,20 @@ it.each(['other', ''])('does not continue if the saved page changes to %s during
   await vi.waitFor(() => expect(host.querySelector('[data-browser-recovery]')?.getAttribute('aria-busy')).toBe('false'));
   expect(resume).not.toHaveBeenCalled();
   expect(host.textContent).toContain(copy.selectionFailed);
+});
+
+it('keeps failed page discovery distinct from offline and requires a fresh result to continue', async () => {
+  const list = vi.fn().mockResolvedValueOnce({ current_target_id: 'old', candidates: [{ ...tab, state: 'connection_required' }] })
+    .mockResolvedValue({ current_target_id: 'old', candidates: [page] });
+  const { host, refresh, button, resume, selectCandidate } = mount(list);
+  await vi.waitFor(() => expect(host.querySelector('[data-browser-recovery]')?.getAttribute('aria-busy')).toBe('false'));
+  expect(host.textContent).toContain(copy.loadFailed);
+  expect(host.textContent).not.toContain(copy.chromeOffline);
+  expect(button('Proceed')).toBeUndefined();
+  refresh(1);
+  await vi.waitFor(() => expect(button('Proceed').disabled).toBe(false));
+  expect(resume).not.toHaveBeenCalled();
+  expect(selectCandidate).not.toHaveBeenCalled();
 });
 
 it('distinguishes a connected profile with a permission issue from an offline extension', async () => {

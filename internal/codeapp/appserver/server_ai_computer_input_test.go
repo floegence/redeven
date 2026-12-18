@@ -90,6 +90,21 @@ func TestChromeOnboardingRejectsArbitraryNativeDestinations(t *testing.T) {
 	}
 }
 
+func TestComputerBrowserDiscoveryRejectsInvalidScope(t *testing.T) {
+	srv, origin, _ := newUploadRouteServer(t)
+	const route = "/_redeven_proxy/api/ai/computer/candidates?thread_id=missing&browser_source="
+	for _, scope := range []string{"", "managed", "system&browser_source=system", "private-marker"} {
+		response := performServerRequest(srv, http.MethodGet, route+scope, origin, "")
+		if response.Code != http.StatusBadRequest || !strings.Contains(response.Body.String(), "invalid browser source") || strings.Contains(response.Body.String(), "private-marker") {
+			t.Fatalf("invalid scope: %d %s", response.Code, response.Body.String())
+		}
+	}
+	response := performServerRequest(srv, http.MethodGet, route+"system", origin, "")
+	if response.Code != http.StatusBadRequest || !strings.Contains(response.Body.String(), "computer_targets_unavailable") {
+		t.Fatalf("missing thread was not checked: %d %s", response.Code, response.Body.String())
+	}
+}
+
 func TestComputerBrowserDiscoveryRejectsForgedOrUnboundedBodies(t *testing.T) {
 	srv, origin, _ := newUploadRouteServer(t)
 	const marker = "private-endpoint-marker"

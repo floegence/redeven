@@ -38,13 +38,16 @@ func computerExtensionLocation(home, profile string, installation browserbridge.
 	return setup
 }
 
-func (h *computerExtensionHub) register(installation browserbridge.Installation, setup ComputerExtensionSetup) error {
+func (h *computerExtensionHub) register(installation browserbridge.Installation, setup ComputerExtensionSetup, executable string) error {
+	// setupComputerExtension owns connectMu through publication. It serializes
+	// registration with replacement and Runtime shutdown. Filesystem work
+	// (including Snap staging) must not stop other profiles from connecting.
 	h.mu.Lock()
-	defer h.mu.Unlock()
-	if h.closed {
+	registration, closed := h.registrations[installation.ID], h.closed
+	h.mu.Unlock()
+	if closed {
 		return errors.New("browser runtime closed")
 	}
-	registration := h.registrations[installation.ID]
 	fresh := registration == nil || registration.listener == nil
 	if fresh {
 		parent := os.TempDir()
@@ -72,10 +75,7 @@ func (h *computerExtensionHub) register(installation browserbridge.Installation,
 			os.RemoveAll(registration.directory)
 		}
 	}()
-	executable, err := os.Executable()
-	if err != nil {
-		return err
-	}
+	var err error
 	if installation.PrivateRoot != "" {
 		executable, err = stageComputerNativeBridge(executable, registration.directory)
 		if err != nil {
@@ -85,7 +85,13 @@ func (h *computerExtensionHub) register(installation browserbridge.Installation,
 	quote := func(value string) string { return "'" + strings.ReplaceAll(value, "'", "'\\''") + "'" }
 	wrapper := filepath.Join(registration.directory, "native-host")
 	script := "#!/bin/sh\nexec " + quote(executable) + " browser-bridge " + quote(registration.listener.Addr().String()) + " \"$@\"\n"
-	if err = os.WriteFile(wrapper, []byte(script), 0700); err != nil {
+	// A reconnect may be executing the existing launcher during setup.
+	staged := wrapper + ".new"
+	defer os.Remove(staged)
+	if err = os.WriteFile(staged, []byte(script), 0700); err != nil {
+		return err
+	}
+	if err = os.Rename(staged, wrapper); err != nil {
 		return err
 	}
 	manifest, _ := json.MarshalIndent(map[string]any{"name": setup.NativeHost, "description": "Redeven browser connection", "path": wrapper, "type": "stdio", "allowed_origins": []string{"chrome-extension://" + browserbridge.ExtensionID + "/"}}, "", "  ")
@@ -109,6 +115,8 @@ func (h *computerExtensionHub) register(installation browserbridge.Installation,
 	if err = os.Rename(file.Name(), manifestPath); err != nil {
 		return err
 	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
 	registration.manifestPath, registration.manifestBytes = manifestPath, manifest
 	if fresh {
 		h.registrations[installation.ID] = registration

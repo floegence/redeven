@@ -41,6 +41,14 @@ const runtimeFlowerIdentifierQuery = (key: string) => (parsed: URL): boolean => 
   return [...parsed.searchParams.keys()].length === 1 && values.length === 1
     && values[0]!.trim().length > 0 && values[0]!.length <= 512;
 };
+const computerCandidatesQuery = (parsed: URL): boolean => {
+  if (!parsed.searchParams.has('browser_source')) return runtimeFlowerIdentifierQuery('thread_id')(parsed);
+  const scope = parsed.searchParams.getAll('browser_source');
+  if (scope.length !== 1 || scope[0] !== 'system') return false;
+  const rest = new URL(parsed.href);
+  rest.searchParams.delete('browser_source');
+  return runtimeFlowerIdentifierQuery('thread_id')(rest);
+};
 const runtimeFlowerSkillBrowseQuery = (kind: 'dir' | 'file') => (parsed: URL): boolean => {
   return [...parsed.searchParams.keys()].length === 2
     && parsed.searchParams.getAll('skill_path').length === 1
@@ -115,7 +123,7 @@ const RUNTIME_FLOWER_ROUTES: readonly RuntimeFlowerRoute[] = [
   { path: '/_redeven_proxy/api/ai/computer/environment', methods: ['GET'] },
   { path: '/_redeven_proxy/api/ai/computer/desktop/verify', methods: ['POST'] },
   { path: '/_redeven_proxy/api/ai/computer/managed/browser', methods: ['GET', 'PUT', 'POST'] },
-  { path: '/_redeven_proxy/api/ai/computer/candidates', methods: ['GET'], allowsQuery: runtimeFlowerIdentifierQuery('thread_id') },
+  { path: '/_redeven_proxy/api/ai/computer/candidates', methods: ['GET'], allowsQuery: computerCandidatesQuery },
   { path: '/_redeven_proxy/api/ai/computer/candidates', methods: ['POST'] },
   { path: '/_redeven_proxy/api/ai/computer/reveal', methods: ['POST'] },
   { path: '/_redeven_proxy/api/ai/computer/select', methods: ['POST'] },

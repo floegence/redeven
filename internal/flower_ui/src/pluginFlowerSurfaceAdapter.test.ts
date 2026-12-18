@@ -84,8 +84,15 @@ it('rejects a computer selection when the trusted host did not select that exact
     if(operation==='computer.target') return {id:target};
     throw new Error(operation);
   });
+  await adapter.computerManagement!.listCandidates('thread','system');
+  expect(f.request.mock.calls.at(-1)?.slice(0,3)).toEqual(['read','computer.candidates',{thread_id:'thread',input:{browser_source:'system'}}]);
   await expect(adapter.computerManagement!.selectCandidate('thread','candidate')).rejects.toThrow('not selected');
   target='wanted';
-  await expect(adapter.computerManagement!.selectCandidate('thread','candidate')).resolves.toEqual({id:'wanted'});
+  await expect(adapter.computerManagement!.selectCandidate('thread','candidate','system')).resolves.toEqual({id:'wanted'});
+  expect(f.request.mock.calls.filter(call=>call[1]==='computer.candidates').map(call=>call[2])).toEqual([
+    {thread_id:'thread',input:{browser_source:'system'}},
+    {thread_id:'thread',input:{}},
+    {thread_id:'thread',input:{browser_source:'system'}},
+  ]);
   expect(f.configure).toHaveBeenLastCalledWith('computer','selected',{candidate_ref:'candidate'});
 });

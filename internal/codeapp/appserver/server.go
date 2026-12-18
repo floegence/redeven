@@ -4324,7 +4324,12 @@ func (g *Server) handleAPI(w http.ResponseWriter, r *http.Request) {
 		if !ok || !g.requireAIService(w, aiSvc) {
 			return
 		}
-		inventory, err := aiSvc.ComputerCandidates(r.Context(), meta, r.URL.Query().Get("thread_id"))
+		query := r.URL.Query()
+		if values, ok := query["browser_source"]; ok && (len(values) != 1 || values[0] != "system") {
+			writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: "invalid browser source"})
+			return
+		}
+		inventory, err := aiSvc.ComputerCandidates(r.Context(), meta, query.Get("thread_id"), query.Get("browser_source"))
 		if err != nil {
 			writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: "computer_targets_unavailable"})
 			return

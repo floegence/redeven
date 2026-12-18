@@ -2,6 +2,7 @@
 
 ## 2026-12-17
 
+- Isolate [system browser discovery and Native Messaging](ai/computer-use-browser.md#chrome-extension-and-cdp) from desktop scans, installation work and stalled peers.
 - Specify [hosted search and automatic compaction feedback](ai/model-context-usage-and-compaction.md#timeline) and [native cache qualification](operations/flower-compaction-qualification.md#evidence).
 - Keep [marked links](ui/flower-citations.md#website-icons) in place during streaming and [paused answers](ui/flower-streaming-stability.md#incremental-owners) steady while a turn folds.
 - Document [verified browser edits and optional observations](ai/computer-use-scripts.md#verified-browser-edits) and [temporary browser references](ai/computer-use-semantics.md#browser-presentation).
