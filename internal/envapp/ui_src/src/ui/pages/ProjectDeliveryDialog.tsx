@@ -13,6 +13,7 @@ import { catalog, projectWorkerName, workerBlockReason, workerDetail, type Choic
 
 export type ExecutionScope = { source_thread: string; baseline: string; worker: string; version: string; reason: string; expires_at_ms: number };
 export type WorkItem = {
+  execution_thread_id?: string; source_thread_id?: string;
   work_item_id: string; role_id: string; repository_id: string; goal: string; acceptance_criteria: string; latest_thread_id: string;
   status: string; delivery_status?: string; assignment_status?: string; acceptance_evidence?: string;
   worker_model?: string; execution_scope?: ExecutionScope; last_run_id?: string; has_evidence?: boolean;

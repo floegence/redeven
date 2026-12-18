@@ -193,7 +193,7 @@ try {
     await expect(review).toBeVisible({timeout:30000});
     if (await unavailable.isVisible()) {
       await expect(button(review,'Allow once')).toHaveCount(0);
-      await expect(project.locator('.pr-work')).toHaveCount(0);
+      await expect(project.locator('.pr-thread .pr-status, .pr-inspect')).toHaveCount(0);
       assert.equal(result.workerRequests,0);
       for (const directory of [source,other]) assert.equal(git(directory,'status','--porcelain'),'');
       result.checks.push('Blocked review and retry did not dispatch work or change either checkout');
@@ -203,7 +203,7 @@ try {
   await expect(review).toContainText(result.baseline.slice(0,8),{timeout:30000});
   await expect(review).toContainText('books-api');
   await expect(review).toContainText(result.cli);
-  await expect(project.locator('.pr-work')).toHaveCount(0);
+  await expect(project.locator('.pr-thread .pr-status, .pr-inspect')).toHaveCount(0);
   assert.equal(result.workerRequests,0);
   await composer.fill('What should we review next?');
   await page.screenshot({path:path.join(reports,'approval.png')});
@@ -213,7 +213,12 @@ try {
   await expect(composer).toHaveValue('What should we review next?');
   await expect(project.locator('.flower-permission-selector:visible')).toContainText('Approval required');
   result.checks.push('Scoped approval with exact baseline and CLI, original chat retained');
-  await expect(project.locator('.pr-worker-link')).toHaveAccessibleName(/Codex/,{timeout:30000});
+  await expect(project.locator('.pr-inspect')).toHaveAccessibleName(/Codex/,{timeout:30000});
+  await expect(project.locator('.pr-thread > .pr-work')).toHaveCount(1);
+  await project.locator('.pr-inspect').click();
+  await expect(project.locator('.pr-runs')).toContainText('Codex');
+  await expect(composer).toHaveValue('What should we review next?');
+  await button(project,'Close Execution').click();
   await expect.poll(()=>result.workerRequests,{timeout:20000}).toBe(3);
   await page.screenshot({path:path.join(reports,'worker.png')});
   release();

@@ -1,5 +1,5 @@
 import { For, Show, type JSX } from 'solid-js';
-import { ActivityRailGlyph, ArchiveIcon, ChevronRight, GitBranch, Layers, LayoutDashboard, Pencil, Plus, Settings, Zap, type ActivityRailIconProps, type IconProps } from '@floegence/floe-webapp-core/icons';
+import { ActivityRailGlyph, ArchiveIcon, CheckCircle, ChevronRight, GitBranch, Layers, LayoutDashboard, Pencil, Plus, Settings, Zap, type ActivityRailIconProps, type IconProps } from '@floegence/floe-webapp-core/icons';
 import { ActivityBarAutomationIcon, ActivityBarPluginsIcon, ActivityBarProjectsIcon, ActivityBarTerminalIcon } from '../icons/ActivityBarDockIcons';
 import { Button, Select, type SelectProps } from '@floegence/floe-webapp-core/ui';
 import { ProjectLandscape } from './ProjectIdentity';
@@ -20,6 +20,7 @@ export function ProjectMaterialsIcon(props: ActivityRailIconProps) {
 export type Project = { id: string; name: string; description: string; archived: boolean; revision: number; updated_at_ms?: number };
 export const projectFeatures = [
   { id: 'overview', label: 'projects.overview', icon: LayoutDashboard },
+  { id: 'work', label: 'projectWork.title', icon: CheckCircle },
   { id: 'repositories', label: 'projects.repositories', icon: GitBranch },
   { id: 'materials', label: 'projects.materials', icon: ProjectMaterialsIcon },
   { id: 'resources', label: 'projectInfrastructure.title', icon: Layers },

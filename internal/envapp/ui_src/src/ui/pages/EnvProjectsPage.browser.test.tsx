@@ -180,6 +180,8 @@ function bind() {
       }
       if (path.includes('/delivery-preview/')) return json({preview:null});
       const runs = '/_redeven_proxy/api/projects/' + projectID + '/work-items/work-mobile/runs';
+      if (path.endsWith('/work-items/another/runs')) return json([{...workerRows[1],project_id:projectID,started_at_ms:Date.now()-5000,progress:{pid:3190,phase:'model',round:1}}]);
+      if (path.endsWith('/work-items/another/runs/worker-2/0')) return json({sealed:true,complete:true,last_seq:0,chunks:[]});
       if (path.startsWith(runs)) {
         expect(new Headers(init?.headers).get('X-Redeven-Project-ID')).toBe(projectID);
         const route = path.slice(runs.length);
@@ -332,6 +334,86 @@ afterEach(() => {
   openFileBrowserAtPath.mockClear(); workflows = []; openedWorkflows.length = 0;
   setTerminalError('');
   setTerminalGroups([]);
+});
+
+it('navigates by conversation identity and keeps internal execution out of the role list', async () => {
+  const source = {...initialThreads[0],title:'Offline calculator'};
+  const delivery = {...source,thread_id:'internal',work_item_id:'calculator'};
+  const continuation = {...delivery,thread_id:'follow-up',title:'Check keyboard support'};
+  threads = [continuation,delivery,source,{...source,thread_id:'unrelated'},initialThreads[2]];
+  const work = {...mobileItem,role_id:source.project_role_id,work_item_id:'calculator',goal:'Build a calculator with a very long list of requirements',latest_thread_id:continuation.thread_id,status:'failed',last_run_id:'attempt',execution_thread_id:delivery.thread_id,execution_scope:{source_thread:source.thread_id,worker:'pi'}};
+  workItems = [work,mobileItem];
+  await page.viewport(1200,820); seedSelection(); mount(1200);
+  const rail = page.getByRole('complementary',{name:'Projects'});
+  await expect.element(rail.getByRole('button',{name:/Check keyboard support/})).toBeVisible();
+  const branch = host.querySelector('.pr-role .pr-branches')!;
+  expect(branch.querySelector('summary')).toBeNull();
+  expect(branch.querySelectorAll('.pr-work')).toHaveLength(3);
+  expect(branch.textContent).not.toContain(work.goal);
+  const chat = () => host.querySelector('[data-project-thread]')?.getAttribute('data-project-thread');
+  await rail.getByRole('button',{name:/Offline calculator/}).last().click();
+  expect(chat()).toBe('unrelated');
+  await rail.getByRole('button',{name:/Check keyboard support/}).click();
+  expect(chat()).toBe('follow-up');
+  const draft = page.getByRole('textbox',{name:'Project draft'});
+  await draft.fill('Keep only here');
+  await rail.getByRole('button',{name:'Developer',exact:true}).click();
+  expect(chat()).toBe('thread-c');
+  await rail.getByRole('button',{name:'Architect',exact:true}).click();
+  expect(chat()).toBe('follow-up');
+  await expect.element(draft).toHaveValue('Keep only here');
+  await page.getByRole('radio',{name:'Features'}).click();
+  await rail.getByRole('button',{name:/^Work\b/}).click();
+  await expect.element(page.getByRole('button',{name:/^Build a calculator/})).toBeVisible();
+  await page.getByRole('radio',{name:'Roles'}).click();
+  await expect.element(draft).toHaveValue('Keep only here');
+});
+
+it('keeps the selected draft when inspecting concurrent deliveries from another conversation', async () => {
+  const source = {...initialThreads[2],thread_id:'proposal',title:'Reservation request'};
+  const first = {...mobileItem,source_thread_id:source.thread_id,execution_thread_id:'thread-c',last_run_id:'worker-1'};
+  const second = {...first,work_item_id:'another',latest_thread_id:'second',execution_thread_id:'second',goal:'Compare desktop',last_run_id:'worker-2'};
+  workItems = [first,second];
+  workerRows = [runningWorker,{...runningWorker,work_item_id:'another',work_id:'worker-2',thread_id:'second',worker_agent_id:'pi',task:'Check desktop'}];
+  threads = [...initialThreads,source,{...initialThreads[2],thread_id:'second'}];
+  await page.viewport(1200,820); seedSelection(); mount(1200);
+  const draft = page.getByRole('textbox',{name:'Project draft'});
+  await draft.fill('Keep this draft');
+  const group = page.getByRole('group',{name:'Reservation request'});
+  const inspect = group.getByRole('button',{name:/Review navigation.*Check desktop/});
+  await expect.element(inspect).toHaveTextContent('2');
+  await inspect.click();
+  const panel = page.getByRole('tabpanel');
+  await expect.element(panel.getByText('PID 2178')).toBeVisible();
+  await panel.getByRole('combobox',{name:'Execution'}).click();
+  await page.getByRole('option',{name:'Compare desktop'}).click();
+  await expect.element(panel.getByText('PID 2178')).not.toBeInTheDocument();
+  await expect.element(panel.getByText('PID 3190')).toBeVisible();
+  await expect.element(draft).toHaveValue('Keep this draft');
+  expect(host.querySelector('[data-project-thread]')?.getAttribute('data-project-thread')).toBe('thread-a');
+  expect(host.querySelectorAll('.pr-thread')).toHaveLength(3);
+  expect(createBody).toBeUndefined();
+  expect(stoppedWorker).toBe('');
+});
+
+it('organizes a long list by thread id without removing history or starting work', async () => {
+  threads = Array.from({length:12},(_,index) => ({...initialThreads[0],thread_id:'chat-'+index,title:'Chat '+index,run_status:'idle'}));
+  workItems = []; workerRows = [];
+  await page.viewport(1280,900); mount();
+  await page.getByRole('button',{name:'Load more · 4'}).click();
+  const group = page.getByRole('group',{name:'Chat 9',exact:true});
+  const options = group.getByRole('button',{name:'Conversation options'});
+  await group.hover(); await options.click();
+  await page.getByText('Pin',{exact:true}).click();
+  await expect.poll(() => host.querySelector('.pr-thread')?.getAttribute('aria-label')).toBe('Chat 9');
+  await options.click(); await page.getByText('Archive on this device',{exact:true}).click();
+  await expect.element(group).not.toBeInTheDocument();
+  await page.getByRole('button',{name:'Archived on this device · 1'}).click();
+  await group.hover(); await options.click(); await page.getByText('Restore',{exact:true}).click();
+  await expect.element(page.getByRole('button',{name:/Archived on this device/})).not.toBeInTheDocument();
+  await group.getByRole('button',{name:'Chat 9'}).click();
+  expect(host.querySelector('[data-project-thread]')?.getAttribute('data-project-thread')).toBe('chat-9');
+  expect(projectWrites).toEqual([]);
 });
 
 it('opens the manager before specialists and resumes an explicit specialist selection after reopening', async () => {
@@ -962,7 +1044,7 @@ it('restores the selected role and work, then creates a project-bound conversati
 it('opens the latest work conversation and saves exact role selections without a launch control', async () => {
   workerRows = [{ ...runningWorker, thread_id: 'earlier-worker-thread' }];
   await page.viewport(1280, 900); seedSelection(); mount();
-  await page.getByRole('button', { name: 'Claude Code · Review navigation' }).click();
+  await page.getByRole('button', { name: 'Mobile shell' }).click();
   await expect.element(page.getByRole('heading', { name: 'Mobile shell' })).toBeVisible();
   expect(host.querySelector('[data-project-thread]')?.getAttribute('data-project-thread')).toBe('thread-c');
   await page.getByRole('button', { name: 'Stop: Review navigation' }).click();
@@ -1027,10 +1109,10 @@ it('keeps long running Codex work and its stop action visible on a narrow rail',
   expect(getComputedStyle(glyph).maskRepeat).toBe('no-repeat');
   expect(getComputedStyle(glyph).backgroundImage).not.toBe('none');
   expect(worker.element().textContent).not.toContain('Codex');
-  await expect.element(worker.getByText('Mobile shell',{exact:true})).toBeVisible();
-  const phase = worker.getByText('Waiting for model · Round 2');
-  await expect.element(phase).toBeVisible();
-  expect(phase.element().scrollWidth).toBeLessThanOrEqual(phase.element().clientWidth + 1);
+  const title = page.getByRole('button',{name:'Mobile shell',exact:true});
+  await expect.element(title).toBeVisible();
+  expect(title.element().getBoundingClientRect().right).toBeLessThanOrEqual(worker.element().getBoundingClientRect().left);
+  expect(worker.element().getAttribute('title')).toContain('Waiting for model · Round 2');
   const stop = page.getByRole('button', { name: 'Stop: ' + task });
   await expect.element(stop).toBeVisible();
   expect(worker.element().scrollWidth).toBeLessThanOrEqual(worker.element().clientWidth);
@@ -1079,10 +1161,11 @@ it('keeps new conversation on each role while filtering or folded and offers jus
   await page.viewport(1280,900); seedSelection(); mount();
   const group = page.getByRole('group',{name:'Mobile shell',exact:true});
   await expect.element(group).toBeVisible();
-  expect(group.element().querySelectorAll('button:not(.pr-stop)')).toHaveLength(1);
+  expect(group.element().querySelectorAll('button.pr-work')).toHaveLength(1);
+  expect(group.element().querySelectorAll('button.pr-inspect')).toHaveLength(1);
   const filter = page.getByRole('textbox',{name:'Find roles, work or workers'});
   await filter.fill('Developer');
-  await page.getByRole('button',{name:'Developer · In progress'}).click();
+  await page.getByRole('button',{name:'Developer · Conversations'}).click();
   const create = page.getByRole('button',{name:'New conversation: Developer'});
   await create.click();
   await expect.element(filter).toHaveValue('');
@@ -1109,7 +1192,8 @@ it.each([1280,360])('inspects paged live and interrupted attempts without sendin
   await expect.poll(() => draft.element().closest('[inert]')).toBeNull();
   await draft.fill('Still typing');
   await expect.element(draft).toHaveValue('Still typing');
-  if (width < 500) await page.getByRole('button',{name:'Execution'}).click();
+  await expect.element(page.getByRole('tabpanel')).not.toBeInTheDocument();
+  await page.getByRole('button',{name:'Execution'}).click();
   const panel = page.getByRole('tabpanel');
   await expect.element(panel.getByText('PID 2178')).toBeVisible();
   await expect.element(panel.getByText('Running command · Round 2')).toBeVisible();
@@ -1141,10 +1225,11 @@ it('groups running workers under their source work after the Redi turn ends', as
   await expect.element(page.getByLabelText('Task Worker Agents: 1', { exact: true })).toBeVisible();
   expect(host.querySelector('aside')?.textContent).not.toContain('Not launched yet');
   const worker = group.getByRole('button', { name: 'Claude Code · Review navigation' });
-  expect(worker.element().textContent).toBe('Mobile shell');
+  const chat = group.getByRole('button',{name:'Mobile shell'});
+  expect(chat.element().textContent).toBe('Mobile shell');
   expect(worker.element().getBoundingClientRect().height).toBeLessThanOrEqual(34);
   expect(worker.element().querySelector('[title="Claude Code"] [data-terminal-agent-glyph="claude"]')).not.toBeNull();
-  await worker.click();
+  await chat.click();
   await expect.element(page.getByRole('heading', { name: 'Mobile shell' })).toBeVisible();
   const header = host.querySelector<HTMLElement>('.pr-conversation__head')!;
   const identity = () => header.querySelector('.pr-role-mark,.pr-worker-icon,.pr-worker-parent,.pr-status');
@@ -1176,7 +1261,7 @@ it('restores the conversation context when filtering, folding or scrolling the c
   await visible();
   await filter.fill('');
   await compact();
-  const fold = page.getByRole('button',{name:'Architect · In progress'});
+  const fold = page.getByRole('button',{name:'Architect · Conversations'});
   await fold.click();
   await visible();
   await fold.click();
@@ -1215,7 +1300,7 @@ it('finds roles, work and workers without moving the conversation, and restores 
   await draft.fill('Keep this text');
   const editor = draft.element();
   const filter = page.getByRole('textbox', {name:'Find roles, work or workers'});
-  const architect = page.getByRole('button', {name:'Architect · In progress'});
+  const architect = page.getByRole('button', {name:'Architect · Conversations'});
   await architect.click();
   await filter.fill('model');
   await expect.element(page.getByRole('button',{name:/Data model/})).toBeVisible();
@@ -1410,7 +1495,7 @@ it('reorders project tabs by dragging and keyboard without remounting the panels
 
 it('keeps the worker and unsent drafts in place across inline shortcuts and side tabs', async () => {
   await page.viewport(1200,800); seedSelection(); mount(1200);
-  const worker = page.getByRole('button',{name:'Claude Code · Review navigation'});
+  const worker = page.getByRole('button',{name:'Mobile shell'});
   await worker.click();
   const draft = page.getByRole('textbox',{name:'Project draft'});
   await draft.fill('Read back the results');
@@ -1941,7 +2026,7 @@ it('links a directory from a role-less project and opens the bound repository fr
 
 it('collapses a role without switching work or clearing its composer', async () => {
   await page.viewport(1100,800); mount(1100);
-  const control = page.getByRole('button',{name:'Architect · In progress'}); const draft = page.getByRole('textbox',{name:'Project draft'});
+  const control = page.getByRole('button',{name:'Architect · Conversations'}); const draft = page.getByRole('textbox',{name:'Project draft'});
   await draft.fill('Keep this conversation'); const node = draft.element(); await control.click();
   await expect.element(control).toHaveAttribute('aria-expanded','false'); await expect.element(page.getByRole('heading',{name:'API review'})).toBeVisible();
   await expect.element(page.getByRole('button',{name:/Data model/})).not.toBeInTheDocument();
@@ -2098,7 +2183,7 @@ it('retains the chosen worker on transient failures without accepting a stale st
   workerRows = [{ ...runningWorker, started_at_ms: Date.now() - 12 * 60_000, progress:{phase:'command',round:1,since_ms:Date.now()} }];
   await page.viewport(1100,800); seedSelection(); mount(1100);
   const worker = page.getByRole('button',{name:'Claude Code · Review navigation'});
-  await worker.click();
+  await page.getByRole('button',{name:'Mobile shell'}).click();
   await expect.element(worker).toHaveAccessibleDescription('Running command · Round 1 · Elapsed: 12m');
   expect(worker.element().querySelector('time')?.textContent).toBe('12m');
   const stop = page.getByRole('button',{name:'Stop: Review navigation'}).element() as HTMLButtonElement;

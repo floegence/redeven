@@ -287,6 +287,10 @@ func TestProjectDeliveryMigrationAndAdmissionFence(t *testing.T) {
 		t.Fatal("changed or accepted an unexecuted reviewed brief")
 	}
 	bindTestThread(t, WithWorkItemCreation(ctx, item.ID), store, owner, project, role, 1, "follow-up")
+	continued, err := store.ThreadWorkItem(ctx, owner, project, role, "follow-up")
+	if err != nil || continued.ThreadID != "follow-up" || continued.ExecutionThread != "delivery" || continued.SourceThread != "" {
+		t.Fatal(continued, err)
+	}
 	latest, err := store.Workspace(ctx, owner, project)
 	if err != nil {
 		t.Fatal(err)

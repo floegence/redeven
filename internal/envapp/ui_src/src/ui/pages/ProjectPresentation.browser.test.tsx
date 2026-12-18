@@ -1446,7 +1446,7 @@ it('opens the localized manager composer and restores its draft after visiting a
   const chip = '.flower-composer-reference-chip[title="/workspace/atlas-mobile"]';
   await expect.poll(() => host.querySelector(chip)?.textContent).toContain('atlas-mobile');
   await capture(host);
-  await page.getByRole('button',{name:`Codex · ${fixture.task}`}).click();
+  await page.getByRole('button',{name:fixture.works[2].goal}).click();
   await expect.element(page.getByText(fixture.followup)).toBeVisible();
   expect(host.querySelector(chip)).toBeNull();
   const workComposer = page.elementLocator(host.querySelector<HTMLTextAreaElement>('.flower-composer textarea')!);
@@ -1463,7 +1463,7 @@ it('opens the localized manager composer and restores its draft after visiting a
   expect(fixture.preparations).toHaveLength(0);
 });
 
-function expectAligned(root: Element, selector: string, edge: 'center' | 'right' | 'text') {
+function expectAligned(root: Element, selector: string, edge: 'center' | 'right' | 'left' | 'text') {
   const positions = [...root.querySelectorAll(selector)].map(element => {
     if (edge === 'text') {
       const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
@@ -1485,9 +1485,9 @@ function expectRailAlignment(host: HTMLElement) {
   const rail = host.querySelector('.pr-rail')!;
   const endAction = rail.querySelector('.pr-focus button') ? '.pr-create, .pr-focus button' : '.pr-project-identity > .pr-icon';
   expectAligned(rail, '.pr-picker-mark, .pr-role-head .pr-role-mark', 'center');
-  expectAligned(rail, '.pr-project-picker [role=combobox], .pr-role-button .truncate, .pr-work:not(.pr-automation,.pr-worker-link) .pr-work-title', 'text');
-  expectAligned(rail, '.pr-worker-link .pr-worker-icon, .pr-automation > svg, .pr-history summary svg', 'center');
-  expectAligned(rail, '.pr-worker-task > span, .pr-automation .pr-work-title, .pr-history summary', 'text');
+  expectAligned(rail, '.pr-project-picker [role=combobox], .pr-role-button .truncate, .pr-thread .pr-work-title', 'text');
+  expectAligned(rail, '.pr-inspect .pr-worker-icon, .pr-worker-count, .pr-live-filter', 'center');
+  expectAligned(rail, '.pr-automation > svg, .pr-thread .pr-work-title', 'left');
   expectAligned(rail, '.pr-tree-head > .pr-icon, .pr-role-disclosure, .pr-stop, ' + endAction, 'center');
   expectAligned(rail, '.pr-live-filter, .pr-worker-count', 'center');
   expectAligned(rail, '.pr-work .pr-status:not([data-state=running],[data-state=queued])', 'right');
@@ -1513,7 +1513,7 @@ it('preserves role, history and action columns at both sidebar resize limits', a
     await expect.poll(() => host.querySelector('.pr-rail')!.clientWidth).toBe(width);
     await capture(host);
     expectRailAlignment(host);
-    expectAligned(host, '.pr-history summary svg, .pr-worker-link .pr-worker-icon', 'center');
+    expect(host.querySelector('.pr-branches summary')).toBeNull();
     expect(host.querySelector('.pr-title-line .pr-role-mark,.pr-meta .pr-status')).toBeNull();
     expect(host.querySelector('.pr-conversation__head')!.getBoundingClientRect().height).toBeLessThanOrEqual(41);
     const scroll = host.querySelector('.pr-nav-scroll')!;
@@ -1594,7 +1594,7 @@ it.each([[1280,'light'],[1100,'dark'],[390,'compact'],[320,'small'],[1200,'zh-CN
     await expect.element(page.elementLocator(host.querySelector<HTMLElement>('.pr-split')!)).toHaveFocus();
     await navigation.click();
   } else {
-    await page.getByRole('button',{name:`Codex · ${fixture.task}`}).click();
+    await page.getByRole('button',{name:fixture.works[2].goal}).click();
     await expect.element(page.getByRole('heading',{name:fixture.works[2].goal})).toBeVisible();
     await expect.element(page.getByText(fixture.followup)).toBeVisible(); await capture(host);
     const repositories = chinese ? '仓库与目录' : 'Repositories and directories';
@@ -1623,12 +1623,19 @@ it.each([[1280,'light'],[1100,'dark'],[390,'compact'],[320,'small'],[1200,'zh-CN
     const meta = host.querySelector('.pr-meta')!;
     expect(meta.textContent).not.toContain('Codex');
     const selectedWorker = host.querySelector<HTMLElement>('.pr-worker-link[aria-current]')!;
-    expect(selectedWorker.querySelector('[title="Codex"] [data-terminal-agent-glyph="codex"]')).not.toBeNull();
+    expect(selectedWorker.parentElement!.querySelector('[title="Codex"] [data-terminal-agent-glyph="codex"]')).not.toBeNull();
     expect(selectedWorker.textContent).toBe(fixture.works[2].goal);
     expect(selectedWorker.getBoundingClientRect().height).toBeLessThanOrEqual(34);
     const size = (selector: string) => parseFloat(getComputedStyle(host.querySelector(selector)!).fontSize);
     expect(size('.pr-work-title')).toBeLessThanOrEqual(12);
-    for (const title of host.querySelectorAll<HTMLElement>('.pr-work-title')) expect(title.scrollWidth).toBeLessThanOrEqual(title.clientWidth + 1);
+    for (const title of host.querySelectorAll<HTMLElement>('.pr-work-title')) {
+      expect(title.clientWidth).toBeGreaterThan(64);
+      expect(title.getBoundingClientRect().height).toBeLessThanOrEqual(20);
+      if (title.scrollWidth > title.clientWidth) {
+        expect(getComputedStyle(title).textOverflow).toBe('ellipsis');
+        expect(title.closest('button')?.title).toContain(title.textContent);
+      }
+    }
     expect(size('.pr-title-line h1')).toBeLessThanOrEqual(13);
     expect(size('.pr-files .pr-asset strong')).toBeLessThanOrEqual(13);
     expect(meta.getBoundingClientRect().height).toBeLessThanOrEqual(32);
@@ -1640,7 +1647,7 @@ it.each([[1280,'light'],[1100,'dark'],[390,'compact'],[320,'small'],[1200,'zh-CN
     await capture(host);
     expectAligned(host, '.pr-shortcut-actions button svg, .pr-picker-mark', 'center');
     await page.getByRole('radio',{name:chinese ? '功能视图' : 'Features',exact:true}).click(); await expect.element(page.getByRole('heading',{name:'Atlas Studio'})).toBeVisible();
-    const entries = page.getByRole('list',{name:chinese ? '功能视图' : 'Features'}).getByRole('button').elements(); expect(entries).toHaveLength(7);
+    const entries = page.getByRole('list',{name:chinese ? '功能视图' : 'Features'}).getByRole('button').elements(); expect(entries).toHaveLength(8);
     for (const entry of entries) expect(entry.scrollWidth).toBeLessThanOrEqual(entry.clientWidth + 1);
     await capture(host);
   }

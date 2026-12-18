@@ -12,7 +12,7 @@ const widthKey = 'redeven.projects.sidebar-width.v1';
 const minWidth = 240;
 const maxWidth = 480;
 const minContent = 480;
-type Selection = 'role' | 'work' | 'verified' | 'thread';
+type Selection = 'role' | 'thread';
 
 export function createProjectSidebar(focusContent: () => void) {
   const i18n = useI18n();

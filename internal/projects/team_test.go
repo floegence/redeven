@@ -162,7 +162,7 @@ func TestProjectManagerAuthorityAndAssignmentRecovery(t *testing.T) {
 			t.Fatal("repeat launch", err)
 		}
 		item, err := store.ThreadWorkItem(ctx, owner, project, role, target)
-		if err != nil || item.AssignmentStatus != "running" {
+		if err != nil || item.AssignmentStatus != "running" || item.ExecutionThread != target || item.SourceThread != "source" {
 			t.Fatal(item, err)
 		}
 		if store.ManagerAccept(ctx, owner, project, "source", item.ID, "", "in flight") == nil || store.UpdateWork(ctx, owner, project, "source", item.ID, "Change", "Goal", 3) == nil {
