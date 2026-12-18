@@ -21,9 +21,11 @@ export function AutomationRunUsage(props: {
   const visibility = () => setVisible(!document.hidden);
   document.addEventListener('visibilitychange',visibility);
   onCleanup(() => document.removeEventListener('visibilitychange',visibility));
-  const [order, setOrder] = createSignal<Order>('input');
-  const [offset, setOffset] = createSignal(0);
-  const [view, setView] = createStore<{ data?: RunUsage; order: Order; offset: number }>({order:'input',offset:0});
+  type Query = { order: Order; offset: number };
+  // A request can fail or arrive late. The displayed controls and rows
+  // always describe the same successful server response.
+  const [query, setQuery] = createSignal<Query>({order:'input',offset:0});
+  const [view, setView] = createStore<Query & { data?: RunUsage }>({...query()});
   const [open, setOpen] = createSignal('');
   const [pending, setPending] = createSignal(false);
   const [failure, setFailure] = createSignal('');
@@ -74,7 +76,8 @@ export function AutomationRunUsage(props: {
   let invalidate: (() => void) | undefined;
   createEffect(on([createMemo(() => props.run.revision), createMemo(() => props.run.status), () => props.refresh], () => invalidate?.(), {defer:true}));
   createEffect(() => {
-    const id = runID(), project = props.projectID, sort = order(), start = offset(), retry = reload();
+    const id = runID(), project = props.projectID, retry = reload();
+    const {order: sort, offset: start} = query();
     if (!props.active || !props.ready || !visible()) return;
     const controller = new AbortController();
     let timer = 0, loading = false, queued = false;
@@ -87,7 +90,7 @@ export function AutomationRunUsage(props: {
       try {
         const data = await request<RunUsage>('/runs/'+encodeURIComponent(id)+'/usage?sort='+sort+'&offset='+start,undefined,controller.signal,project);
         if (controller.signal.aborted || id !== data.run_id) return;
-        if (start > 0 && start >= data.total) { setOffset(0); return; }
+        if (start > 0 && start >= data.total) { setQuery({order:sort,offset:0}); return; }
         show(data,sort,start,force); setFailure('');
       } catch (e) {
         if (controller.signal.aborted) return;
@@ -106,7 +109,9 @@ export function AutomationRunUsage(props: {
     untrack(() => void read(retry > 0));
     onCleanup(() => { controller.abort(); clearTimeout(timer); invalidate=undefined; setPending(false); setSlow(false); });
   });
-  const sortBy = (sort: Order) => { setOrder(sort); setOffset(0); };
+  const sortBy = (order: Order) => {
+    if (failure() || query().order !== order || query().offset !== 0) setQuery({order,offset:0});
+  };
   const sample = (p: UsageWindow) => fmt().count(p.input) + (p.window !== '0' ? ' / '+fmt().count(p.window) : '');
   const amount = (s: Counts, key: 'ordinary'|'read'|'write'|'input'|'output') => !s.recorded || s[key]==='0' && (key==='output'?s.output_partial:key==='read'?s.cache_partial:s.partial) ? unavailable : fmt().count(s[key]);
   const Step = (p: { value: UsageStep; max: string }) => {
@@ -172,14 +177,14 @@ export function AutomationRunUsage(props: {
           <Show when={data().partial || data().cache_partial || data().output_partial || data().peak_partial}><p class="au-sub">* {t('partial')} · {t('covered')} {fmt().count(data().covered)}</p></Show>
         </Show>
         <Show when={data().total}>
-          <div ref={list} class="au-list" data-order={view.order}>
+          <div ref={list} class="au-list" data-order={view.order} aria-busy={pending()}>
             <header><h3>{props.t('recovery.steps')} <small>{data().total}</small></h3>
               <Show when={stale()}><button type="button" onClick={refresh}><RefreshCw size={13}/>{t('reorder')}</button></Show>
-              <div class="au-switch" data-order={order()}><For each={['input','miss'] as const}>{key => <button type="button" aria-pressed={order()===key} onClick={() => sortBy(key)}>{t(key)}</button>}</For></div>
+              <div class="au-switch" data-order={view.order}><For each={['input','miss'] as const}>{key => <button type="button" aria-pressed={view.order===key} onClick={() => sortBy(key)}>{t(key)}</button>}</For></div>
             </header>
             <div class="au-columns"><span>{props.t('runView.instance')}</span><span/><span>{t(view.order)}</span><span>{t('rate')}</span></div>
             <For each={data().steps}>{step => <Step value={step} max={data().max}/>}</For>
-            <Show when={data().total>50}><nav><button type="button" disabled={pending() || view.offset===0} onClick={() => setOffset(view.offset-50)}>‹ {t('prev')}</button><span>{view.offset+1}–{view.offset+data().steps.length} / {data().total}</span><button type="button" disabled={pending() || view.offset+50>=data().total} onClick={() => setOffset(view.offset+50)}>{t('next')} ›</button></nav></Show>
+            <Show when={data().total>50}><nav><button type="button" disabled={pending() || view.offset===0} onClick={() => setQuery({order:view.order,offset:view.offset-50})}>‹ {t('prev')}</button><span>{view.offset+1}–{view.offset+data().steps.length} / {data().total}</span><button type="button" disabled={pending() || view.offset+50>=data().total} onClick={() => setQuery({order:view.order,offset:view.offset+50})}>{t('next')} ›</button></nav></Show>
           </div>
         </Show>
         <footer><span>{t('scope')}</span><time dateTime={data().at}>{date(data().at)}</time></footer>

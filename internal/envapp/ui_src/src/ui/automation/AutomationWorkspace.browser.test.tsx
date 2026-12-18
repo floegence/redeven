@@ -4161,7 +4161,16 @@ it('shows automation usage on demand, sorts and locates a nested attempt, and cl
   const region=()=>host.querySelector<HTMLElement>('.automation-usage')!;
   await expect.poll(()=>region().innerText).toContain('81.0%');
   expect(region().querySelector('.au-detail')).toBeNull();
-  await page.getByRole('button',{name:'Uncached',exact:true}).click();
+  const sortMiss = page.getByRole('button',{name:'Uncached',exact:true});
+  const selectedSort = () => region().querySelector('.au-switch [aria-pressed=true]')?.textContent;
+  status=500;
+  await sortMiss.click();
+  await expect.poll(()=>region().innerText).toContain('Could not update usage');
+  expect(selectedSort()).toBe('Total input');
+  expect(region().querySelector('.au-list')?.getAttribute('data-order')).toBe('input');
+  status=200;
+  await sortMiss.click();
+  await expect.poll(selectedSort).toBe('Uncached');
   const first = ()=>region().querySelector<HTMLButtonElement>('.au-row')!;
   await expect.poll(()=>first().innerText).toContain('West cluster');
   first().focus(); await userEvent.keyboard('{Enter}');
