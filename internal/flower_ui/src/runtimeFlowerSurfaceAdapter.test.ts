@@ -764,6 +764,45 @@ describe('runtime Redi surface adapter read state', () => {
 		});
     expect(frames[0]?.summaries?.[0]).not.toHaveProperty('read_status');
 	});
+
+  it('keeps draft time out of the committed revision for list, ready and live summaries', async () => {
+    const committed = 1_797_577_764_410;
+    const draft = committed + 660;
+    const row = {
+      thread_id: 'paused', title: 'Paused', title_status: 'ready', title_generation: 1,
+      model_id: 'provider/model', permission_type: 'approval_required', working_dir: '',
+      run_status: 'running', active_run_id: 'run', queued_turn_count: 0,
+      run_progress: { run_id: 'run', turn_id: 'turn', phase: 'streaming' },
+      created_at_unix_ms: committed - 100, updated_at_unix_ms: committed, last_message_at_unix_ms: draft,
+    };
+    const receipt = { ...readStatus(), is_unread: true, snapshot: { activity_revision: draft } };
+    const adapter = createRuntimeFlowerSurfaceAdapter(adapterOptions({
+      listThreads: async () => ({ threads: [{ ...row, read_status: receipt }] }),
+      connectLiveStream: async function* () {
+        yield { schema_version: 3, kind: 'ready', baseline_complete: true, summaries: [row] };
+        yield { schema_version: 3, kind: 'summary.batch', summaries: [{ ...row, last_message_at_unix_ms: draft + 100 }] };
+        yield { schema_version: 3, kind: 'summary.batch', summaries: [{ ...row, updated_at_unix_ms: draft + 200 }] };
+      },
+    }));
+    const [listed] = await adapter.listThreads();
+    expect(listed.updated_at_ms).toBe(committed);
+    expect(listed.read_status).toEqual(receipt);
+    const revisions = [];
+    for await (const frame of adapter.connectLiveStream!({ signal: new AbortController().signal })) {
+      revisions.push(frame.summaries?.[0]?.updated_at_ms);
+    }
+    expect(revisions).toEqual([committed, committed, draft + 200]);
+  });
+
+  it('does not use a message timestamp to validate a missing committed revision', () => {
+    const options = adapterOptions({}).mapperOptions;
+    const row = { thread_id: 'missing-revision', title: 'Invalid', title_status: 'ready', title_generation: 1,
+      permission_type: 'approval_required', run_status: 'idle', created_at_unix_ms: 10, last_message_at_unix_ms: 11 };
+    expect(() => mapFlowerThreadSummary(row, [], options)).toThrow('thread.updated_at_unix_ms');
+    expect(() => mapFlowerThreadSummary({ ...row, updated_at_unix_ms: 10, last_message_at_unix_ms: -1 }, [], options))
+      .toThrow('thread.last_message_at_unix_ms');
+  });
+
   it('keeps thread-list summaries transcript-free even when preview fields are present', async () => {
     const adapter = createRuntimeFlowerSurfaceAdapter(adapterOptions({
       listThreads: vi.fn(async () => ({

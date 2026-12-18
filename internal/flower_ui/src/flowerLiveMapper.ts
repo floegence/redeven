@@ -1425,6 +1425,7 @@ export function mapFlowerThreadSummary(raw: unknown, messages: readonly FlowerCh
   const record = recordValue(raw) ?? {};
   const threadID = trim(record.thread_id);
   if (!threadID) throw new Error('Redi contract error: thread summary requires thread_id.');
+  if (record.last_message_at_unix_ms !== undefined) nonNegativeInteger(record.last_message_at_unix_ms, 'thread.last_message_at_unix_ms');
   const unavailable = recordValue(record.summary_unavailable);
   const unavailableCode = unavailable?.code;
   if (record.summary_unavailable !== undefined && (!unavailable || Array.isArray(unavailable) || unavailableCode !== 'authority_corrupt' && unavailableCode !== 'summary_read_failed'
@@ -1483,7 +1484,7 @@ export function mapFlowerThreadSummary(raw: unknown, messages: readonly FlowerCh
     ...(trim(options.originEnvPublicID) ? { origin_env_public_id: trim(options.originEnvPublicID) } : {}),
     created_at_ms: unavailable ? 0 : unixMs(record.created_at_unix_ms, 'thread.created_at_unix_ms'),
     ...(record.interaction_at_unix_ms ? { interaction_at_ms: unixMs(record.interaction_at_unix_ms, 'thread.interaction_at_unix_ms') } : {}),
-    updated_at_ms: unavailable ? 0 : unixMs(record.updated_at_unix_ms ?? record.last_message_at_unix_ms, 'thread.updated_at_unix_ms'),
+    updated_at_ms: unavailable ? 0 : unixMs(record.updated_at_unix_ms, 'thread.updated_at_unix_ms'),
     ...(unavailableCode === 'authority_corrupt' || unavailableCode === 'summary_read_failed' ? { summary_unavailable: { code: unavailableCode } } : {}),
     status,
     ...(activeRunID ? { active_run_id: activeRunID } : {}),

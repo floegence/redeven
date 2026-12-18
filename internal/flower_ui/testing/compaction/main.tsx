@@ -41,6 +41,7 @@ const adapter = createRuntimeFlowerSurfaceAdapter({
     } : {}),
     loadThread: (threadID, signal) => api('detail', threadID, undefined, signal),
     reading: {
+      reviewStop: (id, signal) => api('reading_stop_scope', id, {}, signal),
       page: (id, input, signal) => api('reading_page', id, input, signal),
       locate: (id, key, signal) => api('reading_locate', id, key, signal),
       details: (id, input, signal) => api('reading_details', id, input, signal),

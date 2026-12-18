@@ -127,6 +127,12 @@ func flowerReadingQualificationMux(t *testing.T, server *Server, origin, id, dis
 		case "detail":
 		case "message_edit":
 			path += "/message-edit"
+		case "read":
+			path += "/read"
+		case "cancel":
+			path += "/cancel"
+		case "reading_stop_scope":
+			path += "/reading-stop-scope"
 		case "history":
 			path += "/history"
 		case "history_page":

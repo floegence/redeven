@@ -2,6 +2,7 @@
 
 ## 2026-12-18
 
+- Separate [committed thread time](ui/flower-live-timeline.md#baseline-and-windows) from live draft activity during model pauses and reconnection.
 - Document [final answer publication](ui/flower-streaming-stability.md#incremental-owners) and [floating conversation read failures](ui/flower-failure-recovery.md#live-reading-recovery).
 
 ## 2026-12-17

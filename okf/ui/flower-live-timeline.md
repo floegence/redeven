@@ -3,7 +3,7 @@ type: UI Contract
 title: Redi incremental live state
 tags: [ui, flower, live, threads]
 lifecycle: contract
-reviewed_at: "2026-12-16"
+reviewed_at: "2026-12-18"
 ---
 # Summary
 
@@ -14,6 +14,8 @@ Floret versions history. Redeven authorizes one workspace stream per ThreadCache
 On browser connection change refresh pending Computer controls for open root, child and private viewers. Read target evidence and recheck namespace, rights and interest before queueing to the observer.
 
 ## Baseline and windows
+
+List, Ready, summary batches and detail use only `updated_at_unix_ms` for committed thread time. `last_message_at_unix_ms` may include a live draft; never substitute it or take the maximum. For an observed tail on the same active run, draft time, viewer receipts and provider silence cannot reopen history. Keep checking committed changes, settings, execution and lifecycle. [Paused draft qualification](../../scripts/qualify_flower_paused_draft.mjs)
 
 Register before freezing ordered roots. Ready admits transport. Paint ≤25 summaries/page then send shared read status per authorized thread. `baseline_complete` closes membership, `viewer_baseline_complete` closes receipts even on empty Ready/page. Defer body-free workspace/account/Computer updates through baseline. Accepted detail bypasses sidebar preparation. One worker coalesces 64 dirty parents. Broken sequence/authority invalidates. Retain observation pins. Drain cancellation without Next. HTTP retains partial pages of 25. Desktop cancels history/item POSTs. Post-baseline coalesce shared reads except command confirmation. [Adapter](../ai/floret-redeven-adapter-and-projection.md)
 

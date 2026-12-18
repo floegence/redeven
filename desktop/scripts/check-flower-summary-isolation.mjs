@@ -165,6 +165,10 @@ app.enableSandbox(); app.whenReady().then(() => new BrowserWindow({width:1280,he
   assert.equal(await composer.inputValue(), `${draft} and keep typing`);
   const after = await counters();
   assert.equal(after.streams, 2);
+  const reopened = after.observers.filter(id => id === 'observer-2');
+  assert.equal(reopened.length, 1);
+  assert.equal(await page.locator('main[data-flower-selected-thread-loading="false"]').isVisible(), true);
+  await waitForReply('Live after local recovery. '.repeat(6).trim());
   assert.deepEqual(after.turns, before.turns);
   assert.deepEqual(await page.evaluate(() => window.navigationFixture.sideStarts), side.starts);
   assert.deepEqual(after.mutations, before.mutations);
@@ -176,5 +180,5 @@ app.enableSandbox(); app.whenReady().then(() => new BrowserWindow({width:1280,he
     sideStreams: side.streams, sideStarts: side.starts.length, sideReads: side.reads.length, interruptions: 0, sideDraftPreserved: true,
     liveExtents, liveBytes: sideBodies.at(-1).through_bytes, bodyRequests: sideBodies.length, failedBodyReads: 1,
     peerReadOnly: true, draftPreserved: true, failedLocalReads: 2, localRecoveryStreams: repaired.streams,
-    receivedLiveReplyAfterRepair: true, editableAfterReconnect: true });
+    receivedLiveReplyAfterRepair: true, editableAfterReconnect: true, reopenedDraftReads: reopened.length });
 });

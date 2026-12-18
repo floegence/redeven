@@ -271,7 +271,7 @@ function mapRuntimeThreadDetailBase(thread: ThreadView, options: Pick<RuntimeFlo
   }, options);
 }
 
-function mapCatalogPage(rows: unknown, source: 'list' | 'live', options: RuntimeFlowerSurfaceAdapterOptions): FlowerThreadSummary[] {
+function mapCatalogPage(rows: unknown, options: RuntimeFlowerSurfaceAdapterOptions): FlowerThreadSummary[] {
   if (!Array.isArray(rows)) throw new Error('Redi contract error: summaries must be an array.');
   const seen = new Set<string>();
   return rows.map(thread => {
@@ -281,10 +281,7 @@ function mapCatalogPage(rows: unknown, source: 'list' | 'live', options: Runtime
     }
     seen.add(id);
     try {
-      const summary = source === 'live' && thread.summary_unavailable === undefined
-        ? { ...thread, updated_at_unix_ms: Math.max(0, Math.floor(Number(thread.updated_at_unix_ms ?? 0)), Math.floor(Number(thread.last_message_at_unix_ms ?? 0))) }
-        : thread;
-      return mapFlowerThreadSummary(summary, [], options.mapperOptions);
+      return mapFlowerThreadSummary(thread, [], options.mapperOptions);
     } catch {
       const { runtimeID, runtimeKind, originEnvPublicID, sourceLabel, targetLabels } = options.mapperOptions;
       return { thread_id: id, status: 'read_only', summary_unavailable: { code: 'summary_read_failed' },
@@ -442,7 +439,7 @@ function mapRuntimeLiveStreamEnvelope(raw: unknown, options: RuntimeFlowerSurfac
     || value.baseline_complete !== undefined && (typeof value.baseline_complete !== 'boolean' || kind !== 'ready' && kind !== 'summary.batch')) {
     throw new Error('Redi live stream returned an invalid baseline boundary.');
   }
-  const summaries = value.summaries === undefined ? undefined : mapCatalogPage(value.summaries, 'live', options);
+  const summaries = value.summaries === undefined ? undefined : mapCatalogPage(value.summaries, options);
   if (value.viewer_baseline_complete !== undefined && (value.viewer_baseline_complete !== true || !(kind === 'viewer.read_state' && trim(value.thread_id) && value.read_status
     || (kind === 'ready' || kind === 'summary.batch') && value.baseline_complete === true && !summaries?.length))) {
     throw new Error('Redi live stream returned an invalid viewer baseline boundary.');
@@ -612,7 +609,7 @@ export function createRuntimeFlowerSurfaceAdapter(options: RuntimeFlowerSurfaceA
         const result = await options.transport.listThreads({ cursor, limit: 25, signal });
         signal?.throwIfAborted();
         const rows = result.threads ?? [];
-        mapCatalogPage(rows, 'list', options).forEach((summary, index) => {
+        mapCatalogPage(rows, options).forEach((summary, index) => {
           threads.set(summary.thread_id, { ...summary, read_status: mapFlowerReadStatus(rows[index].read_status) });
         });
         read.onPage?.([...threads.values()]);

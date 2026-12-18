@@ -114,8 +114,8 @@ const fixture = window.navigationFixture = {
         items: [first ? { kind: 'replace', item_id: id, item } : { kind: 'body', item_id: id, body }] } });
   },
   refreshFacts() {
-    emitStream(receiveStreamID, { kind: 'summary.batch', observer_id: readingInterest.observer_id, summaries: [peerSummary(), thread] });
-    emitStream(sideStreamID, { kind: 'summary.batch', observer_id: fixture.sideReads.at(-1)?.observer_id, summaries: [sideSummary()] });
+    emitStream(receiveStreamID, { kind: 'summary.batch', observer_id: readingInterest.observer_id, summaries: [peerSummary(), liveSummary(thread)] });
+    emitStream(sideStreamID, { kind: 'summary.batch', observer_id: fixture.sideReads.at(-1)?.observer_id, summaries: [liveSummary(sideSummary())] });
   },
   invalidateSide() {
     sideReadFailures = 2;
@@ -150,7 +150,7 @@ const fixture = window.navigationFixture = {
       receiveStream?.({ stream_id: receiveStreamID, kind: 'chunk', chunk: new TextEncoder().encode('data: ' + frame.data + '\n\n') });
   },
   releaseFirstPage() {
-    const summaries = summaryIsolation ? [peerSummary(), thread] : [thread];
+    const summaries = summaryIsolation ? [peerSummary(), liveSummary(thread)] : [thread];
     const observer = summaryIsolation ? { observer_id: `observer-${fixture.streams}` } : sendLatest ? { observer_id: 'desktop-send-observer' } : {};
     for (const frame of flowerLiveWireFixture({ schema_version: 3, kind: 'ready', baseline_complete: !progressiveMode, summaries, ...observer }, 'navigation-ready'))
       receiveStream?.({ stream_id: receiveStreamID, kind: 'chunk', chunk: new TextEncoder().encode('data: ' + frame.data + '\n\n') });
@@ -222,6 +222,9 @@ const thread = {
   created_at_unix_ms: 1, updated_at_unix_ms: 2, last_message_at_unix_ms: 2,
   read_status: { is_unread: false, snapshot: { activity_revision: 1 }, read_state: { last_seen_activity_revision: 1 } },
 };
+function liveSummary(row: typeof thread) {
+  return row.run_status === 'running' ? { ...row, last_message_at_unix_ms: row.updated_at_unix_ms + 1 } : row;
+}
 function peerSummary() {
   return { ...thread, thread_id: 'peer-thread', title: 'Completed conversation', run_status: 'success', active_run_id: '',
     ...(invalidPeerSummary ? { run_progress: { phase: 'finalizing', turn_id: 'peer-turn', run_id: 'peer-run' } } : {}) };
