@@ -65,7 +65,7 @@ describe('Redi progress indicator', () => {
     expect(flowerMarkupIndex).toBeGreaterThan(indicatorMarkupIndex);
     expect(textMarkupIndex).toBeGreaterThan(flowerMarkupIndex);
     expect(src).toContain('<span class="flower-model-status-redi" aria-hidden="true">');
-    expect(src).toContain('<RediIcon size={16} scene={scene()} class="flower-model-status-redi-icon" />');
+    expect(src).toContain('<ProgressRedi scene={scene()} phase={summary()?.phase} />');
     expect(src).toContain('data-floe-progress-shimmer="text"');
     expect(src).toContain('class="flower-model-status-dots" aria-hidden="true"');
     expect(textRule).toContain('font-size: 0.75rem');

@@ -103,7 +103,7 @@ describe('Redi status motion and thread menu', () => {
     expect(clips.size).toBe(4);
     reveal.play();
     expect(getComputedStyle(flower).animationName).toBe('none');
-    expect(getComputedStyle(eyes).animationName).toBe('redi-blink');
+    expect(getComputedStyle(eyes).animationName).toBe('redi-attend');
     const bounds = flower.getBoundingClientRect();
     batch(() => {
       setProgress({ kind: 'streaming', runID: 'run-1', request: { first_output_at: '2026-01-01T00:00:01Z' } as NonNullable<FlowerProgressIndicatorState['request']> });
@@ -114,7 +114,8 @@ describe('Redi status motion and thread menu', () => {
     expect(text.getAnimations()[0]).toBe(shimmer);
     expect(dots.getAnimations()[0]).toBe(reveal);
     expect(flower.querySelector('.redi-glance')).toBe(eyes);
-    expect(getComputedStyle(eyes).animationName).toBe('redi-type');
+    expect(getComputedStyle(eyes).animationName.split(',')[0]).toBe('redi-type');
+    await expect.poll(() => getComputedStyle(eyes).animationName).toBe('redi-type');
     const typing = eyes.getAnimations()[0];
     typing.pause();
     typing.currentTime = 0;
@@ -130,11 +131,13 @@ describe('Redi status motion and thread menu', () => {
     expect(getComputedStyle(eyes).animationName).toBe('none');
     expect(getComputedStyle(dots).animationName).toBe('none');
     expect(getComputedStyle(dots).clipPath).toBe('none');
+    expect(flower.getAnimations({ subtree: true })).toHaveLength(0);
     expect(getComputedStyle(text).animationName).toBe('none');
     expect(getComputedStyle(text).webkitTextFillColor).not.toBe('rgba(0, 0, 0, 0)');
 
     await mediaCommands.emulateMediaPreferences({ reducedMotion: 'no-preference', forcedColors: 'active' });
     await nextFrame();
+    expect(flower.getAnimations({ subtree: true })).toHaveLength(0);
     expect(getComputedStyle(text).animationName).toBe('none');
     expect(getComputedStyle(dots).animationName).toBe('none');
     expect(getComputedStyle(text).webkitTextFillColor).not.toBe('rgba(0, 0, 0, 0)');

@@ -93,7 +93,8 @@ it.each(['release', 'cancel', 'blur'] as const)('keeps streaming progress live w
   await waitFor(() => Boolean(runtime.querySelector('.flower-model-status-redi .redi-glance')));
   const eyes = runtime.querySelector<SVGElement>('.flower-model-status-redi .redi-glance')!;
   const status = runtime.querySelector<HTMLElement>('.flower-model-status-text')!;
-  const animations = [eyes, status].map(node => ({ node, animation: node.getAnimations()[0] }));
+  const cap = runtime.querySelector<SVGElement>('.flower-model-status-redi .redi-cap')!;
+  const animations = [eyes, cap, status].map(node => ({ node, animation: node.getAnimations()[0] }));
   for (const { animation } of animations) expect(animation.playState).toBe('running');
   const host = document.createElement('div'); document.body.appendChild(host);
   const dispose = render(() => <FloeConfigProvider><LayoutProvider>

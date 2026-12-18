@@ -1,5 +1,26 @@
-import { createRenderEffect, type Accessor } from 'solid-js';
+import { createRenderEffect, createSignal, onCleanup, untrack, type Accessor } from 'solid-js';
 import type { RediScene } from './rediScene';
+
+const work = new Set<RediScene>(['sync','working','think','search','tool','write','wait','compact','finish']);
+
+export function createRediBodyScene(
+  scene: Accessor<RediScene>, mode: Accessor<'moving' | 'paused' | 'still'>,
+  holdMs: (previous: RediScene) => number,
+) {
+  const [body, setBody] = createSignal(untrack(scene));
+  createRenderEffect(() => {
+    const next = scene();
+    const previous = untrack(body);
+    if (mode() === 'paused' || previous === next) return;
+    // Only ongoing work can defer another loop. Decisions and outcomes take priority.
+    const delay = mode() === 'moving' && work.has(previous) && work.has(next) ? holdMs(previous) : 0;
+    if (delay) {
+      const timer = window.setTimeout(() => setBody(next), delay);
+      onCleanup(() => window.clearTimeout(timer));
+    } else setBody(next);
+  });
+  return body;
+}
 
 // The local CSS offsets have their own clock. Capture them (including any
 // unfinished blend) before updating the selector. Batch reads between writes.

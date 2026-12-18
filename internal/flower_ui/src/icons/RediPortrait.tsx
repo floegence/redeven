@@ -1,6 +1,6 @@
 import { createMemo, createRenderEffect, createSignal, onCleanup, untrack, type Accessor } from 'solid-js';
 import { createFlowerMotionState } from '../flowerMotionPreference';
-import { createRediMotion } from './rediMotion';
+import { createRediBodyScene, createRediMotion } from './rediMotion';
 import type { RediScene } from './rediScene';
 
 // Rounded joins are part of the silhouette. The pivots sit at the shell, so
@@ -32,7 +32,6 @@ const paper = 'var(--redi-screen)';
 const ink = 'var(--redi-ink)';
 const accent = 'var(--redi-signal)';
 
-const work = new Set<RediScene>(['sync','working','think','search','tool','write','wait','compact','finish']);
 const coordinates = /[\d.]+/g;
 const tips = antennae.map(pair => pair.map(path => path.match(coordinates)!.map(Number)));
 
@@ -142,7 +141,7 @@ function tipPath(side: number, points: number[]) {
 export default function RediPortrait(props: { scene: RediScene; still?: boolean }) {
   const preference = createFlowerMotionState();
   const mode = () => props.still ? 'still' : preference();
-  const [body, setBody] = createSignal(props.scene);
+  const body = createRediBodyScene(() => props.scene, mode, () => 100);
   const gaze = createMemo(() => {
     const scene = props.scene;
     const [,,,dx,dy,h] = centers[scene];
@@ -150,17 +149,6 @@ export default function RediPortrait(props: { scene: RediScene; still?: boolean 
     const gap = [99,100,98,102,92][pose];
     const w = scene === 'stop' ? 42 : [37,36,37,36,35][pose];
     return [dx,dy,h,w,gap];
-  });
-  createRenderEffect(() => {
-    const next = props.scene;
-    const previous = untrack(body);
-    // A momentary interruption should move the gaze without throwing away a
-    // tool loop. Decisions and outcomes always take over immediately.
-    if (mode() === 'paused' || previous === next) return;
-    if (mode() === 'moving' && work.has(next) && work.has(previous)) {
-      const timer = window.setTimeout(() => setBody(next), 100);
-      onCleanup(() => window.clearTimeout(timer));
-    } else setBody(next);
   });
   const motion = createRediMotion(body, () => mode() === 'still');
   const eyes = tween(gaze, mode, 110, (a,b,ms) => mix(a,b,ramp(ms/110)));

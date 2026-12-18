@@ -88,7 +88,7 @@
   }
 }
 
-/* Progress at small optical sizes animates only the eyes. */
+/* Compact icons share eye cues. The progress indicator adds its own gestures. */
 @keyframes redi-scan {
   0%, 88%, 100% { transform: none; }
   17%, 33% { transform: translateX(-1px); }

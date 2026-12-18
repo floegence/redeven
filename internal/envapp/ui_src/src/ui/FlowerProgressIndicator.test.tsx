@@ -39,6 +39,21 @@ function renderIndicator() {
 }
 
 describe('FlowerProgressIndicator', () => {
+  it('follows the reported summary phase without changing the live scene or run', () => {
+    const { host, setProgress } = renderIndicator();
+    const icon = host.querySelector('svg')!;
+    const operation = { operation_id: 'op', started_at: '', updated_at: '' };
+    for (const [phase, gesture] of [
+      ['preparing', 'working'], ['requesting', 'sync'], ['waiting', 'wait'], ['generating', 'compact'],
+      ['retrying', 'retry'], ['validating', 'search'], ['installing', 'finish'],
+    ] as const) {
+      setProgress({ kind: 'compacting', runID: 'run-1', compaction: { ...operation, phase } });
+      expect(host.querySelector('svg')).toBe(icon);
+      expect(icon.dataset.rediScene).toBe('compact');
+      expect(icon.querySelector('[data-redi-motion]')?.getAttribute('data-redi-motion')).toBe(gesture);
+    }
+  });
+
   it('times the whole compaction across batches without announcing each second', () => {
     vi.useFakeTimers({ toFake: ['performance', 'setTimeout', 'clearTimeout'] });
     const { host, setProgress, setLabel } = renderIndicator();
@@ -54,6 +69,21 @@ describe('FlowerProgressIndicator', () => {
     setProgress({ kind: 'preparing', runID: 'run-1' });
     expect(host.querySelector('[aria-live=off]')).toBeNull();
     expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it.each([['streaming', 'write'], ['thinking', 'think']] as const)('lets sustained %s take over from a tool even with frequent token updates', (kind, expected) => {
+    vi.useFakeTimers({ toFake: ['performance', 'setTimeout', 'clearTimeout'] });
+    const { host, setProgress } = renderIndicator();
+    const pose = () => host.querySelector('[data-redi-motion]')?.getAttribute('data-redi-motion');
+    setProgress({ kind: 'tool_execution', runID: 'run-1' });
+    const request = mapFlowerProviderRequestProgress({ logical_request_id: 'r', attempt_id: 'a', attempt_epoch: 1,
+      started_at: '2026-01-01T00:00:00Z', first_output_at: '2026-01-01T00:00:01Z', estimated_output_tokens: 1 }, Date.parse('2026-01-01T00:00:01Z'));
+    for (let tokens = 1; tokens <= 12; tokens++) {
+      setProgress({ kind, runID: 'run-1', request: { ...request, estimated_output_tokens: tokens } });
+      vi.advanceTimersByTime(25);
+      if (tokens === 6) expect(pose()).toBe('tool');
+    }
+    expect(pose()).toBe(expected);
   });
 
   it.each(['streaming', 'thinking'] as const)('keeps one clock while %s token updates postpone the stall boundary', kind => {

@@ -24,7 +24,9 @@ Reserve stable track width: phase starts at fixed inset, token/clock ends at fix
 
 ### Progress symbol
 
-Only the eyes move inside the decorative 16 px Redi icon. Waiting for first output or stalled output uses a slow blink. Keep Floe text shimmer on the localized status across phase changes. Reveal three decorative dots in a fixed space until a metric appears. Omit dots for completion confirmation. Keep metrics steady and announce only the status. Pause motion during drag or resize. Use static text and dots for reduced motion and forced colors.
+The decorative 16 px Redi keeps a fixed ledge and footprint. Waiting uses a tilted glance and an antenna twitch. Thinking, searching, writing and tool execution use distinct head, eye and paw movements. Follow the reported summary phase, gathering the paws during generation. Blend from the visible pose. Keep tool and search gestures through interruptions shorter than 240 ms during live work. Summary phases, retries and confirmation take priority. Never infer progress or success from animation timing.
+
+Keep Floe text shimmer on the localized status across phase changes. Reveal three decorative dots in a fixed space until a metric appears. Omit dots for completion confirmation. Keep metrics steady and announce only the status. Pause motion during drag or resize. Use a static icon, text and dots for reduced motion and forced colors.
 
 The portrait uses short antennae and five poses. Greet on setup, peek on a new chat and listen while editing. Derive the live pose from the admitted run. Use a terminal for tool work, sync, compaction and confirmation, a side peek for search and retry, and a distinct request for input or approval. Reserve a smile for observed success. Do not replay completion on history open, after a gap in live coverage or when switching threads. Unknown delivery never implies success.
 
@@ -55,6 +57,7 @@ Floret owns request accounting, ephemeral snapshots and durable results. [Live t
 # Evidence
 
 - `redeven:internal/flower_ui/src/icons/RediIcon.tsx`
+- `redeven:internal/flower_ui/src/icons/redi-progress.css`
 - `redeven:internal/flower_ui/src/icons/rediScene.ts`
 - `redeven:internal/flower_ui/src/styles/flower.css`
 

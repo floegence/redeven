@@ -3,7 +3,10 @@ import type { Component } from 'solid-js';
 import { createEffect, createMemo, createSignal, For, onCleanup, Show } from 'solid-js';
 
 import { rediProgressScene, type RediScene } from '../icons/rediScene';
+import { createFlowerMotionState } from '../flowerMotionPreference';
+import { createRediBodyScene } from '../icons/rediMotion';
 import { RediIcon } from '../icons/RediIcon';
+import '../icons/redi-progress.css';
 import { trimString } from '../flowerSurfaceModel';
 import type { FlowerCompactionProgress, FlowerProviderTransportProgress, FlowerProviderRequestProgress } from '../contracts/flowerSurfaceContracts';
 import type { FlowerSurfaceCopy } from '../copy';
@@ -26,6 +29,24 @@ export type FlowerProgressIndicatorProps = Readonly<{
   compactionCopy?: FlowerSurfaceCopy['chat']['compactionDivider'];
   outputCopy?: FlowerSurfaceCopy['chat']['outputProgress'];
 }>;
+
+const summaryGestures = {
+  preparing: 'working', requesting: 'sync', waiting: 'wait', generating: 'compact',
+  retrying: 'retry', validating: 'search', installing: 'finish',
+} as const satisfies Record<FlowerCompactionProgress['phase'], RediScene>;
+
+function ProgressRedi(props: { scene: RediScene; phase?: FlowerCompactionProgress['phase'] }) {
+  // Token estimates must never restart the handoff timer.
+  const summary = createMemo(() => props.scene === 'compact' && props.phase ? summaryGestures[props.phase] : null);
+  const gesture = createMemo(() => summary() ?? props.scene);
+  const mode = createFlowerMotionState();
+  // Finish the tap across brief writes between calls. Summary checks share
+  // the search gesture but always follow the reported phase immediately.
+  const body = createRediBodyScene(gesture, mode, previous =>
+    !summary() && (previous === 'tool' || previous === 'search') ? 240 : 0);
+  return <RediIcon size={16} scene={props.scene} progressMotion={body()}
+    still={mode() === 'still'} class="flower-model-status-redi-icon" />;
+}
 
 function retryReason(labels: FlowerSurfaceCopy['chat']['compactionDivider'], reason?: string): string {
   switch (reason) {
@@ -132,7 +153,7 @@ export const FlowerProgressIndicator: Component<FlowerProgressIndicatorProps> = 
           data-flower-progress-run-id={runID() ?? undefined}
         >
           <span class="flower-model-status-redi" aria-hidden="true">
-            <RediIcon size={16} scene={scene()} class="flower-model-status-redi-icon" />
+            <ProgressRedi scene={scene()} phase={summary()?.phase} />
           </span>
           <span class="flower-model-status-text" data-floe-progress-shimmer="text" role="status" aria-live="polite" aria-atomic="true">
             {label()}

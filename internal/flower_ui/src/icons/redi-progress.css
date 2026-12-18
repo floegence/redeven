@@ -1,0 +1,180 @@
+/* One ledge anchors the 16 px drawing. Move the eyes first, then the shell.
+   Keep a little space above the higher tip and between the paws and eyes. */
+@keyframes redi-attend {
+  0%, 42%, 60%, 90%, 100% { transform: none; }
+  6%, 31% { transform: translate(1px, -.35px); }
+  44%, 86% { transform: scaleY(.18); }
+  46%, 83% { transform: none; }
+  66%, 77% { transform: translateX(-.65px); }
+}
+@keyframes redi-cock {
+  0%, 53%, 100% { transform: none; }
+  11%, 29% { transform: translateY(-.5px) rotate(7deg); }
+  43% { transform: rotate(2deg); }
+  72%, 78% { transform: rotate(-4deg); }
+}
+@keyframes redi-twitch {
+  0%, 12%, 32%, 69%, 88%, 100% { transform: none; }
+  17%, 76% { transform: rotate(21deg); }
+  23%, 81% { transform: rotate(-8deg); }
+}
+@keyframes redi-ponder {
+  0%, 89%, 100% { transform: none; }
+  12%, 39% { transform: translate(-1px, -.55px); }
+  46% { transform: scaleY(.18); }
+  52%, 70% { transform: translate(.65px, -.5px); }
+}
+@keyframes redi-tilt {
+  0%, 97%, 100% { transform: none; }
+  17%, 39% { transform: rotate(-7deg); }
+  61%, 74% { transform: translateY(-.4px) rotate(3deg); }
+}
+@keyframes redi-chin {
+  0%, 84%, 100% { transform: none; }
+  20%, 53% { transform: translate(1.45px, -1px) rotate(-18deg); }
+}
+@keyframes redi-sweep {
+  0%, 97%, 100% { transform: none; }
+  23%, 35% { transform: rotate(-7deg); }
+  60%, 72% { transform: rotate(7deg); }
+}
+@keyframes redi-rise {
+  0%, 70%, 100% { transform: none; }
+  20% { transform: translateY(-.8px) rotate(3deg); }
+  48% { transform: rotate(-2deg); }
+}
+@keyframes redi-receive {
+  0%, 51%, 100% { transform: none; }
+  16% { transform: rotate(-22deg); }
+  32% { transform: rotate(7deg); }
+}
+
+/* A paired tap with a rest between beats. Writing follows a longer line,
+   with a lighter touch and a quick return to the left. */
+@keyframes redi-tap {
+  0%, 24%, 35%, 56%, 100% { transform: none; }
+  11% { transform: translateY(-1.25px) rotate(10deg); }
+  45% { transform: translateY(-.85px); }
+}
+@keyframes redi-focus {
+  0%, 100% { transform: none; }
+  9%, 23% { transform: translate(.85px, .35px) scaleY(.77); }
+  37%, 56% { transform: translate(-.8px, .35px) scaleY(.77); }
+  65%, 73% { transform: none; }
+  69% { transform: scaleY(.2); }
+}
+@keyframes redi-press {
+  0%, 11%, 36%, 62%, 100% { transform: none; }
+  24% { transform: rotate(4deg); }
+  49% { transform: rotate(-4deg); }
+}
+@keyframes redi-keystroke {
+  0%, 28%, 54%, 100% { transform: none; }
+  13%, 40% { transform: translateY(-.8px); }
+}
+@keyframes redi-follow {
+  0%, 85%, 100% { transform: rotate(-3deg); }
+  59%, 66% { transform: rotate(4deg); }
+}
+
+/* Draw the two hands together and release. A second, smaller gather breaks
+   up the cadence during long summaries. */
+@keyframes redi-gather {
+  0%, 50%, 98%, 100% { transform: none; }
+  20%, 31% { transform: translate(var(--redi-inward), -.6px); }
+  67%, 73% { transform: translate(var(--redi-inward), 0); }
+}
+@keyframes redi-fold {
+  0%, 48%, 100% { transform: none; }
+  12%, 58% { transform: translateY(-.75px); }
+  27%, 74% { transform: translateY(.35px) scaleY(.94); }
+}
+@keyframes redi-read {
+  0%, 44%, 93%, 100% { transform: none; }
+  9%, 55% { transform: translateX(-1px); }
+  19%, 65% { transform: translateX(1px); }
+  28%, 73% { transform: translateY(.25px) scaleY(.52); }
+  87% { transform: scaleY(.15); }
+}
+@keyframes redi-recheck {
+  0%, 80%, 100% { transform: none; }
+  15%, 28% { transform: rotate(-8deg); }
+  50% { transform: translateY(-.45px) rotate(4deg); }
+}
+@keyframes redi-prompt {
+  0%, 76%, 100% { transform: none; }
+  12%, 36% { transform: translate(.35px, -1.35px) rotate(14deg); }
+  53% { transform: translateY(-.6px); }
+}
+@keyframes redi-settle {
+  0%, 100% { transform: none; }
+  32% { transform: translateY(.45px) scaleY(.92); }
+  68% { transform: translateY(-.45px); }
+}
+
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .redeven-redi-icon.flower-model-status-redi-icon:not([data-redi-still]) {
+    & [data-redi-motion="wait"] {
+      --redi-timing: 6800ms ease-in-out infinite both;
+      & .redi-glance { --redi-action: redi-attend; }
+      & .redi-cap { --redi-action: redi-cock; }
+      & [data-part="tip-right"] { --redi-action: redi-twitch; }
+    }
+    & [data-redi-motion="think"] {
+      & .redi-glance { --redi-action: redi-ponder; }
+      & .redi-cap { --redi-action: redi-tilt; }
+      & [data-part="paw-left"] { --redi-action: redi-chin; }
+    }
+    & [data-redi-motion="working"] {
+      & .redi-cap { --redi-action: redi-rise; }
+      & [data-part="tip-left"] { --redi-action: redi-receive; }
+    }
+    & [data-redi-motion="search"] {
+      & .redi-cap { --redi-action: redi-sweep; }
+      & [data-part="tip-right"] { --redi-action: redi-twitch; }
+    }
+    & [data-redi-motion="tool"] {
+      --redi-timing: 1650ms ease-in-out infinite both;
+      & .redi-glance { --redi-action: redi-focus; --redi-timing: 3300ms ease-in-out infinite both; }
+      & .redi-cap { --redi-action: redi-press; }
+      & [data-part^="paw-"] { --redi-action: redi-tap; }
+      & [data-part="paw-left"] { --redi-timing: 1650ms ease-in-out 220ms infinite both; }
+    }
+    & [data-redi-motion="write"] {
+      & .redi-cap { --redi-action: redi-follow; }
+      & [data-part^="paw-"] { --redi-action: redi-keystroke; --redi-timing: 900ms ease-in-out infinite both; }
+      & [data-part="paw-right"] { --redi-timing: 900ms ease-in-out 125ms infinite both; }
+    }
+    & [data-redi-motion="compact"] {
+      --redi-timing: 4400ms ease-in-out infinite both;
+      & .redi-glance { --redi-action: redi-read; }
+      & .redi-cap { --redi-action: redi-fold; }
+      /* Let the antenna react on different beats during a long summary. */
+      & [data-part="tip-left"] { --redi-action: redi-twitch; --redi-timing: 10700ms ease-in-out infinite both; }
+      & [data-part="paw-left"] { --redi-action: redi-gather; --redi-inward: 1.5px; }
+      & [data-part="paw-right"] { --redi-action: redi-gather; --redi-inward: -1.5px; }
+    }
+    & [data-redi-motion="sync"] {
+      & .redi-aerial { --redi-action: redi-receive; }
+      & [data-part="tip-right"] { --redi-timing: 2200ms ease-in-out 700ms infinite both; }
+    }
+    & [data-redi-motion="send"] {
+      & .redi-cap { --redi-action: redi-rise; }
+      & [data-part="paw-right"] { --redi-action: redi-prompt; }
+    }
+    & [data-redi-motion="retry"] {
+      --redi-timing: 2700ms ease-in-out infinite both;
+      & .redi-cap { --redi-action: redi-recheck; }
+      & .redi-glance { --redi-action: redi-scan; }
+    }
+    & [data-redi-motion="confirm"] {
+      --redi-timing: 4600ms ease-in-out infinite both;
+      & .redi-glance { --redi-action: redi-blink; }
+      & [data-part="paw-left"] { --redi-action: redi-prompt; }
+    }
+    & [data-redi-motion="finish"] {
+      & .redi-cap { --redi-action: redi-settle; }
+      & .redi-aerial { --redi-action: redi-perk; }
+    }
+  }
+}
