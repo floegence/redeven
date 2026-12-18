@@ -294,6 +294,7 @@ function mount(withManager = false) {
         expect(init?.method).toBe('POST');
         expect(new Headers(init?.headers).get('X-Redeven-Project-ID')).toBe('atlas');
         fixture.modelQueries.push(url);
+        if (url.includes('/pi/') && fixture.modelQueries.filter(entry => entry === url).length === 1) throw new Error('Catalog unavailable');
         data = {models:url.includes('/pi/') ? [] : ['fixture-a','fixture-b']};
         break;
       }
@@ -425,7 +426,10 @@ it('loads task Worker models only on demand and keeps them separate from delegat
   await expect.element(page.getByRole('combobox',{name:'项目管理者 · 任务 Worker Agent'})).toHaveTextContent('跟随项目');
   expect(fixture.modelQueries).toHaveLength(1);
   await pi.click();
+  await expect.element(page.getByText('无法获取模型列表')).toBeVisible();
+  await page.getByRole('button',{name:/重试|Retry/}).click();
   await expect.element(page.getByText('此 Agent 未返回模型')).toBeVisible();
+  expect(fixture.modelQueries).toHaveLength(3);
   await userEvent.keyboard('{Escape}');
   await codex.click();
   await page.getByRole('option',{name:'Agent 默认模型'}).click();

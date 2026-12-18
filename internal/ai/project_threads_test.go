@@ -152,10 +152,11 @@ func TestProjectRoleWorkerRoutingContext(t *testing.T) {
 		return ""
 	}
 	policy := ws.Execution
+	policy.WorkerModels = map[string]string{"codex": "fixture-model", "opencode": "private/other-model"}
 	policy.Default = projects.WorkerPreference{Mode: "instruction", Instruction: "Choose the least busy Worker"}
 	policy.Roles[ws.Roles[0].ID] = projects.WorkerPreference{Mode: "instruction", Instruction: "Manager-only rule"}
 	apply(project, "execution", "", projects.Change{Revision: 2, Execution: &policy})
-	if got := snapshot(FlowerPermissionFullAccess); !strings.Contains(got, policy.Default.Instruction) || strings.Contains(got, "Manager-only") || !strings.Contains(got, "codex") || !strings.Contains(got, "pi") || !strings.Contains(got, "\"active_runs\":1") || strings.Contains(got, "\"active_runs\":2") {
+	if got := snapshot(FlowerPermissionFullAccess); !strings.Contains(got, policy.Default.Instruction) || strings.Contains(got, "Manager-only") || !strings.Contains(got, `"worker_model":"fixture-model"`) || strings.Contains(got, "private/other-model") || !strings.Contains(got, "codex") || !strings.Contains(got, "pi") || !strings.Contains(got, "\"active_runs\":1") || strings.Contains(got, "\"active_runs\":2") {
 		t.Fatalf("missing or unscoped inherited routing: %s", got)
 	}
 	if got := snapshot(FlowerPermissionApprovalRequired); !strings.Contains(got, policy.Default.Instruction) || strings.Contains(got, "on_path") {

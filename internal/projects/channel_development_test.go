@@ -56,7 +56,16 @@ func TestChannelDevelopmentAuthority(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	scope := DevelopmentScope{Repository: repo.ID, Baseline: strings.Repeat("a", 40), Worker: "codex", Version: "1", Model: "fixture/test", Profile: "profile", RoleVersion: role.Version}
+	policy := workspace.Execution
+	policy.WorkerModels = map[string]string{"codex": "fixture-worker"}
+	if _, err = store.Apply(ctx, owner, project, "execution", "", Change{RequestID: uuid.NewString(), Revision: workspace.Project.Revision, Execution: &policy}); err != nil {
+		t.Fatal(err)
+	}
+	scope := DevelopmentScope{Policy: workspace.Project.Revision + 1, Repository: repo.ID, Baseline: strings.Repeat("a", 40), Worker: "codex", Version: "1", Model: "fixture/test", Profile: "profile", RoleVersion: role.Version}
+	if err = store.GrantDevelopment(ctx, link, scope, allowed); !errors.Is(err, ErrConflict) {
+		t.Fatal("grant dropped the Worker model", err)
+	}
+	scope.WorkerModel = "fixture-worker"
 	if err = store.GrantDevelopment(ctx, link, scope, func() bool { return false }); err == nil {
 		t.Fatal("revoked lease")
 	}
@@ -77,7 +86,7 @@ func TestChannelDevelopmentAuthority(t *testing.T) {
 	receive("two", "42", "/develop second")
 	receive("three", "42", "/develop third")
 	first, err := store.BeginDevelopment(ctx, link)
-	if err != nil || first.Goal != "first" {
+	if err != nil || first.Grant.WorkerModel != scope.WorkerModel || first.Grant.Model != scope.Model || first.Goal != "first" {
 		t.Fatal(first, err)
 	}
 	second, err := store.BeginDevelopment(ctx, link)
@@ -90,7 +99,7 @@ func TestChannelDevelopmentAuthority(t *testing.T) {
 	if _, err = store.Development(ctx, session.PersonalDataOwner{}, first.Request, ""); err == nil {
 		t.Fatal("wrong owner")
 	}
-	brief := Delivery{Development: true, Source: first.Request, Repository: repo.ID, Goal: first.Goal, Criteria: "Regression passes", Workers: []string{"codex"}, Scope: &DeliveryScope{Baseline: scope.Baseline, Version: scope.Version, Worker: scope.Worker, Reason: "unattended", Expires: first.Deadline}}
+	brief := Delivery{WorkerModel: scope.WorkerModel, Development: true, Source: first.Request, Repository: repo.ID, Goal: first.Goal, Criteria: "Regression passes", Workers: []string{"codex"}, Scope: &DeliveryScope{Baseline: scope.Baseline, Version: scope.Version, Worker: scope.Worker, Reason: "unattended", Expires: first.Deadline}}
 	bindTestThread(t, WithDelivery(ctx, brief), store, owner, project, role.ID, role.Version, "one")
 	if _, err = store.Development(ctx, owner, first.Request, "one"); err != nil {
 		t.Fatal(err)
@@ -107,7 +116,7 @@ func TestChannelDevelopmentAuthority(t *testing.T) {
 		t.Fatal(err)
 	}
 	third, err := store.BeginDevelopment(ctx, link)
-	if err != nil || third.Goal != "third" {
+	if err != nil || third.Grant.WorkerModel != scope.WorkerModel || third.Goal != "third" {
 		t.Fatal("restart replayed or lost work", third, err)
 	}
 	state, err := store.Channel(ctx, owner, project, link.ID)

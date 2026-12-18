@@ -122,6 +122,8 @@ func TestProjectRouteDevelopment(t *testing.T) {
 	}{
 		{"", "codex", "available", nil},
 		{"", "pi", "capacity", map[string]int{"codex": 1}},
+		{"", "pi", "available", map[string]int{"codex": 3, "pi": 2}},
+		{"", "codex", "available", map[string]int{"codex": 1, "pi": 1}},
 		{"pi", "pi", "specified", nil},
 		{"unselected", "", "", nil},
 		{"text", "", "", nil},

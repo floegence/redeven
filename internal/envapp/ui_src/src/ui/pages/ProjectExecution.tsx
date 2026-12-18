@@ -40,7 +40,7 @@ function WorkerModelSelect(props: {
   const controller = new AbortController();
   onCleanup(() => controller.abort());
   const name = () => projectWorkerName(props.worker);
-  const unavailable = () => failed() || models()?.length === 0;
+  const error = () => failed() ? labels().modelsFailed : models()?.length === 0 ? labels().modelsEmpty : undefined;
   const options = createMemo(() => {
     const selected = props.model;
     const ids = models() ?? [];
@@ -73,17 +73,13 @@ function WorkerModelSelect(props: {
       <div class="pr-worker-picker">
         <ProjectSelect ariaLabel={name() + ' · ' + labels().models} value={props.model ?? ''} options={options()}
           disabled={props.disabled || !props.available && !props.model} loading={loading()}
+          error={!loading() && props.available ? error() : undefined} onRetry={() => void load()}
           search={{ label: labels().searchModels, placeholder: labels().searchModels }}
           onOpenChange={open => { if (open && !models()?.length) void load(); }} onChange={props.change}
           renderOption={option => <span class="pr-model-id">{option.label}</span>} />
       </div>
     </div>
     <Show when={props.warning}><p class="pr-dispatch-warning">{props.warning}</p></Show>
-    <Show when={props.available && !loading() && unavailable()}>
-      <div class="pr-dispatch-retry" role="status">{failed() ? labels().modelsFailed : labels().modelsEmpty}
-        <Button type="button" size="sm" variant="ghost" disabled={props.disabled} onClick={() => void load()}>{i18n.t('common.actions.retry')}</Button>
-      </div>
-    </Show>
     <Show when={props.model && models() && !models()?.includes(props.model!)}>
       <p class="pr-dispatch-warning" role="alert">{props.model} · {i18n.t('projectRole.unavailable')}</p>
     </Show>
