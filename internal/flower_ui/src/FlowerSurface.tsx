@@ -695,6 +695,7 @@ export type FlowerConversationParts = Readonly<{
   actionOverlays: JSX.Element;
   trailingActions?: JSX.Element;
   threadID: Accessor<string>;
+  rediScene?: Accessor<RediScene>;
   newConversation?: () => void;
   selectConversation?: (threadID: string) => void;
   conversationBusy?: Accessor<boolean>;
@@ -17863,7 +17864,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       <Show when={props.embeddedConversation} fallback={conversationPanel()}>
         {embedded => embedded().render({ conversation: conversationPanel(), composer: composerPanel(), submit: submitChat, canSubmit: canSubmitConversation, submitMessage, canSubmitMessage, actionLayout: bottomActionMode, actions: conversationHeaderActions,
           actionOverlays: subagentDropdown(), get trailingActions() { return props.headerTrailingActions; },
-          threadID: selectedThreadID, newConversation: startCompose, selectConversation: selectThread,
+          threadID: selectedThreadID, rediScene: headerScene, newConversation: startCompose, selectConversation: selectThread,
           modelID: () => anyModelReady() && !selectedModelNeedsAttention() ? selectedComposerModelID() : '',
           hasConversationContent: selectedThreadHasContent,
           replaceDraftText: (expected, text, options) => {

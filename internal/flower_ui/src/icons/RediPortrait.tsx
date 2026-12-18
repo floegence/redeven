@@ -1,4 +1,4 @@
-import { createMemo, createRenderEffect, createSignal, onCleanup, untrack, type Accessor } from 'solid-js';
+import { createMemo, createRenderEffect, createSignal, onCleanup, untrack, type Accessor, type JSX } from 'solid-js';
 import { createFlowerMotionState } from '../flowerMotionPreference';
 import { createRediBodyScene, createRediMotion } from './rediMotion';
 import type { RediScene } from './rediScene';
@@ -51,6 +51,8 @@ function paw(w: number, h: number) {
   return points;
 }
 const paws = [paw(71,61), chinPaw, paw(70,59), paw(66,74), paw(73,64)];
+const mitten = [-39,-8, -42,-49,16,-53,19,-17, 36,-30,53,-8,36,12,
+  19,38,-10,46,-30,22, -37,13,-39,3,-39,-8];
 
 // Head center, inclination, gaze and eye height in the 512 unit master.
 const centers = {
@@ -70,7 +72,25 @@ function poseIndex(scene: RediScene) {
   return scene === 'hello' ? 4 : 0;
 }
 
-function poseFor(scene: RediScene) {
+function standingPose(scene: RediScene) {
+  switch (scene) {
+    case 'hello': return {head:[220,254,-11,.98], left:[131,386,-10], right:[421,278,12]};
+    case 'listen': return {head:[257,252,9,1.04], left:[144,319,-8], right:[361,356,10], palm:chinPaw};
+    case 'think': return {head:[248,246,11,1.03], left:[131,395,-12], right:[321,341,29]};
+    case 'wait': return {head:[259,257,5,1.04], left:[163,368,-16], right:[348,378,16]};
+    case 'search': return {head:[253,244,11,1], left:[129,383,-16], right:[410,309,19]};
+    case 'ask': return {head:[233,254,-12,1], left:[142,384,-10], right:[398,304,24]};
+    case 'send': return {head:[228,251,-9,1], left:[143,391,-8], right:[383,276,34]};
+    case 'done': return {head:[255,242,-4,1.02], left:[100,315,-37], right:[412,310,34]};
+    case 'failed': case 'stop': return {head:[247,272,-6,1], left:[149,396,-18], right:[361,400,21]};
+    case 'write': return {head:[248,235,-6,.98], left:[122,379,-5], right:[311,350,12], board:true};
+    case 'approval': case 'confirm': case 'tool': case 'compact': case 'finish': case 'sync':
+      return {head:[256,centers[scene][1]+12,centers[scene][2],.98], left:[122,379,-10], right:[390,379,10], board:true};
+    default: return {head:[256,257,-4,1.06], left:[129,387,-14], right:[381,385,15]};
+  }
+}
+
+function poseFor(scene: RediScene, standing: boolean) {
   const pose = poseIndex(scene);
   const chin = pose === 1, edge = pose === 2, panel = pose === 3, wave = pose === 4;
   const [x,y,angle] = centers[scene];
@@ -86,11 +106,13 @@ function poseFor(scene: RediScene) {
     return [side < 0 ? 148 : 352,360,side < 0 ? -5 : 6];
   };
   const compact = scene === 'compact';
+  const stance = standing ? standingPose(scene) : undefined;
   return {
-    head: [x - (edge ? 24 : 0), y, angle, panel ? .875 : wave ? .95 : 1, [64,73,64,60,65][pose], [34,37,32,31,35][pose]],
+    head: [...(stance?.head ?? [x - (edge ? 24 : 0), y, angle, panel ? .875 : wave ? .95 : 1]), [64,73,64,60,65][pose], [34,37,32,31,35][pose]],
     a: tips[pose][0], b: tips[pose][1],
-    left: hand(-1), right: hand(1), paw: paws[pose],
-    props: [+(pose === 0 || wave), +edge, +panel, +wave, +chin],
+    left: stance?.left ?? hand(-1), right: stance?.right ?? hand(1), paw: stance ? stance.palm ?? mitten : paws[pose],
+    props: [+(!standing && (pose === 0 || wave)), +(!standing && edge), +(stance?.board ?? panel), +wave, +chin],
+    gesture: [+(scene === 'write'), +(scene === 'done'), +(wave || scene === 'ask' || scene === 'send' || scene === 'search' || scene === 'done')],
     rows: [compact ? 149 : scene === 'sync' ? 92 : 83, compact ? 112 : scene === 'sync' ? 128 : 145, +compact],
     marks: [+(scene === 'approval'), +(scene === 'confirm'), +(scene === 'ask'), +(scene === 'failed'), +(scene === 'send'), +(scene === 'done')],
   };
@@ -138,8 +160,9 @@ function tipPath(side: number, points: number[]) {
   return antennae[0][side].replace(coordinates, () => String(Math.round(points[i++]*1000)/1000));
 }
 
-export default function RediPortrait(props: { scene: RediScene; still?: boolean }) {
-  const preference = createFlowerMotionState();
+export default function RediPortrait(props: { scene: RediScene; still?: boolean; outfit?: JSX.Element; motionState?: ReturnType<typeof createFlowerMotionState> }) {
+  const preference = props.motionState ?? createFlowerMotionState();
+  const standing = !!props.outfit;
   const mode = () => props.still ? 'still' : preference();
   const body = createRediBodyScene(() => props.scene, mode, () => 100);
   const gaze = createMemo(() => {
@@ -152,14 +175,15 @@ export default function RediPortrait(props: { scene: RediScene; still?: boolean 
   });
   const motion = createRediMotion(body, () => mode() === 'still');
   const eyes = tween(gaze, mode, 110, (a,b,ms) => mix(a,b,ramp(ms/110)));
-  const pose = tween(createMemo(() => poseFor(body())), mode, 250, (from,to,ms) => {
+  const pose = tween(createMemo(() => poseFor(body(), standing)), mode, 250, (from,to,ms) => {
     const hands = ramp(ms/220);
     const tips = ramp(ms/250);
     return {
       head: mix(from.head,to.head,ramp(ms/200)),
       a: mix(from.a,to.a,tips), b: mix(from.b,to.b,tips),
       left: mix(from.left,to.left,hands), right: mix(from.right,to.right,hands), paw: mix(from.paw,to.paw,hands),
-      props: mix(from.props,to.props,hands), rows: mix(from.rows,to.rows,hands), marks: mix(from.marks,to.marks,ramp(ms/210)),
+      props: mix(from.props,to.props,hands), gesture: mix(from.gesture,to.gesture,hands),
+      rows: mix(from.rows,to.rows,hands), marks: mix(from.marks,to.marks,ramp(ms/210)),
     };
   });
   const leftTip = createMemo(() => pose().a);
@@ -170,6 +194,7 @@ export default function RediPortrait(props: { scene: RediScene; still?: boolean 
   const board = () => pose().props[2];
   const wave = () => pose().props[3];
   const chin = () => pose().props[4];
+  const pen = () => pose().gesture[0];
   const lock = () => pose().marks[0];
   const confirm = () => pose().marks[1];
   const ask = () => pose().marks[2];
@@ -190,6 +215,7 @@ export default function RediPortrait(props: { scene: RediScene; still?: boolean 
   const outline = createMemo(() => `M${pose().paw.slice(0,2).join(' ')}C${pose().paw.slice(2).join(' ')}Z`);
   const star = 'M-5-33Q0-48 5-33C9-14 14-9 33-5Q48 0 33 5C14 9 9 14 5 33Q0 48-5 33C-9 14-14 9-33 5Q-48 0-33-5C-14-9-9-14-5-33Z';
   return <g ref={motion}>
+    {standing && <g transform={`translate(256 320) scale(${1-.25*board()}) translate(-256 -320)`}>{props.outfit}</g>}
     <svg x={side()} y="0" width={512-side()} height={base()} overflow="hidden">
       <g transform={`translate(${-side()} 0)`}>
         <g data-part="head">
@@ -212,7 +238,7 @@ export default function RediPortrait(props: { scene: RediScene; still?: boolean 
     <path opacity={ledge()} d={`M${170-106*ledge()-17*wave()} ${base()}H${342+106*ledge()+14*wave()}`} stroke={ink} stroke-width="16" />
     <path opacity={edge()} d={`M${side()} ${230-edge()*134}V${320+edge()*107}`} stroke={ink} stroke-width="16" />
     <g data-part="panel">
-      <g opacity={ramp(board())*(1-ramp(ledge()*1.7))} transform={`translate(256 ${352+56*(1-board())}) scale(${.78+.22*board()} ${.36+.64*board()}) translate(-256 -352)`}>
+      <g opacity={ramp(board())*(1-ramp(ledge()*1.7))} transform={`translate(256 ${(standing ? 376 : 352)+56*(1-board())}) scale(${.78+.22*board()} ${.36+.64*board()}) translate(-256 -352)`}>
         <rect x="124" y="289" width="264" height="126" rx="30" stroke={paper} stroke-width="13" />
         <g fill={paper}>
           <g opacity={lock()}>
@@ -231,19 +257,32 @@ export default function RediPortrait(props: { scene: RediScene; still?: boolean 
       <g data-part="chin" stroke={paper} stroke-width={12+chin()}>
         {(['left','right'] as const).map(hand => {
           const p = () => pose()[hand];
-          return <g data-part={hand} opacity={hand === 'right' ? 1-wave() : 1}>
-            <path transform={`translate(${p()[0]} ${p()[1]}) rotate(${p()[2]}) scale(${hand === 'right' ? -1 : 1} 1)`} d={outline()} />
+          const right = hand === 'right';
+          const palm = <path transform={`translate(${p()[0]} ${p()[1]}) rotate(${p()[2]}) scale(${right ? -1 : 1} 1)`} d={outline()} />;
+          const sleeve = () => `M${right ? 351 : 161} 385Q${p()[0]} 388 ${p()[0]} ${p()[1]}`;
+          return <g data-part={hand} opacity={!standing && right ? 1-wave() : 1}>
+            {standing ? <g data-part={right ? 'wave' : undefined}>
+              <g opacity={pose().gesture[right ? 2 : 1]} fill="none">
+                <path d={sleeve()} stroke-width="66" />
+                <path d={sleeve()} stroke={ink} stroke-width="42" />
+              </g>
+              {palm}
+              {right && <g opacity={pen()} transform={`translate(${p()[0]} ${p()[1]}) scale(${pen()})`}>
+                <path d="M-48 15 42-65Q54-75 66-62Q77-50 64-38L-27 40-57 45Z" fill={accent} stroke-width="10" stroke-linejoin="round" />
+                <path d="M-22-22Q-6-35 10-19Q22-5 8 5L-10 16" stroke-width="9" />
+              </g>}
+            </g> : palm}
           </g>;
         })}
       </g>
     </g>
     <g data-accent="hello" opacity={wave()} transform={`translate(0 ${(1-wave())*54})`}>
-      <path data-part="wave" stroke={paper} stroke-width="12" stroke-linejoin="round" d="M323 388C292 388 292 342 323 342Q383 342 388 308Q389 300 385 282C380 260 402 250 412 270L415 275L419 248C422 225 449 222 461 235C483 261 451 388 323 388Z" />
+      {!standing && <path data-part="wave" stroke={paper} stroke-width="12" stroke-linejoin="round" d="M323 388C292 388 292 342 323 342Q383 342 388 308Q389 300 385 282C380 260 402 250 412 270L415 275L419 248C422 225 449 222 461 235C483 261 451 388 323 388Z" />}
       <path data-part="flair" d="M394 223l-14-21M425 205l1-23" stroke-width="12" stroke={accent} />
     </g>
     <g data-accent="failed" opacity={failed()}><g data-part="flair"><path d="M415 76V111" stroke={accent} stroke-width="18" /><circle cx="415" cy="141" r="9" fill={accent} /></g></g>
     <g data-accent="ask" opacity={ask()}><g data-part="flair"><path d="M392 112C392 85 439 82 439 108C439 125 414 124 414 140" stroke={accent} stroke-width="15" fill="none" /><circle cx="414" cy="164" r="8.5" fill={accent} /></g></g>
-    <g data-accent="done" opacity={done()} fill={accent}>
+    <g data-accent="done" opacity={done()} fill={accent} transform={standing ? 'translate(0 -32)' : undefined}>
       <g data-part="flair"><path transform="translate(409 132)" d={star} /></g>
       <g data-part="shine"><path transform="translate(111 189) scale(.57)" d={star} /></g>
     </g>

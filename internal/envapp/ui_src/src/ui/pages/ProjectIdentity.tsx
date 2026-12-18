@@ -3,7 +3,8 @@ import { Cpu } from '@floegence/floe-webapp-core/icons';
 import type { TerminalAgentCliIdentity } from '@floegence/floeterm-terminal-web/sessions';
 import { TerminalAgentGlyph } from '../widgets/TerminalAgentGlyph';
 import { useI18n } from '../i18n';
-import managerPortrait from '../icons/project-portraits/redeven-manager.svg';
+import { ProjectManagerRedi } from '../icons/ProjectManagerRedi';
+import type { RediScene } from '../../../../../flower_ui/src/icons/rediScene';
 
 export type ProjectRoleIdentity = { id: string; name: string; manager?: boolean; avatar?: string; disabled?: boolean };
 
@@ -73,7 +74,7 @@ export function avatarCollection(id: string): AvatarCollection {
 }
 
 export function styledAvatar(id: string, style: AvatarStyle) {
-  if (id === 'redeven') return '';
+  if (id === 'redi') return '';
   if (id === 'manager') return `${style}-default`;
   return style === 'pixel' ? `pixel-${id || 'default'}` : id;
 }
@@ -84,24 +85,20 @@ export function roleAvatar(value = '', manager = false): {id:string; style:Avata
   }
   const id = legacyIcons.get(value) ?? value.replace(/^pixel-/, '');
   const valid = tiles.has(id) || specialistIcons.some(icon => icon === id);
-  if (manager && !valid) return {id:'redeven', style:'pixel'};
+  if (manager && !valid) return {id:'redi', style:'pixel'};
   return {
     id: valid ? id : '',
     style: value === 'pixel-default' || (valid && value.startsWith('pixel-')) ? 'pixel' : 'clay',
   };
 }
 
-export function RoleMark(props: { manager?: boolean; avatar?: string }) {
+export function RoleMark(props: { manager?: boolean; avatar?: string; scene?: RediScene; greeting?: boolean; preview?: boolean }) {
   const avatar = createMemo(() => roleAvatar(props.avatar, props.manager));
   const tile = createMemo(() => tiles.get(avatar().id));
   const name = () => tile()?.name ?? (avatar().id || 'custom');
   const background = createMemo(() => {
     const {id, style} = avatar();
-    if (id === 'redeven') return {
-      'background-image': `url("${managerPortrait}")`,
-      'background-size': '100% 100%',
-      'background-position': '0% 0%',
-    };
+    if (id === 'redi') return;
     const portrait = tile();
     const index = portrait?.index ?? roles.indexOf(name());
     const columns = portrait ? 5 : 3;
@@ -113,8 +110,10 @@ export function RoleMark(props: { manager?: boolean; avatar?: string }) {
       'background-position': `${index % columns * 100 / (columns - 1)}% ${Math.floor(index / columns) * 100 / (rows - 1)}%`,
     };
   });
-  return <span class="pr-role-mark" data-icon={name()} data-style={avatar().style} aria-hidden="true"
-    data-portrait={tile() ? props.avatar : undefined} style={background()} />;
+  return <span class="pr-role-mark" data-icon={name()} data-style={avatar().id === 'redi' ? undefined : avatar().style} aria-hidden="true"
+    data-portrait={tile() ? props.avatar : undefined} style={background()}>
+    <Show when={avatar().id === 'redi'}><ProjectManagerRedi scene={props.scene} greeting={props.greeting} preview={props.preview} /></Show>
+  </span>;
 }
 
 const contours = Array.from({length: 19}, (_, index) => index);

@@ -1,4 +1,5 @@
 import { FlowerConversationLayout } from '../../../../../flower_ui/src/FlowerConversationLayout';
+import type { RediScene } from '../../../../../flower_ui/src/icons/rediScene';
 import { batch, createEffect, createMemo, createSignal, createUniqueId, For, type JSX, Match, on, onCleanup, Show, Switch, untrack } from 'solid-js';
 import { createStore, reconcile } from 'solid-js/store';
 import { Button, FeedbackIndicator, Input, SegmentedControl } from '@floegence/floe-webapp-core/ui';
@@ -121,6 +122,7 @@ function recoverableRead(reason: unknown) {
 }
 
 function ProjectFlowerConversation(props: {
+  onManagerScene: (scene: RediScene) => void;
   sidebar: ReturnType<typeof createProjectSidebar>;
   revealPanel: () => JSX.Element;
   active: boolean;
@@ -200,6 +202,28 @@ function ProjectFlowerConversation(props: {
   let openChannels: (() => void) | undefined;
   const sources = (starter?: JSX.Element) => <ProjectSources {...props.sources} starter={starter} channels={channelProject() ? () => openChannels?.() : undefined} />;
   const [activeParts,setActiveParts] = createSignal<FlowerConversationParts>();
+  const liveScene = createMemo(() => {
+    const parts = activeParts();
+    if (!props.active || !props.role?.manager || props.readOnly || !parts || parts.threadID() !== (props.thread?.thread_id ?? '')) return;
+    return parts.rediScene?.() ?? 'idle';
+  });
+  const [celebrating, setCelebrating] = createSignal(false);
+  createEffect(() => {
+    const success = liveScene() === 'done';
+    setCelebrating(success);
+    if (!success) return;
+    const timer = window.setTimeout(() => setCelebrating(false), 1800);
+    onCleanup(() => window.clearTimeout(timer));
+  });
+  const managerScene = createMemo<RediScene>(() => {
+    const scene = liveScene();
+    if (!scene) return 'idle';
+    if (scene !== 'idle' && scene !== 'done') return scene;
+    if (hasDraft()) return 'listen';
+    return scene === 'done' && celebrating() ? 'done' : 'idle';
+  });
+  createEffect(() => props.onManagerScene(managerScene()));
+  onCleanup(() => props.onManagerScene('idle'));
   function compose(prompt?: string) {
     setSuggestion({scope:embedded.scope,nonce:++suggestionID,prompt:hasDraft() ? undefined : prompt});
   }
@@ -222,7 +246,7 @@ function ProjectFlowerConversation(props: {
     const draftPlan = () => compose(brief() ? [brief(), i18n.t('projectKickoff.plan')].join('\n\n') : i18n.t('projectKickoff.questions'));
     return <section class="pr-kickoff" aria-labelledby={heading}>
       <div class="pr-kickoff-heading">
-        <RoleMark manager avatar={props.role?.avatar} />
+        <RoleMark manager avatar={props.role?.avatar} greeting scene={managerScene()} />
         <h2 id={heading}>{i18n.t('projectKickoff.heading', {project:props.projectName})}</h2>
       </div>
       <p>{mode === 'setup' ? i18n.t('projectKickoff.organize') : i18n.t(brief() ? 'projectKickoff.withBrief' : 'projectKickoff.guide', {role:roleName()})}</p>
@@ -240,7 +264,7 @@ function ProjectFlowerConversation(props: {
     if (!props.workCount) return;
     return <div class="pr-manager-welcome pr-enter">
       <div>
-        <RoleMark manager avatar={props.role?.avatar} />
+        <RoleMark manager avatar={props.role?.avatar} greeting scene={managerScene()} />
         <h2>{props.projectName}</h2>
         <p>{i18n.t('projectIntro.authority')}</p>
         <For each={['progress','team','review'] as const}>{(key, index) => {
@@ -290,7 +314,7 @@ function ProjectFlowerConversation(props: {
         <div class="pr-title-line">
           <Show when={props.active}><props.sidebar.Reveal /></Show>
           <Show when={!railContext()}>
-            <Show when={props.role}>{member => <RoleMark avatar={member().avatar} manager={member().manager} />}</Show>
+            <Show when={props.role}>{member => <RoleMark avatar={member().avatar} manager={member().manager} scene={managerScene()} />}</Show>
             <Show when={title() !== roleName()}><span class="pr-role-name" title={roleName()}>{roleName()}</span><ChevronRight size={14} class="pr-separator" /></Show>
             <Show when={props.worker && props.item}>{work => <>
               <button type="button" class="pr-worker-parent pr-criteria-toggle" title={work().goal} onClick={() => props.openWork(work())}><Layers size={14}/><span class="pr-parent-goal">{work().goal}</span></button>
@@ -384,6 +408,7 @@ export default function EnvProjectsPage() {
   const setWorkspace = (next?: Workspace) => setDetailStore('workspace', reconcile(next));
   const [threads, setThreads] = createSignal<ProjectThread[]>([]);
   const [roleID, setRoleID] = createSignal('');
+  const [managerScene, setManagerScene] = createSignal<RediScene>('idle');
   const [roleThreadID, setRoleThreadID] = createSignal('');
   const [itemID, setItemID] = createSignal('');
   const [poll, setPoll] = createStore<{items: WorkItem[]; workers?: ActiveWorker[]}>({items: []});
@@ -1057,7 +1082,10 @@ export default function EnvProjectsPage() {
                 return <section class="pr-role" data-manager={!!item.manager} data-active={role()?.id === item.id} hidden={(!roleMatch() || liveOnly()) && !work().length && !verified().length && !recent().length && !automations().length}>
                   <Show when={index() === 1 && team()[0]?.manager && !filtering()}><div class="pr-team-divider">{i18n.t('projectManager.team')}<span>{team().length - 1}</span></div></Show>
                   <div class="pr-role-head">
-                    <button type="button" title={name()} {...sidebar.row('role', () => role()?.id === item.id && !selectedItem() && !currentHistory())} class="pr-role-button" onClick={() => {setExpanded(true); setFoldedMatch(false); selectRole(item);}}><RoleMark manager={item.manager} avatar={item.avatar} /><span class="truncate">{name()}</span><Show when={item.disabled || (item.manager && name() !== i18n.t('projectManager.name'))}><small>{i18n.t(item.disabled ? 'projectManager.disabled' : 'projectManager.name')}</small></Show></button>
+                    <button type="button" title={name()} {...sidebar.row('role', () => role()?.id === item.id && !selectedItem() && !currentHistory())} class="pr-role-button" onClick={() => {setExpanded(true); setFoldedMatch(false); selectRole(item);}}>
+                      <RoleMark manager={item.manager} avatar={item.avatar} scene={item.id === roleID() ? managerScene() : 'idle'} />
+                      <span class="truncate">{name()}</span><Show when={item.disabled || (item.manager && name() !== i18n.t('projectManager.name'))}><small>{i18n.t(item.disabled ? 'projectManager.disabled' : 'projectManager.name')}</small></Show>
+                    </button>
                     <Show when={activeWorkers().length}><span role="img" title={i18n.t('projectRole.workers')} aria-label={`${i18n.t('projectRole.workers')}: ${activeWorkers().length}`} class="pr-worker-count" data-live={!workerFailed()}><Cpu size={13} />{activeWorkers().length}</span></Show>
                     <Show when={allowed()}><button type="button" class="pr-icon pr-edit-role" aria-label={i18n.t('projects.editRole')} title={`${i18n.t('projects.editRole')}: ${name()}`} onClick={event => edit('role', item, event.currentTarget)}><Settings size={15} /></button></Show>
                     <Show when={hasChildren()}><button class="pr-icon pr-role-disclosure" type="button" aria-controls={branchID} aria-expanded={isOpen()} aria-label={`${name()} · ${i18n.t('projects.activeWork')}`} title={i18n.t('projects.activeWork')} onClick={() => filtering() ? setFoldedMatch(value => !value) : setExpanded(value => !value)}><ChevronRight size={14} /></button></Show>
@@ -1145,7 +1173,8 @@ export default function EnvProjectsPage() {
                 {i18n.t(itemsLoaded() ? 'projects.workFailed' : 'projects.loadingWork')}
                 <Show when={itemsLoaded() && role()}><Button size="sm" variant="outline" class="ml-2" onClick={() => selectRole(role()!)}>{role()?.name}</Button></Show>
               </div>}>
-                <ProjectFlowerConversation sidebar={sidebar} revealPanel={panels.Reveal} active={conversationActive()} archived={detail().project.archived} projectID={detail().project.id} projectName={detail().project.name}
+                <ProjectFlowerConversation sidebar={sidebar} revealPanel={panels.Reveal} active={conversationActive()} archived={detail().project.archived}
+                  onManagerScene={setManagerScene} projectID={detail().project.id} projectName={detail().project.name}
                   team={team()} onDelivery={openDelivery} channels={!!detail().channels_enabled} remotes={detail().remotes} materials={detail().materials} items={items()} openWork={work => { clearFilters(); selectWork(work); mainPane?.focus({preventScroll:true}); }}
                   editRole={(id,trigger) => {const member = team().find(row => row.id === id); if (member) edit('role',member,trigger);}}
                   description={detail().project.description ?? ''} workCount={workCount()} setup={(kind,trigger) => edit(kind,undefined,trigger)}

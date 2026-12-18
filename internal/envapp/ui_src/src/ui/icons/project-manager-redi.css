@@ -1,0 +1,117 @@
+.pr-manager-redi {
+  display: block;
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .redeven-redi-icon.pr-manager-redi:not([data-redi-still]) [data-redi-motion] {
+    & [data-part="tie"] { transform-origin: 50% 15%; }
+    & [data-part="wave"] { transform-box: view-box; transform-origin: 335px 369px; }
+    &:is([data-redi-motion="hello"], [data-redi-motion="done"]) [data-part="tie"] { --redi-action: pr-redi-tie; }
+    &[data-redi-motion="idle"] {
+      --redi-timing: 9.6s cubic-bezier(.4,0,.24,1) infinite;
+      & [data-part="head"] { --redi-action: pr-redi-idle; }
+      & [data-part="gaze"] { --redi-action: pr-redi-glance; }
+      & [data-part="blink"] { --redi-action: pr-redi-blink; }
+      & [data-part="a"] { --redi-action: pr-redi-perk; }
+      & [data-part="b"] { --redi-action: pr-redi-perk; animation-direction: reverse, normal; }
+      & [data-part="right"] { --redi-action: pr-redi-adjust; }
+      & [data-part="left"] { --redi-action: pr-redi-rest; }
+      & [data-part="tie"] { --redi-action: pr-redi-straighten; }
+    }
+    &[data-redi-motion="listen"] {
+      & [data-part="blink"] { --redi-action: pr-redi-blink; --redi-timing: 9.6s ease-in-out infinite; }
+      & [data-part="left"] { --redi-action: pr-redi-listen; --redi-timing: 3.6s ease-in-out infinite; }
+    }
+    &[data-redi-motion="think"] {
+      & [data-part="right"] { --redi-action: pr-redi-ponder; }
+    }
+    &[data-redi-motion="write"] {
+      & [data-part="right"] { --redi-action: pr-redi-note; }
+      & [data-part="row2"] { --redi-action: pr-redi-stroke; }
+    }
+    &[data-redi-motion="done"] {
+      & :is([data-part="left"], [data-part="right"]) {
+        --redi-action: pr-redi-cheer;
+        transform-box: view-box;
+        transform-origin: 145px 369px;
+      }
+      & [data-part="right"] { transform-origin: 335px 369px; animation-delay: 60ms, 0s; --cheer-side: 1; }
+    }
+  }
+}
+
+@keyframes pr-redi-idle {
+  0%, 32%, 68%, 100% { transform: none; }
+  15% { transform: translateY(-6px) rotate(2deg); }
+  43%, 48% { transform: translate(6px,7px) rotate(8deg); }
+  55% { transform: translateY(-5px) rotate(-2deg); }
+  82% { transform: translate(-3px,-5px) rotate(-3deg); }
+}
+@keyframes pr-redi-glance {
+  0%, 12%, 28%, 36%, 54%, 74%, 90%, 100% { transform: none; }
+  15%, 24% { transform: translate(15px,-5px); }
+  40%, 49% { transform: translate(-6px,16px); }
+  78%, 87% { transform: translate(-18px,3px); }
+}
+@keyframes pr-redi-blink {
+  0%, 25%, 27%, 54%, 56%, 85%, 87%, 100% { transform: none; }
+  26%, 55%, 86% { transform: scaleY(.1); }
+}
+@keyframes pr-redi-perk {
+  0%, 10%, 25%, 38%, 56%, 75%, 89%, 100% { transform: none; }
+  16%, 80% { transform: rotate(8deg); }
+  44% { transform: rotate(-10deg); }
+  51% { transform: rotate(6deg); }
+}
+@keyframes pr-redi-adjust {
+  0%, 36%, 58%, 100% { transform: none; }
+  42% { transform: translate(-92px,-19px) rotate(-28deg); }
+  46% { transform: translate(-105px,1px) rotate(-22deg); }
+  49% { transform: translate(-96px,-12px) rotate(-30deg); }
+  55% { transform: translate(3px,4px); }
+}
+@keyframes pr-redi-rest {
+  0%, 36%, 60%, 100% { transform: none; }
+  43%, 49% { transform: translate(-6px,-10px) rotate(-13deg); }
+  83% { transform: translateY(-5px); }
+}
+@keyframes pr-redi-straighten {
+  0%, 42%, 56%, 100% { transform: none; }
+  46% { transform: rotate(8deg); }
+  50% { transform: rotate(-4deg); }
+}
+@keyframes pr-redi-tie {
+  0%, 100% { transform: none; }
+  21% { transform: rotate(10deg); }
+  43% { transform: rotate(-6deg); }
+  62% { transform: rotate(4deg); }
+}
+@keyframes pr-redi-listen {
+  0%, 12%, 65%, 100% { transform: none; }
+  27%, 48% { transform: translate(-6px,-12px) rotate(8deg); }
+  55% { transform: translateY(3px); }
+}
+@keyframes pr-redi-ponder {
+  0%, 20%, 70%, 100% { transform: none; }
+  30%, 53% { transform: translate(-18px,7px) rotate(-18deg); }
+  41% { transform: translate(-14px,-5px) rotate(-10deg); }
+}
+@keyframes pr-redi-note {
+  0%, 89%, 100% { transform: translate(-64px,-8px); }
+  17% { transform: translate(-42px,4px); }
+  30% { transform: translate(-17px,-7px); }
+  43% { transform: translate(3px,4px); }
+  60% { transform: translate(29px,-6px); }
+  74% { transform: translate(32px,-23px); }
+}
+@keyframes pr-redi-stroke {
+  0%, 100% { transform: scaleX(.2); }
+  62%, 85% { transform: scaleX(.87); }
+}
+@keyframes pr-redi-cheer {
+  0%, 100% { transform: none; }
+  23% { transform: translateY(-14px) rotate(calc(-23deg * var(--cheer-side, -1))); }
+  44% { transform: translateY(5px) rotate(calc(8deg * var(--cheer-side, -1))); }
+  66% { transform: translateY(-7px) rotate(calc(-11deg * var(--cheer-side, -1))); }
+}

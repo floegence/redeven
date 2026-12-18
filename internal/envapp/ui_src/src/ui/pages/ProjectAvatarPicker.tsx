@@ -38,7 +38,7 @@ export function ProjectAvatarPicker(props: {
   const sections = createMemo(() => ({
     people: [
       { title: i18n.t('projectAvatars.icons'), items: [
-        { value: props.manager ? 'redeven' : '', label: i18n.t('projectManager.default') },
+        { value: props.manager ? 'redi' : '', label: i18n.t('projectManager.default') },
         ...(props.manager ? [{value:'manager', label:i18n.t('projectManager.name')}] : []),
         ...specialistIcons.map(value => ({value, label: i18n.t(`projectTemplates.${value}.name`)})),
       ] },
@@ -137,7 +137,7 @@ export function ProjectAvatarPicker(props: {
       </>}>
       <div class="pr-gallery">
         <div class="pr-gallery-preview">
-          <RoleMark avatar={styledAvatar(preview(),style())} manager={props.manager} />
+          <RoleMark avatar={styledAvatar(preview(),style())} manager={props.manager} preview />
           <div class="pr-gallery-identity">
             <strong aria-live="polite">{labels().get(preview())}</strong>
             <SegmentedControl size="sm" role="radiogroup" aria-label={i18n.t('projectGallery.style')} value={style()} onKeyDown={stepSegment}

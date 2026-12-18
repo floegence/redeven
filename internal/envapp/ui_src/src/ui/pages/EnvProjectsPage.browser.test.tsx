@@ -449,11 +449,99 @@ it.each([1280, 820, 360, 320])('offers localized role templates without granting
   expect(createBody).toBeUndefined();
 });
 
+it('gives only the default manager a moving Redi portrait and respects motion preferences', async () => {
+  const media = commands as unknown as { emulateMediaPreferences: (value: {reducedMotion: 'reduce' | 'no-preference'; forcedColors: 'active' | 'none'}) => Promise<void> };
+  const normal = {reducedMotion:'no-preference', forcedColors:'none'} as const;
+  await media.emulateMediaPreferences(normal);
+  const container = document.createElement('div');
+  document.body.append(container);
+  const [avatar, setAvatar] = createSignal('');
+  const [scene, setScene] = createSignal<'idle'|'hello'|'think'|'write'|'done'>('idle');
+  const dispose = render(() => <><button type="button"><RoleMark manager avatar={avatar()} scene={scene()} /></button><RoleMark /></>, container);
+  onTestFinished(async () => {
+    dispose();
+    container.remove();
+    document.documentElement.removeAttribute('data-floe-hot-interaction');
+    await media.emulateMediaPreferences(normal);
+  });
+  const selector = 'svg[data-redi-variant="manager"]';
+  expect(container.querySelectorAll(selector)).toHaveLength(1);
+  const portrait = container.querySelector<SVGSVGElement>(selector)!;
+  expect(portrait.getAttribute('aria-hidden')).toBe('true');
+  const part = (name:string) => portrait.querySelector<SVGGraphicsElement>(`[data-part="${name}"]`)!;
+  const head = part('head');
+  const left = part('left');
+  const right = part('right');
+  expect(left).not.toBeNull();
+  expect(right).not.toBeNull();
+  expect(part('dots').querySelectorAll('rect')).toHaveLength(2);
+  const width = portrait.getBoundingClientRect().width;
+  expect(width).toBeGreaterThan(0);
+  const animations = () => portrait.getAnimations({subtree:true});
+  expect(animations().some(animation => animation.effect?.getTiming().iterations === Infinity)).toBe(true);
+  expect(part('tie').getAnimations()).toHaveLength(1);
+  setScene('hello');
+  await expect.poll(() => part('wave').hasAttribute('data-redi-blend')).toBe(false);
+  const greeting = part('wave').getAnimations().find(animation => animation instanceof CSSAnimation && animation.animationName === 'redi-hello-wave')!;
+  expect(greeting.effect?.getTiming().iterations).toBe(1);
+  greeting.pause();
+  const timing = greeting.effect!.getTiming();
+  greeting.currentTime = Number(timing.delay) + Number(timing.duration) * .2;
+  expect(Math.abs(new DOMMatrix(getComputedStyle(part('wave')).transform).b)).toBeGreaterThan(.05);
+  const handPosition = () => right.querySelector('path[transform]')!.getAttribute('transform');
+  const started = handPosition();
+  setScene('think');
+  expect(handPosition()).toBe(started);
+  await expect.poll(handPosition).not.toBe(started);
+  const halfway = handPosition();
+  setScene('write');
+  expect(handPosition()).toBe(halfway);
+  await expect.poll(() => right.getAnimations().some(animation => animation instanceof CSSAnimation && animation.animationName === 'pr-redi-note')).toBe(true);
+  expect(right.querySelector('[data-part="wave"]')).toBe(part('wave'));
+  setScene('done');
+  await expect.poll(() => part('smile').getAttribute('opacity')).toBe('1');
+  expect(part('head')).toBe(head);
+  expect(part('left')).toBe(left);
+  expect(part('right')).toBe(right);
+  expect(portrait.getBoundingClientRect().width).toBe(width);
+  setScene('idle');
+  await page.elementLocator(container.querySelector('button')!).hover();
+  await expect.poll(() => portrait.dataset.rediScene).toBe('hello');
+  document.documentElement.setAttribute('data-floe-hot-interaction','resize');
+  await expect.poll(() => animations().some(animation => animation.playState === 'paused')).toBe(true);
+  const frozen = handPosition();
+  setScene('think');
+  await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  expect(handPosition()).toBe(frozen);
+  document.documentElement.removeAttribute('data-floe-hot-interaction');
+  await expect.poll(() => portrait.querySelector<SVGGElement>('[data-redi-motion]')?.dataset.rediMotion).toBe('think');
+  for (const preference of [{...normal,reducedMotion:'reduce'}, {...normal,forcedColors:'active'}] as const) {
+    await media.emulateMediaPreferences(preference);
+    await expect.poll(() => portrait.hasAttribute('data-redi-still')).toBe(true);
+    expect(animations()).toHaveLength(0);
+    expect(portrait.getBoundingClientRect().width).toBe(width);
+    expect(getComputedStyle(portrait).fill).not.toBe(getComputedStyle(head.querySelector('rect[fill]')!).fill);
+    setScene('done');
+    expect(part('smile').getAttribute('opacity')).toBe('1');
+    setScene('idle');
+    expect(part('smile').getAttribute('opacity')).toBe('0');
+    expect(animations()).toHaveLength(0);
+  }
+  for (const selected of ['clay-default','pixel-default','architect','pixel-animal-03']) {
+    setAvatar(selected);
+    expect(container.querySelector(selector)).toBeNull();
+    expect(getComputedStyle(container.querySelector('.pr-role-mark')!).backgroundImage).not.toBe('none');
+  }
+  setAvatar('');
+  expect(container.querySelectorAll(selector)).toHaveLength(1);
+  expect(getComputedStyle(container.querySelector('.pr-role-mark')!).backgroundImage).toBe('none');
+});
+
 it('ships distinct, transparent high-resolution cartoon and pixel portraits with stable identities', async () => {
   const ids = ['', ...specialistIcons, ...Object.values(avatarIDs).flat()];
   const container = document.createElement('div');
   document.body.append(container);
-  const unmount = render(() => <><RoleMark manager />{(['clay','pixel'] as const).map(style => <>
+  const unmount = render(() => <>{(['clay','pixel'] as const).map(style => <>
     <RoleMark manager avatar={style === 'pixel' ? 'pixel-default' : 'clay-default'} />
     {ids.map(id => <RoleMark avatar={styledAvatar(id,style)} />)}
   </>)}</>, container);
@@ -486,7 +574,7 @@ it('ships distinct, transparent high-resolution cartoon and pixel portraits with
     expect([alpha[0],alpha[47],alpha.at(-48),alpha.at(-1)]).toEqual([0,0,0,0]);
     samples.add(pixels.filter((_,index) => index % 37 === 0).join(','));
   }
-  expect(samples.size).toBe(299);
+  expect(samples.size).toBe(298);
   expect(['iris','bloom','aster','poppy','daisy','cosmos','lotus'].map(value => roleAvatar(value).id)).toEqual(specialistIcons);
   for (const invalid of ['portrait-101','pixel-animal-00','object-21','pixel-pixel-default','pixel-iris']) {
     expect(roleAvatar(invalid)).toEqual({id:'',style:'clay'});
@@ -510,7 +598,8 @@ it.each([1280, 360, 320])('previews all 100 portraits, shuffles and restores the
   const gallery = page.getByRole('dialog',{name:'选择头像'});
   await expect.element(gallery.getByRole('radio',{name:'默认'})).toBeChecked();
   await expect.element(gallery.getByRole('radio',{name:'像素'})).toHaveAttribute('aria-checked','true');
-  expect(gallery.element().querySelector('.pr-gallery-preview [data-icon="redeven"]')).not.toBeNull();
+  const preview = gallery.element().querySelector<SVGSVGElement>('.pr-gallery-preview [data-redi-variant="manager"]')!;
+  expect(preview.dataset.rediScene).toBe('hello');
   const marks = Array.from(gallery.element().querySelectorAll<HTMLElement>('.pr-gallery-grid [data-portrait]'));
   expect(new Set(marks.map(mark => mark.dataset.portrait)).size).toBe(100);
   expect(new Set(marks.map(mark => mark.parentElement?.title)).size).toBe(100);
@@ -545,7 +634,7 @@ it.each([1280, 360, 320])('previews all 100 portraits, shuffles and restores the
   await userEvent.keyboard('{Escape}');
   await expect.element(gallery).not.toBeInTheDocument();
   await expect.element(trigger).toHaveFocus();
-  expect(trigger.element().querySelector('[data-icon="redeven"]')).not.toBeNull();
+  expect(trigger.element().querySelector('[data-redi-variant="manager"]')).not.toBeNull();
   const shuffle = editor.getByRole('button',{name:'随机换一个'});
   await shuffle.click();
   const first = trigger.element().querySelector<HTMLElement>('[data-portrait]')!.dataset.portrait;
@@ -555,7 +644,7 @@ it.each([1280, 360, 320])('previews all 100 portraits, shuffles and restores the
   await gallery.getByRole('radio',{name:'默认'}).click();
   await gallery.getByRole('button',{name:'确认',exact:true}).click();
   await expect.element(gallery).not.toBeInTheDocument();
-  expect(trigger.element().querySelector('[data-icon="redeven"]')).not.toBeNull();
+  expect(trigger.element().querySelector('[data-redi-variant="manager"]')).not.toBeNull();
   expect(roleBody).toBeUndefined();
 });
 
@@ -677,9 +766,9 @@ it('restores the Redeven pixel manager after saving a human portrait without rel
   await expect.element(gallery.getByRole('radio',{name:'3D',exact:true})).toHaveAttribute('aria-checked','true');
   await gallery.getByRole('radio',{name:'Default',exact:true}).click();
   await save('');
-  await expect.poll(() => host.querySelector('.pr-role-button [data-icon="redeven"]')).not.toBeNull();
+  await expect.poll(() => host.querySelector('.pr-role-button [data-redi-variant="manager"]')).not.toBeNull();
   await page.getByRole('button',{name:'Hide sidebar'}).click();
-  await expect.poll(() => host.querySelector('.pr-title-line [data-icon="redeven"]')).not.toBeNull();
+  await expect.poll(() => host.querySelector('.pr-title-line [data-redi-variant="manager"]')).not.toBeNull();
 });
 
 it('edits the protected manager identity without granting or clearing worker capabilities', async () => {
@@ -689,7 +778,7 @@ it('edits the protected manager identity without granting or clearing worker cap
   const dialog=page.getByRole('dialog');
   await expect.element(dialog.getByRole('group',{name:'Role templates'})).not.toBeInTheDocument();
   await expect.element(dialog.getByRole('checkbox',{name:'Disable role'})).not.toBeInTheDocument();
-  expect(dialog.element().querySelector('.pr-avatar-trigger [data-icon="redeven"]')).not.toBeNull();
+  expect(dialog.element().querySelector('.pr-avatar-trigger [data-redi-variant="manager"]')).not.toBeNull();
   await dialog.getByRole('button',{name:'Choose avatar'}).click();
   const gallery=page.getByRole('dialog',{name:'Choose avatar'});
   await gallery.getByRole('radio',{name:'Project manager'}).click();

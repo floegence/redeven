@@ -486,6 +486,7 @@ it.each([1680, 390])('keeps role progress aligned and the answer before the fina
   await (commands as unknown as {installTerminalAgentIconRoutes: () => Promise<void>}).installTerminalAgentIconRoutes();
   localStorage.setItem('redeven_ui_language_preference', 'zh-CN');
   fixture = example(true);
+  Object.assign(fixture.roles[0], {manager:true, avatar:'', name:'Project Manager'});
   const seed = fixture.summaries[0];
   const answer = '只使用核心库';
   const at = '2026-12-01T12:00:00Z';
@@ -541,13 +542,18 @@ it.each([1680, 390])('keeps role progress aligned and the answer before the fina
     },
   };
   const host = mount();
+  if (width === 390) await page.getByRole('button', {name:'角色与工作'}).click();
+  await page.getByRole('button', {name:fixture.works[0].goal}).click();
   const working = '.flower-model-status-indicator';
+  const manager = () => host.querySelector<SVGSVGElement>((width === 390 ? '.pr-title-line' : '.pr-role-button') + ' [data-redi-variant="manager"]')?.dataset.rediScene;
   await expect.poll(() => host.querySelector(working)).not.toBeNull();
+  await expect.poll(manager).toBe('tool');
   await capture(host);
   await expectFlowerColumn(host);
   await publish(2);
   const choice = page.getByText(answer, { exact: true });
   await expect.element(choice).toBeVisible();
+  await expect.poll(manager).toBe('ask');
   await expect.poll(() => host.querySelector(working)).toBeNull();
   const toggle = () => host.querySelector<HTMLButtonElement>('.flower-turn-summary-button')!;
   await expect.poll(() => toggle().ariaExpanded).toBe('true');
@@ -574,9 +580,17 @@ it.each([1680, 390])('keeps role progress aligned and the answer before the fina
   await expect.poll(() => host.querySelector('[data-flower-input-response] dd')?.textContent).toBe(answer);
   await expect.poll(() => host.querySelector(working)).not.toBeNull();
   expect(host.querySelector('.flower-input-request-choice')).toBeNull();
+  await expect.poll(manager).toBe('tool');
   await publish(4);
   await expect.element(page.getByText(result)).toBeVisible();
+  await expect.poll(manager).toBe('done');
   await capture(host);
+  await expect.poll(manager, {timeout:3000}).toBe('idle');
+  const draft = page.elementLocator(host.querySelector<HTMLTextAreaElement>('.pr-composer textarea')!);
+  await draft.fill('下一步呢？');
+  await expect.poll(manager).toBe('listen');
+  await draft.fill('');
+  await expect.poll(manager).toBe('idle');
   expect(host.querySelector(working)).toBeNull();
   expect(host.querySelector('.flower-input-request-choice')).toBeNull();
   const final = host.querySelector('[data-flower-message-id="final"]')!;
@@ -643,7 +657,7 @@ it.each([1280,390,320])('takes a newly created project straight to an editable f
   const host=mount(true);
   await openProjectCreation();
   const creation=page.getByRole('dialog',{name:'新建项目'});
-  expect(creation.element().querySelector('.pr-create-intro [data-icon="redeven"][data-style="pixel"]')).not.toBeNull();
+  expect(creation.element().querySelector('.pr-create-intro [data-redi-variant="manager"]')).not.toBeNull();
   await creation.getByRole('textbox',{name:'名称',exact:true}).fill('小岛书店');
   const goal=width === 390 ? '' : '让读者可以预约到店取书。';
   if (goal) await creation.getByRole('textbox',{name:'简介',exact:true}).fill(goal);
@@ -669,11 +683,13 @@ it.each([1280,390,320])('takes a newly created project straight to an editable f
   expect(composer.value).toBe('');
   await capture(host);
   const welcome = host.querySelector<HTMLElement>('.pr-transcript .pr-kickoff')!;
-  const mascot = welcome.querySelector<HTMLElement>('[data-icon="redeven"][data-style="pixel"]')!;
+  const mascot = welcome.querySelector<SVGSVGElement>('svg[data-redi-variant="manager"]')!;
   expect(mascot).not.toBeNull();
   const identity = width === 1280 ? '.pr-role-button' : '.pr-title-line';
-  const mark = host.querySelector<HTMLElement>(identity + ' [data-icon="redeven"]')!;
-  expect(getComputedStyle(mark).backgroundImage).toBe(getComputedStyle(mascot).backgroundImage);
+  const mark = host.querySelector<SVGSVGElement>(identity + ' svg[data-redi-variant="manager"]')!;
+  expect(mark.getAttribute('viewBox')).toBe(mascot.getAttribute('viewBox'));
+  expect(mark.getBoundingClientRect().width).toBe(mark.parentElement!.clientWidth);
+  expect(mascot.getBoundingClientRect().width).toBeGreaterThan(mark.getBoundingClientRect().width);
   const dock = host.querySelector<HTMLElement>('.pr-composer .flower-composer')!;
   const dockTop = dock.getBoundingClientRect().top;
   expect(welcome.contains(start.element())).toBe(true);
@@ -697,6 +713,8 @@ it.each([1280,390,320])('takes a newly created project straight to an editable f
   }
   await start.click();
   await expect.poll(() => composer.value).toContain(goal || '先问我');
+  await expect.poll(() => mascot.dataset.rediScene).toBe('listen');
+  await expect.poll(() => mark.dataset.rediScene).toBe('listen');
   await expect.element(page.elementLocator(composer)).toHaveFocus();
   const text = composer.value;
   const sources = host.querySelector<HTMLElement>('.pr-sources')!;
