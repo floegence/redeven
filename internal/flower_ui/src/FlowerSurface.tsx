@@ -15547,9 +15547,9 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
             workingDirectory={(
               <Show when={presentation() !== 'companion' && workingDirectoryPickerAvailable()}>
                 <div class="flower-new-working-directory">
-                  <span class="flower-new-working-directory-label">{copy().chat.projectDirectoryLabel}</span>
                   <FlowerWorkingDirectoryControl
                     variant="select"
+                    label={copy().chat.projectDirectoryLabel}
                     name={displayedWorkingDirectoryLabel()}
                     title={workingDirectoryPickerTitle()}
                     disabled={!canPickWorkingDirectory()}

@@ -32,6 +32,9 @@ describe('Redi starter task interaction', () => {
     surface.style.cssText = `width:${width}px;height:950px;position:relative;`;
     await waitFor(() => surface.querySelectorAll('.flower-empty-suggestions button').length === 4);
 
+    const intro = surface.querySelector('.redi-introduction')!;
+    expect(intro.querySelector('h2')?.textContent).toBe(copy.emptyState.greeting);
+    expect(intro.querySelector('p')?.textContent).toBe(copy.emptyState.description);
     if (width < 768) {
       const visible = () => [...surface.querySelectorAll('.flower-empty-suggestions button')].filter(button => button.getBoundingClientRect().height > 0);
       expect(visible()).toHaveLength(2);
@@ -45,7 +48,8 @@ describe('Redi starter task interaction', () => {
       expect(card.textContent).toContain(task.title);
       expect(document.getElementById(card.getAttribute('aria-describedby')!)?.textContent).toBe(task.description);
       expect(card.closest('.flower-empty-suggestion')!.scrollWidth).toBeLessThanOrEqual(card.closest('.flower-empty-suggestion')!.clientWidth + 1);
-      expect(getComputedStyle(card).whiteSpace).toBe('nowrap');
+      expect(card.scrollWidth).toBeLessThanOrEqual(card.clientWidth + 1);
+      expect(card.scrollHeight).toBeLessThanOrEqual(card.clientHeight + 1);
       expect(card.title).toBe(task.title);
       expect(getComputedStyle(card).cursor).toBe('pointer');
       expect(card.getBoundingClientRect().right).toBeLessThanOrEqual(surface.getBoundingClientRect().right + 1);

@@ -131,7 +131,7 @@ describe('Redi working directory presentation', () => {
     expect(header.querySelector('button[aria-label="Redi settings"]')).not.toBeNull();
   });
 
-  it.each([false, true])('distinguishes the editable directory with theme-aware blue in dark=%s', async (dark) => {
+  it.each([false, true])('centers the welcome and keeps the directory label inside its themed picker in dark=%s', async (dark) => {
     const { surface } = await fixture(720, dark);
     const hero = surface.querySelector<HTMLElement>('.flower-empty-hero-badge')!;
     await waitFor(() => Boolean(hero.querySelector('[data-part="head"]')));
@@ -139,10 +139,12 @@ describe('Redi working directory presentation', () => {
     await page.screenshot({ element: surface });
     const select = surface.querySelector<HTMLButtonElement>('.flower-working-directory-select')!;
     const label = surface.querySelector('.flower-new-working-directory-label')!;
-    const probe = document.createElement('span');
-    probe.style.color = dark ? 'var(--color-blue-400)' : 'var(--color-blue-600)';
-    select.parentElement!.appendChild(probe);
-    await expect.poll(() => getComputedStyle(select).color).toBe(getComputedStyle(probe).color);
+    expect(select.contains(label)).toBe(true);
+    const transcript = surface.querySelector('.flower-chat-transcript')!.getBoundingClientRect();
+    const hint = surface.querySelector('.flower-empty-hint')!.getBoundingClientRect();
+    const topGap = hero.getBoundingClientRect().top - transcript.top;
+    expect(topGap).toBeGreaterThan(0);
+    expect(Math.abs(topGap - (transcript.bottom - hint.bottom))).toBeLessThan(16);
     expect(getComputedStyle(select).color).not.toBe(getComputedStyle(label).color);
     expect(getComputedStyle(select).cursor).toBe('pointer');
     expect(getComputedStyle(select).backgroundColor).toBe('rgba(0, 0, 0, 0)');

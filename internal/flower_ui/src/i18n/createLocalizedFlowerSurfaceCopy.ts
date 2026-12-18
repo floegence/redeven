@@ -1058,6 +1058,7 @@ export function createLocalizedFlowerSurfaceCopy(i18n: FlowerSurfaceTranslator):
       moreSuggestions: t(i18n, k('emptyState.moreSuggestions')),
       fewerSuggestions: t(i18n, k('emptyState.fewerSuggestions')),
       title: t(i18n, k('emptyState.title')),
+      greeting: t(i18n, k('emptyState.greeting')),
       description: t(i18n, k('emptyState.description')),
       suggestions: [
         {

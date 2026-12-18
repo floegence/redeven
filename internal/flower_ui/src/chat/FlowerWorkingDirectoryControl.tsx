@@ -4,6 +4,7 @@ import { FileItemIcon } from '@floegence/floe-webapp-core/file-browser';
 
 export const FlowerWorkingDirectoryControl: Component<{
   name: string;
+  label?: string;
   title: string;
   variant: 'browse' | 'select';
   disabled?: boolean;
@@ -25,6 +26,9 @@ export const FlowerWorkingDirectoryControl: Component<{
       onClick={props.onClick}
     >
       <FileItemIcon size={16} item={{ name: props.name, type: 'folder' }} open class="flower-working-directory-icon" />
+      <Show when={props.label}>
+        <span class="flower-new-working-directory-label">{props.label}</span>
+      </Show>
       <span class="flower-working-directory-name" aria-hidden="true">
         <span class="flower-working-directory-name-start">{hasSuffix() ? characters().slice(0, -8).join('') : props.name}</span>
         <Show when={hasSuffix()}>

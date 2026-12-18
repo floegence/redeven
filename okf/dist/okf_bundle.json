@@ -21848,7 +21848,7 @@
       ],
       "frontmatter": {
         "lifecycle": "contract",
-        "reviewed_at": "2026-12-14",
+        "reviewed_at": "2026-12-17",
         "tags": [
           "accessibility",
           "desktop",
@@ -21859,7 +21859,7 @@
         "title": "Adaptive desktop and mobile navigation",
         "type": "UI Contract"
       },
-      "body_length": 4745,
+      "body_length": 5009,
       "summary": "Narrow desktop regions use temporary drawers while preserving interaction mode and saved placement. Files/Git starts with its mode switch, omitting a title row and header space. Published field height includes padding and border to align sidebar and single-row toolbar dividers at every scale.",
       "sections": [
         {
@@ -21873,8 +21873,8 @@
           "id": "boundaries",
           "title": "Boundaries",
           "level": 1,
-          "body": "### Redi welcome\nEven at ≤767 CSS pixels, desktop Redi shows mark, title, introduction, working directory, four full suggestions and keyboard hints. Container queries adjust spacing and grid only. Narrow layouts may ellipsize selection titles. Preserve prose explanations and compact mobile cards.\n\nLocal dialogs omit global aria-modal and initially focus Close over search. Desktop transitions dismiss mobile navigation and restore the framework toolbar in place, preserving the active page.\n\n[Activity companion](flower-activity-companion.md#companion) owns placement, [floating boundary](env-app-floating-layer-order.md) viewport geometry and safe areas.",
-          "char_count": 657
+          "body": "### Redi welcome\nCenter the portrait, localized greeting and draft guidance above the composer. Keep the [directory picker](flower-working-directory-navigation.md#header-and-new-conversation-entry-points) label and value in one button with a separate clear action. Narrow desktop regions retain keyboard hints and descriptions. [Starter tasks](flower-setup-and-settings.md#starter-tasks) wrap titles and switch to one column as space contracts. Short panels scroll. Mobile keeps the picker and two compact tasks, offering expansion only when more are available.\n\nLocal dialogs omit global aria-modal and initially focus Close over search. Desktop transitions dismiss mobile navigation and restore the framework toolbar in place, preserving the active page.\n\n[Activity companion](flower-activity-companion.md#companion) owns placement, [floating boundary](env-app-floating-layer-order.md) viewport geometry and safe areas.",
+          "char_count": 921
         },
         {
           "id": "evidence",
@@ -21923,10 +21923,22 @@
           "title": "Redi incremental live state"
         },
         {
+          "label": "Starter tasks",
+          "path": "ui/flower-setup-and-settings.md",
+          "concept_id": "ui.flower-setup-and-settings",
+          "title": "Redi setup and settings"
+        },
+        {
           "label": "conversation status card",
           "path": "ui/flower-thread-sidebar.md",
           "concept_id": "ui.flower-thread-sidebar",
           "title": "Redi conversation sidebar"
+        },
+        {
+          "label": "directory picker",
+          "path": "ui/flower-working-directory-navigation.md",
+          "concept_id": "ui.flower-working-directory-navigation",
+          "title": "Redi working directory navigation"
         }
       ],
       "backlinks": [
@@ -25084,6 +25096,12 @@
           "title": "Redeven OKF Bundle"
         },
         {
+          "label": "Adaptive desktop and mobile navigation",
+          "path": "ui/adaptive-desktop-layout.md",
+          "concept_id": "ui.adaptive-desktop-layout",
+          "title": "Adaptive desktop and mobile navigation"
+        },
+        {
           "label": "Redi Activity companion and contextual Ask Redi placement",
           "path": "ui/flower-activity-companion.md",
           "concept_id": "ui.flower-activity-companion",
@@ -26225,6 +26243,12 @@
           "label": "Redeven OKF Bundle",
           "path": "index.md",
           "title": "Redeven OKF Bundle"
+        },
+        {
+          "label": "Adaptive desktop and mobile navigation",
+          "path": "ui/adaptive-desktop-layout.md",
+          "concept_id": "ui.adaptive-desktop-layout",
+          "title": "Adaptive desktop and mobile navigation"
         },
         {
           "label": "Personal directory favorites",
@@ -28048,5 +28072,5 @@
       ]
     }
   ],
-  "source_sha256": "ce8c574ff778f237217c6565361d3b791aa97dbfe5cc391eeef6fa0cb0e2342a"
+  "source_sha256": "b1b76ee41263e0fc1612e1a0900f31cdda90d33c9e312ddb5c0af6ec88747ebf"
 }

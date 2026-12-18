@@ -15,7 +15,7 @@ const disposers: Array<() => void> = [];
 afterEach(async () => { disposers.splice(0).forEach(dispose => dispose()); await touchCommands.emulateTouchInput(false); });
 
 describe('Redi desktop space allocation', () => {
-  it.each([800, 768, 767, 600, 480])('retains all welcome content in a %i px desktop chat region', async width => {
+  it.each([800, 768, 767, 600, 480, 360])('retains all welcome content in a %i px desktop chat region', async width => {
     await page.viewport(1280, 900);
     const host = document.createElement('div'); document.body.append(host);
     let draft = '';
@@ -29,9 +29,9 @@ describe('Redi desktop space allocation', () => {
     const hero = host.querySelector<HTMLElement>('.flower-empty-hero')!;
     const mark = hero.querySelector<SVGSVGElement>('svg')!;
     const intro = hero.querySelector<HTMLElement>('.redi-introduction')!;
-    expect(intro.querySelector('span')?.textContent).toBe('Redeven');
-    expect(intro.querySelector('h2')?.textContent).toBe('Meet Redi.');
-    expect(intro.querySelector('em')?.textContent).toBe('Always ready. Always by your side.');
+    expect(intro.textContent).not.toContain('Redeven');
+    expect(intro.querySelector('h2')?.textContent).toBe('Hi, I’m Redi');
+    expect(intro.querySelector('p')?.textContent).toBe(DEFAULT_FLOWER_SURFACE_COPY.emptyState.description);
     expect(mark.getBoundingClientRect().width).toBeGreaterThanOrEqual(80);
     const feet = mark.querySelector('[data-part="right"]')!.getBoundingClientRect();
     const gap = intro.getBoundingClientRect().top - feet.bottom;
@@ -42,6 +42,13 @@ describe('Redi desktop space allocation', () => {
     const cards = [...host.querySelectorAll<HTMLButtonElement>('.flower-empty-suggestion')];
     expect(cards.filter(card => card.getBoundingClientRect().height > 0)).toHaveLength(4);
     expect(getComputedStyle(host.querySelector('.flower-empty-expand')!).display).toBe('none');
+    const [first, second, third] = cards.map(card => card.getBoundingClientRect());
+    if (width >= 480) {
+      expect(second.top).toBe(first.top);
+      expect(second.left - first.right).toBeCloseTo(third.top - first.bottom, 0);
+    } else {
+      expect(second.top).toBeGreaterThan(first.bottom);
+    }
     for (const [index, card] of cards.entries()) {
       expect(card.scrollWidth).toBeLessThanOrEqual(card.clientWidth + 1);
       await userEvent.click(card);

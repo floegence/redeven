@@ -38,7 +38,7 @@ describe('Redi complete locale presentation', () => {
     const copy = localizedCopy(locale, dictionary);
     const home = '/Users/alice';
     const surface = renderSurfaceWithAdapterProps({ ...adapter(),
-      listThreads: async () => [thread({ working_dir: '/Volumes/project' })],
+      listThreads: async () => [thread({ working_dir: '/Volumes/project', project_dir: '/Volumes/project' })],
       directoryFavorites: () => ({ paths: [], onToggle: async () => undefined }),
       getWorkingDirectoryPathContext: async () => ({ agentHomePathAbs: home, homePathAbs: home, defaultRootId: 'home', roots: [
         { id: 'home', label: 'Server home', kind: 'home', pathAbs: home, permissions: { read: true, write: true } },

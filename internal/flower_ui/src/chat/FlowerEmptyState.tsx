@@ -7,21 +7,7 @@ import type { FlowerEmptyStateCopy } from '../copy';
 import { DEFAULT_FLOWER_SURFACE_COPY } from '../copy';
 import { RediIcon } from '../icons/RediIcon';
 
-type FlowerEmptySuggestion = Readonly<{
-  copy: FlowerEmptyStateCopy['suggestions'][number];
-  prompt: string;
-  icon: Component<{ class?: string }>;
-}>;
-
 const SUGGESTION_ICONS: readonly Component<{ class?: string }>[] = [FolderOpen, MonitorPointer, Grid, Files];
-
-function suggestionRows(copy: FlowerEmptyStateCopy): readonly FlowerEmptySuggestion[] {
-  return copy.suggestions.map((item, index) => ({
-    copy: item,
-    prompt: item.prompt,
-    icon: SUGGESTION_ICONS[index] ?? Sparkles,
-  }));
-}
 
 export type FlowerEmptyStateProps = Readonly<{
   computerUseEnabled?: boolean;
@@ -46,6 +32,9 @@ export const FlowerEmptyState: Component<FlowerEmptyStateProps> = (props) => {
   const [expanded, setExpanded] = createSignal(false);
   const copy = () => props.copy ?? DEFAULT_FLOWER_SURFACE_COPY.emptyState;
   const suggestionsVisible = () => props.showSuggestions ?? true;
+  const suggestions = createMemo(() => copy().suggestions
+    .map((item, index) => ({ ...item, icon: SUGGESTION_ICONS[index] ?? Sparkles }))
+    .filter(item => props.computerUseEnabled !== false || !item.requiresComputerUse));
 
   return (
     <div
@@ -56,10 +45,9 @@ export const FlowerEmptyState: Component<FlowerEmptyStateProps> = (props) => {
       <div class="flower-empty-hero">
         <FlowerHeroBadge scene={listening() ? 'listen' : greeting} />
         <Show when={suggestionsVisible()} fallback={<h2 class="text-base font-medium text-foreground">{copy().title}</h2>}>
-          <div class="redi-introduction" lang="en">
-            <span>Redeven</span>
-            <h2>Meet Redi.</h2>
-            <p><em>Always ready. Always by your side.</em></p>
+          <div class="redi-introduction">
+            <h2>{copy().greeting}</h2>
+            <p>{copy().description}</p>
           </div>
         </Show>
         {props.workingDirectory}
@@ -68,49 +56,39 @@ export const FlowerEmptyState: Component<FlowerEmptyStateProps> = (props) => {
       <Show when={suggestionsVisible()}>
         <p class="flower-empty-suggestion-label"><Sparkles class="h-3.5 w-3.5" />{copy().suggestionsLabel}</p>
         <div class="flower-empty-suggestions" role="group" aria-label={copy().suggestionsLabel}>
-          <For each={suggestionRows(copy()).filter(item => props.computerUseEnabled !== false || !item.copy.requiresComputerUse)}>
+          <For each={suggestions()}>
             {(item) => {
               const Icon = item.icon;
               const descriptionID = createUniqueId();
               return (
-                <div
-                  class={cn(
-                    'flower-empty-suggestion group relative flex min-w-0 items-start gap-3 rounded-lg border border-border bg-card p-4 text-left transition-colors duration-[120ms]',
-                    !props.disabled && 'hover:bg-accent',
-                    props.disabled && 'opacity-50',
-                  )}
-                >
-                  <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-muted">
-                    <Icon class="h-5 w-5 text-primary" />
-                  </div>
-                  <div class="min-w-0 flex-1">
+                <div class="flower-empty-suggestion">
+                  <span class="flower-empty-suggestion-icon" aria-hidden="true"><Icon class="h-5 w-5" /></span>
+                  <div class="min-w-0">
                     <button
                       type="button"
-                      class="flower-empty-suggestion-action mb-0.5 block w-full min-w-0 cursor-pointer truncate text-left text-[length:var(--floe-type-control)] font-medium text-foreground disabled:cursor-not-allowed"
-                      title={item.copy.title}
+                      class="flower-empty-suggestion-action"
+                      title={item.title}
                       aria-describedby={descriptionID}
                       disabled={props.disabled}
                       onClick={() => props.onSuggestionClick(item.prompt)}
-                    >{item.copy.title}</button>
-                    <p id={descriptionID} class="text-xs leading-relaxed text-muted-foreground">{item.copy.description}</p>
+                    >{item.title}</button>
+                    <p id={descriptionID}>{item.description}</p>
                   </div>
                 </div>
               );
             }}
           </For>
         </div>
-        <button type="button" class="flower-empty-expand" aria-expanded={expanded()} onClick={() => setExpanded(value => !value)}>{expanded() ? copy().fewerSuggestions : copy().moreSuggestions}</button>
+        <Show when={suggestions().length > 2}>
+          <button type="button" class="flower-empty-expand" aria-expanded={expanded()} onClick={() => setExpanded(value => !value)}>
+            {expanded() ? copy().fewerSuggestions : copy().moreSuggestions}
+          </button>
+        </Show>
       </Show>
 
       <div class="flower-empty-hint">
-        <span class="flex items-center gap-1.5">
-          <kbd class="rounded border border-border/50 bg-muted/50 px-1.5 py-0.5 font-mono text-[10px]">Enter</kbd>
-          <span>{copy().sendKeyLabel}</span>
-        </span>
-        <span class="flex items-center gap-1.5">
-          <kbd class="rounded border border-border/50 bg-muted/50 px-1.5 py-0.5 font-mono text-[10px]">Shift+Enter</kbd>
-          <span>{copy().newLineKeyLabel}</span>
-        </span>
+        <span><kbd>Enter</kbd>{copy().sendKeyLabel}</span>
+        <span><kbd>Shift+Enter</kbd>{copy().newLineKeyLabel}</span>
       </div>
     </div>
   );

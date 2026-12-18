@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { chromium } from '../../internal/envapp/ui_src/node_modules/playwright/index.mjs';
 import { createSSHSettingsPreviewServer } from './ssh-settings-preview.mjs';
 
-const output = fileURLToPath(new URL('../dist/flower-navigation-acceptance/', import.meta.url));
+const output = process.env.FLOEGENCE_TEST_ARTIFACTS || fileURLToPath(new URL('../dist/flower-navigation-acceptance/', import.meta.url));
 await mkdir(output, { recursive: true });
 const server = await createSSHSettingsPreviewServer(0, ['flower-navigation.html']);
 await server.watcher.close();
@@ -30,7 +30,7 @@ try {
       const language = { preference: locale, resolved_locale: locale, source: 'explicit', system_candidates: [] };
       window.redevenDesktopLanguage = { getSnapshot: () => language, setPreference: () => language, subscribe: () => () => {} };
     }, { snapshot, locale });
-    await page.goto(new URL('flower-navigation.html?progressive', report.url).href);
+    await page.goto(new URL('flower-navigation.html?progressive&computer-use', report.url).href);
     await page.locator('.redeven-flower-topbar-button[aria-label="Redi"]').waitFor();
     await page.evaluate(() => document.fonts.ready);
 
@@ -64,6 +64,9 @@ try {
     await page.locator('[data-flower-engaged]').waitFor();
     assert.equal(await page.locator('[data-flower-runtime-availability]').count(), 0, 'AI readiness replaces preparation automatically');
     await page.locator('.flower-empty-hero').waitFor({ state: 'visible' });
+    await page.locator('.flower-empty-hero-badge [data-part="head"]').waitFor();
+    await page.locator('.flower-empty-suggestion-action:enabled').nth(3).waitFor();
+    assert.equal(await page.locator('.redi-introduction h2').innerText(), locale === 'zh-CN' ? '你好，我是 Redi' : 'Hi, I’m Redi');
     const scale = await page.locator('.flower-chat-header').evaluate(header => ({
       height: header.getBoundingClientRect().height,
       family: getComputedStyle(header).fontFamily,
@@ -77,8 +80,11 @@ try {
       assert.equal(await page.locator('.flower-empty-hero').isVisible(), true);
       assert.equal(await page.locator('.flower-empty-suggestion:visible').count(), 4);
       assert.equal(await page.locator('.flower-empty-hint').isVisible(), true);
+      assert.equal(await page.locator('.flower-new-working-directory-label').evaluate(el => el.scrollWidth <= el.clientWidth + 1), true);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true, 'Desktop has no page overflow');
       await page.screenshot({ path: `${output}/${locale}-welcome-${width}.png`, animations: 'disabled' });
+      const overflow = await page.locator('.flower-chat-transcript').evaluate(el => el.scrollHeight - el.clientHeight);
+      assert.ok(overflow <= 1, [locale, width, 'welcome overflow', overflow].join(' '));
     }
     try {
       await page.locator('[data-thread-id="navigation-thread"] button').first().click({ timeout: 5000 });

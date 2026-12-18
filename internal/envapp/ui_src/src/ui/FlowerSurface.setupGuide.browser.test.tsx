@@ -150,7 +150,7 @@ describe('Redi setup browser presentation', () => {
 
     const emptyState = runtime.querySelector('.flower-empty-state') as HTMLElement;
     const setupInline = runtime.querySelector('.flower-setup-inline') as HTMLElement;
-    const icon = emptyState.querySelector('.redeven-redi-soft-aura') as HTMLElement;
+    const icon = emptyState.querySelector<SVGElement>('.flower-empty-hero-badge .redeven-redi-icon')!;
     const iconStyle = getComputedStyle(icon);
 
     expect(runtime.querySelector('.flower-setup-guide')).toBeNull();

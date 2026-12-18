@@ -3,7 +3,7 @@ type: UI Contract
 title: Adaptive desktop and mobile navigation
 tags: [ui, desktop, layout, navigation, accessibility]
 lifecycle: contract
-reviewed_at: "2026-12-14"
+reviewed_at: "2026-12-17"
 ---
 # Summary
 
@@ -45,7 +45,7 @@ The bottom Redi tab enters Redi and opens the drawer. Background summaries never
 # Boundaries
 
 ### Redi welcome
-Even at ≤767 CSS pixels, desktop Redi shows mark, title, introduction, working directory, four full suggestions and keyboard hints. Container queries adjust spacing and grid only. Narrow layouts may ellipsize selection titles. Preserve prose explanations and compact mobile cards.
+Center the portrait, localized greeting and draft guidance above the composer. Keep the [directory picker](flower-working-directory-navigation.md#header-and-new-conversation-entry-points) label and value in one button with a separate clear action. Narrow desktop regions retain keyboard hints and descriptions. [Starter tasks](flower-setup-and-settings.md#starter-tasks) wrap titles and switch to one column as space contracts. Short panels scroll. Mobile keeps the picker and two compact tasks, offering expansion only when more are available.
 
 Local dialogs omit global aria-modal and initially focus Close over search. Desktop transitions dismiss mobile navigation and restore the framework toolbar in place, preserving the active page.
 

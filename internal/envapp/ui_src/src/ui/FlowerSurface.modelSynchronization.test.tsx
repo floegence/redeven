@@ -25,6 +25,8 @@ it('withdraws computer suggestions after another observer disables computer use'
   changed.resolve();
   await waitFor(() => !surface.textContent?.includes('Understand this computer'));
   expect(surface.textContent).toContain('Explore this folder');
+  expect(surface.querySelectorAll('.flower-empty-suggestion')).toHaveLength(2);
+  expect(surface.querySelector('.flower-empty-expand')).toBeNull();
 });
 
 it('reacquires settings invalidated while loading and ends model loading with a usable snapshot', async () => {

@@ -280,7 +280,7 @@ const settings: DesktopWelcomeRuntime['settings'] = {
       }
     }
     if (route === 'settings') return { ok: true, data: {
-      ai: { current_model_id: 'fixture/gpt-4.1', permission_type: 'approval_required', computer_use_enabled: false,
+      ai: { current_model_id: 'fixture/gpt-4.1', permission_type: 'approval_required', computer_use_enabled: new URLSearchParams(location.search).has('computer-use'),
         providers: [{ id: 'fixture', name: 'Fixture', type: 'openai_compatible', base_url: 'https://fixture.invalid',
           models: [{ model_name: 'gpt-4.1', context_window: 128000, max_output_tokens: 4096, input_modalities: ['text'] }] }] },
       ai_secrets: { provider_api_key_set: { fixture: true } },
