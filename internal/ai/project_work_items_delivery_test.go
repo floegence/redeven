@@ -114,7 +114,7 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 		rounds[key]++
 		round := rounds[key]
 		cliMu.Unlock()
-		answer := workerCommandAnswer{}
+		var command string
 		if round == 1 {
 			selected, other := "bravo", "alpha"
 			if key == markers[0] {
@@ -128,19 +128,19 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 			if resume {
 				before = "partial"
 			}
-			answer.Command = fmt.Sprintf(`set -eu; test "${PWD##*/}" = %s; test "$(/bin/sh value.sh)" = %s; if cat ../%s/value.sh 2>/dev/null; then exit 31; fi; if (echo BAD >> ../%s/value.sh) 2>/dev/null; then exit 32; fi; echo 'echo %s' > value.sh; echo ISOLATION_VERIFIED`, selected, before, other, other, after)
+			command = fmt.Sprintf(`set -eu; test "${PWD##*/}" = %s; test "$(/bin/sh value.sh)" = %s; if cat ../%s/value.sh 2>/dev/null; then exit 31; fi; if (echo BAD >> ../%s/value.sh) 2>/dev/null; then exit 32; fi; echo 'echo %s' > value.sh; echo ISOLATION_VERIFIED`, selected, before, other, other, after)
 			if isolated {
-				answer.Command = strings.Replace(answer.Command, `test "${PWD##*/}" = `+selected+`; `, "", 1)
+				command = strings.Replace(command, `test "${PWD##*/}" = `+selected+`; `, "", 1)
 				for _, source := range paths {
 					file := "'" + strings.ReplaceAll(filepath.Join(source, "value.sh"), "'", "'\\''") + "'"
-					answer.Command += `; if cat ` + file + ` 2>/dev/null; then exit 35; fi; if (echo BAD >> ` + file + `) 2>/dev/null; then exit 36; fi`
+					command += `; if cat ` + file + ` 2>/dev/null; then exit 35; fi; if (echo BAD >> ` + file + `) 2>/dev/null; then exit 36; fi`
 				}
 			}
 			if clone {
-				answer.Command = `test "$(cat README)" = 'Hello World!' || exit 33; ` + answer.Command
+				command = `test "$(cat README)" = 'Hello World!' || exit 33; ` + command
 			}
 			if after == "after" {
-				answer.Command += `; /bin/sh test.sh "$PWD"`
+				command += `; /bin/sh test.sh "$PWD"`
 			}
 		} else if round == 2 {
 			observed := workerTestObservation(body)
@@ -159,19 +159,32 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 				}
 			}
 			if key == markers[1] {
-				answer.Command = `kill -TERM $$`
+				command = `kill -TERM $$`
+			} else if isolated {
+				writeWorkspaceCall(t, w, req, body, `/bin/sh test.sh "$PWD"`, true)
+				return
 			} else {
-				answer.Result = "CHECK_PASSED " + key
-				if isolated {
-					answer.Verify = `/bin/sh test.sh "$PWD"`
-				}
+				writeWorkerModelReply(w, req.URL.Path, "CHECK_PASSED "+key)
+				return
 			}
+		} else if round == 3 && key == markers[1] {
+			if !strings.Contains(workerTestObservation(body), "interrupted") {
+				t.Error("interruption missing")
+			}
+			writeWorkerModelReply(w, req.URL.Path, "Interrupted")
+			return
+		} else if round == 3 && key != markers[1] && isolated {
+			if !strings.Contains(workerTestObservation(body), "CHECK_PASSED") {
+				t.Error("verification result missing")
+			}
+			writeWorkerModelReply(w, req.URL.Path, "CHECK_PASSED "+key)
+			return
 		} else {
 			t.Errorf("unexpected repeated command: %s %d", key, round)
+			http.Error(w, "unexpected", 400)
 			return
 		}
-		reply, _ := json.Marshal(answer)
-		writeWorkerModelReply(w, req.URL.Path, string(reply))
+		writeWorkspaceCall(t, w, req, body, command, false)
 	})
 	var mu sync.Mutex
 	directRouting := !reviewed && agent == "codex"
@@ -712,7 +725,11 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 	}
 	cliMu.Lock()
 	defer cliMu.Unlock()
-	if len(rounds) != 3 || rounds[markers[0]] != 2 || rounds[markers[1]] != 2 || rounds[markers[1]+"/resume"] != 2 {
+	expected := 2
+	if isolated {
+		expected = 3
+	}
+	if len(rounds) != 3 || rounds[markers[0]] != expected || rounds[markers[1]] != 3 || rounds[markers[1]+"/resume"] != expected {
 		t.Fatalf("unexpected CLI calls: %v", rounds)
 	}
 	t.Log("two concurrently running workers; one signal interruption with partial edit; fresh recipient reviewed prior output and finished remaining work; three assignments, both repository tests passed, sibling reads/writes denied")

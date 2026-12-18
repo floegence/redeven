@@ -22,10 +22,10 @@ func (s *Service) ProjectWorkerModels(ctx context.Context, worker string) ([]str
 	s.mu.Lock()
 	ready := s.workerAgents != nil && !s.serviceClosing
 	s.mu.Unlock()
-	if !ready || !(workerAgentCLI{id: worker}).usesCommandProtocol() {
+	if !ready || !(workerAgentCLI{id: worker}).supportsDevelopment() {
 		return nil, ErrDeliveryWorker
 	}
-	cli, binary, err := resolveWorkerAgent(worker, "", s.stateDir)
+	cli, binary, err := findWorkerAgent(worker, "")
 	if err != nil {
 		return nil, err
 	}
@@ -40,7 +40,7 @@ func workerModels(ctx context.Context, cli workerAgentCLI, binary, stateDir, rep
 	case "opencode":
 		args = []string{"models", "--standalone"}
 	case "pi":
-		args = append([]string{"--mode", "rpc"}, piWorkerOptions()...)
+		args = append([]string{"--mode", "rpc"}, piWorkerOptions(false)...)
 	default:
 		return nil, errWorkerModel
 	}
@@ -52,6 +52,9 @@ func workerModels(ctx context.Context, cli workerAgentCLI, binary, stateDir, rep
 	ctx, cancel := context.WithTimeout(ctx, 12*time.Second)
 	defer cancel()
 	cmd := workerCommandProcess(ctx, binary, args, dir, workerAgentEnvironment(cli.id, os.Environ(), dir, repo))
+	if cli.id == "opencode" {
+		cmd.Env = append(cmd.Env, openCodeWorkspacePolicy(""))
+	}
 	input, err := cmd.StdinPipe()
 	if err != nil {
 		return nil, errWorkerModel
@@ -95,24 +98,8 @@ func workerModels(ctx context.Context, cli workerAgentCLI, binary, stateDir, rep
 	if waitErr := cmd.Wait(); err != nil || waitErr != nil || reader.N == 0 || ctx.Err() != nil {
 		return nil, errWorkerModel
 	}
-	if cli.id == "codex" {
-		models = slices.DeleteFunc(models, func(id string) bool { return !qualifiedCodexWorkerModel(cli.version, id) })
-	}
 	slices.Sort(models)
 	return slices.Compact(models), nil
-}
-
-// model/list describes availability, but does not report the tools that exec
-// exposes. Require a verified tool-free request for this CLI/model pair (see
-// TestInstalledCodexModelTools). Never synthesize an entry absent from model/list.
-func qualifiedCodexWorkerModel(version, model string) bool {
-	switch model {
-	case "gpt-5.6-luna", "gpt-5.6-sol", "gpt-5.6-terra", "gpt-6-astra", "gpt-6-luna", "gpt-6-sol", "gpt-6.1-sol", "gpt-6.1-terra", "gpt-6.2-astra", "gpt-6.2-sol":
-		return version == "codex-cli 0.172.0" || version == "codex-cli 0.177.4"
-	case "gpt-6.3-astra":
-		return version == "codex-cli 0.177.4"
-	}
-	return false
 }
 
 func codexModels(send *json.Encoder, receive *json.Decoder) ([]string, error) {
@@ -217,8 +204,10 @@ func workerModelInvocation(cli workerAgentCLI, model string) ([]string, error) {
 	case "opencode":
 		return append(args, "--model", model), nil
 	case "pi":
-		provider, id, _ := strings.Cut(model, "/")
-		return append(args, "--provider", provider, "--model", id), nil
+		// The RPC session selects the exact model before the first prompt.
+		if cli.supportsDevelopment() {
+			return args, nil
+		}
 	}
 	return nil, errWorkerModel
 }

@@ -21,7 +21,7 @@ func createWorkerModels(tx *sql.Tx) error {
 
 var workerModelID = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9_.:+@-]*(/[A-Za-z0-9_][A-Za-z0-9_.:+@-]*)*$`)
 
-// ValidWorkerModel permits exact CLI identifiers only. Discovery checks membership.
+// ValidWorkerModel permits exact CLI identifiers only. Model availability belongs to the CLI.
 func ValidWorkerModel(worker, model string) bool {
 	if len(model) > 256 || !workerModelID.MatchString(model) {
 		return false

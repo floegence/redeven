@@ -26,17 +26,6 @@ import (
 	"github.com/google/uuid"
 )
 
-func TestProjectCodexFailureRedaction(t *testing.T) {
-	command := exec.CommandContext(t.Context(), "codex")
-	workerCommandOutput(command, workerAgentCLI{id: "codex"})
-	fmt.Fprintln(command.Stderr, "ERROR: unexpected status 401 Unauthorized, private fixture content")
-	cause := errors.New("exit status 1")
-	err := workerCommandFailure(command, cause)
-	if !errors.Is(err, cause) || !errors.Is(err, errWorkerAccount) || strings.Contains(err.Error(), "private") {
-		t.Fatal("CLI diagnostic must not expose raw stderr")
-	}
-}
-
 func TestProjectCodexSubscriptionProtocol(t *testing.T) {
 	if os.Getenv("REDEVEN_PROJECT_CODEX_TEST") != "subscription" {
 		t.Skip("requires explicit subscription qualification")
@@ -53,24 +42,12 @@ func TestProjectCodexSubscriptionProtocol(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 90*time.Second)
 	defer cancel()
 	cmd := workerCommandProcess(ctx, binary, args, directory, workerAgentEnvironment(cli.id, os.Environ(), directory, directory))
-	cmd.Stdin = strings.NewReader(workerCommandInstructions + "\nThis is a protocol check only. Return a final JSON result containing just the word ready. Do not request any command.")
-	output := workerCommandOutput(cmd, cli)
-	err = cmd.Run()
-	if err != nil {
-		diagnostics := cmd.Stderr.(*boundedProbeOutput)
-		text := strings.ToLower(diagnostics.buffer.String())
-		for _, marker := range []string{"reconnecting", "websocket", "falling back", "error sending request", "stream disconnected", "connection reset", "connection refused", "timed out", "timeout", "not permitted", "access denied", "unsupported model", "model is not supported", "rate limit", "quota", "401", "403", "429", "502", "503", "504", "token expired", "failed to refresh", "invalid configuration", "network", "database is locked"} {
-			if strings.Contains(text, marker) {
-				t.Log("diagnostic:", marker)
-			}
-		}
-		t.Fatal("CLI protocol check failed", workerCommandFailure(cmd, err), ctx.Err())
+	cmd.Stdin = strings.NewReader("Return only the word ready.")
+	output := &boundedProbeOutput{}
+	cmd.Stdout = output
+	if err := cmd.Run(); err != nil || strings.TrimSpace(output.buffer.String()) != "ready" {
+		t.Fatal("CLI response check failed", err, ctx.Err())
 	}
-	answer, err := parseWorkerCommand(output.buffer.String())
-	if err != nil || answer.Result != "ready" || answer.Command != "" || answer.Verify != "" || answer.VerifyOnSuccess != "" {
-		t.Fatal("unexpected response to the no-command protocol check")
-	}
-	t.Log("installed CLI returned the requested JSON result without a command")
 }
 
 func TestUnattendedParallelDevelopment(t *testing.T) {
@@ -86,7 +63,7 @@ func TestUnattendedParallelDevelopment(t *testing.T) {
 	defer cancel()
 	names := []string{"amber", "indigo"}
 	task := func(name string) string {
-		return fmt.Sprintf("Bounded fixture assignment %s: change only %s.sh to print the word ready instead of pending. Do not edit any tests. In one guarded command read and require the current content to be exactly 'echo pending', then edit it, and run /bin/sh check.sh %s. Use that exact test command as verify_on_success. Keep responses to the JSON protocol.", name, name, name)
+		return fmt.Sprintf("Bounded fixture assignment %s: change only %s.sh to print the word ready instead of pending. Do not edit any tests. In one guarded command read and require the current content to be exactly 'echo pending', then edit it, and run /bin/sh check.sh %s. Run that exact test separately with verify=true.", name, name, name)
 	}
 	var requests atomic.Int32
 	waiting := make(chan struct{}, 1)
@@ -114,15 +91,23 @@ func TestUnattendedParallelDevelopment(t *testing.T) {
 			if strings.Contains(text, "assignment amber") == strings.Contains(text, "assignment indigo") {
 				t.Error("worker assignments mixed")
 			}
-			answer := workerCommandAnswer{Command: fmt.Sprintf("cat %s.sh; echo 'echo ready' > %s.sh; /bin/sh check.sh %s", name, name, name)}
-			answer.VerifyOnSuccess = "/bin/sh check.sh " + name
-			if name == "indigo" && !strings.Contains(text, "PRECONDITION") {
-				answer.Command = "echo PRECONDITION; exit 1"
-			} else if name == "indigo" && !strings.Contains(text, `\"exit_code\":1`) {
-				t.Error("failed condition did not reach the next model round")
+			observed := workerTestObservation(body)
+			if strings.Contains(observed, "PASS_"+name) {
+				writeWorkerModelReply(writer, req.URL.Path, "The regression check passed.")
+				return
 			}
-			reply, _ := json.Marshal(answer)
-			writeWorkerModelReply(writer, req.URL.Path, string(reply))
+			if strings.Contains(observed, "EDITED_FIXTURE") {
+				writeWorkspaceCall(t, writer, req, body, "/bin/sh check.sh "+name, true)
+				return
+			}
+			if name == "indigo" && !strings.Contains(observed, "PRECONDITION") {
+				writeWorkspaceCall(t, writer, req, body, "echo PRECONDITION; exit 1", false)
+				return
+			}
+			if name == "indigo" && !strings.Contains(observed, "exit_code") {
+				t.Error("failed condition did not reach the CLI")
+			}
+			writeWorkspaceCall(t, writer, req, body, fmt.Sprintf("cat %s.sh; echo 'echo ready' > %s.sh; echo EDITED_FIXTURE", name, name), false)
 		})
 	} else {
 		status, err := exec.CommandContext(ctx, "codex", "login", "status").CombinedOutput()
@@ -387,7 +372,7 @@ echo "PASS_$1"
 		if strings.Contains(status, "failed") || strings.Contains(status, "unknown") || strings.Contains(status, "interrupted") {
 			for _, item := range items {
 				record, _ := store.ProjectWorker(ctx, owner, project, item.LastRun)
-				for _, marker := range []string{"authentication failure", "usage limit", "exit status 1", "invalid Worker command response", "Independent patch verification did not pass", "Worker command limit reached", "interrupted by Environment shutdown"} {
+				for _, marker := range []string{"exited with an error", "Independent patch verification did not pass", "interrupted by Environment shutdown"} {
 					if strings.Contains(record.Notice, marker) {
 						t.Log("Worker diagnostic:", marker)
 					}
@@ -408,8 +393,8 @@ echo "PASS_$1"
 	}
 
 	if mode == "fixture" {
-		if requests.Load() != 3 {
-			t.Fatalf("expected two submissions and one failed precondition, got %d calls", requests.Load())
+		if requests.Load() != 7 {
+			t.Fatalf("expected two edit/check/report sequences and one failed precondition, got %d calls", requests.Load())
 		}
 		input := projects.ChannelRequest{Message: "violet", Sender: "42", Address: "team/app/issues/2", Body: "/develop " + task("violet"), Created: time.Now().UnixMilli() + 1000}
 		if err := store.ReceiveManagedChannel(ctx, link, input); err != nil {
@@ -428,7 +413,7 @@ echo "PASS_$1"
 			t.Fatal("third CLI did not start")
 		}
 		active, err := store.ActiveWorkers(ctx, owner, project)
-		if err != nil || len(active) != 1 || active[0].Progress == nil || active[0].Progress.Phase != "model" || active[0].Progress.Round != 1 {
+		if err != nil || len(active) != 1 || active[0].Progress == nil || active[0].Progress.Phase != "model" || active[0].Progress.Round != 0 {
 			t.Fatal("missing live model phase", err)
 		}
 		if err := store.RevokeDevelopment(ctx, link, job.Grant.ID); err != nil {

@@ -9,9 +9,6 @@ import (
 )
 
 func TestWorkerModelProtocols(t *testing.T) {
-	if qualifiedCodexWorkerModel("codex-cli 0.177.4", "gpt-5.5") || qualifiedCodexWorkerModel("unknown", "gpt-6.2-astra") {
-		t.Fatal("unverified tool surface admitted")
-	}
 	var input bytes.Buffer
 	models, err := codexModels(json.NewEncoder(&input), json.NewDecoder(strings.NewReader(`
  {"id":1,"result":{}}
@@ -28,7 +25,7 @@ func TestWorkerModelProtocols(t *testing.T) {
 		t.Fatal(models, err)
 	}
 	for _, tc := range []struct{ worker, model, tail string }{
-		{"pi", "team/fixture", "--provider team --model fixture"}, {"opencode", "team/ns/model", "--model team/ns/model"}, {"codex", "fixture", "--model fixture -"},
+		{"opencode", "team/ns/model", "--model team/ns/model"}, {"codex", "fixture", "--model fixture -"},
 	} {
 		cli := workerAgentCLI{id: tc.worker}
 		args, err := workerModelInvocation(cli, tc.model)

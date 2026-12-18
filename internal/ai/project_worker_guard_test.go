@@ -8,7 +8,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -181,24 +180,6 @@ func TestProjectWorkerSettlementRetriesOnlyTheReceipt(t *testing.T) {
 	}
 }
 
-func TestWorkerDeliverySubmissionProtocol(t *testing.T) {
-	valid := `{"command":"make update && make test","verify_on_success":"make test"}`
-	if _, err := parseWorkerCommand(valid); err != nil {
-		t.Fatalf("guarded submission was rejected: %v", err)
-	}
-	for _, invalid := range []string{
-		`{"command":"update","verify_on_success":" "}`,
-		`{"result":"done","verify_on_success":"test"}`,
-		`{"command":"update","verify":"test"}`,
-		`{"command":"update","verify_on_success":"test","verify":"test"}`,
-		`{"command":"update","verify_on_success":"a\u0000b"}`,
-	} {
-		if _, err := parseWorkerCommand(invalid); err == nil {
-			t.Errorf("unexpectedly accepted %s", invalid)
-		}
-	}
-}
-
 func TestWorkerCancellationWinsOverCleanExit(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
@@ -221,17 +202,7 @@ func TestProjectWorkerRejectsLateStop(t *testing.T) {
 	}
 }
 
-func TestDevelopmentWorkerProtocolAndRepositoryAdmission(t *testing.T) {
-	for _, invalid := range []string{`{"result":" ","command":"make"}`, `{"command":" ","result":"done"}`, `{"command":"make","cwd":"/"}`, `{"command":"make"}{"result":"done"}`, `{"result":""}`, "markdown", strings.Repeat(" ", 65536)} {
-		if _, err := parseWorkerCommand(invalid); err == nil {
-			t.Errorf("invalid command accepted: %.100q", invalid)
-		}
-	}
-	for _, valid := range []string{`{"command":"make test"}`, `{"result":"tests passed"}`} {
-		if _, err := parseWorkerCommand(valid); err != nil {
-			t.Fatal(err)
-		}
-	}
+func TestDevelopmentWorkerRepositoryAdmission(t *testing.T) {
 	repo := t.TempDir()
 	if validateWorkerRepositoryTree(t.Context(), repo) == nil {
 		t.Fatal("non-Git directory admitted")
@@ -265,20 +236,14 @@ func TestDevelopmentWorkerProtocolAndRepositoryAdmission(t *testing.T) {
 }
 
 func TestProjectWorkerCodexModelTransport(t *testing.T) {
-	for _, version := range []string{"codex-cli 0.172.0", "codex-cli 0.177.4"} {
-		args, err := workerAgentInvocation(workerAgentCLI{id: "codex", version: version})
-		if err != nil {
-			t.Fatal(err)
-		}
-		proxy := runtime.GOOS == "darwin" && version == "codex-cli 0.177.4"
-		options := " " + strings.Join(args, " ") + " "
-		if strings.Contains(options, " --enable respect_system_proxy ") != proxy || slices.Contains(args, "--enable") != proxy {
-			t.Fatalf("unexpected model transport features for %s on %s", version, runtime.GOOS)
-		}
-		for _, option := range []string{"--ignore-user-config", "--ephemeral", "--sandbox read-only", "--disable shell_tool", "--disable unified_exec", "--disable code_mode_host"} {
-			if !strings.Contains(options, " "+option+" ") {
-				t.Errorf("%s missing %s", version, option)
-			}
+	args, err := workerAgentInvocation(workerAgentCLI{id: "codex", version: "codex-cli future"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	options := strings.Join(args, " ")
+	for _, required := range []string{"--ignore-user-config", "--ephemeral", "--strict-config", "default_permissions", "shell_environment_policy", ":minimal"} {
+		if !strings.Contains(options, required) {
+			t.Error(options)
 		}
 	}
 }
@@ -295,18 +260,17 @@ func TestProjectWorkerCodexHomeIsAdapterScoped(t *testing.T) {
 	}
 }
 
-func TestProjectWorkerCatalogRequiresExactCLIProtocol(t *testing.T) {
+func TestProjectWorkerVersionIsAnIdentityNotACompatibilityList(t *testing.T) {
 	bin := t.TempDir()
 	t.Setenv("PATH", bin)
 	if _, _, err := resolveWorkerAgent("claude_code", "", bin); err == nil || err.Error() != "not_installed" {
 		t.Fatal(err)
 	}
-	script := "#!/bin/sh\ncase \"$1\" in --version) echo '2.1.332 (Claude Code)';; --help) printf '%s\\n' --restricted-preview 'Not available: --restricted' --safe-mode --strict-mcp-config --mcp-config --tools --permission-mode --permission-prompts --no-session-persistence --disable-slash-commands --print --input-format --output-format;; *) exit 20;; esac\n"
-	if err := os.WriteFile(filepath.Join(bin, "claude"), []byte(script), 0700); err != nil {
+	if err := os.WriteFile(filepath.Join(bin, "claude"), []byte("#!/bin/sh\n[ \"$1\" = --version ] || exit 1\necho future\n"), 0700); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := resolveWorkerAgent("claude_code", "", bin); err == nil || err.Error() != "unsupported_version" {
-		t.Fatal("an unrelated option satisfied the required launch contract", err)
+	if cli, _, err := resolveWorkerAgent("claude_code", "", bin); err != nil || cli.version != "future" {
+		t.Fatal(cli, err)
 	}
 	for _, name := range []string{"codex", "pi", "antigravity", "opencode"} {
 		if _, _, err := resolveWorkerAgent(name, "", bin); err == nil || err.Error() != "not_installed" {
@@ -336,22 +300,12 @@ func TestProjectWorkerInstalledClaudeMetadata(t *testing.T) {
 	if err != nil || resolved != binary || cli.version == "" {
 		t.Fatalf("installed CLI metadata: %+v, %v", cli, err)
 	}
-	t.Logf("verified option declarations for %s; no model invocation", cli.version)
+	t.Logf("verified executable identity for %s; no model invocation", cli.version)
 }
 
-func TestProjectWorkerRejectsUnqualifiedProtocols(t *testing.T) {
+func TestProjectWorkerRejectsUnsupportedAdapter(t *testing.T) {
 	bin := t.TempDir()
 	t.Setenv("PATH", bin)
-	for _, tc := range []struct{ id, version string }{{"pi", "1.6.0"}, {"opencode", "opencode v2.4.5"}, {"codex", "codex-cli 0.172.0"}, {"codex", "codex-cli 0.177.4"}} {
-		for _, version := range []string{tc.version, "unknown-version"} {
-			if err := os.WriteFile(filepath.Join(bin, tc.id), []byte("#!/bin/sh\ncase $1 in --version) echo '"+version+"';; *) echo '  --print-preview';; esac\n"), 0700); err != nil {
-				t.Fatal(err)
-			}
-			if _, _, err := resolveWorkerAgent(tc.id, "", t.TempDir()); err == nil || err.Error() != "unsupported_version" {
-				t.Fatalf("%s: %v", tc.id, err)
-			}
-		}
-	}
 	if err := os.WriteFile(filepath.Join(bin, "agy"), []byte("#!/bin/sh\nexit 0\n"), 0700); err != nil {
 		t.Fatal(err)
 	}
@@ -366,7 +320,7 @@ func TestProjectWorkerOpenCodeRequiresFinalAnswer(t *testing.T) {
 	for _, tc := range []struct {
 		data      string
 		completed bool
-	}{{text + stop, true}, {text, false}, {stop, false}, {text + stop + `{"type":"error"}` + "\n", false}, {text + strings.TrimSpace(stop), false}, {text + `{"type":"step_finish","part":{"reason":"length"}}` + "\n", false}, {`{"type":"step_start"}` + "\n", false}, {"unexpected\n", false}} {
+	}{{`{"type":"tool_use"}` + "\n" + `{"type":"step_finish","part":{"reason":"tool-calls"}}` + "\n" + text + stop, true}, {text + stop, true}, {text, false}, {stop, false}, {text + stop + `{"type":"error"}` + "\n", false}, {text + strings.TrimSpace(stop), false}, {text + `{"type":"step_finish","part":{"reason":"length"}}` + "\n", false}, {`{"type":"step_start"}` + "\n", false}, {"unexpected\n", false}} {
 		var answer strings.Builder
 		stream := &openCodeWorkerOutput{answer: &answer}
 		for _, value := range []byte(tc.data) {

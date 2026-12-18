@@ -7,7 +7,6 @@ import (
 	"errors"
 	"io"
 	"os/exec"
-	"strconv"
 	"strings"
 	"time"
 )
@@ -42,8 +41,51 @@ func (dialogue *piDialogue) finish(cmd *exec.Cmd, success bool) error {
 	return cmd.Wait()
 }
 
-func (dialogue *piDialogue) prompt(ctx context.Context, round int, message string) (string, error) {
-	id := strconv.Itoa(round)
+// set_model uses an exact provider/ID. Pi's CLI --model flag also accepts
+// fuzzy matches, which could silently substitute a different approved model.
+func (dialogue *piDialogue) selectModel(model string) error {
+	provider, id, _ := strings.Cut(model, "/")
+	if err := json.NewEncoder(dialogue.input).Encode(map[string]string{"type": "set_model", "id": "model", "provider": provider, "modelId": id}); err != nil {
+		return errWorkerModel
+	}
+	for dialogue.output.Scan() {
+		var event struct {
+			Type, ID, Command string
+			Success           bool
+			Data              json.RawMessage
+		}
+		if json.Unmarshal(dialogue.output.Bytes(), &event) != nil {
+			return errWorkerModel
+		}
+		if event.Type != "response" {
+			continue
+		}
+		var selected struct{ Provider, ID string }
+		if !event.Success || event.ID != "model" || event.Command != "set_model" || json.Unmarshal(event.Data, &selected) != nil || selected.Provider != provider || selected.ID != id {
+			return errWorkerModel
+		}
+		return nil
+	}
+	return errWorkerModel
+}
+
+func (dialogue *piDialogue) run(ctx context.Context, cmd *exec.Cmd, request workerAgentStartRequest, capture *workerAgentOutputCapture) (err error) {
+	defer func() { err = errors.Join(err, dialogue.finish(cmd, err == nil)) }()
+	if request.WorkerModel != "" {
+		if err := dialogue.selectModel(request.WorkerModel); err != nil {
+			return err
+		}
+	}
+	answer, err := dialogue.prompt(ctx, buildWorkerAgentPrompt(request))
+	if err != nil {
+		return err
+	}
+	_, err = io.WriteString(capture, answer)
+	return err
+}
+
+func (dialogue *piDialogue) prompt(ctx context.Context, message string) (string, error) {
+	const id = "1"
 	if err := ctx.Err(); err != nil {
 		return "", err
 	}
@@ -71,11 +113,14 @@ func (dialogue *piDialogue) prompt(ctx context.Context, round int, message strin
 		switch event.Type {
 		case "response":
 			if event.ID != id || event.Command != "prompt" || !event.Success || event.Data.Disposition != "started" || accepted {
-				return "", errors.New("Pi did not start the requested round")
+				return "", errors.New("Pi did not start the requested assignment")
 			}
 			accepted = true
 		case "message_end":
 			if event.Message.Role != "assistant" {
+				continue
+			}
+			if event.Message.StopReason == "toolUse" {
 				continue
 			}
 			if finished || event.Message.StopReason != "stop" {
@@ -86,12 +131,9 @@ func (dialogue *piDialogue) prompt(ctx context.Context, round int, message strin
 				return "", errors.New("Pi returned invalid assistant content")
 			}
 			for _, block := range blocks {
-				switch block.Type {
-				case "text":
+				if block.Type == "text" {
 					answer.WriteString(block.Text)
-				case "thinking":
-				default:
-					return "", errors.New("Pi returned unsupported assistant content")
+
 				}
 			}
 			finished = true
@@ -104,7 +146,7 @@ func (dialogue *piDialogue) prompt(ctx context.Context, round int, message strin
 				return "", errors.New("Pi stopped without a confirmed answer")
 			}
 			settled = true
-		case "tool_execution_start", "extension_ui_request":
+		case "extension_ui_request":
 			return "", errors.New("Pi requested an unsupported operation")
 		}
 		if accepted && settled {

@@ -73,14 +73,15 @@ const provider = createServer(async (request,response) => {
       sendReply(response,payload,'',{name,arguments:JSON.stringify(args)});
     };
     if (text.includes('Delegated task:') && text.includes('Deduplicate bookings')) {
-      assert.deepEqual(tools,[]);
       assert.ok(!text.includes('What should we review next?') && !text.includes('OTHER_REPOSITORY'));
       result.workerRequests++;
-      if (result.workerRequests===1) return done(JSON.stringify({command:change}));
-      assert.equal(result.workerRequests,2);
+      const run = args => sendReply(response,payload,'',{namespace:'mcp__redeven',name:'run',arguments:JSON.stringify(args)});
+      if (result.workerRequests===1) return run({command:change});
       assert.ok(text.includes('RESERVATION_CHECK_PASSED'));
+      if (result.workerRequests===2) return run({command:verification,verify:true});
+      assert.equal(result.workerRequests,3);
       await waitForWorker;
-      return done(JSON.stringify({result:'One entry per book. RESERVATION_CHECK_PASSED',verify:verification}));
+      return done('One entry per book. RESERVATION_CHECK_PASSED');
     }
     if (!tools.length || raw.includes('You generate concise thread titles')) return done('Book reservations');
     if (tools.includes('project_prepare_delivery')) {
@@ -132,7 +133,7 @@ try {
   linked=true;
   process.env.CODEX_HOME=path.join(root,'cli');
   await mkdir(process.env.CODEX_HOME,{mode:0o700});
-  await writeFile(path.join(bin,'codex'),`#!/bin/sh\ncase "$1" in --help|--version) exec ${quote(cli)} "$@";; esac\nCODEX_API_KEY=test-only exec ${quote(cli)} -c cli_auth_credentials_store='"file"' -c ${quote(`openai_base_url="${baseURL}"`)} "$@"\n`,{mode:0o700});
+  await writeFile(path.join(bin,'codex'),`#!/bin/sh\ncase "$1" in --help|--version) exec ${quote(cli)} "$@";; esac\nCODEX_API_KEY=test-only exec ${quote(cli)} -c model='"gpt-5.5"' -c cli_auth_credentials_store='"file"' -c ${quote(`openai_base_url="${baseURL}"`)} "$@"\n`,{mode:0o700});
   process.env.PATH=`${bin}:${process.env.PATH}`;
   result.cli=execFileSync('codex',['--version'],{encoding:'utf8',env:{HOME:root,PATH:process.env.PATH}}).trim();
   for (const directory of [source,other]) {
@@ -213,7 +214,7 @@ try {
   await expect(project.locator('.flower-permission-selector:visible')).toContainText('Approval required');
   result.checks.push('Scoped approval with exact baseline and CLI, original chat retained');
   await expect(project.locator('.pr-worker-link')).toHaveAccessibleName(/Codex/,{timeout:30000});
-  await expect.poll(()=>result.workerRequests,{timeout:20000}).toBe(2);
+  await expect.poll(()=>result.workerRequests,{timeout:20000}).toBe(3);
   await page.screenshot({path:path.join(reports,'worker.png')});
   release();
   await expect(related.locator('[data-state=verified]')).toBeVisible({timeout:35000});

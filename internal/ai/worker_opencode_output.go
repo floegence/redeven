@@ -51,9 +51,10 @@ func (output *openCodeWorkerOutput) event(line []byte) {
 		}
 	case "step_finish":
 		output.finished = event.Part.Reason == "stop"
-		output.failed = !output.finished
-	case "step_start", "reasoning", "retry":
-	default:
+		if !output.finished {
+			output.text = false
+		}
+	case "error":
 		output.failed = true
 	}
 }

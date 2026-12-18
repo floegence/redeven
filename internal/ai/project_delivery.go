@@ -207,7 +207,7 @@ func (s *Service) beginProjectDelivery(ctx context.Context, meta *session.Meta, 
 		if errors.Is(err, ErrWorkerSandbox) {
 			return empty, errors.Join(ErrDeliveryWorker, ErrWorkerSandbox)
 		}
-		if err != nil || !cli.usesCommandProtocol() || request.Scope != nil && cli.version != request.Scope.Version {
+		if err != nil || !cli.supportsDevelopment() || request.Scope != nil && cli.version != request.Scope.Version {
 			return empty, ErrDeliveryWorker
 		}
 	}

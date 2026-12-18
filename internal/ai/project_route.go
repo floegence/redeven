@@ -49,7 +49,7 @@ func (manager *workerAgentManager) delegationWorker(ctx context.Context, route p
 	if previous != "" {
 		return pin, "continuation", nil
 	}
-	if route.Preference.Mode == "instruction" && (workerAgentCLI{id: pin}).usesCommandProtocol() {
+	if route.Preference.Mode == "instruction" && (workerAgentCLI{id: pin}).supportsDevelopment() {
 		return pin, "instruction", nil
 	}
 	return pin, "specified", nil
@@ -129,7 +129,7 @@ func (manager *workerAgentManager) routeDevelopment(ctx context.Context, allowed
 		if ctx.Err() != nil {
 			return WorkerAgentCatalogItem{}, "", ctx.Err()
 		}
-		if pin != "" && id != pin || preference.Mode == "fixed" && id != preference.Worker || !(workerAgentCLI{id: id}).usesCommandProtocol() {
+		if pin != "" && id != pin || preference.Mode == "fixed" && id != preference.Worker || !(workerAgentCLI{id: id}).supportsDevelopment() {
 			continue
 		}
 		cli, _, err := resolveWorkerAgent(id, repo, stateDir)
@@ -167,7 +167,7 @@ func routingFacts(role string, preference projects.WorkerPreference, workers []s
 		if model := models[id]; model != "" {
 			candidate["worker_model"] = model
 		}
-		if inspect && cli.usesCommandProtocol() {
+		if inspect && cli.supportsDevelopment() {
 			path, err := exec.LookPath(id)
 			candidate["on_path"] = err == nil && filepath.IsAbs(path)
 		}
