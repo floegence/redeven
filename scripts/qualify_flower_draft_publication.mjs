@@ -88,21 +88,21 @@ try {
   assert.ok(frames.length > 1 && frames.every(count => count === 1), `visible answer copies per frame: ${frames}`);
   const history = await page.request.post(`${url}/fixture?op=history&id=${thread}`, { data: { reading_tail: true } });
   assert.equal(history.status(), 200);
-  const { current } = await history.json();
+  const { current, window: { reading_page: pageSnapshot } } = await history.json();
   assert.equal(current.run_id, receipt.run_id);
   assert.equal(current.last_outcome, 'completed');
   // Exercise the real HTTP and Floret transition even if the browser skipped
   // the intermediate process page in this run.
-  const final = current.window.reading_page.nodes.find(node => node.key.id === source);
+  const final = pageSnapshot.nodes.find(node => node.key.id === source);
   assert.ok(final?.item?.final && final.revision > 1);
   const stale = await page.request.post(url + '/fixture?op=history_body&id=' + thread, { data: {
     item_id: source, field: 'content', source_id: source, through_bytes: bytes, offset_bytes: 0,
-    reading: { parent: { kind: 'process', id: final.turn_id }, generation: current.window.reading_page.generation, revision: final.revision - 1 },
+    reading: { parent: { kind: 'process', id: final.turn_id }, generation: pageSnapshot.generation, revision: final.revision - 1 },
   } });
   assert.equal(stale.status(), 200, await stale.text());
   const handoff = await stale.json();
   assert.equal(handoff.source_changed, true);
-  assert.equal(handoff.reading_leaf, current.window.reading_page.leaf_id);
+  assert.equal(handoff.reading_leaf, pageSnapshot.leaf_id);
   assert.equal(handoff.item_id, source);
   assert.equal(handoff.text, '');
   assert.equal(handoff.bytes, 0);
