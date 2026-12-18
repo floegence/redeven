@@ -3,7 +3,7 @@ type: Product Architecture
 title: Project workspaces and Redi scope
 tags: [projects, flower, storage, scope]
 lifecycle: contract
-reviewed_at: "2026-12-16"
+reviewed_at: "2026-12-18"
 ---
 # Summary
 
@@ -25,6 +25,8 @@ Page membership before bounded root summaries via released Floret Runtime APIs. 
 
 PATCH /_redeven_proxy/api/projects/{id}/extensions (schema 12) requires matching scope, interactive read/write/execute, current local lease where applicable, request ID and revision. Validate enabled Environment catalogs. Replace supplied skills, mcp_connections and agent_plugins groups only. Empty arrays clear; reject empty changes or Worker fields. Merge current selections by ID on every ordinary turn, including old chats. Independent role pins prevail even over newer shared revisions. Archived Projects, disabled roles and restricted deliveries do not inherit. Selection never installs or grants.
 
+Fork a role conversation only within its authenticated Project. Prepare the source thread, answer and title under the original request key. Bind the new root to the same role version and work item, if any, before publishing its settings. A retry reuses the destination. Forking never dispatches work.
+
 ## Role delegation and receipts
 
 A role owns durable goals, criteria and optional fixed repositories. Ordinary chat needs no item. Bind at most one per conversation; resume by ID with latest evidence, not other transcripts. History stays conversation-local. Opening never dispatches. See [routing and budgets](project-worker-development.md) and [coordinated work and reports](project-management.md#assignment-lifecycle).
@@ -39,7 +41,7 @@ Persist the item receipt before Floret notification. Same-item conversations can
 
 ## Archive and authoring
 
-Archive preserves data, bindings and user files. Block new writes, Redi admission, Automation authoring/admission and new terminal groups. Allow authorized reads and safe stop/pause of existing workflows. Do not kill, settle or transfer existing sessions or external work. Restore explicitly at the expected revision. Do not offer deletion without owner-specific preview and recovery.
+Archive preserves data, bindings and user files. Block new writes, Redi admission, Automation authoring/admission and new terminal groups. Allow authorized reads, including structured POST history queries, and safe stop/pause of existing workflows. Do not kill, settle or transfer existing sessions or external work. Restore explicitly at the expected revision. Do not offer deletion without owner-specific preview and recovery.
 
 `project_automation_create` requires an interactive full-access role root, authorized write, Environment read/write/execute, active binding and eligible background model, not a Worker. Derive immutable Project, role version, thread and work item from the binding. A Project/role request key rejects changed input or origin. Manual, daily and weekly flows start as drafts: no grant, run, publication or activation. Background tasks inherit neither chat nor permissions.
 

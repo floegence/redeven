@@ -6,12 +6,15 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/floegence/redeven/internal/ai/threadstore"
+	"github.com/floegence/redeven/internal/config"
 	"github.com/floegence/redeven/internal/projects"
 	"github.com/floegence/redeven/internal/session"
 	"github.com/google/uuid"
@@ -231,5 +234,102 @@ func TestProjectFlowerMembershipIsolatedFromEnvironmentThreads(t *testing.T) {
 	}
 	if _, err := svc.CreateThreadWithOptions(WithProjectScope(ctx, projectID, otherOwner), meta, CreateThreadRequest{ClientRequestID: "valid-project-request"}); !errors.Is(err, ErrProjectThreadScope) {
 		t.Fatalf("foreign project scope thread creation = %v", err)
+	}
+}
+
+func TestProjectAnswerForkKeepsMembershipAndHistory(t *testing.T) {
+	store, err := projects.Open(filepath.Join(t.TempDir(), "projects.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream")
+		writeAskUserIntegrationTextResponse(w, w.(http.Flusher), "answer", "Project answer.")
+	}))
+	defer provider.Close()
+	opts := encodingIntegrationOptions(t, provider.URL, &encodingComputerExecutor{})
+	opts.ProjectThreads = projectThreadDirectoryTestAdapter{store: store}
+	svc, err := NewService(opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer svc.Close()
+	meta := testSendTurnMeta()
+	owner := meta.PersonalOwner()
+	project, err := store.Apply(t.Context(), owner, "", "create", "", projects.Change{RequestID: uuid.NewString(), Name: "Atlas"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := WithProjectScope(t.Context(), project, owner)
+	ws, err := store.Workspace(ctx, owner, project)
+	if err != nil {
+		t.Fatal(err)
+	}
+	role := ws.Roles[0]
+	key := uuid.NewString()
+	digest := sha256.Sum256([]byte(key))
+	source, err := svc.CreateThreadWithOptions(WithProjectThreadCreation(ctx, project, role.ID, role.Version, key, digest[:]), meta, CreateThreadRequest{ClientRequestID: key, Title: "Plan", ModelID: "openai/gpt-5-mini", PermissionType: config.AIPermissionFullAccess})
+	if err != nil {
+		t.Fatal(err)
+	}
+	view, err := runTypedTurnForTest(t, ctx, svc, meta, uuid.NewString(), RunStartRequest{ThreadID: source.ThreadID, Input: RunInput{Text: "Review the plan."}, Options: RunOptions{PermissionType: config.AIPermissionFullAccess}})
+	if err != nil || len(view.Turns) != 1 || len(view.Turns[0].FinalItemIDs) != 1 {
+		t.Fatalf("source turn: %v, %v", view.Turns, err)
+	}
+	input := ForkThreadRequest{ClientRequestID: uuid.NewString(), SourceItemID: view.Turns[0].FinalItemIDs[0], Title: "Plan · Fork"}
+	fork, err := svc.ForkThreadWithOptions(ctx, meta, source.ThreadID, input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if detail, err := svc.GetFlowerThreadHistory(ctx, meta, fork.ThreadID, FlowerHistoryRequest{}); err != nil || detail == nil || detail.Thread.LastMessagePreview != "Project answer." {
+		t.Fatalf("open project fork %s: %v", fork.ThreadID, err)
+	}
+	list, err := svc.ListProjectThreads(ctx, meta, project, 50, "")
+	if err != nil || len(list.Threads) != 2 || list.Threads[0].ThreadID != fork.ThreadID || list.Threads[0].ProjectRoleID != role.ID || list.Threads[0].ProjectRoleVersion != role.Version {
+		t.Errorf("project list missing fork or its role: %+v %v", list, err)
+	}
+	if detail, err := svc.GetFlowerThreadHistory(t.Context(), meta, fork.ThreadID, FlowerHistoryRequest{}); err == nil || detail != nil {
+		t.Error("project fork appeared outside its project")
+	}
+	replay, err := svc.ForkThreadWithOptions(ctx, meta, source.ThreadID, input)
+	if err != nil || replay.ThreadID != fork.ThreadID {
+		t.Fatalf("replay: %+v %v", replay, err)
+	}
+	changed := input
+	changed.Title = "Different intent"
+	if _, err := svc.ForkThreadWithOptions(ctx, meta, source.ThreadID, changed); !errors.Is(err, projects.ErrConflict) {
+		t.Fatalf("reused project fork key with different intent: %v", err)
+	}
+	other := owner
+	other.User = "other-user"
+	for _, scope := range []context.Context{t.Context(), WithProjectScope(ctx, uuid.NewString(), owner), WithProjectScope(ctx, project, other)} {
+		if _, err := svc.ForkThreadWithOptions(scope, meta, source.ThreadID, ForkThreadRequest{ClientRequestID: uuid.NewString()}); err == nil {
+			t.Error("forked a project conversation without its owner and scope")
+		}
+	}
+	item, err := store.OpenWorkItem(ctx, owner, project, role.ID, source.ThreadID, "", "Review", "Verify the plan")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Apply(ctx, owner, project, "roles", role.ID, projects.Change{RequestID: uuid.NewString(), Revision: ws.Project.Revision, Name: "Lead", Soul: "New instructions."}); err != nil {
+		t.Fatal(err)
+	}
+	workFork, err := svc.ForkThreadWithOptions(ctx, meta, source.ThreadID, ForkThreadRequest{ClientRequestID: uuid.NewString(), Title: "Review branch"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	binding, found, err := store.Thread(ctx, owner, workFork.ThreadID)
+	if err != nil || !found || binding.WorkItemID != item || binding.RoleID != role.ID || binding.RoleVersion != role.Version {
+		t.Fatalf("fork lost the work item or changed role version: %+v %v", binding, err)
+	}
+	if _, err := store.Apply(ctx, owner, project, "archive", "", projects.Change{RequestID: uuid.NewString(), Revision: ws.Project.Revision + 1}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.ForkThreadWithOptions(ctx, meta, source.ThreadID, ForkThreadRequest{ClientRequestID: uuid.NewString()}); err == nil {
+		t.Error("created a fork after archival")
+	}
+	if _, err := svc.GetFlowerThreadHistory(ctx, meta, fork.ThreadID, FlowerHistoryRequest{}); err != nil {
+		t.Fatalf("archival hid fork history: %v", err)
 	}
 }

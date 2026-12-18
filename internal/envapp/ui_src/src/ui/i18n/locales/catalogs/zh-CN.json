@@ -1,4 +1,5 @@
 {
+  "projectArchive": {"title":"已归档项目","noActive":"暂无活跃项目","empty":"暂无已归档项目","search":"搜索已归档项目","readOnly":"已归档 · 只读"},
   "projectPanels": {"title":"项目标签页","add":"打开标签页","hide":"收起项目标签页","show":"展开项目标签页"},
   "profileLink": { "reviewExpires": "核对结果在 {time} 前有效","title":"关联个人偏好","detail":"将此登录与桌面端关联，共用目录收藏和导航偏好。解除关联后恢复此登录原有的偏好。","request":"与桌面端配对","code":"配对码","linked":"正在使用桌面端偏好","unlink":"解除关联","review":"核对登录身份","approve":"共享偏好","expires":"请在 {time} 前到桌面端输入此码。","failed":"关联更新失败。请检查配对码并刷新。"},
   "projectReview": {

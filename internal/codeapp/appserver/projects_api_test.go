@@ -425,6 +425,23 @@ func TestProjectsHTTPAccessAndOwnership(t *testing.T) {
 		t.Fatalf("project read scope = %q, %v", scopedID, scoped)
 	}
 
+	for _, action := range []string{"history", "history-page", "history-item", "history-body", "history-release", "reading-page", "reading-details", "reading-children", "activity-value", "subagents/child/detail"} {
+		req := httptest.NewRequest(http.MethodPost, "/_redeven_proxy/api/ai/threads/thread/"+action, nil)
+		req.Header = projectRead.Header.Clone()
+		response := httptest.NewRecorder()
+		if _, ok := server.projectThreadScopeRequest(response, req); !ok {
+			t.Errorf("archived conversation read %s rejected: %d", action, response.Code)
+		}
+	}
+	for _, action := range []string{"fork", "turns", "resume", "retry", "message-edit", "subagents/child/input", "turns/history", "history/turns"} {
+		req := httptest.NewRequest(http.MethodPost, "/_redeven_proxy/api/ai/threads/thread/"+action, nil)
+		req.Header = projectRead.Header.Clone()
+		response := httptest.NewRecorder()
+		if _, ok := server.projectThreadScopeRequest(response, req); ok || response.Code != http.StatusConflict {
+			t.Errorf("archived action %s: %d, accepted=%v", action, response.Code, ok)
+		}
+	}
+
 	projectWrite := httptest.NewRequest(http.MethodPost, "/_redeven_proxy/api/ai/threads", nil)
 	projectWrite.Header.Set("Origin", origin)
 	projectWrite.Header.Set(projectScopeHeader, id)

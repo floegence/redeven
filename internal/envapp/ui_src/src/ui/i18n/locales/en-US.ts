@@ -6,6 +6,7 @@ import { enUSActivityChrome } from './activityChrome';
 import { enUSDebugConsole } from './debugConsole';
 
 export const enUS = defineDictionary({
+  projectArchive: {"title":"Archived projects","noActive":"No active projects","empty":"No archived projects","search":"Search archived projects","readOnly":"Archived · Read only"},
   projectPanels: {"title":"Project tabs","add":"Open a tab","hide":"Hide project tabs","show":"Show project tabs"},
   profileLink: { reviewExpires: "Review valid until {time}", title: 'Linked preferences', detail: 'Link this sign-in to Desktop to share directory favorites and navigation preferences. Unlink to return to the original preferences.', request: 'Pair with Desktop', code: 'Pairing code', linked: 'Using Desktop preferences', unlink: 'Unlink', review: 'Review sign-in', approve: 'Share preferences', expires: 'Enter this code on Desktop before {time}.', failed: 'Could not update the link. Check the code and refresh.' },
   projectReview: {

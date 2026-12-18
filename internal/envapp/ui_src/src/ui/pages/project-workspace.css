@@ -27,6 +27,21 @@
   display: flex; align-items: center; min-width: 0;
 }
 .pr-project-identity { flex: none; height: 41px; padding-inline: var(--pr-rail-inset); gap: 2px; }
+.pr-archive-status { display: flex; align-items: center; gap: 6px; margin: 2px var(--pr-rail-inset) 6px; padding: 4px 8px; min-height: 34px; color: var(--pr-quiet); font-size: var(--floe-type-caption); border-radius: var(--floe-radius-md); background: var(--floe-state-hover); }
+.pr-archive-status button { margin-inline-start: auto; color: var(--foreground); }
+.pr-drawer-archive { display: flex; align-items: center; gap: 10px; flex: none; min-height: 44px; margin: 0 var(--pr-rail-inset) 8px; padding-inline: 12px; color: var(--pr-quiet); border-radius: var(--floe-radius-md); }
+.pr-drawer-archive span { margin-inline-start: auto; font-variant-numeric: tabular-nums; }
+.pr-drawer-archive:enabled:is(:hover,:active) { background: var(--floe-state-hover); }
+.pr-archive-notice { display: flex; gap: 6px; justify-content: center; align-items: center; padding: 12px; color: var(--muted-foreground); font-size: var(--floe-type-supporting); white-space: nowrap; }
+.pr-archive-notice svg { flex: none; }
+.pr-archive-browser { display: grid; grid-template-columns: minmax(0,1fr); gap: 12px; }
+.pr-archive-list { max-height: min(50dvh,24rem); overflow-y: auto; overscroll-behavior: contain; }
+.pr-archive-list li:not([role]) { display: flex; gap: 8px; align-items: center; padding: 5px 2px; }
+.pr-archive-list li + li { border-top: 1px solid var(--floe-line); }
+.pr-archive-preview { display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center; gap: 10px; min-width: 0; flex: 1; min-height: 42px; padding: 8px; text-align: start; font-size: var(--floe-type-body); border-radius: var(--floe-radius-md); cursor: pointer; }
+.pr-archive-preview svg { color: var(--muted-foreground); }
+.pr-archive-preview:enabled:hover { background: var(--floe-state-hover); }
+.pr-archive-preview:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
 .pr-modes { flex: none; padding: 3px var(--pr-rail-inset) 0; }
 .pr-modes [role=radiogroup] { width: 100%; }
 .pr-project-picker { position: relative; flex: 1; min-width: 0; }

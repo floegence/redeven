@@ -2,8 +2,14 @@ package ai
 
 import (
 	"context"
+	"crypto/sha256"
+	"database/sql"
+	"encoding/json"
 	"errors"
+	"strings"
 
+	"github.com/floegence/redeven/internal/ai/threadstore"
+	"github.com/floegence/redeven/internal/projects"
 	"github.com/floegence/redeven/internal/session"
 )
 
@@ -98,4 +104,47 @@ func projectThreadCreation(ctx context.Context) (projectThreadCreateScope, bool)
 	}
 	scope, ok := ctx.Value(projectThreadCreateScopeKey{}).(projectThreadCreateScope)
 	return scope, ok && scope.ProjectID != "" && scope.RoleID != "" && scope.RoleVersion > 0 && scope.RequestID != "" && len(scope.Digest) == 32
+}
+
+// A fork is a new root. Resolve its authority from the source before Floret
+// creates it, then bind the destination before making its settings visible.
+func (s *Service) prepareProjectFork(ctx context.Context, meta *session.Meta, db *threadstore.Store, source *threadstore.ThreadSettings, req ForkThreadRequest) (*ProjectThreadBinding, error) {
+	scope, scoped := projectThreadScope(ctx)
+	if !scoped {
+		if s.projectThreads == nil {
+			return nil, nil
+		}
+		root, err := db.OwnerRoot(ctx, source.ThreadID)
+		if err != nil {
+			return nil, err
+		}
+		assignments, err := s.projectThreads.ThreadAssignments(ctx, []string{root})
+		if err != nil {
+			return nil, err
+		}
+		if _, found := assignments[root]; found {
+			return nil, sql.ErrNoRows
+		}
+		return nil, nil
+	}
+	if s.projectThreads == nil || scope.Owner != meta.PersonalOwner() || source.ParentThreadID != "" || req.sideThread || req.pluginConversationID != "" {
+		return nil, ErrProjectThreadScope
+	}
+	binding, found, err := s.projectThreads.Thread(ctx, scope.Owner, source.ThreadID)
+	if err != nil {
+		return nil, err
+	}
+	if !found || binding.ProjectID != scope.ProjectID || binding.Archived || binding.Disabled {
+		return nil, sql.ErrNoRows
+	}
+	intent, err := json.Marshal([]string{"fork", source.ThreadID, strings.TrimSpace(req.SourceItemID), strings.TrimSpace(req.Title)})
+	if err != nil {
+		return nil, err
+	}
+	digest := sha256.Sum256(intent)
+	ctx = projects.WithWorkItemCreation(ctx, binding.WorkItemID)
+	if err := s.projectThreads.PrepareThread(ctx, scope.Owner, binding.ProjectID, binding.RoleID, binding.RoleVersion, strings.TrimSpace(req.ClientRequestID), digest[:]); err != nil {
+		return nil, err
+	}
+	return &binding, nil
 }

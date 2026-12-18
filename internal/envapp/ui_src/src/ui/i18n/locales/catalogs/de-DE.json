@@ -1,4 +1,5 @@
 {
+  "projectArchive": {"title":"Archivierte Projekte","noActive":"Keine aktiven Projekte","empty":"Keine archivierten Projekte","search":"Archivierte Projekte durchsuchen","readOnly":"Archiviert · Schreibgeschützt"},
   "projectPanels": {"title":"Projekt-Tabs","add":"Tab öffnen","hide":"Projekt-Tabs ausblenden","show":"Projekt-Tabs einblenden"},
   "profileLink": { "reviewExpires": "Prüfung gültig bis {time}","title":"Verknüpfte Einstellungen","detail":"Verknüpfen Sie diese Anmeldung mit der Desktop-App, um Ordnerfavoriten und Navigationseinstellungen zu teilen. Nach dem Trennen gelten wieder die ursprünglichen Einstellungen.","request":"Mit Desktop-App koppeln","code":"Kopplungscode","linked":"Desktop-Einstellungen aktiv","unlink":"Verknüpfung trennen","review":"Anmeldung prüfen","approve":"Einstellungen teilen","expires":"Geben Sie diesen Code vor {time} in der Desktop-App ein.","failed":"Die Verknüpfung konnte nicht aktualisiert werden. Prüfen Sie den Code und aktualisieren Sie die Ansicht."},
   "projectReview": {

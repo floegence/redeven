@@ -43,10 +43,11 @@ function example(chinese: boolean) {
     {id:'reply',role:'assistant',turn_id:'review',status:'complete',created_at_ms:2,content:work.role_id === 'role-1' ? progress : answer},
   ] }));
   const conversation: Partial<FlowerSurfaceAdapter> = {};
+  const branches: {thread_id:string; title:string; project_role_id:string; work_item_id:string; run_status:string}[] = [];
   const launches: Parameters<FlowerSurfaceAdapter['launchTurn']>[0][] = [];
   const preparations: Record<string,unknown>[] = [];
   const deliveries: Record<string,unknown>[] = [];
-  return {project,roles,works,task,summaries,question,followup,conversation,launches,preparations,deliveries,unavailable:false,sandboxBlocked:false,dropReceipt:false,platform:'',replies:0,proposal:false,staleEvidence:false,seen:0,applied:0,interrupted:false,editID:'',returned:''};
+  return {project,roles,works,task,summaries,branches,question,followup,conversation,launches,preparations,deliveries,unavailable:false,sandboxBlocked:false,dropReceipt:false,platform:'',replies:0,proposal:false,staleEvidence:false,seen:0,applied:0,interrupted:false,editID:'',returned:''};
 }
 
 let fixture: ReturnType<typeof example>;
@@ -73,7 +74,7 @@ function flowerAdapter(options: Parameters<typeof createEnvLocalFlowerSurfaceAda
 
 function mount(withManager = false) {
   const {project, roles, works, summaries, task} = fixture;
-  const north = {...project,id:'north',name:'Northline',description:'Service catalog and deployment tools.'};
+  const north = {...project,id:'north',name:'Northline',description:'Service catalog and deployment tools.',archived:false};
   const host = document.createElement('div'); host.style.cssText = 'height:100dvh;width:100%;'; document.body.append(host);
   const api = '/_redeven_proxy/api/projects';
   const manager = {id:'manager', name:'Project Manager', version:1, soul:'Coordinate this project.', manager:true, worker_agents:['codex','pi']};
@@ -312,7 +313,7 @@ function mount(withManager = false) {
         break;
       case `${api}/atlas/work-items`: data = works; break;
       case `${api}/atlas/workers`: data = [{work_id:'worker',role_id:'role-1',thread_id:'thread-2',work_item_id:'work-2',repository_id:'mobile',worker_agent_id:'codex',task,status:'running'}]; break;
-      case `${api}/atlas/flower/threads`: data = summaries.map((row,index) => ({thread_id:row.thread_id,title:row.title,project_role_id:works[index].role_id,work_item_id:works[index].work_item_id,run_status:'idle'})); data = {threads:data}; break;
+      case `${api}/atlas/flower/threads`: data = {threads:[...fixture.branches, ...summaries.map((row,index) => ({thread_id:row.thread_id,title:row.title,project_role_id:works[index].role_id,work_item_id:works[index].work_item_id,run_status:'idle'}))]}; break;
       default: throw new Error(`Unexpected project presentation request: ${url}`);
     } return Response.json({ok:true,data});
   },events: async function* () {}});
@@ -424,6 +425,60 @@ it('keeps single-role delegation clear in a compact dark panel with reduced moti
   expect(panel.element().scrollWidth).toBeLessThanOrEqual(panel.element().clientWidth + 1);
   expect(host.querySelector('.pr-policy')!.getAnimations({subtree:true})).toHaveLength(0);
   expect(fixture.launches).toHaveLength(0);
+});
+
+it('opens a fork from an answer in the same Project role and work item', async () => {
+  await page.viewport(1280,800);
+  await (commands as unknown as {installTerminalAgentIconRoutes: () => Promise<void>}).installTerminalAgentIconRoutes();
+  fixture = example(false);
+  const source = fixture.summaries[0];
+  const branch = thread({...source, thread_id:'branch',title:'Plan branch'});
+  const at = '2026-12-01T12:00:00Z';
+  const base = {turn_id:'review',run_id:'media-run',created_at:at,revision:1};
+  const history = (seed: typeof source) => publishedTranscript(seed, [
+    {...base,key:{kind:'item',id:'request'},item:{kind:'user',canonical_ordinal:1,text:fixture.question}},
+    {...base,key:{kind:'item',id:'reply'},item:{kind:'assistant',final:true,canonical_ordinal:2,text:seed.messages[1].content}},
+  ],0,{turns:{review:{run_id:base.run_id,started_at:at,ended_at:at,outcome:'completed',elapsed_ms:0,waiting_ms:0,work_duration_ms:0,final_boundary_complete:true}}});
+  const original = history(source);
+  const forked = history(branch);
+  const forkThread = vi.fn<NonNullable<FlowerSurfaceAdapter['forkThread']>>(async () => {
+    fixture.branches.push({thread_id:branch.thread_id,title:branch.title,project_role_id:'role-0',work_item_id:'work-0',run_status:'idle'});
+    return branch;
+  });
+  fixture.conversation = {forkThread,reading:original.reading,
+    loadHistory:(id,...args) => (id === branch.thread_id ? forked : original).loadHistory(id,...args)};
+  const host = mount();
+  await page.getByRole('button',{name:'Fork from this answer'}).click();
+  await expect.element(page.getByRole('button',{name:'Plan branch'})).toHaveAttribute('aria-current','true');
+  await expect.poll(() => forked.loadHistory.mock.calls.length).toBeGreaterThan(0);
+  await expect.element(page.getByText(fixture.question)).toBeVisible();
+  expect(forkThread).toHaveBeenCalledExactlyOnceWith(source.thread_id,expect.objectContaining({source_item_id:'reply'}));
+  expect(host.querySelector('.flower-error-card')).toBeNull();
+  expect(fixture.launches).toHaveLength(0);
+});
+
+it.each([1280,390])('opens archived Project history without a composer at %ipx', async width => {
+  await page.viewport(width,800);
+  await (commands as unknown as {installTerminalAgentIconRoutes: () => Promise<void>}).installTerminalAgentIconRoutes();
+  localStorage.setItem('redeven_ui_language_preference','zh-CN');
+  fixture = example(true);
+  fixture.project.archived = true;
+  const host = mount();
+  await expect.element(page.getByRole('heading',{name:'Northline'})).toBeVisible();
+  if (width < 720) await page.getByRole('button',{name:'角色与工作'}).click();
+  await page.getByRole('button',{name:'已归档项目'}).click();
+  const archive = page.getByRole('dialog',{name:'已归档项目'});
+  await expect.element(archive.getByRole('textbox')).toHaveFocus();
+  await capture(document.body);
+  expect(archive.element().scrollWidth).toBeLessThanOrEqual(archive.element().clientWidth);
+  await archive.getByRole('button',{name:/^Atlas Studio/}).click();
+  await expect.element(page.getByText(fixture.question)).toBeVisible();
+  await expect.element(page.getByRole('dialog')).not.toBeInTheDocument();
+  await expect.element(page.getByText('已归档 · 只读',{exact:false})).toBeVisible();
+  expect(host.querySelector('.pr-composer')).toBeNull();
+  if (width > 720) await expect.element(page.getByRole('combobox',{name:'项目',exact:true})).toHaveTextContent('Atlas Studio');
+  expect(fixture.launches).toHaveLength(0);
+  await capture(host);
 });
 
 it.each([1680, 390])('keeps role progress aligned and the answer before the final reply at %ipx', async width => {

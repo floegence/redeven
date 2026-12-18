@@ -146,6 +146,19 @@ function bind() {
         return json({id:created.id});
       }
       if (path === '/_redeven_proxy/api/projects') return libraryStatus === 200 ? json(libraryRows ?? [workspace.project]) : new Response(null,{status:libraryStatus});
+      if (path.endsWith('/restore') && init?.method === 'POST') {
+        const id = path.split('/').at(-2);
+        const row = (libraryRows ?? [workspace.project]).find(project => project.id === id)!;
+        const body = JSON.parse(String(init.body));
+        expect(body.revision).toBe(row.revision);
+        expect(body.request_id).toBeTruthy();
+        projectWrites.push(body);
+        if (createStatus !== 200) return new Response(null,{status:createStatus});
+        const restored = {...row, archived:false, revision:row.revision + 1};
+        if (id === projectID) workspace = {...workspace,project:restored};
+        libraryRows = libraryRows?.map(project => project === row ? restored : project);
+        return json({id});
+      }
       const alternate = libraryRows?.find(row => row.id !== projectID && path.split(/[/?]/)[4] === row.id);
       if (alternate) {
         if (path.endsWith(`/${alternate.id}`)) return json({project:alternate,roles:[],repositories:[],materials:[],resources:[],apps:[]});
@@ -229,6 +242,7 @@ function bind() {
       if (path === `/_redeven_proxy/api/projects/${projectID}/materials/material-1`) return new Response('Architecture notes', { headers: { 'Content-Type': 'application/octet-stream' } });
       if (path === `/_redeven_proxy/api/projects/${projectID}/archive` && init?.method === 'POST') {
         workspace = { ...workspace, project: { ...workspace.project, archived: true, revision: workspace.project.revision + 1 } };
+        libraryRows = libraryRows?.map(row => row.id === projectID ? workspace.project : row);
         return json({ id: projectID });
       }
       throw new Error(`Unexpected request: ${path}`);
@@ -1193,6 +1207,37 @@ it('scrolls terminal shortcuts independently and only starts the selected checko
   expect(first.element().getBoundingClientRect().top).toBeGreaterThanOrEqual(shelf.getBoundingClientRect().top);
 });
 
+it('reorders project tabs by dragging and keyboard without remounting the panels', async () => {
+  setTerminalGroups([{id:'terminal-group'}]);
+  await page.viewport(1480, 850); seedSelection(); mount(1480);
+  const draft = page.getByRole('textbox',{name:'Project draft'});
+  await draft.fill('Keep this draft');
+  await openShortcut('Repositories and directories');
+  await openShortcut('Terminal');
+  const terminal = host.querySelector('[data-terminal-panel-variant="panel"]');
+  expect(terminal).not.toBeNull();
+  await openShortcut('Settings');
+  const limit = page.getByRole('spinbutton').first();
+  await limit.fill('3');
+  const input = limit.element();
+  const repo = page.getByRole('tab',{name:/^Repository/});
+  const settings = page.getByRole('tab',{name:/^Settings/});
+  const order = () => Array.from(host.querySelectorAll('.pr-panel-head [role=tab]'), node => node.textContent?.trim());
+  await userEvent.dragAndDrop(settings, repo, {sourcePosition:{x:30,y:12}, targetPosition:{x:5,y:12}});
+  await expect.poll(order).toEqual(['Settings','Repository','Terminal']);
+  await expect.element(settings).toHaveAttribute('aria-selected','true');
+  (settings.element() as HTMLElement).focus();
+  await userEvent.keyboard('{Alt>}{Shift>}{ArrowRight}{/Shift}{/Alt}');
+  await expect.poll(order).toEqual(['Repository','Settings','Terminal']);
+  await expect.element(settings).toHaveFocus();
+  expect(limit.element()).toBe(input);
+  await expect.element(limit).toHaveValue(3);
+  await expect.element(draft).toHaveValue('Keep this draft');
+  await userEvent.keyboard('{Delete}');
+  await expect.element(page.getByRole('tab',{name:/^Terminal/})).toHaveFocus();
+  expect(host.querySelector('[data-terminal-panel-variant="panel"]')).toBe(terminal);
+});
+
 it('keeps the worker and unsent drafts in place across inline shortcuts and side tabs', async () => {
   await page.viewport(1200,800); seedSelection(); mount(1200);
   const worker = page.getByRole('button',{name:'Claude Code · Review navigation'});
@@ -1353,6 +1398,9 @@ it('keeps archived projects readable while disabling role interaction', async ()
   await page.getByRole('radio', { name: 'Features', exact: true }).click();
   await page.getByRole('button', { name: 'Settings' }).click();
   await page.getByRole('button', { name: 'Archive', exact: true }).click();
+  await expect.element(page.getByRole('heading',{name:'No active projects'})).toBeVisible();
+  await page.getByRole('button',{name:'Archived projects'}).click();
+  await page.getByRole('dialog').getByRole('button',{name:/^Atlas/}).click();
   await page.getByRole('radio', { name: 'Roles', exact: true }).click();
   await expect.poll(() => host.querySelector('[data-project-read-only]')?.getAttribute('data-project-read-only')).toBe('true');
   expect(page.getByRole('button', { name: 'Prepare project thread' })).toBeDisabled();
@@ -1731,7 +1779,66 @@ it('collapses a role without switching work or clearing its composer', async () 
   expect(draft.element()).toBe(node); await expect.element(draft).toHaveValue('Keep this conversation');
 });
 
-it('offers creation without an index page and opens an archived-only project read-only', async () => {
+it('switches to the next active project after archiving and keeps preview available without write access', async () => {
+  await page.viewport(1200,850);
+  libraryRows = [project,{...project,id:'north',name:'Northline'}];
+  const [writable,setWritable] = createSignal(true);
+  mount(1200,writable);
+  await openShortcut('Settings');
+  await page.getByRole('button',{name:'Archive',exact:true}).click();
+  await expect.element(page.getByRole('heading',{name:'Northline'})).toBeVisible();
+  setWritable(false);
+  await page.getByRole('button',{name:'Archived projects'}).click();
+  const dialog = page.getByRole('dialog',{name:'Archived projects'});
+  await expect.element(dialog.getByRole('button',{name:/Restore/})).not.toBeInTheDocument();
+  await dialog.getByRole('button',{name:/^Atlas/}).click();
+  await expect.element(page.getByRole('combobox',{name:'Projects'})).toHaveTextContent('Atlas');
+  await expect.element(page.getByRole('button',{name:/Restore/})).not.toBeInTheDocument();
+  await page.getByRole('combobox',{name:'Projects'}).click();
+  await expect.element(page.getByRole('option',{name:/Atlas/})).not.toBeInTheDocument();
+  await page.getByRole('option',{name:/Northline/}).click();
+  await expect.element(page.getByRole('heading',{name:'Northline'})).toBeVisible();
+});
+
+it('keeps archives out of the switcher and restores the exact project from search', async () => {
+  await page.viewport(1200, 850);
+  libraryRows = [{...project, id:'past', name:'Aurora', archived:true, revision:11},project,
+    {...project, id:'past2', name:'Cedar', description:'Autumn', archived:true}];
+  mount(1200);
+  const picker = page.getByRole('combobox',{name:'Projects'});
+  await expect.element(picker).toHaveTextContent('Atlas');
+  await picker.click();
+  await expect.element(page.getByRole('option',{name:/Atlas/})).toBeVisible();
+  expect(page.getByRole('option').all()).toHaveLength(1);
+  await userEvent.keyboard('{Escape}');
+  const trigger = page.getByRole('button',{name:'Archived projects'});
+  await trigger.click();
+  const dialog = page.getByRole('dialog',{name:'Archived projects'});
+  const search = dialog.getByRole('textbox');
+  await expect.element(search).toHaveFocus();
+  await search.fill('no such project');
+  await expect.element(dialog.getByText('No results')).toBeVisible();
+  await userEvent.keyboard('{Escape}');
+  await expect.element(trigger).toHaveFocus();
+  await trigger.click();
+  await expect.element(search).toHaveValue('');
+  await search.fill('aur');
+  await expect.element(dialog.getByText('Cedar')).not.toBeInTheDocument();
+  createStatus = 503;
+  await dialog.getByRole('button',{name:/Restore/}).click();
+  await expect.element(dialog.getByRole('alert')).toBeVisible();
+  await expect.element(search).toHaveValue('aur');
+  createStatus = 200;
+  await dialog.getByRole('button',{name:/Restore/}).click();
+  await expect.element(picker).toHaveTextContent('Aurora');
+  expect(projectWrites).toHaveLength(2);
+  expect(projectWrites[0]).toEqual(projectWrites[1]);
+  await picker.click();
+  await expect.element(page.getByRole('option',{name:/Aurora/})).toBeVisible();
+  expect(page.getByRole('option').all()).toHaveLength(2);
+});
+
+it('offers creation without an index page and only opens an archived project explicitly', async () => {
   await page.viewport(1000, 800); libraryRows = []; mount(1000);
   await expect.element(page.getByRole('heading',{name:'No projects yet'})).toBeVisible();
   await page.getByRole('button',{name:'New project'}).click();
@@ -1739,6 +1846,9 @@ it('offers creation without an index page and opens an archived-only project rea
   await page.getByRole('button',{name:'Cancel'}).click();
   await expect.element(page.getByRole('button',{name:'New project'})).toHaveFocus();
   dispose?.(); host.remove(); libraryRows = [{ ...project, id:'past', archived: true }]; mount(1000);
+  await expect.element(page.getByRole('heading',{name:'No active projects'})).toBeVisible();
+  await page.getByRole('button',{name:'Archived projects'}).click();
+  await page.getByRole('dialog').getByRole('button',{name:/^Atlas/}).click();
   await expect.element(page.getByRole('heading',{name:'Atlas'})).toBeVisible();
   await expect.element(page.getByRole('img',{name:'Archived'})).toBeVisible();
   await expect.element(page.getByRole('button',{name:'Add role'})).not.toBeInTheDocument();

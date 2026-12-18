@@ -1,5 +1,5 @@
 import { For, Show, type JSX } from 'solid-js';
-import { ActivityRailGlyph, ChevronRight, GitBranch, Layers, LayoutDashboard, Pencil, Plus, Settings, Zap, type ActivityRailIconProps, type IconProps } from '@floegence/floe-webapp-core/icons';
+import { ActivityRailGlyph, ArchiveIcon, ChevronRight, GitBranch, Layers, LayoutDashboard, Pencil, Plus, Settings, Zap, type ActivityRailIconProps, type IconProps } from '@floegence/floe-webapp-core/icons';
 import { ActivityBarAutomationIcon, ActivityBarPluginsIcon, ActivityBarProjectsIcon, ActivityBarTerminalIcon } from '../icons/ActivityBarDockIcons';
 import { Button, Select, type SelectProps } from '@floegence/floe-webapp-core/ui';
 import { ProjectLandscape } from './ProjectIdentity';
@@ -39,14 +39,18 @@ export function ProjectEmpty(props: {title: string; description?: string; icon?:
   return <div class="flex flex-col items-center justify-center gap-2 px-4 py-12 text-center"><span aria-hidden="true" class="mb-1 text-muted-foreground">{props.icon ?? <ActivityBarProjectsIcon size={28} />}</span><h2 class="text-sm font-medium">{props.title}</h2><Show when={props.description}><p class="max-w-xs text-xs text-muted-foreground">{props.description}</p></Show>{props.action}</div>;
 }
 
-export function ProjectStart(props: {project?: Project; writable: boolean; start: (trigger: HTMLButtonElement) => void; linkRepository?: (trigger: HTMLButtonElement) => void; repositories?: {name: string}[]; viewRepositories?: () => void}) {
+export function ProjectStart(props: {project?: Project; archiveCount?: number; showArchive?: (trigger: HTMLButtonElement) => void; writable: boolean; start: (trigger: HTMLButtonElement) => void; linkRepository?: (trigger: HTMLButtonElement) => void; repositories?: {name: string}[]; viewRepositories?: () => void}) {
   const i18n = useI18n();
   return <section class="pr-start"><div class="pr-start-content pr-enter">
     <ProjectLandscape />
-    <h1>{props.project?.name || i18n.t('projects.empty')}</h1>
+    <h1>{props.project?.name || i18n.t(props.archiveCount ? 'projectArchive.noActive' : 'projects.empty')}</h1>
     <Show when={props.project?.description}><p class="pr-start-description">{props.project?.description}</p></Show>
-    <Show when={props.project || props.writable}><p>{i18n.t(props.project ? props.writable ? 'projectChrome.firstRole' : 'projects.noRoles' : 'projectChrome.intro')}</p></Show>
-    <Show when={props.writable}><div class="pr-start-actions"><Button onClick={event => props.start(event.currentTarget)}><Plus size={16} />{i18n.t(props.project ? 'projects.addRole' : 'projects.create')}</Button>
+    <Show when={props.project || (props.writable && !props.archiveCount)}><p>{i18n.t(props.project ? props.writable ? 'projectChrome.firstRole' : 'projects.noRoles' : 'projectChrome.intro')}</p></Show>
+    <Show when={props.writable || props.archiveCount}><div class="pr-start-actions">
+      <Show when={props.writable}><Button onClick={event => props.start(event.currentTarget)}><Plus size={16} />{i18n.t(props.project ? 'projects.addRole' : 'projects.create')}</Button></Show>
+      <Show when={!!props.archiveCount && props.showArchive}>{show => <Button variant="outline" aria-haspopup="dialog" onClick={event => show()(event.currentTarget)}>
+        <ArchiveIcon size={16}/>{i18n.t('projectArchive.title')}<span aria-hidden="true">{props.archiveCount}</span>
+      </Button>}</Show>
       <Show when={props.linkRepository}>{link => <Button variant="outline" onClick={event => link()(event.currentTarget)}><GitBranch size={16} />{i18n.t('projects.addRepo')}</Button>}</Show></div></Show>
     <Show when={props.repositories?.length}><button type="button" class="pr-start-repos" onClick={props.viewRepositories}><GitBranch size={15} /><span class="truncate">{props.repositories?.map(repository => repository.name).join(' · ')}</span><ChevronRight size={14} /></button></Show>
   </div></section>;

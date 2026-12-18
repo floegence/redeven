@@ -13,7 +13,7 @@ Projects opens directly in the [manager](project-management.md) conversation. Ke
 
 ## Entry and layout
 
-Open the first Project (active, then latest update); show setup only for a confirmed empty index. Ignore stale responses. Use the Activity flag and searchable Floe switcher with archives. Distinguish selection, focus and hover.
+Open the most recently updated active Project. Keep archived Projects out of the searchable switcher. The archive button opens a separate searchable list for read-only inspection and explicit restoration at the selected Project's revision. Archiving moves to the next active Project. With none left, offer creation and the archive from the empty state. Replace the archived composer with a read-only indication. Ignore stale responses and distinguish selection, focus and hover.
 
 Align the chat header with the sidebar switcher. Place creation and Roles/Features there, not in a Project toolbar. Pin repositories, materials, terminal, settings and collapse below the list. Align icons, labels, trailing actions and status columns even at minimum width.
 
@@ -35,7 +35,7 @@ Each shortcut activates its companion tab immediately. In the docked sidebar, ex
 
 Separate Terminal from launching in a named checkout. Show group creation until saved. Share panels with Features. Inactive tabs are inert. Preserve chat, references, settings edits and live shells. Clear tabs on Project change.
 
-Align tabs with the chat header. Avoid duplicate headings; keep named actions clear of long paths. On narrow screens cover chat and offer Back. On tabs, Escape hides the pane; Delete closes and focuses a neighbor, then source or chat.
+Align tabs with the chat header. Drag or use Alt+Shift+Left/Right to reorder open tabs without changing selection or moving live panels. Escape cancels a drag or hides the pane. Delete closes and focuses a neighbor in the new order, then source or chat. On narrow screens cover chat and offer Back.
 
 ## First delivery
 

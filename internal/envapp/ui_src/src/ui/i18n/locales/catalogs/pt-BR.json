@@ -1,4 +1,5 @@
 {
+  "projectArchive": {"title":"Projetos arquivados","noActive":"Nenhum projeto ativo","empty":"Nenhum projeto arquivado","search":"Buscar projetos arquivados","readOnly":"Arquivado · Somente leitura"},
   "projectPanels": {"title":"Abas do projeto","add":"Abrir aba","hide":"Ocultar abas do projeto","show":"Mostrar abas do projeto"},
   "profileLink": { "reviewExpires": "Verificação válida até {time}","title":"Preferências vinculadas","detail":"Vincule esta sessão ao aplicativo de desktop para compartilhar pastas favoritas e preferências de navegação. Desvincule para voltar às preferências originais.","request":"Parear com o aplicativo de desktop","code":"Código de pareamento","linked":"Preferências do desktop em uso","unlink":"Desvincular","review":"Conferir sessão","approve":"Compartilhar preferências","expires":"Insira este código no aplicativo de desktop antes das {time}.","failed":"Não foi possível atualizar o vínculo. Confira o código e atualize a página."},
   "projectReview": {

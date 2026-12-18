@@ -41,10 +41,8 @@ export function createProjectPanels(options: {
     const id = expanded();
     if (id && (id !== active() || options.full() || !options.canExpand(id))) setExpanded(undefined);
   });
-  const mounted = createMemo(() => {
-    const full = options.full();
-    return full && !tabs().includes(full) ? [...tabs(), full] : tabs();
-  });
+  // Reordering headers must never move a live panel in the DOM.
+  const mounted = createMemo(() => projectFeatures.map(entry => entry.id).filter(id => id === options.full() || tabs().includes(id)));
   const tabID = (id: Feature) => prefix + '-tab-' + id;
   const bodyID = (id: Feature) => prefix + '-body-' + id;
   const entries = createMemo(() => tabs().map(id => {
@@ -101,6 +99,11 @@ export function createProjectPanels(options: {
     });
     if (next.length) queueMicrotask(focusTab);
     else restore();
+  }
+  function reorder(ids: string[]) {
+    const open = tabs();
+    if (ids.length !== open.length || !open.every(id => ids.includes(id))) return;
+    setTabs([...open].sort((a,b) => ids.indexOf(a) - ids.indexOf(b)));
   }
   function reset() {
     setExpanded(undefined);
@@ -159,7 +162,7 @@ export function createProjectPanels(options: {
             </button>
             <Tabs class="pr-panel-tabs" size="sm" ariaLabel={i18n.t('projectPanels.title')} items={entries()} activeId={current()}
               activationTiming="immediate" onChange={id => setCurrent(tabs().find(item => item === id) ?? current())}
-              labels={{scrollLeft:i18n.t('filePreview.previousTab'),scrollRight:i18n.t('filePreview.nextTab')}} onClose={close}
+              labels={{scrollLeft:i18n.t('filePreview.previousTab'),scrollRight:i18n.t('filePreview.nextTab')}} onClose={close} onReorder={reorder}
               features={{containerBorder:false,indicator:{mode:'none'},closeButton:{dangerHover:false}}}
               slotClassNames={{tab:'pr-panel-tab',closeButton:'pr-panel-close'}} />
             <Dropdown align="end" triggerClass="pr-icon" triggerAriaLabel={i18n.t('projectPanels.add')} trigger={<Plus size={16} />}

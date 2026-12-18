@@ -1,4 +1,5 @@
 {
+  "projectArchive": {"title":"보관된 프로젝트","noActive":"활성 프로젝트가 없습니다","empty":"보관된 프로젝트가 없습니다","search":"보관된 프로젝트 검색","readOnly":"보관됨 · 읽기 전용"},
   "projectPanels": {"title":"프로젝트 탭","add":"탭 열기","hide":"프로젝트 탭 숨기기","show":"프로젝트 탭 표시"},
   "profileLink": { "reviewExpires": "확인 결과는 {time}까지 유효합니다","title":"연결된 개인 설정","detail":"이 로그인을 데스크톱 앱에 연결하여 즐겨찾는 폴더와 탐색 설정을 공유할 수 있습니다. 연결을 해제하면 원래 설정으로 돌아갑니다.","request":"데스크톱 앱과 연결","code":"페어링 코드","linked":"데스크톱 설정 사용 중","unlink":"연결 해제","review":"로그인 정보 확인","approve":"설정 공유","expires":"{time} 전까지 데스크톱 앱에 이 코드를 입력하세요.","failed":"연결을 업데이트하지 못했습니다. 코드를 확인하고 새로 고침하세요."},
   "projectReview": {

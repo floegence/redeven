@@ -1482,6 +1482,10 @@ func (s *Service) ForkThreadWithOptions(ctx context.Context, meta *session.Meta,
 		}
 		defer releaseFiles()
 	}
+	project, err := s.prepareProjectFork(ctx, meta, db, source, req)
+	if err != nil {
+		return nil, err
+	}
 	input := flruntime.ForkThreadInput{
 		ReferenceHistory: req.sideThread,
 		SourceThreadID:   identity.ThreadID(sourceThreadID), SourceItemID: strings.TrimSpace(req.SourceItemID), RequestKey: flruntime.RequestKey(clientRequestID),
@@ -1641,6 +1645,11 @@ func (s *Service) ForkThreadWithOptions(ctx context.Context, meta *session.Meta,
 	}
 	if err := s.admitPluginFork(ctxOrBackground(ctx), meta, req, forked.ThreadID); err != nil {
 		return nil, err
+	}
+	if project != nil {
+		if err := s.projectThreads.BindThread(ctx, meta.PersonalOwner(), project.ProjectID, project.RoleID, project.RoleVersion, clientRequestID, forked.ThreadID); err != nil {
+			return nil, err
+		}
 	}
 	if err := db.AdoptCanonicalFork(ctxOrBackground(ctx), forked, sourceThreadID, uploads); err != nil {
 		return nil, err

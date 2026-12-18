@@ -1058,6 +1058,35 @@ func validateProjectThreadListQuery(query url.Values) error {
 	return nil
 }
 
+// History queries use POST for structured cursors and item selections. Match
+// the complete route shape so new commands remain blocked after archival.
+func projectThreadRead(r *http.Request) bool {
+	if r.Method == http.MethodGet {
+		return true
+	}
+	path, ok := strings.CutPrefix(r.URL.Path, "/_redeven_proxy/api/ai/threads/")
+	if !ok || r.Method != http.MethodPost {
+		return false
+	}
+	parts := strings.Split(path, "/")
+	if parts[0] == "" {
+		return false
+	}
+	if len(parts) == 4 {
+		return parts[1] == "subagents" && parts[2] != "" && parts[3] == "detail"
+	}
+	if len(parts) != 2 {
+		return false
+	}
+	switch parts[1] {
+	case "history", "history-page", "history-release", "history-item", "history-body", "turn-error",
+		"reading-page", "reading-controls", "reading-locate", "reading-details", "reading-children", "reading-stop-scope",
+		"activity-structure", "activity-field", "activity-value", "tool-preview", "subagent-events":
+		return true
+	}
+	return false
+}
+
 func (g *Server) projectThreadScopeRequest(w http.ResponseWriter, r *http.Request) (*http.Request, bool) {
 	values := r.Header.Values(projectScopeHeader)
 	if len(values) == 0 {
@@ -1077,12 +1106,11 @@ func (g *Server) projectThreadScopeRequest(w http.ResponseWriter, r *http.Reques
 		return nil, false
 	}
 	owner := meta.PersonalOwner()
-	allowArchived := r.Method == http.MethodGet
 	if err := g.projects.ProjectExists(r.Context(), owner, projectID, true); err != nil {
 		writeJSON(w, http.StatusNotFound, apiResp{OK: false, Error: "not found"})
 		return nil, false
 	}
-	if !allowArchived {
+	if !projectThreadRead(r) {
 		if err := g.projects.ProjectExists(r.Context(), owner, projectID, false); err != nil {
 			writeJSON(w, http.StatusConflict, apiResp{OK: false, Error: "project is archived"})
 			return nil, false

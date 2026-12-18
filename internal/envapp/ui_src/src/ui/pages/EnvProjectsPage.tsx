@@ -4,6 +4,7 @@ import { createStore, reconcile } from 'solid-js/store';
 import { Button, FeedbackIndicator, Input, SegmentedControl } from '@floegence/floe-webapp-core/ui';
 import { ArchiveIcon, CheckCircle, ChevronDown, ChevronRight, Cpu, ExternalLink, GitBranch, Layers, Link, Minus, Pencil, Plus, Refresh, Search, Settings, Stop, Trash, User, X } from '@floegence/floe-webapp-core/icons';
 import { createProjectPanels, ProjectShortcuts } from './ProjectPanels';
+import { ProjectArchive } from './ProjectArchive';
 import { createProjectSidebar } from './ProjectSidebar';
 import { ActivityBarAutomationIcon, ActivityBarPluginsIcon, ActivityBarProjectsIcon, ActivityBarTerminalIcon } from '../icons/ActivityBarDockIcons';
 import { request as requestAutomation } from '../automation/api';
@@ -145,6 +146,7 @@ function ProjectFlowerConversation(props: {
   repositories: Repository[];
   onThreadAccepted: (threadID: string) => void;
   onNewConversation: () => void;
+  archived: boolean;
   readOnly: boolean;
 }) {
   const env = useEnvContext();
@@ -205,7 +207,8 @@ function ProjectFlowerConversation(props: {
     setActiveParts(parts);
     onCleanup(() => setActiveParts(current=>current===parts ? undefined : current));
     return <div class="flower-surface flower-surface-companion flex h-full min-h-0 flex-col">
-    <FlowerConversationLayout parts={parts} transcriptClass="pr-transcript" composerClass="pr-composer">
+    <FlowerConversationLayout parts={parts} transcriptClass="pr-transcript" composerClass="pr-composer" composerElsewhere={props.archived}>
+        <Show when={props.archived && props.sidebar.hidden()}><div class="pr-archive-notice" role="status"><ArchiveIcon size={15} /><bdi class="truncate">{props.projectName}</bdi>{i18n.t('projectArchive.readOnly')}</div></Show>
         <Show when={props.active && !props.item && !props.readOnly && env.env()?.permissions?.can_execute && props.thread?.thread_id && parts.threadID() === props.thread.thread_id && props.thread.thread_id} keyed>{thread =>
           <ProjectDeliveryReview project={props.projectID} thread={thread} busy={!!parts.conversationBusy?.()} team={props.team} repositories={props.repositories}
             inspectRole={props.editRole} inspectRepositories={() => props.sources.manage('repositories')} received={work => props.onDelivery(work, false)} />
@@ -252,6 +255,8 @@ function ProjectFlowerConversation(props: {
   });
   const embedded: FlowerEmbeddedConversation = {
     controlledThread: true,
+    get progressPlacement(): 'conversation' | 'composer' { return props.archived ? 'conversation' : 'composer'; },
+    get allowFork() { return !props.readOnly; },
     get fullAccessScope() {
       return props.item?.execution_scope ? {label:i18n.t('projectReview.itemOnly'),description:i18n.t('projectReview.scope')} : undefined;
     },
@@ -369,6 +374,10 @@ export default function EnvProjectsPage() {
   const selectionKey = (projectID: string) => `redeven.projects.selection:${environmentID()}:${projectID}`;
   const canWrite = () => !failed() && !catalogFailed() && access()?.phase === 'ready' && !!env.env()?.permissions?.can_write;
   const [projects, setProjects] = createSignal<Project[]>([]);
+  const activeProjects = createMemo(() => projects().filter(project => !project.archived));
+  const archives = createMemo(() => projects().filter(project => project.archived));
+  const [archiveOpen, setArchiveOpen] = createSignal(false);
+  const [archiveRevision, refreshArchive] = createSignal(0);
   const [selected, setSelected] = createSignal('');
   const [detailStore, setDetailStore] = createStore<{workspace?: Workspace}>({});
   const workspace = () => detailStore.workspace;
@@ -492,6 +501,7 @@ export default function EnvProjectsPage() {
   }
 
   const open = (id: string) => batch(() => {
+    setArchiveOpen(false);
     panels.reset();
     setSource(undefined);
     setTerminalTarget(undefined);
@@ -522,20 +532,28 @@ export default function EnvProjectsPage() {
     }
   });
 
+  function applyCatalog(rows: Project[]) {
+    const preview = archives().some(row => row.id === selected());
+    setProjects(rows);
+    const current = rows.find(row => row.id === selected());
+    if (current && (!current.archived || preview)) return;
+    const next = activeProjects()[0]?.id ?? '';
+    if (selected() !== next) open(next);
+  }
+
   createEffect(() => {
     const session = access();
     const identity = JSON.stringify([environmentID(), session?.authenticatedScope]);
     if (identity !== owner || session?.phase !== 'ready') untrack(() => {open(''); setProjects([]); setCatalogReady(false);});
     owner = identity;
     revision();
+    archiveRevision();
     if (session?.phase !== 'ready') {setCatalogFailed(session?.phase === 'denied'); return;}
     const abort = new AbortController(); onCleanup(() => abort.abort());
     void fetchSessionJSON<Project[]>(api, {signal:abort.signal}).then(rows => {
       if (abort.signal.aborted) return;
       batch(() => {
-        setProjects(rows); setCatalogReady(true); setCatalogFailed(false);
-        const id = selected();
-        if (!rows.some(project => project.id === id) && (id || rows.length)) open(rows[0]?.id ?? '');
+        applyCatalog(rows); setCatalogReady(true); setCatalogFailed(false);
       });
     }).catch(error => {
       if (abort.signal.aborted) return;
@@ -660,10 +678,13 @@ export default function EnvProjectsPage() {
         if (abort.signal.aborted || generation !== projectGeneration || editorOpen() || saving()) return;
         const current = rows.find(project => project.id === id);
         if (!current) { setWorkspace(undefined); setFailed(true); return; }
+        if (current.archived && !workspace()?.project.archived) { batch(() => applyCatalog(rows)); return; }
         if (current.revision !== workspace()?.project.revision) {
           const next = await fetchSessionJSON<Workspace>(`${api}/${id}`, {signal:abort.signal});
           if (abort.signal.aborted || generation !== projectGeneration || editorOpen() || saving()) return;
           batch(() => {setWorkspace(next); setProjects(rows);});
+        } else if (rows.length !== projects().length || rows.some((row,index) => row.id !== projects()[index].id || row.revision !== projects()[index].revision)) {
+          setProjects(rows);
         }
       } catch (error) {
         if (!abort.signal.aborted && generation === projectGeneration && !recoverableRead(error)) {setWorkspace(undefined); setFailed(true);}
@@ -746,7 +767,9 @@ export default function EnvProjectsPage() {
   async function mutate(action: string, values: Record<string, unknown> = {}, method = 'POST', id = selected()) {
     if (!canWrite() || saving()) return false;
     const sequence = projectGeneration;
-    const body = { ...values, revision: id ? workspace()?.project.revision ?? 0 : 0 };
+    const target = action === 'restore' && archiveOpen() ? archives().find(row => row.id === id) : workspace()?.project;
+    if (id && target?.id !== id) return false;
+    const body = { ...values, revision: id && target ? target.revision : 0 };
     const key = JSON.stringify([owner, id, action, method, body]);
     if (request?.key !== key) request = { key, id: crypto.randomUUID() };
     setSaving(true);
@@ -757,7 +780,17 @@ export default function EnvProjectsPage() {
       if (sequence !== projectGeneration) return false;
       request = undefined;
       edit(null);
-      batch(() => {if (!id) { focusNewProject = result.id; open(result.id); } refresh(value => value + 1);});
+      batch(() => {
+        if (!id) { focusNewProject = result.id; open(result.id); }
+        if (action === 'archive' || action === 'restore') {
+          const archived = action === 'archive';
+          setProjects(rows => rows.map(row => row.id === id ? {...row, archived} : row));
+          setArchiveOpen(false);
+          const next = archived ? activeProjects()[0]?.id ?? '' : id;
+          if (next !== selected()) { focusNewProject = next; open(next); }
+        }
+        refresh(value => value + 1);
+      });
       return true;
     } catch {
       if (sequence === projectGeneration) setWriteError(true);
@@ -909,7 +942,22 @@ export default function EnvProjectsPage() {
     refreshThreads(value => value + 1);
   });
 
-  const options = createMemo(() => projects().map(project => ({value:project.id, label:project.name, description:project.archived ? i18n.t('projects.archived') : project.description || undefined, keywords:[project.description]})));
+  const options = createMemo(() => activeProjects().map(project => ({value:project.id, label:project.name, description:project.description || undefined, keywords:[project.description]})));
+  function showArchive(trigger: HTMLButtonElement) {
+    trigger.focus({preventScroll:true});
+    setWriteError(false);
+    setArchiveOpen(true);
+    refreshArchive(value => value + 1);
+  }
+  function previewArchive(project: Project) {
+    if (project.id === selected()) {
+      setArchiveOpen(false);
+      sidebar.select(true);
+      return;
+    }
+    focusNewProject = project.id;
+    open(project.id);
+  }
   const hasChatHeader = () => conversationActive() && readyWorkspace() && role() && threadLoaded() && (!itemID() || selectedItem());
   const featureCount = (id: Feature) => {
     const detail = readyWorkspace();
@@ -931,17 +979,21 @@ export default function EnvProjectsPage() {
   const pending = () => <div class="pr-pending"><Show when={catalogFailed() || failed()} fallback={<span role="status">{i18n.t('common.status.loading')}</span>}><div role="alert">{i18n.t('projects.failed')} <Button size="sm" variant="outline" onClick={() => refresh(value => value + 1)}><Refresh size={14} />{i18n.t('common.actions.retry')}</Button></div></Show></div>;
 
   return <div class="pr-page flex h-full min-h-0 flex-col text-sm text-foreground">
-    <Show when={selected()} fallback={<main class="min-h-0 flex-1"><Show when={catalogReady() && !catalogFailed()} fallback={pending()}><ProjectStart writable={canWrite()} start={trigger => edit('create',undefined,trigger)} /></Show></main>}>
+    <Show when={selected()} fallback={<main class="min-h-0 flex-1"><Show when={catalogReady() && !catalogFailed()} fallback={pending()}>
+      <ProjectStart writable={canWrite()} start={trigger => edit('create',undefined,trigger)} archiveCount={archives().length} showArchive={showArchive} />
+    </Show></main>}>
       <div class="pr-desk" ref={sidebar.setRoot}>
         <sidebar.Rail onKeyDown={handleEscape}>
           <div class="pr-project-identity"><div class="pr-project-picker">
-            <ProjectSelect ref={node => { projectTrigger = node; }} ariaLabel={i18n.t('projects.title')} value={selected()} options={options()} popupClass="pr-picker-menu"
+            <ProjectSelect ref={node => { projectTrigger = node; }} ariaLabel={i18n.t('projects.title')} value={options().some(row => row.value === selected()) ? selected() : ''} options={options()} popupClass="pr-picker-menu"
+              placeholder={readyWorkspace()?.project.name} disabled={!options().length}
               search={{label:i18n.t('floeControls.searchPlaceholder'),placeholder:i18n.t('floeControls.searchPlaceholder')}}
               renderOption={option => <span class="pr-picker-option"><span>{option.label}</span><Show when={option.description}><small>{option.description}</small></Show></span>}
               onChange={id => {if (id !== selected()) open(id);}} />
             <ActivityBarProjectsIcon size={19} class="pr-picker-mark" active />
           </div>
-            <Show when={readyWorkspace()?.project.archived}><span role="img" aria-label={i18n.t('projects.archived')} title={i18n.t('projects.archived')}><ArchiveIcon size={15} /></span></Show>
+            <Show when={!sidebar.compact()}><button type="button" class="pr-icon" aria-label={i18n.t('projectArchive.title')} title={i18n.t('projectArchive.title')} aria-haspopup="dialog"
+              disabled={saving()} onClick={event => showArchive(event.currentTarget)}><ArchiveIcon size={16} /></button></Show>
             <Show when={canWrite()}><Button size="sm" variant="ghost" class="pr-create" aria-label={i18n.t('projects.create')} title={i18n.t('projects.create')} onClick={event => edit('create',undefined,event.currentTarget)}><Plus size={17} /></Button></Show>
             <div class="pr-feedback"><FeedbackIndicator label={i18n.t('projects.title')} closeLabel={i18n.t('common.actions.close')} restoreFocus={() => projectTrigger} entries={[
             ...(failed() || catalogFailed() || (writeError() && !editorOpen()) ? [{id:'project',severity:'error' as const,summary:i18n.t(failed() || catalogFailed() ? 'projects.failed' : 'projects.writeFailed'),actions:<Button size="sm" variant="outline" disabled={loading()} onClick={() => {setWriteError(false); refresh(value => value + 1);}}>{i18n.t('common.actions.refresh')}</Button>}] : []),
@@ -951,6 +1003,11 @@ export default function EnvProjectsPage() {
             <Show when={sidebar.compact()}><button class="pr-icon" type="button" aria-label={i18n.t('uiCopy.shell.closeSidebar')} onClick={sidebar.close}><X size={16}/></button></Show>
           </div>
           <Show when={readyWorkspace()}>
+          <Show when={readyWorkspace()?.project.archived}><div class="pr-archive-status">
+            <span role="img" aria-label={i18n.t('projects.archived')}><ArchiveIcon size={14} /></span>
+            <span>{i18n.t('projectArchive.readOnly')}</span>
+            <Show when={canWrite()}><Button size="sm" variant="ghost" disabled={saving()} onClick={() => void mutate('restore')}>{i18n.t('projects.restore')}</Button></Show>
+          </div></Show>
           <div class="pr-modes"><SegmentedControl aria-label={i18n.t('projects.title')} role="radiogroup" size="sm" value={features() ? 'features' : 'roles'} onChange={value => toggleNavigation(value === 'features')} onKeyDown={event => {
             if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
             event.preventDefault();
@@ -1074,6 +1131,9 @@ export default function EnvProjectsPage() {
           </Show>
           </div>
           </Show>
+          <Show when={sidebar.compact()}><button type="button" class="pr-drawer-archive" aria-haspopup="dialog" disabled={saving()} onClick={event => showArchive(event.currentTarget)}>
+            <ArchiveIcon size={16}/>{i18n.t('projectArchive.title')}<span aria-hidden="true">{archives().length}</span>
+          </button></Show>
         </sidebar.Rail>
         <div class="pr-content" inert={sidebar.present()}>
         <Show when={sidebar.hidden() && !hasChatHeader()}><div class="pr-reopen"><sidebar.Reveal label={readyWorkspace()?.project.name} features={features()} /></div></Show>
@@ -1085,7 +1145,7 @@ export default function EnvProjectsPage() {
                 {i18n.t(itemsLoaded() ? 'projects.workFailed' : 'projects.loadingWork')}
                 <Show when={itemsLoaded() && role()}><Button size="sm" variant="outline" class="ml-2" onClick={() => selectRole(role()!)}>{role()?.name}</Button></Show>
               </div>}>
-                <ProjectFlowerConversation sidebar={sidebar} revealPanel={panels.Reveal} active={conversationActive()} projectID={detail().project.id} projectName={detail().project.name}
+                <ProjectFlowerConversation sidebar={sidebar} revealPanel={panels.Reveal} active={conversationActive()} archived={detail().project.archived} projectID={detail().project.id} projectName={detail().project.name}
                   team={team()} onDelivery={openDelivery} channels={!!detail().channels_enabled} remotes={detail().remotes} materials={detail().materials} items={items()} openWork={work => { clearFilters(); selectWork(work); mainPane?.focus({preventScroll:true}); }}
                   editRole={(id,trigger) => {const member = team().find(row => row.id === id); if (member) edit('role',member,trigger);}}
                   description={detail().project.description ?? ''} workCount={workCount()} setup={(kind,trigger) => edit(kind,undefined,trigger)}
@@ -1201,6 +1261,9 @@ export default function EnvProjectsPage() {
         </div>
       </div>
     </Show>
+    <ProjectArchive open={archiveOpen()} projects={archives()} writable={canWrite()} busy={saving()} failed={catalogFailed() ? 'projects.failed' : writeError() ? 'projects.writeFailed' : undefined}
+      close={() => { setArchiveOpen(false); setWriteError(false); }} refresh={() => { setWriteError(false); refreshArchive(value => value + 1); }}
+      preview={previewArchive} restore={project => mutate('restore', {}, 'POST', project.id)} />
     <Show when={source()} keyed>{active => active.target.kind === 'extensions' ? <ProjectExtensionDialog project={active.project} group={active.target.group} busy={saving()}
       value={workspace()?.extensions ?? {}} close={() => {if (source() === active) {setSource(undefined); setWriteError(false);}}}
       save={patch => source() === active && selected() === active.project && canExecute() ? mutate('extensions',patch,'PATCH',active.project) : Promise.resolve(false)} />
