@@ -2,6 +2,7 @@
 
 ## 2026-12-17
 
+- Document [automation model usage](architecture/automation-run-inspection.md#model-usage) from authorized Floret summaries.
 - Separate [browser recovery](ai/computer-use-takeover.md#recover-a-browser-connection) from model questions and bind explicit continuation to the originating computer tool.
 - Isolate [system browser discovery and Native Messaging](ai/computer-use-browser.md#chrome-extension-and-cdp) from desktop scans, installation work and stalled peers.
 - Specify [hosted search and automatic compaction feedback](ai/model-context-usage-and-compaction.md#timeline) and [native cache qualification](operations/flower-compaction-qualification.md#evidence).

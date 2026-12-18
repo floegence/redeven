@@ -110,6 +110,7 @@ export type Artifact = {
 };
 export type RetryRequest = { id: string; revision: number; instruction: string };
 export type Run = {
+  source?: string;
   error?: string; deadline_at?: string; export_state?: string; export_directory?: string;
   queue?: { ahead: number; capacity: number };
   actions?: { terminal: boolean; stop: boolean; contribute: boolean; retry: boolean; approve?: string[]; reason?: string; steps?: string[] };
@@ -217,8 +218,8 @@ export function reportDocument(content: string): string {
 
 export type RunSummary = Pick<
   Run,
-  'id' | 'status' | 'definition_version' | 'revision' | 'scheduled_at'
->;
+  'id' | 'status' | 'definition_version' | 'revision' | 'scheduled_at' | 'source'
+> & {usage?: import('./runUsage').HistoryUsage};
 
 export type GlobalRunSummary = RunSummary & { workflow_id: string; workflow_title: string };
 

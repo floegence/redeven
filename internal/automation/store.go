@@ -1177,15 +1177,23 @@ func (s *Store) Archive(ctx context.Context, o Owner, id string, revision int64)
 }
 
 // RunSummary keeps polling independent from retained report and context bytes.
+type HistoryUsage struct {
+	Input        int64 `json:"input,string"`
+	Read         int64 `json:"read,string"`
+	Partial      bool  `json:"partial,omitempty"`
+	CachePartial bool  `json:"cache_partial,omitempty"`
+}
 type RunSummary struct {
-	WorkflowID        string    `json:"workflow_id,omitempty"`
-	WorkflowTitle     string    `json:"workflow_title,omitempty"`
-	ProjectID         string    `json:"project_id,omitempty"`
-	ID                string    `json:"id"`
-	Status            string    `json:"status"`
-	DefinitionVersion int64     `json:"definition_version"`
-	Revision          int64     `json:"revision"`
-	ScheduledAt       time.Time `json:"scheduled_at"`
+	Source            string        `json:"source,omitempty"`
+	Usage             *HistoryUsage `json:"usage,omitempty"`
+	WorkflowID        string        `json:"workflow_id,omitempty"`
+	WorkflowTitle     string        `json:"workflow_title,omitempty"`
+	ProjectID         string        `json:"project_id,omitempty"`
+	ID                string        `json:"id"`
+	Status            string        `json:"status"`
+	DefinitionVersion int64         `json:"definition_version"`
+	Revision          int64         `json:"revision"`
+	ScheduledAt       time.Time     `json:"scheduled_at"`
 }
 
 type RunHistory struct {
@@ -1247,7 +1255,7 @@ func (s *Store) runSummaries(ctx context.Context, o Owner, id, before, status, s
 		where += " AND (instr(lower(json_extract(body,'$.definition.title')),lower(?))>0 OR instr(lower(id),lower(?))>0)"
 		args = append(args, search, search)
 	}
-	query := `SELECT json_object('id',id,'workflow_id',workflow_id,'workflow_title',json_extract(body,'$.definition.title'),'project_id',coalesce(json_extract(body,'$.project_id'),''),'status',json_extract(body,'$.status'),'definition_version',json_extract(body,'$.definition_version'),'revision',json_extract(body,'$.revision'),'scheduled_at',json_extract(body,'$.scheduled_at')) FROM runs WHERE ` + where
+	query := `SELECT json_object('id',id,'workflow_id',workflow_id,'source',json_extract(body,'$.source'),'workflow_title',json_extract(body,'$.definition.title'),'project_id',coalesce(json_extract(body,'$.project_id'),''),'status',json_extract(body,'$.status'),'definition_version',json_extract(body,'$.definition_version'),'revision',json_extract(body,'$.revision'),'scheduled_at',json_extract(body,'$.scheduled_at')) FROM runs WHERE ` + where
 	if before != "" {
 		query += " AND rowid<?"
 		args = append(args, cursor)

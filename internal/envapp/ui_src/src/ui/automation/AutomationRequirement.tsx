@@ -6,9 +6,12 @@ import { request, type Run } from './api';
 
 export function AutomationRequirement(props: {
   run: Run; t: (key:string) => string; busy: boolean;
+  onDirty?: (value: boolean) => void;
   submit: (payload: unknown) => Promise<void>;
 }) {
   const [text, setText] = createSignal('');
+  createEffect(() => props.onDirty?.(text().length > 0));
+  onCleanup(() => props.onDirty?.(false));
   const [target, setTarget] = createSignal('');
   const [preview, setPreview] = createSignal<string[]>();
   const [failure, setFailure] = createSignal(false);

@@ -656,3 +656,45 @@ func TestAllRunSummariesRetainOwnerHistoryAndFilterBeforePaging(t *testing.T) {
 		t.Fatal(page, err)
 	}
 }
+
+func TestAutomationUsageAuthorizationAndBaseline(t *testing.T) {
+	s, _, first := fixture(t, []Node{agent("one")})
+	ctx := t.Context()
+	_, err := s.UpdateRun(ctx, testOwner, first.ID, func(r *Run) error {
+		r.Status = "completed"
+		r.Attempts = []Attempt{{ID: "a", NodeID: "one", Number: 1, State: "completed", ThreadID: "untrusted", Item: &Item{ID: "west", Label: "West"}}}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.BindThread(ctx, testOwner, first.WorkflowID, first.ID, "a", "bound"); err != nil {
+		t.Fatal(err)
+	}
+	current, err := s.CreateRun(ctx, testOwner, first.WorkflowID, "next", 1, "test", time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	flow, prev, when, err := s.UsageReference(ctx, testOwner, current.ID)
+	if err != nil || flow != first.WorkflowID || prev != first.ID || !when.Equal(first.ScheduledAt) {
+		t.Fatal(flow, prev, when, err)
+	}
+	rows, err := s.UsageBindings(ctx, testOwner, flow, []string{prev, current.ID})
+	if err != nil || len(rows) != 1 || rows[0].ThreadID != "bound" || rows[0].ItemID != "west" {
+		t.Fatal(rows, err)
+	}
+	for _, o := range []Owner{{User: "other", Environment: testOwner.Environment}, {User: testOwner.User, Environment: "other"}, {User: testOwner.User, Environment: testOwner.Environment, ProjectID: "another", Namespace: "space"}} {
+		if _, _, _, err := s.UsageReference(ctx, o, current.ID); !errors.Is(err, ErrNotFound) {
+			t.Fatal(err)
+		}
+		if rows, _ := s.UsageBindings(ctx, o, flow, []string{prev}); len(rows) != 0 {
+			t.Fatal("unauthorized usage")
+		}
+	}
+	if _, err := s.UpdateRun(ctx, testOwner, current.ID, func(r *Run) error { r.Source = "schedule"; return nil }); err != nil {
+		t.Fatal(err)
+	}
+	if _, prev, _, err := s.UsageReference(ctx, testOwner, current.ID); prev != "" || err != nil {
+		t.Fatal(prev, err)
+	}
+}

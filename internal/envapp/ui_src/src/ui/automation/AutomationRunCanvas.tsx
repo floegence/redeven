@@ -16,6 +16,7 @@ export type AutomationRunFlowerSurfaceProps = Omit<AutomationFlowerSurfaceProps,
 };
 
 export function AutomationRunCanvas(props: {
+  locate?: {node:string;attempt:string;run:string};
   projectID?: string;
   ready?: boolean; onPreview?: import('./automationFiles').PreviewRunFile; onOpenDirectory?: (path: string) => void;
   active?: boolean; run: Run; storageKey: string; t: (key: string) => string;
@@ -55,6 +56,11 @@ export function AutomationRunCanvas(props: {
     setExpanded(previous => new Set([...previous, ...node?.groups ?? []]));
     choose(id);
   };
+  createEffect(on(() => props.locate, target => {
+    if (!target || target.run !== props.run.id) return;
+    inspectNode(target.node);
+    setAttemptID(target.attempt);
+  }, { defer: true }));
   const needsRecovery = () => props.run.actions?.retry && !attempt()?.invalidated && props.run.actions.steps?.includes(inspected());
   const canApprove = () => attempt()?.state === "review" && props.run.actions?.approve?.includes(attempt()!.id);
   const openBlock = (id: string) => {

@@ -87,6 +87,7 @@ import {
 import { readUIStorageItem, writeUIStorageJSON, resolveUIStorage, removeUIStorageItem } from "../services/uiStorage";
 import { fetchSessionHTTP } from "../services/sessionHTTP";
 import { LocalApiError, readApiJSONResponse } from "../services/localApi";
+import { AutomationRunUsage } from "./AutomationRunUsage";
 import "./automation.css";
 import "./automation-surfaces.css";
 import "./automation-flow.css";
@@ -356,6 +357,9 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
   const selectedCanvasID = createMemo(() => selected() ? canvasID() : "");
   const [runs, setRuns] = createStore<RunSummary[]>([]);
   const [runPage, setRunPage] = createSignal("execution");
+  const usageActive = createMemo(() => props.visible !== false && tab() === "runs" && runPage() === "usage");
+  const [usageRefresh, setUsageRefresh] = createSignal(0);
+  const [locate, setLocate] = createSignal<{node:string;attempt:string;run:string}>();
   const [runFilesPath, setRunFilesPath] = createSignal("");
   const [historyCursors, setHistoryCursors] = createSignal<string[]>([""]);
   const [nextRunCursor, setNextRunCursor] = createSignal("");
@@ -494,22 +498,45 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     const items = await request<Workflow[]>("/workflows", undefined, signal);
     if (!disposed && !signal?.aborted) { setFlows(items); setLibraryError(""); }
   }
-  async function refreshRuns(id = flow()?.id, signal?: AbortSignal) {
+  const historyVisible = createMemo(() => ready() && props.visible !== false && tab() === "runs" && !run() && !!flow());
+  let nextHistoryUsage = 0;
+  createEffect(on(historyVisible, visible => {
+    if (visible) void refreshRuns().catch(fail);
+  }));
+  async function refreshRuns(id = flow()?.id, signal?: AbortSignal, poll = false) {
     if (!id || starterSession() || !ready()) return;
-    if (!historyLoading()) {
+    const project = props.projectID;
+    const withUsage = historyVisible() && (!poll || Date.now() >= nextHistoryUsage);
+    if (!historyLoading() || (withUsage && !poll)) {
       const sequence = ++historyRequestSequence;
       const cursor = historyCursors().at(-1) ?? "";
       setHistoryLoading(true);
       try {
-        const page = await request<RunHistory>(`/workflows/${id}/runs${cursor ? `?before=${encodeURIComponent(cursor)}` : ""}`, undefined, signal);
-        if (flow()?.id !== id || disposed || signal?.aborted || sequence !== historyRequestSequence) return;
+        const params = new URLSearchParams();
+        if (cursor) params.set('before', cursor);
+        if (withUsage) params.set('usage', '1');
+        const page = await request<RunHistory>('/workflows/'+id+'/runs'+(params.size ? '?'+params : ''), undefined, signal);
+        if (flow()?.id !== id || project !== props.projectID || disposed || signal?.aborted || sequence !== historyRequestSequence) return;
+        if (withUsage) {
+          const live = page.items.some(r => !['completed','failed','partial','skipped','canceled'].includes(r.status));
+          nextHistoryUsage = live ? Date.now() + 15000 : Infinity;
+        } else if (historyVisible()) {
+          const previous = new Map(runs.map(item => [item.id, item]));
+          for (const item of page.items) {
+            const prior = previous.get(item.id);
+            if (prior?.revision === item.revision) item.usage = prior.usage;
+            else nextHistoryUsage = 0;
+          }
+        }
         setRuns(reconcile(page.items, { key: "id" }));
         setNextRunCursor(page.next_cursor ?? "");
         setHistoryLoaded(true);
         setHistoryError("");
       } catch (error) {
-        if (!disposed && !signal?.aborted && sequence === historyRequestSequence && flow()?.id === id)
+        if (!disposed && project === props.projectID && !signal?.aborted && sequence === historyRequestSequence && flow()?.id === id) {
+          if (error instanceof LocalApiError && [401,403,404].includes(error.status)) setRuns([]);
           setHistoryError(error instanceof Error ? error.message : t("loadError"));
+        }
       } finally {
         if (sequence === historyRequestSequence) setHistoryLoading(false);
       }
@@ -517,7 +544,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     const active = run();
     if (active && (active.status === "queued" || runs.find(r => r.id === active.id)?.revision !== active.revision)) {
       const updated = await request<Run>(`/runs/${active.id}`, undefined, signal);
-      if (!disposed && !signal?.aborted && flow()?.id === id && run()?.id === active.id && updated.revision >= (run()?.revision ?? 0)) setRun(updated);
+      if (!disposed && !signal?.aborted && project === props.projectID && flow()?.id === id && run()?.id === active.id && updated.revision >= (run()?.revision ?? 0)) setRun(updated);
     }
   }
   async function changeHistoryPage(direction: -1 | 1) {
@@ -542,21 +569,22 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
     setTab("runs");
     queueMicrotask(() => historyList?.querySelector<HTMLButtonElement>(`[data-run-id="${CSS.escape(previous)}"]`)?.focus({ preventScroll: true }));
   }
-  async function selectRun(id: string) {
+  async function selectRun(id: string, usage = false) {
     if (!ready()) return;
     const sequence = ++runSelectionSequence;
-    const workflow = flow()?.id;
+    const workflow = flow()?.id, project = props.projectID;
     setOpeningRun(id);
     setError("");
     try {
       const value = await request<Run>(`/runs/${id}`);
-      if (!disposed && sequence === runSelectionSequence && flow()?.id === workflow) {
-            setRunPage("execution");
+      if (!disposed && sequence === runSelectionSequence && project === props.projectID && ready() && flow()?.id === workflow) {
+        setRunPage(usage ? "usage" : "execution");
+        setRecoveryOpen(false);
         setRun(value);
         setTab("runs");
       }
     } catch (error) {
-      if (!disposed && sequence === runSelectionSequence && flow()?.id === workflow) fail(error);
+      if (!disposed && sequence === runSelectionSequence && project === props.projectID && ready() && flow()?.id === workflow) fail(error);
     } finally {
       if (sequence === runSelectionSequence) setOpeningRun("");
     }
@@ -1474,7 +1502,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
       if (document.hidden || props.visible === false || (tab() === "runs" && run()?.actions?.terminal)) return;
       if (!flow()) { void refreshList(signal).catch(error => { if (!signal.aborted) setLibraryError(error instanceof Error ? error.message : t("loadError")); }); }
       else {
-        void refreshRuns(flow()?.id, signal).catch(report);
+        void refreshRuns(flow()?.id, signal, true).catch(report);
         if (flowerOpen() || panel() === 'savedChanges') void syncCurrent(signal).catch(report);
       }
     }, 2500);
@@ -1766,7 +1794,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
         </>}>{current => <AutomationRunHeader run={current()} locale={i18n.locale()} t={t} page={runPage()} onPage={setRunPage}
           canOpenWorkflow={!flow()?.archived} onBack={backFromRun} onWorkflow={() => { setGlobalRun(false); showHistory(); setTab("canvas"); }}
           ready={ready()} busy={busy()} canWrite={props.canWrite} canStop={props.canStop} refreshing={historyLoading()}
-          onRefresh={() => void updateRun("refresh").catch(fail)} onStop={() => void action(() => updateRun("cancel"))}
+          onRefresh={() => { setUsageRefresh(v => v+1); void updateRun("refresh").catch(fail); }} onStop={() => void action(() => updateRun("cancel"))}
           onRetry={() => setRecoveryOpen(true)} />}</Show>
         <div
           ref={setBoundary}
@@ -1826,19 +1854,26 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
               <div class="automation-history-scroll" ref={historyList} hidden={!!run()} inert={!!run()}>
                 <AutomationRunHistory runs={runs} locale={i18n.locale()} t={t} loaded={historyLoaded()} loading={historyLoading()} error={historyError()}
                   opening={openingRun()} ready={ready()} page={historyCursors().length - 1} hasNext={!!nextRunCursor()} canRun={props.canWrite && !busy() && ready() && !emptyDraft()}
-                  onOpen={id => void selectRun(id)} onRefresh={() => void updateRun("refresh").catch(fail)} onPage={direction => void changeHistoryPage(direction).catch(fail)} onRun={() => conflict() ? void action(reviewChanges) : runnable() ? void action(runNow) : openGrant()} actionLabel={conflict() ? versionCopy().review : runnable() ? t("run") : versionCopy().publish} />
+                  onOpen={id => void selectRun(id)} onRefresh={() => void refreshRuns().catch(fail)} onPage={direction => void changeHistoryPage(direction).catch(fail)} onRun={() => conflict() ? void action(reviewChanges) : runnable() ? void action(runNow) : openGrant()} actionLabel={conflict() ? versionCopy().review : runnable() ? t("run") : versionCopy().publish} />
               </div>
               <Show when={run()}>{current => <>
-                <Show when={current().id} keyed>{runID => <>
+                <Show when={current().id} keyed>{runID => {
+                  const [drafting, setDrafting] = createSignal(false);
+                  const keepContext = createMemo<boolean>(seen => seen || runPage() === "context", false);
+                  const keepFiles = createMemo<boolean>(seen => seen || runPage() === "files", false);
+                  return <>
                   <AutomationRunRecovery open={recoveryOpen()} run={current()} t={t} ready={ready()} canWrite={props.canWrite}
                     onClose={() => setRecoveryOpen(false)} onRetry={intent => updateRun("retry", intent)} onRefresh={() => updateRun("refresh")}
                     onWorkflow={flow()?.archived ? undefined : () => { setGlobalRun(false); showHistory(); setTab("canvas"); }} />
                   <div class="automation-run-execution" hidden={runPage() !== "execution"} inert={runPage() !== "execution"}>
-                    <AutomationRunCanvas projectID={props.projectID} run={current()} active={props.visible !== false && tab() === "runs" && runPage() === "execution"} storageKey={props.storageKey} t={t} busy={busy()} canWrite={props.canWrite} renderFlower={props.renderRunFlower}
+                    <AutomationRunCanvas locate={locate()} projectID={props.projectID} run={current()} active={props.visible !== false && tab() === "runs" && runPage() === "execution"} storageKey={props.storageKey} t={t} busy={busy()} canWrite={props.canWrite} renderFlower={props.renderRunFlower}
                       ready={ready()} onPreview={(path, location) => setFilePreview({ runID: current().id, path, location, projectID: props.projectID })} onOpenDirectory={path => { setRunFilesPath(path); setRunPage("files"); }} onFiles={() => { setRunFilesPath(""); setRunPage("files"); }} onRecover={() => setRecoveryOpen(true)} onRefresh={() => void updateRun("refresh").catch(fail)} onResume={attemptID => void action(() => updateRun(current().definition.format === 2 ? "resume" : "approve", { attempt_id: attemptID }))} />
                   </div>
-                  <Show when={runPage() === "context"}>
-                    <section class="automation-run-context" aria-label={t("context")}>
+                  <AutomationRunUsage projectID={props.projectID} run={current()} active={usageActive()} ready={ready()} locale={i18n.locale()} t={t} refresh={usageRefresh()}
+                    runs={globalRun() ? [] : runs} drafting={drafting()} onDraft={() => setRunPage("context")} opening={!!openingRun() || busy()} onRun={id => void selectRun(id,true)} onDenied={() => setRuns([])}
+                    onLocate={(node,attempt) => { setLocate({node,attempt,run:runID}); setRunPage("execution"); }}/>
+                  <Show when={keepContext()}>
+                    <section hidden={runPage() !== "context"} inert={runPage() !== "context"} class="automation-run-context" aria-label={t("context")}>
                       <header><h2>{t("context")}</h2><span>{t("basis")} {current().context_revision}</span></header>
                       <Show when={current().contributions.length} fallback={<div class="automation-context-empty"><RediIcon size={26} /><h3>{t("history.emptyContext")}</h3><p>{t("history.contextHint")}</p></div>}>
                         <div class="automation-context-list"><For each={current().contributions}>{c => <article classList={{ "automation-invalidated": c.invalidated }}>
@@ -1850,7 +1885,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                         </article>}</For></div>
                       </Show>
                       <Show when={current().actions?.contribute && props.canWrite}>
-                        <AutomationRequirement run={current()} t={t} busy={busy() || !ready()} submit={async payload => {
+                        <AutomationRequirement onDirty={setDrafting} run={current()} t={t} busy={busy() || !ready()} submit={async payload => {
                           setBusy(true); setError("");
                           try { await updateRun("contribute", payload); }
                           catch (error) { fail(error); throw error; }
@@ -1859,14 +1894,14 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                       </Show>
                     </section>
                   </Show>
-                  <Show when={runPage() === "files"}>
-                    <div class="automation-run-file-view">
+                  <Show when={keepFiles()}>
+                    <div class="automation-run-file-view" hidden={runPage() !== "files"} inert={runPage() !== "files"}>
                       <Show when={current().definition.format === 2} fallback={<AutomationArtifacts run={current()} locale={i18n.locale()} busy={busy()} t={t} onDownload={(id, artifactID) => void action(() => downloadArtifact(id, artifactID))} />}>
-                        <AutomationRunFiles projectID={props.projectID} ready={ready()} onPreview={path => setFilePreview({ runID: current().id, path, projectID: props.projectID })} run={current()} t={t} initialPath={runFilesPath()} />
+                        <AutomationRunFiles active={runPage() === "files" && tab() === "runs" && props.visible !== false} projectID={props.projectID} ready={ready()} onPreview={path => setFilePreview({ runID: current().id, path, projectID: props.projectID })} run={current()} t={t} initialPath={runFilesPath()} />
                       </Show>
                     </div>
                   </Show>
-                </>}</Show>
+                </>; }}</Show>
               </>}</Show>
             </section>
           </main>

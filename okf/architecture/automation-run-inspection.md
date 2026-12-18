@@ -3,7 +3,7 @@ type: Interaction Contract
 title: Automation run history and execution inspection
 tags: [automation, ui, execution]
 lifecycle: contract
-reviewed_at: "2026-12-15"
+reviewed_at: "2026-12-17"
 ---
 # Summary
 
@@ -20,6 +20,12 @@ Keep attempts on one read-only canvas with stable viewport, selection and local 
 Server determines actions, affected steps and queue position. Separate effects from applicability. Preview scope (default whole run) and retries before revision-bound submit. Keep guidance/transcripts on conflict. Inspect unresolved calls by original ID. Loop limits or incomplete exports alone permit no retry. Fetch large results, instructions, evidence and legacy previews on demand. Require connected writable view to admit work.
 
 Preview/download via bounded versioned reads by run ID and relative path. Open retained directories. Resolve aliases under current owner and external refs by normal policy before guarded routing. Keep frozen grants. Scope change closes previews only. Stop polling hidden, disconnected or terminal runs. Page 200 up to 10,000. Refresh retains focus/place. Navigation resets batching. Sandbox legacy previews. Preserve selection within run only.
+
+## Model usage
+
+Read authorized work-thread summaries through Floret ThreadUsageReader in batches of 128. Never accumulate snapshots. Count each bound thread once including failed retries, grouped by execution node and item. Exclude designer, title and unbound calls. Include cache writes once in uncached input. Divide cache reads by total request input only with complete coverage. Keep execution-wide input separate. Preserve legacy counts without inferring missing reports. Compare measured input/window pairs by ratio. Keep current estimates separate.
+
+Visible workflow history requests one batch with `usage=1`. Keep positive native reasoning outside normalized output separate. Run usage loads on demand, keeps the canvas mounted and returns decimal strings with 50 sorted steps per page. Compare only matching version, entry, source, purpose and models. Retain the last sample on transport failure and clear on access loss.
 
 # Boundaries
 

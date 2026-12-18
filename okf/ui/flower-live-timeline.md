@@ -7,7 +7,7 @@ reviewed_at: "2026-12-16"
 ---
 # Summary
 
-Floret versions history. Redeven authorizes one ThreadCache workspace stream. Apply UTF-8 growth per item. Merge immediately, prune on completion, retaining creation/selection. [Startup](../architecture/flower-startup-presentation.md) needs first page, confirmed empty or selected detail beyond partial Ready.
+Floret versions history. Redeven authorizes one workspace stream per ThreadCache. Apply UTF-8 growth per item. Merge immediately, prune on completion, retaining creation/selection. [Startup](../architecture/flower-startup-presentation.md) needs first page, confirmed empty or selected detail beyond partial Ready.
 
 # Contract
 
@@ -15,7 +15,7 @@ On browser connection change refresh pending Computer controls for open root, ch
 
 ## Baseline and windows
 
-Register before freezing ordered roots. Ready admits transport. Paint ≤25 summaries/page then send shared read status per authorized thread. `baseline_complete` closes membership, `viewer_baseline_complete` closes receipts even on empty Ready/page. Defer body-free workspace/account/Computer updates through baseline. Accepted detail bypasses sidebar preparation. One worker coalesces 64 dirty parents. Invalidate broken observation retaining pins. Drain cancellation without Next. HTTP retains partial pages of 25. Desktop cancels history/item POSTs. Post-baseline coalesce shared reads except command confirmation. [Adapter](../ai/floret-redeven-adapter-and-projection.md)
+Register before freezing ordered roots. Ready admits transport. Paint ≤25 summaries/page then send shared read status per authorized thread. `baseline_complete` closes membership, `viewer_baseline_complete` closes receipts even on empty Ready/page. Defer body-free workspace/account/Computer updates through baseline. Accepted detail bypasses sidebar preparation. One worker coalesces 64 dirty parents. Broken sequence/authority invalidates. Retain observation pins. Drain cancellation without Next. HTTP retains partial pages of 25. Desktop cancels history/item POSTs. Post-baseline coalesce shared reads except command confirmation. [Adapter](../ai/floret-redeven-adapter-and-projection.md)
 
 Send first authorized active child status and lifecycle changes. Direct parents receive `child_change` with ID, scoped summary (null on removal) and published direct-child count. Coalesce per parent/child in publication order. Reconcile concurrent changes with 24-row directory pages. Maintain workspace handoff. Publish first streaming status and changes in observation, attention, queue, attempt, cancellation and settlement. Reading interests own text and token growth. Drain Floret facts independently of project and audience lookups. A bounded worker coalesces contiguous streaming progress per execution. Reauthorize publications and [refresh summaries in place](flower-failure-recovery.md) after overflow.
 

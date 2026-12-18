@@ -53,8 +53,8 @@ export function AutomationRunHeader(props: {
     </div></Show>
     <div class="automation-run-section-bar">
       <nav class="automation-run-tabs" aria-label={props.t("history.instance")}>
-        <For each={["execution", "context", "files"]}>{value => <Button variant="ghost" size="sm" aria-current={props.page === value ? "page" : undefined} onClick={() => props.onPage(value)}>
-          {props.t(value === "execution" ? "history.process" : value === "files" ? "flow.files" : "context")}
+        <For each={["execution", "context", "files", "usage"]}>{value => <Button variant="ghost" size="sm" aria-current={props.page === value ? "page" : undefined} onClick={() => props.onPage(value)}>
+          {props.t(value === "execution" ? "history.process" : value === "files" ? "flow.files" : value === "usage" ? "usage.title" : "context")}
         </Button>}</For>
       </nav>
       <Show when={props.canOpenWorkflow !== false}><Button variant="ghost" size="sm" class="automation-run-open-workflow" aria-label={props.t("history.openWorkflow")} title={props.t("history.openWorkflow")} onClick={props.onWorkflow}><span>{props.t("history.openWorkflow")}</span><ArrowUpRight size={14} /></Button></Show>

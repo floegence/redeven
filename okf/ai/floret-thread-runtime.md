@@ -13,7 +13,7 @@ Floret v7 ThreadService alone owns active/canonical lifecycle. It prepares histo
 # Contract
 
 ## Typed runtime
-Use canonical deduplication, transient drafts/execution tokens and optional ThreadGoalController/WithAgentGoals for [Goals](flower-goals.md). See [adapter](floret-redeven-adapter-and-projection.md).
+Canonical records deduplicate; drafts and execution tokens stay transient. Use optional ThreadGoalController/WithAgentGoals for [Goals](flower-goals.md). See [adapter](floret-redeven-adapter-and-projection.md).
 
 Floret verifies both released v12 retained-output projections on continuation. Only verified range-render changes reset native model state. Reject other prefix drift before dispatch without rewrite or replay.
 

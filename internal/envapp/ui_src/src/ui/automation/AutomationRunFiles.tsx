@@ -23,6 +23,7 @@ type Entry = {
 export function AutomationRunFiles(props: {
   projectID?: string;
   ready?: boolean;
+  active?: boolean;
   initialPath?: string;
   onPreview?: (path: string) => void;
   run?: Run;
@@ -41,6 +42,7 @@ export function AutomationRunFiles(props: {
   createEffect(on(() => [runID(), props.initialPath], () => { setPath(props.initialPath ?? ""); setError(""); setPreview(undefined); }));
   createEffect(on([runID, path], () => setVisibleCount(200)));
   createEffect(() => {
+    if (props.active === false) return;
     const id = props.run?.id,
       directory = path();
     void revision();

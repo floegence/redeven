@@ -62,6 +62,7 @@ const state = vi.hoisted(() => ({
   creates: [] as { request_id: string; definition: Definition }[],
   issues: [] as { node_id?: string; node_path?: string[]; field: string; code: string; value?: string }[],
   run: undefined as Run | undefined,
+  usage: undefined as undefined | ((path:string) => unknown),
   runHistory: [] as Run[],
   runMutationWait: undefined as Promise<void> | undefined,
   runSelectionWait: undefined as Promise<void> | undefined,
@@ -109,6 +110,7 @@ vi.mock("../services/sessionHTTP", () => ({
     options: { method: string; body?: string; signal?: AbortSignal; headers?: HeadersInit },
   ) => {
     state.calls.push(path);
+    if (path.includes("/usage?")) return state.usage?.(path);
     state.scopedCalls.push({ path, projectID: new Headers(options.headers).get('X-Redeven-Project-ID') });
     if (path.endsWith("/file-content")) {
       const content = "<h1>Retained report</h1>";
@@ -293,6 +295,7 @@ vi.mock("../services/sessionHTTP", () => ({
       return { items: all.slice(offset, offset + 50).map(run => ({ ...run, workflow_title: run.definition.title })), next_cursor: all.length > offset + 50 ? all[offset + 49].id : undefined };
     }
     if (path.endsWith("/workflows/evening")) return { ...workflow, id: "evening", definition: { ...definition, title: "Evening inspection" } };
+    if (state.run && path.endsWith('/runs/'+state.run.id) && state.usage) return structuredClone(state.run);
     const historical = state.runHistory.find(item => path.endsWith(`/runs/${item.id}`));
     if (historical) return historical;
     if (path.endsWith("/runs/large")) { const value = structuredClone(state.run); await state.runSelectionWait; return value; }
@@ -347,6 +350,7 @@ afterEach(() => {
   state.flowerMounts = 0;
   state.publishedVersion = state.publishedRevision = 0;
   state.versions = []; state.versionWait = undefined; state.versionError = false; state.restoreReplyError = false;
+  state.usage = undefined;
   state.impactRevision = 4; state.contribution = undefined; state.plans = undefined; state.lostResponse = false; state.submittedBody = "";
   state.publishBody = undefined;
   state.publishWait = undefined; state.publishError = false; state.runUnauthorized = false; state.activity = undefined; state.activeRuns = 0;
@@ -4118,7 +4122,11 @@ it('automation invariant fences a stale scoped requirement preview and retains i
   await page.getByRole('button',{name:/large/}).click();
   await page.getByRole('button',{name:'Shared context',exact:true}).click();
   const submit = page.getByRole('button',{name:'Add context',exact:true});
-  await page.getByRole('textbox',{name:'New requirement'}).fill('Include totals');
+  const requirement=page.getByRole('textbox',{name:'New requirement'});
+  await requirement.fill('Include totals');
+  await page.getByRole('button',{name:'Usage',exact:true}).click();
+  await page.getByRole('button',{name:'Shared context',exact:true}).click();
+  await expect.element(requirement).toHaveValue('Include totals');
   await page.getByRole('button',{name:'Affected steps',exact:true}).click();
   await page.getByRole('menuitem',{name:'Prepare the report'}).click();
   await expect.element(submit).toBeDisabled();
@@ -4128,4 +4136,107 @@ it('automation invariant fences a stale scoped requirement preview and retains i
   await expect.element(submit).toBeEnabled();
   await submit.click();
   await expect.poll(() => state.contribution).toMatchObject({text:'Include totals', target:'report', basis:3, revision:4});
+});
+
+it('shows automation usage on demand, sorts and locates a nested attempt, and clears revoked totals', async () => {
+  state.run = { ...runCanvasFixture(), id:'large' };
+  const step = (id:string, input:string, read:string) => {
+    const counts = { input, read, ordinary:String(BigInt(input)-BigInt(read)), covered:input, hits:read, write:'0', output:'7', execution:'0', recorded:true };
+    return {...counts,id,node_id:id,attempts:[{...counts,id:'a-'+id,number:1,state:'completed',model:'flash'}]};
+  };
+  let status = 200;
+  state.usage = path => {
+    if (status!==200) throw new LocalApiError({message:'unavailable',status});
+    const miss=path.includes('sort=miss');
+    const steps=[step('east','900','810'),step('west-1','100','0')];
+    return {...step('all','1000','810'),run_id:'large',retries:0,total:2,steps:miss?steps.reverse():steps,max:miss?'100':'900',at:state.run!.scheduled_at};
+  };
+  await mount(1200,true,false);
+  await page.getByRole('button',{name:'Runs',exact:true}).click();
+  await page.getByRole('button',{name:/large/}).click();
+  expect(state.calls.filter(p=>p.includes('/usage?'))).toHaveLength(0);
+  expect(state.calls.filter(p=>p.includes('usage=1'))).toHaveLength(1);
+  const usage = page.getByRole('button',{name:'Usage',exact:true});
+  await usage.click();
+  const region=()=>host.querySelector<HTMLElement>('.automation-usage')!;
+  await expect.poll(()=>region().innerText).toContain('81.0%');
+  expect(region().querySelector('.au-detail')).toBeNull();
+  await page.getByRole('button',{name:'Uncached',exact:true}).click();
+  const first = ()=>region().querySelector<HTMLButtonElement>('.au-row')!;
+  await expect.poll(()=>first().innerText).toContain('West cluster');
+  first().focus(); await userEvent.keyboard('{Enter}');
+  expect(first().getAttribute('aria-expanded')).toBe('true');
+  await page.getByRole('button',{name:'Locate step',exact:true}).click();
+  await expect.poll(()=>host.innerText).toContain('Check readiness');
+  await usage.click();
+  expect(first().getAttribute('aria-expanded')).toBe('true');
+  status=500;
+  await page.getByRole('button',{name:'Refresh',exact:true}).first().click();
+  await expect.poll(()=>region().innerText).toContain('Could not update usage');
+  expect(region().innerText).toContain('81.0%');
+  status=403; region().querySelector<HTMLButtonElement>('.au-alert button')!.click();
+  await expect.poll(()=>region().innerText).not.toContain('81.0%');
+});
+it('distinguishes unknown and zero cache in automation usage after selecting a different run with a late response', async () => {
+  state.run = {...runCanvasFixture(),id:'large'};
+  state.runHistory=[{...state.run,id:'older',scheduled_at:'2026-11-14T12:00:00Z',status:'completed'}];
+  let late!: (value:unknown) => void;
+  const wait = new Promise(resolve=>{ late=resolve; });
+  const sample = {input:'530',ordinary:'530',covered:'0',read:'0',hits:'0',write:'0',output:'10',execution:'0',cache_partial:true,recorded:true,retries:0,at:state.run.scheduled_at,steps:[],max:'0',total:0};
+  let zero = false;
+  state.usage = path => path.includes('/large/') ? wait : {...sample,run_id:'older',cache_partial:!zero,covered:zero?'530':'0'};
+  await mount(1200,true,false);
+  await page.getByRole('button',{name:'Runs',exact:true}).click();
+  await page.getByRole('button',{name:/large/}).click();
+  await page.getByRole('button',{name:'Usage',exact:true}).click();
+  await page.getByRole('button',{name:'Run instance',exact:true}).click();
+  await page.getByRole('menuitem',{name:/older/}).click();
+  const panel=()=>host.querySelector<HTMLElement>('.automation-usage')!;
+  await expect.poll(()=>panel().innerText).toContain('530');
+  late({...sample,input:'999',run_id:'large'});
+  await new Promise(resolve=>requestAnimationFrame(resolve));
+  expect(panel().innerText).not.toContain('999');
+  expect(panel().querySelector('.au-legend b')?.textContent).toBe('—');
+  expect(panel().innerText).not.toContain('0.0%');
+  zero=true;
+  await page.getByRole('button',{name:'Refresh',exact:true}).first().click();
+  await expect.poll(()=>panel().innerText).toContain('0.0%');
+  expect(panel().querySelector('.au-legend b')?.textContent).toBe('0');
+});
+const recordedUsage = import.meta.env.VITE_AUTOMATION_AUDIT;
+it.skipIf(!recordedUsage)('renders recorded automation usage at every viewport',async()=>{
+  const u = JSON.parse(recordedUsage) as import('./runUsage').RunUsage;
+  const fixture=runCanvasFixture();
+  state.run={...fixture,id:u.run_id,status:'completed',actions:undefined,execution:['inspect','summary','verify'].map((id,i)=>({id,title:['Inspect clusters','Summarize observations','Independent verification'][i],kind:'task'})),attempts:u.steps.flatMap(s=>s.attempts.map(a=>({id:a.id,number:a.number,state:a.state,node_id:s.node_id,context_revision:1})))};
+  state.runHistory=[{...state.run,id:'earlier',scheduled_at:'2026-11-14T12:00:00Z'}];
+  state.usage=()=>structuredClone(u);
+  await mount(1440,true,false);
+  await page.getByRole('button',{name:'Runs',exact:true}).click();
+  await page.getByRole('button',{name:new RegExp(u.run_id)}).click();
+  await page.getByRole('button',{name:'Usage',exact:true}).click();
+  const region=host.querySelector<HTMLElement>('.automation-usage')!;
+  const count=(n:string)=>BigInt(n).toLocaleString('en-US');
+  await expect.poll(()=>region.innerText).toContain(count(u.input));
+  expect(region.innerText).toContain((100*Number(u.read)/Number(u.input)).toFixed(1)+'%');
+  if (u.reasoning) expect(region.innerText).toContain(count(u.reasoning));
+  for(const n of [u.read,u.output,u.peak!.input,u.peak!.window])expect(region.innerText).toContain(count(n));
+  for(const step of u.steps){const row=region.querySelector<HTMLButtonElement>('[data-step="'+step.id+'"] .au-row')!;expect(row.innerText).toContain(count(step.input));row.click(); const detail=row.parentElement!.querySelector('.au-detail')!;if (step.reasoning) expect(detail.textContent).toContain(count(step.reasoning));for(const n of [step.input,step.output,step.read,step.ordinary])expect(detail.textContent).toContain(count(n));row.click();}
+  for(const width of [1440,768,390,320]){
+    await page.viewport(width,960);host.style.width=width+'px';host.style.height='940px';
+    document.documentElement.classList.toggle('dark',width===390||width===768);
+    await new Promise(r=>setTimeout(r,320));
+    console.log('usage',width,region.clientWidth,region.scrollWidth,region.querySelectorAll('.au-row').length,region.querySelector('.au-metrics')?.textContent);
+    if (import.meta.env.VITE_USAGE_SCREENSHOTS) await page.screenshot({path:'usage-'+width+'.png'});
+    for(const name of region.querySelectorAll<HTMLElement>('.au-name')) expect(name.scrollWidth).toBeLessThanOrEqual(name.clientWidth+1);
+    expect(region.clientWidth).toBeGreaterThan(240);expect(region.scrollWidth).toBeLessThanOrEqual(region.clientWidth+1);
+  }
+  await page.viewport(780,960);host.style.width='780px';region.style.zoom='2';
+  await new Promise(r=>setTimeout(r,240));
+  expect(region.scrollWidth).toBeLessThanOrEqual(region.clientWidth+1);
+  region.style.removeProperty('zoom');host.style.width='320px';await page.viewport(320,960);
+  await commands.emulateMediaPreferences({reducedMotion:'reduce',forcedColors:'active'});
+  region.dir='rtl';const first=region.querySelector<HTMLButtonElement>('.au-row')!;first.focus();await userEvent.keyboard('{Enter}');
+  expect(first.getAttribute('aria-expanded')).toBe('true');expect(getComputedStyle(region.querySelector('.au-fold')!).transitionDuration).toBe('0s');
+  expect(region.scrollWidth).toBeLessThanOrEqual(region.clientWidth+1);
+  await commands.emulateMediaPreferences({reducedMotion:null,forcedColors:null});
 });

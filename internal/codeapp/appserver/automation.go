@@ -77,9 +77,13 @@ func (g *Server) handleAutomationAPI(w http.ResponseWriter, r *http.Request) boo
 		query, parseErr := url.ParseQuery(r.URL.RawQuery)
 		isHistory := r.Method == http.MethodGet && len(parts) == 3 && parts[0] == "workflows" && (parts[2] == "runs" || parts[2] == "versions")
 		isAllRuns := r.Method == http.MethodGet && len(parts) == 1 && parts[0] == "runs"
-		valid := parseErr == nil && (isHistory || isAllRuns)
+		isUsage := r.Method == http.MethodGet && len(parts) == 3 && parts[0] == "runs" && parts[2] == "usage"
+		valid := parseErr == nil && (isHistory || isAllRuns || isUsage)
 		for key, values := range query {
-			if len(values) != 1 || values[0] == "" || !(key == "before" || isAllRuns && (key == "status" || key == "search")) {
+			allowed := key == "before" && !isUsage || isUsage && (key == "sort" || key == "offset") ||
+				isAllRuns && (key == "status" || key == "search") ||
+				isHistory && parts[2] == "runs" && key == "usage" && query.Get(key) == "1"
+			if len(values) != 1 || values[0] == "" || !allowed {
 				valid = false
 			}
 		}
@@ -282,6 +286,15 @@ func (g *Server) handleAutomationAPI(w http.ResponseWriter, r *http.Request) boo
 		}
 		if len(parts) == 3 && parts[2] == "runs" && r.Method == http.MethodGet {
 			v, e := g.automation.RunSummaries(r.Context(), o, id, r.URL.Query().Get("before"))
+			if e == nil && r.URL.Query().Get("usage") == "1" && len(v.Items) > 0 && g.aiProvider != nil {
+				svc, ctx, _, release, err := g.aiProvider.AcquireAIService(r.Context())
+				if release != nil {
+					defer release()
+				}
+				if err == nil && svc != nil {
+					_ = svc.AutomationHistoryUsage(ctx, meta, id, v.Items)
+				}
+			}
 			writeAutomation(w, v, e)
 			return true
 		}
@@ -551,6 +564,37 @@ func (g *Server) handleAutomationAPI(w http.ResponseWriter, r *http.Request) boo
 				return true
 			}
 		}
+	}
+	if len(parts) == 3 && parts[0] == "runs" && parts[2] == "usage" && r.Method == http.MethodGet {
+		w.Header().Set("Cache-Control", "no-store")
+		if g.aiProvider == nil {
+			writeAutomation(w, nil, errors.New("Redi unavailable"))
+			return true
+		}
+		var offset int
+		if raw := r.URL.Query().Get("offset"); raw != "" {
+			n, err := strconv.Atoi(raw)
+			if err != nil || n < 0 {
+				writeAutomation(w, nil, automation.ErrInvalid)
+				return true
+			}
+			offset = n
+		}
+		svc, ctx, _, release, err := g.aiProvider.AcquireAIService(r.Context())
+		if release != nil {
+			defer release()
+		}
+		if err != nil {
+			writeAutomation(w, nil, err)
+			return true
+		}
+		if svc == nil {
+			writeAutomation(w, nil, errors.New("Redi unavailable"))
+			return true
+		}
+		v, err := svc.AutomationRunUsage(ctx, meta, parts[1], r.URL.Query().Get("sort"), offset)
+		writeAutomation(w, v, err)
+		return true
 	}
 	if len(parts) >= 2 && parts[0] == "runs" {
 		id := parts[1]

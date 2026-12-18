@@ -558,6 +558,29 @@ func TestAutomationPublishWithInheritedDeepSeekReasoning(t *testing.T) {
 	}
 	grant["revision"] = flow.Revision + 1
 	call("publish", grant, 200)
+	run, err := store.CreateRun(t.Context(), owner, flow.ID, "usage", 1, "test", time.Now())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for tail, want := range map[string]int{"runs": 200, "runs?usage=1": 200, "runs?usage=0": 400, "runs?usage=1&usage=1": 400, "versions?usage=1": 400} {
+		req := httptest.NewRequest(http.MethodGet, automationAPI+"/workflows/"+flow.ID+"/"+tail, nil)
+		req.Header.Set("Origin", envOriginWithChannel("designer"))
+		res := httptest.NewRecorder()
+		if !server.handleAutomationAPI(res, req) || res.Code != want {
+			t.Fatalf("%s: %d %s", tail, res.Code, res.Body)
+		}
+	}
+	for tail, want := range map[string]int{run.ID + "/usage?sort=miss&offset=0": 200, run.ID + "/usage?sort=other": 400, run.ID + "/usage?offset=-1": 400, run.ID + "/usage?thread_id=private": 400, run.ID + "/usage?before=invalid": 400, "other/usage": 404} {
+		req := httptest.NewRequest(http.MethodGet, automationAPI+"/runs/"+tail, nil)
+		req.Header.Set("Origin", envOriginWithChannel("designer"))
+		res := httptest.NewRecorder()
+		if !server.handleAutomationAPI(res, req) || res.Code != want || res.Header().Get("Cache-Control") != "no-store" {
+			t.Fatalf("%s: %d %s", tail, res.Code, res.Body)
+		}
+		if want == 200 && (!strings.Contains(res.Body.String(), `"input":"0"`) || strings.Contains(res.Body.String(), "manifest")) {
+			t.Fatal(res.Body)
+		}
+	}
 }
 
 func TestAutomationDesignerTurnRoutePreservesOwnerAndAdmission(t *testing.T) {
