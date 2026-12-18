@@ -17,19 +17,25 @@ The schema 15 execution policy stores a Project default and optional role overri
 
 An instruction contains 1–280 Unicode code points, with nonblank text and no NUL or Worker ID field. For new work the role's dynamic Floret context includes the effective policy, authorized IDs common to the conversation and the current role, task modes, explicit Worker model IDs and active counts in this Project. Full access adds PATH presence for development CLIs. Building context starts no processes. Read-only chats, reviewed items and continuations receive no new routing choice.
 
-The role interprets the description within its ordinary turn and supplies one exact development ID as `worker_agent_id` to `worker_agent_delegate` or `project_prepare_delivery`. A description guides selection only. It grants no permissions and triggers no separate model request. A missing choice stops before dispatch or preview. Validate the selected Worker and retain its ID without substitution. For other policies the runtime selects when the ID is omitted. Explicit requests for distinct non-development capabilities still require authorization.
+The role interprets the description within its ordinary turn and supplies one exact development ID as `worker_agent_id` to `worker_agent_delegate` or `project_prepare_delivery`. A missing choice stops before dispatch or preview. Validate the selected Worker and retain its ID without substitution. For other policies the runtime selects when the ID is omitted. Explicit requests for distinct non-development capabilities still require authorization.
 
 Pin the chosen ID and version at proposal creation for instruction routing. Recheck the version and policy on review. Polling, approval and dispatch of reviewed work keep the pin. A follow-up retains the acknowledged attempt's Worker and rejects a conflicting ID. Recheck the policy revision at reservation for direct work.
 
 ## Model discovery and binding
 
-An interactive owner with read, write and execute access requests `POST /_redeven_proxy/api/projects/{id}/workers/{worker}/models` with a matching Project header. Require a live unarchived Project and an enabled role with this Worker. Use a private working directory, the Worker environment and bounded output and time. Return visible model IDs, deduplicated and sorted. Discovery starts no repository sandbox and performs no CLI version or tool qualification. Never expose credentials, provider metadata or raw CLI errors. Directory access makes no inference request and cannot prove entitlement, remaining quota or the actual model behind a default.
+An interactive owner with read, write and execute access requests `POST /_redeven_proxy/api/projects/{id}/workers/{worker}/models` with a matching Project header. Require a live unarchived Project and an enabled role with this Worker. Use a private working directory, the Worker environment and bounded output and time. Return visible model IDs, deduplicated and sorted. Discovery starts no repository sandbox and performs no CLI version or tool qualification.
 
 - Codex uses [App Server](https://developers.openai.com/codex/app-server/#list-models-modellist) over stdio. Initialize, follow `model/list` cursors and use visible model slugs. Pass the selected ID to `exec --model`.
 - OpenCode lists qualified IDs via `models --standalone` and accepts the full ID with `run --model`. Reject unexpected output formats.
 - Pi RPC `get_available_models` supplies provider and ID. Use RPC `set_model` and confirm the provider and ID before sending a prompt. The CLI flag can match partial names.
 
 Store explicit choices in `worker_models`. Review the exact `worker_model` separately from Redi’s `model_id`. Schema 21 adds one optional model record per item, bound transactionally at approval or the first direct reservation. A missing record on previously admitted work preserves the CLI default. An unattended grant derives the selected Worker model from the same checked policy revision. A continuation or renewal keeps the original choice. Validate the identifier and dispatch it directly to the selected CLI. The catalog is for discovery only. Let the CLI determine availability. No local allowlist, automatic substitution or retry on rejection.
+
+# Boundaries
+
+A routing description guides selection only. It grants no permissions and triggers no separate model request.
+
+Never expose credentials, provider metadata or raw CLI errors. Listing models makes no inference request and cannot prove entitlement, remaining quota or the actual model behind a default.
 
 # Evidence
 
