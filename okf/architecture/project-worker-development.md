@@ -3,7 +3,7 @@ type: Product Architecture
 title: Project Worker repository development
 tags: [projects, flower, workers, sandbox]
 lifecycle: contract
-reviewed_at: "2026-12-16"
+reviewed_at: "2026-12-18"
 ---
 # Summary
 
@@ -19,7 +19,11 @@ One authorized Redi role invocation delegates one bounded assignment to one regi
 
 ## Single-work approval
 
-For a [reviewed brief](project-management.md#reviewed-development), resolve installed development adapters within the role selection. Schema 15 stores automatic, preferred or fixed routing per Project and optional role overrides. A Project pin is absolute. Honor a specified adapter; omission on continuation retains the previous one. Otherwise minimize active load, favor the configured preference on ties and break remaining ties by stable ID. Never replace an unavailable pin. If no eligible route remains, distinguish a failed sandbox probe on an allowed candidate from a missing CLI. Retrying a blocked review never launches work. Probes do not attest accounts, quotas or models. Approval binds one CLI version and a 30-minute deadline across attempts.
+For a [reviewed brief](project-management.md#reviewed-development), resolve installed development adapters within the role selection. The schema 15 policy JSON stores automatic, preferred, fixed or instruction-based routing and optional role overrides. A Project pin is absolute. Honor a specified adapter; omission on continuation retains the previous one. Automatic and preferred routes minimize active load, favor the configured preference on ties and break remaining ties by stable ID. Never replace an unavailable pin. If no eligible route remains, distinguish a failed sandbox probe on an allowed candidate from a missing CLI. Retrying a blocked review never launches work. Probes do not attest accounts, quotas or models. Approval binds one CLI version and a 30-minute deadline across attempts.
+
+An instruction contains 1–280 Unicode code points, with nonblank text and no NUL or Worker ID field. For a new unpinned delegation or concrete proposal, use the recipient role’s effective policy. Send one tool-free request to the current model with the rule, role and repository names, goal, checks, optional task and active counts for authorized, available development Workers. Treat task fields as data. Exclude chat history. Limit selection to 30 seconds and 512 output tokens. Require a completed answer naming one eligible ID. Abstention, model failure or invalid output stops selection. Only fixed settings enforce an exclusive target.
+
+Resolve the instruction at proposal creation. Pin the result for review and verify version and policy on read. Never reroute on poll, approval, continuation or a reviewed dispatch. Check the policy revision again when reserving a newly routed Worker.
 
 Only an authorized live delegation waits for admission. At most 64 tickets wait up to 90 seconds, in eligible arrival order, skipping Projects at capacity. Cancelling a queued ticket cannot stop an already launched process. Tickets are neither active runs nor restartable jobs. Recheck permissions, snapshot, version and scope after waiting. Reserve atomically under the Project concurrency limit (1–8, unknown outcomes count) and rolling 24-hour start limit (0 disables that limit). The device admits at most eight concurrent starts/runs. A budget failure does not try a different CLI.
 
@@ -45,13 +49,15 @@ This profile targets offline development. Git commits, dependency downloads, acc
 
 # Evidence
 
+TestProjectWorkerInstructions checks persistence, overrides, length and stale decisions. TestProjectPolicyRoutingInstruction and TestProjectPolicyRoutingProvider verify candidate filtering, refusal, exact model selection and the loopback provider exchange.
+
 On macOS `REDEVEN_PROJECT_CODEX_TEST=subscription` opts into paid CLI inference. `TestProjectCodexSubscriptionProtocol` requires a no-command JSON result. `TestUnattendedParallelDevelopment` requires two concurrent, independently verified patches; the role model and channel ingress are controlled. Set `fixture` for loopback inference and mid-run revocation.
 
 `TestProjectHandoff` uses Git, restart, competing reservation, discard, invalid targets and a real returned copy. `TestProjectExpiredDeliveryRenewal` upgrades a version 15 database, checks owner and patch identity and refuses repeated extension.
 
 `pnpm run test:project-delivery` requires macOS, WebKit, `REDEVEN_PROJECT_TEST_BINARY`, `REDEVEN_PROJECT_TEST_CODEX` and the product command sandbox. It signs in, links two Git repositories, approves scoped work, checks a live Worker, acknowledgment and acceptance, downloads the patch and repeats the regression on a fresh clone. Both originals must remain clean until explicit confirmation, which modifies only the target without staging or committing. Reopen the receipt. Both model endpoints are deterministic loopback fixtures, not online accounts or autonomous model judgment.
 
-`TestIsolatedProjectDeliveryWithInstalledCodex` starts from ordinary approval-required conversations and checks concurrent work, interrupted continuation, role-visible evidence, exact admissions and unchanged sources. `TestProjectDeliveryWorkspace` checks patch round trips and stale evidence. `TestProjectDeliveryScopeMigrationAndEvidence` covers v13 data preservation, parallel scopes, version pinning, owner isolation and failed-check rejection by both role and manager.
+`TestIsolatedProjectDeliveryWithInstalledCodex` starts from ordinary approval-required conversations and checks one model-routed proposal and one explicit choice, concurrent work, interrupted continuation, role-visible evidence, exact admissions and unchanged sources. `TestProjectDeliveryWorkspace` checks patch round trips and stale evidence. `TestProjectDeliveryScopeMigrationAndEvidence` covers v13 data preservation, parallel scopes, version pinning, owner isolation and failed-check rejection by both role and manager.
 
 `TestInstalledCodexRoleWorkContinuity`, `TestInstalledOpenCodeRoleWorkContinuity` and `TestInstalledPiRoleWorkContinuity` run separately on macOS (`REDEVEN_WORKER_TEST_AGENTS` selects the adapter). One role assigns two Git repositories concurrently. After a command interruption, a new chat receives only that item's evidence and finishes the edit. Tests check both loopback models for leaks, deny sibling reads and writes in both directions, independently rerun tests and verify exactly three runs, predecessor, receipts and acceptance. `TestProjectWorkItemConcurrentContinuation` separately checks competing successor reservations and rejects wrong-item, wrong-repository, stale and unreviewed acceptance requests.
 

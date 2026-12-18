@@ -170,6 +170,7 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 	})
 	var mu sync.Mutex
 	const instruction = "Use Codex for the isolation check."
+	directRouting := !reviewed && agent == "codex"
 	var routingCalls int
 	stage := map[string]int{}
 	var interruptedID string
@@ -189,9 +190,9 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 		defer mu.Unlock()
 		done := func() { writeAskUserIntegrationTextResponse(w, w.(http.Flusher), "done", "Fixture response.") }
 		if defs, _ := body["tools"].([]any); len(defs) == 0 {
-			if bothFromChat && strings.Contains(text, instruction) {
+			if (bothFromChat || directRouting) && strings.Contains(text, instruction) {
 				routingCalls++
-				if routingCalls != 1 || strings.Contains(text, "PREVIEW_ONLY") || !strings.Contains(text, markers[0]) || strings.Contains(text, markers[1]) || !strings.Contains(text, "active_runs") {
+				if routingCalls != 1 || strings.Contains(text, "PREVIEW_ONLY") || strings.Contains(text, "ORIGINAL_TURN_ONLY") || !strings.Contains(text, markers[0]) || strings.Contains(text, markers[1]) || !strings.Contains(text, "active_runs") {
 					t.Error("unexpected routing request", text)
 				}
 				writeAskUserIntegrationTextResponse(w, w.(http.Flusher), "routing", agent)
@@ -260,7 +261,7 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 			return ""
 		}
 		call := func(tool string, args map[string]string) {
-			if isolated && tool == "worker_agent_delegate" {
+			if tool == "worker_agent_delegate" && (isolated || directRouting && (key == markers[0] || resume)) {
 				delete(args, "worker_agent_id")
 			}
 			stage[key]++
@@ -412,13 +413,25 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 		t.Fatal(err)
 	}
 	role := ws.Roles[0].ID
-	if bothFromChat {
-		policy := ws.Execution
-		policy.Roles[role] = projects.WorkerPreference{Mode: "instruction", Instruction: instruction}
-		apply(project, "execution", projects.Change{Revision: ws.Project.Revision, Execution: &policy})
-	}
 	if !reviewed {
 		role = ws.Roles[1].ID
+	}
+	if bothFromChat || directRouting {
+		policy := ws.Execution
+		pref := projects.WorkerPreference{Mode: "instruction", Instruction: instruction}
+		if directRouting {
+			policy.Default = pref
+		} else {
+			policy.Roles[role] = pref
+		}
+		apply(project, "execution", projects.Change{Revision: ws.Project.Revision, Execution: &policy})
+		defer func() {
+			mu.Lock()
+			defer mu.Unlock()
+			if routingCalls != 1 {
+				t.Errorf("expected one routing call, got %d", routingCalls)
+			}
+		}()
 	}
 	for index, repo := range ws.Repositories {
 		repoIDs[markers[index]] = repo.ID

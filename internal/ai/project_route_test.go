@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/floegence/redeven/internal/config"
 	"github.com/floegence/redeven/internal/gitruntime"
 	"github.com/floegence/redeven/internal/projects"
 	"github.com/floegence/redeven/internal/session"
@@ -115,14 +116,23 @@ func TestProjectPolicyRoutingInstruction(t *testing.T) {
 func TestProjectPolicyRoutingProvider(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body, err := io.ReadAll(r.Body)
-		if err != nil || !strings.Contains(string(body), "gpt-5-mini") || !strings.Contains(string(body), "Use OpenCode for forms") || !strings.Contains(string(body), "Build a form") {
+		if err != nil || !strings.Contains(string(body), "Use OpenCode for forms") || !strings.Contains(string(body), "Build a form") {
 			t.Errorf("wrong model or task: %s", body)
 		}
 		w.Header().Set("Content-Type", "text/event-stream")
+		if strings.Contains(string(body), "deepseek-v4-flash") {
+			writeDeepSeekIntegrationNaturalResponse(w, w.(http.Flusher), "routing", "codex")
+			return
+		}
+		if !strings.Contains(string(body), "gpt-5-mini") {
+			t.Errorf("wrong model: %s", body)
+		}
 		writeAskUserIntegrationTextResponse(w, w.(http.Flusher), "routing", "opencode")
 	}))
 	defer server.Close()
-	svc, err := NewService(encodingIntegrationOptions(t, server.URL, &encodingComputerExecutor{}))
+	opts := encodingIntegrationOptions(t, server.URL, &encodingComputerExecutor{})
+	opts.Config.Providers = append(opts.Config.Providers, config.AIProvider{ID: "deepseek", Name: "DeepSeek", Type: "deepseek", BaseURL: server.URL + "/v1", Models: []config.AIProviderModel{{ModelName: "deepseek-v4-flash"}}})
+	svc, err := NewService(opts)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -133,6 +143,10 @@ func TestProjectPolicyRoutingProvider(t *testing.T) {
 	item, reason, err := task.choosePolicyWorker(t.Context(), candidates, nil, "", "", policy)
 	if err != nil || item.ID != "opencode" || reason != "instruction" {
 		t.Fatalf("%s %s %v", item.ID, reason, err)
+	}
+	task.model = "deepseek/deepseek-v4-flash"
+	if item, reason, err := task.choosePolicyWorker(t.Context(), candidates, nil, "", "", policy); err != nil || item.ID != "codex" || reason != "instruction" {
+		t.Fatalf("did not use the active DeepSeek model: %s %s %v", item.ID, reason, err)
 	}
 	task.model = "unknown/provider"
 	if _, _, err := task.choosePolicyWorker(t.Context(), candidates, nil, "", "", policy); !errors.Is(err, ErrWorkerInstruction) {
