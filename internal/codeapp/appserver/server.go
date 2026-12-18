@@ -5175,6 +5175,25 @@ func (g *Server) handleAPI(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, apiResp{OK: true, Data: map[string]any{"working_dir": cleaned}})
 		return
 
+	case r.Method == http.MethodPost && r.URL.Path == "/_redeven_proxy/api/ai/terminal-sharing":
+		meta, ok := g.requirePermission(w, r, requiredPermissionReadExecute)
+		if !ok || !g.requireAIService(w, aiSvc) {
+			return
+		}
+		var req ai.TerminalSharingRequest
+		dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096))
+		dec.DisallowUnknownFields()
+		if dec.Decode(&req) != nil || dec.Decode(&struct{}{}) != io.EOF {
+			writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: "invalid terminal sharing request"})
+			return
+		}
+		data, err := aiSvc.TerminalSharing(r.Context(), meta, req)
+		if err != nil {
+			writeJSON(w, http.StatusConflict, apiResp{OK: false, Error: "terminal sharing unavailable"})
+			return
+		}
+		writeJSON(w, http.StatusOK, apiResp{OK: true, Data: data})
+		return
 	case r.Method == http.MethodGet && r.URL.Path == "/_redeven_proxy/api/ai/threads":
 		meta, ok := g.requirePermission(w, r, requiredPermissionRead)
 		if !ok {

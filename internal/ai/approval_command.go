@@ -102,6 +102,18 @@ func (s *Service) submitFlowerApproval(ctx context.Context, meta *session.Meta, 
 						return SubmitFlowerApprovalResponse{}, errors.New("workspace approval authority required")
 					}
 				}
+				if sharedTerminalTool(i.Approval.ToolName) {
+					b := s.sharing
+					if b == nil || !terminalPrincipal(meta) || len(interactionIDs) != 1 {
+						return SubmitFlowerApprovalResponse{}, errShareUnavailable
+					}
+					b.mu.Lock()
+					task, ok := b.tasks[threadID]
+					b.mu.Unlock()
+					if !ok || task.turn != i.TurnID.String() || task.owner != meta.PersonalOwner() {
+						return SubmitFlowerApprovalResponse{}, errShareUnavailable
+					}
+				}
 				if i.Approval.ToolName == "extension_change" {
 					a, e := s.snapshotThreadStore().GetExecutionAuthorityByTurn(ctx, threadID, i.TurnID.String())
 					if e != nil || a == nil || !meta.CanAdmin || a.EndpointID != meta.EndpointID || a.NamespacePublicID != meta.NamespacePublicID || a.UserPublicID != meta.UserPublicID || a.ChannelID != meta.ChannelID {

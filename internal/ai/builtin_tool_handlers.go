@@ -92,7 +92,9 @@ func (h *builtInToolHandler) Execute(ctx context.Context, call ToolCall) (result
 		toolName = strings.TrimSpace(h.toolName)
 	}
 	defer func() {
-		if strings.HasPrefix(toolName, "terminal_") {
+		if sharedTerminalTool(toolName) {
+			result.activityInput = map[string]any{"description": call.Args["description"], "terminal_ref": call.Args["terminal_ref"]}
+		} else if strings.HasPrefix(toolName, "terminal_") {
 			result.activityInput = terminalActivityInput(call.Args)
 		} else {
 			result.activityInput = cloneAnyMap(call.Args)
@@ -822,6 +824,7 @@ func builtInToolDefinitionsForWorkspace(managedOutputs bool) []ToolDef {
 	}
 	defs = append(defs, builtInTessivenToolDefinitions()...)
 	defs = append(defs, extensionToolDefinitions()...)
+	defs = append(defs, sharedTerminalDefinitions()...)
 	defs = append(defs, builtInPluginAuthorToolDefinitions()...)
 	defs = append(defs, builtInAutomationToolDefinitions()...)
 	defs = append(defs, projectToolDefinitions()...)
@@ -883,6 +886,9 @@ func registerBuiltInTools(reg *InMemoryToolRegistry, r *run, webBindings ...map[
 	}
 	managedOutputs := r != nil && r.isolatedAutomation && r.scope.PathContext().DefaultRootID == automationAttemptRoot
 	for _, def := range builtInToolDefinitionsForWorkspace(managedOutputs) {
+		if sharedTerminalTool(def.Name) && (!r.canShareTerminal() || work != nil && work.Binding.Kind != "project.role") {
+			continue
+		}
 		if def.Namespace == "builtin.project" {
 			if !r.projectToolRoot() || (def.Mutating && !r.projectMutationAllowed()) {
 				continue

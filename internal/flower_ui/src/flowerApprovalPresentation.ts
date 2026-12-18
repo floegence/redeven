@@ -37,7 +37,7 @@ export type FlowerApprovalPresentation = Readonly<{
 }>;
 
 const fileMutationTools = new Set(['file_write', 'file_apply_patch']);
-const commandTools = new Set(['terminal_exec']);
+const commandTools = new Set(['terminal_exec', 'terminal_input', 'terminal_create_session']);
 const networkTools = new Set(['web_fetch', 'web_search_pages']);
 
 function targetsOfKind(targets: readonly FlowerSafeTarget[], ...kinds: readonly string[]): readonly FlowerSafeTarget[] {
@@ -73,6 +73,7 @@ export function presentFlowerApproval(
     displayTargets = fileTargets.map((target) => target.label);
   } else if (operationKind === 'terminal') {
     operationLabel = copy.runCommand;
+    displayTargets = targetsOfKind(targets, 'terminal_session').map(target => target.label);
   } else if (operationKind === 'network') {
     operationLabel = copy.accessNetwork;
     displayTargets = networkTargets.map((target) => target.label);

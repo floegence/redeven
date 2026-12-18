@@ -431,7 +431,7 @@ function todoItemsFromPayload(payload: Readonly<Record<string, unknown>> | undef
 }
 
 function rendererForItem(item: FlowerActivityItem): FlowerActivityRenderer {
-  if (trimString(item.tool_name).startsWith('terminal_')) return 'terminal';
+  if (['terminal_exec', 'terminal_read', 'terminal_write', 'terminal_terminate'].includes(trimString(item.tool_name))) return 'terminal';
   return item.renderer ?? 'structured';
 }
 

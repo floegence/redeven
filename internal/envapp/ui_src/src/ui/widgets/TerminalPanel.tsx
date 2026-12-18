@@ -2,6 +2,7 @@ import { flowerPageContextSnapshot } from '../flower/flowerPageContext';
 import { resolveSystemTerminalThemeColors } from '../services/systemTerminalTheme';
 export { resolveSystemTerminalThemeColors } from '../services/systemTerminalTheme';
 import { registerFlowerPageReader } from '../flower/FlowerContextSource';
+import { createTerminalSharing } from './TerminalSharing';
 import { TerminalLayoutPicker } from './TerminalLayoutPicker';
 import { TerminalViewList } from './TerminalViewList';
 import type { FlowerPageContextRegistrar } from '../flower/flowerPageContext';
@@ -1134,6 +1135,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
 
   const connected = () => protocol.status() === 'connected' && Boolean(protocol.session?.());
   const viewActive = () => view.active();
+  const sharing = createTerminalSharing(() => connected() && view.visible(), () => props.projectID);
   const displayModeSelected = () => env.viewMode() === (variant === 'workbench' ? 'workbench' : 'activity');
   const workbenchSelected = () => variant !== 'workbench' || props.workbenchSelected !== false;
   const terminalFocusOwner = () => viewActive() && displayModeSelected() && workbenchSelected();
@@ -3323,6 +3325,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
   ) => {
     const sid = String(sessionId ?? '').trim();
     if (!sid || clearingSessionId()) return;
+    if (sharing.reserved(sid)) { sharing.show(sid); return; }
     setClearingSessionId(sid);
     setError(null);
 
@@ -4564,6 +4567,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
         icon: RediContextMenuIcon,
         onSelect: askFlowerFromTerminal,
       },
+      { id: 'terminal-share', kind: 'action', label: sharing.copy().share, icon: RediContextMenuIcon, onSelect: () => sharing.show(menu.selection.sessionId) },
     ];
     if (item?.canBrowsePath || item?.remote) {
       primaryItems.push({
@@ -4678,6 +4682,9 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
         label: i18n.t('terminal.askFlower'),
         icon: RediContextMenuIcon,
         onSelect: () => askFlowerFromSidebarItem(item, { x: menu.x, y: menu.y }),
+      },
+      {
+        id: 'sidebar-terminal-share', kind: 'action', label: sharing.copy().share, icon: RediContextMenuIcon, onSelect: () => sharing.show(item.id),
       },
       {
         id: 'sidebar-copy-path',
@@ -5164,6 +5171,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
         dragPreviewBoundary={navigationContainer}
         footerActions={<Show when={!navigationOverlay()}>
           <FeedbackIndicator label={i18n.t('terminal.title')} closeLabel={i18n.t('common.actions.close')} restoreFocus={() => rootEl ?? undefined} entries={error() ? [{ id: 'terminal', severity: 'error', summary: error()! }] : []} />
+          <Show when={!showPaneHeaders()}><sharing.Controls id={activeSessionId() ?? ''} /></Show>
           <TerminalLayoutPicker layout={workspace.layout()} choices={workspace.availableArrangements()} disabled={workspaceBusy() || !connected()} onSelect={applyWorkspaceArrangement} />
           <Dropdown align="end"
             trigger={<Button size="sm" variant="ghost" class="h-7 w-7 p-0" aria-label={i18n.t('terminal.moreOptions')} title={i18n.t('terminal.moreOptions')}><MoreVerticalIcon class="h-3.5 w-3.5" /></Button>}
@@ -5248,6 +5256,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
           data-floe-surface-portal-layer={variant === 'workbench' ? 'true' : undefined}
           class="relative flex min-h-0 flex-1 overflow-hidden bg-background">
           <SessionNavigation />
+          <sharing.DialogView />
           <div ref={setWorkArea} inert={desktopNavigationOverlay() && sessionDrawerPresent()} data-terminal-work-area="" class="terminal-work-area min-w-0 min-h-0 flex flex-1 flex-col" style={terminalWorkspaceVars()}>
             <Show when={navigationOverlay()}>
               <div
@@ -5473,6 +5482,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
                         <span class="truncate text-xs font-medium">{sessionListItemById().get(sessionId)?.title}</span>
                         <span class="terminal-pane-path truncate text-[11px] text-muted-foreground">{sessionListItemById().get(sessionId)?.subtitle}</span>
                       </span>
+                      <sharing.Controls id={sessionId} />
                       <Show when={paneWorkState(sessionId) !== 'idle'}>
                         <span class="redeven-terminal-work-status inline-flex h-5 w-5 shrink-0 items-center justify-center text-[var(--redeven-status-success-foreground)]"
                           data-terminal-work-state={paneWorkState(sessionId)} role="img"
@@ -5517,6 +5527,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
                           {/* Keep runtime identity tied to sessionId; metadata snapshots may replace session objects. */}
                           <div class="h-full">
                             <TerminalSessionRuntime
+                              inputReserved={() => sharing.reserved(sessionId)}
                               followInput={terminalPrefs.followInput}
                               session={mountedSessionForId() as TerminalSessionInfo}
                               variant={variant}

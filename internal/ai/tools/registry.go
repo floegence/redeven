@@ -323,6 +323,33 @@ var builtinDefinitions = map[string]Definition{
 			chipFields("truncated"),
 		),
 	},
+	"terminal_create_session": {
+		Name: "terminal_create_session", Mutating: true, RequiresApproval: true,
+		Presentation: withPresentationOptions(
+			presentation(ToolPresentationInteraction, "approval", "structured", "shared_terminal", "args", "result"),
+			labelFields("description"),
+			callPayloadFields("description", "cwd", "title"),
+			resultPayloadFields("terminal_ref", "created", "input"),
+		),
+	},
+	"terminal_observe": {
+		Name: "terminal_observe",
+		Presentation: withPresentationOptions(
+			presentation(ToolPresentationContext, "readonly", "structured", "shared_terminal", "args", "result"),
+			labelFields("description"),
+			callPayloadFields("description", "terminal_ref"),
+			resultPayloadFields("terminal_ref", "sequence", "rows", "cols", "buffer"),
+		),
+	},
+	"terminal_input": {
+		Name: "terminal_input", Mutating: true, RequiresApproval: true,
+		Presentation: withPresentationOptions(
+			presentation(ToolPresentationInteraction, "approval", "structured", "shared_terminal", "args", "result"),
+			labelFields("description"),
+			callPayloadFields("description", "terminal_ref"),
+			resultPayloadFields("terminal_ref", "delivered_to_pty"),
+		),
+	},
 	"terminal_exec": {
 		Name:             "terminal_exec",
 		Mutating:         false,

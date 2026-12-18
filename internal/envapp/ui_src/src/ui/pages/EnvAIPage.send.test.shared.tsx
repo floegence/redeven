@@ -696,7 +696,7 @@ export function registerEnvAIPageSendTests() {
           desktopAction.click();
           await vi.waitFor(() => expect(openDesktopSettings).toHaveBeenCalledOnce());
           welcome.querySelector<HTMLButtonElement>('[data-model-source-action="remote_settings"]')!.click();
-          await vi.waitFor(() => expect(mocks.openSettingsMock).toHaveBeenCalledWith('ai', {
+          await vi.waitFor(() => expect(mocks.openSettingsMock).toHaveBeenCalledWith('flower_providers', {
             origin: { kind: 'flower', returnSurfaceId: 'ai' },
           }));
         } else {

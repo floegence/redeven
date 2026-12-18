@@ -30,6 +30,7 @@ import { createEnvLocalFlowerSurfaceAdapter } from '../flower/envLocalFlowerSurf
 import { createAIReadinessController } from '../flower/aiReadiness';
 import { AIReadinessBoundary } from '../flower/AIReadinessBoundary';
 import { useI18n, type EnvAppTranslationKey, type I18nHelpers } from '../i18n';
+import { useTerminalSessionCatalog } from '../services/terminalSessionCatalog';
 import { useEnvContext } from './EnvContext';
 import { readDesktopSessionContextSnapshot, retryDesktopModels } from '../services/desktopSessionContext';
 import { openConnectionCenter, openFlowerSettings } from '../services/desktopShellBridge';
@@ -63,6 +64,7 @@ export type EnvAIPageProps = Readonly<{
   prepareTurnRoute?: (requestID: string, modelID?: string) => Promise<string>;
   prepareInitialThread?: Parameters<typeof createEnvLocalFlowerSurfaceAdapter>[0]['prepareInitialThread'];
   projectID?: string;
+  openProjectTerminal?: (sessionID: string) => Promise<void>;
   captureNewConversationContext?: () => FlowerPageContextSnapshot | undefined;
   presentation?: 'full' | 'companion';
   engaged?: boolean;
@@ -92,6 +94,7 @@ export type EnvAIPageProps = Readonly<{
 
 export function EnvAIPage(props: EnvAIPageProps) {
   const env = useEnvContext();
+  const terminals = useTerminalSessionCatalog();
   const rpc = useRedevenRpc();
   const protocol = useProtocol();
   const filesystemPicker = useEnvFilesystemPicker();
@@ -145,6 +148,12 @@ export function EnvAIPage(props: EnvAIPageProps) {
     onSettingsChanged: env.bumpSettingsSeq,
     revealHostApplication: env.revealHostApplication,
     ...env.flowerWorkingDirectoryActions,
+    openSharedTerminal: props.readOnly ? undefined : props.projectID ? props.openProjectTerminal : terminals?.navigation ? async id => {
+      await terminals.refresh();
+      if (signal.aborted || !terminals.sessions().some(item => item.id === id)) throw new Error(i18n.t('terminalPlacement.unavailable'));
+      terminals.navigation?.open({ sessionId: id, widgetId: null });
+      env.setViewMode('activity', { surfaceId: 'terminal', focusSurface: true });
+    } : undefined,
     openMessageFile: env.openFlowerMessageFile,
     fileNavigation: props.fileNavigation,
     openMessageURL: env.openFlowerMessageURL,

@@ -32,6 +32,7 @@ type FlowerToolPreviewRequest struct {
 }
 
 type FlowerToolPreview struct {
+	TerminalRef           string                          `json:"terminal_ref,omitempty"`
 	CanReadOutput         bool                            `json:"can_read_output,omitempty"`
 	TerminalRetainedBytes *int64                          `json:"terminal_retained_bytes,omitempty"`
 	Output                *flruntime.ToolOutputPage       `json:"output,omitempty"`
@@ -61,6 +62,23 @@ func (s *Service) ReadFlowerToolPreview(ctx context.Context, meta *session.Meta,
 	result, found, err := reader.LookupToolResult(ctx, flruntime.LookupToolResultInput{ThreadID: identity.ThreadID(req.ThreadID), TurnID: identity.TurnID(req.TurnID), RunID: identity.RunID(req.RunID), ToolCallID: req.ToolCallID})
 	if err != nil || !found {
 		return FlowerToolPreview{}, ErrFlowerToolPreviewNotFound
+	}
+	if sharedTerminalTool(result.ToolName) && req.Offset == 0 && !req.DescribeOutput && !req.RetainedOutput {
+		var envelope struct{ Data map[string]any }
+		if json.Unmarshal([]byte(result.Content), &envelope) != nil {
+			return FlowerToolPreview{}, ErrFlowerToolPreviewNotFound
+		}
+		preview := FlowerToolPreview{TerminalRef: anyToString(envelope.Data["terminal_ref"]), ToolName: result.ToolName, Inputs: []fltools.StructuredActivityRow{}, Rows: []fltools.StructuredActivityRow{}}
+		if result.ToolName == "terminal_observe" {
+			preview.Rows = append(preview.Rows, fltools.StructuredActivityRow{Content: result.Content, Format: "text"})
+		}
+		if result.ToolName == "terminal_input" {
+			var args map[string]any
+			if json.Unmarshal([]byte(result.Arguments), &args) == nil {
+				preview.Inputs = append(preview.Inputs, fltools.StructuredActivityRow{Content: sharedInputDisplay(args), Format: "text"})
+			}
+		}
+		return preview, nil
 	}
 	if req.RetainedOutput || req.DescribeOutput {
 		preview := FlowerToolPreview{ToolName: result.ToolName, Inputs: []fltools.StructuredActivityRow{}, Rows: []fltools.StructuredActivityRow{}, OutputUnavailable: result.OutputUnavailable}

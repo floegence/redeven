@@ -58,6 +58,7 @@ const (
 )
 
 type Options struct {
+	SharedShells                  SharedShellHost
 	WorkspaceRuntimeID            func() (string, error)
 	CanReadLocalFlowerHistory     func(*session.Meta) bool
 	CanWriteSharedFlowerWorkspace func(*session.Meta) bool
@@ -130,6 +131,7 @@ type Options struct {
 }
 
 type Service struct {
+	sharing                       *terminalSharing
 	workspaceGrants               workspaceGrants
 	canReadLocalFlowerHistory     func(*session.Meta) bool
 	workspaceRuntimeID            string
@@ -550,6 +552,7 @@ func NewServiceContext(ctx context.Context, opts Options) (*Service, error) {
 
 	lifecycleCtx, lifecycleCancel := context.WithCancel(context.Background())
 	svc := &Service{
+		sharing:                       newTerminalSharing(opts.SharedShells),
 		workspaceRuntimeID:            workspaceRuntimeID,
 		canReadLocalFlowerHistory:     opts.CanReadLocalFlowerHistory,
 		canWriteSharedFlowerWorkspace: opts.CanWriteSharedFlowerWorkspace,
@@ -737,6 +740,7 @@ func (s *Service) closeService() error {
 	s.activationMu.Lock()
 	defer s.activationMu.Unlock()
 	s.serviceClosed = true
+	s.sharing.release("", "")
 	s.closePluginUploads("")
 	if s.accountUnsubscribe != nil {
 		s.accountUnsubscribe()

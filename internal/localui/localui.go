@@ -599,6 +599,7 @@ func (s *Server) configureAcceptor() error {
 			s.pendingMu.Unlock()
 			// The store remains authorization authority; the private source is
 			// an ephemeral attribution from this exact fresh acquisition only.
+			pending.meta.LocalEntry = livePending.meta.LocalEntry
 			pending.meta.DesktopSource = livePending.meta.DesktopSource
 			pending.meta.LocalHostAccess = livePending.meta.LocalHostAccess
 			pending.meta.NativePersonalProfile = livePending.meta.NativePersonalProfile
@@ -1320,6 +1321,15 @@ func (s *Server) handleEnvAppProxy(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	loginID, _, _, current := s.localEnvEntry(r)
+	request := appserver.WithLiveLocalUIEnvRoute(r, loginID, current)
+	if isTrustedLocalUIBridge(r) {
+		request = appserver.WithPrivateWindowTransport(request)
+	}
+	s.appServer.ServeHTTP(w, request)
+}
+
+func (s *Server) localEnvEntry(r *http.Request) (string, time.Time, bool, func() bool) {
 	// Revalidate this entry for asynchronous operations without retaining the request or cookies.
 	id, expires, admitted := s.resolveLocalAccessSession(r)
 	entryScope, native, lease := webEntryScope(r), nativeRuntimeRequest(r), webEntry(r)
@@ -1328,7 +1338,7 @@ func (s *Server) handleEnvAppProxy(w http.ResponseWriter, r *http.Request) {
 	if native != nil && admitted {
 		loginID = native.bindAccess(id)
 	}
-	request := appserver.WithLiveLocalUIEnvRoute(r, loginID, func() bool {
+	return loginID, expires, admitted, func() bool {
 		if !admitted || protected != s.accessEnabled() || (!expires.IsZero() && !time.Now().Before(expires)) {
 			return false
 		}
@@ -1344,11 +1354,7 @@ func (s *Server) handleEnvAppProxy(w http.ResponseWriter, r *http.Request) {
 			return false
 		}
 		return !protected || (trusted && id == "trusted-desktop") || s.accessGate.LocalEntryCurrent(id, entryScope)
-	})
-	if isTrustedLocalUIBridge(r) {
-		request = appserver.WithPrivateWindowTransport(request)
 	}
-	s.appServer.ServeHTTP(w, request)
 }
 
 func (s *Server) handlePluginPlatform(w http.ResponseWriter, r *http.Request) {
@@ -2402,7 +2408,10 @@ func (s *Server) handleConnectArtifactWithMeta(w http.ResponseWriter, r *http.Re
 		meta.LocalHostAccess = appserver.VerifiedLocalHost(r)
 	}
 	traceID := localUITraceID(r)
-	accessSessionID, accessExpiresAt, ok := s.activeLocalAccessSession(r)
+	accessSessionID, accessExpiresAt, ok, current := s.localEnvEntry(r)
+	if windowMeta == nil {
+		meta.LocalEntry = &session.LocalEntryLease{Current: current}
+	}
 	if !ok {
 		http.Error(w, "local access session unavailable", http.StatusLocked)
 		return

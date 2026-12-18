@@ -15,6 +15,7 @@ type ProjectTerminalProps = {
   writable: boolean;
   onAddRepository: () => void;
   openRepository?: string;
+  openSession?: string;
   onOpenHandled?: () => void;
 };
 
@@ -23,6 +24,7 @@ function ProjectTerminalContent(props: ProjectTerminalProps) {
   const env = useEnvContext();
   const i18n = useI18n();
   const [repositoryID, setRepositoryID] = createSignal(props.repositories[0]?.id ?? '');
+  const [missingSession, setMissingSession] = createSignal(false);
   const [creating, setCreating] = createSignal(false);
   const [error, setError] = createSignal(false);
   const [session, setSession] = createSignal<{requestId:string; workingDir:string; groupId:string; preferredName:string}>();
@@ -61,15 +63,27 @@ function ProjectTerminalContent(props: ProjectTerminalProps) {
     }
   };
   createEffect(() => {
+    const id = props.openSession;
+    if (!id || !catalog || !ready()) return;
+    untrack(() => {
+      props.onOpenHandled?.();
+      const available = !!catalog.navigation && catalog.sessions().some(item => item.id === id);
+      setMissingSession(!available);
+      if (available) catalog.navigation?.open({ sessionId: id, widgetId: 'project-' + props.projectID });
+    });
+  });
+  createEffect(() => {
     const target = props.openRepository;
     if (!target || !ready() || creating()) return;
     untrack(() => {
       props.onOpenHandled?.();
+      setMissingSession(false);
       setRepositoryID(target);
       void initializeGroup(true);
     });
   });
   return <>
+    <Show when={missingSession()}><div role="alert" class="absolute z-10 rounded-md bg-background p-2 text-sm text-destructive">{i18n.t('terminalPlacement.unavailable')}<Button size="sm" variant="ghost" onClick={() => setMissingSession(false)}>{i18n.t('common.actions.close')}</Button></div></Show>
     <Show when={ready() && !hasSavedGroup()}>
       <section class="grid h-full min-h-0 grid-cols-[minmax(0,1fr)] place-items-center overflow-auto p-6">
         <div class="flex w-full max-w-sm flex-col items-center gap-3 text-center">

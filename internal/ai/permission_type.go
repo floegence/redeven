@@ -189,6 +189,9 @@ func permissionDecisionForTool(permissionType FlowerPermissionType, def ToolDef)
 }
 
 func permissionDecisionForToolPolicy(permissionType FlowerPermissionType, def ToolDef) ApprovalDecisionKind {
+	if sharedTerminalTool(def.Name) && sandboxedPermission(permissionType) {
+		return ApprovalDecisionDeny
+	}
 	switch permissionType {
 	case FlowerPermissionReadonly:
 		switch def.Visibility {

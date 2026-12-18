@@ -424,7 +424,12 @@ func New(ctx context.Context, opts Options) (*Service, error) {
 		}
 	}()
 
+	var shells ai.SharedShellHost
+	if opts.Terminal != nil {
+		shells = opts.Terminal
+	}
 	aiReady := newAIReadinessController(ctx, ai.Options{
+		SharedShells: shells,
 		WorkspaceRuntimeID: func() (string, error) {
 			cfg, err := config.Load(opts.ConfigPath)
 			if err != nil {

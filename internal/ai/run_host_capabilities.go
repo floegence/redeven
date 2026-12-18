@@ -17,6 +17,7 @@ import (
 // exact root-thread runtime. It intentionally contains no Service, Floret
 // bootstrap, lifecycle coordinator, or capability binder.
 type runHostCapabilities struct {
+	sharing                  *terminalSharing
 	workspaceGrants          *workspaceGrants
 	workspaceReviewStatus    func(workspaceOwner, workspaceReviewStatus)
 	authorizeDevelopment     func(context.Context, *session.Meta, string) error
@@ -66,6 +67,7 @@ func (s *Service) bindRunHostCapabilities(meta *session.Meta, settings *threadst
 	}
 	if s.temporaryParent == nil {
 		host.extensionCall = s.ExtensionOperation
+		host.sharing = s.sharing
 		host.projectCatalog = s.projectCapabilityCatalog
 		host.projectAssignment = s.sendProjectAssignment
 		host.projectResources = s.projectResources

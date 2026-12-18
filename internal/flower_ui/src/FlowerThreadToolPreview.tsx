@@ -1,5 +1,5 @@
 import { historicalToolName } from './historicalToolName';
-import { For, Show, type Component } from 'solid-js';
+import { createSignal, For, Show, type Component } from 'solid-js';
 import type { FlowerToolPreview } from './contracts/flowerSurfaceContracts';
 import type { FlowerSurfaceCopy } from './copy';
 import { FlowerActivityPreview } from './FlowerActivityPreview';
@@ -7,11 +7,21 @@ import { HistoryReadPending } from './FlowerHistoryLoading';
 
 export const FlowerThreadToolPreview: Component<{
   preview?: FlowerToolPreview;
+  openTerminal?: (id: string) => Promise<void>;
+  terminalLabel?: string;
   loading: boolean;
   failed: boolean;
   retry: () => void;
   copy: FlowerSurfaceCopy['chat'];
 }> = (props) => {
+  const [unavailable, setUnavailable] = createSignal('');
+  const screen = (value: string) => {
+    try {
+      const frame = JSON.parse(value)?.data;
+      if (Array.isArray(frame?.screen)) return frame.screen.join('\n');
+    } catch { /* The raw saved result remains available below. */ }
+    return '';
+  };
   const words = () => props.copy.toolActivity;
   const label = (key: string) => ({ query: words().inputQuery, title: words().previewTitle, arguments: words().inputs,
     result: words().results, name: words().inputName, object: words().inputType, roles: words().previewRole,
@@ -29,7 +39,17 @@ export const FlowerThreadToolPreview: Component<{
       <p class="flower-activity-detail-notice">{words().previewFailed}</p>
       <button type="button" class="flower-activity-detail-expand" onClick={props.retry}>{words().previewRetry}</button>
     </Show>
-    <Show when={props.preview}>{preview => <>
+    <Show when={props.preview?.terminal_ref}>{id => <>
+      <Show when={props.openTerminal}><button type="button" class="flower-activity-detail-expand" data-shared-terminal={id()}
+        onClick={() => { const ref = id(); void props.openTerminal?.(ref).catch(() => setUnavailable(ref)); }}>{props.terminalLabel}</button></Show>
+      <Show when={unavailable() === id()}><p role="alert">{words().detailUnavailable}</p></Show>
+      <Show when={props.preview?.inputs[0]?.content}>{input => <pre class="overflow-auto whitespace-pre">{input()}</pre>}</Show>
+      <Show when={props.preview?.rows[0]?.content}>{raw => <>
+        <pre data-terminal-observation={id()} class="max-h-56 overflow-auto rounded-md border border-border bg-muted/40 p-2 font-mono text-xs" style={{ 'white-space': 'pre' }}>{screen(raw())}</pre>
+        <details><summary>{words().results}</summary><pre class="max-h-72 overflow-auto whitespace-pre-wrap break-all">{raw()}</pre></details>
+      </>}</Show>
+    </>}</Show>
+    <Show when={!props.preview?.terminal_ref && props.preview}>{preview => <>
       <Show when={preview().inputs.length > 0}>
         <dl class="flower-thread-tool-inputs" data-activity-section="inputs" aria-label={words().inputs}>
           <For each={preview().inputs}>{row => <div>

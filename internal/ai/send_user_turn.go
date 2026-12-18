@@ -412,14 +412,26 @@ func (s *Service) sendTypedExistingThread(ctx context.Context, meta *session.Met
 	if err := s.persistExecutionAuthority(ctx, meta, req.ThreadID, executionKey, "", req.Options.PermissionType, req); err != nil {
 		return finish(SendUserTurnResponse{}, err)
 	}
-	if req.SubmissionMode != "steer" {
-		s.floretEffects.put(identity.ThreadID(req.ThreadID), executionKey, floretEffectRequest{meta: *meta, req: req, effect: effect})
-	}
+	// An idle Steer starts an ordinary turn. Bind the live admission before
+	// Floret can request the Agent, exactly as for Send. In-flight steering
+	// never replaces the running turn's principal.
+	id := identity.ThreadID(req.ThreadID)
+	s.floretEffects.put(id, executionKey, floretEffectRequest{meta: *meta, req: req, effect: effect})
 	authorityReady := time.Now()
 	result, err := s.admitTypedUserInput(ctx, req, turnInput)
 	if err != nil {
 		s.floretEffects.drop(identity.ThreadID(req.ThreadID), executionKey)
 		return finish(SendUserTurnResponse{}, err)
+	}
+	if req.SubmissionMode == "steer" {
+		var started bool
+		if reader, ok := s.threadRuntime.(flruntime.ThreadSendStateReader); ok {
+			state, found, readErr := reader.LookupSendState(context.WithoutCancel(ctx), flruntime.LookupSendInput{ThreadID: id, RequestKey: flruntime.RequestKey(executionKey)})
+			started = readErr == nil && found && state.State == flruntime.SendStarted && state.TurnID == result.TurnID && state.RunID == result.RunID
+		}
+		if !started {
+			s.floretEffects.drop(id, executionKey)
+		}
 	}
 	// Agent preparation binds the admitted turn to the authority persisted above.
 	// A second product write after canonical acceptance must not turn an accepted

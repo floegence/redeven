@@ -40,6 +40,14 @@ describe('presentFlowerApproval', () => {
     expect(presentFlowerApproval(action({ tool_name: 'automation_edit_definition', summary: { label: 'automation_edit_definition' } }), copy).operationLabel).toBe('Edit canvas');
   });
 
+  it('shows the shared shell identity and exact input before approval', () => {
+    const input = JSON.stringify({ text: 'printf "  "', submit: true });
+    const result = presentFlowerApproval(action({ tool_name: 'terminal_input', summary: {
+      label: 'Send input', targets: [{kind: 'terminal_session', label: 'session-one'}, {kind: 'command', label: input}],
+    } }), copy);
+    expect(result).toMatchObject({operationKind: 'terminal', command: input, targets: ['session-one']});
+  });
+
   it('preserves command whitespace for exact inspection and copying', () => {
     const command = '  printf "first line"\n\nprintf "second line"\n';
     expect(presentFlowerApproval(action({ tool_name: 'terminal_exec', summary: { label: command.trim(), command } }), copy)).toMatchObject({

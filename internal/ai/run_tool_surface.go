@@ -87,6 +87,7 @@ func (r *run) buildRunToolSurface(cfg runToolSurfaceConfig, permissionType Flowe
 		available = scoped
 	}
 	if sandboxedPermission(permissionType) {
+		available = slices.DeleteFunc(available, func(d ToolDef) bool { return sharedTerminalTool(d.Name) })
 		available = r.workspaceTools(available, permissionType)
 		if cfg.childLimit != "" {
 			// A fixed sandbox cannot turn a read-only or approval-gated child
@@ -97,6 +98,13 @@ func (r *run) buildRunToolSurface(cfg runToolSurfaceConfig, permissionType Flowe
 		}
 	}
 	activeTools := permissionFilter.FilterTools(permissionType, available)
+	canObserve := slices.ContainsFunc(activeTools, func(def ToolDef) bool { return def.Name == "terminal_observe" })
+	canInput := slices.ContainsFunc(activeTools, func(def ToolDef) bool { return def.Name == "terminal_input" })
+	if !canObserve || !canInput {
+		activeTools = slices.DeleteFunc(activeTools, func(def ToolDef) bool {
+			return def.Name == "terminal_create_session" || !canObserve && def.Name == "terminal_input"
+		})
+	}
 	if permissionType != FlowerPermissionFullAccess {
 		activeTools = slices.DeleteFunc(activeTools, func(def ToolDef) bool {
 			return def.Name == "worker_agent_delegate" || def.Name == "worker_agent_manage" || def.Name == "project_automation_create" || def.Namespace == "builtin.project" && def.Mutating
@@ -259,6 +267,9 @@ func (r *run) liveFloretToolSurface(cfg runToolSurfaceConfig) flruntime.ToolSurf
 			if err != nil {
 				return flruntime.ToolSurface{}, err
 			}
+		}
+		if request.Phase == "provider_request" && snapshot != nil {
+			r.shareContext(ctx, request, surface, snapshot)
 		}
 		return flruntime.ToolSurface{
 			ModelContextSnapshot:   snapshot,

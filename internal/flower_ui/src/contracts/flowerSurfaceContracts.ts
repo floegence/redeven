@@ -1667,6 +1667,7 @@ export type FlowerToolPreviewRequest = Readonly<{
 }>;
 
 export type FlowerToolPreview = Readonly<{
+  terminal_ref?: string;
   can_read_output?: boolean;
   terminal_retained_bytes?: number;
   output?: Readonly<{ text: string; offset: number; next_offset: number; has_more: boolean; retained_bytes: number; observed_bytes: number; sha256: string; sealed: boolean; complete: boolean; reason?: string }>;
@@ -2022,6 +2023,7 @@ export type FlowerSurfaceAdapter = Readonly<{
   resolveCanonicalReference?: (request: FlowerCanonicalReferenceOpenRequest) => Promise<Readonly<{ kind: 'file' | 'directory'; label: string; path: string }>>;
   openLinkedFilePreview?: (request: FlowerLinkedContextPathOpenRequest) => Promise<void>;
   openWorkingDirectoryInFileBrowser?: (request: FlowerWorkingDirectoryOpenRequest) => Promise<void>;
+  openSharedTerminal?: (id: string) => Promise<void>;
   openWorkingDirectoryInTerminal?: (request: FlowerWorkingDirectoryOpenRequest) => Promise<void>;
   workingDirectoryActionAvailability?: () => FlowerWorkingDirectoryActionAvailability;
   openLinkedDirectoryBrowser?: (request: FlowerLinkedContextPathOpenRequest) => Promise<void>;

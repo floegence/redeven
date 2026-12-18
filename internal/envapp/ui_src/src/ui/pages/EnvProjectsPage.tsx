@@ -126,6 +126,7 @@ function recoverableRead(reason: unknown) {
 }
 
 function ProjectFlowerConversation(props: {
+  openProjectTerminal: (sessionID: string) => Promise<void>;
   onManagerScene: (scene: RediScene) => void;
   sidebar: ReturnType<typeof createProjectSidebar>;
   revealPanel: () => JSX.Element;
@@ -380,7 +381,7 @@ function ProjectFlowerConversation(props: {
     <Show when={evidenceOpen() && props.item?.has_evidence && props.item?.work_item_id} keyed>{_id=><ProjectEvidence project={props.projectID} item={props.item!} path={props.repositories.find(repo=>repo.id===props.item?.repository_id)?.path} writable={!props.readOnly && !!env.env()?.permissions?.can_execute} close={() => setEvidenceOpen(false)} />}</Show>
     <Show when={props.role} fallback={<div class="grid flex-1 place-items-center text-muted-foreground">{i18n.t('projects.rolesEmpty')}</div>}>
       <EnvAIPage class="min-h-0 flex-1" engaged={props.active} transcriptVisible={props.active} draftCoordinator={drafts} embeddedConversation={embedded}
-        projectID={props.projectID} prepareInitialThread={prepareInitialThread} readOnly={props.readOnly} />
+        projectID={props.projectID} openProjectTerminal={props.openProjectTerminal} prepareInitialThread={prepareInitialThread} readOnly={props.readOnly} />
       <Show when={kickoff() && env.aiReadinessController && !['ready','degraded'].includes(env.aiReadinessController.snapshot().state)}>
         <div class="pr-sources-fallback">{sources()}</div>
       </Show>
@@ -466,7 +467,7 @@ export default function EnvProjectsPage() {
   const [failed, setFailed] = createSignal(false);
   const [writeError, setWriteError] = createSignal(false);
   const [source, setSource] = createSignal<{project: string; target: SourceTarget}>();
-  const [terminalTarget, setTerminalTarget] = createSignal<string>();
+  const [terminalTarget, setTerminalTarget] = createSignal<{repository?: string; session?: string}>();
   const [saving, setSaving] = createSignal(false);
   const [threadLoaded, setThreadLoaded] = createSignal(false);
   const [threadFailed, setThreadFailed] = createSignal(false);
@@ -888,9 +889,12 @@ export default function EnvProjectsPage() {
   const canExecute = () => allowed() && !!env.env()?.permissions?.can_execute;
   function openTerminal(id: string) {
     if (!canExecute() || !readyWorkspace()?.repositories.some(repo => repo.id === id)) return;
+    revealTerminal({repository: id});
+  }
+  function revealTerminal(target: {repository: string} | {session: string}) {
     batch(() => {
       setSource(undefined);
-      setTerminalTarget(id);
+      setTerminalTarget(target);
       if (features()) chooseFeature('terminals');
       else panels.open('terminals');
     });
@@ -1180,6 +1184,10 @@ export default function EnvProjectsPage() {
                 <Show when={itemsLoaded() && role()}><Button size="sm" variant="outline" class="ml-2" onClick={() => selectRole(role()!)}>{role()?.name}</Button></Show>
               </div>}>
                 <ProjectFlowerConversation execution={detail().execution} sidebar={sidebar} revealPanel={panels.Reveal} active={conversationActive()} archived={detail().project.archived}
+                  openProjectTerminal={async session => {
+                    if (!canExecute()) throw new Error(i18n.t('terminalPlacement.unavailable'));
+                    revealTerminal({session});
+                  }}
                   onManagerScene={setManagerScene} projectID={detail().project.id} projectName={detail().project.name}
                   team={team()} onDelivery={openDelivery} channels={!!detail().channels_enabled} remotes={detail().remotes} materials={detail().materials} items={items()} openWork={work => { clearFilters(); selectWork(work); mainPane?.focus({preventScroll:true}); }}
                   editRole={(id,trigger) => {const member = team().find(row => row.id === id); if (member) edit('role',member,trigger);}}
@@ -1193,7 +1201,7 @@ export default function EnvProjectsPage() {
           <Show when={id === 'runs' && panels.active() === 'runs' && selectedItem()?.work_item_id} keyed>{item =>
             <ProjectRuns project={detail().project.id} item={item} latest={selectedItem()?.last_run_id} state={selectedItem()?.status} acknowledged={selectedItem()?.worker_acknowledged} status={status => i18n.t(workStatusKey(status))} phase={progress => phaseLabel(i18n,progress)} />
           }</Show>
-          <Show when={id === 'terminals'}><ProjectTerminalWorkspace projectID={detail().project.id} projectName={detail().project.name} repositories={detail().repositories} writable={allowed()} onAddRepository={() => edit('repository')} openRepository={terminalTarget()} onOpenHandled={() => setTerminalTarget(undefined)} /></Show>
+          <Show when={id === 'terminals'}><ProjectTerminalWorkspace projectID={detail().project.id} projectName={detail().project.name} repositories={detail().repositories} writable={allowed()} onAddRepository={() => edit('repository')} openRepository={terminalTarget()?.repository} openSession={terminalTarget()?.session} onOpenHandled={() => setTerminalTarget(undefined)} /></Show>
           <Show when={id === 'resources'}><ProjectResources
             project={detail().project.id}
             onOpenProject={open}

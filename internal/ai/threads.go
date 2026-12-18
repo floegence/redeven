@@ -1938,6 +1938,7 @@ func (s *Service) setThreadPermissionType(ctx context.Context, meta *session.Met
 			}
 		}
 	}
+	s.sharing.release(threadID, "")
 	if err := db.UpdateThreadPermissionType(ctx, endpointID, threadID, permissionTypeString(normalizedPermissionType)); err != nil {
 		return err
 	}
