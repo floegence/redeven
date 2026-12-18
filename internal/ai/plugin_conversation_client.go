@@ -154,7 +154,9 @@ var pluginFlowerClientOperations = map[string]pluginClientOperation{
 	}),
 	"computer.candidates": pluginComputerRead(func(s *Service, ctx context.Context, m *session.Meta, id string, in struct {
 		BrowserSource string `json:"browser_source"`
-	}) (ComputerTargetInventory, error) { return s.ComputerCandidates(ctx, m, id, in.BrowserSource) }),
+	}) (ComputerTargetInventory, error) {
+		return s.ComputerCandidates(ctx, m, id, in.BrowserSource)
+	}),
 	"computer.environment": pluginComputerRead(func(s *Service, ctx context.Context, m *session.Meta, _ string, _ pluginEmpty) (ComputerEnvironment, error) {
 		return s.ComputerEnvironment(ctx, m)
 	}),
