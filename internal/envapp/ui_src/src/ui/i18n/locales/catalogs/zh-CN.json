@@ -3,10 +3,10 @@
   "projectPanels": {"title":"项目标签页","add":"打开标签页","hide":"收起项目标签页","show":"展开项目标签页"},
   "profileLink": { "reviewExpires": "核对结果在 {time} 前有效","title":"关联个人偏好","detail":"将此登录与桌面端关联，共用目录收藏和导航偏好。解除关联后恢复此登录原有的偏好。","request":"与桌面端配对","code":"配对码","linked":"正在使用桌面端偏好","unlink":"解除关联","review":"核对登录身份","approve":"共享偏好","expires":"请在 {time} 前到桌面端输入此码。","failed":"关联更新失败。请检查配对码并刷新。"},
   "projectReview": {
-    "itemOnly":"仅限此工作项","cliIdentity":"任务 Worker Agent 使用本机 CLI 配置的账号和模型，Redeven 尚未核实两者。",
+    "itemOnly":"仅限此工作项","cliIdentity":"模型列表来自本机 CLI，实际使用权限和额度由登录账号决定。",
     "repositories":"关联仓库","services":"接入服务","title":"确认本次修改","allow":"仅允许本次","decline":"暂不授权",
     "scope":"仅在此提交的独立副本中修改和测试，最长 30 分钟。不含未提交的改动，命令不能联网或提交。角色指令、任务、代码和测试输出可能发送给所选模型服务。",
-    "specified":"指定的任务 Worker Agent","capacity":"当前空闲","available":"可执行开发任务","changed":"提案或授权范围已变化，请刷新后重新核对。","unavailable":"无法读取本次修改提案。",
+    "specified":"指定的任务 Worker Agent","capacity":"当前空闲","available":"运行任务最少优先","changed":"提案或授权范围已变化，请刷新后重新核对。","unavailable":"无法读取本次修改提案。",
     "inspect":"查看变更与测试","download":"下载补丁","check":"独立复测","exit":"退出码 {code}","incomplete":"未验证"
   },
   "channelSetup": {

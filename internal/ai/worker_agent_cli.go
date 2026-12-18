@@ -129,7 +129,7 @@ func resolveWorkerAgent(id, repo, stateDir string) (workerAgentCLI, string, erro
 	switch {
 	case id == "codex" && (version == "codex-cli 0.172.0" || version == "codex-cli 0.177.4"):
 		subcommand = "exec"
-	case id == "opencode" && version == "opencode v2.4.5":
+	case id == "opencode" && (version == "opencode v2.4.5" || version == "opencode v2.5.1"):
 		subcommand = "run"
 	case id == "pi" && version == "1.6.0", id == "claude_code" && workerClaudeVersion.MatchString(version):
 	default:
@@ -220,7 +220,7 @@ func workerAgentInvocation(cli workerAgentCLI) ([]string, error) {
 	case "claude_code":
 		return claudeWorkerArgs(), nil
 	case "pi":
-		return []string{"--print", "--no-session", "--no-tools", "--no-extensions", "--no-mcp", "--no-skills", "--no-prompt-templates", "--no-context-files", "--no-themes", "--no-approve", "--offline"}, nil
+		return append([]string{"--print"}, piWorkerOptions()...), nil
 	case "opencode":
 		return []string{"run", "--standalone", "--format", "json", "--title", "Project Worker", "--archived"}, nil
 	case "codex":
@@ -236,6 +236,10 @@ func workerAgentInvocation(cli workerAgentCLI) ([]string, error) {
 	default:
 		return nil, errors.New("unsupported_adapter")
 	}
+}
+
+func piWorkerOptions() []string {
+	return []string{"--no-session", "--no-tools", "--no-extensions", "--no-mcp", "--no-skills", "--no-prompt-templates", "--no-context-files", "--no-themes", "--no-approve", "--offline"}
 }
 
 func claudeWorkerArgs() []string {

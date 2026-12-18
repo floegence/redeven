@@ -3,10 +3,10 @@
   "projectPanels": {"title":"Projekt-Tabs","add":"Tab öffnen","hide":"Projekt-Tabs ausblenden","show":"Projekt-Tabs einblenden"},
   "profileLink": { "reviewExpires": "Prüfung gültig bis {time}","title":"Verknüpfte Einstellungen","detail":"Verknüpfen Sie diese Anmeldung mit der Desktop-App, um Ordnerfavoriten und Navigationseinstellungen zu teilen. Nach dem Trennen gelten wieder die ursprünglichen Einstellungen.","request":"Mit Desktop-App koppeln","code":"Kopplungscode","linked":"Desktop-Einstellungen aktiv","unlink":"Verknüpfung trennen","review":"Anmeldung prüfen","approve":"Einstellungen teilen","expires":"Geben Sie diesen Code vor {time} in der Desktop-App ein.","failed":"Die Verknüpfung konnte nicht aktualisiert werden. Prüfen Sie den Code und aktualisieren Sie die Ansicht."},
   "projectReview": {
-    "itemOnly":"Nur diese Aufgabe","cliIdentity":"Die CLI verwaltet Konto und Modell selbst. Redeven hat beides nicht überprüft.",
+    "itemOnly":"Nur diese Aufgabe","cliIdentity":"Die lokale CLI listet die Modelle auf. Zugriff und Kontingent hängen vom angemeldeten Konto ab.",
     "repositories":"Repository verknüpfen","services":"Dienste verbinden","title":"Änderung prüfen","allow":"Einmal erlauben","decline":"Ablehnen",
     "scope":"Bis zu 30 Minuten in einer separaten Kopie dieses Commits, ohne lokale Änderungen. Befehle dürfen weder Commits erstellen noch das Netzwerk nutzen. Rollenanweisungen, Aufgabe, Code und Testausgaben können an die gewählten Modelldienste gesendet werden.",
-    "specified":"Vorgegebener Worker","capacity":"Freie Kapazität","available":"Für Entwicklung verfügbar","changed":"Vorschlag oder Umfang geändert. Bitte aktualisieren und erneut prüfen.","unavailable":"Der Änderungsvorschlag konnte nicht geladen werden.",
+    "specified":"Vorgegebener Worker","capacity":"Freie Kapazität","available":"Wenigste laufende Aufgaben","changed":"Vorschlag oder Umfang geändert. Bitte aktualisieren und erneut prüfen.","unavailable":"Der Änderungsvorschlag konnte nicht geladen werden.",
     "inspect":"Änderungen und Tests","download":"Patch herunterladen","check":"Unabhängiger Test","exit":"Exit-Code {code}","incomplete":"Nicht geprüft"
   },
   "channelSetup": {

@@ -50,7 +50,11 @@ func TestProjectWorkItemConcurrentContinuation(t *testing.T) {
 	bravo := item("bravo", second)
 	bindTestThread(t, WithWorkItemCreation(ctx, alpha), store, owner, project, role, 1, "new-alpha")
 	reserve := func(thread, item, id, previous string, repo Repository) error {
-		return store.ReserveWorker(ctx, owner, WorkerRun{ID: id, Predecessor: previous, WorkItemID: item, RepositoryID: repo.ID, RoleID: role, ProjectID: project, ThreadID: thread, WorkerID: "codex", Task: "Check"}, "turn-"+id, "run-"+id, "call-"+id, "fixture", repo.Path)
+		model := ""
+		if id == "bravo-run" {
+			model = "new-model"
+		}
+		return store.ReserveWorker(ctx, owner, WorkerRun{ID: id, WorkerModel: model, Predecessor: previous, WorkItemID: item, RepositoryID: repo.ID, RoleID: role, ProjectID: project, ThreadID: thread, WorkerID: "codex", Task: "Check"}, "turn-"+id, "run-"+id, "call-"+id, "fixture", repo.Path)
 	}
 	if reserve("alpha", bravo, "foreign-item", "", second) == nil || reserve("alpha", alpha, "foreign-repo", "", second) == nil {
 		t.Fatal("wrong scope launched")
@@ -69,6 +73,12 @@ func TestProjectWorkItemConcurrentContinuation(t *testing.T) {
 	}
 	if err := store.AcknowledgeWorker(ctx, owner, project, role, "new-alpha", "first"); err != nil {
 		t.Fatal(err)
+	}
+	policy := workspace.Execution
+	policy.WorkerModels = map[string]string{"codex": "new-model"}
+	apply(project, "execution", Change{Revision: 4, Execution: &policy})
+	if err := store.ReserveWorker(ctx, owner, WorkerRun{ID: "changed", Predecessor: "first", WorkItemID: alpha, RepositoryID: first.ID, RoleID: role, ProjectID: project, ThreadID: "alpha", WorkerID: "codex", WorkerModel: "new-model", Task: "Check"}, "turn", "run", "call", "fixture", first.Path); !errors.Is(err, ErrConflict) {
+		t.Fatal("continued with new default", err)
 	}
 	start := make(chan struct{})
 	results := make(chan error, 2)
@@ -125,6 +135,9 @@ func TestProjectWorkItemConcurrentContinuation(t *testing.T) {
 	if err := reserve("bravo", bravo, "bravo-run", "", second); err != nil {
 		t.Fatal(err)
 	}
+	if item, err := store.ThreadWorkItem(ctx, owner, project, role, "bravo"); err != nil || item.WorkerModel != "new-model" {
+		t.Fatal(item, err)
+	}
 	if err := store.SettleWorker(ctx, "bravo-run", "completed", "checked"); err != nil {
 		t.Fatal(err)
 	}
@@ -166,7 +179,7 @@ func TestProjectWorkItemConcurrentContinuation(t *testing.T) {
 	if _, err := store.RoleWorkItem(ctx, foreign, project, role, alpha); !errors.Is(err, ErrMissing) {
 		t.Fatal(err)
 	}
-	apply(project, "archive", Change{Revision: 4})
+	apply(project, "archive", Change{Revision: 5})
 	if _, err := store.OpenWorkItem(ctx, owner, project, role, "alpha", first.ID, "archive", "read"); err == nil {
 		t.Fatal("archived mutation")
 	}
@@ -203,7 +216,7 @@ func TestProjectWorkItemMigrationRetainsLegacyRunInSourceOnly(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, table := range []string{"project_assignment_reports", "project_work_children", "project_development_jobs", "project_development_grants", "project_reply_proofs", "project_answer_attempts", "project_answer_grants", "project_scope_renewals", "project_handoffs", "project_work_progress", "project_execution", "project_patch_receipts", "project_reply_grants", "project_delivery_evidence", "project_delivery_scopes", "project_channel_links", "project_channel_accounts", "project_extensions", "project_resource_guides", "project_connections", "project_sources", "project_cloud_resources", "project_channel_requests", "project_channel_routes", "project_deliveries", "project_assignments", "project_decisions", "project_team", "project_work_attempts", "project_work_intents", "project_work_threads", "project_work_items"} {
+	for _, table := range []string{"project_worker_models", "project_assignment_reports", "project_work_children", "project_development_jobs", "project_development_grants", "project_reply_proofs", "project_answer_attempts", "project_answer_grants", "project_scope_renewals", "project_handoffs", "project_work_progress", "project_execution", "project_patch_receipts", "project_reply_grants", "project_delivery_evidence", "project_delivery_scopes", "project_channel_links", "project_channel_accounts", "project_extensions", "project_resource_guides", "project_connections", "project_sources", "project_cloud_resources", "project_channel_requests", "project_channel_routes", "project_deliveries", "project_assignments", "project_decisions", "project_team", "project_work_attempts", "project_work_intents", "project_work_threads", "project_work_items"} {
 		if _, err := tx.Exec("DROP TABLE " + table); err != nil {
 			t.Fatal(err)
 		}

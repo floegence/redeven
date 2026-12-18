@@ -10,10 +10,10 @@ export const enUS = defineDictionary({
   projectPanels: {"title":"Project tabs","add":"Open a tab","hide":"Hide project tabs","show":"Show project tabs"},
   profileLink: { reviewExpires: "Review valid until {time}", title: 'Linked preferences', detail: 'Link this sign-in to Desktop to share directory favorites and navigation preferences. Unlink to return to the original preferences.', request: 'Pair with Desktop', code: 'Pairing code', linked: 'Using Desktop preferences', unlink: 'Unlink', review: 'Review sign-in', approve: 'Share preferences', expires: 'Enter this code on Desktop before {time}.', failed: 'Could not update the link. Check the code and refresh.' },
   projectReview: {
-    itemOnly:'This work item only', cliIdentity:'The CLI manages its own account and model. Neither is verified by Redeven.',
+    itemOnly:'This work item only', cliIdentity:'The local CLI lists models. Access and usage limits depend on the signed-in account.',
     repositories: 'Link repository', services: 'Connect services', title: 'Review this change', allow: 'Allow once', decline: 'Decline',
     scope: 'Up to 30 minutes in a private copy of this commit. No uncommitted changes, commits or network access for commands. The role instructions, task, code and test output may reach the selected model services.',
-    specified: 'Requested Worker', capacity: 'Free capacity', available: 'Available for development',
+    specified: 'Requested Worker', capacity: 'Free capacity', available: 'Fewest running tasks',
     changed: 'The proposal or its scope changed. Refresh and review it again.', unavailable: 'Could not load the proposed change.',
     inspect: 'Changes and tests', download: 'Download patch', check: 'Independent test', exit: 'Exit code {code}', incomplete: 'Not verified',
   },

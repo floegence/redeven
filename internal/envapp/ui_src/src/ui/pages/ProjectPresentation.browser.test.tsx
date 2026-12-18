@@ -47,7 +47,7 @@ function example(chinese: boolean) {
   const launches: Parameters<FlowerSurfaceAdapter['launchTurn']>[0][] = [];
   const preparations: Record<string,unknown>[] = [];
   const deliveries: Record<string,unknown>[] = [];
-  return {project,roles,works,task,summaries,branches,question,followup,conversation,launches,preparations,deliveries,execution:undefined as ExecutionPolicy | undefined,unavailable:false,sandboxBlocked:false,dropReceipt:false,platform:'',replies:0,proposal:false,staleEvidence:false,seen:0,applied:0,interrupted:false,editID:'',returned:''};
+  return {project,roles,works,task,summaries,branches,question,followup,conversation,launches,preparations,deliveries,modelQueries:[] as string[],execution:undefined as ExecutionPolicy | undefined,unavailable:false,sandboxBlocked:false,dropReceipt:false,platform:'',replies:0,proposal:false,staleEvidence:false,seen:0,applied:0,interrupted:false,editID:'',returned:''};
 }
 
 let fixture: ReturnType<typeof example>;
@@ -220,7 +220,7 @@ function mount(withManager = false) {
         data={blocked:fixture.sandboxBlocked ? 'sandbox' : fixture.unavailable ? 'worker' : '', preview:fixture.proposal ? {
           client_request_id:'proposal',model_id:'openai/gpt-5-mini',role_id:'manager',role_version:1,source_thread:'manager-thread-0',
           goal:'防止重复预约',acceptance_criteria:'双击只创建一笔预约，普通预约不受影响。',repository_id:'core',
-          ...(fixture.unavailable ? {worker_agents:null,reason:''} : {worker_agents:['codex'],worker_version:'codex-cli 0.172.0',baseline:'cb2aaf14'.repeat(5),reason:'available'}),
+          ...(fixture.unavailable ? {worker_agents:null,reason:''} : {worker_agents:['codex'],worker_model:'fixture-b',worker_version:'codex-cli 0.172.0',baseline:'cb2aaf14'.repeat(5),reason:'available'}),
         } : null};
         break;
       case `${api}/fresh/apply-patch/delivery-item`:
@@ -289,6 +289,14 @@ function mount(withManager = false) {
       }
       case `${api}/atlas`: data = state; break;
       case `${api}/atlas/workers/catalog`: data = {items:['codex','opencode','pi'].map(id => ({id,available:true,task_mode:'development',version:'1.0'}))}; break;
+      case `${api}/atlas/workers/codex/models`:
+      case `${api}/atlas/workers/pi/models`: {
+        expect(init?.method).toBe('POST');
+        expect(new Headers(init?.headers).get('X-Redeven-Project-ID')).toBe('atlas');
+        fixture.modelQueries.push(url);
+        data = {models:url.includes('/pi/') ? [] : ['fixture-a','fixture-b']};
+        break;
+      }
       case `${api}/atlas/execution`: {
         expect(init?.method).toBe('PATCH');
         expect(new Headers(init?.headers).get('X-Redeven-Project-ID')).toBe('atlas');
@@ -379,7 +387,8 @@ it('explains who delegates development and saves separate manager and specialist
   await userEvent.keyboard('{Home}');
   await expect.element(specialist).toHaveTextContent('OpenCode');
   await page.getByRole('button',{name:'取消',exact:true}).click();
-  await expect.element(project).toHaveTextContent('自动选择');
+  await expect.element(project).toHaveTextContent('运行任务最少优先');
+  await expect.element(page.getByText(/任务数相同时，按 Codex、OpenCode、Pi/)).toBeVisible();
   await project.click();
   await page.getByRole('option',{name:'Codex'}).click();
   await page.getByRole('radiogroup',{name:'项目默认 · Codex'}).getByRole('radio',{name:'固定使用'}).click();
@@ -388,6 +397,41 @@ it('explains who delegates development and saves separate manager and specialist
   await expect.element(page.getByText(/委派策略将被清除/)).not.toBeInTheDocument();
   await expect.element(specialist).not.toBeInTheDocument();
   await expect.element(page.getByRole('button',{name:'编辑角色 · 系统架构师'})).toBeVisible();
+  expect(fixture.launches).toHaveLength(0);
+},30000);
+
+it('loads task Worker models only on demand and keeps them separate from delegation', async () => {
+  await page.viewport(1380,1120);
+  await (commands as unknown as {installTerminalAgentIconRoutes: () => Promise<void>}).installTerminalAgentIconRoutes();
+  localStorage.setItem('redeven_ui_language_preference','zh-CN');
+  fixture = example(true);
+  const host = mount(true);
+  const settings = page.getByRole('button',{name:'设置',exact:true});
+  await settings.click();
+  const codex = page.getByRole('combobox',{name:'Codex · 任务 Worker 模型'});
+  const pi = page.getByRole('combobox',{name:'Pi · 任务 Worker 模型'});
+  await expect.element(codex).toHaveTextContent('Agent 默认模型');
+  expect(fixture.modelQueries).toHaveLength(0);
+  await codex.click();
+  await page.getByRole('option',{name:'fixture-b'}).click();
+  await expect.element(codex).toHaveTextContent('fixture-b');
+  await expect.element(pi).toHaveTextContent('Agent 默认模型');
+  await capture(host.querySelector<HTMLElement>('.pr-settings')!);
+  await page.getByRole('button',{name:'保存',exact:true}).click();
+  await expect.poll(() => fixture.project.revision).toBe(2);
+  await page.getByRole('button',{name:/关闭.*设置/}).click();
+  await settings.click();
+  await expect.element(codex).toHaveTextContent('fixture-b');
+  await expect.element(page.getByRole('combobox',{name:'项目管理者 · 任务 Worker Agent'})).toHaveTextContent('跟随项目');
+  expect(fixture.modelQueries).toHaveLength(1);
+  await pi.click();
+  await expect.element(page.getByText('此 Agent 未返回模型')).toBeVisible();
+  await userEvent.keyboard('{Escape}');
+  await codex.click();
+  await page.getByRole('option',{name:'Agent 默认模型'}).click();
+  await page.getByRole('button',{name:'保存',exact:true}).click();
+  await expect.poll(() => fixture.project.revision).toBe(3);
+  await expect.element(codex).toHaveTextContent('Agent 默认模型');
   expect(fixture.launches).toHaveLength(0);
 },30000);
 
@@ -421,7 +465,7 @@ it('routes new tasks by description at project and role level without touching c
   const text = '界面任务优先用 OpenCode，其他任务用 Codex。';
   await description.fill(text);
   await project.click();
-  await page.getByRole('option',{name:'自动选择'}).click();
+  await page.getByRole('option',{name:'运行任务最少优先'}).click();
   await project.click();
   await select.click();
   await expect.element(description).toHaveValue(text);
@@ -476,8 +520,8 @@ it('keeps single-role delegation clear in a compact dark panel with reduced moti
   const label = manager.element().querySelector('span')!;
   expect(label.scrollWidth).toBeLessThanOrEqual(label.clientWidth + 1);
   await manager.click();
-  await page.getByRole('option',{name:'自动选择'}).click();
-  await expect.element(manager).toHaveTextContent('自动选择');
+  await page.getByRole('option',{name:'运行任务最少优先'}).click();
+  await expect.element(manager).toHaveTextContent('运行任务最少优先');
   await panel.getByRole('button',{name:'取消',exact:true}).click();
   await expect.element(manager).toHaveTextContent('跟随项目');
   await project.click();
@@ -1039,6 +1083,8 @@ it.each([1280, 360, 320, 390])('keeps the original chat during isolated delivery
     expect(fixture.deliveries).toHaveLength(0);
     return;
   }
+  await expect.element(card).toHaveTextContent('codex-cli 0.172.0 · fixture-b');
+  await expect.element(card).toHaveTextContent('运行任务最少优先');
   await composer.fill('保留我的下一条问题');
   await capture(host);
   fixture.dropReceipt=true;
@@ -1047,7 +1093,7 @@ it.each([1280, 360, 320, 390])('keeps the original chat during isolated delivery
   await expect.element(card).not.toBeInTheDocument();
   expect(fixture.deliveries).toHaveLength(2);
   expect(fixture.deliveries[0]).toEqual(fixture.deliveries[1]);
-  expect(fixture.deliveries[0]).toMatchObject({source_thread:'manager-thread-0',client_request_id:'proposal',worker_agents:['codex'],repository_id:'core',baseline:'cb2aaf14'.repeat(5),worker_version:'codex-cli 0.172.0'});
+  expect(fixture.deliveries[0]).toMatchObject({source_thread:'manager-thread-0',client_request_id:'proposal',worker_agents:['codex'],worker_model:'fixture-b',repository_id:'core',baseline:'cb2aaf14'.repeat(5),worker_version:'codex-cli 0.172.0'});
   expect(fixture.deliveries[0]).not.toHaveProperty('reason');
   await expect.element(composer).toHaveValue('保留我的下一条问题');
   await expect.element(page.getByRole('heading',{name:'预约取书'})).toBeVisible();

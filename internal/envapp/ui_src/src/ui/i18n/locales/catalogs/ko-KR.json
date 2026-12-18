@@ -3,10 +3,10 @@
   "projectPanels": {"title":"프로젝트 탭","add":"탭 열기","hide":"프로젝트 탭 숨기기","show":"프로젝트 탭 표시"},
   "profileLink": { "reviewExpires": "확인 결과는 {time}까지 유효합니다","title":"연결된 개인 설정","detail":"이 로그인을 데스크톱 앱에 연결하여 즐겨찾는 폴더와 탐색 설정을 공유할 수 있습니다. 연결을 해제하면 원래 설정으로 돌아갑니다.","request":"데스크톱 앱과 연결","code":"페어링 코드","linked":"데스크톱 설정 사용 중","unlink":"연결 해제","review":"로그인 정보 확인","approve":"설정 공유","expires":"{time} 전까지 데스크톱 앱에 이 코드를 입력하세요.","failed":"연결을 업데이트하지 못했습니다. 코드를 확인하고 새로 고침하세요."},
   "projectReview": {
-    "itemOnly":"이 작업 항목만","cliIdentity":"계정과 모델은 로컬 CLI에서 관리합니다. Redeven은 두 항목 모두 확인하지 않았습니다.",
+    "itemOnly":"이 작업 항목만","cliIdentity":"로컬 CLI에서 모델 목록을 가져옵니다. 이용 권한과 한도는 로그인한 계정에 따라 다릅니다.",
     "repositories":"저장소 연결","services":"서비스 연결","title":"변경 사항 검토","allow":"이번만 허용","decline":"거절",
     "scope":"커밋되지 않은 변경 사항을 제외하고 이 커밋의 독립된 사본에서 최대 30분 동안 수정 및 테스트합니다. 명령은 네트워크에 접근하거나 커밋할 수 없습니다. 역할 지침, 작업, 코드 및 테스트 출력이 선택한 모델 서비스로 전송될 수 있습니다.",
-    "specified":"지정한 워커","capacity":"현재 여유 있음","available":"개발 작업 가능","changed":"제안이나 권한 범위가 변경되었습니다. 새로 고침 후 다시 검토하세요.","unavailable":"변경 제안을 불러올 수 없습니다.",
+    "specified":"지정한 워커","capacity":"현재 여유 있음","available":"실행 중인 작업이 가장 적은 순","changed":"제안이나 권한 범위가 변경되었습니다. 새로 고침 후 다시 검토하세요.","unavailable":"변경 제안을 불러올 수 없습니다.",
     "inspect":"변경 사항 및 테스트","download":"패치 다운로드","check":"독립 재테스트","exit":"종료 코드 {code}","incomplete":"미검증"
   },
   "channelSetup": {

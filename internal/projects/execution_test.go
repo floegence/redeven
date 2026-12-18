@@ -46,12 +46,13 @@ func TestProjectWorkerInstructions(t *testing.T) {
 	if err := json.Unmarshal([]byte(`{"default":{"mode":"instruction","instruction":"Use Codex for reviews"},"concurrent":3}`), &policy); err != nil {
 		t.Fatal(err)
 	}
+	policy.WorkerModels = map[string]string{"pi": "team/fixture"}
 	policy.Roles = map[string]WorkerPreference{role: {Mode: "fixed", Worker: "pi"}}
 	if _, err = store.Apply(ctx, owner, project, "execution", "", Change{Revision: 1, RequestID: uuid.NewString(), Execution: &policy}); err != nil {
 		t.Fatal(err)
 	}
 	workspace, err = store.Workspace(ctx, owner, project)
-	if err != nil || workspace.Execution.ForRole(role).Worker != "pi" || workspace.Execution.ForRole("other").Mode != "instruction" {
+	if err != nil || workspace.Execution.WorkerModels["pi"] != "team/fixture" || workspace.Execution.ForRole(role).Worker != "pi" || workspace.Execution.ForRole("other").Mode != "instruction" {
 		t.Fatal(workspace.Execution, err)
 	}
 	data, _ := json.Marshal(workspace.Execution.Default)

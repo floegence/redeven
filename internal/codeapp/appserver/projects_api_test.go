@@ -179,6 +179,10 @@ func TestProjectDeliveryRequiresExplicitScopeAndExecution(t *testing.T) {
 		execute             bool
 		want                int
 	}{
+		{"POST", "workers/codex/models", "", true, 403},
+		{"POST", "workers/codex/models", project, false, 403},
+		{"POST", "workers/unapproved/models", project, true, 403},
+		{"POST", "workers/codex/models", project, true, 503},
 		{"GET", "delivery-preview/source", "", true, 403},
 		{"GET", "delivery-preview/source", project, false, 403},
 		{"GET", "delivery-preview/source", project, true, 503},

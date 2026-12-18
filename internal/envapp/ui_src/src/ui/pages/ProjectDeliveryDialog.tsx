@@ -15,7 +15,7 @@ export type ExecutionScope = { source_thread: string; baseline: string; worker: 
 export type WorkItem = {
   work_item_id: string; role_id: string; repository_id: string; goal: string; acceptance_criteria: string; latest_thread_id: string;
   status: string; delivery_status?: string; assignment_status?: string; acceptance_evidence?: string;
-  execution_scope?: ExecutionScope; last_run_id?: string; has_evidence?: boolean;
+  worker_model?: string; execution_scope?: ExecutionScope; last_run_id?: string; has_evidence?: boolean;
   unread_update?: string; depends_on?: {work_item_id: string; last_run_id?: string}[];
   queued_worker?: {work_id:string;worker_agent_id:string};
   user_editing?: boolean; returned_sha256?: string;
@@ -47,7 +47,7 @@ export function ProjectDeliveryDialog(props: {
   const [error, setError] = createSignal<EnvAppTranslationKey | 'limit'>();
   const [pending, setPending] = createSignal(false);
   const [uncertain, setUncertain] = createSignal('');
-  const [review,setReview]=createSignal<{baseline:string;worker_version:string;worker_agents:string[];reason:string}>();
+  const [review,setReview]=createSignal<{baseline:string;worker_version:string;worker_model?:string;worker_agents:string[];reason:string}>();
   const labels=()=>projectExecution[i18n.locale()];
   const message = () => {
     const key = error();
@@ -96,7 +96,7 @@ export function ProjectDeliveryDialog(props: {
       const item = await fetchSessionJSON<WorkItem>(`/_redeven_proxy/api/projects/${project}/deliveries`, {
         method: 'POST', headers: {'X-Redeven-Project-ID': project}, signal: lifetime.signal, body,
       });
-      if (!item?.work_item_id || !item.latest_thread_id) throw new Error('Missing delivery receipt');
+      if (!item?.work_item_id || !item.latest_thread_id || item.worker_model !== preview.worker_model) throw new Error('Missing delivery receipt');
       if (!lifetime.signal.aborted) props.complete(item);
     } catch (reason) {
       if (lifetime.signal.aborted) return;
@@ -172,8 +172,8 @@ export function ProjectDeliveryDialog(props: {
             </Show>
           </Show>
           <Show when={review()}>{current => <div class="pr-application">
-            <span><ProjectWorkerMark agent={current().worker_agents[0]} /><strong>{projectWorkerName(current().worker_agents[0])}</strong>{current().worker_version}</span>
-            <code>{current().baseline.slice(0,12)} · {initial.model}</code><p>{i18n.t('projectReview.cliIdentity')}</p>
+            <span><ProjectWorkerMark agent={current().worker_agents[0]} /><strong>{projectWorkerName(current().worker_agents[0])}</strong>{current().worker_version} · {current().worker_model || labels().agentDefault}</span>
+            <code>{current().baseline.slice(0,12)} · Redi · {initial.model}</code><p>{i18n.t('projectReview.cliIdentity')}</p>
           </div>}</Show>
           <p>{i18n.t('projectReview.scope')}</p>
         </div>

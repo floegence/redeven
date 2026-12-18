@@ -83,7 +83,11 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 	if reviewed {
 		scenario = "reviewed_manager"
 	}
+	var workerModel string
 	configureInstalledWorker(t, agent, scenario, func(w http.ResponseWriter, req *http.Request, body map[string]any) {
+		if workerModel != "" && body["model"] != strings.TrimPrefix(workerModel, "qualification/") {
+			t.Errorf("worker model = %v, want %s", body["model"], workerModel)
+		}
 		raw, _ := json.Marshal(body)
 		text := string(raw)
 		if strings.Contains(text, "ORIGINAL_TURN_ONLY") || strings.Contains(text, instruction) {
@@ -425,14 +429,26 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 	if !reviewed {
 		role = ws.Roles[1].ID
 	}
+	policy := ws.Execution
 	if byDescription {
-		policy := ws.Execution
 		pref := projects.WorkerPreference{Mode: "instruction", Instruction: instruction}
 		if directRouting {
 			policy.Default = pref
 		} else {
 			policy.Roles[role] = pref
 		}
+	}
+	if !clone {
+		cli, binary, err := resolveWorkerAgent(agent, paths[0], opts.StateDir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		models, err := workerModels(ctx, cli, binary, opts.StateDir, paths[0])
+		if err != nil || len(models) == 0 {
+			t.Fatal("worker models unavailable", err)
+		}
+		workerModel = models[0]
+		policy.WorkerModels = map[string]string{agent: workerModel}
 		apply(project, "execution", projects.Change{Revision: ws.Project.Revision, Execution: &policy})
 	}
 	for index, repo := range ws.Repositories {
@@ -495,7 +511,7 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 						if byDescription && preview.Reason != "instruction" {
 							t.Fatal("wrong routing reason", preview.Reason)
 						}
-						if request.ModelID != "openai/gpt-5-mini" {
+						if request.WorkerModel != workerModel || request.ModelID != "openai/gpt-5-mini" {
 							t.Fatal("wrong model on proposal", request.ModelID)
 						}
 						break
@@ -503,6 +519,11 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 					time.Sleep(50 * time.Millisecond)
 				}
 				changed := request
+				changed.WorkerModel = "different"
+				if _, err := svc.BeginProjectDelivery(ctx, meta, project, changed); !errors.Is(err, projects.ErrConflict) {
+					t.Fatal("changed Worker model", err)
+				}
+				changed = request
 				changed.Goal = "different"
 				if _, err := svc.BeginProjectDelivery(ctx, meta, project, changed); !errors.Is(err, projects.ErrConflict) {
 					t.Fatalf("preview change: %v", err)
@@ -543,7 +564,7 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 				request = preview.ProjectDeliveryRequest
 			}
 			receipt, err := svc.BeginProjectDelivery(ctx, meta, project, request)
-			if err != nil || receipt.DeliveryStatus != "admitted" {
+			if err != nil || receipt.WorkerModel != workerModel || receipt.DeliveryStatus != "admitted" {
 				t.Fatalf("delivery: %+v %v", receipt, err)
 			}
 			again, err := svc.BeginProjectDelivery(ctx, meta, project, request)

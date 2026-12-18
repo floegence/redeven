@@ -223,3 +223,66 @@ func workerTestObservation(value any) string {
 	}
 	return ""
 }
+
+func installedModelCLI(t *testing.T, id string) (workerAgentCLI, string) {
+	t.Helper()
+	binary, err := exec.LookPath(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	version, err := exec.CommandContext(t.Context(), binary, "--version").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return workerAgentCLI{id: id, version: strings.TrimSpace(string(version))}, binary
+}
+
+func TestInstalledWorkerModelCatalog(t *testing.T) {
+	ids := os.Getenv("REDEVEN_WORKER_TEST_AGENTS")
+	if ids == "" {
+		t.Skip("requires locally installed adapters")
+	}
+	for _, id := range strings.Split(ids, ",") {
+		t.Run(id, func(t *testing.T) {
+			model := qualifyInstalledWorker(t, id, "catalog")
+			cli, binary := installedModelCLI(t, id)
+			state := t.TempDir()
+			models, err := workerModels(t.Context(), cli, binary, state, "")
+			if err != nil || len(models) == 0 || model.calls.Load() != 0 {
+				t.Fatalf("catalog count=%d requests=%d err=%v", len(models), model.calls.Load(), err)
+			}
+			if id != "codex" && strings.Join(models, ",") != "qualification/fixture" {
+				t.Fatal(models)
+			}
+			t.Logf("%s returned %d IDs without a model request", id, len(models))
+		})
+	}
+}
+
+func TestInstalledCodexModelTools(t *testing.T) {
+	if os.Getenv("REDEVEN_WORKER_TEST_AGENTS") != "codex" {
+		t.Skip("requires installed Codex")
+	}
+	configureInstalledWorker(t, "codex", "catalog", func(w http.ResponseWriter, req *http.Request, body map[string]any) {
+		writeWorkerModelReply(w, req.URL.Path, "OK")
+	})
+	cli, binary := installedModelCLI(t, "codex")
+	models, err := workerModels(t.Context(), cli, binary, t.TempDir(), "")
+	if err != nil || len(models) == 0 {
+		t.Fatal(err)
+	}
+	for _, model := range models {
+		t.Run(model, func(t *testing.T) {
+			args, err := workerModelInvocation(cli, model)
+			if err != nil {
+				t.Fatal(err)
+			}
+			dir := t.TempDir()
+			cmd := workerCommandProcess(t.Context(), binary, args, dir, workerAgentEnvironment(cli.id, os.Environ(), dir, ""))
+			cmd.Stdin = strings.NewReader("Act as the project developer. Bounded fixture assignment")
+			if err = cmd.Run(); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}

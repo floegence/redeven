@@ -51,18 +51,27 @@ func TestProjectDeliveryScopeMigrationAndEvidence(t *testing.T) {
 	if err != nil || legacy.Goal != brief.Goal || legacy.Scope != nil || legacy.HasEvidence {
 		t.Fatal(legacy, err)
 	}
+	policy := ExecutionPolicy{Default: WorkerPreference{Mode: "auto"}, Concurrent: 8, WorkerModels: map[string]string{"codex": "fixture"}}
+	if _, err := store.Apply(ctx, owner, project, "execution", "", Change{Revision: 2, RequestID: uuid.NewString(), Execution: &policy}); err != nil {
+		t.Fatal(err)
+	}
+	brief.WorkerModel = "fixture"
 	brief.Scope = &DeliveryScope{SourceThread: "source", Baseline: strings.Repeat("a", 40), Worker: "codex", Version: "v1", Reason: "available", Expires: time.Now().Add(time.Minute).UnixMilli()}
 	var attempts []WorkerRun
 	for _, thread := range []string{"first", "second"} {
 		bindTestThread(t, WithDelivery(ctx, brief), store, owner, project, role, 1, thread)
 		item, err := store.ThreadWorkItem(ctx, owner, project, role, thread)
-		if err != nil || item.Scope == nil || *item.Scope != *brief.Scope {
+		if err != nil || item.WorkerModel != "fixture" || item.Scope == nil || *item.Scope != *brief.Scope {
 			t.Fatal(item, err)
 		}
 		attempt := WorkerRun{ID: uuid.NewString(), ThreadID: thread, WorkItemID: item.ID, ProjectID: project, RoleID: role, RepositoryID: repo.ID, WorkerID: "codex", Task: brief.Goal}
 		reserve := func(version string) error {
 			return store.ReserveWorker(ctx, owner, attempt, attempt.ID, attempt.ID, attempt.ID, version, repo.Path)
 		}
+		if !errors.Is(reserve("v1"), ErrConflict) {
+			t.Fatal("approved model silently dropped")
+		}
+		attempt.WorkerModel = brief.WorkerModel
 		if !errors.Is(reserve("other"), ErrConflict) {
 			t.Fatal("wrong CLI version admitted")
 		}

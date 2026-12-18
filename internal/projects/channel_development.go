@@ -29,6 +29,7 @@ func createDevelopment(tx *sql.Tx) error {
 }
 
 type DevelopmentScope struct {
+	WorkerModel string `json:"worker_model,omitempty"`
 	Repository  string `json:"repository_id"`
 	Baseline    string `json:"baseline"`
 	Worker      string `json:"worker"`
@@ -73,8 +74,8 @@ const developmentActive = ` AND p.archived=0 AND m.disabled=0 AND g.revoked=0 AN
 func activeDevelopment(ctx context.Context, query answerQuery, owner session.PersonalDataOwner, project, route string) (*DevelopmentGrant, error) {
 	var grant DevelopmentGrant
 	now := nowUnixMilli()
-	err := query.QueryRowContext(ctx, `SELECT g.id,g.role_version,g.repository,repo.name,g.baseline,g.worker,g.version,g.policy,g.model,g.profile,g.issued,g.expires,
- (SELECT count(*) FROM project_development_jobs job JOIN project_development_grants prior ON prior.id=job.grant_id WHERE prior.project_id=p.id AND job.started>?)`+developmentRoute+` WHERE `+owned+` AND p.id=? AND r.id=?`+developmentActive, now-answerDay, owner.Namespace, owner.Environment, owner.User, project, route, now, now).Scan(&grant.ID, &grant.RoleVersion, &grant.Repository, &grant.Name, &grant.Baseline, &grant.Worker, &grant.Version, &grant.Policy, &grant.Model, &grant.Profile, &grant.Issued, &grant.Expires, &grant.Used)
+	err := query.QueryRowContext(ctx, `SELECT g.id,g.role_version,g.repository,repo.name,g.baseline,g.worker,COALESCE(json_extract(policy.policy,'$.worker_models.'||g.worker),''),g.version,g.policy,g.model,g.profile,g.issued,g.expires,
+ (SELECT count(*) FROM project_development_jobs job JOIN project_development_grants prior ON prior.id=job.grant_id WHERE prior.project_id=p.id AND job.started>?)`+developmentRoute+` WHERE `+owned+` AND p.id=? AND r.id=?`+developmentActive, now-answerDay, owner.Namespace, owner.Environment, owner.User, project, route, now, now).Scan(&grant.ID, &grant.RoleVersion, &grant.Repository, &grant.Name, &grant.Baseline, &grant.Worker, &grant.WorkerModel, &grant.Version, &grant.Policy, &grant.Model, &grant.Profile, &grant.Issued, &grant.Expires, &grant.Used)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
@@ -96,6 +97,9 @@ func (store *Store) GrantDevelopment(ctx context.Context, link ChannelLink, scop
 	}
 	if active != nil {
 		return ErrConflict
+	}
+	if err := checkWorkerModel(ctx, tx, link.Project, scope.Worker, scope.WorkerModel); err != nil {
+		return err
 	}
 	if err := checkExecution(ctx, tx, link.Project, link.Role, scope.Worker); err != nil {
 		return err
@@ -176,11 +180,11 @@ func checkDevelopment(ctx context.Context, query answerQuery, owner session.Pers
 	job.Request, job.Owner = request, owner
 	now := nowUnixMilli()
 	grant := &job.Grant
-	err := query.QueryRowContext(ctx, `SELECT g.id,g.project_id,g.role,g.role_version,g.repository,g.baseline,g.worker,g.version,g.policy,g.model,g.profile,q.body,job.deadline`+developmentRoute+`
+	err := query.QueryRowContext(ctx, `SELECT g.id,g.project_id,g.role,g.role_version,g.repository,g.baseline,g.worker,COALESCE(json_extract(policy.policy,'$.worker_models.'||g.worker),''),g.version,g.policy,g.model,g.profile,q.body,job.deadline`+developmentRoute+`
  JOIN project_development_jobs job ON job.grant_id=g.id JOIN project_channel_requests q ON q.id=job.request AND q.route=g.route AND q.revision=g.revision
  LEFT JOIN project_deliveries d ON d.item_id=q.item_id
  WHERE `+owned+developmentActive+` AND job.failed=0 AND job.request=? AND job.deadline>? AND q.reply='' AND EXISTS(SELECT 1 FROM json_each(l.plan,'$.Users') WHERE value=q.sender)
- AND ((?='' AND q.item_id IS NULL) OR d.origin=?)`, owner.Namespace, owner.Environment, owner.User, now, now, request, now, thread, thread).Scan(&grant.ID, &job.Project, &job.Role, &grant.RoleVersion, &grant.Repository, &grant.Baseline, &grant.Worker, &grant.Version, &grant.Policy, &grant.Model, &grant.Profile, &job.Goal, &job.Deadline)
+ AND ((?='' AND q.item_id IS NULL) OR d.origin=?)`, owner.Namespace, owner.Environment, owner.User, now, now, request, now, thread, thread).Scan(&grant.ID, &job.Project, &job.Role, &grant.RoleVersion, &grant.Repository, &grant.Baseline, &grant.Worker, &grant.WorkerModel, &grant.Version, &grant.Policy, &grant.Model, &grant.Profile, &job.Goal, &job.Deadline)
 	if err != nil {
 		return DevelopmentJob{}, ErrConflict
 	}

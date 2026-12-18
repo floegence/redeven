@@ -61,6 +61,9 @@ func bindDeliveryScope(ctx context.Context, tx *sql.Tx, project, item string, de
 	if _, err := hex.DecodeString(scope.Baseline); err != nil {
 		return ErrInvalid
 	}
+	if err := bindWorkerModel(ctx, tx, project, item, scope.Worker, delivery.WorkerModel); err != nil {
+		return err
+	}
 	if delivery.Source != "" {
 		return workerChanged(tx.ExecContext(ctx, `INSERT INTO project_delivery_scopes SELECT d.item_id,d.origin,?,?,?,?,? FROM project_deliveries d JOIN project_channel_requests q ON q.item_id=d.item_id WHERE d.item_id=? AND q.id=?`, scope.Baseline, scope.Worker, scope.Version, scope.Reason, scope.Expires, item, delivery.Source))
 	}

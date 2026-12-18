@@ -19,13 +19,7 @@ One authorized Redi role invocation delegates one bounded assignment to one regi
 
 ## Single-work approval
 
-For a [reviewed brief](project-management.md#reviewed-development), resolve installed development adapters within the role selection. The schema 15 policy JSON stores automatic, preferred, fixed or instruction-based routing and optional role overrides. A Project pin is absolute. Honor a specified adapter. Automatic and preferred routes minimize active load, favor the configured preference on ties and break remaining ties by stable ID. Never replace an unavailable pin. If no eligible route remains, distinguish a failed sandbox probe on an allowed candidate from a missing CLI. Retrying a blocked review never launches work. Probes do not attest accounts, quotas or models. Approval binds one CLI version and a 30-minute deadline across attempts.
-
-An instruction contains 1–280 Unicode code points, with nonblank text and no NUL or Worker ID field. For new work the role's dynamic Floret context includes the effective policy, authorized IDs common to the conversation and the current role, task modes and active counts in this Project. Full access adds PATH presence for development CLIs. Building context starts no processes. Read-only chats, reviewed items and continuations receive no new routing choice.
-
-The role interprets the description within its ordinary turn and supplies one exact development ID as `worker_agent_id` to `worker_agent_delegate` or `project_prepare_delivery`. A description guides selection only. It grants no permissions and triggers no separate model request. A missing choice stops before dispatch or preview. Validate the selected Worker and retain its ID without substitution. For other policies the runtime selects when the ID is omitted. Explicit requests for distinct non-development capabilities still require authorization.
-
-Pin the chosen ID and version at proposal creation for instruction routing. Recheck the version and policy on review. Polling, approval and dispatch of reviewed work keep the pin. A follow-up retains the acknowledged attempt's Worker and rejects a conflicting ID. Recheck the policy revision at reservation for direct work.
+A [reviewed brief](project-management.md#reviewed-development) binds the [selected Worker and model](project-worker-routing.md), CLI version and 30-minute deadline across attempts. Retrying a blocked review never launches work.
 
 Only an authorized live delegation waits for admission. At most 64 tickets wait up to 90 seconds, in eligible arrival order, skipping Projects at capacity. Cancelling a queued ticket cannot stop an already launched process. Tickets are neither active runs nor restartable jobs. Recheck permissions, snapshot, version and scope after waiting. Reserve atomically under the Project concurrency limit (1–8, unknown outcomes count) and rolling 24-hour start limit (0 disables that limit). The device admits at most eight concurrent starts/runs. A budget failure does not try a different CLI.
 
@@ -50,8 +44,6 @@ An expired grant for such a stopped attempt can be explicitly renewed for 30 min
 This profile targets offline development. Git commits, dependency downloads, access to neighboring checkouts, privileged services and arbitrary user-specific toolchains are not granted. Registered paths and the local machine are administered by the same trusted Environment owner: isolation from a concurrent external actor moving or relinking project files during a run is not attested. The CLI is installed trusted software, not a hostile executable made trustworthy by a version check. Linux has text-only adapters; Windows and Antigravity do not launch these jobs.
 
 # Evidence
-
-TestProjectWorkerInstructions checks persistence, overrides, length and stale decisions. TestProjectRoleWorkerRoutingContext, TestProjectDelegationChoice and TestProjectPolicyRoutingInstruction check live inheritance, grant narrowing, explicit choices and continuity.
 
 On macOS `REDEVEN_PROJECT_CODEX_TEST=subscription` opts into paid CLI inference. `TestProjectCodexSubscriptionProtocol` requires a no-command JSON result. `TestUnattendedParallelDevelopment` requires two concurrent, independently verified patches; the role model and channel ingress are controlled. Set `fixture` for loopback inference and mid-run revocation.
 

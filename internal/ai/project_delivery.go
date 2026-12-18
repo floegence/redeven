@@ -41,7 +41,7 @@ func (s *Service) PreviewChannelDelivery(ctx context.Context, meta *session.Meta
 	if request.Goal == "" || len(request.Goal) > 2048 || request.Criteria == "" || len(request.Criteria) > 2048 || strings.TrimSpace(request.ModelID) == "" || len(request.Workers) > len(workerAgentNames) {
 		return preview, projects.ErrInvalid
 	}
-	if request.SourceThread != "" || request.Source == "" || request.Baseline != "" || request.WorkerVersion != "" || len(request.Workers) == 0 || request.Scope != nil {
+	if request.SourceThread != "" || request.Source == "" || request.Baseline != "" || request.WorkerVersion != "" || request.WorkerModel != "" || len(request.Workers) == 0 || request.Scope != nil {
 		return preview, projects.ErrInvalid
 	}
 	s.mu.Lock()
@@ -98,6 +98,7 @@ func (s *Service) PreviewChannelDelivery(ctx context.Context, meta *session.Meta
 		return preview, err
 	}
 	request.Workers = []string{worker.ID}
+	request.WorkerModel = workspace.Execution.WorkerModels[worker.ID]
 	request.Baseline, request.WorkerVersion, request.PolicyRevision = base, worker.Version, workspace.Execution.Revision
 	return ProjectDeliveryPreview{ProjectDeliveryRequest: request, Reason: reason}, nil
 }
@@ -144,7 +145,7 @@ func (s *Service) beginProjectDelivery(ctx context.Context, meta *session.Meta, 
 		if previewErr != nil {
 			return empty, previewErr
 		}
-		if preview == nil || request.Source != "" || preview.RequestID != request.RequestID || preview.RoleID != request.RoleID || preview.Version != request.Version || preview.Repository != request.Repository || preview.ModelID != request.ModelID || preview.Baseline != request.Baseline || preview.WorkerVersion != request.WorkerVersion || preview.Goal != request.Goal || preview.Criteria != request.Criteria || !slices.Equal(preview.Workers, request.Workers) {
+		if preview == nil || request.Source != "" || preview.RequestID != request.RequestID || preview.RoleID != request.RoleID || preview.Version != request.Version || preview.Repository != request.Repository || preview.ModelID != request.ModelID || preview.Baseline != request.Baseline || preview.WorkerModel != request.WorkerModel || preview.WorkerVersion != request.WorkerVersion || preview.Goal != request.Goal || preview.Criteria != request.Criteria || !slices.Equal(preview.Workers, request.Workers) {
 			return empty, projects.ErrConflict
 		}
 		request.Scope = &projects.DeliveryScope{SourceThread: request.SourceThread, Baseline: preview.Baseline, Worker: preview.Workers[0], Version: preview.WorkerVersion, Reason: preview.Reason, Expires: time.Now().Add(workerAgentMaxRuntime).UnixMilli()}
@@ -157,7 +158,7 @@ func (s *Service) beginProjectDelivery(ctx context.Context, meta *session.Meta, 
 			request.Scope.Reason = "unattended"
 			request.Scope.Expires = deadline
 		}
-	} else if request.Baseline != "" || request.WorkerVersion != "" {
+	} else if request.Baseline != "" || request.WorkerVersion != "" || request.WorkerModel != "" {
 		return empty, projects.ErrInvalid
 	}
 	if request.Source != "" && errors.Is(err, projects.ErrMissing) {
@@ -175,7 +176,7 @@ func (s *Service) beginProjectDelivery(ctx context.Context, meta *session.Meta, 
 	if index < 0 {
 		return empty, projects.ErrConflict
 	}
-	if request.Scope != nil && request.PolicyRevision != workspace.Execution.Revision {
+	if request.Scope != nil && (request.PolicyRevision != workspace.Execution.Revision || request.WorkerModel != workspace.Execution.WorkerModels[request.Scope.Worker]) {
 		return empty, projects.ErrConflict
 	}
 	if request.Scope != nil {

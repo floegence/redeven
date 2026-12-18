@@ -3,10 +3,10 @@
   "projectPanels": {"title":"Abas do projeto","add":"Abrir aba","hide":"Ocultar abas do projeto","show":"Mostrar abas do projeto"},
   "profileLink": { "reviewExpires": "Verificação válida até {time}","title":"Preferências vinculadas","detail":"Vincule esta sessão ao aplicativo de desktop para compartilhar pastas favoritas e preferências de navegação. Desvincule para voltar às preferências originais.","request":"Parear com o aplicativo de desktop","code":"Código de pareamento","linked":"Preferências do desktop em uso","unlink":"Desvincular","review":"Conferir sessão","approve":"Compartilhar preferências","expires":"Insira este código no aplicativo de desktop antes das {time}.","failed":"Não foi possível atualizar o vínculo. Confira o código e atualize a página."},
   "projectReview": {
-    "itemOnly":"Somente esta tarefa","cliIdentity":"A CLI gerencia a própria conta e o modelo. O Redeven não verificou nenhum dos dois.",
+    "itemOnly":"Somente esta tarefa","cliIdentity":"A CLI local fornece a lista. O acesso e os limites dependem da conta conectada.",
     "repositories":"Vincular repositório","services":"Conectar serviços","title":"Revisar alteração","allow":"Permitir uma vez","decline":"Recusar",
     "scope":"Até 30 minutos em uma cópia isolada deste commit, sem alterações locais. Os comandos não podem criar commits nem acessar a rede. As instruções da função, a tarefa, o código e a saída dos testes podem ser enviados aos serviços de modelos selecionados.",
-    "specified":"Worker solicitado","capacity":"Capacidade livre","available":"Disponível para desenvolvimento","changed":"A proposta ou o escopo mudou. Atualize e revise novamente.","unavailable":"Não foi possível carregar a alteração proposta.",
+    "specified":"Worker solicitado","capacity":"Capacidade livre","available":"Menos tarefas em execução","changed":"A proposta ou o escopo mudou. Atualize e revise novamente.","unavailable":"Não foi possível carregar a alteração proposta.",
     "inspect":"Alterações e testes","download":"Baixar patch","check":"Teste independente","exit":"Código de saída {code}","incomplete":"Não verificado"
   },
   "channelSetup": {

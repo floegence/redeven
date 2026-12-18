@@ -3,10 +3,10 @@
   "projectPanels": {"title":"Onglets du projet","add":"Ouvrir un onglet","hide":"Masquer les onglets du projet","show":"Afficher les onglets du projet"},
   "profileLink": { "reviewExpires": "Vérification valable jusqu’à {time}","title":"Préférences associées","detail":"Associez cette session à l’application de bureau pour partager les dossiers favoris et les préférences de navigation. La dissociation rétablit vos préférences initiales.","request":"Associer à l’application de bureau","code":"Code d’association","linked":"Préférences de bureau actives","unlink":"Dissocier","review":"Vérifier la session","approve":"Partager les préférences","expires":"Saisissez ce code dans l’application de bureau avant {time}.","failed":"Impossible de mettre à jour l’association. Vérifiez le code et actualisez la vue."},
   "projectReview": {
-    "itemOnly":"Cette tâche uniquement","cliIdentity":"La CLI gère son propre compte et son modèle. Redeven n’a vérifié ni l’un ni l’autre.",
+    "itemOnly":"Cette tâche uniquement","cliIdentity":"La liste provient de la CLI locale. L’accès et les quotas dépendent du compte connecté.",
     "repositories":"Lier un dépôt","services":"Connecter des services","title":"Vérifier la modification","allow":"Autoriser une fois","decline":"Refuser",
     "scope":"30 minutes maximum dans une copie isolée de ce commit, sans les modifications locales. Les commandes ne peuvent ni créer de commit ni accéder au réseau. Les consignes du rôle, la tâche, le code et les résultats des tests peuvent être transmis aux services de modèles choisis.",
-    "specified":"Worker demandé","capacity":"Capacité disponible","available":"Disponible pour le développement","changed":"La proposition ou sa portée a changé. Actualisez et vérifiez à nouveau.","unavailable":"Impossible de charger la modification proposée.",
+    "specified":"Worker demandé","capacity":"Capacité disponible","available":"Le moins de tâches en cours","changed":"La proposition ou sa portée a changé. Actualisez et vérifiez à nouveau.","unavailable":"Impossible de charger la modification proposée.",
     "inspect":"Modifications et tests","download":"Télécharger le correctif","check":"Test indépendant","exit":"Code de sortie {code}","incomplete":"Non vérifié"
   },
   "channelSetup": {

@@ -15,7 +15,7 @@ import { ENV_APP_FLOATING_LAYER } from '../utils/envAppLayers';
 type Preview = {
   client_request_id: string; source_thread: string; role_id: string; role_version: number;
   model_id: string; repository_id: string; baseline?: string; worker_agents: string[] | null;
-  goal: string; acceptance_criteria: string; worker_version?: string; reason: string;
+  goal: string; acceptance_criteria: string; worker_version?: string; worker_model?: string; reason: string;
 };
 type Review = { preview: Preview | null; blocked?: '' | 'worker' | 'sandbox' | 'repository' | 'capacity' | 'budget' | 'changed' };
 type Evidence = { work_id: string; patch: string; digest: string; command: string; output: string; exit_code: number; application?:string; edit_id?:string; returned_sha256?:string; returned_patch?:string };
@@ -80,7 +80,7 @@ export function ProjectDeliveryReview(props: {
       if (accept) {
         const item = await fetchSessionJSON<WorkItem>(`${api}/${project}/deliveries`, { headers, method: 'POST', body, signal });
         if (signal.aborted) return;
-        if (!item?.work_item_id || !item.latest_thread_id || item.execution_scope?.source_thread !== thread || item.execution_scope.baseline !== current.baseline || item.repository_id !== current.repository_id || item.role_id !== current.role_id) throw new Error('Unconfirmed delivery');
+        if (!item?.work_item_id || !item.latest_thread_id || item.execution_scope?.source_thread !== thread || item.execution_scope.baseline !== current.baseline || item.worker_model !== current.worker_model || item.repository_id !== current.repository_id || item.role_id !== current.role_id) throw new Error('Unconfirmed delivery');
         props.received(item);
       } else {
         await fetchSessionJSON(`${url}/${encodeURIComponent(current.client_request_id)}`, { headers, method: 'DELETE', signal });
@@ -109,7 +109,7 @@ export function ProjectDeliveryReview(props: {
       </div>
       <p class="pr-review-note"><strong>{i18n.t('projectChrome.criteria')}</strong> {entry.acceptance_criteria}</p>
       <Show when={!review()?.blocked}><p class="pr-review-note">{i18n.t('projectReview.scope')}</p>
-        <div class="pr-review-line"><code>Redi · {entry.model_id}</code><code>{entry.worker_version}</code></div>
+        <div class="pr-review-line"><code>Redi · {entry.model_id}</code><code>{entry.worker_version} · {entry.worker_model || projectExecution[i18n.locale()].agentDefault}</code></div>
         <p class="pr-review-note">{i18n.t('projectReview.cliIdentity')}</p></Show>
       <Show when={blocked()}>{message => <p role="alert">{limited() || ['capacity','budget'].includes(review()?.blocked ?? '') ? projectExecution[i18n.locale()].limit : i18n.t(message())}</p>}</Show>
       <div class="pr-review-actions">
@@ -270,7 +270,7 @@ export function ProjectEvidence(props: { project: string; item: WorkItem; writab
       </Show></Show></div>}>
     <div class="pr-evidence">
       <strong>{props.item.goal}</strong><p>{props.item.acceptance_criteria}</p>
-      <Show when={props.item.execution_scope}>{scope => <div class="pr-review-line"><code>{scope().baseline.slice(0,12)}</code><span>{scope().version} · {routeLabel(scope().reason)}</span></div>}</Show>
+      <Show when={props.item.execution_scope}>{scope => <div class="pr-review-line"><code>{scope().baseline.slice(0,12)}</code><span>{scope().version} · {props.item.worker_model || labels().agentDefault} · {routeLabel(scope().reason)}</span></div>}</Show>
       <Show when={editError()} keyed>{message=><p role="alert">{message === 'sandbox' ? i18n.t('projectRole.noSandbox') : handoff()[message]}</p>}</Show>
       <Show when={stopped() && result() && !file() && (!result()?.edit_id || result()?.returned_sha256) && expires()}>
         <Show when={expired()} fallback={<p role="status">{renewal().until} {new Date(expires()).toLocaleString(i18n.locale())}</p>}>

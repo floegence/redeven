@@ -464,6 +464,44 @@ func (g *Server) handleProjectsAPI(w http.ResponseWriter, r *http.Request) bool 
 		writeJSON(w, 200, apiResp{OK: true, Data: item})
 		return true
 	}
+	if len(parts) == 4 && action == "workers" && parts[3] == "models" && r.Method == http.MethodPost {
+		if !requireSessionPermission(w, meta, requiredPermissionFull) {
+			return true
+		}
+		active := func() bool {
+			return meta.RestoredPersonalOwner == nil && session.AllowsProcessLaunch(meta) && (meta.ChannelID != "local-ui" || meta.LocalEntry != nil && meta.LocalEntry.Current != nil && meta.LocalEntry.Current())
+		}
+		if len(r.Header.Values(projectScopeHeader)) != 1 || r.Header.Get(projectScopeHeader) != id || !active() {
+			return fail(403, "active project login required")
+		}
+		worker := parts[2]
+		workspace, err := g.projects.Workspace(r.Context(), owner, id)
+		if err != nil || workspace.Project.Archived {
+			return fail(404, "project unavailable")
+		}
+		if !slices.ContainsFunc(workspace.Roles, func(role projects.Role) bool { return !role.Disabled && slices.Contains(role.WorkerAgents, worker) }) {
+			return fail(403, "worker not enabled")
+		}
+		if g.aiProvider == nil {
+			return fail(503, "Redi unavailable")
+		}
+		service, ctx, _, release, err := g.aiProvider.AcquireAIService(r.Context())
+		if release != nil {
+			defer release()
+		}
+		if err != nil || service == nil || ctx == nil || release == nil {
+			return fail(503, "Redi unavailable")
+		}
+		models, err := service.ProjectWorkerModels(ctx, worker)
+		if err != nil {
+			return fail(424, "worker models unavailable")
+		}
+		if !active() {
+			return fail(403, "active project login required")
+		}
+		writeJSON(w, 200, apiResp{OK: true, Data: map[string][]string{"models": append([]string{}, models...)}})
+		return true
+	}
 	if len(parts) == 4 && action == "workers" && parts[3] == "cancel-wait" && strings.HasPrefix(parts[2], "worker_") && uuid.Validate(strings.TrimPrefix(parts[2], "worker_")) == nil {
 		if r.Method != http.MethodPost {
 			return fail(405, "unsupported project operation")

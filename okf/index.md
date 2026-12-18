@@ -18,6 +18,7 @@ Repository knowledge derived from current source, generated contracts and releas
 - [Project workspace interaction](architecture/project-interaction.md)
 - [Project repositories, Materials and shared resources](architecture/project-sources.md)
 - [Project message channels](architecture/project-channels.md)
+- [Project task Worker routing and models](architecture/project-worker-routing.md)
 - [Project Worker repository development](architecture/project-worker-development.md)
 - [Product storage placement and lifecycle](architecture/storage-ownership.md)
 

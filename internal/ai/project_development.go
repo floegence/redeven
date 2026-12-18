@@ -74,7 +74,7 @@ func (service *Service) PreviewDevelopment(ctx context.Context, meta *session.Me
 	if _, err := service.initResolvedProviderAdapter(model); err != nil {
 		return empty, ErrNotConfigured
 	}
-	return projects.DevelopmentScope{Repository: repository, Baseline: baseline, Worker: worker.ID, Version: worker.Version, Policy: workspace.Execution.Revision, RoleVersion: role.Version, Model: model.ID, Profile: profile}, nil
+	return projects.DevelopmentScope{Repository: repository, Baseline: baseline, Worker: worker.ID, WorkerModel: workspace.Execution.WorkerModels[worker.ID], Version: worker.Version, Policy: workspace.Execution.Revision, RoleVersion: role.Version, Model: model.ID, Profile: profile}, nil
 }
 
 func (service *Service) BeginDevelopment(ctx context.Context, claim projects.DevelopmentJob) error {
@@ -94,7 +94,7 @@ func (service *Service) BeginDevelopment(ctx context.Context, claim projects.Dev
 	}
 	meta := &session.Meta{ChannelID: developmentChannel + job.Request, EndpointID: job.Owner.Environment, NamespacePublicID: job.Owner.Namespace, UserPublicID: "project-development", RestoredPersonalOwner: &job.Owner, CanRead: true, CanWrite: true, CanExecute: true}
 	request := ProjectDeliveryRequest{RequestID: job.Request, RoleID: job.Role, Version: grant.RoleVersion, PolicyRevision: grant.Policy, ModelID: grant.Model, Baseline: grant.Baseline, WorkerVersion: grant.Version,
-		Delivery: projects.Delivery{Development: true, Source: job.Request, Goal: job.Goal, Criteria: "Implement only this request in the authorized copy. Add or run a meaningful offline regression test. Review the resulting patch and independent test output before acceptance. If unclear or blocked, report what requires human review.", Repository: grant.Repository, Workers: []string{grant.Worker}}}
+		Delivery: projects.Delivery{WorkerModel: grant.WorkerModel, Development: true, Source: job.Request, Goal: job.Goal, Criteria: "Implement only this request in the authorized copy. Add or run a meaningful offline regression test. Review the resulting patch and independent test output before acceptance. If unclear or blocked, report what requires human review.", Repository: grant.Repository, Workers: []string{grant.Worker}}}
 	item, err := service.beginProjectDelivery(ctx, meta, job.Project, request, job.Deadline)
 	if err != nil {
 		return err

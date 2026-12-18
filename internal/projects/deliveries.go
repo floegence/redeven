@@ -23,6 +23,7 @@ func createDeliveries(tx *sql.Tx) error {
 }
 
 type Delivery struct {
+	WorkerModel string         `json:"worker_model,omitempty"`
 	Development bool           `json:"-"`
 	Scope       *DeliveryScope `json:"-"`
 	Source      string         `json:"source_request_id,omitempty"`
@@ -57,7 +58,7 @@ func bindDelivery(ctx context.Context, tx *sql.Tx, owner session.PersonalDataOwn
 	}
 	if delivery.Development {
 		job, err := checkDevelopment(ctx, tx, owner, delivery.Source, "")
-		if err != nil || job.Project != project || job.Role != role || job.Grant.RoleVersion != version || job.Grant.Repository != delivery.Repository || job.Goal != delivery.Goal || delivery.Scope == nil || delivery.Scope.Reason != "unattended" || delivery.Scope.Baseline != job.Grant.Baseline || delivery.Scope.Version != job.Grant.Version || delivery.Scope.Worker != job.Grant.Worker || delivery.Scope.Expires != job.Deadline {
+		if err != nil || job.Project != project || job.Role != role || job.Grant.RoleVersion != version || job.Grant.Repository != delivery.Repository || job.Goal != delivery.Goal || delivery.Scope == nil || delivery.Scope.Reason != "unattended" || delivery.Scope.Baseline != job.Grant.Baseline || delivery.Scope.Version != job.Grant.Version || delivery.WorkerModel != job.Grant.WorkerModel || delivery.Scope.Worker != job.Grant.Worker || delivery.Scope.Expires != job.Deadline {
 			return ErrConflict
 		}
 	} else if delivery.Scope != nil && delivery.Scope.Reason == "unattended" {

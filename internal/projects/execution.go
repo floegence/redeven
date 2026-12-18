@@ -39,11 +39,12 @@ type WorkerPreference struct {
 }
 
 type ExecutionPolicy struct {
-	Default    WorkerPreference            `json:"default"`
-	Roles      map[string]WorkerPreference `json:"roles"`
-	Concurrent int                         `json:"concurrent"`
-	PerDay     int                         `json:"per_day"`
-	Revision   int64                       `json:"revision,omitempty"`
+	WorkerModels map[string]string           `json:"worker_models,omitempty"`
+	Default      WorkerPreference            `json:"default"`
+	Roles        map[string]WorkerPreference `json:"roles"`
+	Concurrent   int                         `json:"concurrent"`
+	PerDay       int                         `json:"per_day"`
+	Revision     int64                       `json:"revision,omitempty"`
 }
 
 func (policy ExecutionPolicy) ForRole(role string) WorkerPreference {
@@ -56,9 +57,10 @@ func (policy ExecutionPolicy) ForRole(role string) WorkerPreference {
 // WorkerRoute is the live policy and the overlap between this conversation's
 // pinned permissions and the enabled role. Never grant a newly added Worker.
 type WorkerRoute struct {
-	Preference WorkerPreference
-	Workers    []string
-	Revision   int64
+	WorkerModels map[string]string
+	Preference   WorkerPreference
+	Workers      []string
+	Revision     int64
 }
 
 func (store *Store) WorkerRoute(ctx context.Context, owner session.PersonalDataOwner, project, role string, pinned []string) (WorkerRoute, error) {
@@ -89,7 +91,7 @@ func (store *Store) WorkerRoute(ctx context.Context, owner session.PersonalDataO
 	if err != nil {
 		return route, err
 	}
-	return WorkerRoute{Preference: policy.ForRole(role), Revision: policy.Revision, Workers: slices.DeleteFunc(current, func(id string) bool { return !slices.Contains(pinned, id) })}, nil
+	return WorkerRoute{WorkerModels: policy.WorkerModels, Preference: policy.ForRole(role), Revision: policy.Revision, Workers: slices.DeleteFunc(current, func(id string) bool { return !slices.Contains(pinned, id) })}, nil
 }
 
 func (pref WorkerPreference) valid() bool {
@@ -112,6 +114,11 @@ func saveExecution(ctx context.Context, tx *sql.Tx, project string, change Chang
 	policy := *change.Execution
 	if !policy.Default.valid() || policy.Concurrent < 1 || policy.Concurrent > 8 || policy.PerDay < 0 || policy.PerDay > 10000 || len(policy.Roles) > 128 || policy.Default.Mode == "fixed" && len(policy.Roles) > 0 {
 		return ErrInvalid
+	}
+	for worker, model := range policy.WorkerModels {
+		if !ValidWorkerModel(worker, model) {
+			return ErrInvalid
+		}
 	}
 	for role, override := range policy.Roles {
 		if !override.valid() || roleEnabled(ctx, tx, project, role) != nil {

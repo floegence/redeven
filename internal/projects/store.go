@@ -194,7 +194,7 @@ var schemaV6 = func() map[string]string {
 }()
 
 func Open(path string) (*Store, error) {
-	db, err := sqliteutil.Open(path, sqliteutil.Spec{Kind: "projects", MinimumVersion: 1, CurrentVersion: 20,
+	db, err := sqliteutil.Open(path, sqliteutil.Spec{Kind: "projects", MinimumVersion: 1, CurrentVersion: 21,
 		Pragmas: []string{"PRAGMA foreign_keys=ON", "PRAGMA journal_mode=WAL", "PRAGMA busy_timeout=3000"},
 		Initialize: func(tx *sql.Tx) error {
 			for _, table := range []string{"projects", "project_role_versions", "project_repositories", "project_threads", "project_thread_intents", "project_receipts", "project_materials", "project_app_bindings", "project_resource_bindings", "project_role_extensions"} {
@@ -250,7 +250,10 @@ func Open(path string) (*Store, error) {
 			if err := createWorkGroups(tx); err != nil {
 				return err
 			}
-			return createAssignmentReports(tx)
+			if err := createAssignmentReports(tx); err != nil {
+				return err
+			}
+			return createWorkerModels(tx)
 		}, Migrations: []sqliteutil.Migration{{FromVersion: 1, ToVersion: 2, Apply: func(tx *sql.Tx) error {
 			_, err := tx.Exec(appBindingsSchema)
 			return err
@@ -266,12 +269,12 @@ func Open(path string) (*Store, error) {
 			}
 			_, err := tx.Exec(`INSERT INTO project_role_extensions(project_id,role_id,version,skills,mcp_connections,agent_plugins,worker_agents) SELECT project_id,id,version,'[]','[]','[]','[]' FROM project_role_versions`)
 			return err
-		}}, {FromVersion: 4, ToVersion: 5, Apply: createWorkerRuns}, {FromVersion: 5, ToVersion: 6, Apply: createWorkItems}, {FromVersion: 6, ToVersion: 7, Apply: createProjectTeams}, {FromVersion: 7, ToVersion: 8, Apply: createDeliveries}, {FromVersion: 8, ToVersion: 9, Apply: createChannels}, {FromVersion: 9, ToVersion: 10, Apply: createSources}, {FromVersion: 10, ToVersion: 11, Apply: createConnections}, {FromVersion: 11, ToVersion: 12, Apply: createExtensions}, {FromVersion: 12, ToVersion: 13, Apply: createChannelLinks}, {FromVersion: 13, ToVersion: 14, Apply: createDeliveryScopes}, {FromVersion: 14, ToVersion: 15, Apply: createExecution}, {FromVersion: 15, ToVersion: 16, Apply: createHandoffs}, {FromVersion: 16, ToVersion: 17, Apply: createChannelAnswers}, {FromVersion: 17, ToVersion: 18, Apply: createDevelopment}, {FromVersion: 18, ToVersion: 19, Apply: createWorkGroups}, {FromVersion: 19, ToVersion: 20, Apply: createAssignmentReports}}, Verify: verify, ValidateExisting: func(tx *sql.Tx) error {
+		}}, {FromVersion: 4, ToVersion: 5, Apply: createWorkerRuns}, {FromVersion: 5, ToVersion: 6, Apply: createWorkItems}, {FromVersion: 6, ToVersion: 7, Apply: createProjectTeams}, {FromVersion: 7, ToVersion: 8, Apply: createDeliveries}, {FromVersion: 8, ToVersion: 9, Apply: createChannels}, {FromVersion: 9, ToVersion: 10, Apply: createSources}, {FromVersion: 10, ToVersion: 11, Apply: createConnections}, {FromVersion: 11, ToVersion: 12, Apply: createExtensions}, {FromVersion: 12, ToVersion: 13, Apply: createChannelLinks}, {FromVersion: 13, ToVersion: 14, Apply: createDeliveryScopes}, {FromVersion: 14, ToVersion: 15, Apply: createExecution}, {FromVersion: 15, ToVersion: 16, Apply: createHandoffs}, {FromVersion: 16, ToVersion: 17, Apply: createChannelAnswers}, {FromVersion: 17, ToVersion: 18, Apply: createDevelopment}, {FromVersion: 18, ToVersion: 19, Apply: createWorkGroups}, {FromVersion: 19, ToVersion: 20, Apply: createAssignmentReports}, {FromVersion: 20, ToVersion: 21, Apply: createWorkerModels}}, Verify: verify, ValidateExisting: func(tx *sql.Tx) error {
 			var version int
 			if err := tx.QueryRow("PRAGMA user_version").Scan(&version); err != nil {
 				return err
 			}
-			if version < 1 || version > 20 {
+			if version < 1 || version > 21 {
 				return fmt.Errorf("unsupported project database version %d", version)
 			}
 			var kind string
@@ -290,7 +293,7 @@ func Open(path string) (*Store, error) {
 }
 
 func verify(tx *sql.Tx) error {
-	return verifyVersion(tx, 20)
+	return verifyVersion(tx, 21)
 }
 
 func verifyVersion(tx *sql.Tx, version int) error {
@@ -333,6 +336,8 @@ func verifyVersion(tx *sql.Tx, version int) error {
 		wantSchema = schemaV18
 	} else if version == 19 {
 		wantSchema = schemaV19
+	} else if version == 20 {
+		wantSchema = schemaV20
 	}
 	rows, err := tx.Query(`SELECT name,sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' AND name!='__redeven_db_meta'`)
 	if err != nil {

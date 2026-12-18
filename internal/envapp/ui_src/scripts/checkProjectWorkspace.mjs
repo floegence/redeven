@@ -786,6 +786,10 @@ try {
   await shortcut('Settings');
   const policy=project().locator('.pr-policy');
   const projectWorker = policy.getByRole('combobox',{name:'Project default · Task Worker Agent'});
+  await expect(projectWorker).toContainText('Fewest running tasks');
+  await expect(policy).toContainText('Ties go to Codex, then OpenCode, then Pi.');
+  await expect(policy.getByRole('combobox',{name:'Codex · Task Worker models'})).toContainText('Agent default');
+  result.checks.push('Settings separate runtime task counts, tie order and Worker model selection');
   await projectWorker.click();
   await page.getByRole('option',{name:'By description'}).click();
   const instruction = policy.getByRole('textbox',{name:'Project default · By description'});

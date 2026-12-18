@@ -156,7 +156,7 @@ func (manager *workerAgentManager) workerLoad(project string) map[string]int {
 
 // Runtime facts are refreshed with the role context. Never start a CLI just to
 // compose a prompt. Version, working tree and sandbox checks belong to dispatch.
-func routingFacts(role string, preference projects.WorkerPreference, workers []string, load map[string]int, inspect bool) map[string]any {
+func routingFacts(role string, preference projects.WorkerPreference, workers []string, models map[string]string, load map[string]int, inspect bool) map[string]any {
 	candidates := make([]map[string]any, 0, len(workers))
 	for _, id := range workers {
 		if preference.Mode == "fixed" && id != preference.Worker {
@@ -164,6 +164,9 @@ func routingFacts(role string, preference projects.WorkerPreference, workers []s
 		}
 		cli := workerAgentCLI{id: id}
 		candidate := map[string]any{"id": id, "task_mode": cli.taskMode(), "active_runs": load[id]}
+		if model := models[id]; model != "" {
+			candidate["worker_model"] = model
+		}
 		if inspect && cli.usesCommandProtocol() {
 			path, err := exec.LookPath(id)
 			candidate["on_path"] = err == nil && filepath.IsAbs(path)
@@ -330,6 +333,7 @@ func (s *Service) ProjectDeliveryPreview(ctx context.Context, meta *session.Meta
 	if preview.WorkerVersion != "" && selected.Version != preview.WorkerVersion {
 		return &preview, projects.ErrConflict
 	}
+	preview.WorkerModel = workspace.Execution.WorkerModels[selected.ID]
 	preview.Baseline, preview.WorkerVersion, preview.Reason, preview.Workers = baseline, selected.Version, reason, []string{selected.ID}
 	if err := manager.store.CheckExecution(ctx, owner, project, preview.RoleID, selected.ID); err != nil {
 		return &preview, err

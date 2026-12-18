@@ -16,7 +16,7 @@ var schemaV19 = func() map[string]string {
 	return current
 }()
 
-var schema = func() map[string]string {
+var schemaV20 = func() map[string]string {
 	current := maps.Clone(schemaV19)
 	current["project_assignment_reports"] = `CREATE TABLE project_assignment_reports(item_id TEXT PRIMARY KEY NOT NULL REFERENCES project_assignments(item_id), thread_id TEXT NOT NULL REFERENCES project_work_threads(thread_id), summary TEXT NOT NULL, created INTEGER NOT NULL)`
 	return current

@@ -11,7 +11,7 @@ import { ProjectSelect } from './ProjectChrome';
 import { ProjectWorkerMark } from './ProjectIdentity';
 import { projectWorkerName, workerBlockReason } from './ProjectRoleExtensions';
 
-type Scope = {repository_id:string; baseline:string; worker:string; worker_version:string; role_version:number; policy_revision:number; model:string; profile:string};
+type Scope = {repository_id:string; baseline:string; worker:string; worker_version:string; worker_model?:string; role_version:number; policy_revision:number; model:string; profile:string};
 export type DevelopmentGrant = Scope & {id:string; name:string; expires:number; used:number};
 export type DevelopmentTarget = {id:string; revision:number; connection:string; role:string; roleID:string; senders:string[]; mention?:string};
 export type DevelopmentSetup = {
@@ -86,7 +86,7 @@ export default function ProjectDevelopmentPanel(props:DevelopmentSetup & {projec
       <small>{labels().pinWorker}</small>
     </div></Show>
     <Show when={current() && preview()}>{scope=><div class="pr-answer-source" role="status">
-      <strong><ProjectWorkerMark agent={scope().worker}/>{scope().worker_version}</strong>
+      <strong><ProjectWorkerMark agent={scope().worker}/>{scope().worker_version} · {scope().worker_model || labels().agentDefault}</strong>
       <small>{target.role} · {scope().model}</small>
     </div>}</Show>
     <p>{copy().scope}</p><small>{copy().cost}</small>

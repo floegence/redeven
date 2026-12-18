@@ -34,6 +34,7 @@ func (store *Store) SetWorkerProgress(id, phase string, round int) {
 }
 
 type WorkerRun struct {
+	WorkerModel        string          `json:"-"`
 	RouteRevision      *int64          `json:"-"`
 	Progress           *WorkerProgress `json:"progress,omitempty"`
 	DevelopmentRequest string          `json:"-"`
@@ -95,7 +96,7 @@ func (store *Store) ReserveWorker(ctx context.Context, owner session.PersonalDat
 		}
 	} else {
 		job, err := checkDevelopment(ctx, tx, owner, w.DevelopmentRequest, w.ThreadID)
-		if err != nil || w.Predecessor != "" || job.Project != w.ProjectID || job.Role != w.RoleID || job.Grant.Worker != w.WorkerID || job.Grant.Version != version || job.Grant.Repository != w.RepositoryID {
+		if err != nil || w.Predecessor != "" || job.Project != w.ProjectID || job.Role != w.RoleID || job.Grant.WorkerModel != w.WorkerModel || job.Grant.Worker != w.WorkerID || job.Grant.Version != version || job.Grant.Repository != w.RepositoryID {
 			return ErrConflict
 		}
 	}
@@ -114,6 +115,9 @@ func (store *Store) ReserveWorker(ctx context.Context, owner session.PersonalDat
 	}
 	if blocked {
 		return ErrConflict
+	}
+	if err := reserveWorkerModel(ctx, tx, w); err != nil {
+		return err
 	}
 	if w.Predecessor != "" {
 		var digest string

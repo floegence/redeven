@@ -63,6 +63,7 @@ func (r *run) delegateProjectWorker(ctx context.Context, toolID string, args map
 		return nil, errors.New("delegate only within the work item and repository bound to this conversation; open a work item first")
 	}
 	var reason string
+	workerModel := item.WorkerModel
 	var routeRevision *int64
 	if item.Editing || item.ReturnedDigest != strings.TrimSpace(anyToString(args["returned_sha256"])) {
 		return nil, errors.New("the user is editing or returned a different snapshot; inspect the current item and report before requesting a follow-up")
@@ -93,6 +94,9 @@ func (r *run) delegateProjectWorker(ctx context.Context, toolID string, args map
 		if err != nil {
 			return nil, err
 		}
+		if previous == "" {
+			workerModel = route.WorkerModels[workerID]
+		}
 	}
 	var authorize func(context.Context) error
 	if developmentRequest(meta) != "" {
@@ -109,12 +113,12 @@ func (r *run) delegateProjectWorker(ctx context.Context, toolID string, args map
 		EndpointID: meta.EndpointID,
 		RunID:      runID, TurnID: turnID, ToolID: toolID, WorkerID: workerID, Task: task,
 		RepositoryID: repositoryID, WorkingDir: repositories[index].Path, StateDir: r.stateDir, EffectAttemptID: authorization.effectAttemptID,
-		ExecutionContext: ctx, AuthorizeDevelopment: authorize, RouteRevision: routeRevision,
+		ExecutionContext: ctx, AuthorizeDevelopment: authorize, RouteRevision: routeRevision, WorkerModel: workerModel,
 	})
 	if err != nil {
 		return nil, err
 	}
-	return map[string]any{"work_item_id": item.ID, "work_id": workID, "worker_agent_id": workerID, "route_reason": reason, "repository_id": repositoryID, "status": "accepted", "project_id": binding.ProjectID, "role_id": binding.RoleID, "thread_id": binding.ThreadID}, nil
+	return map[string]any{"work_item_id": item.ID, "work_id": workID, "worker_agent_id": workerID, "worker_model": workerModel, "route_reason": reason, "repository_id": repositoryID, "status": "accepted", "project_id": binding.ProjectID, "role_id": binding.RoleID, "thread_id": binding.ThreadID}, nil
 }
 
 func (r *run) workerRepositories(ctx context.Context, owner session.PersonalDataOwner, projectID string) ([]projects.Repository, error) {
