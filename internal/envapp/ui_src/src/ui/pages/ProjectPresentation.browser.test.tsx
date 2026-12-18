@@ -8,6 +8,7 @@ import { commands, page, userEvent } from 'vitest/browser';
 import { I18nProvider } from '../i18n';
 import { EnvContext, type EnvContextValue } from './EnvContext';
 import EnvProjectsPage from './EnvProjectsPage';
+import type { ExecutionPolicy } from './ProjectExecution';
 import { adapter, liveBootstrap, thread } from '../FlowerSurface.media.test-support';
 import { liveStream, publishedTranscript } from '../FlowerSurface.publishedTranscript.testFixture';
 import type { ReadingNode } from '../../../../../flower_ui/src/flowerReadingDocument';
@@ -76,7 +77,7 @@ function mount(withManager = false) {
   const host = document.createElement('div'); host.style.cssText = 'height:100dvh;width:100%;'; document.body.append(host);
   const api = '/_redeven_proxy/api/projects';
   const manager = {id:'manager', name:'Project Manager', version:1, soul:'Coordinate this project.', manager:true, worker_agents:['codex','pi']};
-  const state = {project,roles:withManager ? [...roles,manager] : roles,repositories:[{id:'core',name:'atlas-core',path:'/workspace/atlas-core'},{id:'mobile',name:'atlas-mobile',path:'/workspace/atlas-mobile'}],materials:[],apps:[],resources:[]};
+  const state = {project,roles:withManager ? [manager,...roles] : roles,execution:undefined as ExecutionPolicy | undefined,repositories:[{id:'core',name:'atlas-core',path:'/workspace/atlas-core'},{id:'mobile',name:'atlas-mobile',path:'/workspace/atlas-mobile'}],materials:[],apps:[],resources:[]};
   let created: typeof project | undefined;
   const directories: typeof state.repositories = [];
   const remotes: {id:string; name:string; url:string}[] = fixture.platform === 'setup' ? [
@@ -283,6 +284,15 @@ function mount(withManager = false) {
         break;
       }
       case `${api}/atlas`: data = state; break;
+      case `${api}/atlas/workers/catalog`: data = {items:['codex','opencode','pi'].map(id => ({id,available:true,task_mode:'development',version:'1.0'}))}; break;
+      case `${api}/atlas/execution`: {
+        expect(init?.method).toBe('PATCH');
+        expect(new Headers(init?.headers).get('X-Redeven-Project-ID')).toBe('atlas');
+        state.execution = JSON.parse(String(init?.body)).execution;
+        project.revision++;
+        data = {id:project.id};
+        break;
+      }
       case `${api}/north`: data = {...state,project:north,roles:[],repositories:[]}; break;
       case `${api}/north/work-items`: case `${api}/north/workers`: data = []; break;
       case `${api}/north/flower/threads`: data = {threads:[]}; break;
@@ -324,6 +334,97 @@ async function capture(host: HTMLElement) {
   await Promise.all(host.getAnimations({subtree:true}).filter(animation => Number.isFinite(Number(animation.effect?.getComputedTiming().endTime))).map(animation => animation.finished.catch(() => undefined)));
   await page.screenshot({element:host});
 }
+
+it('explains who delegates development and saves separate manager and specialist Workers', async () => {
+  await page.viewport(1560,1100);
+  await (commands as unknown as {installTerminalAgentIconRoutes: () => Promise<void>}).installTerminalAgentIconRoutes();
+  localStorage.setItem('redeven_ui_language_preference','zh-CN');
+  fixture = example(true);
+  Object.assign(fixture.roles[1], {worker_agents:['opencode','codex']});
+  const host = mount(true);
+  const settings = page.getByRole('button',{name:'设置',exact:true});
+  await settings.click();
+  await expect.element(page.getByRole('heading',{name:'开发任务委派'})).toBeVisible();
+  await expect.element(page.getByText(/不会改变对话模型/)).toBeVisible();
+  const manager = page.getByRole('combobox',{name:'项目管理者 · 执行代理'});
+  const specialist = page.getByRole('combobox',{name:'移动端工程师 · 执行代理'});
+  await manager.click();
+  await expect.element(page.getByRole('option',{name:'OpenCode'})).not.toBeInTheDocument();
+  await page.getByRole('option',{name:'Codex'}).click();
+  await specialist.click();
+  await page.getByRole('option',{name:'OpenCode'}).click();
+  await page.getByRole('radiogroup',{name:'移动端工程师 · OpenCode'}).getByRole('radio',{name:'仅使用'}).click();
+  await capture(host.querySelector<HTMLElement>('.pr-settings')!);
+  await page.getByRole('button',{name:'保存',exact:true}).click();
+  await expect.poll(() => fixture.project.revision).toBe(2);
+  await page.getByRole('button',{name:/关闭.*设置/}).click();
+  await settings.click();
+  await expect.element(manager).toHaveTextContent('Codex');
+  await expect.element(specialist).toHaveTextContent('OpenCode');
+  await expect.element(page.getByRole('radiogroup',{name:'移动端工程师 · OpenCode'}).getByRole('radio',{name:'仅使用'})).toHaveAttribute('aria-checked','true');
+  const project = page.getByRole('combobox',{name:'项目默认 · 执行代理'});
+  await project.click();
+  await page.getByRole('option',{name:'Pi',exact:false}).click();
+  const mode = page.getByRole('radiogroup',{name:'项目默认 · Pi'});
+  await mode.getByRole('radio',{name:'优先使用'}).click();
+  await userEvent.keyboard('{ArrowRight}');
+  await expect.element(mode.getByRole('radio',{name:'仅使用'})).toHaveFocus();
+  await expect.element(page.getByText(/代理偏好会被清除/)).toBeVisible();
+  await expect.element(page.getByText('此角色未启用该代理。')).toBeVisible();
+  await expect.element(specialist).not.toBeInTheDocument();
+  await userEvent.keyboard('{Home}');
+  await expect.element(specialist).toHaveTextContent('OpenCode');
+  await page.getByRole('button',{name:'取消',exact:true}).click();
+  await expect.element(project).toHaveTextContent('自动选择');
+  await project.click();
+  await page.getByRole('option',{name:'Codex'}).click();
+  await page.getByRole('radiogroup',{name:'项目默认 · Codex'}).getByRole('radio',{name:'仅使用'}).click();
+  await page.getByRole('button',{name:'保存',exact:true}).click();
+  await expect.poll(() => fixture.project.revision).toBe(3);
+  await expect.element(page.getByText(/代理偏好会被清除/)).not.toBeInTheDocument();
+  await expect.element(specialist).not.toBeInTheDocument();
+  await expect.element(page.getByRole('button',{name:'编辑角色 · 系统架构师'})).toBeVisible();
+  expect(fixture.launches).toHaveLength(0);
+},30000);
+
+it('keeps single-role delegation clear in a compact dark panel with reduced motion', async () => {
+  await page.viewport(352,820);
+  const media = commands as unknown as { emulateMediaPreferences: (preferences: { reducedMotion: 'reduce' | 'no-preference' }) => Promise<void> };
+  await media.emulateMediaPreferences({reducedMotion:'reduce'});
+  onTestFinished(async () => {
+    document.documentElement.classList.remove('dark');
+    await media.emulateMediaPreferences({reducedMotion:'no-preference'});
+  });
+  localStorage.setItem('redeven_ui_language_preference','zh-CN');
+  fixture = example(true);
+  const host = mount(true);
+  document.documentElement.classList.add('dark');
+  await openProjectCreation();
+  const creation = page.getByRole('dialog',{name:'新建项目'});
+  await creation.getByRole('textbox').first().fill('Studio');
+  await creation.getByRole('button',{name:'新建项目'}).click();
+  await expect.element(page.getByRole('heading',{name:'Studio'})).toBeVisible();
+  await page.getByRole('button',{name:'角色与工作'}).click();
+  await page.getByRole('button',{name:'设置',exact:true}).click();
+  const panel = page.getByRole('tabpanel');
+  const project = panel.getByRole('combobox',{name:'项目默认 · 执行代理'});
+  const manager = panel.getByRole('combobox',{name:'项目管理者 · 执行代理'});
+  await expect.element(manager).toHaveTextContent('跟随项目');
+  await capture(host);
+  await project.click();
+  await page.getByRole('option',{name:'Codex'}).click();
+  await expect.element(manager).toHaveTextContent('跟随项目 · Codex');
+  const label = manager.element().querySelector('span')!;
+  expect(label.scrollWidth).toBeLessThanOrEqual(label.clientWidth + 1);
+  await manager.click();
+  await page.getByRole('option',{name:'自动选择'}).click();
+  await expect.element(manager).toHaveTextContent('自动选择');
+  await panel.getByRole('button',{name:'取消',exact:true}).click();
+  await expect.element(manager).toHaveTextContent('跟随项目');
+  expect(panel.element().scrollWidth).toBeLessThanOrEqual(panel.element().clientWidth + 1);
+  expect(host.querySelector('.pr-policy')!.getAnimations({subtree:true})).toHaveLength(0);
+  expect(fixture.launches).toHaveLength(0);
+});
 
 it.each([1680, 390])('keeps role progress aligned and the answer before the final reply at %ipx', async width => {
   await page.viewport(width, 820);

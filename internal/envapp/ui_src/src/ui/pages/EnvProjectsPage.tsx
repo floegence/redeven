@@ -28,6 +28,7 @@ import { ProjectDeliveryDialog, type DeliveryBrief, type WorkItem } from './Proj
 import { ProjectDeliveryReview, ProjectEvidence } from './ProjectDeliveryReview';
 import { ProjectChannels } from './ProjectChannels';
 import { ProjectExecution, type ExecutionPolicy } from './ProjectExecution';
+import { CopyButton } from './settings/SettingsPrimitives';
 import { ProjectEmpty, ProjectSelect, ProjectStart, ProjectOverview, projectFeatures, type Feature, type Project } from './ProjectChrome';
 import './project-workspace.css';
 
@@ -1109,17 +1110,25 @@ export default function EnvProjectsPage() {
           <Switch>
             <Match when={id === 'extensions'}><ProjectExtensions project={detail().project.id} value={detail().extensions ?? {}} writable={canExecute()} edit={(group,trigger) => addSource({kind:'extensions',group},trigger)} /></Match>
             <Match when={id === 'settings'}><section class="pr-settings pr-enter">
-              <header><h1>{features() ? i18n.t('projects.settings') : detail().project.name}</h1>
-                <Show when={allowed() && panels.expanded() !== 'settings'}><Button size="sm" variant="outline" onClick={event => edit('project', undefined, event.currentTarget)}><Pencil size={14} />{i18n.t('projects.editProject')}</Button></Show>
+              <header>
+                <div class="pr-settings-heading">
+                  <Show when={features()} fallback={<ActivityBarProjectsIcon size={20} active />}><Settings size={19} /></Show>
+                  <h1 dir="auto">{features() ? i18n.t('projects.settings') : detail().project.name}</h1>
+                  <Show when={allowed() && panels.expanded() !== 'settings'}><Button size="sm" variant="ghost" disabled={saving()} onClick={event => edit('project', undefined, event.currentTarget)}><Pencil size={14} />{i18n.t('projects.editProject')}</Button></Show>
+                </div>
+                <Show when={features()}><div class="pr-settings-project"><ActivityBarProjectsIcon size={16} active /><strong dir="auto">{detail().project.name}</strong></div></Show>
+                <Show when={detail().project.description}><p dir="auto">{detail().project.description}</p></Show>
+                <div class="pr-settings-meta">
+                  <span><GitBranch size={14} />{i18n.t('projects.repositories')} <strong>{featureCount('repositories')}</strong></span>
+                  <span><User size={14} />{i18n.t('projects.roles')} <strong>{detail().roles.length}</strong></span>
+                  <span>{i18n.t('codespaces.fields.id')} <code title={detail().project.id}>{detail().project.id}</code>
+                    <CopyButton value={detail().project.id} label={i18n.t('settings.copyValue',{value:i18n.t('codespaces.fields.id')})} iconOnly />
+                  </span>
+                </div>
               </header>
-              <dl>
-                <Show when={features()}><div><dt>{i18n.t('projects.name')}</dt><dd>{detail().project.name}</dd></div></Show>
-                <div><dt>{i18n.t('codespaces.fields.id')}</dt><dd><code>{detail().project.id}</code></dd></div>
-                <div><dt>{i18n.t('projects.description')}</dt><dd>{detail().project.description || '—'}</dd></div>
-                <div><dt>{i18n.t('projects.repositories')}</dt><dd>{featureCount('repositories')}</dd></div>
-                <div><dt>{i18n.t('projects.roles')}</dt><dd>{detail().roles.length}</dd></div>
-              </dl>
-              <Show when={detail().project.id} keyed>{id=><ProjectExecution project={id} current={detail().execution} roles={detail().roles} busy={saving()} writable={canExecute()} save={execution=>mutate('execution',{execution},'PATCH',id)}/>}</Show>
+              <Show when={detail().project.id} keyed>{id => <ProjectExecution project={id} current={detail().execution} roles={detail().roles}
+                busy={saving()} writable={canExecute()} save={execution => mutate('execution',{execution},'PATCH',id)}
+                editRole={(roleID, trigger) => {const member = detail().roles.find(row => row.id === roleID); if (member) edit('role',member,trigger);}} />}</Show>
               <div class="pr-archive">
                 <div><h2 class="font-medium">{i18n.t(detail().project.archived ? 'projects.archived' : 'projects.archive')}</h2><p>{i18n.t('projects.archiveDescription')}</p></div>
                 <Show when={canWrite()}><Button size="sm" variant="outline" disabled={saving()} onClick={() => void mutate(detail().project.archived ? 'restore' : 'archive')}><ArchiveIcon size={14} />{i18n.t(detail().project.archived ? 'projects.restore' : 'projects.archive')}</Button></Show>

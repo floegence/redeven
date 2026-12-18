@@ -3,7 +3,7 @@ type: Interaction Contract
 title: Project workspace interaction
 tags: [projects, flower, ui]
 lifecycle: contract
-reviewed_at: "2026-12-17"
+reviewed_at: "2026-12-18"
 ---
 # Summary
 
@@ -55,7 +55,9 @@ Drag either divider or use arrows, Home and End. Double-click or Enter resets si
 
 ## Editing
 
-Use in-place dialogs even from archived Projects. Deduplicate submits, switch only on success, restore focus on cancel and keep failed input. Stack on narrow screens. Directory and Automation pickers start at the Environment root. Fill a name only if blank. Offer explicit [clone and link](project-sources.md) with parent, editable subfolder and destination preview, or save a link for later conversion. Show the checkout and offer its terminal. Manage documents in inventory; retry Apps through the shell. Settings owns Worker routing and limits.
+Use in-place dialogs even from archived Projects. Deduplicate submits, switch only on success, restore focus on cancel and keep failed input. Stack on narrow screens. Directory and Automation pickers start at the Environment root. Fill a name only if blank. Offer explicit [clone and link](project-sources.md) with parent, editable subfolder and destination preview, or save a link for later conversion. Show the checkout and offer its terminal. Manage documents in inventory and retry Apps through the shell.
+
+Settings pairs each delegating role with its [development Worker](project-worker-development.md). The manager can delegate directly or assign a specialist who delegates under their own settings. Chat models stay independent. Show the Project default, role inheritance and run limits separately. List each candidate once and reveal preferred or exclusive use after selection. A Project lock must show incompatible roles and warn before saving clears individual preferences. Restore those preferences when leaving exclusive mode before saving. Link missing role capabilities to the role editor.
 
 For infrastructure offer provider credentials, SSH import/manual entry, database URIs, SQLite picker and instructions alone. Suggest a first-line name; keep optional metadata collapsed. Keep expanded guides stable during catalog loads. Clear credentials on driver change, confirm SSH fingerprints before authentication, require [verification](project-sources.md#verified-connections), support reuse, recheck and confirmed removal.
 
@@ -72,5 +74,5 @@ Navigation, previews, templates and editors neither grant authority nor launch w
 # Evidence
 
 - `EnvProjectsPage.browser.test.tsx`: sidebar and panel resizing, shortcuts, tab lifecycle, selection, stale responses, focus, filters, drafts, templates and retries.
-- `ProjectPresentation.browser.test.tsx`: manager greeting, draft preservation, reduced motion, compact and desktop layouts, column alignment at both resize limits, light and dark themes.
+- `ProjectPresentation.browser.test.tsx`: delegation, Project locks, manager greeting, drafts, reduced motion, compact and desktop layouts, column alignment at both resize limits and both themes.
 - `checkProjectWorkspace.mjs`: authenticated Runtime, model setup, first turn and review alignment, sidebar resize, focus, shell identity across tabs, settings, two specialists and combined review.

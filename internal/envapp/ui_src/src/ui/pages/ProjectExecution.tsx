@@ -1,74 +1,217 @@
-import { createSignal, For, onCleanup, Show } from 'solid-js';
-import { Button, Input } from '@floegence/floe-webapp-core/ui';
+import { createEffect, createMemo, createSignal, createUniqueId, For, onCleanup, Show } from 'solid-js';
+import { Button, Input, SegmentedControl } from '@floegence/floe-webapp-core/ui';
+import { Cpu, Layers, Settings } from '@floegence/floe-webapp-core/icons';
+import { ArrowRight, Gauge, LockKeyhole, Workflow } from 'lucide-solid';
 import { useI18n } from '../i18n';
 import { projectExecution } from '../i18n/locales/projectExecution';
 import { ProjectSelect } from './ProjectChrome';
-import { RoleMark, useProjectRoleName, type ProjectRoleIdentity } from './ProjectIdentity';
+import { ProjectWorkerMark, RoleMark, useProjectRoleName, type ProjectRoleIdentity } from './ProjectIdentity';
 import { catalog, projectWorkerName, workerDetail, type Choice, type RoleExtensions } from './ProjectRoleExtensions';
 
 type Preference = { mode: 'auto' | 'prefer' | 'fixed'; worker?: string };
-export type ExecutionPolicy = {default: Preference; roles: Record<string,Preference>; concurrent: number; per_day: number};
-const defaults: ExecutionPolicy = {default:{mode:'auto'}, roles:{}, concurrent:8, per_day:0};
+type Role = ProjectRoleIdentity & RoleExtensions;
+export type ExecutionPolicy = { default: Preference; roles: Record<string, Preference>; concurrent: number; per_day: number };
+const defaults: ExecutionPolicy = { default: { mode: 'auto' }, roles: {}, concurrent: 8, per_day: 0 };
+const developmentWorkers = ['codex', 'opencode', 'pi'];
+
+function samePreference(a?: Preference, b?: Preference) {
+  return a?.mode === b?.mode && a?.worker === b?.worker;
+}
 
 export function ProjectExecution(props: {
-  project: string; current?: ExecutionPolicy; roles: (ProjectRoleIdentity & RoleExtensions)[];
-  busy:boolean; writable:boolean; save:(policy: ExecutionPolicy)=>Promise<boolean>;
+  project: string; current?: ExecutionPolicy; roles: Role[];
+  busy: boolean; writable: boolean; save: (policy: ExecutionPolicy) => Promise<boolean>;
+  editRole: (id: string, trigger: HTMLButtonElement) => void;
 }) {
-  const i18n=useI18n();
-  const labels=()=>projectExecution[i18n.locale()];
-  const name=useProjectRoleName();
-  const [draft,edit]=createSignal<ExecutionPolicy>();
-  const [workers,setWorkers]=createSignal<Choice[]>();
-  const [failed,setFailed]=createSignal(false);
-  const policy=()=>draft() ?? props.current ?? defaults;
-  const lifetime=new AbortController();
-  onCleanup(()=>lifetime.abort());
-  const load=()=>{
+  const i18n = useI18n();
+  const labels = () => projectExecution[i18n.locale()];
+  const name = useProjectRoleName();
+  const [draft, edit] = createSignal<ExecutionPolicy>();
+  const [workers, setWorkers] = createSignal<Choice[]>();
+  const [failed, setFailed] = createSignal(false);
+  const [attempt, retry] = createSignal(0);
+  const current = () => props.current ?? defaults;
+  const policy = () => draft() ?? current();
+  const enabled = createMemo(() => props.roles.filter(role => !role.disabled));
+  const locked = () => policy().default.mode === 'fixed';
+  const disabled = () => !props.writable || props.busy;
+  const staleRole = () => !locked() && enabled().some(role => {
+    const worker = policy().roles?.[role.id]?.worker;
+    return worker && !role.worker_agents?.includes(worker);
+  });
+  const changed = () => draft() && (!samePreference(policy().default, current().default)
+    || policy().concurrent !== current().concurrent || policy().per_day !== current().per_day
+    || enabled().some(role => !samePreference(policy().roles?.[role.id], current().roles?.[role.id])));
+  const descriptionID = createUniqueId();
+  const modeID = createUniqueId();
+  const hasSelection = () => !!policy().default.worker || enabled().some(role => policy().roles?.[role.id]?.worker);
+
+  createEffect(() => {
+    attempt();
+    if (!props.writable) return;
+    const controller = new AbortController();
+    onCleanup(() => controller.abort());
     setFailed(false);
-    void catalog('worker_agents',props.project,lifetime.signal).then(setWorkers).catch(()=>setFailed(true));
-  };
-  if (props.writable) load();
-  const enabled=()=>props.roles.filter(role=>!role.disabled);
-  function select(role?:ProjectRoleIdentity & RoleExtensions) {
-    const value=()=>role ? policy().roles?.[role.id] : policy().default;
-    const options=()=>{
-      const options: {value:string;label:string;description?:string}[]=[{value:'auto',label:labels().auto}];
-      if(role) options.unshift({value:'inherit',label:labels().inherit});
-      for(const id of ['codex','opencode','pi']) {
-        const profile=workers()?.find(row=>row.id===id);
-        if(role && !role.worker_agents?.includes(id) && value()?.worker!==id) continue;
-        for(const mode of ['prefer','fixed'] as const) {
-          const detail=profile && workerDetail(profile);
-          options.push({value:`${mode}:${id}`,label:`${labels()[mode]} · ${projectWorkerName(id)}`,description:profile?.available && profile.task_mode==='development' ? profile.version : i18n.t(detail ?? 'projectRole.unavailable')});
-        }
-      }
-      return options;
+    void catalog('worker_agents', props.project, controller.signal)
+      .then(items => { if (!controller.signal.aborted) setWorkers(items); })
+      .catch(() => { if (!controller.signal.aborted) setFailed(true); });
+  });
+
+  function route(role?: Role) {
+    const source = () => role ? name(role) : labels().projectDefault;
+    const own = () => role ? policy().roles?.[role.id] : policy().default;
+    const fixedByProject = () => !!role && locked();
+    const effective = () => fixedByProject() ? policy().default : own() ?? policy().default;
+    const allowed = (id: string) => !role || role.worker_agents?.includes(id);
+    const excluded = () => {
+      const worker = effective().worker;
+      return worker && !allowed(worker);
     };
-    const key=()=>{const current=value();return current?.worker ? `${current.mode}:${current.worker}` : current?.mode ?? 'inherit';};
-    return <ProjectSelect ariaLabel={role ? name(role) : labels().title} options={options()} value={key()} disabled={!props.writable || props.busy} onChange={next=>{
-      const [mode,worker]=next.split(':');
-      const preference:Preference={mode:mode as Preference['mode'],worker};
-      const current=policy();
-      if(!role) {edit({...current,default:preference});return;}
-      const roles={...current.roles};
-      if(mode==='inherit') delete roles[role.id]; else roles[role.id]=preference;
-      edit({...current,roles});
-    }}/>;
+    const configured = () => developmentWorkers.some(allowed);
+    const profileFor = (id: string) => workers()?.find(item => item.id === id);
+    function warning(id: string) {
+      if (!allowed(id)) return labels().excluded;
+      const profile = profileFor(id);
+      if (profile && (!profile.available || profile.task_mode !== 'development')) return i18n.t(workerDetail(profile) ?? 'projectRole.unavailable');
+    }
+    const options = () => {
+      const choices: { value: string; label: string; description?: string }[] = [];
+      if (role) {
+        const worker = policy().default.worker;
+        choices.push({ value: 'inherit', label: worker && allowed(worker) ? labels().inherit + ' · ' + projectWorkerName(worker) : labels().inherit });
+      }
+      choices.push({ value: 'auto', label: labels().auto });
+      for (const id of developmentWorkers) {
+        if (!allowed(id) && own()?.worker !== id) continue;
+        choices.push({ value: id, label: projectWorkerName(id), description: warning(id) ?? profileFor(id)?.version });
+      }
+      return choices;
+    };
+    function update(preference?: Preference) {
+      if (disabled() || fixedByProject()) return;
+      if (!role) {
+        if (preference) edit({ ...policy(), default: preference });
+        return;
+      }
+      const roles = { ...policy().roles };
+      if (preference) roles[role.id] = preference;
+      else delete roles[role.id];
+      edit({ ...policy(), roles });
+    }
+    function choose(value: string) {
+      if (value === 'inherit') return update();
+      if (value === 'auto') return update({ mode: 'auto' });
+      update({ worker: value, mode: own()?.mode === 'fixed' ? 'fixed' : 'prefer' });
+    }
+    const explicit = () => !fixedByProject() && own()?.worker;
+    // Keep an opened control mounted through collapse so a quick reversal continues its transition.
+    const showMode = createMemo(seen => seen || !!explicit(), false);
+    const notice = () => {
+      const worker = explicit();
+      if (worker) return warning(worker);
+      if (configured() && excluded()) return labels().excluded;
+    };
+    function changeMode(mode: string) {
+      const worker = explicit();
+      if (worker) update({ worker, mode: mode === 'fixed' ? 'fixed' : 'prefer' });
+    }
+    function navigate(event: KeyboardEvent & { currentTarget: HTMLDivElement }) {
+      if (event.defaultPrevented || !['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End'].includes(event.key)) return;
+      event.preventDefault();
+      const fixed = event.key === 'End' || (event.key !== 'Home' && own()?.mode !== 'fixed');
+      changeMode(fixed ? 'fixed' : 'prefer');
+      event.currentTarget.querySelector<HTMLButtonElement>('[aria-checked=true]')?.focus();
+    }
+    const showPicker = () => !fixedByProject() && (configured() || !!own());
+    const editLabel = () => i18n.t('projects.editRole') + ' · ' + source();
+    return <div class="pr-dispatch" classList={{ 'pr-dispatch--default': !role }}>
+      <div class="pr-dispatch-line">
+        <div class="pr-dispatch-source">
+          {role ? <RoleMark avatar={role.avatar} manager={role.manager} /> : <Layers size={17} />}
+          <span dir="auto">{source()}</span>
+        </div>
+        <ArrowRight class="pr-dispatch-arrow" size={16} aria-hidden="true" />
+        <div class="pr-dispatch-target">
+          <Show when={showPicker()} fallback={
+            <span class="pr-dispatch-status">
+              <Show when={configured() && fixedByProject()} fallback={labels().unconfigured}>
+                <LockKeyhole size={13} />{projectWorkerName(policy().default.worker!)}
+              </Show>
+            </span>
+          }>
+            <div class="pr-worker-picker">
+              <ProjectSelect ariaLabel={source() + ' · ' + labels().worker} ariaDescribedBy={descriptionID}
+                value={own()?.worker ?? (own() ? 'auto' : 'inherit')} options={options()} disabled={disabled()} onChange={choose}
+                renderOption={option => <span class="pr-agent-option">
+                  {option.value === 'inherit' ? <Layers size={15} /> : option.value === 'auto' ? <Cpu size={15} /> : <ProjectWorkerMark agent={option.value} />}
+                  <span>{option.label}<Show when={option.description}><small>{option.description}</small></Show></span>
+                </span>} />
+              <Show when={explicit()}>{worker => <span class="pr-worker-glyph" aria-hidden="true"><ProjectWorkerMark agent={worker()} /></span>}</Show>
+            </div>
+          </Show>
+          <Show when={role && props.writable && (!configured() || excluded())}>
+            <button type="button" class="pr-icon" aria-label={editLabel()} title={editLabel()} disabled={props.busy}
+              onClick={event => props.editRole(role!.id, event.currentTarget)}><Settings size={15} /></button>
+          </Show>
+        </div>
+      </div>
+      <div class="pr-dispatch-options" data-open={!!explicit()} inert={!explicit()}>
+        <div><Show when={showMode()}>
+          <div class="pr-dispatch-mode">
+            <SegmentedControl role="radiogroup" size="sm" aria-label={source() + ' · ' + projectWorkerName(own()?.worker ?? '')} aria-describedby={modeID}
+              options={[{ value: 'prefer', label: labels().prefer }, { value: 'fixed', label: labels().fixed }]}
+              value={own()?.mode === 'fixed' ? 'fixed' : 'prefer'} disabled={!explicit() || disabled()} onChange={changeMode} onKeyDown={navigate} />
+          </div>
+        </Show></div>
+      </div>
+      <Show when={notice()}>{text => <p class="pr-dispatch-warning">{text()}</p>}</Show>
+    </div>;
   }
-  return <form class="pr-policy" onSubmit={event=>{
+
+  function save(event: SubmitEvent) {
     event.preventDefault();
-    if(!draft() || props.busy || !props.writable) return;
-    const roles=Object.fromEntries(Object.entries(policy().roles??{}).filter(([id])=>enabled().some(role=>role.id===id)));
-    void props.save({...policy(),roles:policy().default.mode==='fixed'?{}:roles}).then(saved=>{if(saved) edit();});
-  }}>
-    <div><h2 class="font-medium">{labels().title}</h2>{select()}</div>
-    <p>{labels().policy} {i18n.t('projectReview.cliIdentity')}</p>
-    <Show when={failed()}><Button type="button" size="sm" variant="outline" onClick={load}>{i18n.t('common.actions.retry')}</Button></Show>
-    <Show when={policy().default.mode!=='fixed'}>
-      <For each={enabled()}>{role=><div><span><RoleMark avatar={role.avatar} manager={role.manager}/><span class="truncate">{name(role)}</span></span>{select(role)}</div>}</For>
-    </Show>
-    <label>{labels().concurrent}<Input required type="number" min={1} max={8} disabled={!props.writable || props.busy} value={policy().concurrent} onInput={event=>edit({...policy(),concurrent:event.currentTarget.valueAsNumber})}/></label>
-    <label>{labels().starts}<Input required type="number" min={0} max={10000} disabled={!props.writable || props.busy} value={policy().per_day} onInput={event=>edit({...policy(),per_day:event.currentTarget.valueAsNumber})}/></label>
-    <Show when={draft() && props.writable}><footer><Button type="button" size="sm" variant="ghost" disabled={props.busy} onClick={()=>edit()}>{i18n.t('common.actions.cancel')}</Button><Button size="sm" type="submit" loading={props.busy}>{i18n.t('common.actions.save')}</Button></footer></Show>
+    if (!changed() || disabled() || staleRole()) return;
+    const roles: Record<string, Preference> = {};
+    if (!locked()) {
+      for (const role of enabled()) {
+        const preference = policy().roles?.[role.id];
+        if (preference) roles[role.id] = preference;
+      }
+    }
+    void props.save({ ...policy(), roles }).then(saved => { if (saved) edit(); });
+  }
+
+  return <form class="pr-policy" onSubmit={save}>
+    <section>
+      <h2><Workflow size={16} />{labels().title}</h2>
+      <p id={descriptionID}>{labels().delegation}</p>
+      <div class="pr-dispatch-list">
+        {route()}
+        <Show when={locked() && Object.keys(policy().roles ?? {}).length}>
+          <p role="alert" class="pr-dispatch-warning">{labels().clearOverrides}</p>
+        </Show>
+        <Show when={enabled().length}>
+          <div class="pr-dispatch-line pr-dispatch-labels"><span>{labels().sender}</span><span>{labels().worker}</span></div>
+          <For each={enabled()}>{role => route(role)}</For>
+        </Show>
+      </div>
+      <Show when={failed() && props.writable}><div role="alert" class="pr-dispatch-retry">{i18n.t('projectRole.workers')} · {i18n.t('projectRole.unavailable')}
+        <Button type="button" size="sm" variant="outline" onClick={() => retry(value => value + 1)}>{i18n.t('common.actions.retry')}</Button>
+      </div></Show>
+      <p class="pr-dispatch-note"><Show when={hasSelection()}><span id={modeID}>{labels().policy} </span></Show>{i18n.t('projectReview.cliIdentity')}</p>
+    </section>
+    <section>
+      <h2><Gauge size={16} />{labels().limits}</h2>
+      <div class="pr-limits">
+        <label>{labels().concurrent}<Input required type="number" min={1} max={8} disabled={disabled()} value={policy().concurrent}
+          onInput={event => edit({ ...policy(), concurrent: event.currentTarget.valueAsNumber })} /></label>
+        <label>{labels().starts}<Input required type="number" min={0} max={10000} disabled={disabled()} value={policy().per_day}
+          onInput={event => edit({ ...policy(), per_day: event.currentTarget.valueAsNumber })} /></label>
+      </div>
+    </section>
+    <Show when={changed() && props.writable}><footer>
+      <Button type="button" size="sm" variant="ghost" disabled={props.busy} onClick={() => edit()}>{i18n.t('common.actions.cancel')}</Button>
+      <Button size="sm" type="submit" disabled={staleRole()} loading={props.busy}>{i18n.t('common.actions.save')}</Button>
+    </footer></Show>
   </form>;
 }
