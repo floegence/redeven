@@ -59,7 +59,10 @@ func chooseDevelopmentWorker(candidates []WorkerAgentCatalogItem, load map[strin
 	return selected, reason, nil
 }
 
-func choosePolicyWorker(candidates []WorkerAgentCatalogItem, load map[string]int, pin, previous string, preference projects.WorkerPreference) (WorkerAgentCatalogItem, string, error) {
+func (task workerRoutingTask) choosePolicyWorker(ctx context.Context, candidates []WorkerAgentCatalogItem, load map[string]int, pin, previous string, preference projects.WorkerPreference) (WorkerAgentCatalogItem, string, error) {
+	if preference.Mode == "instruction" && pin == "" && previous == "" {
+		return task.selectWorker(ctx, preference, candidates, load)
+	}
 	if preference.Mode == "fixed" {
 		if pin != "" && pin != preference.Worker || pin == "" && previous != "" && previous != preference.Worker {
 			return WorkerAgentCatalogItem{}, "", ErrDeliveryWorker
@@ -81,7 +84,7 @@ func choosePolicyWorker(candidates []WorkerAgentCatalogItem, load map[string]int
 	return selected, reason, nil
 }
 
-func (manager *workerAgentManager) routeDevelopment(ctx context.Context, allowed []string, repo, stateDir, pin, previous string, preference projects.WorkerPreference) (WorkerAgentCatalogItem, string, error) {
+func (manager *workerAgentManager) routeDevelopment(ctx context.Context, allowed []string, repo, stateDir, pin, previous string, preference projects.WorkerPreference, task workerRoutingTask) (WorkerAgentCatalogItem, string, error) {
 	var candidates []WorkerAgentCatalogItem
 	for _, id := range allowed {
 		if ctx.Err() != nil {
@@ -98,12 +101,12 @@ func (manager *workerAgentManager) routeDevelopment(ctx context.Context, allowed
 		}
 	}
 	manager.mu.Lock()
-	defer manager.mu.Unlock()
 	load := map[string]int{}
 	for _, process := range manager.processes {
 		load[process.workerID]++
 	}
-	return choosePolicyWorker(candidates, load, pin, previous, preference)
+	manager.mu.Unlock()
+	return task.choosePolicyWorker(ctx, candidates, load, pin, previous, preference)
 }
 
 func (r *run) canProposeDelivery() bool {
@@ -148,25 +151,53 @@ func (r *run) prepareProjectDelivery(ctx context.Context, binding projects.Threa
 	if len(role.WorkerAgents) == 0 || input.Worker != "" && !slices.Contains(role.WorkerAgents, input.Worker) {
 		return nil, ErrDeliveryWorker
 	}
-	preview := ProjectDeliveryPreview{ProjectDeliveryRequest: ProjectDeliveryRequest{RequestID: uuid.NewString(), ModelID: r.currentModelID, SourceThread: binding.ThreadID, RoleID: role.ID, Version: role.Version, Delivery: projects.Delivery{Goal: input.Goal, Criteria: input.Criteria, Repository: input.Repository}}, project: binding.ProjectID, owner: owner, until: time.Now().Add(15 * time.Minute), pin: input.Worker}
+	preview := ProjectDeliveryPreview{ProjectDeliveryRequest: ProjectDeliveryRequest{PolicyRevision: workspace.Execution.Revision, RequestID: uuid.NewString(), ModelID: r.currentModelID, SourceThread: binding.ThreadID, RoleID: role.ID, Version: role.Version, Delivery: projects.Delivery{Goal: input.Goal, Criteria: input.Criteria, Repository: input.Repository}}, project: binding.ProjectID, owner: owner, until: time.Now().Add(15 * time.Minute), pin: input.Worker}
+	// Resolve instructions during the authorized proposal, never on a poll or approval.
+	preference := workspace.Execution.ForRole(role.ID)
+	if preference.Mode == "instruction" && input.Worker == "" {
+		manager.mu.Lock()
+		err := manager.checkPreviewSlotLocked(binding.ThreadID)
+		manager.mu.Unlock()
+		if err != nil {
+			return nil, err
+		}
+		repos, err := r.workerRepositories(ctx, owner, binding.ProjectID)
+		idx := slices.IndexFunc(repos, func(repo projects.Repository) bool { return repo.ID == input.Repository })
+		if err != nil || idx < 0 {
+			return nil, ErrDeliveryRepository
+		}
+		task := workerRoutingTask{resolve: r.host.workerRoutingModel, meta: r.sessionMeta, model: r.currentModelID, Role: role.Name, Repository: repos[idx].Name, Goal: input.Goal, Criteria: input.Criteria}
+		selected, reason, err := manager.routeDevelopment(ctx, role.WorkerAgents, repos[idx].Path, r.stateDir, "", "", preference, task)
+		if err != nil {
+			return nil, err
+		}
+		preview.pin, preview.Reason, preview.WorkerVersion = selected.ID, reason, selected.Version
+	}
 	manager.mu.Lock()
 	defer manager.mu.Unlock()
+	if err := manager.checkPreviewSlotLocked(binding.ThreadID); err != nil {
+		return nil, err
+	}
 	if manager.previews == nil {
 		manager.previews = make(map[string]ProjectDeliveryPreview)
 	}
+	manager.previews[binding.ThreadID] = preview
+	return map[string]any{"status": "awaiting_user_review", "repository_id": input.Repository, "role_id": role.ID, "started": false}, nil
+}
+
+func (manager *workerAgentManager) checkPreviewSlotLocked(thread string) error {
 	for key, entry := range manager.previews {
 		if time.Now().After(entry.until) {
 			delete(manager.previews, key)
 		}
 	}
-	if _, exists := manager.previews[binding.ThreadID]; exists {
-		return nil, errors.New("review already pending; ask the user to decline it before changing the scope")
+	if _, exists := manager.previews[thread]; exists {
+		return errors.New("review already pending; ask the user to decline it before changing the scope")
 	}
 	if len(manager.previews) >= 128 {
-		return nil, errors.New("too many pending reviews")
+		return errors.New("too many pending reviews")
 	}
-	manager.previews[binding.ThreadID] = preview
-	return map[string]any{"status": "awaiting_user_review", "repository_id": input.Repository, "role_id": role.ID, "started": false}, nil
+	return nil
 }
 
 func (s *Service) ConsumeDeliveryPreview(meta *session.Meta, project, thread, request string) error {
@@ -220,7 +251,7 @@ func (s *Service) ProjectDeliveryPreview(ctx context.Context, meta *session.Meta
 	if index < 0 {
 		return &preview, projects.ErrConflict
 	}
-	if workspace.Execution.Revision != preview.PolicyRevision && preview.Baseline != "" {
+	if workspace.Execution.Revision != preview.PolicyRevision {
 		return &preview, projects.ErrConflict
 	}
 	if preview.Baseline != "" {
@@ -236,12 +267,17 @@ func (s *Service) ProjectDeliveryPreview(ctx context.Context, meta *session.Meta
 	if err != nil {
 		return &preview, ErrDeliveryRepository
 	}
-	selected, reason, err := manager.routeDevelopment(ctx, workspace.Roles[index].WorkerAgents, path, s.stateDir, preview.pin, "", workspace.Execution.ForRole(preview.RoleID))
+	selected, reason, err := manager.routeDevelopment(ctx, workspace.Roles[index].WorkerAgents, path, s.stateDir, preview.pin, "", workspace.Execution.ForRole(preview.RoleID), workerRoutingTask{})
 	if err != nil {
 		return &preview, err
 	}
+	if preview.Reason == "instruction" {
+		if selected.Version != preview.WorkerVersion {
+			return &preview, projects.ErrConflict
+		}
+		reason = preview.Reason
+	}
 	preview.Baseline, preview.WorkerVersion, preview.Reason, preview.Workers = baseline, selected.Version, reason, []string{selected.ID}
-	preview.PolicyRevision = workspace.Execution.Revision
 	if err := manager.store.CheckExecution(ctx, owner, project, preview.RoleID, selected.ID); err != nil {
 		return &preview, err
 	}

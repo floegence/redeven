@@ -3,10 +3,10 @@
   "projectPanels": {"title":"專案分頁","add":"開啟分頁","hide":"收合專案分頁","show":"展開專案分頁"},
   "profileLink": { "reviewExpires": "核對結果於 {time} 前有效","title":"連結個人偏好","detail":"將這次登入與桌面版連結，共用資料夾收藏與導覽偏好。解除連結後會恢復這次登入原有的偏好。","request":"與桌面版配對","code":"配對碼","linked":"目前使用桌面版偏好","unlink":"解除連結","review":"核對登入身分","approve":"共用偏好","expires":"請於 {time} 前在桌面版輸入此碼。","failed":"無法更新連結。請檢查配對碼並重新整理。"},
   "projectReview": {
-    "itemOnly":"僅限此工作項目","cliIdentity":"執行代理使用本機 CLI 設定的帳號及模型，Redeven 尚未確認這兩項資訊。",
+    "itemOnly":"僅限此工作項目","cliIdentity":"任務 Worker Agent 使用本機 CLI 設定的帳號及模型，Redeven 尚未確認這兩項資訊。",
     "repositories":"連結儲存庫","services":"連接服務","title":"確認這次修改","allow":"僅允許這一次","decline":"暫不授權",
     "scope":"只在此提交的獨立副本中修改及測試，最長 30 分鐘。不含未提交的變更，指令無法連網或提交。角色指示、工作、程式碼和測試輸出可能傳送至所選的模型服務。",
-    "specified":"指定的執行代理程式","capacity":"目前閒置","available":"可執行開發工作","changed":"提案或授權範圍已變更，請重新整理後再確認。","unavailable":"無法載入修改提案。",
+    "specified":"指定的任務 Worker Agent","capacity":"目前閒置","available":"可執行開發工作","changed":"提案或授權範圍已變更，請重新整理後再確認。","unavailable":"無法載入修改提案。",
     "inspect":"查看變更與測試","download":"下載修補檔","check":"獨立複測","exit":"結束代碼 {code}","incomplete":"尚未驗證"
   },
   "channelSetup": {
@@ -38,7 +38,7 @@
   "projectAvatars": {"choose":"選擇頭像", "random":"隨機更換", "icons":"角色肖像", "search":"搜尋職務或領域", "clear":"清除搜尋", "empty":"找不到相符的職務", "planning":"產品與專案管理", "engineering":"軟體開發", "client":"行動與用戶端應用", "infra":"平台與維運", "quality":"品質與保障", "data":"資料與分析", "intelligence":"人工智慧與自動化", "creative":"設計與創意", "growth":"行銷與成長", "business":"業務與支援"},
   "projectGallery": {"people":"人物", "animals":"小動物", "objects":"擬人小物", "collection":"頭像分類", "style":"頭像風格", "clay":"高畫質 3D", "pixel":"像素", "search":"搜尋夥伴", "empty":"找不到相符的夥伴"},
   "projectChannels": {"title":"訊息管道","policy":"只接收允許名單內的訊息，執行前需由你確認。回覆只包含驗收狀態和回執編號。","feishu":"飛書","senders":"允許的傳送者","off":"未連線","rebind":"更換角色或中斷連線會隱藏原有請求，已建立的工作項目仍會保留。","test":"在指定群組或儲存庫中 @機器人，測試收件。","dismiss":"忽略","open":"檢視工作項目","reply":"回傳驗收狀態","sent":"已回傳","external":"這是外部請求，請確認內容並自行選擇儲存庫。"},
-  "projectDelivery": {"title":"安排開發工作","goal":"工作目標","confirm":"確認並交給角色","check":"執行相關測試，列出變更、測試指令、結果及未驗證項目。","choose":"選擇 Git 儲存庫","scope":"只將以上文字帶入新的工作對話。角色可使用列出的本機 CLI 帳號，在所選工作目錄修改檔案、執行測試。原對話權限不變。","noWorker":"沒有可用的開發執行代理。請檢查角色設定和本機 CLI。","invalidRepo":"請選擇可存取且工作目錄受支援的 Git 儲存庫。","model":"請先在對話中選擇可用的模型。","unknown":"尚未確認送達。請先核對工作項目，不要重複安排。","length":"每項不可超過 2,048 個 UTF-8 位元組。"},
+  "projectDelivery": {"title":"安排開發工作","goal":"工作目標","confirm":"確認並交給角色","check":"執行相關測試，列出變更、測試指令、結果及未驗證項目。","choose":"選擇 Git 儲存庫","scope":"只將以上文字帶入新的工作對話。角色可使用列出的本機 CLI 帳號，在所選工作目錄修改檔案、執行測試。原對話權限不變。","noWorker":"沒有可用的任務 Worker Agent。請檢查角色設定和本機 CLI。","invalidRepo":"請選擇可存取且工作目錄受支援的 Git 儲存庫。","model":"請先在對話中選擇可用的模型。","unknown":"尚未確認送達。請先核對工作項目，不要重複安排。","length":"每項不可超過 2,048 個 UTF-8 位元組。"},
   "projectKickoff": {
     "mention":"和{role}聊聊，輸入 @ 可指定儲存庫",
     "brief":"選填，例如：為社區書店製作線上預約取書的應用程式。", "create":"建立後，專案管理者會和你一起釐清目標。不必先設定儲存庫或團隊。",
@@ -69,7 +69,7 @@
   },
   "projectTemplates": {
     "title":"角色範本","blank":"空白角色","placeholder":"說明角色的職責、工作方式與驗收標準。",
-    "handoff":"遇到複雜的工作，若有已獲授權的執行代理，請指派範圍明確的任務，指定儲存庫與驗收標準。收到回報後先查核證據再確認完成。中斷後先檢查已有的變更，只接續未完成的部分。",
+    "handoff":"遇到複雜的工作，若有已獲授權的任務 Worker Agent，請指派範圍明確的任務，指定儲存庫與驗收標準。收到回報後先查核證據再確認完成。中斷後先檢查已有的變更，只接續未完成的部分。",
     "architect":{"name":"系統架構師","soul":"從一筆實際請求追蹤模組、資料儲存與服務介面之間的呼叫關係。釐清各項決策的權責歸屬與故障可能波及的範圍。\n\n比較變更最少的可行方案與替代方案，記錄取捨、相容性風險、移轉順序與還原方式。為每個關鍵邊界設計測試。"},
     "fullstack":{"name":"全端工程師","soul":"沿著使用者的操作流程，從介面追蹤到 API 與資料儲存層。先重現問題，再依循現有的介面規範和程式碼風格。\n\n以最少的變更打通完整流程，檢查權限、輸入驗證、空白狀態與錯誤復原。執行相關測試，列出變更的檔案、結果與未涵蓋的情境。"},
     "mobile":{"name":"行動應用工程師","soul":"確認裝置、作業系統版本與使用者操作。遵循平台的導覽和手勢慣例，配合安全區域與輔助使用設定。\n\n檢查小螢幕版面、離線使用與切回前景後的狀態還原。交付時列出測試過的裝置或模擬器、重現步驟，以及仍須以實機確認的行為。"},
@@ -78,11 +78,11 @@
     "product":{"name":"產品經理","soul":"釐清使用者希望在什麼情境完成哪項工作，以及目前遇到的障礙。區分使用者回饋與團隊假設，訂出評估成效的方式。\n\n界定最小可交付範圍，列出本次不處理的項目與外部相依性。舉例說明一般流程與例外情境的驗收標準，標示待使用者決定的事項。"},
     "design":{"name":"產品設計師","soul":"從入口到完成逐步檢視操作流程。沿用產品既有的元件、排版與間距，減少不必要的選擇，保留使用者的輸入。\n\n補齊載入中、空白、失敗與復原狀態。檢查鍵盤焦點、窄螢幕版面、對比度和減少動態效果設定，提供開發人員可逐項驗證的互動細節。"}
   },
-  "projectDesk": {"resize":"調整專案側邊欄寬度","search":"搜尋角色、工作或執行代理程式","live":"只顯示有執行代理程式運作中的工作","focus":"隱藏側邊欄","show":"顯示側邊欄"},
+  "projectDesk": {"resize":"調整專案側邊欄寬度","search":"搜尋角色、工作或任務 Worker Agent","live":"只顯示有任務 Worker Agent 運作中的工作","focus":"隱藏側邊欄","show":"顯示側邊欄"},
   "projectChrome": {"firstRole":"新增一個 Redi 角色，就能和它討論這個專案的工作。","intro":"建立專案後，即可新增角色或連結程式碼儲存庫。","criteria":"驗收標準","evidence":"驗收紀錄"},
   "projectWork":{"continue":"在新對話中繼續","open":"待處理","review":"待驗收","verified":"已驗收","cancelled":"已停止","interrupted":"已中斷","failed":"失敗"},
   "projectWorker":{"text":"僅分析提供的文字，不存取儲存庫","codexText":"僅分析提供的文字；使用內建 OpenAI 服務，不使用 config.toml 中的模型供應商","missing":"在 PATH 中找不到此程式","unverified":"尚未驗證此 CLI 的非互動式介面","checkFailed":"無法驗證本機執行檔"},
-  "projectRole":{"skills":"技能","mcp":"MCP 連線","plugins":"Redi 外掛程式","workers":"執行代理程式","account":"在具備完整存取權的對話中，角色會為每項工作選擇一個專案儲存庫，並使用 CLI 的本機帳號執行。","development":"在單一儲存庫中修改檔案、執行測試","noSandbox":"儲存庫沙箱無法使用","none":"沒有可選項目","unavailable":"無法使用"},
+  "projectRole":{"skills":"技能","mcp":"MCP 連線","plugins":"Redi 外掛程式","workers":"任務 Worker Agent","account":"在具備完整存取權的對話中，角色會為每項工作選擇一個專案儲存庫，並使用 CLI 的本機帳號執行。","development":"在單一儲存庫中修改檔案、執行測試","noSandbox":"儲存庫沙箱無法使用","none":"沒有可選項目","unavailable":"無法使用"},
   "projectResourceProjectLookupFailed":"無法載入關聯此資源的專案。",
   "projectInfrastructure":{"title":"基礎設施","addResource":"關聯基礎設施資源","managedService":"Web 服務","containerService":"容器服務","resourceActionFailed":"無法關聯或解除關聯此資源。","resourceCatalogUnavailable":"基礎設施資源目錄目前無法使用。","noResourcesAvailable":"此環境中沒有可用的基礎設施資源。","allResourcesBound":"所有可用資源都已關聯至此專案。","noProjectResources":"此專案尚未關聯基礎設施資源。","showProjects":"查看關聯專案","removeResource":"解除專案關聯","sharedWith":"同時關聯至","noSharedProjects":"沒有其他專案關聯此資源。"},
   "projectAssets":{"empty":"尚無資料","materials":"專案資料","add":"新增資料","document":"文件","link":"連結","upload":"檔案","choose":"選擇檔案","drop":"或將檔案拖曳到這裡","send":"上傳","replace":"更換","remove":"移除檔案","single":"一次請選擇一個檔案。","verifying":"正在驗證檔案…","unknown":"尚未確認上傳結果。請按一下重試，確認檔案是否已儲存。","failed":"無法開啟或儲存這份資料。"},

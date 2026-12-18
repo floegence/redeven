@@ -2,6 +2,7 @@ package projects
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"path/filepath"
 	"strings"
@@ -11,6 +12,70 @@ import (
 	"github.com/floegence/redeven/internal/session"
 	"github.com/google/uuid"
 )
+
+func TestProjectWorkerInstructions(t *testing.T) {
+	for _, invalid := range []WorkerPreference{
+		{Mode: "instruction", Instruction: "  "}, {Mode: "instruction", Instruction: strings.Repeat("🌲", 281)},
+		{Mode: "instruction", Instruction: "Choose a Worker", Worker: "codex"}, {Mode: "auto", Instruction: "Choose a Worker"},
+		{Mode: "fixed", Worker: "codex", Instruction: "Choose a Worker"},
+	} {
+		if invalid.valid() {
+			t.Fatalf("accepted malformed policy %+v", invalid)
+		}
+	}
+	if !(WorkerPreference{Mode: "instruction", Instruction: strings.Repeat("🌲", 280)}).valid() {
+		t.Fatal("limit must count code points")
+	}
+	ctx := t.Context()
+	store, err := Open(filepath.Join(t.TempDir(), "projects.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	owner := session.PersonalDataOwner{Namespace: "test", Environment: "local", User: "one"}
+	project, err := store.Apply(ctx, owner, "", "create", "", Change{Name: "Studio", RequestID: uuid.NewString()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	workspace, err := store.Workspace(ctx, owner, project)
+	if err != nil {
+		t.Fatal(err)
+	}
+	role := workspace.Roles[0].ID
+	var policy ExecutionPolicy
+	if err := json.Unmarshal([]byte(`{"default":{"mode":"instruction","instruction":"Use Codex for reviews"},"concurrent":3}`), &policy); err != nil {
+		t.Fatal(err)
+	}
+	policy.Roles = map[string]WorkerPreference{role: {Mode: "fixed", Worker: "pi"}}
+	if _, err = store.Apply(ctx, owner, project, "execution", "", Change{Revision: 1, RequestID: uuid.NewString(), Execution: &policy}); err != nil {
+		t.Fatal(err)
+	}
+	workspace, err = store.Workspace(ctx, owner, project)
+	if err != nil || workspace.Execution.ForRole(role).Worker != "pi" || workspace.Execution.ForRole("other").Mode != "instruction" {
+		t.Fatal(workspace.Execution, err)
+	}
+	data, _ := json.Marshal(workspace.Execution.Default)
+	if !strings.Contains(string(data), "Use Codex for reviews") {
+		t.Fatal(string(data))
+	}
+	policy.Default, policy.Roles[role] = WorkerPreference{Mode: "auto"}, workspace.Execution.Default
+	if _, err = store.Apply(ctx, owner, project, "execution", "", Change{Revision: 2, RequestID: uuid.NewString(), Execution: &policy}); err != nil {
+		t.Fatal(err)
+	}
+	workspace, err = store.Workspace(ctx, owner, project)
+	if err != nil || workspace.Execution.ForRole(role).Instruction != "Use Codex for reviews" {
+		t.Fatal(workspace.Execution, err)
+	}
+	tx, err := store.db.BeginTx(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback()
+	prior := int64(2)
+	if err := checkRoutedExecution(ctx, tx, project, role, "pi", &prior); !errors.Is(err, ErrConflict) {
+		t.Fatalf("stale selection: %v", err)
+	}
+}
 
 func TestProjectExecutionQueue(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 8*time.Second)

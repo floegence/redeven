@@ -42,12 +42,17 @@ export function ProjectDeliveryDialog(props: {
   const [agents, setAgents] = createSignal<Choice[]>();
   const [excluded, setExcluded] = createSignal<string[]>([]);
   const [attempt, retry] = createSignal(0);
-  const [error, setError] = createSignal<EnvAppTranslationKey>();
+  const [error, setError] = createSignal<EnvAppTranslationKey | 'instruction' | 'limit'>();
   const [pending, setPending] = createSignal(false);
   const [uncertain, setUncertain] = createSignal('');
   const [review,setReview]=createSignal<{baseline:string;worker_version:string;worker_agents:string[];reason:string}>();
-  const [limited,setLimited]=createSignal(false);
   const labels=()=>projectExecution[i18n.locale()];
+  const message = () => {
+    const key = error();
+    if (key === 'instruction') return labels().selectionFailed;
+    if (key === 'limit') return labels().limit;
+    return i18n.t(key ?? 'projectDelivery.model');
+  };
   const locked = () => pending() || !!uncertain() || !!review();
   const members = createMemo(() => props.team.filter(member => !member.disabled));
   const member = () => members().find(role => role.id === roleID());
@@ -75,7 +80,6 @@ export function ProjectDeliveryDialog(props: {
     const body = uncertain() || JSON.stringify(preview ? {...preview,reason:undefined} : {client_request_id: crypto.randomUUID(), role_id: roleID(), role_version: member()?.version,
       source_request_id: initial.source, repository_id: repoID(), model_id: initial.model, goal: goal().trim(), acceptance_criteria: criteria().trim(), worker_agents: approved()});
     setPending(true);
-    setLimited(false);
     setError(undefined);
     try {
       if(!preview) {
@@ -97,9 +101,12 @@ export function ProjectDeliveryDialog(props: {
         setError('projectDelivery.unknown');
       } else {
         setReview();
-        setLimited(status===429);
-        setError(status === 422 ? 'projectDelivery.invalidRepo' : status === 424 ? workerBlockReason((reason as {code?: string}).code) : 'projects.writeFailed');
-        if (status === 424) retry(value => value + 1);
+        const code = (reason as {code?: string}).code;
+        if (status === 424 && code === 'instruction') setError('instruction');
+        else if (status === 424) {
+          setError(workerBlockReason(code));
+          retry(value => value + 1);
+        } else setError(status === 429 ? 'limit' : status === 422 ? 'projectDelivery.invalidRepo' : 'projects.writeFailed');
       }
     } finally { setPending(false); }
   }
@@ -146,11 +153,11 @@ export function ProjectDeliveryDialog(props: {
             <p>{i18n.t('projectDelivery.noWorker')}</p>
             <For each={workers()}>{agent => <p>{agent.name} · {i18n.t(workerDetail(agent) ?? 'projectRole.unavailable')}</p>}</For>
           </Show>
-          <Show when={review()}>{current=><div class="pr-application"><strong>{current().worker_version}</strong><code>{current().baseline.slice(0,12)} · {initial.model}</code><p>{i18n.t('projectReview.cliIdentity')}</p></div>}</Show>
+          <Show when={review()}>{current=><div class="pr-application"><strong>{current().worker_version}<Show when={current().reason === 'instruction'}> · {labels().instruction}</Show></strong><code>{current().baseline.slice(0,12)} · {initial.model}</code><p>{i18n.t('projectReview.cliIdentity')}</p></div>}</Show>
           <p>{i18n.t('projectReview.scope')}</p>
         </div>
       </fieldset>
-      <Show when={!initial.model || error()}><p role="alert" class="mt-2 text-xs text-destructive">{limited()?labels().limit:i18n.t(error() ?? 'projectDelivery.model')}</p></Show>
+      <Show when={!initial.model || error()}><p role="alert" class="mt-2 text-xs text-destructive">{message()}</p></Show>
     </form>
   </Dialog>;
 }

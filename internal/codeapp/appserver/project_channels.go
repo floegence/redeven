@@ -120,6 +120,11 @@ func (g *Server) handleProjectChannels(w http.ResponseWriter, r *http.Request, m
 		defer release()
 		var scope projects.DevelopmentScope
 		scope, err = service.PreviewDevelopment(lease, meta, *managed, input.Development.Repository, input.Development.Worker)
+		var pin *ai.WorkerPinRequired
+		if input.Action == "preview_development" && errors.As(err, &pin) && authorized() {
+			writeJSON(w, 200, apiResp{OK: true, Data: map[string]any{"worker_choices": pin.Workers}})
+			return true
+		}
 		if err != nil {
 			break
 		}

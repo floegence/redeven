@@ -9,7 +9,7 @@ import { ENV_APP_FLOATING_LAYER } from '../utils/envAppLayers';
 import { fetchSessionJSON } from '../services/sessionHTTP';
 import { ProjectSelect } from './ProjectChrome';
 import { ProjectWorkerMark } from './ProjectIdentity';
-import { workerBlockReason } from './ProjectRoleExtensions';
+import { projectWorkerName, workerBlockReason } from './ProjectRoleExtensions';
 
 type Scope = {repository_id:string; baseline:string; worker:string; worker_version:string; role_version:number; policy_revision:number; model:string; profile:string};
 export type DevelopmentGrant = Scope & {id:string; name:string; expires:number; used:number};
@@ -26,6 +26,9 @@ export default function ProjectDevelopmentPanel(props:DevelopmentSetup & {projec
   const target=props.target;
   const [pending,setPending]=createSignal(false);
   const [repository,setRepository]=createSignal('');
+  const [choices,setChoices]=createSignal<string[]>([]);
+  const [worker,setWorker]=createSignal('');
+  const labels=()=>projectExecution[i18n.locale()];
   const [preview,setPreview]=createSignal<Scope>();
   const [error,setError]=createSignal('');
   const current=()=>props.repositories.find(repo=>repo.id===repository());
@@ -36,12 +39,13 @@ export default function ProjectDevelopmentPanel(props:DevelopmentSetup & {projec
     setPending(true);
     setError('');
     try {
-      const result=await fetchSessionJSON<Scope>(`/_redeven_proxy/api/projects/${props.project}/channels`,{
+      const result=await fetchSessionJSON<Scope | {worker_choices:string[]}>(`/_redeven_proxy/api/projects/${props.project}/channels`,{
         method:'POST', headers:{'X-Redeven-Project-ID':props.project}, signal:lifetime.signal,
-        body:JSON.stringify({channel_id:target.id,revision:target.revision,action:scope?'enable_development':'preview_development',development:scope??{repository_id:repository()}}),
+        body:JSON.stringify({channel_id:target.id,revision:target.revision,action:scope?'enable_development':'preview_development',development:scope??{repository_id:repository(),worker:worker() || undefined}}),
       });
       if (lifetime.signal.aborted) return;
       if (scope) props.close();
+      else if ('worker_choices' in result) setChoices(result.worker_choices);
       else setPreview(result);
     } catch(reason) {
       if (lifetime.signal.aborted) return;
@@ -50,6 +54,7 @@ export default function ProjectDevelopmentPanel(props:DevelopmentSetup & {projec
     } finally {setPending(false);}
   }
   function choose(id:string) {
+    setChoices([]);setWorker('');
     setRepository(id);setPreview(undefined);
     void submit();
   }
@@ -73,6 +78,13 @@ export default function ProjectDevelopmentPanel(props:DevelopmentSetup & {projec
         <small dir="auto">{current()?.path} <Show when={preview()}>{scope=><code title={scope().baseline}> · {scope().baseline.slice(0,12)}</code>}</Show></small>
       </Show>
     </div>
+    <Show when={choices().length}><div class="pr-answer-source">
+      <strong>{labels().worker}</strong>
+      <ProjectSelect ariaLabel={labels().worker} value={worker()} placeholder={labels().fixed} disabled={pending()} zIndex={ENV_APP_FLOATING_LAYER.productModal+1}
+        options={choices().map(id=>({value:id,label:projectWorkerName(id)}))}
+        onChange={id=>{setWorker(id);setPreview(undefined);void submit();}}/>
+      <small>{labels().pinWorker}</small>
+    </div></Show>
     <Show when={current() && preview()}>{scope=><div class="pr-answer-source" role="status">
       <strong><ProjectWorkerMark agent={scope().worker}/>{scope().worker_version}</strong>
       <small>{target.role} · {scope().model}</small>
@@ -84,7 +96,7 @@ export default function ProjectDevelopmentPanel(props:DevelopmentSetup & {projec
     <div class="pr-channel-footer">
       <Show when={error()==='worker'}><Button size="sm" variant="outline" onClick={event=>props.editRole(target.roleID,event.currentTarget)}>{i18n.t('projects.editRole')}</Button></Show>
       <Button size="sm" variant="ghost" onClick={props.close}>{i18n.t('common.actions.cancel')}</Button>
-      <Show when={current()}><Button size="sm" disabled={pending()} loading={pending()} onClick={()=>void submit(preview())}>{preview()?copy().enable:i18n.t('common.actions.retry')}</Button></Show>
+      <Show when={current() && (!choices().length || worker())}><Button size="sm" disabled={pending()} loading={pending()} onClick={()=>void submit(preview())}>{preview()?copy().enable:i18n.t('common.actions.retry')}</Button></Show>
     </div>
   </div>;
 }

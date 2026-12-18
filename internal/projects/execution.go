@@ -6,7 +6,9 @@ import (
 	"encoding/json"
 	"errors"
 	"maps"
+	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/floegence/redeven/internal/session"
 )
@@ -30,8 +32,9 @@ func createExecution(tx *sql.Tx) error {
 }
 
 type WorkerPreference struct {
-	Mode   string `json:"mode"`
-	Worker string `json:"worker,omitempty"`
+	Mode        string `json:"mode"`
+	Worker      string `json:"worker,omitempty"`
+	Instruction string `json:"instruction,omitempty"`
 }
 
 type ExecutionPolicy struct {
@@ -50,6 +53,12 @@ func (policy ExecutionPolicy) ForRole(role string) WorkerPreference {
 }
 
 func (pref WorkerPreference) valid() bool {
+	if pref.Mode == "instruction" {
+		return pref.Worker == "" && strings.TrimSpace(pref.Instruction) != "" && utf8.ValidString(pref.Instruction) && utf8.RuneCountInString(pref.Instruction) <= 280 && !strings.ContainsRune(pref.Instruction, 0)
+	}
+	if pref.Instruction != "" {
+		return false
+	}
 	if pref.Mode == "auto" {
 		return pref.Worker == ""
 	}
@@ -102,9 +111,16 @@ var ErrCapacity = errors.New("project worker concurrency limit reached")
 var ErrBudget = errors.New("project worker start budget exhausted for the rolling 24 hours")
 
 func checkExecution(ctx context.Context, tx *sql.Tx, project, role, worker string) error {
+	return checkRoutedExecution(ctx, tx, project, role, worker, nil)
+}
+
+func checkRoutedExecution(ctx context.Context, tx *sql.Tx, project, role, worker string, revision *int64) error {
 	policy, err := loadExecution(ctx, tx, project)
 	if err != nil {
 		return err
+	}
+	if revision != nil && policy.Revision != *revision {
+		return ErrConflict
 	}
 	if preference := policy.ForRole(role); preference.Mode == "fixed" && worker != preference.Worker {
 		return ErrConflict

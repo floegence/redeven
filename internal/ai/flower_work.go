@@ -168,7 +168,7 @@ func (r *run) resolveFlowerWork(ctx context.Context) (*flowerwork.Resolved, erro
 		}
 		if !binding.Archived && len(binding.RoleWorkers) > 0 {
 			profile.ToolNames = append(profile.ToolNames, "worker_agent_delegate")
-			profile.Guidance += " For development omit worker_agent_id so the runtime routes among authorized development adapters. Only specify an exact worker for an explicit restriction or a non-development capability. Configured candidates: " + strings.Join(binding.RoleWorkers, ", ") + ". After dispatch do independent work, or yield for its completion notice; do not poll or replay."
+			profile.Guidance += " For development omit worker_agent_id so the runtime applies the configured routing policy among authorized development adapters. If routing fails, report it and wait for user direction. Only specify an exact worker for an explicit restriction or a non-development capability. Configured candidates: " + strings.Join(binding.RoleWorkers, ", ") + ". After dispatch do independent work, or yield for its completion notice; do not poll or replay."
 		}
 		if !binding.Delivery && !binding.Archived && r.projectToolRoot() {
 			if binding.WorkItemID == "" && r.canProposeDelivery() {

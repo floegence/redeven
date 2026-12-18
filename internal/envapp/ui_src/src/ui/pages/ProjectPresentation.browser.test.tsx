@@ -137,7 +137,8 @@ function mount(withManager = false) {
             if (action.action==='accounts') {data=[{id:'known',label:'@reader',platform:'github'}];break;}
             if (action.action==='preview_development') {
               if (action.development.repository_id==='core') return Response.json({ok:false,error_code:'repository'},{status:422});
-              expect(action.development).toEqual({repository_id:'mobile'});data=approved;break;
+              if (!action.development.worker) { data={worker_choices:['codex']};break; }
+              expect(action.development).toEqual({repository_id:'mobile',worker:'codex'});data=approved;break;
             }
             if (action.action==='enable_development') {
               expect(action.development).toEqual(approved);
@@ -254,7 +255,8 @@ function mount(withManager = false) {
         break;
       case `${api}/fresh/channel-preview`: {
         expect(new Headers(init?.headers).get('X-Redeven-Project-ID')).toBe('fresh');
-        data={...JSON.parse(String(init?.body)),baseline:'db2aaf14'.repeat(5),worker_agents:['codex'],worker_version:'codex-cli 0.172.0',reason:'available'};
+        if (fixture.unavailable) return Response.json({ok:false,error_code:'instruction'},{status:424});
+        data={...JSON.parse(String(init?.body)),baseline:'db2aaf14'.repeat(5),worker_agents:['codex'],worker_version:'codex-cli 0.172.0',reason:'instruction'};
         break;
       }
       case `${api}/fresh/deliveries`: {
@@ -345,16 +347,16 @@ it('explains who delegates development and saves separate manager and specialist
   const host = mount(true);
   const settings = page.getByRole('button',{name:'设置',exact:true});
   await settings.click();
-  await expect.element(page.getByRole('heading',{name:'开发任务委派'})).toBeVisible();
+  await expect.element(page.getByRole('heading',{name:'任务 Worker 委派'})).toBeVisible();
   await expect.element(page.getByText(/不会改变对话模型/)).toBeVisible();
-  const manager = page.getByRole('combobox',{name:'项目管理者 · 执行代理'});
-  const specialist = page.getByRole('combobox',{name:'移动端工程师 · 执行代理'});
+  const manager = page.getByRole('combobox',{name:'项目管理者 · 任务 Worker Agent'});
+  const specialist = page.getByRole('combobox',{name:'移动端工程师 · 任务 Worker Agent'});
   await manager.click();
   await expect.element(page.getByRole('option',{name:'OpenCode'})).not.toBeInTheDocument();
   await page.getByRole('option',{name:'Codex'}).click();
   await specialist.click();
   await page.getByRole('option',{name:'OpenCode'}).click();
-  await page.getByRole('radiogroup',{name:'移动端工程师 · OpenCode'}).getByRole('radio',{name:'仅使用'}).click();
+  await page.getByRole('radiogroup',{name:'移动端工程师 · OpenCode'}).getByRole('radio',{name:'固定使用'}).click();
   await capture(host.querySelector<HTMLElement>('.pr-settings')!);
   await page.getByRole('button',{name:'保存',exact:true}).click();
   await expect.poll(() => fixture.project.revision).toBe(2);
@@ -362,16 +364,16 @@ it('explains who delegates development and saves separate manager and specialist
   await settings.click();
   await expect.element(manager).toHaveTextContent('Codex');
   await expect.element(specialist).toHaveTextContent('OpenCode');
-  await expect.element(page.getByRole('radiogroup',{name:'移动端工程师 · OpenCode'}).getByRole('radio',{name:'仅使用'})).toHaveAttribute('aria-checked','true');
-  const project = page.getByRole('combobox',{name:'项目默认 · 执行代理'});
+  await expect.element(page.getByRole('radiogroup',{name:'移动端工程师 · OpenCode'}).getByRole('radio',{name:'固定使用'})).toHaveAttribute('aria-checked','true');
+  const project = page.getByRole('combobox',{name:'项目默认 · 任务 Worker Agent'});
   await project.click();
   await page.getByRole('option',{name:'Pi',exact:false}).click();
   const mode = page.getByRole('radiogroup',{name:'项目默认 · Pi'});
   await mode.getByRole('radio',{name:'优先使用'}).click();
   await userEvent.keyboard('{ArrowRight}');
-  await expect.element(mode.getByRole('radio',{name:'仅使用'})).toHaveFocus();
-  await expect.element(page.getByText(/代理偏好会被清除/)).toBeVisible();
-  await expect.element(page.getByText('此角色未启用该代理。')).toBeVisible();
+  await expect.element(mode.getByRole('radio',{name:'固定使用'})).toHaveFocus();
+  await expect.element(page.getByText(/委派策略将被清除/)).toBeVisible();
+  await expect.element(page.getByText('此角色未启用该 Worker。')).toBeVisible();
   await expect.element(specialist).not.toBeInTheDocument();
   await userEvent.keyboard('{Home}');
   await expect.element(specialist).toHaveTextContent('OpenCode');
@@ -379,13 +381,68 @@ it('explains who delegates development and saves separate manager and specialist
   await expect.element(project).toHaveTextContent('自动选择');
   await project.click();
   await page.getByRole('option',{name:'Codex'}).click();
-  await page.getByRole('radiogroup',{name:'项目默认 · Codex'}).getByRole('radio',{name:'仅使用'}).click();
+  await page.getByRole('radiogroup',{name:'项目默认 · Codex'}).getByRole('radio',{name:'固定使用'}).click();
   await page.getByRole('button',{name:'保存',exact:true}).click();
   await expect.poll(() => fixture.project.revision).toBe(3);
-  await expect.element(page.getByText(/代理偏好会被清除/)).not.toBeInTheDocument();
+  await expect.element(page.getByText(/委派策略将被清除/)).not.toBeInTheDocument();
   await expect.element(specialist).not.toBeInTheDocument();
   await expect.element(page.getByRole('button',{name:'编辑角色 · 系统架构师'})).toBeVisible();
   expect(fixture.launches).toHaveLength(0);
+},30000);
+
+it('routes new tasks by description at project and role level without touching chat models', async () => {
+  await page.viewport(1560,1100);
+  await (commands as unknown as {installTerminalAgentIconRoutes: () => Promise<void>}).installTerminalAgentIconRoutes();
+  localStorage.setItem('redeven_ui_language_preference','zh-CN');
+  fixture = example(true);
+  Object.assign(fixture.roles[1], {worker_agents:['opencode','codex']});
+  const host = mount(true);
+  const settings = page.getByRole('button',{name:'设置',exact:true});
+  await settings.click();
+  const manager = page.getByRole('combobox',{name:'项目管理者 · 任务 Worker Agent'});
+  const specialist = page.getByRole('combobox',{name:'移动端工程师 · 任务 Worker Agent'});
+  const project = page.getByRole('combobox',{name:'项目默认 · 任务 Worker Agent'});
+  const save = page.getByRole('button',{name:'保存',exact:true});
+  const select = page.getByRole('option',{name:'按描述选择',exact:true});
+  const description = page.getByRole('textbox',{name:'项目默认 · 按描述选择'});
+  const override = page.getByRole('textbox',{name:'移动端工程师 · 按描述选择'});
+  await project.click();
+  await select.click();
+  await expect.element(save).toBeDisabled();
+  await expect.element(manager).toHaveTextContent('跟随项目 · 按描述选择');
+  await description.fill('   ');
+  await expect.element(save).toBeDisabled();
+  await description.fill('🌲'.repeat(281));
+  await expect.element(page.getByText(/请输入 1 至 280/)).toBeVisible();
+  await expect.element(save).toBeDisabled();
+  await description.fill('🌲'.repeat(280));
+  await expect.element(save).toBeEnabled();
+  const text = '界面任务优先用 OpenCode，其他任务用 Codex。';
+  await description.fill(text);
+  await project.click();
+  await page.getByRole('option',{name:'自动选择'}).click();
+  await project.click();
+  await select.click();
+  await expect.element(description).toHaveValue(text);
+  await specialist.click();
+  await select.click();
+  await expect.element(save).toBeDisabled();
+  const rule = '测试用 Codex，其他任务用 OpenCode。';
+  await override.fill(rule);
+  await save.click();
+  await expect.poll(() => fixture.project.revision).toBe(2);
+  await page.getByRole('button',{name:/关闭.*设置/}).click();
+  await settings.click();
+  await expect.element(description).toHaveValue(text);
+  await expect.element(override).toHaveValue(rule);
+  await expect.element(page.getByText(/新任务会额外调用一次/)).toBeVisible();
+  expect(host.querySelectorAll('.pr-instruction-workers')[1].textContent).toBe('CodexOpenCode');
+  await capture(host.querySelector<HTMLElement>('.pr-settings')!);
+  await override.fill('临时改动');
+  await page.getByRole('button',{name:'取消',exact:true}).click();
+  await expect.element(override).toHaveValue(rule);
+  expect(fixture.launches).toHaveLength(0);
+  expect(fixture.deliveries).toHaveLength(0);
 },30000);
 
 it('keeps single-role delegation clear in a compact dark panel with reduced motion', async () => {
@@ -408,8 +465,8 @@ it('keeps single-role delegation clear in a compact dark panel with reduced moti
   await page.getByRole('button',{name:'角色与工作'}).click();
   await page.getByRole('button',{name:'设置',exact:true}).click();
   const panel = page.getByRole('tabpanel');
-  const project = panel.getByRole('combobox',{name:'项目默认 · 执行代理'});
-  const manager = panel.getByRole('combobox',{name:'项目管理者 · 执行代理'});
+  const project = panel.getByRole('combobox',{name:'项目默认 · 任务 Worker Agent'});
+  const manager = panel.getByRole('combobox',{name:'项目管理者 · 任务 Worker Agent'});
   await expect.element(manager).toHaveTextContent('跟随项目');
   await capture(host);
   await project.click();
@@ -422,6 +479,10 @@ it('keeps single-role delegation clear in a compact dark panel with reduced moti
   await expect.element(manager).toHaveTextContent('自动选择');
   await panel.getByRole('button',{name:'取消',exact:true}).click();
   await expect.element(manager).toHaveTextContent('跟随项目');
+  await project.click();
+  await page.getByRole('option',{name:'按描述选择'}).click();
+  await panel.getByRole('textbox',{name:'项目默认 · 按描述选择'}).fill('优先使用 Codex，繁忙时使用 Pi。');
+  await capture(host);
   expect(panel.element().scrollWidth).toBeLessThanOrEqual(panel.element().clientWidth + 1);
   expect(host.querySelector('.pr-policy')!.getAnimations({subtree:true})).toHaveLength(0);
   expect(fixture.launches).toHaveLength(0);
@@ -1094,7 +1155,12 @@ it.each([1280, 360])('reviews an incoming delivery without granting the planning
   await expect.element(dialog.getByText('/workspace/atlas-mobile')).toBeVisible();
   await capture(document.body);
   fixture.dropReceipt = width === 1280;
+  fixture.unavailable = true;
   await confirm.click();
+  await expect.element(dialog.getByRole('alert')).toHaveTextContent('未能按描述选出 Worker');
+  fixture.unavailable = false;
+  await confirm.click();
+  await expect.element(dialog.getByText(/按描述选择/)).toBeVisible();
   await expect.element(dialog.getByText(/db2aaf14db2a/)).toBeVisible();
   expect(fixture.deliveries).toHaveLength(0);
   await dialog.getByRole('button',{name:'确认并交给角色'}).click();
@@ -1172,6 +1238,10 @@ it('reviews a Redi channel draft, preserves rejected fields and reuses an accoun
   await expect.element(authorize).not.toBeInTheDocument();
   await repository.click();
   await page.getByRole('option',{name:'atlas-mobile'}).click();
+  await expect.element(inbox.getByText(/无人值守任务需要预先固定/)).toBeVisible();
+  await expect.element(authorize).not.toBeInTheDocument();
+  await inbox.getByRole('combobox',{name:'任务 Worker Agent'}).click();
+  await page.getByRole('option',{name:'Codex'}).click();
   await expect.element(authorize).toBeVisible();
   await expect.element(inbox.getByRole('status')).toHaveTextContent('studio/reader');
   await expect.element(inbox.getByText(/@reader .*develop/)).toBeVisible();

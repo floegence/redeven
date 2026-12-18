@@ -1,21 +1,26 @@
 import { createEffect, createMemo, createSignal, createUniqueId, For, onCleanup, Show } from 'solid-js';
-import { Button, Input, SegmentedControl } from '@floegence/floe-webapp-core/ui';
+import { Button, Input, SegmentedControl, Textarea } from '@floegence/floe-webapp-core/ui';
 import { Cpu, Layers, Settings } from '@floegence/floe-webapp-core/icons';
-import { ArrowRight, Gauge, LockKeyhole, Workflow } from 'lucide-solid';
+import { ArrowRight, Gauge, LockKeyhole, TextCursorInput, Workflow } from 'lucide-solid';
 import { useI18n } from '../i18n';
 import { projectExecution } from '../i18n/locales/projectExecution';
 import { ProjectSelect } from './ProjectChrome';
 import { ProjectWorkerMark, RoleMark, useProjectRoleName, type ProjectRoleIdentity } from './ProjectIdentity';
 import { catalog, projectWorkerName, workerDetail, type Choice, type RoleExtensions } from './ProjectRoleExtensions';
 
-type Preference = { mode: 'auto' | 'prefer' | 'fixed'; worker?: string };
+type Preference = { mode: 'auto' | 'prefer' | 'fixed' | 'instruction'; worker?: string; instruction?: string };
 type Role = ProjectRoleIdentity & RoleExtensions;
 export type ExecutionPolicy = { default: Preference; roles: Record<string, Preference>; concurrent: number; per_day: number };
 const defaults: ExecutionPolicy = { default: { mode: 'auto' }, roles: {}, concurrent: 8, per_day: 0 };
+const instructionLimit = 280;
 const developmentWorkers = ['codex', 'opencode', 'pi'];
 
+function invalidInstruction(pref?: Preference) {
+  return pref?.mode === 'instruction' && (!pref.instruction?.trim() || Array.from(pref.instruction).length > instructionLimit);
+}
+
 function samePreference(a?: Preference, b?: Preference) {
-  return a?.mode === b?.mode && a?.worker === b?.worker;
+  return a?.mode === b?.mode && a?.worker === b?.worker && a?.instruction === b?.instruction;
 }
 
 export function ProjectExecution(props: {
@@ -27,6 +32,11 @@ export function ProjectExecution(props: {
   const labels = () => projectExecution[i18n.locale()];
   const name = useProjectRoleName();
   const [draft, edit] = createSignal<ExecutionPolicy>();
+  const drafts = new Map<string, string>();
+  function reset() {
+    drafts.clear();
+    edit();
+  }
   const [workers, setWorkers] = createSignal<Choice[]>();
   const [failed, setFailed] = createSignal(false);
   const [attempt, retry] = createSignal(0);
@@ -35,15 +45,17 @@ export function ProjectExecution(props: {
   const enabled = createMemo(() => props.roles.filter(role => !role.disabled));
   const locked = () => policy().default.mode === 'fixed';
   const disabled = () => !props.writable || props.busy;
-  const staleRole = () => !locked() && enabled().some(role => {
-    const worker = policy().roles?.[role.id]?.worker;
-    return worker && !role.worker_agents?.includes(worker);
+  const invalid = () => invalidInstruction(policy().default) || !locked() && enabled().some(role => {
+    const preference = policy().roles?.[role.id];
+    return invalidInstruction(preference) || preference?.worker && !role.worker_agents?.includes(preference.worker);
   });
   const changed = () => draft() && (!samePreference(policy().default, current().default)
     || policy().concurrent !== current().concurrent || policy().per_day !== current().per_day
     || enabled().some(role => !samePreference(policy().roles?.[role.id], current().roles?.[role.id])));
   const descriptionID = createUniqueId();
   const modeID = createUniqueId();
+  const hintID = createUniqueId();
+  const hasInstruction = () => policy().default.mode === 'instruction' || !locked() && enabled().some(role => policy().roles?.[role.id]?.mode === 'instruction');
   const hasSelection = () => !!policy().default.worker || enabled().some(role => policy().roles?.[role.id]?.worker);
 
   createEffect(() => {
@@ -68,6 +80,7 @@ export function ProjectExecution(props: {
       return worker && !allowed(worker);
     };
     const configured = () => developmentWorkers.some(allowed);
+    const candidates = () => developmentWorkers.filter(id => role ? allowed(id) : enabled().some(member => member.worker_agents?.includes(id)));
     const profileFor = (id: string) => workers()?.find(item => item.id === id);
     function warning(id: string) {
       if (!allowed(id)) return labels().excluded;
@@ -78,9 +91,11 @@ export function ProjectExecution(props: {
       const choices: { value: string; label: string; description?: string }[] = [];
       if (role) {
         const worker = policy().default.worker;
-        choices.push({ value: 'inherit', label: worker && allowed(worker) ? labels().inherit + ' · ' + projectWorkerName(worker) : labels().inherit });
+        const inherited = policy().default.mode === 'instruction' ? labels().instruction : worker && allowed(worker) ? projectWorkerName(worker) : '';
+        choices.push({ value: 'inherit', label: inherited ? labels().inherit + ' · ' + inherited : labels().inherit });
       }
       choices.push({ value: 'auto', label: labels().auto });
+      choices.push({ value: 'instruction', label: labels().instruction });
       for (const id of developmentWorkers) {
         if (!allowed(id) && own()?.worker !== id) continue;
         choices.push({ value: id, label: projectWorkerName(id), description: warning(id) ?? profileFor(id)?.version });
@@ -99,13 +114,21 @@ export function ProjectExecution(props: {
       edit({ ...policy(), roles });
     }
     function choose(value: string) {
+      const id = role?.id ?? '';
+      if (own()?.mode === 'instruction') drafts.set(id, own()?.instruction ?? '');
       if (value === 'inherit') return update();
       if (value === 'auto') return update({ mode: 'auto' });
+      if (value === 'instruction') return update({ mode: 'instruction', instruction: drafts.get(id) ?? '' });
       update({ worker: value, mode: own()?.mode === 'fixed' ? 'fixed' : 'prefer' });
     }
     const explicit = () => !fixedByProject() && own()?.worker;
+    const byDescription = () => !fixedByProject() && own()?.mode === 'instruction';
+    const instruction = () => own()?.instruction ?? '';
+    const length = () => Array.from(instruction()).length;
+    const helpID = createUniqueId();
     // Keep an opened control mounted through collapse so a quick reversal continues its transition.
     const showMode = createMemo(seen => seen || !!explicit(), false);
+    const showInstruction = createMemo(seen => seen || byDescription(), false);
     const notice = () => {
       const worker = explicit();
       if (worker) return warning(worker);
@@ -141,12 +164,13 @@ export function ProjectExecution(props: {
           }>
             <div class="pr-worker-picker">
               <ProjectSelect ariaLabel={source() + ' · ' + labels().worker} ariaDescribedBy={descriptionID}
-                value={own()?.worker ?? (own() ? 'auto' : 'inherit')} options={options()} disabled={disabled()} onChange={choose}
+                value={own()?.worker ?? own()?.mode ?? 'inherit'} options={options()} disabled={disabled()} onChange={choose}
                 renderOption={option => <span class="pr-agent-option">
-                  {option.value === 'inherit' ? <Layers size={15} /> : option.value === 'auto' ? <Cpu size={15} /> : <ProjectWorkerMark agent={option.value} />}
+                  {option.value === 'inherit' ? <Layers size={15} /> : option.value === 'auto' ? <Cpu size={15} /> : option.value === 'instruction' ? <TextCursorInput size={15} /> : <ProjectWorkerMark agent={option.value} />}
                   <span>{option.label}<Show when={option.description}><small>{option.description}</small></Show></span>
                 </span>} />
               <Show when={explicit()}>{worker => <span class="pr-worker-glyph" aria-hidden="true"><ProjectWorkerMark agent={worker()} /></span>}</Show>
+              <Show when={byDescription()}><span class="pr-worker-glyph" aria-hidden="true"><TextCursorInput size={15} /></span></Show>
             </div>
           </Show>
           <Show when={role && props.writable && (!configured() || excluded())}>
@@ -164,13 +188,31 @@ export function ProjectExecution(props: {
           </div>
         </Show></div>
       </div>
+      <div class="pr-dispatch-options" data-open={byDescription()} inert={!byDescription()}>
+        <div><Show when={showInstruction()}>
+          <div class="pr-route-instruction">
+            <Textarea rows={2} required disabled={!byDescription() || disabled()} aria-label={source() + ' · ' + labels().instruction}
+              aria-describedby={helpID + ' ' + hintID} aria-invalid={invalidInstruction(own())} placeholder={labels().example} value={instruction()}
+              onInput={event => update({ mode: 'instruction', instruction: event.currentTarget.value })} />
+            <div id={helpID} class="pr-instruction-help">
+              <span class="pr-instruction-workers">
+                <For each={candidates()} fallback={labels().unconfigured}>{id =>
+                  <span title={warning(id)}><ProjectWorkerMark agent={id} />{projectWorkerName(id)}</span>
+                }</For>
+              </span>
+              <span classList={{ 'text-destructive': length() > instructionLimit }}>{length()} / {instructionLimit}</span>
+            </div>
+            <Show when={byDescription() && instruction() && invalidInstruction(own())}><small role="alert" class="text-destructive">{labels().invalidInstruction}</small></Show>
+          </div>
+        </Show></div>
+      </div>
       <Show when={notice()}>{text => <p class="pr-dispatch-warning">{text()}</p>}</Show>
     </div>;
   }
 
   function save(event: SubmitEvent) {
     event.preventDefault();
-    if (!changed() || disabled() || staleRole()) return;
+    if (!changed() || disabled() || invalid()) return;
     const roles: Record<string, Preference> = {};
     if (!locked()) {
       for (const role of enabled()) {
@@ -178,7 +220,7 @@ export function ProjectExecution(props: {
         if (preference) roles[role.id] = preference;
       }
     }
-    void props.save({ ...policy(), roles }).then(saved => { if (saved) edit(); });
+    void props.save({ ...policy(), roles }).then(saved => { if (saved) reset(); });
   }
 
   return <form class="pr-policy" onSubmit={save}>
@@ -198,7 +240,11 @@ export function ProjectExecution(props: {
       <Show when={failed() && props.writable}><div role="alert" class="pr-dispatch-retry">{i18n.t('projectRole.workers')} · {i18n.t('projectRole.unavailable')}
         <Button type="button" size="sm" variant="outline" onClick={() => retry(value => value + 1)}>{i18n.t('common.actions.retry')}</Button>
       </div></Show>
-      <p class="pr-dispatch-note"><Show when={hasSelection()}><span id={modeID}>{labels().policy} </span></Show>{i18n.t('projectReview.cliIdentity')}</p>
+      <p class="pr-dispatch-note">
+        <Show when={hasInstruction()}><span id={hintID}>{labels().hint} </span></Show>
+        <Show when={hasSelection()}><span id={modeID}>{labels().policy} </span></Show>
+        {i18n.t('projectReview.cliIdentity')}
+      </p>
     </section>
     <section>
       <h2><Gauge size={16} />{labels().limits}</h2>
@@ -210,8 +256,8 @@ export function ProjectExecution(props: {
       </div>
     </section>
     <Show when={changed() && props.writable}><footer>
-      <Button type="button" size="sm" variant="ghost" disabled={props.busy} onClick={() => edit()}>{i18n.t('common.actions.cancel')}</Button>
-      <Button size="sm" type="submit" disabled={staleRole()} loading={props.busy}>{i18n.t('common.actions.save')}</Button>
+      <Button type="button" size="sm" variant="ghost" disabled={props.busy} onClick={reset}>{i18n.t('common.actions.cancel')}</Button>
+      <Button size="sm" type="submit" disabled={invalid()} loading={props.busy}>{i18n.t('common.actions.save')}</Button>
     </footer></Show>
   </form>;
 }

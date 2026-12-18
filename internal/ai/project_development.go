@@ -14,6 +14,13 @@ import (
 
 const developmentChannel = "project-development:"
 
+// WorkerPinRequired lists the choices for an unattended grant before a task exists.
+type WorkerPinRequired struct {
+	Workers []string
+}
+
+func (*WorkerPinRequired) Error() string { return "choose one Worker for unattended development" }
+
 func developmentRequest(meta *session.Meta) string {
 	if meta == nil || !strings.HasPrefix(meta.ChannelID, developmentChannel) {
 		return ""
@@ -51,7 +58,9 @@ func (service *Service) PreviewDevelopment(ctx context.Context, meta *session.Me
 	if err != nil || validateWorkerRepositoryTree(ctx, path) != nil {
 		return empty, ErrDeliveryRepository
 	}
-	worker, _, err := manager.routeDevelopment(ctx, role.WorkerAgents, path, service.stateDir, pin, "", workspace.Execution.ForRole(role.ID))
+	// An unattended grant has no task yet and the owner approves a single CLI for its lifetime.
+	preference := workspace.Execution.ForRole(role.ID)
+	worker, _, err := manager.routeDevelopment(ctx, role.WorkerAgents, path, service.stateDir, pin, "", preference, workerRoutingTask{unattended: true})
 	if err != nil {
 		return empty, err
 	}

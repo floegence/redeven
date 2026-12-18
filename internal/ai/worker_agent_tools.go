@@ -63,6 +63,7 @@ func (r *run) delegateProjectWorker(ctx context.Context, toolID string, args map
 		return nil, errors.New("delegate only within the work item and repository bound to this conversation; open a work item first")
 	}
 	reason := "specified"
+	var routeRevision *int64
 	if item.Editing || item.ReturnedDigest != strings.TrimSpace(anyToString(args["returned_sha256"])) {
 		return nil, errors.New("the user is editing or returned a different snapshot; inspect the current item and report before requesting a follow-up")
 	}
@@ -85,11 +86,18 @@ func (r *run) delegateProjectWorker(ctx context.Context, toolID string, args map
 		if err != nil {
 			return nil, err
 		}
-		selected, decision, err := r.host.workerAgents.routeDevelopment(ctx, binding.RoleWorkers, repositories[index].Path, r.stateDir, "", previous, workspace.Execution.ForRole(binding.RoleID))
+		indexRole := slices.IndexFunc(workspace.Roles, func(role projects.Role) bool { return role.ID == binding.RoleID && !role.Disabled })
+		if indexRole < 0 {
+			return nil, projects.ErrConflict
+		}
+		allowed := slices.DeleteFunc(slices.Clone(binding.RoleWorkers), func(id string) bool { return !slices.Contains(workspace.Roles[indexRole].WorkerAgents, id) })
+		taskInfo := workerRoutingTask{resolve: r.host.workerRoutingModel, meta: r.sessionMeta, model: r.currentModelID, Role: binding.RoleName, Repository: repositories[index].Name, Goal: item.Goal, Criteria: item.Criteria, Task: task}
+		selected, decision, err := r.host.workerAgents.routeDevelopment(ctx, allowed, repositories[index].Path, r.stateDir, "", previous, workspace.Execution.ForRole(binding.RoleID), taskInfo)
 		if err != nil {
 			return nil, err
 		}
 		workerID, reason = selected.ID, decision
+		routeRevision = &workspace.Execution.Revision
 	}
 	if item.Scope != nil {
 		reason = item.Scope.Reason
@@ -109,7 +117,7 @@ func (r *run) delegateProjectWorker(ctx context.Context, toolID string, args map
 		EndpointID: meta.EndpointID,
 		RunID:      runID, TurnID: turnID, ToolID: toolID, WorkerID: workerID, Task: task,
 		RepositoryID: repositoryID, WorkingDir: repositories[index].Path, StateDir: r.stateDir, EffectAttemptID: authorization.effectAttemptID,
-		ExecutionContext: ctx, AuthorizeDevelopment: authorize,
+		ExecutionContext: ctx, AuthorizeDevelopment: authorize, RouteRevision: routeRevision,
 	})
 	if err != nil {
 		return nil, err

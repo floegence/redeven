@@ -34,6 +34,7 @@ func (store *Store) SetWorkerProgress(id, phase string, round int) {
 }
 
 type WorkerRun struct {
+	RouteRevision      *int64          `json:"-"`
 	Progress           *WorkerProgress `json:"progress,omitempty"`
 	DevelopmentRequest string          `json:"-"`
 	ReturnedDigest     string          `json:"-"`
@@ -98,7 +99,7 @@ func (store *Store) ReserveWorker(ctx context.Context, owner session.PersonalDat
 			return ErrConflict
 		}
 	}
-	if err := checkExecution(ctx, tx, w.ProjectID, w.RoleID, w.WorkerID); err != nil {
+	if err := checkRoutedExecution(ctx, tx, w.ProjectID, w.RoleID, w.WorkerID, w.RouteRevision); err != nil {
 		return err
 	}
 	result, err := tx.ExecContext(ctx, `INSERT INTO project_worker_runs(id,project_id,role_id,thread_id,turn_id,run_id,call_id,worker_id,cli_version,cwd,task,status,started) SELECT ?,p.id,t.role_id,t.thread_id,?,?,?,?,?,?,?,'accepted',? FROM projects p JOIN project_threads t ON t.project_id=p.id JOIN project_role_extensions e ON e.project_id=p.id AND e.role_id=t.role_id AND e.version=t.role_version WHERE `+owned+` AND p.id=? AND p.archived=0 AND t.role_id=? AND t.thread_id=? AND EXISTS(SELECT 1 FROM project_repositories WHERE project_id=p.id AND path=? AND id=?) AND EXISTS(SELECT 1 FROM json_each(e.worker_agents) WHERE value=?) AND EXISTS(SELECT 1 FROM json_each((SELECT worker_agents FROM project_role_extensions WHERE project_id=p.id AND role_id=t.role_id ORDER BY version DESC LIMIT 1)) WHERE value=?) ON CONFLICT DO NOTHING`, w.ID, turn, run, call, w.WorkerID, version, cwd, w.Task, time.Now().UnixMilli(), owner.Namespace, owner.Environment, owner.User, w.ProjectID, w.RoleID, w.ThreadID, cwd, w.RepositoryID, w.WorkerID, w.WorkerID)

@@ -452,6 +452,9 @@ func (g *Server) handleProjectsAPI(w http.ResponseWriter, r *http.Request) bool 
 		case errors.Is(err, ai.ErrWorkerSandbox):
 			writeJSON(w, 424, apiResp{OK: false, Error: "repository sandbox unavailable", ErrorCode: "sandbox"})
 			return true
+		case errors.Is(err, ai.ErrWorkerInstruction):
+			writeJSON(w, 424, apiResp{OK: false, Error: "worker selection failed", ErrorCode: "instruction"})
+			return true
 		case errors.Is(err, ai.ErrDeliveryWorker):
 			return fail(424, "worker unavailable")
 		case errors.Is(err, projects.ErrBudget), errors.Is(err, projects.ErrCapacity):

@@ -593,6 +593,12 @@
 .pr-dispatch-options { display: grid; grid-template-rows: 0fr; opacity: 0; }
 .pr-dispatch-options > div { min-height: 0; overflow: hidden; }
 .pr-dispatch-options[data-open=true] { grid-template-rows: 1fr; opacity: 1; }
+.pr-route-instruction { display: grid; gap: 6px; padding: 10px 3px 2px; }
+.pr-route-instruction textarea { line-height: 1.55; min-height: 4.5em; resize: vertical; }
+.pr-instruction-help { display: flex; gap: 12px; justify-content: space-between; color: var(--pr-quiet); font-size: var(--floe-type-caption); line-height: 1.5; }
+.pr-instruction-help > :last-child { flex: none; font-variant-numeric: tabular-nums; }
+.pr-instruction-workers { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.pr-instruction-workers > span { display: inline-flex; align-items: center; gap: 4px; }
 .pr-dispatch-mode { justify-content: flex-end; padding: 7px 2px 2px; }
 .pr-dispatch-mode [role=radiogroup] { min-width: 0; }
 .pr-settings .pr-dispatch-warning { color: var(--floe-accent-ink); margin-top: 7px; }

@@ -22,7 +22,7 @@ type Evidence = { work_id: string; patch: string; digest: string; command: strin
 const api = '/_redeven_proxy/api/projects';
 function useRouteLabel() {
   const i18n=useI18n();
-  return (reason:string)=>reason==='unattended'?projectDevelopment[i18n.locale()].title:reason==='prefer'||reason==='fixed'||reason==='alternative' ? projectExecution[i18n.locale()][reason] : i18n.t(reason === 'specified' ? 'projectReview.specified' : reason === 'capacity' ? 'projectReview.capacity' : 'projectReview.available');
+  return (reason:string)=>reason==='unattended'?projectDevelopment[i18n.locale()].title:reason==='prefer'||reason==='fixed'||reason==='alternative'||reason==='instruction' ? projectExecution[i18n.locale()][reason] : i18n.t(reason === 'specified' ? 'projectReview.specified' : reason === 'capacity' ? 'projectReview.capacity' : 'projectReview.available');
 }
 
 export function ProjectDeliveryReview(props: {

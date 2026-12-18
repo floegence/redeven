@@ -37,6 +37,10 @@ func (s *Service) PreviewChannelDelivery(ctx context.Context, meta *session.Meta
 	if meta == nil || !meta.CanRead || !session.AllowsProcessLaunch(meta) || meta.RestoredPersonalOwner != nil || meta.ChannelID == "local-ui" && (meta.LocalEntry == nil || meta.LocalEntry.Current == nil || !meta.LocalEntry.Current()) {
 		return preview, ErrProjectThreadScope
 	}
+	request.Goal, request.Criteria = strings.TrimSpace(request.Goal), strings.TrimSpace(request.Criteria)
+	if request.Goal == "" || len(request.Goal) > 2048 || request.Criteria == "" || len(request.Criteria) > 2048 || strings.TrimSpace(request.ModelID) == "" || len(request.Workers) > len(workerAgentNames) {
+		return preview, projects.ErrInvalid
+	}
 	if request.SourceThread != "" || request.Source == "" || request.Baseline != "" || request.WorkerVersion != "" || len(request.Workers) == 0 || request.Scope != nil {
 		return preview, projects.ErrInvalid
 	}
@@ -75,7 +79,8 @@ func (s *Service) PreviewChannelDelivery(ctx context.Context, meta *session.Meta
 	if err != nil {
 		return preview, ErrDeliveryRepository
 	}
-	worker, reason, err := manager.routeDevelopment(ctx, request.Workers, path, s.stateDir, "", "", workspace.Execution.ForRole(request.RoleID))
+	task := workerRoutingTask{resolve: s.workerRoutingModel, meta: meta, model: request.ModelID, Role: workspace.Roles[index].Name, Repository: repos[position].Name, Goal: request.Goal, Criteria: request.Criteria}
+	worker, reason, err := manager.routeDevelopment(ctx, request.Workers, path, s.stateDir, "", "", workspace.Execution.ForRole(request.RoleID), task)
 	if err != nil {
 		return preview, err
 	}

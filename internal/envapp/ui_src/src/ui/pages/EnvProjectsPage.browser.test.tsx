@@ -419,7 +419,7 @@ it.each([1280, 820, 360, 320])('offers localized role templates without granting
     for (const option of templates.getByRole('radio').elements().slice(1)) {
       await page.elementLocator(option).click();
       const draft = (dialog.getByRole('textbox',{name:'SOUL.md'}).element() as HTMLTextAreaElement).value;
-      expect(draft).toContain('已授权的执行代理');
+      expect(draft).toContain('已授权的任务 Worker Agent');
       souls.add(draft);
     }
     expect(souls.size).toBe(7);
@@ -966,7 +966,7 @@ it.each([1200, 360])('keeps the role definition and permission choices usable at
   const dialog = page.getByRole('dialog', {name:'Edit role'});
   const soul = dialog.getByRole('textbox', { name: 'SOUL.md' });
   await expect.element(soul).toHaveValue(roleArchitect.soul);
-  const workers = dialog.getByRole('group', {name:'Worker agents'});
+  const workers = dialog.getByRole('group', {name:'Task Worker Agents'});
   await expect.element(workers).toBeVisible();
   const codex = dialog.getByRole('checkbox', { name: /Codex/ });
   (codex.element() as HTMLInputElement).focus();
@@ -1057,7 +1057,7 @@ it('groups running workers under their source work after the Redi turn ends', as
   await page.viewport(1280, 900); seedSelection(); mount();
   const group = page.getByRole('group', { name: 'Mobile shell', exact: true });
   await expect.element(group.getByRole('button', { name: 'Claude Code · Review navigation' })).toBeVisible();
-  await expect.element(page.getByLabelText('Worker agents: 1', { exact: true })).toBeVisible();
+  await expect.element(page.getByLabelText('Task Worker Agents: 1', { exact: true })).toBeVisible();
   expect(host.querySelector('aside')?.textContent).not.toContain('Not launched yet');
   const worker = group.getByRole('button', { name: 'Claude Code · Review navigation' });
   expect(worker.element().textContent).toBe('Review navigation');

@@ -64,6 +64,7 @@ type workerAgentProcess struct {
 }
 
 type workerAgentStartRequest struct {
+	RouteRevision        *int64
 	AuthorizeDevelopment func(context.Context) error
 	Scope                *projects.DeliveryScope
 	WorkItemID           string
@@ -157,6 +158,7 @@ func (m *workerAgentManager) Start(request workerAgentStartRequest) (string, err
 		return "", ErrProjectThreadScope
 	}
 	reservation := projects.WorkerRun{DevelopmentRequest: developmentRequest(request.SessionMeta), ID: workID, WorkItemID: request.WorkItemID, Predecessor: request.Predecessor, RepositoryID: request.RepositoryID, ProjectID: request.ProjectID, RoleID: request.RoleID, ThreadID: request.ThreadID, WorkerID: request.WorkerID, Task: request.Task}
+	reservation.RouteRevision = request.RouteRevision
 	wait, stopWaiting := context.WithCancel(request.ExecutionContext)
 	stopOnClose := context.AfterFunc(m.assignmentContext, stopWaiting)
 	releaseSlot, err := m.store.WaitWorkerSlot(wait, request.SessionMeta.PersonalOwner(), reservation, workerAgentMaxActive)

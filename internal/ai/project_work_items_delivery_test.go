@@ -169,6 +169,8 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 		writeWorkerModelReply(w, req.URL.Path, string(reply))
 	})
 	var mu sync.Mutex
+	const instruction = "Use Codex for the isolation check."
+	var routingCalls int
 	stage := map[string]int{}
 	var interruptedID string
 	repoIDs := map[string]string{}
@@ -187,6 +189,14 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 		defer mu.Unlock()
 		done := func() { writeAskUserIntegrationTextResponse(w, w.(http.Flusher), "done", "Fixture response.") }
 		if defs, _ := body["tools"].([]any); len(defs) == 0 {
+			if bothFromChat && strings.Contains(text, instruction) {
+				routingCalls++
+				if routingCalls != 1 || strings.Contains(text, "PREVIEW_ONLY") || !strings.Contains(text, markers[0]) || strings.Contains(text, markers[1]) || !strings.Contains(text, "active_runs") {
+					t.Error("unexpected routing request", text)
+				}
+				writeAskUserIntegrationTextResponse(w, w.(http.Flusher), "routing", agent)
+				return
+			}
 			done()
 			return
 		} else if isolated && strings.Contains(text, "PREVIEW_ONLY") {
@@ -402,6 +412,11 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 		t.Fatal(err)
 	}
 	role := ws.Roles[0].ID
+	if bothFromChat {
+		policy := ws.Execution
+		policy.Roles[role] = projects.WorkerPreference{Mode: "instruction", Instruction: instruction}
+		apply(project, "execution", projects.Change{Revision: ws.Project.Revision, Execution: &policy})
+	}
 	if !reviewed {
 		role = ws.Roles[1].ID
 	}
@@ -462,6 +477,9 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 							t.Fatalf("wrong scope: %+v", preview)
 						}
 						request = preview.ProjectDeliveryRequest
+						if bothFromChat && (marker == markers[0] && preview.Reason != "instruction" || marker == markers[1] && preview.Reason != "specified") {
+							t.Fatal("wrong routing reason", preview.Reason)
+						}
 						if request.ModelID != "openai/gpt-5-mini" {
 							t.Fatal("wrong model on proposal", request.ModelID)
 						}
