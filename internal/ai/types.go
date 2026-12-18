@@ -42,9 +42,17 @@ type Model struct {
 // ComputerInputAssistance is derived from authorized canonical tool evidence.
 // It describes product actions; it never grants permission or owns waiting state.
 type ComputerInputAssistance struct {
-	Kind       string `json:"kind"`
-	TargetID   string `json:"target_id,omitempty"`
-	ToolCallID string `json:"tool_call_id"`
+	Continuation *ComputerInputContinuation `json:"continuation,omitempty"`
+	Kind         string                     `json:"kind"`
+	TargetID     string                     `json:"target_id,omitempty"`
+	ToolCallID   string                     `json:"tool_call_id"`
+}
+
+// ComputerInputContinuation identifies the one response owned by a Computer tool.
+// The value is the opaque Floret answer, independent of any display label.
+type ComputerInputContinuation struct {
+	QuestionID string `json:"question_id"`
+	Value      string `json:"value"`
 }
 
 type RequestUserInputPrompt struct {

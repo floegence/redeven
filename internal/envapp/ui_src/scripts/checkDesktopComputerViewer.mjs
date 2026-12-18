@@ -132,8 +132,11 @@ const provider = http.createServer(async (req, res) => {
       if (n <= 4 || n % 10 === 0) console.log('Provider step', n, last?.call_id);
     }
     if (recovery && n === 3) {
-      const answer = body.input.findLast(item => item.type === 'function_call_output');
-      assert.match(JSON.stringify(answer), /Connected/u);
+      const answers = body.input.filter(item => item.type === 'function_call_output' && item.call_id === 'view-2');
+      assert.equal(answers.length, 1);
+      const result = JSON.parse(answers[0].output);
+      assert.deepEqual(result, { type: 'interaction_response', answers: { browser: 'Use the original Chrome tab' } });
+      report.modelAnswer = result.answers;
       report.replyVerified = true;
     }
     if (n && n <= (native ? nativeSteps.length + 2 : recovery ? 3 : 71)) {
@@ -146,7 +149,10 @@ const provider = http.createServer(async (req, res) => {
       assert(body.tools.some(tool => tool.name === name), 'Missing ' + name + ': ' + body.tools.map(t => t.name).filter(s => /computer|browser/iu.test(s)));
       const args = native && n === 1 ? { application: process.env.REDEVEN_PREVIEW_FIXTURE_ID, description: 'Locate Preview Lab' }
         : native && n > 2 ? { description: 'Verify directed preview feedback', code: nativeSteps[n - 3] }
-        : recovery && n === 2 ? { evidence_refs: [], questions: [{ id: 'browser', header: 'Review browser', question: 'Which browser should I use?', response_mode: 'write', is_secret: false, write_placeholder: 'Your reply' }] }
+        : recovery && n === 2 ? { evidence_refs: [], questions: [{ id: 'browser', header: 'Review browser', question: 'Which browser should I use?', response_mode: 'select_or_write', is_secret: false, write_placeholder: 'Your reply', choices_exhaustive: false, choices: [
+          { choice_id: 'managed', label: 'Use the built-in browser', kind: 'select' },
+          { choice_id: 'original', label: 'Use the original Chrome tab', kind: 'select' },
+        ] }] }
         : n === 1 ? { browser_source: recovery ? 'system' : 'managed', description: 'List browser profiles' }
         : n === 2 ? { candidate_ref: findCandidate(body.input), description: 'Open the test workspace' }
         : recovery ? { description: 'Check the original page without navigating', code: "const state=await ui.snapshot({limit:20,emit:false,on_invalidated:'return'});if(!state.nodes?.some(node=>node.name==='Tab 1')) throw new Error('wrong page');log('viewer-check-original');" }
@@ -334,16 +340,18 @@ try {
     const card = page.locator('[data-browser-recovery=system]');
     await card.waitFor({ timeout: 12000 });
     await card.getByText('Extension not connected').waitFor();
-    const surface = page.locator('.flower-composer[data-browser-reply]');
-    const toggle = surface.locator('[data-browser-reply-toggle]');
+    const surface = page.locator('.flower-composer[data-browser-recovery-prompt]');
+    const manual = surface.locator('[data-flower-input-answer-kind=custom]');
+    const originalChoice = surface.locator('.flower-input-request-choice').filter({ hasText: 'Use the original Chrome tab' });
     const submit = surface.locator('.flower-input-request-submit');
     const draft = page.getByPlaceholder('Your reply');
-    const reply = card.getByRole('button', { name: 'Reply “Connected”' });
+    const continuation = card.getByRole('button', { name: 'Continue check' });
     const checkFolded = async name => {
       await wait(async () => await surface.evaluate(el => !el.hasAttribute('data-flower-composer-motion')), 'composer settled');
-      assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
+      assert.equal(await manual.getAttribute('aria-checked'), 'false');
       assert.equal(await draft.count(), 0);
-      assert.equal(await submit.count(), 0);
+      assert(await submit.isDisabled());
+      assert.equal(await continuation.count(), 0);
       const insets = await surface.evaluate(el => {
         const outer = el.getBoundingClientRect();
         const header = el.querySelector('.flower-input-request-question-header').getBoundingClientRect();
@@ -355,19 +363,17 @@ try {
       assert(insets.every(value => value >= 12 && Math.abs(value - insets[0]) <= 2), 'consistent recovery padding: ' + insets);
     };
     await checkFolded('browser-recovery');
-    assert.equal(await reply.count(), 0, 'cannot report a connection while offline');
-    await toggle.click();
+    await manual.click();
     await wait(() => draft.evaluate(el => el === document.activeElement), 'manual reply focused');
     await draft.fill('Keep this unsent draft');
     assert(await submit.isEnabled());
-    await toggle.click();
+    await originalChoice.click();
     assert.equal(await draft.count(), 0);
-    assert.equal(await submit.count(), 0);
-    await surface.getByRole('button', { name: 'Edit draft' }).click();
+    await manual.click();
     assert.equal(await draft.inputValue(), 'Keep this unsent draft');
     await wait(async () => await surface.evaluate(el => !el.hasAttribute('data-flower-composer-motion')), 'manual editor settled');
     await page.screenshot({ path: path.join(output, 'manual-reply.png') });
-    assert.equal(await reply.count(), 0, 'a typed draft must take priority');
+    assert.equal(await continuation.count(), 0, 'a typed draft must take priority');
     await card.locator('[data-browser-settings]').click();
     await page.locator('.flower-computer-dialog, .flower-chrome-connection, [data-flower-computer-panel]').first().waitFor({timeout: 6000});
     await page.screenshot({ path: path.join(output, 'browser-settings.png') });
@@ -376,7 +382,6 @@ try {
     assert.equal(await draft.inputValue(), 'Keep this unsent draft');
     report.draftPreserved = true;
     await draft.fill('');
-    await toggle.click();
     report.manualReplyVerified = true;
     step = 'reopen conversation';
     const reopenStart = performance.now();
@@ -471,10 +476,10 @@ try {
       await page.locator('[data-flower-thread-id="' + id + '"] .flower-thread-card-select-button').click({ timeout: 12000 });
       const use = card.getByRole('button', { name: 'Use selection' });
       await use.waitFor({ timeout: 12000 });
-      assert.equal(await reply.count(), 0);
+      assert.equal(await continuation.count(), 0);
       await checkFolded('reselect');
       await use.click();
-      await wait(async () => await reply.isEnabled(), 'page reselected', 8000);
+      await wait(async () => await card.getAttribute('data-ready') === 'true', 'page reselected', 8000);
       const rebound = await inventory();
       assert.equal(rebound.current_target_id, selected.id);
       assert(rebound.candidates.some(item => item.target_id === selected.id && !item.requires_reselection && item.state === 'ready'));
@@ -482,15 +487,11 @@ try {
       report.rebound = true;
       step = 'explicit reply';
       await checkFolded('connected');
-      await toggle.click();
-      assert.equal(await reply.count(), 0);
-      await draft.fill('Manual response');
-      await toggle.click();
-      assert.equal(await reply.count(), 0, 'a folded draft must take priority');
-      await toggle.click();
-      await draft.fill('');
-      await toggle.click();
-      await reply.click();
+      await originalChoice.click();
+      assert(await surface.getByRole('radio', { name: 'Use the original Chrome tab' }).isChecked());
+      assert.equal(await draft.count(), 0);
+      assert.equal(report.calls, 2);
+      await submit.click();
       await wait(() => report.originalPageRead, 'reading the original page', 18000);
       assert.equal(report.replyVerified, true);
       assert.equal(report.calls, 4);

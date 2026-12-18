@@ -1,5 +1,20 @@
-import type { FlowerActivityItem } from './contracts/flowerSurfaceContracts';
+import type { FlowerActivityItem, FlowerInputRequest } from './contracts/flowerSurfaceContracts';
 import type { FlowerComputerCopy } from './computerUseCopy';
+
+// Only a tool-owned action can replace the normal question controls. Floret
+// submits the value, while the choice ID identifies a row in the composer.
+export function computerContinuation(request?: FlowerInputRequest | null) {
+  const assistance = request?.computer_assistance;
+  const action = assistance?.continuation;
+  if (!request || !action || !assistance?.tool_call_id || assistance.tool_call_id !== request.tool_call_id
+    || request.evidence_refs?.length || request.questions.length !== 1 || !action.value) return;
+  if (assistance.kind !== 'connection' && !(assistance.target_id && isComputerSafetyAssistanceKind(assistance.kind))) return;
+  const question = request.questions.find(q => q.id === action.question_id);
+  if (!question || question.is_secret || question.response_mode !== 'select') return;
+  if (question.choices?.length !== 1) return;
+  const choice = question.choices.find(option => option.value === action.value);
+  if (choice) return { question, choice };
+}
 
 export type ComputerAssistanceObservation = Readonly<{ kind: string; origin?: string; app?: string; foreground?: boolean }>;
 

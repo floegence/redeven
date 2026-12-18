@@ -558,18 +558,14 @@ func (s *Service) flowerHistoryComputerEvidence(ctx context.Context, scope threa
 		if interaction.Resolved || interaction.Kind != flruntime.ThreadInteractionInput || interaction.Input == nil {
 			continue
 		}
-		refs := interaction.Input.EvidenceRefs
-		var run identity.RunID
-		if strings.HasPrefix(interaction.ID, "tool-input:") {
-			refs, run = []string{interaction.ToolCallID}, interaction.RunID
-		}
-		shortcut := len(refs) == 0
-		if shortcut && interaction.TurnID == "" {
+		refs, direct := computerInputReferences(interaction)
+		uncited := len(interaction.Input.EvidenceRefs) == 0
+		if uncited && interaction.TurnID == "" {
 			continue
 		}
 		reader, ok := s.threadRuntime.(flruntime.ThreadReadingToolLinkReader)
 		if !ok {
-			if shortcut {
+			if uncited {
 				continue
 			}
 			return nil, flruntime.ErrUnsupportedStoreCapability
@@ -581,7 +577,7 @@ func (s *Service) flowerHistoryComputerEvidence(ctx context.Context, scope threa
 			if query.Generation == 0 || query.Revision == 0 {
 				opener, ok := s.threadRuntime.(flruntime.ThreadReadingOpener)
 				if !ok {
-					if shortcut {
+					if uncited {
 						continue
 					}
 					return nil, flruntime.ErrUnsupportedStoreCapability
@@ -591,7 +587,7 @@ func (s *Service) flowerHistoryComputerEvidence(ctx context.Context, scope threa
 					err = threadquery.ErrCursorInvalid
 				}
 				if err != nil {
-					if shortcut {
+					if uncited {
 						continue
 					}
 					return nil, err
@@ -600,34 +596,12 @@ func (s *Service) flowerHistoryComputerEvidence(ctx context.Context, scope threa
 			}
 			query.ThreadID, query.ToolNames = current.ThreadID, computerUseToolNames
 		}
-		// Missing citations may expose settings for this turn, never grant
-		// control. Use the same publication as cited evidence on live and cold opens.
-		if shortcut {
-			linkQuery := query
-			linkQuery.TurnID, linkQuery.CallID, linkQuery.RunID = interaction.TurnID, "", ""
-			linkQuery.ToolNames = []string{"computer_list_targets", "computer_select_target"}
-			// An actual selection supersedes earlier discovery and admission
-			// failures. Keep the personal browser first if both are still down.
-			linkQuery.TargetKind, linkQuery.ResourceRef = "computer_browser_ready", "selected"
-			selected, err := reader.ReadPublishedToolLinks(ctx, scope, linkQuery)
-			if err != nil {
-				continue
-			}
-			linkQuery.TargetKind = "computer_browser_source"
-			for _, source := range []string{"system", "managed"} {
-				linkQuery.ResourceRef = source
-				links, lookupErr := reader.ReadPublishedToolLinks(ctx, scope, linkQuery)
-				if lookupErr == nil && links.LatestTargetOrdinal > selected.LatestTargetOrdinal {
-					if result.browserSettings == nil {
-						result.browserSettings = make(map[string]string)
-					}
-					result.browserSettings[interaction.ID] = source
-					break
-				}
-			}
-			continue
+		query.TurnID, query.RunID = interaction.TurnID, ""
+		if direct {
+			query.RunID = interaction.RunID
 		}
-		query.TurnID, query.RunID = interaction.TurnID, run
+		var citedSource string
+		var citedOrdinal uint64
 		for _, ref := range refs {
 			if ref == "" {
 				continue
@@ -638,6 +612,13 @@ func (s *Service) flowerHistoryComputerEvidence(ctx context.Context, scope threa
 				return nil, err
 			}
 			for _, link := range links.Matches {
+				if !uncited && link.TurnID == interaction.TurnID && link.CallID == ref && link.CanonicalOrdinal > citedOrdinal {
+					for _, target := range link.Targets {
+						if target.Kind == "computer_browser_source" && (target.ResourceRef == "system" || target.ResourceRef == "managed") {
+							citedSource, citedOrdinal = target.ResourceRef, link.CanonicalOrdinal
+						}
+					}
+				}
 				if loaded[link.ItemID] {
 					continue
 				}
@@ -651,6 +632,45 @@ func (s *Service) flowerHistoryComputerEvidence(ctx context.Context, scope threa
 				}
 				result.Items = append(result.Items, flruntime.ThreadItem{ID: link.ItemID, TurnID: link.TurnID, RunID: link.RunID, CanonicalOrdinal: link.CanonicalOrdinal, Kind: flruntime.ThreadItemTool, Activity: &observation.ActivityItem{ToolID: link.CallID, ToolName: link.ToolName, Presentation: presentation}})
 			}
+		}
+		// Settings are display-only. Use the cited failure when supplied. For
+		// uncited questions only, offer help for an outstanding failure this turn.
+		if citedSource == "" && (!uncited || resolveComputerInputEvidence(result.ThreadView, interaction) != nil) {
+			continue
+		}
+		linkQuery := query
+		linkQuery.CallID, linkQuery.RunID = "", ""
+		linkQuery.ToolNames = []string{"computer_list_targets", "computer_select_target"}
+		linkQuery.TargetKind, linkQuery.ResourceRef = "computer_browser_ready", "selected"
+		selected, err := reader.ReadPublishedToolLinks(ctx, scope, linkQuery)
+		if err != nil {
+			if !uncited {
+				return nil, err
+			}
+			continue
+		}
+		if selected.LatestTargetOrdinal != 0 {
+			if result.browserSelection == nil {
+				result.browserSelection = make(map[string]uint64)
+			}
+			result.browserSelection[interaction.TurnID.String()] = selected.LatestTargetOrdinal
+		}
+		if uncited {
+			linkQuery.TargetKind = "computer_browser_source"
+			for _, source := range []string{"system", "managed"} {
+				linkQuery.ResourceRef = source
+				links, err := reader.ReadPublishedToolLinks(ctx, scope, linkQuery)
+				if err == nil && links.LatestTargetOrdinal > selected.LatestTargetOrdinal {
+					citedSource, citedOrdinal = source, links.LatestTargetOrdinal
+					break
+				}
+			}
+		}
+		if citedOrdinal > selected.LatestTargetOrdinal {
+			if result.browserSettings == nil {
+				result.browserSettings = make(map[string]string)
+			}
+			result.browserSettings[interaction.ID] = citedSource
 		}
 	}
 	if query.Generation == 0 || query.Revision == 0 {

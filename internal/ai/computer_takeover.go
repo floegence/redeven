@@ -69,16 +69,18 @@ func computerRecoveryAllowsTool(toolName string) bool {
 // call ID in this Turn, never a title, question, URL or authorization credential.
 // Released tool-origin input uses its canonical ToolCallID through this same path.
 type computerInputEvidence struct {
-	kind     string
-	call     TargetToolCall
-	activity *observation.ActivityItem
-	ordinal  uint64
+	continuation *ComputerInputContinuation
+	kind         string
+	call         TargetToolCall
+	activity     *observation.ActivityItem
+	ordinal      uint64
 }
 
 type FlowerComputerEvidence struct {
 	// Settings links are display-only and never participate in lookup or grants.
-	browserSettings map[string]string
-	view            *computerView
+	browserSettings  map[string]string
+	browserSelection map[string]uint64
+	view             *computerView
 	flruntime.ThreadView
 	latest map[computerTurnTarget]uint64
 }
@@ -87,21 +89,32 @@ type computerTurnTarget struct{ turn, target string }
 
 func (source *FlowerComputerEvidence) lookup(interaction flruntime.ThreadInteraction) *computerInputEvidence {
 	evidence := resolveComputerInputEvidence(source.ThreadView, interaction)
+	if evidence != nil && evidence.kind == "connection" && source.browserSelection[interaction.TurnID.String()] > evidence.ordinal {
+		return nil
+	}
 	if evidence != nil && source.latest[computerTurnTarget{interaction.TurnID.String(), evidence.call.TargetID}] > evidence.ordinal {
 		return nil
 	}
 	return evidence
 }
 
+// A direct request must resolve its own call to a Computer activity in the
+// exact run. A model citation may locate assistance but can never own an action.
+func computerInputReferences(interaction flruntime.ThreadInteraction) ([]string, bool) {
+	if len(interaction.Input.EvidenceRefs) > 0 {
+		return interaction.Input.EvidenceRefs, false
+	}
+	if interaction.ToolCallID == "" || interaction.RunID == "" || interaction.TurnID == "" {
+		return nil, false
+	}
+	return []string{interaction.ToolCallID}, true
+}
+
 func resolveComputerInputEvidence(view flruntime.ThreadView, interaction flruntime.ThreadInteraction) *computerInputEvidence {
 	if interaction.Kind != flruntime.ThreadInteractionInput || interaction.Input == nil {
 		return nil
 	}
-	refs := interaction.Input.EvidenceRefs
-	legacy := strings.HasPrefix(interaction.ID, "tool-input:")
-	if legacy {
-		refs = []string{interaction.ToolCallID}
-	}
+	refs, direct := computerInputReferences(interaction)
 	var found *computerInputEvidence
 	foundIndex := -1
 	for _, ref := range refs {
@@ -111,7 +124,7 @@ func resolveComputerInputEvidence(view flruntime.ThreadView, interaction flrunti
 			if item.TurnID != interaction.TurnID || activity == nil || activity.ToolID != ref || !isComputerUseTool(activity.ToolName) || activity.Presentation == nil {
 				continue
 			}
-			if legacy && item.RunID != interaction.RunID {
+			if direct && item.RunID != interaction.RunID {
 				continue
 			}
 			matched = true
@@ -127,7 +140,7 @@ func resolveComputerInputEvidence(view flruntime.ThreadView, interaction flrunti
 				case "access", "captcha", "verification", "login", "private_input", "untrusted_content", "paused", "connection", "installation", "desktop_setup":
 					evidence.kind = chip.Value
 				case "inspection":
-					if legacy {
+					if direct {
 						evidence.kind = chip.Value
 					}
 				}
@@ -175,7 +188,32 @@ func resolveComputerInputEvidence(view flruntime.ThreadView, interaction flrunti
 			}
 		}
 	}
+	if direct && !interaction.Resolved {
+		found.continuation = directComputerContinuation(found, interaction.Input.Questions)
+	}
 	return found
+}
+
+// Released control and connection tools offer one continuation. Every other
+// input stays with the composer, including requests to choose an installation.
+func directComputerContinuation(evidence *computerInputEvidence, questions []flruntime.InputQuestion) *ComputerInputContinuation {
+	if evidence.kind != "connection" {
+		if _, control, err := controlCallForEvidence(evidence); !control || err != nil {
+			return nil
+		}
+	}
+	if len(questions) != 1 {
+		return nil
+	}
+	q := questions[0]
+	if q.Kind != "select" || q.Secret || q.ID == "" || len(q.Options) != 1 || q.Options[0] == "" {
+		return nil
+	}
+	value := q.Options[0]
+	if len(q.Choices) > 0 && (len(q.Choices) != 1 || q.Choices[0].Value != value) {
+		return nil
+	}
+	return &ComputerInputContinuation{QuestionID: q.ID, Value: value}
 }
 
 func computerControlCall(view flruntime.ThreadView, interaction flruntime.ThreadInteraction) (TargetToolCall, bool, error) {
@@ -200,5 +238,5 @@ func assistanceForEvidence(evidence *computerInputEvidence) *ComputerInputAssist
 	if evidence == nil {
 		return nil
 	}
-	return &ComputerInputAssistance{Kind: evidence.kind, TargetID: evidence.call.TargetID, ToolCallID: evidence.call.ToolCallID}
+	return &ComputerInputAssistance{Continuation: evidence.continuation, Kind: evidence.kind, TargetID: evidence.call.TargetID, ToolCallID: evidence.call.ToolCallID}
 }

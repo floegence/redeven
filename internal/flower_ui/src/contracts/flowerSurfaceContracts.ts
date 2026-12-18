@@ -748,7 +748,10 @@ export type FlowerInputRequestQuestion = Readonly<{
 
 export type FlowerInputRequest = Readonly<{
   browser_settings?: 'system' | 'managed';
-  computer_assistance?: Readonly<{ kind: string; target_id?: string; tool_call_id: string }>;
+  computer_assistance?: Readonly<{
+    kind: string; target_id?: string; tool_call_id: string;
+    continuation?: Readonly<{ question_id: string; value: string }>;
+  }>;
   prompt_id: string;
   message_id: string;
   tool_id: string;

@@ -1,5 +1,5 @@
 import { controlText } from '../testSupport/controlText';
-import type { FlowerChromeStatus, FlowerComputerEnvironment, FlowerComputerInventory, FlowerTurnLaunchInput } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
+import type { FlowerRuntimeInteraction, FlowerChromeStatus, FlowerComputerEnvironment, FlowerComputerInventory, FlowerTurnLaunchInput } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
 import '../index.css';
 import './flower-feature.css';
 import { beforeEach, expect, it, onTestFinished, vi } from 'vitest';
@@ -13,7 +13,7 @@ import { activityItem, activityTimeline, adapter, deferred, liveBootstrap, rende
 
 beforeEach(watchSolidOwnership);
 
-async function setup(kind: 'site' | 'captcha' | 'unknown' | 'connection' | 'installation' | 'desktop_setup' = 'site', permission: 'approval_required' | 'full_access' = 'approval_required', draftCoordinator?: FlowerComposerDraftCoordinator) {
+async function setup(kind: 'site' | 'captcha' | 'unknown' | 'connection' | 'installation' | 'desktop_setup' = 'site', permission: 'approval_required' | 'full_access' = 'approval_required', draftCoordinator?: FlowerComposerDraftCoordinator, model?: FlowerRuntimeInteraction, enabled = true) {
   await page.viewport(1280, 900);
   const threadID = 'assistance-fixture';
   const item = activityItem({ item_id: 'step', tool_id: 'navigate', tool_name: kind === 'connection' ? 'computer_list_targets' : 'browser_navigate', renderer: 'structured', status: 'success',
@@ -27,11 +27,15 @@ async function setup(kind: 'site' | 'captcha' | 'unknown' | 'connection' | 'inst
     blocks: [activityTimeline({ thread_id: threadID, turn_id: 'turn-control', run_id: 'run-control', status: 'success', items: [item] })],
   }] });
   const base = runtimeCurrentView(snapshot, 1);
+  const assistanceKind = kind === 'site' ? 'access' : kind === 'unknown' ? 'inspection' : kind;
   const current = { ...base, items: base.items?.map(entry => {
     if (!entry.activity) return entry;
     const { label, description, renderer, payload, chips, target_refs, ...facts } = entry.activity;
     return { ...entry, activity: { ...facts, presentation: { label, description, renderer, payload, chips, target_refs } } };
-  }), interactions: [{ computer_assistance: { kind, tool_call_id: 'navigate', ...(kind === 'connection' || kind === 'installation' ? {} : {target_id: kind === 'desktop_setup' ? 'xvfb-main' : 'browser-main'}) }, id: kind === 'desktop_setup' ? 'ask:desktop' : 'tool-input:step', kind: 'input' as const, turn_id: 'turn-control', run_id: 'run-control', tool_call_id: 'navigate',
+  }), interactions: [model ?? { computer_assistance: { kind: assistanceKind, tool_call_id: 'navigate',
+    ...(kind === 'desktop_setup' || kind === 'installation' ? {} : { continuation: kind === 'connection'
+      ? { question_id: 'browser_connection', value: 'Continue with connected browser' }
+      : { question_id: 'computer_control', value: 'Return control to Redi' } }), ...(kind === 'connection' || kind === 'installation' ? {} : {target_id: kind === 'desktop_setup' ? 'xvfb-main' : 'browser-main'}) }, id: kind === 'desktop_setup' ? 'ask:desktop' : 'tool-input:step', kind: 'input' as const, turn_id: 'turn-control', run_id: 'run-control', tool_call_id: 'navigate',
     input: { summary: 'Specific external step', questions: [{ id: kind === 'installation' ? 'browser_install' : kind === 'connection' ? 'browser_connection' : 'computer_control', prompt: 'Inspect the selected page.', kind: 'select', options: kind === 'installation' ? ['Continue with installed browser', 'Continue without built-in browser'] : [kind === 'connection' ? 'Continue with connected browser' : 'Return control to Redi'] }] },
   }] };
   const gate = deferred<void>();
@@ -61,7 +65,11 @@ async function setup(kind: 'site' | 'captcha' | 'unknown' | 'connection' | 'inst
   const publishStatus = (computer_status: NonNullable<FlowerLiveStreamEnvelope['computer_status']>, thread_id = computer_status.thread_id) => deliver({ schema_version: 3, kind: 'computer.status', thread_id, computer_status });
   const publish = (value: FlowerLiveStreamEnvelope) => deliver(value);
   const loadThread = vi.fn(async (id: string) => id === threadID ? { thread: applyFlowerRuntimeCurrentView(snapshot, current), current } : liveBootstrap(thread({ thread_id: id })));
-  const source = { ...adapter(true), launchTurn, submitInput, inputComputerControl, setComputerViewer,
+  const baseAdapter = adapter(true);
+  const source = { ...baseAdapter, loadSettings: async () => {
+    const settings = await baseAdapter.loadSettings();
+    return { ...settings, defaults: { ...settings.defaults, computer_use_enabled: enabled } };
+  }, launchTurn, submitInput, inputComputerControl, setComputerViewer,
     computerManagement: { loadEnvironment, verifyDesktop, loadBrowserInstallation, subscribeBrowserInstallation, installBrowser, saveBrowserEnabled: vi.fn(), openExtension: vi.fn(), loadExtensionStatus, setupExtension: vi.fn(), listCandidates, selectCandidate: vi.fn(), loadAccess, saveAccess },
     listThreads: vi.fn(async () => [snapshot, other]), loadThread,
     connectLiveStream: async function* ({ signal }: { signal: AbortSignal }) {
@@ -80,7 +88,7 @@ async function setup(kind: 'site' | 'captcha' | 'unknown' | 'connection' | 'inst
   const surface = draftCoordinator ? renderSurfaceWithDraftCoordinator(source, draftCoordinator, { focusThreadRequest })
     : renderSurfaceWithAdapterProps(source, { focusThreadRequest, layout: true });
   Object.assign(surface.style, { width: '1200px', height: '800px' });
-  await waitFor(() => !!surface.querySelector(kind === 'connection' ? '[data-browser-recovery="system"]' : '.flower-computer-control-heading'));
+  await waitFor(() => !!surface.querySelector(model ? '[data-flower-input-request-prompt]' : kind === 'connection' ? '[data-browser-recovery="system"]' : '.flower-computer-control-heading'));
   return { surface, gate, listCandidates, saveAccess, loadAccess, submitInput, inputComputerControl, setComputerViewer, publishStatus, publish, loadThread, loadExtensionStatus, loadBrowserInstallation, installBrowser, browser, publishInstallation, unsubscribeInstallation, verifyDesktop, loadEnvironment, launchTurn };
 }
 
@@ -473,7 +481,7 @@ it('opens management without resuming a conversation that is waiting for Chrome'
   expect(s.submitInput).not.toHaveBeenCalled();
 });
 
-it('shows one installation action and continues only after the confirmed browser is installed', async () => {
+it('keeps installation separate from the user’s choice and submits only the selected option', async () => {
   const s = await setup('installation', 'full_access');
   expect(s.surface.querySelector('[data-computer-control-action]')).toBeNull();
   const setupButton = [...s.surface.querySelectorAll<HTMLButtonElement>('button')].find(button => button.textContent === 'Set up the built-in browser')!;
@@ -484,8 +492,13 @@ it('shows one installation action and continues only after the confirmed browser
   confirm.click(); await waitFor(() => s.installBrowser.mock.calls.length === 1);
   expect(s.submitInput).not.toHaveBeenCalled();
   s.publishInstallation({ ...s.browser, state: 'installed', launch: { state: 'ready' as const } });
-  await vi.waitFor(() => expect(s.submitInput).toHaveBeenCalledTimes(1), { timeout: 4000 });
-  expect(JSON.stringify(s.submitInput.mock.calls)).toContain('Continue with installed browser');
+  await vi.waitFor(() => expect(document.querySelector('[role="dialog"]')).toBeNull(), { timeout: 4000 });
+  expect(s.submitInput).not.toHaveBeenCalled();
+  const option = [...s.surface.querySelectorAll<HTMLButtonElement>('.flower-input-request-choice')].find(el => el.textContent?.includes('Continue with installed browser'))!;
+  option.click();
+  s.surface.querySelector<HTMLButtonElement>('.flower-input-request-submit')!.click();
+  await waitFor(() => s.submitInput.mock.calls.length === 1);
+  expect(s.submitInput).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ answers: { browser_install: { choice_id: 'Continue with installed browser' } } }));
 });
 it('never continues another conversation after an installation completes', async () => {
   const s = await setup('installation', 'full_access');
@@ -501,4 +514,69 @@ it('never continues another conversation after an installation completes', async
   s.publishInstallation({ ...s.browser, state: 'installed', launch: { state: 'ready' as const } });
   await new Promise(resolve => setTimeout(resolve, 30));
   expect(s.submitInput).not.toHaveBeenCalled();
+});
+
+const modelQuestion = { id: 'tool-input:step', kind: 'input' as const, turn_id: 'turn-control', run_id: 'run-control', tool_call_id: 'ask' };
+
+it.each(['system', 'managed', 'cited', 'expired'] as const)('keeps a budget question editable with %s evidence', async source => {
+  const cited = source === 'cited';
+  const s = await setup('connection', 'full_access', undefined, {
+    ...modelQuestion,
+    ...(cited ? { computer_assistance: { kind: 'connection', tool_call_id: 'navigate' } } : source === 'expired' ? {} : { browser_settings: source }),
+    input: { summary: 'Review browser', evidence_refs: cited ? ['navigate'] : [], questions: [{ id: 'browser_connection', header: '已连接', prompt: '预算上限是多少？', kind: 'write' }] },
+  });
+  const field = s.surface.querySelector<HTMLTextAreaElement>('.flower-composer textarea')!;
+  expect(field).toBeVisible();
+  expect(s.surface.querySelector('[data-browser-recovery]')?.getAttribute('data-browser-recovery')).toBe(source === 'expired' ? undefined : cited ? 'system' : source);
+  expect(s.surface.textContent).not.toContain('Continue check');
+  await userEvent.fill(field, 'USD 300');
+  s.surface.querySelector<HTMLButtonElement>('.flower-input-request-submit')!.click();
+  await waitFor(() => s.submitInput.mock.calls.length === 1);
+  expect(s.submitInput).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ answers: { browser_connection: { text: 'USD 300' } } }));
+  expect(s.saveAccess).not.toHaveBeenCalled();
+});
+
+it.each([false, true])('preserves the explicit choice value across option ordering, reversed=%s', async reverse => {
+  const choices = [{ choice_id: 'one', value: 'profile-a', label: '工作浏览器' }, { choice_id: 'two', value: 'profile-b', label: '其他浏览器' }];
+  const s = await setup('connection', 'full_access', undefined, {
+    ...modelQuestion, browser_settings: 'system', input: { summary: 'Which profile?', questions: [{ id: 'profile', prompt: '请选择', kind: 'select', choices: reverse ? choices.reverse() : choices }] },
+  });
+  await waitFor(() => s.surface.querySelectorAll('.flower-input-request-choice').length === 2);
+  expect(s.surface.querySelector('.flower-composer textarea')).toBeNull();
+  const option = [...s.surface.querySelectorAll<HTMLButtonElement>('.flower-input-request-choice')].find(el => el.textContent?.includes('其他浏览器'))!;
+  option.click();
+  expect(s.submitInput).not.toHaveBeenCalled();
+  s.surface.querySelector<HTMLButtonElement>('.flower-input-request-submit')!.click();
+  await waitFor(() => s.submitInput.mock.calls.length === 1);
+  expect(s.submitInput).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ answers: { profile: { choice_id: 'profile-b' } } }));
+});
+
+it('keeps a cited question answerable with Computer Use disabled', async () => {
+  const s = await setup('connection', 'full_access', undefined, {
+    ...modelQuestion, computer_assistance: { kind: 'connection', tool_call_id: 'navigate' },
+    input: { summary: 'Budget', evidence_refs: ['navigate'], questions: [{ id: 'cost', prompt: 'Amount?', kind: 'write' }] },
+  }, false);
+  expect(s.surface.querySelector('[data-browser-recovery]')).toBeNull();
+  expect(s.surface.querySelector('.flower-computer-control-heading')).toBeNull();
+  expect(s.listCandidates).not.toHaveBeenCalled();
+  await userEvent.fill(s.surface.querySelector<HTMLTextAreaElement>('.flower-composer textarea')!, '42');
+  s.surface.querySelector<HTMLButtonElement>('.flower-input-request-submit')!.click();
+  await waitFor(() => s.submitInput.mock.calls.length === 1);
+  expect(s.submitInput).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ answers: { cost: { text: '42' } } }));
+});
+
+it('keeps private and multiple answers separate from browser settings', async () => {
+  const s = await setup('connection', 'full_access', undefined, {
+    ...modelQuestion, browser_settings: 'managed', input: { summary: 'Review', questions: [
+      { id: 'first', prompt: 'Private value', kind: 'write', secret: true },
+      { id: 'second', prompt: 'Browser?', kind: 'select', options: ['A', 'B'] },
+    ] },
+  });
+  expect(s.surface.querySelector('.flower-composer input[type="password"]')).toBeVisible();
+  expect(s.surface.querySelector<HTMLButtonElement>('.flower-input-request-submit')!.disabled).toBe(true);
+  s.surface.querySelectorAll<HTMLButtonElement>('.flower-input-request-navigation-button')[1].click();
+  await waitFor(() => s.surface.querySelectorAll('.flower-input-request-choice').length === 2);
+  expect(s.surface.querySelector('.flower-composer input[type="password"]')).toBeNull();
+  expect(s.submitInput).not.toHaveBeenCalled();
+  expect(s.saveAccess).not.toHaveBeenCalled();
 });

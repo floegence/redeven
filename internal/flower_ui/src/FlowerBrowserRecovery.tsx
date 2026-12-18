@@ -50,6 +50,7 @@ export function FlowerBrowserRecovery(props: {
     if (!management || !props.threadID || document.hidden) return;
     if (busy()) { pending = true; return; }
     const owner = epoch, threadID = props.threadID, expected = inventory()?.current_target_id;
+    const resumeAction = resume ? props.onContinue : undefined;
     clearTimeout(timer);
     setBusy(true); setError('');
     try {
@@ -71,7 +72,7 @@ export function FlowerBrowserRecovery(props: {
       }
       if (selected && (selected !== exact?.target_id || !ready())) setError(props.copy.selectionFailed);
       if (resume && snapshot.current_target_id !== expected) setError(props.copy.selectionFailed);
-      else if (resume && props.mutable && ready() && !pending && !document.hidden) props.onContinue?.();
+      else if (resume && props.mutable && ready() && !pending && !document.hidden) resumeAction?.();
     } catch {
       if (owner === epoch) { setError(select ? props.copy.selectionFailed : props.copy.loadFailed); setInventory(undefined); setChoice(''); }
     } finally {
@@ -109,7 +110,7 @@ export function FlowerBrowserRecovery(props: {
             {[page.requires_reselection ? props.copy.currentTarget : '', page.profile_name, page.title || page.display_name, page.url].filter(Boolean).join(' · ')}
           </option>}</For>
         </select>
-        <Button size="sm" variant="primary" disabled={busy() || !choice()} onClick={() => void refresh(true)}>{props.copy.confirmTarget}</Button>
+        <Button size="sm" variant={props.onContinue ? 'primary' : 'secondary'} disabled={busy() || !choice()} onClick={() => void refresh(true)}>{props.copy.confirmTarget}</Button>
       </div>
     </Show>
     <Show when={props.onContinue && props.management && ready()}><Button size="sm" disabled={!props.mutable || busy()} onClick={() => void refresh(false, true)}>{props.continueLabel}</Button></Show>

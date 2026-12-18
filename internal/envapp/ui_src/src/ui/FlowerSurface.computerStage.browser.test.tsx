@@ -408,7 +408,7 @@ it('opens user-only pixels for canonical takeover without submitting typing as c
     const { label, description, renderer, payload, chips, target_refs, ...facts } = item.activity;
     return { ...item, activity: { ...facts, presentation: { label, description, renderer, payload, chips, target_refs } } };
   }), interactions: [{
-    computer_assistance: { kind: 'login', target_id: 'browser-main', tool_call_id: 'control-call' }, id: 'tool-input:result-control', turn_id: 'turn-control', run_id: 'run-control', kind: 'input' as const, tool_call_id: 'control-call',
+    computer_assistance: { kind: 'login', target_id: 'browser-main', tool_call_id: 'control-call', continuation: { question_id: 'computer_control', value: 'Return control to Redi' } }, id: 'tool-input:result-control', turn_id: 'turn-control', run_id: 'run-control', kind: 'input' as const, tool_call_id: 'control-call',
     input: { summary: 'External sign-in', questions: [{ id: 'computer_control', prompt: 'Return control', kind: 'select', options: ['Return control to Redi'] }] },
   }] };
   const png = () => new Blob([Uint8Array.from(atob(ONE_PIXEL_PNG), (value) => value.charCodeAt(0))], { type: 'image/png' });

@@ -2,6 +2,7 @@
 
 ## 2026-12-17
 
+- Separate [browser recovery](ai/computer-use-takeover.md#recover-a-browser-connection) from model questions and bind explicit continuation to the originating computer tool.
 - Isolate [system browser discovery and Native Messaging](ai/computer-use-browser.md#chrome-extension-and-cdp) from desktop scans, installation work and stalled peers.
 - Specify [hosted search and automatic compaction feedback](ai/model-context-usage-and-compaction.md#timeline) and [native cache qualification](operations/flower-compaction-qualification.md#evidence).
 - Keep [marked links](ui/flower-citations.md#website-icons) in place during streaming and [paused answers](ui/flower-streaming-stability.md#incremental-owners) steady while a turn folds.

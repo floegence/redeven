@@ -3,7 +3,7 @@ type: Interaction Contract
 title: Computer use safety pauses and user control
 tags: [ai, computer-use, safety, takeover]
 lifecycle: contract
-reviewed_at: "2026-12-16"
+reviewed_at: "2026-12-17"
 ---
 # Summary
 
@@ -25,7 +25,11 @@ Preserve question IDs, choices and editor. Setup failure allows retry, close, an
 ## Recover a browser connection
 A thread keeps its selected target ID across Runtime restarts. An extension may retry the confirmed transport five times with increasing delays before relying on its periodic alarm. Discovery matches the browser library and native page identity. A match without a live executor requires reselection. Recheck identity, permissions and ownership at selection and observe before further input. Never repeat an uncertain effect or substitute a similar tab.
 
-A published browser failure in the same turn can expose settings even if a question omits evidence references. This shortcut grants no authority. Recheck availability after returning from settings and before an explicit reply. For a single public write-in question, reveal the editor on request. Folding it preserves the draft. Offer a connection reply only for a ready target with an empty, folded editor. Reject stale results after thread, prompt or target changes.
+The Runtime projects settings links from published browser failures. Prefer the cited failure. Without a citation, use outstanding failures in the same turn. A subsequent browser selection supersedes earlier failures. Neither opening settings nor reconnecting answers a question, grants access or chooses a tab.
+
+Keep model questions and their answer values intact even when they cite a failure. Show the text editor for required writing and reveal optional writing when the user chooses Other. Preserve drafts across settings and choice changes. Installation choices require explicit answers.
+
+Only an unresolved tool request matching its own computer call in the same turn and run can offer a continuation. Require a single non-secret select response for connection or control. Bind the action to its question ID and value. Check the current request, page identity and permissions again before continuing. Ignore stale results after a prompt or thread change.
 
 Built-in Chromium admission verifies the exact target and context. Retry only transient read-only page probes. Release failed directory connections and retain the failure stage, completed actions and cleanup outcome. Keep debugger details private.
 

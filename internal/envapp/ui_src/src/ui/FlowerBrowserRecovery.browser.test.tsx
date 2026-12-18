@@ -16,15 +16,16 @@ function mount(listCandidates: FlowerComputerManagement['listCandidates']) {
   const host = document.createElement('div'); document.body.append(host);
   const selectCandidate = vi.fn().mockResolvedValue({ id: 'old', kind: 'browser.connected', ready: true });
   const [thread, changeThread] = createSignal('first');
+  const [prompt, changePrompt] = createSignal('ask');
   const [revision, refresh] = createSignal(0);
   const settings = vi.fn(), resume = vi.fn();
   const management = { listCandidates, selectCandidate, loadAccess: vi.fn(), saveAccess: vi.fn() } satisfies FlowerComputerManagement;
   const stop = render(() => <FloeConfigProvider><LayoutProvider>
-    <FlowerBrowserRecovery copy={copy} threadID={thread()} promptID="ask" settings={settings} management={management} mutable revision={revision()} continueLabel="Proceed" onContinue={resume} />
+    <FlowerBrowserRecovery copy={copy} threadID={thread()} promptID={prompt()} settings={settings} management={management} mutable revision={revision()} continueLabel="Proceed" onContinue={resume} />
   </LayoutProvider></FloeConfigProvider>, host);
   dispose = () => { stop(); host.remove(); };
   const button = (label: string) => Array.from(host.querySelectorAll('button')).find(item => item.textContent?.trim() === label)!;
-  return { host, changeThread, refresh, settings, selectCandidate, resume, button };
+  return { host, changeThread, changePrompt, refresh, settings, selectCandidate, resume, button };
 }
 
 it('keeps transport and page identity separate and requires confirmation before binding or continuing', async () => {
@@ -109,4 +110,21 @@ it('distinguishes a connected profile with a permission issue from an offline ex
   await vi.waitFor(() => expect(host.textContent).toContain(copy.permissionRequired));
   expect(button('Proceed')).toBeUndefined();
   expect(resume).not.toHaveBeenCalled();
+});
+
+it('invalidates an in-flight check when the same conversation asks another question', async () => {
+  const current = { current_target_id: 'old', candidates: [page] };
+  let resolve!: (value: typeof current) => void;
+  const check = new Promise<typeof current>(done => { resolve = done; });
+  const list = vi.fn().mockResolvedValueOnce(current).mockReturnValueOnce(check).mockResolvedValue(current);
+  const { changePrompt, button, resume, selectCandidate } = mount(list);
+  await vi.waitFor(() => expect(button('Proceed').disabled).toBe(false));
+  button('Proceed').click();
+  expect(list).toHaveBeenCalledTimes(2);
+  changePrompt('next');
+  await vi.waitFor(() => expect(list).toHaveBeenCalledTimes(3));
+  resolve(current);
+  await check;
+  expect(resume).not.toHaveBeenCalled();
+  expect(selectCandidate).not.toHaveBeenCalled();
 });

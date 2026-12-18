@@ -530,7 +530,7 @@ func checkSystemBrowserQuestion(t *testing.T, evidence string) {
 		if prompt.BrowserSettings != "system" || prompt.ComputerAssistance != nil {
 			t.Fatalf("display-only link changed assistance: %+v", prompt)
 		}
-	} else if prompt.ComputerAssistance == nil || prompt.ComputerAssistance.Kind != "connection" || prompt.BrowserSettings != "" {
+	} else if prompt.ComputerAssistance == nil || prompt.ComputerAssistance.Kind != "connection" || prompt.ComputerAssistance.Continuation != nil || prompt.BrowserSettings != "" {
 		t.Fatalf("cited connection lost its assistance: %+v", prompt)
 	}
 	request := SubmitRequestUserInputResponseRequest{ThreadID: thread.ThreadID, Response: RequestUserInputResponse{PromptID: view.WaitingPrompt.PromptID, Answers: map[string]RequestUserInputAnswer{"browser_connection": {ChoiceID: "Continue with connected browser"}}}}

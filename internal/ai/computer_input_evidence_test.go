@@ -223,3 +223,89 @@ func TestComputerBrowserShortcutExpiresAfterSuccessfulSelection(t *testing.T) {
 		}
 	}
 }
+
+func TestComputerContinuationRequiresDirectUnambiguousEvidence(t *testing.T) {
+	for _, variant := range []string{"direct", "cited", "mimic", "duplicate", "other-run", "secret", "multiple", "write", "installation", "conflicting-choice", "resolved"} {
+		t.Run(variant, func(t *testing.T) {
+			view, interaction := computerEvidenceFixture()
+			interaction.ID, interaction.ToolCallID = "opaque", "blocked"
+			interaction.Input.EvidenceRefs = nil
+			q := &interaction.Input.Questions[0]
+			q.ID, q.Prompt, q.Options = "q-12", "预算是多少？", []string{"opaque-action"}
+			presentation := view.Items[0].Activity.Presentation
+			presentation.Chips[0].Value = "connection"
+			presentation.TargetRefs = []fltools.ActivityTargetRef{{Kind: "computer_browser_source", ResourceRef: "system"}}
+			switch variant {
+			case "cited":
+				interaction.ID, interaction.ToolCallID, interaction.Input.EvidenceRefs = "tool-input:looks-real", "model", []string{"blocked"}
+			case "mimic":
+				interaction.ID, interaction.ToolCallID = "tool-input:looks-real", "model"
+			case "duplicate":
+				q.Options = []string{"decline", "opaque-action"}
+			case "other-run":
+				interaction.RunID = "different"
+			case "secret":
+				q.Secret = true
+			case "multiple":
+				interaction.Input.Questions = append(interaction.Input.Questions, flruntime.InputQuestion{ID: "second", Kind: "write"})
+			case "write":
+				q.Kind, q.Options = "write", nil
+			case "conflicting-choice":
+				q.Choices = []flruntime.InputChoice{{Value: "different"}}
+			case "installation":
+				presentation.Chips[0].Value = "installation"
+			case "resolved":
+				interaction.Resolved = true
+			}
+			got := projectFlowerInteraction(interaction, &FlowerComputerEvidence{ThreadView: view}).ComputerAssistance
+			if variant == "direct" {
+				if got == nil || got.Continuation == nil || got.Continuation.Value != "opaque-action" || got.Continuation.QuestionID != "q-12" {
+					t.Fatalf("missing action: %+v", got)
+				}
+			} else if got != nil && got.Continuation != nil {
+				t.Fatalf("unexpected action: %+v", got)
+			}
+			if variant == "cited" && (got == nil || got.Kind != "connection") {
+				t.Fatal("lost cited assistance")
+			}
+		})
+	}
+}
+
+func TestComputerCitedBrowserFailureExpiresAfterSelection(t *testing.T) {
+	for _, source := range []string{"system", "managed"} {
+		for _, selected := range []uint64{2, 4} {
+			full, interaction := computerEvidenceFixture()
+			service := Service{threadRuntime: computerLinkRuntime{read: func(ctx context.Context, scope threadquery.Scope, input flruntime.ThreadReadingToolLinkInput) (flruntime.ThreadReadingToolLinks, error) {
+				if input.CallID == "blocked" {
+					match := flruntime.ThreadReadingToolLink{ItemID: "result", CallID: input.CallID, ToolName: "computer_select_target", TurnID: interaction.TurnID, RunID: interaction.RunID, CanonicalOrdinal: 3,
+						Targets: []flruntime.ThreadReadingToolTarget{{Kind: "computer_browser_source", ResourceRef: source}}}
+					if source == "system" {
+						match.Chips = []flruntime.ThreadReadingToolChip{{Kind: "computer_assistance", Value: "connection"}}
+					}
+					return flruntime.ThreadReadingToolLinks{Matches: []flruntime.ThreadReadingToolLink{match}}, nil
+				}
+				if input.TargetKind != "computer_browser_ready" || input.ResourceRef != "selected" || input.TurnID != interaction.TurnID || input.CallID != "" {
+					t.Fatal(input)
+				}
+				return flruntime.ThreadReadingToolLinks{LatestTargetOrdinal: selected}, nil
+			}}}
+			evidence, err := service.flowerHistoryComputerEvidence(t.Context(), threadquery.Scope{}, full, &FlowerHistoryWindow{ReadingGeneration: 2, PublicationRevision: 7})
+			if err != nil {
+				t.Fatal(err)
+			}
+			got := projectFlowerInteraction(interaction, evidence)
+			if selected > 3 {
+				if got.BrowserSettings != "" || got.ComputerAssistance != nil {
+					t.Errorf("stale %s settings: %+v", source, got)
+				}
+			} else if source == "system" {
+				if got.ComputerAssistance == nil || got.ComputerAssistance.Kind != "connection" || got.ComputerAssistance.Continuation != nil {
+					t.Fatalf("invalid assistance: %+v", got)
+				}
+			} else if got.BrowserSettings != source || got.ComputerAssistance != nil {
+				t.Errorf("missing %s shortcut: %+v", source, got)
+			}
+		}
+	}
+}
