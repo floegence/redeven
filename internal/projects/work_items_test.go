@@ -68,6 +68,18 @@ func TestProjectWorkItemConcurrentContinuation(t *testing.T) {
 	if err := store.SettleWorker(ctx, "first", "interrupted", "Partial edits"); err != nil {
 		t.Fatal(err)
 	}
+	history, err := store.WorkerAttempts(ctx, owner, project, alpha)
+	if err != nil || len(history) != 1 || history[0].Ended == 0 || history[0].Acknowledged || history[0].Notice != "Partial edits" || history[0].Progress != nil {
+		t.Fatalf("interrupted attempt not retained: %+v %v", history, err)
+	}
+	stranger := owner
+	stranger.User = "stranger"
+	if _, err := store.WorkerAttempts(ctx, stranger, project, alpha); !errors.Is(err, ErrMissing) {
+		t.Fatal("foreign owner could inspect execution", err)
+	}
+	if other, err := store.WorkerAttempts(ctx, owner, project, bravo); err != nil || len(other) != 0 {
+		t.Fatal("sibling attempts leaked", err)
+	}
 	if reserve("new-alpha", alpha, "unreviewed", "first", first) == nil || store.AcceptWorkItem(ctx, owner, project, role, "new-alpha", "first", "claimed success") == nil || store.AcknowledgeWorker(ctx, owner, project, role, "bravo", "first") == nil {
 		t.Fatal("unreceived, interrupted or sibling work admitted")
 	}

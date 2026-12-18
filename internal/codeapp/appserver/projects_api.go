@@ -384,6 +384,48 @@ func (g *Server) handleProjectsAPI(w http.ResponseWriter, r *http.Request) bool 
 		writeJSON(w, 200, apiResp{OK: true, Data: map[string]string{"application": status}})
 		return true
 	}
+	if (len(parts) == 4 || len(parts) == 6) && action == "work-items" && parts[3] == "runs" && uuid.Validate(parts[2]) == nil && r.Method == http.MethodGet {
+		if len(r.Header.Values(projectScopeHeader)) != 1 || r.Header.Get(projectScopeHeader) != id {
+			return fail(403, "project scope mismatch")
+		}
+		if len(parts) == 4 {
+			attempts, err := g.projects.WorkerAttempts(r.Context(), owner, id, parts[2])
+			if err == nil && len(attempts) > 0 && attempts[0].Progress.Wait(r.Context(), r.Header.Get("X-Redeven-Run-Revision")) {
+				attempts, err = g.projects.WorkerAttempts(r.Context(), owner, id, parts[2])
+			}
+			if errors.Is(err, projects.ErrMissing) {
+				return fail(404, "not found")
+			}
+			if err != nil {
+				return fail(503, "worker history unavailable")
+			}
+			writeJSON(w, 200, apiResp{OK: true, Data: attempts})
+			return true
+		}
+		after, err := strconv.ParseInt(parts[5], 10, 64)
+		if err != nil || after < 0 || !strings.HasPrefix(parts[4], "worker_") || uuid.Validate(strings.TrimPrefix(parts[4], "worker_")) != nil {
+			return fail(400, "invalid worker cursor")
+		}
+		if g.aiProvider == nil {
+			return fail(503, "Redi unavailable")
+		}
+		svc, ctx, _, release, err := g.aiProvider.AcquireAIService(r.Context())
+		if release != nil {
+			defer release()
+		}
+		if err != nil || svc == nil || ctx == nil || release == nil {
+			return fail(503, "Redi unavailable")
+		}
+		page, err := svc.ProjectWorkerOutput(ctx, meta, id, parts[2], parts[4], after)
+		if errors.Is(err, projects.ErrMissing) {
+			return fail(404, "not found")
+		}
+		if err != nil {
+			return fail(503, "worker output unavailable")
+		}
+		writeJSON(w, 200, apiResp{OK: true, Data: page})
+		return true
+	}
 	if len(parts) == 3 && action == "delivery-evidence" && r.Method == http.MethodGet && uuid.Validate(parts[2]) == nil {
 		if len(r.Header.Values(projectScopeHeader)) != 1 || r.Header.Get(projectScopeHeader) != id {
 			return fail(403, "project scope mismatch")

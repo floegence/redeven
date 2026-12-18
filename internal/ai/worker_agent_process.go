@@ -108,6 +108,8 @@ type workerAgentProcessSnapshot struct {
 }
 
 type workerAgentOutputCapture struct {
+	changed       func(string)
+	pi            *piDialogue
 	verifyCommand string
 	mu            sync.Mutex
 	output        flruntime.ThreadOutputService
@@ -279,7 +281,6 @@ func (m *workerAgentManager) Start(request workerAgentStartRequest) (string, err
 		cancel()
 		return "", err
 	}
-	prompt := buildWorkerAgentPrompt(request)
 	args, err := workerModelInvocation(cli, request.WorkerModel)
 	if err == nil && cli.taskMode() == "development" {
 		scratch := filepath.Join(privateDir, "scratch")
@@ -302,16 +303,8 @@ func (m *workerAgentManager) Start(request workerAgentStartRequest) (string, err
 	cmd.Cancel = func() error { return terminateWorkerProcessGroup(cmd) }
 	cmd.WaitDelay = 2 * time.Second
 	configureWorkerProcessGroup(cmd)
-	cmd.Stdin = strings.NewReader(prompt)
-	capture := &workerAgentOutputCapture{output: output, threadID: identity.ThreadID(request.ThreadID), workID: workID}
-	cmd.Stdout = capture
-	if cli.id == "opencode" {
-		cmd.Stdout = &openCodeWorkerOutput{answer: capture}
-	}
+	capture := &workerAgentOutputCapture{changed: m.store.WorkerOutputChanged, output: output, threadID: identity.ThreadID(request.ThreadID), workID: workID}
 	var commandAnswer *boundedProbeOutput
-	if cli.usesCommandProtocol() {
-		commandAnswer = workerCommandOutput(cmd, cli)
-	}
 	if request.AuthorizeDevelopment != nil {
 		if err := request.AuthorizeDevelopment(ctx); err != nil {
 			_ = os.RemoveAll(privateDir)
@@ -321,7 +314,22 @@ func (m *workerAgentManager) Start(request workerAgentStartRequest) (string, err
 		}
 		go m.watchDevelopment(ctx, process, request)
 	}
-	if err := cmd.Start(); err != nil {
+	if cli.id == "pi" && cli.usesCommandProtocol() {
+		capture.pi, err = preparePiDialogue(cmd)
+	} else {
+		cmd.Stdin = strings.NewReader(buildWorkerAgentPrompt(request))
+		if cli.usesCommandProtocol() {
+			commandAnswer = workerCommandOutput(cmd, cli)
+		} else if cli.id == "opencode" {
+			cmd.Stdout = &openCodeWorkerOutput{answer: capture}
+		} else {
+			cmd.Stdout = capture
+		}
+	}
+	if err == nil {
+		err = cmd.Start()
+	}
+	if err != nil {
 		_ = os.RemoveAll(privateDir)
 		m.completeStartFailure(request.Runtime, request, workID, "failed", "Worker process could not start.", workloadRelease)
 		cancel()
@@ -342,6 +350,7 @@ func (m *workerAgentManager) Start(request workerAgentStartRequest) (string, err
 		return "", fmt.Errorf("worker %s: %s", workID, notice)
 	}
 	m.processes[workID] = process
+	m.store.SetWorkerProcess(workID, "model", 1, cmd.Process.Pid)
 	m.mu.Unlock()
 
 	go m.runWorkerProcess(ctx, cancel, cmd, capture, request, cli, process, privateDir, cwdID, commandAnswer, workloadRelease)
@@ -393,8 +402,8 @@ func workerAgentEnvironment(id string, environment []string, privateDir, repo st
 
 func (m *workerAgentManager) runWorkerProcess(ctx context.Context, cancel context.CancelFunc, cmd *exec.Cmd, capture *workerAgentOutputCapture, request workerAgentStartRequest, cli workerAgentCLI, process *workerAgentProcess, privateDir, cwdID string, commandAnswer *boundedProbeOutput, workloadRelease func()) {
 	var err error
-	if commandAnswer != nil {
-		defer m.store.SetWorkerProgress(process.workID, "", 0)
+	defer m.store.SetWorkerProgress(process.workID, "", 0)
+	if commandAnswer != nil || capture.pi != nil {
 		err = m.runWorkerCommandDialogue(ctx, cmd, commandAnswer, cli, request, filepath.Join(privateDir, "scratch"), cwdID, capture)
 		if err != nil && ctx.Err() == nil {
 			_, _ = io.WriteString(capture, "\nWorker stopped: "+workerBoundedText(err.Error(), 512)+". No automatic replay.\n")
@@ -403,6 +412,7 @@ func (m *workerAgentManager) runWorkerProcess(ctx context.Context, cancel contex
 		err = cmd.Wait()
 	}
 	endedAt := time.Now()
+	m.store.SetWorkerProgress(process.workID, "", 0)
 	status, exitCode, reason := workerAgentExitStatus(ctx, process, err)
 	if stream, ok := cmd.Stdout.(*openCodeWorkerOutput); ok && status == "completed" && !stream.completed() {
 		status, reason = "failed", "OpenCode did not confirm a complete answer. No automatic replay was attempted."
@@ -654,6 +664,9 @@ func (capture *workerAgentOutputCapture) Write(data []byte) (int, error) {
 			break
 		}
 		capture.offset = retention.ObservedBytes
+		if capture.changed != nil {
+			capture.changed(capture.workID)
+		}
 		text = text[len(chunk):]
 		if retention.Reason != "" {
 			capture.outputError = errors.New("worker output retention is incomplete")

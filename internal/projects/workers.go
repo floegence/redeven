@@ -3,9 +3,12 @@ package projects
 import (
 	"context"
 	"database/sql"
+	"errors"
+	"strings"
 	"time"
 
 	"github.com/floegence/redeven/internal/session"
+	"github.com/google/uuid"
 )
 
 const workerRunsSchema = `CREATE TABLE project_worker_runs (id TEXT PRIMARY KEY NOT NULL, project_id TEXT NOT NULL, role_id TEXT NOT NULL, thread_id TEXT NOT NULL, turn_id TEXT NOT NULL, run_id TEXT NOT NULL, call_id TEXT NOT NULL, worker_id TEXT NOT NULL, cli_version TEXT NOT NULL, cwd TEXT NOT NULL, task TEXT NOT NULL, status TEXT NOT NULL CHECK(status IN ('accepted','running','completed','failed','cancelled','interrupted','unknown')), started INTEGER NOT NULL, ended INTEGER NOT NULL DEFAULT 0, notice TEXT NOT NULL DEFAULT '', ack_thread TEXT NOT NULL DEFAULT '', UNIQUE(thread_id,turn_id,call_id), FOREIGN KEY(project_id,thread_id) REFERENCES project_threads(project_id,thread_id))`
@@ -20,21 +23,56 @@ func createWorkerRuns(tx *sql.Tx) error {
 }
 
 type WorkerProgress struct {
-	Phase string `json:"phase"`
-	Since int64  `json:"since_ms"`
-	Round int    `json:"round"`
+	Revision string `json:"revision,omitempty"`
+	changed  chan struct{}
+	PID      int    `json:"pid,omitempty"`
+	Phase    string `json:"phase"`
+	Since    int64  `json:"since_ms"`
+	Round    int    `json:"round"`
 }
 
 func (store *Store) SetWorkerProgress(id, phase string, round int) {
+	store.SetWorkerProcess(id, phase, round, 0)
+}
+
+func (store *Store) SetWorkerProcess(id, phase string, round, pid int) {
+	var previous any
 	if phase == "" {
-		store.workerProgress.Delete(id)
-		return
+		previous, _ = store.workerProgress.LoadAndDelete(id)
+	} else {
+		previous, _ = store.workerProgress.Swap(id, &WorkerProgress{Phase: phase, Since: nowUnixMilli(), Round: round, PID: pid, Revision: uuid.NewString(), changed: make(chan struct{})})
 	}
-	store.workerProgress.Store(id, &WorkerProgress{Phase: phase, Since: nowUnixMilli(), Round: round})
+	if previous != nil {
+		close(previous.(*WorkerProgress).changed)
+	}
+}
+
+func (store *Store) WorkerOutputChanged(id string) {
+	if value, ok := store.workerProgress.Load(id); ok {
+		previous := value.(*WorkerProgress)
+		next := *previous
+		next.Revision, next.changed = uuid.NewString(), make(chan struct{})
+		if store.workerProgress.CompareAndSwap(id, previous, &next) {
+			close(previous.changed)
+		}
+	}
+}
+
+func (progress *WorkerProgress) Wait(ctx context.Context, revision string) bool {
+	if progress == nil || revision == "" || revision != progress.Revision {
+		return false
+	}
+	select {
+	case <-ctx.Done():
+	case <-progress.changed:
+	case <-time.After(10 * time.Second):
+	}
+	return true
 }
 
 type WorkerRun struct {
 	WorkerModel        string          `json:"-"`
+	Ended              int64           `json:"ended_at_ms,omitempty"`
 	RouteRevision      *int64          `json:"-"`
 	Progress           *WorkerProgress `json:"progress,omitempty"`
 	DevelopmentRequest string          `json:"-"`
@@ -189,7 +227,7 @@ func (store *Store) RecoverWorkerObservation(ctx context.Context) error {
 
 func (store *Store) workerRows(ctx context.Context, owner session.PersonalDataOwner, projectID, condition string, args ...any) ([]WorkerRun, error) {
 	params := append([]any{owner.Namespace, owner.Environment, owner.User, projectID}, args...)
-	rows, err := store.db.QueryContext(ctx, `SELECT w.id,p.id,w.role_id,w.thread_id,w.worker_id,substr(w.task,1,200),w.status,w.notice,w.started,COALESCE(i.repository_id,r.id,''),COALESCE(a.item_id,''),COALESCE(a.predecessor,''),w.ack_thread!='' FROM projects p JOIN project_worker_runs w ON w.project_id=p.id LEFT JOIN project_work_attempts a ON a.run_id=w.id LEFT JOIN project_work_items i ON i.id=a.item_id LEFT JOIN project_repositories r ON r.project_id=p.id AND r.path=w.cwd WHERE `+owned+` AND p.id=? AND `+condition, params...)
+	rows, err := store.db.QueryContext(ctx, `SELECT w.id,p.id,w.role_id,w.thread_id,w.worker_id,substr(w.task,1,200),w.status,w.notice,w.started,w.ended,COALESCE(i.repository_id,r.id,''),COALESCE(a.item_id,''),COALESCE(a.predecessor,''),w.ack_thread!='' FROM projects p JOIN project_worker_runs w ON w.project_id=p.id LEFT JOIN project_work_attempts a ON a.run_id=w.id LEFT JOIN project_work_items i ON i.id=a.item_id LEFT JOIN project_repositories r ON r.project_id=p.id AND r.path=w.cwd WHERE `+owned+` AND p.id=? AND `+condition, params...)
 	if err != nil {
 		return nil, err
 	}
@@ -197,7 +235,7 @@ func (store *Store) workerRows(ctx context.Context, owner session.PersonalDataOw
 	items := []WorkerRun{}
 	for rows.Next() {
 		var item WorkerRun
-		if err := rows.Scan(&item.ID, &item.ProjectID, &item.RoleID, &item.ThreadID, &item.WorkerID, &item.Task, &item.Status, &item.Notice, &item.Started, &item.RepositoryID, &item.WorkItemID, &item.Predecessor, &item.Acknowledged); err != nil {
+		if err := rows.Scan(&item.ID, &item.ProjectID, &item.RoleID, &item.ThreadID, &item.WorkerID, &item.Task, &item.Status, &item.Notice, &item.Started, &item.Ended, &item.RepositoryID, &item.WorkItemID, &item.Predecessor, &item.Acknowledged); err != nil {
 			return nil, err
 		}
 		items = append(items, item)
@@ -205,21 +243,45 @@ func (store *Store) workerRows(ctx context.Context, owner session.PersonalDataOw
 	return items, rows.Err()
 }
 
+func (store *Store) withProgress(runs []WorkerRun) []WorkerRun {
+	for index, item := range runs {
+		if progress, ok := store.workerProgress.Load(item.ID); ok && item.Status == "running" {
+			value := *progress.(*WorkerProgress)
+			runs[index].Progress = &value
+		}
+	}
+	return runs
+}
+
 func (store *Store) ActiveWorkers(ctx context.Context, owner session.PersonalDataOwner, projectID string) ([]WorkerRun, error) {
 	if err := store.ProjectExists(ctx, owner, projectID, true); err != nil {
 		return nil, err
 	}
-	rows, err := store.workerRows(ctx, owner, projectID, `w.ended=0 ORDER BY w.started DESC,w.id`)
-	for index := range rows {
-		if progress, ok := store.workerProgress.Load(rows[index].ID); ok && rows[index].Status == "running" {
-			value := *progress.(*WorkerProgress)
-			rows[index].Progress = &value
-		}
+	rows, err := store.workerRows(ctx, owner, projectID, "w.ended=0 ORDER BY w.started DESC,w.id")
+	return store.withProgress(rows), err
+}
+
+func (store *Store) WorkerAttempts(ctx context.Context, owner session.PersonalDataOwner, project, item string) ([]WorkerRun, error) {
+	if _, err := store.ProjectWorkItem(ctx, owner, project, item); err != nil {
+		return nil, err
 	}
-	return rows, err
+	rows, err := store.workerRows(ctx, owner, project, "a.item_id=? ORDER BY a.rowid DESC", item)
+	for index := range rows {
+		rows[index].Notice, _, _ = strings.Cut(rows[index].Notice, " Output excerpt (untrusted worker output): ")
+	}
+	return store.withProgress(rows), err
 }
 
 const workerVisible = `(a.item_id=(SELECT item_id FROM project_work_threads WHERE thread_id=?) OR (a.item_id IS NULL AND w.thread_id=?))`
+
+func (store *Store) HasWorkerReport(ctx context.Context, owner session.PersonalDataOwner, project, role, thread string) (bool, error) {
+	var terminal bool
+	err := store.db.QueryRowContext(ctx, `SELECT w.ended>0 FROM project_worker_runs w JOIN projects p ON p.id=w.project_id LEFT JOIN project_work_attempts a ON a.run_id=w.id WHERE `+owned+` AND p.id=? AND w.role_id=? AND `+workerVisible+` ORDER BY w.rowid DESC LIMIT 1`, owner.Namespace, owner.Environment, owner.User, project, role, thread, thread).Scan(&terminal)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	return terminal, err
+}
 
 func (store *Store) WorkerInbox(ctx context.Context, owner session.PersonalDataOwner, projectID, roleID, thread string) ([]WorkerRun, error) {
 	return store.workerRows(ctx, owner, projectID, `w.role_id=? AND `+workerVisible+` AND w.ended>0 AND w.ack_thread='' ORDER BY w.ended,w.id LIMIT 4`, roleID, thread, thread)

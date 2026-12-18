@@ -156,7 +156,16 @@ func (r *run) resolveFlowerWork(ctx context.Context) (*flowerwork.Resolved, erro
 			profile.PluginRevisions[plugin.ID] = plugin.Revision
 		}
 		profile.WorkerAgents = slices.Clone(binding.RoleWorkers)
-		profile.ToolNames = []string{"worker_agent_manage", "worker_agent_report"}
+		profile.ToolNames = []string{"worker_agent_manage"}
+		if manager := r.host.workerAgents; manager != nil && manager.store != nil {
+			available, err := manager.store.HasWorkerReport(ctx, meta.PersonalOwner(), binding.ProjectID, binding.RoleID, thread)
+			if err != nil {
+				return nil, err
+			}
+			if available {
+				profile.ToolNames = append(profile.ToolNames, "worker_agent_report")
+			}
+		}
 		profile.Guidance = "Follow this role's versioned SOUL.md. It does not grant tool permissions. For sustained work, use worker_agent_manage/open to record its goal, repository and acceptance criteria before delegating. A conversation focuses on at most one item. Acknowledge reports separately from accepting verified results."
 		if binding.Delivery {
 			profile.Guidance = "This conversation is limited to one reviewed development item. It already exists. Use its exact item and repository IDs. Delegate the approved goal and criteria to one eligible worker; do not create another item or change scope. If blocked, explain what is missing. On notice, read the retained output, acknowledge the report, verify the criteria against concrete changes and actual test output, then accept with the work ID and evidence only on success. Report interruptions and remaining work without automatic retry."

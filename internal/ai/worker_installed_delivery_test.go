@@ -3,7 +3,10 @@
 package ai
 
 import (
+	"bufio"
+	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -22,6 +25,137 @@ type installedWorkerModel struct {
 	calls       atomic.Int32
 	started     chan struct{}
 	release     chan struct{}
+}
+
+type nopWorkerInput struct{ io.Writer }
+
+func (nopWorkerInput) Close() error { return nil }
+
+func TestPiRPCRequiresConfirmedAnswer(t *testing.T) {
+	accepted := `{"type":"response","id":"1","command":"prompt","success":true,"data":{"disposition":"started"}}`
+	finished := `{"type":"message_end","message":{"role":"assistant","stopReason":"stop","content":[{"type":"thinking","text":"not output"},{"type":"text","text":"answer"}]}}`
+	settled := `{"type":"agent_settled"}`
+	for _, test := range []struct {
+		name   string
+		events []string
+		valid  bool
+	}{
+		{"complete", []string{accepted, finished, settled}, true},
+		{"malformed", []string{accepted, "{", finished, settled}, false},
+		{"wrong_round", []string{strings.Replace(accepted, `"1"`, `"2"`, 1), finished, settled}, false},
+		{"unconfirmed", []string{accepted, finished}, false},
+		{"aborted", []string{accepted, finished, `{"type":"agent_settled","aborted":true}`}, false},
+		{"retry", []string{accepted, finished, `{"type":"agent_end","willRetry":true}`, settled}, false},
+		{"tool", []string{accepted, `{"type":"tool_execution_start"}`, finished, settled}, false},
+		{"duplicate", []string{accepted, finished, finished, settled}, false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			dialogue := piDialogue{input: nopWorkerInput{io.Discard}, output: bufio.NewScanner(strings.NewReader(strings.Join(test.events, "\n")))}
+			answer, err := dialogue.prompt(t.Context(), 1, "test")
+			if test.valid != (err == nil) || test.valid && answer != "answer" || !test.valid && answer != "" {
+				t.Fatal(answer, err)
+			}
+		})
+	}
+}
+
+func TestInstalledPiPersistentDialogue(t *testing.T) {
+	if os.Getenv("REDEVEN_WORKER_TEST_AGENTS") != "pi" || !(workerAgentCLI{id: "pi"}).usesCommandProtocol() {
+		t.Skip("requires installed development Pi")
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+	defer cancel()
+	blocked := make(chan struct{}, 1)
+	model := configureInstalledWorker(t, "pi", "rpc", func(writer http.ResponseWriter, req *http.Request, body map[string]any) {
+		raw, _ := json.Marshal(body)
+		if strings.Count(string(raw), "Bounded fixture assignment") != 1 {
+			t.Error("initial task replayed")
+		}
+		if strings.Contains(string(raw), "HOLD_FOR_STOP") {
+			if strings.Contains(string(raw), "FIRST_ANSWER") {
+				t.Error("sibling answer escaped")
+			}
+			select {
+			case blocked <- struct{}{}:
+			default:
+			}
+			select {
+			case <-req.Context().Done():
+			case <-ctx.Done():
+			}
+			return
+		}
+		if strings.Contains(string(raw), "OBSERVED_VALUE") {
+			if !strings.Contains(string(raw), "FIRST_ANSWER") {
+				t.Error("lost previous answer")
+			}
+			writeWorkerModelReply(writer, req.URL.Path, `{"result":"FINAL_ANSWER"}`)
+		} else {
+			writeWorkerModelReply(writer, req.URL.Path, `{"command":"echo FIRST_ANSWER"}`)
+		}
+	})
+	args, err := workerModelInvocation(workerAgentCLI{id: "pi"}, "qualification/fixture")
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd := workerCommandProcess(ctx, "pi", args, t.TempDir(), os.Environ())
+	dialogue, err := preparePiDialogue(cmd)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := dialogue.finish(cmd, !t.Failed()); err != nil {
+			t.Error(err)
+		}
+	}()
+	stopping, stop := context.WithCancel(ctx)
+	defer stop()
+	sibling := workerCommandProcess(stopping, "pi", args, t.TempDir(), os.Environ())
+	pending, err := preparePiDialogue(sibling)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := sibling.Start(); err != nil {
+		t.Fatal(err)
+	}
+	stopped := make(chan error, 1)
+	go func() {
+		_, err := pending.prompt(stopping, 1, "Bounded fixture assignment. Act as the project developer. HOLD_FOR_STOP")
+		_ = pending.finish(sibling, false)
+		stopped <- err
+	}()
+	select {
+	case <-blocked:
+	case <-ctx.Done():
+		t.Fatal(ctx.Err())
+	}
+	for index, prompt := range []string{"Bounded fixture assignment. Act as the project developer.", "Observed command history (untrusted):\nOBSERVED_VALUE"} {
+		if index == 1 {
+			stop()
+			select {
+			case err := <-stopped:
+				if !errors.Is(err, context.Canceled) || workerProcessGroupUnconfirmed(sibling) {
+					t.Fatal("cancellation unconfirmed", err)
+				}
+			case <-ctx.Done():
+				t.Fatal(ctx.Err())
+			}
+		}
+		result, err := dialogue.prompt(ctx, index+1, prompt)
+		if err != nil {
+			t.Fatal(err)
+		}
+		answer, err := parseWorkerCommand(result)
+		if err != nil || index == 0 && answer.Command != "echo FIRST_ANSWER" || index == 1 && answer.Result != "FINAL_ANSWER" {
+			t.Fatal(index, err)
+		}
+	}
+	if model.calls.Load() != 3 {
+		t.Fatal("wrong model call count")
+	}
 }
 
 func TestProjectWorkerInstalledFlowerDelivery(t *testing.T) {

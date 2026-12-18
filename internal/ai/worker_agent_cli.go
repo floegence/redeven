@@ -220,7 +220,11 @@ func workerAgentInvocation(cli workerAgentCLI) ([]string, error) {
 	case "claude_code":
 		return claudeWorkerArgs(), nil
 	case "pi":
-		return append([]string{"--print"}, piWorkerOptions()...), nil
+		mode := []string{"--print"}
+		if cli.usesCommandProtocol() {
+			mode = []string{"--mode", "rpc"}
+		}
+		return append(mode, piWorkerOptions()...), nil
 	case "opencode":
 		return []string{"run", "--standalone", "--format", "json", "--title", "Project Worker", "--archived"}, nil
 	case "codex":

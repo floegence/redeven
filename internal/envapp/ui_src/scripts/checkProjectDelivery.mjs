@@ -212,12 +212,17 @@ try {
   await expect(composer).toHaveValue('What should we review next?');
   await expect(project.locator('.flower-permission-selector:visible')).toContainText('Approval required');
   result.checks.push('Scoped approval with exact baseline and CLI, original chat retained');
-  await expect(project.locator('.pr-worker-link')).toContainText('Codex',{timeout:30000});
+  await expect(project.locator('.pr-worker-link')).toHaveAccessibleName(/Codex/,{timeout:30000});
   await expect.poll(()=>result.workerRequests,{timeout:20000}).toBe(2);
   await page.screenshot({path:path.join(reports,'worker.png')});
   release();
   await expect(related.locator('[data-state=verified]')).toBeVisible({timeout:35000});
   await related.click();
+  await button(project,'Execution').click();
+  const runs=project.locator('.pr-runs');
+  await expect(runs).toContainText('Codex');
+  await expect(runs).toContainText('Completed');
+  await button(project,'Close Execution').click();
   await expect(project.locator('.flower-permission-selector:visible')).toContainText('This work item only');
   await button(project,'Changes and tests').click();
   await expect(dialog).toContainText('RESERVATION_CHECK_PASSED');

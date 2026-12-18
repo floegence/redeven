@@ -232,7 +232,7 @@ async function checkManagerReference() {
     assert.deepEqual(seen,[referenced]);
     await page.screenshot({path:path.join(reports,'manager-receipt.png')});
     result.checks.push('Two linked directories, @ mention, scoped thread and exact checkout delivered to a loopback provider in one role turn');
-    await button(project().locator('.pr-conversation__head'),'New conversation').click();
+    await project().locator('.pr-role[data-active=true] .pr-new-thread').click();
     await expect(project().locator('.pr-kickoff')).toBeVisible();
     await expect(project().locator('.pr-repository')).toHaveCount(0);
     await expect(project().getByText(answer,{exact:true})).toHaveCount(0);
@@ -310,7 +310,7 @@ async function checkManagerReference() {
     await expect(response).toHaveCount(1);
     assert.equal(channelRequests,2);
     result.checks.push('Role question replaces progress, the submitted answer resumes one aligned turn and stays before the final reply with the process folded or expanded');
-    await button(project().locator('.pr-conversation__head'),'New conversation').click();
+    await project().locator('.pr-role[data-active=true] .pr-new-thread').click();
     await expect(project().locator('.pr-kickoff')).toBeVisible();
     await composer.fill(development);
     const submit = project().locator('[data-flower-primary-action="send"]');

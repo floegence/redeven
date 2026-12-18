@@ -796,7 +796,7 @@ func builtInToolDefinitionsForWorkspace(managedOutputs bool) []ToolDef {
 		},
 		{
 			Name:        "worker_agent_report",
-			Description: "Read retained Worker output (after_seq defaults to zero) or acknowledge a terminal report for this role. For acceptance inspect the completed output through its final chunk. If has_more, pass next_after_seq as after_seq for the next page, or final_chunk_after_seq for the final chunk. Acknowledgment alone is not review. Neither action starts, stops or verifies a Worker.",
+			Description: "Only after a terminal notice, read retained Worker output (after_seq defaults to zero) or acknowledge a report for this role. Never poll. For acceptance inspect the completed output through its final chunk. If has_more, pass next_after_seq as after_seq for the next page, or final_chunk_after_seq for the final chunk. Acknowledgment alone is not review. Neither action starts, stops or verifies a Worker.",
 			InputSchema: toSchema(map[string]any{"type": "object", "properties": map[string]any{
 				"action":    map[string]any{"type": "string", "enum": []string{"read_output", "acknowledge"}},
 				"after_seq": map[string]any{"type": "integer", "minimum": 0},

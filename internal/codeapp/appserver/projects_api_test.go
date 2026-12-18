@@ -287,6 +287,29 @@ func TestProjectWorkItemThreadHTTPRejectsMismatchedScopeBeforeFlower(t *testing.
 	if err := json.Unmarshal(decodeFSAPIEnvelope(t, resp).Data, &items); err != nil || len(items) != 1 || items[0].ID != item || items[0].ThreadID != "source-thread" {
 		t.Fatal(items, err)
 	}
+	runs := url + "/work-items/" + item + "/runs"
+	for _, check := range []struct {
+		path, scope string
+		status      int
+	}{
+		{runs, project, http.StatusOK},
+		{runs, uuid.NewString(), http.StatusForbidden},
+		{url + "/work-items/" + uuid.NewString() + "/runs", project, http.StatusNotFound},
+		{runs + "/worker_" + uuid.NewString() + "/-1", project, http.StatusBadRequest},
+		{runs + "/worker_bad/0", project, http.StatusBadRequest},
+	} {
+		req := httptest.NewRequest(http.MethodGet, check.path, nil)
+		req.Header.Set("Origin", origin)
+		req.Header.Set(projectScopeHeader, check.scope)
+		recorder := httptest.NewRecorder()
+		server.serveHTTP(recorder, req)
+		if recorder.Code != check.status || check.status == http.StatusOK && string(decodeFSAPIEnvelope(t, recorder).Data) != "[]" {
+			t.Fatalf("attempts: %d want %d: %s", recorder.Code, check.status, recorder.Body)
+		}
+	}
+	if provider.acquires != 0 {
+		t.Fatal("inspecting history started Redi")
+	}
 	for _, tc := range []struct {
 		role, item, repo string
 		want             int
@@ -358,6 +381,9 @@ func TestProjectsHTTPAccessAndOwnership(t *testing.T) {
 		t.Fatal("duplicate project created")
 	}
 	detail := projectPath + "/" + id
+	if res := performFSAPIRequest(server, "GET", detail+"/work-items/"+uuid.NewString()+"/runs", origin, ""); res.Code != 403 {
+		t.Fatalf("history missing scope: %d", res.Code)
+	}
 	for _, check := range []struct {
 		method, path string
 		status       int

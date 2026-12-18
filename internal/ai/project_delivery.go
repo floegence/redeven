@@ -233,7 +233,7 @@ func (s *Service) beginProjectDelivery(ctx context.Context, meta *session.Meta, 
 	if meta.ChannelID == "local-ui" && !meta.LocalEntry.Current() {
 		return empty, ErrProjectThreadScope
 	}
-	text := fmt.Sprintf("%s\n\n%s", request.Goal, request.Criteria)
+	text := request.Goal
 	if request.Development {
 		if err := s.authorizeDevelopment(ctx, meta, thread.ThreadID); err != nil {
 			return empty, err

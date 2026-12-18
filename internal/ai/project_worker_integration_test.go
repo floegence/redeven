@@ -304,7 +304,7 @@ fi`)
 			}
 			writeAskUserIntegrationTextResponse(writer, writer.(http.Flusher), "notes", "Checkout notes prepared")
 			return
-		case has("worker_agent_report") && strings.Contains(text, "PRIVATE_REVIEWER_PROFILE"):
+		case has("worker_agent_manage") && strings.Contains(text, "PRIVATE_REVIEWER_PROFILE"):
 			if item.ID == "" || !strings.Contains(text, item.ID) || !strings.Contains(text, repository) || strings.Contains(text, "ORIGINAL_MANAGER_INPUT") {
 				t.Error("specialist did not receive only the assigned work and repository")
 			}
@@ -439,6 +439,9 @@ func exerciseWorkerDelivery(t *testing.T, workerID, scenario, status string, ins
 			}
 			if call == 1 {
 				defs, _ := json.Marshal(tools)
+				if strings.Contains(string(defs), `"name":"worker_agent_report"`) {
+					t.Error("exposed report polling before a terminal attempt")
+				}
 				if !strings.Contains(string(defs), "worker_agent_delegate") {
 					t.Errorf("delegation tool missing: %s", defs)
 				}
@@ -601,6 +604,22 @@ func exerciseWorkerDelivery(t *testing.T, workerID, scenario, status string, ins
 				}
 			}
 			released = true
+			if scenario == "natural" {
+				before := calls.Load()
+				for range 3 {
+					attempts, err := store.WorkerAttempts(ctx, owner, projectID, itemID)
+					if err != nil || len(attempts) != 1 || attempts[0].Progress == nil || attempts[0].Progress.PID <= 0 || attempts[0].Acknowledged {
+						t.Fatalf("expected a live CLI: %+v %v", attempts, err)
+					}
+					if _, err := svc.ProjectWorkerOutput(ctx, meta, projectID, uuid.NewString(), active[0].ID, 0); !errors.Is(err, projects.ErrMissing) {
+						t.Fatal("cross-item inspection", err)
+					}
+					time.Sleep(60 * time.Millisecond)
+				}
+				if calls.Load() != before {
+					t.Fatal("waiting invoked the role model")
+				}
+			}
 			if scenario == "user_stop" || scenario == "command_stop" {
 				foreign := *meta
 				foreign.UserPublicID = "other"
@@ -646,12 +665,23 @@ func exerciseWorkerDelivery(t *testing.T, workerID, scenario, status string, ins
 		}
 		select {
 		case <-ctx.Done():
-			t.Fatalf("worker report not acknowledged, calls=%d last=%s", calls.Load(), boundedWorkerTestBody(last.Load()))
+			history, readErr := store.WorkerAttempts(t.Context(), owner, projectID, itemID)
+			t.Fatalf("worker report not acknowledged, calls=%d history=%+v err=%v last=%s", calls.Load(), history, readErr, boundedWorkerTestBody(last.Load()))
 		case <-time.After(15 * time.Millisecond):
 		}
 	}
 	if !ackIssued.Load() {
 		t.Fatal("role did not explicitly acknowledge its report")
+	}
+	history, err := store.WorkerAttempts(ctx, owner, projectID, itemID)
+	if err != nil || len(history) != 1 || history[0].Status != status || history[0].Ended == 0 || history[0].Progress != nil || !history[0].Acknowledged {
+		t.Fatalf("final inspection: %+v %v", history, err)
+	}
+	if scenario == "natural" {
+		page, err := svc.ProjectWorkerOutput(ctx, meta, projectID, itemID, history[0].ID, 0)
+		if err != nil || !page.Complete || len(page.Chunks) == 0 {
+			t.Fatal("retained output", err)
+		}
 	}
 	if installed != nil {
 		if installed.development && scenario != "provider_error" {

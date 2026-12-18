@@ -3,12 +3,15 @@ import { useResizeObserver } from '@floegence/floe-webapp-core';
 import { ResizeHandle } from '@floegence/floe-webapp-core/layout';
 import { Dropdown, Tabs } from '@floegence/floe-webapp-core/ui';
 import { ArrowLeft, Link, Pencil, Plus } from '@floegence/floe-webapp-core/icons';
-import { PanelRight } from 'lucide-solid';
+import { Activity, PanelRight } from 'lucide-solid';
 import { ActivityBarTerminalIcon } from '../icons/ActivityBarDockIcons';
 import { ProjectSourceActions, type SourceActions } from './ProjectSources';
 import { useI18n } from '../i18n';
 import { projectFeatures, type Feature } from './ProjectChrome';
 
+import { runText } from '../i18n/locales/projectRuns';
+
+type Panel = Feature | 'runs';
 const panelFeatures = projectFeatures.filter(entry => entry.id !== 'automation' && entry.id !== 'overview');
 const shortcuts = panelFeatures.filter(entry => entry.id === 'repositories' || entry.id === 'materials' || entry.id === 'terminals' || entry.id === 'settings');
 type Shortcut = typeof shortcuts[number]['id'];
@@ -23,8 +26,8 @@ export function createProjectPanels(options: {
 }) {
   const i18n = useI18n();
   const prefix = createUniqueId();
-  const [tabs, setTabs] = createSignal<Feature[]>([]);
-  const [current, setCurrent] = createSignal<Feature>();
+  const [tabs, setTabs] = createSignal<Panel[]>([]);
+  const [current, setCurrent] = createSignal<Panel>();
   const [collapsed, setCollapsed] = createSignal(false);
   const [root, setRoot] = createSignal<HTMLElement>();
   const size = useResizeObserver(root, {preserveWhenHidden:true});
@@ -42,13 +45,14 @@ export function createProjectPanels(options: {
     if (id && (id !== active() || options.full() || !options.canExpand(id))) setExpanded(undefined);
   });
   // Reordering headers must never move a live panel in the DOM.
-  const mounted = createMemo(() => projectFeatures.map(entry => entry.id).filter(id => id === options.full() || tabs().includes(id)));
-  const tabID = (id: Feature) => prefix + '-tab-' + id;
-  const bodyID = (id: Feature) => prefix + '-body-' + id;
+  const mounted = createMemo(() => ([...projectFeatures.map(entry => entry.id), 'runs'] as Panel[]).filter(id => id === options.full() || tabs().includes(id)));
+  const tabID = (id: Panel) => prefix + '-tab-' + id;
+  const bodyID = (id: Panel) => prefix + '-body-' + id;
   const entries = createMemo(() => tabs().map(id => {
-    const entry = panelFeatures.find(item => item.id === id)!;
-    const label = i18n.t(id === 'repositories' ? 'projects.repositoryContext' : entry.label);
-    return {id, label, title:i18n.t(entry.label), domId:tabID(id), panelId:bodyID(id), icon:<entry.icon size={15} />,
+    const entry = panelFeatures.find(item => item.id === id);
+    const title = entry ? i18n.t(entry.label) : runText[i18n.locale()].title;
+    const label = id === 'repositories' ? i18n.t('projects.repositoryContext') : title;
+    return {id, label, title, domId:tabID(id), panelId:bodyID(id), icon:entry ? <entry.icon size={15} /> : <Activity size={15} />,
       closable:true, closeLabel:i18n.t('filePreview.closeTab',{name:label})};
   }));
   let returnTarget: HTMLElement | undefined;
@@ -56,8 +60,8 @@ export function createProjectPanels(options: {
     const id = current();
     if (visible() && id) document.getElementById(tabID(id))?.focus({preventScroll:true});
   }
-  function open(id: Feature, keepFocus = false) {
-    if (!panelFeatures.some(entry => entry.id === id)) return;
+  function open(id: Panel, keepFocus = false) {
+    if (id !== 'runs' && !panelFeatures.some(entry => entry.id === id)) return;
     const trigger = document.activeElement;
     if (trigger instanceof HTMLElement && trigger.closest('.pr-conversation,.pr-start')) returnTarget = trigger;
     else if (!visible()) returnTarget = undefined;
@@ -89,7 +93,7 @@ export function createProjectPanels(options: {
     setCollapsed(true);
     restore();
   }
-  function close(id: string) {
+  function close(id: string, moveFocus = true) {
     const index = tabs().findIndex(item => item === id);
     if (index < 0) return;
     const next = tabs().filter(item => item !== id);
@@ -97,6 +101,7 @@ export function createProjectPanels(options: {
       if (current() === id) setCurrent(next[index] ?? next[index - 1]);
       setTabs(next);
     });
+    if (!moveFocus) return;
     if (next.length) queueMicrotask(focusTab);
     else restore();
   }
@@ -130,7 +135,7 @@ export function createProjectPanels(options: {
         onClick={() => open(current()!)}><PanelRight size={16} /></button>
     </Show>;
   }
-  function Panels(props: {render: (feature: Feature) => JSX.Element}) {
+  function Panels(props: {render: (feature: Panel) => JSX.Element}) {
     const menu = () => panelFeatures.map(entry => ({id:entry.id,label:i18n.t(entry.label),icon:() => <entry.icon size={15} />}));
     const select = (id: string) => {
       const entry = panelFeatures.find(item => item.id === id);
@@ -162,7 +167,7 @@ export function createProjectPanels(options: {
             </button>
             <Tabs class="pr-panel-tabs" size="sm" ariaLabel={i18n.t('projectPanels.title')} items={entries()} activeId={current()}
               activationTiming="immediate" onChange={id => setCurrent(tabs().find(item => item === id) ?? current())}
-              labels={{scrollLeft:i18n.t('filePreview.previousTab'),scrollRight:i18n.t('filePreview.nextTab')}} onClose={close} onReorder={reorder}
+              labels={{scrollLeft:i18n.t('filePreview.previousTab'),scrollRight:i18n.t('filePreview.nextTab')}} onClose={id => close(id)} onReorder={reorder}
               features={{containerBorder:false,indicator:{mode:'none'},closeButton:{dangerHover:false}}}
               slotClassNames={{tab:'pr-panel-tab',closeButton:'pr-panel-close'}} />
             <Dropdown align="end" triggerClass="pr-icon" triggerAriaLabel={i18n.t('projectPanels.add')} trigger={<Plus size={16} />}
@@ -178,7 +183,7 @@ export function createProjectPanels(options: {
   function uncover() {
     if (compact()) setCollapsed(true);
   }
-  return {setRoot, covered, active, reset, open, uncover, Reveal, Panels, expanded, toggleShortcut, canExpand:options.canExpand};
+  return {setRoot, compact, dismissRuns: () => close('runs', false), covered, active, reset, open, uncover, Reveal, Panels, expanded, toggleShortcut, canExpand:options.canExpand};
 }
 
 export function ProjectShortcuts(props: Pick<SourceActions,'link'|'add'> & {

@@ -77,10 +77,23 @@ func TestProjectWorkerReservationRecoveryAndRoleReceipts(t *testing.T) {
 	if err := store.WorkerStarted(ctx, "work-1"); err != nil {
 		t.Fatal(err)
 	}
+	store.SetWorkerProcess("work-1", "model", 1, 1234)
+	if ready, err := store.HasWorkerReport(ctx, owner, project, role, "next"); err != nil || ready {
+		t.Fatal("report available before settlement", err)
+	}
 	items, err := store.ActiveWorkers(ctx, owner, project)
 	if err != nil || len(items) != 1 || items[0].Status != "running" {
 		t.Fatal(items, err)
 	}
+	progress := items[0].Progress
+	if progress == nil || progress.PID != 1234 || progress.Wait(ctx, "stale") {
+		t.Fatal("invalid progress")
+	}
+	store.WorkerOutputChanged("work-1")
+	if !progress.Wait(ctx, progress.Revision) {
+		t.Fatal("missed output revision")
+	}
+	store.SetWorkerProgress("work-1", "", 0)
 	if err := store.Close(); err != nil {
 		t.Fatal(err)
 	}
@@ -91,6 +104,9 @@ func TestProjectWorkerReservationRecoveryAndRoleReceipts(t *testing.T) {
 	defer store.Close()
 	if err := store.RecoverWorkerObservation(ctx); err != nil {
 		t.Fatal(err)
+	}
+	if ready, err := store.HasWorkerReport(ctx, owner, project, role, "next"); err != nil || !ready {
+		t.Fatal("lost recovered report", err)
 	}
 	items, err = store.WorkerInbox(ctx, owner, project, role, "next")
 	if err != nil || len(items) != 1 || items[0].Status != "unknown" || items[0].ThreadID != "source" {

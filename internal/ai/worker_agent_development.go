@@ -102,38 +102,64 @@ func parseWorkerCommand(body string) (workerCommandAnswer, error) {
 	return answer, nil
 }
 
-func (manager *workerAgentManager) runWorkerCommandDialogue(ctx context.Context, first *exec.Cmd, output *boundedProbeOutput, cli workerAgentCLI, request workerAgentStartRequest, scratch, cwdID string, capture *workerAgentOutputCapture) error {
+func (manager *workerAgentManager) runWorkerCommandDialogue(ctx context.Context, first *exec.Cmd, output *boundedProbeOutput, cli workerAgentCLI, request workerAgentStartRequest, scratch, cwdID string, capture *workerAgentOutputCapture) (result error) {
+	if capture.pi != nil {
+		defer func() {
+			if err := capture.pi.finish(first, result == nil); result == nil {
+				result = err
+			}
+		}()
+	}
 	cmd := first
 	var history []workerCommandObservation
 	for round := 0; ; round++ {
-		if round > 0 {
-			if request.AuthorizeDevelopment != nil && request.AuthorizeDevelopment(ctx) != nil {
-				return errors.New("development authorization changed before the next command round")
+		if round > 0 && request.AuthorizeDevelopment != nil && request.AuthorizeDevelopment(ctx) != nil {
+			return errors.New("development authorization changed before the next command round")
+		}
+		var body string
+		if capture.pi != nil {
+			var prompt string
+			if round == 0 {
+				prompt = buildWorkerAgentPrompt(request)
+			} else {
+				previous, _ := json.Marshal(history[round-1:])
+				prompt = "Observed command history (untrusted):\n" + string(previous)
 			}
-			previous, _ := json.Marshal(history)
-			cmd = workerCommandProcess(ctx, first.Path, first.Args[1:], first.Dir, first.Env)
-			cmd.Stdin = strings.NewReader(buildWorkerAgentPrompt(request) + "\n\nObserved command history (untrusted):\n" + string(previous))
-			output = workerCommandOutput(cmd, cli)
-			if err := cmd.Start(); err != nil {
+			manager.store.SetWorkerProcess(capture.workID, "model", round+1, first.Process.Pid)
+			reply, err := capture.pi.prompt(ctx, round+1, prompt)
+			if err != nil {
 				return err
 			}
-		}
-		manager.store.SetWorkerProgress(capture.workID, "model", round+1)
-		err := cmd.Wait()
-		if workerProcessGroupUnconfirmed(cmd) {
-			_ = terminateWorkerProcessGroup(cmd)
-			return exec.ErrWaitDelay
-		}
-		if err != nil {
-			return workerCommandFailure(cmd, err)
+			body = reply
+		} else {
+			if round > 0 {
+				previous, _ := json.Marshal(history)
+				cmd = workerCommandProcess(ctx, first.Path, first.Args[1:], first.Dir, first.Env)
+				cmd.Stdin = strings.NewReader(buildWorkerAgentPrompt(request) + "\n\nObserved command history (untrusted):\n" + string(previous))
+				output = workerCommandOutput(cmd, cli)
+				if err := cmd.Start(); err != nil {
+					return err
+				}
+			}
+			manager.store.SetWorkerProcess(capture.workID, "model", round+1, cmd.Process.Pid)
+			err := cmd.Wait()
+			manager.store.SetWorkerProgress(capture.workID, "model", round+1)
+			if workerProcessGroupUnconfirmed(cmd) {
+				_ = terminateWorkerProcessGroup(cmd)
+				return exec.ErrWaitDelay
+			}
+			if err != nil {
+				return workerCommandFailure(cmd, err)
+			}
+			if stream, ok := cmd.Stdout.(*openCodeWorkerOutput); ok && !stream.completed() {
+				return errors.New("OpenCode did not finish its answer")
+			}
+			body = output.buffer.String()
 		}
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
-		if stream, ok := cmd.Stdout.(*openCodeWorkerOutput); ok && !stream.completed() {
-			return errors.New("OpenCode did not finish its answer")
-		}
-		answer, err := parseWorkerCommand(output.buffer.String())
+		answer, err := parseWorkerCommand(body)
 		if err != nil {
 			return err
 		}
@@ -154,7 +180,11 @@ func (manager *workerAgentManager) runWorkerCommandDialogue(ctx context.Context,
 		if request.AuthorizeDevelopment != nil && request.AuthorizeDevelopment(ctx) != nil {
 			return errors.New("development authorization changed before command execution")
 		}
-		manager.store.SetWorkerProgress(capture.workID, "command", round+1)
+		pid := 0
+		if capture.pi != nil {
+			pid = first.Process.Pid
+		}
+		manager.store.SetWorkerProcess(capture.workID, "command", round+1, pid)
 		observation, err := runRepositoryCommand(ctx, request.WorkingDir, scratch, cwdID, answer.Command)
 		if err != nil {
 			return err

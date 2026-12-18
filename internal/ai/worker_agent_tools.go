@@ -244,6 +244,9 @@ func (r *run) manageProjectWorker(ctx context.Context, meta *session.Meta, toolI
 	}
 	switch action {
 	case "read_output":
+		if record.Ended == 0 {
+			return map[string]any{"work_id": workID, "status": record.Status, "wait_for_completion_notice": true, "instruction": "End this turn. Do not query again until completion notification."}, nil
+		}
 		output, ok := r.threadRuntime.(flruntime.ThreadOutputService)
 		if !ok {
 			return nil, errors.New("worker output unavailable")
@@ -288,6 +291,28 @@ func (r *run) manageProjectWorker(ctx context.Context, meta *session.Meta, toolI
 		return nil, errors.New("Worker Agent was not found for this Project Role thread")
 	}
 	return map[string]any{"work_id": workID, "status": "cancelling"}, nil
+}
+
+func (s *Service) ProjectWorkerOutput(ctx context.Context, meta *session.Meta, project, item, id string, after int64) (flruntime.HostWorkOutputChunkPage, error) {
+	var empty flruntime.HostWorkOutputChunkPage
+	if s == nil || meta == nil || !meta.CanRead || item == "" || after < 0 {
+		return empty, projects.ErrMissing
+	}
+	s.mu.Lock()
+	manager := s.workerAgents
+	output, ok := s.threadRuntime.(flruntime.ThreadOutputService)
+	s.mu.Unlock()
+	if !ok || manager == nil || manager.store == nil {
+		return empty, errors.New("worker output unavailable")
+	}
+	work, err := manager.store.ProjectWorker(ctx, meta.PersonalOwner(), project, id)
+	if err != nil {
+		return empty, err
+	}
+	if work.WorkItemID != item {
+		return empty, projects.ErrMissing
+	}
+	return output.ReadHostWorkOutputChunks(ctx, flruntime.HostWorkOutputChunksInput{ThreadID: identity.ThreadID(work.ThreadID), WorkID: id, AfterSeq: after, MaxBytes: 32768})
 }
 
 func (s *Service) StopProjectWorker(ctx context.Context, meta *session.Meta, projectID, id string) (string, error) {
