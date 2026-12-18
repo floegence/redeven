@@ -504,8 +504,13 @@ async function inspectTranscript(root: HTMLElement, target = root.querySelector<
   await waitFor(() => viewport.scrollHeight > viewport.clientHeight + 20);
   await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
   viewport.scrollTop = viewport.scrollHeight;
-  viewport.dispatchEvent(new WheelEvent('wheel', { deltaY: -40, bubbles: true }));
-  viewport.scrollTop += target.getBoundingClientRect().top - viewport.getBoundingClientRect().top;
+  const before = viewport.scrollTop;
+  // A short final row can already be visible at the tail. Move up even in
+  // that case so this exercises reading protection with real displacement.
+  const deltaY = Math.min(-10, target.getBoundingClientRect().top - viewport.getBoundingClientRect().top);
+  viewport.dispatchEvent(new WheelEvent('wheel', { deltaY, bubbles: true }));
+  viewport.scrollTop += deltaY;
+  expect(viewport.scrollTop).toBeLessThan(before);
   viewport.dispatchEvent(new Event('scroll'));
 }
 const message = (root: HTMLElement, id: string) => root.querySelector<HTMLElement>(`[data-flower-message-id="${id}"]`)!;
