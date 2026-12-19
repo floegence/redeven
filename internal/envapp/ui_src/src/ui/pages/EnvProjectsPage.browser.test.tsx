@@ -1429,6 +1429,22 @@ it.each(['sidebar', 'project tabs'])('slides the %s with the conversation, inclu
   }
 });
 
+it('sizes the companion panel in the same frame as the moving sidebar', async () => {
+  await page.viewport(1440,840); seedSelection(); mount(1440);
+  await openShortcut('Materials');
+  const rail = host.querySelector<HTMLElement>('.pr-rail')!;
+  const pane = host.querySelector<HTMLElement>('.pr-panels')!;
+  const split = host.querySelector<HTMLElement>('.pr-split')!;
+  await Promise.all(pane.getAnimations().map(animation => animation.finished));
+  (page.getByRole('button',{name:'Hide sidebar'}).element() as HTMLButtonElement).click();
+  for (const animation of rail.getAnimations()) {
+    animation.pause();
+    animation.currentTime = Number(animation.effect!.getTiming().duration) / 2;
+  }
+  expect(pane.offsetWidth).toBe(Math.round(split.clientWidth * .44));
+  rail.getAnimations().forEach(animation => animation.finish());
+});
+
 it('slides a compact panel over the chat and releases focus on Escape', async () => {
   await page.viewport(960,840); seedSelection(); mount(960);
   await openShortcut('Materials');

@@ -1,4 +1,4 @@
-import { batch, createEffect, createMemo, createSignal, createUniqueId, For, Show, type JSX } from 'solid-js';
+import { batch, createEffect, createMemo, createSignal, createUniqueId, For, on, Show, type JSX } from 'solid-js';
 import { useResizeObserver } from '@floegence/floe-webapp-core';
 import { ResizeHandle } from '@floegence/floe-webapp-core/layout';
 import { createFloatingPresence, Dropdown, Tabs } from '@floegence/floe-webapp-core/ui';
@@ -35,7 +35,13 @@ export function createProjectPanels(options: {
   const compact = () => available() < minimum + chatWidth;
   const [preferred, setPreferred] = createSignal<number>();
   const maximum = () => Math.max(minimum, Math.floor(available() - chatWidth));
-  const width = () => Math.min(maximum(), Math.max(minimum, preferred() ?? Math.round(Math.min(620, available() * .44))));
+  // Resolve the dock and its exit margin in the same layout as the moving rail.
+  // Feeding a ResizeObserver measurement back into the width lags by one frame.
+  const dockWidth = () => {
+    const value = preferred();
+    const target = value === undefined ? 'min(620px, round(44%, 1px))' : value + 'px';
+    return `clamp(${minimum}px, ${target}, 100% - ${chatWidth}px)`;
+  };
   const visible = () => !!current() && !collapsed() && !options.full();
   const covered = () => visible() && compact();
   const active = () => options.full() ?? (visible() ? current() : undefined);
@@ -115,18 +121,6 @@ export function createProjectPanels(options: {
     setCollapsed(false);
     returnTarget = undefined;
   }
-  function resize(change: number) {
-    setPreferred(Math.max(minimum,Math.min(maximum(),width() - change)));
-  }
-  function handleResize(event: KeyboardEvent) {
-    const delta = event.key === 'ArrowLeft' ? -10 : event.key === 'ArrowRight' ? 10
-      : event.key === 'Home' ? width() - minimum : event.key === 'End' ? width() - maximum() : undefined;
-    if (delta === undefined && event.key !== 'Enter') return;
-    event.preventDefault();
-    event.stopPropagation();
-    if (delta === undefined) setPreferred(undefined);
-    else resize(delta);
-  }
   function Reveal() {
     return <Show when={current() && collapsed() && !options.full()}>
       <button type="button" class="pr-icon pr-panel-reveal" title={i18n.t('projectPanels.show')} aria-label={i18n.t('projectPanels.show')}
@@ -134,8 +128,27 @@ export function createProjectPanels(options: {
     </Show>;
   }
   function Panels(props: {render: (feature: Panel, displayed: () => boolean) => JSX.Element}) {
-    let pane: HTMLDivElement | undefined;
-    const presence = createFloatingPresence({open:visible, element:() => pane});
+    const [pane, setPane] = createSignal<HTMLDivElement>();
+    const presence = createFloatingPresence({open:visible, element:pane});
+    const paneSize = useResizeObserver(() => visible() && !compact() ? pane() : undefined);
+    // The accessible size and drag origin include the divider's border.
+    const measured = createMemo(on(paneSize, () => pane()?.offsetWidth ?? minimum));
+    function resize(change: number) {
+      const width = Math.min(maximum(), preferred() ?? measured());
+      setPreferred(Math.max(minimum, Math.min(maximum(), width - change)));
+    }
+    function handleResize(event: KeyboardEvent) {
+      switch (event.key) {
+        case 'ArrowLeft': resize(-10); break;
+        case 'ArrowRight': resize(10); break;
+        case 'Home': setPreferred(minimum); break;
+        case 'End': setPreferred(maximum()); break;
+        case 'Enter': setPreferred(undefined); break;
+        default: return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+    }
     // Keep the last tab painted through dismissal, even when it was just deleted.
     // Scope this to the workspace so a Project change always drops the old view.
     const paintedTab = createMemo<Panel | undefined>(previous => visible() ? current()
@@ -155,12 +168,12 @@ export function createProjectPanels(options: {
     };
     const hideLabel = () => i18n.t(compact() ? 'flowerChat.subagents.backToChat' : 'projectPanels.hide');
     return <Show when={mounted().length}>
-      <div ref={pane} id={prefix} hidden={!active()} inert={!active()} class="pr-panels" style={{'--pr-panel-width':width() + 'px'}}
+      <div ref={setPane} id={prefix} hidden={!active()} inert={!active()} class="pr-panels" style={{'--pr-panel-width':dockWidth()}}
         classList={{'pr-panels--full':!!options.full(), 'pr-panels--dock':!!paintedTab() && !compact(), 'pr-panels--cover':!!paintedTab() && compact()}}>
         <Show when={paintedTab()}>
           <Show when={!compact()}>
             <div role="separator" tabindex="0" class="pr-resize pr-panel-resize" aria-orientation="vertical" aria-controls={prefix}
-              aria-valuemin={minimum} aria-valuemax={maximum()} aria-valuenow={Math.round(width())} aria-label={i18n.t('terminalWorkspace.resize')}
+              aria-valuemin={minimum} aria-valuemax={maximum()} aria-valuenow={measured()} aria-label={i18n.t('terminalWorkspace.resize')}
               onKeyDown={handleResize} onDblClick={() => setPreferred(undefined)}>
               <span aria-hidden="true"><ResizeHandle direction="horizontal" class="!w-full !bg-transparent" onResize={delta => {
                 const element = root();
