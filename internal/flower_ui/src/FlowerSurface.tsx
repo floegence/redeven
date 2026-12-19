@@ -657,6 +657,8 @@ export type FlowerEmbeddedConversation = Readonly<{
   /** Durable conversation identity supplied by an embedding surface. */
   threadID?: string;
   controlledThread?: boolean;
+  /** A normal unsent conversation remains reachable after its embedding surface closes. */
+  ordinaryDraft?: boolean;
   /** Implicit surface context for the first turn of a new conversation only. */
   initialContextAction?: ContextActionEnvelope;
   /** Explicit references selected by the user for the current composer. */
@@ -8327,7 +8329,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     cancelSelectedThreadTailReveal();
     closeSubagentOverlays(true);
     setSelectedThreadID('');
-    if (props.embeddedConversation) {
+    if (props.embeddedConversation && !props.embeddedConversation.ordinaryDraft) {
       const scope = props.embeddedConversation.scope;
       setEmbeddedDraftKeys(keys => ({ ...keys, [scope]: `${PENDING_NEW_THREAD_ID}:${scope}:${createFlowerClientRequestID()}` }));
     }
@@ -8378,6 +8380,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     openOrdinaryDraft(key, path);
   };
   const startCompose = () => {
+    if (props.embeddedConversation?.ordinaryDraft) { resetCompose(); return; }
     if (props.islandOverlay) setIslandNewDraft(true);
     if (isOrdinaryFlowerDraft(pendingDraftKey())) { navigateOrdinaryDraft(); return; }
     resetCompose();

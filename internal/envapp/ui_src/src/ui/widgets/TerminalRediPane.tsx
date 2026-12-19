@@ -186,7 +186,7 @@ export function TerminalRediPane(props: Props) {
   const sending = () => !!parts()?.sending?.();
   function selectThread(id: string) {
     if (sending()) return;
-    if (id !== thread() || !id) {
+    if (id !== thread()) {
       if (mode() !== 'off') setMode('view');
       setThread(id);
       if (!id) parts()?.newConversation?.();
@@ -195,20 +195,21 @@ export function TerminalRediPane(props: Props) {
     dismiss();
     requestFocus((n) => n + 1);
   }
-  function open(d: Edge) {
-    if (!fits(d)) return;
+  function open(d: Edge, restore = false) {
+    if (!restore && !fits(d)) return;
     clearTimeout(closeTimer);
     setClosing(false);
     batch(() => {
-      save({
-        edge: d,
-        ratio:
-          position()?.edge === d
-            ? position()!.ratio
-            : d === 'top' || d === 'bottom'
-              ? 0.4
-              : Math.min(0.36, 480 / Math.max(1, width())),
-      });
+      if (!restore)
+        save({
+          edge: d,
+          ratio:
+            position()?.edge === d
+              ? position()!.ratio
+              : d === 'top' || d === 'bottom'
+                ? 0.4
+                : Math.min(0.36, 480 / Math.max(1, width())),
+        });
       if (!mounted()) setActivating(true);
       else if (grant()?.thread_id && !sending()) setThread(grant().thread_id);
       setOpened(true);
@@ -218,7 +219,8 @@ export function TerminalRediPane(props: Props) {
   }
   createEffect(() => {
     if (!activating() || (sharing.known() && !grant() && (details() === undefined || refreshing()))) return;
-    const target = grant()?.thread_id || details()?.thread_id;
+    const pending = env.flowerDraftCoordinator?.unsentOrdinaryScopes().has('__new_thread__:' + embedded.scope);
+    const target = grant()?.thread_id || (!pending && details()?.thread_id);
     if (target) {
       setThread(target);
       remember(target, details()?.thread_id === target ? details()?.title : undefined);
@@ -245,7 +247,7 @@ export function TerminalRediPane(props: Props) {
           if (grant()?.thread_id) selectThread(grant().thread_id);
           else dismiss();
           parts()?.focusComposer?.();
-        } else open(position()!.edge && fits(position()!.edge) ? position()!.edge : 'overlay');
+        } else open(position()!.edge, true);
         return;
       }
       const edge = sides.find(fits) ?? 'overlay';
@@ -328,6 +330,7 @@ export function TerminalRediPane(props: Props) {
         const g = grant();
         if (g) {
           setMode('view');
+          sharing.resetStop(props.id);
           remember(g.thread_id);
           if (mounted() && !sending()) setThread(g.thread_id);
         }
@@ -460,6 +463,7 @@ export function TerminalRediPane(props: Props) {
   };
   const openProject = (id: string) => {
     const scope = sharing.scope();
+    if (mode() === 'input') setMode('view');
     setMounted(true);
     dismiss();
     props.useProject?.open({
@@ -482,8 +486,9 @@ export function TerminalRediPane(props: Props) {
   };
   const embedded: FlowerEmbeddedConversation = {
     controlledThread: true,
+    ordinaryDraft: true,
     get scope() {
-      return 'terminal:' + storage();
+      return 'ordinary:terminal:' + JSON.stringify([sharing.scope(), props.id]);
     },
     get threadID() {
       return thread();
@@ -503,10 +508,16 @@ export function TerminalRediPane(props: Props) {
         </div>
       );
     },
-    onAccepted: (receipt) => {
-      setThread(receipt.thread_id);
-      remember(receipt.thread_id);
-      if (mode() === 'input') setMode('view');
+    get onAccepted() {
+      const scope = sharing.scope(),
+        source = thread();
+      return (receipt: { thread_id: string }) => {
+        if (disposed() || scope !== sharing.scope()) return;
+        remember(receipt.thread_id);
+        if (thread() !== source && thread() !== receipt.thread_id) return;
+        setThread(receipt.thread_id);
+        if (mode() === 'input') setMode('view');
+      };
     },
     render,
   };

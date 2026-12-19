@@ -78,6 +78,13 @@ export function createTerminalSharing(enabled: () => boolean, project: () => str
     setFailed('');
     select(id);
   };
+  const resetStop = (id: string) =>
+    setStopped((ids) => {
+      if (!ids.has(id)) return ids;
+      const next = new Set(ids);
+      next.delete(id);
+      return next;
+    });
   const change = async (id: string, action: string, task: Task) => {
     if (busy()) return false;
     const key = scope();
@@ -96,12 +103,6 @@ export function createTerminalSharing(enabled: () => boolean, project: () => str
         setSessions(next.sessions);
         setKnown(true);
         if (action === 'stop') setStopped((ids) => new Set(ids).add(id));
-        if (action === 'control' || action === 'observe')
-          setStopped((ids) => {
-            const next = new Set(ids);
-            next.delete(id);
-            return next;
-          });
       });
       return true;
     } catch {
@@ -248,6 +249,7 @@ export function createTerminalSharing(enabled: () => boolean, project: () => str
     busy,
     copy,
     confirmClose,
+    resetStop,
     stopped: (id: string) => stopped().has(id),
     inspect: (id: string, signal: AbortSignal) => request<TerminalEligibility>('inspect', { terminal_ref: id }, signal),
     choices: (signal: AbortSignal) => request<Task[]>('choices', {}, signal),

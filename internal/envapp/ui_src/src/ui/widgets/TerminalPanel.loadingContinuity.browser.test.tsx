@@ -400,6 +400,9 @@ describe('TerminalPanel loading continuity', () => {
     const actions = toolbar.querySelector('[data-testid="terminal-workspace-layout"]')!;
     const feedback = toolbar.querySelector<HTMLButtonElement>('[data-floe-status-indicator] button')!;
     const positions = () => [drawerInset(host), title.getBoundingClientRect().left, actions.getBoundingClientRect().left];
+    // Measure both arrangements with the same loaded font metrics.
+    toolbar.getBoundingClientRect();
+    await document.fonts.ready;
     const idle = positions();
     expect(idle[0]).toBe(16);
     expect(actions.getBoundingClientRect().left - title.getBoundingClientRect().right).toBeLessThanOrEqual(8);

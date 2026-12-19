@@ -2,11 +2,12 @@
 // Real Env App, live PTY and model-facing Responses API. No provider credentials.
 import assert from 'node:assert/strict';
 import { spawn, execFileSync } from 'node:child_process';
-import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { sharedModelServer, configureSharedModel } from './sharedTerminalModel.mjs';
 import { createConnection } from 'node:net';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
+import { buildSync } from 'esbuild';
 import { chromium, request } from 'playwright';
 import { expect } from 'playwright/test';
 import { installReDevPluginRuntimeFixture } from './redevpluginRuntimeFixture.mjs';
@@ -83,7 +84,15 @@ async function start() {
     ],
     {
       cwd: workspace,
-      env: { ...process.env, HOME: workspace, GOWORK: 'off', SHELL: '/bin/bash', REDEVEN_LOCAL_UI_PASSWORD: password },
+      env: {
+        ...process.env,
+        HOME: workspace,
+        REDEVEN_COMPUTER_HOST_HELPER_PATH: path.join(temp, 'redevenComputerHost.mjs'),
+        REDEVEN_COMPUTER_NODE_PATH: process.execPath,
+        GOWORK: 'off',
+        SHELL: '/bin/bash',
+        REDEVEN_LOCAL_UI_PASSWORD: password,
+      },
       stdio: ['ignore', 'pipe', 'pipe'],
     },
   );
@@ -186,6 +195,9 @@ async function verifyNewConversation(panel) {
           chat.evaluate((el) => globalThis.getComputedStyle(el).getPropertyValue('--background').trim().toLowerCase()),
         )
         .toBe('#262624');
+    await expect
+      .poll(() => page.evaluate(() => globalThis.document.documentElement.classList.contains('dark')))
+      .toBe(mode === 'light');
     const colors = await chat.evaluate((el) => {
       const area = globalThis.getComputedStyle(el.closest('[data-terminal-work-area]'));
       const palette = globalThis.getComputedStyle(el);
@@ -230,10 +242,32 @@ async function verifyNewConversation(panel) {
   assert(first?.turn_id && !first.input);
   assert(modelState.pending.context.includes('terminal_ref=' + id + ' input=false history=false'));
   const frame = await next('floeterm_observe_screen', { terminal_ref: id });
+  const close = panel.locator('[data-terminal-session-close="' + id + '"]').first();
+  await close.click({ timeout: 5000 });
+  const confirm = page.getByRole('dialog', { name: 'End terminal?' });
+  await expect(confirm).toBeVisible();
+  await confirm.getByRole('button', { name: 'Cancel' }).click();
+  assert.equal((await check()).turn_id, first.turn_id);
   assert.equal(frame.input, false);
   modelState.finished = true;
   modelState.pending.answer();
   await until(async () => !(await check()), 'release first turn');
+  await expect(chat.getByText('SHARED DONE', { exact: true }).first()).toBeVisible();
+  // Leaving a draft and returning to it must preserve the text without creating a turn.
+  const history = chat.locator('.tr-history > button');
+  const newChat = async () => {
+    await history.click();
+    await chat.getByRole('button', { name: 'New chat', exact: true }).first().click();
+  };
+  await newChat();
+  await editor.fill('Keep this unsent draft.');
+  await history.click();
+  await chat.locator('.tr-list button').nth(1).click();
+  await expect(chat.getByText('SHARED DONE', { exact: true }).first()).toBeVisible();
+  await newChat();
+  await expect(editor).toHaveValue('Keep this unsent draft.');
+  await history.click();
+  await chat.locator('.tr-list button').nth(1).click();
   await expect(chat.getByText('SHARED DONE', { exact: true }).first()).toBeVisible();
   await chat.locator('.tr-chip select').selectOption('off');
   await editor.fill('Continue without the screen.');
@@ -251,7 +285,7 @@ async function verifyNewConversation(panel) {
     'plain turn completion',
   );
   report.checks.push(
-    'unshared terminal, four edges, live palette changes, retained draft, first frame, chat-only continuation in the same thread',
+    'unshared terminal, four edges, live palette changes, retained draft, first frame, cancelled close, draft switching, chat-only continuation in the same thread',
   );
 }
 async function attach() {
@@ -274,6 +308,18 @@ try {
     env: { ...process.env, GOWORK: 'off' },
   });
   await installReDevPluginRuntimeFixture(temp);
+  // This standalone Runtime needs the same validation command as the bundle
+  // for real preference updates. Keep all generated resources in the run.
+  buildSync({
+    entryPoints: [path.join(import.meta.dirname, 'themeCommand.ts')],
+    outfile: path.join(temp, 'themeCommand.mjs'),
+    bundle: true,
+    platform: 'node',
+    format: 'esm',
+    tsconfigRaw: {},
+    nodePaths: [path.resolve(import.meta.dirname, '../node_modules')],
+  });
+  await copyFile(path.join(import.meta.dirname, 'redevenComputerHost.mjs'), path.join(temp, 'redevenComputerHost.mjs'));
   await new Promise((resolve) => provider.listen(0, '127.0.0.1', resolve));
   report.ports.push(provider.address().port);
   await start();
