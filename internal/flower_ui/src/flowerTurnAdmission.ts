@@ -87,6 +87,7 @@ export function buildFlowerTurnHTTPBody(input: Readonly<{
       ...(input.launch.working_dir !== undefined ? { working_dir: workingDir } : {}),
     };
   return {
+    ...(input.launch.terminal_share ? { terminal_share: input.launch.terminal_share } : {}),
     ...(input.launch.submission_mode ? { submission_mode: input.launch.submission_mode } : {}),
     ...(input.launch.storage_generation ? { storage_generation: input.launch.storage_generation } : {}),
     ...(existingThreadID ? { client_request_id: clientRequestID } : {}),

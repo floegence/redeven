@@ -51,6 +51,7 @@ type agentConversation struct {
 }
 
 type groupAgentSession struct {
+	launched      bool // Created as a program, not detected inside an ordinary shell.
 	conversation  agentConversation
 	identity, dir string
 	ctx           context.Context
@@ -104,7 +105,7 @@ func (m *Manager) createAgentTerminal(agent, name, cwd string, labels, preview b
 		return nil, &sessionrpc.Error{Code: 404, Message: err.Error()}
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	observed := &groupAgentSession{conversation: agentConversation{Agent: agent, Phase: "unknown", Revision: 1}, ctx: ctx, cancel: cancel, done: make(chan struct{})}
+	observed := &groupAgentSession{launched: true, conversation: agentConversation{Agent: agent, Phase: "unknown", Revision: 1}, ctx: ctx, cancel: cancel, done: make(chan struct{})}
 	program, read, dir := prepareAgentProgram(executable, func(program *termgo.Program, metadata *groupAgentSession) agentReader {
 		if agent == "claude" && labels {
 			installClaudeNaming(m.agentCacheDir, metadata, program, len(naming) == 1 && naming[0])

@@ -11,26 +11,42 @@ import (
 // SharedShell returns exactly the live shell in the authorized catalog scope.
 // A program session (including a group agent) must never be treated as a shell.
 func (m *Manager) SharedShell(ctx context.Context, meta *session.Meta, project, id string) (*termgo.Session, error) {
-	if meta == nil || !meta.CanRead || !session.AllowsProcessLaunch(meta) {
-		return nil, ErrSessionNotFound
-	}
-	if exec, err := m.authorizeSessionInteraction(meta, id); err != nil || exec {
-		return nil, ErrSessionNotFound
-	}
-	if project != "" && !m.projectScopeAllowed(ctx, meta, project, false) {
-		return nil, ErrSessionNotFound
-	}
-	if err := m.requireSessionProjectScope(id, project); err != nil {
-		return nil, ErrSessionNotFound
-	}
-	s, ok := m.term.GetSession(id)
-	if !ok || !s.IsActive() {
-		return nil, ErrSessionNotFound
-	}
-	if pid, _ := s.ProgramObservation(); pid != 0 {
+	s, writable, err := m.SharedTerminal(ctx, meta, project, id)
+	if err != nil || !writable {
 		return nil, ErrSessionNotFound
 	}
 	return s, nil
+}
+
+// SharedTerminal also permits observation of a registered group agent. Only a
+// shell created by the terminal manager can grant keyboard access.
+func (m *Manager) SharedTerminal(ctx context.Context, meta *session.Meta, project, id string) (*termgo.Session, bool, error) {
+	if meta == nil || !meta.CanRead || !session.AllowsProcessLaunch(meta) {
+		return nil, false, ErrSessionNotFound
+	}
+	if exec, err := m.authorizeSessionInteraction(meta, id); err != nil || exec {
+		return nil, false, ErrSessionNotFound
+	}
+	if project != "" && !m.projectScopeAllowed(ctx, meta, project, false) {
+		return nil, false, ErrSessionNotFound
+	}
+	if err := m.requireSessionProjectScope(id, project); err != nil {
+		return nil, false, ErrSessionNotFound
+	}
+	s, ok := m.term.GetSession(id)
+	if !ok || !s.IsActive() {
+		return nil, false, ErrSessionNotFound
+	}
+	m.mu.Lock()
+	registered := m.agentSessions[id] != nil && m.agentSessions[id].launched
+	m.mu.Unlock()
+	if registered {
+		return s, false, nil
+	}
+	if pid, _ := s.ProgramObservation(); pid != 0 {
+		return nil, false, ErrSessionNotFound
+	}
+	return s, true, nil
 }
 
 // CreateSharedShell uses the ordinary workload, directory and lifecycle paths.

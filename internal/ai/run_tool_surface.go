@@ -276,7 +276,9 @@ func (r *run) liveFloretToolSurface(cfg runToolSurfaceConfig) flruntime.ToolSurf
 			}
 		}
 		if request.Phase == "provider_request" && snapshot != nil {
-			r.shareContext(ctx, request, surface, snapshot)
+			if err := r.shareContext(ctx, request, surface, snapshot); err != nil {
+				return flruntime.ToolSurface{}, fmt.Errorf("%w: %w", flruntime.ErrModelContextUnavailable, err)
+			}
 		}
 		return flruntime.ToolSurface{
 			ModelContextSnapshot:   snapshot,

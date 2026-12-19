@@ -40,10 +40,11 @@ type floretEffectAdapter struct {
 }
 
 type floretEffectRequest struct {
-	meta   session.Meta
-	req    SendUserTurnRequest
-	effect *threadEffect
-	agent  *flruntime.Agent
+	terminal *terminalStart
+	meta     session.Meta
+	req      SendUserTurnRequest
+	effect   *threadEffect
+	agent    *flruntime.Agent
 }
 
 func newFloretEffectAdapter() *floretEffectAdapter {
@@ -72,12 +73,17 @@ func (adapter *floretEffectAdapter) drop(threadID identity.ThreadID, requestKey 
 	adapter.mu.Unlock()
 }
 
-func (adapter *floretEffectAdapter) Agent(ctx context.Context, request flruntime.AgentRequest) (*flruntime.Agent, error) {
+func (adapter *floretEffectAdapter) Agent(ctx context.Context, request flruntime.AgentRequest) (agent *flruntime.Agent, failure error) {
 	key := floretEffectRequestKey(request.ThreadID, request.RequestKey)
 	adapter.mu.Lock()
 	pending, ok := adapter.pending[key]
 	if ok {
 		delete(adapter.pending, key)
+		defer func() {
+			if failure != nil {
+				pending.terminal.abort()
+			}
+		}()
 	}
 	service := adapter.service
 	adapter.mu.Unlock()
@@ -141,6 +147,10 @@ func (adapter *floretEffectAdapter) Agent(ctx context.Context, request flruntime
 			return nil, err
 		}
 		effect.builder.threadID = request.ThreadID.String()
+		if err := pending.terminal.bind(request.TurnID.String()); err != nil {
+			return nil, err
+		}
+		effect.builder.terminalStart = pending.terminal
 		if effect.builder.pluginFlower == nil {
 			effect.builder.ruleScope = newActiveRuleScope(request.CanonicalTurnInput.Context)
 		}
@@ -198,6 +208,10 @@ func (s *Service) restoreFloretEffectRequest(ctx context.Context, request flrunt
 		if err := json.Unmarshal([]byte(authority.ExecutionConfigJSON), &execution); err != nil {
 			return floretEffectRequest{}, err
 		}
+	}
+	// A durable receipt cannot supply a missing live grant after restart.
+	if execution.TerminalShare != nil {
+		return floretEffectRequest{}, ErrTerminalShareUnavailable
 	}
 	if workspace := execution.Workspace; workspace != nil {
 		if workspace.StorageEndpoint != settings.EndpointID || workspace.StorageNamespace != settings.NamespacePublicID || settings.EndpointID != session.LocalEnvironmentEndpoint || settings.NamespacePublicID != session.LocalEnvironmentNamespace || !workspace.Binding.Valid() || authority.EndpointID != workspace.Binding.EnvPublicID || authority.NamespacePublicID != workspace.Binding.NamespacePublicID {

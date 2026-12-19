@@ -122,7 +122,7 @@ func TestCloudSharedTerminalClientExit(t *testing.T) {
 		notifications [][]byte
 	}
 	var clients []connection
-	for _, client := range []string{"first", "reopened", "completed"} {
+	for _, client := range []string{"first", "reopened", "completed", "split"} {
 		c := connection{artifacts: map[string]string{"appOrigin": origin, "controllerOrigin": controllerOrigin, "namespace": cfg.CloudAssociation.NamespacePublicID, "env": cfg.EnvironmentID, "spki": base64.StdEncoding.EncodeToString(spki[:]), "scope": scopeJSON}}
 		for _, kind := range []string{"envapp_proxy", "envapp_rpc"} {
 			id := client + "-" + kind
@@ -186,6 +186,6 @@ func TestCloudSharedTerminalClientExit(t *testing.T) {
 	mu.Lock()
 	defer mu.Unlock()
 	if issued != len(clients) {
-		t.Fatalf("expected three Cloud connections, got %d", issued)
+		t.Fatalf("expected four Cloud connections, got %d", issued)
 	}
 }

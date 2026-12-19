@@ -667,6 +667,11 @@ export type FlowerEmbeddedConversation = Readonly<{
   emptyContent?: JSX.Element;
   renderSetup?: (setup?: JSX.Element) => JSX.Element;
   composerContext?: JSX.Element;
+  terminal?: Readonly<{
+    render: (permission: FlowerPermissionType | undefined, active: boolean) => JSX.Element;
+    label: (permission: FlowerPermissionType | undefined, active: boolean) => string | undefined;
+    capture: (permission: FlowerPermissionType | undefined, active: boolean, queue: boolean, threadID: string) => FlowerTurnLaunchInput['terminal_share'] | string;
+  }>;
   /** Opt into an explicit directory-reference picker owned by the canonical draft. */
   directoryReferencePicker?: Readonly<{ label: string; confirmText: string }>;
   repositories?: readonly { name: string; path: string }[];
@@ -700,6 +705,9 @@ export type FlowerConversationParts = Readonly<{
   selectConversation?: (threadID: string) => void;
   conversationBusy?: Accessor<boolean>;
   modelID?: Accessor<string>;
+  threadTitle?: Accessor<string>;
+  sending?: Accessor<boolean>;
+  focusComposer?: () => void;
   /** Canonical content, including pending interactions, for an embedding surface's empty state. */
   hasConversationContent?: Accessor<boolean>;
   submit: (intent?: Readonly<{ fallbackPrompt?: string; context?: ContextActionEnvelope; submissionMode?: 'steer' | 'queue' }>) => Promise<void>;
@@ -7639,6 +7647,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
 
   const launchChatTurn = async (promptInput: string, intentContext?: ContextActionEnvelope, submissionMode: 'steer' | 'queue' = 'steer') => {
     if (pendingThreadSelection()) return;
+    const terminalShare = props.embeddedConversation?.terminal?.capture(displayedPermissionType(), selectedThreadHasActiveTurnEvidence(), submissionMode === 'queue', selectedThreadID());
+    if (typeof terminalShare === 'string') { notifyComposerError(terminalShare); return; }
     // Preserve focus ownership while preparing this immutable submission.
     const focusOwner = typeof document === 'undefined' ? null : deepActiveElement(document);
     const focusSelectionSequence = threadLoadSequence;
@@ -7903,6 +7913,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         const admittedThreadID = selectedID || scopeBinding.threadID;
         const launchInput: FlowerTurnLaunchInput = {
           submission_mode: submissionMode,
+          ...(terminalShare ? {terminal_share: terminalShare} : {}),
           client_request_id: clientRequestID,
           thread_id: admittedThreadID || undefined,
           ...(!admittedThreadID && launchCanvasID ? { tessiven_canvas_id: launchCanvasID } : {}),
@@ -16614,7 +16625,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                     {props.companionSummary?.accessibleText}
                   </span>
                 </Show>
-                <Show when={bottomActionMode() === 'chat'}>{props.embeddedConversation?.composerContext}</Show>
+                <Show when={bottomActionMode() === 'chat'}>{props.embeddedConversation?.composerContext}
+                  {props.embeddedConversation?.terminal?.render(displayedPermissionType(), selectedThreadHasActiveTurnEvidence())}</Show>
                 <div
                   class="flower-composer-content"
                   aria-hidden={companionActionVisible() || companionSummaryVisible() ? 'true' : undefined}
@@ -16891,7 +16903,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                           />
                         )}
                       </Show>
-                      <FlowerComposerActions action={composerPrimaryActionKind()} chat={copy().chat} disabled={composerPrimaryActionDisabled()}
+                      <FlowerComposerActions sendLabel={props.embeddedConversation?.terminal?.label(displayedPermissionType(), selectedThreadHasActiveTurnEvidence())} action={composerPrimaryActionKind()} chat={copy().chat} disabled={composerPrimaryActionDisabled()}
                         sending={!!selectedComposerPendingSend()} preparingSend={composerSendPreparing()} resuming={resumingThreads().has(selectedThreadID())}
                         commandLabel={goalCommand() || composerCommandSuggested() === '/goal' ? copy().chat.goalTitle : composerCommandSuggested() === '/plugin' ? '/plugin' : copy().chat.compactContext}
                         canStop={selectedThreadCanStop()} stopLabel={selectedThreadStopLabel()} stopping={selectedThreadStopPending()}
@@ -17864,7 +17876,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       <Show when={props.embeddedConversation} fallback={conversationPanel()}>
         {embedded => embedded().render({ conversation: conversationPanel(), composer: composerPanel(), submit: submitChat, canSubmit: canSubmitConversation, submitMessage, canSubmitMessage, actionLayout: bottomActionMode, actions: conversationHeaderActions,
           actionOverlays: subagentDropdown(), get trailingActions() { return props.headerTrailingActions; },
-          threadID: selectedThreadID, rediScene: headerScene, newConversation: startCompose, selectConversation: selectThread,
+          threadID: selectedThreadID, threadTitle: selectedThreadTitle, sending: () => draftSubmissionActive(reactiveDraftSnapshotFor(currentComposerDraftOperation().sessionKey).value),
+          focusComposer: requestComposerFocus, rediScene: headerScene, newConversation: startCompose, selectConversation: selectThread,
           modelID: () => anyModelReady() && !selectedModelNeedsAttention() ? selectedComposerModelID() : '',
           hasConversationContent: selectedThreadHasContent,
           replaceDraftText: (expected, text, options) => {

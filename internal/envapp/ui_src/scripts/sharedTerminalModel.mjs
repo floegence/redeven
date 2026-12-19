@@ -86,7 +86,13 @@ export function sharedModelServer(report, state) {
         event({ type: 'response.output_item.done', output_index: 0, item });
         complete(item);
       };
-      state.pending = { call, answer, output, tools: input.tools.map((t) => t.name || t.type) };
+      state.pending = {
+        call,
+        answer,
+        output,
+        context: JSON.stringify(input.input),
+        tools: input.tools.map((t) => t.name || t.type),
+      };
     } catch (error) {
       report.provider_error = error.stack;
       res.destroy();
@@ -141,6 +147,12 @@ export async function exerciseClientExit(client, report) {
     state.pending = null;
     current.call(name, args);
     const next = await until(name, () => state.pending);
+    if (
+      denied &&
+      name === 'floeterm_send_input' &&
+      next.output.includes('resource extraction failed: shared terminal unavailable for this turn or permission')
+    )
+      return;
     const data = JSON.parse(next.output.replace(/^ERROR: /, ''));
     if (denied) {
       assert(data.error || data.status === 'error', name + ' unexpectedly permitted');
@@ -170,7 +182,7 @@ export async function exerciseClientExit(client, report) {
     const turn = await client.api(route + '/turns', 'POST', body);
     await client.checkSubmission?.(route + '/turns', body, turn);
     const { process_id } = await call('terminal_exec', {
-      command: "read -r value && printf 'COMMAND-%s\\n' \"$value\" && read -r more",
+      command: 'read -r value && printf \'COMMAND-%s\\n\' "$value" && read -r more',
       yield_ms: 100,
     });
     assert(process_id);
@@ -237,7 +249,7 @@ export async function exerciseClientExit(client, report) {
     assert.deepEqual(JSON.parse(history.rows[0].content).data, after);
     report.checks.push('same terminal, live presentation and exact offline observation on reopen');
     const { app, panel } = client.view();
-    await panel.getByRole('button', { name: 'Redi typing' }).first().click();
+    await panel.getByRole('button', { name: 'Redi can type', exact: true }).first().click();
     await app.getByRole('button', { name: 'Open chat', exact: true }).click();
     await app
       .getByText(/\d+ tool calls/)
@@ -331,8 +343,144 @@ export async function exerciseClientExit(client, report) {
     report.checks.push(
       'composer starts fresh turn, no inherited grants, offline final answer, saved observation and original keyboard after completion',
     );
+    await exerciseSplit(client, report, state, second, call, until);
   } finally {
     server.closeAllConnections();
     await new Promise((resolve) => server.close(resolve));
   }
+}
+async function exerciseSplit(client, report, state, id, call, until) {
+  const { app, panel } = client.view();
+  const output = process.env.FLOEGENCE_TEST_REPORTS;
+  const trigger = panel.locator('[data-terminal-share="' + id + '"]:visible').first();
+  const chat = panel.locator('[data-terminal-redi="' + id + '"]:visible');
+  const screen = panel.locator('[data-terminal-runtime-session="' + id + '"]:visible');
+  const size = () => screen.evaluate((el) => [el.clientWidth, el.clientHeight]);
+  const starting = await size();
+  await trigger.click({ timeout: 5000 });
+  const place = panel.locator('.tr-place:visible');
+  await place.waitFor({ timeout: 3000 });
+  const right = place.locator('button[data-edge="right"]');
+  const edge = (await right.count()) ? 'right' : 'bottom';
+  await place.locator('[data-edge="' + edge + '"]').hover();
+  await app.screenshot({ path: path.join(output, 'placement.png'), animations: 'disabled' });
+  assert.deepEqual(await size(), starting);
+  await place.press('Escape');
+  assert.equal(await chat.count(), 0);
+  await trigger.click();
+  await place.locator('[data-edge="' + edge + '"]').click({ timeout: 4000 });
+  const editor = chat.locator('.flower-composer textarea:visible');
+  await editor.waitFor({ timeout: 10000 });
+  const divider = panel.locator('.tr-divider:visible');
+  const bounds = await divider.boundingBox();
+  assert(bounds);
+  const old = await size();
+  const x = bounds.x + bounds.width / 2,
+    y = bounds.y + bounds.height / 2;
+  await app.mouse.move(x, y);
+  await app.mouse.down();
+  await app.mouse.move(x - (edge === 'right' ? 48 : 0), y - (edge === 'bottom' ? 48 : 0), { steps: 5 });
+  await app.mouse.up();
+  await until('resize split by dragging', async () => {
+    const next = await size();
+    return next[0] < old[0] || next[1] < old[1];
+  });
+  await divider.press(edge === 'right' ? 'ArrowRight' : 'ArrowDown');
+  await chat.locator('.tr-history>button').click();
+  await chat.getByRole('button', { name: 'New chat', exact: true }).click({ timeout: 3000 });
+  await editor.fill('Read the existing terminal from this split.');
+  await app.screenshot({ path: path.join(output, 'draft.png'), animations: 'disabled' });
+  await chat.getByRole('button', { name: 'Collapse Redi' }).click();
+  await trigger.click();
+  assert.equal(await editor.inputValue(), 'Read the existing terminal from this split.');
+  await chat.getByRole('button', { name: 'Move Redi' }).click();
+  await place.locator('[data-edge="overlay"]').click({ timeout: 4000 });
+  await until('overlay restores geometry', async () => JSON.stringify(await size()) === JSON.stringify(starting));
+  await chat.getByRole('button', { name: 'Move Redi' }).click();
+  await place.locator('[data-edge="' + edge + '"]').click();
+  state.finished = false;
+  state.pending = null;
+  await chat.locator('[data-flower-primary-action="send"]').click({ timeout: 5000 });
+  const first = await until('first split request', () => state.pending);
+  assert(first.context.includes('terminal_ref=' + id + ' input=false history=false'));
+  assert(first.context.includes('Read the existing terminal from this split.'));
+  const status = async () => {
+    if (client.watch) return (await client.watch())[id];
+    const control = client
+      .view()
+      .panel.locator('[data-terminal-share="' + id + '"]:visible')
+      .first();
+    return control.evaluate((el) => {
+      const owner = el.parentElement.dataset;
+      return owner.terminalControl
+        ? { input: owner.terminalControl === 'redi', turn_id: owner.turnId, thread_id: owner.threadId }
+        : null;
+    });
+  };
+  const initial = await status();
+  assert(initial && !initial.input && initial.turn_id);
+  const read = () => call('floeterm_observe_screen', { terminal_ref: id });
+  const frame = await read();
+  assert.equal(frame.input, false);
+  assert(!frame.observation_ref);
+  report.checks.push(
+    'position preview leaves terminal unchanged, cancel, draft collapse, move and first message targets exact existing session',
+  );
+  await app.screenshot({ path: path.join(output, 'split.png') });
+  await client.quit();
+  const offline = await read();
+  assert.deepEqual([offline.cols, offline.rows], [frame.cols, frame.rows]);
+  await client.open();
+
+  const { panel: back, app: again } = client.view();
+  await back
+    .locator('button[data-terminal-session-id="' + id + '"]')
+    .first()
+    .click({ timeout: 8000 });
+  const icon = back.locator('[data-terminal-share="' + id + '"]:visible').first();
+  await icon.waitFor({ timeout: 6000 });
+  await back
+    .locator('[data-terminal-sharing-state="' + id + '"]')
+    .first()
+    .waitFor({ timeout: 6000 });
+  const renewed = await until('resumed split grant', status);
+  assert.equal(renewed.thread_id, initial.thread_id);
+  assert.equal(renewed.turn_id, initial.turn_id);
+  await icon.click();
+  if (await back.locator('.tr-place:visible').count()) await back.locator('.tr-place [data-edge="overlay"]').click();
+  const reopened = back.locator('[data-terminal-redi="' + id + '"]:visible');
+  await reopened
+    .getByText('Read the existing terminal from this split.', { exact: true })
+    .first()
+    .waitFor({ timeout: 9000 });
+  await reopened.getByRole('button', { name: 'Allow input', exact: true }).click({ timeout: 5000 });
+  await until('input granted', async () => (await status())?.input);
+  const controlled = await read();
+  assert(controlled.observation_ref);
+  await reopened.getByRole('button', { name: 'Collapse Redi' }).click();
+  await back.getByRole('button', { name: 'Take over' }).first().click();
+  await until('take over hidden chat', async () => !(await status()).input);
+  await call(
+    'floeterm_send_input',
+    { terminal_ref: id, observation_ref: controlled.observation_ref, text: 'stale' },
+    true,
+  );
+  await back.getByRole('button', { name: 'Stop sharing' }).first().click();
+  await until('revoke hidden chat', async () => !(await status()));
+  if (!client.watch) await call('floeterm_observe_screen', { terminal_ref: id }, true);
+  state.finished = true;
+  state.pending.answer();
+  const ended = await until('settled split', async () => {
+    const { current } = await client.api('/_redeven_proxy/api/ai/threads/' + initial.thread_id);
+    return current.turn_id === initial.turn_id && current.activity === 'idle' && current;
+  });
+  report.splitOutcome = ended.last_outcome;
+  assert.equal(ended.last_outcome, client.watch ? 'failed' : 'completed');
+  await icon.click();
+  await reopened.locator('.tr-chip select').waitFor({ timeout: 4000 });
+  assert.equal(await reopened.locator('.tr-chip select').inputValue(), 'off');
+  await again.screenshot({ path: path.join(output, 'split-ended.png'), animations: 'disabled' });
+  report.checks.push(
+    'split survives client exit with same thread, turn and geometry; give, collapse, take, stale input and revoke verified',
+  );
 }

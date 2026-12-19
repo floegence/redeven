@@ -110,6 +110,7 @@ export type TerminalSessionNavigatorProps = Readonly<{
   onFilterQueryChange: (value: string) => void;
   onPreviewSession: (event: PointerEvent, sessionId: string) => void;
   onResetSessionPreview: () => void;
+  sharingLabel?: (id:string)=>string | undefined;
   onSelectSession: (sessionId: string) => void;
   onOpenKeyboardMenu: (event: KeyboardEvent, item: TerminalSessionNavigationItem) => void;
   onOpenContextMenu: (event: MouseEvent, item: TerminalSessionNavigationItem) => void;
@@ -1191,7 +1192,7 @@ ${navigationGroup().defaultWorkingDir}`}
                               data-terminal-session-id={item().id}
                               data-terminal-session-active={sidebarActive() ? 'true' : 'false'}
                               data-terminal-session-index={navigationIndex() + 1}
-                              aria-label={`${item().label}: ${item().title}${agentPresentation() ? `, ${agentPresentation()!.label}` : ''}${item().subtitle ? ` ${item().subtitle}` : ''}`}
+                              aria-label={`${props.sharingLabel?.(item().id) ? props.sharingLabel?.(item().id) + ' ' : ''}${item().label}: ${item().title}${agentPresentation() ? `, ${agentPresentation()!.label}` : ''}${item().subtitle ? ` ${item().subtitle}` : ''}`}
                               aria-describedby={statusDescription() ? `${props.accessibilityIdPrefix}-session-status-${item().id}` : undefined}
                               aria-current={committedActive() ? 'page' : undefined}
                               onPointerDown={(event) => props.onPreviewSession(event, item().id)}
@@ -1262,6 +1263,7 @@ ${navigationGroup().defaultWorkingDir}`}
                               >
                                 {item().title}
                               </span>
+                              <Show when={props.sharingLabel?.(item().id)}>{label=><span data-terminal-sharing-state={item().id} class="shrink-0 rounded-md bg-primary/10 px-1 text-[10px] font-medium text-primary" title={label()}>Redi</span>}</Show>
                               <Show when={item().outputState !== 'none' || item().attentionState !== 'none'}>
                                 <span class="terminal-session-activity-slot pointer-events-auto flex h-6 w-6 shrink-0 items-center justify-center" data-terminal-output-slot={item().id} data-terminal-attention-slot={item().id}>
                                   <Show

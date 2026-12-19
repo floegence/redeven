@@ -1452,6 +1452,7 @@ export type FlowerResolveHandlerInput = Readonly<{
 }>;
 
 export type FlowerTurnLaunchInput = Readonly<{
+  terminal_share?: Readonly<{ terminal_ref: string; project_id?: string; input: boolean }>;
   /** Explicit composer intent; omitted retains ordinary queued admission. */
   submission_mode?: 'steer' | 'queue';
   tessiven_canvas_id?: string;

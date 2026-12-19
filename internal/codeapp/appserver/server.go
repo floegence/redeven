@@ -1728,6 +1728,8 @@ func flowerParentEventReadErrorCode(leafID string, err error) string {
 func writeAIUserTurnError(w http.ResponseWriter, err error) {
 	response := apiResp{OK: false, Error: err.Error()}
 	switch {
+	case errors.Is(err, ai.ErrTerminalShareUnavailable):
+		response.ErrorCode = "TERMINAL_SHARE_UNAVAILABLE"
 	case errors.Is(err, ai.ErrSideCreationDisabled):
 		response.ErrorCode = "SIDE_CREATION_DISABLED"
 	case errors.Is(err, ai.ErrSideParentWorkspaceBusy):
@@ -1808,6 +1810,7 @@ func aiThreadActionHTTPStatus(err error) int {
 		errors.Is(err, ai.ErrWorkspaceProcesses),
 		errors.Is(err, ai.ErrRunChanged),
 		errors.Is(err, ai.ErrWaitingPromptChanged),
+		errors.Is(err, ai.ErrTerminalShareUnavailable),
 		errors.Is(err, ai.ErrTurnIdempotencyConflict),
 		errors.Is(err, ai.ErrInitialTurnStateConflict),
 		errors.Is(err, ai.ErrThreadContinuationRetryUnavailable):

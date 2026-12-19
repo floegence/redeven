@@ -119,6 +119,11 @@ func buildFloretTools(r *run, activeTools []ToolDef, bindings map[string]webTool
 			toolDef,
 			decode,
 			func(inv fltools.Invocation[map[string]any]) ([]fltools.ResourceRef, error) {
+				// Do not ask the user to approve an input whose observation is
+				// already invalid. Dispatch repeats this check under the grant lock.
+				if inv.Name == floetermSendInput && !r.currentTerminalInput(inv.ThreadID.String(), inv.TurnID.String(), inv.Args) {
+					return nil, ErrTerminalShareUnavailable
+				}
 				if inv.Name == "file_search" {
 					return r.fileSearchResources(inv.RawArgs)
 				}

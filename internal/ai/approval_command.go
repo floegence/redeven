@@ -105,13 +105,13 @@ func (s *Service) submitFlowerApproval(ctx context.Context, meta *session.Meta, 
 				if sharedTerminalTool(i.Approval.ToolName) {
 					b := s.sharing
 					if b == nil || !terminalPrincipal(meta) || len(interactionIDs) != 1 {
-						return SubmitFlowerApprovalResponse{}, errShareUnavailable
+						return SubmitFlowerApprovalResponse{}, ErrTerminalShareUnavailable
 					}
 					b.mu.Lock()
 					task, ok := b.tasks[threadID]
 					b.mu.Unlock()
 					if !ok || task.turn != i.TurnID.String() || task.owner != meta.PersonalOwner() {
-						return SubmitFlowerApprovalResponse{}, errShareUnavailable
+						return SubmitFlowerApprovalResponse{}, ErrTerminalShareUnavailable
 					}
 				}
 				if i.Approval.ToolName == "extension_change" {

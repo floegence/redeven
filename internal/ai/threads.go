@@ -2235,6 +2235,7 @@ func (s *Service) deleteThread(ctx context.Context, meta *session.Meta, threadID
 	releaseCancel()
 	var cleanupErrors []error
 	for _, deletedID := range transportThreadIDs {
+		s.sharing.release(deletedID.String(), "")
 		if err := s.deleteThreadFilesAndProductData(ctxOrBackground(ctx), endpointID, deletedID.String()); err != nil {
 			cleanupErrors = append(cleanupErrors, err)
 		}

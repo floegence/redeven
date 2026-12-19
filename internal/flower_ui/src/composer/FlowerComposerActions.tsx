@@ -26,6 +26,7 @@ export function composerAction(input: {
 const icons = {send: ArrowUp, stop: FlowerStopIcon, resume: Play, compact: Clock, goal: Clock, cancel_long_text: FlowerStopIcon};
 
 export function FlowerComposerActions(props: {
+  sendLabel?: string;
   action: ComposerAction; chat: FlowerSurfaceCopy['chat']; disabled: boolean;
   sending: boolean; resuming: boolean; preparingSend?: boolean; commandLabel?: string;
   canStop: boolean; stopLabel: string; stopping: boolean;
@@ -41,7 +42,7 @@ export function FlowerComposerActions(props: {
     if (props.preparingSend) return props.chat.preparingSend;
     if (props.sending) return props.chat.pendingSending;
     if (props.action === 'goal' || props.action === 'compact') return props.commandLabel ?? props.chat.compactContext;
-    return props.chat.send;
+    return props.sendLabel || props.chat.send;
   };
   // Pointer activation spans two events. A stream update can change the
   // action or its destination while the button is held down.
@@ -65,8 +66,11 @@ export function FlowerComposerActions(props: {
       <Button variant="secondary" icon={FlowerStopIcon} size="icon" class="flower-composer-stop flower-composer-stop-inline rounded-full"
         aria-label={props.stopLabel} title={props.stopLabel} disabled={props.stopping} loading={props.stopping} {...inline} />
     </Show>
-    <Button variant="primary" icon={icons[props.action]} size="icon" class="flower-composer-submit rounded-full"
+    <Show when={props.action === 'send' && props.sendLabel} fallback={<Button variant="primary" icon={icons[props.action]} size="icon" class="flower-composer-submit rounded-full"
       aria-label={label()} title={label()} disabled={props.disabled} loading={loading()}
-      data-flower-primary-action={props.action} {...primary} />
+      data-flower-primary-action={props.action} {...primary} />}>
+      <Button variant="primary" size="sm" class="terminal-redi-submit" aria-label={label()} title={label()} disabled={props.disabled} loading={loading()}
+        data-flower-primary-action="send" {...primary}>{props.sendLabel}</Button>
+    </Show>
   </>;
 }

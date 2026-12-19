@@ -126,6 +126,14 @@ async function next(name, args, rejected = false) {
   modelState.pending = null;
   current.call(name, args);
   await until(() => modelState.pending, name);
+  if (
+    rejected &&
+    name === 'floeterm_send_input' &&
+    modelState.pending.output.includes(
+      'resource extraction failed: shared terminal unavailable for this turn or permission',
+    )
+  )
+    return;
   const payload = JSON.parse(modelState.pending.output.replace(/^ERROR: /, ''));
   if (rejected) {
     assert(payload.error || payload.status === 'error', 'Rejected input expected: ' + modelState.pending.output);
@@ -221,7 +229,7 @@ try {
   await delay(250);
   const human = await observe();
   assert(!human.observation_ref && human.screen.join('\n').includes('HUMAN-8372'));
-  await panel.getByRole('button', { name: 'Redi viewing' }).first().click();
+  await panel.getByRole('button', { name: 'Redi can view', exact: true }).first().click();
   await page.getByRole('button', { name: 'Allow input' }).click();
   await expect(panel.locator('[data-terminal-control="redi"]').first()).toBeVisible();
   await input(before, 'echo REPLAY > replay', true);
@@ -246,7 +254,7 @@ try {
     tool_call_id: 'tool-4',
   });
   assert.deepEqual(JSON.parse(historical.rows[0].content).data, saved);
-  await panel.getByRole('button', { name: 'Redi typing' }).first().click();
+  await panel.getByRole('button', { name: 'Redi can type', exact: true }).first().click();
   await page.getByRole('button', { name: 'Open chat', exact: true }).click();
   await page
     .getByText(/\d+ tool calls/)
@@ -265,20 +273,23 @@ try {
   surface = panel.locator('[data-terminal-runtime-session="' + terminal + '"]');
   await expect(surface).toBeVisible();
   report.checks.push('chat screen matches model and links to exact shell');
-  await panel.getByRole('button', { name: 'Redi typing' }).first().click();
-  await page.getByRole('button', { name: 'Stop sharing' }).click();
+  await panel.getByRole('button', { name: 'Stop sharing' }).first().click();
   await expect(panel.locator('[data-terminal-control]')).toHaveCount(0);
   await next('floeterm_observe_screen', ref, true);
   await input(rejoined, 'echo REVOKED > revoked', true);
   const share = panel.locator('[data-terminal-share="' + terminal + '"]');
   await share.click();
-  await page.getByRole('button', { name: 'View only', exact: true }).click({ timeout: 5000 });
+  await panel
+    .locator('.tr-tasks')
+    .getByRole('button', { name: 'View only', exact: true })
+    .first()
+    .click({ timeout: 5000 });
   await expect(panel.locator('[data-terminal-control="human"]')).toBeVisible();
   const sharedByUser = await observe();
   assert.equal(sharedByUser.input, false);
   assert(!sharedByUser.observation_ref && !('history_rows' in sharedByUser));
   await next('floeterm_observe_screen', { ...ref, history_offset: 0 }, true);
-  await panel.getByRole('button', { name: 'Redi viewing' }).first().click();
+  await panel.getByRole('button', { name: 'Redi can view', exact: true }).first().click();
   await page.getByRole('button', { name: 'Allow input' }).click();
   await expect(panel.locator('[data-terminal-control="redi"]')).toBeVisible();
   const resumed = await observe();

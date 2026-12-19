@@ -9,6 +9,7 @@ import { useI18n } from '../i18n';
 import { useEnvContext } from './EnvContext';
 
 type ProjectTerminalProps = {
+  useProjectChat?: import('../widgets/TerminalRediPane').ProjectChatDestination;
   projectID: string;
   projectName: string;
   repositories: readonly { id: string; name: string; path: string }[];
@@ -108,7 +109,7 @@ function ProjectTerminalContent(props: ProjectTerminalProps) {
     <Show when={hasSavedGroup()}>
       <div class="flex h-full min-h-0 flex-col overflow-hidden">
         <Show when={error()}><div role="alert" class="flex items-center justify-center gap-2 p-2 text-sm text-destructive">{i18n.t('projects.writeFailed')}<Button size="sm" variant="outline" disabled={!canCreate()} onClick={() => void initializeGroup(true)}>{i18n.t('common.actions.retry')}</Button></div></Show>
-        <div class="min-h-0 flex-1"><TerminalPanel variant="panel" projectID={props.projectID} widgetId={widgetId} terminalWidgets={terminalWidgets}
+        <div class="min-h-0 flex-1"><TerminalPanel useProjectChat={props.useProjectChat} variant="panel" projectID={props.projectID} widgetId={widgetId} terminalWidgets={terminalWidgets}
           openSessionRequest={session()} onOpenSessionRequestHandled={id => {if (session()?.requestId === id) setSession(undefined);}} /></div>
       </div>
     </Show>

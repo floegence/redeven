@@ -112,7 +112,9 @@ function recoverableRead(reason: unknown) {
   return status === 0 || status >= 500 || status === 429 || status === 408;
 }
 
+type TerminalTarget = import('../widgets/TerminalRediPane').TerminalProjectTarget;
 function ProjectFlowerConversation(props: {
+  terminalTarget?: TerminalTarget;
   openProjectTerminal: (sessionID: string) => Promise<void>;
   onManagerScene: (scene: RediScene) => void;
   sidebar: ReturnType<typeof createProjectSidebar>;
@@ -231,6 +233,9 @@ function ProjectFlowerConversation(props: {
   function compose(prompt?: string) {
     setSuggestion({scope:embedded.scope,nonce:++suggestionID,prompt:hasDraft() ? undefined : prompt});
   }
+  createEffect(on(() => props.terminalTarget, target => {
+    if (target) queueMicrotask(() => activeParts()?.focusComposer?.());
+  }));
   const renderConversation = (parts: FlowerConversationParts) => {
     setActiveParts(parts);
     onCleanup(() => setActiveParts(current=>current===parts ? undefined : current));
@@ -283,6 +288,7 @@ function ProjectFlowerConversation(props: {
   });
   const embedded: FlowerEmbeddedConversation = {
     controlledThread: true,
+    get terminal() { return props.readOnly ? undefined : props.terminalTarget?.composer; },
     get progressPlacement(): 'conversation' | 'composer' { return props.archived ? 'conversation' : 'composer'; },
     get allowFork() { return !props.readOnly; },
     get fullAccessScope() {
@@ -510,6 +516,7 @@ export default function EnvProjectsPage() {
   let focusNewProject = '';
   let projectTrigger: HTMLElement | undefined;
   const sidebar = createProjectSidebar(() => mainPane?.focus({preventScroll:true}));
+  const [terminalChat, setTerminalChat] = createSignal<TerminalTarget>();
   const panels = createProjectPanels({
     full: () => features() ? feature() : undefined,
     focusChat: () => mainPane?.focus({preventScroll:true}),
@@ -851,6 +858,13 @@ export default function EnvProjectsPage() {
     }
   }
 
+  // Admission assigns a thread to the current draft. Only a user selection,
+  // a scope change or the removal of the exact source detaches the target.
+  createEffect(on(selected, () => setTerminalChat(undefined), { defer: true }));
+  createEffect(() => {
+    const target = terminalChat();
+    if (target && (!target.valid() || !canExecute() || role()?.disabled)) setTerminalChat(undefined);
+  });
   async function loadMoreThreads() {
     const id = selected();
     const cursor = threadCursor();
@@ -943,6 +957,7 @@ export default function EnvProjectsPage() {
     return Array.from(conversations().values()).find(entry => entry.thread.project_role_id === role && !archivedThread(entry.thread.thread_id))?.thread;
   }
   const selectRole = (item: Role) => batch(() => {
+    setTerminalChat(undefined);
     const remembered = positions[item.id];
     const previous = remembered?.threadID && !archivedThread(remembered.threadID) && conversations().get(remembered.threadID)?.thread;
     const current = previous && previous.project_role_id === item.id ? previous : firstConversation(item.id);
@@ -970,6 +985,7 @@ export default function EnvProjectsPage() {
     } catch { return; }
   };
   const selectThread = (thread: ProjectThread) => batch(() => {
+    setTerminalChat(undefined);
     setFeatures(false);
     if (thread.work_item_id) void markSeen(thread);
     setItemID(thread.work_item_id ?? '');
@@ -979,6 +995,7 @@ export default function EnvProjectsPage() {
     focusConversation();
   });
   const startRoleConversation = (member: Role | undefined, work?: WorkItem) => batch(() => {
+    setTerminalChat(undefined);
     if (!allowed() || !member || member.disabled) return;
     clearFilters();
     setRoleID(member.id);
@@ -1229,7 +1246,7 @@ export default function EnvProjectsPage() {
                 {i18n.t(itemsLoaded() ? 'projects.workFailed' : 'projects.loadingWork')}
                 <Show when={itemsLoaded() && role()}><Button size="sm" variant="outline" class="ml-2" onClick={() => selectRole(role()!)}>{role()?.name}</Button></Show>
               </div>}>
-                <ProjectFlowerConversation execution={detail().execution} sidebar={sidebar} revealPanel={panels.Reveal} active={conversationActive()} archived={detail().project.archived}
+                <ProjectFlowerConversation terminalTarget={terminalChat()} execution={detail().execution} sidebar={sidebar} revealPanel={panels.Reveal} active={conversationActive()} archived={detail().project.archived}
                   openProjectTerminal={async session => {
                     if (!canExecute()) throw new Error(i18n.t('terminalPlacement.unavailable'));
                     revealTerminal({session});
@@ -1262,7 +1279,20 @@ export default function EnvProjectsPage() {
             <ProjectRuns project={detail().project.id} item={item} latest={inspected()?.last_run_id} state={inspected()?.status} acknowledged={inspected()?.worker_acknowledged} status={status => i18n.t(workStatusKey(status))} phase={progress => phaseLabel(i18n,progress)} />
             </>
           }</Show>
-          <Show when={id === 'terminals'}><ProjectTerminalWorkspace projectID={detail().project.id} projectName={detail().project.name} repositories={detail().repositories} writable={allowed()} onAddRepository={() => edit('repository')} openRepository={terminalTarget()?.repository} openSession={terminalTarget()?.session} onOpenHandled={() => setTerminalTarget(undefined)} /></Show>
+          <Show when={id === 'terminals'}><ProjectTerminalWorkspace useProjectChat={{
+            get title() { return conversationTitle(selectedRoleThread(), displayName(role())); },
+            get replacement() { return terminalChat()?.title; },
+            open(target) {
+              if (!target.valid() || !canExecute()) return;
+              const destination = target.thread ? conversations().get(target.thread)?.thread : undefined;
+              if (target.thread && !destination) { setWriteError(true); return; }
+              if (destination) selectThread(destination);
+              else if (!role() || role()?.disabled) startRoleConversation(team().find(member => !member.disabled));
+              setFeatures(false);
+              panels.uncover();
+              setTerminalChat(target);
+            },
+          }} projectID={detail().project.id} projectName={detail().project.name} repositories={detail().repositories} writable={allowed()} onAddRepository={() => edit('repository')} openRepository={terminalTarget()?.repository} openSession={terminalTarget()?.session} onOpenHandled={() => setTerminalTarget(undefined)} /></Show>
           <Show when={id === 'resources'}><ProjectResources
             project={detail().project.id}
             onOpenProject={open}

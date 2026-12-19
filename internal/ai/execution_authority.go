@@ -65,6 +65,7 @@ func (s *Service) persistExecutionAuthority(ctx context.Context, meta *session.M
 			frozen.Model = requests[0].Model
 			frozen.Options = requests[0].Options
 			frozen.SubmissionMode = requests[0].SubmissionMode
+			frozen.TerminalShare = requests[0].TerminalShare
 		}
 		if plugin, ok := ctx.Value(pluginFlowerInvocationKey{}).(pluginFlowerAuthority); ok {
 			frozen.Plugin = &plugin

@@ -5,6 +5,7 @@ package ai
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -351,5 +352,168 @@ func TestSharedTerminalExplicitSharing(t *testing.T) {
 	b.mu.Unlock()
 	if err := shell.WriteData("echo human\n"); err != nil {
 		t.Fatalf("expired user retained the keyboard: %v", err)
+	}
+}
+
+func TestSharedTerminalFirstMessage(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), 12*time.Second)
+	defer cancel()
+	first := make(chan string, 4)
+	release := make(chan struct{})
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body map[string]any
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Error(err)
+			return
+		}
+		if tools, _ := body["tools"].([]any); len(tools) > 0 {
+			first <- fmt.Sprint(body["input"])
+			select {
+			case <-release:
+			case <-ctx.Done():
+				return
+			}
+		}
+		w.Header().Set("Content-Type", "text/event-stream")
+		writeAskUserIntegrationTextResponse(w, w.(http.Flusher), "done", "Finished.")
+	}))
+	defer server.Close()
+	opts := encodingIntegrationOptions(t, server.URL, &encodingComputerExecutor{})
+	host := terminal.NewManager("/bin/sh", opts.AgentHomeDir, t.TempDir(), opts.Logger)
+	defer host.Cleanup()
+	opts.SharedShells = host
+	svc, err := NewService(opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer svc.Close()
+	meta := sharedTerminalMeta()
+	shell, err := host.CreateSharedShell(ctx, meta, "", "Existing", opts.AgentHomeDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := SendUserTurnRequest{SubmissionMode: "steer", Create: &CreateThreadRequest{ClientRequestID: "terminal-first", ModelID: "openai/gpt-5-mini", PermissionType: config.AIPermissionFullAccess}, Input: RunInput{Text: "What is on my screen?"}}
+	if err = json.Unmarshal([]byte(fmt.Sprintf("{\"terminal_share\":{\"terminal_ref\":%q}}", shell.ID)), &req); err != nil {
+		t.Fatal(err)
+	}
+	ack, err := svc.SendUserTurn(ctx, meta, req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case frame := <-first:
+		if !strings.Contains(frame, "terminal_ref="+shell.ID+" input=false history=false") {
+			t.Fatal("first provider request missing selected live terminal")
+		}
+	case <-ctx.Done():
+		t.Fatal(ctx.Err())
+	}
+	again, err := svc.SendUserTurn(ctx, meta, req)
+	if err != nil || again.TurnID != ack.TurnID {
+		t.Fatalf("lost receipt: %v %v", again, err)
+	}
+
+	changed := req
+	changed.TerminalShare = &TerminalShareIntent{Terminal: shell.ID, Input: true}
+	if _, err = svc.SendUserTurn(ctx, meta, changed); !errors.Is(err, ErrTurnIdempotencyConflict) {
+		t.Fatalf("changed share replay %v", err)
+	}
+	next := SendUserTurnRequest{ThreadID: ack.ThreadID, ClientRequestID: "next-terminal", SubmissionMode: "steer", Input: RunInput{Text: "Now use the keyboard."}, TerminalShare: changed.TerminalShare}
+	if _, err = svc.SendUserTurn(ctx, meta, next); err == nil {
+		t.Fatal("busy thread accepted new sharing")
+	}
+	next.SubmissionMode = "queue"
+	if _, err = svc.SendUserTurn(ctx, meta, next); err == nil {
+		t.Fatal("queue accepted sharing")
+	}
+	close(release)
+	waitIdle := func() {
+		t.Helper()
+		for ctx.Err() == nil {
+			state, e := svc.readCanonicalThreadState(ctx, ack.ThreadID)
+			if e == nil && state.Activity == flruntime.ThreadActivityIdle && !canonicalThreadBusy(state) {
+				return
+			}
+			time.Sleep(time.Millisecond * 10)
+		}
+		t.Fatal(ctx.Err())
+	}
+	waitIdle()
+	next.SubmissionMode = "steer"
+	if _, err = svc.SendUserTurn(ctx, meta, next); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case frame := <-first:
+		if !strings.Contains(frame, "terminal_ref="+shell.ID+" input=true history=false") {
+			t.Fatal("missing keyboard intent")
+		}
+	case <-ctx.Done():
+		t.Fatal(ctx.Err())
+	}
+	waitIdle()
+	next.TerminalShare = nil
+	next.ClientRequestID = "plain"
+	next.Input.Text = "Continue in chat."
+	if _, err = svc.SendUserTurn(ctx, meta, next); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-first:
+	case <-ctx.Done():
+		t.Fatal(ctx.Err())
+	}
+	svc.sharing.mu.Lock()
+	defer svc.sharing.mu.Unlock()
+	if svc.sharing.grants[shell.ID] != nil || svc.sharing.pending[shell.ID] != nil {
+		t.Fatal("chat inherited live sharing")
+	}
+}
+
+func TestSharedTerminalStopDuringFirstMessage(t *testing.T) {
+	ctx := t.Context()
+	meta := sharedTerminalMeta()
+	dir := t.TempDir()
+	host := terminal.NewManager("/bin/sh", dir, t.TempDir(), nil)
+	defer host.Cleanup()
+	b := newTerminalSharing(host)
+	svc := &Service{sharing: b}
+	shell, err := host.CreateSharedShell(ctx, meta, "", "human", dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	task := terminalTask{thread: "thread", turn: "turn", mode: FlowerPermissionFullAccess, owner: meta.PersonalOwner(), input: true, entry: meta.LocalEntry}
+	b.tasks[task.thread] = task
+	req := SendUserTurnRequest{ThreadID: task.thread, TerminalShare: &TerminalShareIntent{Terminal: shell.ID, Input: true}}
+	for _, when := range []string{"before", "after"} {
+		start, e := b.prepare(ctx, meta, req, task.mode)
+		if e != nil {
+			t.Fatal(e)
+		}
+		if _, e := b.prepare(ctx, meta, req, task.mode); e == nil {
+			t.Fatal("duplicate pending grant")
+		}
+		stop := TerminalSharingRequest{Action: "stop", Thread: task.thread, Terminal: shell.ID, Revision: start.revision}
+		if e = start.bind(task.turn); e != nil {
+			t.Fatal(e)
+		}
+		grant := func() error { b.mu.Lock(); defer b.mu.Unlock(); return start.grantLocked(task, shell, true) }
+		if when == "after" {
+			if e = grant(); e != nil {
+				t.Fatal(e)
+			}
+		}
+		if _, e = svc.TerminalSharing(ctx, meta, stop); e != nil {
+			t.Fatalf("%s grant: %v", when, e)
+		}
+		if when == "before" && grant() == nil {
+			t.Fatal("cancelled grant accepted")
+		}
+		if b.grants[shell.ID] != nil || b.pending[shell.ID] != nil {
+			t.Fatal("grant still present")
+		}
+		if _, e = svc.TerminalSharing(ctx, meta, stop); e == nil {
+			t.Fatal("old stop applied twice")
+		}
 	}
 }

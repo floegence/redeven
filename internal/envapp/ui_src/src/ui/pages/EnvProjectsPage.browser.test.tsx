@@ -27,8 +27,8 @@ vi.mock('./EnvAIPage', () => ({
     readOnly?: boolean;
     draftCoordinator: FlowerComposerDraftCoordinator;
     prepareInitialThread?: (requestID: string, modelID: string) => Promise<string>;
-    embeddedConversation?: { scope: string; threadID?: string; onAccepted?: (receipt: { client_request_id: string; thread_id: string }) => void };
-  }) => <section data-project-scope={props.embeddedConversation?.scope} data-project-thread={props.embeddedConversation?.threadID ?? ''} data-project-read-only={String(props.readOnly)}>
+    embeddedConversation?: { terminal?:unknown; scope: string; threadID?: string; onAccepted?: (receipt: { client_request_id: string; thread_id: string }) => void };
+  }) => <section data-project-terminal={!!props.embeddedConversation?.terminal} data-project-scope={props.embeddedConversation?.scope} data-project-thread={props.embeddedConversation?.threadID ?? ''} data-project-read-only={String(props.readOnly)}>
     <textarea aria-label="Project draft" value={props.draftCoordinator.read(props.embeddedConversation?.scope ?? '').value.text}
       onInput={event => props.draftCoordinator.open(props.embeddedConversation?.scope ?? '').mutate(value => ({ ...value, text: event.currentTarget.value }))} />
     <button type="button" disabled={props.readOnly} onClick={async () => {
@@ -43,7 +43,9 @@ vi.mock('../services/terminalSessionCatalog', () => ({
   TerminalSessionCatalogProvider: (props: ParentProps) => props.children,
   useTerminalSessionCatalog: () => ({ groups: terminalGroups, hydrated: () => !terminalError(), permissionDenied: () => terminalError() === 'denied', error: terminalError, refresh: async () => {setTerminalError('');}, loading: () => false, createGroup: createTerminalGroup }),
 }));
-vi.mock('../widgets/TerminalPanel', () => ({ TerminalPanel: () => <div data-terminal-panel-variant="panel" /> }));
+vi.mock('../widgets/TerminalPanel', () => ({ TerminalPanel: (props:{useProjectChat?: {open:(target:unknown)=>void}}) => <div data-terminal-panel-variant="panel">
+    <button type="button" onClick={()=>props.useProjectChat?.open({id:'source',thread:'',title:'Shell',valid:()=>true,composer:{}})}>Attach shell</button>
+  </div> }));
 const [terminalGroups, setTerminalGroups] = createSignal<{id: string; pending?: boolean}[]>([]);
 const [terminalError, setTerminalError] = createSignal('');
 const createTerminalGroup = vi.fn(async (_request: { defaultWorkingDir: string }) => {});
@@ -1632,6 +1634,24 @@ it('scrolls terminal shortcuts independently and only starts the selected checko
   await expect.element(first).toBeVisible();
   expect(shelf.scrollTop).toBe(0);
   expect(first.element().getBoundingClientRect().top).toBeGreaterThanOrEqual(shelf.getBoundingClientRect().top);
+});
+
+it('keeps the selected terminal through project role admission and detaches on manual navigation', async () => {
+  setTerminalGroups([{id:'terminal-group'}]);
+  await page.viewport(1480,850); seedSelection(); mount(1480);
+  await page.getByRole('button', { name: 'New conversation: Architect', exact: true }).click();
+  const draft = page.getByRole('textbox',{name:'Project draft'});
+  await draft.fill('Existing project draft');
+  await openShortcut('Terminal');
+  await page.getByRole('button',{name:'Attach shell'}).click();
+  const attached = () => host.querySelector('[data-project-scope]')?.getAttribute('data-project-terminal');
+  await expect.poll(attached).toBe('true');
+  await expect.element(draft).toHaveValue('Existing project draft');
+  await page.getByRole('button', {name:'Prepare project thread'}).click();
+  await expect.poll(()=>host.querySelector('[data-project-thread]')?.getAttribute('data-project-thread')).toBe('new-thread');
+  expect(attached()).toBe('true');
+  await page.getByRole('button', {name:'Mobile shell'}).click();
+  await expect.poll(attached).toBe('false');
 });
 
 it('reorders project tabs by dragging and keyboard without remounting the panels', async () => {

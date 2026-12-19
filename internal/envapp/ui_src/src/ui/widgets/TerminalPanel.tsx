@@ -1,6 +1,7 @@
 import { flowerPageContextSnapshot } from '../flower/flowerPageContext';
 export { resolveSystemTerminalThemeColors } from '../services/systemTerminalTheme';
 import { registerFlowerPageReader } from '../flower/FlowerContextSource';
+import { TerminalRediPane, type ProjectChatDestination } from './TerminalRediPane';
 import { createTerminalSharing } from './TerminalSharing';
 import { TerminalLayoutPicker } from './TerminalLayoutPicker';
 import { TerminalViewList } from './TerminalViewList';
@@ -181,6 +182,7 @@ export type TerminalPanelGeometryPreferences = TerminalGeometryPreferences & Rea
 }>;
 
 export interface TerminalPanelProps {
+  useProjectChat?: ProjectChatDestination;
   projectID?: string;
   widgetId?: string;
   terminalWidgets?: () => readonly TerminalWidgetLocation[];
@@ -1131,7 +1133,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
 
   const connected = () => protocol.status() === 'connected' && Boolean(protocol.session?.());
   const viewActive = () => view.active();
-  const sharing = createTerminalSharing(() => connected() && view.visible(), () => props.projectID);
+  const sharing = createTerminalSharing(() => connected(), () => props.projectID);
   const displayModeSelected = () => env.viewMode() === (variant === 'workbench' ? 'workbench' : 'activity');
   const workbenchSelected = () => variant !== 'workbench' || props.workbenchSelected !== false;
   const terminalFocusOwner = () => viewActive() && displayModeSelected() && workbenchSelected();
@@ -3395,7 +3397,8 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
     }
   };
 
-  const closeSession = (id: string) => {
+  const closeSession = (id: string) => sharing.confirmClose(id,()=>endSession(id));
+  const endSession = (id: string) => {
     void (async () => {
       const normalizedSessionId = String(id ?? '').trim();
       let deleteFence: terminal_session_mutation_fence | null = null;
@@ -4685,7 +4688,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
         onSelect: () => askFlowerFromSidebarItem(item, { x: menu.x, y: menu.y }),
       },
       {
-        id: 'sidebar-terminal-share', kind: 'action', label: sharing.copy().share, icon: RediContextMenuIcon, onSelect: () => sharing.show(item.id),
+        id: 'sidebar-terminal-share', kind: 'action', label: sharing.copy().share, icon: RediContextMenuIcon, onSelect: () => { commitSidebarSessionSelection(item.id); sharing.show(item.id); },
       },
       {
         id: 'sidebar-copy-path',
@@ -5185,6 +5188,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
         </Show>}
         onPreviewSession={previewSidebarSessionSelection}
         onResetSessionPreview={sessionSelection.resetPreview}
+        sharingLabel={id=>sharing.grant(id)?(!sharing.known()?sharing.copy().unknown:sharing.grant(id).input?sharing.copy().writing:sharing.copy().reading):undefined}
         onSelectSession={commitSidebarSessionSelection}
         onOpenKeyboardMenu={openTerminalSidebarKeyboardMenu}
         onOpenContextMenu={openTerminalSidebarMenu}
@@ -5531,7 +5535,8 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
                         <Show when={workspace.unavailablePaneIds().includes(sessionId)}><div role="status" class="grid h-full place-items-center text-xs text-muted-foreground">{missingPaneLabel()}</div></Show>
                         <Show when={mountedSessionForId()}>
                           {/* Keep runtime identity tied to sessionId; metadata snapshots may replace session objects. */}
-                          <div class="h-full">
+                          <TerminalRediPane id={sessionId} sharing={sharing} panel={panelId} title={sessionListItemById().get(sessionId)?.title || sessionId}
+                            visible={visible() && view.visible() && displayModeSelected()} useProject={props.useProjectChat}>
                             <TerminalSessionRuntime
                               inputReserved={() => sharing.reserved(sessionId)}
                               followInput={terminalPrefs.followInput}
@@ -5578,7 +5583,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
                               onTerminalExternalLinkOpen={openTerminalExternalLink}
                               onNameUpdate={handleNameUpdate}
                             />
-                          </div>
+                          </TerminalRediPane>
                         </Show>
                         </Show>
                       );

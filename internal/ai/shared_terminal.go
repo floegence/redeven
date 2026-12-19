@@ -20,7 +20,7 @@ import (
 )
 
 type SharedShellHost interface {
-	SharedShell(context.Context, *session.Meta, string, string) (*termgo.Session, error)
+	SharedTerminal(context.Context, *session.Meta, string, string) (*termgo.Session, bool, error)
 	CreateSharedShell(context.Context, *session.Meta, string, string, string) (*termgo.Session, error)
 }
 
@@ -37,6 +37,8 @@ type terminalTask struct {
 }
 
 type terminalGrant struct {
+	keyboard              bool
+	app                   termgo.TerminalApplicationInfo
 	task                  terminalTask
 	shell                 *termgo.Session
 	input                 *termgo.InputReservation
@@ -48,6 +50,8 @@ type terminalGrant struct {
 }
 
 type terminalSharing struct {
+	pending map[string]*terminalStart
+	recent  map[terminalLink]recentTerminalThread
 	changed chan struct{}
 	version string
 	mu      sync.Mutex
@@ -60,7 +64,7 @@ func newTerminalSharing(host SharedShellHost) *terminalSharing {
 	if host == nil {
 		return nil
 	}
-	return &terminalSharing{changed: make(chan struct{}), version: uuid.NewString(), host: host, tasks: map[string]terminalTask{}, grants: map[string]*terminalGrant{}}
+	return &terminalSharing{pending: map[string]*terminalStart{}, recent: map[terminalLink]recentTerminalThread{}, changed: make(chan struct{}), version: uuid.NewString(), host: host, tasks: map[string]terminalTask{}, grants: map[string]*terminalGrant{}}
 }
 
 func (t terminalTask) current() bool {
@@ -149,6 +153,18 @@ func (b *terminalSharing) release(thread, turn string) {
 	}
 	b.mu.Lock()
 	defer b.mu.Unlock()
+	if turn == "" {
+		for link, recent := range b.recent {
+			if thread == "" || recent.thread == thread {
+				delete(b.recent, link)
+			}
+		}
+	}
+	for _, p := range b.pending {
+		if (thread == "" || p.thread == thread) && (turn == "" || p.turn == turn) {
+			p.removeLocked()
+		}
+	}
 	for id, t := range b.tasks {
 		if (thread == "" || thread == id) && (turn == "" || turn == t.turn) {
 			b.endLocked(t)
@@ -165,19 +181,37 @@ func (b *terminalSharing) endLocked(t terminalTask) {
 	}
 }
 
-func (r *run) shareContext(ctx context.Context, request flruntime.ToolSurfaceRequest, surface runToolSurface, snapshot *flruntime.ModelContextSnapshot) {
+func (r *run) shareContext(ctx context.Context, request flruntime.ToolSurfaceRequest, surface runToolSurface, snapshot *flruntime.ModelContextSnapshot) (failure error) {
+	start := r.terminalStart
+	var missing error
+	var target *termgo.Session
+	var keyboard bool
+	if start != nil {
+		defer func() {
+			if failure != nil {
+				start.abort()
+			}
+		}()
+		start.b.mu.Lock()
+		consumed := start.consumed
+		start.b.mu.Unlock()
+		if !consumed {
+			missing = ErrTerminalShareUnavailable
+			target, keyboard, _ = start.b.host.SharedTerminal(ctx, r.sessionMeta, start.intent.Project, start.intent.Terminal)
+		}
+	}
 	if !r.canShareTerminal() || request.ThreadID.String() != r.threadID || request.TurnID == "" || !slices.Contains(surface.PermissionSnapshot.VisibleToolNames, floetermObserveScreen) {
-		return
+		return missing
 	}
 	task := terminalTask{entry: r.sessionMeta.LocalEntry, cloud: r.sessionMeta.CloudSession, owner: r.sessionMeta.PersonalOwner(), thread: r.threadID, turn: request.TurnID.String(), mode: surface.PermissionType, input: slices.Contains(surface.PermissionSnapshot.VisibleToolNames, floetermSendInput)}
 	if sandboxedPermission(task.mode) {
-		return
+		return missing
 	}
 	if work, err := r.resolveFlowerWork(ctx); err != nil {
-		return
+		return missing
 	} else if work != nil {
 		if work.Binding.Kind != "project.role" {
-			return
+			return missing
 		}
 		task.project = work.Binding.Scope
 	}
@@ -192,16 +226,24 @@ func (r *run) shareContext(ctx context.Context, request flruntime.ToolSurfaceReq
 		}
 	}
 	if !task.current() {
-		return
+		return missing
 	}
 	b.tasks[r.threadID] = task
+	if err := start.grantLocked(task, target, keyboard); err != nil {
+		return err
+	}
+	task = b.tasks[r.threadID]
 	var lines []string
 	for id, g := range b.grants {
 		if g.task == task {
 			if !g.shell.IsActive() {
 				b.removeLocked(id)
+				if missing != nil {
+					return missing
+				}
 				continue
 			}
+			b.takeOnApplicationChangeLocked(g)
 			lines = append(lines, fmt.Sprintf("terminal_ref=%s input=%t history=%t", id, g.input != nil, g.history))
 		}
 	}
@@ -209,16 +251,17 @@ func (r *run) shareContext(ctx context.Context, request flruntime.ToolSurfaceReq
 		sort.Strings(lines)
 		snapshot.Sections = append(snapshot.Sections, flruntime.ModelContextSection{Key: "shared_terminals", Title: "Shared Redeven terminals for this turn (use floeterm_observe_screen with terminal_ref)", Text: strings.Join(lines, "\n")})
 	}
+	return nil
 }
 
-var errShareUnavailable = errors.New("shared terminal unavailable for this turn or permission; do not substitute another terminal")
+var ErrTerminalShareUnavailable = errors.New("shared terminal unavailable for this turn or permission; do not substitute another terminal")
 var errSharedUncertain = errors.New("terminal input delivery uncertain; inspect the terminal and do not replay input")
 
-func (b *terminalSharing) grantLocked(task terminalTask, shell *termgo.Session, write, history bool) (*terminalGrant, error) {
-	if !task.current() || b.tasks[task.thread] != task || b.grants[shell.ID] != nil || !shell.IsActive() || write && !task.input {
-		return nil, errShareUnavailable
+func (b *terminalSharing) grantLocked(task terminalTask, shell *termgo.Session, write, history, keyboard bool) (*terminalGrant, error) {
+	if !task.current() || b.tasks[task.thread] != task || b.pending[shell.ID] != nil || b.grants[shell.ID] != nil || !shell.IsActive() || write && (!task.input || !keyboard) {
+		return nil, ErrTerminalShareUnavailable
 	}
-	g := &terminalGrant{task: task, shell: shell, history: history, revision: uuid.NewString()}
+	g := &terminalGrant{keyboard: keyboard, app: shell.ToSessionInfo().ExecutionContext.Application, task: task, shell: shell, history: history, revision: uuid.NewString()}
 	if write {
 		var err error
 		g.input, err = shell.ReserveInput()
@@ -243,13 +286,29 @@ func (b *terminalSharing) grantLocked(task terminalTask, shell *termgo.Session, 
 		}
 	}
 	b.grants[shell.ID] = g
+	b.recent[terminalLink{task.owner, task.project, shell.ID}] = recentTerminalThread{shell, task.thread}
 	b.signalLocked()
 	return g, nil
 }
 
+func (r *run) currentTerminalInput(thread, turn string, args map[string]any) bool {
+	b := r.host.sharing
+	if b == nil || r.sessionMeta == nil {
+		return false
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	g := b.grants[anyToString(args["terminal_ref"])]
+	if g == nil || g.task.thread != thread || g.task.turn != turn || g.task.owner != r.sessionMeta.PersonalOwner() || !g.task.current() || g.input == nil || g.observation == "" || g.observation != anyToString(args["observation_ref"]) || b.takeOnApplicationChangeLocked(g) {
+		return false
+	}
+	frame, ok := g.shell.LatestPresentation()
+	return ok && frame.Sequence == g.sequence
+}
+
 func (r *run) execSharedTerminal(ctx context.Context, name string, args map[string]any) (any, error) {
 	if !r.canShareTerminal() {
-		return nil, errShareUnavailable
+		return nil, ErrTerminalShareUnavailable
 	}
 	_, thread, turn := r.floretCanonicalIdentity()
 	b := r.host.sharing
@@ -257,11 +316,11 @@ func (r *run) execSharedTerminal(ctx context.Context, name string, args map[stri
 	task, ok := b.tasks[thread]
 	b.mu.Unlock()
 	if !ok || !task.current() || turn == "" || turn != task.turn || thread != r.threadID || task.owner != r.sessionMeta.PersonalOwner() || task.mode != r.currentPermissionType() || sandboxedPermission(task.mode) {
-		return nil, errShareUnavailable
+		return nil, ErrTerminalShareUnavailable
 	}
 	if name == floetermCreateSession {
 		if !task.input || r.cloudDetached() || !terminalPrincipal(r.sessionMeta) {
-			return nil, errShareUnavailable
+			return nil, ErrTerminalShareUnavailable
 		}
 		title := strings.TrimSpace(anyToString(args["title"]))
 		if strings.IndexFunc(title, unicode.IsControl) >= 0 {
@@ -285,7 +344,7 @@ func (r *run) execSharedTerminal(ctx context.Context, name string, args map[stri
 		defer b.mu.Unlock()
 		out := map[string]any{"terminal_ref": shell.ID, "created": true, "input": false}
 		if ctx.Err() == nil {
-			if _, err = b.grantLocked(task, shell, true, true); err == nil {
+			if _, err = b.grantLocked(task, shell, true, true, true); err == nil {
 				out["input"] = true
 			}
 		}
@@ -296,20 +355,20 @@ func (r *run) execSharedTerminal(ctx context.Context, name string, args map[stri
 	g := b.grants[id]
 	if g == nil || g.task != task {
 		b.mu.Unlock()
-		return nil, errShareUnavailable
+		return nil, ErrTerminalShareUnavailable
 	}
 	revision := g.revision
 	grantCtx := g.ctx
 	b.mu.Unlock()
-	shell, err := b.host.SharedShell(ctx, r.sessionMeta, task.project, id)
+	shell, writable, err := b.host.SharedTerminal(ctx, r.sessionMeta, task.project, id)
 	if err != nil || shell != g.shell {
-		return nil, errShareUnavailable
+		return nil, ErrTerminalShareUnavailable
 	}
 	if name == floetermObserveScreen {
 		return r.observeShared(ctx, g, grantCtx, revision, args)
 	}
-	if name != floetermSendInput || !task.input {
-		return nil, errShareUnavailable
+	if name != floetermSendInput || !task.input || !writable {
+		return nil, ErrTerminalShareUnavailable
 	}
 	intent, submit, err := sharedIntent(args)
 	if err != nil {
@@ -319,6 +378,10 @@ func (r *run) execSharedTerminal(ctx context.Context, name string, args map[stri
 	if !task.current() || b.grants[id] != g || g.revision != revision || g.input == nil || g.observation == "" || g.observation != anyToString(args["observation_ref"]) {
 		b.mu.Unlock()
 		return nil, errors.New("no current input observation or user has control; observe again")
+	}
+	if b.takeOnApplicationChangeLocked(g) {
+		b.mu.Unlock()
+		return nil, ErrTerminalShareUnavailable
 	}
 	input, seq := g.input, g.sequence
 	g.observation = ""
@@ -350,14 +413,14 @@ func (r *run) observeShared(ctx context.Context, g *terminalGrant, grantCtx cont
 		p, err = s.WaitPresentation(wait, uint64(after))
 		expired = errors.Is(err, context.DeadlineExceeded) && ctx.Err() == nil
 		if err != nil && !expired {
-			return nil, errShareUnavailable
+			return nil, ErrTerminalShareUnavailable
 		}
 	}
 	if p.Sequence == 0 {
 		var ok bool
 		p, ok = s.LatestPresentation()
 		if !ok {
-			return nil, errShareUnavailable
+			return nil, ErrTerminalShareUnavailable
 		}
 	}
 	offset := -1
@@ -373,16 +436,17 @@ func (r *run) observeShared(ctx context.Context, g *terminalGrant, grantCtx cont
 		}
 	}
 	out := sharedScreen(p, frame, offset)
-	if current, err := r.host.sharing.host.SharedShell(ctx, r.sessionMeta, g.task.project, s.ID); err != nil || current != s {
-		return nil, errShareUnavailable
+	if current, _, err := r.host.sharing.host.SharedTerminal(ctx, r.sessionMeta, g.task.project, s.ID); err != nil || current != s {
+		return nil, ErrTerminalShareUnavailable
 	}
 	b := r.host.sharing
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	if ctx.Err() != nil || b.grants[s.ID] != g || g.revision != revision || !g.task.current() {
-		return nil, errShareUnavailable
+		return nil, ErrTerminalShareUnavailable
 	}
 	out["terminal_ref"] = s.ID
+	b.takeOnApplicationChangeLocked(g)
 	out["input"] = g.input != nil
 	if g.history {
 		out["history_rows"] = p.Frame.History.ScreenStartOffset
@@ -398,6 +462,20 @@ func (r *run) observeShared(ctx context.Context, g *terminalGrant, grantCtx cont
 		out["observation_ref"] = g.observation
 	}
 	return out, nil
+}
+
+func (b *terminalSharing) takeOnApplicationChangeLocked(g *terminalGrant) bool {
+	if g.input == nil || g.app == g.shell.ToSessionInfo().ExecutionContext.Application {
+		return false
+	}
+	g.input.Release()
+	g.input = nil
+	g.cancel()
+	g.ctx, g.cancel = context.WithCancel(context.Background())
+	g.observation = ""
+	g.revision = uuid.NewString()
+	b.signalLocked()
+	return true
 }
 
 func (b *terminalSharing) signalLocked() {
@@ -420,9 +498,28 @@ type TerminalSharingRequest struct {
 func (s *Service) TerminalSharing(ctx context.Context, meta *session.Meta, req TerminalSharingRequest) (any, error) {
 	b := s.sharing
 	if b == nil || !terminalPrincipal(meta) {
-		return nil, errShareUnavailable
+		return nil, ErrTerminalShareUnavailable
 	}
 	owner := meta.PersonalOwner()
+	if req.Action == "inspect" {
+		shell, keyboard, err := b.host.SharedTerminal(ctx, meta, req.ProjectID, req.Terminal)
+		if err != nil {
+			return nil, ErrTerminalShareUnavailable
+		}
+		b.mu.Lock()
+		b.forgetClosedLocked()
+		link := b.recent[terminalLink{owner, req.ProjectID, shell.ID}]
+		occupied := b.grants[shell.ID] != nil || b.pending[shell.ID] != nil
+		b.mu.Unlock()
+		// A navigation hint is never a source of authority or conversation content.
+		thread, title := "", ""
+		if reader, ok := s.threadRuntime.(flruntime.ThreadSummaryReader); ok && link.shell == shell {
+			if summary, e := reader.Summary(ctx, identity.ThreadID(link.thread)); e == nil && terminalPrincipal(meta) {
+				thread, title = link.thread, summary.Title
+			}
+		}
+		return map[string]any{"can_input": keyboard, "thread_id": thread, "title": title, "occupied": occupied}, nil
+	}
 	if req.Action == "watch" {
 		b.mu.Lock()
 		version, changed := b.version, b.changed
@@ -438,12 +535,12 @@ func (s *Service) TerminalSharing(ctx context.Context, meta *session.Meta, req T
 			}
 		}
 		if !terminalPrincipal(meta) {
-			return nil, errShareUnavailable
+			return nil, ErrTerminalShareUnavailable
 		}
 	} else if req.Action == "choices" {
 		reader, ok := s.threadRuntime.(flruntime.ThreadSummaryReader)
 		if !ok {
-			return nil, errShareUnavailable
+			return nil, ErrTerminalShareUnavailable
 		}
 		var tasks []terminalTask
 		b.mu.Lock()
@@ -463,27 +560,32 @@ func (s *Service) TerminalSharing(ctx context.Context, meta *session.Meta, req T
 		}
 		return out, nil
 	} else {
-		shell, err := b.host.SharedShell(ctx, meta, req.ProjectID, req.Terminal)
+		shell, writable, err := b.host.SharedTerminal(ctx, meta, req.ProjectID, req.Terminal)
 		if err != nil {
 			return nil, err
 		}
 		b.mu.Lock()
 		defer b.mu.Unlock()
+		if p := b.pending[req.Terminal]; p != nil && req.Action == "stop" && p.revision == req.Revision && p.owner == owner && p.thread == req.Thread && p.intent.Project == req.ProjectID && p.target == shell {
+			p.removeLocked()
+			return b.snapshotLocked(owner, req.ProjectID), nil
+		}
 		t, ok := b.tasks[req.Thread]
-		if !ok || !t.current() || t.owner != owner || t.project != req.ProjectID || t.turn != req.Turn || ctx.Err() != nil {
-			return nil, errShareUnavailable
+		if !ok || !t.current() || t.owner != owner || t.project != req.ProjectID || (t.turn != req.Turn && !(req.Action == "stop" && req.Turn == "")) || ctx.Err() != nil {
+			return nil, ErrTerminalShareUnavailable
 		}
 		if req.Action == "observe" || req.Action == "control" {
 			if req.Revision != "" || t.cloud != nil && t.cloud.Lifetime.Err() != nil {
-				return nil, errShareUnavailable
+				return nil, ErrTerminalShareUnavailable
 			}
-			if _, err = b.grantLocked(t, shell, req.Action == "control", false); err != nil {
+			_, err := b.grantLocked(t, shell, req.Action == "control", false, writable)
+			if err != nil {
 				return nil, err
 			}
 		} else {
 			g := b.grants[req.Terminal]
 			if g == nil || g.task != t || g.shell != shell || g.revision != req.Revision {
-				return nil, errShareUnavailable
+				return nil, ErrTerminalShareUnavailable
 			}
 			switch req.Action {
 			case "stop":
@@ -492,15 +594,16 @@ func (s *Service) TerminalSharing(ctx context.Context, meta *session.Meta, req T
 				g.input.Release()
 				g.input = nil
 			case "give":
-				if !t.input || g.input != nil {
-					return nil, errShareUnavailable
+				if !writable || !g.keyboard || !t.input || g.input != nil {
+					return nil, ErrTerminalShareUnavailable
 				}
+				g.app = shell.ToSessionInfo().ExecutionContext.Application
 				g.input, err = g.shell.ReserveInput()
 				if err != nil {
 					return nil, err
 				}
 			default:
-				return nil, errShareUnavailable
+				return nil, ErrTerminalShareUnavailable
 			}
 			if req.Action != "stop" {
 				g.cancel()
@@ -523,7 +626,13 @@ func (b *terminalSharing) snapshotLocked(owner session.PersonalDataOwner, projec
 			b.endLocked(task)
 		}
 	}
+	b.forgetClosedLocked()
 	sessions := map[string]any{}
+	for id, p := range b.pending {
+		if p.owner == owner && p.intent.Project == project {
+			sessions[id] = map[string]any{"thread_id": p.thread, "turn_id": p.turn, "revision": p.revision, "pending": true}
+		}
+	}
 	for id, g := range b.grants {
 		if g.task.owner != owner || g.task.project != project {
 			continue
@@ -532,7 +641,8 @@ func (b *terminalSharing) snapshotLocked(owner session.PersonalDataOwner, projec
 			b.removeLocked(id)
 			continue
 		}
-		sessions[id] = map[string]any{"thread_id": g.task.thread, "turn_id": g.task.turn, "input": g.input != nil, "can_input": g.task.input, "revision": g.revision, "history": g.history}
+		b.takeOnApplicationChangeLocked(g)
+		sessions[id] = map[string]any{"thread_id": g.task.thread, "turn_id": g.task.turn, "input": g.input != nil, "can_input": g.task.input && g.keyboard, "revision": g.revision, "history": g.history}
 	}
 	return map[string]any{"revision": b.version, "sessions": sessions}
 }

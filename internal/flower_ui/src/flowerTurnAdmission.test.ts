@@ -8,6 +8,17 @@ import {
 } from './flowerTurnAdmission';
 
 describe('Redi turn admission', () => {
+  it('binds a live terminal only to the explicit submission for both create and follow-up', () => {
+    for (const thread_id of [undefined, 'thread']) {
+      const launch = { client_request_id: 'share', prompt: 'Look here', thread_id };
+      const terminal_share = { terminal_ref: 'source', input: false };
+      const input = { modelID: 'provider/model', attachmentIDs: [] };
+      const body = buildFlowerTurnHTTPBody({ ...input, launch: { ...launch, terminal_share } });
+      expect(body).toHaveProperty('terminal_share', terminal_share);
+      expect(body.input).not.toHaveProperty('terminal_share');
+      expect(buildFlowerTurnHTTPBody({ ...input, launch })).not.toHaveProperty('terminal_share');
+    }
+  });
   it('distinguishes an omitted directory from an explicitly cleared directory on the wire', () => {
     const input = { launch: { client_request_id: 'clear-directory', prompt: 'hello' }, modelID: 'provider/model', attachmentIDs: [] };
     expect(buildFlowerTurnHTTPBody(input).create).not.toHaveProperty('working_dir');

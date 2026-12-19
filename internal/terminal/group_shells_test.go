@@ -91,6 +91,7 @@ func TestGroupAgentsHandOffDefaultShellPTY(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	viewer := &session.Meta{CanRead: true, CanWrite: true, CanExecute: true}
 	for _, agent := range []string{"pi", "codex", "claude", "opencode"} {
 		t.Run(agent, func(t *testing.T) {
 			cwd := t.TempDir()
@@ -122,6 +123,12 @@ func TestGroupAgentsHandOffDefaultShellPTY(t *testing.T) {
 				t.Fatalf("%s: missing expected %s", agent, name)
 			}
 			awaitFile("started", fmt.Sprint(pid))
+			if got, writable, err := manager.SharedTerminal(t.Context(), viewer, "", session.ID); err != nil || got != session || writable {
+				t.Fatalf("registered agent observation: writable=%v err=%v", writable, err)
+			}
+			if _, err := manager.SharedShell(t.Context(), viewer, "", session.ID); err == nil {
+				t.Fatal("agent accepted as a writable shell")
+			}
 			awaitFile("handoff", fmt.Sprintln(pid))
 			if _, err := session.PTY.Write([]byte("still interactive\n")); err != nil {
 				t.Fatal(err)

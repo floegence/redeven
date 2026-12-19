@@ -40,7 +40,8 @@ type typedSendOperation struct {
 }
 
 type SendUserTurnRequest struct {
-	SubmissionMode     string `json:"submission_mode,omitempty"`
+	TerminalShare      *TerminalShareIntent `json:"terminal_share,omitempty"`
+	SubmissionMode     string               `json:"submission_mode,omitempty"`
 	automationInternal bool
 	sharedStart        bool // Route idle workspace Steer through Send without changing the submitted intent.
 	// Set only by the authenticated product draft route.
@@ -138,11 +139,22 @@ func (s *Service) admitScopedUserTurn(ctx context.Context, meta *session.Meta, r
 	if endpointID == "" {
 		return SendUserTurnResponse{}, errors.New("invalid request")
 	}
+	if share := req.TerminalShare; share != nil {
+		project, _ := ProjectScope(ctx)
+		_, plugin := pluginScope(ctx)
+		_, side := sideSessionFromContext(ctx)
+		if share.Project != project || share.Terminal == "" || side || plugin || req.AppDraftID != "" || len(req.Input.SecretAnswers) > 0 || developmentRequest(meta) != "" || s.ToolTargetPolicy().requiresExplicitTarget() {
+			return SendUserTurnResponse{}, ErrTerminalShareUnavailable
+		}
+	}
 	if threadID != "" && s.projectThreads != nil {
 		if scope, scoped := projectThreadScope(ctx); scoped {
 			binding, found, err := s.projectThreads.Thread(ctx, meta.PersonalOwner(), threadID)
 			if err != nil {
 				return SendUserTurnResponse{}, err
+			}
+			if req.TerminalShare != nil && !found {
+				return SendUserTurnResponse{}, ErrProjectThreadScope
 			}
 			if found && (scope.Owner != meta.PersonalOwner() || scope.ProjectID != binding.ProjectID || binding.Disabled || binding.Archived) {
 				return SendUserTurnResponse{}, ErrProjectThreadScope
@@ -152,6 +164,9 @@ func (s *Service) admitScopedUserTurn(ctx context.Context, meta *session.Meta, r
 	if threadID != "" && s.automation != nil {
 		owner, b, e := s.automation.AnyThread(ctx, threadID)
 		if e == nil {
+			if req.TerminalShare != nil {
+				return SendUserTurnResponse{}, ErrTerminalShareUnavailable
+			}
 			expected, _ := automationOwnerForContext(ctx, meta)
 			if expected != owner {
 				return SendUserTurnResponse{}, automation.ErrNotFound
@@ -201,6 +216,9 @@ func (s *Service) admitScopedUserTurn(ctx context.Context, meta *session.Meta, r
 		}
 	}
 
+	if req.TerminalShare != nil && (req.SubmissionMode != "steer" || !terminalPrincipal(meta) || s.sharing == nil || draftID != "" || req.Input.StructuredResponse != nil || req.automationInternal) {
+		return SendUserTurnResponse{}, ErrTerminalShareUnavailable
+	}
 	if req.Create != nil {
 		if err := req.Input.validateAuthoredContent(); err != nil {
 			return SendUserTurnResponse{}, err
@@ -284,7 +302,7 @@ func (s *Service) sendTypedExistingThread(ctx context.Context, meta *session.Met
 	}
 	// The composer defaults to Steer even on idle threads. A Cloud member
 	// can start a turn under their own grant but cannot steer another run.
-	req.sharedStart = storageEndpoint != meta.EndpointID && req.SubmissionMode == "steer"
+	req.sharedStart = req.TerminalShare != nil || storageEndpoint != meta.EndpointID && req.SubmissionMode == "steer"
 	if _, side := sideSessionFromContext(ctx); side && req.sharedStart {
 		return SendUserTurnResponse{}, true, errRWXPermissionDenied
 	}
@@ -339,6 +357,9 @@ func (s *Service) sendTypedExistingThread(ctx context.Context, meta *session.Met
 			return finish(SendUserTurnResponse{}, err)
 		}
 		if current.Activity != flruntime.ThreadActivityIdle || canonicalThreadBusy(current) {
+			if req.TerminalShare != nil {
+				return finish(SendUserTurnResponse{}, ErrThreadBusy)
+			}
 			return finish(SendUserTurnResponse{}, errRWXPermissionDenied)
 		}
 	}
@@ -424,20 +445,35 @@ func (s *Service) sendTypedExistingThread(ctx context.Context, meta *session.Met
 	if err := turnInput.Validate(); err != nil {
 		return finish(SendUserTurnResponse{}, err)
 	}
+	var pending *terminalStart
+	if req.TerminalShare != nil {
+		pending, err = s.sharing.prepare(ctx, meta, req, permission)
+		if err != nil {
+			return finish(SendUserTurnResponse{}, err)
+		}
+	}
 	authorityStarted := time.Now()
 	if err := s.persistExecutionAuthority(ctx, meta, req.ThreadID, executionKey, "", req.Options.PermissionType, req); err != nil {
+		pending.abort()
 		return finish(SendUserTurnResponse{}, err)
 	}
 	// An idle Steer starts an ordinary turn. Bind the live admission before
 	// Floret can request the Agent, exactly as for Send. In-flight steering
 	// never replaces the running turn's principal.
 	id := identity.ThreadID(req.ThreadID)
-	s.floretEffects.put(id, executionKey, floretEffectRequest{meta: *meta, req: req, effect: effect})
+	s.floretEffects.put(id, executionKey, floretEffectRequest{meta: *meta, req: req, effect: effect, terminal: pending})
 	authorityReady := time.Now()
 	result, err := s.admitTypedUserInput(ctx, req, turnInput)
 	if err != nil {
+		pending.abort()
 		s.floretEffects.drop(identity.ThreadID(req.ThreadID), executionKey)
 		return finish(SendUserTurnResponse{}, err)
+	}
+	if pending != nil && result.TurnID == "" {
+		// A command racing with another admission may already be queued by
+		// Floret. Keep its actual receipt but never queue the live capability.
+		pending.abort()
+		s.floretEffects.drop(id, executionKey)
 	}
 	if req.SubmissionMode == "steer" && !req.sharedStart {
 		var started bool
@@ -662,7 +698,7 @@ func (s *Service) typedSendLookup(ctx context.Context, meta *session.Meta, req S
 					return SendUserTurnResponse{}, false, err
 				}
 			}
-			if frozen.SubmissionMode != req.SubmissionMode {
+			if frozen.SubmissionMode != req.SubmissionMode || !sameTerminalIntent(frozen.TerminalShare, req.TerminalShare) {
 				return SendUserTurnResponse{}, true, ErrTurnIdempotencyConflict
 			}
 			if frozen.Plugin != nil && frozen.Plugin.Selection != nil {
