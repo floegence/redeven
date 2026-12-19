@@ -37,7 +37,7 @@ Mutations read zero geometry. Tail and disclosure share one prepaint correction 
 
 Published `createIncrementalMarkdownParser` owns Marked/CJK/GFM reset/append/finish. Preserve tokens, offsets and authored blocks across fold, completion and replacement. Disable lexer-confirmed unfinished links. Reconcile final escapes. Update changed table cells/rows at stable widths, scroll and selection. Delivery and viewport remain independent. Media resolution, decode and error preserve geometry until expansion. [Code](flower-code-highlighting.md) · [Diagrams](markdown-diagrams.md) · [Media](flower-inline-media.md)
 
-Session retains visible draft through invalidation and stale page completion. Replace once with complete canonical row by document/generation/turn/run/item. Retire on authorized withdrawal, removal without pending read or attempt replacement.
+Floret marks reading-tail removals as `published` or `withdrawn`. Reading changes describe controls, not why a draft left. Main, private and SubAgent views keep the visible published prose across a late leaf notification, pending reads and body loading. One complete row takes over by document/generation/turn/run/item, even if the page arrives first. Withdrawals, failed or canceled runs, attempt replacement and owner changes retire the draft. An unmarked removal without a pending read does not establish publication.
 
 A final marker can move a committed assistant item from its process to the root. On a typed stale read, confirm a newer final revision in the authorized root page with matching generation, turn, item, source and extent. Return byte-free `source_changed` and `reading_leaf`. Refresh through the reading session without advancing observation. Preserve visible prose for the same execution and ordinal until fresh bytes are complete. Never transfer an offset or poll a retired pin. [Failure recovery](flower-failure-recovery.md#live-reading-recovery)
 
@@ -77,6 +77,7 @@ Ease live lines toward measured bottom through height changes and retarget burst
 
 - [Indexed records](../../internal/flower_ui/src/runtimeThreadRecord.test.ts)
 - [Visible prose across delayed page/body reads](../../internal/envapp/ui_src/src/ui/FlowerSurface.assistantPublication.browser.test.tsx) checks one answer per frame during publication.
+- [Reply publication qualification](../../scripts/check_flower_reply_publication.mjs) edits a live conversation in Chromium over HTTP and SSE, including a transient history failure, delayed reads and the UTF-8 preview boundary.
 - [Link completion, scroll extent, offset and paragraph position](../../internal/envapp/ui_src/src/ui/FlowerSurface.streamingLinkScroll.browser.test.tsx)
 - [Table link wrapping](../../internal/envapp/ui_src/src/ui/FlowerMarkdown.liveGeometry.browser.test.tsx) and [paused table drift during automatic folds](../../internal/envapp/ui_src/src/ui/FlowerSurface.readingSequence.browser.test.tsx) (≤1 CSS px in main, private and SubAgent readers).
 - [Streaming CSS optimizer regression](../../scripts/flower_streaming_css.test.mjs)

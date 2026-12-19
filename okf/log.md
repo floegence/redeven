@@ -4,6 +4,7 @@
 
 - Keep [thinking records](ui/flower-live-timeline.md) beside visible tools while preserving private content and tool counts.
 - Unify [Ask Redi and the thread terminal viewer](ui/flower-terminal-activity.md#shared-shell-controls).
+- Distinguish [draft publication and withdrawal](ui/flower-streaming-stability.md#incremental-owners) and require frame-by-frame qualification after a message edit.
 
 - Document [terminal conversation placement](ui/terminal-session-groups.md#redi-beside-a-terminal), [interactive controls](ui/flower-terminal-activity.md#shared-shell-controls) and [first-message admission](ai/terminal-tool-runtime.md#shared-interactive-shells).
 
