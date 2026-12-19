@@ -159,8 +159,7 @@ import { TerminalSessionCatalogProvider } from '../services/terminalSessionCatal
 import type { TerminalPanelSessionOperations } from './TerminalPanel';
 import { TerminalPanel } from './TerminalPanel';
 import { installTerminalTheme, useTerminalPreferences } from '../services/terminalPreferences';
-import { TERMINAL_THEME_DEFINITIONS } from '@floegence/floeterm-terminal-web/semantic';
-import { terminalPresetDocument } from '../services/terminalThemeDocument';
+import { redevenTerminalPresets, terminalPresetDocument } from '../services/terminalThemeDocument';
 import type { FlowerPageContextRegistrar } from '../flower/flowerPageContext';
 import { flowerPageContextSnapshot } from '../flower/flowerPageContext';
 import type { SemanticTerminalViewportHandle } from './semanticTerminalViewport';
@@ -595,14 +594,14 @@ describe('TerminalPanel loading continuity', () => {
       await userEvent.keyboard('{ArrowDown}');
       await expect.element(second).toHaveFocus();
       await first.hover();
-      for (const preset of TERMINAL_THEME_DEFINITIONS) {
+      for (const preset of redevenTerminalPresets) {
         await preferences.setUserTheme(preset.id);
         await expect.poll(() => host.querySelector<HTMLElement>('[data-terminal-work-area]')!.style.getPropertyValue('--background')).toBe(preset.colors.background);
         await Promise.all(menu.getAnimations({ subtree: true }).map(animation => animation.finished));
         expect.soft(contrast(first.element()), preset.id + ' hover').toBeGreaterThanOrEqual(4.5);
         expect.soft(contrast(second.element()), preset.id + ' focus').toBeGreaterThanOrEqual(4.5);
       }
-      const custom = terminalPresetDocument(TERMINAL_THEME_DEFINITIONS[0]);
+      const custom = terminalPresetDocument(redevenTerminalPresets[0]);
       await installTerminalTheme({ ...custom, colors: { ...custom.colors, background: '#363636aa', foreground: '#383838' } });
       await expect.poll(() => menu.closest('[data-custom-palette="true"]') !== null).toBe(true);
       await expect.poll(() => contrast(first.element())).toBeGreaterThanOrEqual(4.5);
@@ -1156,18 +1155,21 @@ describe('TerminalPanel loading continuity', () => {
     const htmlClass = document.documentElement.className;
     const appearance = await personalUIFixture('terminal-panel-palette');
     try {
-      const doc = terminalPresetDocument(TERMINAL_THEME_DEFINITIONS[0]);
+      const doc = terminalPresetDocument(redevenTerminalPresets[0]);
       doc.colors = {...doc.colors, foreground:'#849ec2', brightRed:'#bb4149'};
       const originalNode = host.querySelector('[data-terminal-runtime-session="palette-1"]');
       await installTerminalTheme(doc);
       expect(runtimeState.propsBySession.get('palette-1').themeColors()).toEqual(doc.colors);
       expect(runtimeState.propsBySession.get('palette-2').themeColors()).toEqual(doc.colors);
       expect(host.querySelector('[data-terminal-runtime-session="palette-1"]')).toBe(originalNode);
-      for (const terminalTheme of ['light', 'dark', 'solarizedDark'] as const) {
+      for (const terminalTheme of ['light', 'dark', 'solarizedDark', 'terracottaDark'] as const) {
         document.documentElement.className = terminalTheme === 'light' ? 'dark' : 'light';
         await preferences.setUserTheme(terminalTheme);
         const area = host.querySelector<HTMLElement>('[data-terminal-work-area]')!;
         const colors = runtimeState.propsBySession.get('palette-1').themeColors();
+        expect(colors).toEqual(redevenTerminalPresets.find(preset => preset.id === terminalTheme)?.colors);
+        expect(runtimeState.propsBySession.get('palette-2').themeColors()).toEqual(colors);
+        expect(host.querySelector('[data-terminal-runtime-session="palette-1"]')).toBe(originalNode);
         expect(area.style.getPropertyValue('--background')).toBe(colors.background);
         expect(area.style.getPropertyValue('--foreground')).toBe(colors.foreground);
         expect(area.style.getPropertyValue('--primary')).toBe(colors.foreground);

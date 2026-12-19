@@ -970,8 +970,10 @@ export const enUS = {
       presets: {
         'classic-light': 'Classic Light',
         'porcelain-light': 'Porcelain Light',
+        'terracotta-light': 'Terracotta Light',
         'cloud-white': 'Cloud White',
         'porcelain-dark': 'Porcelain Dark',
+        'terracotta-dark': 'Terracotta Dark',
         'soft-black': 'Soft Black',
         paper: 'Paper',
         mist: 'Mist',

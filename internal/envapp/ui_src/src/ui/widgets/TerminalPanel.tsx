@@ -1,5 +1,4 @@
 import { flowerPageContextSnapshot } from '../flower/flowerPageContext';
-import { resolveSystemTerminalThemeColors } from '../services/systemTerminalTheme';
 export { resolveSystemTerminalThemeColors } from '../services/systemTerminalTheme';
 import { registerFlowerPageReader } from '../flower/FlowerContextSource';
 import { createTerminalSharing } from './TerminalSharing';
@@ -34,14 +33,12 @@ import { useProtocol } from '@floegence/floe-webapp-protocol';
 import { RediContextMenuIcon } from '../icons/RediSoftAuraIcon';
 import { useRedevenRpc } from '../protocol/redeven_v1';
 import {
-  getThemeColors,
   normalizeTerminalExecutionContextInfo,
   normalizeTerminalWorkStateInfo,
   type Logger,
   type TerminalExecutionContextInfo,
   type TerminalOutputActivityInfo,
   type TerminalSessionInfo as FloetermTerminalSessionInfo,
-  type TerminalThemeName,
   type TerminalWorkStateInfo,
 } from '@floegence/floeterm-terminal-web';
 import type { TerminalGroup, TerminalGroupLauncher, TerminalSessionInfo } from '../protocol/redeven_v1/sdk/terminal';
@@ -63,7 +60,6 @@ import {
 } from '../services/terminalSessionChrome';
 import {
   ensureTerminalPreferencesInitialized,
-  resolveTerminalUserTheme,
   useTerminalPreferences,
 } from '../services/terminalPreferences';
 import {
@@ -1270,27 +1266,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
     queueMicrotask(() => { if (sid === activeSessionId() && sid) viewportRegistry.get(sid)?.forceResize(); });
   }, { defer: true }));
 
-  const terminalThemeName = createMemo<TerminalThemeName>(() => {
-    const selected = resolveTerminalUserTheme(userTheme());
-    if (selected === 'system') {
-      return theme.resolvedTheme() === 'light' ? 'light' : 'dark';
-    }
-    return selected;
-  });
-
-  const terminalThemeColors = createMemo<Record<string, string>>(() => {
-    const custom = terminalPrefs.customTheme(userTheme());
-    if (custom) return custom.colors;
-    const colors = getThemeColors(terminalThemeName()) as Record<string, string>;
-    if (userTheme() !== 'system') return colors;
-
-    const resolvedTheme = theme.resolvedTheme();
-    const preset = theme.shellPresetForMode(resolvedTheme);
-    return resolveSystemTerminalThemeColors(
-      colors,
-      preset?.tokens?.[resolvedTheme] as Readonly<Record<string, string>> | undefined,
-    );
-  });
+  const terminalThemeColors = createMemo<Record<string, string>>(() => terminalPrefs.themeColors(theme));
   const terminalThemeBackground = createMemo(() => terminalThemeColors().background ?? '#1e1e1e');
   const terminalThemeForeground = createMemo(() => terminalThemeColors().foreground ?? '#c9d1d9');
   const terminalThemeMutedForeground = createMemo(() => (

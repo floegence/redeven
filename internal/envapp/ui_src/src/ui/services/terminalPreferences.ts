@@ -1,14 +1,11 @@
 import { createSignal } from 'solid-js';
 import { changePersonalUI, personalValue } from './personalUI';
 import { withoutCustomTheme } from '../../../../../../desktop/src/shared/customShellThemes';
-import type { PersistApi } from '@floegence/floe-webapp-core';
-import { readTerminalTheme } from './terminalThemeDocument';
+import type { PersistApi, useTheme } from '@floegence/floe-webapp-core';
+import { resolveSystemTerminalThemeColors } from './systemTerminalTheme';
+import { readTerminalTheme, terminalPreset } from './terminalThemeDocument';
 import { createClientId } from '../utils/clientId';
-import {
-  isTerminalThemeName,
-  normalizeTerminalThemeName,
-  type TerminalThemeName,
-} from '@floegence/floeterm-terminal-web';
+import { getThemeColors, type TerminalThemeColors } from '@floegence/floeterm-terminal-web/semantic';
 import {
   DEFAULT_TERMINAL_FONT_FAMILY_ID,
   DEFAULT_TERMINAL_FONT_SIZE,
@@ -18,8 +15,7 @@ import {
   normalizeTerminalFontSize,
 } from './terminalGeometry';
 
-// Terminal preferences are global: settings from any TerminalPanel should affect all terminal instances.
-// We keep a module-level singleton store and persist values through Floe's PersistApi.
+// Terminal panels and container sessions share the personal UI palette. Device settings use Floe persistence.
 
 export const TERMINAL_FOLLOW_INPUT_PERSIST_KEY = 'terminal:follow_input';
 export const TERMINAL_THEME_PERSIST_KEY = 'terminal:theme';
@@ -29,8 +25,7 @@ export const TERMINAL_MOBILE_INPUT_MODE_PERSIST_KEY = 'terminal:mobile_input_mod
 export const TERMINAL_WORK_INDICATOR_ENABLED_PERSIST_KEY = 'terminal:work_indicator_enabled';
 
 export type TerminalMobileInputMode = 'floe' | 'system';
-export type TerminalUserTheme = 'system' | TerminalThemeName;
-export const DEFAULT_TERMINAL_THEME: TerminalThemeName = 'dark';
+export const DEFAULT_TERMINAL_THEME = 'dark';
 export {
   DEFAULT_TERMINAL_FONT_FAMILY_ID,
   DEFAULT_TERMINAL_FONT_SIZE,
@@ -49,10 +44,16 @@ const normalizeTerminalMobileInputMode = (value: unknown): TerminalMobileInputMo
   return String(value ?? '').trim() === 'system' ? 'system' : 'floe';
 };
 
-export const resolveTerminalUserTheme = (value: unknown): TerminalUserTheme => {
-  const normalized = String(value ?? '').trim();
-  return normalized === 'system' ? 'system' : normalizeTerminalThemeName(normalized);
-};
+function terminalThemeColors(theme: Pick<ReturnType<typeof useTheme>, 'resolvedTheme' | 'shellPresetForMode'>): TerminalThemeColors {
+  const { selected, library } = personalValue('terminal');
+  if (selected === 'system') {
+    const mode = theme.resolvedTheme();
+    return resolveSystemTerminalThemeColors(getThemeColors(mode), theme.shellPresetForMode(mode)?.tokens?.[mode]);
+  }
+  return library.find(entry => entry.id === selected)?.document.colors
+    ?? terminalPreset(selected)?.colors
+    ?? getThemeColors(DEFAULT_TERMINAL_THEME);
+}
 
 const normalizeTerminalWorkIndicatorEnabled = (value: unknown): boolean => {
   if (typeof value === 'boolean') {
@@ -113,7 +114,7 @@ export function useTerminalPreferences() {
     const normalized = (value ?? '').trim();
     try {
       const library = customThemes();
-      if (normalized !== 'system' && !isTerminalThemeName(normalized) && !library.some(entry => entry.id === normalized)) return false;
+      if (normalized !== 'system' && !terminalPreset(normalized) && !library.some(entry => entry.id === normalized)) return false;
       await changePersonalUI('terminal', current => ({...current, selected:normalized}));
       return true;
     } catch { return false; }
@@ -150,6 +151,7 @@ export function useTerminalPreferences() {
       persistRef?.debouncedSave(TERMINAL_FOLLOW_INPUT_PERSIST_KEY, value);
     },
     userTheme: terminalUserTheme,
+    themeColors: terminalThemeColors,
     customThemes,
     customTheme: (id: string) => customThemes().find(entry => entry.id === id)?.document,
     fontSize: terminalFontSize,

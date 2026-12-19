@@ -188,8 +188,8 @@ describe('TerminalSettingsDialog', () => {
     expect(host.textContent).toContain('Terminal activity');
 
     const themeRadios = Array.from(host.querySelectorAll<HTMLInputElement>('input[type="radio"]'));
-    expect(themeRadios).toHaveLength(TERMINAL_THEME_DEFINITIONS.length + 1);
-    expect(new Set(themeRadios.map((input) => input.value)).size).toBe(21);
+    expect(themeRadios).toHaveLength(TERMINAL_THEME_DEFINITIONS.length + 2);
+    expect(new Set(themeRadios.map((input) => input.value)).size).toBe(22);
     expect(themeRadios.find((input) => input.value === 'system')?.checked).toBe(true);
     expect(host.querySelector<HTMLElement>('[data-terminal-preview="theme"] > summary')?.hasAttribute('data-floe-autofocus')).toBe(true);
     expect(host.querySelector<HTMLDetailsElement>('[data-terminal-preview="theme"]')?.open).toBe(false);

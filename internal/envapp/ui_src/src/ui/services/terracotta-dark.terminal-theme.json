@@ -1,0 +1,30 @@
+{
+  "version": 1,
+  "kind": "terminal",
+  "name": "Terracotta Dark",
+  "mode": "dark",
+  "colors": {
+    "background": "#262624",
+    "foreground": "#E9E5DC",
+    "cursor": "#D97757",
+    "cursorAccent": "#262624",
+    "selectionBackground": "#4E463C",
+    "selectionForeground": "#F7F3EA",
+    "black": "#605B52",
+    "red": "#E96A5F",
+    "green": "#86B77F",
+    "yellow": "#E0B063",
+    "blue": "#72A2D3",
+    "magenta": "#BE8FD2",
+    "cyan": "#6FBDB8",
+    "white": "#D9D4C9",
+    "brightBlack": "#938D80",
+    "brightRed": "#FF8A7D",
+    "brightGreen": "#A3D69A",
+    "brightYellow": "#F2CC84",
+    "brightBlue": "#9AC1EA",
+    "brightMagenta": "#D7B0E8",
+    "brightCyan": "#95D8D2",
+    "brightWhite": "#FBF8F1"
+  }
+}

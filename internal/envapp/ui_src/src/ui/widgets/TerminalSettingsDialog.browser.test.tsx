@@ -219,7 +219,7 @@ describe('TerminalSettingsDialog browser theme gallery', () => {
     inputs.forEach(expectSingleInputFocus);
   });
 
-  it('renders a keyboard-operable 21-theme desktop gallery with one scroll region', async () => {
+  it('renders a keyboard-operable desktop theme gallery with one scroll region', async () => {
     await page.viewport(1280, 900);
     const mounted = await mountDialog();
     cleanup = mounted.dispose;
@@ -228,8 +228,8 @@ describe('TerminalSettingsDialog browser theme gallery', () => {
     const dialog = document.querySelector<HTMLElement>('[role="dialog"]');
     const radios = themeRadios();
     expect(dialog).toBeTruthy();
-    expect(radios).toHaveLength(TERMINAL_THEME_DEFINITIONS.length + 1);
-    expect(new Set(radios.map((radio) => radio.value)).size).toBe(21);
+    expect(radios).toHaveLength(TERMINAL_THEME_DEFINITIONS.length + 2);
+    expect(new Set(radios.map((radio) => radio.value)).size).toBe(22);
     expect(radios[0]?.value).toBe('system');
     await expect.poll(() => document.activeElement).toBe(document.querySelector('[data-terminal-preview="theme"] > summary'));
 
@@ -251,6 +251,15 @@ describe('TerminalSettingsDialog browser theme gallery', () => {
       expect(document.getElementById(labelID)?.textContent).toBe(name);
       await expect.element(page.getByRole('group', { name, exact: true })).toBeVisible();
     }
+
+    const terracotta = radios.find(radio => radio.value === 'terracottaDark')!;
+    expect(terracotta.closest('[data-theme-appearance-group]')?.getAttribute('data-theme-appearance-group')).toBe('dark');
+    await page.getByText('Terracotta Dark', { exact: true }).click();
+    expect(mounted.selectedTheme()).toBe('terracottaDark');
+    expect(terracotta.checked).toBe(true);
+    const swatch = terracotta.closest('label')!.querySelector<HTMLElement>('[aria-hidden=true]:has([data-theme-preview-palette])')!;
+    expect(getComputedStyle(swatch).backgroundColor).toBe('rgb(38, 38, 36)');
+    expect(getComputedStyle(swatch).color).toBe('rgb(233, 229, 220)');
 
     const preview = secondDark.closest('label')?.querySelector('[aria-hidden="true"]');
     expect(preview?.querySelectorAll('[data-theme-preview-ansi="normal"] > span')).toHaveLength(8);

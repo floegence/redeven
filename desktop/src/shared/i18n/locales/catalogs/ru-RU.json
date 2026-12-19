@@ -2460,8 +2460,10 @@
       "presets": {
         "classic-light": "Классическая светлая",
         "porcelain-light": "Светлый фарфор",
+        "terracotta-light": "Светлая терракота",
         "cloud-white": "Облачный белый",
         "porcelain-dark": "Тёмный фарфор",
+        "terracotta-dark": "Тёмная терракота",
         "soft-black": "Мягкий чёрный",
         "paper": "Бумага",
         "mist": "Туман",

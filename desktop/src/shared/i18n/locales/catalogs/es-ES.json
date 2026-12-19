@@ -2433,8 +2433,10 @@
       "presets": {
         "classic-light": "Clásico claro",
         "porcelain-light": "Porcelana clara",
+        "terracotta-light": "Terracota clara",
         "cloud-white": "Blanco nube",
         "porcelain-dark": "Porcelana oscura",
+        "terracotta-dark": "Terracota oscura",
         "soft-black": "Negro suave",
         "paper": "Papel",
         "mist": "Niebla",

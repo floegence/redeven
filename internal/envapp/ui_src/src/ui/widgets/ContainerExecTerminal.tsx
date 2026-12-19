@@ -1,17 +1,15 @@
 import { createEffect, createMemo, onCleanup } from 'solid-js';
 import { useResolvedFloeConfig, useTheme } from '@floegence/floe-webapp-core';
 import { useProtocol } from '@floegence/floe-webapp-protocol';
-import { getThemeColors } from '@floegence/floeterm-terminal-web';
 
 import type { TerminalSessionInfo } from '../protocol/redeven_v1/sdk/terminal';
 import { useRedevenRpc } from '../protocol/redeven_v1';
 import { createRedevenTerminalLiveBundle, createTerminalConnId } from '../services/terminalTransport';
-import { ensureTerminalPreferencesInitialized, resolveTerminalUserTheme, useTerminalPreferences } from '../services/terminalPreferences';
+import { ensureTerminalPreferencesInitialized, useTerminalPreferences } from '../services/terminalPreferences';
 import { createResolvedTerminalFont } from '../services/terminalFonts';
 import { trackTerminalSettingsControllers, useTerminalSettingsAttachments } from '../services/terminalSettingsTargets';
 import { TerminalFontStatus } from './TerminalFontStatus';
 import { TerminalSessionRuntime } from './TerminalSessionRuntime';
-import { resolveSystemTerminalThemeColors } from '../services/systemTerminalTheme';
 
 export type ContainerExecTerminalProps = Readonly<{
   sessionID: string;
@@ -52,12 +50,7 @@ export function ContainerExecTerminal(props: ContainerExecTerminalProps) {
     isActive: true,
     groupId: '',
   }));
-  const terminalTheme = createMemo(() => {
-    const custom = preferences.customTheme(preferences.userTheme());
-    if (custom) return custom.colors;
-    const selected = resolveTerminalUserTheme(preferences.userTheme());
-    return selected === 'system' ? resolveSystemTerminalThemeColors(getThemeColors(theme.resolvedTheme()), theme.shellPresetForMode(theme.resolvedTheme())?.tokens?.[theme.resolvedTheme()]) : getThemeColors(selected);
-  });
+  const terminalTheme = createMemo(() => preferences.themeColors(theme));
 
   return (
     <div class="container-exec-terminal-surface">

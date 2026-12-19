@@ -1,4 +1,5 @@
 import { TERMINAL_THEME_DEFINITIONS, type TerminalThemeColors } from '@floegence/floeterm-terminal-web/semantic';
+import terracottaDark from './terracotta-dark.terminal-theme.json';
 
 export type TerminalThemeDocument = {version: 1; kind: 'terminal'; name: string; mode: 'light' | 'dark'; colors: TerminalThemeColors};
 export const terminalThemeSuffix = '.terminal-theme.json';
@@ -28,6 +29,16 @@ export function readTerminalTheme(value: unknown): TerminalThemeDocument {
   return {version:1, kind:'terminal', name:value.name.trim(), mode:value.mode, colors:{...colors} as TerminalThemeColors};
 }
 
-export function terminalPresetDocument(preset: typeof TERMINAL_THEME_DEFINITIONS[number]): TerminalThemeDocument {
+const terracotta = readTerminalTheme(terracottaDark);
+export const redevenTerminalPresets = [
+  ...TERMINAL_THEME_DEFINITIONS,
+  { id: 'terracottaDark', label: terracotta.name, appearance: terracotta.mode, colors: terracotta.colors },
+] as const;
+export type TerminalPreset = typeof redevenTerminalPresets[number];
+export function terminalPreset(id: string) {
+  return redevenTerminalPresets.find(preset => preset.id === id);
+}
+
+export function terminalPresetDocument(preset: TerminalPreset): TerminalThemeDocument {
   return {version:1, kind:'terminal', name:preset.label, mode:preset.appearance, colors:{...preset.colors}};
 }

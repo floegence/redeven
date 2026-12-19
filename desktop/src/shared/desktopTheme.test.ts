@@ -14,13 +14,13 @@ describe('desktop shell theme contract', () => {
     expect(normalizeDesktopShellThemeSelection(stored)).toEqual(stored);
   });
 
-  it('keeps the published unique presets for each mode', () => {
-    expect(DESKTOP_SHELL_THEME_PRESETS.light).toHaveLength(13);
-    expect(DESKTOP_SHELL_THEME_PRESETS.dark).toHaveLength(16);
+  it('keeps unique built-in presets for each mode', () => {
+    expect(DESKTOP_SHELL_THEME_PRESETS.light).toHaveLength(14);
+    expect(DESKTOP_SHELL_THEME_PRESETS.dark).toHaveLength(17);
     expect(new Set([
       ...DESKTOP_SHELL_THEME_PRESETS.light,
       ...DESKTOP_SHELL_THEME_PRESETS.dark,
-    ]).size).toBe(29);
+    ]).size).toBe(31);
   });
 
   it('retains the new published presets in a version-one saved selection', () => {
@@ -30,6 +30,13 @@ describe('desktop shell theme contract', () => {
     expect(isDesktopShellThemePresetForMode('soft-black', 'dark')).toBe(true);
     expect(isDesktopShellThemePresetForMode('cloud-white', 'dark')).toBe(false);
     expect(isDesktopShellThemePresetForMode('soft-black', 'light')).toBe(false);
+  });
+
+  it('retains Terracotta across a restart without a custom library', () => {
+    const saved = { version: 1, light: 'terracotta-light', dark: 'terracotta-dark' };
+    expect(normalizeDesktopShellThemeSelection(JSON.stringify(saved))).toEqual(saved);
+    expect(isDesktopShellThemePresetForMode(saved.light, 'dark')).toBe(false);
+    expect(isDesktopShellThemePresetForMode(saved.dark, 'light')).toBe(false);
   });
 
   it('normalizes persisted selections per mode and version', () => {

@@ -1,5 +1,6 @@
 import '../index.css';
-import { BUILT_IN_SHELL_THEME_DEFAULTS, builtInShellThemePresets, FloeProvider, useTheme } from '@floegence/floe-webapp-core';
+import { BUILT_IN_SHELL_THEME_DEFAULTS, FloeProvider, useTheme } from '@floegence/floe-webapp-core';
+import { redevenShellPresets } from '../../../../../desktop/src/shared/appearanceFields';
 import { createSignal } from 'solid-js';
 import { render } from 'solid-js/web';
 import { afterEach, beforeEach, expect, it } from 'vitest';
@@ -27,13 +28,15 @@ it.each([
 ] as const)('keeps shared appearance controls compact and named in %s at %i px', async (locale, width) => {
   await page.viewport(width, 800); writeStoredLanguagePreference(locale);
   const host = document.createElement('div'); document.body.appendChild(host);
-  dispose = render(() => <I18nProvider><FloeProvider config={{ storage: { enabled: false }, theme: { defaultTheme: 'dark', shellPresets: builtInShellThemePresets, defaultShellPreset: BUILT_IN_SHELL_THEME_DEFAULTS } }}>
+  dispose = render(() => <I18nProvider><FloeProvider config={{ storage: { enabled: false }, theme: { defaultTheme: 'dark', shellPresets: redevenShellPresets, defaultShellPreset: BUILT_IN_SHELL_THEME_DEFAULTS } }}>
     <div class="p-4"><EnvAppThemePicker onSourceChange={() => true} onShellThemeChange={() => true} /></div>
   </FloeProvider></I18nProvider>, host);
   await expect.poll(() => host.querySelector('[role=region]')).not.toBeNull();
   const region = host.querySelector<HTMLElement>('[role=region]')!;
   const modes = host.querySelector<HTMLElement>('.floe-theme-picker__modes')!;
   expect(region.getAttribute('aria-label')).toBeTruthy();
+  const name = { 'en-US': 'Terracotta Dark', 'zh-CN': '陶土深色', 'zh-TW': '陶土深色' }[locale];
+  expect(region.querySelector('[data-theme-preset="terracotta-dark"]')?.getAttribute('aria-label')).toBe(name);
   expect(modes.getAttribute('aria-label')).toBeTruthy();
   expect(region.querySelector('h1, h2, [role=dialog], [data-envapp-theme-trigger]')).toBeNull();
   expect(modes.getBoundingClientRect().width).toBeLessThan(340);
@@ -49,7 +52,7 @@ it.each([320, 1100])('keeps every theme card and its label in place on rejection
   const host = document.createElement('div'); document.body.append(host);
   let finish!: (accepted: boolean) => void;
   const result = new Promise<boolean>(resolve => { finish = resolve; });
-  dispose = render(() => <I18nProvider><FloeProvider config={{ storage: { enabled: false }, theme: { defaultTheme: 'dark', shellPresets: builtInShellThemePresets, defaultShellPreset: BUILT_IN_SHELL_THEME_DEFAULTS } }}>
+  dispose = render(() => <I18nProvider><FloeProvider config={{ storage: { enabled: false }, theme: { defaultTheme: 'dark', shellPresets: redevenShellPresets, defaultShellPreset: BUILT_IN_SHELL_THEME_DEFAULTS } }}>
     <EnvAppThemePicker onSourceChange={() => false} onShellThemeChange={() => result} />
   </FloeProvider></I18nProvider>, host);
   await expect.poll(() => host.querySelector('[data-theme-preset=nord]')).not.toBeNull();
@@ -87,7 +90,7 @@ it('paints feedback, retains drafts and completes the accepted preference after 
       onShellThemeChange={async (mode, name) => { writes++; await acknowledgement; theme.selectShellTheme(mode, name); return true; }} /></div>
       <textarea aria-label="Unsaved workspace draft" /></>;
   }
-  dispose = render(() => <FloeProvider config={{ storage: { enabled: false }, theme: { defaultTheme: 'dark', shellPresets: builtInShellThemePresets, defaultShellPreset: BUILT_IN_SHELL_THEME_DEFAULTS } }}><Workspace /></FloeProvider>, host);
+  dispose = render(() => <FloeProvider config={{ storage: { enabled: false }, theme: { defaultTheme: 'dark', shellPresets: redevenShellPresets, defaultShellPreset: BUILT_IN_SHELL_THEME_DEFAULTS } }}><Workspace /></FloeProvider>, host);
   const draft = host.querySelector('textarea')!; draft.value = 'Keep this unsaved draft'; draft.setSelectionRange(2, 6);
   const target = host.querySelector<HTMLButtonElement>('[data-theme-preset=nord]')!; target.click(); target.click();
   expect(writes).toBe(0); expect(target.getAttribute('aria-busy')).toBe('true'); expect(target.getAttribute('aria-checked')).toBe('false');
@@ -108,12 +111,14 @@ it('paints feedback, retains drafts and completes the accepted preference after 
 });
 
 it.each([
+  ['light', 'terracotta-light', 'rgb(250, 249, 245)', 'rgb(20, 20, 19)'],
+  ['dark', 'terracotta-dark', 'rgb(38, 38, 36)', 'rgb(250, 249, 245)'],
   ['light', 'porcelain-light', 'rgb(255, 255, 255)', 'rgb(41, 41, 39)'],
   ['light', 'cloud-white', 'rgb(255, 255, 255)', 'rgb(48, 52, 59)'],
   ['dark', 'soft-black', 'rgb(9, 9, 11)', 'rgb(198, 197, 193)'],
   ['light', 'hc-light', 'rgb(255, 255, 255)', 'rgb(0, 0, 0)'],
   ['dark', 'hc-dark', 'rgb(0, 0, 0)', 'rgb(255, 255, 255)'],
-] as const)('applies the published %s preset %s without replacing the draft', async (mode, name, background, foreground) => {
+] as const)('applies the built-in %s preset %s without replacing the draft', async (mode, name, background, foreground) => {
   await page.viewport(1100, 800);
   const host = document.createElement('div');
   document.body.appendChild(host);
@@ -128,7 +133,7 @@ it.each([
       <div data-reading-surface style={{ background: 'var(--background)', color: 'var(--foreground)' }}>Reading surface</div>
     </>;
   }
-  dispose = render(() => <FloeProvider config={{ storage: { enabled: false }, theme: { defaultTheme: mode, shellPresets: builtInShellThemePresets, defaultShellPreset: BUILT_IN_SHELL_THEME_DEFAULTS } }}><Workspace /></FloeProvider>, host);
+  dispose = render(() => <FloeProvider config={{ storage: { enabled: false }, theme: { defaultTheme: mode, shellPresets: redevenShellPresets, defaultShellPreset: BUILT_IN_SHELL_THEME_DEFAULTS } }}><Workspace /></FloeProvider>, host);
   const draft = host.querySelector('textarea')!;
   draft.value = 'Keep the draft while changing appearance';
   draft.setSelectionRange(5, 14);

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { expect,it,vi } from 'vitest';
+import { redevenShellPresets } from '../../../../../../desktop/src/shared/appearanceFields';
 import { personalUIFixture } from '../../test/personalUIFixture';
 import { installTerminalTheme,removeTerminalTheme,useTerminalPreferences,ensureTerminalPreferencesInitialized } from './terminalPreferences';
 import { terminalPresetDocument } from './terminalThemeDocument';
@@ -21,6 +22,29 @@ it('recovers both terminal documents from the owner without client storage and n
     expect(prefs.customTheme(second)).toBeDefined(); fixture.failWrites(false);
     await removeTerminalTheme(second); expect(prefs.userTheme()).toBe('dark'); expect(prefs.customThemes()).toEqual([]);
     for (const invalid of [{...doc,fontSize:14},{...doc,colors:{}}]) expect(()=>installTerminalTheme(invalid)).toThrow();
+  } finally { release(); }
+});
+
+it('restores the built-in Terracotta palette without installing a document', async () => {
+  const fixture = await personalUIFixture('terminal-terracotta');
+  let release = fixture.dispose;
+  try {
+    const prefs = useTerminalPreferences();
+    expect(await prefs.setUserTheme('terracottaDark')).toBe(true);
+    release();
+    localStorage.clear();
+    release = await fixture.connect();
+    expect(prefs.userTheme()).toBe('terracottaDark');
+    expect(prefs.customThemes()).toEqual([]);
+    const shell = {
+      resolvedTheme: () => 'light' as const,
+      shellPresetForMode: () => redevenShellPresets.find(preset => preset.name === 'terracotta-light'),
+    };
+    expect(prefs.themeColors(shell)).toMatchObject({ background: '#262624', foreground: '#E9E5DC', cursor: '#D97757' });
+    expect(await prefs.setUserTheme('invalid')).toBe(false);
+    expect(prefs.userTheme()).toBe('terracottaDark');
+    expect(await prefs.setUserTheme('system')).toBe(true);
+    expect(prefs.themeColors(shell)).toMatchObject({ background: '#FAF9F5', foreground: '#141413', cursor: '#141413' });
   } finally { release(); }
 });
 

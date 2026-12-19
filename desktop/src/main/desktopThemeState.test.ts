@@ -53,6 +53,20 @@ describe('Desktop local Runtime appearance', () => {
     expect(local.open().getSnapshot()).toEqual(state.getSnapshot());
   });
 
+  it('follows system appearance with both built-in Terracotta selections and no installations', async () => {
+    const local = fixture(defaults);
+    const state = local.open();
+    await state.refresh();
+    await state.setShellTheme('light', 'terracotta-light');
+    await state.setShellTheme('dark', 'terracotta-dark');
+    expect(state.getSnapshot()).toMatchObject({ source: 'system', window: { backgroundColor: '#faf9f5', symbolColor: '#141413' } });
+    local.native.shouldUseDarkColors = true;
+    local.native.emit('updated');
+    expect(state.getSnapshot()).toMatchObject({ source: 'system', window: { backgroundColor: '#262624', symbolColor: '#faf9f5' } });
+    expect(local.entry()?.value).toEqual({ source: 'system', light: 'terracotta-light', dark: 'terracotta-dark', library: [] });
+    expect(local.open().getSnapshot()).toEqual(state.getSnapshot());
+  });
+
   it('seeds an absent record once, upgrading legacy documents without changing their identity or original bytes',async () => {
     const local = fixture();
     const id = 'custom-91234567-1234-4123-8123-123456789abc';

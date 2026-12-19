@@ -2433,8 +2433,10 @@
       "presets": {
         "classic-light": "クラシック ライト",
         "porcelain-light": "ポーセリン ライト",
+        "terracotta-light": "テラコッタ ライト",
         "cloud-white": "クラウドホワイト",
         "porcelain-dark": "ポーセリン ダーク",
+        "terracotta-dark": "テラコッタ ダーク",
         "soft-black": "ソフトブラック",
         "paper": "ペーパー",
         "mist": "ミスト",

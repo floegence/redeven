@@ -10,13 +10,7 @@ import { createEffect, createMemo, createSignal, createUniqueId, For, Show, lazy
 import { cn, useLayout } from '@floegence/floe-webapp-core';
 import { Dialog } from '../primitives/EnvAppModal';
 import { Check } from '@floegence/floe-webapp-core/icons';
-import {
-  getThemeColors,
-  isTerminalThemeName,
-  TERMINAL_THEME_DEFINITIONS,
-  type TerminalThemeColors,
-  type TerminalThemeName,
-} from '@floegence/floeterm-terminal-web';
+import { getThemeColors, type TerminalThemeColors } from '@floegence/floeterm-terminal-web/semantic';
 import {
   removeTerminalTheme,
   type TerminalMobileInputMode,
@@ -25,29 +19,30 @@ import { useI18n, type I18nHelpers } from '../i18n';
 import { createResolvedTerminalFont, terminalFontCatalog, TERMINAL_FONT_OPTIONS, TERMINAL_FONT_PREVIEW_SAMPLE } from '../services/terminalFonts';
 import { TerminalFontStatus } from './TerminalFontStatus';
 import { REDEVEN_WORKBENCH_LOCAL_SCROLL_VIEWPORT_PROPS } from '../workbench/surface/workbenchWheelInteractive';
-import type { TerminalThemeDocument } from '../services/terminalThemeDocument';
+import { redevenTerminalPresets, terminalPreset, type TerminalPreset, type TerminalThemeDocument } from '../services/terminalThemeDocument';
 const TerminalThemeStudio = lazy(() => import('./TerminalThemeStudio'));
 
 type TerminalThemeOptionId = string;
 
-const LEGACY_THEME_LABEL_KEYS: Partial<Record<TerminalThemeName, Parameters<I18nHelpers['t']>[0]>> = {
+const THEME_LABEL_KEYS: Partial<Record<TerminalPreset['id'], Parameters<I18nHelpers['t']>[0]>> = {
   dark: 'terminal.settings.dark',
   light: 'terminal.settings.light',
   solarizedDark: 'terminal.settings.solarizedDark',
   monokai: 'terminal.settings.monokai',
   tokyoNight: 'terminal.settings.tokyoNight',
+  terracottaDark: 'shell.themePicker.presets.terracotta-dark',
 };
 
 const TERMINAL_THEME_ITEMS: Array<{
   id: TerminalThemeOptionId;
   labelKey?: Parameters<I18nHelpers['t']>[0];
-  definition?: (typeof TERMINAL_THEME_DEFINITIONS)[number];
+  definition?: TerminalPreset;
   custom?: TerminalThemeDocument;
 }> = [
   { id: 'system', labelKey: 'terminal.settings.systemTheme' },
-  ...TERMINAL_THEME_DEFINITIONS.map((definition) => ({
+  ...redevenTerminalPresets.map((definition) => ({
     id: definition.id,
-    labelKey: LEGACY_THEME_LABEL_KEYS[definition.id],
+    labelKey: THEME_LABEL_KEYS[definition.id],
     definition,
   })),
 ];
@@ -292,7 +287,7 @@ export function TerminalSettingsDialog(props: TerminalSettingsDialogProps) {
 
   const isThemeSelected = (id: TerminalThemeOptionId): boolean => {
     if (props.userTheme === id) return true;
-    return id === 'dark' && props.userTheme !== 'system' && !isTerminalThemeName(props.userTheme) && !customItems().some(item => item.id === props.userTheme);
+    return id === 'dark' && props.userTheme !== 'system' && !terminalPreset(props.userTheme) && !customItems().some(item => item.id === props.userTheme);
   };
   const selectedItem = createMemo<(typeof TERMINAL_THEME_ITEMS)[number]>(() => items().find(item => isThemeSelected(item.id)) ?? SYSTEM_THEME_ITEM);
   const selectedDocument = (): TerminalThemeDocument => {

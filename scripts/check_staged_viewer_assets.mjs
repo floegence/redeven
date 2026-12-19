@@ -11,6 +11,10 @@ const inputs = new Set([
   `${packageRoot}/package.json`,
   `${packageRoot}/pnpm-lock.yaml`,
   `${packageRoot}/src/ui/services/hostApplicationPresentation.ts`,
+  'scripts/standalone_appearance.mjs',
+  'desktop/src/shared/floeThemeMetadata.ts',
+  'internal/codeapp/appserver/host_application_viewer/viewer.css',
+  'internal/codeapp/appserver/remote_desktop_viewer/viewer.css',
   'desktop/src/shared/floeStandaloneStyles.generated.ts',
   'scripts/check_staged_viewer_assets.mjs',
   'scripts/local_gate_commit_checks.sh',
@@ -18,6 +22,7 @@ const inputs = new Set([
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' });
 const changed = git('diff', '--cached', '--name-only', '--no-renames', '-z').split('\0').filter(Boolean);
 const relevant = changed.some((name) => inputs.has(name)
+  || name.startsWith('desktop/src/shared/themes/')
   || name.startsWith(`${packageRoot}/src/ui/i18n/`)
   || name.startsWith('internal/flower_ui/src/i18n/')
   || ['host_application_viewer', 'remote_desktop_viewer'].some((viewer) =>

@@ -150,7 +150,7 @@ export const THEME_COLOR_EXCEPTIONS = Object.freeze([
   exception(
     'desktop/src/shared/floeStandaloneStyles.generated.ts',
     'theme-source',
-    'The generated standalone string embeds published Floe palette sources; buildHostApplicationAppearance.mjs --check verifies its bytes against the released asset.',
+    'The standalone generator verifies published Floe styles and bundled portable palettes together.',
     ({ lineSource }) => {
       const prefix = 'export const floeStandaloneStyleText = ';
       if (!lineSource.startsWith(prefix) || !lineSource.endsWith(';')) return false;
@@ -184,7 +184,7 @@ export const THEME_COLOR_EXCEPTIONS = Object.freeze([
   exception(
     'desktop/src/main/desktopTheme.ts',
     'theme-source',
-    'The Desktop adapter retains only the original Classic compatibility palette and native chrome fallback blocks; all other presets come from published Floe metadata.',
+    'The Desktop adapter retains only the original Classic compatibility palette and native chrome fallback blocks; all other presets come from Floe theme metadata.',
     isDesktopThemeSourceDeclaration,
   ),
   exception(

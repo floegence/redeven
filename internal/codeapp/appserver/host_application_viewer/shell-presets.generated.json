@@ -32,7 +32,9 @@
     "abyss": "dark",
     "studio": "dark",
     "graphite": "dark",
-    "hc-dark": "dark"
+    "hc-dark": "dark",
+    "terracotta-light": "light",
+    "terracotta-dark": "dark"
   },
   "features": {
     "porcelain-light": [
@@ -69,6 +71,12 @@
     "graphite": [],
     "hc-dark": [
       "high-contrast"
+    ],
+    "terracotta-light": [
+      "neutral-light-links"
+    ],
+    "terracotta-dark": [
+      "neutral-dark-links"
     ]
   }
 }

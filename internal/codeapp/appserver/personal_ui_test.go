@@ -56,6 +56,13 @@ func TestPersonalUIStorage(t *testing.T) {
 	if result := request("GET", "", 200); !bytes.Contains([]byte(result), []byte(`"light":"paper"`)) || !bytes.Contains([]byte(result), []byte(`"revision":1`)) {
 		t.Fatal(result)
 	}
+	request("PUT", `{"section":"shell","revision":1,"selection":{"field":"light","name":"terracotta-light"}}`, 200)
+	request("PUT", `{"section":"shell","revision":2,"selection":{"field":"dark","name":"terracotta-light"}}`, 422)
+	request("PUT", `{"section":"shell","revision":2,"selection":{"field":"dark","name":"terracotta-dark"}}`, 200)
+	srv = open()
+	if result := request("GET", "", 200); !bytes.Contains([]byte(result), []byte(`"light":"terracotta-light"`)) || !bytes.Contains([]byte(result), []byte(`"dark":"terracotta-dark"`)) {
+		t.Fatal(result)
+	}
 	path = personalUIPath + "/client/environment"
 	request("PUT", choice, 400)
 	path = personalUIPath
@@ -122,6 +129,12 @@ func TestPersonalUIStorage(t *testing.T) {
 					t.Fatal("client preference crossed into desktop")
 				}
 				path = personalUIPath
+			} else {
+				request("PUT", `{"section":"terminal","revision":1,"value":{"selected":"terracottaDark","library":[]}}`, 200)
+				srv = open()
+				if result := request("GET", "", 200); !bytes.Contains([]byte(result), []byte(`"selected":"terracottaDark"`)) {
+					t.Fatal(result)
+				}
 			}
 		}
 	}

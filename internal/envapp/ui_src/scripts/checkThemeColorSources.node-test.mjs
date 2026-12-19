@@ -268,21 +268,21 @@ test('categorical supplement exceptions require exact root selectors and graph r
   ]);
 });
 
-test('brand exceptions require both the exact path and authored SVG use', () => {
-  const iconPath = 'internal/flower_ui/src/icons/RediIcon.tsx';
+test('brand exceptions require the exact artwork path and use', () => {
+  const iconPath = 'internal/flower_ui/src/icons/redi-icon.css';
   assert.deepEqual(findThemeColorViolations(
-    '<stop stop-color="#fde68a" />',
+    '--redi-ink: #292c33;',
     iconPath,
     THEME_COLOR_EXCEPTIONS,
   ), []);
   assert.equal(findThemeColorViolations(
-    '<div style={{ color: "#fde68a" }} />',
+    'color: #292c33;',
     iconPath,
     THEME_COLOR_EXCEPTIONS,
   ).length, 1);
   assert.equal(findThemeColorViolations(
-    '<stop stop-color="#fde68a" />',
-    'internal/flower_ui/src/FlowerSurface.tsx',
+    '--redi-ink: #292c33;',
+    'internal/flower_ui/src/styles/flower.css',
     THEME_COLOR_EXCEPTIONS,
   ).length, 1);
   const distributionPath = 'internal/envapp/ui_src/src/ui/icons/DistributionBrandLogos.tsx';

@@ -30,7 +30,9 @@ describe('Desktop appearance', () => {
     mount();
     expect(document.querySelector('.floe-theme-picker')).not.toBeNull();
     expect(document.querySelector('h2, [aria-haspopup="dialog"]')).toBeNull();
-    expect(document.querySelectorAll('[data-theme-preset]')).toHaveLength(16);
+    expect(document.querySelectorAll('[data-theme-preset]')).toHaveLength(17);
+    expect(preset('terracotta-dark').getAttribute('aria-label')).toBe('Terracotta Dark');
+    expect(preset('terracotta-light')).toBeNull();
   });
   it('retains authoritative selection, serializes pending writes and surfaces failure for explicit retry', async () => {
     const view = mount(); preset('nord').click(); preset('soft-black').click();
@@ -73,6 +75,8 @@ describe('Desktop appearance', () => {
     view.accept({ ...view.snapshot(), source: 'light', resolvedTheme: 'light' });
     await vi.waitFor(() => expect(light.getAttribute('aria-checked')).toBe('true'));
     expect(preset('porcelain-light')).not.toBeNull();
+    expect(preset('terracotta-light').getAttribute('aria-label')).toBe('Terracotta Light');
+    expect(preset('terracotta-dark')).toBeNull();
   });
   it.each(['mode', 'preset'])('retires a deferred %s choice after hiding and immediately returning', async kind => {
     const view = mount();

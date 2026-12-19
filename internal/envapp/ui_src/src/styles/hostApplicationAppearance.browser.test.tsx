@@ -3,7 +3,7 @@ import { expectSingleLineButtonLabels } from '../test/buttonLayoutAssertions';
 import '../index.css';
 import { afterEach, expect, it } from 'vitest';
 import { commands } from 'vitest/browser';
-import { builtInShellThemePresets } from '@floegence/floe-webapp-core/themes';
+import { builtInShellThemePresets, bundledShellPresets } from '../../../../../desktop/src/shared/floeThemeMetadata';
 import floeCSS from '@floegence/floe-webapp-core/styles?raw';
 import viewerHTML from '../../../../codeapp/appserver/host_application_viewer/viewer.html?raw';
 import viewerCSS from '../../../../codeapp/appserver/host_application_viewer/viewer.css?raw';
@@ -78,6 +78,10 @@ it.each(builtInShellThemePresets)('matches Env App colors and floating material 
   reference.srcdoc = `<html class="${preset.mode}" data-floe-shell-theme="${preset.name}" data-floe-theme-features="${features}" data-floe-surface-style="soft-neumorphic"><style>${floeCSS}</style><body><div id="reference" data-floe-surface="floating" style="background:var(--background);color:var(--muted-foreground);border:1px solid var(--border)"></div><div id="active" style="background:var(--accent);color:var(--foreground)"></div></body></html>`;
   document.body.append(reference);
   await new Promise(resolve => reference.onload = resolve);
+  if (bundledShellPresets.includes(preset)) {
+    const root = reference.contentDocument!.documentElement;
+    for (const [key, value] of Object.entries(preset.semanticTokens!)) root.style.setProperty(key, value);
+  }
   const canonical = reference.contentWindow!.getComputedStyle(reference.contentDocument!.querySelector('#reference')!);
   expect(view.getComputedStyle(doc.querySelector('.mac-app-controls')!).backgroundColor).toBe(canonical.backgroundColor);
   // The opened button uses the theme's active state; the close button stays neutral.

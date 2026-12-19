@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import { redevenShellPresets } from '../../../../../desktop/src/shared/appearanceFields';
 import { createSignal } from 'solid-js';
 import { render } from 'solid-js/web';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -29,11 +30,11 @@ vi.mock('@floegence/floe-webapp-core', async (importOriginal) => {
       themePresets: () => [],
       themePreset: () => undefined,
       setThemePreset: vi.fn(),
-      shellPresets: () => actual.builtInShellThemePresets,
+      shellPresets: () => redevenShellPresets,
       shellPreset: () =>
-        actual.builtInShellThemePresets.find((preset) => preset.name === themeHarness.selected()[themeHarness.resolved()]),
+        redevenShellPresets.find((preset) => preset.name === themeHarness.selected()[themeHarness.resolved()]),
       shellPresetForMode: (mode: 'light' | 'dark') =>
-        actual.builtInShellThemePresets.find((preset) => preset.name === themeHarness.selected()[mode]),
+        redevenShellPresets.find((preset) => preset.name === themeHarness.selected()[mode]),
       setShellPreset: vi.fn(),
       selectShellTheme: vi.fn(),
     }),
@@ -73,11 +74,12 @@ describe('EnvAppThemePicker', () => {
     const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
     content.dispatchEvent(escape); expect(escape.defaultPrevented).toBe(false); expect(content.isConnected).toBe(true);
   });
-  it.each([['light', 13, 'cloud-white'], ['dark', 16, 'soft-black']] as const)('keeps all published %s presets including %s', (mode, count, included) => {
+  it.each([['light', 14, 'cloud-white'], ['dark', 17, 'soft-black']] as const)('keeps all built-in %s presets including %s', (mode, count, included) => {
     themeHarness.setResolved(mode); mount();
     const controls = [...host.querySelectorAll<HTMLElement>('[data-theme-preset]')];
     expect(controls).toHaveLength(count); expect(controls[0].dataset.themePreset).toBe(`porcelain-${mode}`);
     expect(preset(included)).not.toBeNull();
+    expect(preset('terracotta-' + mode).getAttribute('aria-label')).toBe(mode === 'light' ? 'Terracotta Light' : 'Terracotta Dark');
     expect(preset(`hc-${mode}`).getAttribute('aria-label')).toBe(`High Contrast ${mode === 'light' ? 'Light' : 'Dark'}`);
   });
   it('paints before a serialized write and retains its failure across category changes', async () => {

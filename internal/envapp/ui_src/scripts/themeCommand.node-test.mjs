@@ -32,6 +32,19 @@ test('theme exchange uses independent files and requires client confirmation', t
   assert.throws(() => run('import', output), /theme.fontSize/);
   assert.equal(bytes(output), invalid);
   const terminal = (...args) => run('terminal', ...args);
+  for (const mode of ['light', 'dark']) {
+    const preset = 'terracotta-' + mode;
+    const file = preset + '.floe-theme.json';
+    assert.ok(run('list').some(entry => entry.preset === preset && entry.mode === mode));
+    run('export', '--preset', preset, file);
+    assert.equal(run('validate', file).status, 'valid');
+    const doc = JSON.parse(bytes(file));
+    assert.equal(doc.name, mode === 'dark' ? 'Terracotta Dark' : 'Terracotta Light');
+    assert.deepEqual(doc.features, ['neutral-' + mode + '-links']);
+    assert.equal(doc.colors['--background'], mode === 'dark' ? '#262624' : '#FAF9F5');
+    assert.equal(doc.syntax.find(rule => rule.token === 'comment').fontStyle, 'italic');
+  }
+  assert.ok(terminal('list').some(entry => entry.preset === 'terracottaDark' && entry.mode === 'dark'));
   const schemaKeys = terminal('schema').properties.colors.required;
   assert.equal(schemaKeys.length, 22);
   for (const {preset} of terminal('list')) {
@@ -40,6 +53,10 @@ test('theme exchange uses independent files and requires client confirmation', t
     assert.deepEqual(Object.keys(JSON.parse(bytes(filename)).colors).sort(), [...schemaKeys].sort());
     assert.equal(terminal('validate', filename).status, 'valid');
   }
+  const terracotta = JSON.parse(bytes('terracottaDark.terminal-theme.json'));
+  assert.equal(terracotta.name, 'Terracotta Dark');
+  assert.equal(terracotta.colors.cursor, '#D97757');
+  assert.equal(terracotta.colors.brightCyan, '#95D8D2');
   terminal('export', '--file', 'light.terminal-theme.json', 'copy.terminal-theme.json');
   assert.equal(terminal('import', 'copy.terminal-theme.json').status, 'ready_for_user_import');
   assert.equal(bytes('light.terminal-theme.json'), bytes('copy.terminal-theme.json'));

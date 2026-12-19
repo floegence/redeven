@@ -105,7 +105,10 @@ describe('DesktopThemePicker', () => {
   });
 
   it('provides localized labels with an upstream display-name fallback and complete Monaco-aware previews', () => {
-    expect(Object.keys(enUS.shell.themePicker.presets).sort()).toEqual(builtInShellThemePresets.map(preset => preset.name).sort());
+    expect(Object.keys(enUS.shell.themePicker.presets).sort()).toEqual(redevenShellPresets.map(preset => preset.name).sort());
+    expect(redevenShellPresets.map(preset => preset.name)).toEqual([
+      ...builtInShellThemePresets.map(preset => preset.name), 'terracotta-light', 'terracotta-dark',
+    ]);
     for (const preset of builtInShellThemePresets) {
       const installed = redevenShellPresets.find(item => item.name === preset.name)!;
       expect(shellPresetLabel(installed, key => key)).toBe(`shell.themePicker.presets.${preset.name}`);

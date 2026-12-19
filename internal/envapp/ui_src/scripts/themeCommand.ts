@@ -6,8 +6,7 @@ import { PORTABLE_THEME_LIMIT, readPortableShellTheme } from '@floegence/floe-we
 import { exportRedevenPreset, redevenShellPresets } from '../../../../desktop/src/shared/appearanceFields';
 import { readRedevenTheme, readThemeLibrary } from '../../../../desktop/src/shared/customShellThemes';
 import { themeAuthoringSchema } from '../../../../desktop/src/shared/themeAuthoringSchema';
-import { TERMINAL_THEME_DEFINITIONS } from '@floegence/floeterm-terminal-web/semantic';
-import { readTerminalTheme, terminalPresetDocument, terminalThemeSchema, terminalThemeSuffix } from '../src/ui/services/terminalThemeDocument';
+import { readTerminalTheme, redevenTerminalPresets, terminalPreset, terminalPresetDocument, terminalThemeSchema, terminalThemeSuffix } from '../src/ui/services/terminalThemeDocument';
 
 async function readTheme(path: string, reader: (value: string) => ReturnType<typeof readRedevenTheme | typeof readTerminalTheme>) {
   const file = await open(path, 'r');
@@ -49,18 +48,18 @@ async function run(argv: string[]) {
       const library = readThemeLibrary(state.library);
       if (!['system','light','dark'].includes(state.source)) throw new Error('Invalid theme source');
       for (const mode of ['light','dark'] as const) if (!library.some(entry => entry.id === state[mode] && entry.document.mode === mode) && !redevenShellPresets.some(preset => preset.name === state[mode] && preset.mode === mode)) throw new Error('Invalid shell theme selection');
-    } else if (argv[1] !== 'terminal' || (state.selected !== 'system' && !ids.has(state.selected) && !TERMINAL_THEME_DEFINITIONS.some(preset => preset.id === state.selected))) throw new Error('Invalid terminal selection');
+    } else if (argv[1] !== 'terminal' || (state.selected !== 'system' && !ids.has(state.selected) && !terminalPreset(state.selected))) throw new Error('Invalid terminal selection');
     return {status:'valid'};
   }
   const terminal = argv[0] === 'terminal';
   const [command, ...args] = terminal ? argv.slice(1) : argv;
   const suffix = terminal ? terminalThemeSuffix : '.floe-theme.json';
   if (command === 'schema' && !args.length) return terminal ? terminalThemeSchema : themeAuthoringSchema;
-  if (command === 'list' && !args.length) return terminal ? TERMINAL_THEME_DEFINITIONS.map(({id, appearance}) => ({preset:id, mode:appearance})) : redevenShellPresets.map(({ name, mode }) => ({preset: name, mode}));
+  if (command === 'list' && !args.length) return terminal ? redevenTerminalPresets.map(({id, appearance}) => ({preset:id, mode:appearance})) : redevenShellPresets.map(({ name, mode }) => ({preset: name, mode}));
   if (command === 'export' && args.length === 3 && ['--preset', '--file'].includes(args[0])) {
     const [source, input, output] = args;
     if (!output.endsWith(suffix)) throw new Error(`Expected an output ending in ${suffix}`);
-    const preset = terminal ? TERMINAL_THEME_DEFINITIONS.find(entry => entry.id === input) : redevenShellPresets.find(entry => entry.name === input);
+    const preset = terminal ? terminalPreset(input) : redevenShellPresets.find(entry => entry.name === input);
     if (source === '--preset' && !preset) throw new Error(`Unknown preset; see theme ${terminal ? 'terminal ' : ''}list`);
     const document = source === '--preset' && preset ? ('appearance' in preset ? terminalPresetDocument(preset) : exportRedevenPreset(preset)) : await readTheme(input, terminal ? readTerminalTheme : readPortableShellTheme);
     await writeFile(output, JSON.stringify(document, null, 2) + '\n', {flag: 'wx', mode: 0o600});

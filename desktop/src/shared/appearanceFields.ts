@@ -1,4 +1,5 @@
-import { builtInShellThemePresets, exportShellTheme, type FloeThemePreset } from '@floegence/floe-webapp-core/themes';
+import { builtInShellThemePresets, type FloeThemePreset } from './floeThemeMetadata';
+import { exportShellTheme } from '@floegence/floe-webapp-core/themes';
 
 const featuresByPreset: Record<string, readonly string[]> = {
   'porcelain-light': ['neutral-light-links'], 'porcelain-dark': ['neutral-dark-links'],
@@ -20,7 +21,10 @@ export const appearanceParts = [
   ...['choice-selected-bg','choice-selected-border','content-bg','control-border','divider','header-bg','inset-bg','inset-border','label-fg','note-fg','panel-bg','row-hover-bg','selection-bg','selection-fg','selection-indicator','sidebar-bg','sidebar-border','sidebar-control-border','sidebar-hover-bg','sidebar-inset-bg','sidebar-note-fg','sidebar-selection-bg','sidebar-selection-fg'].map(role => `redeven-settings-${role}`),
   ...['divider','overlay','panel','panel-strong'].map(role => `redeven-stroke-${role}`),
 ];
-export const redevenShellPresets: readonly FloeThemePreset[] = builtInShellThemePresets.map(preset => ({...preset,features:[...(preset.features ?? []),...(featuresByPreset[preset.name] ?? [])]}));
+export const redevenShellPresets: readonly FloeThemePreset[] = builtInShellThemePresets.map(preset => {
+  const extra = featuresByPreset[preset.name];
+  return extra ? { ...preset, features: [...(preset.features ?? []), ...extra] } : preset;
+});
 export function shellPresetLabel(preset: FloeThemePreset, translate: (key: `shell.themePicker.presets.${string}`) => string): string {
   return redevenShellPresets.some(item => item.name === preset.name)
     ? translate(`shell.themePicker.presets.${preset.name}`)
