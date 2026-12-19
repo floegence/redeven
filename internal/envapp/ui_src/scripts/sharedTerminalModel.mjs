@@ -389,6 +389,27 @@ async function exerciseSplit(client, report, state, id, call, until) {
   await chat.locator('.tr-history>button').click();
   await chat.getByRole('button', { name: 'New chat', exact: true }).click({ timeout: 3000 });
   await editor.fill('Read the existing terminal from this split.');
+  const palette = await editor.evaluate((el) => {
+    const field = globalThis.getComputedStyle(el),
+      box = globalThis.getComputedStyle(el.closest('.flower-composer'));
+    const surface = globalThis.getComputedStyle(el.closest('.tr-chat'));
+    const probe = globalThis.document.createElement('span');
+    el.parentElement.append(probe);
+    probe.style.backgroundColor = 'color-mix(in srgb, var(--background) 92%, var(--foreground))';
+    const expected = globalThis.getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    return {
+      mode: surface.colorScheme,
+      foreground: surface.color,
+      background: surface.backgroundColor,
+      text: field.color,
+      fill: box.backgroundColor,
+      expected,
+    };
+  });
+  report.palette = palette;
+  assert.equal(palette.text, palette.foreground);
+  assert.equal(palette.fill, palette.expected);
   await app.screenshot({ path: path.join(output, 'draft.png'), animations: 'disabled' });
   await chat.getByRole('button', { name: 'Collapse Redi' }).click();
   await trigger.click();

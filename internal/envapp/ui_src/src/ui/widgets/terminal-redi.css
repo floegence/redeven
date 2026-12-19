@@ -1,35 +1,64 @@
-/* Capture the application palette outside the user-defined terminal theme. */
-[data-terminal-panel-variant] {
-  --tr-host-background: var(--background);
-  --tr-host-foreground: var(--foreground);
-  --tr-host-muted: var(--muted);
-  --tr-host-muted-foreground: var(--muted-foreground);
-  --tr-host-border: var(--border);
-  --tr-host-accent: var(--accent);
-  --tr-host-accent-foreground: var(--accent-foreground);
-  --tr-host-primary: var(--primary);
-  --tr-host-primary-foreground: var(--primary-foreground);
-  --tr-host-ring: var(--ring);
-  --tr-host-floe-ink-soft: var(--floe-ink-soft);
-  --tr-host-floe-state-hover: var(--floe-state-hover);
-  --tr-host-floe-line-strong: var(--floe-line-strong);
-  --tr-host-floe-plane: var(--floe-plane);
+/* Inherit the live terminal foreground/background. Derive the Floe control
+   roles locally so imported palettes and live changes also reach menus. */
+.tr-chat,
+.tr-place,
+.tr-preview {
+  color-scheme: var(--tr-mode);
+  --card: color-mix(in srgb, var(--background) 94%, var(--foreground));
+  --card-foreground: var(--foreground);
+  --popover: color-mix(in srgb, var(--background) 91%, var(--foreground));
+  --popover-foreground: var(--foreground);
+  --muted-foreground: color-mix(in srgb, var(--foreground) 76%, var(--background));
+  --secondary: var(--muted);
+  --secondary-foreground: var(--foreground);
+  --input: color-mix(in srgb, var(--foreground) 18%, var(--background));
+  --primary: color-mix(in srgb, var(--tr-cursor) 62%, var(--foreground));
+  --primary-foreground: var(--background);
+  --tr-accent: var(--primary);
+  --tr-tint: color-mix(in srgb, var(--primary) 13%, transparent);
+  --ring: var(--primary);
+  --selection-bg: var(--tr-selection);
+  --selection-fg: var(--tr-selection-text);
+  --info: color-mix(in srgb, var(--tr-blue) 64%, var(--foreground));
+  --success: color-mix(in srgb, var(--tr-green) 64%, var(--foreground));
+  --warning: color-mix(in srgb, var(--tr-yellow) 64%, var(--foreground));
+  --error: color-mix(in srgb, var(--tr-red) 64%, var(--foreground));
+  --destructive: var(--error);
+  --destructive-foreground: var(--background);
+  --floe-progress-text-base: var(--muted-foreground);
+  --floe-progress-text-peak: var(--foreground);
+  --floe-ink: var(--foreground);
+  --floe-ink-soft: var(--muted-foreground);
+  --floe-ink-quiet: var(--muted-foreground);
+  --floe-accent-ink: var(--primary);
+  --floe-line: var(--border);
+  --floe-line-quiet: var(--border);
+  --floe-plane-float: var(--popover);
+  --floe-field-fill: var(--card);
+  --floe-field-edge: var(--input);
+  --floe-well: var(--muted);
+  --floe-well-on-plane: var(--card);
+  --floe-state-selected: var(--tr-tint);
+  --floe-state-selected-strong: var(--accent);
+  --floe-quote-fill: var(--muted);
+  --floe-quote-ink: var(--foreground);
+  --floe-quote-edge: var(--primary);
+  --inline-code-background: var(--card);
+  --inline-code-foreground: var(--foreground);
+  color: var(--foreground);
 }
-.tr-root {
-  --background: var(--tr-host-background);
-  --foreground: var(--tr-host-foreground);
-  --muted: var(--tr-host-muted);
-  --muted-foreground: var(--tr-host-muted-foreground);
-  --border: var(--tr-host-border);
-  --accent: var(--tr-host-accent);
-  --accent-foreground: var(--tr-host-accent-foreground);
-  --primary: var(--tr-host-primary);
-  --primary-foreground: var(--tr-host-primary-foreground);
-  --ring: var(--tr-host-ring);
-  --floe-ink-soft: var(--tr-host-floe-ink-soft);
-  --floe-state-hover: var(--tr-host-floe-state-hover);
-  --floe-line-strong: var(--tr-host-floe-line-strong);
-  --floe-plane: var(--tr-host-floe-plane);
+@media (forced-colors: none) {
+  /* The app's light writing surface is independent of the terminal mode. */
+  .tr-root .tr-chat .flower-surface .flower-composer[data-flower-bottom-mode='chat'] {
+    --flower-writing-fill: color-mix(in srgb, var(--background) 92%, var(--foreground));
+  }
+  .tr-root .tr-chat .flower-surface .flower-composer[data-flower-bottom-mode='chat'] textarea {
+    color: var(--foreground);
+  }
+  .tr-root .tr-chat .flower-message-bubble-user {
+    --flower-user-bubble-foreground: var(--foreground);
+    --flower-user-inset-foreground: var(--foreground);
+  }
 }
 .tr-root,
 .tr-controls {
@@ -116,7 +145,7 @@
 }
 .tr-controls[data-terminal-control='redi'] .tr-trigger {
   color: var(--foreground);
-  background: color-mix(in srgb, #e99725 18%, transparent);
+  background: color-mix(in srgb, var(--tr-yellow) 18%, transparent);
 }
 .tr-chat:not([hidden]) {
   display: flex;
@@ -150,7 +179,7 @@
   z-index: 4;
   border: 1px solid var(--tr-line);
   border-radius: 12px;
-  box-shadow: 0 8px 32px #0002;
+  box-shadow: var(--redeven-shadow-soft);
 }
 .tr-divider {
   position: relative;
@@ -189,15 +218,13 @@
   right: 8px;
   max-height: calc(100% - 12px);
   overflow: auto;
-  width: min(305px, calc(100% - 16px));
+  width: min(348px, calc(100% - 16px));
   padding: 10px;
   border: 1px solid var(--tr-line);
   border-radius: 12px;
   background: var(--card);
   color: var(--foreground);
-  box-shadow:
-    0 8px 30px #0002,
-    0 1px 5px #0001;
+  box-shadow: var(--redeven-shadow-soft);
   overscroll-behavior: contain;
 }
 .tr-list {
@@ -222,7 +249,7 @@
 .tr-edges:empty {
   display: none;
 }
-.tr-edges button {
+.tr-place .tr-edges button {
   flex: 1;
   flex-direction: column;
   min-width: 0;

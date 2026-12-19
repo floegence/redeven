@@ -41,6 +41,10 @@ Vacancy New session starts shell. Separate scrollable group menu ignores sidebar
 
 More/context rename and delete without activation. Move offers other groups. Split clicked pane four ways. Support pointer/keyboard and Escape to parent. Collapse immediately on explicit close, restoring latest layout on failure. Remove from view vacates without collapse or PTY close.
 
+## Redi beside a terminal
+
+[Redi placement](../../internal/envapp/ui_src/src/ui/widgets/TerminalRediPane.tsx) is local to the exact session and panel. Preview, Escape and moving Redi leave the terminal node mounted. The selected split changes the available area through normal user layout. A floating placement preserves the full terminal size. Use the resolved terminal palette for the conversation, controls, composer, picker and local overlays. Changing appearance must preserve focus, draft and runtime. A project destination reuses the role conversation in its own surface.
+
 # Boundaries
 
 No duplicate membership maps, path-inferred groups or unknown→Default assignment. [Workspace](../architecture/env-app-terminal-and-surface-composition.md) owns selection/autosave/rendering.

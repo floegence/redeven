@@ -13,6 +13,7 @@ import { installReDevPluginRuntimeFixture } from './redevpluginRuntimeFixture.mj
 import {
   openEnvPage,
   activateSession,
+  createSession,
   selectSurface,
   runtimeTrace,
   sendTerminalCommand,
@@ -141,6 +142,117 @@ async function next(name, args, rejected = false) {
   }
   assert(payload.data && !payload.error, name + ' ' + modelState.pending.output.slice(0, 400));
   return payload.data;
+}
+// Use a previously unshared shell, a real preference write, and the real
+// composer. Changing the terminal palette must not change the shell or draft.
+async function verifyNewConversation(panel) {
+  const created = await createSession(page, panel);
+  const id = created.sessionID;
+  assert.notEqual(id, terminal);
+  const original = await created.runtime.elementHandle();
+  const trigger = panel.locator('[data-terminal-share="' + id + '"]:visible').first();
+  const picker = panel.locator('.tr-place:visible');
+  const chat = panel.locator('[data-terminal-redi="' + id + '"]:visible');
+  const editor = chat.locator('.flower-composer textarea:visible');
+  await trigger.click({ timeout: 5000 });
+  await picker.locator('[data-edge="left"]').click({ timeout: 5000 });
+  const text = 'What is this terminal waiting for?';
+  await chat.getByRole('button', { name: text, exact: true }).click({ timeout: 8000 });
+  await expect(editor).toHaveValue(text);
+  const clientID = await page.evaluate(() => localStorage.getItem('redeven.appearance-client'));
+  assert(clientID);
+  const route = '/_redeven_proxy/api/personal-ui/client/' + encodeURIComponent(clientID);
+  const palettes = [];
+  for (const [theme, mode] of [
+    ['terracottaDark', 'dark'],
+    ['light', 'light'],
+    ['solarizedDark', 'dark'],
+  ]) {
+    await page.emulateMedia({ colorScheme: mode === 'dark' ? 'light' : 'dark', reducedMotion: 'reduce' });
+    const current = await api(route);
+    const saved = await api(route, 'PUT', {
+      section: 'terminal',
+      revision: current.terminal?.revision ?? 0,
+      value: { selected: theme, library: [] },
+    });
+    assert.equal(saved.terminal.value.selected, theme);
+    await page.evaluate(() => globalThis.window.dispatchEvent(new Event('focus')));
+    await expect
+      .poll(() => chat.evaluate((el) => globalThis.getComputedStyle(el).colorScheme), { timeout: 6000 })
+      .toBe(mode);
+    if (theme === 'terracottaDark')
+      await expect
+        .poll(() =>
+          chat.evaluate((el) => globalThis.getComputedStyle(el).getPropertyValue('--background').trim().toLowerCase()),
+        )
+        .toBe('#262624');
+    const colors = await chat.evaluate((el) => {
+      const area = globalThis.getComputedStyle(el.closest('[data-terminal-work-area]'));
+      const palette = globalThis.getComputedStyle(el);
+      const composer = globalThis.getComputedStyle(el.querySelector('.flower-composer'));
+      const field = globalThis.getComputedStyle(el.querySelector('.flower-composer textarea'));
+      const probe = globalThis.document.createElement('span');
+      el.append(probe);
+      const resolve = (name) => {
+        probe.style.color = area.getPropertyValue(name);
+        return globalThis.getComputedStyle(probe).color;
+      };
+      const expected = [resolve('--background'), resolve('--foreground')];
+      probe.remove();
+      return {
+        expected,
+        actual: [palette.backgroundColor, palette.color],
+        field: field.color,
+        composer: composer.backgroundColor,
+        app: globalThis.document.documentElement.className,
+      };
+    });
+    assert.deepEqual(colors.actual, colors.expected);
+    assert.equal(colors.field, colors.expected[1]);
+    assert.equal(await original.evaluate((el) => el.isConnected), true);
+    await expect(editor).toHaveValue(text);
+    palettes.push({ theme, ...colors });
+    await page.screenshot({ path: path.join(output, 'terminal-' + theme + '.png'), animations: 'disabled' });
+    await chat.getByRole('button', { name: 'Move Redi' }).click();
+    const edge = theme === 'light' ? 'bottom' : theme === 'terracottaDark' ? 'top' : 'right';
+    await picker.locator('[data-edge="' + edge + '"]').click();
+  }
+  report.palettes = palettes;
+  assert.equal(new Set(palettes.map((p) => p.composer)).size, 3);
+  const check = async () =>
+    (await api('/_redeven_proxy/api/ai/terminal-sharing', 'POST', { action: 'watch' })).sessions[id];
+  assert(!(await check()));
+  modelState.finished = false;
+  modelState.pending = null;
+  await chat.locator('[data-flower-primary-action="send"]').click({ timeout: 6000 });
+  await until(() => modelState.pending, 'fresh terminal admission');
+  const first = await check();
+  assert(first?.turn_id && !first.input);
+  assert(modelState.pending.context.includes('terminal_ref=' + id + ' input=false history=false'));
+  const frame = await next('floeterm_observe_screen', { terminal_ref: id });
+  assert.equal(frame.input, false);
+  modelState.finished = true;
+  modelState.pending.answer();
+  await until(async () => !(await check()), 'release first turn');
+  await expect(chat.getByText('SHARED DONE', { exact: true }).first()).toBeVisible();
+  await chat.locator('.tr-chip select').selectOption('off');
+  await editor.fill('Continue without the screen.');
+  modelState.finished = false;
+  modelState.pending = null;
+  await chat.locator('[data-flower-primary-action="send"]').click({ timeout: 6000 });
+  await until(() => modelState.pending, 'plain message');
+  const { current } = await api('/_redeven_proxy/api/ai/threads/' + first.thread_id);
+  assert(current.turn_id && current.turn_id !== first.turn_id && current.activity !== 'idle');
+  assert(!(await check()));
+  modelState.finished = true;
+  modelState.pending.answer();
+  await until(
+    async () => (await api('/_redeven_proxy/api/ai/threads/' + first.thread_id)).current.activity === 'idle',
+    'plain turn completion',
+  );
+  report.checks.push(
+    'unshared terminal, four edges, live palette changes, retained draft, first frame, chat-only continuation in the same thread',
+  );
 }
 async function attach() {
   browser = await chromium.launch({ headless: true });
@@ -345,6 +457,8 @@ try {
     'keyboard after cancellation',
   );
   report.checks.push('browser-initiated task, offline input, grant isolation, history, cancellation');
+  await verifyNewConversation(panel);
+
   await browser.close();
   browser = undefined;
   await stop();

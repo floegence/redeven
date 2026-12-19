@@ -1243,6 +1243,45 @@ describe('TerminalPanel loading continuity', () => {
     expect(count.innerText).toContain('75');
   });
 
+  it('keeps Redi on the terminal palette when the shell theme differs or changes', async () => {
+    const host = renderCreateFlow(vi.fn(async () => createdSession('palette-redi')));
+    await vi.waitFor(() => expect(runtimeState.propsBySession.has('palette-redi')).toBe(true));
+    runtimeState.propsBySession.get('palette-redi').onInteractive?.('palette-redi');
+    const preferences = useTerminalPreferences();
+    const originalTheme = preferences.userTheme();
+    const htmlClass = document.documentElement.className;
+    const appearance = await personalUIFixture('terminal-redi-palette');
+    const surface = host.querySelector('[data-terminal-runtime-session="palette-redi"]');
+    try {
+      document.documentElement.className = 'light';
+      await preferences.setUserTheme('terracottaDark');
+      await userEvent.click(host.querySelector<HTMLButtonElement>('[data-terminal-share="palette-redi"]')!);
+      const place = host.querySelector<HTMLElement>('.tr-place')!;
+      const colors = () => runtimeState.propsBySession.get('palette-redi').themeColors();
+      expect(getComputedStyle(place).getPropertyValue('--foreground').trim()).toBe(colors().foreground);
+      await userEvent.click(place.querySelector<HTMLButtonElement>('[data-edge="overlay"]')!);
+      await expect.poll(()=>host.querySelector('.tr-chat')).not.toBeNull();
+      const pane = host.querySelector<HTMLElement>('.tr-chat')!;
+      const verify = (mode: string) => {
+        const style = getComputedStyle(pane);
+        expect(style.colorScheme).toBe(mode);
+        for (const name of ['--background','--redeven-surface-main']) expect(style.getPropertyValue(name).trim()).toBe(colors().background);
+        for (const name of ['--foreground','--card-foreground','--floe-ink','--redeven-chat-text']) expect(style.getPropertyValue(name).trim()).toBe(colors().foreground);
+        expect(host.querySelector('.tr-chat')).toBe(pane);
+        expect(host.querySelector('[data-terminal-runtime-session="palette-redi"]')).toBe(surface);
+      };
+      verify('dark');
+      document.documentElement.className = 'dark';
+      await preferences.setUserTheme('light'); verify('light');
+      document.documentElement.className = 'light';
+      await preferences.setUserTheme('solarizedDark'); verify('dark');
+      const doc = terminalPresetDocument(redevenTerminalPresets[0]);
+      doc.colors = {...doc.colors, foreground:'#839fba', background:'#101f2b'}; doc.mode='dark';
+      await installTerminalTheme(doc); verify('dark');
+      await preferences.setUserTheme('system'); verify('dark');
+    } finally { await preferences.setUserTheme(originalTheme); appearance.dispose(); document.documentElement.className = htmlClass; }
+  });
+
   it('keeps headers, dividers and buttons within the selected terminal palette across shell themes', async () => {
     let sequence = 0;
     const host = renderCreateFlow(vi.fn(async () => createdSession('palette-' + ++sequence)));

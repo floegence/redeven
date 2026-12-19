@@ -1275,6 +1275,14 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
     `color-mix(in srgb, ${terminalThemeForeground()} 70%, transparent)`
   ));
   const terminalWorkspaceVars = createMemo(() => ({
+    '--tr-mode': terminalPrefs.themeMode(theme),
+    '--tr-cursor': terminalThemeColors().cursor ?? terminalThemeForeground(),
+    '--tr-blue': terminalThemeColors().blue ?? terminalThemeForeground(),
+    '--tr-green': terminalThemeColors().green ?? terminalThemeForeground(),
+    '--tr-yellow': terminalThemeColors().yellow ?? terminalThemeForeground(),
+    '--tr-red': terminalThemeColors().red ?? terminalThemeForeground(),
+    '--tr-selection': terminalThemeColors().selectionBackground ?? terminalThemeForeground(),
+    '--tr-selection-text': terminalThemeColors().selectionForeground ?? terminalThemeBackground(),
     '--background': terminalThemeBackground(),
     '--foreground': terminalThemeForeground(),
     '--muted': `color-mix(in srgb, ${terminalThemeBackground()} 96%, ${terminalThemeForeground()})`,

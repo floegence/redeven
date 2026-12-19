@@ -676,6 +676,8 @@ export function TerminalRediPane(props: Props) {
         </Show>
         <aside
           class="tr-chat"
+          data-floe-dialog-surface-host="true"
+          data-floe-surface-portal-layer="true"
           data-closing={closing() ? '' : undefined}
           data-terminal-redi={props.id}
           hidden={!opened()}

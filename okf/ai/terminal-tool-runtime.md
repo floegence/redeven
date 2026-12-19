@@ -25,6 +25,8 @@ The grant stays in memory. It expires at the earliest of login expiry, binding i
 
 The authenticated interactive Env App grants access for one personal owner, project, thread and turn. Idle steering preserves the live admission. Active steering keeps the original execution principal. Durable identity, a terminal reference or a model context item cannot authorize a session. Existing shells require explicit sharing and exclude scrollback. Read-only mode allows observation alone. Approval-required mode asks separately for creation and exact input. Workspace, automatic approval, delegated children and automated runs have no shared shell tools. Project shells require an existing group and an authorized directory.
 
+An explicit `terminal_share` on an idle interactive submission freezes the terminal, project and requested input in the existing request identity. Reserve the live instance in memory, bind its turn during Agent preparation and consume the reservation at the first provider snapshot. A pending stop still applies to its first grant. Handoffs invalidate that revision. Cancellation, expiry, failure, missing live authority and changed targets never reconstruct access from a receipt. Existing terminals have no history grant. Registered group agents support observation only. Container exec and other program sessions remain excluded.
+
 A live observation is single-use for input and bound to the exact presentation and reservation. Reject stale, partial, graphics-omitted or historical input bases. A bounded wait can expire without completion. A successful write means PTY delivery. Uncertain delivery must never be replayed automatically. Takeover cancels pending reads under the previous revision and invalidates outstanding input. Stop revokes both capabilities. Reopening historical results never mints a grant.
 
 ## Command tools
@@ -69,7 +71,7 @@ No authority barriers, admission receipts, recovery handles or projection-cursor
 
 # Evidence
 
-- [Cloud client exit](../../internal/agent/shared_terminal_cloud_test.go) uses the remote Env App, separate encrypted proxy and RPC channels, three fresh Chromium launches and a real shell. The local fixture supplies Region acquisition, a controlling worker and scripted model replies. Build Env App first. Run `REDEVEN_CLOUD_TERMINAL_ACCEPTANCE=1 go test -tags floeterm_native -count=1 -timeout 120s ./internal/agent -run '^TestCloudSharedTerminalClientExit$'` with the project runner.
+- [Cloud client exit](../../internal/agent/shared_terminal_cloud_test.go) uses the remote Env App, separate encrypted proxy and RPC channels, four fresh Chromium launches and a real shell. The local fixture supplies Region acquisition, a controlling worker and scripted model replies. Build Env App first. Run `REDEVEN_CLOUD_TERMINAL_ACCEPTANCE=1 go test -tags floeterm_native -count=1 -timeout 120s ./internal/agent -run '^TestCloudSharedTerminalClientExit$'` with the project runner.
 - [Shared shell integration](../../internal/ai/shared_terminal_integration_test.go) checks the real PTY, provider wire, approval, takeover and revocation.
 
 - [Passive completion](../../internal/ai/terminal_delivery_integration_test.go) covers real PTY success/failure, cancellation, timeout, read, shutdown, large/synchronous output, Activity, restart and follow-up.

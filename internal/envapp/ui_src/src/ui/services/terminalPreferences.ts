@@ -152,6 +152,11 @@ export function useTerminalPreferences() {
     },
     userTheme: terminalUserTheme,
     themeColors: terminalThemeColors,
+    themeMode: (theme: Pick<ReturnType<typeof useTheme>, 'resolvedTheme'>) => {
+      const { selected, library } = personalValue('terminal');
+      if (selected === 'system') return theme.resolvedTheme();
+      return library.find(entry => entry.id === selected)?.document.mode ?? terminalPreset(selected)?.appearance ?? DEFAULT_TERMINAL_THEME;
+    },
     customThemes,
     customTheme: (id: string) => customThemes().find(entry => entry.id === id)?.document,
     fontSize: terminalFontSize,

@@ -257,6 +257,11 @@
   /* Canonical semantic aliases. Consumers must use these instead of local color palettes. */
   --redeven-surface-highlight-source: white;
   --redeven-surface-shadow-source: black;
+}
+
+/* Resolve these roles locally where embedded Redi follows the terminal palette. */
+.tr-chat,
+:root {
   --redeven-surface-main: var(--background);
   --redeven-surface-panel: var(--card);
   --redeven-surface-panel-soft: var(--muted);
@@ -361,6 +366,9 @@
   --redeven-chat-accent-soft: color-mix(in srgb, var(--primary) 14%, transparent);
   --redeven-chat-success: var(--redeven-status-success);
   --redeven-chat-danger: var(--redeven-status-error);
+}
+
+:root {
   /* Floe's chart roles own graphical series; foreground-safe variants own text and compact UI. */
   --redeven-categorical-graph-1: var(--theme-part-redeven-categorical-graph-1, var(--chart-2, var(--info, var(--primary))));
   --redeven-categorical-graph-2: var(--theme-part-redeven-categorical-graph-2, var(--chart-4, var(--warning, var(--primary))));
