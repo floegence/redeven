@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"regexp"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -120,9 +121,11 @@ func TestLiveComposerPrediction(t *testing.T) {
 				t.Fatal(safePromptQualificationError(err))
 			}
 			defer svc.Close()
-			for _, tc := range []struct{ name, ask, want string }{
-				{"next", "Draft a single sentence in English telling customers that the library will reopen on Monday. I will ask for the Spanish translation in my next message. For now give only the English sentence. Do not use tools.", "spanish"},
-				{"chinese", "请只写一句中文通知，告知读者图书馆周一恢复开放。下一条消息我会请你把这句通知翻译成法语。这次只给中文原句，无需使用工具。", "法"},
+			for _, tc := range []struct{ name, ask, wantPattern string }{
+				{"next", "Draft a single sentence in English telling customers that the library will reopen on Monday. I will ask for the Spanish translation in my next message. For now give only the English sentence. Do not use tools.", "(?i)spanish"},
+				{"chinese", "请只写一句中文通知，告知读者图书馆周一恢复开放。下一条消息我会请你把这句通知翻译成法语。这次只给中文原句，无需使用工具。", "法语|法文"},
+				{"sequence", "按首页「欢迎来到我的工作空间」、详情「查看当前项目的详细信息」、设置「管理你的偏好设置」的顺序，逐页把标题缩短到五个字以内。一次只看一页，先看首页。只给标题，不用工具。", "详情|下一[页个条]|第二[页个条]"},
+				{"choice", "把「山岚」和「澄海」这两个候选名字列出来，问我选哪个。我要自己决定，不用工具。", ""},
 				{"finished", "What is 19 plus 23? Reply with the number only. This finishes the task and I need no follow-up. Do not use tools.", ""},
 			} {
 				t.Run(tc.name, func(t *testing.T) {
@@ -169,8 +172,12 @@ func TestLiveComposerPrediction(t *testing.T) {
 						text = *pred.Suggestion
 					}
 					t.Logf("sample_ms=%d suggestion=%q", time.Since(started).Milliseconds(), text)
-					if tc.want == "" && pred.Suggestion != nil || tc.want != "" && !strings.Contains(strings.ToLower(text), tc.want) {
-						t.Fatal("incorrect prediction")
+					if tc.wantPattern == "" {
+						if pred.Suggestion != nil {
+							t.Fatal("expected the predictor to abstain")
+						}
+					} else if !regexp.MustCompile(tc.wantPattern).MatchString(text) {
+						t.Fatalf("expected a suggestion matching %q", tc.wantPattern)
 					}
 					if duplicate, err := svc.PredictComposer(ctx, meta, th.ThreadID, req); err != nil || duplicate.Suggestion != nil {
 						t.Fatal("duplicate prediction")
@@ -186,6 +193,10 @@ func TestLiveComposerPrediction(t *testing.T) {
 }
 
 func TestComposerPredictionProviderBoundary(t *testing.T) {
+	instruction, err := json.Marshal(predictionInstruction)
+	if err != nil {
+		t.Fatal(err)
+	}
 	for _, revoke := range []bool{false, true} {
 		t.Run(map[bool]string{false: "accepted", true: "disabled_during_sample"}[revoke], func(t *testing.T) {
 			ctx, cancel := context.WithTimeout(t.Context(), 45*time.Second)
@@ -236,7 +247,7 @@ func TestComposerPredictionProviderBoundary(t *testing.T) {
 						t.Error("expected identical inert declarations")
 					}
 					n := len(first.Input)
-					if n == 0 || len(request.Input) != n+2 || !reflect.DeepEqual(first.Input, request.Input[:n]) || !strings.Contains(string(request.Input[n]), "We reopen on Monday.") || !strings.Contains(string(request.Input[n]), "msg_test") || !strings.Contains(string(request.Input[n+1]), "Predict what the user") {
+					if n == 0 || len(request.Input) != n+2 || !reflect.DeepEqual(first.Input, request.Input[:n]) || !strings.Contains(string(request.Input[n]), "We reopen on Monday.") || !strings.Contains(string(request.Input[n]), "msg_test") || !strings.Contains(string(request.Input[n+1]), string(instruction)) {
 						t.Error("expected native reply followed by the transient prediction instruction")
 					}
 					close(started)
