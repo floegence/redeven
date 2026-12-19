@@ -22,10 +22,29 @@ import (
 )
 
 func TestServerFlowerDraftPublicationInBrowser(t *testing.T) {
-	parts := []string{strings.Repeat("A visible 草稿. ", 160) + "First boundary.", "\n\n" + strings.Repeat("More 正文. ", 300) + "Second boundary."}
+	parts := []string{
+		strings.Repeat("A visible 草稿. ", 160) + "First boundary.", "\n\n" + strings.Repeat("More 正文. ", 300) + "Second boundary.",
+		strings.Repeat("编辑后", 56) + " first.", "!", "\n\n" + strings.Repeat("确认回复完整。", 14) + "\n\nEdited conclusion.",
+	}
 	advance := make(chan struct{})
+	var calls atomic.Int32
 	runDraftBrowser(t, time.Minute, "qualify_flower_draft_publication.mjs", parts, advance, func(ctx context.Context, writer http.ResponseWriter, request *http.Request) {
-		streamDraftResponse(t, writer, "resp_draft", parts, func() bool {
+		var payload struct{ Input json.RawMessage }
+		if err := json.NewDecoder(request.Body).Decode(&payload); err != nil {
+			t.Error(err)
+			return
+		}
+		index := calls.Add(1)
+		response := parts[:2]
+		switch {
+		case index == 1 && bytes.Contains(payload.Input, []byte("Generate the draft.")):
+		case index == 2 && bytes.Contains(payload.Input, []byte("Revise the answer.")):
+			response = parts[2:]
+		default:
+			t.Errorf("unexpected provider call %d", index)
+			return
+		}
+		streamDraftResponse(t, writer, fmt.Sprintf("resp_draft_%d", index), response, func() bool {
 			select {
 			case <-request.Context().Done():
 				return false
@@ -36,6 +55,9 @@ func TestServerFlowerDraftPublicationInBrowser(t *testing.T) {
 			}
 		})
 	})
+	if calls.Load() != 2 {
+		t.Fatalf("expected one generation per send and edit, got %d", calls.Load())
+	}
 }
 
 func TestServerFlowerPausedDraftInBrowser(t *testing.T) {

@@ -1,13 +1,11 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 
-const { chromium } = createRequire(new URL('../internal/envapp/ui_src/package.json', import.meta.url))('playwright');
-const { url, thread, parts } = JSON.parse(readFileSync(0, 'utf8'));
-const browser = process.env.REDEVEN_LOCAL_CHROMIUM_WS ? await chromium.connectOverCDP(process.env.REDEVEN_LOCAL_CHROMIUM_WS)
-  : await chromium.launch({ chromiumSandbox: true });
-try {
-  const page = await browser.newPage();
+export async function qualifyDraftPublication(page, { url, thread, parts: segments }) {
+  const parts = segments.slice(0, 2);
+  const edits = segments.slice(2);
   page.setDefaultTimeout(10000);
   const reads = [], errors = [];
   page.on('pageerror', error => errors.push(String(error)));
@@ -16,7 +14,7 @@ try {
       reads.push({ ...response.request().postDataJSON(), status: response.status() });
     }
   });
-  await page.goto(`${url}/?cpu=1&thread=${thread}`, { waitUntil: 'domcontentloaded' });
+  await page.goto(`${url}/?cpu=1&edit-reads=1&thread=${thread}`, { waitUntil: 'domcontentloaded' });
   await page.locator(`main[data-flower-selected-thread-id="${thread}"][data-flower-selected-thread-loading="false"]`).waitFor();
   await page.evaluate(() => {
     window.failedBodyReads = 0;
@@ -106,10 +104,102 @@ try {
   assert.equal(handoff.item_id, source);
   assert.equal(handoff.text, '');
   assert.equal(handoff.bytes, 0);
+  await page.setViewportSize({ width: 740, height: 420 });
+  await page.locator('[data-flower-message-edit]').last().click();
+  const editor = page.locator('[data-flower-message-editing]');
+  await editor.locator('textarea').fill('Revise the answer.');
+  const historyRequest = url => url.searchParams.get('op') === 'history';
+  await page.route(historyRequest, route => route.fulfill({ status: 503, json: { error: 'History temporarily unavailable' } }), { times: 1 });
+  const unavailable = page.waitForResponse(response => historyRequest(new URL(response.url())) && response.status() === 503);
+  const recovered = page.waitForResponse(response => historyRequest(new URL(response.url())) && response.ok());
+  const editing = page.waitForResponse(response => new URL(response.url()).searchParams.get('op') === 'message_edit' && response.request().method() === 'POST');
+  await editor.locator('[data-flower-primary-action="send"]').click();
+  const accepted = await editing;
+  assert.ok(accepted.ok(), await accepted.text());
+  await Promise.all([unavailable, recovered]);
+  let edited = '';
+  const boundaries = [];
+  for (const part of edits) {
+    edited += part;
+    boundaries.push(Buffer.byteLength(edited));
+    await page.waitForFunction(text => [...document.querySelectorAll('[data-flower-message-id]')]
+      .some(row => [...row.querySelectorAll('p')].map(node => node.innerText).join('\n\n') === text), edited);
+    if (boundaries.length < edits.length) assert.equal((await page.request.post(url + '/advance')).status(), 204);
+  }
+  assert.deepEqual(boundaries.slice(0, 2), [511, 512]);
+  const editedDraft = reads.find(read => read.run_id && read.run_id !== receipt.run_id && read.through_bytes === boundaries.at(-1));
+  assert.ok(editedDraft, 'the edited answer must cross from inline text to a live body read');
+  await page.waitForFunction(() => {
+    const viewport = document.querySelector('.flower-chat-transcript');
+    return viewport.scrollTop > 0 && viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop <= 1;
+  });
+  let delayedReads = 0;
+  await page.route(url => historyRequest(url) || url.searchParams.get('op') === 'reading_page', async route => {
+    delayedReads++;
+    await page.waitForFunction(() => window.editedFrames?.length >= 18);
+    await route.continue();
+  });
+  await page.evaluate(text => {
+    window.editedFrames = [];
+    function sample() {
+      const viewport = document.querySelector('.flower-chat-transcript');
+      const bounds = viewport.getBoundingClientRect();
+      const rows = [...viewport.querySelectorAll('[data-flower-message-id], [data-flower-passage-text]')]
+        .filter(node => node.checkVisibility() && (node.matches('[data-flower-passage-text]') ? node.innerText
+          : [...node.querySelectorAll('p')].map(child => child.innerText).join('\n\n')) === text);
+      const rect = (rows[0]?.querySelector('p:last-of-type') ?? rows[0])?.getBoundingClientRect();
+      window.editedFrames.push({ copies: rows.length, bottom: rect?.bottom, height: viewport.scrollHeight, top: viewport.scrollTop,
+        visible: Boolean(rect?.height && rect.bottom > bounds.top && rect.top < bounds.bottom) });
+      window.editedFrame = requestAnimationFrame(sample);
+    }
+    sample();
+  }, edited);
+  assert.equal((await page.request.post(url + '/advance')).status(), 204);
+  await page.locator('[data-flower-reading-item] [data-flower-message-id] p').filter({ hasText: 'Edited conclusion.' }).waitFor();
+  await page.locator('.flower-answer-actions').last().waitFor({ state: 'attached' });
+  const samples = await page.evaluate(async () => {
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    cancelAnimationFrame(window.editedFrame);
+    return window.editedFrames;
+  });
+  assert.ok(delayedReads > 0, 'expected an authoritative page read for the edited reply');
+  assert.ok(samples.length >= 18 && samples.every(frame => frame.copies === 1 && frame.visible), JSON.stringify(samples));
+  const bottoms = samples.map(frame => frame.bottom);
+  const drift = Math.max(...bottoms) - Math.min(...bottoms);
+  assert.ok(drift <= 1, JSON.stringify(samples));
+  const contraction = samples[0].height - Math.min(...samples.map(frame => frame.height));
+  assert.ok(contraction <= 1, JSON.stringify(samples));
+  assert.ok(samples.every(frame => frame.top >= samples[0].top - 1), JSON.stringify(samples));
+  const editedHistory = await page.request.post(url + '/fixture?op=history&id=' + thread, { data: { reading_tail: true } });
+  assert.equal(editedHistory.status(), 200);
+  const { current: latest, window: { reading_page: editedPage } } = await editedHistory.json();
+  assert.equal(latest.last_outcome, 'completed');
+  assert.equal(latest.run_id, editedDraft.run_id);
+  assert.ok(editedPage.nodes.some(node => node.item?.final && node.key.id === editedDraft.item_id));
+  assert.equal(await paragraphs.filter({ hasText: 'Second boundary.' }).count(), 0);
   assert.ok(reads.every(read => read.status === 200), JSON.stringify(reads));
   assert.equal(await page.evaluate(() => window.failedBodyReads), 0);
   assert.deepEqual(errors, []);
-  console.log(JSON.stringify({ visibleBytes: bytes, liveReads: reads.filter(read => read.run_id).length, committedReads: reads.filter(read => read.reading).length, publicationFrames: frames.length, retiredRevision: final.revision - 1, finalRevision: final.revision, failedReads: 0 }));
-} finally {
-  await browser.close();
+  return { visibleBytes: bytes, liveReads: reads.filter(read => read.run_id).length, committedReads: reads.filter(read => read.reading).length,
+    publicationFrames: frames.length, retiredRevision: final.revision - 1, finalRevision: final.revision, failedReads: 0,
+    boundaries, delayedReads, editedFrames: samples.length, drift, contraction };
+}
+
+if (import.meta.main) {
+  const fixture = JSON.parse(readFileSync(0, 'utf8'));
+  const ui = new URL('../internal/envapp/ui_src/', import.meta.url);
+  if (process.env.REDEVEN_DRAFT_PUBLICATION_RUNNER === 'vitest') {
+    execFileSync(process.execPath, ['node_modules/vitest/vitest.mjs', 'run', '--config', 'vitest.publication.config.ts', '--reporter=verbose'], {
+      cwd: ui, stdio: 'inherit', env: { ...process.env, REDEVEN_DRAFT_FIXTURE: JSON.stringify(fixture) },
+    });
+  } else {
+    const { chromium } = createRequire(new URL('package.json', ui))('playwright');
+    const browser = process.env.REDEVEN_LOCAL_CHROMIUM_WS ? await chromium.connectOverCDP(process.env.REDEVEN_LOCAL_CHROMIUM_WS)
+      : await chromium.launch({ chromiumSandbox: true });
+    try {
+      console.log(JSON.stringify(await qualifyDraftPublication(await browser.newPage(), fixture)));
+    } finally {
+      await browser.close();
+    }
+  }
 }

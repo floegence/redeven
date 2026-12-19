@@ -337,11 +337,12 @@ func projectFlowerCurrent(current flruntime.ThreadView, sampledAt time.Time, evi
 }
 
 type flowerPublicItemChange struct {
-	Body   *flruntime.ThreadItemBody      `json:"body,omitempty"`
-	Kind   flruntime.ThreadItemChangeKind `json:"kind"`
-	ItemID string                         `json:"item_id"`
-	Item   *flowerPublicItem              `json:"item,omitempty"`
-	Append *flruntime.ThreadTextAppend    `json:"append,omitempty"`
+	DraftDisposition flruntime.ThreadDraftDisposition `json:"draft_disposition,omitempty"`
+	Body             *flruntime.ThreadItemBody        `json:"body,omitempty"`
+	Kind             flruntime.ThreadItemChangeKind   `json:"kind"`
+	ItemID           string                           `json:"item_id"`
+	Item             *flowerPublicItem                `json:"item,omitempty"`
+	Append           *flruntime.ThreadTextAppend      `json:"append,omitempty"`
 }
 type flowerPublicContext struct {
 	ModelContext        *flruntime.ThreadModelContext `json:"model_context"`
@@ -384,7 +385,7 @@ func flowerUpdateJSONAt(update flruntime.ThreadUpdate, sampledAt time.Time, evid
 	out.ReadingLeaf = update.ReadingLeaf
 	out.ReadingChanged = update.ReadingChanged
 	for _, change := range update.Items {
-		value := flowerPublicItemChange{Kind: change.Kind, ItemID: change.ItemID, Append: change.Append, Body: change.Body}
+		value := flowerPublicItemChange{Kind: change.Kind, ItemID: change.ItemID, Append: change.Append, Body: change.Body, DraftDisposition: change.DraftDisposition}
 		if change.Item != nil {
 			if change.Item.ID != change.ItemID {
 				return nil, errors.New("Redi update item identity differs")

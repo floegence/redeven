@@ -8,7 +8,7 @@ import { fixtureChunk, liveStream, publishedItem, publishedTranscript } from './
 
 const paint = () => new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
 
-it.each(['advance', 'invalidate'])('paces a hydrated reply through streaming and finalizing before completion (%s)', async route => {
+it.each(['advance', 'invalidate', 'late notification', 'page first'])('paces a hydrated reply through streaming and finalizing before completion (%s)', async route => {
   await page.viewport(1180, 900);
   const seed = thread({ thread_id: 'streamed-answer', messages: [], updated_at_ms: Date.parse('2026-12-07T18:00:00Z') });
   const execution = { turn_id: 'turn', run_id: 'run' };
@@ -56,11 +56,13 @@ it.each(['advance', 'invalidate'])('paces a hydrated reply through streaming and
   }
   const publish = (next: string) => {
     leaf = next;
+    const remove = route === 'page first' ? next === 'done' : next === 'sealed';
     live.envelope({ schema_version: 3, kind: 'thread.batch', thread_id: seed.thread_id, reading_revision: revision, update: {
-      thread_id: seed.thread_id, ...execution, base_version: version, view_version: ++version, reading_leaf: route === 'advance' ? next : 'writing',
-      reading_changed: next !== 'writing', facts: next === 'done' ? { activity: 'idle', queue_count: 0, last_outcome: 'completed' }
+      thread_id: seed.thread_id, ...execution, base_version: version, view_version: ++version, reading_leaf: route === 'advance' || route === 'page first' ? next : 'writing',
+      reading_changed: next === 'done' || next === 'sealed' && route !== 'late notification', facts: next === 'done' ? { activity: 'idle', queue_count: 0, last_outcome: 'completed' }
         : { activity: 'active', queue_count: 0, run_progress: { phase: next === 'writing' ? 'streaming' : 'finalizing' } },
-      items: next === 'writing' ? [{ kind: 'body', item_id: draft.id, body: body() }] : next === 'sealed' ? [{ kind: 'remove', item_id: draft.id }] : [],
+      items: next === 'writing' ? [{ kind: 'body', item_id: draft.id, body: body() }] : remove ? [{ kind: 'remove', item_id: draft.id,
+        ...((route === 'late notification' || route === 'page first') && { draft_disposition: 'published' as const }) }] : [],
     } });
   };
   const frames: { copies: number; offset: number; bottom?: number; visible: boolean }[] = [];
@@ -96,10 +98,15 @@ it.each(['advance', 'invalidate'])('paces a hydrated reply through streaming and
     }
     sample();
     publish('sealed');
-    await reading.promise;
+    if (route !== 'late notification') await reading.promise;
+    if (route === 'page first') {
+      release.resolve();
+      await expect.poll(() => root.querySelector('[data-flower-reading-item="reply"]')?.textContent).toContain('Last line');
+    }
     await paint(); await paint();
     expect.soft(paragraph()?.textContent).toBe('Last line');
     publish('done');
+    await reading.promise;
     await paint(); await paint();
     expect.soft(paragraph()?.textContent).toBe('Last line');
     release.resolve();
@@ -206,7 +213,7 @@ it.each([
   } finally { publish.resolve(); cancelAnimationFrame(frame); }
 });
 
-it.each(['tool', 'tool body', 'completed', 'body', 'long body', 'short draft', 'corrected draft', 'partial tool body', 'withdrawn', 'new run', 'retry'] as const)('keeps assistant prose continuous through a %s delta', async boundary => {
+it.each(['tool', 'tool body', 'completed', 'body', 'long body', 'short draft', 'corrected draft', 'partial tool body', 'withdrawn', 'withdrawn during read', 'new run', 'retry'] as const)('keeps assistant prose continuous through a %s delta', async boundary => {
   await page.viewport(1000, 800);
   const seed = thread({ thread_id: 'publication', messages: [] });
   const sentinel = 'Checking the query plan.';
@@ -251,8 +258,14 @@ it.each(['tool', 'tool body', 'completed', 'body', 'long body', 'short draft', '
       facts: finished ? { activity: 'idle', last_outcome: 'completed', queue_count: 0 } : { activity: 'active', queue_count: 0, run_progress: boundary === 'retry'
         ? { phase: 'retrying', retry: { retry: 1, max_retries: 2, next_attempt_at: '2026-12-06T18:01:00Z', reason: 'transient', replaced_attempt_epoch: 1 } }
         : { phase: 'tool_execution' } },
-      items: [{ kind: 'remove', item_id: draft.id }],
+      items: [{ kind: 'remove', item_id: draft.id, ...(boundary === 'withdrawn during read' && { draft_disposition: 'withdrawn' as const }) }],
     } });
+    if (boundary === 'withdrawn during read') {
+      await read.promise;
+      await paint(); await paint();
+      expect(count()).toBe(0);
+      return;
+    }
     if (!advanced || boundary === 'new run' || boundary === 'retry') { await expect.poll(count).toBe(0); return; }
     await read.promise;
     await paint(); await paint();

@@ -69,6 +69,42 @@ it.each(['withdrawal', 'opening', 'generation', 'selection'])('bounds the last v
   expect(read).not.toHaveBeenCalled();
 });
 
+it.each(['withdrawn', 'canceled', 'failed', 'read_only', 'retry', 'turn', 'run', 'selection', 'generation'] as const)(
+  'never restores an outgoing draft after %s', async boundary => {
+    const { session, publish, select } = await reader();
+    const entry: FlowerTimelineEntry = { type: 'message', key: 'draft', message: { ...execution, id: 'draft', thread_id: 'thread',
+      role: 'assistant', live: true, status: 'streaming', content: 'Visible', created_at_ms: 1,
+      draft_disposition: boundary === 'withdrawn' ? 'withdrawn' : 'published' },
+      blocks: [{ type: 'content', key: 'body', block_index: 0, block_type: 'markdown', content: 'Visible' }] };
+    const [entries, update] = createSignal<FlowerTimelineEntry[]>([entry]);
+    const [retired, retire] = createSignal(false);
+    const tail = createRoot(dispose => {
+      onTestFinished(dispose);
+      return createFlowerReadingTail(session, () => ({
+        current_execution: {
+          turn_id: retired() && boundary === 'turn' ? 'another' : execution.turn_id,
+          run_id: retired() && boundary === 'run' ? 'another' : execution.run_id,
+          status: retired() && (boundary === 'canceled' || boundary === 'failed' || boundary === 'read_only') ? boundary : 'running',
+        },
+        run_progress: retired() && boundary === 'retry' ? { ...execution, phase: 'retrying',
+          retry: { retry: 1, max_retries: 2, next_attempt_at: row.created_at, reason: 'retry', replaced_attempt_epoch: 1 } } : undefined,
+      }), entries);
+    });
+    expect(tail()).toEqual([entry]);
+    batch(() => {
+      session.publish({ threadID: 'thread', leaf: 'running', changed: boundary === 'withdrawn' }, true);
+      update([]);
+    });
+    expect(tail()).toEqual(boundary === 'withdrawn' ? [] : [entry]);
+    if (boundary === 'selection') select('other');
+    else if (boundary === 'generation') publish('running', 2);
+    else retire(true);
+    expect(tail()).toEqual([]);
+    retire(false);
+    select('thread');
+    expect(tail()).toEqual([]);
+  });
+
 it('resamples the whole open document after a failed child read and coalesces intervening leaves', async () => {
   const { read, publish, displayed, session } = await reader();
   const load = read.getMockImplementation()!;

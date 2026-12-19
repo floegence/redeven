@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { assertPublicationPassed } from './check_flower_reply_publication.mjs';
 import { qualificationItemPositions, qualificationPrivateItem } from './qualify_flower_content.mjs';
 
 test('requires exact authorized history and no ordinary transcript exposure for each reasoning item', () => {
@@ -174,12 +175,19 @@ test('runner requires installed suites and propagates missing tools, signals and
   assert.throws(() => runGate({ execute: () => ({ status: 0 }), exists: () => false }));
   const calls = []; runGate({ execute: (_command, args) => { calls.push(args); return { status: 0 }; }, exists: () => true });
   assert.ok(calls.some(args => args.includes('scripts/qualify_flower_long_thread.mjs')));
+  assert.ok(calls.some(args => args.includes('scripts/check_flower_reply_publication.mjs')));
   assert.ok(calls.some(args => args.includes('vitest.browser.config.ts')));
   const browserCalls = calls.filter(args => args.includes('vitest.browser.config.ts'));
   assert.deepEqual(browserCalls.flatMap(args => args.filter(value => value.startsWith('src/ui/'))), browserTests.map(file => 'src/ui/' + file));
   assert.ok(browserCalls.every(args => args.filter(value => value.startsWith('src/ui/')).length <= 5));
   for (const file of fastTests) assert.ok(existsSync(new URL('../internal/flower_ui/src/' + file, import.meta.url)), file);
   for (const file of browserTests) assert.ok(existsSync(new URL('../internal/envapp/ui_src/src/ui/' + file, import.meta.url)), file);
+});
+test('requires the actual publication qualification, not a green package with a skipped browser', () => {
+  assertPublicationPassed('--- PASS: TestServerFlowerDraftPublicationInBrowser (1.23s)\nPASS');
+  assert.throws(() => assertPublicationPassed('--- SKIP: TestServerFlowerDraftPublicationInBrowser (0.00s)\nPASS'));
+  assert.throws(() => assertPublicationPassed('--- PASS: TestServerFlowerDraftPublicationInBrowserOther (0.02s)\nPASS'));
+  assert.throws(() => assertPublicationPassed('ok\tappserver [no tests to run]'));
 });
 test('Redi Electron qualification launches with the Chromium sandbox enabled', () => {
   for (const name of ['qualify_flower_cpu', 'check_flower_thread_switch', 'qualify_flower_long_thread', 'qualify_flower_thread_open']) {

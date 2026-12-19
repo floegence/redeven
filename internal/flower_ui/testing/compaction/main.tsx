@@ -3,6 +3,7 @@ import { fetchServerSentEvents } from '@floegence/floe-webapp-boot';
 import { createSignal, Show } from 'solid-js';
 import { render } from 'solid-js/web';
 import { FlowerSurface } from '../../src/FlowerSurface';
+import { buildFlowerMessageEditHTTPBody } from '../../src/flowerTurnAdmission';
 import { createFlowerComposerDraftCoordinator } from '../../src/composer/createFlowerComposerDraftCoordinator';
 import { createRuntimeFlowerSurfaceAdapter } from '../../src/runtimeFlowerSurfaceAdapter';
 import { LongThreadWindows } from '../performance/LongThreadWindows';
@@ -63,7 +64,7 @@ const adapter = createRuntimeFlowerSurfaceAdapter({
     readParentEvents: (threadID, query, signal) => api('parent_events', threadID, query, signal),
     ...(new URLSearchParams(location.search).has('edit-reads') ? {
       prepareMessageEdit: (threadID: string, signal?: AbortSignal) => api('message_edit', threadID, undefined, signal),
-      editLastMessage: unavailable,
+      editLastMessage: (threadID, input) => api('message_edit', threadID, buildFlowerMessageEditHTTPBody(input)),
     } : {}),
     forkThread: unavailable,
 

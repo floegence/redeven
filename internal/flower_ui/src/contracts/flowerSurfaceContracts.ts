@@ -284,7 +284,10 @@ export type FlowerMessageTextSource = Readonly<{
   read(from: number): readonly string[];
 }>;
 
+export type FlowerDraftDisposition = 'published' | 'withdrawn';
+
 export type FlowerChatMessage = Readonly<{
+  draft_disposition?: FlowerDraftDisposition;
   body_pending?: Readonly<{ kind: 'text' | 'activity'; bytes: number; retained?: boolean }>;
   /** In-memory append source owned by ThreadCache, never serialized. */
   text_source?: FlowerMessageTextSource;
@@ -1261,6 +1264,7 @@ export type FlowerRuntimeUpdate = Readonly<{
   facts: Pick<FlowerRuntimeCurrentView, 'computer_view' | 'activity' | 'attention' | 'turn_kind' | 'can_resume' | 'last_outcome' | 'cancellation' | 'run_progress' | 'sampled_at_ms' | 'error' | 'run_error_code' | 'run_error_detail'> & { queue_count: number };
   items?: readonly Readonly<{
     kind: 'add' | 'replace' | 'remove' | 'append' | 'body';
+    draft_disposition?: FlowerDraftDisposition;
     body?: FlowerItemBody;
     item_id: string;
     item?: FlowerRuntimeCurrentItem;

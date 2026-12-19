@@ -389,6 +389,8 @@ function mapRuntimeUpdate(raw: unknown): FlowerRuntimeUpdate {
     for (const rawChange of value.items as unknown[]) {
       const change = record(rawChange);
       if (!identity(change.item_id)) fail();
+      if (change.draft_disposition !== undefined && (change.kind !== 'remove'
+        || change.draft_disposition !== 'published' && change.draft_disposition !== 'withdrawn')) fail();
       if (change.kind === 'append') {
         const append = record(change.append);
         if (change.item !== undefined || !integer(append.offset_bytes) || typeof append.text !== 'string') fail();
@@ -401,7 +403,7 @@ function mapRuntimeUpdate(raw: unknown): FlowerRuntimeUpdate {
       } else if (change.kind === 'body') {
         const body = record(change.body);
         if (change.item !== undefined || change.append !== undefined || !integer(body.bytes) || !integer(body.preview_bytes) || body.bytes < body.preview_bytes) fail();
-      } else if (change.kind !== 'remove' || change.item !== undefined || change.append !== undefined) fail();
+      } else if (change.kind !== 'remove' || change.item !== undefined || change.append !== undefined || change.body !== undefined) fail();
     }
   }
   for (const name of ['item_order', 'turns', 'queue', 'interactions', 'tool_call_previews', 'restored_inputs', 'goal', 'parent_events', 'context']) {

@@ -2960,7 +2960,7 @@ SOFTWARE.
 | github.com/ebitengine/purego | v0.9.1 | Apache-2.0 | Runtime | https://pkg.go.dev/github.com/ebitengine/purego@v0.9.1 | Detected from LICENSE. |
 | github.com/floegence/floe-native-apps | v0.27.1 | MIT | Runtime | https://pkg.go.dev/github.com/floegence/floe-native-apps@v0.27.1 | Detected from LICENSE. |
 | github.com/floegence/floeterm/terminal-go | v0.29.0 | MIT | Runtime | https://pkg.go.dev/github.com/floegence/floeterm/terminal-go@v0.29.0 | Floegence first-party dependency. |
-| github.com/floegence/floret/v7 | v7.170.0 | MIT | Runtime | https://pkg.go.dev/github.com/floegence/floret/v7@v7.170.0 | Detected from LICENSE. |
+| github.com/floegence/floret/v7 | v7.171.0 | MIT | Runtime | https://pkg.go.dev/github.com/floegence/floret/v7@v7.171.0 | Detected from LICENSE. |
 | github.com/floegence/flowersec/flowersec-go/v8 | v8.3.6 | MIT | Runtime | https://pkg.go.dev/github.com/floegence/flowersec/flowersec-go/v8@v8.3.6 | Floegence first-party dependency. |
 | github.com/floegence/redeven-service-templates | v0.8.2 | MIT | Runtime | https://pkg.go.dev/github.com/floegence/redeven-service-templates@v0.8.2 | Floegence first-party versioned Managed Service template catalog. |
 | github.com/floegence/redevplugin/v3 | v3.49.0 | MIT | Runtime | https://pkg.go.dev/github.com/floegence/redevplugin/v3@v3.49.0 | Floegence first-party dependency. |

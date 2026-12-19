@@ -119,13 +119,13 @@ async function openTurn(children: Map<string, ReadingNode[]>, turn: () => Readin
       reading_revision: revision, window: current.window, ...(pane === 'subagent' ? { subagent_current: current } : { current }) });
     await paint();
   };
-  return { root, buttons, turnButton, read, setHistory, show, seed, reopen, hold: (parent = 'process') => { heldParent = parent; return (hold = deferred<void>()); }, async publish(next: FlowerRuntimeCurrentItem[], nextLeaf = leaf, asDelta = false, changed = false) {
+  return { root, buttons, turnButton, read, setHistory, show, seed, reopen, hold: (parent = 'process') => { heldParent = parent; return (hold = deferred<void>()); }, async publish(next: FlowerRuntimeCurrentItem[], nextLeaf = leaf, asDelta = false, changed = false, disposition?: 'published' | 'withdrawn') {
     const previous = items;
     version++; leaf = nextLeaf; items = next;
     const current = await snapshot();
     const change: FlowerRuntimeUpdate = { thread_id: seed.thread_id, turn_id: 'turn', run_id: 'run', base_version: version - 1, view_version: version,
-      reading_leaf: leaf, reading_changed: changed, facts: { activity: 'active', queue_count: 0, run_progress: { phase: changed ? 'finalizing' : 'streaming' } },
-      items: [...previous.filter(item => !next.some(candidate => candidate.id === item.id)).map(item => ({ kind: 'remove' as const, item_id: item.id })),
+      reading_leaf: leaf, reading_changed: changed, facts: { activity: 'active', queue_count: 0, run_progress: { phase: changed || disposition ? 'finalizing' : 'streaming' } },
+      items: [...previous.filter(item => !next.some(candidate => candidate.id === item.id)).map(item => ({ kind: 'remove' as const, item_id: item.id, draft_disposition: disposition })),
         ...next.map(item => ({ kind: previous.some(prior => prior.id === item.id) ? 'replace' as const : 'add' as const, item_id: item.id, item }))] };
     const observed = asDelta ? pane === 'subagent' ? { subagent_update: change } : { update: change }
       : { window: current.window, ...(pane === 'subagent' ? { subagent_current: current } : { current }) };
@@ -637,7 +637,7 @@ it('keeps the reply visible when an earlier page lands between removal and publi
   } finally { intermediate.resolve(); final.resolve(); }
 });
 
-it.each(readingPanes)('keeps the last paragraph visible across a delayed reading opening in %s', async pane => {
+it.each(readingPanes.flatMap(pane => [true, false].map(late => ({ pane, late }))))('keeps the last paragraph visible across a delayed reading opening in $pane (late notification: $late)', async ({ pane, late }) => {
   const draft = { ...thought, kind: 'assistant' as const, id: 'answer', text: 'Final paragraph.' };
   const { root, seed, hold, publish, setHistory } = await openTurn(new Map([['turn', []]]), () => process, false, [draft], undefined, pane);
   const visible = () => [...root.querySelectorAll('p')].filter(node => node.textContent === draft.text && node.getBoundingClientRect().height > 0).length;
@@ -646,11 +646,16 @@ it.each(readingPanes)('keeps the last paragraph visible across a delayed reading
   const counts: number[] = [];
   let frame = requestAnimationFrame(function observe() { counts.push(visible()); frame = requestAnimationFrame(observe); });
   try {
+    if (late) {
+      await publish([], 'initial', true, false, 'published');
+      await paint();
+      expect(visible()).toBe(1);
+    }
     await publish([], 'initial', true, true);
     await paint();
     expect(visible()).toBe(1);
     setHistory(publishedTranscript(seed, [text(draft.id, draft.text, 2)], 0, { leaf: 'complete', current: {
-      view_version: 3, activity: 'idle', last_outcome: 'completed', turn_id: 'turn', run_id: 'run', items: [],
+      view_version: late ? 4 : 3, activity: 'idle', last_outcome: 'completed', turn_id: 'turn', run_id: 'run', items: [],
     } }));
     opening.resolve();
     await expect.poll(() => root.querySelector('[data-flower-reading-item="answer"] p')?.textContent, { timeout: 3000 }).toBe(draft.text);

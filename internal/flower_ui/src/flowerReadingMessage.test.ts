@@ -90,19 +90,19 @@ describe('committed reading messages', () => {
     };
     try {
       await document.read(readingRoot, 'before');
-      expect(document.awaitingText(execution, 'msg')).toBe(true);
+      expect(document.answerState(execution, 'msg')).toBe('loading');
       await document.hydrateText(readingRoot, answer, read, new AbortController().signal);
       const partial = document.rows(readingRoot)[0];
       expect(partial.textRange?.end).toBe(16 * 1024);
-      expect(document.awaitingText(execution, 'msg')).toBe(true);
+      expect(document.answerState(execution, 'msg')).toBe('loading');
       await document.hydrateText(readingRoot, partial, read, new AbortController().signal);
       const middle = document.rows(readingRoot)[0];
       expect(middle.textRange?.end).toBe(32 * 1024);
-      expect(document.awaitingText(execution, 'msg')).toBe(true);
+      expect(document.answerState(execution, 'msg')).toBe('loading');
       await document.hydrateText(readingRoot, middle, read, new AbortController().signal);
       expect(document.rows(readingRoot)[0].item?.text).toBe(text);
       expect(document.rows(readingRoot)[0].item?.body).toBeUndefined();
-      expect(document.awaitingText(execution, 'msg')).toBe(false);
+      expect(document.answerState(execution, 'msg')).toBe('ready');
     } finally { document.dispose(); }
   });
 

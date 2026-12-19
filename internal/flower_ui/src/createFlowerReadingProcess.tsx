@@ -34,15 +34,15 @@ export function createFlowerReadingProcess(session: ReturnType<typeof createFlow
   const liveText = createMemo(() => {
     session.revision();
     const owner = session.current();
-    const text = new Map<string, string>();
+    const text = new Map<string, string | undefined>();
     if (!owner) return text;
     for (const entry of tail()) {
       if (entry.type !== 'message') continue;
       const message = entry.message;
       if (message.thread_id !== owner.threadID || message.role !== 'assistant' || !message.turn_id || !message.run_id
-        || !entry.blocks.some(block => block.type === 'content' && block.block_type !== 'thinking')
-        || !owner.document.awaitingText({ turn_id: message.turn_id, run_id: message.run_id }, message.id)) continue;
-      text.set(JSON.stringify([message.turn_id, message.run_id, message.id]), message.content);
+        || !entry.blocks.some(block => block.type === 'content' && block.block_type !== 'thinking')) continue;
+      const state = owner.document.answerState({ turn_id: message.turn_id, run_id: message.run_id }, message.id);
+      if (state !== 'absent') text.set(JSON.stringify([message.turn_id, message.run_id, message.id]), state === 'loading' ? message.content : undefined);
     }
     return text;
   });

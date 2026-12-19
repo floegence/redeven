@@ -278,6 +278,9 @@ describe('runtime Redi surface adapter read state', () => {
   });
   it.each([
     { base_version: 2 }, { facts: { activity: 'idle', queue_count: -1 } },
+    { items: [{ kind: 'remove', item_id: 'a', draft_disposition: 'unknown' }] },
+    { items: [{ kind: 'remove', item_id: 'a', body: { bytes: 13 } }] },
+    { items: [{ kind: 'append', item_id: 'a', append: { offset_bytes: 0, text: 'more' }, draft_disposition: 'published' }] },
     { items: [{ kind: 'append', item_id: 'a', append: { offset_bytes: -1, text: 'x' } }] },
     { items: [{ kind: 'replace', item_id: 'a', item: { id: 'other', ordinal: 1, kind: 'assistant' } }] },
     { queue: { value: [], ambiguous: true } },

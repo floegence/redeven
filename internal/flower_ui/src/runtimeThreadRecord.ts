@@ -764,6 +764,11 @@ export function createRuntimeThreadRecord(current: FlowerRuntimeCurrentView, ini
           && [...replacements].every(([id, message]) => appendMembers?.has(id) ? !messages.has(id) : message && messages.has(id))
           ? new Map<FlowerChatMessage, FlowerChatMessage>() : undefined;
         for (const [id, record] of staged) { if (record) items.set(id, record); else items.delete(id); }
+        for (const change of update.items ?? []) {
+          if (change.kind === 'remove' && change.draft_disposition && !items.has(change.item_id)) {
+            messages.get(change.item_id)?.set('draft_disposition', change.draft_disposition);
+          }
+        }
         if (previewGrowth) for (const call of nextPreviews) {
           const message = messages.get('tool:' + call.turn_id + ':' + call.call_id);
           if (message?.value.blocks?.[0]?.type === 'tool-call-preview') message.set('blocks', 0, block => ({ ...block, call }));

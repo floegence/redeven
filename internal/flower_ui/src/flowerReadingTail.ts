@@ -34,15 +34,18 @@ export function createFlowerReadingTail(session: ReturnType<typeof createFlowerR
       && entry.message.turn_id === execution.turn_id && entry.message.run_id === execution.run_id;
     let result = entries, messages = entries.filter(belongs);
     const retry = thread()?.run_progress?.retry;
-    if (previous && retry?.replaced_attempt_epoch === undefined && !retry?.replaced_attempt_id
+    if (previous && execution.status !== 'canceled' && execution.status !== 'failed' && execution.status !== 'read_only'
+      && retry?.replaced_attempt_epoch === undefined && !retry?.replaced_attempt_id
       && previous.messages.some((entry, index) => entry.key !== messages[index]?.key)) {
       const incoming = new Map(entries.map(entry => [entry.key, entry]));
       const pending = owner.pending();
       const awaitingPage = pending !== undefined && pending !== 'opening' && pending.leaf !== leaf;
       const keep = previous.messages.filter(entry => {
-        if (incoming.has(entry.key)) return false;
+        if (incoming.has(entry.key) || entry.message.draft_disposition === 'withdrawn') return false;
         if (entry.blocks.some(block => block.type === 'content' && block.block_type !== 'thinking')) {
-          return owner.document.awaitingText(execution, entry.message.id, awaitingPage || pending === 'opening');
+          const state = owner.document.answerState(execution, entry.message.id);
+          if (state !== 'absent') return state === 'loading';
+          return awaitingPage || pending === 'opening' || entry.message.draft_disposition === 'published' && previous.leaf === leaf;
         }
         return awaitingPage && previous.leaf === leaf;
       });

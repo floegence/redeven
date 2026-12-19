@@ -15,6 +15,30 @@ import (
 	flruntime "github.com/floegence/floret/v7/runtime"
 )
 
+func TestFlowerUpdatePreservesDraftDisposition(t *testing.T) {
+	changes := []flruntime.ThreadItemChange{
+		{Kind: flruntime.ThreadItemRemoved, ItemID: "answer", DraftDisposition: flruntime.ThreadDraftPublished},
+		{Kind: flruntime.ThreadItemRemoved, ItemID: "discarded", DraftDisposition: flruntime.ThreadDraftWithdrawn},
+		{Kind: flruntime.ThreadItemRemoved, ItemID: "other"},
+	}
+	data, err := flowerUpdateJSONAt(flruntime.ThreadUpdate{ThreadID: "thread", BaseVersion: 1, ViewVersion: 2, Items: changes}, time.Time{}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var delta struct {
+		Items []map[string]string `json:"items"`
+	}
+	if err := json.Unmarshal(data, &delta); err != nil {
+		t.Fatal(err)
+	}
+	if len(delta.Items) != 3 || delta.Items[0]["draft_disposition"] != "published" || delta.Items[1]["draft_disposition"] != "withdrawn" {
+		t.Fatalf("draft disposition lost in %s", data)
+	}
+	if _, exists := delta.Items[2]["draft_disposition"]; exists {
+		t.Fatal("ordinary removal classified as draft")
+	}
+}
+
 func TestFlowerUpdateUsesSnapshotPublicItemProjection(t *testing.T) {
 	item := flruntime.ThreadItem{ID: "user", TurnID: "turn", RunID: "run", Kind: flruntime.ThreadItemUser, Attachments: []flruntime.MessageAttachment{{ResourceRef: "private-resource", Name: "file"}}, References: []flruntime.MessageReference{{Kind: flruntime.MessageReferenceFile, Text: "private-file-body", ResourceRef: "private-authority"}}}
 	current := flruntime.ThreadView{ThreadID: "thread", ViewVersion: 2, Items: []flruntime.ThreadItem{item}}

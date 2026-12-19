@@ -191,6 +191,7 @@ func TestFlowerReadingKeepsSettledDraftsOutOfNextSend(t *testing.T) {
 		return detail.Current
 	}
 	current := observe(1)
+	var published string
 	advance := func(revision uint64) {
 		t.Helper()
 		for {
@@ -205,6 +206,11 @@ func TestFlowerReadingKeepsSettledDraftsOutOfNextSend(t *testing.T) {
 			if envelope.Current != nil {
 				current = *envelope.Current
 			} else if envelope.Update != nil {
+				for _, change := range envelope.Update.Items {
+					if change.Kind == flruntime.ThreadItemRemoved && change.DraftDisposition == flruntime.ThreadDraftPublished {
+						published = change.ItemID
+					}
+				}
 				applyFlowerTestUpdate(t, &current, *envelope.Update)
 			}
 			return
@@ -236,8 +242,9 @@ func TestFlowerReadingKeepsSettledDraftsOutOfNextSend(t *testing.T) {
 		advance(2)
 	}
 	if len(current.Items) != 1 || current.Items[0].RunID != second.RunID {
-		t.Errorf("expected only the second response, got %d drafts", len(current.Items))
+		t.Fatalf("expected only the second response, got %d drafts", len(current.Items))
 	}
+	draftID := current.Items[0].ID
 	next <- flprovider.Event{Type: flprovider.EventDone, Reason: "stop"}
 	close(next)
 	for current.Activity != flruntime.ThreadActivityIdle {
@@ -245,6 +252,9 @@ func TestFlowerReadingKeepsSettledDraftsOutOfNextSend(t *testing.T) {
 	}
 	if len(current.Items) != 0 || current.LastOutcome == nil || *current.LastOutcome != flruntime.TurnOutcomeCompleted {
 		t.Fatal("second response did not settle cleanly")
+	}
+	if published != draftID {
+		t.Fatalf("expected publication of %q, last published %q", draftID, published)
 	}
 	detail, err := svc.GetFlowerThreadDetail(ctx, meta, thread.ThreadID)
 	if err != nil {
