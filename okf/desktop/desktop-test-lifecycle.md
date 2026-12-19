@@ -3,7 +3,7 @@ type: Development Contract
 title: Desktop qualification lifecycle
 tags: [desktop, testing, lifecycle, qualification]
 lifecycle: contract
-reviewed_at: "2026-11-22"
+reviewed_at: "2026-12-18"
 ---
 # Summary
 
@@ -31,6 +31,8 @@ Release requests, allow 5 s for normal exit, then verify identity for TERM and b
 `scripts/check_desktop.sh` defaults to headless. Broad runs keep their assertions, evidence and deadlines.
 
 # Evidence
+
+- [Shared terminal Quit](../../desktop/scripts/check-shared-terminal-quit.mjs) uses a built Desktop, its matching development bundle and the real Quit flow. It checks Electron process exit, unchanged Runtime and Bash identities, offline model input, Activity replay and user control after relaunch. The HTTP model fixture runs independently of Desktop.
 
 - Lifecycle owner: `scripts/desktop_test_session.mjs` and `scripts/desktop_test_processes.py`.
 

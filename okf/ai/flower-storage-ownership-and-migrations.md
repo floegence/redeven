@@ -3,7 +3,7 @@ type: Storage Contract
 title: Redi storage ownership and migrations
 tags: [ai, storage, sqlite, migrations, floret]
 lifecycle: contract
-reviewed_at: "2026-12-14"
+reviewed_at: "2026-12-18"
 ---
 # Summary
 
@@ -31,7 +31,7 @@ See [Agent Plugins](flower-agent-plugins.md) for registry, package and SecretsSt
 
 ## Execution configuration
 
-11→12 retains bounded provider/model/RunOptions for continuation. 21→22 admits `workspace` and 24→25 `auto_approval` without changing historical authority or frozen config. Floret owns host work, results, notices and unknowns. Closing a Cloud session stops and settles only its shared-workspace terminal groups.
+11→12 retains bounded provider/model/RunOptions for continuation. 21→22 admits `workspace` and 24→25 `auto_approval` without changing historical authority or frozen config. Floret owns host work, results, notices and unknowns. Closing a Cloud data channel stops its command PTY groups. The [shared shell](terminal-tool-runtime.md) belongs to the Runtime terminal catalog.
 
 ## Readonly checks and owner transactions
 
@@ -39,7 +39,7 @@ With Runtime stopped, `redeven env redi-scopes --state-root PATH` locks and veri
 
 Runtime owns ordinary roots across direct, Gateway and approved Cloud routes. Verify channel, generation, issuer, identity key and read grant. Create/continue need RWX. Preserve historical Cloud, automation, plugin and canvas scopes without linking identities. Writable lists/details/live summaries show stored/effective directories. Read-only hides paths, pending inputs, approvals and live tool previews.
 
-Keep settings/files in the local partition. Record submitting user, endpoint and channel per turn. Restore only under that live channel and current grants. Recheck each model/tool admission and cancel with its Cloud session, caller or host run. Never persist or transfer leases. Scope cursors/observers to viewer channel. Committed attachments need canonical membership and retained thread ref. Fork retains authorized refs before settings. Keep staging and capabilities private.
+Keep settings/files in the local partition. Record submitting user, endpoint and channel per turn. Restore only under that live channel and current grants. Recheck each model/tool admission. Channel loss cancels ordinary workspace access. A live shared shell may retain model and terminal access only for its submitting turn. Caller and host cancellation always apply. Never persist or transfer leases. Scope cursors/observers to viewer channel. Committed attachments need canonical membership and retained thread ref. Fork retains authorized refs before settings. Keep staging and capabilities private.
 
 `sqliteutil` owns WAL-aware readonly preflight, integrity and complete product/read-state snapshots. No creation/migration on inspection or full snapshot on ordinary migration. [Recovery](flower-backup-and-recovery.md) owns replacement/retired backups.
 
