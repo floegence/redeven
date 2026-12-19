@@ -5,7 +5,10 @@ import type { enUS } from '../i18n/locales';
 
 export type Label = keyof typeof enUS.docs;
 export type Content = { title: string; markdown: string };
+export type DocumentRequest = { scope: string; id: string; proposalID?: string };
+export type Proposal = Content & { id: string; base_revision: number };
 export type Summary = {
+  proposal_id?: string;
   id: string;
   title: string;
   revision: number;
@@ -78,9 +81,9 @@ export function createDocsWorkspace(options: {
     });
   }
   function remember(doc: Snapshot) {
-    const { id, title, revision, updated, editable, owner, archived } = doc;
+    const { id, title, revision, updated, editable, owner, archived, proposal_id } = doc;
     setLibrary((rows) => [
-      { id, title, revision, updated, editable, owner, archived },
+      { id, title, revision, updated, editable, owner, archived, proposal_id },
       ...rows.filter((row) => row.id !== id),
     ]);
   }
@@ -253,10 +256,15 @@ export function createDocsWorkspace(options: {
       if (pendingRefresh) void refresh();
     }
   }
-  function create(copy = false) {
+  function create(copy = false, suggestion?: Content) {
     if (!options.writable() || !current()) return Promise.resolve(false);
     if (pendingCreate && library().some((row) => row.id === pendingCreate!.id)) pendingCreate = undefined;
-    const content = copy ? draft() : { title: '', markdown: '' };
+    if (suggestion && (dirty() || !editable())) return Promise.resolve(false);
+    const content = suggestion
+      ? { title: suggestion.title, markdown: suggestion.markdown }
+      : copy
+        ? draft()
+        : { title: '', markdown: '' };
     if (bytes(content.markdown) > limit) {
       setFailure('large');
       return Promise.resolve(false);
@@ -275,6 +283,26 @@ export function createDocsWorkspace(options: {
     const base = head();
     if (!base || dirty() || !options.writable()) return Promise.resolve(false);
     return navigate(() => request('/' + base.id, 'PUT', { base_revision: base.revision, ...change }, lifetime.signal));
+  }
+  const proposalID = () => library().find((row) => row.id === head()?.id)?.proposal_id;
+  function resolveProposal(p: Proposal, accept: boolean) {
+    const base = head();
+    if (
+      !base ||
+      !editable() ||
+      dirty() ||
+      (accept && remote()) ||
+      p.id !== proposalID() ||
+      (accept && base.revision !== p.base_revision)
+    )
+      return Promise.resolve(false);
+    return navigate(
+      () =>
+        accept
+          ? request('/' + base.id, 'PUT', { base_revision: p.base_revision, proposal_id: p.id }, lifetime.signal)
+          : request('/' + base.id + '/proposal/' + p.id, 'DELETE', undefined, lifetime.signal),
+      !accept,
+    );
   }
   const open = (id: string) => navigate(() => request('/' + id, 'GET', undefined, lifetime.signal));
   const join = (code: string) => navigate(() => request('/join', 'POST', { code }, lifetime.signal));
@@ -372,6 +400,8 @@ export function createDocsWorkspace(options: {
     open,
     join,
     create,
+    proposalID,
+    resolveProposal,
     mutate,
     save,
     setFailure,

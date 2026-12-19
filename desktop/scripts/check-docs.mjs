@@ -110,7 +110,11 @@ await session.run(async () => {
     await button(page.locator('nav[data-floe-shell-slot="activity-bar"]'), 'Docs').click();
   }
   await openDocs();
+  const creation = page.waitForResponse(
+    (response) => response.request().method() === 'PUT' && response.url().includes('/api/docs/'),
+  );
   await button(page.locator('.docs-page aside'), 'New document').click();
+  const documentID = (await (await creation).json()).data.id;
   await page.locator('.docs-title').fill('Desktop notes');
   const body = page.locator('.docs-body .ProseMirror');
   await body.click();
@@ -127,6 +131,26 @@ await session.run(async () => {
   assert.equal(await page.locator('.docs-title').inputValue(), 'Desktop notes');
   await page.screenshot({ path: path.join(output, 'desktop-docs.png') });
   report.checks.push('Desktop create, edit, save and reopen');
+  await button(page.locator('nav[data-floe-shell-slot="activity-bar"]'), 'Redi').click();
+  await page.locator('.flower-composer textarea:visible').waitFor();
+  const local = await welcome.evaluate(async () =>
+    (await window.redevenDesktopLauncher.getSnapshot()).environments.find(
+      (entry) => entry.kind === 'local_environment',
+    ),
+  );
+  assert.ok(local?.runtime_started_at_unix_ms);
+  const openFromChat = (startedAt) =>
+    welcome.evaluate((request) => window.redevenDesktopLauncher.performAction(request), {
+      kind: 'open_local_environment',
+      environment_id: local.id,
+      route: 'local_host',
+      document: { target: { id: documentID }, startedAt },
+    });
+  assert.equal((await openFromChat(local.runtime_started_at_unix_ms + 1)).ok, false);
+  assert.equal((await openFromChat(local.runtime_started_at_unix_ms)).ok, true);
+  await body.filter({ hasText: 'From Desktop' }).waitFor();
+  assert.equal(await page.locator('.docs-title').inputValue(), 'Desktop notes');
+  report.checks.push('Launcher opens the exact document and rejects an obsolete Runtime');
   await session.closeElectron(app);
   await session.writeEvidence(path.join(output, 'desktop-docs.json'), report);
 });

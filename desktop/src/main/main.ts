@@ -1,4 +1,5 @@
 import { DESKTOP_STORAGE_LOCATIONS_CHANNEL, type DesktopStorageLocation } from '../shared/desktopStorage';
+import { OPEN_DOCUMENT_CHANNEL } from '../shared/documentNavigation';
 import { HOST_APPLICATION_SETTINGS_CHANNEL } from '../shared/hostApplicationWindowIPC';
 import { OPEN_FILE_PREVIEW_WINDOW_CHANNEL } from '../shared/filePreviewWindow';
 import { isSessionFilePreviewURL, openFilePreviewWindow } from './filePreviewWindow';
@@ -15352,6 +15353,28 @@ async function openCloudEnvironmentWithOpenSession(args: Readonly<{
   });
 }
 
+async function openDocumentFromLauncher(
+  request: Extract<DesktopLauncherActionRequest, { kind: 'open_local_environment' }>,
+  document: import('../shared/documentNavigation').DocumentDestination,
+): Promise<DesktopLauncherActionResult> {
+  const unavailable = () => launcherActionFailure('environment_missing', 'environment', 'This environment is no longer available.', {
+    environmentID: request.environment_id, shouldRefreshSnapshot: true,
+  });
+  const source = await runningBrowserFlowerTarget(request.environment_id);
+  if (!source || source.record.startup.started_at_unix_ms !== document.startedAt) return unavailable();
+  const result = await openLocalEnvironmentFromLauncher(request);
+  if (!result.ok) return result;
+  const session = result.session_key && liveSession(result.session_key as DesktopSessionKey);
+  if (!session) return unavailable();
+  await waitForSessionInitialLoad(session);
+  const root = liveTrackedBrowserWindow(session.root_window);
+  if (!root || session.closing || !session.env_app_ready || session.startup.started_at_unix_ms !== document.startedAt ||
+      session.startup.local_ui_bridge_url !== source.record.startup.local_ui_bridge_url ||
+      !root.webContents.getURL().startsWith(new URL('/_redeven_proxy/env/', session.transport.baseURL).href)) return unavailable();
+  root.webContents.send(OPEN_DOCUMENT_CHANNEL, document.target);
+  return result;
+}
+
 async function openLocalEnvironmentFromLauncher(
   request: Extract<DesktopLauncherActionRequest, Readonly<{ kind: 'open_local_environment' }>>,
 ): Promise<DesktopLauncherActionResult> {
@@ -18893,7 +18916,7 @@ async function performDesktopLauncherAction(request: DesktopLauncherActionReques
       return launcherActionSuccess('saved_environment');
     }
     case 'open_local_environment':
-      return openLocalEnvironmentFromLauncher(request);
+      return request.document ? openDocumentFromLauncher(request, request.document) : openLocalEnvironmentFromLauncher(request);
     case 'open_remote_environment':
       return openRemoteEnvironmentFromLauncher(request);
     case 'open_ssh_environment':

@@ -24,10 +24,11 @@ import { useEnvContext } from '../pages/EnvContext';
 import { readRendererScopedUIStorageItem, writeRendererScopedUIStorageItem } from '../services/uiStorage';
 import { DocumentDialogs, type Panel } from './DocumentDialogs';
 import { RichEditor } from './RichEditor';
-import { createDocsWorkspace, type EditTarget, type Label } from './workspace';
+import { createDocsWorkspace, type DocumentRequest, type EditTarget, type Label } from './workspace';
 import './docs.css';
 
-export default function DocsPage(props: { visible: boolean }) {
+type Navigation = { request?: DocumentRequest; consumed?: (request: DocumentRequest) => void };
+export default function DocsPage(props: { visible: boolean } & Navigation) {
   const env = useEnvContext();
   const i18n = useI18n();
   const access = () => env.resourceCacheAccess?.();
@@ -58,6 +59,8 @@ export default function DocsPage(props: { visible: boolean }) {
       {(actor) => (
         <DocsLibrary
           scope={actor}
+          request={props.request}
+          consumed={props.consumed}
           visible={props.visible}
           ready={access()?.phase === 'ready'}
           write={!!env.env()?.permissions?.can_write}
@@ -68,13 +71,15 @@ export default function DocsPage(props: { visible: boolean }) {
   );
 }
 
-export function DocsLibrary(props: {
-  scope: string;
-  visible: boolean;
-  ready: boolean;
-  write: boolean;
-  execute: boolean;
-}) {
+export function DocsLibrary(
+  props: Navigation & {
+    scope: string;
+    visible: boolean;
+    ready: boolean;
+    write: boolean;
+    execute: boolean;
+  },
+) {
   const i18n = useI18n();
   const t = (key: Label) => i18n.t(('docs.' + key) as `docs.${Label}`);
   const w = createDocsWorkspace({
@@ -89,6 +94,7 @@ export function DocsLibrary(props: {
   const [collapsed, setCollapsed] = createSignal(false);
   const [detail, setDetail] = createSignal(false);
   const [panel, setPanel] = createSignal<Panel>();
+  const [reviewID, setReviewID] = createSignal<string>();
   const [target, setTarget] = createSignal<EditTarget>();
   const [bound, setBound] = createSignal(false);
   const canAsk = () => props.execute && w.editable() && (source() || bound()) && !w.composing();
@@ -110,11 +116,12 @@ export function DocsLibrary(props: {
   const close = () => {
     setPanel(undefined);
     setTarget(undefined);
+    setReviewID(undefined);
     w.reviewing(false);
   };
   createEffect(
     on(w.loaded, (loaded) => {
-      if (!loaded || w.head() || w.busy()) return;
+      if (!loaded || w.head() || w.busy() || props.request?.scope === props.scope) return;
       const last = readRendererScopedUIStorageItem(key);
       const first =
         w.library().find((row) => row.id === last && !row.archived) ?? w.library().find((row) => !row.archived);
@@ -150,7 +157,22 @@ export function DocsLibrary(props: {
       },
     ),
   );
-  async function show(mode: Panel) {
+  createEffect(() => {
+    const req = props.request;
+    if (!req || !props.visible || !props.ready || !w.loaded() || w.busy() || w.composing() || panel()) return;
+    untrack(() => {
+      props.consumed?.(req);
+      if (req.scope !== props.scope) return;
+      void w.open(req.id).then((ok) => {
+        if (!ok || w.head()?.id !== req.id || props.request || !props.visible) return;
+        setDetail(true);
+        setQuery('');
+        setFilter(w.head()?.archived ? 'archived' : 'all');
+        if (req.proposalID) void show('review', req.proposalID);
+      });
+    });
+  });
+  async function show(mode: Panel, proposalID?: string) {
     const snapshot = w.head();
     const id = snapshot?.id;
     const before = w.epoch();
@@ -173,7 +195,8 @@ export function DocsLibrary(props: {
       if (!edit) return;
     }
     if (mode !== 'compare' && (!(await w.flush()) || id !== w.head()?.id || before !== w.epoch() || w.remote())) return;
-    w.reviewing(mode === 'redi' || mode === 'history');
+    w.reviewing(mode === 'redi' || mode === 'history' || mode === 'review');
+    setReviewID(proposalID);
     setTarget(edit);
     setPanel(mode);
   }
@@ -325,6 +348,9 @@ export function DocsLibrary(props: {
                       })}
                     </small>
                   </span>
+                  <Show when={row.proposal_id}>
+                    <Sparkles size={15} class="docs-spark" aria-label={t('review')} />
+                  </Show>
                 </button>
               );
             }}
@@ -462,6 +488,22 @@ export function DocsLibrary(props: {
                   </Button>
                 </div>
               </Show>
+              <Show when={!w.remote() && !w.failure() && w.proposalID()}>
+                {(id) => (
+                  <div class="docs-suggestion" role="status">
+                    <Sparkles size={16} aria-hidden="true" />
+                    <span>{t('review')}</span>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={w.busy() || w.composing() || !props.ready}
+                      onClick={() => void show('review', id())}
+                    >
+                      {t('compare')}
+                    </Button>
+                  </div>
+                )}
+              </Show>
               <div class="docs-scroll">
                 <div class="docs-sheet">
                   <input
@@ -529,6 +571,7 @@ export function DocsLibrary(props: {
             mode={mode}
             w={w}
             target={target()}
+            reviewID={reviewID()}
             t={t}
             redi={canAsk()}
             editable={w.editable()}

@@ -2209,6 +2209,8 @@ func (r *run) execTool(ctx context.Context, meta *session.Meta, toolID string, t
 		}
 		return r.manageSubagentsForTool(ctx, toolID, cloneAnyMap(args))
 
+	case "docs_find", "docs_read", "docs_create", "docs_propose":
+		return r.executeDocumentTool(ctx, toolID, toolName, args)
 	case "project_inspect", "project_resources", "project_manage", "project_assign", "environment_projects", "project_prepare_delivery":
 		return r.executeProjectTool(ctx, toolID, toolName, args)
 	case "project_automation_create":

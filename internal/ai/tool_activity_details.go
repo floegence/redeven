@@ -160,6 +160,15 @@ func structuredToolResults(toolName string, data any, existing []fltools.Structu
 		return computerActivityResultRows(toolName, payload)
 	}
 	switch toolName {
+	case "docs_find":
+		for _, value := range toAnySlice(payload["documents"]) {
+			doc, _ := value.(map[string]any)
+			add(anyToString(doc["title"]), fmt.Sprintf("#%v", doc["revision"]), "", fltools.StructuredActivityRowFormatText, "", false)
+		}
+	case "docs_read", "docs_propose", "docs_create":
+		if payload["revision"] != nil {
+			add(anyToString(payload["title"]), fmt.Sprintf("#%v", payload["revision"]), "", fltools.StructuredActivityRowFormatText, "", false)
+		}
 	case "file_present":
 		add(anyToString(payload["title"]), fmt.Sprintf("%v bytes · %s", payload["size"], anyToString(payload["mime"])), anyToString(payload["file_path"]), fltools.StructuredActivityRowFormatText, "", false)
 		if len(rows) > 0 {

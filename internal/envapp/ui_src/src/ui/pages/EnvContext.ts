@@ -176,6 +176,7 @@ export type EnvContextValue = {
     options?: FilePreviewOpenOptions,
   ) => Promise<void>;
   flowerWorkingDirectoryActions?: FlowerWorkingDirectoryNavigation;
+  openDocument?: FlowerSurfaceAdapter['openDocument'];
   openFlowerMessageFile?: FlowerSurfaceAdapter['openMessageFile'];
   openFlowerMessageURL?: FlowerSurfaceAdapter['openMessageURL'];
   openFlowerCanonicalReferenceTarget?: (target: FlowerCanonicalReferenceNavigationTarget) => Promise<void>;

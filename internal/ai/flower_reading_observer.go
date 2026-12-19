@@ -46,7 +46,7 @@ func (s *Service) openFlowerReading(ctx, lifetime context.Context, meta *session
 	if head.Page.ThreadID != id || parent != "" && head.ParentThreadID.String() != parent {
 		return empty, nil, nil, sql.ErrNoRows
 	}
-	page, err := boundedFlowerNodePage(head.Page)
+	page, err := s.projectReadingPage(ctx, meta, head.Page, nil)
 	if err != nil {
 		return empty, nil, nil, err
 	}

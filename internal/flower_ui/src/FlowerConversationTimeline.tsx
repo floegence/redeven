@@ -22,6 +22,7 @@ type Tail = ComponentProps<typeof FlowerTurnTimeline>;
 export function FlowerConversationTimeline(props: Omit<Tail, 'copy' | 'errorStatusLabel' | 'publishedRuns' | 'reducedMotion'> & {
   session: Session;
   process: Process;
+  openDocument?: Published['openDocument'];
   bodies: ReturnType<typeof createFlowerHistoryBodies>;
   surfaceCopy: FlowerSurfaceCopy;
   compactionRecovery?: (node: ReadingNode) => Pick<ComponentProps<typeof FlowerContextCompactionDivider>, 'onRetry' | 'retrying' | 'retryDisabled'>;
@@ -32,7 +33,7 @@ export function FlowerConversationTimeline(props: Omit<Tail, 'copy' | 'errorStat
     renderNode: Published['renderNode'];
   };
 }) {
-  const [reading, tail] = splitProps(props, ['session', 'process', 'bodies', 'surfaceCopy', 'compactionRecovery', 'currentFailure', 'activeExecution', 'published']);
+  const [reading, tail] = splitProps(props, ['session', 'process', 'openDocument', 'bodies', 'surfaceCopy', 'compactionRecovery', 'currentFailure', 'activeExecution', 'published']);
   const chat = () => reading.surfaceCopy.chat;
   const { session, process, bodies } = reading;
   const { scroll, visible } = tail;
@@ -64,7 +65,7 @@ export function FlowerConversationTimeline(props: Omit<Tail, 'copy' | 'errorStat
           threadID: owner.threadID, parent, node, document: owner.document, presentedText: () => process.presentedText(node),
         }, scroll, direction, visible);
       };
-      return <FlowerReadingTimeline document={owner.document} revision={session.revision}
+      return <FlowerReadingTimeline openDocument={reading.openDocument} document={owner.document} revision={session.revision}
         liveReceipt={visible() && tail.liveConfirmed?.() && tail.receipt?.live} activeExecution={reading.activeExecution}
         currentFailure={reading.currentFailure} {...activity} renderNode={renderPublished} renderBodyBoundary={bodyBoundary}
         renderFailure={tail.renderError} scroll={scroll} copy={chat()} />;

@@ -197,7 +197,7 @@ func (s *Service) admitScopedUserTurn(ctx context.Context, meta *session.Meta, r
 		}
 	}
 
-	if req.TerminalShare != nil && (req.SubmissionMode != "steer" || !terminalPrincipal(meta) || s.sharing == nil || draftID != "" || req.Input.StructuredResponse != nil || req.automationInternal) {
+	if req.TerminalShare != nil && (req.SubmissionMode != "steer" || !liveInteractivePrincipal(meta) || s.sharing == nil || draftID != "" || req.Input.StructuredResponse != nil || req.automationInternal) {
 		return SendUserTurnResponse{}, ErrTerminalShareUnavailable
 	}
 	if req.Create != nil {

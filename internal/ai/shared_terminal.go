@@ -124,7 +124,7 @@ func (r *run) cloudDetached() bool {
 	return r != nil && r.product.workspaceLifetime != nil && r.product.workspaceLifetime.Err() != nil
 }
 
-func terminalPrincipal(meta *session.Meta) bool {
+func liveInteractivePrincipal(meta *session.Meta) bool {
 	if meta == nil || !meta.CanRead || !session.AllowsProcessLaunch(meta) || meta.PersonalOwner().User == "" || meta.NamespacePublicID == "" || meta.FloeApp != "com.floegence.redeven.agent" || meta.RestoredPersonalOwner != nil {
 		return false
 	}
@@ -137,7 +137,7 @@ func terminalPrincipal(meta *session.Meta) bool {
 func (r *run) canShareTerminal() bool {
 	return r != nil && r.host.sharing != nil && r.threadID != "" && r.threadID == r.host.authorityThreadID &&
 		r.subagentDepth == 0 && !r.noUserInteraction && !r.isolatedAutomation && r.pluginFlower == nil &&
-		!r.toolTargetPolicy.requiresExplicitTarget() && (terminalPrincipal(r.sessionMeta) || r.cloudTerminalAccess() != nil) &&
+		!r.toolTargetPolicy.requiresExplicitTarget() && (liveInteractivePrincipal(r.sessionMeta) || r.cloudTerminalAccess() != nil) &&
 		r.sessionMeta.EndpointID == r.endpointID && developmentRequest(r.sessionMeta) == ""
 }
 
@@ -380,7 +380,7 @@ func (r *run) execSharedTerminal(ctx context.Context, name string, args map[stri
 		return nil, ErrTerminalShareUnavailable
 	}
 	if name == floetermCreateSession {
-		if !task.input || r.cloudDetached() || !terminalPrincipal(r.sessionMeta) {
+		if !task.input || r.cloudDetached() || !liveInteractivePrincipal(r.sessionMeta) {
 			return nil, ErrTerminalShareUnavailable
 		}
 		title := strings.TrimSpace(anyToString(args["title"]))
@@ -554,7 +554,7 @@ type TerminalSharingRequest struct {
 // create a grant to an existing terminal or regain a relinquished keyboard.
 func (s *Service) TerminalSharing(ctx context.Context, meta *session.Meta, req TerminalSharingRequest) (any, error) {
 	b := s.sharing
-	if b == nil || !terminalPrincipal(meta) {
+	if b == nil || !liveInteractivePrincipal(meta) {
 		return nil, ErrTerminalShareUnavailable
 	}
 	// Order Pause and Resume for one thread across the intervals where Floret
@@ -569,7 +569,7 @@ func (s *Service) TerminalSharing(ctx context.Context, meta *session.Meta, req T
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		if !terminalPrincipal(meta) {
+		if !liveInteractivePrincipal(meta) {
 			return nil, ErrTerminalShareUnavailable
 		}
 	}
@@ -611,7 +611,7 @@ func (s *Service) TerminalSharing(ctx context.Context, meta *session.Meta, req T
 		b.mu.Unlock()
 		// A navigation hint is never a source of authority or conversation content.
 		if reader, ok := s.threadRuntime.(flruntime.ThreadSummaryReader); ok && thread != "" {
-			if summary, e := reader.Summary(ctx, identity.ThreadID(thread)); e == nil && terminalPrincipal(meta) {
+			if summary, e := reader.Summary(ctx, identity.ThreadID(thread)); e == nil && liveInteractivePrincipal(meta) {
 				title = summary.Title
 			} else {
 				thread = ""
@@ -635,7 +635,7 @@ func (s *Service) TerminalSharing(ctx context.Context, meta *session.Meta, req T
 			case <-changed:
 			}
 		}
-		if !terminalPrincipal(meta) {
+		if !liveInteractivePrincipal(meta) {
 			return nil, ErrTerminalShareUnavailable
 		}
 	} else if req.Action == "choices" {
@@ -811,7 +811,7 @@ func (b *terminalSharing) preview(ctx context.Context, meta *session.Meta, req T
 	current, _, err := b.host.SharedTerminal(ctx, meta, req.ProjectID, req.Terminal)
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	if err != nil || ctx.Err() != nil || current != shell || !terminalPrincipal(meta) || lifetime.Err() != nil || !valid() {
+	if err != nil || ctx.Err() != nil || current != shell || !liveInteractivePrincipal(meta) || lifetime.Err() != nil || !valid() {
 		return "", ErrTerminalShareUnavailable
 	}
 	return string(encoded), nil

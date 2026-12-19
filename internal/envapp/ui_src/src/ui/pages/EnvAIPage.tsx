@@ -158,6 +158,9 @@ export function EnvAIPage(props: EnvAIPageProps) {
       terminals.navigation?.open({ sessionId: id, widgetId: null });
       env.setViewMode('activity', { surfaceId: 'terminal', focusSurface: true });
     } : undefined,
+    openDocument: props.projectID || !env.openDocument ? undefined : target => {
+      if (!signal.aborted && accessConfirmed()) env.openDocument?.(target);
+    },
     openMessageFile: env.openFlowerMessageFile,
     fileNavigation: props.fileNavigation,
     openMessageURL: env.openFlowerMessageURL,

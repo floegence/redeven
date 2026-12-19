@@ -426,6 +426,19 @@ func New(ctx context.Context, opts Options) (*Service, error) {
 		}
 	}()
 
+	docs, err := documents.Open(filepath.Join(storagecontract.LocationPath(stateAbs, "documents"), "documents.sqlite"))
+	if err != nil {
+		_ = reg.Close()
+		_ = pfSvc.Close()
+		return nil, err
+	}
+	docsOwned := true
+	defer func() {
+		if docsOwned {
+			_ = docs.Close()
+		}
+	}()
+
 	var shells ai.SharedShellHost
 	if opts.Terminal != nil {
 		shells = opts.Terminal
@@ -466,6 +479,7 @@ func New(ctx context.Context, opts Options) (*Service, error) {
 		Automation:            automationStore, AutomationAuthorize: authorizeAutomation,
 		ProjectThreads: projectThreadDirectory{store: projectStore},
 		ProjectWorkers: projectStore,
+		Documents:      docs,
 		ProjectResources: func(ctx context.Context) ([]ai.ProjectResource, error) {
 			return appserver.ProjectResourceCatalog(ctx, managedSvc, containerResourceSvc)
 		},
@@ -492,19 +506,6 @@ func New(ctx context.Context, opts Options) (*Service, error) {
 		InteractionSafetyGate: opts.InteractionSafetyGate,
 	}, opts.newAIService, opts.closeAIService)
 
-	docs, err := documents.Open(filepath.Join(storagecontract.LocationPath(stateAbs, "documents"), "documents.sqlite"))
-	if err != nil {
-		_ = reg.Close()
-		_ = pfSvc.Close()
-		_ = aiReady.Close()
-		return nil, err
-	}
-	docsOwned := true
-	defer func() {
-		if docsOwned {
-			_ = docs.Close()
-		}
-	}()
 	directoryFavorites, err := directoryfavorites.Open(filepath.Join(storagecontract.LocationPath(stateAbs, "favorites"), "directory-favorites.sqlite"))
 	if err != nil {
 		_ = reg.Close()

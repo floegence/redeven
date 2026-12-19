@@ -112,6 +112,7 @@ type EnvLocalFlowerSurfaceAdapterOptions = Readonly<{
   copy?: EnvLocalFlowerSurfaceAdapterCopy;
   onSettingsChanged?: () => void | Promise<unknown>;
   uploadAttachment?: FlowerSurfaceAdapter['uploadAttachment'];
+  openDocument?: FlowerSurfaceAdapter['openDocument'];
   openMessageFile?: FlowerSurfaceAdapter['openMessageFile'];
   fileNavigation?: (defaults: Pick<FlowerSurfaceAdapter, 'loadMessageFile' | 'openMessageFile'>) => Pick<FlowerSurfaceAdapter, 'loadMessageFile' | 'openMessageFile'>;
   openMessageURL?: FlowerSurfaceAdapter['openMessageURL'];
@@ -1089,6 +1090,7 @@ export function createEnvLocalFlowerSurfaceAdapter(options: EnvLocalFlowerSurfac
     },
     get missingThreadID() { return copy.missingThreadID; },
     get failedToCreateThread() { return copy.failedToCreateChat; },
+    ...(options.openDocument ? { openDocument: options.openDocument } : {}),
     ...(options.openMessageURL ? { openMessageURL: options.openMessageURL } : {}),
     messageLink: options.messageLink,
     resolveCanonicalReference,

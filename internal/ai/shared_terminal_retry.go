@@ -65,7 +65,7 @@ func (e *TerminalRetryRequired) Unwrap() error { return ErrTerminalShareUnavaila
 
 func (b *terminalSharing) retryChoices(ctx context.Context, meta *session.Meta, original TerminalShareIntent, mode FlowerPermissionType, target RetryThreadRequest) *TerminalRetryRequired {
 	prompt := &TerminalRetryRequired{TurnID: target.TurnID, RunID: target.RunID, Reason: "unavailable", Targets: []TerminalRetryTarget{}}
-	if b == nil || !terminalPrincipal(meta) || sandboxedPermission(mode) {
+	if b == nil || !liveInteractivePrincipal(meta) || sandboxedPermission(mode) {
 		prompt.Reason = "permission"
 		return prompt
 	}

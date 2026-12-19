@@ -61,6 +61,22 @@ func TestDocumentsHTTP(t *testing.T) {
 	owner("GET", path+"/history/0", "", 200)
 	owner("GET", path+"/version/1", "", 200)
 	editor("POST", path+"/suggest", `{"revision":2,"request":"edit"}`, 403)
+	principal := documents.Owner{User: "host", Namespace: "ns", Environment: "env"}
+	proposal, err := store.Propose(t.Context(), principal, path[1:], 2, "", documents.Content{Title: "Reviewed", Markdown: "Revised"}, documents.Origin{Thread: "chat", Run: "run"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	review := path + "/proposal/" + proposal.ID
+	owner("GET", review, "", 200)
+	editor("GET", review, "", 404)
+	readonly("DELETE", review, "", 403)
+	editor("DELETE", review, "", 404)
+	apply := `{"base_revision":2,"proposal_id":"` + proposal.ID + `"}`
+	readonly("PUT", path, apply, 403)
+	editor("PUT", path, apply, 404)
+	owner("PUT", path, apply, 200)
+	owner("GET", review, "", 404)
+	owner("PUT", path, apply, 409)
 	editor("DELETE", path+"/access", "", 404)
 	owner("DELETE", path+"/access", "", 200)
 	editor("GET", path, "", 404)

@@ -83,7 +83,7 @@ type terminalLink struct {
 
 func (b *terminalSharing) prepare(ctx context.Context, meta *session.Meta, req SendUserTurnRequest, mode FlowerPermissionType) (*terminalStart, error) {
 	intent := *req.TerminalShare
-	if !terminalPrincipal(meta) || sandboxedPermission(mode) || intent.Terminal == "" || intent.Input && mode == FlowerPermissionReadonly {
+	if !liveInteractivePrincipal(meta) || sandboxedPermission(mode) || intent.Terminal == "" || intent.Input && mode == FlowerPermissionReadonly {
 		return nil, ErrTerminalShareUnavailable
 	}
 	target, keyboard, err := b.host.SharedTerminal(ctx, meta, intent.Project, intent.Terminal)

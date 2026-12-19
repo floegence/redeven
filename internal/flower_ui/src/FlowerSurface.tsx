@@ -269,6 +269,7 @@ import { projectSubagentDetailThread } from './flowerSubagentDetailThread';
 import type { FlowerModelDirectory } from './contracts/flowerSurfaceContracts';
 import { FLOWER_COMPACT_CONTEXT_COMMAND, FLOWER_GOAL_COMMAND, FLOWER_PLUGIN_COMMAND, parseFlowerSlashCommand } from './flowerSlashCommands';
 import {
+  documentActivityTarget,
   pendingApprovalCommandForActivityItem,
   presentFlowerActivityItem,
   safeWebFetchURL,
@@ -13868,6 +13869,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         if (detailPanelRef?.contains(deepActiveElement(document))) toggleButtonRef?.focus({ preventScroll: true });
       },
     });
+    const documentTarget = createMemo(() => !privateRow && props.adapter.openDocument && documentActivityTarget(item()));
     const rowFileAction = createMemo(() => presentation().primaryAction ?? null);
     const rowAttachmentPreviewTarget = createMemo(() => {
       const title = presentation().title;
@@ -14005,6 +14007,11 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           <Show when={!privateRow && computerUseEnabled() && (props.adapter.computerManagement || props.adapter.openComputerSettings) && timeline().thread_id === selectedThreadID() && browserFailureSource(item())} keyed>{source => (
             <Button size="sm" variant="ghost" data-browser-failure={source} onClick={() => setComputerDialog(source === 'managed' ? 'installation' : 'connection')}>
               {source === 'managed' ? copy().computer.browserSettings : copy().computer.chromeTitle}
+            </Button>
+          )}</Show>
+          <Show when={documentTarget()} keyed>{target => (
+            <Button size="sm" variant="outline" data-flower-document-action onClick={() => props.adapter.openDocument?.(target)}>
+              {target.proposalID ? copy().chat.toolActivity.docsReview : copy().chat.toolActivity.docsOpen}
             </Button>
           )}</Show>
           {fileActionButtons(rowFileAction, rowAttachmentPreviewTarget)}
@@ -15022,7 +15029,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       const published = publishedFailure();
       return remainingTail().filter(entry => entry !== published?.entry);
     });
-    return <FlowerConversationTimeline session={session} process={process} bodies={bodies} surfaceCopy={copy()}
+    return <FlowerConversationTimeline openDocument={child ? undefined : props.adapter.openDocument} session={session} process={process} bodies={bodies} surfaceCopy={copy()}
       compactionRecovery={node => {
         const retry = latestCompactionRecovery(thread())?.operation_id === node.key.id && props.adapter.canMutate !== false && props.adapter.compactThreadContext && !thread()?.read_only_reason;
         return { retrying: compactionRecoveryPending(thread()), retryDisabled: threadRecoveryBlocked(thread()),

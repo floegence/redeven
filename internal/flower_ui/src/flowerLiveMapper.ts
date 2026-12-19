@@ -886,7 +886,7 @@ function mapActivityPayload(raw: unknown, renderer?: FlowerActivityRenderer): Re
   return Object.keys(out).length > 0 ? out : undefined;
 }
 
-function mapActivityChip(raw: unknown): FlowerActivityChip | null {
+export function mapActivityChip(raw: unknown): FlowerActivityChip | null {
   const record = plainRecordValue(raw);
   if (!record) return null;
   const kind = trim(record.kind);

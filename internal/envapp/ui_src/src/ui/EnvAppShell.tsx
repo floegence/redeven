@@ -3086,6 +3086,8 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   onMount(() => {
     const stopAsk = window.redevenDesktopShell?.onAskFlowerSource?.(receiveFlowerWindowHandoff);
     onCleanup(() => stopAsk?.());
+    const stopDocument = window.redevenDesktopShell?.onOpenDocument?.(target => setDesktopDocument(target));
+    onCleanup(() => stopDocument?.());
     const stopSettings = window.redevenDesktopShell?.onHostApplicationSettings?.(() => openSettings('applications'));
     onCleanup(() => stopSettings?.());
     const stop = window.redevenDesktopShell?.onRemoteDesktopFiles?.(() => openSurface('files'));
@@ -3256,6 +3258,26 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   };
   const loadFlowerLinkedContextNavigation = async () => (await import('./flower/linkedContextNavigation')).createFlowerLinkedContextNavigation(flowerLinkedContextOptions);
   type LinkedNavigation = ReturnType<typeof createFlowerLinkedContextNavigation>;
+  const [desktopDocument, setDesktopDocument] = createSignal<{ id: string; proposalID?: string }>();
+  const [documentRequest, setDocumentRequest] = createSignal<import('./docs/workspace').DocumentRequest>();
+  const openDocument = (target: { id: string; proposalID?: string }) => {
+    const access = resourceCacheAccess();
+    const scope = access.authenticatedScope;
+    if (access.phase !== 'ready' || !scope) return;
+    batch(() => {
+      setDocumentRequest({ ...target, scope });
+      setViewMode('activity');
+      activateActivitySurface('docs');
+    });
+  };
+  // A newly opened Desktop window may have painted its access gate before
+  // the authenticated scope is ready. Keep only the latest navigation intent.
+  createEffect(() => {
+    const target = desktopDocument();
+    if (!target || resourceCacheAccess().phase !== 'ready') return;
+    setDesktopDocument(undefined);
+    untrack(() => openDocument(target));
+  });
   const openFlowerMessageFile: LinkedNavigation['openMessageFile'] = async request => (await loadFlowerLinkedContextNavigation()).openMessageFile(request);
   const openFlowerCanonicalReferenceTarget: LinkedNavigation['openCanonicalReferenceTarget'] = async target => (await loadFlowerLinkedContextNavigation()).openCanonicalReferenceTarget(target);
   const openFlowerLinkedFilePreview: LinkedNavigation['openLinkedFilePreview'] = async request => (await loadFlowerLinkedContextNavigation()).openLinkedFilePreview(request);
@@ -4606,7 +4628,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     list.push({
       id: 'automation', name: i18n.t('automation.title'), icon: ActivityBarAutomationIcon, component: () => <EnvAutomationPage registerAsk={automationAsk.register} visible={activityDocumentVisible('automation')} />, sidebar: {order:96,fullScreen:true},
     });
-    list.push({ id: 'docs', name: i18n.t('docs.title'), icon: ActivityBarDocsIcon, component: () => <EnvDocsPage visible={activityDocumentVisible('docs')} />, sidebar: { order: 94, fullScreen: true } });
+    list.push({ id: 'docs', name: i18n.t('docs.title'), icon: ActivityBarDocsIcon, component: () => <EnvDocsPage visible={activityDocumentVisible('docs')} request={documentRequest()} consumed={req => setDocumentRequest(current => current === req ? undefined : current)} />, sidebar: { order: 94, fullScreen: true } });
     list.push({ id: 'projects', name: i18n.t('projects.title'), icon: ActivityBarProjectsIcon, component: EnvProjectsPage, sidebar: { order: 95, fullScreen: true } });
     list.push({
       id: ENV_TESSIVEN_ACTIVITY_ID,
@@ -6196,6 +6218,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
         openFileBrowserAtPath,
         openFilePreview,
         flowerWorkingDirectoryActions: standaloneFilePreview ? { ...flowerWorkingDirectoryActions, openWorkingDirectoryInTerminal: undefined } : flowerWorkingDirectoryActions,
+        openDocument,
         openFlowerMessageFile,
         openFlowerMessageURL,
         openFlowerCanonicalReferenceTarget,

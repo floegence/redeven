@@ -6689,6 +6689,27 @@ button.flower-chat-md-link {
   min-width: 0;
 }
 
+.flower-document-result {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 0.6rem;
+  width: min(100%, 30rem);
+  min-height: 2.75rem;
+  margin-block: 0.55rem;
+  padding: 0.55rem 0.75rem;
+  text-align: start;
+  border: 1px solid var(--floe-line);
+  border-radius: 0.75rem;
+  background: var(--card);
+  color: var(--floe-accent-ink);
+  font-size: 0.8125rem;
+  cursor: pointer;
+}
+.flower-document-result span { color: var(--foreground); font-weight: 500; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.flower-document-result strong { font-weight: 550; }
+.flower-document-result:hover { background: var(--floe-state-selected); }
+.flower-document-result:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
 .flower-activity-inline-line {
   display: grid;
   min-width: 0;

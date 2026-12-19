@@ -52,7 +52,7 @@ func (s *Service) ownWorkspaceTerminalPreview(ctx context.Context, meta *session
 		return false
 	}
 	live, err := s.currentSharedWorkspaceSession(ctx, meta)
-	if err != nil || !terminalPrincipal(live) {
+	if err != nil || !liveInteractivePrincipal(live) {
 		return false
 	}
 	row, err := s.sharedLocalRootForRead(ctx, live, req.ThreadID)

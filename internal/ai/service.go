@@ -24,6 +24,7 @@ import (
 	"github.com/floegence/redeven/internal/automation"
 	"github.com/floegence/redeven/internal/chatgpt"
 	"github.com/floegence/redeven/internal/config"
+	"github.com/floegence/redeven/internal/documents"
 	"github.com/floegence/redeven/internal/filesystemscope"
 	"github.com/floegence/redeven/internal/gitruntime"
 	"github.com/floegence/redeven/internal/logsafe"
@@ -68,6 +69,7 @@ type Options struct {
 	Automation                    *automation.Store
 	AutomationAuthorize           func(context.Context, automation.Owner, automation.Run) (*session.Meta, error)
 	ProjectThreads                ProjectThreadDirectory
+	Documents                     *documents.Store
 	ProjectWorkers                *projects.Store
 	ProjectResources              func(context.Context) ([]ProjectResource, error)
 	ChatGPT                       *chatgpt.Client
@@ -144,6 +146,7 @@ type Service struct {
 	globalRulesMu                 sync.Mutex
 	automation                    *automation.Store
 	automationAuthorize           func(context.Context, automation.Owner, automation.Run) (*session.Meta, error)
+	documents                     *documents.Store
 	projectThreads                ProjectThreadDirectory
 	projectResources              func(context.Context) ([]ProjectResource, error)
 	resolveExtensionSession       func(string) (*session.Meta, bool)
@@ -560,6 +563,7 @@ func NewServiceContext(ctx context.Context, opts Options) (*Service, error) {
 		canWriteSharedFlowerWorkspace: opts.CanWriteSharedFlowerWorkspace,
 		automation:                    opts.Automation, automationAuthorize: opts.AutomationAuthorize,
 		projectThreads:          opts.ProjectThreads,
+		documents:               opts.Documents,
 		projectResources:        opts.ProjectResources,
 		resolveExtensionSession: opts.ResolveExtensionSession,
 		platformHTTPTransport:   opts.PlatformHTTPTransport,

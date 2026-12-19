@@ -15,6 +15,7 @@ export type ReadingNode = Readonly<{
   textRange?: ReadingTextRange;
   hydratedDetailsHash?: string;
   tool_count?: number; failure_count?: number;
+  documents?: readonly { id: string; title: string; proposal_id?: string }[];
   approval_state?: FlowerActivityItem['approval_state'];
   item?: Pick<FlowerRuntimeCurrentItem, 'kind' | 'body' | 'text' | 'goal' | 'steering' | 'sources' | 'references' | 'attachments' | 'interaction' | 'rule_sources' | 'output_started_at' | 'output_ended_at' | 'thinking_detail_bytes'> & Readonly<{
     canonical_ordinal: number; source_tool_item_id?: string; context?: readonly Readonly<{ kind: string; title: string; text: string }>[];
@@ -58,6 +59,7 @@ const sameKey = (left: ReadingKey, right: ReadingKey) => left.kind === right.kin
 function retainReadingNode(previous: ReadingNode | undefined, next: ReadingNode) {
   if (!previous || previous.revision !== next.revision || previous.approval_state !== next.approval_state || previous.item?.source_tool_item_id !== next.item?.source_tool_item_id
     || previous.sequence_previews || next.sequence_previews) return next;
+  if (previous.documents || next.documents) return retainEqualValue(previous, next);
   if (next.item?.kind === 'interaction' || next.item?.kind === 'steering') {
     const hash = next.item.deferred?.sha256;
     if (hash) return hash === (previous.item?.deferred?.sha256 ?? previous.hydratedDetailsHash) ? previous : next;

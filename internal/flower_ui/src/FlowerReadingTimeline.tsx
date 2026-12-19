@@ -1,7 +1,7 @@
 import { HistoryReadFailure, HistoryReadPending } from './FlowerHistoryLoading';
 import { showCompaction } from './chat/flowerContextPresentation';
 import { For, Show, batch, children, createEffect, createMemo, createSignal, createUniqueId, onCleanup, onMount, untrack, type Accessor, type JSX } from 'solid-js';
-import { ChevronRight, Layers } from '@floegence/floe-webapp-core/icons';
+import { ChevronRight, FileText, Layers } from '@floegence/floe-webapp-core/icons';
 import { readingIdentity, readingRoot, type createFlowerReadingDocument, type ReadingKey, type ReadingNode } from './flowerReadingDocument';
 import { headingActive, publishedHeading, readingDraftHeadings, readingHeadings, type ReadingHeading } from './flowerReadingHeadings';
 import type { FlowerScrollTailController } from './flowerScrollTail';
@@ -26,6 +26,7 @@ type Props = Readonly<{
   currentFailure?: Readonly<{ turn_id: string; run_id: string; render: () => JSX.Element }>;
   scroll: FlowerScrollTailController;
   copy: FlowerSurfaceCopy['chat'];
+  openDocument?: (target: { id: string; proposalID?: string }) => void;
   renderNode: (parent: ReadingKey, node: Accessor<ReadingNode>) => JSX.Element;
   renderHeading?: (heading: Accessor<ReadingHeading>) => JSX.Element;
   observedHeadings?: ReadonlyMap<string, ReadingHeading>;
@@ -447,6 +448,17 @@ function SiblingList(props: Props & { parent: ReadingKey; directSequence?: strin
             </Show>
           </div></Show>
         </div>
+        <Show when={!sequence && props.openDocument}>
+          <For each={row().documents}>{doc => (
+            <button type="button" class="flower-document-result" data-flower-document-result
+              onClick={() => props.openDocument?.({ id: doc.id, proposalID: doc.proposal_id })}>
+              <FileText class="h-4 w-4" aria-hidden="true" />
+              <span title={doc.title}>{doc.title || props.copy.toolActivity.docsOpen}</span>
+              <strong>{doc.proposal_id ? props.copy.toolActivity.docsReview : props.copy.toolActivity.docsOpen}</strong>
+              <ChevronRight class="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          )}</For>
+        </Show>
         <Show when={currentFailure()} fallback={
           <Show when={turn()?.has_failure && props.renderFailure}>{renderFailure => renderFailure()(row().turn_id!, turn()!.run_id,
             turn()!.outcome === 'failed' ? props.copy.runErrorTitle : props.copy.turnProcess.interrupted)}</Show>

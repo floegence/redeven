@@ -50,6 +50,40 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+describe('Docs suggestions', () => {
+  it('receives and resolves private reviews independently from the head revision', async () => {
+    const { w } = await setup();
+    const original = w.head();
+    doc = { ...doc, proposal_id: 'one-review' };
+    await w.refresh();
+    expect(w.head()).toBe(original);
+    expect(w.proposalID()).toBe('one-review');
+    const p = { id: 'one-review', base_revision: 1, title: 'New', markdown: 'New body' };
+    expect(await w.resolveProposal({ ...p, id: 'previous-review' }, true)).toBe(false);
+    expect(await w.resolveProposal({ ...p, base_revision: 2 }, true)).toBe(false);
+    expect(writes).toEqual([]);
+    http.mockImplementationOnce(async (_url, init) => {
+      expect(JSON.parse(init.body)).toEqual({ proposal_id: p.id, base_revision: 1 });
+      return { ...doc, proposal_id: undefined, revision: 2, markdown: p.markdown, title: p.title };
+    });
+    expect(await w.resolveProposal(p, true)).toBe(true);
+    expect(w.proposalID()).toBeUndefined();
+    expect(w.draft().markdown).toBe(p.markdown);
+  });
+  it('preserves a concurrent draft and refuses both review actions until it is resolved', async () => {
+    doc = { ...doc, proposal_id: 'one-review' };
+    const { w } = await setup();
+    w.update({ markdown: 'local' });
+    const p = { id: 'one-review', base_revision: 1, title: 'New', markdown: 'New body' };
+    doc = { ...doc, revision: 2, markdown: 'remote' };
+    await w.refresh();
+    expect(await w.resolveProposal(p, true)).toBe(false);
+    expect(await w.resolveProposal(p, false)).toBe(false);
+    expect(w.draft().markdown).toBe('local');
+    expect(w.remote()?.markdown).toBe('remote');
+  });
+});
+
 describe('Docs autosave', () => {
   it('waits for composition, coalesces typing and flushes on the deadline', async () => {
     const { w } = await setup();

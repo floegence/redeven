@@ -123,7 +123,11 @@ func (r *run) projectMutationAllowed() bool {
 }
 
 func (r *run) environmentProjectRoot(ctx context.Context) bool {
-	if !r.projectToolRoot() {
+	return r.projectToolRoot() && r.unassignedEnvironmentThread(ctx)
+}
+
+func (r *run) unassignedEnvironmentThread(ctx context.Context) bool {
+	if r.host.projectThreads == nil {
 		return false
 	}
 	if _, scoped := ProjectScope(ctx); scoped {

@@ -213,6 +213,7 @@ export type RuntimeFlowerSurfaceAdapterOptions = Readonly<{
   loadToolImage?: FlowerSurfaceAdapter['loadToolImage'];
   resolveSourceIcon?: FlowerSurfaceAdapter['resolveSourceIcon'];
   loadMessageAttachment?: FlowerSurfaceAdapter['loadMessageAttachment'];
+  openDocument?: FlowerSurfaceAdapter['openDocument'];
   openMessageFile?: FlowerSurfaceAdapter['openMessageFile'];
   openMessageURL?: FlowerSurfaceAdapter['openMessageURL'];
   messageLink?: FlowerSurfaceAdapter['messageLink'];
@@ -854,6 +855,7 @@ export function createRuntimeFlowerSurfaceAdapter(options: RuntimeFlowerSurfaceA
     ...(options.loadToolImage ? { loadToolImage: options.loadToolImage } : {}),
     ...(options.resolveSourceIcon ? { resolveSourceIcon: options.resolveSourceIcon } : {}),
     ...(options.loadMessageAttachment ? { loadMessageAttachment: options.loadMessageAttachment } : {}),
+    ...(options.openDocument ? { openDocument: options.openDocument } : {}),
     ...(options.openMessageFile ? { openMessageFile: options.openMessageFile } : {}),
     ...(options.openMessageURL ? { openMessageURL: options.openMessageURL } : {}),
     messageLink: options.messageLink,

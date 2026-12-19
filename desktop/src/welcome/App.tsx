@@ -4299,6 +4299,22 @@ function DesktopWelcomeShellInner(props: DesktopWelcomeShellProps) {
     return result?.outcome === 'opened_environment_window' || result?.outcome === 'focused_environment_window';
   }
 
+  function openFlowerDocument(target: import('../shared/documentNavigation').DocumentTarget) {
+    const environment = flowerRuntimeEnvironment();
+    const startedAt = environment?.runtime_started_at_unix_ms;
+    if (!environment || !startedAt || !settingsFlowerAvailable(environment)) {
+      showActionToast(i18n().t('settings.defaultRuntimeChanged'), 'error');
+      return;
+    }
+    void performLauncherAction({
+      kind: 'open_local_environment', environment_id: environment.id, route: 'local_host', document: { target, startedAt },
+      ...(environment.managed_runtime_target_id ? { runtime_target_id: environment.managed_runtime_target_id } : {}),
+      ...(environment.managed_runtime_placement_target_id ? { placement_target_id: environment.managed_runtime_placement_target_id } : {}),
+      ...(environment.managed_runtime_host_access ? { host_access: environment.managed_runtime_host_access } : {}),
+      ...(environment.managed_runtime_placement ? { placement: environment.managed_runtime_placement } : {}),
+    });
+  }
+
   async function openPrimaryLocalEnvironment(): Promise<void> {
     const entry = selectedSettingsEnvironmentEntry();
     if (!entry) {
@@ -6766,6 +6782,9 @@ function DesktopWelcomeShellInner(props: DesktopWelcomeShellProps) {
                         get directoryFavoritesClient() { return flowerDirectoryFavorites(); },
                         signal: lifetime.signal,
                         openMessageURL: openFlowerMessageURL,
+                        openDocument: target => {
+                          if (!lifetime.signal.aborted && environmentID === flowerIdentityKey()) openFlowerDocument(target);
+                        },
                         runtimeEnvironmentID: environmentID === 'default' ? undefined : environmentID,
                         sideRuntimeStartedAt: flowerRuntimeStartedAt(),
                         get runtimeDisplayName() { return i18n().t('flowerSurface.runtime.localEnvironment'); },

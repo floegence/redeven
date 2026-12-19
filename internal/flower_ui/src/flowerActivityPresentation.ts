@@ -1517,6 +1517,7 @@ const TOOL_ACTIONS: Readonly<Record<string, keyof FlowerToolActivityCopy>> = {
   'browser_navigate': 'navigate', 'browser_go_back': 'back', 'browser_reload': 'reload',
   'image_read': 'viewImage',
   file_search: 'searchFiles', path_find: 'findFiles', file_read_many: 'readFiles', skill_use: 'skill',
+  docs_find: 'docsFind', docs_read: 'docsRead', docs_create: 'docsCreate', docs_propose: 'docsPropose',
   extension_query: 'extensionQuery', extension_change: 'extensionChange',
   'okf_get_index': 'knowledgeIndex', 'okf_search': 'knowledgeSearch', 'okf_open': 'knowledgeOpen',
   source_list: 'sources', user_ask: 'question', todo_write: 'todos', web_fetch: 'fetch',
@@ -1532,6 +1533,16 @@ const TOOL_INPUT_LABELS: Readonly<Record<string, keyof FlowerToolActivityCopy>> 
   from_x: 'inputFromX', from_y: 'inputFromY', to_x: 'inputToX', to_y: 'inputToY',
   duration_ms: 'inputDuration', milliseconds: 'inputDuration',
 };
+
+// Use only the successful runtime receipt, never free-form message links or call arguments.
+export function documentActivityTarget(item: FlowerActivityItem) {
+  if (item.status !== 'success' || !['docs_create', 'docs_read', 'docs_propose'].includes(item.tool_name ?? '')) return;
+  const id = item.chips?.find(chip => chip.kind === 'document_id')?.value;
+  const proposalID = item.chips?.find(chip => chip.kind === 'proposal_id')?.value;
+  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+  if (!id || !uuid.test(id) || (proposalID && !uuid.test(proposalID)) || (item.tool_name === 'docs_propose' && !proposalID)) return;
+  return { id, proposalID };
+}
 
 function structuredTitle(item: FlowerActivityItem, words: FlowerToolActivityCopy): FlowerActivityTitle {
   const tool = trimString(item.tool_name);

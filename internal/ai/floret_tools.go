@@ -139,6 +139,20 @@ func buildFloretTools(r *run, activeTools []ToolDef, bindings map[string]webTool
 						return r.sandboxFileResources(inv, review)
 					}
 				}
+				if inv.Name == "docs_propose" {
+					ctx := context.Background()
+					if !r.documentAccess(ctx) {
+						return nil, errors.New("Docs unavailable for this conversation")
+					}
+					doc, err := r.host.documents.Read(ctx, r.sessionMeta.PersonalOwner(), anyToString(inv.Args["document_id"]), 0)
+					if err != nil {
+						return nil, err
+					}
+					if !doc.Editable || doc.Revision != readInt64Field(inv.Args, "revision") {
+						return nil, errors.New("document unavailable or changed; read the current revision")
+					}
+					return []fltools.ResourceRef{{Kind: "document", Value: fmt.Sprintf("%s #%d", doc.Title, doc.Revision)}}, nil
+				}
 				if isExtensionTool(inv.Name) {
 					return r.extensionResources(context.Background(), inv.Name, inv.Args)
 				}
@@ -658,6 +672,8 @@ func floretPermissionMode(decision ApprovalDecisionKind) fltools.PermissionMode 
 
 func floretToolResourceKinds(toolName string) []string {
 	switch strings.TrimSpace(toolName) {
+	case "docs_find", "docs_read", "docs_create", "docs_propose":
+		return []string{"document"}
 	case "extension_query", "extension_change":
 		return []string{"environment", "extension_request"}
 	case floetermCreateSession:
@@ -724,6 +740,12 @@ func (r *run) fileSearchResources(raw string) ([]fltools.ResourceRef, error) {
 func floretToolResources(inv fltools.Invocation[map[string]any]) ([]fltools.ResourceRef, error) {
 	args := cloneAnyMap(inv.Args)
 	switch strings.TrimSpace(inv.Name) {
+	case "docs_find":
+		return []fltools.ResourceRef{{Kind: "document", Value: "Docs"}}, nil
+	case "docs_read":
+		return []fltools.ResourceRef{{Kind: "document", Value: anyToString(args["document_id"])}}, nil
+	case "docs_create":
+		return []fltools.ResourceRef{{Kind: "document", Value: anyToString(args["title"])}}, nil
 	case "attachment_read", "attachment_materialize":
 		if locator := strings.TrimSpace(anyToString(args["locator"])); locator != "" {
 			return []fltools.ResourceRef{{Kind: "attachment", Value: locator}}, nil
@@ -921,7 +943,7 @@ func floretToolEffects(def ToolDef) []fltools.Effect {
 		return []fltools.Effect{fltools.EffectWrite, fltools.EffectNetwork, fltools.EffectShell}
 	case "project_assign":
 		return []fltools.Effect{fltools.EffectWrite, fltools.EffectNetwork, fltools.EffectShell}
-	case "worker_agent_manage", "worker_agent_report", "project_automation_create", "project_manage", "environment_projects":
+	case "docs_create", "docs_propose", "worker_agent_manage", "worker_agent_report", "project_automation_create", "project_manage", "environment_projects":
 		return []fltools.Effect{fltools.EffectWrite}
 	case "computer_select_target", "computer_exec", "computer_click", "computer_double_click", "computer_type_text", "computer_press_key", "computer_scroll", "computer_drag", "browser_navigate", "browser_go_back", "browser_reload":
 		return []fltools.Effect{fltools.EffectWrite}

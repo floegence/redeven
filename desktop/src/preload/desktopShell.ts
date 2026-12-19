@@ -4,6 +4,7 @@ import { OPEN_FILE_PREVIEW_WINDOW_CHANNEL } from '../shared/filePreviewWindow';
 
 import { RELEASE_FLOWER_SOURCE_CHANNEL, ASK_FLOWER_SOURCE_CHANNEL, SOURCE_SCREENSHOT_CHANNEL, type DesktopAskFlowerSource, MANUAL_SCREENSHOT_CHANNEL, parseManualScreenshotRequest } from '../shared/manualScreenshotIPC';
 
+import { OPEN_DOCUMENT_CHANNEL, type DocumentTarget } from '../shared/documentNavigation';
 import { HOST_APPLICATION_SETTINGS_CHANNEL, REMOTE_DESKTOP_FILES_CHANNEL } from '../shared/hostApplicationWindowIPC';
 import { contextBridge, ipcRenderer } from 'electron';
 import { REMOTE_DESKTOP_DEPLOYMENT_CHANNEL, REMOTE_DESKTOP_DEPLOYMENT_PROGRESS, parseDesktopDeploymentRequest, parseDesktopDeploymentProgress, type DesktopDeploymentRequest, type DesktopDeploymentResult, type DesktopDeploymentProgress } from '../shared/remoteDesktopDeployment';
@@ -94,6 +95,11 @@ export function bootstrapDesktopShellBridge(): void {
       const receive = (_event: unknown, value: unknown) => { const progress = parseDesktopDeploymentProgress(value); if (progress) listener(progress); };
       ipcRenderer.on(REMOTE_DESKTOP_DEPLOYMENT_PROGRESS, receive);
       return () => ipcRenderer.removeListener(REMOTE_DESKTOP_DEPLOYMENT_PROGRESS, receive);
+    },
+    onOpenDocument: (listener: (target: DocumentTarget) => void): (() => void) => {
+      const receive = (_event: unknown, target: DocumentTarget) => listener(target);
+      ipcRenderer.on(OPEN_DOCUMENT_CHANNEL, receive);
+      return () => ipcRenderer.removeListener(OPEN_DOCUMENT_CHANNEL, receive);
     },
     onHostApplicationSettings: (listener: () => void): (() => void) => {
       const receive = () => listener();

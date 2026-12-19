@@ -67,6 +67,11 @@ func (s *Store) Join(ctx context.Context, o Owner, code string) (Document, error
 	if err != nil {
 		return Document{}, err
 	}
+	if !editable {
+		if _, err := tx.ExecContext(ctx, "DELETE FROM proposals WHERE doc=? AND actor=?", id, actor); err != nil {
+			return Document{}, err
+		}
+	}
 	doc, err := read(ctx, tx, actor, id, 0)
 	if err != nil {
 		return Document{}, err
@@ -79,6 +84,12 @@ func (s *Store) Join(ctx context.Context, o Owner, code string) (Document, error
 
 func revoke(ctx context.Context, tx *sql.Tx, id string) error {
 	if _, err := tx.ExecContext(ctx, "DELETE FROM invites WHERE doc=?", id); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, "DELETE FROM chat_links WHERE doc=? AND actor IN (SELECT actor FROM members WHERE doc=?)", id, id); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, "DELETE FROM proposals WHERE doc=? AND actor IN (SELECT actor FROM members WHERE doc=?)", id, id); err != nil {
 		return err
 	}
 	_, err := tx.ExecContext(ctx, "DELETE FROM members WHERE doc=?", id)

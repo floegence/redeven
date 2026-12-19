@@ -1,3 +1,4 @@
+import { documentDestination, type DocumentDestination } from './documentNavigation';
 import { selectEnvironmentSnapshot } from '../envcenter/core';
 import {normalizeRuntimeCloudOperation, type RuntimeCloudOperation, type CloudRouteOperation} from './runtimeCloud';
 import { normalizeGatewayListenAddresses, normalizeGatewayNetworkSettings } from './gatewayNetworkSettings';
@@ -678,6 +679,7 @@ export type DesktopLauncherActionRequest = Readonly<
   | { kind: 'manage_runtime_gateway'; runtime_target_id: DesktopRuntimeTargetID; connection_token?: number; ssh_password?: string; operation: GatewayAttachmentOperation; preview_id?: string; gateway_id?: string; attachment_id?: string; pending_only?: boolean; route_impact_acknowledged?: boolean }
   | {
       kind: 'open_local_environment';
+      document?: DocumentDestination;
       environment_id: string;
       route?: 'auto' | DesktopLocalEnvironmentStateRoute;
       runtime_recovery?: 'restart';
@@ -1292,9 +1294,12 @@ export function normalizeDesktopLauncherActionRequest(value: unknown): DesktopLa
       const recovery = (candidate as { runtime_recovery?: unknown }).runtime_recovery;
       if (recovery !== undefined && recovery !== 'restart') return null;
       const target = normalizeDesktopLauncherRuntimeTarget(candidate as Record<string, unknown>);
+      const document = 'document' in candidate ? documentDestination(candidate.document) : undefined;
+      if ('document' in candidate && (!document || recovery || !('route' in candidate) || candidate.route !== 'local_host')) return null;
       return {
         kind,
         environment_id: environmentID,
+        ...(document ? { document } : {}),
         ...(recovery === 'restart' ? { runtime_recovery: recovery } : {}),
         ...(target ?? {}),
         route: (() => {

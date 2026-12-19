@@ -31,6 +31,18 @@ const operationSnapshotHasNoLegacyInterruptionFields: [
   : false = true;
 
 describe('desktopLauncherIPC', () => {
+  it('pins Docs requests to an existing Runtime and only forwards stable identifiers', () => {
+    const id = '1bac367d-656d-448f-9396-8383d73cec62';
+    const proposalID = 'dbce6351-fba8-4c11-a5b1-d937f43c26bd';
+    const base = { kind: 'open_local_environment', environment_id: 'chosen', route: 'local_host' };
+    const document = { startedAt: 123, target: { id, proposalID } };
+    expect(normalizeDesktopLauncherActionRequest({ ...base, document })).toEqual({ ...base, document });
+    expect(normalizeDesktopLauncherActionRequest({ ...base, route: 'auto', document })).toBeNull();
+    expect(normalizeDesktopLauncherActionRequest({ ...base, runtime_recovery: 'restart', document })).toBeNull();
+    for (const invalid of [{ target: { id } }, { ...document, startedAt: 0 }, { ...document, target: { id: '../other' } }, { ...document, target: { id, proposalID: 'bad' } }]) {
+      expect(normalizeDesktopLauncherActionRequest({ ...base, document: invalid })).toBeNull();
+    }
+  });
   it.each(['start_environment_runtime', 'restart_environment_runtime', 'update_environment_runtime'])('preserves an explicit %s password verbatim without adding it to observation requests', kind => {
     const target = { environment_id: 'chosen', ssh_password: ' temporary password ' };
     expect(normalizeDesktopLauncherActionRequest({ kind, ...target }))

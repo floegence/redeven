@@ -11,6 +11,7 @@ import (
 	"github.com/floegence/floret/v7/provider"
 	flruntime "github.com/floegence/floret/v7/runtime"
 	"github.com/floegence/floret/v7/threadquery"
+	"github.com/floegence/redeven/internal/documents"
 	"github.com/floegence/redeven/internal/session"
 )
 
@@ -202,6 +203,7 @@ type flowerNodeMessage struct {
 }
 
 type flowerNode struct {
+	Documents        []documents.Link                        `json:"documents,omitempty"`
 	ApprovalState    FlowerApprovalState                     `json:"approval_state,omitempty"`
 	SequencePreviews []flruntime.ThreadReadingToolPreview    `json:"sequence_previews,omitempty"`
 	Key              flruntime.ThreadReadingKey              `json:"key"`
@@ -315,7 +317,7 @@ func (s *Service) GetFlowerNodePage(ctx context.Context, meta *session.Meta, thr
 			approvals = flowerReadingApprovals(source, current.Items)
 		}
 	}
-	return boundFlowerNodeApprovals(source, approvals)
+	return s.projectReadingPage(ctx, meta, source, approvals)
 }
 
 func flowerReadingApprovals(source flruntime.ThreadReadingPage, items []flruntime.ThreadItem) map[string]FlowerApprovalState {
@@ -344,11 +346,21 @@ func flowerReadingApprovals(source flruntime.ThreadReadingPage, items []flruntim
 	return states
 }
 
-func boundedFlowerNodePage(source flruntime.ThreadReadingPage) (flowerNodePage, error) {
-	return boundFlowerNodeApprovals(source, nil)
-}
-
-func boundFlowerNodeApprovals(source flruntime.ThreadReadingPage, approvals map[string]FlowerApprovalState) (flowerNodePage, error) {
+func (s *Service) projectReadingPage(ctx context.Context, meta *session.Meta, source flruntime.ThreadReadingPage, approvals map[string]FlowerApprovalState) (flowerNodePage, error) {
+	var links map[string][]documents.Link
+	if _, plugin := pluginScope(ctx); !plugin && s.documents != nil && liveInteractivePrincipal(meta) {
+		var runs []string
+		for _, node := range source.Nodes {
+			if node.Key.Kind == flruntime.ThreadReadingProcess && node.ToolCount > 0 {
+				runs = append(runs, node.RunID.String())
+			}
+		}
+		var err error
+		links, err = s.documents.Links(ctx, meta.PersonalOwner(), source.ThreadID.String(), runs)
+		if err != nil {
+			return flowerNodePage{}, err
+		}
+	}
 	var accepted flowerNodePage
 	minimum, maximum := 1, len(source.Nodes)
 	count := maximum
@@ -360,6 +372,9 @@ func boundFlowerNodeApprovals(source flruntime.ThreadReadingPage, approvals map[
 		page := projectFlowerNodePage(retained)
 		for index := range page.Nodes {
 			page.Nodes[index].ApprovalState = approvals[page.Nodes[index].Key.ID]
+			if page.Nodes[index].Key.Kind == flruntime.ThreadReadingProcess {
+				page.Nodes[index].Documents = links[page.Nodes[index].RunID.String()]
+			}
 		}
 		raw, err := json.Marshal(page)
 		if err != nil {

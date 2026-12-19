@@ -9,7 +9,7 @@ export type FlowerApprovalPresentationCopy = Readonly<{
   editFile: string;
   runCommand: string;
   accessNetwork: string;
-  toolActivity: Pick<FlowerToolActivityCopy, 'skill' | 'canvasEdit' | 'parentFileCopy'>;
+  toolActivity: Pick<FlowerToolActivityCopy, 'skill' | 'canvasEdit' | 'parentFileCopy' | 'docsCreate' | 'docsPropose'>;
   extensions: ExtensionI18n;
   workspace?: Pick<FlowerSettingsCopy, 'workspaceRead' | 'workspaceWrite' | 'workspaceConnect' | 'workspaceOnce' | 'workspaceHost' | 'workspaceHostAction' | 'reviewUnavailable' | 'reviewImpact' | 'reviewUncertain' | 'reviewConfirmation' | 'reviewScope'>;
   outsideWorkspaceRisk: string;
@@ -97,6 +97,9 @@ export function presentFlowerApproval(
   const label = safeSummaryLabel(action);
   if (toolName === 'parent_file_copy') {
     operationLabel = copy.toolActivity.parentFileCopy;
+  } else if (toolName === 'docs_create' || toolName === 'docs_propose') {
+    const operation = toolName === 'docs_create' ? copy.toolActivity.docsCreate : copy.toolActivity.docsPropose;
+    operationLabel = [operation, targetsOfKind(targets, 'document')[0]?.label || label].filter(Boolean).join(' · ');
   } else if (toolName === 'skill_use') {
     const name = targetsOfKind(targets, 'skill')[0]?.label.trim() || label;
     const key = builtinSkills.get(name);

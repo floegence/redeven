@@ -2,7 +2,7 @@ import { DEFAULT_FLOWER_SURFACE_COPY } from './copy';
 import { describe, expect, it } from 'vitest';
 
 import type { FlowerActivityItem, FlowerApprovalAction, FlowerSubagentSummary } from './contracts/flowerSurfaceContracts';
-import { pendingApprovalCommandForActivityItem, presentFlowerActivityItem, safeWebFetchURL } from './flowerActivityPresentation';
+import { documentActivityTarget, pendingApprovalCommandForActivityItem, presentFlowerActivityItem, safeWebFetchURL } from './flowerActivityPresentation';
 import { toolActivityEnUS } from './toolActivityCopy';
 import { readingToolHeading } from './flowerReadingTool';
 
@@ -24,6 +24,18 @@ it('presents a parent file copy without implying an edit to the source', () => {
   const result = presentFlowerActivityItem(item({ tool_name: 'parent_file_copy', renderer: 'file',
     label: 'report.csv', payload: { operation: 'write', display_name: 'report.csv' } }));
   expect(result.label).toBe('Copy from parent conversation report.csv');
+});
+
+it('opens only confirmed Docs receipts with well-formed document and suggestion IDs', () => {
+  const id = '1bac367d-656d-448f-9396-8383d73cec62';
+  const proposalID = 'dbce6351-fba8-4c11-a5b1-d937f43c26bd';
+  const chips = [{kind: 'document_id', value: id, label: 'document'}, {kind: 'proposal_id', value: proposalID, label: 'review'}];
+  const action = item({tool_name: 'docs_propose', renderer: 'structured', chips});
+  expect(documentActivityTarget(action)).toEqual({id, proposalID});
+  expect(documentActivityTarget({...action, status:'error'})).toBeUndefined();
+  expect(documentActivityTarget({...action, tool_name:'file_read'})).toBeUndefined();
+  expect(documentActivityTarget({...action, chips:chips.slice(0,1)})).toBeUndefined();
+  expect(documentActivityTarget({...action, chips:[chips[0],{...chips[1], value:'../other'}]})).toBeUndefined();
 });
 
 describe('extension operation activity', () => {

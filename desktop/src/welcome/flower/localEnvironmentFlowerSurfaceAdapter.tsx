@@ -126,6 +126,7 @@ export type LocalEnvironmentFlowerSurfaceAdapterOptions = Readonly<{
   signal?: AbortSignal;
   isAvailable?: () => boolean;
   browserTransferAvailable?: () => boolean;
+  openDocument?: FlowerSurfaceAdapter['openDocument'];
   openMessageURL?: FlowerSurfaceAdapter['openMessageURL'];
   runtimeEnvironmentID?: string;
   expectedRuntimeStartedAt?: number;
@@ -1101,6 +1102,7 @@ export function createLocalEnvironmentFlowerSurfaceAdapter(
       if (!(media.bytes instanceof Uint8Array)) throw new Error('File preview is unavailable.');
       return new Blob([new Uint8Array(media.bytes)], { type: media.mime_type });
     }, url => runtimeJSON<MessageTextPage>(bridge, 'GET', url, undefined, undefined, options.runtimeEnvironmentID, signal)),
+    openDocument: options.openDocument,
     openMessageURL: options.openMessageURL,
     resolveCanonicalReference: async request => {
       if (Boolean(request.turn_id) === Boolean(request.queue_id)) throw new Error('Missing exact Redi reference scope.');

@@ -78,6 +78,16 @@ func (g *Server) handleDocuments(w http.ResponseWriter, r *http.Request) bool {
 		switch {
 		case r.Method == "GET" && action == "":
 			data, err = g.documents.Read(ctx, owner, id, 0)
+		case (r.Method == "GET" || r.Method == "DELETE") && strings.HasPrefix(action, "proposal/"):
+			proposal := strings.TrimPrefix(action, "proposal/")
+			if uuid.Validate(proposal) != nil {
+				return fail(400)
+			}
+			if r.Method == "GET" {
+				data, err = g.documents.Proposal(ctx, owner, id, proposal)
+			} else {
+				data, err = g.documents.Dismiss(ctx, owner, id, proposal)
+			}
 		case r.Method == "GET" && strings.HasPrefix(action, "version/"):
 			version, e := strconv.ParseInt(strings.TrimPrefix(action, "version/"), 10, 64)
 			if e != nil || version < 1 {

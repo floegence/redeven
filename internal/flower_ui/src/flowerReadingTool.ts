@@ -1,6 +1,6 @@
 import type { FlowerActivityField, FlowerActivityItem, FlowerActivityTimelineBlock } from './contracts/flowerSurfaceContracts';
 import type { createActivityFieldReader } from './activityFieldReader';
-import { mapActivityTargetRefs, mapFlowerActivityItem } from './flowerLiveMapper';
+import { mapActivityChip, mapActivityTargetRefs, mapFlowerActivityItem } from './flowerLiveMapper';
 import { historicalToolName } from './historicalToolName';
 import type { ReadingNode, ReadingTool } from './flowerReadingDocument';
 
@@ -54,5 +54,13 @@ export async function readToolFields(reader: ReturnType<typeof createActivityFie
     if (!page.has_more) break;
     offset = page.next;
   }
-  return { ...item, tool_id: callID, field_summary: { fields, version, renderer: item.renderer, action: node.tool?.action } };
+  // Fetch document actions only when the user expands a confirmed call.
+  let chips = item.chips;
+  if (item.status === 'success' && ['docs_read', 'docs_create', 'docs_propose'].includes(item.tool_name ?? '')) {
+    const result = await reader.snapshot(threadID, node.key.id, '', signal, 16 << 10, 32, ['chips'], undefined, 'manual');
+    if (result.run_id !== node.run_id || result.turn_id !== node.turn_id) throw new Error('Tool execution changed.');
+    const raw = (result.value as Record<string, unknown>).chips;
+    if (Array.isArray(raw)) chips = raw.map(mapActivityChip).filter(chip => chip !== null);
+  }
+  return { ...item, chips, tool_id: callID, field_summary: { fields, version, renderer: item.renderer, action: node.tool?.action } };
 }

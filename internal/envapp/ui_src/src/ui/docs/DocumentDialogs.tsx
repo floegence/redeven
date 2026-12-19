@@ -3,9 +3,9 @@ import { Button, Input, Textarea } from '@floegence/floe-webapp-core/ui';
 import { diffWordsWithSpace } from 'diff';
 import { useI18n } from '../i18n';
 import { Dialog } from '../primitives/EnvAppModal';
-import { bytes, type EditTarget, type Label, type Snapshot, type Summary } from './workspace';
+import { bytes, type EditTarget, type Label, type Proposal, type Snapshot, type Summary } from './workspace';
 
-export type Panel = 'archive' | 'history' | 'join' | 'share' | 'compare' | 'redi';
+export type Panel = 'archive' | 'history' | 'join' | 'share' | 'compare' | 'redi' | 'review';
 export type DocsWorkspace = ReturnType<typeof import('./workspace').createDocsWorkspace>;
 
 function Diff(props: { before: string; after: string }) {
@@ -31,6 +31,7 @@ export function DocumentDialogs(props: {
   t: (key: Label) => string;
   close: () => void;
   target?: EditTarget;
+  reviewID?: string;
   editable: boolean;
   redi: boolean;
 }) {
@@ -51,6 +52,8 @@ export function DocumentDialogs(props: {
   const [more, setMore] = createSignal(false);
   const [past, setPast] = createSignal<Snapshot>();
   const [prompt, setPrompt] = createSignal('');
+  const [review, setReview] = createSignal<Proposal>();
+  const available = () => !!props.reviewID && props.reviewID === w.proposalID() && w.remote()?.editable !== false;
   const [proposal, setProposal] = createSignal('');
   const stale = () => w.head() !== base || !!w.remote() || w.dirty();
   async function run(task: () => Promise<unknown>) {
@@ -88,6 +91,11 @@ export function DocumentDialogs(props: {
   }
   onMount(() => {
     if (mode === 'history') load();
+    if (mode === 'review' && available())
+      void run(async () => {
+        const p = await request<Proposal>(id + '/proposal/' + props.reviewID, 'GET', undefined, signal);
+        if (!signal.aborted && p.id === props.reviewID) setReview(p);
+      });
   });
   async function suggest() {
     const selection = props.target?.selection;
@@ -104,7 +112,7 @@ export function DocumentDialogs(props: {
     if (!signal.aborted) setProposal(data.markdown);
   }
   const close = () => {
-    if (mode === 'redi' || !busy()) props.close();
+    if (mode === 'redi' || (mode === 'review' && !w.busy()) || !busy()) props.close();
   };
   return (
     <Dialog
@@ -114,7 +122,7 @@ export function DocumentDialogs(props: {
       }}
       title={t(mode)}
       closeLabel={i18n.t('common.actions.close')}
-      class={['compare', 'redi', 'history'].includes(mode) ? 'max-w-3xl' : 'max-w-md'}
+      class={['compare', 'redi', 'history', 'review'].includes(mode) ? 'max-w-3xl' : 'max-w-md'}
     >
       <div class="docs-modal">
         <Show when={mode === 'join'}>
@@ -303,6 +311,67 @@ export function DocumentDialogs(props: {
             >
               {t('restore') + ' #' + past()!.revision}
             </Button>
+          </Show>
+        </Show>
+        <Show when={mode === 'review'}>
+          <Show when={available()} fallback={<p role="status">{t('resolved')}</p>}>
+            <Show
+              when={review()}
+              keyed
+              fallback={
+                <Show when={busy()}>
+                  <p role="status">{i18n.t('common.status.loading')}</p>
+                </Show>
+              }
+            >
+              {(p) => {
+                const outdated = () => stale() || base!.revision !== p.base_revision;
+                return (
+                  <>
+                    <div class="docs-version-pair">
+                      <span>
+                        {t('current')} #{w.remote()?.revision ?? base!.revision}
+                      </span>
+                      <span>
+                        {t('basedOn')} #{p.base_revision}
+                      </span>
+                    </div>
+                    <Show when={outdated()}>
+                      <p role="alert">{t('outdated')}</p>
+                    </Show>
+                    <Show
+                      when={(w.remote() ?? base!).title !== p.title}
+                      fallback={<strong>{p.title || t('blank')}</strong>}
+                    >
+                      <Diff before={(w.remote() ?? base!).title || t('blank')} after={p.title || t('blank')} />
+                    </Show>
+                    <Diff before={(w.remote() ?? base!).markdown} after={p.markdown} />
+                    <div class="docs-controls">
+                      <Button
+                        variant="ghost"
+                        disabled={!props.editable || busy() || w.dirty()}
+                        onClick={() => void run(() => change(w.resolveProposal(p, false)))}
+                      >
+                        {t('dismiss')}
+                      </Button>
+                      <Button
+                        variant="outline"
+                        disabled={!props.editable || busy()}
+                        onClick={() => void run(() => change(w.create(true, p)))}
+                      >
+                        {t('keep')}
+                      </Button>
+                      <Button
+                        disabled={!props.editable || busy() || outdated()}
+                        onClick={() => void run(() => change(w.resolveProposal(p, true)))}
+                      >
+                        {t('accept')}
+                      </Button>
+                    </div>
+                  </>
+                );
+              }}
+            </Show>
           </Show>
         </Show>
         <Show when={mode === 'redi'}>

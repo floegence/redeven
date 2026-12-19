@@ -845,6 +845,7 @@ func builtInToolDefinitionsForWorkspace(managedOutputs bool) []ToolDef {
 	defs = append(defs, builtInPluginAuthorToolDefinitions()...)
 	defs = append(defs, builtInAutomationToolDefinitions()...)
 	defs = append(defs, projectToolDefinitions()...)
+	defs = append(defs, documentToolDefinitions()...)
 	defs = append(defs, builtInThreadQueryToolDefinitions()...)
 	defs = append(defs, builtInParentEventToolDefinitions()...)
 	defs = append(defs, builtInComputerToolDefinitions()...)
@@ -902,7 +903,11 @@ func registerBuiltInTools(reg *InMemoryToolRegistry, r *run, webBindings ...map[
 		computerEnabled = r.host.computerUseEnabled()
 	}
 	managedOutputs := r != nil && r.isolatedAutomation && r.scope.PathContext().DefaultRootID == automationAttemptRoot
+	docsEnabled := work == nil && r.documentAccess(context.Background())
 	for _, def := range builtInToolDefinitionsForWorkspace(managedOutputs) {
+		if def.Namespace == "builtin.docs" && !docsEnabled {
+			continue
+		}
 		if sharedTerminalTool(def.Name) && (!r.canShareTerminal() || work != nil && work.Binding.Kind != "project.role") {
 			continue
 		}

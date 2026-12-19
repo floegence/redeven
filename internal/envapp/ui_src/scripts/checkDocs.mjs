@@ -54,15 +54,76 @@ async function signIn() {
   return page;
 }
 const requests = [];
+const chatPrompt = 'Prepare a document for the Atlas launch review.';
+const followup = 'Suggest a second revision of Atlas launch.';
+const calls = [];
+let documentID;
 const provider = createServer(async (req, res) => {
   let body = '';
   for await (const chunk of req) body += chunk;
   const payload = JSON.parse(body);
   requests.push(payload);
   res.writeHead(200, { 'content-type': 'text/event-stream' });
-  const id = 'response-test';
+  const id = randomUUID();
   const reply = 'refined';
   const send = (value) => res.write('data: ' + JSON.stringify(value) + '\n\n');
+  const messages = JSON.stringify(payload.messages ?? payload.input ?? []).replace(/\\+"/g, '"');
+  if (payload.tools?.length && messages.includes(chatPrompt)) {
+    const names = payload.tools.map((tool) => (tool.function ?? tool).name).filter((name) => name?.startsWith('docs_'));
+    result.chatTools = names;
+    const emitTool = (name, args) => {
+      calls.push(name);
+      const call = { name, arguments: JSON.stringify(args) };
+      if (payload.messages) {
+        const chunk = { id, model: 'studio', object: 'chat.completion.chunk', created: Math.floor(Date.now() / 1000) };
+        send({
+          ...chunk,
+          choices: [
+            {
+              index: 0,
+              delta: { role: 'assistant', tool_calls: [{ index: 0, id, type: 'function', function: call }] },
+            },
+          ],
+        });
+        send({ ...chunk, choices: [{ index: 0, delta: {}, finish_reason: 'tool_calls' }] });
+      } else {
+        const item = { ...call, type: 'function_call', id, call_id: id };
+        for (const type of ['response.output_item.added', 'response.output_item.done'])
+          send({ type, output_index: 0, item });
+        send({ type: 'response.completed', response: { id, model: 'studio', status: 'completed', output: [item] } });
+      }
+      res.end('data: [DONE]\n\n');
+    };
+    result.calls = calls;
+    if (names.includes('docs_create')) {
+      if (!calls.length)
+        return emitTool('docs_create', {
+          request_id: 'atlas-launch',
+          title: 'Atlas launch',
+          markdown: '## Checklist\n\nReview the draft with the team.',
+        });
+      documentID ??= messages.match(/"document_id"\s*:\s*"([0-9a-f-]{36})"/)?.[1];
+      if (calls.length === 1 && documentID) return emitTool('docs_find', { query: 'Atlas' });
+      if (calls.length === 2 && messages.includes('"documents"'))
+        return emitTool('docs_read', { document_id: documentID });
+      if (calls.length === 3 && messages.includes('"markdown"') && messages.includes('"updated_unix_ms"'))
+        return emitTool('docs_propose', {
+          document_id: documentID,
+          revision: 1,
+          old_string: 'draft',
+          new_string: 'release plan',
+        });
+      if (messages.includes(followup) && calls.length === 4) return emitTool('docs_read', { document_id: documentID });
+      if (messages.includes(followup) && calls.length === 5 && /"revision"\s*:\s*2/.test(messages))
+        return emitTool('docs_propose', {
+          document_id: documentID,
+          revision: 2,
+          old_string: 'release plan',
+          new_string: 'final proposal',
+        });
+      result.reviewRequired = /"review_required"\s*:\s*true/.test(messages) && /"applied"\s*:\s*false/.test(messages);
+    }
+  }
   if (payload.messages) {
     const chunk = { id, model: 'studio', object: 'chat.completion.chunk', created: Math.floor(Date.now() / 1000) };
     send({ ...chunk, choices: [{ index: 0, delta: { role: 'assistant', content: reply } }] });
@@ -206,11 +267,83 @@ try {
   await expect(b.locator('.docs-retry')).toContainText('Access to this document ended.');
   await expect(editor(b)).toHaveCount(0);
   await a.keyboard.press('Escape');
+  await expect(dialog(a)).toHaveCount(0);
+  await a.locator('.docs-row[aria-current=page]').click();
+  await expect(a.locator('.docs-page')).toHaveAttribute('data-detail', 'true');
   await a.setViewportSize({ width: 390, height: 780 });
-  if (!(await editor(a).isVisible())) await a.locator('.docs-row').first().click();
   await expect(editor(a)).toBeVisible();
   await a.screenshot({ path: path.join(reports, 'compact.png'), animations: 'disabled' });
   result.checks.push('Revocation and compact layout');
+  await a.setViewportSize({ width: 1440, height: 940 });
+  await button(a.locator('nav[data-floe-shell-slot="activity-bar"]'), 'Redi').click();
+  const composer = a.locator('.flower-composer textarea:visible');
+  await composer.waitFor();
+  const permission = a.locator('.flower-permission-selector:visible');
+  if ((await permission.getAttribute('data-permission-type')) !== 'approval_required') {
+    await permission.locator('button').click();
+    await a.getByRole('option', { name: /Approval required/ }).click();
+  }
+  await composer.fill(chatPrompt);
+  await composer.press('Enter');
+  const allow = a
+    .locator('button:visible')
+    .filter({ hasText: /^Allow once/ })
+    .first();
+  await expect(a.locator('.flower-composer')).toContainText('Create document · Atlas launch');
+  await allow.click();
+  await expect.poll(() => calls.length).toBe(4);
+  await expect(a.locator('.flower-composer')).toContainText('Suggest changes · Atlas launch #1');
+  await allow.click();
+  await expect.poll(() => result.reviewRequired).toBe(true);
+  const review = a.locator('[data-flower-document-result]').filter({ hasText: 'Review changes' });
+  await expect(review).toBeVisible();
+  await a.mouse.move(20, 50);
+  await a.screenshot({ path: path.join(reports, 'chat.png'), animations: 'disabled' });
+  await review.click();
+  await expect(dialog(a).locator('ins')).toHaveText(['release', 'plan']);
+  await expect(editor(a)).toContainText('Review the draft');
+  await a.screenshot({ path: path.join(reports, 'review.png'), animations: 'disabled' });
+  await a.keyboard.press('Escape');
+  await a.reload();
+  await navigate(a);
+  await expect(a.locator('.docs-title')).toHaveValue('Atlas launch');
+  await button(a.locator('.docs-suggestion'), 'Compare').click();
+  await button(dialog(a), 'Apply suggestion').click();
+  await expect(editor(a)).toContainText('Review the release plan');
+  await expect(a.locator('.docs-suggestion')).toHaveCount(0);
+  await button(a, 'Version history').click();
+  await expect(dialog(a).getByRole('button', { name: /#2\b/ })).toBeVisible();
+  await a.keyboard.press('Escape');
+  result.checks.push('Chat tools, approved creation, review deep link, reload, apply and version history');
+  const redi = button(a.locator('nav[data-floe-shell-slot="activity-bar"]'), 'Redi');
+  await redi.click();
+  await a.locator('[data-thread-id]').filter({ hasText: 'refined' }).first().locator('button').first().click();
+  await expect(a.locator('[data-flower-document-result]')).toContainText('Open in Docs');
+  await composer.fill(followup);
+  await composer.press('Enter');
+  await expect(a.locator('.flower-composer')).toContainText('Suggest changes · Atlas launch #2');
+  await allow.click();
+  await review.click();
+  await expect(button(dialog(a), 'Apply suggestion')).toBeEnabled();
+  const other = await a.context().newPage();
+  await other.goto(a.url());
+  await navigate(other);
+  await other.locator('.docs-row').filter({ hasText: 'Atlas launch' }).click();
+  await expect(editor(other)).toContainText('Review the release plan');
+  await other.locator('.docs-title').fill('Revised on another device');
+  await saved(other);
+  await a.bringToFront();
+  await expect(button(dialog(a), 'Apply suggestion')).toBeDisabled();
+  await expect(dialog(a)).toContainText('The document changed');
+  await button(dialog(a), 'Dismiss suggestion').click();
+  await expect(dialog(a)).toHaveCount(0);
+  await expect(a.locator('.docs-title')).toHaveValue('Revised on another device');
+  await expect(editor(a)).toContainText('Review the release plan');
+  await expect(other.locator('.docs-suggestion')).toHaveCount(0);
+  await other.close();
+  result.checks.push(
+    'Conversation reopen, second suggestion, concurrent save invalidates review and dismissal synchronizes',
+  );
   assert.deepEqual(errors.flat(), []);
   result.passed = true;
 } catch (e) {

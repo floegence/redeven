@@ -2,14 +2,26 @@ package ai
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"slices"
 	"strings"
 
 	"github.com/floegence/floret/v7/identity"
 	flruntime "github.com/floegence/floret/v7/runtime"
+	"github.com/floegence/redeven/internal/ai/threadstore"
 	"github.com/floegence/redeven/internal/session"
 )
+
+// Local browser logins can share an Environment channel. Match the personal
+// owner captured at admission before resolving a Docs mutation approval.
+func documentApprovalAllowed(meta *session.Meta, a *threadstore.ExecutionAuthority) bool {
+	if a == nil || !liveInteractivePrincipal(meta) || a.EndpointID != meta.EndpointID || a.ChannelID != meta.ChannelID || a.NamespacePublicID != meta.NamespacePublicID || a.UserPublicID != meta.UserPublicID {
+		return false
+	}
+	var frozen frozenExecutionConfig
+	return json.Unmarshal([]byte(a.ExecutionConfigJSON), &frozen) == nil && frozen.PersonalOwner != nil && *frozen.PersonalOwner == meta.PersonalOwner()
+}
 
 // SubmitFlowerApproval atomically resolves the explicitly selected interactions. The command returns
 // after the thread runtime updates its current view; provider continuation is
@@ -104,7 +116,7 @@ func (s *Service) submitFlowerApproval(ctx context.Context, meta *session.Meta, 
 				}
 				if sharedTerminalTool(i.Approval.ToolName) {
 					b := s.sharing
-					if b == nil || !terminalPrincipal(meta) || len(interactionIDs) != 1 {
+					if b == nil || !liveInteractivePrincipal(meta) || len(interactionIDs) != 1 {
 						return SubmitFlowerApprovalResponse{}, ErrTerminalShareUnavailable
 					}
 					b.mu.Lock()
@@ -112,6 +124,12 @@ func (s *Service) submitFlowerApproval(ctx context.Context, meta *session.Meta, 
 					b.mu.Unlock()
 					if !ok || task.turn != i.TurnID.String() || task.owner != meta.PersonalOwner() {
 						return SubmitFlowerApprovalResponse{}, ErrTerminalShareUnavailable
+					}
+				}
+				if i.Approval.ToolName == "docs_create" || i.Approval.ToolName == "docs_propose" {
+					a, e := s.snapshotThreadStore().GetExecutionAuthorityByTurn(ctx, threadID, i.TurnID.String())
+					if e != nil || !documentApprovalAllowed(meta, a) {
+						return SubmitFlowerApprovalResponse{}, errors.New("document approval requires the requesting session")
 					}
 				}
 				if i.Approval.ToolName == "extension_change" {

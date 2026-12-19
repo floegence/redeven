@@ -148,6 +148,30 @@
   flex: none;
   color: var(--docs-quiet);
 }
+.docs-row .docs-spark {
+  margin-inline-start: auto;
+  color: var(--floe-accent-ink);
+}
+.docs-suggestion,
+.docs-version-pair {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 0.8125rem;
+}
+.docs-version-pair {
+  justify-content: space-between;
+  color: var(--floe-ink-soft);
+  flex-wrap: wrap;
+}
+.docs-suggestion {
+  padding: 7px 16px;
+  background: var(--floe-state-selected);
+  color: var(--floe-accent-ink);
+}
+.docs-suggestion button {
+  margin-inline-start: auto;
+}
 .docs-row > span {
   display: grid;
   min-width: 0;
@@ -375,11 +399,18 @@
 .docs-passage {
   max-height: 14dvh;
 }
+.docs-diff :is(ins, del) {
+  padding-inline: 0.16em;
+  border-radius: 0.2em;
+  box-decoration-break: clone;
+}
 .docs-diff ins {
+  text-decoration: none;
   background: var(--floe-state-selected-strong);
   color: var(--floe-accent-ink);
 }
 .docs-diff del {
+  background: color-mix(in srgb, var(--destructive) 10%, transparent);
   color: var(--destructive);
 }
 .docs-compare,

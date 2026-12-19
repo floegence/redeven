@@ -8,6 +8,7 @@ import (
 	"github.com/floegence/redeven/internal/ai/threadstore"
 	"github.com/floegence/redeven/internal/automation"
 	"github.com/floegence/redeven/internal/config"
+	"github.com/floegence/redeven/internal/documents"
 	"github.com/floegence/redeven/internal/plugincreation"
 	"github.com/floegence/redeven/internal/session"
 	"github.com/floegence/redeven/internal/tessiven"
@@ -17,6 +18,7 @@ import (
 // exact root-thread runtime. It intentionally contains no Service, Floret
 // bootstrap, lifecycle coordinator, or capability binder.
 type runHostCapabilities struct {
+	documents                *documents.Store
 	sharing                  *terminalSharing
 	workspaceGrants          *workspaceGrants
 	workspaceReviewStatus    func(workspaceOwner, workspaceReviewStatus)
@@ -67,6 +69,7 @@ func (s *Service) bindRunHostCapabilities(meta *session.Meta, settings *threadst
 		s.requestCanonicalThreadSummary(endpointID, threadID)
 	}
 	if s.temporaryParent == nil {
+		host.documents = s.documents
 		host.extensionCall = s.ExtensionOperation
 		host.sharing = s.sharing
 		host.projectCatalog = s.projectCapabilityCatalog
