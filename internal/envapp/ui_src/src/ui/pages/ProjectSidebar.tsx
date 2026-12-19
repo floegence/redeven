@@ -37,10 +37,11 @@ export function createProjectSidebar(focusContent: () => void) {
   const saved = readUIStorageJSON<number | null>(widthKey, null);
   const [preferred, setPreferred] = createSignal(saved !== null && Number.isFinite(saved) && saved >= minWidth && saved <= maxWidth ? saved : undefined);
   const width = () => Math.min(limit(), preferred() ?? Math.round(Math.max(280, Math.min(320, paneWidth() * .23))));
-  const [collapsed, setCollapsed] = createSignal(false);
+  // Only an explicit reopen should slide in. Leave the initial dock in place.
+  const [collapsed, setCollapsed] = createSignal<boolean>();
   const [open, setOpen] = createSignal(false);
   const [present, setPresent] = createSignal(false);
-  const hidden = () => compact() || collapsed();
+  const hidden = () => compact() || !!collapsed();
   const [selected, setSelected] = createSignal<{button: HTMLButtonElement; kind: Selection}>();
   const [visibleRow, setVisibleRow] = createSignal<Selection>();
   const treeHead = createMemo(() => hidden() ? undefined : selected()?.button.closest('.pr-tree')?.querySelector<HTMLElement>('.pr-tree-head') ?? undefined);
@@ -148,8 +149,9 @@ export function createProjectSidebar(focusContent: () => void) {
     </Show>;
   }
   function Rail(props: {children: JSX.Element; onKeyDown: (event: KeyboardEvent) => void}) {
-    const Content = createRetainedContent(() => <aside id={id} class="pr-rail" aria-label={i18n.t('projects.title')} hidden={!compact() && collapsed()}
-      style={{width:compact() ? '100%' : width() + 'px'}} onKeyDown={props.onKeyDown}>
+    const Content = createRetainedContent(() => <aside id={id} class="pr-rail" aria-label={i18n.t('projects.title')}
+      hidden={!compact() && collapsed()} inert={!compact() && collapsed()} data-collapsed={collapsed()}
+      style={{'--pr-rail-width':compact() ? '100%' : width() + 'px'}} onKeyDown={props.onKeyDown}>
       {props.children}
       <Show when={!compact()}>
         <div role="separator" tabindex="0" aria-orientation="vertical" aria-controls={id} aria-label={i18n.t('projectDesk.resize')}

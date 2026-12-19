@@ -7,7 +7,7 @@ reviewed_at: "2026-12-18"
 ---
 # Summary
 
-Open the [manager](project-management.md) chat directly. [Project scope](project-workspaces.md) determines membership and authority.
+The Projects page opens the [manager](project-management.md) chat directly. Browse roles and work on the left and inspect related resources on the right. Keep drafts, focus and live sessions intact as the layout changes. [Project scope](project-workspaces.md) determines membership and authority.
 
 # Contract
 
@@ -15,7 +15,7 @@ Open the [manager](project-management.md) chat directly. [Project scope](project
 
 Open the most recently updated active Project. Keep archived Projects out of the searchable switcher. The archive button opens a separate searchable list for read-only inspection and explicit restoration at the selected Project's revision. Archiving moves to the next active Project. With none left, offer creation and the archive from the empty state. Replace the archived composer with a read-only indication. Ignore stale responses and distinguish selection, focus and hover.
 
-Align the chat header with the sidebar switcher. Place creation and Roles/Features there, not in a Project toolbar. Pin repositories, materials, terminal, settings and collapse below the list. Align icons, labels, trailing actions and status columns even at minimum width.
+Align the chat header with the sidebar switcher. Keep creation and Roles/Features there. Pin repositories, materials, terminal, settings and collapse below the list. Align icons, labels, actions and status even at minimum width.
 
 When the selected row is visible in the docked sidebar, let it identify the conversation. Keep an accessible heading, but do not repeat the visible role, work, Worker or status. Keep the checkout, checks, alerts and actions available. Restore context when the selection scrolls away, is folded or filtered out, or the sidebar closes or becomes a drawer. Preserve the conversation, draft and expanded evidence.
 
@@ -31,7 +31,7 @@ No repository selector or dispatch form. List roots before files in [references]
 
 ## Companion panels
 
-Each shortcut activates its companion tab immediately. In the docked sidebar, expand available actions above the fixed buttons, keeping the role list and longer action lists independently scrollable. Avoid duplicate add and edit actions in the tab. Repeat the shortcut or press Escape within its controls to fold the actions while keeping the tab. Arrow Up from the trigger enters the list. Clear the expansion on a tab change, hidden sidebar or loss of permission. In the compact drawer, go straight to the full-width tab with its actions.
+Shortcuts activate tabs immediately. Above the fixed buttons, show actions that scroll independently of roles. Omit duplicate tab actions. Repeat the shortcut or press Escape within it to fold actions and keep the tab. Arrow Up enters the list. Fold on tab change, sidebar collapse or permission loss. In the drawer, go straight to the full-width tab with its actions.
 
 Separate Terminal from launching in a named checkout. Show group creation until saved. Share panels with Features. Inactive tabs are inert. Preserve chat, references, settings edits and live shells. Clear tabs on Project change.
 
@@ -53,7 +53,7 @@ Exclude explicit delivery origins and assignment targets from chat navigation. S
 
 Search loaded roles, chats, work, Worker names/tasks and authored workflows. Temporarily expand matches. Filter live conversations by running Workers. Reset on Project change. Show non-archived workflows under authenticated authors with revision publication, not trigger state. Open only that workflow, retaining scope through history, previews and downloads.
 
-Drag either divider or use arrows, Home and End. Double-click or Enter resets sizing. Remember sidebar width locally, preserving room for chat. Allow collapse and reopening. Up to 720px use a sidebar drawer without shifting chat. Escape clears filters then closes and restores focus. Focus selected content without opening the keyboard. Preserve drafts and respect reduced motion.
+Drag either divider or use arrows, Home and End. Double-click or Enter resets sizing. Remember sidebar width locally and reserve space for chat. Slide each dock at its own width as chat resizes. Allow mid-slide reversal and disable interaction on exit. Skip transitions for reduced motion. Up to 720px use a sidebar drawer without shifting chat. Escape clears filters then closes and restores focus. Preserve drafts and focus selected content without opening the keyboard.
 
 ## Editing
 
@@ -77,6 +77,6 @@ Navigation, previews, templates and editors neither grant authority nor launch w
 
 # Evidence
 
-- `EnvProjectsPage.browser.test.tsx`: conversation identity, concurrent inspection, drafts, focus, resizing and filters.
+- `EnvProjectsPage.browser.test.tsx`: conversation identity, concurrent inspection, drafts, focus, resize, dock motion, reversal and filters.
 - `ProjectPresentation.browser.test.tsx`: delegation, routing descriptions, Project locks, manager greeting, drafts, reduced motion, compact and desktop layouts, column alignment at both resize limits and both themes.
 - `checkProjectWorkspace.mjs`: authenticated Runtime, model setup, first turn and review alignment, sidebar resize, focus, shell identity across tabs, settings, two specialists and combined review.

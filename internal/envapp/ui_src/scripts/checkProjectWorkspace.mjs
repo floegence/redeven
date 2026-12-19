@@ -910,10 +910,14 @@ try {
   await expect(panel).toHaveCount(0);
   await project().getByRole('tab',{name:/^Terminal/}).click();
   await expect(originalShell).toBeVisible();
+  await button(project(),'Hide project tabs').click();
+  await expect(panel).toHaveCount(0);
+  await button(heading,'Show project tabs').click();
+  await expect(originalShell).toBeVisible();
   await checkTerminalCatalog(panel,1,1);
   await expect(project().locator('.flower-composer textarea')).toBeVisible();
   await page.screenshot({path:path.join(reports,'terminal.png'),animations:'disabled'});
-  result.checks.push('Switch between project tabs without losing the original live terminal session');
+  result.checks.push('Switch tabs and hide and reopen the pane without losing the original live terminal session');
   result.checks.push('Real shell created and pwd matches the linked directory');
   await createProject('Separate');
   await terminal();

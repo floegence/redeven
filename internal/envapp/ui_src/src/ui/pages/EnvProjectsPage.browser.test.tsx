@@ -1367,6 +1367,109 @@ it('finds roles, work and workers without moving the conversation, and restores 
   await expect.element(page.getByRole('heading',{name:'API review'})).toBeVisible();
 });
 
+it.each(['sidebar', 'project tabs'])('slides the %s with the conversation, including a mid-close reversal', async name => {
+  await page.viewport(1440, 840); seedSelection(); mount(1440);
+  const left = name === 'sidebar';
+  const hide = page.getByRole('button', {name:'Hide ' + name});
+  const show = page.getByRole('button', {name:'Show ' + name});
+  if (!left) await openShortcut('Settings');
+  await expect.element(hide).toBeVisible();
+  const button = hide.element() as HTMLButtonElement;
+  const pane = button.closest<HTMLElement>(left ? '.pr-rail' : '.pr-panels')!;
+  const chat = host.querySelector<HTMLElement>('.pr-split > .pr-main')!;
+  await Promise.all(pane.getAnimations().map(animation => animation.finished));
+  const initial = pane.getBoundingClientRect();
+  const {width:chatWidth, left:chatLeft} = chat.getBoundingClientRect();
+  function sample(progress: number) {
+    const motion = pane.getAnimations();
+    expect(motion.length).toBeGreaterThan(0);
+    for (const animation of motion) {
+      animation.pause();
+      animation.currentTime = Number(animation.effect!.getTiming().duration) * progress;
+    }
+    const bounds = pane.getBoundingClientRect();
+    const conversation = chat.getBoundingClientRect();
+    expect(bounds.width).toBe(initial.width);
+    expect(pane.querySelector(left ? '.pr-tools' : '.pr-panel-head')!.getBoundingClientRect().width).toBeGreaterThan(0);
+    expect(pane.querySelector(left ? '.pr-nav-scroll' : '.pr-panel-body:not([hidden])')!.getBoundingClientRect().width).toBeGreaterThan(0);
+    expect(left ? bounds.right : bounds.left).toBeCloseTo(left ? conversation.left : conversation.right, 0);
+    expect(conversation.width).toBeGreaterThan(chatWidth);
+    expect(conversation.width).toBeLessThan(chatWidth + initial.width);
+    return conversation.width;
+  }
+  button.click();
+  const partial = sample(.4);
+  expect(pane.inert).toBe(true);
+  (show.element() as HTMLButtonElement).click();
+  expect(pane.inert).toBe(false);
+  expect(chat.getBoundingClientRect().width).toBeCloseTo(partial, 0);
+  await expect.poll(() => chat.getBoundingClientRect().width).toBe(chatWidth);
+  button.click();
+  await expect.poll(() => pane.offsetWidth).toBe(0);
+  expect(chat.getBoundingClientRect().width).toBeCloseTo(chatWidth + initial.width, 0);
+  if (!left) {
+    await page.getByRole('radio',{name:'Features'}).click();
+    await expect.element(page.getByRole('navigation')).toBeVisible();
+    (page.getByRole('radio',{name:'Roles'}).element() as HTMLElement).click();
+    expect(pane.offsetWidth).toBe(0);
+  }
+  (show.element() as HTMLButtonElement).click();
+  sample(.15);
+  // Focusing a reappearing tab can scroll an overflow-hidden ancestor.
+  await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  if (!left) expect(chat.getBoundingClientRect().left).toBe(chatLeft);
+  pane.getAnimations().forEach(animation => animation.finish());
+  expect(chat.getBoundingClientRect().width).toBe(chatWidth);
+  await expect.element(hide).toBeVisible();
+  if (!left) {
+    page.getByRole('tab',{name:/^Settings/}).element().dispatchEvent(new KeyboardEvent('keydown',{key:'Delete', bubbles:true}));
+    sample(.4);
+    pane.getAnimations().forEach(animation => animation.finish());
+    await expect.poll(() => pane.isConnected).toBe(false);
+  }
+});
+
+it('slides a compact panel over the chat and releases focus on Escape', async () => {
+  await page.viewport(960,840); seedSelection(); mount(960);
+  await openShortcut('Materials');
+  const chat = host.querySelector<HTMLElement>('.pr-split > .pr-main')!;
+  const pane = host.querySelector<HTMLElement>('.pr-panels')!;
+  await Promise.all(pane.getAnimations().map(animation => animation.finished));
+  const start = chat.getBoundingClientRect();
+  expect(chat.inert).toBe(true);
+  const tab = page.getByRole('tab',{name:/^Materials/}).element() as HTMLElement;
+  tab.focus();
+  tab.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape', bubbles:true}));
+  const slide = pane.getAnimations().find(animation => animation instanceof CSSTransition && animation.transitionProperty === 'translate')!;
+  slide.pause();
+  slide.currentTime = Number(slide.effect!.getTiming().duration) / 2;
+  expect(pane.getBoundingClientRect().left).toBeCloseTo(start.left + start.width / 2, 0);
+  expect(chat.getBoundingClientRect().width).toBe(start.width);
+  expect(chat.inert).toBe(false);
+  expect(pane.inert).toBe(true);
+  slide.finish();
+  await expect.element(page.getByRole('main')).toHaveFocus();
+});
+
+it('shows and hides both docks immediately with reduced motion', async () => {
+  const media = commands as unknown as { emulateMediaPreferences: (value: {reducedMotion: 'reduce' | 'no-preference'}) => Promise<void> };
+  await media.emulateMediaPreferences({reducedMotion:'reduce'});
+  onTestFinished(() => media.emulateMediaPreferences({reducedMotion:'no-preference'}));
+  await page.viewport(1440,840); seedSelection(); mount(1440);
+  await openShortcut('Materials');
+  for (const name of ['project tabs', 'sidebar']) {
+    const hide = page.getByRole('button', {name:'Hide ' + name}).element() as HTMLButtonElement;
+    const pane = hide.closest<HTMLElement>('.pr-rail,.pr-panels')!;
+    const initial = pane.offsetWidth;
+    hide.click();
+    expect(pane.offsetWidth).toBe(0);
+    expect(pane.getAnimations()).toHaveLength(0);
+    (page.getByRole('button', {name:'Show ' + name}).element() as HTMLButtonElement).click();
+    expect(pane.offsetWidth).toBe(initial);
+    expect(pane.getAnimations()).toHaveLength(0);
+  }
+});
+
 it('docks project navigation beside a compact chat and remembers the resized width without replacing the editor', async () => {
   await page.viewport(1200, 800); seedSelection(); mount(1200);
   const draft = page.getByRole('textbox', {name:'Project draft'});
@@ -1541,7 +1644,7 @@ it('keeps the worker and unsent drafts in place across inline shortcuts and side
   await draft.fill('Read back the results');
   const editor = draft.element();
   await page.getByRole('button',{name:'Hide sidebar'}).click();
-  expect(host.querySelector('aside')!.getBoundingClientRect().width).toBe(0);
+  await expect.poll(() => host.querySelector('aside')!.getBoundingClientRect().width).toBe(0);
   const restore = page.getByRole('button',{name:'Show sidebar'});
   await expect.element(restore).toHaveFocus();
   await restore.click();

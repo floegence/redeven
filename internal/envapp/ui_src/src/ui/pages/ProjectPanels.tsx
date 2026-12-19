@@ -1,7 +1,7 @@
 import { batch, createEffect, createMemo, createSignal, createUniqueId, For, Show, type JSX } from 'solid-js';
 import { useResizeObserver } from '@floegence/floe-webapp-core';
 import { ResizeHandle } from '@floegence/floe-webapp-core/layout';
-import { Dropdown, Tabs } from '@floegence/floe-webapp-core/ui';
+import { createFloatingPresence, Dropdown, Tabs } from '@floegence/floe-webapp-core/ui';
 import { ArrowLeft, Link, Pencil, Plus } from '@floegence/floe-webapp-core/icons';
 import { Activity, PanelRight } from 'lucide-solid';
 import { ActivityBarTerminalIcon } from '../icons/ActivityBarDockIcons';
@@ -44,17 +44,15 @@ export function createProjectPanels(options: {
     const id = expanded();
     if (id && (id !== active() || options.full() || !options.canExpand(id))) setExpanded(undefined);
   });
-  // Reordering headers must never move a live panel in the DOM.
-  const mounted = createMemo(() => ([...projectFeatures.map(entry => entry.id), 'runs'] as Panel[]).filter(id => id === options.full() || tabs().includes(id)));
   const tabID = (id: Panel) => prefix + '-tab-' + id;
   const bodyID = (id: Panel) => prefix + '-body-' + id;
-  const entries = createMemo(() => tabs().map(id => {
+  function tabEntry(id: Panel) {
     const entry = panelFeatures.find(item => item.id === id);
     const title = entry ? i18n.t(entry.label) : runText[i18n.locale()].title;
     const label = id === 'repositories' ? i18n.t('projects.repositoryContext') : title;
     return {id, label, title, domId:tabID(id), panelId:bodyID(id), icon:entry ? <entry.icon size={15} /> : <Activity size={15} />,
       closable:true, closeLabel:i18n.t('filePreview.closeTab',{name:label})};
-  }));
+  }
   let returnTarget: HTMLElement | undefined;
   function focusTab() {
     const id = current();
@@ -135,7 +133,21 @@ export function createProjectPanels(options: {
         onClick={() => open(current()!)}><PanelRight size={16} /></button>
     </Show>;
   }
-  function Panels(props: {render: (feature: Panel) => JSX.Element}) {
+  function Panels(props: {render: (feature: Panel, displayed: () => boolean) => JSX.Element}) {
+    let pane: HTMLDivElement | undefined;
+    const presence = createFloatingPresence({open:visible, element:() => pane});
+    // Keep the last tab painted through dismissal, even when it was just deleted.
+    // Scope this to the workspace so a Project change always drops the old view.
+    const paintedTab = createMemo<Panel | undefined>(previous => visible() ? current()
+      : !options.full() && presence.mounted() ? previous : undefined);
+    const displayed = () => options.full() ?? paintedTab();
+    const headers = createMemo(() => {
+      const last = paintedTab();
+      return !tabs().length && last ? [last] : tabs();
+    });
+    const entries = createMemo(() => headers().map(tabEntry));
+    // Reordering headers must never move a live panel in the DOM.
+    const mounted = createMemo(() => ([...projectFeatures.map(entry => entry.id), 'runs'] as Panel[]).filter(id => id === options.full() || headers().includes(id)));
     const menu = () => panelFeatures.map(entry => ({id:entry.id,label:i18n.t(entry.label),icon:() => <entry.icon size={15} />}));
     const select = (id: string) => {
       const entry = panelFeatures.find(item => item.id === id);
@@ -143,9 +155,9 @@ export function createProjectPanels(options: {
     };
     const hideLabel = () => i18n.t(compact() ? 'flowerChat.subagents.backToChat' : 'projectPanels.hide');
     return <Show when={mounted().length}>
-      <div id={prefix} hidden={!active()} class="pr-panels" classList={{'pr-panels--full':!!options.full(),'pr-panels--cover':covered()}}
-        style={{'--pr-panel-width':width() + 'px'}}>
-        <Show when={visible()}>
+      <div ref={pane} id={prefix} hidden={!active()} inert={!active()} class="pr-panels" style={{'--pr-panel-width':width() + 'px'}}
+        classList={{'pr-panels--full':!!options.full(), 'pr-panels--dock':!!paintedTab() && !compact(), 'pr-panels--cover':!!paintedTab() && compact()}}>
+        <Show when={paintedTab()}>
           <Show when={!compact()}>
             <div role="separator" tabindex="0" class="pr-resize pr-panel-resize" aria-orientation="vertical" aria-controls={prefix}
               aria-valuemin={minimum} aria-valuemax={maximum()} aria-valuenow={Math.round(width())} aria-label={i18n.t('terminalWorkspace.resize')}
@@ -165,7 +177,7 @@ export function createProjectPanels(options: {
             <button class="pr-icon pr-panel-hide" type="button" aria-label={hideLabel()} title={hideLabel()} onClick={collapse}>
               <Show when={compact()} fallback={<PanelRight size={16} />}><ArrowLeft size={16} /></Show>
             </button>
-            <Tabs class="pr-panel-tabs" size="sm" ariaLabel={i18n.t('projectPanels.title')} items={entries()} activeId={current()}
+            <Tabs class="pr-panel-tabs" size="sm" ariaLabel={i18n.t('projectPanels.title')} items={entries()} activeId={paintedTab()}
               activationTiming="immediate" onChange={id => setCurrent(tabs().find(item => item === id) ?? current())}
               labels={{scrollLeft:i18n.t('filePreview.previousTab'),scrollRight:i18n.t('filePreview.nextTab')}} onClose={id => close(id)} onReorder={reorder}
               features={{containerBorder:false,indicator:{mode:'none'},closeButton:{dangerHover:false}}}
@@ -176,7 +188,7 @@ export function createProjectPanels(options: {
         </Show>
         <For each={mounted()}>{id => <div class={'pr-main pr-panel-body ' + (id === 'automation' || id === 'terminals' ? 'pr-main--live' : 'pr-main--page')}
           id={bodyID(id)} role={visible() ? 'tabpanel' : undefined} aria-labelledby={visible() ? tabID(id) : undefined}
-          hidden={active() !== id} inert={active() !== id} tabindex={visible() ? 0 : -1}>{props.render(id)}</div>}</For>
+          hidden={displayed() !== id} inert={active() !== id} tabindex={visible() ? 0 : -1}>{props.render(id, () => displayed() === id)}</div>}</For>
       </div>
     </Show>;
   }

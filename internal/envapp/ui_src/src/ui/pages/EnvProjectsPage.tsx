@@ -1248,11 +1248,11 @@ export default function EnvProjectsPage() {
               </Show>
             </Show>
           </Show></div></Show>
-          <panels.Panels render={id => <>
+          <panels.Panels render={(id, displayed) => <>
           <Show when={id === 'work'}><ProjectWorkList items={items()} team={team()} repositories={detail().repositories} loading={!itemsLoaded()} failed={itemsFailed()}
             state={workState} statusKey={workStatusKey} label={row => workLabel(i18n,row)} inspect={row => inspectWorks([row])}
             open={row => {clearFilters(); selectWork(row); mainPane?.focus({preventScroll:true});}} /></Show>
-          <Show when={id === 'runs' && panels.active() === 'runs' && inspected()?.work_item_id} keyed>{item =>
+          <Show when={id === 'runs' && displayed() && inspected()?.work_item_id} keyed>{item =>
             <>
             <Show when={inspectedItems().length > 1} fallback={<Show when={item !== selectedItem()?.work_item_id}><h2 class="pr-run-title" title={inspected()?.goal}>{conversationTitle(undefined,inspected()?.goal ?? '')}</h2></Show>}>
               <ProjectSelect ariaLabel={runText[i18n.locale()].title} value={item} options={inspectedItems().map(work => ({value:work.work_item_id,label:work.goal}))} onChange={setInspectedID} />

@@ -12,14 +12,16 @@
 }
 .pr-page :where(button, summary):focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
 .pr-desk { display: flex; position: relative; flex: 1; min-height: 0; overflow: hidden; }
-.pr-content,.pr-navigation,.pr-nav-scroll,.pr-rail:not([hidden]) { display: flex; flex-direction: column; flex: 1; min-height: 0; min-width: 0; }
-.pr-rail:not([hidden]) {
+.pr-content,.pr-navigation,.pr-nav-scroll { display: flex; flex-direction: column; flex: 1; min-height: 0; min-width: 0; }
+.pr-rail:not([hidden]),.pr-panels:not([hidden]) { display: flex; }
+.pr-rail,.pr-panels { position: relative; flex-direction: column; flex: none; min-height: 0; min-width: 0; }
+.pr-rail {
   --pr-rail-inset: 12px;
   --pr-row-inset: 8px;
   --pr-role-size: 24px;
   --pr-branch-indent: calc(var(--pr-role-size) + 8px);
   --pr-rail-action: 30px;
-  position: relative; flex: none; height: 100%; background: var(--pr-shelf); box-shadow: inset -1px 0 var(--pr-edge);
+  width: var(--pr-rail-width); height: 100%; background: var(--pr-shelf); box-shadow: inset -1px 0 var(--pr-edge);
 }
 .pr-resize { position: absolute; z-index: 3; inset: 0 -4px 0 auto; width: 9px; cursor: col-resize; outline: none; }
 .pr-resize:focus-visible::after { position: absolute; content: ''; inset: 0 3px; background: var(--ring); pointer-events: none; }
@@ -211,14 +213,15 @@
 .pr-feature-nav button:not([aria-current]) svg { color: var(--pr-quiet); }
 .pr-feature-nav button:nth-child(2) { margin-top: 8px; }
 .pr-split,.pr-main { flex: 1; min-width: 0; min-height: 0; }
-.pr-split { position: relative; display: flex; overflow: hidden; outline: none; }
+/* Revealing an active tab may scroll its tab strip, never the chat beside it. */
+.pr-split { position: relative; display: flex; overflow: clip; outline: none; }
 .pr-split > .pr-pending { flex: 1; }
 .pr-main { container: project-main / inline-size; }
-.pr-panels:not([hidden]) {
+.pr-panels {
   --pr-file-inset: 12px;
   --pr-file-action: 32px;
   --pr-file-gap: 3px;
-  position: relative; display: flex; flex-direction: column; flex: none; width: var(--pr-panel-width); min-width: 0; background: var(--background); border-inline-start: 1px solid var(--pr-edge);
+  width: var(--pr-panel-width); background: var(--background); border-inline-start: 1px solid var(--pr-edge);
 }
 .pr-panels.pr-panels--full { flex: 1; width: auto; border: none; }
 .pr-panels.pr-panels--cover { position: absolute; inset: 0; width: 100%; border: none; z-index: 4; }
@@ -788,10 +791,24 @@
   .pr-role-head .pr-worker-count,.pr-role-disclosure { order: 1; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .pr-panels:not([hidden],.pr-panels--full) { animation: pr-panel-in 190ms var(--floe-ease-out); }
+  /* Slide the intact panes out of the clipped desk. Only their share of the row
+     changes, so tab labels and terminal columns stay put and resizing is direct. */
+  .pr-desk > .pr-rail,.pr-panels--dock,.pr-panels--cover {
+    transition-property: margin-inline-start, margin-inline-end, translate, display;
+    transition-duration: var(--floe-duration-float);
+    transition-timing-function: var(--floe-ease-in-out);
+    transition-behavior: allow-discrete;
+  }
+  .pr-desk > .pr-rail[hidden] { margin-inline-start: calc(-1 * var(--pr-rail-width)); }
+  .pr-panels--dock[hidden] { margin-inline-end: calc(-1 * var(--pr-panel-width)); }
+  .pr-panels--cover[hidden] { translate: 100% 0; }
+  @starting-style {
+    .pr-desk > .pr-rail[data-collapsed=false] { margin-inline-start: calc(-1 * var(--pr-rail-width)); }
+    .pr-panels--dock { margin-inline-end: calc(-1 * var(--pr-panel-width)); }
+    .pr-panels--cover { translate: 100% 0; }
+  }
   .pr-panels:not(.pr-panels--full) .pr-panel-body:not([hidden]) { animation: pr-panel-content 150ms var(--floe-ease-out); }
   .pr-panel-tab,.pr-panel-close { transition: color var(--floe-duration-fast),background-color var(--floe-duration-fast),opacity var(--floe-duration-fast); }
-  @keyframes pr-panel-in { from { opacity: 0; translate: 12px 0; } }
   @keyframes pr-panel-content { from { opacity: .45; } }
   .pr-role-head,.pr-sources button { transition: background-color var(--floe-duration-fast), color var(--floe-duration-fast), border-color var(--floe-duration-fast), transform var(--floe-duration-fast) var(--floe-ease-out); }
   .pr-kickoff-heading,.pr-kickoff > p,.pr-kickoff .pr-source-choices,.pr-kickoff .flower-setup-welcome { animation: pr-greet 260ms var(--floe-ease-out) backwards; }
@@ -825,8 +842,8 @@
 @media (forced-colors: active) { .pr-rail button[aria-current],.pr-live-filter[aria-pressed=true],.pr-resize:focus-visible { outline: 2px solid Highlight; outline-offset: -2px; } }
 @container project (max-width: 720px) {
   .pr-desk { --redeven-sidebar-width: 320px; }
-  .pr-rail:not([hidden]) { --pr-rail-action: 40px; }
-  .pr-panels:not([hidden]) { --pr-file-action: 36px; }
+  .pr-rail { --pr-rail-action: 40px; }
+  .pr-panels { --pr-file-action: 36px; }
   .pr-panel-head { height: 49px; }
   .pr-project-identity { height: 48px; }
   .pr-create,.pr-project-picker [role=combobox],.pr-tools .pr-icon { min-height: 42px; }
