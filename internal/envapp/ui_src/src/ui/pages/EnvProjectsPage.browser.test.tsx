@@ -873,9 +873,9 @@ it('reads legacy template identities and reflects a saved portrait in the naviga
   await expect.element(dialog).not.toBeInTheDocument();
   expect(roleBody).toEqual({name:legacy.name,soul:legacy.soul,avatar:selected,revision:4,request_id:expect.any(String)});
   await expect.poll(() => host.querySelector(`.pr-role-button [data-portrait="${selected}"]`)).not.toBeNull();
-  await page.getByRole('button',{name:'Hide sidebar'}).click();
+  host.style.width = '720px';
   await expect.poll(() => host.querySelector(`.pr-title-line [data-portrait="${selected}"]`)).not.toBeNull();
-  await page.getByRole('button',{name:'Show sidebar'}).click();
+  host.style.width = '1280px';
   await page.getByRole('radio',{name:'Features'}).click();
   const portrait = host.querySelector<HTMLElement>(`.pr-overview-work [data-portrait="${selected}"]`)!;
   expect(getComputedStyle(portrait).width).toBe('30px');
@@ -913,7 +913,7 @@ it('restores the Redeven pixel manager after saving a human portrait without rel
   await gallery.getByRole('radio',{name:'Default',exact:true}).click();
   await save('');
   await expect.poll(() => host.querySelector('.pr-role-button [data-redi-variant="manager"]')).not.toBeNull();
-  await page.getByRole('button',{name:'Hide sidebar'}).click();
+  host.style.width = '720px';
   await expect.poll(() => host.querySelector('.pr-title-line [data-redi-variant="manager"]')).not.toBeNull();
 });
 
@@ -1278,11 +1278,11 @@ it('groups running workers under their source work after the Redi turn ends', as
   expect(header.getBoundingClientRect().height).toBeLessThanOrEqual(41);
   await page.getByRole('button',{name:'Acceptance criteria'}).click();
   await expect.element(page.getByText('Pass navigation tests')).toBeVisible();
-  await page.getByRole('button',{name:'Hide sidebar'}).click();
+  host.style.width = '720px';
   await expect.element(page.getByRole('img',{name:'Claude Code'})).toBeVisible();
   expect(header.textContent).not.toContain('Claude Code');
   await expect.element(page.getByRole('heading',{name:'Mobile shell',exact:true})).toBeVisible();
-  await page.getByRole('button',{name:'Show sidebar'}).click();
+  host.style.width = '1280px';
   await expect.poll(identity).toBeNull();
   await expect.element(page.getByText('Pass navigation tests')).toBeVisible();
   await expect.element(page.getByRole('button',{name:'Continue in a new conversation'})).toBeVisible();
@@ -1368,15 +1368,14 @@ it('finds roles, work and workers without moving the conversation, and restores 
   await expect.element(page.getByRole('heading',{name:'API review'})).toBeVisible();
 });
 
-it.each(['sidebar', 'project tabs'])('slides the %s with the conversation, including a mid-close reversal', async name => {
+it('slides project tabs with the conversation, including a mid-close reversal', async () => {
   await page.viewport(1440, 840); seedSelection(); mount(1440);
-  const left = name === 'sidebar';
-  const hide = page.getByRole('button', {name:'Hide ' + name});
-  const show = page.getByRole('button', {name:'Show ' + name});
-  if (!left) await openShortcut('Settings');
+  const hide = page.getByRole('button', {name:'Hide project tabs'});
+  const show = page.getByRole('button', {name:'Show project tabs'});
+  await openShortcut('Settings');
   await expect.element(hide).toBeVisible();
   const button = hide.element() as HTMLButtonElement;
-  const pane = button.closest<HTMLElement>(left ? '.pr-rail' : '.pr-panels')!;
+  const pane = button.closest<HTMLElement>('.pr-panels')!;
   const chat = host.querySelector<HTMLElement>('.pr-split > .pr-main')!;
   await Promise.all(pane.getAnimations().map(animation => animation.finished));
   const initial = pane.getBoundingClientRect();
@@ -1391,9 +1390,10 @@ it.each(['sidebar', 'project tabs'])('slides the %s with the conversation, inclu
     const bounds = pane.getBoundingClientRect();
     const conversation = chat.getBoundingClientRect();
     expect(bounds.width).toBe(initial.width);
-    expect(pane.querySelector(left ? '.pr-tools' : '.pr-panel-head')!.getBoundingClientRect().width).toBeGreaterThan(0);
-    expect(pane.querySelector(left ? '.pr-nav-scroll' : '.pr-panel-body:not([hidden])')!.getBoundingClientRect().width).toBeGreaterThan(0);
-    expect(left ? bounds.right : bounds.left).toBeCloseTo(left ? conversation.left : conversation.right, 0);
+    expect(pane.querySelector('.pr-panel-head')!.getBoundingClientRect().width).toBeGreaterThan(0);
+    expect(pane.querySelector('.pr-panel-body:not([hidden])')!.getBoundingClientRect().width).toBeGreaterThan(0);
+    expect(bounds.left).toBeCloseTo(conversation.right, 0);
+    expect(conversation.left).toBe(chatLeft);
     expect(conversation.width).toBeGreaterThan(chatWidth);
     expect(conversation.width).toBeLessThan(chatWidth + initial.width);
     return conversation.width;
@@ -1408,42 +1408,54 @@ it.each(['sidebar', 'project tabs'])('slides the %s with the conversation, inclu
   button.click();
   await expect.poll(() => pane.offsetWidth).toBe(0);
   expect(chat.getBoundingClientRect().width).toBeCloseTo(chatWidth + initial.width, 0);
-  if (!left) {
-    await page.getByRole('radio',{name:'Features'}).click();
-    await expect.element(page.getByRole('navigation')).toBeVisible();
-    (page.getByRole('radio',{name:'Roles'}).element() as HTMLElement).click();
-    expect(pane.offsetWidth).toBe(0);
-  }
+  await page.getByRole('radio',{name:'Features'}).click();
+  await expect.element(page.getByRole('navigation')).toBeVisible();
+  (page.getByRole('radio',{name:'Roles'}).element() as HTMLElement).click();
+  expect(pane.offsetWidth).toBe(0);
   (show.element() as HTMLButtonElement).click();
   sample(.15);
   // Focusing a reappearing tab can scroll an overflow-hidden ancestor.
   await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-  if (!left) expect(chat.getBoundingClientRect().left).toBe(chatLeft);
+  expect(chat.getBoundingClientRect().left).toBe(chatLeft);
   pane.getAnimations().forEach(animation => animation.finish());
   expect(chat.getBoundingClientRect().width).toBe(chatWidth);
   await expect.element(hide).toBeVisible();
-  if (!left) {
-    page.getByRole('tab',{name:/^Settings/}).element().dispatchEvent(new KeyboardEvent('keydown',{key:'Delete', bubbles:true}));
-    sample(.4);
-    pane.getAnimations().forEach(animation => animation.finish());
-    await expect.poll(() => pane.isConnected).toBe(false);
+  page.getByRole('tab',{name:/^Settings/}).element().dispatchEvent(new KeyboardEvent('keydown',{key:'Delete', bubbles:true}));
+  sample(.4);
+  pane.getAnimations().forEach(animation => animation.finish());
+  await expect.poll(() => pane.isConnected).toBe(false);
+});
+
+it('keeps project navigation docked in Roles and Features without a sidebar toggle', async () => {
+  await page.viewport(1440,840); seedSelection(); mount(1440);
+  const rail = page.getByRole('complementary',{name:'Projects'});
+  await expect.element(rail.getByRole('radio',{name:'Roles'})).toBeVisible();
+  const initial = rail.element();
+  const width = initial.getBoundingClientRect().width;
+  for (const name of ['Roles', 'Features', 'Roles']) {
+    await rail.getByRole('radio',{name}).click();
+    expect(rail.element()).toBe(initial);
+    expect(initial.getBoundingClientRect().width).toBe(width);
+    expect(page.getByRole('button',{name:/^(Hide sidebar|Show sidebar|Roles and work)$/}).elements()).toHaveLength(0);
+    const tools = initial.querySelector('.pr-tools');
+    if (name === 'Features') expect(tools).toBeNull();
+    else expect(tools?.querySelectorAll('button')).toHaveLength(4);
   }
 });
 
-it('sizes the companion panel in the same frame as the moving sidebar', async () => {
+it('sizes the companion panel in the same frame as a sidebar resize', async () => {
   await page.viewport(1440,840); seedSelection(); mount(1440);
   await openShortcut('Materials');
   const rail = host.querySelector<HTMLElement>('.pr-rail')!;
   const pane = host.querySelector<HTMLElement>('.pr-panels')!;
   const split = host.querySelector<HTMLElement>('.pr-split')!;
   await Promise.all(pane.getAnimations().map(animation => animation.finished));
-  (page.getByRole('button',{name:'Hide sidebar'}).element() as HTMLButtonElement).click();
-  for (const animation of rail.getAnimations()) {
-    animation.pause();
-    animation.currentTime = Number(animation.effect!.getTiming().duration) / 2;
+  const divider = rail.querySelector<HTMLElement>('[role=separator]')!;
+  for (const [key, width] of [['Home',240],['End',480]] as const) {
+    divider.dispatchEvent(new KeyboardEvent('keydown',{key, bubbles:true}));
+    expect(rail.offsetWidth).toBe(width);
+    expect(pane.offsetWidth).toBe(Math.round(split.clientWidth * .44));
   }
-  expect(pane.offsetWidth).toBe(Math.round(split.clientWidth * .44));
-  rail.getAnimations().forEach(animation => animation.finish());
 });
 
 it('slides a compact panel over the chat and releases focus on Escape', async () => {
@@ -1468,23 +1480,20 @@ it('slides a compact panel over the chat and releases focus on Escape', async ()
   await expect.element(page.getByRole('main')).toHaveFocus();
 });
 
-it('shows and hides both docks immediately with reduced motion', async () => {
+it('shows and hides project tabs immediately with reduced motion', async () => {
   const media = commands as unknown as { emulateMediaPreferences: (value: {reducedMotion: 'reduce' | 'no-preference'}) => Promise<void> };
   await media.emulateMediaPreferences({reducedMotion:'reduce'});
   onTestFinished(() => media.emulateMediaPreferences({reducedMotion:'no-preference'}));
   await page.viewport(1440,840); seedSelection(); mount(1440);
   await openShortcut('Materials');
-  for (const name of ['project tabs', 'sidebar']) {
-    const hide = page.getByRole('button', {name:'Hide ' + name}).element() as HTMLButtonElement;
-    const pane = hide.closest<HTMLElement>('.pr-rail,.pr-panels')!;
-    const initial = pane.offsetWidth;
-    hide.click();
-    expect(pane.offsetWidth).toBe(0);
-    expect(pane.getAnimations()).toHaveLength(0);
-    (page.getByRole('button', {name:'Show ' + name}).element() as HTMLButtonElement).click();
-    expect(pane.offsetWidth).toBe(initial);
-    expect(pane.getAnimations()).toHaveLength(0);
-  }
+  const pane = host.querySelector<HTMLElement>('.pr-panels')!;
+  const initial = pane.offsetWidth;
+  (page.getByRole('button', {name:'Hide project tabs'}).element() as HTMLButtonElement).click();
+  expect(pane.offsetWidth).toBe(0);
+  expect(pane.getAnimations()).toHaveLength(0);
+  (page.getByRole('button', {name:'Show project tabs'}).element() as HTMLButtonElement).click();
+  expect(pane.offsetWidth).toBe(initial);
+  expect(pane.getAnimations()).toHaveLength(0);
 });
 
 it('docks project navigation beside a compact chat and remembers the resized width without replacing the editor', async () => {
@@ -1501,8 +1510,8 @@ it('docks project navigation beside a compact chat and remembers the resized wid
   const views = rail.getByRole('radiogroup').element().getBoundingClientRect();
   expect(views.top).toBeGreaterThanOrEqual(rail.getByRole('combobox').element().getBoundingClientRect().bottom);
   expect(views.bottom).toBeLessThanOrEqual(rail.getByRole('textbox').element().getBoundingClientRect().top);
-  const hide = rail.getByRole('button', {name:'Hide sidebar'});
-  expect(sidebar().bottom - hide.element().getBoundingClientRect().bottom).toBeLessThan(16);
+  const settings = rail.getByRole('button', {name:'Settings',exact:true});
+  expect(sidebar().bottom - settings.element().getBoundingClientRect().bottom).toBeLessThan(16);
   const handle = page.getByRole('separator', {name:/sidebar/i});
   const initial = sidebar().width;
   await userEvent.dragAndDrop(handle, page.getByRole('main'), {targetPosition:{x:60,y:200}});
@@ -1517,16 +1526,19 @@ it('docks project navigation beside a compact chat and remembers the resized wid
   host.style.height = '320px';
   const scroll = host.querySelector<HTMLElement>('.pr-nav-scroll')!;
   expect(scroll.scrollWidth).toBeLessThanOrEqual(scroll.clientWidth);
-  const before = hide.element().getBoundingClientRect().bottom;
+  const before = settings.element().getBoundingClientRect().bottom;
   scroll.scrollTop = scroll.scrollHeight;
   expect(scroll.scrollTop).toBeGreaterThan(0);
-  expect(hide.element().getBoundingClientRect().bottom).toBe(before);
+  expect(settings.element().getBoundingClientRect().bottom).toBe(before);
   expect(rail.getByRole('radiogroup').element().getBoundingClientRect().top).toBe(views.top);
   host.style.height = '800px';
   await userEvent.keyboard('{End}');
   expect(sidebar().width).toBe(480);
   host.style.width = '780px';
   await expect.poll(() => sidebar().width).toBe(300);
+  host.style.width = '721px';
+  await expect.poll(() => sidebar().width).toBe(241);
+  expect(host.querySelector('.pr-reveal')).toBeNull();
   host.style.width = '720px';
   await page.getByRole('button',{name:'Roles and work'}).click();
   await expect.element(page.getByRole('dialog',{name:'Projects'})).toBeVisible();
@@ -1660,11 +1672,7 @@ it('keeps the worker and unsent drafts in place across inline shortcuts and side
   const draft = page.getByRole('textbox',{name:'Project draft'});
   await draft.fill('Read back the results');
   const editor = draft.element();
-  await page.getByRole('button',{name:'Hide sidebar'}).click();
-  await expect.poll(() => host.querySelector('aside')!.getBoundingClientRect().width).toBe(0);
-  const restore = page.getByRole('button',{name:'Show sidebar'});
-  await expect.element(restore).toHaveFocus();
-  await restore.click();
+  const rail = page.getByRole('complementary',{name:'Projects'}).element();
   await page.getByRole('button',{name:'Repositories and directories', exact:true}).click();
   await expect.element(page.getByRole('radio',{name:'Roles'})).toHaveAttribute('aria-checked','true');
   await expect.element(page.getByRole('complementary').getByRole('button',{name:'Add directory'})).toBeVisible();
@@ -1688,6 +1696,7 @@ it('keeps the worker and unsent drafts in place across inline shortcuts and side
   await page.getByRole('button',{name:'Show project tabs'}).click();
   await expect.element(repos).toBeVisible();
   expect(width()).toBe(bounds.width + 20);
+  expect(page.getByRole('complementary',{name:'Projects'}).element()).toBe(rail);
   await page.getByRole('button',{name:'Open a tab'}).click();
   await page.getByRole('menu').getByText('Settings',{exact:true}).click();
   const limit = page.getByRole('spinbutton').first();
@@ -2135,8 +2144,7 @@ it('switches from the sidebar without leaking a late response or filter and rest
   await page.getByRole('button',{name:/Data model/}).click(); const draft = page.getByRole('textbox',{name:'Project draft'}); await draft.fill('Atlas only');
   const filter = page.getByRole('textbox',{name:'Find roles, work or workers'});
   await filter.fill('Mobile');
-  await page.getByRole('button',{name:'Hide sidebar'}).click();
-  await page.getByRole('button',{name:'Show sidebar'}).click();
+  await expect.element(filter).toHaveValue('Mobile');
   await picker.click(); await page.getByRole('option',{name:/Northline/}).click();
   await expect.element(page.getByRole('heading',{name:'Northline'})).toBeVisible(); await expect.element(draft).not.toBeInTheDocument();
   await picker.click(); await page.getByRole('option',{name:/Atlas/}).click();

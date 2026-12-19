@@ -4,7 +4,6 @@ import { ResizeHandle } from '@floegence/floe-webapp-core/layout';
 import { Dialog, DialogPlacementProvider } from '@floegence/floe-webapp-core/ui';
 import { PanelLeft } from 'lucide-solid';
 import { useI18n } from '../i18n';
-import { Tooltip } from '../primitives/Tooltip';
 import { readUIStorageJSON, removeUIStorageItem, writeUIStorageJSON } from '../services/uiStorage';
 import '../widgets/adaptive-sidebar.css';
 
@@ -37,14 +36,11 @@ export function createProjectSidebar(focusContent: () => void) {
   const saved = readUIStorageJSON<number | null>(widthKey, null);
   const [preferred, setPreferred] = createSignal(saved !== null && Number.isFinite(saved) && saved >= minWidth && saved <= maxWidth ? saved : undefined);
   const width = () => Math.min(limit(), preferred() ?? Math.round(Math.max(280, Math.min(320, paneWidth() * .23))));
-  // Only an explicit reopen should slide in. Leave the initial dock in place.
-  const [collapsed, setCollapsed] = createSignal<boolean>();
   const [open, setOpen] = createSignal(false);
   const [present, setPresent] = createSignal(false);
-  const hidden = () => compact() || !!collapsed();
   const [selected, setSelected] = createSignal<{button: HTMLButtonElement; kind: Selection}>();
   const [visibleRow, setVisibleRow] = createSignal<Selection>();
-  const treeHead = createMemo(() => hidden() ? undefined : selected()?.button.closest('.pr-tree')?.querySelector<HTMLElement>('.pr-tree-head') ?? undefined);
+  const treeHead = createMemo(() => compact() ? undefined : selected()?.button.closest('.pr-tree')?.querySelector<HTMLElement>('.pr-tree-head') ?? undefined);
   const headSize = useResizeObserver(treeHead);
   function row(kind: Selection, matches: () => boolean) {
     const active = createMemo(matches);
@@ -79,7 +75,6 @@ export function createProjectSidebar(focusContent: () => void) {
     onCleanup(() => observer.disconnect());
   });
   let reveal: HTMLButtonElement | undefined;
-  let collapse: HTMLButtonElement | undefined;
   let afterClose: (() => void) | undefined;
 
   function presenceChanged(visible: boolean) {
@@ -127,31 +122,16 @@ export function createProjectSidebar(focusContent: () => void) {
     if (step === undefined) reset();
     else { resize(step); persist(); }
   }
-  function Reveal(props: {label?: string; features?: boolean}) {
-    const label = () => i18n.t(compact() && !props.features ? 'projects.chooseRoleWork' : 'projectDesk.show');
-    return <Show when={hidden()}>
-      <button ref={reveal} class="pr-icon pr-reveal" type="button" aria-label={label()} title={label()}
-        aria-expanded={open()} aria-controls={compact() && !present() ? undefined : id} aria-haspopup={compact() ? 'dialog' : undefined}
-        onClick={() => {
-          if (compact()) setOpen(true);
-          else { setCollapsed(false); queueMicrotask(() => collapse?.focus({preventScroll:true})); }
-        }}>
-        <PanelLeft size={17} /><Show when={props.label}><span>{props.label}</span></Show>
-      </button>
-    </Show>;
-  }
-  function Collapse() {
-    return <Show when={!compact()}>
-      <Tooltip content={i18n.t('projectDesk.focus')} placement="top" dismissOnTriggerClick>
-        <button ref={collapse} type="button" class="pr-icon" aria-label={i18n.t('projectDesk.focus')} aria-controls={id} aria-expanded="true"
-          onClick={() => { setCollapsed(true); queueMicrotask(() => reveal?.focus({preventScroll:true})); }}><PanelLeft size={17} /></button>
-      </Tooltip>
-    </Show>;
+  function DrawerTrigger(props: {label?: string; features?: boolean}) {
+    const label = () => i18n.t(props.features ? 'projectDesk.show' : 'projects.chooseRoleWork');
+    return <button ref={reveal} class="pr-icon pr-reveal" type="button" aria-label={label()} title={label()}
+      aria-expanded={open()} aria-controls={present() ? id : undefined} aria-haspopup="dialog" onClick={() => setOpen(true)}>
+      <PanelLeft size={17} /><Show when={props.label}><span>{props.label}</span></Show>
+    </button>;
   }
   function Rail(props: {children: JSX.Element; onKeyDown: (event: KeyboardEvent) => void}) {
     const Content = createRetainedContent(() => <aside id={id} class="pr-rail" aria-label={i18n.t('projects.title')}
-      hidden={!compact() && collapsed()} inert={!compact() && collapsed()} data-collapsed={collapsed()}
-      style={{'--pr-rail-width':compact() ? '100%' : width() + 'px'}} onKeyDown={props.onKeyDown}>
+      style={{width:compact() ? '100%' : width() + 'px'}} onKeyDown={props.onKeyDown}>
       {props.children}
       <Show when={!compact()}>
         <div role="separator" tabindex="0" aria-orientation="vertical" aria-controls={id} aria-label={i18n.t('projectDesk.resize')}
@@ -177,5 +157,5 @@ export function createProjectSidebar(focusContent: () => void) {
       </div>
     </Show>;
   }
-  return {setRoot, row, visibleRow, compact, present, hidden, select, close: () => setOpen(false), Rail, Reveal, Collapse};
+  return {setRoot, row, visibleRow, compact, present, select, close: () => setOpen(false), Rail, DrawerTrigger};
 }

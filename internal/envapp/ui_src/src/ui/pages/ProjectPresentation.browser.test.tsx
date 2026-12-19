@@ -1540,7 +1540,7 @@ function expectAligned(root: Element, selector: string, edge: 'center' | 'right'
 
 function expectRailAlignment(host: HTMLElement) {
   const rail = host.querySelector('.pr-rail')!;
-  const endAction = rail.querySelector('.pr-focus button') ? '.pr-create, .pr-focus button' : '.pr-project-identity > .pr-icon';
+  const endAction = rail.closest('[role=dialog]') ? '.pr-project-identity > .pr-icon' : '.pr-create';
   expectAligned(rail, '.pr-picker-mark, .pr-role-head .pr-role-mark', 'center');
   expectAligned(rail, '.pr-project-picker [role=combobox], .pr-role-button .truncate, .pr-thread .pr-work-title', 'text');
   expectAligned(rail, '.pr-inspect .pr-worker-icon, .pr-worker-count, .pr-live-filter', 'center');

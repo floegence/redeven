@@ -78,7 +78,7 @@
     "product":{"name":"產品經理","soul":"釐清使用者希望在什麼情境完成哪項工作，以及目前遇到的障礙。區分使用者回饋與團隊假設，訂出評估成效的方式。\n\n界定最小可交付範圍，列出本次不處理的項目與外部相依性。舉例說明一般流程與例外情境的驗收標準，標示待使用者決定的事項。"},
     "design":{"name":"產品設計師","soul":"從入口到完成逐步檢視操作流程。沿用產品既有的元件、排版與間距，減少不必要的選擇，保留使用者的輸入。\n\n補齊載入中、空白、失敗與復原狀態。檢查鍵盤焦點、窄螢幕版面、對比度和減少動態效果設定，提供開發人員可逐項驗證的互動細節。"}
   },
-  "projectDesk": {"resize":"調整專案側邊欄寬度","search":"搜尋角色、工作或任務 Worker Agent","live":"只顯示有任務 Worker Agent 運作中的工作","focus":"隱藏側邊欄","show":"顯示側邊欄"},
+  "projectDesk": {"resize":"調整專案側邊欄寬度","search":"搜尋角色、工作或任務 Worker Agent","live":"只顯示有任務 Worker Agent 運作中的工作","show":"顯示側邊欄"},
   "projectChrome": {"firstRole":"新增一個 Redi 角色，就能和它討論這個專案的工作。","intro":"建立專案後，即可新增角色或連結程式碼儲存庫。","criteria":"驗收標準","evidence":"驗收紀錄"},
   "projectConversation": {"options":"對話選項","rename":"重新命名","pin":"釘選","unpin":"取消釘選","archive":"在此裝置封存","archived":"此裝置已封存"},
   "projectWork":{"title":"工作","roles":"所有角色","statuses":"所有狀態","source":"來源對話","empty":"目前沒有工作項目","continue":"在新對話中繼續","open":"待處理","review":"待驗收","verified":"已驗收","cancelled":"已停止","interrupted":"已中斷","failed":"失敗"},

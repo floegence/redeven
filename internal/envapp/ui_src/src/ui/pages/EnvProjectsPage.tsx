@@ -236,7 +236,7 @@ function ProjectFlowerConversation(props: {
     onCleanup(() => setActiveParts(current=>current===parts ? undefined : current));
     return <div class="flower-surface flower-surface-companion flex h-full min-h-0 flex-col">
     <FlowerConversationLayout parts={parts} transcriptClass="pr-transcript" composerClass="pr-composer" composerElsewhere={props.archived}>
-        <Show when={props.archived && props.sidebar.hidden()}><div class="pr-archive-notice" role="status"><ArchiveIcon size={15} /><bdi class="truncate">{props.projectName}</bdi>{i18n.t('projectArchive.readOnly')}</div></Show>
+        <Show when={props.archived && props.sidebar.compact()}><div class="pr-archive-notice" role="status"><ArchiveIcon size={15} /><bdi class="truncate">{props.projectName}</bdi>{i18n.t('projectArchive.readOnly')}</div></Show>
         <Show when={props.active && !props.item && !props.readOnly && env.env()?.permissions?.can_execute && props.thread?.thread_id && parts.threadID() === props.thread.thread_id && props.thread.thread_id} keyed>{thread =>
           <ProjectDeliveryReview project={props.projectID} thread={thread} busy={!!parts.conversationBusy?.()} team={props.team} repositories={props.repositories}
             inspectRole={props.editRole} inspectRepositories={() => props.sources.manage('repositories')} received={work => props.onDelivery(work, false)} />
@@ -311,7 +311,7 @@ function ProjectFlowerConversation(props: {
     <header class="pr-conversation__head">
       <div class="pr-context" data-in-rail={railContext()}>
         <div class="pr-title-line">
-          <Show when={props.active}><props.sidebar.Reveal /></Show>
+          <Show when={props.active && props.sidebar.compact()}><props.sidebar.DrawerTrigger /></Show>
           <Show when={!railContext()}>
             <Show when={props.role}>{member => <RoleMark avatar={member().avatar} manager={member().manager} scene={managerScene()} />}</Show>
             <Show when={title() !== roleName()}><span class="pr-role-name" title={roleName()}>{roleName()}</span><ChevronRight size={14} class="pr-separator" /></Show>
@@ -514,7 +514,7 @@ export default function EnvProjectsPage() {
     full: () => features() ? feature() : undefined,
     focusChat: () => mainPane?.focus({preventScroll:true}),
     select: sidebar.select,
-    canExpand: id => !sidebar.hidden() && allowed() && (id !== 'terminals' || canExecute()),
+    canExpand: id => !sidebar.compact() && allowed() && (id !== 'terminals' || canExecute()),
   });
   function chooseFeature(next: Feature, workflow = '') {
     batch(() => { setWorkflowID(workflow); setFeatures(true); setFeature(next); sidebar.select(true); });
@@ -1208,12 +1208,10 @@ export default function EnvProjectsPage() {
               </button>}</For>
             </div>
           </Show></div>
-          <Show when={!features()} fallback={<div class="pr-tools"><div class="pr-focus"><sidebar.Collapse /></div></div>}>
+          <Show when={!features()}>
             <ProjectShortcuts panels={panels} count={featureCount('repositories') ?? 0} repositories={readyWorkspace()?.repositories ?? []}
               busy={saving()} terminal={openTerminal} add={addSource} link={trigger => edit('repository',undefined,trigger)}
-              edit={trigger => edit('project',undefined,trigger)}>
-              <div class="pr-focus"><sidebar.Collapse /></div>
-            </ProjectShortcuts>
+              edit={trigger => edit('project',undefined,trigger)} />
           </Show>
           </div>
           </Show>
@@ -1222,7 +1220,7 @@ export default function EnvProjectsPage() {
           </button></Show>
         </sidebar.Rail>
         <div class="pr-content" inert={sidebar.present()}>
-        <Show when={sidebar.hidden() && !hasChatHeader()}><div class="pr-reopen"><sidebar.Reveal label={readyWorkspace()?.project.name} features={features()} /></div></Show>
+        <Show when={sidebar.compact() && !hasChatHeader()}><div class="pr-reopen"><sidebar.DrawerTrigger label={readyWorkspace()?.project.name} features={features()} /></div></Show>
         <main ref={element => {mainPane = element; panels.setRoot(element);}} tabindex="-1" class="pr-split">
           <Show when={readyWorkspace()} fallback={pending()}>{detail => <>
           <Show when={visitedConversation()}><div class="pr-main pr-main--live" hidden={!conversationActive()} inert={panels.covered()}><Show when={role()} fallback={<ProjectStart project={detail().project} writable={allowed()} start={trigger => edit('role',undefined,trigger)} linkRepository={trigger => edit('repository',undefined,trigger)} repositories={detail().repositories} viewRepositories={() => panels.open('repositories')} />}>

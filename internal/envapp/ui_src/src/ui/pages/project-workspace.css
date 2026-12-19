@@ -13,7 +13,7 @@
 .pr-page :where(button, summary):focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
 .pr-desk { display: flex; position: relative; flex: 1; min-height: 0; overflow: hidden; }
 .pr-content,.pr-navigation,.pr-nav-scroll { display: flex; flex-direction: column; flex: 1; min-height: 0; min-width: 0; }
-.pr-rail:not([hidden]),.pr-panels:not([hidden]) { display: flex; }
+.pr-rail,.pr-panels:not([hidden]) { display: flex; }
 .pr-rail,.pr-panels { position: relative; flex-direction: column; flex: none; min-height: 0; min-width: 0; }
 .pr-rail {
   --pr-rail-inset: 12px;
@@ -21,7 +21,7 @@
   --pr-role-size: 24px;
   --pr-branch-indent: calc(var(--pr-role-size) + 8px);
   --pr-rail-action: 30px;
-  width: var(--pr-rail-width); height: 100%; background: var(--pr-shelf); box-shadow: inset -1px 0 var(--pr-edge);
+  height: 100%; background: var(--pr-shelf); box-shadow: inset -1px 0 var(--pr-edge);
 }
 .pr-resize { position: absolute; z-index: 3; inset: 0 -4px 0 auto; width: 9px; cursor: col-resize; outline: none; }
 .pr-resize:focus-visible::after { position: absolute; content: ''; inset: 0 3px; background: var(--ring); pointer-events: none; }
@@ -84,7 +84,6 @@
 .pr-tools .pr-icon { height: 32px; font-size: var(--floe-type-supporting); font-weight: 500; font-variant-numeric: tabular-nums; }
 .pr-tools .pr-shortcut { padding-inline: 6px; gap: 5px; }
 .pr-tools .pr-shortcut span { max-width: 4ch; overflow: hidden; text-overflow: ellipsis; }
-.pr-tools .pr-focus { margin-inline-start: auto; display: flex; }
 .pr-tools .pr-shortcut[aria-expanded=true] { color: var(--floe-accent-ink); background: var(--floe-state-selected-strong); }
 .pr-shortcut-shelf { flex: none; height: min(44%,246px,var(--pr-shortcut-height)); margin-inline: var(--pr-rail-inset); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
 .pr-shortcut-actions { padding-block: 6px; border-block-start: 1px solid var(--pr-edge); }
@@ -793,19 +792,16 @@
   .pr-role-head .pr-worker-count,.pr-role-disclosure { order: 1; }
 }
 @media (prefers-reduced-motion: no-preference) {
-  /* Slide the intact panes out of the clipped desk. Only their share of the row
-     changes, so tab labels and terminal columns stay put and resizing is direct. */
-  .pr-desk > .pr-rail,.pr-panels--dock,.pr-panels--cover {
-    transition-property: margin-inline-start, margin-inline-end, translate, display;
+  /* Slide the companion panel at its full width to preserve terminal columns. */
+  .pr-panels--dock,.pr-panels--cover {
+    transition-property: margin-inline-end, translate, display;
     transition-duration: var(--floe-duration-float);
     transition-timing-function: var(--floe-ease-in-out);
     transition-behavior: allow-discrete;
   }
-  .pr-desk > .pr-rail[hidden] { margin-inline-start: calc(-1 * var(--pr-rail-width)); }
   .pr-panels--dock[hidden] { margin-inline-end: calc(-1 * var(--pr-panel-width)); }
   .pr-panels--cover[hidden] { translate: 100% 0; }
   @starting-style {
-    .pr-desk > .pr-rail[data-collapsed=false] { margin-inline-start: calc(-1 * var(--pr-rail-width)); }
     .pr-panels--dock { margin-inline-end: calc(-1 * var(--pr-panel-width)); }
     .pr-panels--cover { translate: 100% 0; }
   }

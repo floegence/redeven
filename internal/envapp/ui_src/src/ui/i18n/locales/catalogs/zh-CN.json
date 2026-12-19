@@ -86,7 +86,7 @@
     "product":{"name":"产品经理","soul":"明确谁在什么场景下想完成什么事、目前卡在哪里。区分用户反馈与团队假设，说明如何判断改动是否有效。\n\n划定最小可交付范围，列出本次不做的内容和外部依赖。用具体例子描述正常流程和例外情况的验收标准，标明仍需用户决定的问题。"},
     "design":{"name":"产品设计师","soul":"从入口到完成逐步走查用户流程。优先复用产品已有的组件、排版和间距，减少不必要的选择，保留用户已输入的内容。\n\n补齐加载、空白、失败和恢复状态。检查键盘焦点、窄屏布局、对比度和减少动态效果设置，给出开发可以逐项验证的交互细节。"}
   },
-  "projectDesk": {"resize":"调整项目侧栏宽度","search":"搜索角色、工作或任务 Worker Agent","live":"只看有任务 Worker Agent 在运行的工作","focus":"隐藏侧栏","show":"显示侧栏"},
+  "projectDesk": {"resize":"调整项目侧栏宽度","search":"搜索角色、工作或任务 Worker Agent","live":"只看有任务 Worker Agent 在运行的工作","show":"显示侧栏"},
   "projectChrome": {"firstRole":"添加一个 Redi 角色，就可以和它讨论这个项目的工作。","intro":"新建项目后，可以添加角色或关联代码仓库。","criteria":"验收标准","evidence":"验收记录"},
   "projectConversation": {"options":"对话选项","rename":"重命名","pin":"置顶","unpin":"取消置顶","archive":"在本机归档","archived":"本机已归档"},
   "projectWork":{"title":"工作","roles":"全部角色","statuses":"全部状态","source":"来源对话","empty":"暂无工作项","continue":"在新对话中继续","open":"待处理","review":"待验收","verified":"已验收","cancelled":"已停止","interrupted":"已中断","failed":"失败"},

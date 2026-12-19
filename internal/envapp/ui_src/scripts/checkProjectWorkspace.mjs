@@ -737,10 +737,11 @@ try {
   await expect.poll(async () => (await rail.boundingBox()).width).toBeLessThan(initialBounds.width - 50);
   await divider.dblclick();
   await expect.poll(async () => (await rail.boundingBox()).width).toBe(initialBounds.width);
-  await button(rail,'Hide sidebar').click();
-  await button(heading,'Show sidebar').click();
+  await expect(button(rail,'Hide sidebar')).toHaveCount(0);
+  await expect(button(heading,'Show sidebar')).toHaveCount(0);
+  await expect(rail.locator('.pr-tools button')).toHaveCount(4);
   await expect(rail).toBeVisible();
-  result.checks.push('Compact heading, sidebar drag, reset, collapse and restore');
+  result.checks.push('Persistent sidebar with four shortcuts, drag, reset and no desktop toggle');
   await page.setViewportSize({width:390,height:840});
   const showRoles = button(project(),'Roles and work');
   await showRoles.click();

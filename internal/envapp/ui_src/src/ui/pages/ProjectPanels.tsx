@@ -218,7 +218,6 @@ export function ProjectShortcuts(props: Pick<SourceActions,'link'|'add'> & {
   repositories: {id:string;name:string;path:string}[];
   edit: (trigger: HTMLButtonElement) => void;
   terminal: (id: string) => void;
-  children: JSX.Element;
 }) {
   const i18n = useI18n();
   const groupID = createUniqueId();
@@ -288,7 +287,6 @@ export function ProjectShortcuts(props: Pick<SourceActions,'link'|'add'> & {
           <entry.icon size={17} /><Show when={entry.id === 'repositories' && props.count}><span aria-hidden="true">{props.count}</span></Show>
         </button>;
       }}</For>
-      {props.children}
     </div>
   </>;
 }
