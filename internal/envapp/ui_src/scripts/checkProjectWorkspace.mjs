@@ -587,7 +587,14 @@ async function terminal() {
 async function checkTerminalCatalog(panel, groups, sessions, views) {
   const drawer = panel.getByTestId('terminal-session-drawer-open');
   const overlay = await drawer.isVisible();
-  if (overlay) await drawer.click();
+  if (overlay) {
+    await expect.poll(() => drawer.evaluate(button => {
+      const toolbar = button.closest('.terminal-workspace-toolbar');
+      const inset = button.getBoundingClientRect().left - toolbar.getBoundingClientRect().left;
+      return inset - parseFloat(toolbar.ownerDocument.defaultView.getComputedStyle(toolbar).paddingLeft);
+    })).toBe(0);
+    await drawer.click();
+  }
   const catalog = overlay ? page.getByRole('dialog').filter({has:page.locator('[data-terminal-group-header]')}) : panel;
   await expect(catalog.locator('[data-terminal-group-header]')).toHaveCount(groups);
   await expect(catalog.locator('[data-terminal-session-id]:visible')).toHaveCount(sessions);
@@ -889,7 +896,7 @@ try {
   const policy=project().locator('.pr-policy');
   const projectWorker = policy.getByRole('combobox',{name:'Project default · Task Worker Agent'});
   await expect(projectWorker).toContainText('Fewest running tasks');
-  await expect(policy).toContainText('Ties go to Codex, then OpenCode, then Pi.');
+  await expect(policy).toContainText('Ties go to Codex, then OpenCode, Pi, Claude Code and Antigravity CLI.');
   await expect(policy.getByRole('combobox',{name:'Codex · Task Worker models'})).toContainText('Agent default');
   result.checks.push('Settings separate runtime task counts, tie order and Worker model selection');
   await projectWorker.click();

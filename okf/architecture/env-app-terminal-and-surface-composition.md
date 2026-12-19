@@ -28,6 +28,8 @@ Occupied splits launch within group at verified local cwd or group startup direc
 
 Activity shows all Environment views. Widgets restore views, selection and preferences by ID. Assign legacy views only on unanimous unique occupied-pane resolution. Retain shared/mixed sessions in Activity after widget removal. Search exact IDs. Local dimensions set compact tabs independently of zoom.
 
+When navigation uses a drawer, its button starts at the toolbar padding. Keep idle feedback out of the layout. Show errors after the session title so the drawer and action buttons stay in place.
+
 Each Project registers one terminal destination keyed by its ID and backed by its sessions. Restore its views and active selection by this identity. Limit search and placement to the current Project. Retire pending work on Project change.
 
 Preview a Project split immediately in its requested position or as a compact tab. Keep the original terminal mounted. Only the confirmed Runtime session may occupy the new pane. On failure remove the preview and surface the error. Focus the new terminal if the panel still owns keyboard input. Send membership changes immediately and coalesce divider movement.

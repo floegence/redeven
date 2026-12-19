@@ -199,6 +199,12 @@ function visibleElements(root: ParentNode, selector: string): Element[] {
   ));
 }
 
+function drawerInset(host: ParentNode) {
+  const toolbar = host.querySelector<HTMLElement>('.terminal-workspace-toolbar')!;
+  const drawer = toolbar.querySelector('[data-testid="terminal-session-drawer-open"]')!;
+  return drawer.getBoundingClientRect().left - toolbar.getBoundingClientRect().left;
+}
+
 function renderCreateFlow(createSession: TerminalPanelSessionOperations['createSession'], registerPageContext?: FlowerPageContextRegistrar, deleteSession = vi.fn(async (_id: string) => undefined)) {
   const host = document.createElement('div');
   Object.assign(host.style, { width: '960px', height: '640px' });
@@ -247,6 +253,7 @@ describe('TerminalPanel loading continuity', () => {
     const trigger = host.querySelector<HTMLButtonElement>('[data-testid="terminal-session-drawer-open"]')!;
     await userEvent.click(page.getByTestId('terminal-session-drawer-close'));
     await expect.poll(open).toBe(false);
+    expect(drawerInset(host)).toBe(8);
     await userEvent.click(trigger);
     await expect.poll(open).toBe(true);
     await userEvent.click(page.getByTestId('terminal-session-drawer-close'));
@@ -388,6 +395,14 @@ describe('TerminalPanel loading continuity', () => {
     await expect.poll(panes).toEqual(['original']);
     const runtime = () => host.querySelector('[data-terminal-runtime-session="original"]');
     const original = runtime();
+    const toolbar = host.querySelector<HTMLElement>('.terminal-workspace-toolbar')!;
+    const title = toolbar.querySelector('[data-testid="terminal-active-context-disclosure"]')!.closest('.flex-1')!;
+    const actions = toolbar.querySelector('[data-testid="terminal-workspace-layout"]')!;
+    const feedback = toolbar.querySelector<HTMLButtonElement>('[data-floe-status-indicator] button')!;
+    const positions = () => [drawerInset(host), title.getBoundingClientRect().left, actions.getBoundingClientRect().left];
+    const idle = positions();
+    expect(idle[0]).toBe(16);
+    expect(actions.getBoundingClientRect().left - title.getBoundingClientRect().right).toBeLessThanOrEqual(8);
     await menu('original', 'Split left');
     await expect.poll(() => rpcState.createSession.mock.calls.length).toBe(1);
     expect(panes()).toHaveLength(2);
@@ -397,10 +412,19 @@ describe('TerminalPanel loading continuity', () => {
     expect(runtime()).toBe(original);
     create.reject(new Error('Creation failed'));
     await expect.poll(panes).toEqual(['original']);
+    await expect.element(feedback).toBeVisible();
+    expect(positions()).toEqual(idle);
+    expect(feedback.getBoundingClientRect().left).toBeGreaterThanOrEqual(title.getBoundingClientRect().right);
+    await userEvent.click(feedback);
+    await expect.poll(() => document.querySelector('[data-floe-status-details]')?.textContent).toContain('Creation failed');
+    await userEvent.keyboard('{Escape}');
+    await expect.poll(() => document.querySelector('[data-floe-status-details]')).toBeNull();
     expect(runtime()).toBe(original);
     expect(rpcState.views).toEqual([]);
     await menu('original', 'Split right');
     await expect.poll(panes).toEqual(['original', 'project-1']);
+    await expect.element(feedback).not.toBeVisible();
+    expect(positions()).toEqual(idle);
     expect(rpcState.views).toHaveLength(1);
   });
 
@@ -1558,6 +1582,7 @@ describe('TerminalPanel loading continuity', () => {
     host.style.width = '640px';
     await expect.poll(() => host.querySelector('[data-terminal-sidebar-presentation]')?.getAttribute('data-terminal-sidebar-presentation')).toBe('overlay');
     expect(host.querySelector('[data-terminal-mobile-drawer]')).toBeNull();
+    expect(drawerInset(host)).toBe(16);
     const trigger = host.querySelector<HTMLButtonElement>('[data-testid="terminal-session-drawer-open"]')!;
     await userEvent.click(trigger);
     await expect.poll(() => host.querySelector('[data-floe-drawer-side="left"]')).toBeTruthy();

@@ -5267,33 +5267,30 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
                 tabIndex={-1}
                 class="terminal-workspace-toolbar flex shrink-0 items-center gap-2 border-b border-border bg-background outline-none"
               >
-                <FeedbackIndicator label={i18n.t('terminal.title')} closeLabel={i18n.t('common.actions.close')} restoreFocus={() => mobileToolbarEl ?? undefined} entries={error() ? [{ id: 'terminal', severity: 'error', summary: error()! }] : []} />
-                <Show when={navigationOverlay()}>
-                  <Button
-                    ref={(element) => {
-                      sessionDrawerTriggerEl = element;
-                    }}
-                    size="sm"
-                    variant="ghost"
-                    class="relative h-7 w-7 shrink-0 p-0"
-                    data-testid="terminal-session-drawer-open"
-                    aria-haspopup="dialog" aria-expanded={sessionDrawerOpen()}
-                    onClick={event => { event.currentTarget.focus({ preventScroll: true }); setSessionDrawerOpen(true); }}
-                    aria-label={mobileSessionDrawerLabel()}
-                    title={mobileSessionDrawerLabel()}
-                  >
-                    <Menu class="h-4 w-4" />
-                    <Show when={mobileBackgroundAttention() !== 'none'}>
-                      <span
-                        class={`absolute right-0.5 top-0.5 rounded-full border border-background forced-colors:border-current ${mobileBackgroundAttention() === 'waiting'
-                          ? 'h-2 w-2 bg-warning'
-                          : 'h-1.5 w-1.5 bg-primary'}`}
-                        data-terminal-background-attention={mobileBackgroundAttention()}
-                        aria-hidden="true"
-                      />
-                    </Show>
-                  </Button>
-                </Show>
+                <Button
+                  ref={(element) => {
+                    sessionDrawerTriggerEl = element;
+                  }}
+                  size="sm"
+                  variant="ghost"
+                  class="relative h-7 w-7 shrink-0 p-0"
+                  data-testid="terminal-session-drawer-open"
+                  aria-haspopup="dialog" aria-expanded={sessionDrawerOpen()}
+                  onClick={event => { event.currentTarget.focus({ preventScroll: true }); setSessionDrawerOpen(true); }}
+                  aria-label={mobileSessionDrawerLabel()}
+                  title={mobileSessionDrawerLabel()}
+                >
+                  <Menu class="h-4 w-4" />
+                  <Show when={mobileBackgroundAttention() !== 'none'}>
+                    <span
+                      class={`absolute right-0.5 top-0.5 rounded-full border border-background forced-colors:border-current ${mobileBackgroundAttention() === 'waiting'
+                        ? 'h-2 w-2 bg-warning'
+                        : 'h-1.5 w-1.5 bg-primary'}`}
+                      data-terminal-background-attention={mobileBackgroundAttention()}
+                      aria-hidden="true"
+                    />
+                  </Show>
+                </Button>
                 <div class="contents">
                   <Show when={terminalWorkIndicatorState() !== 'idle'}>
                     <span
@@ -5393,6 +5390,13 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
                   </span>
                 </Show>
 
+                <FeedbackIndicator
+                  class={error() ? undefined : 'sr-only'}
+                  label={i18n.t('terminal.title')}
+                  closeLabel={i18n.t('common.actions.close')}
+                  restoreFocus={() => mobileToolbarEl ?? undefined}
+                  entries={error() ? [{ id: 'terminal', severity: 'error', summary: error()! }] : []}
+                />
                 <TerminalLayoutPicker layout={workspace.layout()} choices={workspace.availableArrangements()} disabled={workspaceBusy() || !connected()} onSelect={applyWorkspaceArrangement} />
                 <Button
                   aria-busy={clearingSessionId() !== null}
