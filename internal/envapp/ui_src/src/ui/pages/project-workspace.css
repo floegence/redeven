@@ -631,12 +631,32 @@
 .pr-settings .pr-dispatch-warning { color: var(--floe-accent-ink); margin-top: 7px; }
 .pr-dispatch-list > .pr-dispatch-warning { padding-inline: var(--pr-row-padding); font-weight: 550; }
 .pr-dispatch-retry { justify-content: space-between; margin-block: 10px; }
-.pr-worker-model { display: grid; grid-template-columns: minmax(86px, 34%) minmax(0,1fr); gap: 12px; align-items: center; }
-.pr-worker-model .pr-dispatch-source { min-width: 0; overflow-wrap: anywhere; gap: 7px; font-size: var(--floe-type-supporting); }
+.pr-worker-model { display: grid; grid-template-columns: minmax(0,1.15fr) minmax(0,.92fr) minmax(0,1.45fr); gap: 8px; align-items: center; }
+.pr-worker-info { min-width: 0; display: grid; gap: 3px; }
+.pr-worker-model .pr-dispatch-source { gap: 7px; font-size: var(--floe-type-supporting); }
 .pr-worker-model .pr-dispatch-source > :is(svg,span) { flex: none; }
-.pr-worker-model input { width: 100%; }
+.pr-worker-install { display: flex; align-items: center; gap: 5px; margin-inline-start: 23px; color: var(--pr-quiet); font-size: var(--floe-type-caption); }
+.pr-worker-install::before { content: ''; width: 6px; height: 6px; flex: none; border-radius: 50%; background: currentColor; }
+.pr-worker-install[data-installed=true]::before { background: var(--floe-accent-ink); }
+.pr-worker-access { justify-self: start; display: inline-flex; align-items: center; gap: 5px; max-width: 100%; min-height: 32px; border-radius: var(--floe-radius-control); padding: 4px 7px; color: var(--pr-quiet); font-size: var(--floe-type-supporting); font-weight: 500; }
+.pr-worker-access svg { flex: none; }
+.pr-worker-access:hover,.pr-worker-access[aria-expanded=true] { color: var(--foreground); background: var(--floe-state-hover); }
+.pr-worker-access:focus-visible { outline: 2px solid var(--floe-accent-ink); outline-offset: 2px; }
+.pr-worker-access[aria-expanded=true] svg:last-child { transform: rotate(180deg); }
+.pr-worker-roles { min-width: 0; padding: 10px 6px 2px; display: grid; gap: 3px; }
+.pr-worker-roles .pr-role-mark { width: 22px; height: 22px; }
+.pr-worker-roles p { font-size: var(--floe-type-caption); margin-top: 4px; }
 .pr-worker-model .pr-worker-picker,.pr-model-id { min-width: 0; overflow-wrap: anywhere; white-space: normal; }
 .pr-model-id { font-size: var(--floe-type-supporting); }
+.pr-model-id small { display: block; color: var(--pr-quiet); }
+@container project-settings (max-width: 510px) {
+  .pr-worker-model { grid-template-columns: minmax(0,1fr) minmax(0,auto); }
+  .pr-worker-model .pr-worker-picker { grid-column: 1 / -1; }
+  .pr-worker-access { justify-self: end; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .pr-worker-access svg:last-child { transition: transform var(--floe-duration-base) var(--floe-ease-out); }
+}
 .pr-dispatch-note { margin-top: 8px; }
 .pr-limits label { display: grid; grid-template-columns: minmax(0,1fr) 5.5rem; gap: 12px; align-items: center; padding: 9px var(--pr-row-padding); }
 .pr-limits input { font-variant-numeric: tabular-nums; text-align: center; }

@@ -3114,6 +3114,16 @@ SOFTWARE.
 
 | Component | Version | License | Used by | Source | Notes |
 | --- | --- | --- | --- | --- | --- |
+| @anthropic-ai/claude-agent-sdk-darwin-arm64 | 0.3.353 | SEE LICENSE IN LICENSE.md | Env App UI | https://www.npmjs.com/package/%40anthropic-ai%2Fclaude-agent-sdk-darwin-arm64/v/0.3.353 |  |
+| @anthropic-ai/claude-agent-sdk-darwin-x64 | 0.3.353 | SEE LICENSE IN LICENSE.md | Env App UI | https://www.npmjs.com/package/%40anthropic-ai%2Fclaude-agent-sdk-darwin-x64/v/0.3.353 |  |
+| @anthropic-ai/claude-agent-sdk-linux-arm64-musl | 0.3.353 | SEE LICENSE IN LICENSE.md | Env App UI | https://www.npmjs.com/package/%40anthropic-ai%2Fclaude-agent-sdk-linux-arm64-musl/v/0.3.353 |  |
+| @anthropic-ai/claude-agent-sdk-linux-arm64 | 0.3.353 | SEE LICENSE IN LICENSE.md | Env App UI | https://www.npmjs.com/package/%40anthropic-ai%2Fclaude-agent-sdk-linux-arm64/v/0.3.353 |  |
+| @anthropic-ai/claude-agent-sdk-linux-x64-musl | 0.3.353 | SEE LICENSE IN LICENSE.md | Env App UI | https://www.npmjs.com/package/%40anthropic-ai%2Fclaude-agent-sdk-linux-x64-musl/v/0.3.353 |  |
+| @anthropic-ai/claude-agent-sdk-linux-x64 | 0.3.353 | SEE LICENSE IN LICENSE.md | Env App UI | https://www.npmjs.com/package/%40anthropic-ai%2Fclaude-agent-sdk-linux-x64/v/0.3.353 |  |
+| @anthropic-ai/claude-agent-sdk-win32-arm64 | 0.3.353 | SEE LICENSE IN LICENSE.md | Env App UI | https://www.npmjs.com/package/%40anthropic-ai%2Fclaude-agent-sdk-win32-arm64/v/0.3.353 |  |
+| @anthropic-ai/claude-agent-sdk-win32-x64 | 0.3.353 | SEE LICENSE IN LICENSE.md | Env App UI | https://www.npmjs.com/package/%40anthropic-ai%2Fclaude-agent-sdk-win32-x64/v/0.3.353 |  |
+| @anthropic-ai/claude-agent-sdk | 0.3.353 | SEE LICENSE IN README.md | Env App UI | https://www.npmjs.com/package/%40anthropic-ai%2Fclaude-agent-sdk/v/0.3.353 |  |
+| @anthropic-ai/sdk | 1.23.0 | Apache-2.0 | Env App UI | https://www.npmjs.com/package/%40anthropic-ai%2Fsdk/v/1.23.0 |  |
 | @asamuzakjp/css-color | 5.1.1 | MIT | Desktop shell | https://www.npmjs.com/package/%40asamuzakjp%2Fcss-color/v/5.1.1 |  |
 | @asamuzakjp/css-color | 5.1.11 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/%40asamuzakjp%2Fcss-color/v/5.1.11 | License verified from the exact registry package manifest. |
 | @asamuzakjp/dom-selector | 7.0.4 | MIT | Desktop shell | https://www.npmjs.com/package/%40asamuzakjp%2Fdom-selector/v/7.0.4 |  |
@@ -3138,6 +3148,7 @@ SOFTWARE.
 | @babel/parser | 7.29.7 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/%40babel%2Fparser/v/7.29.7 |  |
 | @babel/plugin-syntax-jsx | 7.28.6 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/%40babel%2Fplugin-syntax-jsx/v/7.28.6 |  |
 | @babel/plugin-syntax-jsx | 7.29.7 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/%40babel%2Fplugin-syntax-jsx/v/7.29.7 | License verified from the exact registry package manifest. |
+| @babel/runtime | 7.29.20 | MIT | Env App UI | https://www.npmjs.com/package/%40babel%2Fruntime/v/7.29.20 |  |
 | @babel/template | 7.29.7 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/%40babel%2Ftemplate/v/7.29.7 |  |
 | @babel/traverse | 7.29.7 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/%40babel%2Ftraverse/v/7.29.7 |  |
 | @babel/types | 7.29.7 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/%40babel%2Ftypes/v/7.29.7 |  |
@@ -3259,6 +3270,7 @@ SOFTWARE.
 | @fontsource/iosevka | 5.2.5 | OFL-1.1 | Desktop shell, Env App UI | https://www.npmjs.com/package/%40fontsource%2Fiosevka/v/5.2.5 |  |
 | @fontsource/jetbrains-mono | 5.3.0 | OFL-1.1 | Env App UI | https://www.npmjs.com/package/%40fontsource%2Fjetbrains-mono/v/5.3.0 |  |
 | @fontsource/source-code-pro | 5.3.0 | OFL-1.1 | Env App UI | https://www.npmjs.com/package/%40fontsource%2Fsource-code-pro/v/5.3.0 |  |
+| @hono/node-server | 2.1.13 | MIT | Env App UI | https://www.npmjs.com/package/%40hono%2Fnode-server/v/2.1.13 |  |
 | @hpke/common | 1.13.0 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/%40hpke%2Fcommon/v/1.13.0 |  |
 | @hpke/core | 1.10.1 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/%40hpke%2Fcore/v/1.10.1 |  |
 | @hpke/dhkem-x25519 | 1.8.1 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/%40hpke%2Fdhkem-x25519/v/1.8.1 |  |
@@ -3283,6 +3295,7 @@ SOFTWARE.
 | @keyv/serialize | 1.1.1 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/%40keyv%2Fserialize/v/1.1.1 |  |
 | @malept/cross-spawn-promise | 2.0.0 | Apache-2.0 | Desktop shell | https://www.npmjs.com/package/%40malept%2Fcross-spawn-promise/v/2.0.0 |  |
 | @malept/flatpak-bundler | 0.4.0 | MIT | Desktop shell | https://www.npmjs.com/package/%40malept%2Fflatpak-bundler/v/0.4.0 |  |
+| @modelcontextprotocol/sdk | 1.32.3 | MIT | Env App UI | https://www.npmjs.com/package/%40modelcontextprotocol%2Fsdk/v/1.32.3 |  |
 | @motionone/animation | 10.18.0 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/%40motionone%2Fanimation/v/10.18.0 |  |
 | @motionone/dom | 10.18.0 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/%40motionone%2Fdom/v/10.18.0 |  |
 | @motionone/easing | 10.18.0 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/%40motionone%2Feasing/v/10.18.0 |  |
@@ -3319,6 +3332,7 @@ SOFTWARE.
 | @noble/hashes | 1.4.0 | MIT | Desktop shell | https://www.npmjs.com/package/%40noble%2Fhashes/v/1.4.0 |  |
 | @noble/hashes | 2.4.0 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/%40noble%2Fhashes/v/2.4.0 |  |
 | @noble/post-quantum | 0.7.1 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/%40noble%2Fpost-quantum/v/0.7.1 |  |
+| @opentelemetry/api | 1.10.0 | Apache-2.0 | Env App UI | https://www.npmjs.com/package/%40opentelemetry%2Fapi/v/1.10.0 |  |
 | @oxc-project/types | 0.155.0 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/%40oxc-project%2Ftypes/v/0.155.0 |  |
 | @peculiar/asn1-schema | 2.8.0 | MIT | Desktop shell | https://www.npmjs.com/package/%40peculiar%2Fasn1-schema/v/2.8.0 |  |
 | @peculiar/json-schema | 1.1.12 | MIT | Desktop shell | https://www.npmjs.com/package/%40peculiar%2Fjson-schema/v/1.1.12 |  |
@@ -3362,6 +3376,7 @@ SOFTWARE.
 | @solid-primitives/utils | 6.3.2 | MIT | Env App UI | https://www.npmjs.com/package/%40solid-primitives%2Futils/v/6.3.2 |  |
 | @solid-primitives/utils | 6.4.0 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/%40solid-primitives%2Futils/v/6.4.0 |  |
 | @solidjs/router | 0.15.4 | MIT | Env App UI | https://www.npmjs.com/package/%40solidjs%2Frouter/v/0.15.4 |  |
+| @stablelib/base64 | 1.0.1 | MIT | Env App UI | https://www.npmjs.com/package/%40stablelib%2Fbase64/v/1.0.1 |  |
 | @standard-schema/spec | 1.1.0 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/%40standard-schema%2Fspec/v/1.1.0 |  |
 | @szmarczak/http-timer | 4.0.6 | MIT | Desktop shell | https://www.npmjs.com/package/%40szmarczak%2Fhttp-timer/v/4.0.6 |  |
 | @tailwindcss/node | 4.3.3 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/%40tailwindcss%2Fnode/v/4.3.3 |  |
@@ -3456,13 +3471,15 @@ SOFTWARE.
 | @xmldom/xmldom | 0.9.12 | MIT | Desktop shell | https://www.npmjs.com/package/%40xmldom%2Fxmldom/v/0.9.12 | License verified from the exact registry package manifest. |
 | @xstate/fsm | 1.6.5 | MIT | Env App UI | https://www.npmjs.com/package/%40xstate%2Ffsm/v/1.6.5 |  |
 | abbrev | 5.0.0 | ISC | Desktop shell | https://www.npmjs.com/package/abbrev/v/5.0.0 |  |
+| accepts | 2.0.0 | MIT | Env App UI | https://www.npmjs.com/package/accepts/v/2.0.0 |  |
 | acorn-jsx | 5.3.2 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/acorn-jsx/v/5.3.2 |  |
 | acorn | 8.16.0 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/acorn/v/8.16.0 | License verified from the exact registry package manifest. |
 | acorn | 8.17.0 | MIT | Env App UI | https://www.npmjs.com/package/acorn/v/8.17.0 |  |
 | acorn | 8.19.0 | MIT | Code App UI, Desktop shell | https://www.npmjs.com/package/acorn/v/8.19.0 |  |
 | agent-base | 7.1.4 | MIT | Desktop shell | https://www.npmjs.com/package/agent-base/v/7.1.4 |  |
+| ajv-formats | 3.0.1 | MIT | Env App UI | https://www.npmjs.com/package/ajv-formats/v/3.0.1 |  |
 | ajv | 6.15.0 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/ajv/v/6.15.0 |  |
-| ajv | 8.20.0 | MIT | Desktop shell | https://www.npmjs.com/package/ajv/v/8.20.0 |  |
+| ajv | 8.20.0 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/ajv/v/8.20.0 |  |
 | ansi-regex | 5.0.1 | MIT | Desktop shell | https://www.npmjs.com/package/ansi-regex/v/5.0.1 |  |
 | ansi-styles | 4.3.0 | MIT | Desktop shell | https://www.npmjs.com/package/ansi-styles/v/4.3.0 |  |
 | app-builder-lib | 26.15.3 | MIT | Desktop shell | https://www.npmjs.com/package/app-builder-lib/v/26.15.3 |  |
@@ -3487,17 +3504,20 @@ SOFTWARE.
 | bidi-js | 1.0.3 | MIT | Desktop shell | https://www.npmjs.com/package/bidi-js/v/1.0.3 |  |
 | bidi-js | 1.1.0 | MIT | Env App UI | https://www.npmjs.com/package/bidi-js/v/1.1.0 |  |
 | bluebird | 3.7.2 | MIT | Desktop shell | https://www.npmjs.com/package/bluebird/v/3.7.2 |  |
+| body-parser | 2.4.0 | MIT | Env App UI | https://www.npmjs.com/package/body-parser/v/2.4.0 |  |
 | brace-expansion | 5.0.12 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/brace-expansion/v/5.0.12 |  |
 | brace-expansion | 5.1.2 | MIT | Desktop shell | https://www.npmjs.com/package/brace-expansion/v/5.1.2 |  |
 | browserslist | 4.29.2 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/browserslist/v/4.29.2 |  |
 | buffer-from | 1.1.2 | MIT | Desktop shell | https://www.npmjs.com/package/buffer-from/v/1.1.2 |  |
 | builder-util-runtime | 9.7.0 | MIT | Desktop shell | https://www.npmjs.com/package/builder-util-runtime/v/9.7.0 |  |
 | builder-util | 26.15.3 | MIT | Desktop shell | https://www.npmjs.com/package/builder-util/v/26.15.3 |  |
+| bytes | 3.1.2 | MIT | Env App UI | https://www.npmjs.com/package/bytes/v/3.1.2 |  |
 | bytestreamjs | 2.0.1 | BSD-3-Clause | Desktop shell | https://www.npmjs.com/package/bytestreamjs/v/2.0.1 |  |
 | cacheable-lookup | 5.0.4 | MIT | Desktop shell | https://www.npmjs.com/package/cacheable-lookup/v/5.0.4 |  |
 | cacheable-request | 7.0.4 | MIT | Desktop shell | https://www.npmjs.com/package/cacheable-request/v/7.0.4 |  |
 | cacheable | 2.5.0 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/cacheable/v/2.5.0 |  |
-| call-bind-apply-helpers | 1.0.2 | MIT | Desktop shell | https://www.npmjs.com/package/call-bind-apply-helpers/v/1.0.2 |  |
+| call-bind-apply-helpers | 1.0.2 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/call-bind-apply-helpers/v/1.0.2 |  |
+| call-bound | 1.0.4 | MIT | Env App UI | https://www.npmjs.com/package/call-bound/v/1.0.4 |  |
 | caniuse-lite | 1.0.30001812 | CC-BY-4.0 | Desktop shell, Env App UI | https://www.npmjs.com/package/caniuse-lite/v/1.0.30001812 |  |
 | ccount | 2.0.1 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/ccount/v/2.0.1 |  |
 | chai | 6.2.2 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/chai/v/6.2.2 |  |
@@ -3518,9 +3538,15 @@ SOFTWARE.
 | commander | 15.0.0 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/commander/v/15.0.0 |  |
 | commander | 9.5.0 | MIT | Desktop shell | https://www.npmjs.com/package/commander/v/9.5.0 |  |
 | compare-version | 0.1.2 | MIT | Desktop shell | https://www.npmjs.com/package/compare-version/v/0.1.2 |  |
+| content-disposition | 2.0.1 | MIT | Env App UI | https://www.npmjs.com/package/content-disposition/v/2.0.1 |  |
+| content-type | 1.0.5 | MIT | Env App UI | https://www.npmjs.com/package/content-type/v/1.0.5 |  |
+| content-type | 2.1.0 | MIT | Env App UI | https://www.npmjs.com/package/content-type/v/2.1.0 |  |
 | convert-source-map | 2.0.0 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/convert-source-map/v/2.0.0 |  |
+| cookie-signature | 1.2.2 | MIT | Env App UI | https://www.npmjs.com/package/cookie-signature/v/1.2.2 |  |
+| cookie | 0.7.2 | MIT | Env App UI | https://www.npmjs.com/package/cookie/v/0.7.2 |  |
 | core-util-is | 1.0.2 | MIT | Desktop shell | https://www.npmjs.com/package/core-util-is/v/1.0.2 | License verified from the exact registry package manifest. |
 | core-util-is | 1.0.3 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/core-util-is/v/1.0.3 |  |
+| cors | 2.8.6 | MIT | Env App UI | https://www.npmjs.com/package/cors/v/2.8.6 |  |
 | cross-dirname | 0.1.0 | MIT | Desktop shell | https://www.npmjs.com/package/cross-dirname/v/0.1.0 |  |
 | cross-spawn | 7.1.2 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/cross-spawn/v/7.1.2 |  |
 | css-tree | 3.2.1 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/css-tree/v/3.2.1 |  |
@@ -3535,6 +3561,7 @@ SOFTWARE.
 | define-data-property | 1.1.4 | MIT | Desktop shell | https://www.npmjs.com/package/define-data-property/v/1.1.4 |  |
 | define-properties | 1.2.1 | MIT | Desktop shell | https://www.npmjs.com/package/define-properties/v/1.2.1 |  |
 | delayed-stream | 1.0.0 | MIT | Desktop shell | https://www.npmjs.com/package/delayed-stream/v/1.0.0 |  |
+| depd | 2.0.0 | MIT | Env App UI | https://www.npmjs.com/package/depd/v/2.0.0 |  |
 | dequal | 2.0.3 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/dequal/v/2.0.3 |  |
 | detect-libc | 2.1.2 | Apache-2.0 | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/detect-libc/v/2.1.2 |  |
 | devlop | 1.1.0 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/devlop/v/1.1.0 |  |
@@ -3545,8 +3572,9 @@ SOFTWARE.
 | dompurify | 3.5.1 | (MPL-2.0 OR Apache-2.0) | Desktop shell, Env App UI | https://www.npmjs.com/package/dompurify/v/3.5.1 |  |
 | dotenv-expand | 11.0.7 | BSD-2-Clause | Desktop shell | https://www.npmjs.com/package/dotenv-expand/v/11.0.7 |  |
 | dotenv | 16.6.1 | BSD-2-Clause | Desktop shell | https://www.npmjs.com/package/dotenv/v/16.6.1 |  |
-| dunder-proto | 1.0.1 | MIT | Desktop shell | https://www.npmjs.com/package/dunder-proto/v/1.0.1 |  |
+| dunder-proto | 1.0.1 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/dunder-proto/v/1.0.1 |  |
 | duplexer2 | 0.1.4 | BSD-3-Clause | Desktop shell | https://www.npmjs.com/package/duplexer2/v/0.1.4 |  |
+| ee-first | 1.1.1 | MIT | Env App UI | https://www.npmjs.com/package/ee-first/v/1.1.1 |  |
 | ejs | 3.1.10 | Apache-2.0 | Desktop shell | https://www.npmjs.com/package/ejs/v/3.1.10 |  |
 | electron-builder-squirrel-windows | 26.15.3 | MIT | Desktop shell | https://www.npmjs.com/package/electron-builder-squirrel-windows/v/26.15.3 |  |
 | electron-builder | 26.15.3 | MIT | Desktop shell | https://www.npmjs.com/package/electron-builder/v/26.15.3 |  |
@@ -3557,6 +3585,7 @@ SOFTWARE.
 | electron | 45.1.0 | MIT | Desktop shell | https://www.npmjs.com/package/electron/v/45.1.0 |  |
 | elkjs | 0.12.0 | EPL-2.0 OR GPL-3.0-or-later | Desktop shell, Env App UI | https://www.npmjs.com/package/elkjs/v/0.12.0 | Redeven selects EPL-2.0 for the unmodified ELK layout engine; the verified license and exact source reference are reproduced below. |
 | emoji-regex | 8.0.0 | MIT | Desktop shell | https://www.npmjs.com/package/emoji-regex/v/8.0.0 |  |
+| encodeurl | 2.0.3 | MIT | Env App UI | https://www.npmjs.com/package/encodeurl/v/2.0.3 |  |
 | end-of-stream | 1.4.5 | MIT | Desktop shell | https://www.npmjs.com/package/end-of-stream/v/1.4.5 |  |
 | enhanced-resolve | 5.26.0 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/enhanced-resolve/v/5.26.0 |  |
 | entities | 6.0.1 | BSD-2-Clause | Desktop shell, Env App UI | https://www.npmjs.com/package/entities/v/6.0.1 |  |
@@ -3565,15 +3594,16 @@ SOFTWARE.
 | env-paths | 2.2.1 | MIT | Desktop shell | https://www.npmjs.com/package/env-paths/v/2.2.1 |  |
 | env-paths | 3.0.0 | MIT | Desktop shell | https://www.npmjs.com/package/env-paths/v/3.0.0 |  |
 | err-code | 2.0.3 | MIT | Desktop shell | https://www.npmjs.com/package/err-code/v/2.0.3 |  |
-| es-define-property | 1.0.1 | MIT | Desktop shell | https://www.npmjs.com/package/es-define-property/v/1.0.1 |  |
-| es-errors | 1.3.0 | MIT | Desktop shell | https://www.npmjs.com/package/es-errors/v/1.3.0 |  |
+| es-define-property | 1.0.1 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/es-define-property/v/1.0.1 |  |
+| es-errors | 1.3.0 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/es-errors/v/1.3.0 |  |
 | es-module-lexer | 2.1.0 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/es-module-lexer/v/2.1.0 |  |
 | es-module-lexer | 2.3.2 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/es-module-lexer/v/2.3.2 | License verified from the exact registry package manifest. |
-| es-object-atoms | 1.1.2 | MIT | Desktop shell | https://www.npmjs.com/package/es-object-atoms/v/1.1.2 |  |
+| es-object-atoms | 1.1.2 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/es-object-atoms/v/1.1.2 |  |
 | es-set-tostringtag | 2.1.0 | MIT | Desktop shell | https://www.npmjs.com/package/es-set-tostringtag/v/2.1.0 |  |
 | esbuild | 0.28.1 | MIT | Code App UI, Desktop shell | https://www.npmjs.com/package/esbuild/v/0.28.1 |  |
 | esbuild | 0.28.2 | MIT | Env App UI | https://www.npmjs.com/package/esbuild/v/0.28.2 |  |
 | escalade | 3.2.0 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/escalade/v/3.2.0 |  |
+| escape-html | 1.0.3 | MIT | Env App UI | https://www.npmjs.com/package/escape-html/v/1.0.3 |  |
 | escape-string-regexp | 4.0.0 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/escape-string-regexp/v/4.0.0 |  |
 | eslint-plugin-solid | 0.18.1 | MIT | Env App UI | https://www.npmjs.com/package/eslint-plugin-solid/v/0.18.1 |  |
 | eslint-scope | 9.1.2 | BSD-2-Clause | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/eslint-scope/v/9.1.2 |  |
@@ -3586,21 +3616,30 @@ SOFTWARE.
 | estraverse | 5.3.0 | BSD-2-Clause | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/estraverse/v/5.3.0 |  |
 | estree-walker | 3.0.3 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/estree-walker/v/3.0.3 |  |
 | esutils | 2.0.3 | BSD-2-Clause | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/esutils/v/2.0.3 |  |
+| etag | 1.8.1 | MIT | Env App UI | https://www.npmjs.com/package/etag/v/1.8.1 |  |
+| eventsource-parser | 3.1.1 | MIT | Env App UI | https://www.npmjs.com/package/eventsource-parser/v/3.1.1 |  |
+| eventsource | 3.0.7 | MIT | Env App UI | https://www.npmjs.com/package/eventsource/v/3.0.7 |  |
 | expect-type | 1.3.0 | Apache-2.0 | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/expect-type/v/1.3.0 |  |
 | expect-type | 1.4.0 | Apache-2.0 | Desktop shell, Env App UI | https://www.npmjs.com/package/expect-type/v/1.4.0 | License verified from the exact registry package manifest. |
 | exponential-backoff | 3.1.3 | Apache-2.0 | Desktop shell | https://www.npmjs.com/package/exponential-backoff/v/3.1.3 |  |
+| express-rate-limit | 8.7.6 | MIT | Env App UI | https://www.npmjs.com/package/express-rate-limit/v/8.7.6 |  |
+| express | 5.3.0 | MIT | Env App UI | https://www.npmjs.com/package/express/v/5.3.0 |  |
 | fast-deep-equal | 3.1.3 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/fast-deep-equal/v/3.1.3 |  |
 | fast-json-stable-stringify | 2.1.0 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/fast-json-stable-stringify/v/2.1.0 |  |
 | fast-levenshtein | 2.0.6 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/fast-levenshtein/v/2.0.6 |  |
-| fast-uri | 3.1.9 | BSD-3-Clause | Desktop shell | https://www.npmjs.com/package/fast-uri/v/3.1.9 |  |
+| fast-sha256 | 1.3.0 | Unlicense | Env App UI | https://www.npmjs.com/package/fast-sha256/v/1.3.0 |  |
+| fast-uri | 3.1.9 | BSD-3-Clause | Desktop shell, Env App UI | https://www.npmjs.com/package/fast-uri/v/3.1.9 |  |
 | fdir | 6.5.0 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/fdir/v/6.5.0 |  |
 | file-entry-cache | 11.1.5 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/file-entry-cache/v/11.1.5 |  |
 | filelist | 2.0.2 | Apache-2.0 | Desktop shell | https://www.npmjs.com/package/filelist/v/2.0.2 |  |
+| finalhandler | 2.1.1 | MIT | Env App UI | https://www.npmjs.com/package/finalhandler/v/2.1.1 |  |
 | find-up | 5.0.0 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/find-up/v/5.0.0 |  |
 | flat-cache | 6.1.23 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/flat-cache/v/6.1.23 |  |
 | flatted | 3.4.2 | ISC | Desktop shell, Env App UI | https://www.npmjs.com/package/flatted/v/3.4.2 |  |
 | flatted | 3.4.4 | ISC | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/flatted/v/3.4.4 |  |
 | form-data | 4.0.6 | MIT | Desktop shell | https://www.npmjs.com/package/form-data/v/4.0.6 |  |
+| forwarded | 0.2.0 | MIT | Env App UI | https://www.npmjs.com/package/forwarded/v/0.2.0 |  |
+| fresh | 2.0.0 | MIT | Env App UI | https://www.npmjs.com/package/fresh/v/2.0.0 |  |
 | fs-extra | 10.1.0 | MIT | Desktop shell | https://www.npmjs.com/package/fs-extra/v/10.1.0 |  |
 | fs-extra | 11.3.1 | MIT | Desktop shell | https://www.npmjs.com/package/fs-extra/v/11.3.1 |  |
 | fs-extra | 11.4.0 | MIT | Desktop shell | https://www.npmjs.com/package/fs-extra/v/11.4.0 |  |
@@ -3608,11 +3647,11 @@ SOFTWARE.
 | fs-extra | 8.1.0 | MIT | Desktop shell | https://www.npmjs.com/package/fs-extra/v/8.1.0 |  |
 | fs-extra | 9.1.0 | MIT | Desktop shell | https://www.npmjs.com/package/fs-extra/v/9.1.0 |  |
 | fsevents | 2.3.3 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/fsevents/v/2.3.3 |  |
-| function-bind | 1.1.2 | MIT | Desktop shell | https://www.npmjs.com/package/function-bind/v/1.1.2 |  |
+| function-bind | 1.1.2 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/function-bind/v/1.1.2 |  |
 | gensync | 1.0.0-beta.2 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/gensync/v/1.0.0-beta.2 |  |
 | get-caller-file | 2.0.5 | ISC | Desktop shell | https://www.npmjs.com/package/get-caller-file/v/2.0.5 |  |
-| get-intrinsic | 1.3.0 | MIT | Desktop shell | https://www.npmjs.com/package/get-intrinsic/v/1.3.0 |  |
-| get-proto | 1.0.1 | MIT | Desktop shell | https://www.npmjs.com/package/get-proto/v/1.0.1 |  |
+| get-intrinsic | 1.3.0 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/get-intrinsic/v/1.3.0 |  |
+| get-proto | 1.0.1 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/get-proto/v/1.0.1 |  |
 | get-stream | 5.2.0 | MIT | Desktop shell | https://www.npmjs.com/package/get-stream/v/5.2.0 |  |
 | glob-parent | 6.0.2 | ISC | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/glob-parent/v/6.0.2 |  |
 | glob | 14.0.7 | BlueOak-1.0.0 | Desktop shell | https://www.npmjs.com/package/glob/v/14.0.7 | License verified from the exact registry package manifest. |
@@ -3621,18 +3660,19 @@ SOFTWARE.
 | globals | 17.4.0 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/globals/v/17.4.0 |  |
 | globals | 17.6.0 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/globals/v/17.6.0 | License verified from the exact registry package manifest. |
 | globalthis | 1.0.4 | MIT | Desktop shell | https://www.npmjs.com/package/globalthis/v/1.0.4 |  |
-| gopd | 1.2.0 | MIT | Desktop shell | https://www.npmjs.com/package/gopd/v/1.2.0 |  |
+| gopd | 1.2.0 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/gopd/v/1.2.0 |  |
 | got | 11.8.6 | MIT | Desktop shell | https://www.npmjs.com/package/got/v/11.8.6 |  |
 | graceful-fs | 4.2.11 | ISC | Desktop shell, Env App UI | https://www.npmjs.com/package/graceful-fs/v/4.2.11 |  |
 | has-flag | 4.0.0 | MIT | Desktop shell | https://www.npmjs.com/package/has-flag/v/4.0.0 |  |
 | has-property-descriptors | 1.0.2 | MIT | Desktop shell | https://www.npmjs.com/package/has-property-descriptors/v/1.0.2 |  |
-| has-symbols | 1.1.0 | MIT | Desktop shell | https://www.npmjs.com/package/has-symbols/v/1.1.0 |  |
+| has-symbols | 1.1.0 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/has-symbols/v/1.1.0 |  |
 | has-tostringtag | 1.0.2 | MIT | Desktop shell | https://www.npmjs.com/package/has-tostringtag/v/1.0.2 |  |
 | hashery | 1.5.1 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/hashery/v/1.5.1 |  |
-| hasown | 2.0.4 | MIT | Desktop shell | https://www.npmjs.com/package/hasown/v/2.0.4 |  |
+| hasown | 2.0.4 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/hasown/v/2.0.4 |  |
 | hast-util-to-html | 9.0.5 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/hast-util-to-html/v/9.0.5 |  |
 | hast-util-whitespace | 3.0.0 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/hast-util-whitespace/v/3.0.0 |  |
 | hey-listen | 1.0.8 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/hey-listen/v/1.0.8 |  |
+| hono | 4.13.27 | MIT | Env App UI | https://www.npmjs.com/package/hono/v/4.13.27 |  |
 | hookified | 1.15.1 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/hookified/v/1.15.1 |  |
 | hookified | 2.2.0 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/hookified/v/2.2.0 |  |
 | hosted-git-info | 4.1.0 | ISC | Desktop shell | https://www.npmjs.com/package/hosted-git-info/v/4.1.0 |  |
@@ -3641,20 +3681,25 @@ SOFTWARE.
 | html-tags | 3.3.1 | MIT | Env App UI | https://www.npmjs.com/package/html-tags/v/3.3.1 |  |
 | html-void-elements | 3.0.0 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/html-void-elements/v/3.0.0 |  |
 | http-cache-semantics | 4.3.0 | BSD-2-Clause | Desktop shell | https://www.npmjs.com/package/http-cache-semantics/v/4.3.0 |  |
+| http-errors | 2.0.1 | MIT | Env App UI | https://www.npmjs.com/package/http-errors/v/2.0.1 |  |
 | http-proxy-agent | 7.0.2 | MIT | Desktop shell | https://www.npmjs.com/package/http-proxy-agent/v/7.0.2 |  |
 | http2-wrapper | 1.0.3 | MIT | Desktop shell | https://www.npmjs.com/package/http2-wrapper/v/1.0.3 |  |
 | https-proxy-agent | 7.0.6 | MIT | Desktop shell | https://www.npmjs.com/package/https-proxy-agent/v/7.0.6 |  |
+| iconv-lite | 0.7.3 | MIT | Env App UI | https://www.npmjs.com/package/iconv-lite/v/0.7.3 |  |
 | ignore | 5.3.2 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/ignore/v/5.3.2 |  |
 | ignore | 7.0.5 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/ignore/v/7.0.5 |  |
 | immediate | 3.0.6 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/immediate/v/3.0.6 |  |
 | imurmurhash | 0.1.4 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/imurmurhash/v/0.1.4 |  |
 | inherits | 2.0.4 | ISC | Desktop shell, Env App UI | https://www.npmjs.com/package/inherits/v/2.0.4 |  |
 | inline-style-parser | 0.2.7 | MIT | Env App UI | https://www.npmjs.com/package/inline-style-parser/v/0.2.7 |  |
+| ip-address | 10.7.7 | MIT | Env App UI | https://www.npmjs.com/package/ip-address/v/10.7.7 |  |
+| ipaddr.js | 1.9.1 | MIT | Env App UI | https://www.npmjs.com/package/ipaddr.js/v/1.9.1 |  |
 | is-extglob | 2.1.1 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/is-extglob/v/2.1.1 |  |
 | is-fullwidth-code-point | 3.0.0 | MIT | Desktop shell | https://www.npmjs.com/package/is-fullwidth-code-point/v/3.0.0 |  |
 | is-glob | 4.0.3 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/is-glob/v/4.0.3 |  |
 | is-html | 2.0.0 | MIT | Env App UI | https://www.npmjs.com/package/is-html/v/2.0.0 |  |
 | is-potential-custom-element-name | 1.0.1 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/is-potential-custom-element-name/v/1.0.1 |  |
+| is-promise | 4.0.0 | MIT | Env App UI | https://www.npmjs.com/package/is-promise/v/4.0.0 |  |
 | is-what | 4.1.16 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/is-what/v/4.1.16 |  |
 | isarray | 1.0.0 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/isarray/v/1.0.0 |  |
 | isbinaryfile | 4.0.10 | MIT | Desktop shell | https://www.npmjs.com/package/isbinaryfile/v/4.0.10 |  |
@@ -3664,14 +3709,17 @@ SOFTWARE.
 | isexe | 4.0.0 | BlueOak-1.0.0 | Desktop shell | https://www.npmjs.com/package/isexe/v/4.0.0 |  |
 | jake | 10.9.4 | Apache-2.0 | Desktop shell | https://www.npmjs.com/package/jake/v/10.9.4 |  |
 | jiti | 2.7.0 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/jiti/v/2.7.0 |  |
+| jose | 6.3.1 | MIT | Env App UI | https://www.npmjs.com/package/jose/v/6.3.1 |  |
 | js-tokens | 4.0.0 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/js-tokens/v/4.0.0 |  |
 | js-yaml | 4.3.2 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/js-yaml/v/4.3.2 |  |
 | jsdom | 29.0.1 | MIT | Desktop shell | https://www.npmjs.com/package/jsdom/v/29.0.1 |  |
 | jsdom | 29.1.1 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/jsdom/v/29.1.1 | License verified from the exact registry package manifest. |
 | jsesc | 3.1.0 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/jsesc/v/3.1.0 |  |
 | json-buffer | 3.0.1 | MIT | Desktop shell | https://www.npmjs.com/package/json-buffer/v/3.0.1 |  |
+| json-schema-to-ts | 3.1.1 | MIT | Env App UI | https://www.npmjs.com/package/json-schema-to-ts/v/3.1.1 |  |
 | json-schema-traverse | 0.4.1 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/json-schema-traverse/v/0.4.1 |  |
-| json-schema-traverse | 1.0.0 | MIT | Desktop shell | https://www.npmjs.com/package/json-schema-traverse/v/1.0.0 |  |
+| json-schema-traverse | 1.0.0 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/json-schema-traverse/v/1.0.0 |  |
+| json-schema-typed | 8.0.2 | BSD-2-Clause | Env App UI | https://www.npmjs.com/package/json-schema-typed/v/8.0.2 |  |
 | json-stable-stringify-without-jsonify | 1.0.1 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/json-stable-stringify-without-jsonify/v/1.0.1 |  |
 | json5 | 2.2.3 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/json5/v/2.2.3 |  |
 | jsonfile | 4.0.0 | MIT | Desktop shell | https://www.npmjs.com/package/jsonfile/v/4.0.0 |  |
@@ -3719,10 +3767,12 @@ SOFTWARE.
 | marked | 14.0.0 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/marked/v/14.0.0 |  |
 | marked | 17.0.6 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/marked/v/17.0.6 |  |
 | matcher | 4.0.0 | MIT | Desktop shell | https://www.npmjs.com/package/matcher/v/4.0.0 |  |
-| math-intrinsics | 1.1.0 | MIT | Desktop shell | https://www.npmjs.com/package/math-intrinsics/v/1.1.0 |  |
+| math-intrinsics | 1.1.0 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/math-intrinsics/v/1.1.0 |  |
 | mdast-util-to-hast | 13.2.1 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/mdast-util-to-hast/v/13.2.1 |  |
 | mdn-data | 2.27.1 | CC0-1.0 | Desktop shell, Env App UI | https://www.npmjs.com/package/mdn-data/v/2.27.1 |  |
+| media-typer | 1.1.1 | MIT | Env App UI | https://www.npmjs.com/package/media-typer/v/1.1.1 |  |
 | merge-anything | 5.1.7 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/merge-anything/v/5.1.7 |  |
+| merge-descriptors | 2.0.0 | MIT | Env App UI | https://www.npmjs.com/package/merge-descriptors/v/2.0.0 |  |
 | micromark-util-character | 2.1.1 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/micromark-util-character/v/2.1.1 |  |
 | micromark-util-encode | 2.0.1 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/micromark-util-encode/v/2.0.1 |  |
 | micromark-util-sanitize-uri | 2.0.1 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/micromark-util-sanitize-uri/v/2.0.1 |  |
@@ -3730,7 +3780,9 @@ SOFTWARE.
 | micromark-util-types | 2.0.2 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/micromark-util-types/v/2.0.2 |  |
 | micromark-util-types | 2.0.3 | MIT | Env App UI | https://www.npmjs.com/package/micromark-util-types/v/2.0.3 |  |
 | mime-db | 1.52.0 | MIT | Desktop shell | https://www.npmjs.com/package/mime-db/v/1.52.0 |  |
+| mime-db | 1.54.0 | MIT | Env App UI | https://www.npmjs.com/package/mime-db/v/1.54.0 |  |
 | mime-types | 2.1.35 | MIT | Desktop shell | https://www.npmjs.com/package/mime-types/v/2.1.35 |  |
+| mime-types | 3.0.2 | MIT | Env App UI | https://www.npmjs.com/package/mime-types/v/3.0.2 |  |
 | mime | 2.6.0 | MIT | Desktop shell | https://www.npmjs.com/package/mime/v/2.6.0 |  |
 | mimic-response | 1.0.1 | MIT | Desktop shell | https://www.npmjs.com/package/mimic-response/v/1.0.1 |  |
 | mimic-response | 3.1.0 | MIT | Desktop shell | https://www.npmjs.com/package/mimic-response/v/3.1.0 |  |
@@ -3745,6 +3797,7 @@ SOFTWARE.
 | nanoid | 3.3.18 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/nanoid/v/3.3.18 |  |
 | nanoid | 3.3.19 | MIT | Code App UI | https://www.npmjs.com/package/nanoid/v/3.3.19 |  |
 | natural-compare | 1.4.0 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/natural-compare/v/1.4.0 |  |
+| negotiator | 1.1.0 | MIT | Env App UI | https://www.npmjs.com/package/negotiator/v/1.1.0 |  |
 | node-abi | 4.31.0 | MIT | Desktop shell | https://www.npmjs.com/package/node-abi/v/4.31.0 | License verified from the exact registry package manifest. |
 | node-abi | 4.33.0 | MIT | Desktop shell | https://www.npmjs.com/package/node-abi/v/4.33.0 |  |
 | node-api-version | 0.2.1 | MIT | Desktop shell | https://www.npmjs.com/package/node-api-version/v/0.2.1 |  |
@@ -3753,10 +3806,13 @@ SOFTWARE.
 | node-releases | 2.0.57 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/node-releases/v/2.0.57 |  |
 | nopt | 10.0.1 | ISC | Desktop shell | https://www.npmjs.com/package/nopt/v/10.0.1 |  |
 | normalize-url | 6.1.0 | MIT | Desktop shell | https://www.npmjs.com/package/normalize-url/v/6.1.0 |  |
+| object-assign | 4.1.1 | MIT | Env App UI | https://www.npmjs.com/package/object-assign/v/4.1.1 |  |
+| object-inspect | 1.14.0 | MIT | Env App UI | https://www.npmjs.com/package/object-inspect/v/1.14.0 |  |
 | object-keys | 1.1.1 | MIT | Desktop shell | https://www.npmjs.com/package/object-keys/v/1.1.1 |  |
 | obug | 2.1.1 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/obug/v/2.1.1 |  |
 | obug | 2.2.1 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/obug/v/2.2.1 | License verified from the exact registry package manifest. |
-| once | 1.4.0 | ISC | Desktop shell | https://www.npmjs.com/package/once/v/1.4.0 |  |
+| on-finished | 2.4.2 | MIT | Env App UI | https://www.npmjs.com/package/on-finished/v/2.4.2 |  |
+| once | 1.4.0 | ISC | Desktop shell, Env App UI | https://www.npmjs.com/package/once/v/1.4.0 |  |
 | oniguruma-parser | 0.12.1 | MIT | Desktop shell | https://www.npmjs.com/package/oniguruma-parser/v/0.12.1 |  |
 | oniguruma-parser | 0.12.2 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/oniguruma-parser/v/0.12.2 | License verified from the exact registry package manifest. |
 | oniguruma-to-es | 4.3.5 | MIT | Desktop shell | https://www.npmjs.com/package/oniguruma-to-es/v/4.3.5 |  |
@@ -3769,9 +3825,11 @@ SOFTWARE.
 | parse5 | 7.3.0 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/parse5/v/7.3.0 |  |
 | parse5 | 8.0.0 | MIT | Desktop shell | https://www.npmjs.com/package/parse5/v/8.0.0 |  |
 | parse5 | 8.0.1 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/parse5/v/8.0.1 | License verified from the exact registry package manifest. |
+| parseurl | 1.3.3 | MIT | Env App UI | https://www.npmjs.com/package/parseurl/v/1.3.3 |  |
 | path-exists | 4.0.0 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/path-exists/v/4.0.0 |  |
 | path-key | 3.1.1 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/path-key/v/3.1.1 |  |
 | path-scurry | 3.0.3 | BlueOak-1.0.0 | Desktop shell | https://www.npmjs.com/package/path-scurry/v/3.0.3 |  |
+| path-to-regexp | 8.4.2 | MIT | Env App UI | https://www.npmjs.com/package/path-to-regexp/v/8.4.2 |  |
 | pathe | 2.0.3 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/pathe/v/2.0.3 |  |
 | pdfjs-dist | 6.3.289 | Apache-2.0 | Desktop shell, Env App UI | https://www.npmjs.com/package/pdfjs-dist/v/6.3.289 |  |
 | pe-library | 0.4.1 | MIT | Desktop shell | https://www.npmjs.com/package/pe-library/v/0.4.1 |  |
@@ -3779,6 +3837,7 @@ SOFTWARE.
 | picocolors | 1.1.1 | ISC | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/picocolors/v/1.1.1 |  |
 | picomatch | 4.0.4 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/picomatch/v/4.0.4 |  |
 | picomatch | 4.0.7 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/picomatch/v/4.0.7 | License verified from the exact registry package manifest. |
+| pkce-challenge | 5.0.2 | MIT | Env App UI | https://www.npmjs.com/package/pkce-challenge/v/5.0.2 |  |
 | pkijs | 3.4.0 | BSD-3-Clause | Desktop shell | https://www.npmjs.com/package/pkijs/v/3.4.0 |  |
 | playwright-core | 1.63.0 | Apache-2.0 | Env App UI | https://www.npmjs.com/package/playwright-core/v/1.63.0 |  |
 | playwright | 1.63.0 | Apache-2.0 | Env App UI | https://www.npmjs.com/package/playwright/v/1.63.0 |  |
@@ -3799,15 +3858,19 @@ SOFTWARE.
 | proper-lockfile | 4.1.2 | MIT | Desktop shell | https://www.npmjs.com/package/proper-lockfile/v/4.1.2 |  |
 | property-information | 7.1.0 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/property-information/v/7.1.0 |  |
 | property-information | 7.2.0 | MIT | Env App UI | https://www.npmjs.com/package/property-information/v/7.2.0 |  |
+| proxy-addr | 2.0.8 | MIT | Env App UI | https://www.npmjs.com/package/proxy-addr/v/2.0.8 |  |
 | pump | 3.0.4 | MIT | Desktop shell | https://www.npmjs.com/package/pump/v/3.0.4 |  |
 | punycode | 2.3.1 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/punycode/v/2.3.1 |  |
 | pvtsutils | 1.3.6 | MIT | Desktop shell | https://www.npmjs.com/package/pvtsutils/v/1.3.6 |  |
 | pvutils | 1.1.5 | MIT | Desktop shell | https://www.npmjs.com/package/pvutils/v/1.1.5 |  |
 | qified | 0.10.1 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/qified/v/0.10.1 |  |
 | qrcode-generator | 2.0.4 | MIT | Desktop shell | https://www.npmjs.com/package/qrcode-generator/v/2.0.4 |  |
+| qs | 6.17.2 | BSD-3-Clause | Env App UI | https://www.npmjs.com/package/qs/v/6.17.2 |  |
 | quick-lru | 5.1.1 | MIT | Desktop shell | https://www.npmjs.com/package/quick-lru/v/5.1.1 |  |
 | quickjs-emscripten-core | 0.32.0 | MIT | Env App UI | https://www.npmjs.com/package/quickjs-emscripten-core/v/0.32.0 |  |
 | quickjs-emscripten | 0.32.0 | MIT | Env App UI | https://www.npmjs.com/package/quickjs-emscripten/v/0.32.0 |  |
+| range-parser | 1.3.0 | MIT | Env App UI | https://www.npmjs.com/package/range-parser/v/1.3.0 |  |
+| raw-body | 3.0.2 | MIT | Env App UI | https://www.npmjs.com/package/raw-body/v/3.0.2 |  |
 | react-dom | 18.3.1 | MIT | Env App UI | https://www.npmjs.com/package/react-dom/v/18.3.1 |  |
 | react | 18.3.1 | MIT | Env App UI | https://www.npmjs.com/package/react/v/18.3.1 |  |
 | react | 19.2.8 | MIT | Desktop shell | https://www.npmjs.com/package/react/v/19.2.8 | License verified from the exact registry package manifest. |
@@ -3826,10 +3889,12 @@ SOFTWARE.
 | rimraf-noglob | 2.5.4 | MIT | Desktop shell | https://www.npmjs.com/package/rimraf-noglob/v/2.5.4 |  |
 | rimraf | 3.0.2 | ISC | Desktop shell | https://www.npmjs.com/package/rimraf/v/3.0.2 |  |
 | rolldown | 1.2.15 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/rolldown/v/1.2.15 |  |
+| router | 2.3.0 | MIT | Env App UI | https://www.npmjs.com/package/router/v/2.3.0 |  |
 | rrdom | 2.1.7 | MIT | Env App UI | https://www.npmjs.com/package/rrdom/v/2.1.7 |  |
 | rrweb-snapshot | 2.1.7 | MIT | Env App UI | https://www.npmjs.com/package/rrweb-snapshot/v/2.1.7 |  |
 | rrweb | 2.1.7 | MIT | Env App UI | https://www.npmjs.com/package/rrweb/v/2.1.7 |  |
 | safe-buffer | 5.1.2 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/safe-buffer/v/5.1.2 |  |
+| safer-buffer | 2.1.2 | MIT | Env App UI | https://www.npmjs.com/package/safer-buffer/v/2.1.2 |  |
 | sanitize-filename | 1.6.4 | WTFPL OR ISC | Desktop shell | https://www.npmjs.com/package/sanitize-filename/v/1.6.4 |  |
 | sax | 1.6.0 | BlueOak-1.0.0 | Desktop shell | https://www.npmjs.com/package/sax/v/1.6.0 | License verified from the exact registry package manifest. |
 | sax | 1.6.1 | BlueOak-1.0.0 | Desktop shell | https://www.npmjs.com/package/sax/v/1.6.1 |  |
@@ -3840,13 +3905,20 @@ SOFTWARE.
 | semver | 7.7.4 | ISC | Code App UI, Desktop shell | https://www.npmjs.com/package/semver/v/7.7.4 |  |
 | semver | 7.8.1 | ISC | Desktop shell | https://www.npmjs.com/package/semver/v/7.8.1 | License verified from the exact registry package manifest. |
 | semver | 7.8.5 | ISC | Env App UI | https://www.npmjs.com/package/semver/v/7.8.5 |  |
+| send | 1.2.1 | MIT | Env App UI | https://www.npmjs.com/package/send/v/1.2.1 |  |
 | serialize-error | 8.1.0 | MIT | Desktop shell | https://www.npmjs.com/package/serialize-error/v/8.1.0 |  |
 | seroval-plugins | 1.6.8 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/seroval-plugins/v/1.6.8 |  |
 | seroval | 1.7.3 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/seroval/v/1.7.3 |  |
+| serve-static | 2.2.1 | MIT | Env App UI | https://www.npmjs.com/package/serve-static/v/2.2.1 |  |
 | setimmediate | 1.0.5 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/setimmediate/v/1.0.5 |  |
+| setprototypeof | 1.2.0 | ISC | Env App UI | https://www.npmjs.com/package/setprototypeof/v/1.2.0 |  |
 | shebang-command | 2.0.0 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/shebang-command/v/2.0.0 |  |
 | shebang-regex | 3.0.0 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/shebang-regex/v/3.0.0 |  |
 | shiki | 3.23.0 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/shiki/v/3.23.0 |  |
+| side-channel-list | 1.0.1 | MIT | Env App UI | https://www.npmjs.com/package/side-channel-list/v/1.0.1 |  |
+| side-channel-map | 1.0.1 | MIT | Env App UI | https://www.npmjs.com/package/side-channel-map/v/1.0.1 |  |
+| side-channel-weakmap | 1.0.2 | MIT | Env App UI | https://www.npmjs.com/package/side-channel-weakmap/v/1.0.2 |  |
+| side-channel | 1.1.1 | MIT | Env App UI | https://www.npmjs.com/package/side-channel/v/1.1.1 |  |
 | siginfo | 2.0.0 | ISC | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/siginfo/v/2.0.0 |  |
 | signal-exit | 3.0.7 | ISC | Desktop shell | https://www.npmjs.com/package/signal-exit/v/3.0.7 |  |
 | simple-update-notifier | 2.0.0 | MIT | Desktop shell | https://www.npmjs.com/package/simple-update-notifier/v/2.0.0 |  |
@@ -3859,7 +3931,9 @@ SOFTWARE.
 | source-map | 0.6.1 | BSD-3-Clause | Desktop shell | https://www.npmjs.com/package/source-map/v/0.6.1 |  |
 | space-separated-tokens | 2.0.2 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/space-separated-tokens/v/2.0.2 |  |
 | stackback | 0.0.2 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/stackback/v/0.0.2 |  |
+| standardwebhooks | 1.3.0 | MIT | Env App UI | https://www.npmjs.com/package/standardwebhooks/v/1.3.0 |  |
 | stat-mode | 1.0.0 | MIT | Desktop shell | https://www.npmjs.com/package/stat-mode/v/1.0.0 |  |
+| statuses | 2.0.2 | MIT | Env App UI | https://www.npmjs.com/package/statuses/v/2.0.2 |  |
 | std-env | 4.1.0 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/std-env/v/4.1.0 |  |
 | std-env | 4.2.0 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/std-env/v/4.2.0 | License verified from the exact registry package manifest. |
 | string_decoder | 1.1.1 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/string_decoder/v/1.1.1 |  |
@@ -3896,6 +3970,7 @@ SOFTWARE.
 | tldts | 7.4.19 | MIT | Env App UI | https://www.npmjs.com/package/tldts/v/7.4.19 |  |
 | tmp-promise | 3.0.3 | MIT | Desktop shell | https://www.npmjs.com/package/tmp-promise/v/3.0.3 |  |
 | tmp | 0.2.7 | MIT | Desktop shell | https://www.npmjs.com/package/tmp/v/0.2.7 |  |
+| toidentifier | 1.0.1 | MIT | Env App UI | https://www.npmjs.com/package/toidentifier/v/1.0.1 |  |
 | totalist | 3.0.1 | MIT | Env App UI | https://www.npmjs.com/package/totalist/v/3.0.1 |  |
 | tough-cookie | 6.0.1 | BSD-3-Clause | Desktop shell | https://www.npmjs.com/package/tough-cookie/v/6.0.1 |  |
 | tough-cookie | 6.0.2 | BSD-3-Clause | Env App UI | https://www.npmjs.com/package/tough-cookie/v/6.0.2 |  |
@@ -3903,11 +3978,13 @@ SOFTWARE.
 | tr46 | 7.0.0 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/tr46/v/7.0.0 |  |
 | trim-lines | 3.0.1 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/trim-lines/v/3.0.1 |  |
 | truncate-utf8-bytes | 1.0.2 | WTFPL | Desktop shell | https://www.npmjs.com/package/truncate-utf8-bytes/v/1.0.2 |  |
+| ts-algebra | 2.0.0 | MIT | Env App UI | https://www.npmjs.com/package/ts-algebra/v/2.0.0 |  |
 | ts-api-utils | 2.4.0 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/ts-api-utils/v/2.4.0 |  |
 | ts-api-utils | 2.5.0 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/ts-api-utils/v/2.5.0 | License verified from the exact registry package manifest. |
 | tslib | 2.8.1 | 0BSD | Desktop shell, Env App UI | https://www.npmjs.com/package/tslib/v/2.8.1 |  |
 | type-check | 0.4.0 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/type-check/v/0.4.0 |  |
 | type-fest | 0.20.2 | (MIT OR CC0-1.0) | Desktop shell | https://www.npmjs.com/package/type-fest/v/0.20.2 |  |
+| type-is | 2.1.0 | MIT | Env App UI | https://www.npmjs.com/package/type-is/v/2.1.0 |  |
 | typescript | 5.9.3 | Apache-2.0 | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/typescript/v/5.9.3 |  |
 | undici-types | 7.16.0 | MIT | Desktop shell | https://www.npmjs.com/package/undici-types/v/7.16.0 |  |
 | undici-types | 8.3.0 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/undici-types/v/8.3.0 |  |
@@ -3920,11 +3997,13 @@ SOFTWARE.
 | unist-util-visit | 5.1.0 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/unist-util-visit/v/5.1.0 |  |
 | universalify | 0.1.2 | MIT | Desktop shell | https://www.npmjs.com/package/universalify/v/0.1.2 |  |
 | universalify | 2.0.1 | MIT | Desktop shell | https://www.npmjs.com/package/universalify/v/2.0.1 |  |
+| unpipe | 1.0.0 | MIT | Env App UI | https://www.npmjs.com/package/unpipe/v/1.0.0 |  |
 | unzipper | 0.12.5 | MIT | Desktop shell | https://www.npmjs.com/package/unzipper/v/0.12.5 |  |
 | update-browserslist-db | 1.3.3 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/update-browserslist-db/v/1.3.3 |  |
 | uri-js | 4.4.1 | BSD-2-Clause | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/uri-js/v/4.4.1 |  |
 | utf8-byte-length | 1.0.5 | (WTFPL OR MIT) | Desktop shell | https://www.npmjs.com/package/utf8-byte-length/v/1.0.5 |  |
 | util-deprecate | 1.0.2 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/util-deprecate/v/1.0.2 |  |
+| vary | 1.1.2 | MIT | Env App UI | https://www.npmjs.com/package/vary/v/1.1.2 |  |
 | vfile-message | 4.0.3 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/vfile-message/v/4.0.3 |  |
 | vfile | 6.0.3 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/vfile/v/6.0.3 |  |
 | vite-plugin-solid | 2.11.11 | MIT | Desktop shell | https://www.npmjs.com/package/vite-plugin-solid/v/2.11.11 |  |
@@ -3943,7 +4022,7 @@ SOFTWARE.
 | why-is-node-running | 2.3.0 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/why-is-node-running/v/2.3.0 |  |
 | word-wrap | 1.2.5 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/word-wrap/v/1.2.5 |  |
 | wrap-ansi | 7.0.0 | MIT | Desktop shell | https://www.npmjs.com/package/wrap-ansi/v/7.0.0 |  |
-| wrappy | 1.0.2 | ISC | Desktop shell | https://www.npmjs.com/package/wrappy/v/1.0.2 |  |
+| wrappy | 1.0.2 | ISC | Desktop shell, Env App UI | https://www.npmjs.com/package/wrappy/v/1.0.2 |  |
 | ws | 8.23.1 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/ws/v/8.23.1 |  |
 | xml-name-validator | 5.0.0 | Apache-2.0 | Desktop shell, Env App UI | https://www.npmjs.com/package/xml-name-validator/v/5.0.0 |  |
 | xmlbuilder | 15.1.1 | MIT | Desktop shell | https://www.npmjs.com/package/xmlbuilder/v/15.1.1 |  |
@@ -3954,6 +4033,7 @@ SOFTWARE.
 | yargs-parser | 21.1.1 | ISC | Desktop shell | https://www.npmjs.com/package/yargs-parser/v/21.1.1 |  |
 | yargs | 17.7.2 | MIT | Desktop shell | https://www.npmjs.com/package/yargs/v/17.7.2 |  |
 | yocto-queue | 0.1.0 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/yocto-queue/v/0.1.0 |  |
+| zod-to-json-schema | 3.25.2 | ISC | Env App UI | https://www.npmjs.com/package/zod-to-json-schema/v/3.25.2 |  |
 | zod | 4.6.7 | MIT | Env App UI | https://www.npmjs.com/package/zod/v/4.6.7 |  |
 | zwitch | 2.0.4 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/zwitch/v/2.0.4 |  |
 

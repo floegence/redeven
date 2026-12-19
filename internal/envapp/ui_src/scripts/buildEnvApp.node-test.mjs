@@ -27,6 +27,7 @@ function fixture(t) {
   writeFileSync(path.join(cwd, 'scripts/buildHostApplicationAppearance.mjs'), `
     if (!process.argv.includes('--check')) throw new Error('Build must verify committed appearance assets');
   `);
+  writeFileSync(path.join(cwd, 'scripts/buildWorkerModels.mjs'), '');
   writeFileSync(path.join(cwd, 'scripts/checkInitialBuildBudget.mjs'), `
     import { accessSync } from 'node:fs';
     accessSync('../ui/dist/env/assets/json.worker-abcdefgh.js');

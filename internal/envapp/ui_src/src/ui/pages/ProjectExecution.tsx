@@ -1,9 +1,9 @@
 import { createEffect, createMemo, createSignal, createUniqueId, For, onCleanup, Show } from 'solid-js';
 import { Button, Input, SegmentedControl, Textarea } from '@floegence/floe-webapp-core/ui';
 import { Cpu, Layers, Settings } from '@floegence/floe-webapp-core/icons';
-import { ArrowRight, Gauge, LockKeyhole, TextCursorInput, Workflow } from 'lucide-solid';
+import { ArrowRight, Gauge, LockKeyhole, RefreshCw, TextCursorInput, Workflow } from 'lucide-solid';
 import { useI18n } from '../i18n';
-import { fetchSessionJSON } from '../services/sessionHTTP';
+import { ProjectWorkerCatalog } from './ProjectWorkerCatalog';
 import { projectExecution } from '../i18n/locales/projectExecution';
 import { ProjectSelect } from './ProjectChrome';
 import { ProjectWorkerMark, RoleMark, useProjectRoleName, type ProjectRoleIdentity } from './ProjectIdentity';
@@ -14,10 +14,6 @@ type Role = ProjectRoleIdentity & RoleExtensions;
 export type ExecutionPolicy = { worker_models?: Record<string, string>; default: Preference; roles: Record<string, Preference>; concurrent: number; per_day: number };
 const defaults: ExecutionPolicy = { default: { mode: 'auto' }, roles: {}, concurrent: 8, per_day: 0 };
 const instructionLimit = 280;
-const claudeModelID = /^[A-Za-z0-9_][A-Za-z0-9_.:+@-]*(?:\/[A-Za-z0-9_][A-Za-z0-9_.:+@-]*)*(?:\[[A-Za-z0-9]+\])?$/;
-function invalidClaudeModel(model?: string) {
-  return !!model && (model.length > 256 || !claudeModelID.test(model));
-}
 
 export function effectivePreference(policy: ExecutionPolicy = defaults, roleID?: string) {
   return !roleID || policy.default.mode === 'fixed' ? policy.default : policy.roles?.[roleID] ?? policy.default;
@@ -31,77 +27,10 @@ function samePreference(a?: Preference, b?: Preference) {
   return a?.mode === b?.mode && a?.worker === b?.worker && a?.instruction === b?.instruction;
 }
 
-function WorkerModelSelect(props: {
-  project: string; worker: string; model?: string; disabled: boolean; available: boolean; warning?: string;
-  change: (model: string) => void;
-}) {
-  const i18n = useI18n();
-  const labels = () => projectExecution[i18n.locale()];
-  const [models, setModels] = createSignal<string[]>();
-  const [loading, setLoading] = createSignal(false);
-  const [failed, setFailed] = createSignal(false);
-  const controller = new AbortController();
-  onCleanup(() => controller.abort());
-  const name = () => projectWorkerName(props.worker);
-  const inputID = createUniqueId();
-  const invalid = () => props.worker === 'claude_code' && invalidClaudeModel(props.model);
-  const error = () => failed() ? labels().modelsFailed : models()?.length === 0 ? labels().modelsEmpty : undefined;
-  const options = createMemo(() => {
-    const selected = props.model;
-    const ids = models() ?? [];
-    return [
-      { value: '', label: labels().agentDefault },
-      ...(selected && !ids.includes(selected) ? [{ value: selected, label: selected, disabled: true }] : []),
-      ...ids.map(id => ({ value: id, label: id })),
-    ];
-  });
-  async function load() {
-    if (props.disabled || !props.available || loading()) return;
-    setFailed(false);
-    setLoading(true);
-    const { signal } = controller;
-    try {
-      const result = await fetchSessionJSON<{ models: string[] }>(
-        `/_redeven_proxy/api/projects/${props.project}/workers/${props.worker}/models`,
-        { method: 'POST', headers: { 'X-Redeven-Project-ID': props.project }, signal },
-      );
-      if (!signal.aborted) setModels(result.models);
-    } catch {
-      if (!signal.aborted) setFailed(true);
-    } finally {
-      if (!signal.aborted) setLoading(false);
-    }
-  }
-  return <div class="pr-dispatch">
-    <div class="pr-worker-model">
-      <span class="pr-dispatch-source"><ProjectWorkerMark agent={props.worker} />{name()}</span>
-      <div class="pr-worker-picker">
-        <Show when={props.worker === 'claude_code'} fallback={
-          <ProjectSelect ariaLabel={name() + ' · ' + labels().models} value={props.model ?? ''} options={options()}
-            disabled={props.disabled || !props.available && !props.model} loading={loading()}
-            error={!loading() && props.available ? error() : undefined} onRetry={() => void load()}
-            search={{ label: labels().searchModels, placeholder: labels().searchModels }}
-            onOpenChange={open => { if (open && !models()?.length) void load(); }} onChange={props.change}
-            renderOption={option => <span class="pr-model-id">{option.label}</span>} />
-        }>
-          <Input aria-label={name() + ' · ' + labels().modelAlias} placeholder={labels().agentDefault} title={labels().modelAlias}
-            value={props.model ?? ''} disabled={props.disabled || !props.available && !props.model}
-            aria-invalid={invalid()} aria-describedby={invalid() ? inputID : undefined} autocomplete="off" spellcheck={false}
-            onInput={event => props.change(event.currentTarget.value.trim())} />
-        </Show>
-      </div>
-    </div>
-    <Show when={invalid()}><p id={inputID} role="alert" class="pr-dispatch-warning">{labels().invalidModel}</p></Show>
-    <Show when={props.warning}><p class="pr-dispatch-warning">{props.warning}</p></Show>
-    <Show when={props.model && models() && !models()?.includes(props.model!)}>
-      <p class="pr-dispatch-warning" role="alert">{props.model} · {i18n.t('projectRole.unavailable')}</p>
-    </Show>
-  </div>;
-}
-
 export function ProjectExecution(props: {
   project: string; current?: ExecutionPolicy; roles: Role[];
   busy: boolean; writable: boolean; save: (policy: ExecutionPolicy) => Promise<boolean>;
+  setAccess: (role: string, workers: string[]) => Promise<boolean>;
   editRole: (id: string, trigger: HTMLButtonElement) => void;
 }) {
   const i18n = useI18n();
@@ -121,7 +50,7 @@ export function ProjectExecution(props: {
   const enabled = createMemo(() => props.roles.filter(role => !role.disabled));
   const locked = () => policy().default.mode === 'fixed';
   const disabled = () => !props.writable || props.busy;
-  const invalid = () => invalidClaudeModel(policy().worker_models?.claude_code) || invalidInstruction(policy().default) || !locked() && enabled().some(role => {
+  const invalid = () => invalidInstruction(policy().default) || !locked() && enabled().some(role => {
     const preference = policy().roles?.[role.id];
     return invalidInstruction(preference) || preference?.worker && !role.worker_agents?.includes(preference.worker);
   });
@@ -137,7 +66,6 @@ export function ProjectExecution(props: {
   const hasRanking = () => policy().default.mode === 'auto' || !locked() && enabled().some(role => policy().roles?.[role.id]?.mode === 'auto');
   const hasSelection = () => !!policy().default.worker || enabled().some(role => policy().roles?.[role.id]?.worker);
   const authorized = (id: string) => enabled().some(role => role.worker_agents?.includes(id));
-  const modelWorkers = createMemo(() => developmentWorkers.filter(id => authorized(id) || current().worker_models?.[id]));
   function chooseModel(worker: string, model: string) {
     const worker_models = { ...policy().worker_models };
     if (model) worker_models[worker] = model;
@@ -147,6 +75,7 @@ export function ProjectExecution(props: {
 
   createEffect(() => {
     attempt();
+    setWorkers();
     if (!props.writable) return;
     const controller = new AbortController();
     onCleanup(() => controller.abort());
@@ -335,24 +264,19 @@ export function ProjectExecution(props: {
         <Show when={hasSelection()}><span id={modeID}>{labels().policy} </span></Show>
       </p>
     </section>
-    <Show when={modelWorkers().length}>
-      <section>
-        <h2><Cpu size={16} />{labels().models}</h2>
-        <div class="pr-dispatch-list">
-          <For each={modelWorkers()}>{id => {
-            const profile = () => workers()?.find(item => item.id === id);
-            const available = () => authorized(id) && profile()?.available && profile()?.task_mode === 'development';
-            const warning = () => {
-              const item = profile();
-              if (item && authorized(id) && !available()) return i18n.t(workerDetail(item) ?? 'projectRole.unavailable');
-            };
-            return <WorkerModelSelect project={props.project} worker={id} model={policy().worker_models?.[id]}
-              available={!!available()} warning={warning()} disabled={disabled()} change={model => chooseModel(id, model)} />;
-          }}</For>
-        </div>
-        <p class="pr-dispatch-note">{i18n.t('projectReview.cliIdentity')} {i18n.t('projectRole.nativeAccess')}</p>
-      </section>
-    </Show>
+    <section>
+      <div class="pr-settings-heading">
+        <h2><Cpu size={16} />{i18n.t('projectRole.workers')}</h2>
+        <Show when={props.writable}>
+          <button type="button" class="pr-icon ms-auto" title={i18n.t('common.actions.refresh')}
+            aria-label={i18n.t('common.actions.refresh') + ' · ' + labels().worker}
+            disabled={props.busy || !workers() && !failed()} onClick={() => retry(value => value + 1)}><RefreshCw size={14} /></button>
+        </Show>
+      </div>
+      <ProjectWorkerCatalog project={props.project} workers={workers()} roles={enabled()} models={policy().worker_models}
+        disabled={disabled()} writable={props.writable} setAccess={props.setAccess} change={chooseModel} />
+      <p class="pr-dispatch-note">{i18n.t('projectReview.cliIdentity')} {i18n.t('projectRole.nativeAccess')}</p>
+    </section>
     <section>
       <h2><Gauge size={16} />{labels().limits}</h2>
       <div class="pr-limits">

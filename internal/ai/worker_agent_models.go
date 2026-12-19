@@ -2,17 +2,27 @@ package ai
 
 import (
 	"bufio"
+	"bytes"
 	"context"
+	"embed"
 	"encoding/json"
 	"errors"
 	"io"
 	"os"
+	"os/exec"
+	"path/filepath"
 	"slices"
 	"strings"
 	"time"
 
 	"github.com/floegence/redeven/internal/projects"
 )
+
+// Build the SDK with the Runtime assets. Source-only Go builds contain the
+// entry point, but must never resolve packages from a user's working directory.
+//
+//go:embed worker_models/*.mjs
+var workerModelScripts embed.FS
 
 var errWorkerModel = errors.New("Task Worker model unavailable. Check the Worker model in Project settings.")
 
@@ -34,9 +44,21 @@ func (s *Service) ProjectWorkerModels(ctx context.Context, worker string) ([]str
 
 func workerModels(ctx context.Context, cli workerAgentCLI, binary, stateDir, repo string) ([]string, error) {
 	var args []string
+	var script []byte
 	switch cli.id {
 	case "codex":
 		args = []string{"--no-daemon", "app-server", "--listen", "stdio://"}
+	case "claude_code":
+		node, err := exec.LookPath("node")
+		if err != nil || !filepath.IsAbs(node) || insideWorkerRepository(repo, node) {
+			return nil, errWorkerModel
+		}
+		script, err = workerModelScripts.ReadFile("worker_models/claude.bundle.mjs")
+		if err != nil {
+			return nil, errWorkerModel
+		}
+		args = []string{"--input-type=module", "-", binary}
+		binary = node
 	case "antigravity":
 		args = []string{"models"}
 	case "opencode":
@@ -54,9 +76,14 @@ func workerModels(ctx context.Context, cli workerAgentCLI, binary, stateDir, rep
 	ctx, cancel := context.WithTimeout(ctx, 12*time.Second)
 	defer cancel()
 	cmd := workerCommandProcess(ctx, binary, args, dir, workerAgentEnvironment(os.Environ(), repo))
-	input, err := cmd.StdinPipe()
-	if err != nil {
-		return nil, errWorkerModel
+	var input io.WriteCloser
+	if script != nil {
+		cmd.Stdin = bytes.NewReader(script)
+	} else if cli.id == "pi" || cli.id == "codex" {
+		input, err = cmd.StdinPipe()
+		if err != nil {
+			return nil, errWorkerModel
+		}
 	}
 	output, err := cmd.StdoutPipe()
 	if err != nil {
@@ -74,6 +101,8 @@ func workerModels(ctx context.Context, cli workerAgentCLI, binary, stateDir, rep
 		models, err = codexModels(json.NewEncoder(input), json.NewDecoder(reader))
 	case "pi":
 		models, err = piModels(input, json.NewDecoder(reader))
+	case "claude_code":
+		models, err = claudeModels(reader)
 	case "opencode", "antigravity":
 		lines := bufio.NewScanner(reader)
 		for lines.Scan() {
@@ -100,7 +129,9 @@ func workerModels(ctx context.Context, cli workerAgentCLI, binary, stateDir, rep
 			err = errWorkerModel
 		}
 	}
-	_ = input.Close()
+	if input != nil {
+		_ = input.Close()
+	}
 	if err != nil {
 		cancel()
 	} else {
@@ -111,6 +142,20 @@ func workerModels(ctx context.Context, cli workerAgentCLI, binary, stateDir, rep
 	}
 	slices.Sort(models)
 	return slices.Compact(models), nil
+}
+
+func claudeModels(output io.Reader) ([]string, error) {
+	data, err := io.ReadAll(output)
+	var ids []string
+	if err != nil || json.Unmarshal(data, &ids) != nil || ids == nil {
+		return nil, errWorkerModel
+	}
+	for _, id := range ids {
+		if !projects.ValidWorkerModel("claude_code", id) {
+			return nil, errWorkerModel
+		}
+	}
+	return ids, nil
 }
 
 func codexModels(send *json.Encoder, receive *json.Decoder) ([]string, error) {

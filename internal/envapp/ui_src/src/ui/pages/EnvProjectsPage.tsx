@@ -1337,6 +1337,11 @@ export default function EnvProjectsPage() {
               </header>
               <Show when={detail().project.id} keyed>{id => <ProjectExecution project={id} current={detail().execution} roles={detail().roles}
                 busy={saving()} writable={canExecute()} save={execution => mutate('execution',{execution},'PATCH',id)}
+                setAccess={async (roleID, workers) => {
+                  const member = detail().roles.find(row => row.id === roleID);
+                  if (!canExecute() || !member || member.disabled) return false;
+                  return mutate('roles/' + roleID, { name: member.name, soul: member.soul, worker_agents: workers }, 'PATCH', id);
+                }}
                 editRole={(roleID, trigger) => {const member = detail().roles.find(row => row.id === roleID); if (member) edit('role',member,trigger);}} />}</Show>
               <div class="pr-archive">
                 <div><h2 class="font-medium">{i18n.t(detail().project.archived ? 'projects.archived' : 'projects.archive')}</h2><p>{i18n.t('projects.archiveDescription')}</p></div>

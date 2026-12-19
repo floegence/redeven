@@ -8,6 +8,18 @@ import (
 	"testing"
 )
 
+func TestWorkerClaudeSDKModels(t *testing.T) {
+	ids, err := claudeModels(strings.NewReader(`["default","opus[1m]","provider/custom-release"]`))
+	if err != nil || !slices.Equal(ids, []string{"default", "opus[1m]", "provider/custom-release"}) {
+		t.Fatal(ids, err)
+	}
+	for _, bad := range []string{`null`, `["--option"]`, `["one"][]`, `[{"value":"private"}]`} {
+		if _, err := claudeModels(strings.NewReader(bad)); err == nil {
+			t.Fatalf("accepted %s", bad)
+		}
+	}
+}
+
 func TestWorkerModelProtocols(t *testing.T) {
 	var input bytes.Buffer
 	models, err := codexModels(json.NewEncoder(&input), json.NewDecoder(strings.NewReader(`

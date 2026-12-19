@@ -1,0 +1,139 @@
+import { createEffect, createMemo, createSignal, createUniqueId, For, onCleanup, Show } from 'solid-js';
+import { Checkbox } from '@floegence/floe-webapp-core/ui';
+import { ChevronDown, Users } from 'lucide-solid';
+import { useI18n } from '../i18n';
+import { projectExecution } from '../i18n/locales/projectExecution';
+import { fetchSessionJSON } from '../services/sessionHTTP';
+import { ProjectSelect } from './ProjectChrome';
+import { ProjectWorkerMark, RoleMark, useProjectRoleName, type ProjectRoleIdentity } from './ProjectIdentity';
+import { developmentWorkers, projectWorkerName, workerDetail, type Choice, type RoleExtensions } from './ProjectRoleExtensions';
+
+type Role = ProjectRoleIdentity & RoleExtensions;
+
+function WorkerModelSelect(props: {
+  project: string; worker: string; model?: string; disabled: boolean; available: boolean;
+  change: (model: string) => void;
+}) {
+  const i18n = useI18n();
+  const labels = () => projectExecution[i18n.locale()];
+  const [models, setModels] = createSignal<string[]>();
+  const [loading, setLoading] = createSignal(false);
+  const [failed, setFailed] = createSignal(false);
+  const [query, setQuery] = createSignal('');
+  const claude = () => props.worker === 'claude_code';
+  const error = () => {
+    if (!failed()) return models()?.length === 0 ? labels().modelsEmpty : undefined;
+    if (props.worker === 'antigravity') return labels().agyError;
+    if (claude()) return labels().claudeError;
+    return labels().modelsFailed;
+  };
+  const options = createMemo(() => {
+    const selected = props.model;
+    const ids = models() ?? [];
+    const custom = query().trim();
+    // Keep an explicit alias usable even when the SDK only lists model families.
+    const alias = props.available && claude() && custom.length <= 256 && /^[A-Za-z0-9_][A-Za-z0-9_.:+@-]*(?:\/[A-Za-z0-9_][A-Za-z0-9_.:+@-]*)*(?:\[[A-Za-z0-9]+\])?$/.test(custom);
+    return [
+      { value: '', label: labels().agentDefault },
+      ...(selected && !ids.includes(selected) ? [{ value: selected, label: selected, disabled: true }] : []),
+      ...ids.map(id => ({ value: id, label: id })),
+      ...(alias && selected !== custom && !ids.includes(custom) ? [{ value: custom, label: custom, description: labels().modelAlias }] : []),
+    ];
+  });
+  let request: AbortController | undefined;
+  createEffect(() => {
+    if (props.available && !props.disabled) return;
+    request?.abort();
+    request = undefined;
+    setModels();
+    setFailed(false);
+    setLoading(false);
+  });
+  onCleanup(() => request?.abort());
+  async function load() {
+    if (props.disabled || !props.available || loading()) return;
+    setFailed(false);
+    setLoading(true);
+    request = new AbortController();
+    const { signal } = request;
+    try {
+      const result = await fetchSessionJSON<{ models: string[] }>(
+        `/_redeven_proxy/api/projects/${props.project}/workers/${props.worker}/models`,
+        { method: 'POST', headers: { 'X-Redeven-Project-ID': props.project }, signal },
+      );
+      if (!signal.aborted) setModels(result.models);
+    } catch {
+      if (!signal.aborted) setFailed(true);
+    } finally {
+      if (!signal.aborted) setLoading(false);
+    }
+  }
+  return <div class="pr-worker-picker">
+    <ProjectSelect ariaLabel={projectWorkerName(props.worker) + ' · ' + labels().models} value={props.model ?? ''} options={options()}
+      disabled={props.disabled || !props.available && !props.model} loading={loading()}
+      error={!loading() && props.available ? error() : undefined} onRetry={() => void load()}
+      search={{ label: labels().searchModels, placeholder: claude() ? labels().modelAlias : labels().searchModels }}
+      onQueryChange={setQuery} onOpenChange={open => { setQuery(''); if (open && !models()?.length) void load(); }}
+      onChange={props.change} renderOption={option => <span class="pr-model-id">{option.label}<Show when={option.description}><small>{option.description}</small></Show></span>} />
+  </div>;
+}
+
+export function ProjectWorkerCatalog(props: {
+  project: string; roles: Role[]; workers?: Choice[]; models?: Record<string, string>;
+  disabled: boolean; writable: boolean; change: (worker: string, model: string) => void;
+  setAccess: (role: string, workers: string[]) => Promise<boolean>;
+}) {
+  const i18n = useI18n();
+  const labels = () => projectExecution[i18n.locale()];
+  const roleName = useProjectRoleName();
+  const [expanded, expand] = createSignal<string>();
+  return <div class="pr-dispatch-list"><For each={developmentWorkers}>{id => {
+    const name = projectWorkerName(id);
+    const panel = createUniqueId();
+    const open = () => expanded() === id;
+    const mounted = createMemo(seen => seen || open(), false);
+    const profile = () => props.workers?.find(item => item.id === id);
+    const installed = () => profile()?.available && profile()?.task_mode === 'development';
+    const status = () => {
+      const item = profile();
+      if (!item) return i18n.t('terminal.programNotChecked');
+      if (installed()) return i18n.t('terminal.programInstalled');
+      if (item.reason === 'not_installed') return i18n.t('terminal.programNotInstalled');
+      return i18n.t(workerDetail(item) ?? 'projectRole.unavailable');
+    };
+    const granted = (role: Role) => !!role.worker_agents?.includes(id);
+    const count = createMemo(() => props.roles.filter(granted).length);
+    function toggle(role: Role, checked: boolean) {
+      if (props.disabled || checked === granted(role) || checked && !installed()) return;
+      const current = role.worker_agents ?? [];
+      void props.setAccess(role.id, checked ? [...current, id] : current.filter(worker => worker !== id));
+    }
+    return <div class="pr-dispatch pr-worker-entry">
+      <div class="pr-worker-model">
+        <div class="pr-worker-info">
+          <span class="pr-dispatch-source"><ProjectWorkerMark agent={id} />{name}</span>
+          <span class="pr-worker-install" data-installed={!!installed()} title={profile()?.version}>{status()}</span>
+        </div>
+        <button type="button" class="pr-worker-access" aria-expanded={open()} aria-controls={panel}
+          aria-label={name + ' · ' + labels().access + ' · ' + (count() || labels().noAccess)} onClick={() => expand(open() ? undefined : id)}>
+          <Users size={14} aria-hidden="true" />{count() ? labels().access + ' ' + count() : labels().noAccess}<ChevronDown size={13} aria-hidden="true" />
+        </button>
+        <WorkerModelSelect project={props.project} worker={id} model={props.models?.[id]} available={!!installed() && count() > 0}
+          disabled={props.disabled} change={model => props.change(id, model)} />
+      </div>
+      <div class="pr-dispatch-options" data-open={open()} inert={!open()} aria-hidden={!open()} id={panel}>
+        <div><Show when={mounted()}><fieldset class="pr-worker-roles" disabled={props.disabled}>
+          <legend class="sr-only">{name} · {labels().access}</legend>
+          <For each={props.roles}>{role => {
+            const control = createUniqueId();
+            return <div class="pr-choice">
+              <label for={control}><RoleMark manager={role.manager} avatar={role.avatar} />{roleName(role)}</label>
+              <Checkbox id={control} checked={granted(role)} disabled={props.disabled || !installed() && !granted(role)} onChange={value => toggle(role, value)} />
+            </div>;
+          }}</For>
+          <Show when={props.writable}><p>{labels().accessHint}</p></Show>
+        </fieldset></Show></div>
+      </div>
+    </div>;
+  }}</For></div>;
+}

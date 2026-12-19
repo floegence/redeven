@@ -48,7 +48,7 @@ def main():
         # tsconfig.noEmit makes checking independent of Vite's output. Keep the
         # checkout lock in the supervisor until both finish or are canceled.
         scripts = package_root.parents[2] / "scripts"
-        emit = "vite build && vite build --config vite.plugin-flower.config.ts && node scripts/checkInitialBuildBudget.mjs && node scripts/precompressAssets.mjs"
+        emit = "node scripts/buildWorkerModels.mjs && vite build && vite build --config vite.plugin-flower.config.ts && node scripts/checkInitialBuildBudget.mjs && node scripts/precompressAssets.mjs"
         assets = ["sh", "-ec", emit]
         if sys.argv[1:2] == ["--with-runtime"]:
             assets = [str(scripts / "build_assets.sh"), "--locked-embeds", emit, *sys.argv[2:]]
@@ -59,7 +59,7 @@ def main():
                   "--task", "Assets", *assets])
     os.execvp("sh", ["sh", "-ec", (
         "node scripts/buildHostApplicationAppearance.mjs --check "
-        "&& tsc -p tsconfig.json && vite build && vite build --config vite.plugin-flower.config.ts "
+        "&& tsc -p tsconfig.json && node scripts/buildWorkerModels.mjs && vite build && vite build --config vite.plugin-flower.config.ts "
         "&& node scripts/checkInitialBuildBudget.mjs "
         "&& node scripts/precompressAssets.mjs"
     )])

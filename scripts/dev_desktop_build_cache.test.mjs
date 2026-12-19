@@ -80,7 +80,7 @@ test('Go scratch directories are not build inputs; compiler flags remain inputs'
 
 test('only verified renderer bytes survive a backend-only edit or commit', t => {
   const f = fixture(t);
-  const directories = ['internal/envapp/ui/dist/env', 'internal/plugin_flower_ui/dist', 'internal/codeapp/ui/dist'];
+  const directories = ['internal/envapp/ui/dist/env', 'internal/plugin_flower_ui/dist', 'internal/codeapp/ui/dist', 'internal/ai/worker_models'];
   writeFileSync(path.join(f.root, '.gitignore'), 'desktop/dist/\ninternal/**/dist/\n');
   for (const directory of directories) {
     mkdirSync(path.join(f.root, directory), { recursive: true });

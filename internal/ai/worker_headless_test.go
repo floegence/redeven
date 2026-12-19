@@ -19,6 +19,7 @@ func TestWorkerAntigravityCatalog(t *testing.T) {
 		{`gemini-4-neon-xhigh           Gemini Neon (XHigh)
 custom-v2                     Custom model
 gemini-4-neon-xhigh           Gemini Neon (XHigh)`, []string{"custom-v2", "gemini-4-neon-xhigh"}},
+		{"  gemini-3.8-flash-high    Gemini 3.8 Flash (High)\r\n\tgemini-pro-orchestrator-neon  Orchestrator (Neon)\r\n", []string{"gemini-3.8-flash-high", "gemini-pro-orchestrator-neon"}},
 		{"--invalid  invalid", nil}, {"unknown", nil},
 	} {
 		script := "#!/bin/sh\ntest \"$*\" = models || exit 7\necho 'Fetching available models...' >&2\nprintf '%s\\n' '" + tc.lines + "'\n"

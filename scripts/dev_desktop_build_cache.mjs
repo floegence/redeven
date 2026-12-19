@@ -162,7 +162,7 @@ export function rendererKey(context) {
 }
 
 export function embeddedDigest(root) {
-  return hash(JSON.stringify(['internal/envapp/ui/dist/env', 'internal/plugin_flower_ui/dist', 'internal/codeapp/ui/dist']
+  return hash(JSON.stringify(['internal/envapp/ui/dist/env', 'internal/plugin_flower_ui/dist', 'internal/codeapp/ui/dist', 'internal/ai/worker_models']
     .map(directory => treeDigest(path.join(root, directory)))));
 }
 

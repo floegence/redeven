@@ -16,6 +16,57 @@ import (
 	"time"
 )
 
+// This opt-in check uses the local signed-in CLI. It only lists models and
+// reports the count, never account information or provider output.
+func TestInstalledAntigravityModelCatalog(t *testing.T) {
+	if os.Getenv("REDEVEN_TEST_SIGNED_IN_AGY_MODELS") != "1" {
+		t.Skip("requires an authenticated agy CLI")
+	}
+	root := t.TempDir()
+	cli, binary, err := resolveWorkerAgent("antigravity", "", root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	models, err := workerModels(t.Context(), cli, binary, root, "")
+	if err != nil || len(models) == 0 {
+		t.Fatalf("agy models returned no usable catalog, check agy login (%v)", err)
+	}
+	t.Logf("%s %s returned %d models", cli.name, cli.version, len(models))
+}
+
+// Query the embedded SDK with the actual CLI and no personal account.
+func TestInstalledClaudeModelCatalog(t *testing.T) {
+	if os.Getenv("REDEVEN_TEST_HEADLESS_WORKERS") != "1" {
+		t.Skip("requires the built SDK and claude on PATH")
+	}
+	root := t.TempDir()
+	var requests atomic.Int32
+	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/v1/messages" {
+			requests.Add(1)
+		}
+		http.NotFound(w, r)
+	}))
+	defer provider.Close()
+	for _, key := range []string{"HOME", "XDG_CONFIG_HOME", "XDG_CACHE_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "CLAUDE_CONFIG_DIR"} {
+		t.Setenv(key, root)
+	}
+	t.Setenv("ANTHROPIC_BASE_URL", provider.URL)
+	t.Setenv("ANTHROPIC_API_KEY", "sk-ant-test-only")
+	t.Setenv("ANTHROPIC_AUTH_TOKEN", "")
+	t.Setenv("CLAUDE_CODE_OAUTH_TOKEN", "")
+	t.Setenv("CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC", "1")
+	cli, binary, err := resolveWorkerAgent("claude_code", "", root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	models, err := workerModels(t.Context(), cli, binary, root, "")
+	if err != nil || len(models) == 0 || requests.Load() != 0 {
+		t.Fatalf("catalog=%d requests=%d error=%v", len(models), requests.Load(), err)
+	}
+	t.Logf("%s returned %d models without a model request", cli.version, len(models))
+}
+
 // Exercise the installed binaries with an empty home. The only model provider
 // is a local Anthropic Messages fixture. Antigravity must reject unsigned use.
 func TestInstalledHeadlessWorkers(t *testing.T) {
