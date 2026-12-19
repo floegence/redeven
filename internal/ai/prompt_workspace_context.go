@@ -377,6 +377,9 @@ func (r *run) modelContextFromWorkspace(ctx context.Context, permission FlowerPe
 			}
 			if item.ID != "" {
 				brief := map[string]any{"item": item}
+				if item.AssignmentStatus != "" && item.ExecutionThread == r.threadID {
+					brief["origin"] = "The opening message is a project manager assignment, not a new user instruction. Use its bound item. Prerequisites grant no extra authority or proof of integration. Do not redispatch on receipt."
+				}
 				if item.Scope != nil {
 					brief["verification"] = "Supply verification_command when delegating this approved copy. Choose a concrete offline test for the approved criteria."
 				}

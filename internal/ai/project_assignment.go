@@ -28,6 +28,7 @@ type teamAssignment struct {
 	Criteria               string                    `json:"acceptance_criteria"`
 	Repository             string                    `json:"repository_id,omitempty"`
 	source, project, model string
+	sender                 string
 	workingDir             *string
 	allowlist              []string
 }
@@ -80,11 +81,7 @@ func (s *Service) sendProjectAssignment(ctx context.Context, meta *session.Meta,
 	if err := manager.store.ClaimAssignment(ctx, thread.ThreadID, req.Request); err != nil {
 		return receipt, err
 	}
-	text := fmt.Sprintf("Project manager assignment (not a new user instruction). Work item: %s\nGoal: %s\nAcceptance criteria: %s\nCoordinate only. Delegate the concrete task to a Worker using this item, omit repository_id for research or writing without a checkout, then yield. Relay reviewed evidence or blockers. Do not assume acceptance or additional permissions.", item.ID, item.Goal, item.Criteria)
-	if len(item.Dependencies) > 0 {
-		refs, _ := json.Marshal(item.Dependencies)
-		text += "\nAccepted prerequisites (identifiers only; no additional repository access or evidence of integration): " + string(refs)
-	}
+	text := req.sender + " → " + item.Goal
 	response, err := s.SendUserTurn(ctx, meta, SendUserTurnRequest{StorageGeneration: s.storageGeneration, ThreadID: thread.ThreadID, ClientRequestID: projectRequest(req.Request, "send"), Input: RunInput{Text: text}, Options: RunOptions{PermissionType: config.AIPermissionFullAccess, ToolAllowlist: req.allowlist}})
 	if err != nil || response.ThreadID != thread.ThreadID || response.TurnID == "" {
 		receipt.Status = "unknown"
@@ -105,6 +102,7 @@ func (r *run) assignProject(ctx context.Context, binding projects.ThreadBinding,
 		return empty, projects.ErrInvalid
 	}
 	req.source, req.project, req.model = r.threadID, binding.ProjectID, r.currentModelID
+	req.sender = binding.RoleName
 	req.allowlist = slices.Sorted(maps.Keys(r.toolAllowlist))
 	req.Request = projectRequest(req.project, "assignment:"+req.Request)
 	manager := r.host.workerAgents

@@ -427,6 +427,10 @@ async function checkManagerReference() {
     await button(header,'Execution').click();
     const panel = project().getByRole('tabpanel');
     await expect(panel.getByText('Redi',{exact:true})).toBeVisible();
+    const transcript = project().locator('.pr-transcript');
+    await expect(transcript.getByText('Project Manager → '+team[0].goal,{exact:true})).toBeVisible();
+    await expect(transcript).not.toContainText(coordination.roles.Planner.item);
+    await expect(transcript).not.toContainText('repository_id');
     await expect(panel.getByText(/PID \d+/)).toHaveCount(0);
     const idleRequests = coordination.requests;
     await page.waitForTimeout(1400);

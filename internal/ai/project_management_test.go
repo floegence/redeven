@@ -186,6 +186,9 @@ func exerciseManagerAssignment(t *testing.T, interrupt bool) {
 			if strings.Contains(text, managerRule) || has("project_assign") || has("project_inspect") || strings.Contains(text, "PRIVATE_MANAGER_CHAT") || strings.Contains(text, "PLAN_42") || !strings.Contains(text, "Check release readiness") || !strings.Contains(text, "Provide evidence") || !strings.Contains(text, "work_item_id") {
 				t.Error("specialist did not receive an isolated work item")
 			}
+			if !strings.Contains(text, "FINISH_REVIEW") && (!strings.Contains(text, projects.ManagerName+" → Check release readiness") || !strings.Contains(text, "The opening message is a project manager assignment")) {
+				t.Error("missing assignment provenance")
+			}
 			if strings.Contains(text, "FINISH_REVIEW") {
 				if !has("worker_agent_manage") || !strings.Contains(text, "cancelled") || strings.Contains(text, "PRIVATE_MANAGER_CHAT") {
 					t.Error("follow-up received incorrect authority or context")
