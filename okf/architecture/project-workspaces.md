@@ -35,7 +35,7 @@ Only a full-access role root with Environment read/write/execute and a Floret-au
 
 Reserve `(thread, turn, tool call)` once, retaining role, repository, task, version and outcome. Floret owns invocation, output and original-thread continuation. Run outside the sending turn with workload admission and a timeout.
 
-On macOS and Linux, Codex, OpenCode and Pi participate in [Worker routing](project-worker-routing.md). Claude Code is available by explicit selection. The CLI owns [native permissions](project-worker-development.md). The picker reports availability and installed version. Do not infer tool or model support from version strings.
+On macOS and Linux, Codex, OpenCode, Pi, Claude Code and Antigravity CLI participate in [Worker routing](project-worker-routing.md). The CLI owns [native permissions](project-worker-development.md). The picker reports availability and installed version. Do not infer tool or model support from version strings.
 
 GET `/projects/{project}/work-items/{item}/runs` requires read access, explicit Project scope and owner membership. Return attempts newest first. A matching X-Redeven-Run-Revision waits up to ten seconds for progress or retained output to change. A PID describes a live CLI, not a durable identity or control handle. Append /{run}/{afterSeq} to page through retained output on the bound source thread. Recheck the run and item; never invoke a role, mark a report reviewed or change acknowledgment for inspection.
 
@@ -55,7 +55,7 @@ Terminal owns scoped groups, PTYs and views. Even empty catalogs must match the 
 
 # Boundaries
 
-Provider-backed cloud discovery and platform connection selection are separate integrations. CLI version checks do not attest a logged-in subscription or service availability. Windows execution and Antigravity delegation are unavailable. Do not substitute a terminal or unattended approval.
+Provider-backed cloud discovery and platform connection selection are separate integrations. CLI version checks do not attest a logged-in subscription or service availability. Windows execution is unavailable. Do not substitute a terminal or unattended approval.
 
 # Evidence
 

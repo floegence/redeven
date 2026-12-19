@@ -2,6 +2,7 @@
 
 ## 2026-12-18
 
+- Add Antigravity CLI and Claude Code to [Project Worker routing and model selection](architecture/project-worker-routing.md).
 - Isolate [Project terminal views](ui/terminal-session-groups.md#stores-and-authority) and retain [split panes and keyboard focus](architecture/env-app-terminal-and-surface-composition.md#projection).
 - Honor [native Worker permissions](architecture/project-worker-development.md), retire restricted grants and keep independent verification separate.
 - Separate [shared Floeterm sessions and command processes](ai/terminal-tool-runtime.md) and migrate saved tool allowlists once.
