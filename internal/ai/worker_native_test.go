@@ -1,8 +1,7 @@
-//go:build darwin
-
 package ai
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -10,7 +9,7 @@ import (
 )
 
 func TestWorkerNativeDelegation(t *testing.T) {
-	for _, id := range []string{"codex", "opencode", "pi"} {
+	for id, want := range map[string][]string{"codex": {"--no-daemon", "exec", "-"}, "pi": {"--mode", "rpc"}, "opencode": {"run", "--standalone", "--format", "json"}, "claude_code": {"--print"}} {
 		t.Run(id, func(t *testing.T) {
 			req := workerAgentStartRequest{WorkerID: id, Task: "Implement the change.", Scope: &projects.DeliveryScope{}}
 			args, err := workerAgentInvocation(workerAgentCLI{id: id})
@@ -24,8 +23,8 @@ func TestWorkerNativeDelegation(t *testing.T) {
 					t.Errorf("unexpected workspace protocol %q", token)
 				}
 			}
-			if id == "codex" && !strings.Contains(text, ":workspace_roots") {
-				t.Error("missing native workspace permission")
+			if !slices.Equal(args, want) || strings.Contains(prompt, "Do not use network") {
+				t.Errorf("expected native CLI defaults, got %q, %q", args, prompt)
 			}
 			if strings.Count(prompt, req.Task) != 1 {
 				t.Error("expected one assignment")

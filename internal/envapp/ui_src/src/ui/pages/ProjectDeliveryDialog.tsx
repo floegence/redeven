@@ -83,7 +83,7 @@ export function ProjectDeliveryDialog(props: {
     if (pending() || (!uncertain() && !valid())) return;
     const project = props.project;
     const preview=review();
-    const body = uncertain() || JSON.stringify(preview ? {...preview,reason:undefined} : {client_request_id: crypto.randomUUID(), role_id: roleID(), role_version: member()?.version,
+    const body = uncertain() || JSON.stringify(preview ? {...preview,reason:undefined,native_permissions:true} : {client_request_id: crypto.randomUUID(), role_id: roleID(), role_version: member()?.version,
       source_request_id: initial.source, repository_id: repoID(), model_id: initial.model, goal: goal().trim(), acceptance_criteria: criteria().trim(), worker_agents: approved()});
     setPending(true);
     setError(undefined);
@@ -174,7 +174,7 @@ export function ProjectDeliveryDialog(props: {
           </Show>
           <Show when={review()}>{current => <div class="pr-application">
             <span><ProjectWorkerMark agent={current().worker_agents[0]} /><strong>{projectWorkerName(current().worker_agents[0])}</strong>{current().worker_version} · {current().worker_model || labels().agentDefault}</span>
-            <code>{current().baseline.slice(0,12)} · {i18n.t('shell.nav.flower')} · {initial.model}</code><p>{i18n.t('projectReview.cliIdentity')}</p>
+            <code>{current().baseline.slice(0,12)} · {i18n.t('shell.nav.flower')} · {initial.model}</code><p>{i18n.t('projectRole.nativeAccess')}</p>
           </div>}</Show>
           <p>{i18n.t('projectReview.scope')}</p>
         </div>

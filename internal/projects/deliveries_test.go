@@ -51,6 +51,10 @@ func TestProjectDeliveryScopeMigrationAndEvidence(t *testing.T) {
 	if err != nil || legacy.Goal != brief.Goal || legacy.Scope != nil || legacy.HasEvidence {
 		t.Fatal(legacy, err)
 	}
+	attempt := WorkerRun{ID: uuid.NewString(), ThreadID: "legacy", WorkItemID: legacy.ID, ProjectID: project, RoleID: role, RepositoryID: repo.ID, WorkerID: "codex", Task: brief.Goal}
+	if err := store.ReserveWorker(ctx, owner, attempt, "turn", "run", "call", "v1", repo.Path); !errors.Is(err, ErrConflict) {
+		t.Fatal("legacy authorization reused", err)
+	}
 	policy := ExecutionPolicy{Default: WorkerPreference{Mode: "auto"}, Concurrent: 8, WorkerModels: map[string]string{"codex": "fixture"}}
 	if _, err := store.Apply(ctx, owner, project, "execution", "", Change{Revision: 2, RequestID: uuid.NewString(), Execution: &policy}); err != nil {
 		t.Fatal(err)

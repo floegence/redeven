@@ -115,23 +115,13 @@ func resolveWorkerAgent(id, repo, stateDir string) (workerAgentCLI, string, erro
 	defer os.RemoveAll(probeDir)
 	// The version identifies the executable reviewed by the user. Let the CLI
 	// validate its invocation, without interpreting help text or guessing tools.
-	cmd := workerCommandProcess(ctx, binary, []string{"--version"}, probeDir, []string{"PATH=" + trustedWorkerPath(repo), "LC_ALL=C", "HOME=" + probeDir, "PI_OFFLINE=1", "OPENCODE_DISABLE_MODELS_FETCH=1", "TMPDIR=" + probeDir})
+	cmd := workerCommandProcess(ctx, binary, []string{"--version"}, probeDir, []string{"PATH=" + trustedWorkerPath(repo), "LC_ALL=C", "HOME=" + probeDir, "TMPDIR=" + probeDir})
 	var output boundedProbeOutput
 	cmd.Stdout = &output
 	err = cmd.Run()
 	cli.version = strings.TrimSpace(output.buffer.String())
 	if err != nil || cli.version == "" || len(cli.version) > 128 || strings.ContainsAny(cli.version, "\r\n\x00") {
 		return workerAgentCLI{}, "", errors.New("probe_failed")
-	}
-	if cli.supportsDevelopment() {
-		identity, err := workerDirectoryIdentity(probeDir)
-		if err != nil {
-			return workerAgentCLI{}, "", ErrWorkerSandbox
-		}
-		observation, err := runOfflineCheck(ctx, probeDir, probeDir, identity, `printf 'worker-sandbox-ready'`)
-		if err != nil || observation.Code != 0 || observation.Output != "worker-sandbox-ready" {
-			return workerAgentCLI{}, "", ErrWorkerSandbox
-		}
 	}
 	return cli, binary, nil
 }
@@ -170,48 +160,42 @@ func trustedWorkerPath(repo string) string {
 }
 
 func (cli workerAgentCLI) taskMode() string {
-	if (cli.id == "codex" || cli.id == "opencode" || cli.id == "pi") && runtime.GOOS == "darwin" {
+	switch cli.id {
+	case "codex", "opencode", "pi":
 		return "development"
-	}
-	if cli.id == "claude_code" {
+	case "claude_code":
 		return "repository"
 	}
-	return "text_only"
+	return ""
 }
 
 func workerAgentInvocation(cli workerAgentCLI) ([]string, error) {
 	switch cli.id {
 	case "claude_code":
-		return claudeWorkerArgs(), nil
+		return []string{"--print"}, nil
 	case "pi":
-		if cli.supportsDevelopment() {
-			return append([]string{"--mode", "rpc"}, piWorkerOptions(true)...), nil
-		}
-		return append([]string{"--print"}, piWorkerOptions(false)...), nil
+		return []string{"--mode", "rpc"}, nil
 	case "opencode":
-		return []string{"run", "--standalone", "--format", "json", "--title", "Project Worker", "--archived"}, nil
+		// A private server ties the process lifetime and environment to this job.
+		return []string{"run", "--standalone", "--format", "json"}, nil
 	case "codex":
-		filesystem := `{":minimal"="read"}`
-		if cli.supportsDevelopment() {
-			filesystem = `{":minimal"="read",":workspace_roots"={"."="write",".git"="deny",".codex"="deny",".agents"="deny"}}`
-		}
-		args := []string{"--no-daemon", "exec", "-c", `approval_policy="never"`, "--ephemeral", "--ignore-user-config", "--ignore-rules", "--strict-config", "--skip-git-repo-check",
-			"-c", "project_doc_max_bytes=0", "-c", `web_search="disabled"`, "-c", `default_permissions="redeven"`, "-c", `permissions.redeven={filesystem=` + filesystem + `,network={enabled=false}}`, "-c", `shell_environment_policy.inherit="none"`,
-			"-c", `shell_environment_policy.set={PATH="/usr/bin:/bin:/opt/homebrew/bin"}`, "--disable", "hooks", "--disable", "plugins", "--disable", "apps"}
-		return append(args, "-"), nil
+		// Do not attach to a shared server outside the cancellable job.
+		return []string{"--no-daemon", "exec", "-"}, nil
 	default:
 		return nil, errors.New("unsupported_adapter")
 	}
 }
 
-func piWorkerOptions(files bool) []string {
-	args := []string{"--no-session", "--no-extensions", "--no-skills", "--no-prompt-templates", "--no-context-files", "--no-themes", "--offline", "--no-mcp", "--no-approve"}
-	if files {
-		return append(args, "--tools", "read,edit,write,ls")
+// Preserve local provider, extension, shell and account settings. Keep the
+// host's internal environment private and resolve PATH outside the checkout.
+func workerAgentEnvironment(environment []string, repo string) []string {
+	result := make([]string, 0, len(environment))
+	for _, entry := range environment {
+		key, _, ok := strings.Cut(entry, "=")
+		if !ok || key == "PATH" || key == "PWD" || strings.HasPrefix(key, "REDEVEN_") {
+			continue
+		}
+		result = append(result, entry)
 	}
-	return append(args, "--no-tools")
-}
-
-func claudeWorkerArgs() []string {
-	return []string{"--restricted", "--safe-mode", "--strict-mcp-config", "--mcp-config", `{"mcpServers":{}}`, "--tools", "Read,Edit,Write,Grep,Glob", "--permission-mode", "acceptEdits", "--permission-prompts", "none", "--no-session-persistence", "--disable-slash-commands", "--print", "--input-format", "text", "--output-format", "text"}
+	return append(result, "PATH="+trustedWorkerPath(repo))
 }

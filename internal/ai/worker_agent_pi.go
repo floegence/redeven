@@ -11,6 +11,20 @@ import (
 	"time"
 )
 
+var errWorkerInputRequired = errors.New("Pi requested interactive input. Review the request in the CLI. Redeven did not respond or retry.")
+
+// Pi RPC sends notifications and blocking dialogs on the same channel.
+func piNeedsInput(kind, method string) bool {
+	if kind != "extension_ui_request" {
+		return false
+	}
+	switch method {
+	case "notify", "setStatus", "setWidget", "setTitle", "set_editor_text":
+		return false
+	}
+	return true
+}
+
 type piDialogue struct {
 	input  io.WriteCloser
 	output *bufio.Scanner
@@ -50,12 +64,15 @@ func (dialogue *piDialogue) selectModel(model string) error {
 	}
 	for dialogue.output.Scan() {
 		var event struct {
-			Type, ID, Command string
-			Success           bool
-			Data              json.RawMessage
+			Type, ID, Command, Method string
+			Success                   bool
+			Data                      json.RawMessage
 		}
 		if json.Unmarshal(dialogue.output.Bytes(), &event) != nil {
 			return errWorkerModel
+		}
+		if piNeedsInput(event.Type, event.Method) {
+			return errWorkerInputRequired
 		}
 		if event.Type != "response" {
 			continue
@@ -105,7 +122,7 @@ func (dialogue *piDialogue) prompt(ctx context.Context, message string) (string,
 			return "", err
 		}
 		var event struct {
-			Type, ID, Command           string
+			Type, ID, Command, Method   string
 			Success, Aborted, WillRetry bool
 			Data                        struct{ Disposition string }
 			Message                     struct {
@@ -126,11 +143,12 @@ func (dialogue *piDialogue) prompt(ctx context.Context, message string) (string,
 			if event.Message.Role != "assistant" {
 				continue
 			}
-			if event.Message.StopReason == "toolUse" {
+			// The latest assistant message supersedes an earlier run. Pi
+			// may recover, retry or process a follow-up before agent_settled.
+			answer.Reset()
+			finished = false
+			if event.Message.StopReason != "stop" {
 				continue
-			}
-			if finished || event.Message.StopReason != "stop" {
-				return "", errors.New("Pi did not complete its answer")
 			}
 			var blocks []struct{ Type, Text string }
 			if json.Unmarshal(event.Message.Content, &blocks) != nil {
@@ -144,7 +162,7 @@ func (dialogue *piDialogue) prompt(ctx context.Context, message string) (string,
 			finished = true
 		case "agent_end":
 			if event.WillRetry {
-				return "", errors.New("Pi did not complete its answer")
+				finished = false
 			}
 		case "agent_settled":
 			if event.Aborted || !finished || settled || strings.TrimSpace(answer.String()) == "" {
@@ -152,7 +170,9 @@ func (dialogue *piDialogue) prompt(ctx context.Context, message string) (string,
 			}
 			settled = true
 		case "extension_ui_request":
-			return "", errors.New("Pi requested an unsupported operation")
+			if piNeedsInput(event.Type, event.Method) {
+				return "", errWorkerInputRequired
+			}
 		}
 		if accepted && settled {
 			return answer.String(), nil

@@ -82,33 +82,6 @@ func TestProjectPolicyRoutingInstruction(t *testing.T) {
 	}
 }
 
-func TestProjectRouteBlockedSandbox(t *testing.T) {
-	candidates := []WorkerAgentCatalogItem{
-		{ID: "codex", Reason: "sandbox_unavailable", TaskMode: "development"},
-		{ID: "opencode", Reason: "not_installed", TaskMode: "development"},
-		{ID: "pi", Available: true, TaskMode: "development"},
-	}
-	for _, test := range []struct {
-		pin, fixed, want string
-		sandbox          bool
-	}{
-		{"", "", "pi", false},
-		{"codex", "", "", true},
-		{"", "codex", "", true},
-		{"", "opencode", "", false},
-		{"pi", "codex", "", false},
-	} {
-		preference := projects.WorkerPreference{}
-		if test.fixed != "" {
-			preference = projects.WorkerPreference{Mode: "fixed", Worker: test.fixed}
-		}
-		selected, _, err := choosePolicyWorker(candidates, nil, test.pin, preference)
-		if selected.ID != test.want || (test.want == "") != errors.Is(err, ErrDeliveryWorker) || test.sandbox != errors.Is(err, ErrWorkerSandbox) {
-			t.Errorf("%+v: %s %v", test, selected.ID, err)
-		}
-	}
-}
-
 func TestProjectRouteDevelopment(t *testing.T) {
 	candidates := []WorkerAgentCatalogItem{
 		{ID: "text", Available: true, TaskMode: "text_only"},

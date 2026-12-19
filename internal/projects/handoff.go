@@ -49,6 +49,9 @@ func (store *Store) RenewDelivery(ctx context.Context, owner session.PersonalDat
 	if err := workerChanged(tx.ExecContext(ctx, `UPDATE project_delivery_scopes SET expires=? WHERE item_id=? AND expires=?`, expires, id, previous)); err != nil {
 		return 0, err
 	}
+	if err := authorizeNativeDelivery(ctx, tx, id); err != nil {
+		return 0, err
+	}
 	return expires, tx.Commit()
 }
 

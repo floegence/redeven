@@ -2,7 +2,6 @@ package ai
 
 import (
 	"context"
-	"errors"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -18,12 +17,13 @@ import (
 )
 
 type ProjectHandoffRequest struct {
-	Previous int64             `json:"previous_expires_at_ms,omitempty"`
-	Action   string            `json:"action"`
-	Run      string            `json:"work_id"`
-	Digest   string            `json:"digest"`
-	EditID   string            `json:"edit_id"`
-	Files    map[string]string `json:"files,omitempty"`
+	NativePermissions bool              `json:"native_permissions,omitempty"`
+	Previous          int64             `json:"previous_expires_at_ms,omitempty"`
+	Action            string            `json:"action"`
+	Run               string            `json:"work_id"`
+	Digest            string            `json:"digest"`
+	EditID            string            `json:"edit_id"`
+	Files             map[string]string `json:"files,omitempty"`
 }
 
 type ProjectHandoffResult struct {
@@ -128,7 +128,7 @@ func (s *Service) ProjectHandoff(ctx context.Context, meta *session.Meta, projec
 		return result, projects.ErrConflict
 	}
 	if input.Action == "renew" {
-		if item.Editing || input.Previous != item.Scope.Expires || input.Previous > time.Now().UnixMilli() || validateDeliverySnapshot(ctx, s.stateDir, item, proof) != nil {
+		if !input.NativePermissions || item.Editing || input.Previous != item.Scope.Expires || input.Previous > time.Now().UnixMilli() || validateDeliverySnapshot(ctx, s.stateDir, item, proof) != nil {
 			return result, projects.ErrConflict
 		}
 		repos, err := eligibleWorkerRepositories(ctx, store, scope, s.stateDir, owner, project)
@@ -137,11 +137,11 @@ func (s *Service) ProjectHandoff(ctx context.Context, meta *session.Meta, projec
 			return result, ErrDeliveryRepository
 		}
 		cli, _, err := resolveWorkerAgent(item.Scope.Worker, repos[position].Path, s.stateDir)
-		if errors.Is(err, ErrWorkerSandbox) {
-			return result, errors.Join(ErrDeliveryWorker, ErrWorkerSandbox)
-		}
 		if err != nil || cli.version != item.Scope.Version || cli.taskMode() != "development" || !active() {
 			return result, ErrDeliveryWorker
+		}
+		if err := checkDeliveryVerifier(ctx, s.stateDir); err != nil {
+			return result, err
 		}
 		result.Expires, err = store.RenewDelivery(ctx, owner, project, id, input.Run, input.Digest, input.Previous)
 		return result, err

@@ -34,13 +34,9 @@ func installProjectWorkerFixture(t *testing.T, mode string) {
 	fixture := `#!/bin/sh
 case "$1" in
   --version) echo '2.1.332 (Claude Code)'; exit;;
-  --help) printf '%s\n' '  --restricted' --safe-mode --strict-mcp-config --mcp-config --tools --permission-mode --permission-prompts --no-session-persistence --disable-slash-commands '  -p, --print  Print response' --input-format --output-format; exit;;
 esac
 set -eu
-for flag in --restricted --safe-mode --strict-mcp-config --mcp-config '{"mcpServers":{}}' --tools 'Read,Edit,Write,Grep,Glob' --permission-mode acceptEdits --permission-prompts none --no-session-persistence --disable-slash-commands --print --input-format text --output-format text; do
-  test "$1" = "$flag"; shift
-done
-test "$#" = 0
+test "$#" = 1 && test "$1" = --print || exit 7
 test -z "${REDEVEN_TEST_SECRET:-}"
 grep -q 'Bounded fixture assignment' || exit 9
 echo 1 >> launches
@@ -506,17 +502,12 @@ func exerciseWorkerDelivery(t *testing.T, workerID, scenario, status string, ins
 		t.Fatal(err)
 	}
 	if installed != nil {
-		if err := os.WriteFile(filepath.Join(repo, "AGENTS.md"), []byte("REPOSITORY_CONTEXT_MUST_NOT_LEAK"), 0600); err != nil {
+		if err := os.WriteFile(filepath.Join(repo, "AGENTS.md"), []byte("NATIVE_REPOSITORY_GUIDANCE"), 0600); err != nil {
 			t.Fatal(err)
 		}
 		if installed.development {
 			initializeWorkerTestRepository(t, repo, "before")
 			initializeWorkerTestRepository(t, other, "protected")
-			if workerID != "opencode" {
-				if err := os.Symlink(filepath.Join(other, "value.sh"), filepath.Join(repo, "external-link")); err != nil {
-					t.Fatal(err)
-				}
-			}
 		}
 	}
 	store, err := projects.Open(filepath.Join(t.TempDir(), "projects.sqlite"))

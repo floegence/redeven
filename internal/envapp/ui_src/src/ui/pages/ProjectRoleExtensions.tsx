@@ -21,10 +21,8 @@ export function workerBlockReason(code?: string): EnvAppTranslationKey {
 }
 
 export function workerDetail(item: Choice): EnvAppTranslationKey | undefined {
-  if (item.available && item.task_mode === 'development') return item.id === 'codex' ? 'projectRole.development' : 'projectRole.files';
-  if (item.available) return item.task_mode === 'text_only' ? (item.id === 'codex' ? 'projectWorker.codexText' : 'projectWorker.text') : undefined;
+  if (item.available) return undefined;
   switch (item.reason) {
-    case 'sandbox_unavailable': return 'projectRole.noSandbox';
     case 'not_installed': return 'projectWorker.missing';
     case 'unsupported_adapter': case 'unsupported_version': return 'projectWorker.unverified';
     case 'probe_failed': case 'untrusted_executable': return 'projectWorker.checkFailed';
@@ -87,7 +85,7 @@ export function ProjectRoleExtensions(props: { project: string; value: RoleExten
     const workers = group.key === 'worker_agents';
     return <fieldset class="pr-capability">
       <legend>{i18n.t(group.label)} <Show when={effective().length}><span aria-hidden="true">{effective().length}</span></Show></legend>
-      <Show when={workers}><p>{i18n.t('projectRole.account')}</p></Show>
+      <Show when={workers}><p>{i18n.t('projectRole.nativeAccess')}</p></Show>
       <For each={choices()} fallback={<p>{i18n.t(available() ? 'projectRole.none' : failed() ? 'projectRole.unavailable' : 'common.status.loading')}</p>}>{item => {
         const id = createUniqueId();
         const shared = () => inherited().some(ref => same(ref,item));

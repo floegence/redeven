@@ -119,6 +119,7 @@ const provider = createServer(async (request,response) => {
 });
 
 try {
+  process.env.GIT_ALLOW_PROTOCOL='file';
   process.env.GIT_CONFIG_NOSYSTEM='1';
   process.env.GIT_CONFIG_GLOBAL='/dev/null';
   await new Promise((resolve,reject) => provider.once('error',reject).listen(0,'127.0.0.1',resolve));
@@ -131,7 +132,11 @@ try {
   linked=true;
   process.env.CODEX_HOME=path.join(root,'cli');
   await mkdir(process.env.CODEX_HOME,{mode:0o700});
-  await writeFile(path.join(bin,'codex'),`#!/bin/sh\ncase "$1" in --help|--version) exec ${quote(cli)} "$@";; esac\nCODEX_API_KEY=test-only exec ${quote(cli)} -c model='"gpt-5.5"' -c cli_auth_credentials_store='"file"' -c ${quote(`openai_base_url="${baseURL}"`)} "$@"\n`,{mode:0o700});
+  await writeFile(path.join(process.env.CODEX_HOME,'config.toml'),[
+    'model = "gpt-5.5"', 'sandbox_mode = "workspace-write"', 'cli_auth_credentials_store = "file"',
+    'openai_base_url = ' + JSON.stringify(baseURL), '',
+  ].join('\n'));
+  await writeFile(path.join(bin,'codex'), '#!/bin/sh\nCODEX_API_KEY=test-only exec ' + quote(cli) + ' "$@"\n',{mode:0o700});
   process.env.PATH=`${bin}:${process.env.PATH}`;
   result.cli=execFileSync('codex',['--version'],{encoding:'utf8',env:{HOME:root,PATH:process.env.PATH}}).trim();
   for (const directory of [source,other]) {
@@ -201,6 +206,7 @@ try {
   await expect(review).toContainText(result.baseline.slice(0,8),{timeout:30000});
   await expect(review).toContainText('books-api');
   await expect(review).toContainText(result.cli);
+  await expect(review).toContainText('outside the working directory');
   await expect(project.locator('.pr-thread .pr-status, .pr-inspect')).toHaveCount(0);
   assert.equal(result.workerRequests,0);
   await composer.fill('What should we review next?');

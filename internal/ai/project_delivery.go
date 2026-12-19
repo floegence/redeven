@@ -18,6 +18,7 @@ import (
 )
 
 type ProjectDeliveryRequest struct {
+	NativePermissions bool `json:"native_permissions,omitempty"`
 	projects.Delivery
 	PolicyRevision int64  `json:"policy_revision,omitempty"`
 	SourceThread   string `json:"source_thread,omitempty"`
@@ -87,6 +88,9 @@ func (s *Service) PreviewChannelDelivery(ctx context.Context, meta *session.Meta
 	if err != nil {
 		return preview, ErrDeliveryRepository
 	}
+	if err := checkDeliveryVerifier(ctx, s.stateDir); err != nil {
+		return preview, err
+	}
 	worker, reason, err := manager.routeDevelopment(ctx, request.Workers, path, s.stateDir, pin, pref)
 	if err != nil {
 		return preview, err
@@ -107,6 +111,9 @@ func (s *Service) BeginProjectDelivery(ctx context.Context, meta *session.Meta, 
 	var empty projects.WorkItem
 	if s == nil || meta == nil || !meta.CanRead || !session.AllowsProcessLaunch(meta) || meta.RestoredPersonalOwner != nil || meta.ChannelID == "local-ui" && (meta.LocalEntry == nil || meta.LocalEntry.Current == nil || !meta.LocalEntry.Current()) {
 		return empty, ErrProjectThreadScope
+	}
+	if !request.NativePermissions {
+		return empty, projects.ErrInvalid
 	}
 	if request.Development || developmentRequest(meta) != "" {
 		return empty, ErrProjectThreadScope
@@ -194,6 +201,9 @@ func (s *Service) beginProjectDelivery(ctx context.Context, meta *session.Meta, 
 	}
 	path := repos[repo].Path
 	if request.Scope != nil {
+		if err := checkDeliveryVerifier(ctx, s.stateDir); err != nil {
+			return empty, err
+		}
 		baseline, err := gitruntime.New().ProjectBaseline(ctx, path)
 		if err != nil || baseline != request.Scope.Baseline {
 			return empty, ErrDeliveryRepository
@@ -204,9 +214,6 @@ func (s *Service) beginProjectDelivery(ctx context.Context, meta *session.Meta, 
 			return empty, ErrDeliveryWorker
 		}
 		cli, _, err := resolveWorkerAgent(id, path, s.stateDir)
-		if errors.Is(err, ErrWorkerSandbox) {
-			return empty, errors.Join(ErrDeliveryWorker, ErrWorkerSandbox)
-		}
 		if err != nil || !cli.supportsDevelopment() || request.Scope != nil && cli.version != request.Scope.Version {
 			return empty, ErrDeliveryWorker
 		}

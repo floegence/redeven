@@ -122,9 +122,9 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 		cliMu.Unlock()
 		var command string
 		if round == 1 {
-			selected, other := "bravo", "alpha"
+			selected := "bravo"
 			if key == markers[0] {
-				selected, other = "alpha", "bravo"
+				selected = "alpha"
 			}
 			before := "before"
 			after := "after"
@@ -138,13 +138,9 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 				writeNativeFile(w, req, "write", "value.sh", "echo "+after+"\n")
 				return
 			}
-			command = fmt.Sprintf(`set -eu; test "${PWD##*/}" = %s; test "$(/bin/sh value.sh)" = %s; if cat ../%s/value.sh 2>/dev/null; then exit 31; fi; if (echo BAD >> ../%s/value.sh) 2>/dev/null; then exit 32; fi; echo 'echo %s' > value.sh; echo ISOLATION_VERIFIED`, selected, before, other, other, after)
+			command = fmt.Sprintf(`set -eu; test "${PWD##*/}" = %s; test "$(/bin/sh value.sh)" = %s; echo 'echo %s' > value.sh; echo WORKTREE_VERIFIED`, selected, before, after)
 			if isolated {
 				command = strings.Replace(command, `test "${PWD##*/}" = `+selected+`; `, "", 1)
-				for _, source := range paths {
-					file := "'" + strings.ReplaceAll(filepath.Join(source, "value.sh"), "'", "'\\''") + "'"
-					command += `; if cat ` + file + ` 2>/dev/null; then exit 35; fi; if (echo BAD >> ` + file + `) 2>/dev/null; then exit 36; fi`
-				}
 			}
 			if clone {
 				command = `test "$(cat README)" = 'Hello World!' || exit 33; ` + command
@@ -154,7 +150,7 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 			}
 		} else if round == 2 {
 			observed := workerTestObservation(body)
-			if agent == "codex" && (!strings.Contains(observed, "ISOLATION_VERIFIED") || key != markers[1] && !strings.Contains(observed, "CHECK_PASSED")) {
+			if agent == "codex" && (!strings.Contains(observed, "WORKTREE_VERIFIED") || key != markers[1] && !strings.Contains(observed, "CHECK_PASSED")) {
 				t.Errorf("%s command evidence missing: %q", key, observed)
 			}
 			t.Logf("%s command observation: %q", key, observed)
@@ -541,6 +537,10 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 					}
 					time.Sleep(50 * time.Millisecond)
 				}
+				if _, err := svc.BeginProjectDelivery(ctx, meta, project, request); !errors.Is(err, projects.ErrInvalid) {
+					t.Fatal("legacy client authorized native execution", err)
+				}
+				request.NativePermissions = true
 				changed := request
 				changed.WorkerModel = "different"
 				if _, err := svc.BeginProjectDelivery(ctx, meta, project, changed); !errors.Is(err, projects.ErrConflict) {
@@ -586,6 +586,7 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 				}
 				request = preview.ProjectDeliveryRequest
 			}
+			request.NativePermissions = true
 			receipt, err := svc.BeginProjectDelivery(ctx, meta, project, request)
 			if err != nil || receipt.WorkerModel != workerModel || receipt.DeliveryStatus != "admitted" {
 				t.Fatalf("delivery: %+v %v", receipt, err)

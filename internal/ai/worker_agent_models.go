@@ -40,7 +40,7 @@ func workerModels(ctx context.Context, cli workerAgentCLI, binary, stateDir, rep
 	case "opencode":
 		args = []string{"models", "--standalone"}
 	case "pi":
-		args = append([]string{"--mode", "rpc"}, piWorkerOptions(false)...)
+		args = []string{"--mode", "rpc"}
 	default:
 		return nil, errWorkerModel
 	}
@@ -51,10 +51,7 @@ func workerModels(ctx context.Context, cli workerAgentCLI, binary, stateDir, rep
 	defer os.RemoveAll(dir)
 	ctx, cancel := context.WithTimeout(ctx, 12*time.Second)
 	defer cancel()
-	cmd := workerCommandProcess(ctx, binary, args, dir, workerAgentEnvironment(cli.id, os.Environ(), dir, repo))
-	if cli.id == "opencode" {
-		cmd.Env = append(cmd.Env, openCodePolicy(false))
-	}
+	cmd := workerCommandProcess(ctx, binary, args, dir, workerAgentEnvironment(os.Environ(), repo))
 	input, err := cmd.StdinPipe()
 	if err != nil {
 		return nil, errWorkerModel
@@ -164,14 +161,17 @@ func piModels(input io.Writer, receive *json.Decoder) ([]string, error) {
 	}
 	for {
 		var reply struct {
-			Type, Command, ID string
-			Success           bool
-			Data              struct {
+			Type, Command, ID, Method string
+			Success                   bool
+			Data                      struct {
 				Models []struct{ Provider, ID string }
 			}
 		}
 		if err := receive.Decode(&reply); err != nil {
 			return nil, err
+		}
+		if piNeedsInput(reply.Type, reply.Method) {
+			return nil, errWorkerInputRequired
 		}
 		if reply.Type != "response" {
 			continue
@@ -205,9 +205,7 @@ func workerModelInvocation(cli workerAgentCLI, model string) ([]string, error) {
 		return append(args, "--model", model), nil
 	case "pi":
 		// The RPC session selects the exact model before the first prompt.
-		if cli.supportsDevelopment() {
-			return args, nil
-		}
+		return args, nil
 	}
 	return nil, errWorkerModel
 }

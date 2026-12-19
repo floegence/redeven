@@ -208,7 +208,7 @@ function bind() {
       if (path === `/_redeven_proxy/api/projects/${projectID}/workers/worker-1/stop` && init?.method === 'POST') { stoppedWorker = 'worker-1'; return json({ status: 'cancelling' }); }
       if (path === `/_redeven_proxy/api/projects/${projectID}/workers/catalog`) return json({ items: [
         { id: 'claude_code', name: 'Claude Code', available: true }, { id: 'codex', name: 'Codex', available: true, task_mode: 'development', version: 'codex-cli 0.172.0' },
-        { id: 'opencode', name: 'OpenCode', available: true, task_mode: 'text_only' }, { id: 'pi', name: 'Pi', available: false, reason: 'unsupported_version' }, { id: 'antigravity', name: 'Antigravity', available: false, reason: 'not_installed' },
+        { id: 'opencode', name: 'OpenCode', available: true, task_mode: 'development' }, { id: 'pi', name: 'Pi', available: false, reason: 'unsupported_version' }, { id: 'antigravity', name: 'Antigravity', available: false, reason: 'not_installed' },
       ] });
       if (path === '/_redeven_proxy/api/ai/skills') return json({ skills: [{ id: 'user:/review', name: 'Design review', enabled: true, effective: true }] });
       if (path === '/_redeven_proxy/api/ai/mcp') return mcpUnavailable ? new Response(null, { status: 503 }) : json({ servers: [{ id: 'docs', name: 'Documentation', revision: 3, enabled: true }] });
@@ -1094,8 +1094,9 @@ it('opens the latest work conversation and saves exact role selections without a
   for (const name of ['Design review', 'Documentation', 'Mobile tools', 'Claude Code', 'Codex', 'OpenCode']) {
     await page.getByRole('dialog').getByText(name, {exact:true}).click();
   }
-  await expect.element(page.getByRole('checkbox', { name: /Codex.*Edit files and run tests/ })).toBeChecked();
-  await expect.element(page.getByRole('checkbox', { name: /OpenCode.*Supplied text only/ })).toBeChecked();
+  await expect.element(page.getByRole('dialog')).toHaveTextContent('outside the working directory');
+  await expect.element(page.getByRole('checkbox', { name: /^Codex/ })).toBeChecked();
+  await expect.element(page.getByRole('checkbox', { name: /^OpenCode/ })).toBeChecked();
   await expect.element(page.getByRole('checkbox', { name: /^Pi.*not verified/ })).toBeDisabled();
   await expect.element(page.getByRole('checkbox', { name: /^Antigravity.*Not installed/ })).toBeDisabled();
   await page.getByRole('button', { name: 'Save', exact: true }).click();

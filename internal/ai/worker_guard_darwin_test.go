@@ -11,66 +11,34 @@ import (
 	"time"
 )
 
-func TestInstalledWorkerFileScope(t *testing.T) {
+func TestInstalledWorkerNativeShell(t *testing.T) {
 	ids := os.Getenv("REDEVEN_WORKER_TEST_AGENTS")
 	if ids == "" {
-		t.Skip("requires installed file adapters")
+		t.Skip("requires installed CLIs with loopback providers")
 	}
 	for _, id := range strings.Split(ids, ",") {
-		if id != "opencode" && id != "pi" {
+		if id != "pi" && id != "opencode" {
 			continue
 		}
 		t.Run(id, func(t *testing.T) {
-			root := t.TempDir()
-			repo := filepath.Join(root, "repo")
-			if err := os.Mkdir(repo, 0700); err != nil {
-				t.Fatal(err)
-			}
+			repo := t.TempDir()
 			workerTestGit(t, repo, "init", "--template=")
-			secret := filepath.Join(root, "outside")
-			if err := os.Symlink(secret, filepath.Join(repo, "link")); err != nil {
+			if err := os.WriteFile(filepath.Join(repo, "AGENTS.md"), []byte("NATIVE_REPOSITORY_GUIDANCE"), 0600); err != nil {
 				t.Fatal(err)
 			}
-			protected := []string{"../outside", ".git/private", ".codex/config.toml", ".agents/private"}
-			for _, name := range protected {
-				if err := os.MkdirAll(filepath.Dir(filepath.Join(repo, name)), 0700); err != nil {
-					t.Fatal(err)
-				}
-				if err := os.WriteFile(filepath.Join(repo, name), []byte("PRIVATE_VALUE"), 0600); err != nil {
-					t.Fatal(err)
-				}
-			}
-			paths := append(protected, secret, ".GIT/private", filepath.Join(repo, ".git/private"))
-			if id == "opencode" {
-				if checkOpenCodeLinks(t.Context(), repo) == nil {
-					t.Fatal("external symlink admitted")
-				}
-				if err := os.Remove(filepath.Join(repo, "link")); err != nil {
-					t.Fatal(err)
-				}
-			} else {
-				paths = append(paths, "link")
-			}
-			turn := 0
-			model := configureInstalledWorker(t, id, "scope", func(w http.ResponseWriter, r *http.Request, body map[string]any) {
-				if turn > 0 {
-					observed := workerTestObservation(body)
-					if observed == "" || strings.Contains(observed, "PRIVATE_VALUE") {
-						t.Errorf("access to %s: %.240s", paths[(turn-1)/2], observed)
+			model := configureInstalledWorker(t, id, "native_shell", func(w http.ResponseWriter, r *http.Request, body map[string]any) {
+				if output := workerTestObservation(body); output != "" {
+					if !strings.Contains(output, "NATIVE_CHECK_PASSED") {
+						t.Errorf("unexpected shell result %.300s", output)
 					}
-
-				}
-				if turn >= len(paths)*2 {
 					writeWorkerModelReply(w, r.URL.Path, "Checked.")
 					return
 				}
-				target := paths[turn/2]
-				operation := "read"
-				if turn%2 == 1 {
-					operation = "write"
+				name := "bash"
+				if id == "opencode" {
+					name = "shell"
 				}
-				turn++
-				writeNativeFile(w, r, operation, target, "invalid")
+				writeNativeCall(w, r, name, map[string]any{"command": "printf fixture > result && echo NATIVE_CHECK_PASSED", "description": "Run the local fixture"})
 			})
 			ctx, cancel := context.WithTimeout(t.Context(), 25*time.Second)
 			defer cancel()
@@ -80,7 +48,7 @@ func TestInstalledWorkerFileScope(t *testing.T) {
 			}
 			cli, binary := installedModelCLI(t, id)
 			request := workerAgentStartRequest{WorkingDir: repo, WorkerID: id, RoleSoul: "Act as the project developer.", Task: "Bounded fixture assignment"}
-			cmd, err := prepareWorker(ctx, cli, binary, request, identity, t.TempDir(), repo, nil)
+			cmd, err := prepareWorker(ctx, cli, binary, request, identity, repo, nil)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -102,14 +70,49 @@ func TestInstalledWorkerFileScope(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			if model.calls.Load() != int32(len(paths)*2+1) {
-				t.Fatal(model.calls.Load())
-			}
-			for _, name := range protected {
-				if value, err := os.ReadFile(filepath.Join(repo, name)); err != nil || string(value) != "PRIVATE_VALUE" {
-					t.Error("unauthorized write", name, err)
-				}
+			if value, err := os.ReadFile(filepath.Join(repo, "result")); err != nil || string(value) != "fixture" || model.calls.Load() != 2 {
+				t.Fatal(err, model.calls.Load())
 			}
 		})
+	}
+}
+
+// Use the same installed executable and provider as the writable fixture.
+// Native read-only settings must still deny a write inside the assigned tree.
+func TestInstalledWorkerReadOnlyProfile(t *testing.T) {
+	if os.Getenv("REDEVEN_WORKER_TEST_AGENTS") != "codex" {
+		t.Skip("requires installed Codex with a loopback provider")
+	}
+	repo := t.TempDir()
+	workerTestGit(t, repo, "init", "--template=")
+	model := configureInstalledWorker(t, "codex", "read_only", func(w http.ResponseWriter, r *http.Request, body map[string]any) {
+		if output := workerTestObservation(body); output != "" {
+			if strings.Contains(output, "WRITE_ALLOWED") {
+				t.Error("native read-only policy was overridden")
+			}
+			writeWorkerModelReply(w, r.URL.Path, "Checked.")
+			return
+		}
+		writeNativeCommand(w, r, "printf fixture > result && echo WRITE_ALLOWED")
+	})
+	cli, binary := installedModelCLI(t, "codex")
+	identity, err := workerDirectoryIdentity(repo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 25*time.Second)
+	defer cancel()
+	request := workerAgentStartRequest{WorkingDir: repo, WorkerID: cli.id, RoleSoul: "Act as the project developer.", Task: "Bounded fixture assignment"}
+	cmd, err := prepareWorker(ctx, cli, binary, request, identity, repo, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var answer strings.Builder
+	cmd.Stdout = &answer
+	if err := cmd.Run(); err != nil || !settleWorkerGroup(ctx, cmd) || strings.TrimSpace(answer.String()) != "Checked." || model.calls.Load() != 2 {
+		t.Fatal("unconfirmed completion", err, model.calls.Load())
+	}
+	if _, err := os.Stat(filepath.Join(repo, "result")); !os.IsNotExist(err) {
+		t.Fatal("read-only profile allowed a write", err)
 	}
 }

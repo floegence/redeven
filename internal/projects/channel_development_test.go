@@ -158,4 +158,24 @@ func TestChannelDevelopmentAuthority(t *testing.T) {
 	if _, err = store.BeginDevelopment(ctx, link); !errors.Is(err, ErrMissing) {
 		t.Fatal("budget reset", err)
 	}
+	// Simulate the last restricted release with an active grant and saved item.
+	if _, err := store.db.Exec(dropNativeDeliveries + "PRAGMA user_version=21"); err != nil {
+		t.Fatal(err)
+	}
+	store.Close()
+	store, err = Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	state, err = store.Channel(ctx, owner, project, link.ID)
+	if err != nil || state.Development != nil {
+		t.Fatal("legacy unattended grant survived", err)
+	}
+	item, err := store.ThreadWorkItem(ctx, owner, project, role.ID, "one")
+	if err != nil || item.Scope == nil || item.Scope.Expires > nowUnixMilli() || item.WorkerModel != scope.WorkerModel {
+		t.Fatal("legacy delivery was lost or left active", item, err)
+	}
+	if err := store.GrantDevelopment(ctx, link, scope, allowed); err != nil {
+		t.Fatal("new approval unavailable", err)
+	}
 }

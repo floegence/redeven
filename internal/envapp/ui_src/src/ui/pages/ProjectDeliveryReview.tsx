@@ -73,7 +73,7 @@ export function ProjectDeliveryReview(props: {
     const current = preview();
     if (!current || pending() || props.busy || (uncertain() ? !accept : accept && blocked())) return;
     const { reason: _reason, ...scope } = current;
-    const body = uncertain() || JSON.stringify(scope);
+    const body = uncertain() || JSON.stringify({ ...scope, native_permissions: true });
     const signal = lifetime.signal;
     setPending(true);
     try {
@@ -110,7 +110,7 @@ export function ProjectDeliveryReview(props: {
       <p class="pr-review-note"><strong>{i18n.t('projectChrome.criteria')}</strong> {entry.acceptance_criteria}</p>
       <Show when={!review()?.blocked}><p class="pr-review-note">{i18n.t('projectReview.scope')}</p>
         <div class="pr-review-line"><code>Redi · {entry.model_id}</code><code>{entry.worker_version} · {entry.worker_model || projectExecution[i18n.locale()].agentDefault}</code></div>
-        <p class="pr-review-note">{i18n.t('projectReview.cliIdentity')}</p></Show>
+        <p class="pr-review-note">{i18n.t('projectRole.nativeAccess')}</p></Show>
       <Show when={blocked()}>{message => <p role="alert">{limited() || ['capacity','budget'].includes(review()?.blocked ?? '') ? projectExecution[i18n.locale()].limit : i18n.t(message())}</p>}</Show>
       <div class="pr-review-actions">
         <Show when={blocked() === 'projectDelivery.invalidRepo'}><Button size="sm" variant="ghost" onClick={props.inspectRepositories}>{i18n.t('projects.repositoryContext')}</Button></Show>
@@ -192,7 +192,7 @@ export function ProjectEvidence(props: { project: string; item: WorkItem; writab
     try {
       const response=await fetchSessionJSON<{expires_at_ms:number}>(`${api}/${props.project}/handoff/${props.item.work_item_id}`,{
         method:'POST',headers:{'X-Redeven-Project-ID':props.project},
-        body:JSON.stringify({action:'renew',work_id:proof.work_id,digest:proof.returned_sha256 || proof.digest,previous_expires_at_ms:expires()}),
+        body:JSON.stringify({action:'renew',native_permissions:true,work_id:proof.work_id,digest:proof.returned_sha256 || proof.digest,previous_expires_at_ms:expires()}),
       });
       if(key===identity())setRenewed(response.expires_at_ms);
     } catch (reason) {
@@ -275,7 +275,7 @@ export function ProjectEvidence(props: { project: string; item: WorkItem; writab
       <Show when={stopped() && result() && !file() && (!result()?.edit_id || result()?.returned_sha256) && expires()}>
         <Show when={expired()} fallback={<p role="status">{renewal().until} {new Date(expires()).toLocaleString(i18n.locale())}</p>}>
           <div class="pr-application"><strong>{renewal().note}</strong>
-            <Show when={renewing()}><code>{props.path}</code><p>{i18n.t('projectReview.scope')} {i18n.t('projectReview.cliIdentity')}</p></Show>
+            <Show when={renewing()}><code>{props.path}</code><p>{i18n.t('projectReview.scope')} {i18n.t('projectRole.nativeAccess')}</p></Show>
             <div class="flex flex-wrap gap-2"><Show when={renewing()}><Button size="sm" variant="ghost" disabled={pending()} onClick={()=>setRenewing(false)}>{i18n.t('common.actions.cancel')}</Button></Show>
             <Button size="sm" variant="outline" disabled={pending()} onClick={()=>renewing()?void renew():setRenewing(true)}>{renewing()?i18n.t('common.actions.confirm'):renewal().renew}</Button></div>
           </div>

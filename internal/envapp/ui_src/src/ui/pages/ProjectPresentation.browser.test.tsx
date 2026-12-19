@@ -141,6 +141,7 @@ function mount(withManager = false) {
               expect(action.development).toEqual({repository_id:'mobile',worker:'codex'});data=approved;break;
             }
             if (action.action==='enable_development') {
+              expect(action.native_permissions).toBe(true);
               expect(action.development).toEqual(approved);
               development={...approved,id:'development',used:2,expires:Date.now()+604800000,name:'atlas-mobile'};
             }
@@ -207,7 +208,7 @@ function mount(withManager = false) {
         data = {id:'fresh'};
         break;
       }
-      case `${api}/fresh/workers/catalog`: data = {items:[{id:'codex',name:'Codex',available:!fixture.unavailable,task_mode:'development',reason:'sandbox_unavailable'},{id:'pi',name:'Pi',available:true,task_mode:'text_only'},{id:'opencode',name:'OpenCode',available:true,task_mode:'development'}]}; break;
+      case `${api}/fresh/workers/catalog`: data = {items:[{id:'codex',name:'Codex',available:!fixture.unavailable,task_mode:'development',reason:'not_installed'},{id:'pi',name:'Pi',available:true,task_mode:'repository'},{id:'opencode',name:'OpenCode',available:true,task_mode:'development'}]}; break;
       case `${api}/fresh/delivery-preview/manager-thread-0/proposal`: {
         expect(init?.method).toBe('DELETE');
         fixture.proposal=false;
@@ -288,7 +289,7 @@ function mount(withManager = false) {
         break;
       }
       case `${api}/atlas`: data = state; break;
-      case `${api}/atlas/workers/catalog`: data = {items:['codex','opencode','pi'].map(id => fixture.sandboxBlocked && id === 'codex' ? {id,available:false,reason:'sandbox_unavailable'} : {id,available:true,task_mode:'development',version:'1.0'})}; break;
+      case `${api}/atlas/workers/catalog`: data = {items:['codex','opencode','pi'].map(id => ({id,available:true,task_mode:'development',version:'1.0'}))}; break;
       case `${api}/atlas/workers/codex/models`:
       case `${api}/atlas/workers/pi/models`: {
         expect(init?.method).toBe('POST');
@@ -401,18 +402,18 @@ it('explains who delegates development and saves separate manager and specialist
   expect(fixture.launches).toHaveLength(0);
 },30000);
 
-it('loads task Worker models on demand even when the execution sandbox is unavailable', async () => {
+it('loads task Worker models on demand and explains native access', async () => {
   await page.viewport(1380,1120);
   await (commands as unknown as {installTerminalAgentIconRoutes: () => Promise<void>}).installTerminalAgentIconRoutes();
   localStorage.setItem('redeven_ui_language_preference','zh-CN');
   fixture = example(true);
-  fixture.sandboxBlocked = true;
   const host = mount(true);
   const settings = page.getByRole('button',{name:'设置',exact:true});
   await settings.click();
   const codex = page.getByRole('combobox',{name:'Codex · 任务 Worker 模型'});
   const pi = page.getByRole('combobox',{name:'Pi · 任务 Worker 模型'});
   await expect.element(codex).toHaveTextContent('Agent 默认模型');
+  await expect.element(host.querySelector<HTMLElement>('.pr-settings')!).toHaveTextContent('工作目录外的文件');
   expect(fixture.modelQueries).toHaveLength(0);
   await codex.click();
   await page.getByRole('option',{name:'fixture-b'}).click();
@@ -1077,7 +1078,7 @@ it.each([1280, 360, 320, 390])('keeps the original chat during isolated delivery
     expect(card.element().querySelector('code')).toBeNull();
     fixture.sandboxBlocked=true;
     await card.getByRole('button',{name:'重试'}).click();
-    await expect.element(card.getByRole('alert')).toHaveTextContent('仓库沙箱不可用');
+    await expect.element(card.getByRole('alert')).toHaveTextContent('独立验收沙箱不可用');
     await expect.element(allow).not.toBeInTheDocument();
     expect(fixture.deliveries).toHaveLength(0);
     fixture.sandboxBlocked=false;
@@ -1100,7 +1101,7 @@ it.each([1280, 360, 320, 390])('keeps the original chat during isolated delivery
   await expect.element(card).not.toBeInTheDocument();
   expect(fixture.deliveries).toHaveLength(2);
   expect(fixture.deliveries[0]).toEqual(fixture.deliveries[1]);
-  expect(fixture.deliveries[0]).toMatchObject({source_thread:'manager-thread-0',client_request_id:'proposal',worker_agents:['codex'],worker_model:'fixture-b',repository_id:'core',baseline:'cb2aaf14'.repeat(5),worker_version:'codex-cli 0.172.0'});
+  expect(fixture.deliveries[0]).toMatchObject({native_permissions:true,source_thread:'manager-thread-0',client_request_id:'proposal',worker_agents:['codex'],worker_model:'fixture-b',repository_id:'core',baseline:'cb2aaf14'.repeat(5),worker_version:'codex-cli 0.172.0'});
   expect(fixture.deliveries[0]).not.toHaveProperty('reason');
   await expect.element(composer).toHaveValue('保留我的下一条问题');
   await expect.element(page.getByRole('heading',{name:'预约取书'})).toBeVisible();
@@ -1200,7 +1201,7 @@ it.each([1280, 360, 768])('reviews an incoming delivery without granting the pla
   fixture.unavailable = true;
   await channels.click();
   await review.click();
-  await expect.element(dialog.getByText(/仓库沙箱不可用/)).toBeVisible();
+  await expect.element(dialog.getByText(/在 PATH 中未找到此程序/)).toBeVisible();
   fixture.unavailable = false;
   await dialog.getByRole('button',{name:'重试'}).click();
   const worker = dialog.getByRole('combobox',{name:'任务 Worker Agent'});
@@ -1243,7 +1244,7 @@ it.each([1280, 360, 768])('reviews an incoming delivery without granting the pla
     expect(fixture.deliveries[1]).toEqual(fixture.deliveries[0]);
   }
   await expect.element(page.getByText('已修复重复预约。')).toBeVisible();
-  expect(fixture.deliveries[0]).toMatchObject({source_request_id:'external',role_id:'manager',role_version:1,repository_id:'mobile',worker_agents:['codex'],goal:'修复重复预约，补上回归测试',acceptance_criteria:'重复点击只会生成一条预约记录'});
+  expect(fixture.deliveries[0]).toMatchObject({native_permissions:true,source_request_id:'external',role_id:'manager',role_version:1,repository_id:'mobile',worker_agents:['codex'],goal:'修复重复预约，补上回归测试',acceptance_criteria:'重复点击只会生成一条预约记录'});
   expect(fixture.launches).toHaveLength(0);
   await page.getByRole('button',{name:'验收记录'}).click();
   await expect.element(page.getByText('重复点击只会生成一条预约记录')).toBeVisible();

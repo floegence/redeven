@@ -37,11 +37,11 @@ Claim one reply as unknown after platform authentication and before sending. Per
 
 ## Unattended development
 
-For managed channels only, a local Environment owner with interactive read/write/execute authority reviews a seven-day grant. For instruction-based routing there is no concrete task yet. Return eligible Worker choices in the preview and require the owner to choose one before grant confirmation. Pin account, route revision, allowed senders, role version, registered checkout and commit, Redi model profile, execution policy revision with its Worker model choice, and CLI version. Never retain the login lease. The CLI uses its current local account, not a verified subscription identity.
+For managed channels only, a local Environment owner with interactive read/write/execute authority reviews a seven-day grant. For instruction-based routing there is no concrete task yet. Return eligible Worker choices in the preview and require the owner to choose one before grant confirmation. Pin account, route revision, allowed senders, role version, registered checkout and commit, Redi model profile, execution policy revision with its Worker model choice, and CLI version. Never retain the login lease. Explain the local CLI account and native permissions, including possible network access and writes outside the copy. Require native_permissions=true to enable the grant.
 
 After a leading mention, only a new `/develop <task>` enters this path, never automatic Q&A. Schema 18 reserves the request once before model use. Apply the inbox high-water mark and creation time; across a Project allow five reservations per rolling day and two concurrent jobs, subject to tighter execution limits. Each gets up to 30 minutes or grant expiry. Old or unclaimed messages do not inherit a renewed grant.
 
-A dedicated principal opens one [scoped delivery](project-worker-development.md). Only the role delegates once, inspects, acknowledges and accepts. Recheck at model, reservation and process boundaries, during execution and before and after independent checks. Cancel on revocation; interruptions require review. No original writes or external answers. Fixed notices require separate receipt authority.
+A dedicated principal opens one [scoped delivery](project-worker-development.md). Only the role delegates once, inspects, acknowledges and accepts. Recheck at model, reservation and process boundaries, during execution and before and after independent checks. Cancel on revocation; interruptions require review. Redeven does not automatically apply patches to the original or send answers. Fixed notices require separate receipt authority.
 
 ## Document answers
 

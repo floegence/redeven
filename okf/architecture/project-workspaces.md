@@ -33,9 +33,9 @@ A role owns durable goals, criteria and optional fixed repositories. Ordinary ch
 
 Only a full-access role root with Environment read/write/execute and a Floret-authorized effect can delegate. Match caller, role, item, adapter and repository ID/path. No HTTP launch. Different items can run concurrently; a unique item/predecessor reservation fences competing continuations. Require the latest acknowledged terminal run; unknown state blocks redispatch. A stop request is not proof of exit.
 
-Reserve `(thread, turn, tool call)` once, retaining role, repository, task, version and outcome. Floret owns invocation, output and original-thread continuation. Run outside the sending turn with workload admission, timeout and private scratch. Claude Code requires restricted file tools, safe mode, strict empty MCP and noninteractive prompt denial. Authentication and administrator policy stay with the CLI.
+Reserve `(thread, turn, tool call)` once, retaining role, repository, task, version and outcome. Floret owns invocation, output and original-thread continuation. Run outside the sending turn with workload admission and a timeout.
 
-Codex, OpenCode and Pi support [single-repository development](project-worker-development.md) on qualified macOS hosts. Linux retains the supplied-text-only adapter. The picker distinguishes repository development, text-only operation, missing executables and unavailable adapters. Record the installed version for approval and continuation. Do not infer tool or model support from version strings. Failed native sandbox readiness disables development; the adapter never silently retries with a wider policy.
+On macOS and Linux, Codex, OpenCode and Pi participate in [Worker routing](project-worker-routing.md). Claude Code is available by explicit selection. The CLI owns [native permissions](project-worker-development.md). The picker reports availability and installed version. Do not infer tool or model support from version strings.
 
 GET `/projects/{project}/work-items/{item}/runs` requires read access, explicit Project scope and owner membership. Return attempts newest first. A matching X-Redeven-Run-Revision waits up to ten seconds for progress or retained output to change. A PID describes a live CLI, not a durable identity or control handle. Append /{run}/{afterSeq} to page through retained output on the bound source thread. Recheck the run and item; never invoke a role, mark a report reviewed or change acknowledgment for inspection.
 
@@ -55,7 +55,7 @@ Terminal owns scoped groups and PTYs. Match the requested scope even for an empt
 
 # Boundaries
 
-Provider-backed cloud discovery and platform connection selection are separate integrations. CLI feature probes do not attest a logged-in subscription or a vendor service's availability. Windows execution and Antigravity delegation are unavailable. Antigravity supports [headless execution](https://antigravity.google/docs/cli/headless/), but a sandboxed plan-mode run of 1.5.28 executed a configured global session-start hook despite deny rules for commands and files. The CLI returned exit code zero with a protocol-level error on timeout. Do not substitute a terminal or unattended approval.
+Provider-backed cloud discovery and platform connection selection are separate integrations. CLI version checks do not attest a logged-in subscription or service availability. Windows execution and Antigravity delegation are unavailable. Do not substitute a terminal or unattended approval.
 
 # Evidence
 

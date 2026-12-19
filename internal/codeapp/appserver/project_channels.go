@@ -60,18 +60,19 @@ func (g *Server) handleProjectChannels(w http.ResponseWriter, r *http.Request, m
 		return fail(403, "active login required")
 	}
 	var input struct {
-		Development *projects.DevelopmentScope `json:"development,omitempty"`
-		Permalink   string                     `json:"permalink,omitempty"`
-		Scope       *projects.AnswerScope      `json:"scope,omitempty"`
-		Grant       string                     `json:"grant_id,omitempty"`
-		Answer      string                     `json:"answer"`
-		Until       int64                      `json:"receipt_until"`
-		Channel     string                     `json:"channel_id"`
-		Action      string                     `json:"action"`
-		Role        string                     `json:"role_id"`
-		Request     string                     `json:"request_id"`
-		Revision    int64                      `json:"revision"`
-		Setup       *projectchannels.Setup     `json:"setup,omitempty"`
+		NativePermissions bool                       `json:"native_permissions,omitempty"`
+		Development       *projects.DevelopmentScope `json:"development,omitempty"`
+		Permalink         string                     `json:"permalink,omitempty"`
+		Scope             *projects.AnswerScope      `json:"scope,omitempty"`
+		Grant             string                     `json:"grant_id,omitempty"`
+		Answer            string                     `json:"answer"`
+		Until             int64                      `json:"receipt_until"`
+		Channel           string                     `json:"channel_id"`
+		Action            string                     `json:"action"`
+		Role              string                     `json:"role_id"`
+		Request           string                     `json:"request_id"`
+		Revision          int64                      `json:"revision"`
+		Setup             *projectchannels.Setup     `json:"setup,omitempty"`
 	}
 	if decodeStrictJSON(http.MaxBytesReader(w, r.Body, 65536), &input) != nil || (input.Action == "connect") != (input.Setup != nil) {
 		return fail(400, "invalid channel operation")
@@ -135,7 +136,7 @@ func (g *Server) handleProjectChannels(w http.ResponseWriter, r *http.Request, m
 			writeJSON(w, 200, apiResp{OK: true, Data: scope})
 			return true
 		}
-		if scope != *input.Development {
+		if !input.NativePermissions || scope != *input.Development {
 			return fail(409, "development scope changed")
 		}
 		err = g.projects.GrantDevelopment(r.Context(), *managed, scope, authorized)

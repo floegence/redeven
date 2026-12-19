@@ -110,7 +110,7 @@ func TestProjectWorkerLaunchRejectsReplacedRepositoryAndLocalExecutable(t *testi
 	if err := os.Mkdir(repo, 0700); err != nil {
 		t.Fatal(err)
 	}
-	launcher, argv := workerProcessInvocation(repo, id, repo, "/usr/bin/touch", []string{"should-not-exist"})
+	launcher, argv := workerProcessInvocation(repo, id, "/usr/bin/touch", []string{"should-not-exist"})
 	cmd := exec.CommandContext(t.Context(), launcher, argv...)
 	cmd.Dir = repo
 	if err := cmd.Run(); err == nil {
@@ -202,6 +202,32 @@ func TestProjectWorkerRejectsLateStop(t *testing.T) {
 	}
 }
 
+func TestWorkerNativeHelperLifecycle(t *testing.T) {
+	for _, cancelled := range []bool{false, true} {
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		command := "sleep 0.5; echo done > marker"
+		if cancelled {
+			command = "sleep 15; echo done > marker"
+		}
+		dir := t.TempDir()
+		cmd := workerCommandProcess(ctx, "/bin/sh", []string{"-c", "(" + command + ") </dev/null >/dev/null 2>&1 &"}, dir, os.Environ())
+		if err := cmd.Run(); err != nil {
+			t.Fatal(err)
+		}
+		if cancelled {
+			cancel()
+		}
+		if !settleWorkerGroup(ctx, cmd) || workerProcessGroupUnconfirmed(cmd) {
+			t.Fatal("helper not settled")
+		}
+		_, err := os.Stat(filepath.Join(dir, "marker"))
+		if cancelled != os.IsNotExist(err) {
+			t.Fatal("wrong helper outcome", err)
+		}
+	}
+}
+
 func TestDevelopmentWorkerRepositoryAdmission(t *testing.T) {
 	repo := t.TempDir()
 	if validateWorkerRepositoryTree(t.Context(), repo) == nil {
@@ -235,28 +261,11 @@ func TestDevelopmentWorkerRepositoryAdmission(t *testing.T) {
 	}
 }
 
-func TestProjectWorkerCodexModelTransport(t *testing.T) {
-	args, err := workerAgentInvocation(workerAgentCLI{id: "codex", version: "codex-cli future"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	options := strings.Join(args, " ")
-	for _, required := range []string{"--ignore-user-config", "--ephemeral", "--strict-config", "default_permissions", "shell_environment_policy", ":minimal"} {
-		if !strings.Contains(options, required) {
-			t.Error(options)
-		}
-	}
-}
-
-func TestProjectWorkerCodexHomeIsAdapterScoped(t *testing.T) {
-	configured := "CODEX_HOME=" + t.TempDir()
-	privateDir := t.TempDir()
-	repository := t.TempDir()
-	for _, adapter := range []string{"codex", "opencode", "pi", "claude_code"} {
-		environment := workerAgentEnvironment(adapter, []string{configured, "UNRELATED=fixture"}, privateDir, repository)
-		if slices.Contains(environment, configured) != (adapter == "codex") || slices.Contains(environment, "UNRELATED=fixture") {
-			t.Fatalf("unexpected CLI configuration scope for %s", adapter)
-		}
+func TestProjectWorkerNativeEnvironment(t *testing.T) {
+	settings := []string{"CODEX_HOME=custom", "OPENCODE_CONFIG_CONTENT={}", "XDG_STATE_HOME=custom", "PI_CODING_AGENT_DIR=custom", "CLAUDE_CONFIG_DIR=custom", "CUSTOM_PROVIDER_KEY=fixture", "HTTPS_PROXY=custom"}
+	env := workerAgentEnvironment(append(slices.Clone(settings), "REDEVEN_CONTROL_TOKEN=private", "PWD=stale"), t.TempDir())
+	if len(env) != len(settings)+1 || !slices.Equal(settings, env[:len(settings)]) || !strings.HasPrefix(env[len(settings)], "PATH=") {
+		t.Fatal("unexpected CLI environment")
 	}
 }
 

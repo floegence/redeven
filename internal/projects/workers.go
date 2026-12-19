@@ -141,7 +141,7 @@ func (store *Store) ReserveWorker(ctx context.Context, owner session.PersonalDat
 		return err
 	}
 	var blocked bool
-	if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM project_deliveries d WHERE d.item_id=? AND NOT EXISTS(SELECT 1 FROM json_each(d.workers) WHERE value=?))
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM project_deliveries d WHERE d.item_id=? AND (NOT EXISTS(SELECT 1 FROM project_native_deliveries n WHERE n.item_id=d.item_id) OR NOT EXISTS(SELECT 1 FROM json_each(d.workers) WHERE value=?)))
 	 OR EXISTS(SELECT 1 FROM project_delivery_scopes WHERE item_id=? AND (worker<>? OR version<>? OR expires<=?))
 	 OR (NOT EXISTS(SELECT 1 FROM project_delivery_scopes WHERE item_id=?) AND EXISTS(SELECT 1 FROM project_worker_runs w WHERE w.id<>? AND w.cwd=? AND w.status IN ('accepted','running','unknown') AND NOT EXISTS(SELECT 1 FROM project_work_attempts a JOIN project_delivery_scopes s ON s.item_id=a.item_id WHERE a.run_id=w.id)))`, w.WorkItemID, w.WorkerID, w.WorkItemID, w.WorkerID, version, nowUnixMilli(), w.WorkItemID, w.ID, cwd).Scan(&blocked); err != nil {
 		return err

@@ -75,13 +75,13 @@ func validateWorkerRepositoryTree(ctx context.Context, repo string) error {
 	})
 }
 
-func workerProcessInvocation(path, expected, execDir, binary string, args []string) (string, []string) {
+func workerProcessInvocation(path, expected, binary string, args []string) (string, []string) {
 	stat := `/usr/bin/stat -c '%d:%i' .`
 	if runtime.GOOS == "darwin" {
 		stat = `/usr/bin/stat -f '%d:%i' .`
 	}
-	guard := `[ "$(pwd -P)" = "$1" ] && [ "$(` + stat + `)" = "$2" ] || exit 125; if [ "$1" != "$3" ]; then cd "$3" || exit 125; fi; shift 3; exec "$@"`
-	return "/bin/sh", append([]string{"-c", guard, "redeven-worker", path, expected, execDir, binary}, args...)
+	guard := `[ "$(pwd -P)" = "$1" ] && [ "$(` + stat + `)" = "$2" ] || exit 125; shift 2; exec "$@"`
+	return "/bin/sh", append([]string{"-c", guard, "redeven-worker", path, expected, binary}, args...)
 }
 
 func workerProcessGroupUnconfirmed(cmd *exec.Cmd) bool {

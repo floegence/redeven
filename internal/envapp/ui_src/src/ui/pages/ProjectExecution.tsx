@@ -334,10 +334,10 @@ export function ProjectExecution(props: {
               if (item && authorized(id) && !available()) return i18n.t(workerDetail(item) ?? 'projectRole.unavailable');
             };
             return <WorkerModelSelect project={props.project} worker={id} model={policy().worker_models?.[id]}
-              available={!!available() || authorized(id) && profile()?.reason === 'sandbox_unavailable'} warning={warning()} disabled={disabled()} change={model => chooseModel(id, model)} />;
+              available={!!available()} warning={warning()} disabled={disabled()} change={model => chooseModel(id, model)} />;
           }}</For>
         </div>
-        <p class="pr-dispatch-note">{i18n.t('projectReview.cliIdentity')}</p>
+        <p class="pr-dispatch-note">{i18n.t('projectReview.cliIdentity')} {i18n.t('projectRole.nativeAccess')}</p>
       </section>
     </Show>
     <section>

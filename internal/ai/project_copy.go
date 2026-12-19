@@ -292,7 +292,12 @@ func captureDeliveryEvidence(ctx context.Context, request workerAgentStartReques
 	return evidence, nil
 }
 
-func (manager *workerAgentManager) finishDelivery(ctx context.Context, request workerAgentStartRequest, dir string, capture *workerAgentOutputCapture, status string) error {
+func (manager *workerAgentManager) finishDelivery(ctx context.Context, request workerAgentStartRequest, capture *workerAgentOutputCapture, status string) error {
+	dir, err := workerPrivateDir(request.StateDir, "verify-")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(dir)
 	if status == "unknown" {
 		return errors.New("worker state unconfirmed")
 	}

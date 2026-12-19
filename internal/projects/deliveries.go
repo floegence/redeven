@@ -22,6 +22,31 @@ func createDeliveries(tx *sql.Tx) error {
 	return err
 }
 
+// A previous delivery approval covered a restricted adapter. Never infer
+// permission to run the native CLI from the old version or Worker ID.
+var schema = func() map[string]string {
+	current := maps.Clone(schemaV21)
+	current["project_native_deliveries"] = "CREATE TABLE project_native_deliveries(item_id TEXT PRIMARY KEY NOT NULL REFERENCES project_deliveries(item_id))"
+	return current
+}()
+
+func createNativeDeliveries(tx *sql.Tx) error {
+	if _, err := tx.Exec(schema["project_native_deliveries"]); err != nil {
+		return err
+	}
+	now := nowUnixMilli()
+	if _, err := tx.Exec("UPDATE project_development_grants SET revoked=? WHERE revoked=0 AND expires>?", now, now); err != nil {
+		return err
+	}
+	_, err := tx.Exec("UPDATE project_delivery_scopes SET expires=? WHERE expires>?", now, now)
+	return err
+}
+
+func authorizeNativeDelivery(ctx context.Context, tx *sql.Tx, item string) error {
+	_, err := tx.ExecContext(ctx, "INSERT INTO project_native_deliveries(item_id) VALUES(?) ON CONFLICT DO NOTHING", item)
+	return err
+}
+
 type Delivery struct {
 	WorkerModel string         `json:"worker_model,omitempty"`
 	Development bool           `json:"-"`
@@ -81,7 +106,10 @@ func bindDelivery(ctx context.Context, tx *sql.Tx, owner session.PersonalDataOwn
 	if err != nil {
 		return err
 	}
-	return bindDeliveryScope(ctx, tx, project, item, delivery)
+	if err := bindDeliveryScope(ctx, tx, project, item, delivery); err != nil {
+		return err
+	}
+	return authorizeNativeDelivery(ctx, tx, item)
 }
 
 func (store *Store) DeliveryReceipt(ctx context.Context, owner session.PersonalDataOwner, project, request string, digest []byte) (WorkItem, error) {

@@ -31,6 +31,7 @@ func TestProjectCodexSubscriptionProtocol(t *testing.T) {
 		t.Skip("requires explicit subscription qualification")
 	}
 	directory := t.TempDir()
+	workerTestGit(t, directory, "init", "--template=")
 	cli, binary, err := resolveWorkerAgent("codex", directory, t.TempDir())
 	if err != nil {
 		t.Fatal(err)
@@ -41,7 +42,7 @@ func TestProjectCodexSubscriptionProtocol(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 90*time.Second)
 	defer cancel()
-	cmd := workerCommandProcess(ctx, binary, args, directory, workerAgentEnvironment(cli.id, os.Environ(), directory, directory))
+	cmd := workerCommandProcess(ctx, binary, args, directory, workerAgentEnvironment(os.Environ(), directory))
 	cmd.Stdin = strings.NewReader("Return only the word ready.")
 	output := &boundedProbeOutput{}
 	cmd.Stdout = output

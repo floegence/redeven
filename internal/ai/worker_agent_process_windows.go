@@ -17,7 +17,7 @@ func configureWorkerProcessGroup(*exec.Cmd) {}
 func workerDirectoryIdentity(string) (string, error) {
 	return "", errors.New("worker adapter unavailable on Windows")
 }
-func workerProcessInvocation(_, _, _, binary string, args []string) (string, []string) {
+func workerProcessInvocation(_, _, binary string, args []string) (string, []string) {
 	return binary, args
 }
 

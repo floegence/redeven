@@ -9,7 +9,8 @@ import (
 	"github.com/google/uuid"
 )
 
-const dropWorkerModels = `DROP TABLE project_worker_models; `
+const dropNativeDeliveries = "DROP TABLE project_native_deliveries; "
+const dropWorkerModels = dropNativeDeliveries + `DROP TABLE project_worker_models; `
 const dropReports = dropWorkerModels + `DROP TABLE project_assignment_reports; `
 const dropWorkGroups = dropReports + `DROP TABLE project_work_children; `
 const dropDevelopment = dropWorkGroups + `DROP TABLE project_development_jobs; DROP TABLE project_development_grants; `

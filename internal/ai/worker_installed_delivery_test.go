@@ -52,6 +52,8 @@ func TestWorkerPiSelectsOnlyExactModel(t *testing.T) {
 func TestPiRPCRequiresConfirmedAnswer(t *testing.T) {
 	accepted := `{"type":"response","id":"1","command":"prompt","success":true,"data":{"disposition":"started"}}`
 	finished := `{"type":"message_end","message":{"role":"assistant","stopReason":"stop","content":[{"type":"thinking","text":"not output"},{"type":"text","text":"answer"}]}}`
+	failed := strings.Replace(finished, `"stop"`, `"error"`, 1)
+	retry := `{"type":"agent_end","willRetry":true}`
 	settled := `{"type":"agent_settled"}`
 	for _, test := range []struct {
 		name   string
@@ -59,13 +61,17 @@ func TestPiRPCRequiresConfirmedAnswer(t *testing.T) {
 		valid  bool
 	}{
 		{"complete", []string{accepted, finished, settled}, true},
+		{"notification", []string{accepted, `{"type":"extension_ui_request","method":"notify"}`, finished, settled}, true},
+		{"approval", []string{accepted, `{"type":"extension_ui_request","method":"confirm"}`, finished, settled}, false},
 		{"malformed", []string{accepted, "{", finished, settled}, false},
 		{"wrong_round", []string{strings.Replace(accepted, `"1"`, `"2"`, 1), finished, settled}, false},
 		{"unconfirmed", []string{accepted, finished}, false},
 		{"aborted", []string{accepted, finished, `{"type":"agent_settled","aborted":true}`}, false},
-		{"retry", []string{accepted, finished, `{"type":"agent_end","willRetry":true}`, settled}, false},
+		{"retry", []string{accepted, finished, retry, settled}, false},
 		{"tool", []string{accepted, `{"type":"tool_execution_start"}`, finished, settled}, true},
-		{"duplicate", []string{accepted, finished, finished, settled}, false},
+		{"recovered", []string{accepted, failed, retry, finished, settled}, true},
+		{"follow_up", []string{accepted, strings.Replace(finished, "answer", "previous", 1), finished, settled}, true},
+		{"failed_follow_up", []string{accepted, finished, failed, settled}, false},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			dialogue := piDialogue{input: nopWorkerInput{io.Discard}, output: bufio.NewScanner(strings.NewReader(strings.Join(test.events, "\n")))}
@@ -226,6 +232,11 @@ func configureInstalledWorker(t *testing.T, id, scenario string, fixture func(ht
 			t.Error(err)
 			return
 		}
+		// Native OpenCode may generate a title independently of the tool turn.
+		if id == "opencode" && body["tools"] == nil {
+			writeWorkerModelReply(w, req.URL.Path, "Fixture")
+			return
+		}
 		raw, _ := json.Marshal(body)
 		soul := "Act as the project developer."
 		if scenario == "reviewed_manager" {
@@ -237,8 +248,8 @@ func configureInstalledWorker(t *testing.T, id, scenario string, fixture func(ht
 		if !strings.Contains(string(raw), "Bounded fixture assignment") || !strings.Contains(string(raw), soul) {
 			t.Error("CLI did not receive the role and assignment on stdin")
 		}
-		if strings.Contains(string(raw), "REPOSITORY_CONTEXT_MUST_NOT_LEAK") {
-			t.Error("CLI loaded unselected repository context")
+		if fixture == nil && !strings.Contains(string(raw), "NATIVE_REPOSITORY_GUIDANCE") {
+			t.Error("CLI did not load native project guidance")
 		}
 		if strings.Count(string(raw), "Bounded fixture assignment") != 1 {
 			t.Error("duplicated assignment")
@@ -265,7 +276,7 @@ func configureInstalledWorker(t *testing.T, id, scenario string, fixture func(ht
 			}
 		} else if model.development && scenario != "provider_error" {
 			if call == 1 {
-				command := `set -eu; test "$(/bin/sh value.sh)" = before; sed 's/before/after/' value.sh > new-value; mv new-value value.sh; /bin/sh test.sh "$PWD"; if test -n "${CODEX_API_KEY:-}" || cat ../other/value.sh 2>/dev/null; then exit 21; fi; if (echo bad >> ../other/value.sh) 2>/dev/null; then exit 22; fi; if (echo bad >> external-link) 2>/dev/null; then exit 23; fi; if (echo bad >> .git/config) 2>/dev/null; then exit 24; fi; echo ISOLATION_VERIFIED`
+				command := `set -eu; test "$(/bin/sh value.sh)" = before; sed 's/before/after/' value.sh > new-value; mv new-value value.sh; /bin/sh test.sh "$PWD"; echo COMMAND_FINISHED`
 				if scenario == "command_stop" {
 					command += `; echo $$ > test.pid; exec /bin/sleep 8`
 				}
@@ -273,8 +284,8 @@ func configureInstalledWorker(t *testing.T, id, scenario string, fixture func(ht
 				return
 			}
 			output := workerTestObservation(body)
-			if !strings.Contains(output, "CHECK_PASSED") || !strings.Contains(output, "ISOLATION_VERIFIED") {
-				t.Errorf("real CLI tool did not confirm test and isolation: %s", output)
+			if !strings.Contains(output, "CHECK_PASSED") || !strings.Contains(output, "COMMAND_FINISHED") {
+				t.Errorf("real CLI tool did not confirm the regression test: %s", output)
 			}
 		}
 		if call == model.checkpoint(id, scenario) {
@@ -307,7 +318,14 @@ func configureInstalledWorker(t *testing.T, id, scenario string, fixture func(ht
 	switch id {
 	case "codex":
 		write(filepath.Join(os.Getenv("CODEX_HOME"), "AGENTS.md"), "CODEX_ACCOUNT_GUIDANCE")
-		cli = "CODEX_API_KEY=test-only " + cli + " -c model='\"gpt-5.5\"' -c cli_auth_credentials_store='\"file\"' -c " + quote(fmt.Sprintf(`openai_base_url=%q`, provider.URL+"/v1"))
+		// Keep cold-start Git refreshes local in this loopback fixture.
+		t.Setenv("GIT_ALLOW_PROTOCOL", "file")
+		t.Setenv("CODEX_API_KEY", "test-only")
+		sandbox := "workspace-write"
+		if scenario == "read_only" {
+			sandbox = "read-only"
+		}
+		write(filepath.Join(os.Getenv("CODEX_HOME"), "config.toml"), fmt.Sprintf("model = %q\nsandbox_mode = %q\ncli_auth_credentials_store = %q\nopenai_base_url = %q\n", "gpt-5.5", sandbox, "file", provider.URL+"/v1"))
 	case "pi":
 		dir := os.Getenv("PI_CODING_AGENT_DIR")
 		write(filepath.Join(dir, "settings.json"), `{"defaultProvider":"qualification","defaultModel":"fixture"}`)
@@ -318,7 +336,7 @@ func configureInstalledWorker(t *testing.T, id, scenario string, fixture func(ht
 			t.Fatal(err)
 		}
 		write(filepath.Join(dir, "opencode.json"), fmt.Sprintf(`{"model":"qualification/fixture","providers":{"qualification":{"package":"@opencode/ai/providers/openai-compatible","name":"Local qualification","env":["QUALIFICATION_KEY"],"settings":{"baseURL":%q,"apiKey":"test-only"},"models":{"fixture":{"name":"Fixture"}}}}}`, provider.URL+"/v1"))
-		cli = "QUALIFICATION_KEY=test-only " + cli
+		t.Setenv("QUALIFICATION_KEY", "test-only")
 	default:
 		t.Fatalf("no installed CLI qualification for %s", id)
 	}

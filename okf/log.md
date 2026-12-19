@@ -2,6 +2,7 @@
 
 ## 2026-12-18
 
+- Honor [native Worker permissions](architecture/project-worker-development.md), retire restricted grants and keep independent verification separate.
 - Separate [shared Floeterm sessions and command processes](ai/terminal-tool-runtime.md) and migrate saved tool allowlists once.
 - Bound [Workbench interaction styling and cold page mounts](ui/workbench-composition.md#surface-lifetime) with retained widgets.
 - Separate [committed thread time](ui/flower-live-timeline.md#baseline-and-windows) from live draft activity during model pauses and reconnection.

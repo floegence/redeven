@@ -41,7 +41,7 @@ export default function ProjectDevelopmentPanel(props:DevelopmentSetup & {projec
     try {
       const result=await fetchSessionJSON<Scope | {worker_choices:string[]}>(`/_redeven_proxy/api/projects/${props.project}/channels`,{
         method:'POST', headers:{'X-Redeven-Project-ID':props.project}, signal:lifetime.signal,
-        body:JSON.stringify({channel_id:target.id,revision:target.revision,action:scope?'enable_development':'preview_development',development:scope??{repository_id:repository(),worker:worker() || undefined}}),
+        body:JSON.stringify({channel_id:target.id,revision:target.revision,native_permissions:scope ? true : undefined,action:scope?'enable_development':'preview_development',development:scope??{repository_id:repository(),worker:worker() || undefined}}),
       });
       if (lifetime.signal.aborted) return;
       if (scope) props.close();
@@ -89,7 +89,7 @@ export default function ProjectDevelopmentPanel(props:DevelopmentSetup & {projec
       <strong><ProjectWorkerMark agent={scope().worker}/>{scope().worker_version} · {scope().worker_model || labels().agentDefault}</strong>
       <small>{target.role} · {scope().model}</small>
     </div>}</Show>
-    <p>{copy().scope}</p><small>{copy().cost}</small>
+    <p>{copy().scope}</p><p>{i18n.t('projectRole.nativeAccess')}</p><small>{copy().cost}</small>
     <Show when={error()}><div role="alert" class="text-destructive">
       {error()==='answer_model'?projectAnswers[i18n.locale()].modelError:error()==='capacity'?projectExecution[i18n.locale()].limit:i18n.t(error()==='repository'?'projectDelivery.invalidRepo':error()==='worker'||error()==='sandbox'?workerBlockReason(error()):'channelSetup.conflict')}
     </div></Show>

@@ -722,7 +722,7 @@
   .pr-gallery-scroll:not([data-collection=people]) { container: companions / size; }
   @container companions (height < 426px) {
     .pr-gallery-grid label { gap: 4px; padding-block: 5px; }
-    .pr-gallery-grid .pr-role-mark { width: clamp(50px,calc(25cqh - 36px),62px); height: auto; aspect-ratio: 1; }
+    .pr-gallery-grid .pr-role-mark { width: clamp(44px,calc(25cqh - 36px),62px); height: auto; aspect-ratio: 1; }
   }
 }
 @container avatar (max-width: 510px) {

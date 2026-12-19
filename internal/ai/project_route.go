@@ -61,13 +61,12 @@ func chooseDevelopmentWorker(candidates []WorkerAgentCatalogItem, load map[strin
 	if pin != "" {
 		reason = "specified"
 	}
-	var busy, sandboxBlocked bool
+	var busy bool
 	for _, candidate := range candidates {
 		if candidate.TaskMode != "development" || candidate.ID == "" || pin != "" && candidate.ID != pin {
 			continue
 		}
 		if !candidate.Available {
-			sandboxBlocked = sandboxBlocked || candidate.Reason == ErrWorkerSandbox.Error()
 			continue
 		}
 		if load[candidate.ID] > 0 {
@@ -78,9 +77,6 @@ func chooseDevelopmentWorker(candidates []WorkerAgentCatalogItem, load map[strin
 		}
 	}
 	if selected.ID == "" {
-		if sandboxBlocked {
-			return selected, "", errors.Join(ErrDeliveryWorker, ErrWorkerSandbox)
-		}
 		return selected, "", ErrDeliveryWorker
 	}
 	if pin == "" && busy && load[selected.ID] == 0 {
@@ -135,8 +131,7 @@ func (manager *workerAgentManager) routeDevelopment(ctx context.Context, allowed
 		cli, _, err := resolveWorkerAgent(id, repo, stateDir)
 		if err == nil {
 			candidates = append(candidates, WorkerAgentCatalogItem{ID: id, Available: true, Version: cli.version, TaskMode: cli.taskMode()})
-		} else if errors.Is(err, ErrWorkerSandbox) {
-			candidates = append(candidates, WorkerAgentCatalogItem{ID: id, TaskMode: "development", Reason: ErrWorkerSandbox.Error()})
+
 		}
 	}
 	return choosePolicyWorker(candidates, manager.workerLoad(""), pin, preference)
@@ -325,6 +320,9 @@ func (s *Service) ProjectDeliveryPreview(ctx context.Context, meta *session.Meta
 	baseline, err := gitruntime.New().ProjectBaseline(ctx, path)
 	if err != nil {
 		return &preview, ErrDeliveryRepository
+	}
+	if err := checkDeliveryVerifier(ctx, s.stateDir); err != nil {
+		return &preview, err
 	}
 	selected, reason, err := manager.routeDevelopment(ctx, workspace.Roles[index].WorkerAgents, path, s.stateDir, preview.pin, workspace.Execution.ForRole(preview.RoleID))
 	if err != nil {
