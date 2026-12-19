@@ -98,8 +98,14 @@ try {
       }
       tabs()[1].focus({ preventScroll: true }); tabs()[1].click(); await frame();
       check(tabs()[1].getAttribute('aria-selected') === 'true', 'Cloud not selected');
+      const checkPerspective = () => {
+        const painted = [...card.querySelectorAll('[role=tabpanel]')]
+          .filter(panel => getComputedStyle(panel).visibility === 'visible' && Number(getComputedStyle(panel).opacity) > 0);
+        check(painted.length === 1 && painted[0].id === tabs()[1].getAttribute('aria-controls'), 'overlapping perspective text');
+      };
+      checkPerspective();
       for (const snap of [retrying, denied, connected]) {
-        publish(snap); await frame(); sample();
+        publish(snap); await frame(); sample(); checkPerspective();
         check(document.activeElement === tabs()[1], 'lost focus during recovery');
       }
       tabs()[0].click(); publish(pending);

@@ -3923,10 +3923,9 @@ html.dark .redeven-gateway-mark {
   .redeven-environment-owner-panel {
     transition: opacity var(--floe-duration-fast) var(--floe-ease-out);
   }
-  .redeven-environment-owner-panel[aria-hidden="true"], .redeven-environment-kind-tag[aria-hidden="true"] {
-    opacity: 0;
-    transition: opacity var(--floe-duration-fast) var(--floe-ease-out), visibility 0s var(--floe-duration-fast);
-  }
+  /* Keep the incoming text legible from frame one. Never composite two owners' labels. */
+  .redeven-environment-owner-panel[aria-hidden="true"] { opacity: .6; transition: none; }
+  .redeven-environment-kind-tag[aria-hidden="true"] { transition: none; }
   .redeven-environment-owner-tabs:focus-within { transition: none; }
   @starting-style {
     .redeven-environment-owner-tabs { opacity: 0; }
