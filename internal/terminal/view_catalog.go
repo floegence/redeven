@@ -14,6 +14,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/floegence/redeven/internal/persistence/sqliteutil"
+	"github.com/google/uuid"
 )
 
 var (
@@ -31,10 +32,34 @@ type TerminalView struct {
 	CreatedAtMs int64  `json:"created_at_ms"`
 	UpdatedAtMs int64  `json:"updated_at_ms"`
 }
-type TerminalViewSnapshot struct {
-	Revision uint64         `json:"revision"`
-	Views    []TerminalView `json:"views"`
+
+// Project panels have always persisted this exact home, including empty layouts.
+// Ordinary Workbench widget names containing "project" remain Environment-owned.
+func viewProjectID(home string) string {
+	id, ok := strings.CutPrefix(home, "widget:project-")
+	if ok && len(id) == 36 && uuid.Validate(id) == nil {
+		return id
+	}
+	return ""
 }
+
+type TerminalViewSnapshot struct {
+	ProjectID string         `json:"project_id,omitempty"`
+	Revision  uint64         `json:"revision"`
+	Views     []TerminalView `json:"views"`
+}
+
+func (s TerminalViewSnapshot) forProject(id string) TerminalViewSnapshot {
+	views := make([]TerminalView, 0)
+	for _, view := range s.Views {
+		if viewProjectID(view.Home) == id {
+			views = append(views, view)
+		}
+	}
+	return TerminalViewSnapshot{ProjectID: id, Revision: s.Revision, Views: views}
+}
+
+const terminalViewLimit = 64
 
 type viewCatalog struct {
 	path     string
@@ -156,14 +181,15 @@ func viewCatalogSchemaSpec() sqliteutil.Spec {
 			return err
 		}
 		defer rows.Close()
-		count = 0
+		counts := make(map[string]int)
 		for rows.Next() {
 			var v TerminalView
 			if err := rows.Scan(&v.ID, &v.Name, &v.LayoutJSON, &v.Revision, &v.CreatedAtMs, &v.UpdatedAtMs, &v.Home); err != nil {
 				return err
 			}
-			count++
-			if count > 64 || v.Revision < 1 || v.Revision > revision || v.CreatedAtMs < 1 || v.UpdatedAtMs < v.CreatedAtMs {
+			scope := viewProjectID(v.Home)
+			counts[scope]++
+			if counts[scope] > terminalViewLimit || v.Revision < 1 || v.Revision > revision || v.CreatedAtMs < 1 || v.UpdatedAtMs < v.CreatedAtMs {
 				return errInvalidView
 			}
 			if err := validateView(v); err != nil {
@@ -258,7 +284,7 @@ func (c *viewCatalog) snapshotLocked() TerminalViewSnapshot {
 		}
 		return views[i].ID < views[j].ID
 	})
-	return TerminalViewSnapshot{c.revision, views}
+	return TerminalViewSnapshot{Revision: c.revision, Views: views}
 }
 
 type terminalViewChange struct {
@@ -278,7 +304,7 @@ func (c *viewCatalog) Update(changes []terminalViewChange) (TerminalViewSnapshot
 	return c.updateLocked(changes, nil)
 }
 func (c *viewCatalog) updateLocked(changes []terminalViewChange, canPlace func(string) bool) (TerminalViewSnapshot, error) {
-	if len(changes) == 0 || len(changes) > 64 {
+	if len(changes) == 0 {
 		return TerminalViewSnapshot{}, errInvalidView
 	}
 	next := make(map[string]TerminalView, len(c.views))
@@ -325,8 +351,13 @@ func (c *viewCatalog) updateLocked(changes []terminalViewChange, canPlace func(s
 		}
 		next[view.ID] = view
 	}
-	if len(next) > 64 {
-		return TerminalViewSnapshot{}, errInvalidView
+	counts := make(map[string]int)
+	for _, view := range next {
+		scope := viewProjectID(view.Home)
+		counts[scope]++
+		if counts[scope] > terminalViewLimit {
+			return TerminalViewSnapshot{}, errInvalidView
+		}
 	}
 	if err := validateViewOwnership(next); err != nil {
 		return TerminalViewSnapshot{}, err

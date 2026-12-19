@@ -30,6 +30,8 @@ function ProjectTerminalContent(props: ProjectTerminalProps) {
   const [session, setSession] = createSignal<{requestId:string; workingDir:string; groupId:string; preferredName:string}>();
   let mounted = true;
   onCleanup(() => {mounted = false;});
+  const widgetId = 'project-' + props.projectID;
+  const terminalWidgets = () => [{ id: widgetId, title: props.projectName, sessionIds: catalog?.sessions().map(session => session.id) ?? [] }];
   const groups = () => catalog?.groups() ?? [];
   const hasSavedGroup = () => groups().some(group => !group.pending);
   const failed = () => !!catalog?.error?.() && !catalog.loading();
@@ -69,7 +71,7 @@ function ProjectTerminalContent(props: ProjectTerminalProps) {
       props.onOpenHandled?.();
       const available = !!catalog.navigation && catalog.sessions().some(item => item.id === id);
       setMissingSession(!available);
-      if (available) catalog.navigation?.open({ sessionId: id, widgetId: 'project-' + props.projectID });
+      if (available) catalog.navigation?.open({ sessionId: id, widgetId });
     });
   });
   createEffect(() => {
@@ -106,7 +108,7 @@ function ProjectTerminalContent(props: ProjectTerminalProps) {
     <Show when={hasSavedGroup()}>
       <div class="flex h-full min-h-0 flex-col overflow-hidden">
         <Show when={error()}><div role="alert" class="flex items-center justify-center gap-2 p-2 text-sm text-destructive">{i18n.t('projects.writeFailed')}<Button size="sm" variant="outline" disabled={!canCreate()} onClick={() => void initializeGroup(true)}>{i18n.t('common.actions.retry')}</Button></div></Show>
-        <div class="min-h-0 flex-1"><TerminalPanel variant="panel" projectID={props.projectID} widgetId={`project-${props.projectID}`}
+        <div class="min-h-0 flex-1"><TerminalPanel variant="panel" projectID={props.projectID} widgetId={widgetId} terminalWidgets={terminalWidgets}
           openSessionRequest={session()} onOpenSessionRequestHandled={id => {if (session()?.requestId === id) setSession(undefined);}} /></div>
       </div>
     </Show>
@@ -124,9 +126,11 @@ function ProjectTerminalContent(props: ProjectTerminalProps) {
 
 export function ProjectTerminalWorkspace(props: ProjectTerminalProps) {
   const env = useEnvContext();
-  return <TerminalSessionCatalogProvider accessReady={env.resourceCacheAccess?.().phase === 'ready'} projectID={props.projectID}>
-    <div class="h-full min-h-0 overflow-hidden" aria-label={props.projectName}>
-      <ProjectTerminalContent {...props} />
-    </div>
-  </TerminalSessionCatalogProvider>;
+  return <Show when={props.projectID} keyed>{projectID =>
+    <TerminalSessionCatalogProvider accessReady={env.resourceCacheAccess?.().phase === 'ready'} projectID={projectID}>
+      <div class="h-full min-h-0 overflow-hidden" aria-label={props.projectName}>
+        <ProjectTerminalContent {...props} projectID={projectID} />
+      </div>
+    </TerminalSessionCatalogProvider>
+  }</Show>;
 }

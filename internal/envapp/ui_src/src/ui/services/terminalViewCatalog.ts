@@ -1,5 +1,5 @@
 import { batch, createEffect, createMemo, createSignal, onCleanup, untrack, type Accessor } from 'solid-js';
-import type { SplitWorkspaceLayout } from '@floegence/floe-webapp-core/layout';
+import { splitWorkspaceItems, type SplitWorkspaceLayout } from '@floegence/floe-webapp-core/layout';
 import { isTerminalViewLayout, viewSessionIds, vacateViewSessions } from './terminalViewLayout';
 import type { RedevenV1Rpc } from '../protocol/redeven_v1/contract';
 import type { TerminalView, TerminalViewSnapshot, TerminalViewsUpdateRequest } from '../protocol/redeven_v1/sdk/terminalViews';
@@ -8,9 +8,15 @@ type WorkspaceView = Omit<TerminalView, 'layout'> & { layout: SplitWorkspaceLayo
 type WorkspaceSnapshot = { revision: number; views: WorkspaceView[] };
 type ViewDraft = Omit<WorkspaceView, 'revision' | 'createdAtMs' | 'updatedAtMs'>;
 
-/** One environment-scoped projection; per-view revisions prevent lost concurrent edits. */
+function samePaneIds(a: SplitWorkspaceLayout, b: SplitWorkspaceLayout) {
+  const left = splitWorkspaceItems(a), right = splitWorkspaceItems(b);
+  return left.length === right.length && left.every((id, index) => id === right[index]);
+}
+
+/** One Environment or Project projection; per-view revisions prevent lost concurrent edits. */
 export function createTerminalViewCatalog(options: {
   scope: Accessor<string>;
+  projectId?: Accessor<string | undefined>;
   connected: Accessor<boolean>;
   enabled?: Accessor<boolean>;
   rpc: Pick<RedevenV1Rpc['terminal'], 'listViews' | 'updateViews' | 'onViewsChanged'>;
@@ -42,6 +48,7 @@ export function createTerminalViewCatalog(options: {
     return ids;
   });
   const accept = (next: TerminalViewSnapshot, discardDrafts = false) => {
+    if (next.projectId !== options.projectId?.()) throw new Error('Terminal view scope mismatch');
     const owners = new Set<string>();
     const views = next.views.map(view => {
       // Layout validation belongs at the UI adapter, using the published owner.
@@ -72,7 +79,7 @@ export function createTerminalViewCatalog(options: {
     const epoch = generation;
     setReady(false);
     try {
-      const next = await options.rpc.listViews();
+      const next = await options.rpc.listViews(options.projectId?.());
       if (disposed || epoch !== generation) return;
       batch(() => { accept(next, true); baseRevisions.clear(); setDrafts(new Map()); setError(null); setReady(true); });
     } catch { if (!disposed && epoch === generation) setError(current => current === 'save' || drafts().size > 0 ? 'save' : 'load'); }
@@ -86,7 +93,8 @@ export function createTerminalViewCatalog(options: {
     const epoch = generation;
     setSaving(true);
     try {
-      const next = changes.length ? await options.rpc.updateViews({ changes }) : snapshot();
+      const projectId = options.projectId?.();
+      const next = changes.length ? await options.rpc.updateViews({ changes, ...(projectId ? { projectId } : {}) }) : { ...snapshot(), projectId };
       if (disposed || epoch !== generation) return;
       batch(() => {
         accept(next);
@@ -118,12 +126,13 @@ export function createTerminalViewCatalog(options: {
     if (!connected || !currentEnabled) return;
     const epoch = generation;
     let active = true;
-    void options.rpc.listViews().then(next => {
+    void options.rpc.listViews(options.projectId?.()).then(next => {
       if (!active || disposed || epoch !== generation) return;
       accept(next); setReady(true); setError(current => current === 'load' ? null : current);
     }).catch(() => { if (active && !disposed && epoch === generation) setError(current => current === 'save' || drafts().size > 0 ? 'save' : 'load'); });
     const unsubscribe = options.rpc.onViewsChanged(next => {
       if (!active || disposed || epoch !== generation) return;
+      if (next.projectId !== options.projectId?.()) return;
       try { accept(next); } catch { setError(current => current === 'save' || drafts().size > 0 ? 'save' : 'load'); }
     });
     onCleanup(() => {
@@ -141,7 +150,16 @@ export function createTerminalViewCatalog(options: {
   createEffect(() => {
     drafts(); saving(); error(); ready(); options.connected();
     if (timer) clearTimeout(timer);
-    if (!saving() && !error() && ready() && options.connected() && drafts().size) timer = setTimeout(() => { void flush(); }, 180);
+    if (saving() || error() || !ready() || !options.connected() || !drafts().size) return;
+    // A Project can unmount immediately after a split. Send membership edits
+    // now, while still coalescing continuous divider movement.
+    const structural = options.projectId?.() && [...drafts()].some(([id, draft]) => {
+      const previous = snapshot().views.find(view => view.id === id);
+      return !draft || !previous || draft.name !== previous.name
+        || !samePaneIds(draft.layout, previous.layout);
+    });
+    if (structural) untrack(() => { void flush(); });
+    else timer = setTimeout(() => { void flush(); }, 180);
   });
   onCleanup(() => { disposed = true; generation++; if (timer) clearTimeout(timer); });
   return {

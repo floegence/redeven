@@ -21,6 +21,7 @@ const rpcState = vi.hoisted(() => ({
   installedAgents: [] as string[],
   views: [] as any[],
   viewRevision: 1,
+  createSession: vi.fn(),
   viewListeners: new Set<(snapshot: { revision: number; views: any[] }) => void>(),
 }));
 const runtimeState = vi.hoisted(() => ({
@@ -56,6 +57,7 @@ vi.mock('../pages/EnvContext', () => ({
     return {
       env_id: () => envState.id(),
       env,
+      resourceCacheAccess: () => ({ phase: 'ready' }),
       viewMode: () => 'activity',
       setViewMode: vi.fn(),
       openDebugConsole: vi.fn(),
@@ -69,8 +71,8 @@ vi.mock('../pages/EnvContext', () => ({
 vi.mock('../protocol/redeven_v1', () => ({
   useRedevenRpc: () => ({
     terminal: {
-      listViews: vi.fn(async () => ({ revision: rpcState.viewRevision, views: [...rpcState.views] })),
-      updateViews: vi.fn(async ({ changes }) => {
+      listViews: vi.fn(async (projectId) => ({ projectId, revision: rpcState.viewRevision, views: [...rpcState.views] })),
+      updateViews: vi.fn(async ({ changes, projectId }) => {
         for (const req of changes) {
           const previous = rpcState.views.find(view => view.id === req.id);
           if ((previous?.revision ?? 0) !== req.baseRevision) throw new Error('conflict');
@@ -78,18 +80,19 @@ vi.mock('../protocol/redeven_v1', () => ({
         const revision = ++rpcState.viewRevision;
         for (const req of changes) {
           rpcState.views = rpcState.views.filter(view => view.id !== req.id);
-          if (!('delete' in req)) rpcState.views.push({ id: req.id, name: req.name, layout: req.layout, revision, createdAtMs: 1, updatedAtMs: 1 });
+          if (!('delete' in req)) rpcState.views.push({ id: req.id, name: req.name, home: req.home, layout: req.layout, revision, createdAtMs: 1, updatedAtMs: 1 });
         }
-        return { revision, views: [...rpcState.views] };
+        return { projectId, revision, views: [...rpcState.views] };
       }),
       onViewsChanged: vi.fn(listener => {
         rpcState.viewListeners.add(listener);
         return () => rpcState.viewListeners.delete(listener);
       }),
       listSessions: vi.fn(async () => ({ sessions: rpcState.sessions })),
-      listGroups: vi.fn(async () => ({
+      listGroups: vi.fn(async (projectId) => ({
+        projectId,
         shellInventory: {default:'sh', choices:[], installedAgents:[...rpcState.installedAgents]},
-        groups: [{
+        groups: projectId ? rpcState.extraGroups : [{
           id: 'default',
           name: 'Default',
           defaultWorkingDir: '/',
@@ -100,7 +103,7 @@ vi.mock('../protocol/redeven_v1', () => ({
         }, ...rpcState.extraGroups],
         revision: 1,
       })),
-      createSession: vi.fn(),
+      createSession: rpcState.createSession,
       deleteSession: vi.fn(),
       onSessionsChanged: vi.fn(() => () => undefined),
       onGroupCatalogChanged: vi.fn(() => () => undefined),
@@ -157,6 +160,7 @@ vi.mock('./TerminalSessionRuntime', () => ({
 
 import { TerminalSessionCatalogProvider } from '../services/terminalSessionCatalog';
 import type { TerminalPanelSessionOperations } from './TerminalPanel';
+import { ProjectTerminalWorkspace } from '../pages/ProjectTerminalWorkspace';
 import { TerminalPanel } from './TerminalPanel';
 import { installTerminalTheme, useTerminalPreferences } from '../services/terminalPreferences';
 import { redevenTerminalPresets, terminalPresetDocument } from '../services/terminalThemeDocument';
@@ -262,6 +266,12 @@ describe('TerminalPanel loading continuity', () => {
     rpcState.extraGroups = [];
     rpcState.installedAgents = [];
     rpcState.views = []; rpcState.viewRevision = 1;
+    rpcState.createSession.mockReset().mockImplementation(async ({ projectId, groupId, workingDir }) => {
+      if (projectId !== 'p1' || groupId !== 'repo' || workingDir !== '/workspace') throw Error('Unexpected session scope');
+      const session = { ...createdSession('project-' + rpcState.sessions.length), groupId, workingDir };
+      rpcState.sessions = [...rpcState.sessions, session];
+      return { session };
+    });
     localStorage.removeItem("redeven_terminal_workspace:v1:env-1:terminal_page:active-view");
     runtimeState.propsBySession.clear();
     flowerLauncher.mockClear();
@@ -347,6 +357,73 @@ describe('TerminalPanel loading continuity', () => {
     expect(host.querySelector('[data-terminal-session-id][aria-current="page"]')).toBe(selectedSession);
     expect(currentRuntimes.every(node => node.isConnected)).toBe(true);
     expect(host.querySelectorAll('[data-terminal-session-id]')).toHaveLength(4);
+  });
+
+  async function renderProjectTerminal() {
+    await page.viewport(1280, 800);
+    const host = document.createElement('div');
+    Object.assign(host.style, { width: '650px', height: '640px' });
+    document.body.append(host);
+    rpcState.extraGroups = [{ id: 'repo', name: 'Repo', projectId: 'p1', defaultWorkingDir: '/workspace',
+      sortOrder: 0, createdAtMs: 1, updatedAtMs: 1, isDefault: false }];
+    rpcState.sessions = [{ ...createdSession('original'), groupId: 'repo' }];
+    const mount = () => render(() => <ProjectTerminalWorkspace projectID="p1" projectName="Demo" writable
+      repositories={[{ id: 'repo', name: 'Repo', path: '/workspace' }]} onAddRepository={vi.fn()} />, host);
+    const panes = () => visibleElements(host, '[data-floe-split-pane]').map(node => node.getAttribute('data-floe-split-pane'));
+    const menu = async (id: string, action: string) => {
+      await expect.poll(() => runtimeState.propsBySession.has(id)).toBe(true);
+      runtimeState.propsBySession.get(id).onInteractive?.(id);
+      host.querySelector('[data-terminal-runtime-session="' + id + '"]')!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: 360, clientY: 210 }));
+      if (action.startsWith('Split')) await userEvent.hover(page.getByRole('menuitem', { name: 'Split pane', exact: true }));
+      await userEvent.click(page.getByRole('menuitem', { name: action, exact: true }));
+    };
+    disposeRendered = mount();
+    return { host, mount, panes, menu };
+  }
+
+  it('keeps the original shell and discards only the preview when project split creation fails', async () => {
+    const create = deferred<never>();
+    rpcState.createSession.mockReturnValueOnce(create.promise);
+    const { host, panes, menu } = await renderProjectTerminal();
+    await expect.poll(panes).toEqual(['original']);
+    const runtime = () => host.querySelector('[data-terminal-runtime-session="original"]');
+    const original = runtime();
+    await menu('original', 'Split left');
+    await expect.poll(() => rpcState.createSession.mock.calls.length).toBe(1);
+    expect(panes()).toHaveLength(2);
+    const preview = host.querySelector('[data-floe-split-pane^="pending-"]')!;
+    expect(preview.getBoundingClientRect().x).toBeLessThan(original!.getBoundingClientRect().x);
+    expect(rpcState.views).toEqual([]);
+    expect(runtime()).toBe(original);
+    create.reject(new Error('Creation failed'));
+    await expect.poll(panes).toEqual(['original']);
+    expect(runtime()).toBe(original);
+    expect(rpcState.views).toEqual([]);
+    await menu('original', 'Split right');
+    await expect.poll(panes).toEqual(['original', 'project-1']);
+    expect(rpcState.views).toHaveLength(1);
+  });
+
+  it('keeps project splits in one view across compact tabs, remount and detach', async () => {
+    const { host, mount, panes, menu } = await renderProjectTerminal();
+    await menu('original', 'Split right');
+    await expect.poll(() => rpcState.views.length).toBe(1);
+    expect(panes()).toEqual(['original', 'project-1']);
+    const id = rpcState.views[0].id;
+    expect(rpcState.views[0].home).toBe('widget:project-p1');
+    host.style.width = '440px';
+    await expect.poll(() => host.querySelectorAll('nav[aria-label="Terminal panes"] button').length).toBe(2);
+    host.style.width = '650px';
+    await expect.poll(panes).toEqual(['original', 'project-1']);
+    await menu('project-1', 'Split below');
+    await expect.poll(() => rpcState.viewRevision).toBe(3);
+    expect(rpcState.views.map(view => view.id)).toEqual([id]);
+    disposeRendered?.();
+    disposeRendered = mount();
+    await expect.poll(panes).toEqual(['original', 'project-1', 'project-2']);
+    await menu('project-2', 'Remove from view');
+    await expect.poll(() => rpcState.views[0].layout.second.second.empty).toBe(true);
+    expect(rpcState.sessions).toHaveLength(3);
   });
 
   it('collapses a closed split without remounting the other sessions', async () => {

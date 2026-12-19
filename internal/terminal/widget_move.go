@@ -33,7 +33,7 @@ func (m *Manager) MoveWidgetSession(req WidgetSessionMove, commit WidgetMoveComm
 	catalog := m.viewCatalog
 	catalog.mu.Lock()
 	defer catalog.mu.Unlock()
-	if !m.sessionAvailableForInteraction(req.SessionID) || m.isContainerExecSession(req.SessionID) {
+	if !m.sessionAvailableForInteraction(req.SessionID) || m.isContainerExecSession(req.SessionID) || m.requireSessionProjectScope(req.SessionID, "") != nil {
 		return errViewConflict
 	}
 	if catalog.path == "" {
@@ -60,7 +60,7 @@ func (m *Manager) MoveWidgetSession(req WidgetSessionMove, commit WidgetMoveComm
 			continue
 		}
 		sourceID = view.ID
-		if view.ID != req.SourceView || view.Revision != req.SourceViewRevision {
+		if viewProjectID(view.Home) != "" || view.ID != req.SourceView || view.Revision != req.SourceViewRevision {
 			return errViewConflict
 		}
 		var root viewLayoutNode
@@ -83,7 +83,7 @@ func (m *Manager) MoveWidgetSession(req WidgetSessionMove, commit WidgetMoveComm
 	var targetMembers []string
 	if req.TargetView != "" {
 		view, ok := catalog.views[req.TargetView]
-		if !ok || view.Revision != req.TargetRevision || view.ID == sourceID || (view.Home != "" && view.Home != "widget:"+req.Destination) {
+		if !ok || viewProjectID(view.Home) != "" || view.Revision != req.TargetRevision || view.ID == sourceID || (view.Home != "" && view.Home != "widget:"+req.Destination) {
 			return errViewConflict
 		}
 		targetMembers = viewSessionIDs(view.LayoutJSON)
@@ -160,7 +160,7 @@ func (m *Manager) MoveWidgetSession(req WidgetSessionMove, commit WidgetMoveComm
 		for id, view := range changed {
 			catalog.views[id] = view
 		}
-		m.broadcastTerminalMetadata(TypeID_TERMINAL_VIEWS_CHANGED, catalog.snapshotLocked())
+		m.broadcastTerminalMetadata(TypeID_TERMINAL_VIEWS_CHANGED, catalog.snapshotLocked().forProject(""))
 	}
 	return nil
 }

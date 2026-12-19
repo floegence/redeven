@@ -1717,7 +1717,17 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
     activeId: activeSessionId,
     select: setActiveSessionId,
   });
+  // Pending slots are presentation only. Never persist a placeholder or send
+  // it to the session transport, even when the user changes views mid-request.
+  const pendingPane = 'pending-' + createUniqueId();
+  const [splitPreview, setSplitPreview] = createSignal<{ base: SplitWorkspaceLayout; layout: SplitWorkspaceLayout }>();
+  const renderedLayout = createMemo(() => {
+    const layout = workspace.displayedLayout();
+    const preview = splitPreview();
+    return preview && layout === preview.base ? preview.layout : layout;
+  });
   const selectWorkspacePane = (id: string) => {
+    if (id === pendingPane) return;
     if (paneDrop?.sessionId === id && paneDrop.rejected) return;
     if ((workspaceBusy() || paneDrop?.sessionId === id) && !workspace.paneIds().includes(id)) return;
     if (workspace.unavailablePaneIds().includes(id)) return;
@@ -1782,20 +1792,35 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
     const startupDir = terminalChromeBySession().get(targetId)?.canUseLocalPath
       ? terminalChromeBySession().get(targetId)?.localWorkingDir
       : terminalGroups().find(group => group.id === target.groupId)?.defaultWorkingDir;
-    if (!startupDir) return;
+    if (!startupDir) { setError(i18n.t('terminal.invalidWorkingDirectory')); return; }
+    setError(null);
     const original = workspace.displayedLayout() ?? splitWorkspacePane(targetId);
+    const splitId = 'split-' + createClientId();
     setWorkspaceBusy(true);
     try {
-      const id = await beginCreateSession(undefined, startupDir, target.groupId || 'default', false, setError, false, operationViewId);
+      if (props.projectID) {
+        // A portalled menu loses focus when closed. Keep keyboard ownership in
+        // this panel unless the user goes elsewhere before the shell is ready.
+        if (terminalFocusOwner() && shouldRestoreTerminalFocus()) rootEl?.focus({ preventScroll: true });
+        const layout = dockSplitWorkspaceItem(original, pendingPane, targetId, edge, splitId);
+        if (layout) setSplitPreview({ base: original, layout });
+      }
+      const id = await beginCreateSession(undefined, startupDir, target.groupId || 'default', false, message => {
+        if (env.env_id() !== operationEnvironment || workspace.activeViewId() !== operationViewId) return;
+        setError(message);
+        if (props.projectID && terminalFocusOwner()) notify.error(message);
+      }, false, operationViewId);
       if (!id || env.env_id() !== operationEnvironment || workspace.activeViewId() !== operationViewId || (!operationViewId && activeSessionId() !== targetId) || !sessions().some(session => session.id === targetId)) return;
       const base = operationViewId ? workspace.layout() : original;
       if (!canSplitPane(targetId) || !splitWorkspaceItems(base).includes(targetId)) return;
+      if (props.projectID) beginPendingTerminalFocus(id);
       batch(() => {
-        workspace.commit(dockSplitWorkspaceItem(base, id, targetId, edge, 'split-' + createClientId()));
+        setSplitPreview(undefined);
+        workspace.commit(dockSplitWorkspaceItem(base, id, targetId, edge, splitId));
         markSessionMounted(id);
         setActiveSessionId(id);
       });
-    } finally { setWorkspaceBusy(false); }
+    } finally { setSplitPreview(undefined); setWorkspaceBusy(false); }
   };
   const vacancyCreationUnavailable = (slotId: string) => splitUnavailable() || optimisticClosingSessionIds().has(slotId) || !terminalCatalog?.viewCatalog.ready();
   const addSessionToEmptyView = async (slotId: string, selectedGroupId?: string) => {
@@ -2744,14 +2769,14 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
   const compactPanes = createMemo(() => {
     if (isMobileLayout()) return true;
     const size = workAreaSize();
-    const tree = workspace.displayedLayout();
+    const tree = renderedLayout();
     if (!props.widgetId || !size || tree?.type !== 'split') return false;
     return [...measureSplitWorkspace(tree).panes.values()].some(pane => size.width * pane.width / 100 < 240 || size.height * pane.height / 100 < 100);
   });
   const showPaneHeaders = () => !compactPanes() && !(workspace.displayedLayout()?.type === 'pane' && workspace.vacantPaneIds().length > 0);
   const externalResults = createMemo(() => {
     const query = sessionFilterQuery().trim().toLocaleLowerCase();
-    if (!query || !props.widgetId || !terminalCatalog?.viewCatalog.ready()) return [];
+    if (!query || props.projectID || !props.widgetId || !terminalCatalog?.viewCatalog.ready()) return [];
     const widgets = props.terminalWidgets?.() ?? [];
     const hits: { title: string; target: TerminalNavigationTarget; location: string }[] = [];
     const add = (title: string, target: TerminalNavigationTarget) => {
@@ -3223,7 +3248,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
           && candidate.status === 'creating'
           && pendingTerminalSessionsCompete(candidate, pendingSession)
       ));
-      const resolvedSessionId = viewId || hasCompetingCreate
+      const resolvedSessionId = viewId || (props.projectID && !activate) || hasCompetingCreate
         ? null
         : findResolvedSessionForRemovedPendingSession(pendingSession);
       if (resolvedSessionId) {
@@ -3501,7 +3526,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
       .filter((session) => !visibleSessionIds.has(session.id));
     return preserveStableTerminalSessionReferences([...list, ...retainedSessions], previous);
   }, []);
-  const sessionPanelIds = createMemo(() => [...new Set([...renderableSessions().map(session => session.id), ...workspace.vacantPaneIds(), ...workspace.unavailablePaneIds()])]);
+  const sessionPanelIds = createMemo(() => [...new Set([...renderableSessions().map(session => session.id), ...workspace.vacantPaneIds(), ...workspace.unavailablePaneIds(), ...(splitPreview() ? [pendingPane] : [])])]);
   createEffect(() => {
     for (const id of workspace.paneIds()) {
       if (sessions().some(session => session.id === id)) markSessionMounted(id);
@@ -5397,9 +5422,9 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
               </div>
 
             </Show>
-            <Show when={compactPanes() && splitWorkspaceItems(workspace.displayedLayout()).length > 1}>
+            <Show when={compactPanes() && splitWorkspaceItems(renderedLayout()).length > 1}>
               <nav aria-label={i18n.t('terminalWorkspace.panes')} class="flex h-9 shrink-0 gap-1 overflow-x-auto border-b border-border px-1">
-                <For each={splitWorkspaceItems(workspace.displayedLayout())}>{id => <button type="button" aria-pressed={workspace.activePaneId() === id}
+                <For each={splitWorkspaceItems(renderedLayout())}>{id => id === pendingPane ? <button type="button" class="shrink-0 px-2 text-xs" disabled aria-busy="true">{i18n.t('terminal.creatingStatus')}</button> : <button type="button" aria-pressed={workspace.activePaneId() === id}
                   class="shrink-0 rounded px-2 text-xs" classList={{ 'bg-accent text-accent-foreground': workspace.activePaneId() === id }}
                   disabled={workspace.unavailablePaneIds().includes(id)}
                   onClick={() => selectWorkspacePane(id)}>{workspace.vacantPaneIds().includes(id) ? i18n.t('terminal.newSession') : sessionListItemById().get(id)?.title ?? missingPaneLabel()}</button>}</For>
@@ -5440,14 +5465,14 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
                   onCleanup(() => { element.removeEventListener('drop', handleWorkspaceDrop, true); element.removeEventListener('dragstart', preventVacancyDrag, true); });
                 }}>
                   <SplitWorkspace
-                    itemIds={sessionPanelIds()} layout={workspace.displayedLayout()} activeId={workspace.activePaneId() ?? activeDisplaySessionId()}
+                    itemIds={sessionPanelIds()} layout={renderedLayout()} activeId={workspace.activePaneId() ?? activeDisplaySessionId()}
                     compact={compactPanes()}
                     showHeaders={showPaneHeaders()}
                     resizeLabel={i18n.t('terminalWorkspace.resize')}
                     onLayoutChange={commitWorkspaceLayout} onActivate={selectWorkspacePane}
                     externalDragType={terminalCatalog?.viewCatalog && !terminalCatalog.viewCatalog.ready() ? undefined : "application/x-redeven-terminal-session"}
                     resolveExternalDrag={event => { const id = event.dataTransfer?.getData('application/x-redeven-terminal-session'); return id && sessions().some(session => session.id === id) ? id : null; }}
-                    renderHeader={sessionId => <Show when={!workspace.vacantPaneIds().includes(sessionId)} fallback={<>
+                    renderHeader={sessionId => sessionId === pendingPane ? <span class="truncate text-xs text-muted-foreground">{i18n.t('terminal.creatingStatus')}</span> : <Show when={!workspace.vacantPaneIds().includes(sessionId)} fallback={<>
                       <span class="min-w-0 flex-1 truncate text-xs text-muted-foreground">{i18n.t('terminal.newSession')}</span>
                       {vacancySplitButton(sessionId)}
                       {vacancyRemoveButton(sessionId)}
@@ -5473,6 +5498,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
                       </Show>
                     </Show>}
                     renderItem={(sessionId, visible) => {
+                      if (sessionId === pendingPane) return <TerminalLoadingPane />;
                       const sessionForId = createMemo(() => renderableSessions().find((session) => session.id === sessionId) ?? null);
                       const mountedSessionForId = createMemo(() => (
                         mountedSessionIds().has(sessionId) ? sessionForId() : null

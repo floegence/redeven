@@ -12,18 +12,23 @@ const stateRoot = path.join(directory, 'state');
 const projectRoot = process.env.FLOEGENCE_TEST_PROJECT_ROOT;
 const alias = projectRoot ? path.join(projectRoot, '.' + randomBytes(3).toString('hex')) : null;
 const checks = [];
+const accessPassword = randomBytes(24).toString('hex');
 let runtime, browser;
 try {
   await mkdir(stateRoot);
   if (alias) await symlink(stateRoot, alias);
   const openRuntime = async restartCertificate => {
-    runtime = await startRuntime(directory, { stateRoot: alias ?? stateRoot, restartCertificate });
+    runtime = await startRuntime(directory, { accessPassword, stateRoot: alias ?? stateRoot, restartCertificate });
     const origin = runtime.startup.local_ui_url;
     const pin = await readTLSServerSPKIHash(origin, runtime.authorityCertificatePath);
     browser = await chromium.launch({ args: [`--ignore-certificate-errors-spki-list=${pin}`] });
     const context = await browser.newContext({ viewport: { width: 2200, height: 960 }, locale: 'en-US' });
     const { page } = await openEnvPage(context, new URL('_redeven_proxy/env/', origin).href);
     page.setDefaultTimeout(12_000);
+    const password = page.locator('input[type="password"]');
+    await password.fill(accessPassword);
+    await password.press('Enter');
+    await expect(password).toHaveCount(0);
     return page;
   };
   const page = await openRuntime();
@@ -47,6 +52,8 @@ try {
   const waitSaved = pane => expect(pane.getByRole('status', { name: 'Saving views', exact: true })).toHaveCount(0);
   const create = async (pane, preset = 'columns') => {
     const sessions = pane.locator('[data-terminal-session-id]');
+    // A completed move may still have an inert copy animating out of the tree.
+    await expect(pane.locator('[data-terminal-motion-slot][inert] [data-terminal-session-id]')).toHaveCount(0);
     const originalSessions = await sessions.evaluateAll(rows => rows.map(row => row.dataset.terminalSessionId).sort());
     const previous = await pane.locator('[data-terminal-view-id]').evaluateAll(rows => rows.map(row => row.dataset.terminalViewId));
     await pane.locator('.terminal-new-view-trigger:enabled').click();

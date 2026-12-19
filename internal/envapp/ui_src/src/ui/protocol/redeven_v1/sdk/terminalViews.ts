@@ -1,7 +1,7 @@
 import type { JsonValue } from '@floegence/flowersec-core';
 export type TerminalView = { id: string; name: string; home?: string; layout: JsonValue; revision: number; createdAtMs: number; updatedAtMs: number };
-export type TerminalViewSnapshot = { revision: number; views: TerminalView[] };
-export type TerminalViewPutRequest = { id: string; name: string; home?: string; layout: JsonValue; baseRevision: number };
-export type TerminalViewDeleteRequest = { id: string; baseRevision: number };
+export type TerminalViewSnapshot = { projectId?: string; revision: number; views: TerminalView[] };
+export type TerminalViewPutRequest = { projectId?: string; id: string; name: string; home?: string; layout: JsonValue; baseRevision: number };
+export type TerminalViewDeleteRequest = { projectId?: string; id: string; baseRevision: number };
 
-export type TerminalViewsUpdateRequest = { changes: Array<TerminalViewPutRequest | { id: string; baseRevision: number; delete: true }> };
+export type TerminalViewsUpdateRequest = { projectId?: string; changes: Array<Omit<TerminalViewPutRequest, 'projectId'> | { id: string; baseRevision: number; delete: true }> };

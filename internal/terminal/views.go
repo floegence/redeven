@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/json"
 	"errors"
+	"strings"
 
 	"github.com/floegence/redeven/internal/accessgate"
 	"github.com/floegence/redeven/internal/session"
@@ -37,7 +38,12 @@ func (m *Manager) EnablePersistentViews(path string) error {
 	return previous.Close()
 }
 
+type terminalViewListReq struct {
+	ProjectID string `json:"project_id,omitempty"`
+}
+
 type terminalViewPutReq struct {
+	ProjectID    string `json:"project_id,omitempty"`
 	Home         string `json:"home,omitempty"`
 	ID           string `json:"id"`
 	Name         string `json:"name"`
@@ -45,10 +51,12 @@ type terminalViewPutReq struct {
 	BaseRevision uint64 `json:"base_revision"`
 }
 type terminalViewsUpdateReq struct {
-	Changes []terminalViewChange `json:"changes"`
+	ProjectID string               `json:"project_id,omitempty"`
+	Changes   []terminalViewChange `json:"changes"`
 }
 
 type terminalViewDeleteReq struct {
+	ProjectID    string `json:"project_id,omitempty"`
 	ID           string `json:"id"`
 	BaseRevision uint64 `json:"base_revision"`
 }
@@ -56,13 +64,29 @@ type terminalViewDeleteReq struct {
 func IsViewConflict(err error) bool { return errors.Is(err, errViewConflict) }
 func IsInvalidView(err error) bool  { return errors.Is(err, errInvalidView) }
 
-func (m *Manager) updateSessionViews(changes []terminalViewChange) (TerminalViewSnapshot, error) {
+func (m *Manager) updateSessionViews(projectID string, changes []terminalViewChange) (TerminalViewSnapshot, error) {
 	catalog := m.viewCatalog
 	catalog.mu.Lock()
 	defer catalog.mu.Unlock()
-	return catalog.updateLocked(changes, func(id string) bool {
-		return m.sessionAvailableForInteraction(id) && !m.isContainerExecSession(id)
+	if len(changes) > terminalViewLimit {
+		return TerminalViewSnapshot{}, errInvalidView
+	}
+	for _, change := range changes {
+		home := change.Home
+		if previous, exists := catalog.views[change.ID]; exists {
+			home = previous.Home
+		}
+		if viewProjectID(home) != projectID {
+			return TerminalViewSnapshot{}, errViewConflict
+		}
+	}
+	snapshot, err := catalog.updateLocked(changes, func(id string) bool {
+		return m.sessionAvailableForInteraction(id) && !m.isContainerExecSession(id) && m.requireSessionProjectScope(id, projectID) == nil
 	})
+	if err != nil {
+		return TerminalViewSnapshot{}, err
+	}
+	return snapshot.forProject(projectID), nil
 }
 
 func viewRPCError(err error) error {
@@ -82,55 +106,54 @@ func viewRPCError(err error) error {
 	return &sessionrpc.Error{Code: code, Message: message}
 }
 func registerTerminalViewRPCs(m *Manager, r *sessionrpc.Router, meta *session.Meta, gate *accessgate.Gate) {
-	accessgate.RegisterTyped[struct{}, TerminalViewSnapshot](r, TypeID_TERMINAL_VIEW_LIST, gate, meta, accessgate.RPCAccessProtected, func(context.Context, *struct{}) (*TerminalViewSnapshot, error) {
+	authorize := func(ctx context.Context, projectID string, read bool) error {
 		if err := requireProcessLaunchPermission(meta); err != nil {
+			return err
+		}
+		if strings.TrimSpace(projectID) != projectID || !m.projectScopeAllowed(ctx, meta, projectID, read) {
+			return &sessionrpc.Error{Code: 404, Message: "project terminal scope not found"}
+		}
+		return nil
+	}
+	update := func(ctx context.Context, projectID string, changes []terminalViewChange) (*TerminalViewSnapshot, error) {
+		if err := authorize(ctx, projectID, false); err != nil {
 			return nil, err
 		}
-		snapshot := m.viewCatalog.Snapshot()
-		return &snapshot, nil
-	})
-	accessgate.RegisterTyped[terminalViewsUpdateReq, TerminalViewSnapshot](r, TypeID_TERMINAL_VIEWS_UPDATE, gate, meta, accessgate.RPCAccessProtected, func(_ context.Context, req *terminalViewsUpdateReq) (*TerminalViewSnapshot, error) {
-		if err := requireProcessLaunchPermission(meta); err != nil {
-			return nil, err
-		}
-		if req == nil {
-			return nil, viewRPCError(errInvalidView)
-		}
-		snapshot, err := m.updateSessionViews(req.Changes)
+		snapshot, err := m.updateSessionViews(projectID, changes)
 		if err != nil {
 			return nil, viewRPCError(err)
 		}
 		m.broadcastTerminalMetadata(TypeID_TERMINAL_VIEWS_CHANGED, snapshot)
 		return &snapshot, nil
-	})
-
-	accessgate.RegisterTyped[terminalViewPutReq, TerminalViewSnapshot](r, TypeID_TERMINAL_VIEW_PUT, gate, meta, accessgate.RPCAccessProtected, func(_ context.Context, req *terminalViewPutReq) (*TerminalViewSnapshot, error) {
-		if err := requireProcessLaunchPermission(meta); err != nil {
+	}
+	accessgate.RegisterTyped[terminalViewListReq, TerminalViewSnapshot](r, TypeID_TERMINAL_VIEW_LIST, gate, meta, accessgate.RPCAccessProtected, func(ctx context.Context, req *terminalViewListReq) (*TerminalViewSnapshot, error) {
+		projectID := ""
+		if req != nil {
+			projectID = req.ProjectID
+		}
+		if err := authorize(ctx, projectID, true); err != nil {
 			return nil, err
 		}
+		snapshot := m.viewCatalog.Snapshot().forProject(projectID)
+		return &snapshot, nil
+	})
+	accessgate.RegisterTyped[terminalViewsUpdateReq, TerminalViewSnapshot](r, TypeID_TERMINAL_VIEWS_UPDATE, gate, meta, accessgate.RPCAccessProtected, func(ctx context.Context, req *terminalViewsUpdateReq) (*TerminalViewSnapshot, error) {
 		if req == nil {
 			return nil, viewRPCError(errInvalidView)
 		}
-		snapshot, err := m.updateSessionViews([]terminalViewChange{{ID: req.ID, Name: req.Name, Home: req.Home, LayoutJSON: req.LayoutJSON, BaseRevision: req.BaseRevision}})
-		if err != nil {
-			return nil, viewRPCError(err)
-		}
-		m.broadcastTerminalMetadata(TypeID_TERMINAL_VIEWS_CHANGED, snapshot)
-		return &snapshot, nil
+		return update(ctx, req.ProjectID, req.Changes)
 	})
-	accessgate.RegisterTyped[terminalViewDeleteReq, TerminalViewSnapshot](r, TypeID_TERMINAL_VIEW_DELETE, gate, meta, accessgate.RPCAccessProtected, func(_ context.Context, req *terminalViewDeleteReq) (*TerminalViewSnapshot, error) {
-		if err := requireProcessLaunchPermission(meta); err != nil {
-			return nil, err
-		}
+	accessgate.RegisterTyped[terminalViewPutReq, TerminalViewSnapshot](r, TypeID_TERMINAL_VIEW_PUT, gate, meta, accessgate.RPCAccessProtected, func(ctx context.Context, req *terminalViewPutReq) (*TerminalViewSnapshot, error) {
 		if req == nil {
 			return nil, viewRPCError(errInvalidView)
 		}
-		if err := m.viewCatalog.Delete(req.ID, req.BaseRevision); err != nil {
-			return nil, viewRPCError(err)
+		return update(ctx, req.ProjectID, []terminalViewChange{{ID: req.ID, Name: req.Name, Home: req.Home, LayoutJSON: req.LayoutJSON, BaseRevision: req.BaseRevision}})
+	})
+	accessgate.RegisterTyped[terminalViewDeleteReq, TerminalViewSnapshot](r, TypeID_TERMINAL_VIEW_DELETE, gate, meta, accessgate.RPCAccessProtected, func(ctx context.Context, req *terminalViewDeleteReq) (*TerminalViewSnapshot, error) {
+		if req == nil {
+			return nil, viewRPCError(errInvalidView)
 		}
-		snapshot := m.viewCatalog.Snapshot()
-		m.broadcastTerminalMetadata(TypeID_TERMINAL_VIEWS_CHANGED, snapshot)
-		return &snapshot, nil
+		return update(ctx, req.ProjectID, []terminalViewChange{{ID: req.ID, BaseRevision: req.BaseRevision, Delete: true}})
 	})
 }
 
@@ -168,8 +191,17 @@ func (c *viewCatalog) releaseSessionPanes(shouldRelease func(string) bool, remov
 		changes = append(changes, terminalViewChange{ID: view.ID, Name: view.Name, LayoutJSON: string(raw), BaseRevision: view.Revision})
 	}
 	if len(changes) == 0 {
-		return c.snapshotLocked(), false, nil
+		return c.snapshotLocked().forProject(""), false, nil
 	}
 	snapshot, err := c.updateLocked(changes, nil)
-	return snapshot, err == nil, err
+	if err != nil {
+		return TerminalViewSnapshot{}, false, err
+	}
+	// A live close touches exactly one owning view, even for its last pane.
+	// Only startup reconciliation can touch several, before any subscribers.
+	if len(changes) != 1 {
+		return TerminalViewSnapshot{}, true, nil
+	}
+	owner := c.views[changes[0].ID]
+	return snapshot.forProject(viewProjectID(owner.Home)), true, nil
 }

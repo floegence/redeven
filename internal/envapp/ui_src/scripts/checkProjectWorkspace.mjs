@@ -584,17 +584,70 @@ async function terminal() {
   await expect(button(activePanel(), 'Add directory')).toBeVisible({timeout:15000});
   await expect(project()).not.toContainText('RPC transport');
 }
-async function checkTerminalCatalog(panel, groups, sessions) {
+async function checkTerminalCatalog(panel, groups, sessions, views) {
   const drawer = panel.getByTestId('terminal-session-drawer-open');
   const overlay = await drawer.isVisible();
   if (overlay) await drawer.click();
   const catalog = overlay ? page.getByRole('dialog').filter({has:page.locator('[data-terminal-group-header]')}) : panel;
   await expect(catalog.locator('[data-terminal-group-header]')).toHaveCount(groups);
   await expect(catalog.locator('[data-terminal-session-id]:visible')).toHaveCount(sessions);
+  if (views !== undefined) {
+    const rows = catalog.locator('[data-terminal-view-id]');
+    await expect(rows).toHaveCount(views);
+    if (views) await expect(rows).toHaveAttribute('aria-pressed', 'true');
+  }
   if (overlay) {
     await page.keyboard.press('Escape');
     await expect(catalog).toBeHidden();
   }
+}
+async function checkProjectSplits(panel, originalId, expectedDirectory) {
+  const divider = project().locator('.pr-panel-resize');
+  await divider.press('End');
+  const panes = panel.locator('[data-floe-split-pane]:visible:has([data-terminal-runtime-session])');
+  const original = panel.locator('[data-floe-split-pane="' + originalId + '"]');
+  const menu = name => page.getByRole('menuitem', { name, exact: true });
+  const identities = new Set([originalId]);
+  for (const direction of ['left', 'above', 'below', 'right']) {
+    await original.locator('.redeven-terminal-surface').click({ button: 'right' });
+    await menu('Split pane').hover();
+    await menu('Split ' + direction).click();
+    await expect(panes).toHaveCount(2);
+    const fresh = panel.locator('[data-floe-split-pane]:visible:has([data-terminal-runtime-session]):not([data-floe-split-pane="' + originalId + '"])');
+    const id = await fresh.getAttribute('data-floe-split-pane');
+    assert.ok(id && !identities.has(id));
+    identities.add(id);
+    const a = await original.boundingBox(), b = await fresh.boundingBox();
+    if (direction === 'left' || direction === 'right') {
+      assert.equal(a.y, b.y);
+      assert.equal(b.x > a.x, direction === 'right');
+    } else {
+      assert.equal(a.x, b.x);
+      assert.equal(b.y > a.y, direction === 'below');
+    }
+    const shell = fresh.locator('[data-terminal-runtime-session]');
+    await expect(shell).toHaveAttribute('aria-busy', 'false', { timeout: 15000 });
+    await expect(shell.locator('textarea[data-terminal-input-bridge]')).toBeFocused();
+    await page.keyboard.insertText('pwd -P > split-' + direction);
+    await page.keyboard.press('Enter');
+    await expect.poll(async () => (await readFile(path.join(checkout, 'split-' + direction), 'utf8').catch(() => '')).trim()).toBe(expectedDirectory);
+    await checkTerminalCatalog(panel, 1, 2, 1);
+    if (direction === 'right') break;
+    await button(fresh, 'Close').click();
+    await expect(panes).toHaveCount(1);
+    await expect(original).toBeVisible();
+    await checkTerminalCatalog(panel, 1, 1, 1);
+  }
+  await page.screenshot({ path: path.join(reports, 'project-terminal-split.png'), animations: 'disabled' });
+  await divider.press('Home');
+  const tabs = panel.getByRole('navigation', { name: 'Terminal panes' }).getByRole('button');
+  await expect(tabs).toHaveCount(2);
+  await tabs.first().click();
+  await expect(original).toBeVisible();
+  await divider.press('End');
+  await expect(panes).toHaveCount(2);
+  await expect(tabs).toHaveCount(0);
+  result.checks.push('Four project split directions, focus, independent PTYs at the linked directory, close, compact tabs and layout restoration');
 }
 async function checkClone(panel, folder, count) {
   const dir = path.join(clones,folder);
@@ -919,6 +972,7 @@ try {
   await page.screenshot({path:path.join(reports,'terminal.png'),animations:'disabled'});
   result.checks.push('Switch tabs and hide and reopen the pane without losing the original live terminal session');
   result.checks.push('Real shell created and pwd matches the linked directory');
+  await checkProjectSplits(panel, created.sessionID, expected);
   await createProject('Separate');
   await terminal();
   await expect(panel).toHaveCount(0);
@@ -935,6 +989,25 @@ try {
     await checkClone(panel,'Hello-World',1);
     await expect(originalShell).toHaveCount(0);
     result.checks.push('First project terminal opens directly without a pre-existing group');
+  } else {
+    const otherDirectory = path.join(root, 'home', 'separate');
+    await mkdir(otherDirectory);
+    await button(activePanel(), 'Add directory').click();
+    await input(dialog(),'Name').fill('Separate checkout');
+    await input(dialog(),'Directory path').fill(otherDirectory);
+    await button(dialog(),'Add directory').click();
+    await button(project(), 'New group').click();
+    await expect(panel.getByTestId('terminal-empty-create')).toBeVisible();
+    const other = await createSession(page, panel);
+    await checkTerminalCatalog(panel, 1, 1, 0);
+    await project().locator('.pr-panel-resize').press('End');
+    await panel.locator('[data-floe-split-pane="' + other.sessionID + '"] .redeven-terminal-surface').click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'Split pane', exact: true }).hover();
+    await page.getByRole('menuitem', { name: 'Split below', exact: true }).click();
+    await expect(panel.locator('[data-floe-split-pane]:visible:has([data-terminal-runtime-session])')).toHaveCount(2);
+    await checkTerminalCatalog(panel, 1, 2, 1);
+    await expect(originalShell).toHaveCount(0);
+    result.checks.push('A second project starts with no views and creates an independent split while the first project remains open');
   }
   await project().getByRole('radio',{name:'Features',exact:true}).click();
   await button(project().getByRole('navigation'), 'Infrastructure').click();
@@ -981,6 +1054,13 @@ try {
   await expect(project().getByRole('tab')).toHaveCount(0);
   await shortcut('Terminal');
   await expect(originalShell).toBeVisible({timeout:15000});
+  await project().locator('.pr-panel-resize').press('End');
+  await expect(panel.locator('[data-floe-split-pane]:visible')).toHaveCount(2);
+  await checkTerminalCatalog(panel, 1, 2, 1);
+  await button(panel.locator('[data-floe-split-pane]:visible:not([data-floe-split-pane="' + created.sessionID + '"])'), 'Close').click();
+  await checkTerminalCatalog(panel, 1, 1, 1);
+  await expect(originalShell).toBeVisible();
+  result.checks.push('Switching projects restores the saved split and closing its sibling retains the original shell');
   const composer = project().locator('.flower-composer textarea');
   await expect(composer).toHaveAttribute('placeholder', /@/);
   await expect(project().getByRole('combobox',{name:'Repository',exact:true})).toHaveCount(0);
@@ -1036,6 +1116,7 @@ try {
   await expect(globalPanel.locator('[data-terminal-group-header="default"]')).toBeVisible();
   await expect(globalPanel.locator(`[data-terminal-session-id="${created.sessionID}"]`)).toHaveCount(0);
   await expect(globalPanel).not.toContainText('Studio checkout');
+  await expect(globalPanel.locator('[data-terminal-view-id]')).toHaveCount(0);
   assert.deepEqual(opened.problems.page, []);
   result.checks.push('Shared resource lookup and return, project and Environment terminal isolation');
   await checkManagerReference();

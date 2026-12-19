@@ -999,7 +999,11 @@ func (m *Manager) broadcastTerminalMetadata(typeID uint32, payload any) {
 		return
 	}
 	msg := sinkMsg{TypeID: typeID, Payload: b}
+	snapshot, scopedViews := payload.(TerminalViewSnapshot)
 	for _, writer := range writers {
+		if scopedViews && snapshot.ProjectID != "" && !m.projectScopeAllowed(context.Background(), &writer.meta, snapshot.ProjectID, true) {
+			continue
+		}
 		writer.Send(msg)
 	}
 }

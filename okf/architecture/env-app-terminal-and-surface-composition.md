@@ -3,7 +3,7 @@ type: Frontend Contract
 title: Env App terminal and surface composition
 tags: [architecture, env-app, terminal, ui]
 lifecycle: contract
-reviewed_at: "2026-12-06"
+reviewed_at: "2026-12-18"
 ---
 # Summary
 
@@ -26,7 +26,11 @@ Occupied splits launch within group at verified local cwd or group startup direc
 
 ## Projection
 
-Activity shows all views. Widgets restore views, selection and preferences by ID. Assign legacy views only on unanimous unique occupied-pane resolution. Retain shared/mixed sessions in Activity after widget removal. Search exact IDs. Local dimensions set compact tabs independently of zoom.
+Activity shows all Environment views. Widgets restore views, selection and preferences by ID. Assign legacy views only on unanimous unique occupied-pane resolution. Retain shared/mixed sessions in Activity after widget removal. Search exact IDs. Local dimensions set compact tabs independently of zoom.
+
+Each Project registers one terminal destination keyed by its ID and backed by its sessions. Restore its views and active selection by this identity. Limit search and placement to the current Project. Retire pending work on Project change.
+
+Preview a Project split immediately in its requested position or as a compact tab. Keep the original terminal mounted. Only the confirmed Runtime session may occupy the new pane. On failure remove the preview and surface the error. Focus the new terminal if the panel still owns keyboard input. Send membership changes immediately and coalesce divider movement.
 
 Atomically verify transfer endpoints, revisions and expected owner absence. Menu moves to standalone. Drop fills vacancies, splits edges or moves displaced center to sidebar. Leave source vacant. Confirm populated close against current count/membership and keep visible until ACK. `test:terminal-widget-views` covers two built windows.
 
@@ -43,4 +47,5 @@ Redeven owns placement, permission, local-path capability and copy. Leave termin
 - `test:terminal-view-list`: WebKit and Chromium row geometry, hit targets and selection, including touch-sized controls.
 - redeven:internal/envapp/ui_src/src/ui/widgets/terminalWorkspace.ts
 - redeven:internal/envapp/ui_src/src/ui/services/terminalViewCatalog.ts
+- redeven:internal/envapp/ui_src/scripts/checkProjectWorkspace.mjs verifies four split directions, keyboard input, group directory, compact tabs and restoration across Projects.
 - redeven:internal/envapp/ui_src/scripts/checkTerminalWorkspace.mjs: real PTYs, retained nodes, cross-browser views/mobile/reload.

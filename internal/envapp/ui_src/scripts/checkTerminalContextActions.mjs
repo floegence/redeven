@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:net';
@@ -12,13 +13,18 @@ const root = await mkdtemp(path.join(process.env.REDEVEN_TERMINAL_SMOKE_ROOT || 
 const report = { root, commit: execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(), checks: [] };
 let runtime, browser, page;
 try {
-  runtime = await startRuntime(root, { stateRoot: process.env.REDEVEN_TERMINAL_TEST_STATE_ROOT });
+  const accessPassword = randomUUID();
+  runtime = await startRuntime(root, { accessPassword, stateRoot: process.env.REDEVEN_TERMINAL_TEST_STATE_ROOT });
   report.port = Number(new URL(runtime.startup.local_ui_url).port);
   const hash = await readTLSServerSPKIHash(runtime.startup.local_ui_url, runtime.authorityCertificatePath);
   browser = await chromium.launch({ headless: true, args: ['--disable-breakpad', '--disable-crash-reporter', `--ignore-certificate-errors-spki-list=${hash}`] });
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   const opened = await openEnvPage(context, new URL('_redeven_proxy/env/', runtime.startup.local_ui_url).href);
   page = opened.page;
+  const password = page.locator('input[type="password"]');
+  await password.fill(accessPassword);
+  await password.press('Enter');
+  await expect(password).toHaveCount(0);
   const panel = await selectSurface(page, 'panel');
   await createSession(page, panel);
   const menuItem = name => page.getByRole('menuitem', { name, exact: true });

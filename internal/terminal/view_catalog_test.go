@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -488,5 +489,146 @@ func TestTerminalViewVacancyMigrationPreservesVersionTwoRecords(t *testing.T) {
 	var version int
 	if err = c.db.QueryRow("PRAGMA user_version").Scan(&version); err != nil || version != 4 {
 		t.Fatalf("migration version: %d, %v", version, err)
+	}
+}
+
+func TestProjectTerminalViewScope(t *testing.T) {
+	home := t.TempDir()
+	m := newQuietTestManager(t, home)
+	t.Cleanup(m.Cleanup)
+	const project = "123e4567-e89b-12d3-a456-426614174000"
+	const other = "123e4567-e89b-12d3-a456-426614174001"
+	meta := &session.Meta{UserPublicID: "owner", CanRead: true, CanWrite: true, CanExecute: true}
+	m.SetProjectScopeValidator(func(_ context.Context, user *session.Meta, id string, _ bool) bool {
+		return user.UserPublicID == meta.UserPublicID && (id == project || id == other)
+	})
+	m.SetProjectWorkingDirectoryValidator(func(_ context.Context, _ *session.Meta, id, _ string) bool { return id == project })
+	_, group, err := m.groupCatalog.createForProject(project, "Shell", home, "", false, false, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	live, err := m.createGroupTerminalForProject(t.Context(), meta, project, group.ID, "Shell", home, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	global, err := m.createSession("Global", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	router := sessionrpc.NewRouter()
+	peer := newTestRPCPeer(router)
+	t.Cleanup(m.RegisterWithAccessGate(router, meta, peer, nil))
+	var notified TerminalViewSnapshot
+	peer.OnNotify(TypeID_TERMINAL_VIEWS_CHANGED, func(_ context.Context, raw json.RawMessage) { json.Unmarshal(raw, &notified) })
+	otherRouter := sessionrpc.NewRouter()
+	observer := newTestRPCPeer(otherRouter)
+	guest := *meta
+	guest.UserPublicID = "other"
+	t.Cleanup(m.RegisterWithAccessGate(otherRouter, &guest, observer, nil))
+	var observed []TerminalViewSnapshot
+	observer.OnNotify(TypeID_TERMINAL_VIEWS_CHANGED, func(_ context.Context, raw json.RawMessage) {
+		var snapshot TerminalViewSnapshot
+		if err := json.Unmarshal(raw, &snapshot); err != nil {
+			t.Error(err)
+		}
+		observed = append(observed, snapshot)
+	})
+	call := func(kind uint32, input any, wantOK bool) TerminalViewSnapshot {
+		t.Helper()
+		var snapshot TerminalViewSnapshot
+		err := peer.Call(t.Context(), kind, input, &snapshot)
+		if (err == nil) != wantOK {
+			t.Fatalf("call %d (%v) expected success %v, got %v", kind, input, wantOK, err)
+		}
+		return snapshot
+	}
+	layout := func(id string) string {
+		raw, _ := json.Marshal(viewLayoutNode{Type: "pane", ID: id})
+		return string(raw)
+	}
+	env := call(TypeID_TERMINAL_VIEW_PUT, terminalViewPutReq{ID: "global", Name: "Global", Home: "activity", LayoutJSON: layout(global.ID)}, true)
+	put := map[string]any{"id": "private", "name": "Private", "home": "widget:project-" + project, "layout_json": layout(live.ID), "project_id": project}
+	got := call(TypeID_TERMINAL_VIEW_PUT, put, true)
+	if len(got.Views) != 1 || got.Views[0].ID != "private" || !reflect.DeepEqual(got, notified) {
+		t.Fatalf("project save returned other views: %+v", got)
+	}
+	revision := got.Views[0].Revision
+	for id, want := range map[string]string{"": "global", project: "private", other: ""} {
+		list := call(TypeID_TERMINAL_VIEW_LIST, map[string]string{"project_id": id}, true)
+		if list.ProjectID != id || want == "" && len(list.Views) != 0 || want != "" && (len(list.Views) != 1 || list.Views[0].ID != want) {
+			t.Fatalf("wrong scope for %q: %+v", id, list)
+		}
+	}
+	call(TypeID_TERMINAL_VIEW_LIST, map[string]string{"project_id": "123e4567-e89b-12d3-a456-426614174002"}, false)
+	before := m.viewCatalog.Snapshot()
+	for _, id := range []string{"", other} {
+		call(TypeID_TERMINAL_VIEW_DELETE, map[string]any{"id": "private", "base_revision": revision, "project_id": id}, false)
+		call(TypeID_TERMINAL_VIEWS_UPDATE, map[string]any{"project_id": id, "changes": []terminalViewChange{{ID: "private", Name: "Changed", LayoutJSON: layout(live.ID), BaseRevision: revision}}}, false)
+	}
+	put["id"] = "wrong-home"
+	put["project_id"] = other
+	put["layout_json"] = `{"type":"pane","id":"slot","empty":true}`
+	call(TypeID_TERMINAL_VIEW_PUT, put, false)
+	if !reflect.DeepEqual(before, m.viewCatalog.Snapshot()) {
+		t.Fatal("rejected operation changed the catalog")
+	}
+	if err = m.DeleteSession(live.ID); err != nil {
+		t.Fatal(err)
+	}
+	vacancy := call(TypeID_TERMINAL_VIEW_LIST, map[string]string{"project_id": project}, true)
+	if !reflect.DeepEqual(vacancy, notified) || len(vacancy.Views) != 1 || len(viewSessionIDs(vacancy.Views[0].LayoutJSON)) != 0 {
+		t.Fatal("incorrect project close event")
+	}
+	call(TypeID_TERMINAL_VIEW_DELETE, map[string]any{"project_id": project, "id": "private", "base_revision": vacancy.Views[0].Revision}, true)
+	if len(observed) != 1 || !reflect.DeepEqual(observed[0], env) {
+		t.Fatalf("unexpected notifications for another user: %+v", observed)
+	}
+	call(TypeID_TERMINAL_VIEW_DELETE, map[string]any{"id": "global", "base_revision": env.Views[0].Revision}, true)
+	put["project_id"] = project
+	put["layout_json"] = layout(global.ID)
+	call(TypeID_TERMINAL_VIEW_PUT, put, false)
+}
+
+func TestTerminalViewLimitsAndRestartAcrossProjects(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "views.sqlite")
+	c, err := openViewCatalog(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer c.Close()
+	const project = "123e4567-e89b-12d3-a456-426614174000"
+	var changes []terminalViewChange
+	for i := range terminalViewLimit {
+		changes = append(changes, terminalViewChange{ID: fmt.Sprintf("env-%d", i), Home: "widget:project-tools", Name: "Logs",
+			LayoutJSON: fmt.Sprintf(`{"type":"pane","id":"shell-%d"}`, i)})
+	}
+	if _, err := c.Update(changes); err != nil {
+		t.Fatal(err)
+	}
+	view := TerminalView{ID: "private", Name: "Build", Home: "activity", LayoutJSON: `{"type":"pane","id":"last"}`}
+	if _, err := c.Put(view, 0); !errors.Is(err, errInvalidView) {
+		t.Fatalf("excess Environment view: %v", err)
+	}
+	view.Home = "widget:project-" + project
+	if _, err := c.Put(view, 0); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Close(); err != nil {
+		t.Fatal(err)
+	}
+	m := newQuietTestManager(t, t.TempDir())
+	t.Cleanup(m.Cleanup)
+	if err := m.EnablePersistentViews(path); err != nil {
+		t.Fatal(err)
+	}
+	snapshot := m.viewCatalog.Snapshot()
+	private := snapshot.forProject(project).Views
+	if len(snapshot.forProject("").Views) != terminalViewLimit || len(private) != 1 || private[0].ID != view.ID {
+		t.Fatal("restart changed view ownership")
+	}
+	for _, v := range snapshot.Views {
+		if len(viewSessionIDs(v.LayoutJSON)) != 0 || v.Revision != snapshot.Revision {
+			t.Fatalf("expired session was not released atomically: %+v", v)
+		}
 	}
 }

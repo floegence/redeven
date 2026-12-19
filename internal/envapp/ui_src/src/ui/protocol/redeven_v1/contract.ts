@@ -257,7 +257,7 @@ export type RedevenV1Rpc = {
     semanticHistory: (req: TerminalSemanticHistoryRequest) => Promise<TerminalSemanticHistoryResponse>;
     semanticClear: (req: TerminalSemanticClearRequest) => Promise<TerminalSemanticClearResponse>;
     deleteSession: (req: TerminalSessionDeleteRequest) => Promise<TerminalSessionDeleteResponse>;
-    listViews: () => Promise<TerminalViewSnapshot>;
+    listViews: (projectId?: string) => Promise<TerminalViewSnapshot>;
     updateViews: (req: TerminalViewsUpdateRequest) => Promise<TerminalViewSnapshot>;
     putView: (req: TerminalViewPutRequest) => Promise<TerminalViewSnapshot>;
     deleteView: (req: TerminalViewDeleteRequest) => Promise<TerminalViewSnapshot>;
@@ -550,7 +550,7 @@ export function createRedevenV1Rpc(helpers: RpcHelpers): RedevenV1Rpc {
         return resp;
       },
       updateViews: async req => call(redevenV1TypeIds.terminal.viewsUpdate, toWireTerminalViewsUpdateRequest(req), decodeWire(redevenWireSchemaNames.fromWireTerminalViewSnapshot, fromWireTerminalViewSnapshot)),
-      listViews: async () => call(redevenV1TypeIds.terminal.viewList, {}, decodeWire(redevenWireSchemaNames.fromWireTerminalViewSnapshot, fromWireTerminalViewSnapshot)),
+      listViews: async projectId => call(redevenV1TypeIds.terminal.viewList, projectId ? { project_id: projectId } : {}, decodeWire(redevenWireSchemaNames.fromWireTerminalViewSnapshot, fromWireTerminalViewSnapshot)),
       putView: async req => call(redevenV1TypeIds.terminal.viewPut, toWireTerminalViewPutRequest(req), decodeWire(redevenWireSchemaNames.fromWireTerminalViewSnapshot, fromWireTerminalViewSnapshot)),
       deleteView: async req => call(redevenV1TypeIds.terminal.viewDelete, toWireTerminalViewDeleteRequest(req), decodeWire(redevenWireSchemaNames.fromWireTerminalViewSnapshot, fromWireTerminalViewSnapshot)),
       onViewsChanged: handler => helpers.onNotify(redevenV1TypeIds.terminal.viewsChanged, decodeWire(redevenWireSchemaNames.fromWireTerminalViewSnapshot, fromWireTerminalViewSnapshot), handler),

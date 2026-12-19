@@ -7,6 +7,34 @@ import type { TerminalViewSnapshot, TerminalViewsUpdateRequest } from '../protoc
 let dispose: (() => void) | undefined;
 afterEach(() => { dispose?.(); document.body.replaceChildren(); });
 const view = { id: 'view-a', name: 'A', layout: { type: 'pane' as const, id: 'a' }, revision: 2, createdAtMs: 1, updatedAtMs: 1 };
+it('requires matching project replies even when empty and ignores notifications for other scopes', async () => {
+  const projectId = 'one';
+  const listViews = vi.fn().mockResolvedValueOnce({ revision: 1, views: [] })
+    .mockResolvedValue({ projectId, revision: 2, views: [] });
+  const updateViews = vi.fn().mockResolvedValue({ projectId, revision: 3, views: [view] });
+  let notify!: (value: TerminalViewSnapshot) => void;
+  let catalog!: ReturnType<typeof createTerminalViewCatalog>;
+  dispose = render(() => {
+    catalog = createTerminalViewCatalog({ scope: () => 'env:project:one', projectId: () => projectId, connected: () => true,
+      rpc: { listViews, updateViews, onViewsChanged: handler => { notify = handler; return () => undefined; } } });
+    return <div />;
+  }, document.body);
+  await expect.poll(catalog.error).toBe('load');
+  expect(catalog.ready()).toBe(false);
+  await catalog.reload();
+  expect(listViews.mock.calls).toEqual([[projectId], [projectId]]);
+  expect(catalog.ready()).toBe(true);
+  catalog.put(view);
+  expect(updateViews).toHaveBeenCalledWith(expect.objectContaining({ projectId }));
+  await expect.poll(catalog.pending).toBe(false);
+  notify({ revision: 8, views: [] });
+  notify({ projectId: 'two', revision: 9, views: [] });
+  expect(catalog.views()).toEqual([view]);
+  expect(catalog.error()).toBeNull();
+  notify({ projectId, revision: 4, views: [] });
+  expect(catalog.views()).toEqual([]);
+});
+
 it('keeps the original widget home when renaming an unacknowledged empty view', async () => {
   let catalog!: ReturnType<typeof createTerminalViewCatalog>;
   dispose = render(() => {

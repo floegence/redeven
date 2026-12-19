@@ -5,6 +5,9 @@ export const redevenWireSchemas = {
   "wire_terminal_view_snapshot_resp": {
     "kind": "object",
     "properties": {
+      "project_id": {
+        "kind": "string"
+      },
       "revision": {
         "kind": "number"
       },

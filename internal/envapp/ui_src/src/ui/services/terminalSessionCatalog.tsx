@@ -120,6 +120,7 @@ export function TerminalSessionCatalogProvider(props: ParentProps<{ accessReady:
   const catalogConnected = () => props.accessReady && protocol.status() === 'connected' && Boolean(protocol.session?.());
   const viewCatalog = createTerminalViewCatalog({
     scope: catalogScope,
+    projectId: () => props.projectID,
     connected: () => catalogConnected() && env.env.state === 'ready',
     enabled: () => canLaunchProcess(env.env()?.permissions),
     rpc: rpc.terminal,

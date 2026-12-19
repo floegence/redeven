@@ -3,7 +3,7 @@ type: UI Contract
 title: Terminal session groups
 tags: [ui, terminal, groups, activity, workbench, sqlite]
 lifecycle: contract
-reviewed_at: "2026-11-28"
+reviewed_at: "2026-12-18"
 ---
 # Summary
 
@@ -15,7 +15,9 @@ Runtime catalogs own groups, session assignments and named views. Activity and W
 
 Open `apps/terminal/{groups,views}.sqlite` before readiness. Reject future, wrong-kind or drifted stores unchanged. Reorder the complete non-Default list atomically; Default stays first.
 
-`terminal_view_catalog` v4 and RPC 2024–2028 own list, put, delete, notifications and atomic batches. Store ID, name, timestamps, SplitWorkspace geometry, occupancy and creating Activity/widget home, even for empty views. Only `empty:true` denotes vacancy. Validate unique nodes, axes, ratios, touched revisions and exclusive session ownership. Limits: 64 views, 32 panes, depth 16, 64 KiB layout, 128-byte IDs and 64-character names. Deleting a view preserves its PTYs.
+`terminal_view_catalog` v4 and RPC 2024–2028 own list, put, delete, notifications and atomic batches. Store ID, name, timestamps, SplitWorkspace geometry, occupancy and creating Activity/widget home, even for empty views. Only `empty:true` denotes vacancy. Validate unique nodes, axes, ratios, touched revisions and exclusive session ownership. Allow 64 views per scope, 32 panes per view, depth 16, 64 KiB layout, 128-byte IDs and 64-character names. Deleting a view preserves its PTYs.
+
+Scope each request, snapshot and change event by `project_id`, including empty lists. Omit it for the shared Activity and Workbench catalog. The exact `widget:project-<UUID>` home retains Project ownership even without members. Authorize the Project and require matching homes and session groups for writes. Check existing ownership on delete. Never move a Project session through Workbench. Publish only the affected scope to authorized subscribers. Ignore other scopes' events and reject mismatched replies.
 
 v1→v2 resolves duplicate session leaves by highest revision, newest creation, then lexical view ID, pruning empty aliases without changing sessions. v2→v3 validates unchanged records and enables vacancies; v3→v4 retains revisions and leaves legacy homes unspecified. Confirmed close promotes the sibling or creates a root vacancy; unsolicited closure vacates without collapsing. Publish catalog before closure notification.
 

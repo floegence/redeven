@@ -7,7 +7,7 @@ reviewed_at: "2026-12-18"
 ---
 # Summary
 
-A Project is an Environment-owned workspace for metadata, versioned SOUL.md Redi roles, repository references, Materials, scoped Automation, project terminal groups/sessions, shared infrastructure references and installed-App entry references. It narrows navigation and context; it does not grant filesystem, process, network, provider or plugin authority. Floret remains the canonical owner of Redi conversations and execution.
+An Environment owns each Project, which scopes metadata, versioned SOUL.md Redi roles, repository references, Materials, Automation, [terminal groups, sessions and views](../ui/terminal-session-groups.md#stores-and-authority), shared infrastructure references and installed-App entries. A Project narrows navigation and context without granting filesystem, process, network, provider or plugin authority. Floret remains the canonical owner of Redi conversations and execution.
 
 # Contract
 
@@ -51,7 +51,7 @@ Archive preserves data, bindings and user files. Block new writes, Redi admissio
 
 Scope [Automation](automation-workflows.md) authoring, publications, schedules, runs, files, artifacts, extensions and designer threads. Project timers retain namespace and Project ID through admission and history. Match requests within that scope, not by bare occurrence ID. A revoked Project stops new admissions without erasing receipts.
 
-Terminal owns scoped groups and PTYs. Match the requested scope even for an empty catalog. Only the Environment has a default group. New sessions use the active or first scoped group. Launch a repository at its exact path and group, never the Environment default.
+Terminal owns scoped groups, PTYs and views. Even empty catalogs must match the scope. Only Environments have a default group. Use the active or first Project group for new shells and the exact repository path and group for repository launches.
 
 # Boundaries
 

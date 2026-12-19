@@ -11,15 +11,15 @@ export function fromWireTerminalViewSnapshot(value: wire_terminal_view_snapshot_
     ids.add(view.id);
     return { id: view.id, name: view.name, ...(view.home ? { home: view.home } : {}), layout, revision: view.revision, createdAtMs: view.created_at_ms, updatedAtMs: view.updated_at_ms };
   });
-  return { revision: value.revision, views };
+  return { ...(value.project_id ? { projectId: value.project_id } : {}), revision: value.revision, views };
 }
 export function toWireTerminalViewPutRequest(req: TerminalViewPutRequest): wire_terminal_view_put_req {
-  return { id: req.id, name: req.name, ...(req.home ? { home: req.home } : {}), layout_json: JSON.stringify(req.layout), base_revision: req.baseRevision };
+  return { ...(req.projectId ? { project_id: req.projectId } : {}), id: req.id, name: req.name, ...(req.home ? { home: req.home } : {}), layout_json: JSON.stringify(req.layout), base_revision: req.baseRevision };
 }
 export function toWireTerminalViewDeleteRequest(req: TerminalViewDeleteRequest): wire_terminal_view_delete_req {
-  return { id: req.id, base_revision: req.baseRevision };
+  return { ...(req.projectId ? { project_id: req.projectId } : {}), id: req.id, base_revision: req.baseRevision };
 }
 
 export function toWireTerminalViewsUpdateRequest(req: TerminalViewsUpdateRequest): wire_terminal_views_update_req {
-  return { changes: req.changes.map(change => 'delete' in change ? { id: change.id, base_revision: change.baseRevision, delete: true } : toWireTerminalViewPutRequest(change)) };
+  return { ...(req.projectId ? { project_id: req.projectId } : {}), changes: req.changes.map(change => 'delete' in change ? { id: change.id, base_revision: change.baseRevision, delete: true } : toWireTerminalViewPutRequest(change)) };
 }
