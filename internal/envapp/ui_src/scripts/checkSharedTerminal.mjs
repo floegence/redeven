@@ -242,6 +242,13 @@ async function verifyNewConversation(panel) {
   assert(first?.turn_id && !first.input);
   assert(modelState.pending.context.includes('terminal_ref=' + id + ' input=false history=false'));
   const frame = await next('floeterm_observe_screen', { terminal_ref: id });
+  const liveChip = chat.locator('[data-thread-terminal="' + id + '"]');
+  await liveChip.click({ timeout: 5000 });
+  const monitor = page.locator('[data-terminal-preview="' + id + '"]');
+  await expect(monitor.locator('canvas')).toBeVisible();
+  await expect(monitor).toHaveAttribute('data-sequence', String(frame.sequence));
+  await page.locator('.rt-window [data-floe-floating-window-control="close"]').click();
+  await expect(monitor).toBeHidden();
   const close = panel.locator('[data-terminal-session-close="' + id + '"]').first();
   await close.click({ timeout: 5000 });
   const confirm = page.getByRole('dialog', { name: 'End terminal?' });
@@ -414,6 +421,24 @@ try {
   assert.deepEqual(JSON.parse(historical.rows[0].content).data, saved);
   await panel.getByRole('button', { name: 'Redi can type', exact: true }).first().click();
   await page.getByRole('button', { name: 'Open chat', exact: true }).click();
+  {
+    const extra = (await next('floeterm_create_session', { title: 'Shared fixture' })).terminal_ref;
+    const list = page.locator('[data-thread-terminals="' + thread.thread_id + '"]:visible');
+    await expect(list.locator('[data-thread-terminal]')).toHaveCount(2);
+    const item = (id) => list.locator('[data-thread-terminal="' + id + '"]');
+    const live = (id) => page.locator('[data-terminal-preview="' + id + '"]');
+    await item(terminal).click();
+    await expect(live(terminal).locator('canvas')).toBeVisible();
+    await page.screenshot({ path: path.join(output, 'thread-terminals.png'), animations: 'disabled' });
+    await page.locator('.rt-window [data-floe-floating-window-control="close"]').click();
+    await item(extra).click();
+    await expect(live(extra).locator('canvas')).toBeVisible();
+    await live(extra).getByRole('button', { name: 'Stop sharing' }).click();
+    await expect(live(extra)).toHaveCount(0);
+    await expect(item(extra)).toHaveCount(0);
+    await expect(item(terminal)).toBeVisible();
+    report.checks.push('two exact terminal targets in one thread, original survives revocation of its sibling');
+  }
   await page
     .getByText(/\d+ tool calls/)
     .first()

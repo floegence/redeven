@@ -5,7 +5,7 @@ import { useDownloadManager } from '../downloads/DownloadContext';
 import { FlowerTaskFilePreviewContent } from '../flower/FlowerTaskFilePreviewContent';
 import { hasThemeImport, receiveThemeImport } from '../flower/themeImportDelivery';
 import { themeStudioLabel } from '../../../../../settings_ui/src/themeStudioLocale';
-import { Show, createMemo, onCleanup, type JSX } from 'solid-js';
+import { Show, lazy, createMemo, onCleanup, type JSX } from 'solid-js';
 import { useNotification } from '@floegence/floe-webapp-core';
 
 import { useEnvFilesystemPicker } from '../services/filesystemPicker';
@@ -91,6 +91,8 @@ export type EnvAIPageProps = Readonly<{
   settingsReturnSurfaceId?: EnvSurfaceId;
   class?: string;
 }>;
+
+const ThreadTerminals = lazy(() => import('../widgets/ThreadTerminals').then(m=>({default:m.ThreadTerminals})));
 
 export function EnvAIPage(props: EnvAIPageProps) {
   const env = useEnvContext();
@@ -242,6 +244,9 @@ export function EnvAIPage(props: EnvAIPageProps) {
           } : undefined}
           threadListPreferenceStorage={threadListPreferenceStorage}
           embeddedConversation={props.embeddedConversation}
+          renderThreadTerminals={(threadID, active, sourceID) => <Show when={active() && accessConfirmed() && !props.readOnly && threadID()} keyed>{id =>
+            <ThreadTerminals threadID={id} projectID={props.projectID} sourceID={sourceID()} open={adapter.openSharedTerminal} />
+          }</Show>}
           captureNewConversationContext={props.captureNewConversationContext}
           registerContextReader={read => registerFlowerPageReader(read, undefined, () => String(read().thread_id ?? ''))}
           renderContextSnapshotPreview={FlowerContextSnapshotPreview}

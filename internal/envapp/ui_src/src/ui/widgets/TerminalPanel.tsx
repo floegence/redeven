@@ -1,4 +1,3 @@
-import { flowerPageContextSnapshot } from '../flower/flowerPageContext';
 export { resolveSystemTerminalThemeColors } from '../services/systemTerminalTheme';
 import { registerFlowerPageReader } from '../flower/FlowerContextSource';
 import { TerminalRediPane, type ProjectChatDestination } from './TerminalRediPane';
@@ -86,7 +85,6 @@ import { canLaunchProcess, isPermissionDeniedError } from '../utils/permission';
 import { createClientId } from '../utils/clientId';
 import { sortContextActionMenuItems } from '../contextActions/menu';
 import { PermissionEmptyState } from './PermissionEmptyState';
-import { attachAskFlowerContextAction, type EnvFlowerTurnLauncherContextItem } from '../contextActions/askFlower';
 import { basenameFromAbsolutePath, normalizeAbsolutePath as normalizeAskFlowerAbsolutePath } from '../utils/askFlowerPath';
 import { canonicalAbsolutePath } from '../utils/canonicalAbsolutePath';
 import { resolveTerminalSurfaceTouchAction } from '../mobileViewportPolicy';
@@ -409,7 +407,6 @@ export async function clearSemanticTerminalContent(
 type terminal_context_snapshot = {
   sessionId: string;
   selectionText: string;
-  screenText: string;
   hasSelection: boolean;
 };
 
@@ -458,7 +455,6 @@ function buildTerminalContextSnapshot(
   return {
     sessionId: normalizedSessionId,
     selectionText: normalizedSelectionText,
-    screenText: hasSelection ? '' : readTerminalScreenText(viewport),
     hasSelection,
   };
 }
@@ -4460,87 +4456,15 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
     void clearSession(currentItem.id, { focusRestoreIntent });
   };
 
-  const askFlowerFromSidebarItem = (item: TerminalSessionNavigationItem, anchor: { x: number; y: number }) => {
-    const currentItem = sessionListItemById().get(item.id);
-    if (!currentItem) return;
-    const workingDir = normalizeAskFlowerAbsolutePath(currentItem.localWorkingDir);
-    const snapshot = flowerPageContextSnapshot({ environmentID: '', environmentName: '', pageID: currentItem.id,
-      pageName: currentItem.title || currentItem.label, capturedAtMs: Date.now(),
-      state: { kind: 'object', session: { id: currentItem.id, name: currentItem.label, working_directory: workingDir },
-        remote: currentItem.remote, process_running: currentItem.processRunning } });
-    setTerminalSidebarMenu(null);
-    const handoff = () => env.openFlowerTurnLauncher(attachAskFlowerContextAction({
-      id: createClientId(), source_surface: 'flower_composer',
-      ...(workingDir ? { suggested_working_dir: workingDir } : {}),
-      context_items: [{ kind: 'text_snapshot', title: snapshot.title, content: snapshot.content }],
-    }, currentItem.id), anchor);
-    if (isMobileLayout() && sessionDrawerOpen()) {
-      setSessionDrawerOpen(false);
-      queueMicrotask(handoff);
-    } else {
-      handoff();
-    }
-  };
-
-  const openTerminalAskFlowerContext = (context: {
-    x: number;
-    y: number;
-    workingDir?: string;
-    selection: terminal_context_snapshot;
-  }) => {
-    const workingDir = normalizeAskFlowerAbsolutePath(context.workingDir ?? '');
-
-    const selection = context.selection.hasSelection
-      ? context.selection.selectionText
-      : context.selection.screenText;
-    const trimmedSelection = selection.trim();
-    const selectionChars = Array.from(trimmedSelection).length;
-    const notes: string[] = [];
-    let contextItems: EnvFlowerTurnLauncherContextItem[] = [];
-    const terminalContextItem = (text: string, characters: number): EnvFlowerTurnLauncherContextItem => ({
-      kind: 'terminal_selection',
-      ...(workingDir ? { working_dir: workingDir } : {}),
-      selection: text,
-      selection_chars: characters,
-    });
-
-    if (trimmedSelection) {
-      if (selectionChars > MAX_INLINE_TERMINAL_CONTEXT_CHARS) {
-        notes.push(i18n.t('terminal.largeSelectionMetadataOnly'));
-        contextItems = [terminalContextItem('', selectionChars)];
-      } else {
-        contextItems = [terminalContextItem(trimmedSelection, selectionChars)];
-      }
-    } else {
-      notes.push(i18n.t(workingDir
-        ? 'terminal.noSelectionContextOnly'
-        : 'terminal.noTerminalContextAvailable'));
-      contextItems = [terminalContextItem('', 0)];
-    }
-
-    env.openFlowerTurnLauncher(attachAskFlowerContextAction({
-      id: createClientId(),
-      source_surface: 'terminal',
-      ...(workingDir ? { suggested_working_dir: workingDir } : {}),
-      context_items: contextItems,
-      pending_attachments: [],
-      notes,
-    }), { x: context.x, y: context.y });
-  };
-
-  const askFlowerFromTerminal = () => {
-    const menu = terminalAskMenu();
-    if (!menu) return;
-    const item = sessionListItemById().get(menu.selection.sessionId);
-    if (!item) return;
-    const workingDir = normalizeAskFlowerAbsolutePath(item.localWorkingDir);
+  // Keep the clicked identity even if the active pane changes while the menu is open.
+  const askFromTerminal = (id: string, selection?: string) => {
     setTerminalAskMenu(null);
-    openTerminalAskFlowerContext({
-      x: menu.x,
-      y: menu.y,
-      workingDir,
-      selection: menu.selection,
-    });
+    setTerminalSidebarMenu(null);
+    if (!sessionListItemById().has(id)) return;
+    if (activeSessionId() !== id || sessionDrawerOpen()) commitSidebarSessionSelection(id);
+    const text = selection?.trim();
+    const chars = text ? Array.from(text) : [];
+    sharing.show(id, text ? { text: chars.slice(0, MAX_INLINE_TERMINAL_CONTEXT_CHARS).join(''), truncated: chars.length > MAX_INLINE_TERMINAL_CONTEXT_CHARS } : undefined);
   };
 
   const moveTerminal = async (move: import('./terminalWidgetViews').TerminalMove) => {
@@ -4577,9 +4501,8 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
         kind: 'action',
         label: i18n.t('terminal.askFlower'),
         icon: RediContextMenuIcon,
-        onSelect: askFlowerFromTerminal,
+        onSelect: () => askFromTerminal(menu.selection.sessionId, menu.selection.selectionText),
       },
-      { id: 'terminal-share', kind: 'action', label: sharing.copy().share, icon: RediContextMenuIcon, onSelect: () => sharing.show(menu.selection.sessionId) },
     ];
     if (item?.canBrowsePath || item?.remote) {
       primaryItems.push({
@@ -4693,10 +4616,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
         kind: 'action',
         label: i18n.t('terminal.askFlower'),
         icon: RediContextMenuIcon,
-        onSelect: () => askFlowerFromSidebarItem(item, { x: menu.x, y: menu.y }),
-      },
-      {
-        id: 'sidebar-terminal-share', kind: 'action', label: sharing.copy().share, icon: RediContextMenuIcon, onSelect: () => { commitSidebarSessionSelection(item.id); sharing.show(item.id); },
+        onSelect: () => askFromTerminal(item.id),
       },
       {
         id: 'sidebar-copy-path',

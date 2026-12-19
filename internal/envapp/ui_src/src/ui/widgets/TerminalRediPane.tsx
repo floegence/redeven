@@ -22,6 +22,7 @@ import { readUIStorageJSON, writeUIStorageJSON } from '../services/uiStorage';
 import type { TerminalSharing, TerminalEligibility } from './TerminalSharing';
 import './terminal-redi.css';
 
+const TerminalPreview = lazy(() => import('./ThreadTerminals').then((m) => ({ default: m.TerminalPreview })));
 const EnvAIPage = lazy(() => import('../pages/EnvAIPage').then((m) => ({ default: m.EnvAIPage })));
 const sides = ['right', 'bottom', 'left', 'top'] as const;
 type Edge = (typeof sides)[number] | 'overlay';
@@ -110,6 +111,7 @@ export function TerminalRediPane(props: Props) {
         setActivating(false);
         setPosition(undefined);
         setDetails(undefined);
+        setQuote(undefined);
         setRecent([]);
         setTitles({});
         setThread('');
@@ -145,6 +147,11 @@ export function TerminalRediPane(props: Props) {
     const sign = direction() === 'right' || direction() === 'bottom' ? -1 : 1;
     save({ edge: direction(), ratio: clamp(pixels() + sign * delta) / extent() });
   };
+  const [quote, setQuote] = createSignal<ReturnType<typeof sharing.selection>>();
+  function acceptQuote() {
+    const selection = sharing.selection();
+    if (selection) setQuote(selection);
+  }
   function dismiss() {
     sharing.select('');
     move(false);
@@ -159,6 +166,7 @@ export function TerminalRediPane(props: Props) {
     target?.focus({ preventScroll: true });
   }
   function close() {
+    setPreviewOpen(false);
     dismiss();
     restoreFocus();
     clearTimeout(closeTimer);
@@ -212,6 +220,7 @@ export function TerminalRediPane(props: Props) {
         });
       if (!mounted()) setActivating(true);
       else if (grant()?.thread_id && !sending()) setThread(grant().thread_id);
+      acceptQuote();
       setOpened(true);
       dismiss();
       requestFocus((n) => n + 1);
@@ -244,6 +253,7 @@ export function TerminalRediPane(props: Props) {
       if (!show) return;
       if (!moving() && !sharing.project() && position()) {
         if (active()) {
+          acceptQuote();
           if (grant()?.thread_id) selectThread(grant().thread_id);
           else dismiss();
           parts()?.focusComposer?.();
@@ -346,11 +356,26 @@ export function TerminalRediPane(props: Props) {
   const join = async (task: ReturnType<typeof tasks>[number], input: boolean) => {
     if (!(await sharing.change(props.id, input ? 'control' : 'observe', task))) return;
     if (props.useProject) openProject(task.thread_id);
-    else if (opened()) selectThread(task.thread_id);
+    else if (sharing.selection()) {
+      acceptQuote();
+      if (!opened()) open(position()?.edge ?? sides.find(fits) ?? 'overlay');
+      else selectThread(task.thread_id);
+    } else if (opened()) selectThread(task.thread_id);
     else dismiss();
   };
   const unavailable = (permission?: string) => permission === 'workspace' || permission === 'auto_approval';
+  const [previewOpen, setPreviewOpen] = createSignal(false);
+  createEffect(() => {
+    if (!grant() || (!props.visible && !props.useProject)) setPreviewOpen(false);
+  });
   const composer: TerminalComposer = {
+    get sourceID() {
+      return props.id;
+    },
+    get selection() {
+      const value = quote();
+      return value ? { ...value, label: props.title, consume: () => setQuote(undefined) } : undefined;
+    },
     label: (permission, running) =>
       grant() || mode() === 'off' || running || unavailable(permission) || !details() || details()?.occupied
         ? undefined
@@ -379,8 +404,29 @@ export function TerminalRediPane(props: Props) {
     render: (permission, running) => (
       <div class="tr-context" data-terminal-context={props.id}>
         <div class="tr-chip">
-          <Terminal size={14} />
-          <bdi>{props.title}</bdi>
+          <Show
+            when={grant() && !grant()?.pending}
+            fallback={
+              <>
+                <Terminal size={14} />
+                <bdi>{props.title}</bdi>
+              </>
+            }
+          >
+            <button
+              type="button"
+              class="tr-live-name"
+              data-thread-terminal={props.id}
+              title={copy().live}
+              onClick={() => setPreviewOpen(true)}
+            >
+              <Terminal size={14} />
+              <bdi>{props.title}</bdi>
+            </button>
+            <Show when={previewOpen()}>
+              <TerminalPreview id={props.id} sharing={sharing} close={() => setPreviewOpen(false)} />
+            </Show>
+          </Show>
           <Show
             when={grant()}
             fallback={
@@ -465,6 +511,7 @@ export function TerminalRediPane(props: Props) {
     const scope = sharing.scope();
     if (mode() === 'input') setMode('view');
     setMounted(true);
+    acceptQuote();
     dismiss();
     props.useProject?.open({
       id: props.id,

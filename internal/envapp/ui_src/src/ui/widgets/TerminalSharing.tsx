@@ -13,28 +13,86 @@ type State = { revision: string; sessions: Record<string, Grant> };
 export type TerminalEligibility = { can_input: boolean; thread_id: string; title?: string; occupied: boolean };
 export type TerminalSharing = ReturnType<typeof createTerminalSharing>;
 
+const sharingRequest = async <T,>(
+  project: string | undefined,
+  action: string,
+  fields: object,
+  signal?: AbortSignal,
+) => {
+  const init = await prepareLocalApiRequestInit({
+    method: 'POST',
+    signal,
+    body: JSON.stringify({ action, project_id: project, ...fields }),
+  });
+  const res = await fetchSessionHTTP('/_redeven_proxy/api/ai/terminal-sharing', init);
+  return (await readApiJSONResponse<T>(res)).data;
+};
+
+type Feed = ReturnType<typeof createFeed>;
+const environments = new WeakMap<object, Map<string, Feed>>();
+function createFeed(project: string | undefined) {
+  const listeners = new Set<(state?: State, stoppedID?: string) => void>();
+  let current: State | undefined;
+  let controller: AbortController;
+  let retry: ReturnType<typeof setTimeout> | undefined;
+  const publish = (next?: State, stoppedID?: string) => {
+    current = next;
+    batch(() => listeners.forEach((listener) => listener(next, stoppedID)));
+  };
+  async function watch(signal: AbortSignal, revision = '') {
+    try {
+      const next = await sharingRequest<State>(project, 'watch', { revision }, signal);
+      if (signal.aborted) return;
+      if (next.revision !== revision) publish(next);
+      if (!signal.aborted) void watch(signal, next.revision);
+    } catch {
+      if (signal.aborted) return;
+      publish();
+      if (!signal.aborted) retry = setTimeout(() => void watch(signal), 2500);
+    }
+  }
+  function close() {
+    controller?.abort();
+    clearTimeout(retry);
+  }
+  function refresh(next?: State, stoppedID?: string) {
+    close();
+    controller = new AbortController();
+    publish(next, stoppedID);
+    void watch(controller.signal);
+  }
+  refresh();
+  return {
+    listeners,
+    get current() {
+      return current;
+    },
+    close,
+    refresh,
+  };
+}
+
 export function createTerminalSharing(enabled: () => boolean, project: () => string | undefined) {
   const env = useEnvContext();
   const i18n = useI18n();
   const copy = () => terminalSharingText[i18n.locale()];
   const [sessions, setSessions] = createSignal<Record<string, Grant>>({});
   const [known, setKnown] = createSignal(false);
-  const [selected, select] = createSignal('');
+  const [selected, setSelected] = createSignal('');
+  type Selection = { text: string; truncated: boolean };
+  const [selection, setSelection] = createSignal<Selection>();
+  const select = (id: string, quote?: Selection) =>
+    batch(() => {
+      setSelection(quote);
+      setSelected(id);
+    });
   const [busy, setBusy] = createSignal(false);
   const [failed, setFailed] = createSignal('');
-  const [refresh, restart] = createSignal(0);
   const [stopped, setStopped] = createSignal(new Set<string>());
   const [closing, setClosing] = createSignal<{ id: string; revision: string; close: () => void }>();
   const scope = () => JSON.stringify([env.flowerScopeKey?.() ?? env.env_id(), project()]);
-  const request = async <T,>(action: string, fields: object, signal?: AbortSignal) => {
-    const init = await prepareLocalApiRequestInit({
-      method: 'POST',
-      signal,
-      body: JSON.stringify({ action, project_id: project(), ...fields }),
-    });
-    const res = await fetchSessionHTTP('/_redeven_proxy/api/ai/terminal-sharing', init);
-    return (await readApiJSONResponse<T>(res)).data;
-  };
+  const request = <T,>(action: string, fields: object, signal?: AbortSignal) =>
+    sharingRequest<T>(project(), action, fields, signal);
   createEffect(() => {
     scope();
     setStopped(new Set<string>());
@@ -44,39 +102,43 @@ export function createTerminalSharing(enabled: () => boolean, project: () => str
     setKnown(false);
     setFailed('');
     createEffect(() => {
-      refresh();
       if (!enabled()) {
         setKnown(false);
         return;
       }
-      const controller = new AbortController();
-      const signal = controller.signal;
-      let retry: ReturnType<typeof setTimeout> | undefined;
+      // All visible hosts for this environment/project share one long poll.
+      // A detached view never keeps another subscriber's connection alive.
+      const key = scope();
+      const projectID = project();
+      const feeds = environments.get(env) ?? new Map<string, Feed>();
+      environments.set(env, feeds);
+      let feed = feeds.get(key);
+      if (!feed) {
+        feed = createFeed(projectID);
+        feeds.set(key, feed);
+      }
+      const source = feed;
+      const update = (state?: State, stoppedID?: string) =>
+        batch(() => {
+          if (state) setSessions(state.sessions);
+          setKnown(!!state);
+          if (stoppedID) setStopped((ids) => new Set(ids).add(stoppedID));
+        });
+      source.listeners.add(update);
+      update(source.current);
       onCleanup(() => {
-        controller.abort();
-        clearTimeout(retry);
-      });
-      const watch = async (revision = '') => {
-        try {
-          const next = await request<State>('watch', { revision }, signal);
-          if (signal.aborted) return;
-          if (revision !== next.revision) setSessions(next.sessions);
-          setKnown(true);
-          void watch(next.revision);
-        } catch {
-          if (!signal.aborted) {
-            setKnown(false);
-            retry = setTimeout(() => void watch(), 2500);
-          }
+        source.listeners.delete(update);
+        if (!source.listeners.size) {
+          source.close();
+          feeds.delete(key);
         }
-      };
-      void watch();
+      });
     });
   });
   const grant = (id: string) => sessions()[id];
-  const show = (id: string) => {
+  const show = (id: string, quote?: Selection) => {
     setFailed('');
-    select(id);
+    select(id, quote);
   };
   const resetStop = (id: string) =>
     setStopped((ids) => {
@@ -98,18 +160,15 @@ export function createTerminalSharing(enabled: () => boolean, project: () => str
         revision: 'revision' in task ? task.revision : undefined,
       });
       if (key !== scope()) return false;
-      batch(() => {
-        restart((n) => n + 1);
-        setSessions(next.sessions);
-        setKnown(true);
-        if (action === 'stop') setStopped((ids) => new Set(ids).add(id));
-      });
+      environments
+        .get(env)
+        ?.get(key)
+        ?.refresh(next, action === 'stop' ? id : undefined);
       return true;
     } catch {
       if (key === scope()) {
         setFailed(id);
-        setKnown(false);
-        restart((n) => n + 1);
+        environments.get(env)?.get(key)?.refresh();
       }
       return false;
     } finally {
@@ -181,8 +240,8 @@ export function createTerminalSharing(enabled: () => boolean, project: () => str
           type="button"
           class="tr-trigger"
           data-terminal-share={props.id}
-          title={copy().share}
-          aria-label={grant(props.id) ? undefined : copy().share}
+          title={i18n.t('terminal.askFlower')}
+          aria-label={grant(props.id) ? undefined : i18n.t('terminal.askFlower')}
           onClick={() => (selected() === props.id ? select('') : show(props.id))}
         >
           <Bot size={15} />
@@ -195,7 +254,7 @@ export function createTerminalSharing(enabled: () => boolean, project: () => str
                   ? copy().writing
                   : grant(props.id)
                     ? copy().reading
-                    : 'Redi'}
+                    : i18n.t('terminal.askFlower')}
           </span>
         </button>
         <Show when={grant(props.id)}>
@@ -239,6 +298,14 @@ export function createTerminalSharing(enabled: () => boolean, project: () => str
     DialogView,
     show,
     selected,
+    selection,
+    sessions,
+    screen: (id: string, g: Grant, after: number, signal: AbortSignal) =>
+      request<string>(
+        'screen',
+        { terminal_ref: id, thread_id: g.thread_id, turn_id: g.turn_id, revision: g.revision, after_sequence: after },
+        signal,
+      ),
     select,
     scope,
     known,

@@ -1,0 +1,153 @@
+.rt-strip,
+.rt-item,
+.rt-count,
+.rt-heading,
+.rt-footer,
+.rt-footer > span,
+.rt-action,
+.tr-live-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-size: 12px;
+  line-height: 1.4;
+}
+.rt-strip {
+  padding: 3px 4px 7px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  overscroll-behavior: contain;
+}
+.rt-strip > * {
+  flex: none;
+  white-space: nowrap;
+}
+.rt-item,
+.rt-action {
+  border-radius: 8px;
+  padding: 5px 8px;
+  cursor: pointer;
+  font-weight: 500;
+  transition: background 120ms ease-out;
+}
+.rt-item {
+  background: color-mix(in srgb, currentColor 5%, transparent);
+  max-width: min(94%, 22rem);
+}
+.rt-item:hover,
+.rt-action:hover {
+  background: color-mix(in srgb, currentColor 10%, transparent);
+}
+.rt-item[aria-pressed='true'] {
+  color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 12%, transparent);
+}
+.rt-item:focus-visible,
+.rt-action:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+.rt-count,
+.rt-item > span {
+  font-size: 11px;
+  color: var(--muted-foreground);
+}
+.rt-item bdi,
+.rt-heading bdi,
+.rt-footer > span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.rt-item > svg,
+.rt-heading > svg,
+.rt-footer > button {
+  flex: none;
+}
+.rt-heading {
+  width: 100%;
+  font-weight: 550;
+}
+.rt-heading span {
+  font-size: 11px;
+  opacity: 0.72;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.rt-window[data-floe-floating-window-surface] {
+  --rt-line: color-mix(in srgb, var(--rt-fg) 14%, var(--rt-bg));
+  --floe-line: var(--rt-line);
+  --floe-window-titlebar-background: color-mix(in srgb, var(--rt-fg) 5%, var(--rt-bg));
+  --floe-window-background: var(--rt-bg);
+  --floe-window-foreground: var(--rt-fg);
+  --floe-window-muted-foreground: var(--rt-fg);
+  --floe-window-border: var(--rt-line);
+  --floe-surface-divider: var(--rt-line);
+  --background: var(--rt-bg);
+  --accent: var(--rt-line);
+  --accent-foreground: var(--rt-fg);
+  --card: var(--rt-bg);
+  --card-foreground: var(--rt-fg);
+  --foreground: var(--rt-fg);
+  --muted-foreground: var(--rt-fg);
+  --ring: var(--rt-fg);
+  color: var(--rt-fg);
+  background: var(--rt-bg);
+  border-color: var(--rt-line);
+}
+.rt-window [data-floe-floating-window-titlebar],
+.rt-footer {
+  background: color-mix(in srgb, var(--rt-fg) 5%, var(--rt-bg));
+  color: var(--rt-fg);
+  border-color: var(--rt-line);
+}
+.rt-window [data-floe-floating-window-content] {
+  padding: 0;
+  overflow: hidden;
+}
+.rt-body {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  background: var(--rt-bg);
+  color: var(--rt-fg);
+}
+.rt-grid {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  margin: 10px 12px;
+  font-size: 12px;
+}
+.rt-grid canvas {
+  position: absolute;
+  max-width: none;
+  max-height: none;
+  transform-origin: center;
+}
+.rt-footer {
+  padding: 4px 8px 4px 12px;
+  min-height: 38px;
+  border-top: 1px solid var(--rt-line);
+}
+.rt-footer > span {
+  margin-right: auto;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .rt-strip,
+  .rt-grid canvas {
+    animation: rt-in 160ms ease-out;
+  }
+}
+@keyframes rt-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}

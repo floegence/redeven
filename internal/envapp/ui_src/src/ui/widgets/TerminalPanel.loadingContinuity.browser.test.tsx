@@ -1340,7 +1340,7 @@ describe('TerminalPanel loading continuity', () => {
     } finally { await preferences.setUserTheme(originalTheme); appearance.dispose(); document.documentElement.className = htmlClass; }
   });
 
-  it('captures the active displayed screen for page references and right-click Ask Redi without reading scrollback', async () => {
+  it('keeps page snapshots separate and routes the single Ask Redi item into the terminal pane', async () => {
     let readPage = (): Readonly<Record<string, unknown>> | undefined => undefined;
     const host = renderCreateFlow(vi.fn(async () => createdSession()), read => { readPage = read; });
     await vi.waitFor(() => expect(runtimeState.propsBySession.has('created-session')).toBe(true));
@@ -1376,13 +1376,15 @@ describe('TerminalPanel loading continuity', () => {
     const surface = host.querySelector<HTMLElement>('[data-terminal-runtime-session]')!;
     const ask = async () => {
       surface.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: 450, clientY: 200 }));
+      expect(page.getByRole('menuitem', { name: 'Share terminal with Redi' }).elements()).toHaveLength(0);
       await userEvent.click(page.getByRole('menuitem', { name: 'Ask Redi', exact: true }));
-      return flowerLauncher.mock.calls.at(-1)?.[0].context_items[0];
+      await expect.poll(()=>host.querySelector('.tr-place')).not.toBeNull();
+      expect(flowerLauncher).not.toHaveBeenCalled();
+      document.dispatchEvent(new KeyboardEvent('keydown', {key:'Escape', bubbles:true}));
     };
-    // The explicit selection path stays intact; automatic page capture always uses the screen.
-    expect((await ask()).selection).toBe(selection);
+    await ask();
     selection = '';
-    expect((await ask()).selection).toBe(screen);
+    await ask();
     expect(readBufferLine).not.toHaveBeenCalled();
     expect(readInactiveScreen).not.toHaveBeenCalled();
     screen = `${'🪷'.repeat(10_001)}\nlatest prompt`;
@@ -1390,7 +1392,7 @@ describe('TerminalPanel loading continuity', () => {
     expect(Array.from(bounded)).toHaveLength(10_000);
     expect(bounded.startsWith('...')).toBe(true);
     expect(bounded.endsWith('latest prompt')).toBe(true);
-    expect((await ask()).selection).toBe(bounded);
+    await ask();
 
     runtime.registerViewport('created-session', null);
     expect(readPage()).toEqual({ session: { id: 'created-session', name: 'Workspace', working_directory: '/workspace' } });

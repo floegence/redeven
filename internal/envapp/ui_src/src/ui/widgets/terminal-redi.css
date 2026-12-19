@@ -379,7 +379,8 @@
   --tr-accent: var(--primary);
   --tr-tint: color-mix(in srgb, var(--primary) 9%, transparent);
   --tr-hover: color-mix(in srgb, var(--foreground) 7%, transparent);
-  padding: 6px 8px 2px;
+  padding: 4px 4px 8px;
+  flex: none;
   font-size: 12px;
   line-height: 1.45;
   min-width: 0;

@@ -485,6 +485,7 @@ func (b *terminalSharing) signalLocked() {
 }
 
 type TerminalSharingRequest struct {
+	After     uint64 `json:"after_sequence,omitempty"`
 	Action    string `json:"action"`
 	ProjectID string `json:"project_id"`
 	Terminal  string `json:"terminal_ref"`
@@ -501,6 +502,9 @@ func (s *Service) TerminalSharing(ctx context.Context, meta *session.Meta, req T
 		return nil, ErrTerminalShareUnavailable
 	}
 	owner := meta.PersonalOwner()
+	if req.Action == "screen" {
+		return b.preview(ctx, meta, req)
+	}
 	if req.Action == "inspect" {
 		shell, keyboard, err := b.host.SharedTerminal(ctx, meta, req.ProjectID, req.Terminal)
 		if err != nil {
@@ -642,7 +646,46 @@ func (b *terminalSharing) snapshotLocked(owner session.PersonalDataOwner, projec
 			continue
 		}
 		b.takeOnApplicationChangeLocked(g)
-		sessions[id] = map[string]any{"thread_id": g.task.thread, "turn_id": g.task.turn, "input": g.input != nil, "can_input": g.task.input && g.keyboard, "revision": g.revision, "history": g.history}
+		sessions[id] = map[string]any{"title": g.shell.GetName(), "thread_id": g.task.thread, "turn_id": g.task.turn, "input": g.input != nil, "can_input": g.task.input && g.keyboard, "revision": g.revision, "history": g.history}
 	}
 	return map[string]any{"revision": b.version, "sessions": sessions}
+}
+
+// preview returns a Floeterm wire frame to the user without attaching another
+// viewport, negotiating geometry, or issuing a model input reference.
+func (b *terminalSharing) preview(ctx context.Context, meta *session.Meta, req TerminalSharingRequest) (string, error) {
+	shell, _, err := b.host.SharedTerminal(ctx, meta, req.ProjectID, req.Terminal)
+	if err != nil {
+		return "", ErrTerminalShareUnavailable
+	}
+	b.mu.Lock()
+	g := b.grants[req.Terminal]
+	if g == nil || g.shell != shell || g.revision != req.Revision || g.task.owner != meta.PersonalOwner() || g.task.thread != req.Thread || g.task.turn != req.Turn || g.task.project != req.ProjectID || !g.task.current() {
+		b.mu.Unlock()
+		return "", ErrTerminalShareUnavailable
+	}
+	lifetime := g.ctx
+	b.mu.Unlock()
+	wait, cancel := context.WithTimeout(ctx, 15*time.Second)
+	defer cancel()
+	stop := context.AfterFunc(lifetime, cancel)
+	defer stop()
+	frame, err := shell.WaitPresentation(wait, req.After)
+	if errors.Is(err, context.DeadlineExceeded) && ctx.Err() == nil {
+		return "", nil
+	}
+	if err != nil {
+		return "", ErrTerminalShareUnavailable
+	}
+	encoded, err := shell.EncodeSemanticPresentation(frame)
+	if err != nil {
+		return "", err
+	}
+	current, _, err := b.host.SharedTerminal(ctx, meta, req.ProjectID, req.Terminal)
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if err != nil || ctx.Err() != nil || current != shell || !terminalPrincipal(meta) || b.grants[req.Terminal] != g || lifetime.Err() != nil || !g.task.current() {
+		return "", ErrTerminalShareUnavailable
+	}
+	return string(encoded), nil
 }

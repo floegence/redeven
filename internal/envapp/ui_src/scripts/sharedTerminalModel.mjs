@@ -251,10 +251,70 @@ export async function exerciseClientExit(client, report) {
     const { app, panel } = client.view();
     await panel.getByRole('button', { name: 'Redi can type', exact: true }).first().click();
     await app.getByRole('button', { name: 'Open chat', exact: true }).click();
-    await app
-      .getByText(/\d+ tool calls/)
-      .first()
-      .click({ timeout: 5000 });
+    {
+      const chip = app
+        .locator(
+          '[data-thread-terminals="' + thread.thread_id + '"] [data-thread-terminal="' + terminal_ref + '"]:visible',
+        )
+        .first();
+      await chip.click({ timeout: 9000 });
+      const preview = app.locator('[data-terminal-preview="' + terminal_ref + '"]');
+      await preview.locator('canvas').waitFor({ timeout: 6000 });
+      const matches = async (frame) =>
+        Number(await preview.getAttribute('data-sequence')) === frame.sequence &&
+        Number(await preview.getAttribute('data-cols')) === frame.cols &&
+        Number(await preview.getAttribute('data-rows')) === frame.rows;
+      const inWindow = await observe();
+      await until('exact frame in floating window', () => matches(inWindow));
+      const floating = app.locator('.rt-window:visible');
+      const style = await floating.evaluate((el) => {
+        const title = el.querySelector('[data-floe-floating-window-titlebar]');
+        const canvas = el.querySelector('canvas');
+        const grid = canvas.parentElement.getBoundingClientRect();
+        const box = canvas.getBoundingClientRect();
+        return {
+          text: globalThis.getComputedStyle(title).color,
+          foreground: globalThis.getComputedStyle(el.querySelector('.rt-body')).color,
+          fits:
+            box.left >= grid.left - 1 &&
+            box.right <= grid.right + 1 &&
+            box.top >= grid.top - 1 &&
+            box.bottom <= grid.bottom + 1,
+        };
+      });
+      assert.equal(style.text, style.foreground);
+      assert(style.fits);
+      report.preview = style;
+      await app.screenshot({
+        path: path.join(process.env.FLOEGENCE_TEST_REPORTS, 'floating.png'),
+        animations: 'disabled',
+      });
+      await floating.locator('[data-floe-floating-window-control="maximize"]').click({ timeout: 4000 });
+      await app.screenshot({
+        path: path.join(process.env.FLOEGENCE_TEST_REPORTS, 'thread-window.png'),
+        animations: 'disabled',
+      });
+      // Opening and resizing the preview must leave this input reference intact.
+      await send(inWindow, "printf 'MONITOR-%s\\n' $shared");
+      const changed = await until('fresh output', async () => {
+        const f = await observe();
+        return f.screen.includes('MONITOR-8372') && f;
+      });
+      assert.deepEqual(
+        [changed.cols, changed.rows, changed.geometry_generation],
+        [inWindow.cols, inWindow.rows, inWindow.geometry_generation],
+      );
+      await until('live window received output', () => matches(changed));
+      await floating.locator('[data-floe-floating-window-control="close"]').click({ timeout: 4000 });
+      await preview.waitFor({ state: 'hidden', timeout: 4000 });
+      report.checks.push(
+        'thread preview follows live frames and retains PTY geometry, input reference and grant across maximize and close',
+      );
+      await app
+        .getByText(/\d+ tool calls/)
+        .first()
+        .click({ timeout: 5000 });
+    }
     const row = app
       .locator('[data-flower-activity-item-id]')
       .filter({ hasText: 'Shared operation ' + tool_call_id.split('-')[1] })
@@ -357,7 +417,11 @@ async function exerciseSplit(client, report, state, id, call, until) {
   const screen = panel.locator('[data-terminal-runtime-session="' + id + '"]:visible');
   const size = () => screen.evaluate((el) => [el.clientWidth, el.clientHeight]);
   const starting = await size();
-  await trigger.click({ timeout: 5000 });
+  await screen.locator('canvas[data-terminal-semantic-canvas]').click({ button: 'right', timeout: 5000 });
+  const ask = app.getByRole('menuitem', { name: 'Ask Redi', exact: true });
+  await ask.waitFor({ timeout: 5000 });
+  assert.equal(await app.getByRole('menuitem', { name: 'Share terminal with Redi' }).count(), 0);
+  await ask.click();
   const place = panel.locator('.tr-place:visible');
   await place.waitFor({ timeout: 3000 });
   const right = place.locator('button[data-edge="right"]');
@@ -389,6 +453,32 @@ async function exerciseSplit(client, report, state, id, call, until) {
   await chat.locator('.tr-history>button').click();
   await chat.getByRole('button', { name: 'New chat', exact: true }).click({ timeout: 3000 });
   await editor.fill('Read the existing terminal from this split.');
+  // Use the terminal's actual renderer selection and the same embedded draft.
+  const canvas = screen.locator('canvas[data-terminal-semantic-canvas]');
+  const cell = await canvas.evaluate((el) => ({
+    x: el.getBoundingClientRect().x,
+    y: el.getBoundingClientRect().y,
+    w: Number(el.dataset.terminalCellWidth),
+    h: Number(el.dataset.terminalCellHeight),
+  }));
+  const line = cell.y + cell.h * 5.5;
+  await app.mouse.move(cell.x + 1, line);
+  await app.mouse.down();
+  await app.mouse.move(cell.x + cell.w * 20, line, { steps: 6 });
+  await app.mouse.up();
+  await app.mouse.click(cell.x + cell.w * 5, line, { button: 'right' });
+  await ask.click({ timeout: 5000 });
+  await chat
+    .locator('.flower-composer-reference-chip[data-reference-kind="snapshot"]')
+    .first()
+    .waitFor({ timeout: 3000 });
+  await until('draft reference settles above the editor', () =>
+    editor.evaluate(
+      (el) =>
+        el.getBoundingClientRect().bottom <=
+        el.closest('.flower-composer').querySelector('.flower-composer-footer').getBoundingClientRect().top + 1,
+    ),
+  );
   const palette = await editor.evaluate((el) => {
     const field = globalThis.getComputedStyle(el),
       box = globalThis.getComputedStyle(el.closest('.flower-composer'));
@@ -425,6 +515,10 @@ async function exerciseSplit(client, report, state, id, call, until) {
   const first = await until('first split request', () => state.pending);
   assert(first.context.includes('terminal_ref=' + id + ' input=false history=false'));
   assert(first.context.includes('Read the existing terminal from this split.'));
+  assert(first.context.includes('FINISHED-5491-'));
+  report.checks.push(
+    'one Ask Redi route preserves typed text and submits selected terminal text to the same conversation',
+  );
   const status = async () => {
     if (client.watch) return (await client.watch())[id];
     const control = client
@@ -474,6 +568,7 @@ async function exerciseSplit(client, report, state, id, call, until) {
     .getByText('Read the existing terminal from this split.', { exact: true })
     .first()
     .waitFor({ timeout: 9000 });
+  await screenAsk(back, again, id);
   await reopened.getByRole('button', { name: 'Allow input', exact: true }).click({ timeout: 5000 });
   await until('input granted', async () => (await status())?.input);
   const controlled = await read();
@@ -504,4 +599,15 @@ async function exerciseSplit(client, report, state, id, call, until) {
   report.checks.push(
     'split survives client exit with same thread, turn and geometry; give, collapse, take, stale input and revoke verified',
   );
+}
+
+async function screenAsk(panel, app, id) {
+  const editor = panel.locator('[data-terminal-redi="' + id + '"] .flower-composer textarea:visible');
+  await editor.fill('Keep this question');
+  const menu = panel.locator('button[data-terminal-session-id="' + id + '"]').first();
+  await menu.click({ button: 'right', timeout: 5000 });
+  await app.getByRole('menuitem', { name: 'Ask Redi', exact: true }).click({ timeout: 4000 });
+  assert.equal(await panel.locator('.tr-place:visible').count(), 0);
+  assert.equal(await editor.inputValue(), 'Keep this question');
+  await editor.fill('');
 }

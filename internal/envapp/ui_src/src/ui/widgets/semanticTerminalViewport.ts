@@ -68,6 +68,18 @@ const REQUIRED_PALETTE_KEYS = Object.freeze(
   Object.keys(getThemeColors('dark')) as (keyof SemanticTerminalPalette)[],
 );
 
+export function terminalPalette(colors: Readonly<Record<string, string>>): SemanticTerminalPalette {
+  if (isSemanticTerminalPalette(colors)) return { ...colors };
+  const fallback = getThemeColors('dark');
+  return {
+    ...fallback,
+    ...(typeof colors.background === 'string' ? { background: colors.background } : {}),
+    ...(typeof colors.foreground === 'string' ? { foreground: colors.foreground } : {}),
+    ...(typeof colors.cursor === 'string' ? { cursor: colors.cursor } : {}),
+    ...(typeof colors.cursorAccent === 'string' ? { cursorAccent: colors.cursorAccent } : {}),
+  };
+}
+
 export function isSemanticTerminalPalette(
   colors: Readonly<Record<string, string>>,
 ): colors is SemanticTerminalPalette {

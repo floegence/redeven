@@ -17,6 +17,10 @@ Redi renders canonical Floret Activity with host task labels and safe details fo
 
 The [embedded conversation](../../internal/envapp/ui_src/src/ui/widgets/TerminalRediPane.tsx) uses the normal composer, draft coordinator, transport, transcript and approval overlays. Project drafts retain their terminal when assigned a thread and detach on intentional navigation. Reconnecting uses the exact session and confirmed thread. Neither selecting a location nor a saved position authorizes access.
 
+Ask Redi is the single terminal menu, sidebar and header action. It continues the linked draft or thread in the terminal placement, never the global launcher. No selection means no implicit text copy. A deliberate selection travels once as an editable draft reference, independently of live screen permission.
+
+[Thread terminals](../../internal/envapp/ui_src/src/ui/widgets/ThreadTerminals.tsx) filters current grants by project and selected thread. A terminal name opens a live floating window. The authenticated screen request rechecks the precise owner, turn, session object and grant revision after waiting. Floeterm renders its current presentation without attaching a viewport, changing PTY geometry or claiming a model observation. Closing a window releases only its reader. Takeover and stopping sharing stay explicit. Revoke, end or switch thread to retire the preview.
+
 Shared tool Activity loads the confirmed observation or the exact Redi input on disclosure by thread, turn, run and tool call. Keep physical text rows and the saved structured result. The live link targets the exact session in the corresponding catalog. A missing target must never create a substitute. Human keystrokes are never collected by this preview. Echoed output can be visible in a shared screen. The following command-specific rules concern the separate command tools.
 
 ## Terminal facts

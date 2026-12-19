@@ -318,6 +318,38 @@ func TestSharedTerminalExplicitSharing(t *testing.T) {
 		t.Fatal(data, e)
 	}
 	old := data["observation_ref"]
+	// A user preview is a passive reader. It must not consume or replace
+	// the model's observation, or join the PTY geometry negotiation.
+	preview := req
+	preview.Action = "screen"
+	preview.Revision = b.grants[shell.ID].revision
+	geometry := shell.CanonicalGeometry()
+	wire, err := svc.TerminalSharing(ctx, meta, preview)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var frame struct{ Sequence uint64 }
+	if err := json.Unmarshal([]byte(wire.(string)), &frame); err != nil || frame.Sequence == 0 || geometry != shell.CanonicalGeometry() || b.grants[shell.ID].observation != old {
+		t.Fatal("preview changed live geometry or the model's input reference", err)
+	}
+	for _, field := range []string{"thread", "turn", "revision", "project", "identity"} {
+		bad, user := preview, meta
+		switch field {
+		case "thread":
+			bad.Thread = "other"
+		case "turn":
+			bad.Turn = "other"
+		case "revision":
+			bad.Revision = "old"
+		case "project":
+			bad.ProjectID = "other"
+		case "identity":
+			user = &other
+		}
+		if _, err := svc.TerminalSharing(ctx, user, bad); err == nil {
+			t.Fatalf("screen accepted wrong %s", field)
+		}
+	}
 	args["wait_ms"] = 5000
 	result := make(chan error, 1)
 	// Bind the pending read to the revision admitted before takeover, even
@@ -327,6 +359,9 @@ func TestSharedTerminalExplicitSharing(t *testing.T) {
 	go func() { _, err := r.observeShared(ctx, g, waitCtx, rev, args); result <- err }()
 	req.Revision = b.grants[shell.ID].revision
 	change("take", true)
+	if _, err := svc.TerminalSharing(ctx, meta, preview); err == nil {
+		t.Fatal("preview survived grant rotation")
+	}
 	select {
 	case err := <-result:
 		if err == nil {

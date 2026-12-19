@@ -10,7 +10,6 @@ import {
 } from 'solid-js';
 
 import {
-  getThemeColors,
   HistorySearchController,
   HistoryViewportController,
   WheelRouter,
@@ -33,7 +32,6 @@ import {
   type HistoryViewportState,
   type SemanticPresentation,
   type SemanticTerminalCellMetrics,
-  type SemanticTerminalPalette,
   type TerminalKeyInputIntent,
 } from '@floegence/floeterm-terminal-web/semantic';
 import type { TerminalSessionInfo } from '../protocol/redeven_v1/sdk/terminal';
@@ -46,7 +44,7 @@ import type {
 import type { TerminalShellIntegrationEvent } from '../services/terminalShellIntegration';
 import type { TerminalResolvedLinkTarget } from '../services/terminalLinkProvider';
 import {
-  isSemanticTerminalPalette,
+  terminalPalette,
   resolveSemanticTerminalLinkAtPoint,
 } from './semanticTerminalViewport';
 import type {
@@ -113,18 +111,6 @@ function auxiliaryTerminalErrorDetail(error: unknown): string {
     ? `; cause=${cause.name}:${cause.message.replace(/[\r\n\0]/gu, ' ').slice(0, 160)}`
     : '';
   return `${error.name}${safeCode}:${safeMessage}${safeCause}`;
-}
-
-function terminalPalette(colors: Readonly<Record<string, string>>): SemanticTerminalPalette {
-  if (isSemanticTerminalPalette(colors)) return { ...colors };
-  const fallback = getThemeColors('dark');
-  return {
-    ...fallback,
-    ...(typeof colors.background === 'string' ? { background: colors.background } : {}),
-    ...(typeof colors.foreground === 'string' ? { foreground: colors.foreground } : {}),
-    ...(typeof colors.cursor === 'string' ? { cursor: colors.cursor } : {}),
-    ...(typeof colors.cursorAccent === 'string' ? { cursorAccent: colors.cursorAccent } : {}),
-  };
 }
 
 function copyResult(

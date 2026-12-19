@@ -670,6 +670,8 @@ export type FlowerEmbeddedConversation = Readonly<{
   renderSetup?: (setup?: JSX.Element) => JSX.Element;
   composerContext?: JSX.Element;
   terminal?: Readonly<{
+    sourceID: string;
+    selection?: Readonly<{ label: string; text: string; truncated: boolean; consume: () => void }>;
     render: (permission: FlowerPermissionType | undefined, active: boolean) => JSX.Element;
     label: (permission: FlowerPermissionType | undefined, active: boolean) => string | undefined;
     capture: (permission: FlowerPermissionType | undefined, active: boolean, queue: boolean, threadID: string) => FlowerTurnLaunchInput['terminal_share'] | string;
@@ -735,6 +737,7 @@ export type FlowerSurfaceProps = Readonly<{
   captureNewConversationContext?: () => FlowerPageContextSnapshot | undefined;
   /** Pull current visible thread identity without copying transcript state. */
   registerContextReader?: (read: () => Readonly<Record<string, unknown>>) => void;
+  renderThreadTerminals?: (threadID: () => string, active: () => boolean, sourceID: () => string | undefined) => JSX.Element;
   onSelectedTurnCompleted?: (threadID: string, turnID: string) => void;
   /** Capture the current draft before asynchronous host content selection. */
   registerDraftInsertion?: (capture: () => FlowerDraftInsertion) => void;
@@ -8580,6 +8583,23 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     if (!id || id === previous || id === selectedThreadID()) return;
     untrack(() => selectThread(id));
   }, { defer: true }));
+  createEffect(() => {
+    const embedded = props.embeddedConversation;
+    const quote = embedded?.terminal?.selection;
+    if (!quote || !surfaceEngaged() || pendingThreadSelection() || trimString(embedded?.threadID) !== trimString(selectedThreadID())) return;
+    const operation = currentComposerDraftOperation();
+    if (draftSubmissionActive(reactiveDraftSnapshotFor(operation.sessionKey).value)) return;
+    untrack(() => {
+      const {label,text,truncated} = quote;
+      const reference: FlowerComposerDraftReference = { kind:'snapshot', local_id:secureRandomUUID(), label,
+        snapshot: { kind:'terminal', label, text, truncated } };
+      const result = operation.session.mutate(value => ({...value,references:[...value.references, reference]}));
+      updateComposerSessionDraft(operation.sessionKey, draft => ({...draft,references:result.snapshot.value.references}));
+      quote.consume();
+      setComposerReferenceAnnouncement(copy().chat.composerReferenceAdded(label));
+      requestComposerFocus();
+    });
+  });
   let consumedEmbeddedRequest: { scope: string; nonce: number } | undefined;
   createEffect(() => {
     const embedded = props.embeddedConversation;
@@ -16628,8 +16648,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                     {props.companionSummary?.accessibleText}
                   </span>
                 </Show>
-                <Show when={bottomActionMode() === 'chat'}>{props.embeddedConversation?.composerContext}
-                  {props.embeddedConversation?.terminal?.render(displayedPermissionType(), selectedThreadHasActiveTurnEvidence())}</Show>
+                <Show when={bottomActionMode() === 'chat'}>{props.embeddedConversation?.composerContext}</Show>
                 <div
                   class="flower-composer-content"
                   aria-hidden={companionActionVisible() || companionSummaryVisible() ? 'true' : undefined}
@@ -16924,6 +16943,10 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           <div class="flower-chat-bottom-dock-track">
             <Show when={!progressInConversation()}>{progressLane()}</Show>
             <div class="flower-composer-anchor">
+              <Show when={bottomActionMode() === 'chat'}>
+                {props.embeddedConversation?.terminal?.render(displayedPermissionType(), selectedThreadHasActiveTurnEvidence())}
+              </Show>
+              {props.renderThreadTerminals?.(selectedThreadID, () => surfaceEngaged() && selectedThreadHasActiveTurnEvidence(), () => bottomActionMode() === 'chat' ? props.embeddedConversation?.terminal?.sourceID : undefined)}
               <Show when={bottomActionMode() !== 'approval'}>
                 {pathPickerMenu.render()}
                 {composerReferenceMenu()}
