@@ -1331,7 +1331,7 @@ export default function EnvProjectsPage() {
                 <Show when={canWrite()}><Button size="sm" variant="outline" disabled={saving()} onClick={() => void mutate(detail().project.archived ? 'restore' : 'archive')}><ArchiveIcon size={14} />{i18n.t(detail().project.archived ? 'projects.restore' : 'projects.archive')}</Button></Show>
               </div>
             </section></Match><Match when={id === 'automation'}>
-              <div class="h-full min-h-0"><EnvAutomationPage projectID={detail().project.id} initialWorkflowID={workflowID()} readOnly={!allowed()} /></div>
+              <div class="h-full min-h-0"><EnvAutomationPage projectID={detail().project.id} visible={panels.active() === id} initialWorkflowID={workflowID()} readOnly={!allowed()} /></div>
             </Match><Match when={id === 'materials'}>
               <Show when={detail().project.id} keyed>{id => <ProjectMaterials project={id} items={detail().materials} writable={allowed()} busy={saving()} add={panels.expanded() === 'materials' ? undefined : trigger => addSource({kind:'document'},trigger)} remove={item => mutate(`materials/${item}`,{},'DELETE',id)} revise={(item,text)=>mutate(`materials/${item.id}`,{name:item.name,previous_sha256:item.sha256,material:{kind:'document',text}},'PATCH',id)} />}</Show>
             </Match><Match when={id === 'repositories'}>

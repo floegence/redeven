@@ -1004,7 +1004,10 @@ it('opens only the authoring role’s automation, returning to its conversation 
 it('reports a vanished role automation without substituting a different workflow', async () => {
   workflows = [{id:'removed', role_id:roleDeveloper.id,title:'Old review',published:false}];
   seedSelection(); mount();
-  const entry = page.getByRole('button',{name:/Old review/});
+  await openShortcut('Automations');
+  await expect.element(page.getByRole('button',{name:/Blank workflow/})).toBeEnabled();
+  const rail = page.getByRole('complementary',{name:'Projects'});
+  const entry = rail.getByRole('button',{name:/Old review/});
   await expect.element(entry).toBeVisible();
   workflows = [{id:'other',role_id:roleArchitect.id,title:'Other review',published:false}];
   await entry.click();
@@ -1012,7 +1015,7 @@ it('reports a vanished role automation without substituting a different workflow
   expect(host.querySelector('.automation-node')).toBeNull();
   expect(openedWorkflows).toEqual([]);
   await page.getByRole('radio',{name:'Roles'}).click();
-  await expect.element(page.getByRole('button',{name:/Other review/})).toBeVisible();
+  await expect.element(rail.getByRole('button',{name:/Other review/})).toBeVisible();
   await expect.element(entry).not.toBeInTheDocument();
 });
 
@@ -1021,7 +1024,8 @@ async function openShortcut(name: string) {
   await shortcut.click();
   expect(document.querySelector('[role=menu]:not([aria-hidden=true])')).toBeNull();
   await expect.element(shortcut).toHaveAttribute('aria-pressed','true');
-  await expect.element(page.getByRole('tabpanel')).toBeVisible();
+  const title = name === 'Repositories and directories' ? 'Repository' : name;
+  await expect.element(page.getByRole('tabpanel',{name:new RegExp('^' + title)})).toBeVisible();
 }
 
 it('opens the registered repository in Files and does not leave dead directory rows', async () => {
@@ -1441,7 +1445,90 @@ it('keeps project navigation docked in Roles and Features without a sidebar togg
     expect(page.getByRole('button',{name:/^(Hide sidebar|Show sidebar|Roles and work)$/}).elements()).toHaveLength(0);
     const tools = initial.querySelector('.pr-tools');
     if (name === 'Features') expect(tools).toBeNull();
-    else expect(tools?.querySelectorAll('button')).toHaveLength(4);
+    else expect(Array.from(tools!.querySelectorAll('button'), button => button.getAttribute('aria-label')))
+      .toEqual(['Repositories and directories','Materials','Automations','Apps','Terminal','Settings']);
+  }
+});
+
+it('opens Automations and Apps from Roles without empty actions or duplicate tabs', async () => {
+  await page.viewport(1280,900);
+  workflows = [{id:'release',role_id:roleArchitect.id,title:'Release gate',published:true}];
+  workspace.apps = [{plugin_instance_id:'installed-app-1',added_at_ms:1}];
+  seedSelection(); mount();
+  const rail = page.getByRole('complementary',{name:'Projects'});
+  const draft = page.getByRole('textbox',{name:'Project draft'});
+  await draft.fill('Still editing');
+  await openShortcut('Materials');
+  await openShortcut('Automations');
+  await expect.element(page.getByRole('button',{name:/Blank workflow/})).toBeEnabled();
+  await expect.element(rail.getByRole('button',{name:'Automations',exact:true})).not.toHaveAttribute('aria-expanded');
+  const resize = host.querySelector<HTMLElement>('.pr-panel-resize')!;
+  resize.dispatchEvent(new KeyboardEvent('keydown',{key:'Home',bubbles:true}));
+  const library = host.querySelector<HTMLElement>('.automation-library')!;
+  await Promise.all(host.querySelector('.pr-panels')!.getAnimations().map(animation => animation.finished));
+  expect(library.scrollWidth).toBeLessThanOrEqual(library.clientWidth);
+  await page.screenshot({element:host});
+  expect(host.querySelector('.pr-shortcut-actions')).toBeNull();
+  const search = host.querySelector<HTMLInputElement>('.automation-library .automation-search input')!;
+  await userEvent.fill(search,'Release');
+  await openShortcut('Apps');
+  await expect.element(rail.getByRole('button',{name:'Apps',exact:true})).not.toHaveAttribute('aria-expanded');
+  await expect.element(page.getByText('Metrics',{exact:true})).toBeVisible();
+  expect(openProjectApp).not.toHaveBeenCalled();
+  await page.getByRole('button',{name:'Open app'}).click();
+  expect(openProjectApp).toHaveBeenCalledExactlyOnceWith(appTarget);
+  await openShortcut('Automations');
+  expect(host.querySelector('.automation-library .automation-search input')).toBe(search);
+  expect(search.value).toBe('Release');
+  expect(host.querySelectorAll('.pr-panel-head [role=tab]')).toHaveLength(3);
+  await expect.element(rail.getByRole('radio',{name:'Roles'})).toHaveAttribute('aria-checked','true');
+  await expect.element(draft).toHaveValue('Still editing');
+  await rail.getByRole('button',{name:/Release gate/}).click();
+  await expect.element(page.getByRole('button',{name:'Review release',exact:true})).toBeVisible();
+  expect(openedWorkflows).toEqual(['release']);
+  await rail.getByRole('radio',{name:'Roles'}).click();
+  await expect.element(draft).toHaveValue('Still editing');
+  const toolbar = host.querySelector<HTMLElement>('.automation-toolbar')!;
+  expect(toolbar.scrollWidth).toBeLessThanOrEqual(toolbar.clientWidth);
+  await page.screenshot({element:host});
+});
+
+it('fits six shortcuts with a repository count at minimum width and opens read-only panels from the drawer', async () => {
+  await page.viewport(1280,900);
+  workspace.repositories = Array.from({length:116},(_,i) => ({id:'repo-'+i,name:'Main',path:'/workspace/'+i}));
+  seedSelection(); mount(1280,()=>false);
+  const divider = page.getByRole('separator',{name:/sidebar/i});
+  await expect.element(divider).toBeVisible();
+  (divider.element() as HTMLElement).focus();
+  await userEvent.keyboard('{Home}');
+  await expect.element(divider).toHaveAttribute('aria-valuenow','240');
+  function checkTools() {
+    const tools = host.querySelector<HTMLElement>('.pr-tools')!;
+    const buttons = Array.from(tools.querySelectorAll('button'));
+    expect(buttons).toHaveLength(6);
+    const count = buttons[0].querySelector('span')!;
+    expect(count.textContent).toBe('116');
+    expect(count.clientWidth).toBeGreaterThan(0);
+    expect(count.scrollWidth).toBeLessThanOrEqual(count.clientWidth);
+    expect(tools.scrollWidth).toBeLessThanOrEqual(tools.clientWidth);
+    for (const button of buttons) {
+      expect(button.offsetWidth).toBeGreaterThanOrEqual(30);
+      expect(button.getBoundingClientRect().top).toBe(buttons[0].getBoundingClientRect().top);
+    }
+  }
+  checkTools();
+  host.style.width = '320px';
+  for (const name of ['Apps','Automations']) {
+    await page.getByRole('button',{name:'Roles and work'}).click();
+    const drawer = page.getByRole('dialog',{name:'Projects'});
+    await expect.element(drawer).toBeVisible();
+    checkTools();
+    await drawer.getByRole('button',{name,exact:true}).click();
+    await expect.element(drawer).not.toBeInTheDocument();
+    await expect.element(page.getByRole('tab',{name:new RegExp('^'+name)})).toHaveFocus();
+    if (name === 'Apps') await expect.element(page.getByRole('button',{name:'Add app'})).not.toBeInTheDocument();
+    else await expect.element(page.getByRole('button',{name:/Blank workflow/})).toBeDisabled();
+    await page.getByRole('button',{name:'Back to chat'}).click();
   }
 });
 

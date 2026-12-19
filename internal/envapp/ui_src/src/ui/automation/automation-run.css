@@ -73,7 +73,7 @@
 .automation-run-work-notice .automation-run-error { color: var(--error); border-left: 2px solid var(--error); padding-left: 12px; }
 .automation-run-detail pre { max-width: 100%; margin: 0; padding: 12px; border-radius: 8px; background: var(--muted); font-size: 11px; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }
 .automation-run-detail details > summary { cursor: pointer; font-size: 12px; padding: 5px 0; overflow-wrap: anywhere; }
-@media (max-width: 600px) {
+@container automation (max-width: 600px) {
   .automation-run-navigation { top: 12px; right: 12px; max-width: calc(100% - 24px); gap: 8px; }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -180,12 +180,12 @@
 .automation-context-compose .automation-field { margin: 0; }
 .automation-context-compose > button { align-self: flex-end; }
 .automation-run-file-view > .automation-run-files { max-width: 1100px; margin: 0 auto; }
-@media (min-width: 601px) and (max-width: 960px) {
+@container automation (600px < width <= 960px) {
   .automation-run-header { flex-wrap: wrap; gap: 6px 12px; }
   .automation-run-header h1 { flex: 1; }
   .automation-run-identity { order: 1; width: 100%; border: 0; padding: 0 0 4px 40px; }
 }
-@media (max-width: 600px) {
+@container automation (max-width: 600px) {
   .automation-history { padding: 20px 12px 28px; }
   .automation-history-heading { margin-bottom: 16px; padding: 0 4px; }
   .automation-history-columns, .automation-history-row { grid-template-columns: minmax(0, 1fr) 90px 32px 14px; gap: 8px; padding: 12px 8px; }
@@ -253,7 +253,7 @@
 .automation-output-file small { max-width: 9ch; font-size: 10px; font-variant-numeric: tabular-nums; }
 .automation-output-empty, .automation-output-error { padding: 7px; font-size: 11px; color: var(--muted-foreground); margin: 0; }
 .automation-output-error p { overflow-wrap: anywhere; }
-@media (max-width: 600px) { .automation-run-outputs { left: 12px; bottom: 62px; max-width: calc(100% - 24px); max-height: 28%; } }
+@container automation (max-width: 600px) { .automation-run-outputs { left: 12px; bottom: 62px; max-width: calc(100% - 24px); max-height: 28%; } }
 @media (pointer: coarse) { .automation-output-heading, .automation-output-directory, .automation-output-file { min-height: 40px; } .automation-output-directory { width: 40px; } }
 
 /* Library-level navigation separates reusable workflows from their instances. */
@@ -295,7 +295,7 @@
 .automation-history-subtitle > span { padding-left: 12px; border-left: 1px solid var(--border); }
 .automation-history-started { display: flex; flex-direction: column; gap: 5px; font-size: 12px; line-height: 1.5; font-variant-numeric: tabular-nums; }
 .automation-history-started > span { font-size: 11px; color: var(--muted-foreground); }
-@media (max-width: 700px) {
+@container automation (max-width: 700px) {
   .automation-runs-controls { padding: 16px; gap: 8px; flex-wrap: wrap; }
   .automation-runs-controls .automation-search { width: 100%; }
   .automation-runs-controls .automation-choice-container { margin-right: auto; }

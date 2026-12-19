@@ -21,15 +21,15 @@ export type Project = { id: string; name: string; description: string; archived:
 export const projectFeatures = [
   { id: 'overview', label: 'projects.overview', icon: LayoutDashboard },
   { id: 'work', label: 'projectWork.title', icon: CheckCircle },
-  { id: 'repositories', label: 'projects.repositories', icon: GitBranch },
-  { id: 'materials', label: 'projects.materials', icon: ProjectMaterialsIcon },
+  { id: 'repositories', label: 'projects.repositories', icon: GitBranch, shortcut: 'actions' },
+  { id: 'materials', label: 'projects.materials', icon: ProjectMaterialsIcon, shortcut: 'actions' },
   { id: 'resources', label: 'projectInfrastructure.title', icon: Layers },
   { id: 'extensions', label: 'projectSetup.extensions', icon: Zap },
-  { id: 'automation', label: 'automation.title', icon: ActivityBarAutomationIcon },
-  { id: 'apps', label: 'projectApps.title', icon: ActivityBarPluginsIcon },
-  { id: 'terminals', label: 'shell.nav.terminal', icon: ActivityBarTerminalIcon },
-  { id: 'settings', label: 'projects.settings', icon: Settings },
-] as const satisfies ReadonlyArray<{id: string; label: EnvAppTranslationKey; icon: (props: IconProps) => JSX.Element}>;
+  { id: 'automation', label: 'automation.title', icon: ActivityBarAutomationIcon, shortcut: 'tab' },
+  { id: 'apps', label: 'projectApps.title', icon: ActivityBarPluginsIcon, shortcut: 'tab' },
+  { id: 'terminals', label: 'shell.nav.terminal', icon: ActivityBarTerminalIcon, shortcut: 'actions' },
+  { id: 'settings', label: 'projects.settings', icon: Settings, shortcut: 'actions' },
+] as const satisfies ReadonlyArray<{id: string; label: EnvAppTranslationKey; icon: (props: IconProps) => JSX.Element; shortcut?: 'actions' | 'tab'}>;
 export type Feature = typeof projectFeatures[number]['id'];
 
 export function ProjectSelect(props: SelectProps) {

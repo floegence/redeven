@@ -15,7 +15,7 @@ Open the [manager](project-management.md) chat directly. Browse roles and work o
 
 Open the most recently updated active Project. Keep archived Projects out of the switcher. Offer archive search, read-only inspection and explicit restoration at the selected revision. After archiving, select the next active Project or offer creation and archive access. Replace the archived composer with a read-only notice. Ignore stale responses and distinguish selection, focus and hover.
 
-Align the chat header with the sidebar switcher. Keep creation and Roles/Features there. Pin repositories, materials, terminal and settings below Roles only. Align icons, labels, actions and status even at minimum width.
+Align chat and sidebar headers. Keep creation and Roles/Features by the switcher. Pin repositories, materials, Automations, Apps, Terminal and Settings below Roles only. Align rows at minimum width.
 
 While the selected row is visible, retain an accessible chat heading without repeating role, work, Worker or status. Restore context when scrolling, folding, filtering or drawer mode hides the row. Keep checkout, checks, alerts and actions available. Preserve drafts and expanded evidence.
 
@@ -31,9 +31,9 @@ No repository selector or dispatch form. List roots before files in [references]
 
 ## Companion panels
 
-Shortcuts open tabs immediately. Scroll actions above the fixed buttons independently of roles. Omit duplicate tab actions. Arrow Up enters the list. Fold actions on repeat, Escape, tab change, drawer mode or permission loss. Keep the tab on repeat or Escape. In the drawer, open the full-width tab with its actions.
+Shortcuts open tabs directly. Automations and Apps keep actions in the tab. Other shortcuts offer a separate scrolling list above the buttons. Omit duplicate actions. Arrow Up enters the list. Repeat or Escape folds it, keeping the tab. Fold on tab change or permission loss. In drawers use full-width tabs with actions.
 
-Separate Terminal from launching in a named checkout. Show group creation until saved. Share panels with Features. Inactive tabs are inert. Preserve chat, references, settings edits and live shells. Clear tabs on Project change.
+Separate Terminal from checkout launch. Show group creation until saved. Share panels with Features. Keep inactive tabs inert. Preserve chat, references, settings edits and shells. Clear tabs on Project change.
 
 Align tabs with the chat header. Drag or use Alt+Shift+Left/Right to reorder open tabs without changing selection or moving live panels. Escape cancels a drag or hides the pane. Delete closes and focuses a neighbor in the new order, then source or chat. On narrow screens cover chat and offer Back.
 

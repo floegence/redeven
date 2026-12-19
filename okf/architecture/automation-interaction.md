@@ -3,7 +3,7 @@ type: Interaction Contract
 title: Automation canvas and run inspection
 tags: [automation, ui, canvas]
 lifecycle: contract
-reviewed_at: "2026-12-15"
+reviewed_at: "2026-12-18"
 ---
 # Summary
 
@@ -12,6 +12,8 @@ Automation pairs Redi-first editing with read-only run canvases. Preserve drafts
 # Contract
 
 ## Library and authoring
+
+Adapt the library, canvas toolbar and run history to the available workspace width. Reuse an open Project tab across views. A role link must resolve its exact workflow against the current Project catalog, even when the tab already exists. Suspend background polling in hidden tabs.
 
 Switch Workflows/Runs in title row without remount. Distinguish publication from unfinished work and keep results in history. Match authorized context, keyboard and overflow commands. Confirm deletion separately.
 

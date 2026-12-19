@@ -16,6 +16,7 @@
 .pr-rail,.pr-panels:not([hidden]) { display: flex; }
 .pr-rail,.pr-panels { position: relative; flex-direction: column; flex: none; min-height: 0; min-width: 0; }
 .pr-rail {
+  container: project-rail / inline-size;
   --pr-rail-inset: 12px;
   --pr-row-inset: 8px;
   --pr-role-size: 24px;
@@ -84,6 +85,10 @@
 .pr-tools .pr-icon { height: 32px; font-size: var(--floe-type-supporting); font-weight: 500; font-variant-numeric: tabular-nums; }
 .pr-tools .pr-shortcut { padding-inline: 6px; gap: 5px; }
 .pr-tools .pr-shortcut span { max-width: 4ch; overflow: hidden; text-overflow: ellipsis; }
+@container project-rail (width < 265px) {
+  .pr-tools { gap: 1px; }
+  .pr-tools .pr-shortcut { padding-inline: 3px; gap: 3px; }
+}
 .pr-tools .pr-shortcut[aria-expanded=true] { color: var(--floe-accent-ink); background: var(--floe-state-selected-strong); }
 .pr-shortcut-shelf { flex: none; height: min(44%,246px,var(--pr-shortcut-height)); margin-inline: var(--pr-rail-inset); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
 .pr-shortcut-actions { padding-block: 6px; border-block-start: 1px solid var(--pr-edge); }
@@ -841,6 +846,8 @@
 @container project (max-width: 720px) {
   .pr-desk { --redeven-sidebar-width: 320px; }
   .pr-rail { --pr-rail-action: 40px; }
+  .pr-tools { gap: 0; }
+  .pr-rail .pr-tools .pr-shortcut { flex: 1 1 auto; min-width: 0; }
   .pr-panels { --pr-file-action: 36px; }
   .pr-panel-head { height: 49px; }
   .pr-project-identity { height: 48px; }

@@ -1,4 +1,5 @@
 .automation-workspace {
+  container: automation / inline-size;
   height: 100%;
   min-height: 0;
   display: flex;
@@ -1202,7 +1203,7 @@
   z-index: 50;
   font-size: 12px;
 }
-@media (max-width: 1100px) {
+@container automation (max-width: 1100px) {
   .automation-title {
     width: 180px;
   }
@@ -1223,7 +1224,7 @@
     display: none;
   }
 }
-@media (max-width: 720px) {
+@container automation (max-width: 720px) {
   .automation-library {
     padding: 16px;
   }
@@ -1244,6 +1245,7 @@
     align-items: stretch;
     gap: 12px;
   }
+  .automation-library-controls nav { flex-wrap: wrap; }
   .automation-search {
     width: 100%;
   }
@@ -1260,6 +1262,7 @@
     width: 140px;
   }
   .automation-toolbar-actions {
+    flex-wrap: wrap;
     width: 100%;
     justify-content: space-between;
     margin: 4px 0 0;
@@ -1536,7 +1539,7 @@
 .automation-action-spinner { animation: automation-action-spin 1s linear infinite; }
 @keyframes automation-action-spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { .automation-action-spinner { animation: none; } }
-@media (max-width: 720px) {
+@container automation (max-width: 720px) {
   .automation-toolbar-actions { justify-content: flex-end; min-height: 36px; }
   .automation-toolbar-actions > button:first-child { margin-right: auto; }
 }

@@ -1472,7 +1472,24 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
       "pending"
     );
   };
-  let initialWorkflowID = props.initialWorkflowID;
+  // A Project can target a role workflow while this workspace is already open in a tab.
+  const [requestedWorkflow, setRequestedWorkflow] = createSignal(props.initialWorkflowID);
+  createEffect(on(() => props.initialWorkflowID, id => {
+    if (id) {
+      // Validate the new target against a fresh list before opening its editor.
+      setLibraryLoading(true);
+      setLibraryRefresh(value => value + 1);
+    }
+    setRequestedWorkflow(id);
+  }, {defer:true}));
+  createEffect(() => {
+    const id = requestedWorkflow();
+    if (!id || !ready() || libraryLoading() || libraryError() || busy()) return;
+    setRequestedWorkflow(undefined);
+    const target = flows().find(item => item.id === id);
+    if (!target) fail(new Error(t('loadError')));
+    else if (flow()?.id !== id) void action(() => open(target));
+  });
   createEffect(on([ready, libraryRefresh], ([connected]) => {
     if (!connected) return;
     const controller = new AbortController(), signal = controller.signal;
@@ -1486,12 +1503,6 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
       setOptions(configuration);
       setFlows(items);
       setLibraryLoaded(true);
-      if (initialWorkflowID && !flow()) {
-        const target = items.find(item => item.id === initialWorkflowID);
-        initialWorkflowID = undefined;
-        if (target) void action(() => open(target));
-        else fail(new Error(t('loadError')));
-      }
     }).catch((error: unknown) => {
       if (!signal.aborted) setLibraryError(error instanceof Error ? error.message : t("loadError"));
     }).finally(() => {
@@ -1679,7 +1690,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
             </Show>
             </Show>
           </TabPanel>
-          <AutomationRuns projectID={props.projectID} panelId={`${runsTabId}-panel`} tabId={runsTabId} active={!flow() && libraryTab() === "runs"}
+          <AutomationRuns projectID={props.projectID} panelId={`${runsTabId}-panel`} tabId={runsTabId} active={props.visible !== false && !flow() && libraryTab() === "runs"}
             ready={ready()} locale={i18n.locale()} t={t} onOpen={openGlobalRun} />
       </div>
       <Show when={flow()}>
@@ -1810,7 +1821,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
               inert={tab() !== "canvas"}
             >
               <Show when={editorID()} keyed>{(_key) => <AutomationCanvas
-                active={tab() === "canvas"} legacy={draft()?.format !== 2} nested={scope().length > 0}
+                active={props.visible !== false && tab() === "canvas"} legacy={draft()?.format !== 2} nested={scope().length > 0}
                 nodes={canvasGraph().nodes} expanded={expandedBlocks()} selected={selectedCanvasID()}
                 attachments={draft()?.attachments} onAttach={props.selectFile ? attachFile : undefined} onRemoveAttachment={removeAttachment}
                 onAttachmentLink={(id,target,linked) => {selectCanvasNode(target); const current=node(); if(current?.kind === 'task') patchNode({attachment_ids: linked ? [...new Set([...(current.attachment_ids ?? []),id])] : current.attachment_ids?.filter(key => key !== id)});}}

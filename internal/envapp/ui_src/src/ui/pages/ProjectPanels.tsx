@@ -12,9 +12,9 @@ import { projectFeatures, type Feature } from './ProjectChrome';
 import { runText } from '../i18n/locales/projectRuns';
 
 type Panel = Feature | 'runs';
-const panelFeatures = projectFeatures.filter(entry => entry.id !== 'automation' && entry.id !== 'overview');
-const shortcuts = panelFeatures.filter(entry => entry.id === 'repositories' || entry.id === 'materials' || entry.id === 'terminals' || entry.id === 'settings');
-type Shortcut = typeof shortcuts[number]['id'];
+const panelFeatures = projectFeatures.filter(entry => entry.id !== 'overview');
+const shortcuts = panelFeatures.filter(entry => 'shortcut' in entry);
+type Shortcut = Extract<typeof shortcuts[number], {shortcut:'actions'}>['id'];
 const minimum = 352;
 const chatWidth = 410;
 
@@ -276,13 +276,14 @@ export function ProjectShortcuts(props: Pick<SourceActions,'link'|'add'> & {
     <div class="pr-tools" onKeyDown={navigate}>
       <For each={shortcuts}>{entry => {
         const label = () => i18n.t(entry.label);
-        const expandable = () => props.panels.canExpand(entry.id);
+        const expandable = () => entry.shortcut === 'actions' && props.panels.canExpand(entry.id);
         return <button type="button" class="pr-icon pr-shortcut" id={groupID + '-' + entry.id} title={label()} aria-label={label()}
           aria-pressed={props.panels.active() === entry.id} aria-expanded={expandable() ? expanded() === entry.id : undefined}
           aria-controls={expandable() ? groupID : undefined} onClick={event => {
             trigger = event.currentTarget;
             shelf.scrollTop = 0;
-            props.panels.toggleShortcut(entry.id);
+            if (entry.shortcut === 'actions') props.panels.toggleShortcut(entry.id);
+            else props.panels.open(entry.id);
           }}>
           <entry.icon size={17} /><Show when={entry.id === 'repositories' && props.count}><span aria-hidden="true">{props.count}</span></Show>
         </button>;
