@@ -10,6 +10,50 @@ import (
 	"github.com/google/uuid"
 )
 
+func TestProjectNativeWorkerWithoutRepository(t *testing.T) {
+	ctx := t.Context()
+	store, err := Open(filepath.Join(t.TempDir(), "projects.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	owner := session.PersonalDataOwner{User: "owner", Environment: "local", Namespace: "test"}
+	project, err := store.Apply(ctx, owner, "", "create", "", Change{Name: "Text", RequestID: uuid.NewString()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	workspace, err := store.Workspace(ctx, owner, project)
+	if err != nil {
+		t.Fatal(err)
+	}
+	role := workspace.Roles[0].ID
+	for _, thread := range []string{"first", "second"} {
+		bindTestThread(t, ctx, store, owner, project, role, 1, thread)
+		item, err := store.OpenWorkItem(ctx, owner, project, role, thread, "", "Summarize", "Cite sources")
+		if err != nil {
+			t.Fatal(err)
+		}
+		attempt := WorkerRun{ID: thread, ProjectID: project, RoleID: role, ThreadID: thread, WorkItemID: item, WorkerID: "redi", Task: "Summarize"}
+		reserve := func(cwd string) error {
+			return store.ReserveWorker(ctx, owner, attempt, "turn", "run", "call", "native", cwd)
+		}
+		if reserve(t.TempDir()) == nil {
+			t.Fatal("native execution acquired a directory")
+		}
+		attempt.WorkerID = "pi"
+		if reserve("") == nil {
+			t.Fatal("CLI started without a directory")
+		}
+		attempt.WorkerID = "redi"
+		if err := reserve(""); err != nil {
+			t.Fatal(err)
+		}
+		if reserve("") == nil {
+			t.Fatal("duplicate")
+		}
+	}
+}
+
 func TestProjectWorkItemConcurrentContinuation(t *testing.T) {
 	ctx := t.Context()
 	store, err := Open(filepath.Join(t.TempDir(), "projects.sqlite"))

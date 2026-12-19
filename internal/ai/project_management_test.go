@@ -546,11 +546,13 @@ func TestProjectManagerTeamAssetsAndAutomation(t *testing.T) {
 	if current.Disabled || len(current.WorkerAgents) != 0 {
 		t.Fatal(current)
 	}
-	manage("add_document", map[string]any{"name": "Checklist", "text": "Test the mobile client."})
+	if _, err := runner.manageProject(ctx, owner, project, map[string]any{"action": "add_document", "request_id": "document", "name": "Checklist", "text": "Test the mobile client.", "revision": get().Project.Revision}); err == nil {
+		t.Fatal("role authored a document")
+	}
 	manage("add_link", map[string]any{"name": "Docs", "url": "https://example.com/docs"})
 	manage("link_app", map[string]any{"plugin_instance_id": "metrics"})
 	manage("link_resource", map[string]any{"resource_id": "service", "resource_owner": "managed_web_service"})
-	if ws := get(); len(ws.Materials) != 2 || len(ws.Resources) != 1 || len(ws.Apps) != 1 {
+	if ws := get(); len(ws.Materials) != 1 || len(ws.Resources) != 1 || len(ws.Apps) != 1 {
 		t.Fatal(ws)
 	}
 	if _, err := runner.manageProject(ctx, owner, project, map[string]any{"action": "link_resource", "request_id": "missing", "revision": get().Project.Revision, "resource_id": "absent", "resource_owner": "managed_web_service"}); err == nil {

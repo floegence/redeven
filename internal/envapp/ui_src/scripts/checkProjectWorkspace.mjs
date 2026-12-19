@@ -58,7 +58,8 @@ async function checkManagerReference() {
   let receivedChannel = false;
   const docs = path.join(root,'home','docs');
   const seen = [];
-  const coordination = { calls:[], reports:[], tools:[], items:{} };
+  const coordination = { calls:[], reports:[], tools:[], items:{}, workers:[], roles:{}, requests:0 };
+  const releaseWorkers = Promise.withResolvers();
   const release = 'Review the booking release';
   const approve = 'Verify both booking reports';
   const team = [
@@ -113,18 +114,44 @@ async function checkManagerReference() {
       await finishTurn.promise;
       reply = confirmation;
     }
+    const assignment = team.find(member => messages.includes('WORKER_TASK_'+member.name));
+    const roleRequest = messages.includes(release) || messages.includes(approve) || team.some(person => messages.includes(person.profile));
+    if (!isTitle && assignment && !roleRequest) {
+      if (payload.tools?.length || messages.includes('PRIVATE_MANAGER_INPUT') || team.some(other => other!==assignment && messages.includes(other.goal))) coordination.mixed = true;
+      coordination.workers.push(assignment.name);
+      await releaseWorkers.promise;
+      reply = assignment.report;
+    }
     if (!isTitle && (messages.includes(release) || messages.includes(approve) || team.some(person => messages.includes(person.profile)))) {
       const tools = payload.tools?.map(tool => (tool.function ?? tool).name) ?? [];
       const decoded = messages.replace(/\\+"/g,'"').replaceAll('\n',' ');
       const person = team.find(member => messages.includes(member.profile));
+      coordination.requests++;
+      if (tools.some(tool => !['user_ask','worker_agent_manage','worker_agent_delegate','worker_agent_report','project_assign','project_manage','project_inspect','project_prepare_delivery','project_resources','project_automation_create'].includes(tool))) coordination.mixed = true;
       const call = (name, args) => {
         coordination.calls.push(args.request_id ?? args.action ?? args.view);
         return emitTool(name,args);
       };
       if (person) {
         if (messages.includes(release) || team.some(other => other!==person && messages.includes(other.profile)) || tools.includes('project_assign')) coordination.mixed = true;
-        coordination.reports.push(person.name);
-        reply = person.report;
+        const state = coordination.roles[person.name] ??= {};
+        if (!state.item) {
+          state.item = decoded.match(/"work_item_id"\s*:\s*"([0-9a-f-]{36})"/)?.[1];
+          if (state.item) return emitTool('worker_agent_delegate',{work_item_id:state.item,task:'WORKER_TASK_'+person.name});
+        }
+        if (tools.includes('worker_agent_report')) {
+          state.run ??= decoded.match(/worker_[0-9a-f-]{36}/)?.[0];
+          if (!state.read) {
+            state.read = true;
+            return emitTool('worker_agent_report',{action:'read_output',work_id:state.run});
+          }
+          if (!state.received && messages.includes(person.report)) {
+            state.received = true;
+            coordination.reports.push(person.name);
+            return emitTool('worker_agent_report',{action:'acknowledge',work_id:state.run});
+          }
+        }
+        reply = state.received ? person.report : 'Dispatched.';
       } else if (tools.includes('project_assign')) {
         const itemIDs = [...decoded.matchAll(/"work_item_id"\s*:\s*"([0-9a-f-]{36})"/g)];
         coordination.parent ??= itemIDs[0]?.[1];
@@ -139,7 +166,7 @@ async function checkManagerReference() {
             const request = 'verify-'+member.name;
             if (work && !coordination.calls.includes(request)) {
               coordination.items[member.name] = work;
-              return call('project_manage',{action:'accept_work',request_id:request,work_item_id:work,evidence:member.report});
+              return call('project_manage',{action:'accept_work',request_id:request,work_item_id:work,work_id:coordination.roles[member.name].run,evidence:member.report});
             }
           }
           if (Object.keys(coordination.items).length===2 && !coordination.calls.includes('verify-release')) {
@@ -394,6 +421,22 @@ async function checkManagerReference() {
     await expect(project().locator('.pr-branches summary')).toHaveCount(0);
     await button(header,'Subtasks · 2').click();
     const children = header.locator('.pr-children button');
+    await expect.poll(() => coordination.workers.length,{timeout:30000}).toBe(2);
+    await expect(children.locator('[data-state=running]')).toHaveCount(2,{timeout:30000});
+    await children.filter({hasText:team[0].goal}).click();
+    await button(header,'Execution').click();
+    const panel = project().getByRole('tabpanel');
+    await expect(panel.getByText('Redi',{exact:true})).toBeVisible();
+    await expect(panel.getByText(/PID \d+/)).toHaveCount(0);
+    const idleRequests = coordination.requests;
+    await page.waitForTimeout(1400);
+    assert.equal(coordination.requests,idleRequests);
+    await page.screenshot({path:path.join(reports,'native-workers.png'),animations:'disabled'});
+    releaseWorkers.resolve();
+    await expect(panel.locator('pre')).toContainText(team[0].report,{timeout:30000});
+    await expect.poll(() => coordination.reports.length,{timeout:30000}).toBe(2);
+    await button(header,'Parent task · '+release).click();
+    await button(header,'Subtasks · 2').click();
     await expect(children.locator('[data-state=review]')).toHaveCount(2,{timeout:30000});
     await page.screenshot({path:path.join(reports,'group.png'),animations:'disabled'});
     await children.filter({hasText:team[0].goal}).click();
@@ -430,6 +473,9 @@ async function checkManagerReference() {
     await expect(conversations).toHaveCount(2);
     await expect(header.getByText('API and notes agree on deduplication',{exact:true})).toBeVisible();
     result.checks.push('Only the two user conversations appear under their role; all three accepted assignments stay accessible in Work');
+    assert.deepEqual([...coordination.workers].sort(),['Editor','Planner']);
+    assert.notEqual(coordination.roles.Editor.run,coordination.roles.Planner.run);
+    result.checks.push('Two simultaneous repository-free Redi Workers, no CLI PID, no coordinator polling while inspecting, independent retained outputs and acknowledgments');
     assert.deepEqual([...coordination.reports].sort(),['Editor','Planner']);
     assert.equal(new Set([coordination.parent,...Object.values(coordination.items)]).size,3);
     assert.equal(coordination.mixed,undefined);
@@ -437,6 +483,7 @@ async function checkManagerReference() {
     result.checks.push('Two distinct specialist roles, independent reports, exact parent and child navigation, review in a new manager conversation and explicit combined acceptance');
   } finally {
     finishTurn.resolve();
+    releaseWorkers.resolve();
     await new Promise(resolve => provider.close(resolve));
   }
 }

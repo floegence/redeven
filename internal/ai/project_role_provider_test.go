@@ -4,12 +4,15 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/floegence/redeven/internal/automation"
 	"github.com/floegence/redeven/internal/config"
@@ -143,7 +146,9 @@ func TestProjectRoleExtensionsAtFlowerProvider(t *testing.T) {
 
 func exerciseProjectExtensions(t *testing.T, shared bool) {
 	var mcpCalls, selectedCalls, emptyCalls atomic.Int32
-	var source atomic.Value
+	var source, resource, itemID atomic.Value
+	var dispatched, read, acked, seen atomic.Bool
+	pattern := regexp.MustCompile("worker_[0-9a-f-]{36}")
 	upstream := mcp.NewServer(&mcp.Implementation{Name: "role-fixture", Version: "1"}, nil)
 	mcp.AddTool(upstream, &mcp.Tool{Name: "lookup", Description: "Look up fixture data"}, func(context.Context, *mcp.CallToolRequest, struct{}) (*mcp.CallToolResult, any, error) {
 		mcpCalls.Add(1)
@@ -159,7 +164,7 @@ func exerciseProjectExtensions(t *testing.T, shared bool) {
 		}
 		w.Header().Set("Content-Type", "text/event-stream")
 		input, _ := json.Marshal(body["input"])
-		text := string(input)
+		text := string(input) + anyToString(body["instructions"])
 		var mcpTools []string
 		var selectedMCP string
 		for _, raw := range toAnySlice(body["tools"]) {
@@ -173,9 +178,12 @@ func exerciseProjectExtensions(t *testing.T, shared bool) {
 		}
 		if len(toAnySlice(body["tools"])) != 0 {
 			switch {
-			case strings.Contains(text, "ROLE_SELECTED_PROFILE"):
+			case strings.Contains(text, "WORKER_ONLY_TASK") && !strings.Contains(text, "ROLE_SELECTED_PROFILE"):
+				if strings.Contains(text, "UNRELATED_RESOURCE") || strings.Contains(text, "PRIVATE_CHAT") || shared && (!strings.Contains(text, "READ_THE_QUEUE") || !strings.Contains(text, "PRIVATE_EDITION") || !strings.Contains(text, source.Load().(projects.Material).Digest)) {
+					t.Error("wrong Worker inputs")
+				}
 				if !strings.Contains(text, "ROLE_SELECTED_SKILL") || !strings.Contains(text, "review-tools@") || len(mcpTools) != 1 || selectedMCP == "" {
-					t.Errorf("unexpected pinned role skill catalog or MCP tools: %v", mcpTools)
+					t.Errorf("unexpected skill %v plugin %v MCP %v selected %v", strings.Contains(text, "ROLE_SELECTED_SKILL"), strings.Contains(text, "review-tools@"), mcpTools, selectedMCP)
 					break
 				}
 				switch selectedCalls.Add(1) {
@@ -188,36 +196,62 @@ func exerciseProjectExtensions(t *testing.T, shared bool) {
 				case 3:
 					outputs := collectOpenAIFunctionOutputs(body["input"])
 					if len(outputs) != 2 || !strings.Contains(outputs[0].Output, "ROLE_MCP_RESULT") || !strings.Contains(outputs[1].Output, "ROLE_SKILL_BODY") {
-						t.Error("selected MCP and skill results did not reach the role")
+						t.Errorf("selected MCP and skill results did not reach Worker: %+v", outputs)
 					}
-					if shared {
-						tools, _ := json.Marshal(body["tools"])
-						if !strings.Contains(string(tools), `"name":"project_resources"`) || strings.Contains(string(tools), `"name":"project_manage"`) {
-							t.Error("unexpected specialist tools")
-						}
-						writeEncodingIntegrationCall(w, "project_resources", "guides", `{"offset":0}`)
-						return
+					writeAskUserIntegrationTextResponse(w, w.(http.Flusher), "worker", "WORKER_RECEIPT")
+					return
+				}
+			case strings.Contains(text, "ROLE_SELECTED_PROFILE"):
+				tools, _ := json.Marshal(body["tools"])
+				if len(mcpTools) != 0 || strings.Contains(text, "PRIVATE_EDITION") || strings.Contains(text, "ROLE_SELECTED_SKILL") || strings.Contains(text, "READ_THE_QUEUE") || strings.Contains(text, "ROLE_MCP_RESULT") {
+					t.Error("source or extension leaked into coordinator")
+				}
+				for _, forbidden := range []string{"project_manage", "skill_use", "file_read", "terminal_exec", "web_fetch", "web_search", "subagent_manage", "goal_manage"} {
+					if strings.Contains(string(tools), `"name":"`+forbidden+`"`) {
+						t.Errorf("unexpected coordinator tool %s", forbidden)
 					}
-				case 4:
-					outputs := collectOpenAIFunctionOutputs(body["input"])
-					if len(outputs) != 3 || !strings.Contains(outputs[2].Output, "READ_THE_QUEUE") || strings.Contains(text, "UNRELATED_RESOURCE") {
-						t.Error("unexpected project resource scope")
+				}
+				outputs := collectOpenAIFunctionOutputs(body["input"])
+				if shared && len(outputs) == 0 {
+					writeEncodingIntegrationCall(w, "project_resources", "guides", `{"offset":0}`)
+					return
+				}
+				if shared && len(outputs) == 1 {
+					if !strings.Contains(outputs[0].Output, resource.Load().(string)) {
+						t.Error("missing infrastructure metadata")
 					}
 					writeEncodingIntegrationCall(w, "project_resources", "list", `{"offset":0,"view":"materials"}`)
 					return
-				case 5:
-					outputs := collectOpenAIFunctionOutputs(body["input"])
-					item := source.Load().(projects.Material)
-					if len(outputs) != 4 || !strings.Contains(outputs[3].Output, item.ID) || !strings.Contains(outputs[3].Output, item.Digest) || strings.Contains(text, "PRIVATE_EDITION") {
-						t.Error("missing or overbroad material catalog")
+				}
+				if dispatched.CompareAndSwap(false, true) {
+					args := map[string]any{"work_item_id": itemID.Load(), "task": "WORKER_ONLY_TASK", "use_extensions": true}
+					if shared {
+						item := source.Load().(projects.Material)
+						if !strings.Contains(text, item.ID) || !strings.Contains(text, item.Digest) {
+							t.Error("missing metadata")
+						}
+						args["materials"] = []any{map[string]any{"id": item.ID, "sha256": item.Digest}}
+						args["resource_ids"] = []string{resource.Load().(string)}
 					}
-					writeEncodingIntegrationCall(w, "project_resources", "read-note", `{"offset":0,"view":"materials","material_id":"`+item.ID+`","sha256":"`+item.Digest+`"}`)
+					encoded, _ := json.Marshal(args)
+					writeEncodingIntegrationCall(w, "worker_agent_delegate", "dispatch", string(encoded))
 					return
-				case 6:
-					outputs := collectOpenAIFunctionOutputs(body["input"])
-					if len(outputs) != 5 || !strings.Contains(outputs[4].Output, "PRIVATE_EDITION") || !strings.Contains(outputs[4].Output, source.Load().(projects.Material).Digest) {
-						t.Error("missing document or revision at provider")
+				}
+				if id := pattern.FindString(text); id != "" && strings.Contains(string(tools), `"name":"worker_agent_report"`) {
+					if read.CompareAndSwap(false, true) {
+						writeEncodingIntegrationCall(w, "worker_agent_report", "fetch", fmt.Sprintf(`{"action":"read_output","work_id":%q}`, id))
+						return
 					}
+					if acked.CompareAndSwap(false, true) {
+						if !strings.Contains(text, "WORKER_RECEIPT") {
+							t.Errorf("missing Worker receipt: %v", outputs)
+						}
+						writeEncodingIntegrationCall(w, "worker_agent_report", "ack", fmt.Sprintf(`{"action":"acknowledge","work_id":%q}`, id))
+						return
+					}
+					seen.Store(true)
+				} else if len(outputs) > 0 && !strings.Contains(text, "worker_") {
+					t.Errorf("missing admission: %v", outputs)
 				}
 			case strings.Contains(text, "ROLE_EMPTY_PROFILE"):
 				emptyCalls.Add(1)
@@ -286,7 +320,7 @@ func exerciseProjectExtensions(t *testing.T, shared bool) {
 	var revision int64 = 2
 	expectedCalls := int32(3)
 	if shared {
-		expectedCalls += 3
+
 		if _, err := store.Apply(ctx, owner, project, "materials", "", projects.Change{RequestID: uuid.NewString(), Revision: revision, Name: "Entries", Material: &projects.MaterialInput{Kind: "document", Text: "PRIVATE_EDITION"}}); err != nil {
 			t.Fatal(err)
 		}
@@ -307,6 +341,11 @@ func exerciseProjectExtensions(t *testing.T, shared bool) {
 			t.Fatal(err)
 		}
 		revision++
+		guides, err := store.ResourceGuides(ctx, owner, project, 0)
+		if err != nil || len(guides) != 1 {
+			t.Fatal(guides, err)
+		}
+		resource.Store(guides[0].ID)
 		selection.Revision, selection.RequestID = revision, uuid.NewString()
 		if _, err = store.Apply(ctx, owner, project, "extensions", "", selection); err != nil {
 			t.Fatal(err)
@@ -316,14 +355,36 @@ func exerciseProjectExtensions(t *testing.T, shared bool) {
 	if _, err := store.Apply(ctx, owner, project, "roles", role, projects.Change{RequestID: uuid.NewString(), Revision: revision, Name: "Reviewer", Soul: "ROLE_EMPTY_PROFILE", Skills: []string{}, MCPConnections: []projects.MCPConnectionRef{}, AgentPlugins: []projects.AgentPluginRef{}}); err != nil {
 		t.Fatal(err)
 	}
+	item, err := store.OpenWorkItem(ctx, owner, project, role, pinned, "", "Check sources", "Show evidence")
+	if err != nil {
+		t.Fatal(err)
+	}
+	itemID.Store(item)
 	for _, thread := range []string{pinned, create(2)} {
 		if shared && thread != pinned {
 			if _, err := store.Apply(ctx, owner, project, "extensions", "", projects.Change{RequestID: uuid.NewString(), Revision: revision + 1, Skills: []string{}, MCPConnections: []projects.MCPConnectionRef{}, AgentPlugins: []projects.AgentPluginRef{}}); err != nil {
 				t.Fatal(err)
 			}
 		}
-		if _, err := runTypedTurnForTest(t, ctx, svc, meta, uuid.NewString(), RunStartRequest{ThreadID: thread, Input: RunInput{Text: "Inspect the fixture."}, Options: RunOptions{PermissionType: config.AIPermissionFullAccess}}); err != nil {
+		if _, err := svc.SendUserTurn(ctx, meta, SendUserTurnRequest{ThreadID: thread, ClientRequestID: uuid.NewString(), Input: RunInput{Text: "Inspect the fixture. PRIVATE_CHAT"}, Options: RunOptions{PermissionType: config.AIPermissionFullAccess}}); err != nil {
 			t.Fatal(err)
+		}
+		if thread != pinned {
+			deadline := time.Now().Add(8 * time.Second)
+			for emptyCalls.Load() == 0 && time.Now().Before(deadline) {
+				time.Sleep(20 * time.Millisecond)
+			}
+		}
+		if thread == pinned {
+			deadline := time.Now().Add(8 * time.Second)
+			for !seen.Load() && time.Now().Before(deadline) {
+				time.Sleep(20 * time.Millisecond)
+			}
+			record, err := store.ThreadWorkItem(ctx, owner, project, role, pinned)
+			if err != nil || !seen.Load() || !record.WorkerReviewed {
+				history, _ := store.WorkerAttempts(ctx, owner, project, item)
+				t.Fatalf("no report: %+v %+v %v selectedCalls=%d", record, history, err, selectedCalls.Load())
+			}
 		}
 	}
 	if mcpCalls.Load() != 1 || selectedCalls.Load() != expectedCalls || emptyCalls.Load() != 1 {

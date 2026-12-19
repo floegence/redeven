@@ -128,6 +128,14 @@ func (r *run) withAuthorizedFloretEffect(ctx context.Context, req flruntime.Effe
 	if err := validateFloretEffectAuthorizationRequest(req); err != nil {
 		return err
 	}
+	if coordinator, err := r.projectCoordinator(ctx); err != nil {
+		return err
+	} else if coordinator {
+		work, err := r.resolveFlowerWork(ctx)
+		if err != nil || work == nil || work.Binding.Kind != "project.role" || !flowerWorkToolAllowed(work, req.ToolName) {
+			return ErrProjectThreadScope
+		}
+	}
 	currentSnapshot, err := floretEffectAuthorizationContext(ctx, r, req)
 	if err != nil {
 		return err

@@ -128,7 +128,7 @@ fi`)
 	clientRepo := workspace.Repositories[1].ID
 	writerRole := workspace.Roles[2].ID
 	var opened, assigned, drafted, notified, delegated, read, acknowledged, inspected, accepted, confirmed atomic.Bool
-	var listed, writerAccepted, groupAccepted atomic.Bool
+	var listed, writerAccepted, groupAccepted, notesStarted, notesRead, notesAck atomic.Bool
 	var linked, checked, launched, loaded, received, readFinal atomic.Bool
 	split := func(items []projects.WorkItem) (root, item, draft, dependent projects.WorkItem) {
 		for _, entry := range items {
@@ -165,6 +165,12 @@ fi`)
 		}
 		root, item, draft, dependent := split(items)
 		switch {
+		case strings.Contains(text, "WRITE_CHECKOUT_NOTES") && !has("worker_agent_manage"):
+			if strings.Contains(text, "PRIVATE_WRITER_PROFILE") || strings.Contains(text, "ORIGINAL_MANAGER_INPUT") {
+				t.Error("writer Worker inherited chat")
+			}
+			writeAskUserIntegrationTextResponse(writer, writer.(http.Flusher), "worker-notes", "Checkout notes prepared")
+			return
 		case has("project_assign"):
 			if strings.Contains(text, "PRIVATE_REVIEWER_PROFILE") || strings.Contains(text, "PRIVATE_WRITER_PROFILE") {
 				t.Error("manager received the specialist profile")
@@ -211,7 +217,7 @@ fi`)
 					if !strings.Contains(text, "Checkout notes prepared") {
 						t.Error("missing assigned report after inspection")
 					}
-					writeEncodingIntegrationCall(writer, "project_manage", "notes", fmt.Sprintf(`{"action":"accept_work","request_id":"verify-notes","work_item_id":%q,"evidence":"Checked checkout notes"}`, draft.ID))
+					writeEncodingIntegrationCall(writer, "project_manage", "notes", fmt.Sprintf(`{"action":"accept_work","request_id":"verify-notes","work_item_id":%q,"work_id":%q,"evidence":"Checked checkout notes"}`, draft.ID, draft.LastRun))
 					return
 				}
 				if inspected.CompareAndSwap(false, true) {
@@ -301,7 +307,21 @@ fi`)
 			if draft.Parent != root.ID || draft.RepositoryID != "" || !strings.Contains(text, draft.ID) || strings.Contains(text, "PRIVATE_REVIEWER_PROFILE") || strings.Contains(text, "ORIGINAL_MANAGER_INPUT") || strings.Contains(text, "WORKER_FIXTURE_RESULT") {
 				t.Error("writer received unrelated context")
 			}
-			writeAskUserIntegrationTextResponse(writer, writer.(http.Flusher), "notes", "Checkout notes prepared")
+			if notesStarted.CompareAndSwap(false, true) {
+				writeEncodingIntegrationCall(writer, "worker_agent_delegate", "write-notes", fmt.Sprintf(`{"work_item_id":%q,"task":"WRITE_CHECKOUT_NOTES"}`, draft.ID))
+				return
+			}
+			if has("worker_agent_report") {
+				if notesRead.CompareAndSwap(false, true) {
+					writeEncodingIntegrationCall(writer, "worker_agent_report", "notes-read", fmt.Sprintf(`{"work_id":%q,"action":"read_output"}`, draft.LastRun))
+					return
+				}
+				if notesAck.CompareAndSwap(false, true) {
+					writeEncodingIntegrationCall(writer, "worker_agent_report", "notes-ack", fmt.Sprintf(`{"work_id":%q,"action":"acknowledge"}`, draft.LastRun))
+					return
+				}
+			}
+			writeAskUserIntegrationTextResponse(writer, writer.(http.Flusher), "notes", "Delegated.")
 			return
 		case has("worker_agent_manage") && strings.Contains(text, "PRIVATE_REVIEWER_PROFILE"):
 			if item.ID == "" || !strings.Contains(text, item.ID) || !strings.Contains(text, repository) || strings.Contains(text, "ORIGINAL_MANAGER_INPUT") {
@@ -365,8 +385,8 @@ fi`)
 				t.Fatal("misrouted worker", worker, err)
 			}
 			switch {
-			case !released && item.AssignmentStatus == "completed" && draft.AssignmentStatus == "completed":
-				if item.Parent != root.ID || draft.Parent != root.ID || root.Children != 2 || draft.ThreadID == item.ThreadID || draft.LastRun != "" || store.ManagerAccept(ctx, owner, project, source, root.ID, "", "incomplete") == nil {
+			case !released && item.AssignmentStatus == "completed" && draft.AssignmentStatus == "completed" && draft.WorkerReviewed:
+				if item.Parent != root.ID || draft.Parent != root.ID || root.Children != 2 || draft.ThreadID == item.ThreadID || draft.LastRun == "" || store.ManagerAccept(ctx, owner, project, source, root.ID, "", "incomplete") == nil {
 					t.Fatal("wrong group", root, item, draft)
 				}
 				if notified.Load() || worker.Acknowledged || item.Status == "verified" || store.ManagerAccept(ctx, owner, project, source, item.ID, item.LastRun, "too early") == nil {

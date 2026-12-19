@@ -769,16 +769,19 @@ func builtInToolDefinitionsForWorkspace(managedOutputs bool) []ToolDef {
 		},
 		{
 			Name:        "worker_agent_delegate",
-			Description: "Delegate one bounded assignment to a configured local CLI and one authorized project repository by ID. The repository is the starting directory. The CLI owns its tools, settings, approvals and access beyond that directory. For approved copies specify an independent offline check. Workers do not inherit role extensions. Review the asynchronous result and acknowledge it; never automatically replay an interrupted assignment.",
+			Description: "Delegate one bounded assignment. Without repository_id the built-in redi Worker handles supplied text, research and analysis using the current model. Include only required source references. Request web or selected extensions explicitly only when needed. With repository_id use an authorized local CLI. The repository is the starting directory. The CLI owns its tools, settings, approvals and access beyond that directory. For approved copies specify an independent offline check. CLIs do not inherit role extensions. End this turn after admission. Review the asynchronous result and acknowledge it; never automatically replay an interrupted assignment.",
 			InputSchema: toSchema(map[string]any{"type": "object", "properties": map[string]any{
-				"worker_agent_id":      workerSelectionSchema(),
+				"worker_agent_id": workerSelectionSchema(),
+				"materials":       map[string]any{"type": "array", "maxItems": 8, "items": map[string]any{"type": "object", "properties": map[string]any{"id": map[string]any{"type": "string"}, "sha256": map[string]any{"type": "string"}}, "required": []string{"id", "sha256"}, "additionalProperties": false}},
+				"resource_ids":    map[string]any{"type": "array", "maxItems": 8, "items": map[string]any{"type": "string"}},
+				"use_web":         map[string]any{"type": "boolean"}, "use_extensions": map[string]any{"type": "boolean"},
 				"work_item_id":         map[string]any{"type": "string", "description": "The work item bound to this conversation."},
 				"previous_run_id":      map[string]any{"type": "string", "description": "Only for a deliberate follow-up: supply the latest terminal work_id after reviewing its effects and acknowledging it. Never replay an uncertain effect."},
 				"returned_sha256":      map[string]any{"type": "string", "description": "Required only after the user edits and returns this attempt. Review the current item and user_return in read_output. Preserve their edits; the old tests no longer apply. Never delegate while user_editing."},
 				"repository_id":        map[string]any{"type": "string", "description": "Choose one authorized repository ID from the project worker repositories in your context. Do not supply a path."},
 				"verification_command": map[string]any{"type": "string", "minLength": 1, "maxLength": 8192, "description": "Required only for an approved delivery copy. Choose an offline regression check for the acceptance criteria. Redeven runs it once on a fresh copy with the proposed patch. It must leave the patch unchanged."},
 				"task":                 map[string]any{"type": "string", "minLength": 1, "maxLength": 24576, "description": "Bounded task instructions for this Worker."},
-			}, "required": []string{"work_item_id", "repository_id", "task"}, "additionalProperties": false}),
+			}, "required": []string{"work_item_id", "task"}, "additionalProperties": false}),
 			Mutating:     true,
 			Visibility:   ToolVisibilityStandard,
 			Capabilities: []ToolCapabilityClass{ToolCapabilityDelegation, ToolCapabilityMutation, ToolCapabilityOpenWorld},
@@ -788,7 +791,7 @@ func builtInToolDefinitionsForWorkspace(managedOutputs bool) []ToolDef {
 		},
 		{
 			Name:        "worker_agent_manage",
-			Description: "Open a durable role work item for this conversation (goal and acceptance_criteria; include repository_id for development, omit it for work without a repository). An ordinary question needs none. Cancel a run of the current item by work_id, or accept the item after checking its criteria: supply evidence and the latest completed, acknowledged work_id, omitting work_id only if no worker ever ran. For an assigned specialist item without a Worker, the manager reviews the initial report. After a later turn resolves an interrupted or missing report, use submit_report with evidence once for manager review instead of self-acceptance. This closes the item to new Worker starts. Neither opening an item nor receiving a report launches a worker.",
+			Description: "Open a durable role work item for this conversation (goal and acceptance_criteria; include repository_id for development, omit it for work without a repository). Only coordination and status questions need none. Cancel a run of the current item by work_id, or accept the item after checking its criteria: supply evidence and the latest completed, acknowledged work_id, omitting work_id only for a coordination parent with verified children. For an assigned specialist item without a Worker, the manager reviews the initial report. After a later turn resolves an interrupted or missing report, use submit_report with evidence once for manager review instead of self-acceptance. This closes the item to new Worker starts. Neither opening an item nor receiving a report launches a worker.",
 			InputSchema: toSchema(map[string]any{"type": "object", "properties": map[string]any{
 				"action":        map[string]any{"type": "string", "enum": []string{"open", "cancel", "accept", "submit_report"}},
 				"repository_id": map[string]any{"type": "string"}, "goal": map[string]any{"type": "string", "maxLength": 512}, "acceptance_criteria": map[string]any{"type": "string", "maxLength": 2048}, "evidence": map[string]any{"type": "string", "maxLength": 2048},
@@ -949,7 +952,7 @@ func registerBuiltInTools(reg *InMemoryToolRegistry, r *run, webBindings ...map[
 			if r == nil || work == nil || work.Binding.Kind != "project.role" || r.host.workerAgents == nil || r.sessionMeta == nil || !r.sessionMeta.CanRead {
 				continue
 			}
-			if r.threadID != r.host.authorityThreadID || r.subagentDepth != 0 || !r.workerInteractionAllowed() || (def.Name != "worker_agent_report" && !session.AllowsProcessLaunch(r.sessionMeta)) || (def.Name == "worker_agent_delegate" && (r.toolTargetPolicy.requiresExplicitTarget() || len(work.Profile.WorkerAgents) == 0)) {
+			if r.threadID != r.host.authorityThreadID || r.subagentDepth != 0 || !r.workerInteractionAllowed() || (def.Name != "worker_agent_report" && !session.AllowsProcessLaunch(r.sessionMeta)) || (def.Name == "worker_agent_delegate" && r.toolTargetPolicy.requiresExplicitTarget()) {
 				continue
 			}
 		}

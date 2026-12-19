@@ -62,6 +62,7 @@ type workerAgentProcess struct {
 }
 
 type workerAgentStartRequest struct {
+	Native               nativeWorkerTask
 	VerificationCommand  string
 	WorkerModel          string
 	RouteRevision        *int64
@@ -133,13 +134,14 @@ func (m *workerAgentManager) Start(request workerAgentStartRequest) (string, err
 	request.Task = strings.TrimSpace(request.Task)
 	request.WorkingDir = strings.TrimSpace(request.WorkingDir)
 	request.ThreadID = strings.TrimSpace(request.ThreadID)
-	if m == nil || m.store == nil || request.Runtime == nil || request.SessionMeta == nil || request.ProjectID == "" || request.RoleID == "" || request.ThreadID == "" || request.WorkerID == "" || request.ToolID == "" || request.EffectAttemptID == "" || request.WorkingDir == "" || request.StateDir == "" {
+	if m == nil || m.store == nil || request.Runtime == nil || request.SessionMeta == nil || request.ProjectID == "" || request.RoleID == "" || request.ThreadID == "" || request.WorkerID == "" || request.ToolID == "" || request.EffectAttemptID == "" || request.StateDir == "" {
 		return "", errors.New("worker execution authority is incomplete")
 	}
 	if request.ExecutionContext == nil || request.SessionMeta.EndpointID != request.EndpointID || !session.AllowsProcessLaunch(request.SessionMeta) {
 		return "", errors.New("worker execution requires Environment write and execute permission")
 	}
-	if !slices.Contains(request.RoleWorkers, request.WorkerID) {
+	native := request.WorkerID == projects.NativeWorker
+	if native != (request.Native != nil) || native && (request.RepositoryID != "" || request.WorkingDir != "" || request.AuthorizeDevelopment != nil) || !native && (request.WorkingDir == "" || !slices.Contains(request.RoleWorkers, request.WorkerID)) {
 		return "", errors.New("worker agent is not selected for this project role")
 	}
 	if len(request.Task) == 0 || len(request.Task) > workerAgentMaxTaskBytes {
@@ -173,13 +175,17 @@ func (m *workerAgentManager) Start(request workerAgentStartRequest) (string, err
 	if m.assignmentContext.Err() != nil || !session.AllowsProcessLaunch(request.SessionMeta) || request.SessionMeta.ChannelID == "local-ui" && (request.SessionMeta.LocalEntry == nil || request.SessionMeta.LocalEntry.Current == nil || !request.SessionMeta.LocalEntry.Current()) {
 		return "", ErrProjectThreadScope
 	}
-	cwdID, err := workerDirectoryIdentity(request.WorkingDir)
-	if err != nil {
-		return "", err
-	}
-	cli, binary, err := resolveWorkerAgent(request.WorkerID, request.WorkingDir, request.StateDir)
-	if err != nil {
-		return "", err
+	var cwdID, binary string
+	cli := workerAgentCLI{id: projects.NativeWorker, name: "Redi", version: "native"}
+	if !native {
+		cwdID, err = workerDirectoryIdentity(request.WorkingDir)
+		if err != nil {
+			return "", err
+		}
+		cli, binary, err = resolveWorkerAgent(request.WorkerID, request.WorkingDir, request.StateDir)
+		if err != nil {
+			return "", err
+		}
 	}
 	item, err := m.store.ThreadWorkItem(request.ExecutionContext, request.SessionMeta.PersonalOwner(), request.ProjectID, request.RoleID, request.ThreadID)
 	if err != nil || item.ID != request.WorkItemID || item.RepositoryID != request.RepositoryID {
@@ -189,9 +195,11 @@ func (m *workerAgentManager) Start(request workerAgentStartRequest) (string, err
 		return "", err
 	}
 	// Preserve direct Claude Code assignments in registered non-Git directories.
-	requireGit := item.Scope != nil || cli.id != "claude_code"
-	if err := validateWorkerTree(request.ExecutionContext, request.WorkingDir, requireGit); err != nil {
-		return "", err
+	if !native {
+		requireGit := item.Scope != nil || cli.id != "claude_code"
+		if err := validateWorkerTree(request.ExecutionContext, request.WorkingDir, requireGit); err != nil {
+			return "", err
+		}
 	}
 	request.Scope = item.Scope
 	if err := request.validateVerification(); err != nil {
@@ -262,6 +270,34 @@ func (m *workerAgentManager) Start(request workerAgentStartRequest) (string, err
 		return "", err
 	}
 
+	capture := &workerAgentOutputCapture{changed: m.store.WorkerOutputChanged, output: output, threadID: identity.ThreadID(request.ThreadID), workID: workID}
+	if native {
+		m.mu.Lock()
+		if m.closing || ctx.Err() != nil || m.store.WorkerStarted(request.ExecutionContext, workID) != nil {
+			m.mu.Unlock()
+			m.completeStartFailure(request.Runtime, request, workID, "interrupted", "Redi Worker admission was interrupted.", workloadRelease)
+			cancel()
+			return "", projects.ErrConflict
+		}
+		m.processes[workID] = process
+		m.store.SetWorkerProgress(workID, "worker", 0)
+		m.mu.Unlock()
+		go func() {
+			defer m.store.SetWorkerProgress(workID, "", 0)
+			output, err := request.Native(ctx, workID)
+			if err == nil {
+				_, err = capture.Write([]byte(output))
+			}
+			status, code, reason := workerAgentExitStatus(ctx, process, err)
+			if status == "completed" {
+				reason = "Redi returned a result for review."
+			} else if status == "failed" {
+				reason = "Redi could not produce a confirmed result. Check model and source access; no automatic retry."
+			}
+			m.finishWorker(ctx, cancel, capture, request, cli, process, workloadRelease, time.Now(), status, code, reason)
+		}()
+		return workID, nil
+	}
 	sourceDir := request.WorkingDir
 	if request.Scope != nil {
 		if err = request.useDeliveryCopy(ctx); err == nil {
@@ -273,7 +309,6 @@ func (m *workerAgentManager) Start(request workerAgentStartRequest) (string, err
 			return "", ErrDeliveryRepository
 		}
 	}
-	capture := &workerAgentOutputCapture{changed: m.store.WorkerOutputChanged, output: output, threadID: identity.ThreadID(request.ThreadID), workID: workID}
 	cmd, err := prepareWorker(ctx, cli, binary, request, cwdID, sourceDir, capture)
 	if err != nil {
 		m.completeStartFailure(request.Runtime, request, workID, "failed", "Worker task could not be prepared.", workloadRelease)
@@ -395,6 +430,10 @@ func (m *workerAgentManager) runWorkerProcess(ctx context.Context, cancel contex
 		}
 		endedAt = time.Now()
 	}
+	m.finishWorker(ctx, cancel, capture, request, cli, process, workloadRelease, endedAt, status, exitCode, reason)
+}
+
+func (m *workerAgentManager) finishWorker(ctx context.Context, cancel context.CancelFunc, capture *workerAgentOutputCapture, request workerAgentStartRequest, cli workerAgentCLI, process *workerAgentProcess, workloadRelease func(), endedAt time.Time, status string, exitCode int, reason string) {
 	process.mu.Lock()
 	process.settling = true
 	process.mu.Unlock()
@@ -418,6 +457,12 @@ func (m *workerAgentManager) runWorkerProcess(ctx context.Context, cancel contex
 		reason = "Worker completion facts could not be encoded."
 	}
 	notice := workerAgentCompletionNotice(cli.name, status, exitCode, reason, capture.preview())
+	if cli.id == projects.NativeWorker {
+		notice = reason
+		if status == "completed" {
+			notice = workerBoundedText(capture.preview(), workerAgentNoticeBytes)
+		}
+	}
 	settled := m.settle(process.workID, status, notice)
 	threadNotice := notice
 	if settled {

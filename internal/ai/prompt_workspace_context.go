@@ -64,6 +64,9 @@ type promptRepoRuleDiscovery struct {
 }
 
 func collectPromptWorkspaceContext(ctx context.Context, r *run, permission FlowerPermissionType) promptWorkspaceContext {
+	if coordinator, err := r.projectCoordinator(ctx); coordinator || err != nil {
+		return promptWorkspaceContext{Environment: promptEnvironmentFacts{PermissionType:permission,WorkingDir:r.workingDir},RepoRulesError:err}
+	}
 	workspace := promptWorkspaceContext{
 		Environment: collectPromptEnvironmentFacts(r, permission),
 	}
@@ -304,8 +307,13 @@ func (r *run) modelContextFromWorkspace(ctx context.Context, permission FlowerPe
 		}
 	}
 	runtimeLines = append(runtimeLines, renderPromptEnvironmentFactsLines(workspace.Environment)...)
+	work, err := r.resolveFlowerWork(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %v", flruntime.ErrModelContextUnavailable, err)
+	}
+	coordinator := work != nil && work.Binding.Kind == "project.role"
 	var catalog []SkillMeta
-	if !sandboxedPermission(permission) {
+	if !coordinator && !sandboxedPermission(permission) {
 		manager := r.ensureSkillManager()
 		if manager == nil {
 			return nil, fmt.Errorf("%w: skill catalog unavailable", flruntime.ErrModelContextUnavailable)
@@ -328,10 +336,6 @@ func (r *run) modelContextFromWorkspace(ctx context.Context, permission FlowerPe
 			catalog = selected
 		}
 	}
-	work, err := r.resolveFlowerWork(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("%w: %v", flruntime.ErrModelContextUnavailable, err)
-	}
 	skills := buildSkillCatalogPrompt(scopedFlowerSkills(catalog, work))
 	if skills == "" {
 		skills = "No skills are available for the current permission policy."
@@ -342,6 +346,10 @@ func (r *run) modelContextFromWorkspace(ctx context.Context, permission FlowerPe
 		{Key: "repository_rules", Title: "Repository rule sources", Text: strings.Join(renderPromptRepoRuleLines(workspace.RepoRules, nil), "\n")},
 		{Key: "skills", Title: "Available skills", Text: skills},
 	}}
+	if coordinator {
+		snapshot.Sections = snapshot.Sections[:2:2]
+  snapshot.Sections[0].Text="Working directory: "+workspace.Environment.WorkingDir+" (routing reference only, not a tool grant)"
+	}
 	if r.pluginFlower != nil && r.pluginFlower.contextSnapshot != nil {
 		section, err := r.pluginFlower.contextSnapshot(ctx)
 		if err != nil {

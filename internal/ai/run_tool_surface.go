@@ -46,6 +46,10 @@ func (r *run) buildRunToolSurface(cfg runToolSurfaceConfig, permissionType Flowe
 	if r == nil {
 		return runToolSurface{}, fmt.Errorf("nil run")
 	}
+	coordinator, err := r.projectCoordinator(context.Background())
+	if err != nil {
+		return runToolSurface{}, err
+	}
 	bindings, err := r.frozenWebToolBindings(cfg.InitialProviderSurface)
 	if err != nil {
 		return runToolSurface{}, err
@@ -54,20 +58,22 @@ func (r *run) buildRunToolSurface(cfg runToolSurfaceConfig, permissionType Flowe
 	if err := registerBuiltInTools(registry, r, bindings); err != nil {
 		return runToolSurface{}, err
 	}
-	for _, def := range r.mcpManager.toolsForPermission(permissionType) {
-		if err := registry.Register(def); err != nil {
-			return runToolSurface{}, err
-		}
-	}
-	if r.pluginFlower != nil && !sandboxedPermission(permissionType) {
-		for _, def := range mcpToolsForServers(r.pluginFlower.nativeMCP) {
+	if !coordinator {
+		for _, def := range r.mcpManager.toolsForPermission(permissionType) {
 			if err := registry.Register(def); err != nil {
 				return runToolSurface{}, err
 			}
 		}
-		for _, def := range append(slices.Clone(r.pluginFlower.tools), r.pluginFlower.mcpResourceTool()...) {
-			if err := registry.Register(def); err != nil {
-				return runToolSurface{}, err
+		if r.pluginFlower != nil && !sandboxedPermission(permissionType) {
+			for _, def := range mcpToolsForServers(r.pluginFlower.nativeMCP) {
+				if err := registry.Register(def); err != nil {
+					return runToolSurface{}, err
+				}
+			}
+			for _, def := range append(slices.Clone(r.pluginFlower.tools), r.pluginFlower.mcpResourceTool()...) {
+				if err := registry.Register(def); err != nil {
+					return runToolSurface{}, err
+				}
 			}
 		}
 	}
@@ -129,6 +135,9 @@ func (r *run) buildRunToolSurface(cfg runToolSurfaceConfig, permissionType Flowe
 		}
 	}
 	activeSignals := permissionFilter.FilterTools(permissionType, builtInControlSignalDefinitions())
+	if coordinator {
+		activeSignals = slices.DeleteFunc(activeSignals, func(def ToolDef) bool { return def.Name != "user_ask" })
+	}
 	permissionSnapshot := buildPermissionSnapshot(permissionType, activeTools, activeSignals)
 	if err := validatePermissionSnapshotConsistency(permissionSnapshot); err != nil {
 		return runToolSurface{}, err
@@ -151,7 +160,7 @@ func (r *run) buildRunToolSurface(cfg runToolSurfaceConfig, permissionType Flowe
 	}
 	if sandboxedPermission(permissionType) {
 		hosted = nil
-	} else if detached {
+	} else if detached || coordinator {
 		// Nil inherits the previous provider surface in Floret.
 		hosted = []flprovider.HostedToolDefinition{}
 	}
@@ -168,7 +177,9 @@ func (r *run) buildRunToolSurface(cfg runToolSurfaceConfig, permissionType Flowe
 	hostContext[floretToolHostContextPermissionEpochKey] = permissionSurfaceEpoch(permissionSnapshot)
 	hostContext[floretToolHostContextAuthorityThreadIDKey] = strings.TrimSpace(r.threadID)
 	prompt := buildFlowerSystemPrompt() + r.pluginFlower.prompt()
-	if sandboxedPermission(permissionType) {
+	if coordinator {
+		prompt = coordinatorPolicy
+	} else if sandboxedPermission(permissionType) {
 		prompt += "\nWorkspace mode: use only the listed roots. Commands run with private HOME and temporary storage, offline except for approved HTTPS CONNECT destinations. Do not repeat a command with unconfirmed effects."
 		if slices.Contains(permissionSnapshot.FloretToolNames, "file_search") {
 			prompt += " Use file_search first for code and text searches. Pass the source root in paths when searching a draft. Use the shell for searches only if the user requests a command or the search needs shell features."

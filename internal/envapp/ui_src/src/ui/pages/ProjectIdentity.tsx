@@ -4,6 +4,7 @@ import { Cpu } from '@floegence/floe-webapp-core/icons';
 import type { TerminalAgentCliIdentity } from '@floegence/floeterm-terminal-web/sessions';
 import { TerminalAgentGlyph } from '../widgets/TerminalAgentGlyph';
 import { useI18n } from '../i18n';
+import { RediIcon } from '../../../../../flower_ui/src/icons/RediIcon';
 import { ProjectManagerRedi } from '../icons/ProjectManagerRedi';
 import type { RediScene } from '../../../../../flower_ui/src/icons/rediScene';
 
@@ -20,7 +21,7 @@ export function ProjectWorkerMark(props: { agent: string }) {
     if (agent === 'claude_code') return 'claude';
     if (agent === 'codex' || agent === 'pi' || agent === 'opencode') return agent;
   };
-  return <Show when={identity()} fallback={props.agent === 'antigravity' ? <Orbit size={16} aria-hidden="true" /> : <Cpu size={15} />}>
+  return <Show when={identity()} fallback={props.agent === 'redi' ? <RediIcon size={16} /> : props.agent === 'antigravity' ? <Orbit size={16} aria-hidden="true" /> : <Cpu size={15} />}>
     {agent => <TerminalAgentGlyph identity={agent()} class="size-4" />}
   </Show>;
 }

@@ -191,6 +191,9 @@ func (manager *workerAgentManager) checkRelatedWork(ctx context.Context, stateDi
 }
 
 func (r *run) checkDeliveryAcceptance(ctx context.Context, owner session.PersonalDataOwner, project string, item projects.WorkItem, workID string) error {
+	if workID == "" && item.Children == 0 {
+		return errors.New("acceptance requires the latest reviewed Worker report or verified child items; a role response is not a deliverable")
+	}
 	if err := r.host.workerAgents.checkRelatedWork(ctx, r.stateDir, owner, project, item); err != nil {
 		return err
 	}

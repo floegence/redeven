@@ -180,23 +180,26 @@ func (r *run) executeProjectTool(ctx context.Context, toolID, name string, args 
 		return r.prepareProjectDelivery(ctx, binding, args)
 	case "project_resources":
 		var req struct {
-			Offset   int    `json:"offset"`
-			View     string `json:"view"`
-			Material string `json:"material_id"`
-			Digest   string `json:"sha256"`
+			Offset int    `json:"offset"`
+			View   string `json:"view"`
 		}
 		if decodeAutomationArgs(args, &req) != nil || req.Offset < 0 {
 			return nil, projects.ErrInvalid
 		}
 		if req.View == "materials" {
-			return store.MaterialPage(ctx, owner, binding.ProjectID, req.Material, req.Digest, req.Offset)
+			return store.MaterialPage(ctx, owner, binding.ProjectID, "", "", req.Offset)
 		}
-		if req.Material != "" || req.Digest != "" || req.View != "" && req.View != "infrastructure" {
+		if req.View != "" && req.View != "infrastructure" {
 			return nil, projects.ErrInvalid
 		}
 		guides, err := store.ResourceGuides(ctx, owner, binding.ProjectID, req.Offset)
 		if err != nil {
 			return nil, err
+		}
+		for index := range guides {
+			guides[index].Guide = ""
+			guides[index].Console = ""
+			guides[index].Target = ""
 		}
 		count := min(4, len(guides))
 		return map[string]any{"items": guides[:count], "next_offset": req.Offset + count, "has_more": len(guides) > count}, nil
@@ -403,7 +406,6 @@ func (r *run) manageProject(ctx context.Context, owner session.PersonalDataOwner
 		Criteria string   `json:"acceptance_criteria"`
 		Note     string   `json:"note"`
 		Workflow string   `json:"workflow_id"`
-		Text     string   `json:"text"`
 		URL      string   `json:"url"`
 		Channel  string   `json:"channel_id"`
 		Platform string   `json:"platform"`
@@ -531,9 +533,6 @@ func (r *run) manageProject(ctx context.Context, owner session.PersonalDataOwner
 		}
 		change.Path = resolved.RealAbs
 		action = "repositories"
-	case "add_document":
-		action = "materials"
-		change.Material = &projects.MaterialInput{Kind: "document", Text: req.Text}
 	case "add_link":
 		action = "materials"
 		change.Material = &projects.MaterialInput{Kind: "link", URL: req.URL}

@@ -72,7 +72,7 @@ func WithWorkItemCreation(ctx context.Context, id string) context.Context {
 	return context.WithValue(ctx, workItemCreationKey{}, id)
 }
 
-const itemSelect = `SELECT COALESCE(delivery.origin,assignment.target_thread,''),COALESCE(s.source_thread,assignment.source_thread,''),` + workGroupFields + `COALESCE(delivery.admission,''),COALESCE(assignment.status,''),COALESCE(assignment.summary,''),i.id,i.role_id,i.repository_id,i.goal,i.criteria,
+const itemSelect = `SELECT COALESCE(delivery.origin,assignment.target_thread,''),COALESCE(s.source_thread,assignment.source_thread,''),` + workGroupFields + `COALESCE(delivery.admission,''),COALESCE(assignment.status,''),CASE WHEN w.worker_id='redi' AND assignment.item_id IS NOT NULL THEN CASE WHEN w.status='completed' AND w.ack_thread<>'' AND EXISTS(SELECT 1 FROM project_work_attempts WHERE run_id=w.id AND reviewed_seq>0) THEN w.notice ELSE '' END ELSE COALESCE(assignment.summary,'') END,i.id,i.role_id,i.repository_id,i.goal,i.criteria,
  (SELECT t.thread_id FROM project_work_threads b JOIN project_threads t ON t.thread_id=b.thread_id WHERE b.item_id=i.id ORDER BY t.created DESC,b.rowid DESC LIMIT 1),
  COALESCE(w.id,''),COALESCE(w.ack_thread<>'',0),CASE WHEN i.accepted_thread IS NOT NULL THEN 'verified' WHEN w.status='completed' THEN 'review' ELSE COALESCE(w.status,'open') END,i.evidence,COALESCE(i.accepted_thread,''),
  COALESCE(wm.model,''),COALESCE(s.source_thread,''),COALESCE(s.baseline,''),COALESCE(s.worker,''),COALESCE(s.version,''),COALESCE(s.reason,''),COALESCE(s.expires,0),EXISTS(SELECT 1 FROM project_delivery_evidence WHERE run_id=w.id),

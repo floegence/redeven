@@ -205,6 +205,7 @@ func (r *run) prepareFloretHostedAgent(ctx context.Context, req RunRequest, prov
 	}
 	r.bindFloretAttachments(flProvider, capability, frozenAttachments)
 	flProvider.identity = gatewayIdentity
+	r.workerProvider = flProvider
 	agent, err := buildFloretThreadAgent(
 		r,
 		initialSurface,
@@ -248,7 +249,11 @@ func buildFloretThreadAgent(
 		flruntime.WithAgentThreadTitleMode(flruntime.ThreadTitleModeProvider),
 		flruntime.WithAgentLoopLimits(flruntime.LoopLimits{NoProgressLimit: 2, DuplicateToolLimit: 3}),
 	}
-	if r.allowsBuiltinCapability("goal_manage") {
+	coordinator, err := r.projectCoordinator(context.Background())
+	if err != nil {
+		return nil, err
+	}
+	if !coordinator && r.allowsBuiltinCapability("goal_manage") {
 		agentOptions = append(agentOptions, flruntime.WithAgentGoals())
 	}
 	return flruntime.NewAgent(

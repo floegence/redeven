@@ -99,7 +99,25 @@ type ResourceGuide struct {
 	Guide    string `json:"instructions,omitempty"`
 }
 
+func (store *Store) WorkerResourceGuide(ctx context.Context, owner session.PersonalDataOwner, project, id string) (ResourceGuide, error) {
+	if id == "" || store.ProjectExists(ctx, owner, project, false) != nil {
+		return ResourceGuide{}, ErrInvalid
+	}
+	guides, err := store.resourceGuides(ctx, owner, project, id, 0)
+	if err != nil {
+		return ResourceGuide{}, err
+	}
+	if len(guides) != 1 {
+		return ResourceGuide{}, ErrMissing
+	}
+	return guides[0], nil
+}
+
 func (store *Store) ResourceGuides(ctx context.Context, owner session.PersonalDataOwner, project string, offset int) ([]ResourceGuide, error) {
+	return store.resourceGuides(ctx, owner, project, "", offset)
+}
+
+func (store *Store) resourceGuides(ctx context.Context, owner session.PersonalDataOwner, project, id string, offset int) ([]ResourceGuide, error) {
 	if !validOwner(owner) || offset < 0 {
 		return nil, ErrInvalid
 	}
@@ -107,7 +125,7 @@ func (store *Store) ResourceGuides(ctx context.Context, owner session.PersonalDa
 		JOIN project_resource_bindings link ON link.project_id=p.id AND link.resource_owner='cloud'
 		JOIN project_cloud_resources resource ON resource.id=link.resource_id AND resource.namespace=p.namespace AND resource.environment=p.environment AND resource.actor=p.actor
 		LEFT JOIN project_connections connection ON connection.id=resource.id LEFT JOIN project_resource_guides notes ON notes.id=resource.id
-		WHERE p.id=? AND p.namespace=? AND p.environment=? AND p.actor=? AND p.archived=0 ORDER BY notes.guide IS NULL,resource.name,resource.id LIMIT 5 OFFSET ?`, project, owner.Namespace, owner.Environment, owner.User, offset)
+		WHERE p.id=? AND p.namespace=? AND p.environment=? AND p.actor=? AND p.archived=0 AND (?='' OR resource.id=?) ORDER BY notes.guide IS NULL,resource.name,resource.id LIMIT 5 OFFSET ?`, project, owner.Namespace, owner.Environment, owner.User, id, id, offset)
 	if err != nil {
 		return nil, err
 	}

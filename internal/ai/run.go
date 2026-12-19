@@ -193,6 +193,7 @@ type run struct {
 	canonicalAttachmentIDs []string
 
 	finalizationReason string
+	workerProvider     *floretProviderAdapter
 	currentModelID     string
 	currentReasoning   config.AIReasoningSelection
 

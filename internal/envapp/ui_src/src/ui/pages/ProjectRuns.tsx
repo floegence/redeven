@@ -116,7 +116,7 @@ export function ProjectRuns(props: {project: string; item: string; latest?: stri
           <span>{run().acknowledged ? labels().received : collaboration[i18n.locale()].pending}</span>
         </>}</Show>
       </div>
-      <Show when={run().notice}>{notice => <p>{notice()}</p>}</Show>
+      <Show when={run().notice && (run().worker_agent_id !== 'redi' || run().status !== 'completed' || !output()) && run().notice}>{notice => <p>{notice()}</p>}</Show>
       <Show when={partial()}><span role="status">{labels().incomplete}</span></Show>
       <Show when={output()} fallback={<span>{labels().empty}</span>}><pre dir="auto">{output()}</pre></Show>
     </>}</Show>
