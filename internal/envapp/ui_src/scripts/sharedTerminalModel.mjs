@@ -3,6 +3,30 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { createServer } from 'node:http';
 
+// Inspect the final Responses request, including strict provider schemas.
+function assertTerminalTools(tools, report) {
+  const terminal = tools.filter((tool) => /^(terminal|floeterm)_/.test(tool.name));
+  const descriptions = {
+    terminal_exec: /ordinary commands.*process_id/,
+    terminal_read: /output stream.*terminal_exec.*process_id/,
+    terminal_write: /terminal_exec.*process_id/,
+    terminal_terminate: /terminal_exec.*process_id/,
+    floeterm_create_session: /user-visible shared Redeven terminal.*terminal_exec.*floeterm_observe_screen/,
+    floeterm_observe_screen: /screen.*shared Redeven terminal.*terminal_ref.*observation_ref/,
+    floeterm_send_input: /shared Redeven terminal.*terminal_ref.*observation_ref.*floeterm_observe_screen/,
+  };
+  report.terminalTools = terminal.map((tool) => tool.name).sort();
+  assert.deepEqual(report.terminalTools, Object.keys(descriptions).sort());
+  for (const { name, description, parameters } of terminal) {
+    assert.match(description, descriptions[name]);
+    const props = parameters.properties;
+    assert.equal('process_id' in props, name.startsWith('terminal_') && name !== 'terminal_exec');
+    assert.equal('terminal_ref' in props, name.startsWith('floeterm_') && name !== 'floeterm_create_session');
+    assert.equal('observation_ref' in props, name === 'floeterm_send_input');
+  }
+  report.checks.push('distinct command and shared terminal names, descriptions and reference types at the provider');
+}
+
 export function sharedModelServer(report, state) {
   let step = 0;
   const provider = createServer(async (req, res) => {
@@ -43,9 +67,10 @@ export function sharedModelServer(report, state) {
         return;
       }
       assert(
-        input.tools.some((tool) => tool.name === 'terminal_observe'),
+        input.tools.some((tool) => tool.name === 'floeterm_observe_screen'),
         'Missing shared tools ' + input.tools.map((t) => t.name).join(' '),
       );
+      if (step === 0) assertTerminalTools(input.tools, report);
       state.step = ++step;
       const output = [...input.input].reverse().find((item) => item.type === 'function_call_output')?.output;
       const call = (name, args) => {
@@ -144,11 +169,29 @@ export async function exerciseClientExit(client, report) {
     };
     const turn = await client.api(route + '/turns', 'POST', body);
     await client.checkSubmission?.(route + '/turns', body, turn);
-    const { terminal_ref } = await call('terminal_create_session', { title: 'Shared exit fixture' });
+    const { process_id } = await call('terminal_exec', {
+      command: "read -r value && printf 'COMMAND-%s\\n' \"$value\" && read -r more",
+      yield_ms: 100,
+    });
+    assert(process_id);
+    await call('floeterm_observe_screen', { terminal_ref: process_id }, true);
+    await call('terminal_write', { process_id, input: '7291\n' });
+    let after_seq = 0;
+    let commandOutput = '';
+    await until('command output', async () => {
+      const page = await call('terminal_read', { process_id, after_seq });
+      after_seq = page.last_seq;
+      commandOutput += page.output;
+      return commandOutput.includes('COMMAND-7291');
+    });
+    const { terminal_ref } = await call('floeterm_create_session', { title: 'Shared exit fixture' });
+    await call('terminal_write', { process_id: terminal_ref, input: 'wrong-target' }, true);
+    assert.equal((await call('terminal_terminate', { process_id })).terminated, true);
+    report.checks.push('command PTY works alongside a shared shell and neither accepts the other reference');
     report.terminal = terminal_ref;
-    const observe = () => call('terminal_observe', { terminal_ref });
+    const observe = () => call('floeterm_observe_screen', { terminal_ref });
     const send = async (frame, text) => {
-      const result = await call('terminal_input', {
+      const result = await call('floeterm_send_input', {
         terminal_ref,
         observation_ref: frame.observation_ref,
         text,
@@ -241,8 +284,8 @@ export async function exerciseClientExit(client, report) {
     await app.getByText('SHARED DONE', { exact: true }).first().waitFor({ timeout: 8000 });
     await app.locator('.flower-composer textarea:visible').fill('Use another shared terminal.');
     await app.locator('[data-flower-primary-action="send"]:visible').click();
-    await call('terminal_observe', { terminal_ref }, true);
-    const second = (await call('terminal_create_session', { title: 'Unviewed shell' })).terminal_ref;
+    await call('floeterm_observe_screen', { terminal_ref }, true);
+    const second = (await call('floeterm_create_session', { title: 'Unviewed shell' })).terminal_ref;
     assert.notEqual(second, terminal_ref);
     const current = (await client.api(route)).current;
     assert.notEqual(current.turn_id, turn.turn_id);
@@ -250,12 +293,12 @@ export async function exerciseClientExit(client, report) {
       const sessions = await client.watch();
       assert(sessions[second]?.input && !sessions[terminal_ref]);
     }
-    const secondObserve = () => call('terminal_observe', { terminal_ref: second });
+    const secondObserve = () => call('floeterm_observe_screen', { terminal_ref: second });
     const initial = await secondObserve();
     await client.quit();
     const detached = await secondObserve();
     assert.deepEqual([detached.cols, detached.rows], [initial.cols, initial.rows]);
-    await call('terminal_input', {
+    await call('floeterm_send_input', {
       terminal_ref: second,
       observation_ref: detached.observation_ref,
       text: "shared=5491; printf 'FINISHED-%s-%s\\n' $shared $$",

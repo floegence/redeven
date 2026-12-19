@@ -180,11 +180,11 @@ try {
     input: { text: 'Use a shared terminal.' },
   });
   await until(() => modelState.pending, 'first request');
-  terminal = (await next('terminal_create_session', { title: 'Shared fixture' })).terminal_ref;
+  terminal = (await next('floeterm_create_session', { title: 'Shared fixture' })).terminal_ref;
   const ref = { terminal_ref: terminal };
-  const observe = () => next('terminal_observe', ref);
+  const observe = () => next('floeterm_observe_screen', ref);
   const input = (frame, text, reject) =>
-    next('terminal_input', { ...ref, observation_ref: frame.observation_ref, text, submit: true }, reject);
+    next('floeterm_send_input', { ...ref, observation_ref: frame.observation_ref, text, submit: true }, reject);
   await delay(250);
   const first = await observe();
   assert.deepEqual([first.cols, first.rows], [80, 24]);
@@ -268,7 +268,7 @@ try {
   await panel.getByRole('button', { name: 'Redi typing' }).first().click();
   await page.getByRole('button', { name: 'Stop sharing' }).click();
   await expect(panel.locator('[data-terminal-control]')).toHaveCount(0);
-  await next('terminal_observe', ref, true);
+  await next('floeterm_observe_screen', ref, true);
   await input(rejoined, 'echo REVOKED > revoked', true);
   const share = panel.locator('[data-terminal-share="' + terminal + '"]');
   await share.click();
@@ -277,7 +277,7 @@ try {
   const sharedByUser = await observe();
   assert.equal(sharedByUser.input, false);
   assert(!sharedByUser.observation_ref && !('history_rows' in sharedByUser));
-  await next('terminal_observe', { ...ref, history_offset: 0 }, true);
+  await next('floeterm_observe_screen', { ...ref, history_offset: 0 }, true);
   await panel.getByRole('button', { name: 'Redi viewing' }).first().click();
   await page.getByRole('button', { name: 'Allow input' }).click();
   await expect(panel.locator('[data-terminal-control="redi"]')).toBeVisible();
@@ -309,8 +309,8 @@ try {
   await until(() => modelState.pending, 'browser-initiated turn');
   await browser.close();
   browser = undefined;
-  await next('terminal_observe', ref, true);
-  terminal = (await next('terminal_create_session', { title: 'Second shared fixture' })).terminal_ref;
+  await next('floeterm_observe_screen', ref, true);
+  terminal = (await next('floeterm_create_session', { title: 'Second shared fixture' })).terminal_ref;
   assert.notEqual(terminal, ref.terminal_ref);
   ref.terminal_ref = terminal;
   await delay(250);
@@ -318,7 +318,7 @@ try {
   await delay(200);
   const live = await observe();
   assert(live.screen.join('\n').includes('HISTORY-45') && live.history_rows > 0);
-  const scrollback = await next('terminal_observe', { ...ref, history_offset: 0 });
+  const scrollback = await next('floeterm_observe_screen', { ...ref, history_offset: 0 });
   assert(!scrollback.observation_ref && scrollback.screen.includes('HISTORY-1'));
   ({ panel, surface } = await attach());
   const active = (await api(route)).current;

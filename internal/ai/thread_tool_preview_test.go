@@ -358,3 +358,28 @@ func TestThreadReadPreviewBoundsUTF8Chunks(t *testing.T) {
 		t.Fatalf("unbounded read: rows=%d more=%v err=%v", len(preview.Rows), preview.HasMore, err)
 	}
 }
+
+func TestSharedTerminalPreviewPreservesHistoricalIdentity(t *testing.T) {
+	svc := newTestService(t, &config.AIConfig{CurrentModelID: "openai/gpt-5-mini", Providers: []config.AIProvider{{ID: "openai", Name: "OpenAI", Type: "openai", Models: []config.AIProviderModel{{ModelName: "gpt-5-mini"}}}}})
+	meta := testSendTurnMeta()
+	thread, err := svc.CreateThread(t.Context(), meta, "Saved terminal", "", "", svc.agentHomeDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reader := &previewTestRuntime{found: true}
+	svc.threadRuntime = reader
+	req := FlowerToolPreviewRequest{ThreadID: thread.ThreadID, TurnID: "turn", RunID: "run", ToolCallID: "call"}
+	for _, name := range []string{"terminal_create_session", "terminal_observe", "terminal_input"} {
+		reader.result = flruntime.ThreadToolResult{ToolName: name, Status: "success", Arguments: `{"text":"pwd","observation_ref":"hidden"}`, Content: `{"status":"success","data":{"terminal_ref":"original","screen":["ready"]}}`}
+		got, err := svc.ReadFlowerToolPreview(t.Context(), meta, req)
+		if err != nil || got.ToolName != name || got.TerminalRef != "original" {
+			t.Fatalf("%s: %+v %v", name, got, err)
+		}
+		if name == "terminal_observe" && (len(got.Rows) != 1 || got.Rows[0].Content != reader.result.Content) {
+			t.Fatal("missing original frame")
+		}
+		if name == "terminal_input" && (len(got.Inputs) != 1 || got.Inputs[0].Content != `{"text":"pwd"}`) {
+			t.Fatal("input projection changed")
+		}
+	}
+}

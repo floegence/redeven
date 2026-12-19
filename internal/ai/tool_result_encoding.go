@@ -254,7 +254,7 @@ func ownsModelOutputBoundary(name string) bool {
 	if name == "content_read" {
 		return true
 	}
-	if isComputerUseTool(name) || completeReportTool(name) || strings.HasPrefix(name, "terminal_") {
+	if isComputerUseTool(name) || completeReportTool(name) || commandProcessTool(name) || sharedTerminalTool(name) {
 		return true
 	}
 	switch name {

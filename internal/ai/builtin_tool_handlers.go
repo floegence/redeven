@@ -20,6 +20,10 @@ type builtInToolHandler struct {
 	activityUpdater toolActivityUpdater
 }
 
+func commandProcessTool(name string) bool {
+	return name == "terminal_exec" || name == "terminal_read" || name == "terminal_write" || name == "terminal_terminate"
+}
+
 func toolSuccessSummary(toolName string) string {
 	switch strings.TrimSpace(toolName) {
 	case "terminal_exec":
@@ -94,7 +98,7 @@ func (h *builtInToolHandler) Execute(ctx context.Context, call ToolCall) (result
 	defer func() {
 		if sharedTerminalTool(toolName) {
 			result.activityInput = map[string]any{"description": call.Args["description"], "terminal_ref": call.Args["terminal_ref"]}
-		} else if strings.HasPrefix(toolName, "terminal_") {
+		} else if commandProcessTool(toolName) {
 			result.activityInput = terminalActivityInput(call.Args)
 		} else {
 			result.activityInput = cloneAnyMap(call.Args)
@@ -669,8 +673,8 @@ func builtInToolDefinitionsForWorkspace(managedOutputs bool) []ToolDef {
 		},
 		{
 			Name:             "terminal_exec",
-			Description:      "Run a PTY shell locally, using this thread's working directory unless cwd is provided. Use file_read/file_read_many for simple text reads and path_find for file discovery; shell remains available for pipelines and specialized formats. Waits 5 seconds by default; yield_ms changes only the initial wait, not the command's runtime. A completed command returns exit_code; if waiting ends first, the command keeps running with status=running and returns process_id for terminal_read/write/terminate. Use terminal_read to observe progress and completion when needed for the task. Completion updates the tool result without starting a new conversation turn. Commands have a 30-minute runtime limit. terminal_terminate and Service shutdown stop owned processes. Cancellation during the initial exec wait stops the command; cancelling a later read does not. Keep long-lived commands in the foreground and use that process_id; do not use nohup, disown, setsid, or shell backgrounding to leave a service running. On macOS/Linux, command exit cleans up its PTY process group; escaping that group is unsupported.",
-			InputSchema:      toSchema(map[string]any{"type": "object", "properties": map[string]any{"command": map[string]any{"type": "string"}, "stdin": map[string]any{"type": "string", "maxLength": 200000, "description": "Interactive PTY input; does not close stdin or send EOF. Echo alone is not command completion."}, "cwd": map[string]any{"type": "string", "description": "Preferred working-directory field. Relative paths resolve from the run working directory; when cwd and workdir are both omitted or empty, that directory is used. If both are nonempty, they must resolve to the same directory; otherwise no process starts."}, "workdir": map[string]any{"type": "string", "description": "Equivalent working-directory field; prefer cwd. If both are nonempty, they must resolve to the same directory; neither takes precedence."}, "yield_ms": map[string]any{"type": "integer", "minimum": 0, "maximum": 30000, "description": "Initial wait in milliseconds; omitted or 0 uses 5000. This does not set a command runtime timeout."}, "description": map[string]any{"type": "string", "maxLength": 200}}, "required": []string{"command"}, "additionalProperties": false}),
+			Description:      "Default for ordinary commands, builds and tests in a dedicated local PTY. Use available floeterm tools for user-visible shared shells. Never substitute a new process for a specified terminal. Prefer file_read/file_read_many for text and path_find for file discovery. Waits 5 seconds by default. yield_ms controls waiting, not the command's runtime. Returns exit_code or status=running with process_id. Use terminal_read to observe progress and completion. Results update without starting a new conversation turn. Commands have a 30-minute runtime limit. terminal_terminate, Service shutdown and initial wait cancellation stop the command. Cancelling a read leaves it running. Keep commands in the foreground. Do not use nohup, disown, setsid or backgrounding to leave services running. On macOS/Linux exit cleans up the PTY process group. Escaping it is unsupported.",
+			InputSchema:      toSchema(map[string]any{"type": "object", "properties": map[string]any{"command": map[string]any{"type": "string"}, "stdin": map[string]any{"type": "string", "maxLength": 200000, "description": "Interactive PTY input; does not close stdin or send EOF. Echo alone is not command completion."}, "cwd": map[string]any{"type": "string", "description": "The run working directory is the default and relative base. Nonempty cwd and workdir must resolve to the same directory or execution fails."}, "workdir": map[string]any{"type": "string", "description": "Prefer cwd. Both nonempty paths must resolve to the same directory."}, "yield_ms": map[string]any{"type": "integer", "minimum": 0, "maximum": 30000, "description": "Initial wait in milliseconds; omitted or 0 uses 5000. This does not set a command runtime timeout."}, "description": map[string]any{"type": "string", "maxLength": 200}}, "required": []string{"command"}, "additionalProperties": false}),
 			Mutating:         false,
 			RequiresApproval: false,
 			Visibility:       ToolVisibilityStandard,
@@ -681,7 +685,7 @@ func builtInToolDefinitionsForWorkspace(managedOutputs bool) []ToolDef {
 		},
 		{
 			Name:             "terminal_read",
-			Description:      "Read a bounded output page after after_seq; use the returned last_seq to continue when has_more. Waits up to 60 seconds, returning sooner on output or exit; wait_expired does not stop the command. Use further reads when completion is needed for the task; command completion does not start a new conversation turn. Retained final output remains readable after restart; an unavailable observation does not prove the command stopped.",
+			Description:      "Read the output stream for a terminal_exec process_id. Get a bounded output page after after_seq. Continue from last_seq when has_more. Waits up to 60 seconds, returning sooner on output or exit; wait_expired does not stop the command. Use further reads when completion is needed for the task; command completion does not start a new conversation turn. Retained final output remains readable after restart; an unavailable observation does not prove the command stopped.",
 			InputSchema:      toSchema(map[string]any{"type": "object", "properties": map[string]any{"process_id": map[string]any{"type": "string"}, "description": map[string]any{"type": "string", "minLength": 1, "maxLength": terminalDescriptionMaxRunes, "description": "User-facing command/task description in the user's language."}, "after_seq": map[string]any{"type": "integer", "minimum": 0, "description": "0 for the first read; then the previous result's last_seq unchanged."}}, "required": []string{"process_id", "after_seq"}, "additionalProperties": false}),
 			Mutating:         false,
 			RequiresApproval: false,
@@ -693,7 +697,7 @@ func builtInToolDefinitionsForWorkspace(managedOutputs bool) []ToolDef {
 		},
 		{
 			Name:             "terminal_write",
-			Description:      "Send PTY input; include a trailing newline to submit a line.",
+			Description:      "Write to a running terminal_exec process_id. Append a newline to submit. Check results with terminal_read.",
 			InputSchema:      toSchema(map[string]any{"type": "object", "properties": map[string]any{"process_id": map[string]any{"type": "string"}, "input": map[string]any{"type": "string", "maxLength": 200000}, "description": map[string]any{"type": "string", "minLength": 1, "maxLength": terminalDescriptionMaxRunes, "description": "User-facing intent in the user's language; omit input values and secrets."}}, "required": []string{"process_id", "input"}, "additionalProperties": false}),
 			Mutating:         false,
 			RequiresApproval: false,
@@ -705,7 +709,7 @@ func builtInToolDefinitionsForWorkspace(managedOutputs bool) []ToolDef {
 		},
 		{
 			Name:             "terminal_terminate",
-			Description:      "Terminate a terminal process.",
+			Description:      "Stop only the terminal_exec command identified by process_id.",
 			InputSchema:      toSchema(map[string]any{"type": "object", "properties": map[string]any{"process_id": map[string]any{"type": "string"}, "description": map[string]any{"type": "string", "minLength": 1, "maxLength": terminalDescriptionMaxRunes, "description": "User-facing command/task being stopped, in the user's language."}}, "required": []string{"process_id"}, "additionalProperties": false}),
 			Mutating:         false,
 			RequiresApproval: false,

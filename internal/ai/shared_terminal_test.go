@@ -6,6 +6,9 @@ import (
 	"testing"
 
 	termgo "github.com/floegence/floeterm/terminal-go"
+	fltools "github.com/floegence/floret/v7/tools"
+	"github.com/floegence/redeven/internal/ai/toolnames"
+	aitools "github.com/floegence/redeven/internal/ai/tools"
 )
 
 func TestSharedTerminalPolicy(t *testing.T) {
@@ -17,11 +20,11 @@ func TestSharedTerminalPolicy(t *testing.T) {
 				want = ApprovalDecisionAllow
 			case FlowerPermissionApprovalRequired:
 				want = ApprovalDecisionAsk
-				if d.Name == "terminal_observe" {
+				if d.Name == "floeterm_observe_screen" {
 					want = ApprovalDecisionAllow
 				}
 			case FlowerPermissionReadonly:
-				if d.Name == "terminal_observe" {
+				if d.Name == "floeterm_observe_screen" {
 					want = ApprovalDecisionAllow
 				}
 			}
@@ -74,5 +77,43 @@ func TestSharedTerminalFrame(t *testing.T) {
 	history := sharedScreen(p, f, 0)
 	if history["truncated"] != true || history["cursor"] != nil || history["history_offset"] != 0 || history["omitted_rows"] == nil {
 		t.Fatal("unbounded history or false cursor")
+	}
+}
+
+func TestSharedTerminalCallableFamilies(t *testing.T) {
+	want := map[string]string{
+		"terminal_exec": "builtin.terminal", "terminal_read": "builtin.terminal", "terminal_write": "builtin.terminal", "terminal_terminate": "builtin.terminal",
+		"floeterm_create_session": "builtin.floeterm", "floeterm_observe_screen": "builtin.floeterm", "floeterm_send_input": "builtin.floeterm",
+	}
+	for _, def := range builtInToolDefinitions() {
+		if !strings.HasPrefix(def.Name, "terminal_") && !strings.HasPrefix(def.Name, "floeterm_") {
+			continue
+		}
+		if ns, ok := want[def.Name]; !ok || def.Namespace != ns || !toolnames.IsFirstParty(def.Name) || sharedTerminalTool(def.Name) != (ns == "builtin.floeterm") {
+			t.Errorf("unexpected terminal declaration %s (%s)", def.Name, def.Namespace)
+		}
+		delete(want, def.Name)
+	}
+	if len(want) > 0 {
+		t.Errorf("missing tools: %v", want)
+	}
+	for _, old := range []string{"terminal_create_session", "terminal_observe", "terminal_input"} {
+		if _, ok := aitools.LookupDefinition(old); ok || sharedTerminalTool(old) || continuedTerminalTool(old) || toolnames.IsFirstParty(old) {
+			t.Errorf("historical tool is still active: %s", old)
+		}
+	}
+}
+
+func TestSharedTerminalLargeObservationReachesModelIntact(t *testing.T) {
+	screen := strings.Repeat("界", modelToolPreviewBytes)
+	res, err := floretToolResultFromFlower(nil, ToolResult{ToolID: "observe", ToolName: "floeterm_observe_screen", Status: toolResultStatusSuccess, Data: map[string]any{"terminal_ref": "shell", "screen": []string{screen}, "observation_ref": "frame", "wait_ms": 100, "wait_expired": true}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(res.Text, screen) || res.FullOutput != nil || res.OutputPolicy == nil || res.OutputPolicy.Strategy != fltools.OutputHead || res.OutputPolicy.VisibleMaxBytes < len(res.Text) {
+		t.Errorf("shared screen unexpectedly re-projected (%d bytes)", len(res.Text))
+	}
+	if res.BoundedWait == nil || !res.BoundedWait.TimedOut {
+		t.Error("lost bounded wait")
 	}
 }

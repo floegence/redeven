@@ -95,7 +95,7 @@ func (r *run) cloudTerminalAccess() *session.CloudTerminalAccess {
 }
 
 func continuedTerminalTool(name string) bool {
-	return name == "terminal_observe" || name == "terminal_input"
+	return name == floetermObserveScreen || name == floetermSendInput
 }
 
 func (r *run) cloudDetached() bool {
@@ -166,10 +166,10 @@ func (b *terminalSharing) endLocked(t terminalTask) {
 }
 
 func (r *run) shareContext(ctx context.Context, request flruntime.ToolSurfaceRequest, surface runToolSurface, snapshot *flruntime.ModelContextSnapshot) {
-	if !r.canShareTerminal() || request.ThreadID.String() != r.threadID || request.TurnID == "" || !slices.Contains(surface.PermissionSnapshot.VisibleToolNames, "terminal_observe") {
+	if !r.canShareTerminal() || request.ThreadID.String() != r.threadID || request.TurnID == "" || !slices.Contains(surface.PermissionSnapshot.VisibleToolNames, floetermObserveScreen) {
 		return
 	}
-	task := terminalTask{entry: r.sessionMeta.LocalEntry, cloud: r.sessionMeta.CloudSession, owner: r.sessionMeta.PersonalOwner(), thread: r.threadID, turn: request.TurnID.String(), mode: surface.PermissionType, input: slices.Contains(surface.PermissionSnapshot.VisibleToolNames, "terminal_input")}
+	task := terminalTask{entry: r.sessionMeta.LocalEntry, cloud: r.sessionMeta.CloudSession, owner: r.sessionMeta.PersonalOwner(), thread: r.threadID, turn: request.TurnID.String(), mode: surface.PermissionType, input: slices.Contains(surface.PermissionSnapshot.VisibleToolNames, floetermSendInput)}
 	if sandboxedPermission(task.mode) {
 		return
 	}
@@ -207,7 +207,7 @@ func (r *run) shareContext(ctx context.Context, request flruntime.ToolSurfaceReq
 	}
 	if len(lines) > 0 {
 		sort.Strings(lines)
-		snapshot.Sections = append(snapshot.Sections, flruntime.ModelContextSection{Key: "shared_terminals", Title: "Shared terminals for this turn", Text: strings.Join(lines, "\n")})
+		snapshot.Sections = append(snapshot.Sections, flruntime.ModelContextSection{Key: "shared_terminals", Title: "Shared Redeven terminals for this turn (use floeterm_observe_screen with terminal_ref)", Text: strings.Join(lines, "\n")})
 	}
 }
 
@@ -259,7 +259,7 @@ func (r *run) execSharedTerminal(ctx context.Context, name string, args map[stri
 	if !ok || !task.current() || turn == "" || turn != task.turn || thread != r.threadID || task.owner != r.sessionMeta.PersonalOwner() || task.mode != r.currentPermissionType() || sandboxedPermission(task.mode) {
 		return nil, errShareUnavailable
 	}
-	if name == "terminal_create_session" {
+	if name == floetermCreateSession {
 		if !task.input || r.cloudDetached() || !terminalPrincipal(r.sessionMeta) {
 			return nil, errShareUnavailable
 		}
@@ -305,10 +305,10 @@ func (r *run) execSharedTerminal(ctx context.Context, name string, args map[stri
 	if err != nil || shell != g.shell {
 		return nil, errShareUnavailable
 	}
-	if name == "terminal_observe" {
+	if name == floetermObserveScreen {
 		return r.observeShared(ctx, g, grantCtx, revision, args)
 	}
-	if name != "terminal_input" || !task.input {
+	if name != floetermSendInput || !task.input {
 		return nil, errShareUnavailable
 	}
 	intent, submit, err := sharedIntent(args)

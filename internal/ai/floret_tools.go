@@ -572,7 +572,7 @@ func floretToolDefinitionForSnapshot(def ToolDef, authorizationSnapshot Permissi
 		"source":    strings.TrimSpace(def.Source),
 		"namespace": strings.TrimSpace(def.Namespace),
 	}
-	if toolName == "terminal_read" || toolName == "terminal_observe" {
+	if toolName == "terminal_read" || toolName == floetermObserveScreen {
 		annotations[fltools.AnnotationRepeatPolicy] = fltools.RepeatPolicyPolling
 	}
 	return fltools.Definition{
@@ -655,11 +655,11 @@ func floretToolResourceKinds(toolName string) []string {
 	switch strings.TrimSpace(toolName) {
 	case "extension_query", "extension_change":
 		return []string{"environment", "extension_request"}
-	case "terminal_create_session":
+	case floetermCreateSession:
 		return []string{"working_directory"}
-	case "terminal_input":
+	case floetermSendInput:
 		return []string{"terminal_session", "command"}
-	case "terminal_observe":
+	case floetermObserveScreen:
 		return []string{"terminal_session"}
 	case "terminal_exec":
 		return []string{"command"}
@@ -687,7 +687,7 @@ func floretToolOpenWorld(def ToolDef) bool {
 		return true
 	}
 	switch strings.TrimSpace(def.Name) {
-	case "terminal_create_session", "terminal_input", "terminal_exec", "terminal_write", "terminal_terminate", "web_search_pages", "extension_change", "worker_agent_delegate":
+	case floetermCreateSession, floetermSendInput, "terminal_exec", "terminal_write", "terminal_terminate", "web_search_pages", "extension_change", "worker_agent_delegate":
 		return true
 	default:
 		return false
@@ -723,11 +723,11 @@ func floretToolResources(inv fltools.Invocation[map[string]any]) ([]fltools.Reso
 		if locator := strings.TrimSpace(anyToString(args["locator"])); locator != "" {
 			return []fltools.ResourceRef{{Kind: "attachment", Value: locator}}, nil
 		}
-	case "terminal_create_session":
+	case floetermCreateSession:
 		return []fltools.ResourceRef{{Kind: "working_directory", Value: firstNonEmptyString(anyToString(args["cwd"]), ".")}}, nil
-	case "terminal_input", "terminal_observe":
+	case floetermSendInput, floetermObserveScreen:
 		refs := []fltools.ResourceRef{{Kind: "terminal_session", Value: anyToString(args["terminal_ref"])}}
-		if inv.Name == "terminal_input" {
+		if inv.Name == floetermSendInput {
 			if _, _, err := sharedIntent(args); err != nil {
 				return nil, err
 			}
@@ -920,7 +920,7 @@ func floretToolEffects(def ToolDef) []fltools.Effect {
 		return []fltools.Effect{fltools.EffectWrite}
 	case "computer_select_target", "computer_exec", "computer_click", "computer_double_click", "computer_type_text", "computer_press_key", "computer_scroll", "computer_drag", "browser_navigate", "browser_go_back", "browser_reload":
 		return []fltools.Effect{fltools.EffectWrite}
-	case "terminal_create_session", "terminal_input", "terminal_exec", "terminal_write", "terminal_terminate":
+	case floetermCreateSession, floetermSendInput, "terminal_exec", "terminal_write", "terminal_terminate":
 		return []fltools.Effect{fltools.EffectShell}
 	case "tessiven_inspect_resource", "tessiven_list_runtimes", "tessiven_inspect_runtime":
 		return []fltools.Effect{fltools.EffectRead, fltools.EffectNetwork}
@@ -980,8 +980,8 @@ func floretToolResultFromFlower(r *run, result ToolResult) (fltools.Result, erro
 	}
 	// The envelope is already valid JSON. Never slice it a second time.
 	outputPolicy := &fltools.OutputPolicy{VisibleMaxBytes: len(text) + 1, VisibleMaxLines: strings.Count(string(text), "\n") + 1, Strategy: fltools.OutputHeadTail, PreserveFull: true}
-	if name := strings.TrimSpace(result.ToolName); completeReportTool(name) || isComputerUseTool(name) || strings.HasPrefix(name, "terminal_") {
-		// Explicit child reports must remain complete through savepoints and retry.
+	if name := strings.TrimSpace(result.ToolName); completeReportTool(name) || isComputerUseTool(name) || commandProcessTool(name) || sharedTerminalTool(name) {
+		// Keep complete reports and bounded terminal output intact through savepoints and retry.
 		// The normal provider request budget still applies to the full result.
 		outputPolicy = &fltools.OutputPolicy{VisibleMaxBytes: len(text) + 1, VisibleMaxLines: strings.Count(string(text), "\n") + 1, Strategy: fltools.OutputHead, PreserveFull: true}
 		if isComputerUseTool(name) {
@@ -989,7 +989,7 @@ func floretToolResultFromFlower(r *run, result ToolResult) (fltools.Result, erro
 		}
 	}
 	var boundedWait *fltools.BoundedWait
-	if result.ToolName == "terminal_observe" && status == toolResultStatusSuccess && dispatchErr == nil {
+	if result.ToolName == floetermObserveScreen && status == toolResultStatusSuccess && dispatchErr == nil {
 		data, _ := structured["data"].(map[string]any)
 		if readBoolField(data, "wait_expired") {
 			boundedWait = &fltools.BoundedWait{Timeout: time.Duration(readInt64Field(data, "wait_ms")) * time.Millisecond, TimedOut: true}

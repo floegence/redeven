@@ -323,8 +323,8 @@ var builtinDefinitions = map[string]Definition{
 			chipFields("truncated"),
 		),
 	},
-	"terminal_create_session": {
-		Name: "terminal_create_session", Mutating: true, RequiresApproval: true,
+	"floeterm_create_session": {
+		Name: "floeterm_create_session", Mutating: true, RequiresApproval: true,
 		Presentation: withPresentationOptions(
 			presentation(ToolPresentationInteraction, "approval", "structured", "shared_terminal", "args", "result"),
 			labelFields("description"),
@@ -332,8 +332,8 @@ var builtinDefinitions = map[string]Definition{
 			resultPayloadFields("terminal_ref", "created", "input"),
 		),
 	},
-	"terminal_observe": {
-		Name: "terminal_observe",
+	"floeterm_observe_screen": {
+		Name: "floeterm_observe_screen",
 		Presentation: withPresentationOptions(
 			presentation(ToolPresentationContext, "readonly", "structured", "shared_terminal", "args", "result"),
 			labelFields("description"),
@@ -341,8 +341,8 @@ var builtinDefinitions = map[string]Definition{
 			resultPayloadFields("terminal_ref", "sequence", "rows", "cols", "buffer"),
 		),
 	},
-	"terminal_input": {
-		Name: "terminal_input", Mutating: true, RequiresApproval: true,
+	"floeterm_send_input": {
+		Name: "floeterm_send_input", Mutating: true, RequiresApproval: true,
 		Presentation: withPresentationOptions(
 			presentation(ToolPresentationInteraction, "approval", "structured", "shared_terminal", "args", "result"),
 			labelFields("description"),

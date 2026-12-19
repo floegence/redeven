@@ -11,9 +11,11 @@ Redeven owns PTYs and bounded output; Floret v7 owns canonical tool calls, inter
 
 # Contract
 
+Choose by resource. `builtin.terminal` manages ordinary commands by `process_id`, including interactive commands. `builtin.floeterm` targets user-visible shared shells by `terminal_ref`. Never substitute a different shell or a new command for an identified session. The three historical shared spellings are read-only display keys. [Schema 26](tool-permission-runtime.md#model-visible-guidance) migrates product allowlists once.
+
 ## Shared interactive shells
 
-Use `terminal_create_session` for a user-visible shell, `terminal_observe` for its current semantic frame or an authorized history page, and `terminal_input` for one semantic input. Floeterm owns the real PTY, parser, sequence and geometry. No tool attaches a view or controls dimensions. An initially unviewed shell uses 80×24 and a detached shell keeps its last dimensions. A live Runtime, model source and valid authorization are required even with no client. Ending a turn releases control and leaves the shell available.
+Use `floeterm_create_session` for a user-visible shell, `floeterm_observe_screen` for its current semantic frame or an authorized history page, and `floeterm_send_input` for one semantic input. Floeterm owns the real PTY, parser, sequence and geometry. No tool attaches a view or controls dimensions. An initially unviewed shell uses 80×24 and a detached shell keeps its last dimensions. A live Runtime, model source and valid authorization are required even with no client. Ending a turn releases control and leaves the shell available.
 
 Desktop Quit retires windows and model bridges. The independent local Runtime and its own model source can keep working. Desktop-only models require the connected bridge. Never switch models or transfer credentials on exit.
 

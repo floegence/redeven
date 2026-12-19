@@ -4,13 +4,23 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"strings"
+
 	"github.com/floegence/redeven/internal/ai/toolnames"
 )
 
 // Only product-owned execution configuration changes. Floret journals, effect
 // identities and provider state remain opaque and byte-preserved.
 func migrateThreadstoreV12ToV13(tx *sql.Tx) error {
-	if err := verifyProductSchemaVersion(tx, 12); err != nil {
+	return migrateExecutionAllowlists(tx, 12, toolnames.MigrateAllowlistName)
+}
+
+func migrateFloetermAllowlist(tx *sql.Tx) error {
+	return migrateExecutionAllowlists(tx, 25, toolnames.MigrateFloetermName)
+}
+
+func migrateExecutionAllowlists(tx *sql.Tx, from int, rename func(string) string) error {
+	if err := verifyProductSchemaVersion(tx, from); err != nil {
 		return err
 	}
 	rows, err := tx.Query("SELECT request_key, execution_config_json FROM ai_flower_execution_authority")
@@ -28,7 +38,7 @@ func migrateThreadstoreV12ToV13(tx *sql.Tx) error {
 		if u.old == "" {
 			continue
 		}
-		u.next, err = migrateToolAllowlist(u.old)
+		u.next, err = migrateToolAllowlist(u.old, rename)
 		if err != nil {
 			rows.Close()
 			return err
@@ -55,46 +65,63 @@ func migrateThreadstoreV12ToV13(tx *sql.Tx) error {
 			return errors.New("tool naming migration source changed")
 		}
 	}
-	return verifyProductSchemaVersion(tx, 13)
+	return verifyProductSchemaVersion(tx, from+1)
 }
-func migrateToolAllowlist(raw string) (string, error) {
-	var root map[string]json.RawMessage
-	if err := json.Unmarshal([]byte(raw), &root); err != nil {
-		return "", err
+
+func migrateToolAllowlist(raw string, rename func(string) string) (string, error) {
+	// Request retries compare the frozen configuration byte for byte. Locate
+	// just Options.tool_allowlist so unrelated keys retain their original order.
+	if !json.Valid([]byte(raw)) {
+		return "", errors.New("invalid execution configuration")
 	}
-	if root == nil {
-		return "", errors.New("execution configuration must be an object")
-	}
-	optionsRaw, ok := root["Options"]
-	if !ok {
-		return raw, nil
-	}
-	var options map[string]json.RawMessage
-	if err := json.Unmarshal(optionsRaw, &options); err != nil {
-		return "", err
-	}
-	if options == nil {
-		return raw, nil
-	}
-	listRaw, ok := options["tool_allowlist"]
-	if !ok {
-		return raw, nil
+	start, end := 0, len(raw)
+	for _, field := range []string{"Options", "tool_allowlist"} {
+		dec := json.NewDecoder(strings.NewReader(raw[start:end]))
+		if token, err := dec.Token(); err != nil || token != json.Delim('{') {
+			return "", errors.New("expected execution configuration object")
+		}
+		found := false
+		base := start
+		for dec.More() {
+			key, err := dec.Token()
+			if err != nil {
+				return "", err
+			}
+			var value json.RawMessage
+			if err := dec.Decode(&value); err != nil {
+				return "", err
+			}
+			if key != field {
+				continue
+			}
+			if found {
+				return "", errors.New("ambiguous execution configuration field")
+			}
+			found = true
+			end = base + int(dec.InputOffset())
+			start = end - len(value)
+		}
+		if !found || raw[start:end] == "null" {
+			return raw, nil
+		}
 	}
 	var names []string
-	if err := json.Unmarshal(listRaw, &names); err != nil {
+	if err := json.Unmarshal([]byte(raw[start:end]), &names); err != nil {
 		return "", err
 	}
 	changed := false
 	for i, n := range names {
-		name := toolnames.MigrateAllowlistName(n)
-		changed = changed || name != n
-		names[i] = name
+		if next := rename(n); next != n {
+			names[i] = next
+			changed = true
+		}
 	}
 	if !changed {
 		return raw, nil
 	}
-	options["tool_allowlist"], _ = json.Marshal(names)
-	root["Options"], _ = json.Marshal(options)
-	out, err := json.Marshal(root)
-	return string(out), err
+	list, err := json.Marshal(names)
+	if err != nil {
+		return "", err
+	}
+	return raw[:start] + string(list) + raw[end:], nil
 }

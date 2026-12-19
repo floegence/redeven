@@ -3,7 +3,7 @@ type: AI Tool Contract
 title: AI tool permissions and dispatch
 tags: [ai, tools, permissions, dispatch]
 lifecycle: contract
-reviewed_at: "2026-12-16"
+reviewed_at: "2026-12-18"
 ---
 # Summary
 
@@ -39,9 +39,9 @@ Bind principal, directory identities, grants, thread, turn, run, call and argume
 
 ## Model-visible guidance
 
-Names lowercase ASCII <domain>_<action>[_object],single underscores,max64. Reject duplicates/invalid at registration/final preparation,no priority replacement/aliases. migration.json maps only released spellings,names.go reserves new names;MCP reserves mcp_ plus192bits released capability digest and labels. All layers share names,hosted tools/JS separate. Only adapter-added schema null becomes omission;frozen retries preserve bytes.
+Names lowercase ASCII <domain>_<action>[_object],single underscores,max64. Reject duplicates/invalid at registration/final preparation,no priority replacement/aliases. migration.json maps historical spellings for display and versioned migration, names.go reserves new names;MCP reserves mcp_ plus192bits released capability digest and labels. All layers share names,hosted tools/JS separate. Only adapter-added schema null becomes omission;frozen retries preserve bytes.
 
-Floret goal_manage/user_ask obey exact allowlists,unattended input separately off. Schema12→13 migrates only Options.tool_allowlist,derives MCP without live config;journals/signatures/effects/user text/native history unchanged. Read-only historical projection/search bindings retained. Restart cancels known-undispatched original IDs,new work reauthorizes,never replay. Budget tests pin final HTTP membership/bytes(~3–4% allowance),no truncated descriptions;full/readonly/Computer-off/plugin fixtures include attachments/control/Goal,unconfigured search/MCP,three default Computer tools.
+Floret goal_manage/user_ask obey exact allowlists,unattended input separately off. Schema12→13 migrates only Options.tool_allowlist,derives MCP without live config;journals/signatures/effects/user text/native history unchanged. Schema 25→26 changes only the three [shared terminal](terminal-tool-runtime.md#shared-interactive-shells) names in saved `Options.tool_allowlist`. New requests use exact names with no aliases. Read-only historical projection/search bindings retained. Restart cancels known-undispatched original IDs,new work reauthorizes,never replay. Budget tests pin final HTTP membership/bytes(~3–4% allowance),no truncated descriptions;full/readonly/Computer-off/plugin fixtures include attachments/control/Goal,unconfigured search/MCP,three default Computer tools.
 
 ## Diagnostic ownership
 

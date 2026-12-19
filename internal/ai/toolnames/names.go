@@ -40,7 +40,7 @@ func Historical(name string) string {
 }
 func IsFirstParty(name string) bool {
 	switch name {
-	case "terminal_input", "terminal_create_session", "terminal_observe", "extension_query", "extension_change":
+	case "extension_query", "extension_change":
 		return true
 	case "environment_projects", "project_inspect", "project_resources", "project_manage", "project_assign", "project_automation_create", "project_prepare_delivery":
 		return true
@@ -66,10 +66,22 @@ func MCP(releasedName string) string {
 
 var releasedMCPName = regexp.MustCompile(`^mcp_.+_[0-9a-f]{16}$`)
 
-// MigrateAllowlistName is used only by the one-time product schema migration.
+// MigrateFloetermName is limited to the three shared shell spellings in schema 25.
+func MigrateFloetermName(name string) string {
+	switch name {
+	case "terminal_create_session", "terminal_observe", "terminal_input":
+		return Historical(name)
+	}
+	return name
+}
+
+// MigrateAllowlistName preserves the original schema 12 to 13 migration.
 // The released MCP callable includes the server identity and tool fingerprint;
 // current server configuration is neither needed nor allowed to substitute it.
 func MigrateAllowlistName(name string) string {
+	if MigrateFloetermName(name) != name {
+		return name
+	}
 	if releasedMCPName.MatchString(name) {
 		return MCP(name)
 	}

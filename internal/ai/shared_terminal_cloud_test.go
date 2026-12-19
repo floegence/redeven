@@ -73,25 +73,25 @@ func TestCloudTerminalDetachedAdmission(t *testing.T) {
 			t.Fatalf("unexpected authority for %s: %v", tool, err)
 		}
 	}
-	for _, tool := range []string{"terminal_create_session", "terminal_exec", "file_read", "goal_manage", "user_ask", "web_search"} {
+	for _, tool := range []string{"floeterm_create_session", "terminal_exec", "terminal_read", "terminal_write", "terminal_terminate", "terminal_observe", "terminal_input", "file_read", "goal_manage", "user_ask", "web_search"} {
 		denied(tool)
 	}
-	observe, input := admit("terminal_observe"), admit("terminal_input")
+	observe, input := admit("floeterm_observe_screen"), admit("floeterm_send_input")
 	if model.Err() != nil || input.Err() != nil || observe.Err() != nil || admit("").Err() != nil {
 		t.Fatal("authorized terminal interrupted")
 	}
 	other := task
 	other.turn = "another"
 	set(other)
-	denied("terminal_input")
+	denied("floeterm_send_input")
 	other = task
 	other.owner.User = "another"
 	set(other)
-	denied("terminal_observe")
+	denied("floeterm_observe_screen")
 	other = task
 	other.mode = FlowerPermissionReadonly
 	set(other)
-	denied("terminal_input")
+	denied("floeterm_send_input")
 	other = task
 	other.cloud = &session.CloudSessionLease{Lifetime: link}
 	set(other)
@@ -101,7 +101,7 @@ func TestCloudTerminalDetachedAdmission(t *testing.T) {
 	cancelled(model)
 	cancelled(input)
 	cancelled(observe)
-	denied("terminal_observe")
+	denied("floeterm_observe_screen")
 }
 
 func TestCloudTerminalPreviewIdentity(t *testing.T) {

@@ -689,6 +689,9 @@ export const flowerToolMotion: Readonly<Record<string, FlowerToolMotionRecipe>> 
       }
     ]
   },
+  floeterm_create_session: terminalCommandIcon,
+  floeterm_observe_screen: { icon: 'scan-eye', cycle: 1350, tracks: [] },
+  floeterm_send_input: { icon: 'keyboard', cycle: 1350, tracks: [] },
   "terminal_exec": terminalCommandIcon,
   "terminal_read": terminalCommandIcon,
   "terminal_write": {

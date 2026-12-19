@@ -63,7 +63,7 @@ func exerciseSharedTurn(t *testing.T, mode string, take bool) {
 			writeEncodingIntegrationCall(w, name, fmt.Sprintf("shared-%d", n), string(b))
 		}
 		if n == 1 {
-			send("terminal_create_session", map[string]any{"title": "Shared fixture"})
+			send("floeterm_create_session", map[string]any{"title": "Shared fixture"})
 			return
 		}
 		result := localFeedbackWireResult(t, body, fmt.Sprintf("shared-%d", n-1))
@@ -91,18 +91,18 @@ func exerciseSharedTurn(t *testing.T, mode string, take bool) {
 				return
 			}
 			time.Sleep(100 * time.Millisecond)
-			send("terminal_observe", map[string]any{"terminal_ref": id})
+			send("floeterm_observe_screen", map[string]any{"terminal_ref": id})
 		case 3:
 			if data["cols"] != float64(80) || data["rows"] != float64(24) || data["observation_ref"] == nil {
 				t.Errorf("wrong frame %v", result)
 			}
-			send("terminal_input", map[string]any{"terminal_ref": id, "observation_ref": data["observation_ref"], "text": "printf 'OUT-%s\\n' 7321", "submit": true})
+			send("floeterm_send_input", map[string]any{"terminal_ref": id, "observation_ref": data["observation_ref"], "text": "printf 'OUT-%s\\n' 7321", "submit": true})
 		case 4:
 			if data["delivered_to_pty"] != true {
 				t.Errorf("delivery: %v", result)
 			}
 			time.Sleep(100 * time.Millisecond)
-			send("terminal_observe", map[string]any{"terminal_ref": id, "after_sequence": data["observed_sequence"], "wait_ms": 2000})
+			send("floeterm_observe_screen", map[string]any{"terminal_ref": id, "after_sequence": data["observed_sequence"], "wait_ms": 2000})
 		case 5:
 			if !strings.Contains(fmt.Sprint(data["screen"]), "OUT-7321") {
 				t.Errorf("model missed shell output: %v", result)
@@ -130,7 +130,7 @@ func exerciseSharedTurn(t *testing.T, mode string, take bool) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = svc.SendUserTurn(ctx, meta, SendUserTurnRequest{ThreadID: th.ThreadID, ClientRequestID: "shared-terminal", SubmissionMode: "steer", Input: RunInput{Text: "Use a shared terminal"}, Options: RunOptions{ToolAllowlist: []string{"terminal_create_session", "terminal_observe", "terminal_input"}, PermissionType: mode, MaxOutputTokens: 8192}})
+	_, err = svc.SendUserTurn(ctx, meta, SendUserTurnRequest{ThreadID: th.ThreadID, ClientRequestID: "shared-terminal", SubmissionMode: "steer", Input: RunInput{Text: "Use a shared terminal"}, Options: RunOptions{ToolAllowlist: []string{"floeterm_create_session", "floeterm_observe_screen", "floeterm_send_input"}, PermissionType: mode, MaxOutputTokens: 8192}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -158,11 +158,11 @@ func exerciseSharedTurn(t *testing.T, mode string, take bool) {
 				t.Fatal("wrong owner approved tool")
 			}
 			switch i.Approval.ToolName {
-			case "terminal_create_session":
+			case "floeterm_create_session":
 				if approvals != 1 {
 					t.Fatal("unexpected create")
 				}
-			case "terminal_input":
+			case "floeterm_send_input":
 				id := ref.Load().(string)
 				targets := strings.Join(i.Approval.Targets, " ")
 				if !strings.Contains(targets, "7321") || !strings.Contains(targets, id) {
@@ -249,7 +249,7 @@ func TestSharedTerminalExplicitSharing(t *testing.T) {
 	r := &run{sessionMeta: meta, endpointID: meta.EndpointID, threadID: task.thread, host: runHostCapabilities{sharing: b, authorityThreadID: task.thread}, permissionType: task.mode, floretEventIdentity: floretRuntimeEventIdentity{threadID: task.thread, turnID: task.turn}}
 	args := map[string]any{"terminal_ref": shell.ID}
 	observe := func() (map[string]any, error) {
-		v, err := r.execSharedTerminal(ctx, "terminal_observe", args)
+		v, err := r.execSharedTerminal(ctx, "floeterm_observe_screen", args)
 		m, _ := v.(map[string]any)
 		return m, err
 	}
@@ -336,7 +336,7 @@ func TestSharedTerminalExplicitSharing(t *testing.T) {
 	}
 	req.Revision = b.grants[shell.ID].revision
 	change("give", true)
-	if _, err := r.execSharedTerminal(ctx, "terminal_input", map[string]any{"terminal_ref": shell.ID, "text": "stale", "observation_ref": old}); err == nil {
+	if _, err := r.execSharedTerminal(ctx, "floeterm_send_input", map[string]any{"terminal_ref": shell.ID, "text": "stale", "observation_ref": old}); err == nil {
 		t.Fatal("observation survived takeover")
 	}
 	req.Revision = b.grants[shell.ID].revision

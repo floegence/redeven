@@ -102,11 +102,11 @@ func (r *run) buildRunToolSurface(cfg runToolSurfaceConfig, permissionType Flowe
 		available = slices.DeleteFunc(available, func(d ToolDef) bool { return !continuedTerminalTool(d.Name) })
 	}
 	activeTools := permissionFilter.FilterTools(permissionType, available)
-	canObserve := slices.ContainsFunc(activeTools, func(def ToolDef) bool { return def.Name == "terminal_observe" })
-	canInput := slices.ContainsFunc(activeTools, func(def ToolDef) bool { return def.Name == "terminal_input" })
+	canObserve := slices.ContainsFunc(activeTools, func(def ToolDef) bool { return def.Name == floetermObserveScreen })
+	canInput := slices.ContainsFunc(activeTools, func(def ToolDef) bool { return def.Name == floetermSendInput })
 	if !canObserve || !canInput {
 		activeTools = slices.DeleteFunc(activeTools, func(def ToolDef) bool {
-			return def.Name == "terminal_create_session" || !canObserve && def.Name == "terminal_input"
+			return def.Name == floetermCreateSession || !canObserve && def.Name == floetermSendInput
 		})
 	}
 	if permissionType != FlowerPermissionFullAccess {

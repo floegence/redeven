@@ -161,7 +161,7 @@ const client = {
     report.checks.push('idle steering retry is idempotent and active steering and intent changes are denied');
   },
   async offline(tools) {
-    assert.deepEqual(tools.sort(), ['terminal_input', 'terminal_observe']);
+    assert.deepEqual(tools.sort(), ['floeterm_observe_screen', 'floeterm_send_input']);
     report.checks.push('only terminal observation and input offered offline');
   },
   view: () => ({ app, panel }),

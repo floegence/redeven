@@ -42,7 +42,7 @@ describe('presentFlowerApproval', () => {
 
   it('shows the shared shell identity and exact input before approval', () => {
     const input = JSON.stringify({ text: 'printf "  "', submit: true });
-    const result = presentFlowerApproval(action({ tool_name: 'terminal_input', summary: {
+    const result = presentFlowerApproval(action({ tool_name: 'floeterm_send_input', summary: {
       label: 'Send input', targets: [{kind: 'terminal_session', label: 'session-one'}, {kind: 'command', label: input}],
     } }), copy);
     expect(result).toMatchObject({operationKind: 'terminal', command: input, targets: ['session-one']});
