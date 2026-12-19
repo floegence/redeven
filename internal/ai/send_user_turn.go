@@ -42,6 +42,7 @@ type typedSendOperation struct {
 type SendUserTurnRequest struct {
 	SubmissionMode     string `json:"submission_mode,omitempty"`
 	automationInternal bool
+	sharedStart        bool // Route idle workspace Steer through Send without changing the submitted intent.
 	// Set only by the authenticated product draft route.
 	AppDraftID        string               `json:"-"`
 	StorageGeneration string               `json:"storage_generation,omitempty"`
@@ -278,7 +279,13 @@ func (s *Service) sendTypedExistingThread(ctx context.Context, meta *session.Met
 	if err != nil {
 		return SendUserTurnResponse{}, true, err
 	}
-	if storageEndpoint != meta.EndpointID && (req.SubmissionMode == "steer" || req.Input.StructuredResponse != nil || len(req.Input.SecretAnswers) != 0) {
+	if storageEndpoint != meta.EndpointID && (req.Input.StructuredResponse != nil || len(req.Input.SecretAnswers) != 0) {
+		return SendUserTurnResponse{}, true, errRWXPermissionDenied
+	}
+	// The composer defaults to Steer even on idle threads. A Cloud member
+	// can start a turn under their own grant but cannot steer another run.
+	req.sharedStart = storageEndpoint != meta.EndpointID && req.SubmissionMode == "steer"
+	if _, side := sideSessionFromContext(ctx); side && req.sharedStart {
 		return SendUserTurnResponse{}, true, errRWXPermissionDenied
 	}
 	executionKey := strings.TrimSpace(req.ClientRequestID)
@@ -326,6 +333,15 @@ func (s *Service) sendTypedExistingThread(ctx context.Context, meta *session.Met
 		return finish(SendUserTurnResponse{}, err)
 	}
 	defer unlockSettings()
+	if req.sharedStart {
+		current, err := s.readCanonicalThreadState(ctx, req.ThreadID)
+		if err != nil {
+			return finish(SendUserTurnResponse{}, err)
+		}
+		if current.Activity != flruntime.ThreadActivityIdle || canonicalThreadBusy(current) {
+			return finish(SendUserTurnResponse{}, errRWXPermissionDenied)
+		}
+	}
 	modelID, err := s.freezeSendSelection(ctx, meta, &req, settings)
 	if err != nil {
 		return finish(SendUserTurnResponse{}, err)
@@ -423,7 +439,7 @@ func (s *Service) sendTypedExistingThread(ctx context.Context, meta *session.Met
 		s.floretEffects.drop(identity.ThreadID(req.ThreadID), executionKey)
 		return finish(SendUserTurnResponse{}, err)
 	}
-	if req.SubmissionMode == "steer" {
+	if req.SubmissionMode == "steer" && !req.sharedStart {
 		var started bool
 		if reader, ok := s.threadRuntime.(flruntime.ThreadSendStateReader); ok {
 			state, found, readErr := reader.LookupSendState(context.WithoutCancel(ctx), flruntime.LookupSendInput{ThreadID: id, RequestKey: flruntime.RequestKey(executionKey)})
@@ -659,7 +675,7 @@ func (s *Service) typedSendLookup(ctx context.Context, meta *session.Meta, req S
 	}
 	var original flruntime.UserInput
 	var found bool
-	if req.SubmissionMode == "steer" {
+	if req.SubmissionMode == "steer" && !req.sharedStart {
 		reader, ok := typed.(flruntime.ThreadSteeringReader)
 		if !ok {
 			return SendUserTurnResponse{}, false, errors.New("published Floret steering lookup is unavailable")
@@ -686,7 +702,7 @@ func (s *Service) typedSendLookup(ctx context.Context, meta *session.Meta, req S
 }
 
 func (s *Service) admitTypedUserInput(ctx context.Context, req SendUserTurnRequest, input flruntime.UserInput) (flruntime.ThreadCommandAck, error) {
-	if req.SubmissionMode == "steer" {
+	if req.SubmissionMode == "steer" && !req.sharedStart {
 		commands, ok := s.threadRuntime.(flruntime.ThreadSteeringCommandService)
 		if !ok {
 			return flruntime.ThreadCommandAck{}, errors.New("published Floret steering acknowledgment is unavailable")

@@ -10,7 +10,16 @@ import (
 // LocalEntryLease is process-local and has no wire or durable representation.
 type LocalEntryLease struct{ Current func() bool }
 
+// CloudTerminalAccess is a bounded Runtime grant for an already shared
+// terminal task. It cannot authorize requests, new sessions or other tools.
+type CloudTerminalAccess struct {
+	Lifetime context.Context
+	Release  context.CancelFunc
+	Current  func() bool
+}
+
 type CloudSessionLease struct {
+	RetainTerminal   func() *CloudTerminalAccess
 	Lifetime         context.Context
 	Issuer           string
 	BindingPublicKey string

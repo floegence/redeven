@@ -97,6 +97,10 @@ func (r *run) buildRunToolSurface(cfg runToolSurfaceConfig, permissionType Flowe
 			})
 		}
 	}
+	detached := r.cloudDetached()
+	if detached {
+		available = slices.DeleteFunc(available, func(d ToolDef) bool { return !continuedTerminalTool(d.Name) })
+	}
 	activeTools := permissionFilter.FilterTools(permissionType, available)
 	canObserve := slices.ContainsFunc(activeTools, func(def ToolDef) bool { return def.Name == "terminal_observe" })
 	canInput := slices.ContainsFunc(activeTools, func(def ToolDef) bool { return def.Name == "terminal_input" })
@@ -147,6 +151,9 @@ func (r *run) buildRunToolSurface(cfg runToolSurfaceConfig, permissionType Flowe
 	}
 	if sandboxedPermission(permissionType) {
 		hosted = nil
+	} else if detached {
+		// Nil inherits the previous provider surface in Floret.
+		hosted = []flprovider.HostedToolDefinition{}
 	}
 	capabilityContract := resolveRunCapabilityContract(r, activeTools, activeSignals, cfg.SupportsAskUserQuestionBatches, hosted...)
 	floretToolItems, err := buildFloretTools(r, activeTools, bindings, cfg.review)

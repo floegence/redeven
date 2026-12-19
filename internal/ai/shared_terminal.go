@@ -30,6 +30,7 @@ type terminalTask struct {
 	owner                 session.PersonalDataOwner
 	entry                 *session.LocalEntryLease
 	cloud                 *session.CloudSessionLease
+	continued             *session.CloudTerminalAccess
 	thread, turn, project string
 	mode                  FlowerPermissionType
 	input                 bool
@@ -66,7 +67,39 @@ func (t terminalTask) current() bool {
 	if t.entry != nil {
 		return t.entry.Current != nil && t.entry.Current()
 	}
+	if t.continued != nil {
+		return t.continued.Current()
+	}
 	return t.cloud != nil && t.cloud.Lifetime != nil && t.cloud.Lifetime.Err() == nil
+}
+
+// Only the same admitted root and turn can use the retained terminal grant.
+// A new channel may operate the UI but never replaces the submitting identity.
+func (r *run) cloudTerminalAccess() *session.CloudTerminalAccess {
+	if r == nil || r.host.sharing == nil || r.sessionMeta == nil || r.sessionMeta.CloudSession == nil || r.subagentDepth != 0 || r.threadID != r.host.authorityThreadID {
+		return nil
+	}
+	_, thread, turn := r.floretCanonicalIdentity()
+	if thread == "" || turn == "" || thread != r.threadID {
+		return nil
+	}
+	b := r.host.sharing
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	task := b.tasks[thread]
+	if task.continued == nil || task.cloud != r.sessionMeta.CloudSession || task.cloud.Lifetime != r.product.workspaceLifetime ||
+		task.turn != turn || task.owner != r.sessionMeta.PersonalOwner() || task.mode != r.currentPermissionType() || !task.current() {
+		return nil
+	}
+	return task.continued
+}
+
+func continuedTerminalTool(name string) bool {
+	return name == "terminal_observe" || name == "terminal_input"
+}
+
+func (r *run) cloudDetached() bool {
+	return r != nil && r.product.workspaceLifetime != nil && r.product.workspaceLifetime.Err() != nil
 }
 
 func terminalPrincipal(meta *session.Meta) bool {
@@ -82,7 +115,7 @@ func terminalPrincipal(meta *session.Meta) bool {
 func (r *run) canShareTerminal() bool {
 	return r != nil && r.host.sharing != nil && r.threadID != "" && r.threadID == r.host.authorityThreadID &&
 		r.subagentDepth == 0 && !r.noUserInteraction && !r.isolatedAutomation && r.pluginFlower == nil &&
-		!r.toolTargetPolicy.requiresExplicitTarget() && terminalPrincipal(r.sessionMeta) &&
+		!r.toolTargetPolicy.requiresExplicitTarget() && (terminalPrincipal(r.sessionMeta) || r.cloudTerminalAccess() != nil) &&
 		r.sessionMeta.EndpointID == r.endpointID && developmentRequest(r.sessionMeta) == ""
 }
 
@@ -95,6 +128,19 @@ func (b *terminalSharing) removeLocked(id string) {
 	b.signalLocked()
 	g.cancel()
 	g.input.Release()
+	if c := g.task.continued; c != nil {
+		for _, other := range b.grants {
+			if other.task == g.task {
+				return
+			}
+		}
+		c.Release()
+		if b.tasks[g.task.thread] == g.task {
+			task := g.task
+			task.continued = nil
+			b.tasks[task.thread] = task
+		}
+	}
 }
 
 func (b *terminalSharing) release(thread, turn string) {
@@ -138,8 +184,15 @@ func (r *run) shareContext(ctx context.Context, request flruntime.ToolSurfaceReq
 	b := r.host.sharing
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	if previous, ok := b.tasks[r.threadID]; ok && previous != task {
-		b.endLocked(previous)
+	if previous, ok := b.tasks[r.threadID]; ok {
+		task.continued = previous.continued
+		if previous != task {
+			b.endLocked(previous)
+			task.continued = nil
+		}
+	}
+	if !task.current() {
+		return
 	}
 	b.tasks[r.threadID] = task
 	var lines []string
@@ -174,6 +227,21 @@ func (b *terminalSharing) grantLocked(task terminalTask, shell *termgo.Session, 
 		}
 	}
 	g.ctx, g.cancel = context.WithCancel(context.Background())
+	if task.cloud != nil && task.continued == nil && task.cloud.RetainTerminal != nil {
+		access := task.cloud.RetainTerminal()
+		if access != nil {
+			task.continued = access
+			b.tasks[task.thread] = task
+			g.task = task
+			context.AfterFunc(access.Lifetime, func() {
+				b.mu.Lock()
+				defer b.mu.Unlock()
+				if b.tasks[task.thread] == task {
+					b.endLocked(task)
+				}
+			})
+		}
+	}
 	b.grants[shell.ID] = g
 	b.signalLocked()
 	return g, nil
@@ -192,7 +260,7 @@ func (r *run) execSharedTerminal(ctx context.Context, name string, args map[stri
 		return nil, errShareUnavailable
 	}
 	if name == "terminal_create_session" {
-		if !task.input {
+		if !task.input || r.cloudDetached() || !terminalPrincipal(r.sessionMeta) {
 			return nil, errShareUnavailable
 		}
 		title := strings.TrimSpace(anyToString(args["title"]))
@@ -311,7 +379,7 @@ func (r *run) observeShared(ctx context.Context, g *terminalGrant, grantCtx cont
 	b := r.host.sharing
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	if ctx.Err() != nil || b.grants[s.ID] != g || g.revision != revision || !terminalPrincipal(r.sessionMeta) {
+	if ctx.Err() != nil || b.grants[s.ID] != g || g.revision != revision || !g.task.current() {
 		return nil, errShareUnavailable
 	}
 	out["terminal_ref"] = s.ID
@@ -380,7 +448,7 @@ func (s *Service) TerminalSharing(ctx context.Context, meta *session.Meta, req T
 		var tasks []terminalTask
 		b.mu.Lock()
 		for _, t := range b.tasks {
-			if t.owner == owner && t.project == req.ProjectID && t.current() {
+			if t.owner == owner && t.project == req.ProjectID && t.current() && (t.cloud == nil || t.cloud.Lifetime.Err() == nil) {
 				tasks = append(tasks, t)
 			}
 		}
@@ -406,7 +474,7 @@ func (s *Service) TerminalSharing(ctx context.Context, meta *session.Meta, req T
 			return nil, errShareUnavailable
 		}
 		if req.Action == "observe" || req.Action == "control" {
-			if req.Revision != "" {
+			if req.Revision != "" || t.cloud != nil && t.cloud.Lifetime.Err() != nil {
 				return nil, errShareUnavailable
 			}
 			if _, err = b.grantLocked(t, shell, req.Action == "control", false); err != nil {

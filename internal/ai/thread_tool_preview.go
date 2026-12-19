@@ -45,6 +45,32 @@ type FlowerToolPreview struct {
 	ContentUnavailable    bool                            `json:"content_unavailable,omitempty"`
 }
 
+// Cloud workspace readers can inspect their own confirmed shared-terminal
+// records after reconnecting. Never infer ownership from thread visibility.
+func (s *Service) ownWorkspaceTerminalPreview(ctx context.Context, meta *session.Meta, req FlowerToolPreviewRequest) bool {
+	if req.DescribeOutput || req.RetainedOutput || req.Offset != 0 || !s.writesSharedWorkspace(ctx, meta) {
+		return false
+	}
+	live, err := s.currentSharedWorkspaceSession(ctx, meta)
+	if err != nil || !terminalPrincipal(live) {
+		return false
+	}
+	row, err := s.sharedLocalRootForRead(ctx, live, req.ThreadID)
+	if err != nil || row == nil {
+		return false
+	}
+	a, err := s.threadsDB.GetExecutionAuthorityByTurn(ctx, req.ThreadID, req.TurnID)
+	if err != nil || a == nil || a.EndpointID != live.EndpointID || a.NamespacePublicID != live.NamespacePublicID || a.UserPublicID != live.UserPublicID {
+		return false
+	}
+	var f frozenExecutionConfig
+	if json.Unmarshal([]byte(a.ExecutionConfigJSON), &f) != nil || f.PersonalOwner == nil || *f.PersonalOwner != live.PersonalOwner() {
+		return false
+	}
+	w := f.Workspace
+	return w != nil && w.Binding == live.CloudBinding && w.StorageEndpoint == row.EndpointID && w.StorageNamespace == row.NamespacePublicID && w.FloeApp == live.FloeApp && w.CodeSpaceID == live.CodeSpaceID
+}
+
 // ReadFlowerToolPreview projects an authorized confirmed result without changing
 // the canonical journal or adding private query content to Activity snapshots.
 func (s *Service) ReadFlowerToolPreview(ctx context.Context, meta *session.Meta, req FlowerToolPreviewRequest) (FlowerToolPreview, error) {
@@ -52,7 +78,7 @@ func (s *Service) ReadFlowerToolPreview(ctx context.Context, meta *session.Meta,
 		return FlowerToolPreview{}, ErrFlowerToolPreviewNotFound
 	}
 	settings, err := s.threadSettingsForRead(ctx, meta, req.ThreadID)
-	if err != nil || settings == nil {
+	if err != nil || settings == nil && !s.ownWorkspaceTerminalPreview(ctx, meta, req) {
 		return FlowerToolPreview{}, ErrFlowerToolPreviewNotFound
 	}
 	reader, ok := s.threadRuntime.(flruntime.ThreadToolResultReader)
@@ -60,7 +86,7 @@ func (s *Service) ReadFlowerToolPreview(ctx context.Context, meta *session.Meta,
 		return FlowerToolPreview{}, ErrFlowerToolPreviewNotFound
 	}
 	result, found, err := reader.LookupToolResult(ctx, flruntime.LookupToolResultInput{ThreadID: identity.ThreadID(req.ThreadID), TurnID: identity.TurnID(req.TurnID), RunID: identity.RunID(req.RunID), ToolCallID: req.ToolCallID})
-	if err != nil || !found {
+	if err != nil || !found || settings == nil && !sharedTerminalTool(result.ToolName) {
 		return FlowerToolPreview{}, ErrFlowerToolPreviewNotFound
 	}
 	if sharedTerminalTool(result.ToolName) && req.Offset == 0 && !req.DescribeOutput && !req.RetainedOutput {

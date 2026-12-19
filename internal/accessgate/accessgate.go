@@ -1,6 +1,7 @@
 package accessgate
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/base64"
 	"errors"
@@ -118,6 +119,7 @@ type Gate struct {
 	revoked        []ExpiredLocalSession
 	mu             sync.Mutex
 	channels       map[string]*channelState
+	cloudTerminals map[context.Context]cloudTerminalTask
 	resumeTokens   map[string]*resumeTokenState
 	localSessions  map[string]*localSessionState
 	failedAttempts map[string]*failedAttemptState
@@ -246,6 +248,56 @@ func (g *Gate) RegisterChannelWithOptions(meta session.Meta, opts RegisterChanne
 	}
 	g.channels[channelID] = state
 	g.scheduleChannelExpiryLocked(channelID, state)
+}
+
+type cloudTerminalTask struct {
+	login, user string
+	cancel      context.CancelFunc
+}
+
+// RetainCloudTerminal follows the authenticated login across transport loss. Only an
+// unlocked, matching channel can start one. No bearer token leaves the gate.
+func (g *Gate) RetainCloudTerminal(parent context.Context, channel string, lease *session.CloudSessionLease, expiry time.Time) (context.Context, context.CancelFunc) {
+	if g == nil || parent == nil || parent.Err() != nil || lease == nil || lease.Lifetime == nil {
+		return nil, nil
+	}
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	st := g.channels[channel]
+	if st == nil || st.meta.UserPublicID == "" || !st.unlocked || st.meta.CloudSession != lease || lease.Lifetime.Err() != nil {
+		return nil, nil
+	}
+	if g.enabled.Load() && (st.accessSessionID == "" || st.expiresAt.IsZero()) {
+		return nil, nil
+	}
+	if !st.expiresAt.IsZero() && st.expiresAt.Before(expiry) {
+		expiry = st.expiresAt
+	}
+	if !time.Now().Before(expiry) {
+		return nil, nil
+	}
+	ctx, cancel := context.WithDeadline(parent, expiry)
+	if g.cloudTerminals == nil {
+		g.cloudTerminals = make(map[context.Context]cloudTerminalTask)
+	}
+	g.cloudTerminals[ctx] = cloudTerminalTask{login: st.accessSessionID, user: st.meta.UserPublicID, cancel: cancel}
+	context.AfterFunc(ctx, func() { g.mu.Lock(); delete(g.cloudTerminals, ctx); g.mu.Unlock() })
+	return ctx, cancel
+}
+
+// RevokeCloudTerminals invalidates one member's grants, or every grant when
+// the Runtime loses the Cloud binding or its registered control connection.
+func (g *Gate) RevokeCloudTerminals(user string) {
+	if g == nil {
+		return
+	}
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	for _, task := range g.cloudTerminals {
+		if user == "" || task.user == user {
+			task.cancel()
+		}
+	}
 }
 
 func (g *Gate) UnregisterChannel(channelID string) {
@@ -691,6 +743,11 @@ func (g *Gate) validateResumeTokenLocked(now time.Time, resumeToken string, meta
 }
 
 func (g *Gate) revokeAccessSessionLocked(accessSessionID string) {
+	for _, task := range g.cloudTerminals {
+		if task.login == accessSessionID {
+			task.cancel()
+		}
+	}
 	for token, d := range g.delegations {
 		if d.parent.accessSessionID == accessSessionID {
 			delete(g.delegations, token)

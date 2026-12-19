@@ -53,6 +53,9 @@ func (r *run) checkSharedExecution(ctx context.Context) error {
 	if r.host.catalogEndpointID == "" || r.host.catalogEndpointID == r.endpointID {
 		return nil
 	}
+	if r.product.requireWorkspaceSession == nil || r.product.requireWorkspaceSession(ctx) != nil {
+		return errRWXPermissionDenied
+	}
 	if r.product.requireAuthorityWritable == nil {
 		return errRWXPermissionDenied
 	}

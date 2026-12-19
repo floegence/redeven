@@ -38,6 +38,9 @@ func (a *Agent) platformHTTPTransport() (http.RoundTripper, error) {
 // receipt is emitted only after canceled sessions have left the registry.
 func (a *Agent) closeCloudSessions(bindingID string, generation int64) bool {
 	a.mu.Lock()
+	if binding := cloudBinding(a.cfg); binding.PublicID == bindingID && binding.Generation <= generation {
+		a.accessGate.RevokeCloudTerminals("")
+	}
 	pending := false
 	var cancels []context.CancelFunc
 	for _, session := range a.sessions {

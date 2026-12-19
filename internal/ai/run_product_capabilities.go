@@ -12,6 +12,7 @@ import (
 // only. Floret owns turn, interaction, effect and child-thread lifecycle.
 type runProductCapabilities struct {
 	workspaceLifetime        context.Context
+	requireWorkspaceSession  func(context.Context) error
 	currentSettings          func(context.Context) (*threadstore.ThreadSettings, error)
 	requireAuthorityWritable func(context.Context) error
 	getThreadOwnedUpload     func(context.Context, string) (*threadstore.UploadRecord, error)

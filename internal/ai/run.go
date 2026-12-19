@@ -440,6 +440,26 @@ func (r *run) requireExecutionOpen() error {
 }
 
 func (r *run) beginExecutionAdmission(ctx context.Context) (context.Context, func(), error) {
+	return r.admitOperation(ctx, "")
+}
+
+// A detached Cloud grant can drive the model and the original terminal only.
+// The workspace, unrelated effects and command PTYs keep their channel fence.
+func (r *run) operationLifetime(ctx context.Context, tool string) (context.Context, error) {
+	if !r.cloudDetached() {
+		return r.product.workspaceLifetime, r.checkSharedExecution(ctx)
+	}
+	if tool != "" && !continuedTerminalTool(tool) {
+		return nil, errRWXPermissionDenied
+	}
+	access := r.cloudTerminalAccess()
+	if access == nil || r.product.requireAuthorityWritable == nil || r.product.requireAuthorityWritable(ctx) != nil {
+		return nil, errRWXPermissionDenied
+	}
+	return access.Lifetime, nil
+}
+
+func (r *run) admitOperation(ctx context.Context, tool string) (context.Context, func(), error) {
 	if r == nil {
 		return nil, nil, ErrRunExecutionClosed
 	}
@@ -449,17 +469,28 @@ func (r *run) beginExecutionAdmission(ctx context.Context) (context.Context, fun
 	if err := ctx.Err(); err != nil {
 		return nil, nil, err
 	}
-	if err := r.checkSharedExecution(ctx); err != nil {
+	workspace, err := r.operationLifetime(ctx, tool)
+	if err != nil {
 		return nil, nil, err
 	}
-	workspace := r.product.workspaceLifetime
 	if r.host.catalogEndpointID != "" && r.host.catalogEndpointID != r.endpointID && (workspace == nil || workspace.Err() != nil) {
 		return nil, nil, errRWXPermissionDenied
 	}
 	admittedContext, cancel := context.WithCancelCause(ctx)
 	var stopWorkspaceCancellation func() bool
 	if workspace != nil {
-		stopWorkspaceCancellation = context.AfterFunc(workspace, func() { cancel(errRWXPermissionDenied) })
+		stopWorkspaceCancellation = context.AfterFunc(workspace, func() {
+			// A user can share or stop sharing while an online model request is
+			// in flight. Only the grants still current at disconnect may carry it.
+			if workspace == r.product.workspaceLifetime && (tool == "" || continuedTerminalTool(tool)) {
+				if access := r.cloudTerminalAccess(); access != nil {
+					stop := context.AfterFunc(access.Lifetime, func() { cancel(errRWXPermissionDenied) })
+					context.AfterFunc(admittedContext, func() { stop() })
+					return
+				}
+			}
+			cancel(errRWXPermissionDenied)
+		})
 		if workspace.Err() != nil {
 			cancel(errRWXPermissionDenied)
 		}
@@ -506,7 +537,12 @@ func (r *run) beginExecutionAdmission(ctx context.Context) (context.Context, fun
 	return admittedContext, release, nil
 }
 
-func (r *run) admitFloretProviderRequest(ctx context.Context, _ flprovider.Request) (context.Context, func(), error) {
+func (r *run) admitFloretProviderRequest(ctx context.Context, req flprovider.Request) (context.Context, func(), error) {
+	// A previously rendered request may be retried after disconnect. Do not
+	// dispatch an old provider-hosted capability on terminal-only authority.
+	if r.cloudDetached() && len(req.HostedTools) > 0 {
+		return nil, nil, errRWXPermissionDenied
+	}
 	if err := r.checkDevelopment(ctx); err != nil {
 		return nil, nil, err
 	}
@@ -2278,7 +2314,7 @@ func (r *run) authorizeToolExecutionFromSnapshot(ctx context.Context, toolID str
 	if r == nil {
 		return PermissionSnapshot{}, floretToolExecutionAuthorization{}, errors.New("permission snapshot runtime is unavailable")
 	}
-	if err := r.checkSharedExecution(ctx); err != nil {
+	if _, err := r.operationLifetime(ctx, toolName); err != nil {
 		return PermissionSnapshot{}, floretToolExecutionAuthorization{}, err
 	}
 	authorization, ok := floretToolExecutionAuthorizationFromContext(ctx, toolID, toolName)

@@ -721,6 +721,7 @@ func (a *Agent) startControlChannel(ctx context.Context) {
 	a.controlFailure = nil
 	a.controlCredentialsUnavailable = false
 	a.controlBusinessRejected = false
+	a.accessGate.RevokeCloudTerminals("")
 	a.controlRegistered = false
 	a.controlRPCSerial++
 	a.controlRPC = nil
@@ -747,6 +748,7 @@ func (a *Agent) stopControlChannel() {
 	a.controlCancel = nil
 	a.controlLoopDone = nil
 	a.controlController = nil
+	a.accessGate.RevokeCloudTerminals("")
 	a.controlRegistered = false
 	a.controlRPCSerial++
 	a.controlRPC = nil
@@ -1085,6 +1087,7 @@ func (a *Agent) setCurrentControlRPC(caller rpcutil.Caller) uint64 {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.controlRPCSerial++
+	a.accessGate.RevokeCloudTerminals("")
 	a.controlRegistered = false
 	a.controlRPC = caller
 	return a.controlRPCSerial
@@ -1098,6 +1101,7 @@ func (a *Agent) clearCurrentControlRPC(serial uint64) {
 	defer a.mu.Unlock()
 	if a.controlRPCSerial == serial {
 		a.controlRPC = nil
+		a.accessGate.RevokeCloudTerminals("")
 		a.controlRegistered = false
 	}
 }
@@ -1292,6 +1296,14 @@ func (a *Agent) handleGrantNotifyForConfig(ctx context.Context, payload json.Raw
 	metaCopy.CloudSession = &session.CloudSessionLease{Lifetime: sessCtx, Issuer: cfg.CloudOrigin}
 	if cfg.CloudAssociation != nil {
 		metaCopy.CloudSession.BindingPublicKey = cfg.CloudAssociation.PublicKeyB64u
+		if metaCopy.UserPublicID != "" && metaCopy.FloeApp == FloeAppRedevenAgent && metaCopy.CodeSpaceID == "env-ui" && (metaCopy.SessionKind == "envapp_rpc" || metaCopy.SessionKind == "envapp_proxy") {
+			if !metaCopy.CanRead || !session.AllowsProcessLaunch(&metaCopy) {
+				a.accessGate.RevokeCloudTerminals(metaCopy.UserPublicID)
+			} else {
+				lease, serial := metaCopy.CloudSession, a.controlRPCSerial
+				lease.RetainTerminal = func() *session.CloudTerminalAccess { return a.retainCloudTerminal(channelID, lease, serial) }
+			}
+		}
 	}
 	a.sessions[channelID] = &activeSession{
 		cancel:         cancel,
@@ -1450,7 +1462,8 @@ func (a *Agent) runDataSession(ctx context.Context, grant *session.ChannelInitGr
 	}
 	connectorOptions := flowersec.ConnectorOptions{
 		HTTPSProxy: proxy,
-		// Do not enumerate platform roots: macOS verifies them natively.
+		// A nil pool uses platform roots, including native macOS verification.
+		TrustRoots:     a.controlTrustRoots,
 		Origin:         strings.TrimSuffix(cfg.AccessPointOrigin, "/"),
 		ConnectTimeout: 15 * time.Second,
 		RPCHandlers:    flowersec.NewRPCHandlers(),
@@ -1982,6 +1995,7 @@ func (a *Agent) beginSessionShutdown() {
 	}
 	a.mu.Lock()
 	a.sessionStopping = true
+	a.accessGate.RevokeCloudTerminals("")
 	a.mu.Unlock()
 }
 

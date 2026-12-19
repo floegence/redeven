@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { spawn, execFileSync } from 'node:child_process';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
-import { createServer } from 'node:http';
+import { sharedModelServer, configureSharedModel } from './sharedTerminalModel.mjs';
 import { createConnection } from 'node:net';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -38,84 +38,24 @@ let runtime,
   origin,
   page,
   terminal,
-  step = 0,
-  pending,
   log = '';
-let finished = false,
-  client;
+let client;
 const password = crypto.randomUUID();
-const provider = createServer(async (req, res) => {
-  try {
-    if (req.url === '/v1/models') {
-      res.end(JSON.stringify({ data: [{ id: 'gpt-5-mini' }] }));
-      return;
-    }
-    const chunks = [];
-    for await (const chunk of req) chunks.push(chunk);
-    const input = JSON.parse(Buffer.concat(chunks));
-    res.setHeader('Content-Type', 'text/event-stream');
-    const event = (data) => res.write('data: ' + JSON.stringify(data) + '\n\n');
-    const complete = (item) => {
-      event({
-        type: 'response.completed',
-        response: {
-          id: 'shared-' + step,
-          status: 'completed',
-          output: [item],
-          usage: { input_tokens: 200, output_tokens: 30, total_tokens: 230 },
-        },
-      });
-      res.end();
-    };
-    const answer = () => {
-      event({ type: 'response.output_text.delta', delta: 'SHARED DONE' });
-      complete({
-        type: 'message',
-        id: 'msg-' + step,
-        role: 'assistant',
-        status: 'completed',
-        content: [{ type: 'output_text', text: 'SHARED DONE', annotations: [] }],
-      });
-    };
-    if (!input.tools?.length || finished) {
-      answer();
-      return;
-    }
-    assert(
-      input.tools.some((tool) => tool.name === 'terminal_create_session'),
-      'Missing shared tools ' + input.tools.map((t) => t.name).join(' '),
-    );
-    step++;
-    const output = [...input.input].reverse().find((item) => item.type === 'function_call_output')?.output;
-    const call = (name, args) => {
-      const id = 'tool-' + step;
-      const item = {
-        type: 'function_call',
-        name,
-        id,
-        call_id: id,
-        arguments: JSON.stringify({ description: 'Shared operation ' + step, ...args }),
-      };
-      event({ type: 'response.output_item.added', output_index: 0, item });
-      event({ type: 'response.output_item.done', output_index: 0, item });
-      complete(item);
-    };
-    pending = { call, answer, output };
-  } catch (error) {
-    report.provider_error = error.stack;
-    res.destroy();
-  }
-});
+const modelState = {};
+const provider = sharedModelServer(report, modelState);
 async function until(read, label, timeout = 25000) {
   const deadline = Date.now() + timeout;
   while (Date.now() < deadline) {
-    assert(!runtime || (runtime.exitCode === null && runtime.signalCode === null), 'Runtime exited: ' + log.slice(-900));
+    assert(
+      !runtime || (runtime.exitCode === null && runtime.signalCode === null),
+      'Runtime exited: ' + log.slice(-900),
+    );
     assert(!report.provider_error, report.provider_error);
     const value = await read();
     if (value) return value;
     await delay(50);
   }
-  throw new Error('Timed out: ' + label + ' at step ' + step);
+  throw new Error('Timed out: ' + label + ' at step ' + modelState.step);
 }
 async function api(route, method = 'GET', body) {
   const response = await client.fetch(route, { method, ...(body ? { data: body } : {}) });
@@ -182,16 +122,16 @@ async function stop() {
   }
 }
 async function next(name, args, rejected = false) {
-  const current = pending;
-  pending = null;
+  const current = modelState.pending;
+  modelState.pending = null;
   current.call(name, args);
-  await until(() => pending, name);
-  const payload = JSON.parse(pending.output.replace(/^ERROR: /, ''));
+  await until(() => modelState.pending, name);
+  const payload = JSON.parse(modelState.pending.output.replace(/^ERROR: /, ''));
   if (rejected) {
-    assert(payload.error || payload.status === 'error', 'Rejected input expected: ' + pending.output);
+    assert(payload.error || payload.status === 'error', 'Rejected input expected: ' + modelState.pending.output);
     return;
   }
-  assert(payload.data && !payload.error, name + ' ' + pending.output.slice(0, 400));
+  assert(payload.data && !payload.error, name + ' ' + modelState.pending.output.slice(0, 400));
   return payload.data;
 }
 async function attach() {
@@ -223,25 +163,7 @@ try {
   config.agent_home_dir = workspace;
   await writeFile(cfg, JSON.stringify(config));
   await start();
-  const model = 'fixture/gpt-5-mini';
-  await api('/_redeven_proxy/api/ai/provider_bundle', 'PUT', {
-    model_profile: {
-      current_model_id: model,
-      providers: [
-        {
-          id: 'fixture',
-          name: 'Shared shell',
-          type: 'openai',
-          base_url: 'http://127.0.0.1:' + provider.address().port + '/v1',
-          models: [
-            { model_name: 'gpt-5-mini', input_modalities: ['text'], context_window: 128000, max_output_tokens: 8192 },
-          ],
-        },
-      ],
-    },
-    provider_api_key_patches: [{ provider_id: 'fixture', api_key: 'qualification-only' }],
-    web_search_provider_key_patches: [],
-  });
+  const model = await configureSharedModel(api, provider.address().port);
   const threads = '/_redeven_proxy/api/ai/threads';
   const { thread } = await api(threads, 'POST', {
     client_request_id: 'shared-create',
@@ -257,7 +179,7 @@ try {
     storage_generation: generation,
     input: { text: 'Use a shared terminal.' },
   });
-  await until(() => pending, 'first request');
+  await until(() => modelState.pending, 'first request');
   terminal = (await next('terminal_create_session', { title: 'Shared fixture' })).terminal_ref;
   const ref = { terminal_ref: terminal };
   const observe = () => next('terminal_observe', ref);
@@ -277,7 +199,10 @@ try {
   await input(saved, 'echo STALE > stale', true);
   const resized = await observe();
   const trace = await runtimeTrace(surface);
-  assert.deepEqual([resized.cols, resized.rows, resized.sequence], [trace.frame_cols, trace.frame_rows, trace.sequence]);
+  assert.deepEqual(
+    [resized.cols, resized.rows, resized.sequence],
+    [trace.frame_cols, trace.frame_rows, trace.sequence],
+  );
   assert.notEqual(resized.geometry_generation, saved.geometry_generation);
   assert(resized.screen.join('\n').includes('OFFLINE-8372'));
   report.checks.push('same presentation, human resize, stale write rejected');
@@ -363,8 +288,8 @@ try {
   report.checks.push('existing session shared view-only, no history, explicit keyboard grant');
   for (const name of ['stale', 'late', 'replay', 'revoked', 'blocked'])
     await assert.rejects(readFile(path.join(workspace, name)), { code: 'ENOENT' });
-  finished = true;
-  pending.answer();
+  modelState.finished = true;
+  modelState.pending.answer();
   await until(async () => (await api(route)).current.activity === 'idle', 'task completed');
   await expect(panel.locator('[data-terminal-control]')).toHaveCount(0);
   await sendTerminalCommand(page, 'echo alive > after-turn', surface);
@@ -377,11 +302,11 @@ try {
   // views before dispatching its first command. Previous grants must be gone.
   await page.getByRole('button', { name: 'Redi', exact: true }).first().click();
   await expect(page.getByText('SHARED DONE', { exact: true }).first()).toBeVisible();
-  finished = false;
-  pending = null;
+  modelState.finished = false;
+  modelState.pending = null;
   await page.locator('.flower-composer textarea:visible').fill('Use another shared terminal.');
   await page.locator('[data-flower-primary-action="send"]:visible').click();
-  await until(() => pending, 'browser-initiated turn');
+  await until(() => modelState.pending, 'browser-initiated turn');
   await browser.close();
   browser = undefined;
   await next('terminal_observe', ref, true);
@@ -424,7 +349,7 @@ try {
   report.passed = true;
 } catch (error) {
   report.failure = error.stack;
-  report.step = step;
+  report.step = modelState.step;
   report.runtime_tail = log.slice(-1000);
   await page?.screenshot({ path: path.join(output, 'failure.png') }).catch(() => {});
   throw error;

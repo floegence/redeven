@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 
@@ -37,6 +38,7 @@ type floretProviderAdapter struct {
 	supportsAttachmentToolRead bool
 	admitRequest               func(context.Context, flprovider.Request) (context.Context, func(), error)
 	onToolDecision             func([]flprovider.Message)
+	workspaceDetached          func() bool
 }
 
 type floretProviderAdapterOption func(*floretProviderAdapter)
@@ -165,6 +167,17 @@ func (p *floretProviderAdapter) restrictThreadSampleTools(req *flprovider.Reques
 	return responses
 }
 
+// Floret adds its conversation controls after the dynamic local registry.
+// A detached workspace has no authority for those actions. Narrow the wire
+// declarations before rendering and keep the original input for retry checks.
+func (p *floretProviderAdapter) restrictDetachedWorkspace(req *flprovider.Request) {
+	if p.workspaceDetached == nil || !p.workspaceDetached() {
+		return
+	}
+	req.Tools = slices.DeleteFunc(slices.Clone(req.Tools), func(d fltools.ToolDefinition) bool { return !continuedTerminalTool(d.Name) })
+	req.HostedTools = nil
+}
+
 func (p *floretProviderAdapter) stream(ctx context.Context, req flprovider.Request, sample bool) (<-chan flprovider.Event, error) {
 	if p == nil || p.base == nil {
 		return nil, errors.New("nil floret provider adapter")
@@ -192,6 +205,7 @@ func (p *floretProviderAdapter) stream(ctx context.Context, req flprovider.Reque
 		}
 		return closePreparedProviderStream(ctx, stream, prepared), nil
 	}
+	p.restrictDetachedWorkspace(&req)
 	turnReq, err := p.turnRequest(ctx, req)
 	if err != nil {
 		out := make(chan flprovider.Event, 1)
@@ -237,6 +251,7 @@ func (p *floretProviderAdapter) prepare(ctx context.Context, req flprovider.Requ
 	if err != nil {
 		return nil, err
 	}
+	p.restrictDetachedWorkspace(&req)
 	// Keep the ordinary declarations, aliases, and native state together.
 	original := req
 	if compaction && req.PreviousState == nil {

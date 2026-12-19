@@ -1765,15 +1765,9 @@ func (s *Service) prepareThreadEffect(ctx context.Context, meta *session.Meta, e
 		metaRef.CloudSession = live.CloudSession
 		productCapabilities.workspaceLifetime = live.CloudSession.Lifetime
 		hostCapabilities.requestThreadSummary = func() { s.requestCanonicalThreadSummary(storageEndpoint, threadID) }
-		productCapabilities.requireAuthorityWritable = func(ctx context.Context) error {
-			if _, err := s.currentSharedWorkspaceSession(ctx, metaRef); err != nil {
-				return err
-			}
-			ctx, err := bind.apply(ctx)
-			if err != nil {
-				return err
-			}
-			return db.RequireThreadSettingsWritable(ctx, storageEndpoint, threadID)
+		productCapabilities.requireWorkspaceSession = func(ctx context.Context) error {
+			_, err := s.currentSharedWorkspaceSession(ctx, metaRef)
+			return err
 		}
 	}
 	skills, mcp, err := s.threadExtensionManagers(ctx, meta, hostCapabilities.authorityThreadID, settings.ParentThreadID)
