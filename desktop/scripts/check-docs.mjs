@@ -19,13 +19,15 @@ await session.run(async () => {
   const state = path.join(directory, 'state');
   const root = path.join(process.env.FLOEGENCE_TEST_PROJECT_ROOT, 'e' + path.basename(directory).split('-').at(-1));
   await mkdir(state);
+  // The supervisor releases services in registration order. Stop the target
+  // while its short socket path is still reachable.
+  await session.target(binary, root);
   await symlink(state, root);
   await session.defer('Short Runtime state alias', async () => {
     assert.equal(await readlink(root), state);
     await unlink(root);
   });
   const home = path.join(directory, 'home');
-  await session.target(binary, root);
   await mkdir(home);
   await mkdir(path.join(root, 'local-environment'), { recursive: true });
   await writeFile(
@@ -65,6 +67,7 @@ await session.run(async () => {
   });
   report.clients.push(app.process().pid);
   const welcome = await app.firstWindow();
+  welcome.setDefaultTimeout(30000);
   await welcome.waitForFunction(() => Boolean(window.redevenDesktopLanguage));
   await welcome.evaluate(() => window.redevenDesktopLanguage.setPreference('en-US'));
   await welcome.waitForFunction(
@@ -96,6 +99,7 @@ await session.run(async () => {
     30000,
     'Environment window',
   );
+  page.setDefaultTimeout(20000);
   const button = (scope, name) => scope.getByRole('button', { name, exact: true });
   async function openDocs() {
     await page.getByRole('tab', { name: 'Activity', exact: true }).click();
