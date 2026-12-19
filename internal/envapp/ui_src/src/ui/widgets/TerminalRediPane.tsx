@@ -374,7 +374,9 @@ export function TerminalRediPane(props: Props) {
     },
     get selection() {
       const value = quote();
-      return value ? { ...value, label: props.title, consume: () => setQuote(undefined) } : undefined;
+      return value
+        ? { ...value, label: copy().selection + ' · ' + props.title, consume: () => setQuote(undefined) }
+        : undefined;
     },
     label: (permission, running) =>
       grant() || mode() === 'off' || running || unavailable(permission) || !details() || details()?.occupied

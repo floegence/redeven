@@ -427,6 +427,8 @@ try {
     await expect(list.locator('[data-thread-terminal]')).toHaveCount(2);
     const item = (id) => list.locator('[data-thread-terminal="' + id + '"]');
     const live = (id) => page.locator('[data-terminal-preview="' + id + '"]');
+    for (const id of [terminal, extra]) await expect(item(id)).toContainText(id.slice(-6));
+    await page.screenshot({ path: path.join(output, 'terminal-list.png'), animations: 'disabled' });
     await item(terminal).click();
     await expect(live(terminal).locator('canvas')).toBeVisible();
     await page.screenshot({ path: path.join(output, 'thread-terminals.png'), animations: 'disabled' });

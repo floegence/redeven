@@ -33,6 +33,7 @@ export const terminalSharingText = {
     "occupied": "A task is active. Connect to it or choose Chat only.",
     "end": "End terminal?",
     "endNotice": "This stops sharing and ends the foreground process.",
+    "selection": "Selection",
     "shared": "Shared terminals",
     "live": "Live terminal",
     "openTerminal": "Open in Terminal"
@@ -69,6 +70,7 @@ export const terminalSharingText = {
     "occupied": "Aktive Aufgabe verbinden oder nur chatten.",
     "end": "Terminal beenden?",
     "endNotice": "Die Freigabe und der Vordergrundprozess werden beendet.",
+    "selection": "Auswahl",
     "shared": "Geteilte Terminals",
     "live": "Live-Terminal",
     "openTerminal": "Im Terminal öffnen"
@@ -105,6 +107,7 @@ export const terminalSharingText = {
     "occupied": "Conecta la tarea activa o elige Solo chat.",
     "end": "¿Cerrar el terminal?",
     "endNotice": "Se detendrán la sesión compartida y el proceso activo.",
+    "selection": "Selección",
     "shared": "Terminales compartidos",
     "live": "Terminal en directo",
     "openTerminal": "Abrir en Terminal"
@@ -141,6 +144,7 @@ export const terminalSharingText = {
     "occupied": "Associez la tâche active ou discutez sans partager.",
     "end": "Fermer le terminal ?",
     "endNotice": "Le partage et le processus au premier plan prendront fin.",
+    "selection": "Sélection",
     "shared": "Terminaux partagés",
     "live": "Terminal en direct",
     "openTerminal": "Ouvrir dans Terminal"
@@ -177,6 +181,7 @@ export const terminalSharingText = {
     "occupied": "実行中のタスクに接続するか、チャットのみを選択してください。",
     "end": "端末を終了しますか？",
     "endNotice": "共有と前面のプロセスを終了します。",
+    "selection": "選択範囲",
     "shared": "共有ターミナル",
     "live": "ライブターミナル",
     "openTerminal": "ターミナルで開く"
@@ -213,6 +218,7 @@ export const terminalSharingText = {
     "occupied": "진행 중인 작업에 연결하거나 채팅만 선택하세요.",
     "end": "터미널을 종료할까요?",
     "endNotice": "공유와 포그라운드 프로세스가 종료됩니다.",
+    "selection": "선택 영역",
     "shared": "공유 터미널",
     "live": "실시간 터미널",
     "openTerminal": "터미널에서 열기"
@@ -249,6 +255,7 @@ export const terminalSharingText = {
     "occupied": "Conecte a tarefa ativa ou escolha Só conversa.",
     "end": "Encerrar terminal?",
     "endNotice": "O compartilhamento e o processo ativo serão encerrados.",
+    "selection": "Seleção",
     "shared": "Terminais compartilhados",
     "live": "Terminal ao vivo",
     "openTerminal": "Abrir no Terminal"
@@ -285,6 +292,7 @@ export const terminalSharingText = {
     "occupied": "Подключите задачу или выберите «Только чат».",
     "end": "Закрыть терминал?",
     "endNotice": "Доступ и активный процесс будут остановлены.",
+    "selection": "Выделение",
     "shared": "Общие терминалы",
     "live": "Терминал в реальном времени",
     "openTerminal": "Открыть в терминале"
@@ -321,6 +329,7 @@ export const terminalSharingText = {
     "occupied": "已有任务在运行，请连接该任务或选择「只聊天」。",
     "end": "结束终端？",
     "endNotice": "将停止共享并结束终端中的前台程序。",
+    "selection": "选区",
     "shared": "共享终端",
     "live": "查看实时终端",
     "openTerminal": "在终端中打开"
@@ -357,8 +366,9 @@ export const terminalSharingText = {
     "occupied": "已有工作在執行，請連接該工作或選擇「只聊天」。",
     "end": "結束終端機？",
     "endNotice": "將停止共用並結束終端機中的前景程式。",
+    "selection": "選取範圍",
     "shared": "共用終端機",
     "live": "查看即時終端機",
     "openTerminal": "在終端機中開啟"
   }
-} satisfies Record<RedevenLocale, Record<'shared' | 'live' | 'openTerminal' | 'share' | 'writing' | 'reading' | 'take' | 'observe' | 'give' | 'stop' | 'chat' | 'failed' | 'place' | 'float' | 'move' | 'hide' | 'ask' | 'example' | 'send' | 'sendInput' | 'plain' | 'view' | 'keys' | 'privacy' | 'unknown' | 'waiting' | 'connect' | 'project' | 'new' | 'blocked' | 'queue' | 'occupied' | 'end' | 'endNotice', string>>;
+} satisfies Record<RedevenLocale, Record<'selection' | 'shared' | 'live' | 'openTerminal' | 'share' | 'writing' | 'reading' | 'take' | 'observe' | 'give' | 'stop' | 'chat' | 'failed' | 'place' | 'float' | 'move' | 'hide' | 'ask' | 'example' | 'send' | 'sendInput' | 'plain' | 'view' | 'keys' | 'privacy' | 'unknown' | 'waiting' | 'connect' | 'project' | 'new' | 'blocked' | 'queue' | 'occupied' | 'end' | 'endNotice', string>>;

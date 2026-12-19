@@ -267,21 +267,27 @@ export async function exerciseClientExit(client, report) {
       const inWindow = await observe();
       await until('exact frame in floating window', () => matches(inWindow));
       const floating = app.locator('.rt-window:visible');
-      const style = await floating.evaluate((el) => {
-        const title = el.querySelector('[data-floe-floating-window-titlebar]');
-        const canvas = el.querySelector('canvas');
-        const grid = canvas.parentElement.getBoundingClientRect();
-        const box = canvas.getBoundingClientRect();
-        return {
-          text: globalThis.getComputedStyle(title).color,
-          foreground: globalThis.getComputedStyle(el.querySelector('.rt-body')).color,
-          fits:
-            box.left >= grid.left - 1 &&
-            box.right <= grid.right + 1 &&
-            box.top >= grid.top - 1 &&
-            box.bottom <= grid.bottom + 1,
-        };
-      });
+      const measure = () =>
+        floating.evaluate((el) => {
+          const title = el.querySelector('[data-floe-floating-window-titlebar]');
+          const canvas = el.querySelector('canvas');
+          const grid = canvas.closest('.rt-grid').getBoundingClientRect();
+          const box = canvas.getBoundingClientRect();
+          return {
+            backing: [canvas.width, canvas.height],
+            available: [grid.width, grid.height],
+            visible: [box.width, box.height],
+            dpr: Math.max(1, globalThis.devicePixelRatio),
+            text: globalThis.getComputedStyle(title).color,
+            foreground: globalThis.getComputedStyle(el.querySelector('.rt-body')).color,
+            fits:
+              box.left >= grid.left - 1 &&
+              box.right <= grid.right + 1 &&
+              box.top >= grid.top - 1 &&
+              box.bottom <= grid.bottom + 1,
+          };
+        });
+      const style = await measure();
       assert.equal(style.text, style.foreground);
       assert(style.fits);
       report.preview = style;
@@ -294,6 +300,25 @@ export async function exerciseClientExit(client, report) {
         path: path.join(process.env.FLOEGENCE_TEST_REPORTS, 'thread-window.png'),
         animations: 'disabled',
       });
+      const enlarged = await until('maximized terminal geometry', async () => {
+        const next = await measure();
+        return next.available.some((extent, axis) => extent > style.available[axis] + 1) && next;
+      });
+      report.maximized = enlarged;
+      assert.deepEqual(enlarged.backing, style.backing, 'maximizing must not change the physical canvas grid');
+      for (const measured of [style, enlarged]) {
+        assert(measured.fits);
+        const factor = Math.min(
+          1,
+          ...measured.available.map((extent, axis) => (extent * measured.dpr) / measured.backing[axis]),
+        );
+        measured.visible.forEach((extent, axis) =>
+          assert(
+            Math.abs(extent - (measured.backing[axis] * factor) / measured.dpr) < 2,
+            'show the whole grid at the largest fitting scale',
+          ),
+        );
+      }
       // Opening and resizing the preview must leave this input reference intact.
       await send(inWindow, "printf 'MONITOR-%s\\n' $shared");
       const changed = await until('fresh output', async () => {
@@ -472,6 +497,11 @@ async function exerciseSplit(client, report, state, id, call, until) {
     .locator('.flower-composer-reference-chip[data-reference-kind="snapshot"]')
     .first()
     .waitFor({ timeout: 3000 });
+  assert(
+    (
+      await chat.locator('.flower-composer-reference-chip[data-reference-kind="snapshot"]').first().textContent()
+    ).includes('Selection'),
+  );
   await until('draft reference settles above the editor', () =>
     editor.evaluate(
       (el) =>

@@ -37,8 +37,8 @@ export function ThreadTerminals(props: {
     if (!ids().includes(selected())) select('');
   });
   const label = (id: string) => sharing.grant(id)?.title?.trim() || id.slice(-8);
-  const title = (id: string) =>
-    ids().some((other) => other !== id && label(other) === label(id)) ? label(id) + ' · ' + id.slice(-6) : label(id);
+  const suffix = (id: string) =>
+    ids().some((other) => other !== id && label(other) === label(id)) ? ' · ' + id.slice(-6) : '';
   return (
     <Show when={ids().length}>
       <div class="rt-strip" role="group" aria-label={sharing.copy().shared} data-thread-terminals={props.threadID}>
@@ -62,13 +62,14 @@ export function ThreadTerminals(props: {
                 data-thread-terminal={id}
                 disabled={!sharing.known()}
                 aria-pressed={selected() === id}
-                title={sharing.copy().live + ' · ' + title(id) + ' · ' + status()}
+                title={sharing.copy().live + ' · ' + label(id) + suffix(id) + ' · ' + status()}
                 onClick={() => select(selected() === id ? '' : id)}
               >
                 <Show when={sharing.grant(id)?.input} fallback={<Eye size={14} />}>
                   <Keyboard size={14} />
                 </Show>
-                <bdi>{title(id)}</bdi>
+                <bdi>{label(id)}</bdi>
+                <Show when={suffix(id)}>{(code) => <bdi class="rt-suffix">{code()}</bdi>}</Show>
                 <span>{status()}</span>
               </button>
             );
@@ -76,7 +77,9 @@ export function ThreadTerminals(props: {
         </For>
       </div>
       <Show when={selected()} keyed>
-        {(id) => <TerminalPreview id={id} sharing={sharing} open={props.open} close={() => select('')} />}
+        {(id) => (
+          <TerminalPreview id={id} suffix={suffix(id)} sharing={sharing} open={props.open} close={() => select('')} />
+        )}
       </Show>
     </Show>
   );
@@ -86,6 +89,7 @@ export function ThreadTerminals(props: {
 // the existing grid and a local CSS scale, independent of PTY geometry.
 export function TerminalPreview(props: {
   id: string;
+  suffix?: string;
   sharing: TerminalSharing;
   open?: (id: string) => Promise<void>;
   close: () => void;
@@ -105,7 +109,12 @@ export function TerminalPreview(props: {
   const [retry, reload] = createSignal(0);
   const [host, setHost] = createSignal<HTMLDivElement>();
   const size = useResizeObserver(host);
+  // Floeterm measures the canvas parent for its backing store. Only scale
+  // the outside of that full-size grid, never the drawing viewport itself.
+  const grid = document.createElement('div');
+  grid.className = 'rt-frame';
   const canvas = document.createElement('canvas');
+  grid.append(canvas);
   const renderer = new RendererSurface(canvas, () => fail(true));
   const metrics = createMemo(() =>
     renderer.setTypography({ fontSizeCssPx: prefs.fontSize(), fontFamily: font().family }),
@@ -178,9 +187,9 @@ export function TerminalPreview(props: {
   createEffect(() => {
     const p = frame();
     if (!host() || !p) return;
-    canvas.style.width = width() + 'px';
-    canvas.style.height = height() + 'px';
-    canvas.style.transform = 'scale(' + scale() + ')';
+    grid.style.width = width() + 'px';
+    grid.style.height = height() + 'px';
+    grid.style.transform = 'scale(' + scale() + ')';
     renderer.setVisible(true);
     renderer.resize();
     renderer.apply(p);
@@ -224,7 +233,7 @@ export function TerminalPreview(props: {
           }}
           class="rt-window"
           stackLayer="flowerContext"
-          title={copy().live + ' · ' + title()}
+          title={copy().live + ' · ' + title() + (props.suffix ?? '')}
           defaultSize={bounds()}
           viewportInsets={{ top: 16, left: 16, bottom: 16, right: 16 }}
           minSize={{ width: 320, height: 190 }}
@@ -233,6 +242,7 @@ export function TerminalPreview(props: {
             <div class="rt-heading">
               <Terminal size={15} />
               <bdi>{title()}</bdi>
+              <Show when={props.suffix}>{(code) => <bdi class="rt-suffix">{code()}</bdi>}</Show>
               <Show when={dims()}>
                 {(d) => (
                   <span>
@@ -275,7 +285,7 @@ export function TerminalPreview(props: {
                   </Show>
                 }
               >
-                {canvas}
+                {grid}
               </Show>
             </div>
             <div class="rt-footer">
