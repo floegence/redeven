@@ -1,22 +1,169 @@
 import assert from 'node:assert/strict';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
-import { chromium } from '../../internal/envapp/ui_src/node_modules/playwright/index.mjs';
-import { createSSHSettingsPreviewServer } from './ssh-settings-preview.mjs';
+import { openWelcomeCardPreview } from './welcome-card-preview.mjs';
 
-const output = fileURLToPath(new URL('../dist/welcome-card-stability-acceptance/', import.meta.url));
-await mkdir(output, { recursive: true });
-const server = await createSSHSettingsPreviewServer(0);
-await server.watcher.close();
-const browser = await chromium.launch({ headless: true });
+const { output, server, browser } = await openWelcomeCardPreview('welcome-card-stability-acceptance');
 const report = { commit: execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(),
+  engine: browser.browserType().name(), version: browser.version(),
   pid: process.pid, url: server.resolvedUrls.local[0], state: server.config.cacheDir, output, cases: [], errors: [], failures: [] };
 try {
   const load = path => server.ssrLoadModule(fileURLToPath(new URL(path, import.meta.url)));
   const { mixedEnvironmentFixture } = await load('../src/testSupport/mixedEnvironmentFixture.ts');
   const { buildDesktopWelcomeSnapshot } = await load('../src/main/desktopWelcomeState.ts');
   const { DesktopWelcomeRuntimeHealthStore, desktopWelcomeOnlineRuntimeHealth } = await load('../src/main/desktopWelcomeRuntimeHealth.ts');
+  const { RUNTIME_SERVICE_COMPATIBILITY_EPOCH } = await load('../src/shared/runtimeService.ts');
+  for (const [kind, locale, width, font, hasTouch, reducedMotion] of [
+    ['local_environment', 'zh-CN', 1256, 16, false, 'no-preference'],
+    ['ssh_environment', 'en-US', 1256, 16, false, 'no-preference'],
+    ['local_environment', 'de-DE', 653, 20, false, 'reduce'],
+    ['local_environment', 'zh-CN', 390, 16, true, 'no-preference'],
+  ]) {
+    const { inputs } = mixedEnvironmentFixture({ linkKind: kind });
+    // Keep eight registrations while one Cloud directory record arrives late.
+    inputs.preferences.local_environment.created_at_ms = 1;
+    inputs.preferences.saved_runtime_targets.forEach((target, i) => { target.created_at_ms = 1000 + i; });
+    for (const presence of Object.values(inputs.managedRuntimePresenceByTargetID)) {
+      presence.runtime_service.compatibility_epoch = RUNTIME_SERVICE_COMPATIBILITY_EPOCH;
+    }
+    const owner = Object.values(inputs.managedRuntimePresenceByTargetID).find(p => p.runtime_service.bindings.cloud_link.state === 'linked');
+    const snapshot = (phase, catalog = true) => {
+      const state = structuredClone(inputs);
+      if (!catalog) state.controlPlanes[0].environments.shift();
+      const bindings = state.managedRuntimePresenceByTargetID[owner.target_id].runtime_service.bindings;
+      if (phase === 'unbound') {
+        bindings.cloud_link = { state: 'unbound', remote_enabled: false };
+        return buildDesktopWelcomeSnapshot(state);
+      }
+      const binding = bindings.cloud_link;
+      binding.connection_state = phase;
+      binding.cloud = { enabled: true, connection_state: phase, approval_state: phase === 'authorization_required' ? 'revoked' : 'approved',
+        association_revision: 1, route_revision: 1, route: { kind: 'direct' } };
+      return buildDesktopWelcomeSnapshot(state);
+    };
+    const pending = snapshot('unbound', false);
+    const connecting = snapshot('connecting', false);
+    const retrying = snapshot('retrying');
+    const connected = snapshot('connected');
+    const denied = snapshot('authorization_required');
+    const context = await browser.newContext({ viewport: { width, height: 610 }, hasTouch, reducedMotion, colorScheme: hasTouch ? 'dark' : 'light' });
+    const page = await context.newPage();
+    page.on('pageerror', error => report.errors.push(error.message));
+    await page.addInitScript(({ pending, locale }) => {
+      window.settingsFixtureSnapshot = pending;
+      const language = { preference: locale, resolved_locale: locale, source: 'explicit', system_candidates: [] };
+      window.redevenDesktopLanguage = { getSnapshot: () => language, setPreference: () => language, subscribe: () => () => {} };
+    }, { pending, locale });
+    await page.goto(new URL('environment-settings.html', report.url).href);
+    await page.locator('[data-environment-group]').first().waitFor();
+    const measurements = await page.evaluate(async ({ pending, connecting, retrying, connected, denied, id, font, reducedMotion }) => {
+      const frame = () => new Promise(resolve => requestAnimationFrame(resolve));
+      const check = (condition, label) => { if (!condition) throw new Error(label); };
+      const library = document.querySelector('.redeven-environment-library');
+      const viewport = library.closest('.redeven-welcome-surface');
+      const nodes = () => [...library.querySelectorAll('[data-environment-group]')];
+      const card = nodes().find(node => node.dataset.environmentGroup === id);
+      document.documentElement.style.fontSize = font + 'px';
+      await document.fonts.ready;
+      await frame(); await frame(); await frame();
+      const publish = snap => window.settingsFixture.publish(structuredClone(snap));
+      const tabs = () => card.querySelectorAll('[role=tab]');
+      const baseline = nodes();
+      const read = node => {
+        const owner = node.querySelector('[role=tabpanel]:not([aria-hidden=true])');
+        const box = node.getBoundingClientRect();
+        return [box.x, box.y, box.width, box.height, owner.querySelector('h3').getBoundingClientRect().y,
+          owner.querySelector('.redeven-environment-owner-footer').getBoundingClientRect().y,
+          owner.querySelector('.redeven-split-action-primary button').getBoundingClientRect().y];
+      };
+      const initial = baseline.map(read);
+      let maxDrift = 0, frames = 0;
+      const sample = () => {
+        const current = nodes();
+        check(current.length === baseline.length && current.every((node, i) => node === baseline[i]), 'changed registration order or identity');
+        current.forEach((node, i) => read(node).forEach((value, j) => {
+          maxDrift = Math.max(maxDrift, Math.abs(value - initial[i][j]));
+        }));
+        frames++;
+      };
+      check(!tabs().length, 'begin with a single registration');
+      publish(connecting); await frame(); sample();
+      check(!tabs().length, 'no Cloud perspective before directory sync');
+      for (const snap of [retrying, connected, denied, retrying, connected]) {
+        publish(snap);
+        sample();
+        for (let i = 0; i < 4; i++) { await frame(); sample(); }
+        check(tabs().length === 2, 'missing Cloud perspective');
+      }
+      tabs()[1].focus({ preventScroll: true }); tabs()[1].click(); await frame();
+      check(tabs()[1].getAttribute('aria-selected') === 'true', 'Cloud not selected');
+      for (const snap of [retrying, denied, connected]) {
+        publish(snap); await frame(); sample();
+        check(document.activeElement === tabs()[1], 'lost focus during recovery');
+      }
+      tabs()[0].click(); publish(pending);
+      for (let i = 0; i < 18; i++) { await frame(); sample(); }
+      check(maxDrift < .5, 'Cloud refresh moved the grid by ' + maxDrift + 'px');
+      viewport.scrollTop = viewport.scrollHeight;
+      const scroll = viewport.scrollTop;
+      check(scroll > 0, 'expected a scrollable library');
+      publish(retrying);
+      for (let i = 0; i < 6; i++) await frame();
+      check(viewport.scrollTop === scroll, 'offscreen association scrolled the viewport');
+      viewport.scrollTop = 0;
+      await frame(); await frame();
+
+      const expanded = structuredClone(retrying);
+      expanded.environments.find(entry => entry.id === id).managed_runtime_placement = {
+        kind: 'container_process', container_label: 'Development', container_id: 'fixture', container_engine: 'docker',
+      };
+      const grid = card.closest('.redeven-environment-grid');
+      const height = () => card.getBoundingClientRect().height;
+      const start = height();
+      let end, middle;
+      publish(expanded); await Promise.resolve();
+      const motion = grid.getAnimations()[0];
+      if (reducedMotion === 'reduce') {
+        end = height();
+        check(!motion && end > start, 'reduced motion must settle immediately');
+        publish(retrying); await Promise.resolve();
+      } else {
+        check(motion, 'missing row transition');
+        motion.pause();
+        const duration = motion.effect.getTiming().duration;
+        motion.currentTime = duration;
+        end = height();
+        motion.currentTime = duration / 4;
+        middle = height();
+        check(middle > start && middle < end, 'no intermediate row height');
+        const bottom = read(card)[5] - read(card)[1];
+        const index = baseline.indexOf(card);
+        check(Math.abs(bottom - (initial[index][5] - initial[index][1]) - (middle - start)) < .5, 'footer detached from card');
+        publish(retrying); await Promise.resolve();
+        check(Math.abs(height() - middle) < .5, 'interrupted height jumped');
+        await Promise.all(grid.getAnimations().map(animation => animation.finished));
+      }
+      check(Math.abs(height() - start) < .5, 'reversal left a stale track');
+
+      const pinned = structuredClone(retrying);
+      pinned.environments.find(entry => entry.id === id).pinned = true;
+      const neighbor = baseline.find(node => node !== card);
+      const top = neighbor.getBoundingClientRect().top;
+      publish(pinned); await Promise.resolve();
+      check(library.querySelectorAll('.redeven-environment-grid').length === 2, 'missing pinned section');
+      const shifts = neighbor.getAnimations().filter(animation => animation.effect.getKeyframes().some(frame => frame.translate));
+      if (reducedMotion === 'reduce') check(!shifts.length, 'unexpected pin animation');
+      else {
+        check(shifts.length === 1 && Math.abs(neighbor.getBoundingClientRect().top - top) < .5, 'pinning jumped a neighbor');
+        await shifts[0].finished;
+      }
+      check(neighbor.getBoundingClientRect().top > top, 'pinning did not settle');
+      return { frames, maxDrift, scroll, start, middle, end };
+    }, { pending, connecting, retrying, connected, denied, id: owner.environment_id, font, reducedMotion });
+    report.cases.push({ kind, locale, width, font, hasTouch, reducedMotion, ...measurements });
+    await context.close();
+  }
   for (const linkKind of ['local_environment', 'ssh_environment']) {
     const { inputs } = mixedEnvironmentFixture({ linkKind });
     const store = new DesktopWelcomeRuntimeHealthStore(() => {});

@@ -3,7 +3,7 @@ type: Desktop Contract
 title: Environment library, registrations and card presentation
 tags: [desktop, environment, cloud, welcome]
 lifecycle: contract
-reviewed_at: "2026-12-15"
+reviewed_at: "2026-12-18"
 ---
 # Summary
 
@@ -31,7 +31,9 @@ Explicit EnvironmentRegistrationRef owns create/edit/rename/pin/remove across Lo
 
 Open launches and Show focuses without admission. Keep actions stable through reversible hover, touch and reduced motion. Wrap localized progress. Block duplicates while retaining log/close. Header waits for all probes. Card probes run independently. Align Runtime, Cloud and paired Gateway badges with separate readiness. [Navigation](desktop-welcome-navigation.md) owns layout.
 
-Keep access icon, label and focus during reconnect. Show activity alongside, clearing or leaving static warning. Animate refresh in place, static for reduced motion. New Environment has keyboard default and four shortcuts.
+The primary registration owns grid order within its pin section. Reserve the access strip and three common facts across perspectives. Paired Cloud shows its source beside status. Directory sync, reconnect and recovery preserve card, title and action geometry. Keep icon, label and focus during activity. Offscreen association cannot scroll the library. Restore lost focus within the surviving card when a perspective disappears.
+
+Use Floe Tabs and retained inert panels. Fade changed values in place. Animate additional rows at natural size with aligned footers and resume from current geometry on reversal. Reset on filtering, resizing or hiding. Reduced motion settles immediately. New Environment has keyboard default and four shortcuts.
 
 One Cloud association row opens exact Runtime drawer. Separate connection, route and approval. Explain direct vs Gateway on route focus/hover in overview and picker. Confirm disconnect. Preserve verification and receipt on reroute. Retain Local/Cloud perspective through close. Anchor split-arrow menu. Manage approval opens `/environments/{env_public_id}/access` only with Cloud origin and ENV ID.
 
@@ -45,6 +47,8 @@ Registration edits do not delete Runtime/Gateway/WSL/remote resources or change 
 
 # Evidence
 
+- `redeven:desktop/scripts/check-welcome-card-stability.mjs` measures Cloud state changes, scroll retention and interrupted row motion.
+- `redeven:desktop/scripts/check-environment-card-tabs.mjs` checks localized selection and action geometry.
 - `redeven:desktop/scripts/check-welcome-form-alignment.mjs` checks creation, picker hit targets and visible validation at desktop and touch widths.
 
  desktop/src/main/environmentAccess.ts and runtimeConnectionProjection.test.ts own projection/regressions.

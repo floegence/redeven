@@ -1033,6 +1033,35 @@ const searchFor = async (value: string) => {
 };
 
 describe('shared overview and Cloud source grids', () => {
+  it('keeps the paired source reachable in the status line without adding a fourth fact', async () => {
+    const { snapshot } = mixedEnvironmentFixture();
+    const h = await mount(snapshot);
+    const pair = visibleCards().find(card => card.querySelector('[role="tablist"]'))!;
+    const cloud = pair.querySelector<HTMLElement>('[data-owner-role="cloud"]')!;
+    await selectTab(pair, 1);
+    expect(cloud.querySelectorAll('.redeven-card-fact-row')).toHaveLength(2);
+    expect(cloud.querySelector('[data-cloud-connection-status]')).not.toBeNull();
+    expect(cloud.querySelector('.redeven-card-fact-endpoint-trigger')).not.toBeNull();
+    const source = button(cloud.querySelector('.redeven-environment-owner-status')!, 'Show Team Cloud');
+    source.focus();
+    h.publish(structuredClone(snapshot)); await settle();
+    expect(document.activeElement).toBe(source);
+    source.click(); await settle();
+    expect(document.querySelectorAll('[data-cloud-source]')).toHaveLength(2);
+    expect(HTMLElement.prototype.scrollIntoView).toHaveBeenCalled();
+  });
+
+  it('returns focus to the remaining owner when the selected Cloud tab disappears', async () => {
+    const h = await mount();
+    await h.select('cloud');
+    const tab = document.querySelector<HTMLElement>('[role=tab][aria-selected=true]')!;
+    const card = tab.closest('[data-environment-group]')!;
+    tab.focus();
+    h.publish({ ...h.snapshot, environments: [h.runtime] }); await settle();
+    expect(card.querySelector('[role=tab]')).toBeNull();
+    expect(card.querySelector('[role=tabpanel]')).toBe(document.activeElement);
+  });
+
   it('keeps source search and snapshot updates from resetting a manually chosen perspective', async () => {
     const { snapshot } = mixedEnvironmentFixture();
     const h = await mount(snapshot);

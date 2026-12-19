@@ -1,6 +1,7 @@
 import { FlowerContextDialog as Dialog } from '../../../internal/flower_ui/src/FlowerContextDialog';
 import { DesktopTargetFeedback } from './DesktopTargetFeedback';
 import { DesktopTooltip } from './DesktopTooltip';
+import { EnvironmentValue } from './environmentCardPrimitives';
 import { type DesktopRuntimeTargetID } from '../shared/desktopRuntimePlacement';
 import {Button, Select} from '@floegence/floe-webapp-core/ui';
 import { ChevronRight, Cloud, ExternalLink, Info, Monitor } from '@floegence/floe-webapp-core/icons';
@@ -180,7 +181,7 @@ export function RuntimeCloudConnections(props: Readonly<{
     setPage('overview'); changeOpen(true); if (pending() || corrupt()) openRoute();
    }}>
    <span class="redeven-cloud-connection-label"><Cloud aria-hidden="true"/>{t('environmentCenter.providerFilter')}</span>
-   <span class="redeven-cloud-connection-trigger"><span>{summary()}</span><ChevronRight aria-hidden="true"/></span>
+   <span class="redeven-cloud-connection-trigger"><EnvironmentValue announce value={summary()} /><ChevronRight aria-hidden="true"/></span>
   </button>
   <Dialog open={open()} onOpenChange={changeOpen} presentation="side-drawer" drawerSide="right" class="redeven-runtime-cloud-drawer"
    title={page() === 'route' ? t('cloudRoute.change') : page() === 'disconnect' ? t('cloudRoute.cancelIntent') : t('environmentCenter.providerFilter')} closeLabel={t('common.close')}>

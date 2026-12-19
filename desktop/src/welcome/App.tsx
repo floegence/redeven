@@ -58,7 +58,7 @@ import { EnvironmentAccessWorkflow } from './EnvironmentAccessWorkflow';
 import type { SecurityRequest, SecurityResult } from '../shared/runtimeSecurity';
 import { CloudAccountOverview } from './CloudAccountOverview';
 import { EnvironmentCardsPanel, environmentActionUsesLifecycleOwner, type EnvironmentOwnerPresentation, type EnvironmentGuidanceActionResolution, type LifecycleProgressFocusRequest } from './EnvironmentCards';
-import { EnvironmentStatusIndicator } from './environmentCardPrimitives';
+import { EnvironmentFactAction, EnvironmentStatusIndicator, EnvironmentValue } from './environmentCardPrimitives';
 import { WelcomeActivity, WelcomeRefreshIcon } from './WelcomeActivity';
 import { EnvironmentConnectionRows } from './EnvironmentConnectionRows';
 import { DesktopFlowerRuntimeBoundary } from './flower/DesktopFlowerRuntimeBoundary';
@@ -7866,6 +7866,8 @@ function ConnectEnvironmentSurface(props: Readonly<{
       groups={gridProps.groups}
       allGroups={props.allLibraryGroups}
       viewScope={gridProps.scope}
+      visible={props.visible}
+      query={props.activeTab === 'control_planes' ? props.cloudQuery : props.libraryQuery}
       defaultCloud={gridProps.cloud}
       controlPlanes={props.controlPlanes}
       reconnectControlPlane={props.reconnectControlPlane}
@@ -8206,7 +8208,6 @@ export function EnvironmentCardFactsBlock(props: Readonly<{
   facts: readonly EnvironmentCardFactModel[];
   environmentID: string;
   environmentLabel: string;
-  minRows?: number;
   onFactAction: (action: EnvironmentCardFactActionModel) => void;
   openInBrowser: (url: string) => Promise<void>;
   copyEnvironmentValue: (value: string, copyLabel: string) => Promise<void>;
@@ -8220,12 +8221,7 @@ export function EnvironmentCardFactsBlock(props: Readonly<{
   const factsByID = createMemo(() => new Map(props.facts.map(fact => [fact.id, fact])));
   const factIDs = createMemo(() => props.facts.map(fact => fact.id));
   return (
-    <div
-      class="space-y-0 redeven-card-facts-block"
-      style={props.minRows && props.minRows > 0
-        ? { 'min-height': `calc(${props.minRows} * var(--redeven-card-fact-row-min-height))` }
-        : undefined}
-    >
+    <div class="space-y-0 redeven-card-facts-block">
       <For each={factIDs()}>
         {(id) => {
           const fact = () => factsByID().get(id)!;
@@ -8243,7 +8239,7 @@ export function EnvironmentCardFactsBlock(props: Readonly<{
           onCleanup(() => clearTimeout(resetTimer));
 
           return (
-          <div class="redeven-card-fact-row">
+          <div class="redeven-card-fact-row" data-fact-id={id}>
             <div class="redeven-card-fact-label" title={fact().label}>
               <Show when={fact().label_icon}>
                 {(icon) => (
@@ -8286,7 +8282,7 @@ export function EnvironmentCardFactsBlock(props: Readonly<{
                       />
                     )}
                   </Show>
-                  <span class="redeven-card-fact-value__text">{fact().value}</span>
+                  <EnvironmentValue class="redeven-card-fact-value__text" value={fact().value} />
                   <Show when={fact().endpoints && fact().endpoints!.length > 0}>
                     <EndpointsPopover
                       environmentID={props.environmentID}
@@ -8318,25 +8314,11 @@ export function EnvironmentCardFactsBlock(props: Readonly<{
             </Show>
             <Show when={fact().action}>
               {(action) => (
-                <button
-                  type="button"
-                  class="redeven-card-fact-value redeven-card-fact-value--action"
-                  title={action().label}
-                  aria-label={action().aria_label}
-                  onClick={() => props.onFactAction(action())}
-                >
+                <EnvironmentFactAction action={action()} value={fact().value} onAction={props.onFactAction}>
                   <Show when={fact().leading_icon}>
-                    {(icon) => (
-                      <span
-                        class="redeven-card-fact-leading-icon"
-                        style={cardFactIconMaskStyle(icon())}
-                        aria-hidden="true"
-                      />
-                    )}
+                    {icon => <span class="redeven-card-fact-leading-icon" style={cardFactIconMaskStyle(icon())} aria-hidden="true" />}
                   </Show>
-                  <span class="redeven-card-fact-value__text">{fact().value}</span>
-                  <ChevronRight class="redeven-card-fact-value__icon h-3 w-3" aria-hidden="true" />
-                </button>
+                </EnvironmentFactAction>
               )}
             </Show>
           </div>

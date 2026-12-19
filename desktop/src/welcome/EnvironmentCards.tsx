@@ -12,8 +12,8 @@ import type { GatewayEnrollmentPurpose } from '../shared/gatewayJoin';
 import { RuntimeGatewayJoinPanel } from './RuntimeGatewayJoinPanel';
 import { environmentAccessPresentation } from './environmentAccessPresentation';
 import type { AddressRecoveryTarget } from '../shared/desktopEnvironmentConnection';
-import { For, Show, batch, createEffect, createMemo, createSignal, createUniqueId, on, onCleanup, type JSX } from 'solid-js';
-import { cn, useTheme } from '@floegence/floe-webapp-core';
+import { For, Show, batch, createEffect, createMemo, createRenderEffect, createSignal, createUniqueId, on, onCleanup, type JSX } from 'solid-js';
+import { cn, useTheme, ViewActivationProvider } from '@floegence/floe-webapp-core';
 import { Card, CardContent, CardFooter, CardHeader, CardTitle, Tabs, TabPanel, Select } from '@floegence/floe-webapp-core/ui';
 import { Clock, Cloud, MonitorPointer, Pin, Search, Settings, Terminal, Trash, Link } from '@floegence/floe-webapp-core/icons';
 import { Dynamic } from 'solid-js/web';
@@ -26,11 +26,12 @@ import type { EnvironmentCardFactsBlock, EnvironmentSplitActionButton, Environme
 import { CloudConnectionStatus, cloudConnectionState, cloudConnectionTitleKey } from './CloudConnectionStatus';
 import type { DesktopControlPlaneSummary } from '../shared/cloud';
 import { DesktopTooltip } from './DesktopTooltip';
-import { ConsoleActionIconButton, EnvironmentStatusIndicator } from './environmentCardPrimitives';
+import { ConsoleActionIconButton, EnvironmentFactAction, EnvironmentStatusIndicator, EnvironmentValue } from './environmentCardPrimitives';
 import { WelcomeActivity, WelcomeRefreshIcon } from './WelcomeActivity';
 import { buildEnvironmentLibraryLayoutModel, buildProviderBackedEnvironmentActionModel, environmentControlPlaneLabel,
   type EnvironmentActionModel, type EnvironmentCardModel, type EnvironmentCardFactModel, type EnvironmentActionPresentation, type EnvironmentCardFactActionModel } from './viewModel';
 import { splitPinnedEnvironmentGroupIDs, type EnvironmentLibraryDisplayGroup } from './environmentLibraryProjection';
+import { observeEnvironmentGridMotion } from './environmentGridMotion';
 import { busyStateMatchesEnvironment, environmentOperationState, progressForEnvironmentFocusRequest, type DesktopLauncherBusyState } from './launcherBusyState';
 import { closeEnvironmentLibraryOverlayState, closedEnvironmentLibraryOverlayState, environmentEndpointOverlaySelectedIDFor, environmentLibraryOverlayOpenFor,
   openEnvironmentLibraryOverlayState, selectEnvironmentEndpointOverlayState } from './environmentLibraryOverlayState';
@@ -164,6 +165,8 @@ export function EnvironmentCardsPanel(
     groups: readonly EnvironmentLibraryDisplayGroup[];
     allGroups: readonly EnvironmentLibraryDisplayGroup[];
     viewScope: string;
+    visible: boolean;
+    query: string;
     defaultCloud?: boolean;
     controlPlanes: readonly DesktopControlPlaneSummary[];
     reconnectControlPlane: (source: DesktopControlPlaneSummary) => Promise<void>;
@@ -285,6 +288,16 @@ export function EnvironmentCardsPanel(
   );
   const environmentGridStyle = createMemo<JSX.CSSProperties>(() => ({
     '--redeven-environment-grid-columns': String(layoutModel().column_count),
+  }));
+  // Resizing, filtering and returning to a retained view start a new layout.
+  // Passive snapshots with unchanged content never start a measurement pass.
+  const columns = createMemo(() => layoutModel().column_count);
+  createEffect(on([environmentLibraryElement, environmentLibraryWidthPx, rootFontSizePx, columns, viewScope,
+    () => props.query, () => props.visible], () => {
+    const library = environmentLibraryElement();
+    if (library && environmentLibraryWidthPx() && props.visible && typeof library.animate === 'function') {
+      onCleanup(observeEnvironmentGridMotion(library, columns()));
+    }
   }));
 
   createEffect(() => {
@@ -606,12 +619,33 @@ export function EnvironmentCardsPanel(
     const relationID = createUniqueId();
     const tabID = (ownerID: string) => `${relationID}-tab-${encodeURIComponent(ownerID)}`;
     const panelID = (ownerID: string) => `${relationID}-panel-${encodeURIComponent(ownerID)}`;
-    const hasTabs = () => Boolean(group().provider_entry || group().gateway_tab_id);
+    const hasTabs = createMemo(() => Boolean(group().provider_entry || group().gateway_tab_id));
     const active = () => activeOwnerID(group());
+    let card!: HTMLDivElement;
+    let heading!: HTMLDivElement;
+    const [tabsVisible, setTabsVisible] = createSignal(false);
+    // A background pairing can mount Tabs several screens away. Only an
+    // exposed access strip should run Floe's active-tab reveal and measurement.
+    createEffect(on(hasTabs, multiple => {
+      if (!multiple) return;
+      const observer = new IntersectionObserver(([entry]) => setTabsVisible(entry.intersectionRatio >= 1), { threshold: 1 });
+      observer.observe(heading);
+      onCleanup(() => { observer.disconnect(); setTabsVisible(false); });
+    }));
     const memberIDs = createMemo(() => group().owner_ids ?? group().attachment_ids, undefined, {
       equals: (left, right) => left.length === right.length && left.every((id, index) => id === right[index]),
     });
     const gatewayTabID = createMemo(() => group().gateway_tab_id);
+    // Capture focus before Solid disposes a removed tab or owner. Do not steal
+    // it from a new destination, an overlay or another card.
+    createRenderEffect(on(memberIDs, () => {
+      const focused = document.activeElement;
+      if (!focused || !card.contains(focused)) return;
+      queueMicrotask(() => {
+        if (!card.isConnected || document.activeElement !== document.body || focused.isConnected) return;
+        card.querySelector<HTMLElement>('[role="tab"][aria-selected="true"], [role="tabpanel"]:not([aria-hidden])')?.focus({ preventScroll: true });
+      });
+    }, { defer: true }));
     const [selectedGateway,setSelectedGateway] = createSignal('');
     const gatewayMembers = () => group().primary_entry.runtime_service?.gateway_memberships ?? [];
     createEffect(() => {
@@ -664,27 +698,28 @@ export function EnvironmentCardsPanel(
       };
     }));
     return (
-      <Card class={cn("redeven-environment-card overflow-hidden", (active() === group().gateway_tab_id
+      <Card ref={card} class={cn("redeven-environment-card overflow-hidden", (active() === group().gateway_tab_id
         ? gatewayEntry().is_open : group().member_entries.find(entry => entry.id === active())?.is_open) && "redeven-environment-card--open")} data-environment-group={cardProps.groupID}>
-        <div class="redeven-environment-access-heading">
-          <Show when={hasTabs()} fallback={
-            <span class="redeven-environment-kind-tag" title={props.presentation.card(group().primary_entry).kind_label}>
-              <Dynamic component={environmentAccessIcons[group().primary_entry.kind]} aria-hidden="true" />
-              <span class="redeven-control-label">{props.presentation.card(group().primary_entry).kind_label}</span>
-            </span>
-          }>
-            <Tabs
-              items={items()}
-              activeId={active()}
-              activationTiming="immediate"
-              onChange={id => selectOwner(group(), id)}
-              ariaLabel={props.i18n.t('environmentCenter.accessPerspective')}
-              size="sm"
-              features={{ scrollButtons: 'never' }}
-              class="redeven-environment-owner-tabs"
-              title={items().map(item => item.fullName).join(' / ')}
-              slotClassNames={{ scrollContainer: 'redeven-environment-owner-tablist', tab: 'redeven-environment-owner-tab' }}
-            />
+        <div ref={heading} class="redeven-environment-access-heading" data-multiple={hasTabs()}>
+          <span class="redeven-environment-kind-tag" aria-hidden={hasTabs() || undefined} title={props.presentation.card(group().primary_entry).kind_label}>
+            <Dynamic component={environmentAccessIcons[group().primary_entry.kind]} aria-hidden="true" />
+            <span class="redeven-control-label">{props.presentation.card(group().primary_entry).kind_label}</span>
+          </span>
+          <Show when={hasTabs()}>
+            <ViewActivationProvider value={{ id: relationID, active: tabsVisible, activationSeq: () => 0 }}>
+              <Tabs
+                items={items()}
+                activeId={active()}
+                activationTiming="immediate"
+                onChange={id => selectOwner(group(), id)}
+                ariaLabel={props.i18n.t('environmentCenter.accessPerspective')}
+                size="sm"
+                features={{ scrollButtons: 'never', indicator: { mode: 'pill' } }}
+                class="redeven-environment-owner-tabs"
+                title={items().map(item => item.fullName).join(' / ')}
+                slotClassNames={{ scrollContainer: 'redeven-environment-owner-tablist', tab: 'redeven-environment-owner-tab' }}
+              />
+            </ViewActivationProvider>
           </Show>
         </div>
         <div class="redeven-environment-owner-stack">
@@ -872,12 +907,15 @@ function EnvironmentOwnerSurface(
     const original = props.presentation.card(props.environment);
     return props.gatewayPerspective && props.gatewayMember ? {...original,status_label:props.i18n.t(`gatewayMembership.${props.gatewayMember.phase}`),status_tone:['joined','accessible'].includes(props.gatewayMember.phase) ? 'success' as const : 'warning' as const} : original;
   });
+  const ownerFacts = createMemo(() => props.gatewayPerspective ? [] : props.presentation.facts(props.environment));
+  const cloudSource = createMemo(() => props.paired && props.relationshipRole === 'cloud'
+    ? ownerFacts().find(fact => fact.id === 'SOURCE') : undefined);
   const facts = createMemo(() => props.gatewayPerspective ? [
     ...((runtime().runtime_service?.gateway_memberships?.length ?? 0) > 1 ? [] : [
       {id:'gateway-name',label:props.i18n.t('gatewayConnections.tab'),value:props.gatewayMember?.gateway_name || props.gatewayMember?.gateway_id || '',value_tone:'default' as const},
     ]),
     {id:'gateway-address',label:props.i18n.t('gatewayJoin.address'),value:props.gatewayMember?.endpoints[0]?.address ?? '',value_tone:'default' as const,copy_value:true as const},
-  ] : props.presentation.facts(props.environment).filter(fact => fact.id !== 'cloud-connection' || (!props.paired && !showCloudRow())));
+  ] : ownerFacts().filter(fact => fact !== cloudSource() && (fact.id !== 'cloud-connection' || (!props.paired && !showCloudRow()))));
   const environmentActionModel = createMemo(() => buildProviderBackedEnvironmentActionModel(props.environment));
   const ownerLabel = createMemo(() => props.paired
     ? props.i18n.t('environmentCenter.relationshipOwnerLabel', {
@@ -1038,7 +1076,14 @@ function EnvironmentOwnerSurface(
           </DesktopTooltip>
         </div>
         <div class="redeven-environment-owner-status">
-          <EnvironmentStatusIndicator tone={card().status_tone} title={card().status_label}>{card().status_label}</EnvironmentStatusIndicator>
+          <EnvironmentStatusIndicator tone={card().status_tone} title={card().status_label}>
+            <EnvironmentValue value={card().status_label} />
+          </EnvironmentStatusIndicator>
+          <Show when={cloudSource()}>{source => (
+            <Show when={source().action} fallback={<span class="redeven-control-label" title={source().value}>{source().value}</span>}>
+              {action => <EnvironmentFactAction action={action()} value={source().value} onAction={props.runEnvironmentCardFactAction} />}
+            </Show>
+          )}</Show>
           <Show when={props.relationshipRole !== 'cloud'}>
             <span class="redeven-card-runtime-age" title={card().runtime_started_label}>
               <Clock aria-hidden="true" />
@@ -1055,39 +1100,41 @@ function EnvironmentOwnerSurface(
           </Show>
         </div>
       </CardHeader>
-      <CardContent class="flex flex-col px-4 pb-3 redeven-environment-owner-facts">
-        {props.gatewaySelector}
-        <props.Facts
-          environmentID={props.environment.id} i18n={props.i18n} facts={facts()}
-          environmentLabel={props.environment.label} minRows={props.gatewayPerspective && (runtime().runtime_service?.gateway_memberships?.length ?? 0) > 1 ? 1 : props.paired || showCloudRow() ? 2 : 3}
-          onFactAction={props.runEnvironmentCardFactAction}
-          configureAddress={props.environment.can_edit ? target => props.editEnvironment(props.environment, target) : undefined}
-          openInBrowser={props.openInBrowser} copyEnvironmentValue={props.copyEnvironmentValue}
-          endpointPopoverOpen={props.endpointPopoverOpen} onEndpointPopoverOpenChange={props.onEndpointPopoverOpenChange}
-          selectedEndpointID={props.selectedEndpointID} selectEndpointForQRCode={props.selectEndpointForQRCode}
-        />
-        <Show when={props.paired && props.relationshipRole === 'cloud' && !cloudBinding()?.cloud}>{props.connectionStatus()}</Show>
-        <Show when={showCloudRow()}>
-          <RuntimeCloudConnections targetID={targetID()!} runtimeLabel={runtime().label} binding={cloudBinding()!} available={targetAvailable()} onOpenChange={setCloudOpen}
-            connect={connectAction() && {label:connectAction()!.label, enabled:connectAction()!.action.enabled, reason:connectAction()!.action.disabled_reason,
-              run:() => { const item = connectAction(); if (targetAvailable() && item?.action.enabled) void props.runLocalEnvironmentAction(runtime(),item.action,'connect'); }}}
-            memberships={runtime().runtime_service?.gateway_memberships ?? []} i18n={props.i18n} openInBrowser={props.openInBrowser}
-            onChanged={async () => { if (!await props.refreshEnvironmentRuntime(runtime(), 'connect')) throw new Error('Runtime status could not be refreshed'); }} />
+      <div class="redeven-environment-owner-details">
+        <CardContent class="flex flex-col px-4 pb-3 redeven-environment-owner-facts">
+          {props.gatewaySelector}
+          <props.Facts
+            environmentID={props.environment.id} i18n={props.i18n} facts={facts()}
+            environmentLabel={props.environment.label}
+            onFactAction={props.runEnvironmentCardFactAction}
+            configureAddress={props.environment.can_edit ? target => props.editEnvironment(props.environment, target) : undefined}
+            openInBrowser={props.openInBrowser} copyEnvironmentValue={props.copyEnvironmentValue}
+            endpointPopoverOpen={props.endpointPopoverOpen} onEndpointPopoverOpenChange={props.onEndpointPopoverOpenChange}
+            selectedEndpointID={props.selectedEndpointID} selectEndpointForQRCode={props.selectEndpointForQRCode}
+          />
+          <Show when={props.paired && props.relationshipRole === 'cloud' && !cloudBinding()?.cloud}>{props.connectionStatus()}</Show>
+          <Show when={showCloudRow()}>
+            <RuntimeCloudConnections targetID={targetID()!} runtimeLabel={runtime().label} binding={cloudBinding()!} available={targetAvailable()} onOpenChange={setCloudOpen}
+              connect={connectAction() && {label:connectAction()!.label, enabled:connectAction()!.action.enabled, reason:connectAction()!.action.disabled_reason,
+                run:() => { const item = connectAction(); if (targetAvailable() && item?.action.enabled) void props.runLocalEnvironmentAction(runtime(),item.action,'connect'); }}}
+              memberships={runtime().runtime_service?.gateway_memberships ?? []} i18n={props.i18n} openInBrowser={props.openInBrowser}
+              onChanged={async () => { if (!await props.refreshEnvironmentRuntime(runtime(), 'connect')) throw new Error('Runtime status could not be refreshed'); }} />
+          </Show>
+          <Show when={runtime().kind !== 'provider_environment' && targetID()}>
+            <RuntimeGatewayJoinPanel gateways={props.gateways} targetLabel={runtime().runtime_connection_target?.label ?? runtime().label} focusOwner={() => ownerElement?.focus()} targetID={targetID()!} i18n={props.i18n} purpose={gatewayJoinPurpose()} address={gatewayJoinAddress()} openRequest={gatewayJoinOpenRequest()} authorityKey={JSON.stringify([targetAvailable(), environmentInteractionIdentity(runtime()), !!runtime().runtime_service?.capabilities?.runtime_gateway?.supported])} submissionBlocked={!targetAvailable() || !runtime().runtime_service?.capabilities?.runtime_gateway?.supported} hideTrigger onClose={()=>{setJoinOpen(false);void props.refreshEnvironmentRuntime(runtime(),'connect');}} />
+            <RuntimeGatewayConnectionsDialog targetID={targetID()!} mode={gatewayMode()} available={targetAvailable() && !!runtime().runtime_service?.capabilities?.runtime_gateway?.supported}
+              gatewayID={gatewayActionID()} authorityKey={JSON.stringify([environmentInteractionIdentity(runtime()), (runtime().runtime_service?.gateway_memberships ?? []).map(member => [member.gateway_id, member.attachment_id, member.identity_fingerprint, member.runtime_public_id])])}
+              i18n={props.i18n} onClose={()=>setGatewayMode(undefined)} onChanged={()=>void props.refreshEnvironmentRuntime(runtime(),'connect')} focusOwner={()=>ownerElement?.focus()} />
+          </Show>
+        </CardContent>
+        <Show when={!props.environment.pinned && props.otherPinnedOwner}>
+          <div class="redeven-other-owner-pin"><Pin class="h-3 w-3" />
+            <span class="redeven-control-label" title={props.i18n.t('environmentCenter.pinnedThroughOwner', { owner: props.otherPinnedOwner?.kind === 'provider_environment'
+              ? props.i18n.t('environmentCenter.providerFilter') : props.i18n.t('environmentCenter.runtimeOwner') })}>{props.i18n.t('environmentCenter.pinnedThroughOwner', { owner: props.otherPinnedOwner?.kind === 'provider_environment'
+              ? props.i18n.t('environmentCenter.providerFilter') : props.i18n.t('environmentCenter.runtimeOwner') })}</span>
+          </div>
         </Show>
-        <Show when={runtime().kind !== 'provider_environment' && targetID()}>
-          <RuntimeGatewayJoinPanel gateways={props.gateways} targetLabel={runtime().runtime_connection_target?.label ?? runtime().label} focusOwner={() => ownerElement?.focus()} targetID={targetID()!} i18n={props.i18n} purpose={gatewayJoinPurpose()} address={gatewayJoinAddress()} openRequest={gatewayJoinOpenRequest()} authorityKey={JSON.stringify([targetAvailable(), environmentInteractionIdentity(runtime()), !!runtime().runtime_service?.capabilities?.runtime_gateway?.supported])} submissionBlocked={!targetAvailable() || !runtime().runtime_service?.capabilities?.runtime_gateway?.supported} hideTrigger onClose={()=>{setJoinOpen(false);void props.refreshEnvironmentRuntime(runtime(),'connect');}} />
-          <RuntimeGatewayConnectionsDialog targetID={targetID()!} mode={gatewayMode()} available={targetAvailable() && !!runtime().runtime_service?.capabilities?.runtime_gateway?.supported}
-            gatewayID={gatewayActionID()} authorityKey={JSON.stringify([environmentInteractionIdentity(runtime()), (runtime().runtime_service?.gateway_memberships ?? []).map(member => [member.gateway_id, member.attachment_id, member.identity_fingerprint, member.runtime_public_id])])}
-            i18n={props.i18n} onClose={()=>setGatewayMode(undefined)} onChanged={()=>void props.refreshEnvironmentRuntime(runtime(),'connect')} focusOwner={()=>ownerElement?.focus()} />
-        </Show>
-      </CardContent>
-      <Show when={!props.environment.pinned && props.otherPinnedOwner}>
-        <div class="redeven-other-owner-pin"><Pin class="h-3 w-3" />
-          <span class="redeven-control-label" title={props.i18n.t('environmentCenter.pinnedThroughOwner', { owner: props.otherPinnedOwner?.kind === 'provider_environment'
-            ? props.i18n.t('environmentCenter.providerFilter') : props.i18n.t('environmentCenter.runtimeOwner') })}>{props.i18n.t('environmentCenter.pinnedThroughOwner', { owner: props.otherPinnedOwner?.kind === 'provider_environment'
-            ? props.i18n.t('environmentCenter.providerFilter') : props.i18n.t('environmentCenter.runtimeOwner') })}</span>
-        </div>
-      </Show>
+      </div>
       <CardFooter class="redeven-environment-owner-footer mt-auto flex items-center gap-2 border-t border-border/60 px-4 pt-3 pb-2.5">
         <props.Actions
           i18n={props.i18n}

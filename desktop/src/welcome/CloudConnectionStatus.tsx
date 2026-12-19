@@ -4,6 +4,7 @@ import { Button } from '@floegence/floe-webapp-core/ui';
 import type { DesktopEnvironmentEntry } from '../shared/desktopLauncherIPC';
 import type { DesktopI18n, DesktopTranslationKey } from '../shared/i18n';
 import { DesktopActionPopover } from './DesktopActionPopover';
+import { EnvironmentValue } from './environmentCardPrimitives';
 import { buildProviderBackedEnvironmentActionModel, type EnvironmentActionModel } from './viewModel';
 
 export function cloudConnectionState(runtime: DesktopEnvironmentEntry, cloud: DesktopEnvironmentEntry): string {
@@ -123,7 +124,7 @@ export function CloudConnectionStatus(props: Readonly<{
             aria-label={`${props.i18n.t('providerRecovery.details')}: ${props.i18n.t(titleKey())}`}
             title={`${props.i18n.t(titleKey())} · ${props.i18n.t('providerRecovery.details')}`}
             onClick={() => setDetailsOpen(!detailsOpen())}>
-            <span role="status" aria-live="polite">{props.i18n.t(statusKey())}</span><Info aria-hidden="true" />
+            <EnvironmentValue announce value={props.i18n.t(statusKey())} /><Info aria-hidden="true" />
           </button>
         </DesktopActionPopover>
         <Show when={canRestore() || (state() === 'sign_in_required' && props.onSignIn)}>

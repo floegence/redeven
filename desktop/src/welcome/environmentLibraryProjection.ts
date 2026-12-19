@@ -39,8 +39,11 @@ export function buildEnvironmentLibraryDisplayGroups(
     const ownerID = attached ? candidate.id : entry.id;
     membersByOwner.set(ownerID, [...(membersByOwner.get(ownerID) ?? []), entry]);
   }
-  return [...membersByOwner].map(([id, members]) => {
-    const primary = byID.get(id)!;
+  // The registration owns the slot. An earlier Cloud or Gateway entry may
+  // contribute a perspective or a pin, but never its position in the list.
+  return entries.filter(entry => membersByOwner.has(entry.id)).map(primary => {
+    const id = primary.id;
+    const members = membersByOwner.get(id)!;
     const provider = members.find(entry => entry.kind === 'provider_environment' && entry.id !== id);
     const gateways = members.filter(entry => entry.kind === 'gateway_environment' && entry.id !== id);
     const ordered = [primary, ...(provider ? [provider] : []), ...gateways];

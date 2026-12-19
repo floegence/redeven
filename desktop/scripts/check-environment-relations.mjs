@@ -1,9 +1,8 @@
 import assert from 'node:assert/strict';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
-import { chromium } from '../../internal/envapp/ui_src/node_modules/playwright/index.mjs';
-import { createSSHSettingsPreviewServer } from './ssh-settings-preview.mjs';
+import { openWelcomeCardPreview } from './welcome-card-preview.mjs';
 
 async function assertGridAlignment(page, label) {
   const failures = await page.locator('.redeven-environment-grid:visible').evaluateAll(grids => grids.flatMap(grid => {
@@ -22,12 +21,9 @@ async function assertGridAlignment(page, label) {
   assert.deepEqual(failures, [], `${label}: cards, titles and action footers align`);
 }
 
-const output = fileURLToPath(new URL('../dist/environment-relation-acceptance/', import.meta.url));
-await mkdir(output, { recursive: true });
-const server = await createSSHSettingsPreviewServer(0);
-await server.watcher.close();
-const browser = await chromium.launch({ headless: true });
+const { output, server, browser } = await openWelcomeCardPreview('environment-relation-acceptance');
 const report = { commit: execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(),
+  engine: browser.browserType().name(), version: browser.version(),
   pid: process.pid, url: server.resolvedUrls.local[0], output, cases: [], errors: [] };
 try {
   const { mixedEnvironmentFixture } = await server.ssrLoadModule(fileURLToPath(new URL('../src/testSupport/mixedEnvironmentFixture.ts', import.meta.url)));

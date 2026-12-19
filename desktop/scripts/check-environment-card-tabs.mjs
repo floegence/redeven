@@ -1,16 +1,12 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import { chromium } from '../../internal/envapp/ui_src/node_modules/playwright/index.mjs';
-import { createSSHSettingsPreviewServer } from './ssh-settings-preview.mjs';
+import { openWelcomeCardPreview } from './welcome-card-preview.mjs';
 
-const output = fileURLToPath(new URL('../dist/environment-card-tabs/', import.meta.url));
-await mkdir(output, { recursive: true });
-const server = await createSSHSettingsPreviewServer(0);
-await server.watcher.close();
-const browser = await chromium.launch({ headless: true });
+const { output, server, browser } = await openWelcomeCardPreview('environment-card-tabs');
 const report = { commit: execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(),
+  engine: browser.browserType().name(), version: browser.version(),
   pid: process.pid, url: server.resolvedUrls.local[0], output, cases: [], errors: [] };
 async function assertCenteredActions(page, label) {
   const failures = await page.locator('.redeven-split-action-primary button:visible').evaluateAll(buttons =>
@@ -65,6 +61,8 @@ try {
           await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
           const label = `${locale}/${runtime}/${tabCount} tabs/${width}px/${fontSize}px/${scheme}`;
           const tabs = pair.getByRole('tab');
+          await pair.locator('[role="tablist"]').scrollIntoViewIfNeeded();
+          await pair.locator('[data-floe-tab-indicator="pill"]').waitFor();
           assert.equal(await tabs.count(), tabCount, label);
           assert.equal(await tabs.first().locator('span').last().textContent(), i18n.t(`environmentCenter.accessTabs.${runtime}`), label);
           const fullNames = (await pair.locator('.redeven-environment-owner-tabs').getAttribute('title')).split(' / ');
@@ -89,7 +87,8 @@ try {
             }
             const last = card.querySelector('[role="tab"]:last-child').getBoundingClientRect();
             if (Math.abs(last.right - rail.right) > 1) failures.push('unused track segment');
-            if (card.querySelector('[role="tablist"] > [aria-hidden="true"]')) failures.push('decorative indicator');
+            const pills = card.querySelectorAll('[role="tablist"] > [data-floe-tab-indicator="pill"][aria-hidden="true"]');
+            if (pills.length !== 1) failures.push('expected one Floe selection pill');
             return failures;
           });
           assert.deepEqual(failures, [], label);

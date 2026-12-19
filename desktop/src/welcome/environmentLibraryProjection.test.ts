@@ -1,6 +1,7 @@
 import { decorateEnvironmentAccess } from '../main/environmentAccess';
 import { catalogFixture, memberFixture } from '../testSupport/gatewayMembershipFixture';
 import { describe, expect, it } from 'vitest';
+import { linkedEnvironmentFixture } from '../testSupport/linkedEnvironmentFixture';
 
 import { buildDesktopWelcomeSnapshot } from '../main/desktopWelcomeState';
 import {
@@ -34,6 +35,16 @@ function gatewaySource(overrides: Partial<DesktopGatewaySource> = {}): DesktopGa
 }
 
 describe('environmentLibraryProjection', () => {
+  it.each(['local_environment', 'ssh_environment', 'wsl_environment'] as const)(
+    'anchors a paired card to its %s registration even when Cloud was listed first', kind => {
+      const { runtime, cloud } = linkedEnvironmentFixture(kind);
+      const other = { ...runtime, id: 'another-runtime', access_group_id: 'another-runtime' };
+      const groups = buildEnvironmentLibraryDisplayGroups([cloud, other, runtime]);
+      expect(groups.map(group => group.id)).toEqual([other.id, runtime.id]);
+      expect(groups[1].member_entries).toEqual([runtime, cloud]);
+    },
+  );
+
   it('projects a linked Runtime and Cloud Environment as one visual group', () => {
     const local = testProviderBoundLocalEnvironment('https://provider.example.invalid', 'env_demo', {
       label: 'Local Environment',
