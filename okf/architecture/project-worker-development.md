@@ -3,7 +3,7 @@ type: Product Architecture
 title: Project Worker repository development
 tags: [projects, flower, workers, sandbox]
 lifecycle: contract
-reviewed_at: "2026-12-18"
+reviewed_at: "2026-12-19"
 ---
 # Summary
 
@@ -15,7 +15,7 @@ One authorized Redi role invocation delegates one bounded assignment to one regi
 - Start the installed CLI in the selected checkout or reviewed copy. Send the role and assignment once. Preserve the CLI's local account, provider environment, project trust, instructions, tools, permissions and session defaults. Keep Redeven-internal variables private and use trusted executable paths. Redeven supplies no extensions, tool policy, approval responses, MCP bridge or per-turn command loop. Never interpret stdout as instructions or inspect model tool lists. See [model binding](project-worker-routing.md).
 - Run [Codex exec](https://developers.openai.com/codex/noninteractive/) without its shared daemon, [OpenCode run](https://opencode.ai/docs/cli/) with standalone JSON events, [Pi RPC](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/rpc.md), [Claude Code print](https://code.claude.com/docs/en/cli-reference) with JSON output or [Antigravity CLI](https://antigravity.google/docs/cli/headless/) with an embedded server and one stream-json user event on stdin.
 - Record CLI PID and phase (worker, then verification). Retain bounded answers and check evidence. Keep tool events and diagnostics private. Require a final OpenCode step, a non-error Claude success or one successful Antigravity result. Pi owns retries and follow-ups. Require prompt start, final assistant stop and settlement. Ignore Pi notifications. Report blocking dialogs as input required without changing permissions.
-- Check live development authority at launch, during work, at CLI exit and around verification. Cancellation before settlement wins over exit zero. Signal Codex, OpenCode and Antigravity to stop their own sessions before forced termination. Allow up to five seconds for session helpers to exit. Cancellation stops remaining group members. Unconfirmed group or output closure and forced termination after a normal exit mean unknown. A bounded post-stop snapshot can preserve edits without running checks. See [receipts](project-workspaces.md).
+- Check live development authority at launch, during work, at CLI exit and around verification. Cancellation before settlement wins over exit zero. Signal Codex, OpenCode and Antigravity to stop their own sessions before forced termination. Allow up to five seconds for session helpers to exit. On cancellation, stop remaining group members after a bounded grace period before the command wait closes inherited output pipes. Confirm exit separately. Unconfirmed group or output closure and forced termination after a normal exit mean unknown. A bounded post-stop snapshot can preserve edits without running checks. See [receipts](project-workspaces.md).
 
 ## Single-work approval
 
@@ -55,6 +55,6 @@ TestProjectHandoff, TestProjectExpiredDeliveryRenewal and TestProjectDeliverySco
 
 Run pnpm run test:project-delivery with WebKit, REDEVEN_PROJECT_TEST_BINARY, REDEVEN_PROJECT_TEST_CODEX and native sandbox admission. Verify approval, live execution, receipt, acceptance, independent patch replay and explicit application to one of two clean Git repositories.
 
-TestProjectWorkerAntigravityDelivery and TestProjectWorkerFlowerDelivery cover delegation, cancellation and terminal receipts. REDEVEN_TEST_HEADLESS_WORKERS=1 runs TestInstalledHeadlessWorkers with a loopback Claude provider and the unsigned Antigravity error path in empty homes.
+TestWorkerCancelDrainsHelperBeforeClosingOutput, TestProjectWorkerAntigravityDelivery and TestProjectWorkerFlowerDelivery cover delegation, cancellation and terminal receipts. REDEVEN_TEST_HEADLESS_WORKERS=1 runs TestInstalledHeadlessWorkers with a loopback Claude provider and the unsigned Antigravity error path in empty homes.
 
 REDEVEN_WORKER_TEST_AGENTS selects installed adapters with isolated loopback models, not personal subscriptions. TestInstalledPiPersistentDialogue checks concurrent CLI isolation and cancellation. TestInstalledWorkerNativeShell checks native OpenCode and Pi commands. TestInstalledWorkerReadOnlyProfile confirms that Codex retains its configured write denial. TestWorkerNativeHelperLifecycle checks shutdown and cancellation. TestProjectWorkerInstalledFlowerDelivery exercises native edits, native project guidance, process stop and terminal notices. The per-adapter RoleWorkContinuity tests check concurrent repositories, new-chat continuation, receipts and acceptance. TestProjectWorkItemConcurrentContinuation fences competing successors.

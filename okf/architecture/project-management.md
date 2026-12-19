@@ -3,7 +3,7 @@ type: Product Architecture
 title: Project manager and specialist assignments
 tags: [projects, flower, permissions, delegation]
 lifecycle: contract
-reviewed_at: "2026-12-18"
+reviewed_at: "2026-12-19"
 ---
 # Summary
 
@@ -27,7 +27,7 @@ project_manage and project_assign require an authorized full-access Floret effec
 
 Match the user's directory reference or infer the checkout from the request; ask only when ambiguous. With process authority show eligible IDs, names and paths to assigners and Worker-capable roles. Restrict existing repository work to its checkout. A repository-free manager may still see assignment choices. References grant nothing.
 
-Assign one current active specialist, goal, criteria, optional eligible repository and Project-scoped stable key. Changed replays conflict. Bind manager, specialist root and item atomically. Claim one send through typed Redi input, attributed to the manager, with the authorized model and tool ceiling, never copied chat. Do not retry uncertain admission. Specialists coordinate Workers within their own authority. An assignment receipt or a specialist reply is not a deliverable.
+Assign one current active specialist, goal, criteria, optional eligible repository and Project-scoped stable key. Changed replays conflict. Bind manager, specialist root and item atomically. Claim one send through typed Redi input, attributed to the manager, with the authorized model and tool ceiling, never copied chat. Show only sender and goal in the opening message. Resolve criteria, prerequisites, authority and identifiers from the bound item and model context. Do not retry uncertain admission. Specialists coordinate Workers within their own authority. An assignment receipt or a specialist reply is not a deliverable.
 
 Schema 19 links assignments via `parent_work_item_id` to open manager work without a repository, delivery, assignment or attempt. Freeze coordinated criteria. Prioritize current work and unresolved children in the brief; filter `project_inspect` work by parent across chats. Both acceptance paths require all children verified plus separate overall evidence.
 

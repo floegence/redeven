@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"strings"
+	"time"
 )
 
 // Use the CLI's own noninteractive mode, configuration and approval behavior.
@@ -37,7 +38,18 @@ func prepareWorker(ctx context.Context, cli workerAgentCLI, binary string, reque
 	if cli.id == "codex" || cli.id == "opencode" || cli.id == "antigravity" {
 		// Give the CLI time to stop its own tool sessions and private server.
 		// CommandContext still enforces WaitDelay.
-		cmd.Cancel = func() error { return cmd.Process.Signal(os.Interrupt) }
+		cmd.Cancel = func() error {
+			if err := cmd.Process.Signal(os.Interrupt); err != nil {
+				return err
+			}
+			deadline := time.Now().Add(cmd.WaitDelay)
+			for workerProcessGroupUnconfirmed(cmd) {
+				if !time.Now().Before(deadline) {
+					return terminateWorkerProcessGroup(cmd)
+				}
+			}
+			return nil
+		}
 	}
 	return cmd, nil
 }

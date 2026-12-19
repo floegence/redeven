@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	flruntime "github.com/floegence/floret/v7/runtime"
 	"github.com/floegence/redeven/internal/projects"
@@ -199,6 +200,45 @@ func TestProjectWorkerRejectsLateStop(t *testing.T) {
 	manager := &workerAgentManager{processes: map[string]*workerAgentProcess{"work": process}}
 	if ok, err := manager.Cancel("work", "thread", "project"); err == nil || ok || ctx.Err() != nil {
 		t.Fatal("reported a cancellation after settlement began")
+	}
+}
+
+func TestWorkerCancelDrainsHelperBeforeClosingOutput(t *testing.T) {
+	dir := t.TempDir()
+	cli := filepath.Join(dir, "agy")
+	script := `#!/bin/sh
+trap '' INT
+sleep 20 &
+echo ready > started
+wait
+`
+	if err := os.WriteFile(cli, []byte(script), 0700); err != nil {
+		t.Fatal(err)
+	}
+	identity, err := workerDirectoryIdentity(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 8*time.Second)
+	defer cancel()
+	cmd, err := prepareWorker(ctx, workerAgentCLI{id: "antigravity"}, cli, workerAgentStartRequest{WorkingDir: dir}, identity, dir, &workerAgentOutputCapture{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	for {
+		if _, err := os.Stat(filepath.Join(dir, "started")); err == nil || ctx.Err() != nil {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	cancel()
+	waitErr := cmd.Wait()
+	pending := workerProcessGroupUnconfirmed(cmd)
+	if !settleWorkerGroup(ctx, cmd) || pending || errors.Is(waitErr, exec.ErrWaitDelay) || !errors.Is(ctx.Err(), context.Canceled) {
+		t.Fatalf("unsettled cancellation: waiting on helper=%t, wait=%v, context=%v", pending, waitErr, ctx.Err())
 	}
 }
 
