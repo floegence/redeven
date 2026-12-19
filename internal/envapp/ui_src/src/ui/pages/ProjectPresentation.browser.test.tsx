@@ -2,6 +2,7 @@ import { expectFlowerColumn } from '../flowerConversationLayout.test-support';
 import '../../index.css';
 import '../flower-feature.css';
 import { FloeProvider } from '@floegence/floe-webapp-core';
+import { ActivityAppsMain } from '@floegence/floe-webapp-core/app';
 import { render } from 'solid-js/web';
 import { expect, it, onTestFinished, vi } from 'vitest';
 import { commands, page, userEvent } from 'vitest/browser';
@@ -335,7 +336,9 @@ function mount(withManager = false) {
   const env = {env_id:() => 'presentation',env:() => ({permissions:{can_read:true,can_write:true,can_execute:true}}),resourceCacheAccess:() => ({phase:'ready',generation:1,authenticatedScope:'owner/presentation'}),
     aiReadinessController:{snapshot:ready,loading:()=>false,retryPending:()=>false,busyStartedAt:()=>null,startupElapsedMs:()=>null,longStartupReadySequence:()=>0,refresh:async()=>ready()},
   } as unknown as EnvContextValue;
-  const dispose = render(() => <FloeProvider><I18nProvider><EnvContext.Provider value={env}><EnvProjectsPage /></EnvContext.Provider></I18nProvider></FloeProvider>,host);
+  const dispose = render(() => <FloeProvider><I18nProvider><EnvContext.Provider value={env}>
+    <ActivityAppsMain activeId={() => 'projects'} activationMode="after-paint" views={[{id:'projects', render: () => <EnvProjectsPage />}]} />
+  </EnvContext.Provider></I18nProvider></FloeProvider>,host);
   onTestFinished(() => {dispose();release();host.remove();localStorage.clear();}); return host;
 }
 

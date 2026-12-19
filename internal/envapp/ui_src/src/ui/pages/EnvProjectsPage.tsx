@@ -2,6 +2,7 @@ import { FlowerConversationLayout } from '../../../../../flower_ui/src/FlowerCon
 import type { RediScene } from '../../../../../flower_ui/src/icons/rediScene';
 import { batch, createEffect, createMemo, createSignal, createUniqueId, For, type JSX, Match, on, onCleanup, Show, Switch, untrack } from 'solid-js';
 import { createStore, reconcile } from 'solid-js/store';
+import { useViewActivation } from '@floegence/floe-webapp-core';
 import { Button, FeedbackIndicator, Input, SegmentedControl } from '@floegence/floe-webapp-core/ui';
 import { ArchiveIcon, CheckCircle, ChevronDown, ChevronRight, Cpu, ExternalLink, GitBranch, Layers, Link, Minus, Pencil, Plus, Refresh, Search, Settings, Stop, Trash, User, X } from '@floegence/floe-webapp-core/icons';
 import { Activity } from 'lucide-solid';
@@ -393,7 +394,18 @@ function ProjectFlowerConversation(props: {
   </div>;
 }
 
+const entryAnimations = new Set(['pr-reveal', 'pr-unfold', 'pr-greet', 'pr-panel-content', 'pr-plant', 'pr-contours']);
+
 export default function EnvProjectsPage() {
+  let page!: HTMLDivElement;
+  // Restoring display restarts CSS keyframes. Settle only workspace entrances
+  // before paint, leaving live status, portraits and embedded views alone.
+  createEffect(on(useViewActivation().visible, visible => {
+    if (!visible) return;
+    for (const animation of page.getAnimations({subtree:true})) {
+      if (animation instanceof CSSAnimation && entryAnimations.has(animation.animationName)) animation.finish();
+    }
+  }, {defer:true}));
   const env = useEnvContext();
   const i18n = useI18n();
   const access = () => env.resourceCacheAccess?.();
@@ -1069,7 +1081,7 @@ export default function EnvProjectsPage() {
   };
   const pending = () => <div class="pr-pending"><Show when={catalogFailed() || failed()} fallback={<span role="status">{i18n.t('common.status.loading')}</span>}><div role="alert">{i18n.t('projects.failed')} <Button size="sm" variant="outline" onClick={() => refresh(value => value + 1)}><Refresh size={14} />{i18n.t('common.actions.retry')}</Button></div></Show></div>;
 
-  return <div class="pr-page flex h-full min-h-0 flex-col text-sm text-foreground">
+  return <div ref={page} class="pr-page flex h-full min-h-0 flex-col text-sm text-foreground">
     <Show when={selected()} fallback={<main class="min-h-0 flex-1"><Show when={catalogReady() && !catalogFailed()} fallback={pending()}>
       <ProjectStart writable={canWrite()} start={trigger => edit('create',undefined,trigger)} archiveCount={archives().length} showArchive={showArchive} />
     </Show></main>}>

@@ -1,5 +1,6 @@
 import '../../index.css';
 import { FloeProvider } from '@floegence/floe-webapp-core';
+import { ActivityAppsMain } from '@floegence/floe-webapp-core/app';
 import { createSignal, type ParentProps } from 'solid-js';
 import { render } from 'solid-js/web';
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from 'vitest';
@@ -279,7 +280,7 @@ function bind() {
   });
 }
 
-function mount(width = 1280, writable = () => true) {
+function mount(width = 1280, writable = () => true, activity = () => 'projects') {
   const [phase, setPhase] = createSignal<'pending' | 'ready'>('pending');
   host = document.createElement('div');
   host.style.cssText = `height:820px;width:${width}px`;
@@ -295,7 +296,12 @@ function mount(width = 1280, writable = () => true) {
     openProjectApp,
     openFileBrowserAtPath,
   } as unknown as EnvContextValue;
-  dispose = render(() => <FloeProvider><I18nProvider><EnvContext.Provider value={env}><EnvProjectsPage /></EnvContext.Provider></I18nProvider></FloeProvider>, host);
+  dispose = render(() => <FloeProvider><I18nProvider><EnvContext.Provider value={env}>
+    <ActivityAppsMain activeId={activity} activationMode="after-paint" views={[
+      {id:'projects', render: () => <EnvProjectsPage />},
+      {id:'applications', render: () => <div>Applications</div>},
+    ]} />
+  </EnvContext.Provider></I18nProvider></FloeProvider>, host);
   bind();
   setPhase('ready');
 }
@@ -1372,6 +1378,39 @@ it('finds roles, work and workers without moving the conversation, and restores 
   expect(draft.element()).toBe(editor);
   await expect.element(draft).toHaveValue('Keep this text');
   await expect.element(page.getByRole('heading',{name:'API review'})).toBeVisible();
+});
+
+it.each([1440, 960])('restores open project tabs without sliding the panel or resizing chat at %ipx', async width => {
+  const [activity, select] = createSignal('projects');
+  await page.viewport(width, 840);
+  seedSelection();
+  mount(width, undefined, activity);
+  const settings = page.getByRole('complementary', {name:'Projects'}).getByRole('button', {name:'Settings', exact:true});
+  await expect.element(settings).toBeVisible();
+  (settings.element() as HTMLButtonElement).click();
+  const pane = host.querySelector<HTMLElement>('.pr-panels')!;
+  const chat = host.querySelector<HTMLElement>('.pr-split > .pr-main')!;
+  const layout = () => ({panelLeft: pane.getBoundingClientRect().left, chatWidth: chat.getBoundingClientRect().width});
+  const opening = layout();
+  await Promise.all(pane.getAnimations().map(animation => animation.finished));
+  const initial = layout();
+  expect(opening.panelLeft).toBeGreaterThan(initial.panelLeft);
+  const tab = page.getByRole('tab', {name:/^Settings/}).element();
+  const content = host.querySelectorAll('.pr-tree, .pr-panel-body:not([hidden]), .pr-settings');
+  expect(content).toHaveLength(3);
+  for (let visit = 0; visit < 2; visit++) {
+    select('applications');
+    expect(pane.getClientRects()).toHaveLength(0);
+    await new Promise(requestAnimationFrame);
+    select('projects');
+    expect(layout()).toEqual(initial);
+    expect(pane.getAnimations()).toHaveLength(0);
+    for (const section of content) expect(getComputedStyle(section).opacity).toBe('1');
+    await new Promise(requestAnimationFrame);
+    expect(layout()).toEqual(initial);
+    expect(tab.isConnected).toBe(true);
+    expect(tab.getAttribute('aria-selected')).toBe('true');
+  }
 });
 
 it('slides project tabs with the conversation, including a mid-close reversal', async () => {

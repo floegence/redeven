@@ -168,7 +168,8 @@ export function createProjectPanels(options: {
     };
     const hideLabel = () => i18n.t(compact() ? 'flowerChat.subagents.backToChat' : 'projectPanels.hide');
     return <Show when={mounted().length}>
-      <div ref={setPane} id={prefix} hidden={!active()} inert={!active()} class="pr-panels" style={{'--pr-panel-width':dockWidth()}}
+      <div ref={setPane} id={prefix} hidden={!active()} inert={!active()} data-floating-presence={presence.state()}
+        class="pr-panels" style={{'--pr-panel-width':dockWidth()}}
         classList={{'pr-panels--full':!!options.full(), 'pr-panels--dock':!!paintedTab() && !compact(), 'pr-panels--cover':!!paintedTab() && compact()}}>
         <Show when={paintedTab()}>
           <Show when={!compact()}>

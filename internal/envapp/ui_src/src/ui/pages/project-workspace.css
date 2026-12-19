@@ -806,9 +806,10 @@
   }
   .pr-panels--dock[hidden] { margin-inline-end: calc(-1 * var(--pr-panel-width)); }
   .pr-panels--cover[hidden] { translate: 100% 0; }
+  /* A retained Activity returns from display:none with its tabs already open. */
   @starting-style {
-    .pr-panels--dock { margin-inline-end: calc(-1 * var(--pr-panel-width)); }
-    .pr-panels--cover { translate: 100% 0; }
+    .pr-panels--dock:not([data-floating-presence=open]) { margin-inline-end: calc(-1 * var(--pr-panel-width)); }
+    .pr-panels--cover:not([data-floating-presence=open]) { translate: 100% 0; }
   }
   .pr-panels:not(.pr-panels--full) .pr-panel-body:not([hidden]) { animation: pr-panel-content 150ms var(--floe-ease-out); }
   .pr-panel-tab,.pr-panel-close { transition: color var(--floe-duration-fast),background-color var(--floe-duration-fast),opacity var(--floe-duration-fast); }

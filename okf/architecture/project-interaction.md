@@ -53,7 +53,7 @@ Exclude explicit delivery origins and assignment targets from chat navigation. S
 
 Search loaded roles, chats, work, Worker names/tasks and authored workflows. Temporarily expand matches. Filter live conversations by running Workers. Reset on Project change. Show non-archived workflows under authenticated authors with revision publication, not trigger state. Open only that workflow, retaining scope through history, previews and downloads.
 
-Keep navigation docked without a toggle above 720px. At 720px or less, overlay a drawer. Escape clears filters then closes and restores focus. Preserve drafts and focus content without opening the keyboard. Drag either divider or use arrows, Home and End. Double-click or Enter resets. Save sidebar width locally and reserve chat space. Slide the right pane intact with reversible motion, inert on exit. Respect reduced motion.
+Dock navigation without a toggle above 720px. Otherwise overlay a drawer. Escape clears filters then closes and restores focus. Preserve drafts and focus content without opening the keyboard. Drag either divider or use arrows, Home and End. Double-click or Enter resets. Save sidebar width locally and reserve chat space. Slide the right pane intact on open and close, reversible and inert on exit. Respect reduced motion. Returning to Projects restores the layout from the first frame without replaying slides or content fades.
 
 ## Editing
 
