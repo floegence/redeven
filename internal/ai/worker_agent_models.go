@@ -14,7 +14,7 @@ import (
 	"github.com/floegence/redeven/internal/projects"
 )
 
-var errWorkerModel = errors.New("task Worker model unavailable; refresh the model list in Project settings")
+var errWorkerModel = errors.New("Task Worker model unavailable. Check the Worker model in Project settings.")
 
 // ProjectWorkerModels lists development models for an interactive settings request.
 // Pass IDs across the API boundary, never CLI configuration or provider metadata.
@@ -37,6 +37,8 @@ func workerModels(ctx context.Context, cli workerAgentCLI, binary, stateDir, rep
 	switch cli.id {
 	case "codex":
 		args = []string{"--no-daemon", "app-server", "--listen", "stdio://"}
+	case "antigravity":
+		args = []string{"models"}
 	case "opencode":
 		args = []string{"models", "--standalone"}
 	case "pi":
@@ -72,15 +74,27 @@ func workerModels(ctx context.Context, cli workerAgentCLI, binary, stateDir, rep
 		models, err = codexModels(json.NewEncoder(input), json.NewDecoder(reader))
 	case "pi":
 		models, err = piModels(input, json.NewDecoder(reader))
-	case "opencode":
-		// The standalone models command emits one qualified ID per line.
+	case "opencode", "antigravity":
 		lines := bufio.NewScanner(reader)
 		for lines.Scan() {
-			if !projects.ValidWorkerModel(cli.id, lines.Text()) {
+			id := lines.Text()
+			if cli.id == "antigravity" {
+				// agy models documents one slug and a display name per row.
+				fields := strings.Fields(id)
+				if len(fields) == 0 {
+					continue
+				}
+				if len(fields) < 2 {
+					err = errWorkerModel
+					break
+				}
+				id = fields[0]
+			}
+			if !projects.ValidWorkerModel(cli.id, id) {
 				err = errWorkerModel
 				break
 			}
-			models = append(models, lines.Text())
+			models = append(models, id)
 		}
 		if lines.Err() != nil {
 			err = errWorkerModel
@@ -201,7 +215,7 @@ func workerModelInvocation(cli workerAgentCLI, model string) ([]string, error) {
 	switch cli.id {
 	case "codex":
 		return slices.Insert(args, len(args)-1, "--model", model), nil
-	case "opencode":
+	case "opencode", "claude_code", "antigravity":
 		return append(args, "--model", model), nil
 	case "pi":
 		// The RPC session selects the exact model before the first prompt.

@@ -7,14 +7,17 @@ import { fetchSessionJSON } from '../services/sessionHTTP';
 import { projectExecution } from '../i18n/locales/projectExecution';
 import { ProjectSelect } from './ProjectChrome';
 import { ProjectWorkerMark, RoleMark, useProjectRoleName, type ProjectRoleIdentity } from './ProjectIdentity';
-import { catalog, projectWorkerName, workerDetail, type Choice, type RoleExtensions } from './ProjectRoleExtensions';
+import { catalog, developmentWorkers, projectWorkerName, workerDetail, type Choice, type RoleExtensions } from './ProjectRoleExtensions';
 
 type Preference = { mode: 'auto' | 'prefer' | 'fixed' | 'instruction'; worker?: string; instruction?: string };
 type Role = ProjectRoleIdentity & RoleExtensions;
 export type ExecutionPolicy = { worker_models?: Record<string, string>; default: Preference; roles: Record<string, Preference>; concurrent: number; per_day: number };
 const defaults: ExecutionPolicy = { default: { mode: 'auto' }, roles: {}, concurrent: 8, per_day: 0 };
 const instructionLimit = 280;
-const developmentWorkers = ['codex', 'opencode', 'pi'];
+const claudeModelID = /^[A-Za-z0-9_][A-Za-z0-9_.:+@-]*(?:\/[A-Za-z0-9_][A-Za-z0-9_.:+@-]*)*(?:\[[A-Za-z0-9]+\])?$/;
+function invalidClaudeModel(model?: string) {
+  return !!model && (model.length > 256 || !claudeModelID.test(model));
+}
 
 export function effectivePreference(policy: ExecutionPolicy = defaults, roleID?: string) {
   return !roleID || policy.default.mode === 'fixed' ? policy.default : policy.roles?.[roleID] ?? policy.default;
@@ -40,6 +43,8 @@ function WorkerModelSelect(props: {
   const controller = new AbortController();
   onCleanup(() => controller.abort());
   const name = () => projectWorkerName(props.worker);
+  const inputID = createUniqueId();
+  const invalid = () => props.worker === 'claude_code' && invalidClaudeModel(props.model);
   const error = () => failed() ? labels().modelsFailed : models()?.length === 0 ? labels().modelsEmpty : undefined;
   const options = createMemo(() => {
     const selected = props.model;
@@ -71,14 +76,22 @@ function WorkerModelSelect(props: {
     <div class="pr-worker-model">
       <span class="pr-dispatch-source"><ProjectWorkerMark agent={props.worker} />{name()}</span>
       <div class="pr-worker-picker">
-        <ProjectSelect ariaLabel={name() + ' · ' + labels().models} value={props.model ?? ''} options={options()}
-          disabled={props.disabled || !props.available && !props.model} loading={loading()}
-          error={!loading() && props.available ? error() : undefined} onRetry={() => void load()}
-          search={{ label: labels().searchModels, placeholder: labels().searchModels }}
-          onOpenChange={open => { if (open && !models()?.length) void load(); }} onChange={props.change}
-          renderOption={option => <span class="pr-model-id">{option.label}</span>} />
+        <Show when={props.worker === 'claude_code'} fallback={
+          <ProjectSelect ariaLabel={name() + ' · ' + labels().models} value={props.model ?? ''} options={options()}
+            disabled={props.disabled || !props.available && !props.model} loading={loading()}
+            error={!loading() && props.available ? error() : undefined} onRetry={() => void load()}
+            search={{ label: labels().searchModels, placeholder: labels().searchModels }}
+            onOpenChange={open => { if (open && !models()?.length) void load(); }} onChange={props.change}
+            renderOption={option => <span class="pr-model-id">{option.label}</span>} />
+        }>
+          <Input aria-label={name() + ' · ' + labels().modelAlias} placeholder={labels().agentDefault} title={labels().modelAlias}
+            value={props.model ?? ''} disabled={props.disabled || !props.available && !props.model}
+            aria-invalid={invalid()} aria-describedby={invalid() ? inputID : undefined} autocomplete="off" spellcheck={false}
+            onInput={event => props.change(event.currentTarget.value.trim())} />
+        </Show>
       </div>
     </div>
+    <Show when={invalid()}><p id={inputID} role="alert" class="pr-dispatch-warning">{labels().invalidModel}</p></Show>
     <Show when={props.warning}><p class="pr-dispatch-warning">{props.warning}</p></Show>
     <Show when={props.model && models() && !models()?.includes(props.model!)}>
       <p class="pr-dispatch-warning" role="alert">{props.model} · {i18n.t('projectRole.unavailable')}</p>
@@ -108,7 +121,7 @@ export function ProjectExecution(props: {
   const enabled = createMemo(() => props.roles.filter(role => !role.disabled));
   const locked = () => policy().default.mode === 'fixed';
   const disabled = () => !props.writable || props.busy;
-  const invalid = () => invalidInstruction(policy().default) || !locked() && enabled().some(role => {
+  const invalid = () => invalidClaudeModel(policy().worker_models?.claude_code) || invalidInstruction(policy().default) || !locked() && enabled().some(role => {
     const preference = policy().roles?.[role.id];
     return invalidInstruction(preference) || preference?.worker && !role.worker_agents?.includes(preference.worker);
   });

@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/floegence/redeven/internal/projects"
 	"github.com/floegence/redeven/internal/storagecontract"
 )
 
@@ -31,7 +32,20 @@ type WorkerAgentCatalogItem struct {
 
 type workerAgentCLI struct{ id, name, version string }
 
-var workerAgentNames = []workerAgentCLI{{id: "claude_code", name: "Claude Code"}, {id: "codex", name: "Codex"}, {id: "opencode", name: "OpenCode"}, {id: "pi", name: "Pi"}, {id: "antigravity", name: "Antigravity"}}
+var workerAgentNames = map[string]string{
+	"codex": "Codex", "opencode": "OpenCode", "pi": "Pi", "claude_code": "Claude Code", "antigravity": "Antigravity CLI",
+}
+
+func (cli workerAgentCLI) command() string {
+	switch cli.id {
+	case "claude_code":
+		return "claude"
+	case "antigravity":
+		return "agy"
+	default:
+		return cli.id
+	}
+}
 
 func (s *Service) WorkerAgentCatalog() WorkerAgentCatalog {
 	ready := false
@@ -41,14 +55,14 @@ func (s *Service) WorkerAgentCatalog() WorkerAgentCatalog {
 		s.mu.Unlock()
 	}
 	items := make([]WorkerAgentCatalogItem, 0, len(workerAgentNames))
-	for _, candidate := range workerAgentNames {
-		item := WorkerAgentCatalogItem{ID: candidate.id, Name: candidate.name}
+	for _, id := range projects.DevelopmentWorkers() {
+		item := WorkerAgentCatalogItem{ID: id, Name: workerAgentNames[id]}
 		if !ready {
 			item.Reason = "runtime_unavailable"
 			items = append(items, item)
 			continue
 		}
-		cli, _, err := resolveWorkerAgent(candidate.id, "", s.stateDir)
+		cli, _, err := resolveWorkerAgent(id, "", s.stateDir)
 		if err != nil {
 			item.Reason = err.Error()
 		} else {
@@ -70,24 +84,11 @@ func (output *boundedProbeOutput) Write(data []byte) (int, error) {
 }
 
 func findWorkerAgent(id, repo string) (workerAgentCLI, string, error) {
-	index := slices.IndexFunc(workerAgentNames, func(cli workerAgentCLI) bool { return cli.id == id })
-	if index < 0 || (runtime.GOOS != "linux" && runtime.GOOS != "darwin") {
+	cli := workerAgentCLI{id: id, name: workerAgentNames[id]}
+	if !cli.supportsDevelopment() || (runtime.GOOS != "linux" && runtime.GOOS != "darwin") {
 		return workerAgentCLI{}, "", errors.New("unsupported_adapter")
 	}
-	cli := workerAgentNames[index]
-	command := id
-	if id == "claude_code" {
-		command = "claude"
-	}
-	if id == "antigravity" {
-		if _, err := exec.LookPath("agy"); err != nil {
-			if _, err := exec.LookPath("antigravity"); err != nil {
-				return workerAgentCLI{}, "", errors.New("not_installed")
-			}
-		}
-		return workerAgentCLI{}, "", errors.New("unsupported_adapter")
-	}
-	binary, err := exec.LookPath(command)
+	binary, err := exec.LookPath(cli.command())
 	if err != nil || !filepath.IsAbs(binary) {
 		return workerAgentCLI{}, "", errors.New("not_installed")
 	}
@@ -160,11 +161,8 @@ func trustedWorkerPath(repo string) string {
 }
 
 func (cli workerAgentCLI) taskMode() string {
-	switch cli.id {
-	case "codex", "opencode", "pi":
+	if slices.Contains(projects.DevelopmentWorkers(), cli.id) {
 		return "development"
-	case "claude_code":
-		return "repository"
 	}
 	return ""
 }
@@ -172,7 +170,10 @@ func (cli workerAgentCLI) taskMode() string {
 func workerAgentInvocation(cli workerAgentCLI) ([]string, error) {
 	switch cli.id {
 	case "claude_code":
-		return []string{"--print"}, nil
+		return []string{"--print", "--output-format", "json"}, nil
+	case "antigravity":
+		// Stream a single assignment over stdin without exposing it in argv.
+		return []string{"--no-server", "--input-format", "stream-json", "--output-format", "stream-json"}, nil
 	case "pi":
 		return []string{"--mode", "rpc"}, nil
 	case "opencode":

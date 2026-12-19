@@ -94,6 +94,12 @@ func (store *Store) WorkerRoute(ctx context.Context, owner session.PersonalDataO
 	return WorkerRoute{WorkerModels: policy.WorkerModels, Preference: policy.ForRole(role), Revision: policy.Revision, Workers: slices.DeleteFunc(current, func(id string) bool { return !slices.Contains(pinned, id) })}, nil
 }
 
+// DevelopmentWorkers gives the stable tie order for equal loads. Append new
+// adapters so installing one does not reorder existing choices.
+func DevelopmentWorkers() []string {
+	return []string{"codex", "opencode", "pi", "claude_code", "antigravity"}
+}
+
 func (pref WorkerPreference) valid() bool {
 	if pref.Mode == "instruction" {
 		return pref.Worker == "" && strings.TrimSpace(pref.Instruction) != "" && utf8.ValidString(pref.Instruction) && utf8.RuneCountInString(pref.Instruction) <= 280 && !strings.ContainsRune(pref.Instruction, 0)
@@ -104,7 +110,7 @@ func (pref WorkerPreference) valid() bool {
 	if pref.Mode == "auto" {
 		return pref.Worker == ""
 	}
-	return (pref.Mode == "prefer" || pref.Mode == "fixed") && (pref.Worker == "codex" || pref.Worker == "opencode" || pref.Worker == "pi")
+	return (pref.Mode == "prefer" || pref.Mode == "fixed") && slices.Contains(DevelopmentWorkers(), pref.Worker)
 }
 
 func saveExecution(ctx context.Context, tx *sql.Tx, project string, change Change) error {

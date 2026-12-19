@@ -9,7 +9,7 @@ import (
 )
 
 func TestWorkerNativeDelegation(t *testing.T) {
-	for id, want := range map[string][]string{"codex": {"--no-daemon", "exec", "-"}, "pi": {"--mode", "rpc"}, "opencode": {"run", "--standalone", "--format", "json"}, "claude_code": {"--print"}} {
+	for id, want := range map[string][]string{"codex": {"--no-daemon", "exec", "-"}, "pi": {"--mode", "rpc"}, "opencode": {"run", "--standalone", "--format", "json"}, "claude_code": {"--print", "--output-format", "json"}, "antigravity": {"--no-server", "--input-format", "stream-json", "--output-format", "stream-json"}} {
 		t.Run(id, func(t *testing.T) {
 			req := workerAgentStartRequest{WorkerID: id, Task: "Implement the change.", Scope: &projects.DeliveryScope{}}
 			args, err := workerAgentInvocation(workerAgentCLI{id: id})

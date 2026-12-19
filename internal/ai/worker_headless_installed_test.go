@@ -1,0 +1,105 @@
+//go:build darwin || linux
+
+package ai
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync/atomic"
+	"testing"
+	"time"
+)
+
+// Exercise the installed binaries with an empty home. The only model provider
+// is a local Anthropic Messages fixture. Antigravity must reject unsigned use.
+func TestInstalledHeadlessWorkers(t *testing.T) {
+	if os.Getenv("REDEVEN_TEST_HEADLESS_WORKERS") != "1" {
+		t.Skip("requires agy and claude on PATH")
+	}
+	for _, id := range []string{"antigravity", "claude_code"} {
+		t.Run(id, func(t *testing.T) {
+			ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+			defer cancel()
+			root, repo := t.TempDir(), t.TempDir()
+			cli, binary, err := resolveWorkerAgent(id, repo, root)
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Log(cli.name, cli.version)
+			identity, err := workerDirectoryIdentity(repo)
+			if err != nil {
+				t.Fatal(err)
+			}
+			req := workerAgentStartRequest{WorkerID: id, WorkingDir: repo, Task: "TEST_ASSIGNMENT_ONLY"}
+			env := []string{"HOME=" + root, "PATH=" + trustedWorkerPath(repo), "TMPDIR=" + root, "XDG_CONFIG_HOME=" + root, "XDG_DATA_HOME=" + root, "XDG_STATE_HOME=" + root, "XDG_CACHE_HOME=" + root}
+			var requests atomic.Int32
+			if id == "claude_code" {
+				req.WorkerModel = "claude-sonnet-4-5-20250929"
+				provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+					if r.URL.Path != "/v1/messages" {
+						http.NotFound(w, r)
+						return
+					}
+					var body struct {
+						Model    string
+						Messages json.RawMessage
+					}
+					if json.NewDecoder(r.Body).Decode(&body) != nil {
+						t.Error("invalid request")
+						w.WriteHeader(400)
+						return
+					}
+					if strings.Contains(string(body.Messages), req.Task) {
+						requests.Add(1)
+						if body.Model != req.WorkerModel {
+							t.Errorf("model=%q", body.Model)
+						}
+					}
+					w.Header().Set("Content-Type", "text/event-stream")
+					for _, frame := range []string{
+						fmt.Sprintf(`{"type":"message_start","message":{"id":"msg_test","type":"message","role":"assistant","model":%q,"content":[],"stop_reason":null,"stop_sequence":null,"usage":{"input_tokens":8,"output_tokens":0}}}`, body.Model),
+						`{"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}`,
+						`{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"WORKER_FIXTURE_RESULT"}}`,
+						`{"type":"content_block_stop","index":0}`,
+						`{"type":"message_delta","delta":{"stop_reason":"end_turn","stop_sequence":null},"usage":{"output_tokens":5}}`,
+						`{"type":"message_stop"}`,
+					} {
+						var event struct{ Type string }
+						if err := json.Unmarshal([]byte(frame), &event); err != nil {
+							t.Error(err)
+							return
+						}
+						fmt.Fprintf(w, "event: %s\ndata: %s\n\n", event.Type, frame)
+					}
+				}))
+				defer provider.Close()
+				env = append(env, "ANTHROPIC_BASE_URL="+provider.URL, "ANTHROPIC_API_KEY=sk-ant-test-only", "CLAUDE_CONFIG_DIR="+filepath.Join(root, "claude"), "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1")
+			}
+			cmd, err := prepareWorker(ctx, cli, binary, req, identity, repo, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			cmd.Env = env
+			var answer strings.Builder
+			stream := cmd.Stdout.(*workerJSONOutput)
+			stream.answer = &answer
+			err = cmd.Run()
+			if !settleWorkerGroup(ctx, cmd) || ctx.Err() != nil {
+				t.Fatal("process did not settle", ctx.Err())
+			}
+			if id == "antigravity" {
+				if stream.completed() || !stream.finished || !stream.failed || answer.Len() != 0 {
+					t.Fatal("expected an unsigned ERROR result", err)
+				}
+			} else if err != nil || !stream.completed() || answer.String() != "WORKER_FIXTURE_RESULT" || requests.Load() != 1 {
+				t.Fatal("missing Claude completion", err, requests.Load(), stream.finished, stream.failed)
+			}
+		})
+	}
+}

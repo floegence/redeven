@@ -38,8 +38,13 @@ func workerDirectoryIdentity(path string) (string, error) {
 }
 
 func validateWorkerRepositoryTree(ctx context.Context, repo string) error {
+	return validateWorkerTree(ctx, repo, true)
+}
+
+func validateWorkerTree(ctx context.Context, repo string, requireGit bool) error {
 	git, err := os.Lstat(filepath.Join(repo, ".git"))
-	if err != nil || (!git.IsDir() && !git.Mode().IsRegular()) {
+	missing := err != nil && (requireGit || !errors.Is(err, os.ErrNotExist))
+	if missing || err == nil && !git.IsDir() && !git.Mode().IsRegular() {
 		return errors.New("development requires a Git working tree root")
 	}
 	root, err := os.Stat(repo)

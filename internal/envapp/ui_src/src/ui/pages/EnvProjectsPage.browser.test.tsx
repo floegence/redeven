@@ -207,8 +207,8 @@ function bind() {
       if (path === `/_redeven_proxy/api/projects/${projectID}/work-items`) { workLoads++; return json(workItems); }
       if (path === `/_redeven_proxy/api/projects/${projectID}/workers/worker-1/stop` && init?.method === 'POST') { stoppedWorker = 'worker-1'; return json({ status: 'cancelling' }); }
       if (path === `/_redeven_proxy/api/projects/${projectID}/workers/catalog`) return json({ items: [
-        { id: 'claude_code', name: 'Claude Code', available: true }, { id: 'codex', name: 'Codex', available: true, task_mode: 'development', version: 'codex-cli 0.172.0' },
-        { id: 'opencode', name: 'OpenCode', available: true, task_mode: 'development' }, { id: 'pi', name: 'Pi', available: false, reason: 'unsupported_version' }, { id: 'antigravity', name: 'Antigravity', available: false, reason: 'not_installed' },
+        { id: 'claude_code', name: 'Claude Code', available: true, task_mode: 'development' }, { id: 'codex', name: 'Codex', available: true, task_mode: 'development', version: 'codex-cli 0.172.0' },
+        { id: 'opencode', name: 'OpenCode', available: true, task_mode: 'development' }, { id: 'pi', name: 'Pi', available: false, reason: 'unsupported_version' }, { id: 'antigravity', name: 'Antigravity CLI', available: false, reason: 'not_installed' },
       ] });
       if (path === '/_redeven_proxy/api/ai/skills') return json({ skills: [{ id: 'user:/review', name: 'Design review', enabled: true, effective: true }] });
       if (path === '/_redeven_proxy/api/ai/mcp') return mcpUnavailable ? new Response(null, { status: 503 }) : json({ servers: [{ id: 'docs', name: 'Documentation', revision: 3, enabled: true }] });

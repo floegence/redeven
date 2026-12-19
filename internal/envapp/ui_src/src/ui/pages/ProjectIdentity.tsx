@@ -1,4 +1,5 @@
 import { For, Show, createMemo } from 'solid-js';
+import { Orbit } from 'lucide-solid';
 import { Cpu } from '@floegence/floe-webapp-core/icons';
 import type { TerminalAgentCliIdentity } from '@floegence/floeterm-terminal-web/sessions';
 import { TerminalAgentGlyph } from '../widgets/TerminalAgentGlyph';
@@ -19,7 +20,7 @@ export function ProjectWorkerMark(props: { agent: string }) {
     if (agent === 'claude_code') return 'claude';
     if (agent === 'codex' || agent === 'pi' || agent === 'opencode') return agent;
   };
-  return <Show when={identity()} fallback={<Cpu size={15} />}>
+  return <Show when={identity()} fallback={props.agent === 'antigravity' ? <Orbit size={16} aria-hidden="true" /> : <Cpu size={15} />}>
     {agent => <TerminalAgentGlyph identity={agent()} class="size-4" />}
   </Show>;
 }

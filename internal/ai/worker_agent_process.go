@@ -181,16 +181,16 @@ func (m *workerAgentManager) Start(request workerAgentStartRequest) (string, err
 	if err != nil {
 		return "", err
 	}
-	if cli.supportsDevelopment() {
-		if err := validateWorkerRepositoryTree(request.ExecutionContext, request.WorkingDir); err != nil {
-			return "", err
-		}
-	}
 	item, err := m.store.ThreadWorkItem(request.ExecutionContext, request.SessionMeta.PersonalOwner(), request.ProjectID, request.RoleID, request.ThreadID)
 	if err != nil || item.ID != request.WorkItemID || item.RepositoryID != request.RepositoryID {
 		return "", projects.ErrConflict
 	}
 	if err := m.checkRelatedWork(request.ExecutionContext, request.StateDir, request.SessionMeta.PersonalOwner(), request.ProjectID, item); err != nil {
+		return "", err
+	}
+	// Preserve direct Claude Code assignments in registered non-Git directories.
+	requireGit := item.Scope != nil || cli.id != "claude_code"
+	if err := validateWorkerTree(request.ExecutionContext, request.WorkingDir, requireGit); err != nil {
 		return "", err
 	}
 	request.Scope = item.Scope
@@ -373,8 +373,8 @@ func (m *workerAgentManager) runWorkerProcess(ctx context.Context, cancel contex
 	endedAt := time.Now()
 	m.store.SetWorkerProgress(process.workID, "", 0)
 	status, exitCode, reason := workerAgentExitStatus(ctx, process, err)
-	if stream, ok := cmd.Stdout.(*openCodeWorkerOutput); ok && status == "completed" && !stream.completed() {
-		status, reason = "failed", "OpenCode did not confirm a complete answer. No automatic replay was attempted."
+	if stream, ok := cmd.Stdout.(*workerJSONOutput); ok && status == "completed" && !stream.completed() {
+		status, reason = "failed", cli.name+" did not confirm a complete answer. No automatic replay was attempted."
 	}
 	if status == "completed" && capture.preview() == "" {
 		status, reason = "failed", "The CLI exited without returning an answer. Verify the CLI account and model settings; the task was not replayed."

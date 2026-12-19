@@ -312,14 +312,28 @@ func TestProjectWorkerInstalledClaudeMetadata(t *testing.T) {
 	t.Logf("verified executable identity for %s; no model invocation", cli.version)
 }
 
-func TestProjectWorkerRejectsUnsupportedAdapter(t *testing.T) {
+func TestProjectWorkerNativeCandidates(t *testing.T) {
 	bin := t.TempDir()
 	t.Setenv("PATH", bin)
-	if err := os.WriteFile(filepath.Join(bin, "agy"), []byte("#!/bin/sh\nexit 0\n"), 0700); err != nil {
-		t.Fatal(err)
-	}
-	if _, _, err := resolveWorkerAgent("antigravity", "", t.TempDir()); err == nil || err.Error() != "unsupported_adapter" {
-		t.Fatalf("Antigravity appearance must not grant execution: %v", err)
+	for id, command := range map[string]string{"antigravity": "agy", "claude_code": "claude"} {
+		t.Run(id, func(t *testing.T) {
+			binary := filepath.Join(bin, command)
+			if err := os.WriteFile(binary, []byte("#!/bin/sh\ntest \"$1\" = --version || exit 1\necho fixture\n"), 0700); err != nil {
+				t.Fatal(err)
+			}
+			cli, resolved, err := resolveWorkerAgent(id, "", t.TempDir())
+			if err != nil || cli.taskMode() != "development" || resolved != binary {
+				t.Errorf("%+v %s %v", cli, resolved, err)
+			}
+			if _, _, err = findWorkerAgent(id, bin); err == nil || err.Error() != "untrusted_executable" {
+				t.Error("accepted repository executable", err)
+			}
+			facts := routingFacts("role", projects.WorkerPreference{Mode: "instruction"}, []string{id}, map[string]string{id: "fixture"}, nil, true)
+			candidate := facts["candidates"].([]map[string]any)[0]
+			if candidate["on_path"] != true || candidate["worker_model"] != "fixture" || candidate["task_mode"] != "development" {
+				t.Errorf("incorrect candidate %v", candidate)
+			}
+		})
 	}
 }
 
@@ -331,7 +345,7 @@ func TestProjectWorkerOpenCodeRequiresFinalAnswer(t *testing.T) {
 		completed bool
 	}{{`{"type":"tool_use"}` + "\n" + `{"type":"step_finish","part":{"reason":"tool-calls"}}` + "\n" + text + stop, true}, {text + stop, true}, {text, false}, {stop, false}, {text + stop + `{"type":"error"}` + "\n", false}, {text + strings.TrimSpace(stop), false}, {text + `{"type":"step_finish","part":{"reason":"length"}}` + "\n", false}, {`{"type":"step_start"}` + "\n", false}, {"unexpected\n", false}} {
 		var answer strings.Builder
-		stream := &openCodeWorkerOutput{answer: &answer}
+		stream := &workerJSONOutput{worker: "opencode", answer: &answer}
 		for _, value := range []byte(tc.data) {
 			_, _ = stream.Write([]byte{value})
 		}

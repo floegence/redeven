@@ -36,12 +36,14 @@ case "$1" in
   --version) echo '2.1.332 (Claude Code)'; exit;;
 esac
 set -eu
-test "$#" = 1 && test "$1" = --print || exit 7
+test "$*" = "--print --output-format json" || exit 7
 test -z "${REDEVEN_TEST_SECRET:-}"
 grep -q 'Bounded fixture assignment' || exit 9
 echo 1 >> launches
 while [ ! -f release ]; do sleep 0.02; done
-printf 'WORKER_FIXTURE_RESULT'
+printf '{"type":"result","subtype":"success","is_error":false,"result":"WORKER_FIXTURE_RESULT'
+finish() { printf '%s\n' '"}'; }
+trap finish EXIT
 ` + mode + "\n"
 	if err := os.WriteFile(filepath.Join(bin, "claude"), []byte(fixture), 0700); err != nil {
 		t.Fatal(err)
@@ -70,7 +72,8 @@ if [ -f downstream ]; then
   test "$(/bin/sh value.sh)" = before
   printf '%s\n' 'echo after' > value.sh
   printf '%09000d' 0
-  /bin/sh test.sh .
+  checks=$(/bin/sh test.sh .)
+printf '%s' "$checks"
 fi`)
 	store, err := projects.Open(filepath.Join(t.TempDir(), "projects.sqlite"))
 	if err != nil {
@@ -501,6 +504,9 @@ func exerciseWorkerDelivery(t *testing.T, workerID, scenario, status string, ins
 	if err := os.Mkdir(repo, 0700); err != nil {
 		t.Fatal(err)
 	}
+	if workerID == "antigravity" {
+		initializeWorkerTestRepository(t, repo, "before")
+	}
 	if installed != nil {
 		if err := os.WriteFile(filepath.Join(repo, "AGENTS.md"), []byte("NATIVE_REPOSITORY_GUIDANCE"), 0600); err != nil {
 			t.Fatal(err)
@@ -531,6 +537,12 @@ func exerciseWorkerDelivery(t *testing.T, workerID, scenario, status string, ins
 	}
 	if _, err = store.Apply(ctx, owner, projectID, "repositories", "", projects.Change{Revision: 3, Name: "Unselected", Path: other, RequestID: uuid.NewString()}); err != nil {
 		t.Fatal(err)
+	}
+	if workerID == "antigravity" {
+		policy := projects.ExecutionPolicy{Default: projects.WorkerPreference{Mode: "fixed", Worker: workerID}, Concurrent: 1, WorkerModels: map[string]string{workerID: "fixture-model"}}
+		if _, err = store.Apply(ctx, owner, projectID, "execution", "", projects.Change{Revision: 4, RequestID: uuid.NewString(), Execution: &policy}); err != nil {
+			t.Fatal(err)
+		}
 	}
 	ws, err := store.Workspace(ctx, owner, projectID)
 	if err != nil {

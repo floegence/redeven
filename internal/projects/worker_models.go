@@ -19,15 +19,27 @@ func createWorkerModels(tx *sql.Tx) error {
 	return err
 }
 
-var workerModelID = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9_.:+@-]*(/[A-Za-z0-9_][A-Za-z0-9_.:+@-]*)*$`)
+const workerModelPath = `[A-Za-z0-9_][A-Za-z0-9_.:+@-]*(/[A-Za-z0-9_][A-Za-z0-9_.:+@-]*)*`
+
+var (
+	workerModelID = regexp.MustCompile("^" + workerModelPath + "$")
+	claudeModelID = regexp.MustCompile("^" + workerModelPath + `(\[[A-Za-z0-9]+\])?$`)
+)
 
 // ValidWorkerModel permits exact CLI identifiers only. Model availability belongs to the CLI.
 func ValidWorkerModel(worker, model string) bool {
-	if len(model) > 256 || !workerModelID.MatchString(model) {
+	if len(model) > 256 {
+		return false
+	}
+	// Claude Code accepts extended-context aliases and provider resource names.
+	if worker == "claude_code" {
+		return claudeModelID.MatchString(model)
+	}
+	if !workerModelID.MatchString(model) {
 		return false
 	}
 	switch worker {
-	case "codex":
+	case "codex", "antigravity":
 		return true
 	case "opencode", "pi":
 		return strings.Contains(model, "/")

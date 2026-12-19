@@ -8,7 +8,10 @@ import (
 	"os/exec"
 )
 
-func validateWorkerRepositoryTree(context.Context, string) error {
+func validateWorkerRepositoryTree(ctx context.Context, repo string) error {
+	return validateWorkerTree(ctx, repo, true)
+}
+func validateWorkerTree(context.Context, string, bool) error {
 	return errors.New("development adapter unavailable on Windows")
 }
 

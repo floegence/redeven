@@ -38,11 +38,14 @@ func TestProjectDelegationChoice(t *testing.T) {
 }
 
 func TestProjectPolicyRouting(t *testing.T) {
-	candidates := []WorkerAgentCatalogItem{{ID: "codex", Available: true, TaskMode: "development"}, {ID: "opencode", Available: true, TaskMode: "development"}, {ID: "pi", TaskMode: "development"}}
+	candidates := []WorkerAgentCatalogItem{{ID: "antigravity", Available: true, TaskMode: "development"}, {ID: "claude_code", Available: true, TaskMode: "development"}, {ID: "codex", Available: true, TaskMode: "development"}, {ID: "opencode", Available: true, TaskMode: "development"}, {ID: "pi", TaskMode: "development"}}
 	for _, test := range []struct {
 		mode, worker, pin, want, reason string
 		busy                            int
 	}{
+		{"auto", "", "", "codex", "available", 0},
+		{"fixed", "antigravity", "", "antigravity", "fixed", 0},
+		{"prefer", "claude_code", "", "claude_code", "prefer", 0},
 		{"prefer", "opencode", "", "opencode", "prefer", 0},
 		{"prefer", "opencode", "", "codex", "capacity", 1},
 		{"prefer", "pi", "", "codex", "alternative", 0},

@@ -769,7 +769,7 @@ func builtInToolDefinitionsForWorkspace(managedOutputs bool) []ToolDef {
 		},
 		{
 			Name:        "worker_agent_delegate",
-			Description: "Delegate one bounded assignment to a configured local CLI and one authorized project repository by ID. The repository is the starting directory. The CLI owns its tools, settings, approvals and access beyond that directory. For approved copies specify an independent offline check. For a distinct non-development capability, specify its authorized Worker ID. Workers do not inherit role extensions. Review the asynchronous result and acknowledge it; never automatically replay an interrupted assignment.",
+			Description: "Delegate one bounded assignment to a configured local CLI and one authorized project repository by ID. The repository is the starting directory. The CLI owns its tools, settings, approvals and access beyond that directory. For approved copies specify an independent offline check. Workers do not inherit role extensions. Review the asynchronous result and acknowledge it; never automatically replay an interrupted assignment.",
 			InputSchema: toSchema(map[string]any{"type": "object", "properties": map[string]any{
 				"worker_agent_id":      workerSelectionSchema(),
 				"work_item_id":         map[string]any{"type": "string", "description": "The work item bound to this conversation."},

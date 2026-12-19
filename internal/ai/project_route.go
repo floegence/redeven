@@ -61,9 +61,11 @@ func chooseDevelopmentWorker(candidates []WorkerAgentCatalogItem, load map[strin
 	if pin != "" {
 		reason = "specified"
 	}
+	order := projects.DevelopmentWorkers()
 	var busy bool
 	for _, candidate := range candidates {
-		if candidate.TaskMode != "development" || candidate.ID == "" || pin != "" && candidate.ID != pin {
+		rank := slices.Index(order, candidate.ID)
+		if candidate.TaskMode != "development" || rank < 0 || pin != "" && candidate.ID != pin {
 			continue
 		}
 		if !candidate.Available {
@@ -72,7 +74,7 @@ func chooseDevelopmentWorker(candidates []WorkerAgentCatalogItem, load map[strin
 		if load[candidate.ID] > 0 {
 			busy = true
 		}
-		if selected.ID == "" || load[candidate.ID] < load[selected.ID] || load[candidate.ID] == load[selected.ID] && candidate.ID < selected.ID {
+		if selected.ID == "" || load[candidate.ID] < load[selected.ID] || load[candidate.ID] == load[selected.ID] && rank < slices.Index(order, selected.ID) {
 			selected = candidate
 		}
 	}
@@ -163,7 +165,7 @@ func routingFacts(role string, preference projects.WorkerPreference, workers []s
 			candidate["worker_model"] = model
 		}
 		if inspect && cli.supportsDevelopment() {
-			path, err := exec.LookPath(id)
+			path, err := exec.LookPath(cli.command())
 			candidate["on_path"] = err == nil && filepath.IsAbs(path)
 		}
 		candidates = append(candidates, candidate)

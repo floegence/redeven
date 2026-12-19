@@ -25,6 +25,7 @@ func TestWorkerModelProtocols(t *testing.T) {
 		t.Fatal(models, err)
 	}
 	for _, tc := range []struct{ worker, model, tail string }{
+		{"claude_code", "sonnet", "--model sonnet"}, {"antigravity", "fixture-1", "--model fixture-1"},
 		{"opencode", "team/ns/model", "--model team/ns/model"}, {"codex", "fixture", "--model fixture -"},
 	} {
 		cli := workerAgentCLI{id: tc.worker}

@@ -289,8 +289,9 @@ function mount(withManager = false) {
         break;
       }
       case `${api}/atlas`: data = state; break;
-      case `${api}/atlas/workers/catalog`: data = {items:['codex','opencode','pi'].map(id => ({id,available:true,task_mode:'development',version:'1.0'}))}; break;
+      case `${api}/atlas/workers/catalog`: data = {items:['codex','opencode','pi','claude_code','antigravity'].map(id => ({id,available:true,task_mode:'development',version:'1.0'}))}; break;
       case `${api}/atlas/workers/codex/models`:
+      case `${api}/atlas/workers/antigravity/models`:
       case `${api}/atlas/workers/pi/models`: {
         expect(init?.method).toBe('POST');
         expect(new Headers(init?.headers).get('X-Redeven-Project-ID')).toBe('atlas');
@@ -438,6 +439,49 @@ it('loads task Worker models on demand and explains native access', async () => 
   await page.getByRole('button',{name:'保存',exact:true}).click();
   await expect.poll(() => fixture.project.revision).toBe(3);
   await expect.element(codex).toHaveTextContent('Agent 默认模型');
+  expect(fixture.launches).toHaveLength(0);
+},30000);
+
+it('keeps Antigravity CLI and Claude Code choices and models separate', async () => {
+  await page.viewport(1380,1120);
+  await (commands as unknown as {installTerminalAgentIconRoutes: () => Promise<void>}).installTerminalAgentIconRoutes();
+  localStorage.setItem('redeven_ui_language_preference','zh-CN');
+  fixture = example(true);
+  Object.assign(fixture.roles[1], {worker_agents:['claude_code','antigravity']});
+  const host = mount(true);
+  const settings = page.getByRole('button',{name:'设置',exact:true});
+  await settings.click();
+  const save = page.getByRole('button',{name:'保存',exact:true});
+  const project = page.getByRole('combobox',{name:'项目默认 · 任务 Worker Agent'});
+  const specialist = page.getByRole('combobox',{name:'移动端工程师 · 任务 Worker Agent'});
+  const claude = page.getByRole('textbox',{name:'Claude Code · 模型名或别名'});
+  const agy = page.getByRole('combobox',{name:'Antigravity CLI · 任务 Worker 模型'});
+  await project.click();
+  await page.getByRole('option',{name:'Antigravity CLI'}).click();
+  await specialist.click();
+  await page.getByRole('option',{name:'Claude Code'}).click();
+  await page.getByRole('radiogroup',{name:'移动端工程师 · Claude Code'}).getByRole('radio',{name:'固定使用'}).click();
+  await claude.fill('--invalid');
+  await expect.element(save).toBeDisabled();
+  await expect.element(claude).toHaveAttribute('aria-invalid','true');
+  await claude.fill('sonnet[1m]');
+  expect(fixture.modelQueries).toHaveLength(0);
+  await agy.click();
+  await page.getByRole('option',{name:'fixture-a'}).click();
+  expect(fixture.modelQueries).toEqual([expect.stringContaining('/antigravity/models')]);
+  await capture(host.querySelector<HTMLElement>('.pr-settings')!);
+  await save.click();
+  await expect.poll(() => fixture.project.revision).toBe(2);
+  await page.getByRole('button',{name:/关闭.*设置/}).click();
+  await settings.click();
+  await expect.element(project).toHaveTextContent('Antigravity CLI');
+  await expect.element(specialist).toHaveTextContent('Claude Code');
+  await expect.element(agy).toHaveTextContent('fixture-a');
+  await expect.element(claude).toHaveValue('sonnet[1m]');
+  await claude.fill('');
+  await save.click();
+  await expect.poll(() => fixture.project.revision).toBe(3);
+  await expect.element(claude).toHaveAttribute('placeholder','Agent 默认模型');
   expect(fixture.launches).toHaveLength(0);
 },30000);
 

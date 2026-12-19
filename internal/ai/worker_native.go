@@ -2,6 +2,7 @@ package ai
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"os/exec"
 	"strings"
@@ -19,12 +20,21 @@ func prepareWorker(ctx context.Context, cli workerAgentCLI, binary string, reque
 	if cli.id == "pi" {
 		return cmd, nil
 	}
-	cmd.Stdin = strings.NewReader(buildWorkerAgentPrompt(request))
-	cmd.Stdout = capture
-	if cli.id == "opencode" {
-		cmd.Stdout = &openCodeWorkerOutput{answer: capture}
+	prompt := buildWorkerAgentPrompt(request)
+	if cli.id == "antigravity" {
+		var input strings.Builder
+		err := json.NewEncoder(&input).Encode(map[string]any{"event": "user", "message": map[string]string{"content": prompt}})
+		if err != nil {
+			return nil, err
+		}
+		prompt = input.String()
 	}
-	if cli.id == "codex" || cli.id == "opencode" {
+	cmd.Stdin = strings.NewReader(prompt)
+	cmd.Stdout = capture
+	if cli.id != "codex" {
+		cmd.Stdout = &workerJSONOutput{worker: cli.id, answer: capture}
+	}
+	if cli.id == "codex" || cli.id == "opencode" || cli.id == "antigravity" {
 		// Give the CLI time to stop its own tool sessions and private server.
 		// CommandContext still enforces WaitDelay.
 		cmd.Cancel = func() error { return cmd.Process.Signal(os.Interrupt) }

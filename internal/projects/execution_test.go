@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -42,17 +43,27 @@ func TestProjectWorkerInstructions(t *testing.T) {
 		t.Fatal(err)
 	}
 	role := workspace.Roles[0].ID
+	if !slices.Equal(workspace.Roles[0].WorkerAgents, DevelopmentWorkers()) {
+		t.Fatal(workspace.Roles[0].WorkerAgents)
+	}
+	for _, id := range []string{"claude_code", "antigravity"} {
+		for _, mode := range []string{"fixed", "prefer"} {
+			if !(WorkerPreference{Mode: mode, Worker: id}).valid() {
+				t.Fatal(mode, id)
+			}
+		}
+	}
 	var policy ExecutionPolicy
 	if err := json.Unmarshal([]byte(`{"default":{"mode":"instruction","instruction":"Use Codex for reviews"},"concurrent":3}`), &policy); err != nil {
 		t.Fatal(err)
 	}
-	policy.WorkerModels = map[string]string{"pi": "team/fixture"}
+	policy.WorkerModels = map[string]string{"pi": "team/fixture", "antigravity": "fixture-1", "claude_code": "sonnet[1m]"}
 	policy.Roles = map[string]WorkerPreference{role: {Mode: "fixed", Worker: "pi"}}
 	if _, err = store.Apply(ctx, owner, project, "execution", "", Change{Revision: 1, RequestID: uuid.NewString(), Execution: &policy}); err != nil {
 		t.Fatal(err)
 	}
 	workspace, err = store.Workspace(ctx, owner, project)
-	if err != nil || workspace.Execution.WorkerModels["pi"] != "team/fixture" || workspace.Execution.ForRole(role).Worker != "pi" || workspace.Execution.ForRole("other").Mode != "instruction" {
+	if err != nil || workspace.Execution.WorkerModels["pi"] != "team/fixture" || workspace.Execution.WorkerModels["antigravity"] != "fixture-1" || workspace.Execution.WorkerModels["claude_code"] != "sonnet[1m]" || workspace.Execution.ForRole(role).Worker != "pi" || workspace.Execution.ForRole("other").Mode != "instruction" {
 		t.Fatal(workspace.Execution, err)
 	}
 	data, _ := json.Marshal(workspace.Execution.Default)

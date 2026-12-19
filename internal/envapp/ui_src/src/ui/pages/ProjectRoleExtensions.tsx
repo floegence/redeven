@@ -13,7 +13,8 @@ export type RoleExtensions = Partial<{ skills: string[]; mcp_connections: Ref[];
 type Group = keyof RoleExtensions;
 export type ExtensionGroup = Exclude<Group, 'worker_agents'>;
 export type Choice = { id: string; revision?: number; name: string; available: boolean; reason?: string; version?: string; task_mode?: string };
-const workerNames: Record<string, string> = { claude_code: 'Claude Code', codex: 'Codex', opencode: 'OpenCode', pi: 'Pi', antigravity: 'Antigravity' };
+const workerNames: Record<string, string> = { codex: 'Codex', opencode: 'OpenCode', pi: 'Pi', claude_code: 'Claude Code', antigravity: 'Antigravity CLI' };
+export const developmentWorkers = Object.keys(workerNames);
 export const projectWorkerName = (id: string) => workerNames[id] ?? id;
 
 export function workerBlockReason(code?: string): EnvAppTranslationKey {
