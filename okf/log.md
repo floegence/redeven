@@ -2,6 +2,7 @@
 
 ## 2026-12-18
 
+- Keep [thinking records](ui/flower-live-timeline.md) beside visible tools while preserving private content and tool counts.
 - Document [terminal conversation placement](ui/terminal-session-groups.md#redi-beside-a-terminal), [interactive controls](ui/flower-terminal-activity.md#shared-shell-controls) and [first-message admission](ai/terminal-tool-runtime.md#shared-interactive-shells).
 
 - Add Antigravity CLI and Claude Code to [Project Worker routing and model selection](architecture/project-worker-routing.md).

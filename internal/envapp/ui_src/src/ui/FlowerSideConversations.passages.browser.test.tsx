@@ -1214,6 +1214,8 @@ it('keeps transcript spacing and fetch headings consistent across parent and pri
     const group: ReadingNode = {...common, key: {kind: 'sequence', id: 'fetches'}, tool_count: 3};
     const members: ReadingNode[] = urls.map((url, i) => ({...common, key: {kind: 'item', id: 'fetch-' + i},
       tool: {name: 'web_fetch', status: 'success', renderer: 'web_fetch', target_url: url}}));
+    members.splice(1, 0, {...common, key: {kind: 'item', id: 'private-thought'}, item: {kind: 'thinking', canonical_ordinal: 3,
+      text: 'Do not render these bytes', output_started_at: '2026-12-01T10:00:00Z', output_ended_at: '2026-12-01T10:00:01.200Z'}});
     const history = publishedTranscript(seed, [messageNode('intro', '开始读取文档。'), group, messageNode('answer', '文档已读取。')], 0,
       {children: new Map([['fetches', members]])});
     return {seed, history};
@@ -1247,6 +1249,7 @@ it('keeps transcript spacing and fetch headings consistent across parent and pri
     const pane = root.querySelector<HTMLElement>(selector)!;
     const toggle = () => pane.querySelector<HTMLButtonElement>('.flower-tool-sequence-toggle');
     await expect.poll(() => toggle()?.innerText).toContain(copy.chat.turnProcess.toolCalls(3));
+    expect(pane.querySelector('.flower-thinking-record')).toBeNull();
     const intro = pane.querySelector<HTMLElement>('[data-flower-reading-item="intro"] .flower-message-row')!.getBoundingClientRect();
     const summary = toggle()!.getBoundingClientRect();
     const answer = pane.querySelector<HTMLElement>('[data-flower-reading-item="answer"] .flower-message-row')!.getBoundingClientRect();
@@ -1254,6 +1257,12 @@ it('keeps transcript spacing and fetch headings consistent across parent and pri
     toggle()!.focus(); await userEvent.keyboard('{Enter}');
     const targets = () => [...pane.querySelectorAll<HTMLElement>('.flower-activity-inline-row .flower-activity-web-fetch-title-url')];
     await expect.poll(() => targets().map(el => el.title)).toEqual(urls);
+    const note = pane.querySelector<HTMLElement>('.flower-thinking-record')!;
+    expect(note.innerText).toContain('思考');
+    expect(note.innerText).toContain('1.2 秒');
+    expect(pane.innerHTML).not.toContain('Do not render these bytes');
+    expect(Math.abs(note.getBoundingClientRect().left - pane.querySelector('.flower-activity-inline-icon')!.getBoundingClientRect().left)).toBeLessThanOrEqual(1);
+    expect(note.compareDocumentPosition(targets()[1]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(pane.querySelectorAll('.flower-activity-inline-icon svg')).toHaveLength(3);
     const rail = pane.querySelector<HTMLElement>('.flower-tool-sequence-rail')!.getBoundingClientRect();
     const icon = pane.querySelector<HTMLElement>('.flower-activity-inline-icon')!.getBoundingClientRect();

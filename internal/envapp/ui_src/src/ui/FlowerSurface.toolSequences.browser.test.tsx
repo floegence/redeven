@@ -273,7 +273,8 @@ describe('consecutive tools in the shared Redi surface', () => {
     const calls = Array.from({ length: 5 }, (_, index) => tool(`checked-${index}`));
     calls[4] = { ...calls[4], activity: { ...calls[4].activity!, started_at_unix_ms: 1000, ended_at_unix_ms: 1504 } };
     const thought = { ...item('next-step', 'thinking'), output_started_at: '2026-10-21T10:00:00Z', output_ended_at: '2026-10-21T10:00:00.369Z' };
-    const { root, push } = await mount([...calls, { ...thought, live: true }], [], [], false, copy, { presentation: 'companion' });
+    const withRecord = [...calls.slice(0, 2), { ...thought, id: 'earlier-step' }, ...calls.slice(2)];
+    const { root, push } = await mount([...withRecord, { ...thought, live: true }], [], [], false, copy, { presentation: 'companion' });
     await page.viewport(390, 850);
     const header = toggle(root, calls[0].id);
     expect(header.textContent).toContain('Execute checked-4');
@@ -289,10 +290,16 @@ describe('consecutive tools in the shared Redi surface', () => {
     await userEvent.click(header);
     expect(header.textContent).toContain(copy.chat.turnProcess.toolCalls(5));
     expect(row(root, calls[4].id).getBoundingClientRect().height).toBeGreaterThan(0);
+    const records = transcript.querySelectorAll<HTMLElement>('.flower-thinking-record');
+    expect(records).toHaveLength(1);
+    expect(records[0].innerText).toContain('0.4 秒');
+    expect(records[0].getAnimations({ subtree: true })).toHaveLength(0);
+    expect(records[0].querySelector('[aria-live], [role="status"], button')).toBeNull();
+    expect(transcript.scrollWidth).toBeLessThanOrEqual(transcript.clientWidth + 1);
     await page.screenshot({ element: transcript, path: '__screenshots__/flower-current-expanded.png' });
     await userEvent.click(header.querySelector('.flower-tool-sequence-rail')!);
     expect(header.textContent).toContain('Execute checked-4');
-    push([...calls, thought]);
+    push([...withRecord, thought]);
     await expect.poll(() => header.textContent).not.toContain(copy.chat.thinkingActiveLabel);
     expect(header.textContent).not.toContain(copy.chat.turnProcess.toolCalls(5));
     expect(header.getAttribute('aria-expanded')).toBe('false');
@@ -1138,12 +1145,13 @@ describe('consecutive tools in the shared Redi surface', () => {
     expect(row(root, 'wait').querySelector('[data-floe-progress-shimmer="text"]')?.textContent).not.toBe('');
   });
 
-  it('folds older tools while preserving prose and omitting private reasoning', async () => {
+  it('folds thinking records with their tools while preserving prose and omitting private reasoning', async () => {
     const { root } = await mount([item('leading', 'thinking'), tool('a'), item('inside', 'thinking'), tool('b'), item('outside', 'thinking'),
       item('progress', 'assistant', 'A useful progress report.'), tool('failure', 'error'), tool('c'), tool('d', 'running')]);
     const firstToggle = root.querySelector<HTMLButtonElement>('.flower-tool-sequence-toggle')!;
     expect(firstToggle.textContent).toBe('2 tool calls');
     expect(firstToggle.textContent).not.toMatch(/thinking segment/i);
+    expect(root.querySelector('.flower-thinking-record')).toBeNull();
     expect(row(root, 'a')).toBeNull();
     expect(row(root, 'b')).toBeNull();
     expect(document.getElementById(firstToggle.getAttribute('aria-controls')!)).toBe(firstToggle.closest('.flower-tool-sequence-node')!.querySelector('.flower-tool-sequence-body'));
@@ -1159,10 +1167,19 @@ describe('consecutive tools in the shared Redi surface', () => {
     expect(group(root, 'a').dataset.flowerSequence).toBe(group(root, 'b').dataset.flowerSequence);
     expect(collapsed(root, 'b')).toBe(false);
     expect(row(root, 'a').getBoundingClientRect().height).toBe(32);
-    expect(Math.abs(row(root, 'b').getBoundingClientRect().top - row(root, 'a').getBoundingClientRect().bottom)).toBeLessThan(1);
+    const records = [...root.querySelectorAll<HTMLElement>('.flower-thinking-record')];
+    expect(records.map(note => note.textContent)).toEqual(['Thought', 'Thought', 'Thought']);
+    const lines = [records[0], row(root, 'a'), records[1], row(root, 'b'), records[2]].map(node => node.getBoundingClientRect());
+    for (const [index, line] of lines.entries()) {
+      expect(line.height).toBe(32);
+      if (index) expect(Math.abs(line.top - lines[index - 1].bottom)).toBeLessThan(1);
+    }
     expect(getComputedStyle(row(root, 'a').querySelector('.flower-activity-inline-title')!).fontSize).toBe('13px');
     expect(getComputedStyle(row(root, 'a').querySelector('.flower-activity-inline-title')!).lineHeight).toBe('18px');
     await page.screenshot({ element: root, path: '__screenshots__/flower-tools-mixed.png' });
+    await userEvent.click(firstToggle);
+    await expect.poll(() => records.every(el => !el.getBoundingClientRect().height)).toBe(true);
+    expect(document.activeElement).toBe(firstToggle);
   });
 
   it('folds failed and successful calls together, and colors failure text and glyph with the warning palette', async () => {

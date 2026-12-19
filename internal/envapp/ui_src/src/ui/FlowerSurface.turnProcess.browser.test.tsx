@@ -143,6 +143,7 @@ it.each(['single', 'agent-goal'])('excludes reasoning from the process edge and 
   expect(read.mock.calls.filter(([, request]) => request.parent.kind === 'sequence')).toHaveLength(0);
   await userEvent.click(header());
   await expect.poll(() => root.querySelectorAll('.flower-tool-sequence-body [data-flower-activity-status]').length).toBe(shape === 'single' ? 4 : 7);
+  expect(root.querySelectorAll('.flower-thinking-record')).toHaveLength(1);
   checkPrivate();
 });
 
@@ -212,7 +213,33 @@ it('folds the agent goal and both adjacent sequences into one six-call disclosur
   expect(toggle.getAttribute('aria-expanded')).toBe('false');
 });
 
-it('keeps all five weather tools including hosted search while excluding both thoughts', async () => {
+it('shows a published single call with its receipt directly, including after reopening at 320px', async () => {
+  await page.viewport(320, 760);
+  const process: ReadingNode = { key: { kind: 'process', id: 'turn' }, turn_id: 'turn', run_id: 'run', revision: 1, created_at: '2026-11-29T16:00:00Z', tool_count: 1 };
+  const sequence: ReadingNode = { ...process, key: { kind: 'sequence', id: 'first' } };
+  const text: ReadingNode = { ...process, key: { kind: 'item', id: 'prose' }, item: { kind: 'assistant', text: 'Checking files.', canonical_ordinal: 1 } };
+  const first: ReadingNode = { ...process, key: { kind: 'item', id: 'first' }, item: { kind: 'thinking', canonical_ordinal: 2,
+    output_started_at: process.created_at, output_ended_at: '2026-11-29T16:01:59.999Z', text: 'Private historical reasoning' } };
+  const call: ReadingNode = { ...process, key: { kind: 'item', id: 'call' }, tool: { name: 'terminal_exec', status: 'success', description: 'List files' } };
+  const { root, requests } = await openPublishedProcess([process], new Map([[readingIdentity(process.key), [text, sequence]],
+    [readingIdentity(sequence.key), [first, call]]]), { turn: turn() });
+  const toggle = root.querySelector<HTMLButtonElement>('[data-flower-turn-header] button')!;
+  expect(requests).toHaveLength(0);
+  for (let i = 0; i < 2; i++) {
+    await userEvent.click(toggle);
+    await expect.poll(() => root.querySelector('.flower-thinking-record time')?.textContent).toContain('2 minutes');
+    expect(root.querySelectorAll('.flower-thinking-record')).toHaveLength(1);
+    expect(root.querySelectorAll('[data-flower-activity-status]')).toHaveLength(1);
+    expect(root.querySelector('.flower-tool-sequence-toggle')).toBeNull();
+    expect(root.innerHTML).not.toContain('Private historical reasoning');
+    const transcript = root.querySelector<HTMLElement>('.flower-chat-transcript')!;
+    expect(transcript.scrollWidth).toBeLessThanOrEqual(transcript.clientWidth + 1);
+    await userEvent.click(toggle);
+    await expect.poll(() => root.querySelector('.flower-thinking-record')).toBeNull();
+  }
+});
+
+it('retains the five weather tools and their failures with two private sources represented by labels only', async () => {
   const process: ReadingNode = { key: { kind: 'process', id: 'turn' }, turn_id: 'turn', run_id: 'run', revision: 1, created_at: '2026-11-29T16:00:00Z' };
   const group: ReadingNode = { ...process, key: { kind: 'sequence', id: 'fetch-1' }, tool_count: 5, failure_count: 2 };
   const tool = (id: string, name: string, status: string): ReadingNode => ({ ...process, key: { kind: 'item', id }, tool: { name, renderer: name, status } });
@@ -227,6 +254,13 @@ it('keeps all five weather tools including hosted search while excluding both th
   expect(root.querySelectorAll('.flower-thinking-toggle')).toHaveLength(0);
   await userEvent.click(toggle());
   await expect.poll(() => root.querySelectorAll('.flower-tool-sequence-body [data-flower-activity-status]').length).toBe(5);
+  const records = [...root.querySelectorAll('.flower-thinking-record')];
+  expect(records.map(node => node.textContent)).toEqual(['Thought', 'Thought']);
+  const search = root.querySelector('[data-flower-activity-item-id="search"]')!;
+  expect(records[0].compareDocumentPosition(search) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(records[1].compareDocumentPosition(search) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+  expect(toggle().innerText).toMatch(/5 tool calls/i);
+  expect(toggle().innerText).toMatch(/2 failed/i);
   expect(root.querySelectorAll('.flower-tool-sequence-body .flower-thinking-toggle')).toHaveLength(0);
   expect([...root.querySelectorAll<HTMLElement>('.flower-tool-sequence-body [data-flower-activity-item-id]')].map(row => row.dataset.flowerActivityItemId))
     .toEqual(['fetch-1', 'fetch-2', 'fetch-3', 'fetch-4', 'search']);

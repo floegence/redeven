@@ -3,7 +3,7 @@ type: UI Contract
 title: Redi turn status and process disclosure
 tags: [ui, flower, turns, disclosure, accessibility]
 lifecycle: contract
-reviewed_at: "2026-12-15"
+reviewed_at: "2026-12-18"
 ---
 # Summary
 
@@ -31,7 +31,7 @@ Share one live/published viewport. Auto-fold activity-only rows inert, fading la
 
 Keep question and answer fixed through direct completion and delayed publication, avoiding trailing space during follow. For mixed work hold header, paragraph and tool gap within 1 CSS px each painted publication frame. Preserve gaps across search→parallel fetch and preview→expanded first row. Show recorded run labels, descriptions, cancellation reason and missing sources. Show Goal disposition before loading text/evidence on expansion.
 
-Latest follows current turn/run pages only. Upward scroll or selection pauses in place. Open history at page one. Exclude [private reasoning](flower-live-timeline.md) before allocating any heading or space. Stop freezes one authorized execution and retires on target change.
+Latest follows current turn/run pages only. Upward scroll or selection pauses in place. Open history at page one. [Thinking records](flower-live-timeline.md) occupy space only beside visible tools. A direct answer creates no process for reasoning alone. Stop freezes one authorized execution and retires on target change.
 
 Key single-line status, time and counts by meaning with tabular digits. Start [shared heading reveal](flower-activity-interaction.md#thinking-and-motion) at first changed digit/status character. Tick in place. Preserve one readable label through wrapper/button changes and fast completion. Settle urgent states and direct input immediately.
 

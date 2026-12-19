@@ -1,15 +1,24 @@
 import type { FlowerChatMessage, FlowerRuntimeCurrentItem } from './contracts/flowerSurfaceContracts';
 
-/** Project source timestamps without inferring timing from commit or arrival times. */
-export function runtimeThinkingTiming(item: Pick<FlowerRuntimeCurrentItem, 'output_started_at' | 'output_ended_at' | 'live'>): FlowerChatMessage['thinking_timing'] {
+type OutputTiming = Pick<FlowerRuntimeCurrentItem, 'output_started_at' | 'output_ended_at' | 'live'>;
+
+/** Optional historical decoration must not make an otherwise readable page fail. */
+export function recordedThinkingTiming(item: OutputTiming): FlowerChatMessage['thinking_timing'] {
   if (item.output_started_at === undefined && item.output_ended_at === undefined) return undefined;
   const start = Date.parse(item.output_started_at ?? '');
   const end = item.output_ended_at === undefined ? undefined : Date.parse(item.output_ended_at);
   if (!Number.isFinite(start) || start <= 0 || (end !== undefined && (!Number.isFinite(end) || end < start))
-    || (!item.live && end === undefined)) {
+    || (!item.live && end === undefined)) return undefined;
+  return { started_at_ms: start, ...(end === undefined ? {} : { ended_at_ms: end }), source: 'runtime' };
+}
+
+/** Keep the live runtime contract strict, including for malformed single endpoints. */
+export function runtimeThinkingTiming(item: OutputTiming): FlowerChatMessage['thinking_timing'] {
+  const timing = recordedThinkingTiming(item);
+  if (!timing && (item.output_started_at !== undefined || item.output_ended_at !== undefined)) {
     throw new Error('Redi contract error: invalid output timing.');
   }
-  return { started_at_ms: start, ...(end === undefined ? {} : { ended_at_ms: end }), source: 'runtime' };
+  return timing;
 }
 
 /** Canonical timing always supersedes observations retained for older runtime output. */

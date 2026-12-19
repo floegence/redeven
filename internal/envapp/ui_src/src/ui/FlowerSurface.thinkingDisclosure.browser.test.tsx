@@ -240,7 +240,36 @@ it.each([['assistant', 'collapsed'], ['assistant', 'expanded'], ['tool', 'collap
     expect(row(root, 'inspect')!.textContent).toContain('Public result');
   });
 
-it('keeps consecutive private segments independent without inventing a public group', async () => {
+it.each(['full', 'companion'] as const)('shows receipt timing beside a tool without revealing its reasoning in %s', async presentation => {
+  const first = { ...thought, live: false, output_started_at: '2026-10-12T12:00:00Z', output_ended_at: '2026-10-12T12:00:02.400Z' };
+  const { root, push, readBody } = await mount(current([question, first, tool]), presentation);
+  const notes = () => [...root.querySelectorAll<HTMLElement>('.flower-thinking-record')];
+  expect(notes()).toHaveLength(1);
+  const note = notes()[0];
+  expect(note.textContent).toContain('2.4 seconds');
+  const duration = note.querySelector('time')!;
+  expect(duration.dateTime).toBe('PT2.4S');
+  expect(duration.getAttribute('aria-description')).toBe(duration.title);
+  expect(note.closest('button')).toBeNull();
+  expect(note.querySelector('button, [tabindex]')).toBeNull();
+  const toggle = toolButton(root);
+  expect(note.compareDocumentPosition(toggle) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  await userEvent.click(toggle);
+  const next = { ...thought, ordinal: 4, id: 'later', text: 'Private following segment' };
+  await push(current([question, first, tool, next], { view_version: 2 }));
+  expect(notes()).toEqual([note]);
+  expect(root.querySelectorAll('.flower-model-status-indicator')).toHaveLength(1);
+  await push(current([question, first, tool, { ...next, live: false }, { ...answer, ordinal: 5 }], { view_version: 3 }));
+  await painted();
+  expect(notes()).toHaveLength(2);
+  expect(notes()[0]).toBe(note);
+  expect(notes()[1].querySelector('time')).toBeNull();
+  expect(toolButton(root)).toBe(toggle);
+  expect(toggle.getAttribute('aria-expanded')).toBe('true');
+  expect(readBody).not.toHaveBeenCalled();
+});
+
+it('coalesces consecutive private segments without inventing a public group', async () => {
   const { root, push } = await mount();
   const first = { ...thought, live: false };
   const next = { ...thought, id: 'second', ordinal: 3, text: 'A new independent thought.' };
@@ -248,6 +277,7 @@ it('keeps consecutive private segments independent without inventing a public gr
   expect(ids(root)).toEqual(['user']);
   await push(current([question, first, { ...next, live: false }, { ...tool, ordinal: 4 }], { view_version: 3 }));
   expect(ids(root)).toEqual(['user', 'inspect']);
+  expect(root.querySelectorAll('.flower-thinking-record')).toHaveLength(1);
   expect(root.querySelector('.flower-tool-sequence-toggle')).toBeNull();
   expect(toolButton(root).getAttribute('aria-expanded')).toBe('false');
 });

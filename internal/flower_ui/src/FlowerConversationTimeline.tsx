@@ -1,4 +1,6 @@
-import { Show, splitProps, type ComponentProps } from 'solid-js';
+import { Show, createMemo, splitProps, type ComponentProps } from 'solid-js';
+import { ThinkingRecordsContext } from './FlowerThinkingRecord';
+import { currentThinkingRecords, type ThinkingRecords } from './flowerThinkingRecords';
 import type { FlowerSurfaceCopy } from './copy';
 import type { createFlowerReadingProcess } from './createFlowerReadingProcess';
 import type { createFlowerHistoryBodies } from './flowerHistoryBodies';
@@ -28,7 +30,15 @@ export function FlowerConversationTimeline(props: Omit<Tail, 'copy' | 'errorStat
   const [reading, tail] = splitProps(props, ['session', 'process', 'bodies', 'chat', 'currentFailure', 'activeExecution', 'published']);
   const { session, process, bodies } = reading;
   const { scroll, visible } = tail;
-  return <div class="flower-transcript-flow">
+  const records = createMemo<ThinkingRecords>(() => {
+    const thread = tail.thread;
+    if (!thread) return new Map();
+    const breaks = tail.readingBreaks;
+    const gaps = breaks?.size ? new Set(tail.entries.flatMap(entry =>
+      entry.type === 'message' && breaks.has(entry.key) ? [entry.message.id] : [])) : undefined;
+    return currentThinkingRecords(thread, gaps);
+  });
+  return <ThinkingRecordsContext.Provider value={{ records, copy: () => reading.chat }}><div class="flower-transcript-flow">
     <Show when={session.current()} keyed>{owner => {
       const { activity, renderNode } = reading.published(owner);
       const bodyBoundary: NonNullable<Published['renderBodyBoundary']> = (parent, node, direction) => {
@@ -43,5 +53,5 @@ export function FlowerConversationTimeline(props: Omit<Tail, 'copy' | 'errorStat
     }}</Show>
     <FlowerTurnTimeline {...tail} publishedRuns={process.publishedRuns()} reducedMotion={scroll.reducedMotionPreferred}
       copy={reading.chat.turnProcess} errorStatusLabel={reading.chat.toolStatuses.error} />
-  </div>;
+  </div></ThinkingRecordsContext.Provider>;
 }

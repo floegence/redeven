@@ -9,6 +9,7 @@ import { createFlowerActivityDisclosureMotion } from './activityDisclosure';
 import type { FlowerScrollTailController } from './flowerScrollTail';
 import { FlowerFoldStats, flowerFoldText, type FlowerFoldFields } from './FlowerFoldStats';
 import { bindFlowerHeading } from './flowerHeadingFocus';
+import { FlowerThinkingRecord, ThinkingRecordsContext } from './FlowerThinkingRecord';
 
 export const FlowerToolSequenceContext = createContext<Readonly<{
   previewSlot: (key: string) => HTMLSpanElement | undefined;
@@ -124,6 +125,8 @@ function SequenceHeader(props: Readonly<{ group: FlowerToolSequence; expanded: b
 
 export function FlowerToolSequenceNode(props: Readonly<{ nodeKey: string; tool?: boolean; children: JSX.Element }>) {
   const context = useContext(FlowerToolSequenceContext);
+  const thinking = useContext(ThinkingRecordsContext);
+  const records = () => props.tool ? thinking?.records().get(props.nodeKey) : undefined;
   const subscription = createMemo(() => context?.subscribe(props.nodeKey));
   const member = createMemo(() => subscription()?.());
   const parent = createMemo(() => { const key = member()?.group.entryKeys[0]; return key ? context?.subscribeProcess(key) : undefined; });
@@ -154,7 +157,11 @@ export function FlowerToolSequenceNode(props: Readonly<{ nodeKey: string; tool?:
         <div id={member()?.first ? context!.contentID(member()!.group.key) : undefined} class="flower-tool-sequence-body" ref={viewport}>
           <div ref={body} class="flower-tool-sequence-interior">
             <div class="flower-tool-sequence-viewport" hidden={!expanded()} inert={!expanded()} aria-hidden={!expanded() ? 'true' : undefined}>
-              <div class="flower-tool-sequence-content"><Show when={mounted()}><PreviewSlot.Provider value={() => context?.previewSlot(props.nodeKey)}><StaticToolRow.Provider value={staticTool}>{props.children}</StaticToolRow.Provider></PreviewSlot.Provider></Show></div>
+              <div class="flower-tool-sequence-content"><Show when={mounted()}>
+                {thinking && <FlowerThinkingRecord record={records()?.before} copy={thinking.copy()} />}
+                <PreviewSlot.Provider value={() => context?.previewSlot(props.nodeKey)}><StaticToolRow.Provider value={staticTool}>{props.children}</StaticToolRow.Provider></PreviewSlot.Provider>
+                {thinking && <FlowerThinkingRecord record={records()?.after} copy={thinking.copy()} />}
+              </Show></div>
             </div>
           </div>
         </div>

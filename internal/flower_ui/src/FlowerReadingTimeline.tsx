@@ -10,6 +10,8 @@ import { historyProseWindow, type HistoryProseWindow } from './historyProseWindo
 import { flowerDurationParts } from './flowerTurnPresentation';
 import { blankAssistant, foldableTurnActivity, projectReadingProcess, readingApprovalFact, type ReadingDisplayNode } from './flowerReadingActivityGroups';
 import { FlowerKeyedList } from './FlowerKeyedList';
+import { FlowerThinkingRecord } from './FlowerThinkingRecord';
+import { readingThinkingRecords } from './flowerThinkingRecords';
 import { bindFlowerFoldSpace } from './flowerFoldMotion';
 import { bindFlowerHeading } from './flowerHeadingFocus';
 import { FlowerFoldStats, flowerFoldText } from './FlowerFoldStats';
@@ -83,16 +85,28 @@ function PageBoundary(props: Props & { parent: ReadingKey; direction: 'before' |
   </button></>;
 }
 
-function SiblingList(props: Props & { parent: ReadingKey; directSequence?: string; folding?: boolean; trackRow: (node: HTMLElement) => void }) {
+function SiblingList(props: Props & { parent: ReadingKey; directSequence?: string; folding?: boolean; atProcessEnd?: boolean; trackRow: (node: HTMLElement) => void }) {
+  const loaded = createMemo<readonly ReadingNode[]>((previous = []) => {
+    if (props.folding) return previous;
+    props.revision();
+    return props.document.rows(props.parent);
+  });
+  const missingBefore = createMemo(() => (props.revision(), props.document.hasMore(props.parent, 'before')));
+  const missingAfter = createMemo(() => (props.revision(), props.document.hasMore(props.parent, 'after')));
+  const openTail = createMemo(() => {
+    const last = loaded().at(-1), active = props.activeExecution;
+    return last?.item?.kind === 'thinking' && !!active && active.turn_id === last.turn_id && active.run_id === last.run_id
+      && (props.parent.kind !== 'sequence' || !!props.atProcessEnd);
+  });
+  const records = createMemo(() => readingThinkingRecords(loaded(), missingBefore(), missingAfter() || openTail()));
   const rows = createMemo<readonly ReadingDisplayNode[]>((previous = []) => {
     if (props.folding) return previous;
     props.revision();
     if (props.parent.kind === 'process' && props.processOwner?.key.id === props.parent.id && props.activeRows) {
       return props.activeRows;
     }
-    const nodes = props.document.rows(props.parent);
     if (props.parent.kind === 'process') return projectReadingProcess(props.document, props.parent).rows;
-    return nodes.filter(node => (!node.compaction || showCompaction(node.compaction))
+    return loaded().filter(node => (!node.compaction || showCompaction(node.compaction))
       && node.item?.kind !== 'thinking' && (props.parent.kind !== 'sequence' || !blankAssistant(node))) as readonly ReadingDisplayNode[];
   });
   const byKey = createMemo(() => new Map(rows().map(row => [readingIdentity(row.key), row])));
@@ -123,7 +137,6 @@ function SiblingList(props: Props & { parent: ReadingKey; directSequence?: strin
     const id = prose()[direction];
     return id ? byKey().get(id) : undefined;
   };
-  const more = (direction: 'before' | 'after') => { props.revision(); return props.document.hasMore(props.parent, direction); };
   const deferredRows = new Map<Element, () => void>();
   let observer: IntersectionObserver | undefined;
   const observe = (element: Element, mount: () => void) => {
@@ -147,7 +160,7 @@ function SiblingList(props: Props & { parent: ReadingKey; directSequence?: strin
   };
   onCleanup(() => observer?.disconnect());
   return <>
-    <Show when={edge('before')} keyed fallback={<Show when={more('before')}><PageBoundary {...props} direction="before" /></Show>}>{node => props.renderBodyBoundary?.(props.parent, node, 'before')}</Show>
+    <Show when={edge('before')} keyed fallback={<Show when={missingBefore()}><PageBoundary {...props} direction="before" /></Show>}>{node => props.renderBodyBoundary?.(props.parent, node, 'before')}</Show>
     <For each={list().keys}>{(id, index) => {
       const row = createMemo(() => byKey().get(id)!);
       const height = props.document.retainedRowHeights?.get(id);
@@ -161,7 +174,7 @@ function SiblingList(props: Props & { parent: ReadingKey; directSequence?: strin
       const promoted = row().key.kind === 'sequence' && placement.prior[position] === readingIdentity({ kind: 'item', id: row().key.id });
       return renderRow(id, row, promoted ? 'replace' : position >= placement.appendFrom ? 'insert' : undefined);
     }}</For>
-    <Show when={edge('after')} keyed fallback={<Show when={more('after')}><PageBoundary {...props} direction="after" /></Show>}>{node => props.renderBodyBoundary?.(props.parent, node, 'after')}</Show>
+    <Show when={edge('after')} keyed fallback={<Show when={missingAfter()}><PageBoundary {...props} direction="after" /></Show>}>{node => props.renderBodyBoundary?.(props.parent, node, 'after')}</Show>
   </>;
 
   function renderRow(id: string, row: Accessor<ReadingDisplayNode>, arrival?: 'insert' | 'replace') {
@@ -181,7 +194,12 @@ function SiblingList(props: Props & { parent: ReadingKey; directSequence?: strin
         const published = () => {
           const rendered = untrack(() => props.renderNode(props.parent, row));
           const content = children(() => rendered);
-          return <Show when={content()}>{visible => <div ref={trackItem} data-flower-reading-node={id}>{visible()}</div>}</Show>;
+          const notes = () => row()?.tool ? records().get(key.id) : undefined;
+          return <Show when={content()}>{visible => <div ref={trackItem} data-flower-reading-node={id}>
+            <FlowerThinkingRecord record={notes()?.before} copy={props.copy} />
+            {visible()}
+            <FlowerThinkingRecord record={notes()?.after} copy={props.copy} />
+          </div>}</Show>;
         };
         return <Show when={row().drafts?.[0]} fallback={published()}>{entry => <div ref={trackItem} data-flower-reading-node={id} data-flower-reading-draft={entry().message.id}>{props.renderDraft?.(entry)}</div>}</Show>;
       }
@@ -207,7 +225,8 @@ function SiblingList(props: Props & { parent: ReadingKey; directSequence?: strin
         return approved.size;
       });
       const soleSequence = () => !mixed() && members()?.length === 1 && members()![0].key.kind === 'sequence' ? members()![0] : undefined;
-      const direct = createMemo(() => sequence && props.directSequence === key.id);
+      const direct = createMemo(() => sequence && (props.directSequence === key.id
+        || row().tool_count === 1 && !row().incomplete && !row().drafts?.length && !row().parts));
       const expanded = () => {
         props.revision();
         if (closing()) return false;
@@ -451,7 +470,9 @@ function SiblingList(props: Props & { parent: ReadingKey; directSequence?: strin
             </FlowerKeyedList>
             <Show when={(props.revision(), props.document.loading(node().key))}><HistoryReadPending /></Show>
           </Show>
-          <SiblingList {...props} parent={node().key} folding={props.folding || automaticFold() || closing()} directSequence={node().key.kind === 'process' && !automaticFold() ? soleSequence()?.key.id : undefined} />
+          <SiblingList {...props} parent={node().key} folding={props.folding || automaticFold() || closing()}
+            atProcessEnd={row() === rows().at(-1) && (!row().parts || node() === row().parts!.at(-1))}
+            directSequence={node().key.kind === 'process' && !automaticFold() ? soleSequence()?.key.id : undefined} />
         </>;
       }
   }

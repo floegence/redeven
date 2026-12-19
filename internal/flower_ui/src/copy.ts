@@ -877,6 +877,7 @@ export type FlowerSurfaceCopy = Readonly<{
     syncTimeout: string;
     composerErrorTitle: string;
     turnProcess: FlowerTurnProcessCopy;
+    thinkingRecord: string;
     thinkingLabel: string;
     thinkingTimingUnavailable: string;
     thinkingTimingUnavailableDescription: string;
@@ -1499,10 +1500,11 @@ export const DEFAULT_FLOWER_SURFACE_COPY: FlowerSurfaceCopy = {
       minute: (count) => `${count} ${count === 1 ? 'minute' : 'minutes'}`,
       second: (count) => `${count} ${count === 1 ? 'second' : 'seconds'}`,
     },
+    thinkingRecord: 'Thought',
     thinkingLabel: 'Thought process',
     thinkingTimingUnavailable: "Not recorded",
     thinkingTimingUnavailableDescription: "This historical thinking segment has no recorded timing.",
-    thinkingTimingDescription: "Time between the first and last received thinking chunks; not model compute time.",
+    thinkingTimingDescription: "Time spent receiving thinking segments. Overlaps count once. Model compute time may differ.",
     thinkingTimingObservedDescription: "Approximate time observed by this page; the historical source has no recorded timing.",
     thinkingActiveLabel: 'Thinking...',
     expandThinking: 'Expand full thinking',

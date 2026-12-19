@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { applyFlowerRuntimeCurrentView } from './runtimeCurrentView';
+import { currentThinkingRecords } from './flowerThinkingRecords';
 
 import type {
   FlowerActivityItem,
@@ -71,6 +72,51 @@ function thread(overrides: Partial<FlowerThreadSnapshot> = {}): FlowerThreadSnap
     title_generation: overrides.title_generation ?? (overrides.title_status === 'unset' ? 0 : 1),
   };
 }
+
+describe('thinking records in the current window', () => {
+  const scope = { thread_id: 'thread-1', turn_id: 'turn-1', run_id: 'run-1', role: 'assistant' as const,
+    content: '', created_at_ms: 1, status: 'complete' as const };
+  const thought = { ...scope, id: 'think', canonical_ordinal: 1, blocks: [{ type: 'thinking' as const, content: 'PRIVATE' }] };
+  const tool = { ...scope, id: 'call', canonical_ordinal: 3, blocks: [activityTimeline()] };
+  const messages = [thought, tool];
+  it('uses the canonical order and ignores browser observation times', () => {
+    const measured = { ...thought, thinking_timing: { started_at_ms: 1, ended_at_ms: 2000 } };
+    expect([...currentThinkingRecords(thread({ messages: [tool, measured] })).values()]).toEqual([{ before: {} }]);
+    expect(currentThinkingRecords(thread({ messages: [tool, { ...thought, canonical_ordinal: 4, live: true }] })).size).toBe(0);
+    expect(currentThinkingRecords(thread({ messages: [tool, { ...thought, canonical_ordinal: 4 }], status: 'running' })).size).toBe(0);
+  });
+  it('blocks unknown edges, interaction, retry, compaction and identity boundaries', () => {
+    for (const patch of [{ thread_id: 'child' }, { turn_id: 'another' }, { run_id: 'retry' }, { attempt_epoch: 2 },
+      { logical_request_id: 'other' }, { live: true }, { status: 'canceled' as const }]) {
+      expect(currentThinkingRecords(thread({ messages: [{ ...thought, ...patch }, tool] })).size).toBe(0);
+    }
+    expect(currentThinkingRecords(thread({ messages }), new Set(['call'])).size).toBe(0);
+    expect(currentThinkingRecords(thread({ messages, history_window: { has_before: false, has_after: false,
+      sequence_gaps: [{ before_id: 'think', after_id: 'call', first: 2, last: 2, turn_id: scope.turn_id, run_id: scope.run_id }] } })).size).toBe(0);
+    expect(currentThinkingRecords(thread({ messages, context_compactions: [{ operation_id: 'op', turn_id: scope.turn_id,
+      canonical_ordinal: 2, phase: 'complete', status: 'compacted', updated_at_ms: 1 }] })).size).toBe(0);
+    expect(currentThinkingRecords(thread({ messages, parent_events: { thread_id: scope.thread_id, events: [{ canonical_ordinal: 2,
+      id: 'e', parent_thread_id: scope.thread_id, source_thread_id: 'child', source_turn_id: 'child-turn', source_run_id: 'child-run',
+      source_entry_id: 'entry', kind: 'approval_required', received_at: '2026-12-02T00:00:00Z', admitted: true }] } })).size).toBe(0);
+    const ask = { ...tool, blocks: [activityTimeline({ items: [activityItem({ tool_name: 'user_ask' })] })] };
+    expect(currentThinkingRecords(thread({ messages: [thought, ask] })).size).toBe(0);
+  });
+  it.each([17, 50])('retains the public Markdown of %i fragments without tool records', count => {
+    const source = ['# Review', '> A quote', '- [Link](https://example.test)', '|a|b|\n|-|-|\n|1|2|', '```ts\nconst x = 1;\n```'].join('\n\n');
+    const text = Array.from({ length: count }, (_, i) => ({ type: 'markdown' as const,
+      content: source.slice(Math.floor(i * source.length / count), Math.floor((i + 1) * source.length / count)) }));
+    const hidden = thought.blocks[0];
+    const answer = { ...scope, id: 'reply', blocks: [hidden, ...text.flatMap(block => [block, hidden])] };
+    const projection = (message: typeof answer) => buildFlowerTimelineEntries(thread({ messages: [message] }));
+    const actual = projection(answer);
+    expect(actual).toHaveLength(1);
+    expect(actual.map(entry => entry.type === 'message' && entry.message.blocks)).toEqual([text]);
+    expect(actual.flatMap(entry => entry.type === 'message' ? entry.message.blocks?.map(block => 'content' in block && block.content) : []).join('')).toBe(source);
+    expect(JSON.stringify(actual)).not.toContain('PRIVATE');
+    expect(currentThinkingRecords(thread({ messages: [answer] })).size).toBe(0);
+    expect(answer.blocks.filter(block => block.type === 'thinking')).toHaveLength(count + 1);
+  });
+});
 
 describe('buildFlowerTimelineEntries', () => {
   it('reuses verified canonical history while preserving order, duplicates and cursor ownership', () => {

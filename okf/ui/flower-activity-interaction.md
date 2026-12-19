@@ -3,7 +3,7 @@ type: UI Contract
 title: Redi activity disclosure interaction
 tags: [ai, flower, activity, interaction, accessibility]
 lifecycle: contract
-reviewed_at: "2026-12-14"
+reviewed_at: "2026-12-18"
 ---
 # Summary
 
@@ -37,7 +37,7 @@ Main, child and side prose/tools share growth motion. Retarget without changing 
 
 ## Thinking and motion
 
-First/last canonical receipt timing survives history/reconnect/restart/Fork; continuation reopens. The standalone disclosure component distinguishes receipt from compute, <1 ms and Not recorded; never infer totals. Redi glances during confirmed live thinking and settles on completion, cancellation or disconnect. Reversible open/close 180/140 ms; sequence handoff 260 ms. Ordinary transcripts [omit reasoning](flower-live-timeline.md).
+First/last canonical receipt timing survives history, reconnect, restart and Fork. Redi glances during confirmed live thinking and settles on completion, cancellation or disconnect. Reversible open/close 180/140 ms and sequence handoff 260 ms. Ordinary transcripts keep [thinking records](flower-live-timeline.md) static and noninteractive. Explain receipt timing on hover and in the accessible description.
 
 Turn, tool and [sequence headings](flower-tool-sequences.md#geometry-and-input) reserve accessible text and hit area immediately. Sharpen left to right, then fade in the chevron. Preserve common grapheme prefixes across edits and resume interrupted reveals at the visible edge. Skip on clock ticks, history, reconnect, manual disclosure or reduced motion.
 

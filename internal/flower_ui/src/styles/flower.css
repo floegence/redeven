@@ -6693,6 +6693,18 @@ button.flower-chat-md-link {
   gap: 0.25rem;
 }
 
+.flower-thinking-record {
+  display: flex;
+  align-items: center;
+  gap: .42rem;
+  min-width: 0;
+  min-height: var(--flower-sequence-row-height, 2rem);
+  color: var(--flower-activity-tool-row-quiet);
+  font: 400 .8125rem/1.125rem var(--font-sans);
+  overflow-wrap: anywhere;
+}
+.flower-thinking-record time { min-width: 0; font-variant-numeric: tabular-nums; }
+
 .flower-activity-inline-button {
   appearance: none;
   position: relative;

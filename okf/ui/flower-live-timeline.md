@@ -37,7 +37,11 @@ Match progress to active run. Terminal facts release composer before equal-versi
 
 One observer admits within 160 px. Share two text/disclosure slots prioritizing live/interactive, visible then background, aging every eight admissions. Cancel offscreen or on navigation. Read ≤16 KiB at accepted UTF-8 offsets per item/turn/run/source. Coalesce, yield and detach parent cancellation on completion. Preserve content across source/seal changes and progress within source. `source_changed` releases slot pending authoritative ItemBody. `live:false` alone retains source. Publish text, pending state and locator atomically. Preserve layout/offset on overlap. Reject invalid identity/range/prefix and empty nonterminal chunks. Retry read.
 
-Omit standalone and embedded reasoning from ordinary transcripts only. Preserve ordered assistant prose, tool/input/approval/error/turn boundaries, provider context, reading authority and canonical history.
+Keep reasoning content out of ordinary transcripts, including embedded blocks. Preserve public Markdown, provider context, reading authority and canonical history. A generic thinking event does not authorize a summary.
+
+Decorate an adjacent tool with one static [thinking record](../../internal/flower_ui/src/flowerThinkingRecords.ts) per contiguous span of settled, standalone sources. Use the following tool when both qualify. Stay within one loaded sibling list or current window, thread, turn and run. Respect prose, interactions, receipts, compaction, retry and paging boundaries. Defer uncertain edges and active tails. Never fetch a thinking body or add a message, disclosure or live region for a record.
+
+Show a duration only when every distinct source has a positive runtime receipt interval. Count overlaps once and omit gaps, local observation time and estimates. Leave totals unchanged. Preserve the [current activity](flower-output-progress.md) independently.
 
 Floret checks membership, kind, execution, order and uniqueness atomically. Empty previews require exact source, optional run, matching prefix and safe unread extent. Preserve `preview_bytes`. v7.116.0 budgets replacement before assigning members, refs, anchors, locators and deltas. Record bounded structural IDs, epoch/scope/revision, versions/counts, mutation/failure refs and observed/archive presence only. Repair affected interests via observation.
 

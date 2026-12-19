@@ -3,7 +3,7 @@ type: UI Contract
 title: Redi consecutive tool sequences
 tags: [ui, flower, activity, thinking, disclosure, accessibility]
 lifecycle: contract
-reviewed_at: "2026-12-14"
+reviewed_at: "2026-12-18"
 ---
 # Summary
 
@@ -13,7 +13,7 @@ Desktop/Env group consecutive public activities. Prose/users/interactions/compac
 
 ## Membership and counts
 
-Group ≥2 same-thread/turn/run nodes including a tool. Anchor on first member and retain published order. Hidden reasoning creates no group or heading. Saved searches join local tools. Preserve first query, additional count and sources or page target/find pattern on reopen. Inspect terms/sources on demand. Show unknown outcomes once. Singletons retain inspection and may settle prior work.
+Group ≥2 same-thread/turn/run nodes including a tool. Anchor on first member and retain published order. [Thinking records](flower-live-timeline.md) fold with their tools and never count as members, calls or failures. Render a complete one-call sequence directly without an extra heading. Saved searches join local tools. Preserve first query, additional count and sources or page target/find pattern on reopen. Inspect terms/sources on demand. Show unknown outcomes once. Singletons retain inspection and may settle prior work.
 
 Break at answered inputs, uncertain parents, invalid outcomes or unknown text. Confirmed empty assistant text leaves no gap. Join settled cancellations in place even after late background settlement. Count separately from failures and label on expansion. Preserve deferred body, final, approval and uncertain-effect boundaries. [Read interruptions](flower-activity-interaction.md#saved-output-and-interruptions)
 

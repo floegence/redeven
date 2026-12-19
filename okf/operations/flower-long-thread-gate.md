@@ -3,7 +3,7 @@ type: Validation Contract
 title: Redi explicit long-thread qualification
 tags: [flower, performance, correctness, gates]
 lifecycle: contract
-reviewed_at: "2026-12-13"
+reviewed_at: "2026-12-18"
 ---
 # Summary
 
@@ -22,7 +22,7 @@ Use published writer. Verify optional seeds privately without workload, deadline
 
 ## Correctness and sustained work
 
-Use real Service, published Floret and fake provider. Verify 500 canonical turns/1,000 messages/1,000 tools. Generate another turn ≥600 s at 80 updates/s, one tool per 60 updates, initial 32 KiB plus prose/reasoning/Markdown. Export canonical terminal result before awaiting UI. Keep fixture live to inspect every block through history and keyed disclosures. Reveal parents normally. Match prose, reasoning, code and complete Markdown. Verify private reasoning bytes and item/turn/run identity via authorized history. Reject reasoning rows/controls in [ordinary transcript](../ui/flower-live-timeline.md). Preserve both drafts, focus and selection through drag.
+Use real Service, published Floret and fake provider. Verify 500 canonical turns/1,000 messages/1,000 tools. Generate another turn ≥600 s at 80 updates/s, one tool per 60 updates, initial 32 KiB plus prose/reasoning/Markdown. Export canonical terminal result before awaiting UI. Keep fixture live to inspect every block through history and keyed disclosures. Reveal parents normally. Match prose, reasoning, code and complete Markdown. Verify private reasoning bytes and item/turn/run identity via authorized history. Reject private text and reasoning controls in the [ordinary transcript](../ui/flower-live-timeline.md). Only static tool-adjacent records may remain. Preserve both drafts, focus and selection through drag.
 
 Fast checks use Desktop browser-conditioned Solid/jsdom and browser placement. For 2,400 rows, 600 retained rows and 600 groups classify once. Observe only identity/settlement, changed live fields, first-prose boundaries and one token snapshot. Preserve keys, restored titles, admission visibility and row owners through growth. Reconcile prepend/reorder/settlement, dispose removals. Check bounded queues, sealed/incremental Markdown, plain/reactive caches, private reasoning and user-only recall.
 
