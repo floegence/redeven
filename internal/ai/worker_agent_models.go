@@ -53,7 +53,7 @@ func workerModels(ctx context.Context, cli workerAgentCLI, binary, stateDir, rep
 	defer cancel()
 	cmd := workerCommandProcess(ctx, binary, args, dir, workerAgentEnvironment(cli.id, os.Environ(), dir, repo))
 	if cli.id == "opencode" {
-		cmd.Env = append(cmd.Env, openCodeWorkspacePolicy(""))
+		cmd.Env = append(cmd.Env, openCodePolicy(false))
 	}
 	input, err := cmd.StdinPipe()
 	if err != nil {

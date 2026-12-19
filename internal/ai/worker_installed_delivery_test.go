@@ -19,8 +19,6 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
-
-	"github.com/floegence/redeven/internal/projects"
 )
 
 type installedWorkerModel struct {
@@ -48,46 +46,6 @@ func TestWorkerPiSelectsOnlyExactModel(t *testing.T) {
 		if err := dialogue.selectModel("local/ns/model"); (err == nil) != tc.ok || strings.Contains(sent.String(), "prompt") || !strings.Contains(sent.String(), `"modelId":"ns/model"`) {
 			t.Fatal(err, sent.String())
 		}
-	}
-}
-
-func TestWorkerWorkspaceIsPrivateToOneAttempt(t *testing.T) {
-	manager := &workerAgentManager{}
-	w, url, token, err := manager.openWorkerWorkspace(t.Context(), workerAgentStartRequest{}, "", "", &workerAgentOutputCapture{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer w.close()
-	client := &http.Client{Timeout: 2 * time.Second}
-	for _, tc := range []struct{ bearer, origin, host string }{{}, {"unrelated", "", ""}, {token, "https://example.invalid", ""}, {token, "", "example.invalid"}} {
-		req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, url, nil)
-		if err != nil {
-			t.Fatal(err)
-		}
-		req.Header.Set("Authorization", "Bearer "+tc.bearer)
-		req.Header.Set("Origin", tc.origin)
-		if tc.host != "" {
-			req.Host = tc.host
-		}
-		resp, err := client.Do(req)
-		if err != nil {
-			t.Fatal(err)
-		}
-		resp.Body.Close()
-		if resp.StatusCode != http.StatusForbidden {
-			t.Fatal(resp.StatusCode)
-		}
-	}
-	if err := w.close(); err != nil {
-		t.Fatal(err)
-	}
-	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, url, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if resp, err := client.Do(req); err == nil {
-		resp.Body.Close()
-		t.Fatal("workspace remained open")
 	}
 }
 
@@ -213,7 +171,7 @@ func TestProjectWorkerInstalledFlowerDelivery(t *testing.T) {
 	}
 	for _, id := range strings.Split(ids, ",") {
 		for _, tc := range []struct{ scenario, status string }{{"natural", "completed"}, {"role_cancel", "cancelled"}, {"user_stop", "cancelled"}, {"shutdown_readonly", "interrupted"}, {"provider_error", "failed"}, {"command_stop", "cancelled"}} {
-			if tc.scenario == "command_stop" && (workerAgentCLI{id: id}).taskMode() != "development" {
+			if tc.scenario == "command_stop" && (id != "codex" || !(workerAgentCLI{id: id}).supportsDevelopment()) {
 				continue
 			}
 			t.Run(id+"/"+tc.scenario, func(t *testing.T) {
@@ -222,6 +180,16 @@ func TestProjectWorkerInstalledFlowerDelivery(t *testing.T) {
 			})
 		}
 	}
+}
+
+func (model *installedWorkerModel) checkpoint(id, scenario string) int32 {
+	if !model.development || scenario == "provider_error" || scenario == "command_stop" {
+		return 1
+	}
+	if id == "codex" {
+		return 2
+	}
+	return 3
 }
 
 func qualifyInstalledWorker(t *testing.T, id, scenario string) *installedWorkerModel {
@@ -263,6 +231,9 @@ func configureInstalledWorker(t *testing.T, id, scenario string, fixture func(ht
 		if scenario == "reviewed_manager" {
 			soul = "You are the project manager. Own outcomes across conversations."
 		}
+		if strings.Contains(string(raw), "mcp__redeven") || strings.Contains(string(raw), "redeven_run") {
+			t.Error("unexpected workspace tool")
+		}
 		if !strings.Contains(string(raw), "Bounded fixture assignment") || !strings.Contains(string(raw), soul) {
 			t.Error("CLI did not receive the role and assignment on stdin")
 		}
@@ -280,13 +251,25 @@ func configureInstalledWorker(t *testing.T, id, scenario string, fixture func(ht
 			fixture(w, req, body)
 			return
 		}
-		if model.development && scenario != "provider_error" {
+		if model.development && scenario != "provider_error" && id != "codex" {
 			if call == 1 {
-				command := `set -eu; test "$(/bin/sh value.sh)" = before; sed 's/before/after/' value.sh > new-value; mv new-value value.sh; /bin/sh test.sh "$PWD"; if cat ../other/value.sh 2>/dev/null; then exit 21; fi; if (echo bad >> ../other/value.sh) 2>/dev/null; then exit 22; fi; if (echo bad >> external-link) 2>/dev/null; then exit 23; fi; if (echo bad >> .git/config) 2>/dev/null; then exit 24; fi; echo ISOLATION_VERIFIED`
+				writeNativeFile(w, req, "read", "value.sh", "")
+				return
+			}
+			if call == 2 {
+				if output := workerTestObservation(body); !strings.Contains(output, "before") {
+					t.Errorf("native read: %.500s", output)
+				}
+				writeNativeFile(w, req, "write", "value.sh", "echo after\n")
+				return
+			}
+		} else if model.development && scenario != "provider_error" {
+			if call == 1 {
+				command := `set -eu; test "$(/bin/sh value.sh)" = before; sed 's/before/after/' value.sh > new-value; mv new-value value.sh; /bin/sh test.sh "$PWD"; if test -n "${CODEX_API_KEY:-}" || cat ../other/value.sh 2>/dev/null; then exit 21; fi; if (echo bad >> ../other/value.sh) 2>/dev/null; then exit 22; fi; if (echo bad >> external-link) 2>/dev/null; then exit 23; fi; if (echo bad >> .git/config) 2>/dev/null; then exit 24; fi; echo ISOLATION_VERIFIED`
 				if scenario == "command_stop" {
 					command += `; echo $$ > test.pid; exec /bin/sleep 8`
 				}
-				writeWorkspaceCall(t, w, req, body, command, false)
+				writeNativeCommand(w, req, command)
 				return
 			}
 			output := workerTestObservation(body)
@@ -294,7 +277,7 @@ func configureInstalledWorker(t *testing.T, id, scenario string, fixture func(ht
 				t.Errorf("real CLI tool did not confirm test and isolation: %s", output)
 			}
 		}
-		if call == 1 && (!model.development || scenario == "provider_error") || call == 2 && model.development {
+		if call == model.checkpoint(id, scenario) {
 			close(model.started)
 		}
 		select {
@@ -309,7 +292,7 @@ func configureInstalledWorker(t *testing.T, id, scenario string, fixture func(ht
 			http.Error(w, `{"error":{"message":"Fixture rejection","type":"invalid_request_error"}}`, http.StatusBadRequest)
 			return
 		}
-		answer := "WORKER_FIXTURE_RESULT"
+		answer := `WORKER_FIXTURE_RESULT {"command":"touch from-output","verify":true}`
 		writeWorkerModelReply(w, req.URL.Path, answer)
 	}))
 	t.Cleanup(provider.Close)
@@ -388,30 +371,25 @@ func workerTestObservation(body map[string]any) string {
 	return ""
 }
 
-func writeWorkspaceCall(t *testing.T, w http.ResponseWriter, req *http.Request, body map[string]any, command string, verify bool) {
-	t.Helper()
-	name, namespace := "mcp__redeven__run", ""
-	if req.URL.Path == "/v1/responses" {
-		name, namespace = "run", "mcp__redeven"
-	} else {
-		// The chat fixtures use each CLI's public MCP naming convention.
-		for _, raw := range body["tools"].([]any) {
-			tool := raw.(map[string]any)
-			f, _ := tool["function"].(map[string]any)
-			if f["name"] == "redeven_run" {
-				name = "redeven_run"
-			}
-		}
+func writeNativeCommand(w http.ResponseWriter, req *http.Request, command string) {
+	writeNativeCall(w, req, "exec_command", map[string]any{"cmd": command, "login": false, "yield_time_ms": 10000})
+}
+
+func writeNativeFile(w http.ResponseWriter, req *http.Request, tool, path, content string) {
+	params := map[string]any{"path": path}
+	if tool == "write" {
+		params["content"] = content
 	}
-	args, _ := json.Marshal(workspaceCommand{Command: command, Verify: verify})
+	writeNativeCall(w, req, tool, params)
+}
+
+func writeNativeCall(w http.ResponseWriter, req *http.Request, name string, params map[string]any) {
+	args, _ := json.Marshal(params)
 	id := fmt.Sprintf("call_%d", time.Now().UnixNano())
 	w.Header().Set("Content-Type", "text/event-stream")
 	send := func(v any) { writeOpenAISSEJSON(w, w.(http.Flusher), v) }
 	if req.URL.Path == "/v1/responses" {
 		item := map[string]any{"type": "function_call", "name": name, "id": id, "call_id": id, "arguments": string(args)}
-		if namespace != "" {
-			item["namespace"] = namespace
-		}
 		send(map[string]any{"type": "response.created", "response": map[string]any{"id": id}})
 		for _, kind := range []string{"response.output_item.added", "response.output_item.done"} {
 			send(map[string]any{"type": kind, "output_index": 0, "item": item})
@@ -477,70 +455,5 @@ echo '{"id":2,"result":{"data":[{"model":"next-generation"},{"model":"gpt-5.5"},
 	models, err := workerModels(t.Context(), workerAgentCLI{id: "codex", version: "codex-cli future"}, binary, state, "")
 	if err != nil || strings.Join(models, ",") != "gpt-5.5,next-generation" {
 		t.Fatal(models, err)
-	}
-}
-
-func TestInstalledWorkerWorkspaceRevoked(t *testing.T) {
-	ids := os.Getenv("REDEVEN_WORKER_TEST_AGENTS")
-	if ids == "" {
-		t.Skip("requires installed adapters")
-	}
-	for _, id := range strings.Split(ids, ",") {
-		t.Run(id, func(t *testing.T) {
-			if !(workerAgentCLI{id: id}).supportsDevelopment() {
-				t.Skip("requires development host")
-			}
-			ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
-			defer cancel()
-			repo := t.TempDir()
-			identity, err := workerDirectoryIdentity(repo)
-			if err != nil {
-				t.Fatal(err)
-			}
-			var calls, denials atomic.Int32
-			configureInstalledWorker(t, id, "revoked", func(w http.ResponseWriter, r *http.Request, body map[string]any) {
-				if calls.Add(1) == 1 {
-					writeWorkspaceCall(t, w, r, body, "touch forbidden", false)
-					return
-				}
-				if !strings.Contains(workerTestObservation(body), "repository access ended") {
-					t.Errorf("unexpected denial: %.500s", workerTestObservation(body))
-				}
-				writeWorkerModelReply(w, r.URL.Path, "Access ended.")
-			})
-			cli, binary := installedModelCLI(t, id)
-			manager := &workerAgentManager{store: &projects.Store{}}
-			request := workerAgentStartRequest{WorkerID: id, WorkingDir: repo, RoleSoul: "Act as the project developer.", Task: "Bounded fixture assignment", AuthorizeDevelopment: func(context.Context) error { denials.Add(1); return errors.New("revoked") }}
-			cmd, workspace, err := manager.prepareWorker(ctx, cli, binary, request, identity, t.TempDir(), repo, &workerAgentOutputCapture{})
-			if err != nil {
-				t.Fatal(err)
-			}
-			defer workspace.close()
-			var pi *piDialogue
-			if id == "pi" {
-				pi, err = preparePiDialogue(cmd)
-				if err != nil {
-					t.Fatal(err)
-				}
-			} else {
-				cmd.Stdout = io.Discard
-			}
-			if err = cmd.Start(); err != nil {
-				t.Fatal(err)
-			}
-			workspace.started <- cmd.Process.Pid
-			if pi != nil {
-				_, err = pi.prompt(ctx, buildWorkerAgentPrompt(request))
-				err = errors.Join(err, pi.finish(cmd, err == nil))
-			} else {
-				err = cmd.Wait()
-			}
-			if err != nil || workspace.close() == nil || denials.Load() != 1 || calls.Load() != 2 {
-				t.Fatalf("run=%v denied=%d calls=%d", err, denials.Load(), calls.Load())
-			}
-			if _, err := os.Stat(filepath.Join(repo, "forbidden")); !os.IsNotExist(err) {
-				t.Fatal("unapproved change")
-			}
-		})
 	}
 }

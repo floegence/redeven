@@ -184,7 +184,7 @@ export function ProjectChannels(props: DevelopmentSetup & {
             <Show when={channel.managed && active() && channel.role_id===current()}>
               <Show when={channel.development}>{scope=><div class="pr-answer-active">
                 <div><strong>{development().title} · {scope().name}</strong>
-                  <small>{scope().worker_version} · {scope().worker_model || projectExecution[i18n.locale()].agentDefault} · {scope().baseline.slice(0,10)} · Redi · {scope().model}</small>
+                  <small>{scope().worker_version} · {scope().worker_model || projectExecution[i18n.locale()].agentDefault} · {scope().baseline.slice(0,10)} · {i18n.t('shell.nav.flower')} · {scope().model}</small>
                   <small>{copy().usage} {scope().used}/5 · {proof().expires} {new Date(scope().expires).toLocaleString(i18n.locale())}</small>
                   <code class="pr-channel-example">{channel.managed?.mention && '@'+channel.managed.mention+' '}/develop {development().example}</code>
                 </div>

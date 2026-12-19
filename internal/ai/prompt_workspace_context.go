@@ -369,6 +369,9 @@ func (r *run) modelContextFromWorkspace(ctx context.Context, permission FlowerPe
 			}
 			if item.ID != "" {
 				brief := map[string]any{"item": item}
+				if item.Scope != nil {
+					brief["verification"] = "Supply verification_command when delegating this approved copy. Choose a concrete offline test for the approved criteria."
+				}
 				if item.LastRun != "" && !slices.ContainsFunc(reports, func(report projects.WorkerRun) bool { return report.ID == item.LastRun }) {
 					record, err := store.ThreadWorker(ctx, owner, work.Binding.Scope, work.Binding.ID, r.threadID, item.LastRun)
 					if err != nil {

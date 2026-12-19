@@ -21,7 +21,7 @@ export function workerBlockReason(code?: string): EnvAppTranslationKey {
 }
 
 export function workerDetail(item: Choice): EnvAppTranslationKey | undefined {
-  if (item.available && item.task_mode === 'development') return 'projectRole.development';
+  if (item.available && item.task_mode === 'development') return item.id === 'codex' ? 'projectRole.development' : 'projectRole.files';
   if (item.available) return item.task_mode === 'text_only' ? (item.id === 'codex' ? 'projectWorker.codexText' : 'projectWorker.text') : undefined;
   switch (item.reason) {
     case 'sandbox_unavailable': return 'projectRole.noSandbox';

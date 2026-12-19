@@ -128,7 +128,7 @@ func resolveWorkerAgent(id, repo, stateDir string) (workerAgentCLI, string, erro
 		if err != nil {
 			return workerAgentCLI{}, "", ErrWorkerSandbox
 		}
-		observation, err := runRepositoryCommand(ctx, probeDir, probeDir, identity, `printf 'worker-sandbox-ready'`)
+		observation, err := runOfflineCheck(ctx, probeDir, probeDir, identity, `printf 'worker-sandbox-ready'`)
 		if err != nil || observation.Code != 0 || observation.Output != "worker-sandbox-ready" {
 			return workerAgentCLI{}, "", ErrWorkerSandbox
 		}
@@ -191,23 +191,25 @@ func workerAgentInvocation(cli workerAgentCLI) ([]string, error) {
 	case "opencode":
 		return []string{"run", "--standalone", "--format", "json", "--title", "Project Worker", "--archived"}, nil
 	case "codex":
-		// Local tools have no workspace or account access. Repository authority
-		// is granted separately over a task-scoped connection.
+		filesystem := `{":minimal"="read"}`
+		if cli.supportsDevelopment() {
+			filesystem = `{":minimal"="read",":workspace_roots"={"."="write",".git"="deny",".codex"="deny",".agents"="deny"}}`
+		}
 		args := []string{"--no-daemon", "exec", "-c", `approval_policy="never"`, "--ephemeral", "--ignore-user-config", "--ignore-rules", "--strict-config", "--skip-git-repo-check",
-			"-c", "project_doc_max_bytes=0", "-c", `web_search="disabled"`, "-c", `default_permissions="redeven"`, "-c", `permissions.redeven={filesystem={":minimal"="read"},network={enabled=false}}`, "-c", `shell_environment_policy.inherit="none"`,
-			"--disable", "hooks", "--disable", "plugins", "--disable", "apps"}
+			"-c", "project_doc_max_bytes=0", "-c", `web_search="disabled"`, "-c", `default_permissions="redeven"`, "-c", `permissions.redeven={filesystem=` + filesystem + `,network={enabled=false}}`, "-c", `shell_environment_policy.inherit="none"`,
+			"-c", `shell_environment_policy.set={PATH="/usr/bin:/bin:/opt/homebrew/bin"}`, "--disable", "hooks", "--disable", "plugins", "--disable", "apps"}
 		return append(args, "-"), nil
 	default:
 		return nil, errors.New("unsupported_adapter")
 	}
 }
 
-func piWorkerOptions(workspace bool) []string {
-	args := []string{"--no-session", "--no-extensions", "--no-skills", "--no-prompt-templates", "--no-context-files", "--no-themes", "--offline"}
-	if workspace {
-		return append(args, "--extension", "builtin:mcp", "--tools", "mcp__redeven__*", "--approve")
+func piWorkerOptions(files bool) []string {
+	args := []string{"--no-session", "--no-extensions", "--no-skills", "--no-prompt-templates", "--no-context-files", "--no-themes", "--offline", "--no-mcp", "--no-approve"}
+	if files {
+		return append(args, "--tools", "read,edit,write,ls")
 	}
-	return append(args, "--no-tools", "--no-mcp", "--no-approve")
+	return append(args, "--no-tools")
 }
 
 func claudeWorkerArgs() []string {

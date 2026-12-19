@@ -28,19 +28,14 @@ type WorkerProgress struct {
 	PID      int    `json:"pid,omitempty"`
 	Phase    string `json:"phase"`
 	Since    int64  `json:"since_ms"`
-	Round    int    `json:"round"`
 }
 
-func (store *Store) SetWorkerProgress(id, phase string, round int) {
-	store.SetWorkerProcess(id, phase, round, 0)
-}
-
-func (store *Store) SetWorkerProcess(id, phase string, round, pid int) {
+func (store *Store) SetWorkerProgress(id, phase string, pid int) {
 	var previous any
 	if phase == "" {
 		previous, _ = store.workerProgress.LoadAndDelete(id)
 	} else {
-		previous, _ = store.workerProgress.Swap(id, &WorkerProgress{Phase: phase, Since: nowUnixMilli(), Round: round, PID: pid, Revision: uuid.NewString(), changed: make(chan struct{})})
+		previous, _ = store.workerProgress.Swap(id, &WorkerProgress{Phase: phase, Since: nowUnixMilli(), PID: pid, Revision: uuid.NewString(), changed: make(chan struct{})})
 	}
 	if previous != nil {
 		close(previous.(*WorkerProgress).changed)

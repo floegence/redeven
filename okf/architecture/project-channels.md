@@ -41,7 +41,7 @@ For managed channels only, a local Environment owner with interactive read/write
 
 After a leading mention, only a new `/develop <task>` enters this path, never automatic Q&A. Schema 18 reserves the request once before model use. Apply the inbox high-water mark and creation time; across a Project allow five reservations per rolling day and two concurrent jobs, subject to tighter execution limits. Each gets up to 30 minutes or grant expiry. Old or unclaimed messages do not inherit a renewed grant.
 
-A dedicated principal opens one [scoped delivery](project-worker-development.md). Only the role delegates once, inspects, acknowledges and accepts. Recheck at model, reservation, process and command boundaries. Cancel on revocation; interruptions require review. No original writes or external answers. Fixed notices require separate receipt authority.
+A dedicated principal opens one [scoped delivery](project-worker-development.md). Only the role delegates once, inspects, acknowledges and accepts. Recheck at model, reservation and process boundaries, during execution and before and after independent checks. Cancel on revocation; interruptions require review. No original writes or external answers. Fixed notices require separate receipt authority.
 
 ## Document answers
 

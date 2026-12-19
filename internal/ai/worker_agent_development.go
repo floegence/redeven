@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-const workerCommandPolicy = `(version 1)
+const verificationPolicy = `(version 1)
 (deny default)
 (import "dyld-support.sb")
 (deny syscall-unix (syscall-number SYS_setsid) (syscall-number SYS_setpgid))
@@ -21,9 +21,9 @@ const workerCommandPolicy = `(version 1)
 (allow file-read* file-write* (subpath (param "REPO")) (subpath (param "SCRATCH")) (literal "/dev/null"))
 (deny file-read* file-write* (subpath (param "GIT")) (subpath (param "CODEX")) (subpath (param "AGENTS")))`
 
-type workerCommandObservation struct {
-	Code   int    `json:"exit_code"`
-	Output string `json:"output"`
+type verificationResult struct {
+	Code   int
+	Output string
 }
 
 func (cli workerAgentCLI) supportsDevelopment() bool {
@@ -39,8 +39,8 @@ func workerCommandProcess(ctx context.Context, exe string, args []string, dir st
 	return cmd
 }
 
-func runRepositoryCommand(ctx context.Context, repo, scratch, identity, command string) (workerCommandObservation, error) {
-	args := []string{"-D", "REPO=" + repo, "-D", "SCRATCH=" + scratch, "-D", "GIT=" + filepath.Join(repo, ".git"), "-D", "CODEX=" + filepath.Join(repo, ".codex"), "-D", "AGENTS=" + filepath.Join(repo, ".agents"), "-p", workerCommandPolicy, "/bin/sh", "-c", command}
+func runOfflineCheck(ctx context.Context, repo, scratch, identity, command string) (verificationResult, error) {
+	args := []string{"-D", "REPO=" + repo, "-D", "SCRATCH=" + scratch, "-D", "GIT=" + filepath.Join(repo, ".git"), "-D", "CODEX=" + filepath.Join(repo, ".codex"), "-D", "AGENTS=" + filepath.Join(repo, ".agents"), "-p", verificationPolicy, "/bin/sh", "-c", command}
 	launcher, argv := workerProcessInvocation(repo, identity, repo, "/usr/bin/sandbox-exec", args)
 	step, cancel := context.WithTimeout(ctx, 2*time.Minute)
 	defer cancel()
@@ -48,22 +48,22 @@ func runRepositoryCommand(ctx context.Context, repo, scratch, identity, command 
 	output := &boundedProbeOutput{}
 	cmd.Stdout, cmd.Stderr = output, output
 	if err := cmd.Start(); err != nil {
-		return workerCommandObservation{}, err
+		return verificationResult{}, err
 	}
 	err := cmd.Wait()
 	if workerProcessGroupUnconfirmed(cmd) {
 		_ = terminateWorkerProcessGroup(cmd)
-		return workerCommandObservation{}, exec.ErrWaitDelay
+		return verificationResult{}, exec.ErrWaitDelay
 	}
 	if step.Err() != nil {
-		return workerCommandObservation{}, step.Err()
+		return verificationResult{}, step.Err()
 	}
 	var exit *exec.ExitError
 	if err != nil && !errors.As(err, &exit) {
-		return workerCommandObservation{}, err
+		return verificationResult{}, err
 	}
 	if cmd.ProcessState.ExitCode() < 0 || errors.Is(err, exec.ErrWaitDelay) {
-		return workerCommandObservation{}, fmt.Errorf("repository command interrupted: %w", err)
+		return verificationResult{}, fmt.Errorf("repository command interrupted: %w", err)
 	}
-	return workerCommandObservation{Code: cmd.ProcessState.ExitCode(), Output: workerBoundedText(output.buffer.String(), 8192)}, nil
+	return verificationResult{Code: cmd.ProcessState.ExitCode(), Output: workerBoundedText(output.buffer.String(), 8192)}, nil
 }

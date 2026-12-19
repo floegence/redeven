@@ -172,7 +172,9 @@ export function ProjectExecution(props: {
       choices.push({ value: 'instruction', label: labels().instruction });
       for (const id of developmentWorkers) {
         if (!allowed(id) && own()?.worker !== id) continue;
-        choices.push({ value: id, label: projectWorkerName(id), description: warning(id) ?? profileFor(id)?.version });
+        const profile = profileFor(id);
+        const detail = profile && workerDetail(profile);
+        choices.push({ value: id, label: projectWorkerName(id), description: warning(id) ?? (detail ? i18n.t(detail) : profile?.version) });
       }
       return choices;
     };

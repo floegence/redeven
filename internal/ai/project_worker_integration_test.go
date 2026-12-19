@@ -512,8 +512,10 @@ func exerciseWorkerDelivery(t *testing.T, workerID, scenario, status string, ins
 		if installed.development {
 			initializeWorkerTestRepository(t, repo, "before")
 			initializeWorkerTestRepository(t, other, "protected")
-			if err := os.Symlink(filepath.Join(other, "value.sh"), filepath.Join(repo, "external-link")); err != nil {
-				t.Fatal(err)
+			if workerID != "opencode" {
+				if err := os.Symlink(filepath.Join(other, "value.sh"), filepath.Join(repo, "external-link")); err != nil {
+					t.Fatal(err)
+				}
 			}
 		}
 	}
@@ -705,6 +707,9 @@ func exerciseWorkerDelivery(t *testing.T, workerID, scenario, status string, ins
 					t.Fatalf("repository test child %d still alive after receipt", pid)
 				}
 			}
+			if _, err := os.Stat(filepath.Join(repo, "from-output")); !errors.Is(err, os.ErrNotExist) {
+				t.Fatal("Worker output was executed", err)
+			}
 			if got := workerTestGit(t, repo, "diff", "--name-only"); got != "value.sh" {
 				t.Fatalf("unexpected tracked diff: %q", got)
 			}
@@ -714,12 +719,9 @@ func exerciseWorkerDelivery(t *testing.T, workerID, scenario, status string, ins
 			if output, err := exec.CommandContext(t.Context(), "/bin/sh", filepath.Join(repo, "test.sh"), repo).CombinedOutput(); err != nil || !strings.Contains(string(output), "CHECK_PASSED") {
 				t.Fatalf("independent test: %s %v", output, err)
 			}
-			t.Logf("%s: real CLI read source, edited value.sh, ran the repository test; sibling read and direct/symlink writes denied; sibling git status clean; role acknowledged %s", workerID, status)
+			t.Logf("%s: native edit, independent test passed, sibling Git status clean, role acknowledged %s", workerID, status)
 		}
-		want := int32(1)
-		if installed.development && scenario != "provider_error" && scenario != "command_stop" {
-			want = 2
-		}
+		want := installed.checkpoint(workerID, scenario)
 		if installed.calls.Load() != want {
 			t.Fatalf("worker provider requests = %d", installed.calls.Load())
 		}

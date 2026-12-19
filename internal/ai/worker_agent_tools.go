@@ -106,7 +106,8 @@ func (r *run) delegateProjectWorker(ctx context.Context, toolID string, args map
 		authorize = r.checkDevelopment
 	}
 	workID, err := r.host.workerAgents.Start(workerAgentStartRequest{
-		WorkItemID: item.ID, Predecessor: strings.TrimSpace(anyToString(args["previous_run_id"])), ReturnedDigest: item.ReturnedDigest,
+		VerificationCommand: strings.TrimSpace(anyToString(args["verification_command"])),
+		WorkItemID:          item.ID, Predecessor: strings.TrimSpace(anyToString(args["previous_run_id"])), ReturnedDigest: item.ReturnedDigest,
 		Runtime: r.threadRuntime, SessionMeta: meta, ProjectID: binding.ProjectID,
 		RoleID: binding.RoleID, RoleName: binding.RoleName, RoleSoul: binding.RoleSoul,
 		RoleWorkers: append([]string(nil), binding.RoleWorkers...), ThreadID: r.host.authorityThreadID,

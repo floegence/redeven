@@ -77,7 +77,7 @@ func TestProjectWorkerReservationRecoveryAndRoleReceipts(t *testing.T) {
 	if err := store.WorkerStarted(ctx, "work-1"); err != nil {
 		t.Fatal(err)
 	}
-	store.SetWorkerProcess("work-1", "model", 1, 1234)
+	store.SetWorkerProgress("work-1", "worker", 1234)
 	if ready, err := store.HasWorkerReport(ctx, owner, project, role, "next"); err != nil || ready {
 		t.Fatal("report available before settlement", err)
 	}

@@ -7,7 +7,7 @@ reviewed_at: "2026-12-18"
 ---
 # Summary
 
-The delegating role determines which authorized Worker handles new work. The Project can select a model per Worker independently of the role’s Redi model. [Development](project-worker-development.md) uses a per-attempt MCP workspace and an offline repository sandbox.
+The delegating role determines which authorized Worker handles new work. The Project can select a model per Worker independently of the role’s Redi model. [Development](project-worker-development.md) uses the CLI’s native tools in one authorized working tree. The role chooses an independent check for an approved copy.
 
 # Contract
 

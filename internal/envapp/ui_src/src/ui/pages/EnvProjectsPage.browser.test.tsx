@@ -78,7 +78,7 @@ const mobileItem = {work_item_id: 'work-mobile', role_id: roleDeveloper.id, late
 const initialItems = [mobileItem, ...initialThreads.slice(0, 2).map(thread => ({ ...mobileItem, role_id: thread.project_role_id, work_item_id: `work-${thread.thread_id}`, latest_thread_id: thread.thread_id, goal: thread.title }))];
 let workItems = initialItems;
 const runningWorker = { work_id: 'worker-1', work_item_id: mobileItem.work_item_id, role_id: roleDeveloper.id, thread_id: 'thread-c', worker_agent_id: 'claude_code', task: 'Review navigation', status: 'running' };
-let workerRows: Array<typeof runningWorker & { started_at_ms?: number; progress?: {phase: string; round: number; since_ms: number} }> = [runningWorker];
+let workerRows: Array<typeof runningWorker & { started_at_ms?: number; progress?: {phase: string; since_ms: number} }> = [runningWorker];
 let workLoads = 0;
 let workerStatus = 200;
 let runRequests: string[] = [];
@@ -180,7 +180,7 @@ function bind() {
       }
       if (path.includes('/delivery-preview/')) return json({preview:null});
       const runs = '/_redeven_proxy/api/projects/' + projectID + '/work-items/work-mobile/runs';
-      if (path.endsWith('/work-items/another/runs')) return json([{...workerRows[1],project_id:projectID,started_at_ms:Date.now()-5000,progress:{pid:3190,phase:'model',round:1}}]);
+      if (path.endsWith('/work-items/another/runs')) return json([{...workerRows[1],project_id:projectID,started_at_ms:Date.now()-5000,progress:{pid:3190,phase:'worker'}}]);
       if (path.endsWith('/work-items/another/runs/worker-2/0')) return json({sealed:true,complete:true,last_seq:0,chunks:[]});
       if (path.startsWith(runs)) {
         expect(new Headers(init?.headers).get('X-Redeven-Project-ID')).toBe(projectID);
@@ -195,7 +195,7 @@ function bind() {
           return json([]);
         }
         if (!route) return json([
-          {...common,work_id:'worker-1',progress:{pid:2178,phase:'command',round:2,revision:'rev-1'}},
+          {...common,work_id:'worker-1',progress:{pid:2178,phase:'worker',revision:'rev-1'}},
           {...common,work_id:'worker-0',status:'failed',ended_at_ms:Date.now(),acknowledged:true,notice:'Interrupted test'}
         ]);
         if (route === '/worker-0/0') return json({sealed:true,complete:false,last_seq:1,chunks:[{seq:1,text:'previous error'}]});
@@ -1139,12 +1139,12 @@ it('keeps long running Codex work and its stop action visible on a narrow rail',
   await page.viewport(360, 800);
   await (commands as unknown as {installTerminalAgentIconRoutes: () => Promise<void>}).installTerminalAgentIconRoutes();
   const task = 'Verify the navigation controls and compare the results on both platforms';
-  workerRows = [{ ...runningWorker, worker_agent_id: 'codex', task, started_at_ms: Date.now() - 17 * 60_000, progress: {phase:'model', round:2, since_ms:Date.now() - 60_000} }];
+  workerRows = [{ ...runningWorker, worker_agent_id: 'codex', task, started_at_ms: Date.now() - 17 * 60_000, progress: {phase:'worker', since_ms:Date.now() - 60_000} }];
   seedSelection(); mount(360);
   await page.getByRole('button', { name: 'Roles and work' }).click();
   await page.getByRole('button', { name: 'Only show work with running workers' }).click();
   const worker = page.getByRole('button', { name: 'Codex · ' + task });
-  await expect.element(worker).toHaveAccessibleDescription('Waiting for model · Round 2 · Elapsed: 17m');
+  await expect.element(worker).toHaveAccessibleDescription('Worker running · Elapsed: 17m');
   const glyph = worker.element().querySelector('.terminal-agent-mask')!;
   expect(getComputedStyle(glyph).maskRepeat).toBe('no-repeat');
   expect(getComputedStyle(glyph).backgroundImage).not.toBe('none');
@@ -1152,7 +1152,7 @@ it('keeps long running Codex work and its stop action visible on a narrow rail',
   const title = page.getByRole('button',{name:'Mobile shell',exact:true});
   await expect.element(title).toBeVisible();
   expect(title.element().getBoundingClientRect().right).toBeLessThanOrEqual(worker.element().getBoundingClientRect().left);
-  expect(worker.element().getAttribute('title')).toContain('Waiting for model · Round 2');
+  expect(worker.element().getAttribute('title')).toContain('Worker running');
   const stop = page.getByRole('button', { name: 'Stop: ' + task });
   await expect.element(stop).toBeVisible();
   expect(worker.element().scrollWidth).toBeLessThanOrEqual(worker.element().clientWidth);
@@ -1236,7 +1236,7 @@ it.each([1280,360])('inspects paged live and interrupted attempts without sendin
   await page.getByRole('button',{name:'Execution'}).click();
   const panel = page.getByRole('tabpanel');
   await expect.element(panel.getByText('PID 2178')).toBeVisible();
-  await expect.element(panel.getByText('Running command · Round 2')).toBeVisible();
+  await expect.element(panel.getByText('Worker running')).toBeVisible();
   await expect.element(panel.getByText('first part · second part')).toBeVisible();
   expect(panel.element().scrollWidth).toBeLessThanOrEqual(panel.element().clientWidth+1);
   await expect.poll(() => observingRun?.aborted).toBe(false);
@@ -2220,22 +2220,22 @@ it('discards the open editor if write permission is revoked', async () => {
 });
 
 it('retains the chosen worker on transient failures without accepting a stale stop', async () => {
-  workerRows = [{ ...runningWorker, started_at_ms: Date.now() - 12 * 60_000, progress:{phase:'command',round:1,since_ms:Date.now()} }];
+  workerRows = [{ ...runningWorker, started_at_ms: Date.now() - 12 * 60_000, progress:{phase:'worker',since_ms:Date.now()} }];
   await page.viewport(1100,800); seedSelection(); mount(1100);
   const worker = page.getByRole('button',{name:'Claude Code · Review navigation'});
   await page.getByRole('button',{name:'Mobile shell'}).click();
-  await expect.element(worker).toHaveAccessibleDescription('Running command · Round 1 · Elapsed: 12m');
+  await expect.element(worker).toHaveAccessibleDescription('Worker running · Elapsed: 12m');
   expect(worker.element().querySelector('time')?.textContent).toBe('12m');
   const stop = page.getByRole('button',{name:'Stop: Review navigation'}).element() as HTMLButtonElement;
   stop.focus(); workerStatus = 503;
   await expect.poll(() => stop.getAttribute('aria-disabled'),{timeout:6800}).toBe('true');
   expect(worker.element().querySelector('time, .pr-running')).toBeNull();
-  expect(worker.element().textContent).not.toContain('Running command');
+  expect(worker.element().textContent).not.toContain('Worker running');
   expect(host.querySelector('.pr-meta .pr-status')?.textContent).toBeTruthy();
   expect(host.querySelector('.pr-meta .pr-worker-icon')).toBeNull();
   expect(document.activeElement).toBe(stop); stop.click(); expect(stoppedWorker).toBe('');
   await expect.element(page.getByRole('heading',{name:'Mobile shell'})).toBeVisible();
-  workerRows = [{ ...runningWorker, started_at_ms: Date.now() - 20_000, progress:{phase:'verification',round:0,since_ms:Date.now()} }];
+  workerRows = [{ ...runningWorker, started_at_ms: Date.now() - 20_000, progress:{phase:'verification',since_ms:Date.now()} }];
   workerStatus = 200;
   await expect.poll(() => stop.getAttribute('aria-disabled'),{timeout:6800}).toBe('false');
   expect(worker.element().querySelector('time')).toBeNull();

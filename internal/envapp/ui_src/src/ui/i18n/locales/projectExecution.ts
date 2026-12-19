@@ -27,17 +27,17 @@ export const handoffText = {
 } satisfies Record<RedevenLocale,Record<'take'|'editing'|'release'|'discard'|'check'|'note'|'returned'|'unsupported'|'failed',string>>;
 
 export const collaboration = {
-  'en-US': { model: 'Waiting for model', command: 'Running command', verification: 'Independent check', round: 'Round {n}', pending: 'Awaiting receipt', children: 'Subtasks', parent: 'Parent task', report: 'Role report' },
-  'zh-CN': { model: '等待模型响应', command: '执行命令', verification: '独立复测', round: '第 {n} 轮', pending: '待角色签收', children: '子项', parent: '主工作项', report: '角色回报' },
-  'zh-TW': { model: '等待模型回應', command: '執行指令', verification: '獨立複測', round: '第 {n} 輪', pending: '待角色簽收', children: '子項目', parent: '上層工作項目', report: '角色回報' },
-  'de-DE': { model: 'Warte auf Modell', command: 'Befehl läuft', verification: 'Unabhängige Prüfung', round: 'Runde {n}', pending: 'Bestätigung ausstehend', children: 'Teilaufgaben', parent: 'Übergeordnete Aufgabe', report: 'Rollenbericht' },
-  'es-ES': { model: 'Esperando al modelo', command: 'Ejecutando comando', verification: 'Prueba independiente', round: 'Ronda {n}', pending: 'Acuse pendiente', children: 'Subtareas', parent: 'Tarea principal', report: 'Informe del rol' },
-  'fr-FR': { model: 'Attente du modèle', command: 'Exécution de la commande', verification: 'Test indépendant', round: 'Tour {n}', pending: 'Réception à confirmer', children: 'Sous-tâches', parent: 'Tâche principale', report: 'Rapport du rôle' },
-  'ja-JP': { model: 'モデルの応答待ち', command: 'コマンド実行中', verification: '独立した再テスト', round: '第{n}ラウンド', pending: '受領確認待ち', children: 'サブタスク', parent: '親タスク', report: 'ロールの報告' },
-  'ko-KR': { model: '모델 응답 대기 중', command: '명령 실행 중', verification: '독립 재검증', round: '{n}차', pending: '수신 확인 대기 중', children: '하위 작업', parent: '상위 작업', report: '역할 보고서' },
-  'pt-BR': { model: 'Aguardando o modelo', command: 'Executando comando', verification: 'Teste independente', round: 'Rodada {n}', pending: 'Aguardando confirmação', children: 'Subtarefas', parent: 'Tarefa principal', report: 'Relatório da função' },
-  'ru-RU': { model: 'Ожидание модели', command: 'Выполнение команды', verification: 'Независимая проверка', round: 'Раунд {n}', pending: 'Ждёт подтверждения', children: 'Подзадачи', parent: 'Родительская задача', report: 'Отчёт роли' },
-} satisfies Record<RedevenLocale, Record<'model' | 'command' | 'verification' | 'round' | 'pending' | 'children' | 'parent' | 'report', string>>;
+  'en-US': { worker: 'Worker running', verification: 'Independent check', pending: 'Awaiting receipt', children: 'Subtasks', parent: 'Parent task', report: 'Role report' },
+  'zh-CN': { worker: 'Worker 执行中', verification: '独立复测', pending: '待角色签收', children: '子项', parent: '主工作项', report: '角色回报' },
+  'zh-TW': { worker: 'Worker 執行中', verification: '獨立複測', pending: '待角色簽收', children: '子項目', parent: '上層工作項目', report: '角色回報' },
+  'de-DE': { worker: 'Worker läuft', verification: 'Unabhängige Prüfung', pending: 'Bestätigung ausstehend', children: 'Teilaufgaben', parent: 'Übergeordnete Aufgabe', report: 'Rollenbericht' },
+  'es-ES': { worker: 'Agente en ejecución', verification: 'Prueba independiente', pending: 'Acuse pendiente', children: 'Subtareas', parent: 'Tarea principal', report: 'Informe del rol' },
+  'fr-FR': { worker: 'Agent en cours d’exécution', verification: 'Test indépendant', pending: 'Réception à confirmer', children: 'Sous-tâches', parent: 'Tâche principale', report: 'Rapport du rôle' },
+  'ja-JP': { worker: 'ワーカー実行中', verification: '独立した再テスト', pending: '受領確認待ち', children: 'サブタスク', parent: '親タスク', report: 'ロールの報告' },
+  'ko-KR': { worker: '작업 에이전트 실행 중', verification: '독립 재검증', pending: '수신 확인 대기 중', children: '하위 작업', parent: '상위 작업', report: '역할 보고서' },
+  'pt-BR': { worker: 'Agente em execução', verification: 'Teste independente', pending: 'Aguardando confirmação', children: 'Subtarefas', parent: 'Tarefa principal', report: 'Relatório da função' },
+  'ru-RU': { worker: 'Агент работает', verification: 'Независимая проверка', pending: 'Ждёт подтверждения', children: 'Подзадачи', parent: 'Родительская задача', report: 'Отчёт роли' },
+} satisfies Record<RedevenLocale, Record<'worker' | 'verification' | 'pending' | 'children' | 'parent' | 'report', string>>;
 
 export const workProgress = {
   'en-US': { unread:'New result', prerequisites:'Verified prerequisites', policy:'Only listed senders can make requests. You can reply directly or approve work. Automatic receipts contain only the status and receipt ID.' },

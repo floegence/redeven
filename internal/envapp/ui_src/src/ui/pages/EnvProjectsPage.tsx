@@ -41,7 +41,7 @@ import { ProjectEmpty, ProjectSelect, ProjectStart, ProjectOverview, projectFeat
 import './project-workspace.css';
 
 type Role = RoleExtensions & ProjectRoleIdentity & { soul: string; version: number };
-type ActiveWorker = { work_id: string; work_item_id?: string; role_id: string; thread_id: string; worker_agent_id: string; repository_id?: string; task: string; started_at_ms?: number; status: 'accepted' | 'running'; progress?: {phase: 'model' | 'command' | 'verification'; since_ms: number; round: number} };
+type ActiveWorker = { work_id: string; work_item_id?: string; role_id: string; thread_id: string; worker_agent_id: string; repository_id?: string; task: string; started_at_ms?: number; status: 'accepted' | 'running'; progress?: {phase: 'worker' | 'verification'; since_ms: number} };
 type Repository = { id: string; name: string; path: string };
 type RoleWorkflow = { id: string; role_id: string; title: string; published: boolean };
 type AppBinding = { plugin_instance_id: string; added_at_ms: number };
@@ -78,9 +78,7 @@ function workState(item: WorkItem) {
 
 function phaseLabel(i18n: ReturnType<typeof useI18n>, progress?: ActiveWorker['progress']) {
   if (!progress) return '';
-  const labels = collaboration[i18n.locale()];
-  const step = labels[progress.phase];
-  return progress.round > 0 ? [step, labels.round.replace('{n}', String(progress.round))].join(' · ') : step;
+  return collaboration[i18n.locale()][progress.phase];
 }
 
 function groupCount(item: WorkItem) {

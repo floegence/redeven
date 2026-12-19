@@ -270,7 +270,7 @@ func captureDeliveryEvidence(ctx context.Context, request workerAgentStartReques
 	if request.AuthorizeDevelopment != nil && request.AuthorizeDevelopment(ctx) != nil {
 		return evidence, errors.New("development authorization changed before independent verification")
 	}
-	observed, err := runRepositoryCommand(ctx, checkRoot, temp, identity, command)
+	observed, err := runOfflineCheck(ctx, checkRoot, temp, identity, command)
 	if err != nil {
 		return evidence, err
 	}
@@ -298,7 +298,7 @@ func (manager *workerAgentManager) finishDelivery(ctx context.Context, request w
 	}
 	command := ""
 	if status == "completed" {
-		command = capture.verifyCommand
+		command = request.VerificationCommand
 	} else {
 		var cancel context.CancelFunc
 		ctx, cancel = context.WithTimeout(context.Background(), 15*time.Second)

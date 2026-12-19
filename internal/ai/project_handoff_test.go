@@ -102,7 +102,8 @@ func TestProjectHandoff(t *testing.T) {
 		cancel()
 		return projects.ErrConflict
 	}
-	capture := &workerAgentOutputCapture{workID: attempt.ID, verifyCommand: "exit 0"}
+	request.VerificationCommand = "exit 0"
+	capture := &workerAgentOutputCapture{workID: attempt.ID}
 	if err = manager.finishDelivery(checking, request, t.TempDir(), capture, "completed"); err == nil || checking.Err() == nil {
 		t.Fatal("expected cancellation at independent verification", err)
 	}

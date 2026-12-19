@@ -63,7 +63,7 @@ func TestUnattendedParallelDevelopment(t *testing.T) {
 	defer cancel()
 	names := []string{"amber", "indigo"}
 	task := func(name string) string {
-		return fmt.Sprintf("Bounded fixture assignment %s: change only %s.sh to print the word ready instead of pending. Do not edit any tests. In one guarded command read and require the current content to be exactly 'echo pending', then edit it, and run /bin/sh check.sh %s. Run that exact test separately with verify=true.", name, name, name)
+		return fmt.Sprintf("Bounded fixture assignment %s: change only %s.sh to print the word ready instead of pending. Do not edit any tests. In one guarded command read and require the current content to be exactly 'echo pending', then edit it, and run /bin/sh check.sh %s.", name, name, name)
 	}
 	var requests atomic.Int32
 	waiting := make(chan struct{}, 1)
@@ -97,17 +97,17 @@ func TestUnattendedParallelDevelopment(t *testing.T) {
 				return
 			}
 			if strings.Contains(observed, "EDITED_FIXTURE") {
-				writeWorkspaceCall(t, writer, req, body, "/bin/sh check.sh "+name, true)
+				writeNativeCommand(writer, req, "/bin/sh check.sh "+name)
 				return
 			}
 			if name == "indigo" && !strings.Contains(observed, "PRECONDITION") {
-				writeWorkspaceCall(t, writer, req, body, "echo PRECONDITION; exit 1", false)
+				writeNativeCommand(writer, req, "echo PRECONDITION; exit 1")
 				return
 			}
-			if name == "indigo" && !strings.Contains(observed, "exit_code") {
+			if name == "indigo" && !strings.Contains(observed, "code 1") {
 				t.Error("failed condition did not reach the CLI")
 			}
-			writeWorkspaceCall(t, writer, req, body, fmt.Sprintf("cat %s.sh; echo 'echo ready' > %s.sh; echo EDITED_FIXTURE", name, name), false)
+			writeNativeCommand(writer, req, fmt.Sprintf("cat %s.sh; echo 'echo ready' > %s.sh; echo EDITED_FIXTURE", name, name))
 		})
 	} else {
 		status, err := exec.CommandContext(ctx, "codex", "login", "status").CombinedOutput()
@@ -175,7 +175,7 @@ func TestUnattendedParallelDevelopment(t *testing.T) {
 			writeEncodingIntegrationCall(writer, tool, fmt.Sprintf("call-%s-%d", name, stage), string(payload))
 		}
 		if stage == 0 {
-			call("worker_agent_delegate", map[string]string{"work_item_id": item[1], "repository_id": repo, "task": task(name)})
+			call("worker_agent_delegate", map[string]string{"work_item_id": item[1], "repository_id": repo, "task": task(name), "verification_command": "/bin/sh check.sh " + name})
 			return
 		}
 		run := workPattern.FindString(text)
@@ -413,8 +413,8 @@ echo "PASS_$1"
 			t.Fatal("third CLI did not start")
 		}
 		active, err := store.ActiveWorkers(ctx, owner, project)
-		if err != nil || len(active) != 1 || active[0].Progress == nil || active[0].Progress.Phase != "model" || active[0].Progress.Round != 0 {
-			t.Fatal("missing live model phase", err)
+		if err != nil || len(active) != 1 || active[0].Progress == nil || active[0].Progress.Phase != "worker" || active[0].Progress.PID <= 0 {
+			t.Fatal("missing live Worker process", err)
 		}
 		if err := store.RevokeDevelopment(ctx, link, job.Grant.ID); err != nil {
 			t.Fatal(err)

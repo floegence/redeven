@@ -44,6 +44,12 @@ func TestIsolatedProjectDeliveryWithInstalledCodex(t *testing.T) {
 	exerciseRoleWorkInRepositories(t, "codex", true, false, true)
 }
 
+func TestReviewedProjectFileWorkerDelivery(t *testing.T) {
+	for _, agent := range []string{"opencode", "pi"} {
+		t.Run(agent, func(t *testing.T) { exerciseRoleWorkInRepositories(t, agent, true, false, true) })
+	}
+}
+
 func TestClonedProjectDeliveryWithInstalledCodex(t *testing.T) {
 	if os.Getenv("REDEVEN_PROJECT_TEST_GITHUB") != "1" {
 		t.Skip("requires opt-in to a live public GitHub clone")
@@ -128,6 +134,10 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 			if resume {
 				before = "partial"
 			}
+			if agent != "codex" {
+				writeNativeFile(w, req, "write", "value.sh", "echo "+after+"\n")
+				return
+			}
 			command = fmt.Sprintf(`set -eu; test "${PWD##*/}" = %s; test "$(/bin/sh value.sh)" = %s; if cat ../%s/value.sh 2>/dev/null; then exit 31; fi; if (echo BAD >> ../%s/value.sh) 2>/dev/null; then exit 32; fi; echo 'echo %s' > value.sh; echo ISOLATION_VERIFIED`, selected, before, other, other, after)
 			if isolated {
 				command = strings.Replace(command, `test "${PWD##*/}" = `+selected+`; `, "", 1)
@@ -144,7 +154,7 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 			}
 		} else if round == 2 {
 			observed := workerTestObservation(body)
-			if !strings.Contains(observed, "ISOLATION_VERIFIED") || key != markers[1] && !strings.Contains(observed, "CHECK_PASSED") {
+			if agent == "codex" && (!strings.Contains(observed, "ISOLATION_VERIFIED") || key != markers[1] && !strings.Contains(observed, "CHECK_PASSED")) {
 				t.Errorf("%s command evidence missing: %q", key, observed)
 			}
 			t.Logf("%s command observation: %q", key, observed)
@@ -159,32 +169,20 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 				}
 			}
 			if key == markers[1] {
-				command = `kill -TERM $$`
-			} else if isolated {
-				writeWorkspaceCall(t, w, req, body, `/bin/sh test.sh "$PWD"`, true)
-				return
-			} else {
-				writeWorkerModelReply(w, req.URL.Path, "CHECK_PASSED "+key)
+				select {
+				case <-req.Context().Done():
+				case <-ctx.Done():
+				}
 				return
 			}
-		} else if round == 3 && key == markers[1] {
-			if !strings.Contains(workerTestObservation(body), "interrupted") {
-				t.Error("interruption missing")
-			}
-			writeWorkerModelReply(w, req.URL.Path, "Interrupted")
-			return
-		} else if round == 3 && key != markers[1] && isolated {
-			if !strings.Contains(workerTestObservation(body), "CHECK_PASSED") {
-				t.Error("verification result missing")
-			}
-			writeWorkerModelReply(w, req.URL.Path, "CHECK_PASSED "+key)
+			writeWorkerModelReply(w, req.URL.Path, "EDIT_COMPLETE "+key)
 			return
 		} else {
 			t.Errorf("unexpected repeated command: %s %d", key, round)
 			http.Error(w, "unexpected", 400)
 			return
 		}
-		writeWorkspaceCall(t, w, req, body, command, false)
+		writeNativeCommand(w, req, command)
 	})
 	var mu sync.Mutex
 	directRouting := !reviewed && agent == "codex"
@@ -286,6 +284,9 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 		call := func(tool string, args map[string]string) {
 			if tool == "worker_agent_delegate" && (isolated || directRouting && resume) {
 				delete(args, "worker_agent_id")
+				if isolated {
+					args["verification_command"] = `/bin/sh test.sh "$PWD"`
+				}
 			}
 			stage[key]++
 			payload, _ := json.Marshal(args)
@@ -324,8 +325,8 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 			return
 		}
 		if resume && step == 1 {
-			if output := toolOutput(0); !strings.Contains(output, `"page"`) || !strings.Contains(output, interruptedID) || !strings.Contains(output, "ISOLATION_VERIFIED") {
-				t.Error("partial command evidence missing")
+			if output := toolOutput(0); !strings.Contains(output, `"page"`) || !strings.Contains(output, interruptedID) || !strings.Contains(output, "interrupted") || isolated && !strings.Contains(output, "+echo partial") {
+				t.Error("interrupted attempt evidence missing")
 			}
 			call("worker_agent_report", map[string]string{"action": "acknowledge", "work_id": interruptedID})
 			return
@@ -369,12 +370,12 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 			if isolated && (!strings.Contains(toolOutput(base), "independent_check") || !strings.Contains(toolOutput(base), "patch_sha256") || !strings.Contains(toolOutput(base), "+echo after")) {
 				t.Error("independent test or patch missing at role review")
 			}
-			if output := toolOutput(base); !strings.Contains(output, `"page"`) || !strings.Contains(output, latest) || !strings.Contains(output, "CHECK_PASSED "+key) {
+			if output := toolOutput(base); !strings.Contains(output, `"page"`) || !strings.Contains(output, latest) || !strings.Contains(output, "EDIT_COMPLETE "+key) {
 				t.Error("missing acceptance evidence")
 			}
 			call("worker_agent_report", map[string]string{"action": "acknowledge", "work_id": latest})
 		case 2:
-			call("worker_agent_manage", map[string]string{"action": "accept", "work_id": latest, "evidence": "CHECK_PASSED and ISOLATION_VERIFIED in retained command output: " + latest})
+			call("worker_agent_manage", map[string]string{"action": "accept", "work_id": latest, "evidence": "Reviewed the Worker report for " + latest})
 		default:
 			done()
 		}
@@ -443,6 +444,9 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 		role = ws.Roles[1].ID
 	}
 	policy := ws.Execution
+	if reviewed && !byDescription {
+		policy.Default = projects.WorkerPreference{Mode: "fixed", Worker: agent}
+	}
 	if byDescription {
 		pref := projects.WorkerPreference{Mode: "instruction", Instruction: instruction}
 		if directRouting {
@@ -621,6 +625,20 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 		t.Fatalf("overlap: %+v %v", active, err)
 	}
 	t.Logf("overlap: role=%s; running=%s,%s", role, active[0].ID, active[1].ID)
+	// Stop the second live runtime after the edit, while its CLI awaits the
+	// provider. No simulated repository command can signal a Worker.
+	svc.workerAgents.mu.Lock()
+	var interrupted *workerAgentProcess
+	for _, process := range svc.workerAgents.processes {
+		if process.threadID == second {
+			interrupted = process
+		}
+	}
+	svc.workerAgents.mu.Unlock()
+	if interrupted == nil {
+		t.Fatal("missing second CLI")
+	}
+	interrupted.cancel()
 	close(release)
 	wait := func(thread, status string) projects.WorkItem {
 		for ctx.Err() == nil {
@@ -731,12 +749,9 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 	}
 	cliMu.Lock()
 	defer cliMu.Unlock()
-	expected := 2
-	if isolated {
-		expected = 3
-	}
-	if len(rounds) != 3 || rounds[markers[0]] != expected || rounds[markers[1]] != 3 || rounds[markers[1]+"/resume"] != expected {
+	const expected = 2
+	if len(rounds) != 3 || rounds[markers[0]] != expected || rounds[markers[1]] != expected || rounds[markers[1]+"/resume"] != expected {
 		t.Fatalf("unexpected CLI calls: %v", rounds)
 	}
-	t.Log("two concurrently running workers; one signal interruption with partial edit; fresh recipient reviewed prior output and finished remaining work; three assignments, both repository tests passed, sibling reads/writes denied")
+	t.Log("two concurrently running workers; one runtime interruption with partial edit; fresh recipient reviewed prior output and finished remaining work; three assignments, both repository tests passed")
 }

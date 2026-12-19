@@ -69,17 +69,15 @@ const provider = createServer(async (request,response) => {
     const done = message => sendReply(response,payload,message);
     const call = (name,args) => {
       assert.ok(tools.includes(name),`Missing ${name}`);
-      result.calls.push(name);
+      if (name!=='exec_command') result.calls.push(name);
       sendReply(response,payload,'',{name,arguments:JSON.stringify(args)});
     };
     if (text.includes('Delegated task:') && text.includes('Deduplicate bookings')) {
       assert.ok(!text.includes('What should we review next?') && !text.includes('OTHER_REPOSITORY'));
       result.workerRequests++;
-      const run = args => sendReply(response,payload,'',{namespace:'mcp__redeven',name:'run',arguments:JSON.stringify(args)});
-      if (result.workerRequests===1) return run({command:change});
+      if (result.workerRequests===1) return call('exec_command',{cmd:change,login:false});
       assert.ok(text.includes('RESERVATION_CHECK_PASSED'));
-      if (result.workerRequests===2) return run({command:verification,verify:true});
-      assert.equal(result.workerRequests,3);
+      assert.equal(result.workerRequests,2);
       await waitForWorker;
       return done('One entry per book. RESERVATION_CHECK_PASSED');
     }
@@ -95,7 +93,7 @@ const provider = createServer(async (request,response) => {
     if (!result.item) {
       result.item=text.match(/work_item_id[^0-9a-z-]+([0-9a-f-]{36})/)?.[1];
       assert.ok(result.item && text.includes(repository));
-      return call('worker_agent_delegate',{work_item_id:result.item,repository_id:repository,task:`Deduplicate bookings. ${goal} ${criteria}`});
+      return call('worker_agent_delegate',{work_item_id:result.item,repository_id:repository,verification_command:verification,task:`Deduplicate bookings. ${goal} ${criteria}`});
     }
     if (!text.includes('status=completed')) return done('Waiting for the local check.');
     const work = text.match(/worker_[0-9a-f-]{36}/)?.[0];
@@ -219,7 +217,7 @@ try {
   await expect(project.locator('.pr-runs')).toContainText('Codex');
   await expect(composer).toHaveValue('What should we review next?');
   await button(project,'Close Execution').click();
-  await expect.poll(()=>result.workerRequests,{timeout:20000}).toBe(3);
+  await expect.poll(()=>result.workerRequests,{timeout:20000}).toBe(2);
   await page.screenshot({path:path.join(reports,'worker.png')});
   release();
   await expect(related.locator('[data-state=verified]')).toBeVisible({timeout:35000});

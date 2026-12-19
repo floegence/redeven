@@ -9,7 +9,7 @@ import { fetchSessionJSON } from '../services/sessionHTTP';
 import { ProjectWorkerMark } from './ProjectIdentity';
 import { projectWorkerName } from './ProjectRoleExtensions';
 
-type Progress = { phase: 'model' | 'command' | 'verification'; round: number; since_ms: number; pid?: number; revision?: string };
+type Progress = { phase: 'worker' | 'verification'; since_ms: number; pid?: number; revision?: string };
 type Attempt = {
   work_id: string; work_item_id: string; project_id: string; worker_agent_id: string; task: string;
   status: string; started_at_ms: number; ended_at_ms?: number; acknowledged: boolean; notice?: string; progress?: Progress;
@@ -105,7 +105,7 @@ export function ProjectRuns(props: {project: string; item: string; latest?: stri
         <ProjectWorkerMark agent={run().worker_agent_id} />
         <strong>{projectWorkerName(run().worker_agent_id)}</strong>
         <span class="pr-status" data-state={run().status}>{status(run())}</span>
-        <Show when={run().progress?.pid}>{pid => <code>PID {pid()}</code>}</Show>
+        <Show when={run().progress?.pid}>{pid => <code>{i18n.t('runtimeMonitor.pid')} {pid()}</code>}</Show>
       </header>
       <p>{run().task}</p>
       <div class="pr-run-facts" role="status">

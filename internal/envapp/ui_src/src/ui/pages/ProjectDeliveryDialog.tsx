@@ -174,7 +174,7 @@ export function ProjectDeliveryDialog(props: {
           </Show>
           <Show when={review()}>{current => <div class="pr-application">
             <span><ProjectWorkerMark agent={current().worker_agents[0]} /><strong>{projectWorkerName(current().worker_agents[0])}</strong>{current().worker_version} · {current().worker_model || labels().agentDefault}</span>
-            <code>{current().baseline.slice(0,12)} · Redi · {initial.model}</code><p>{i18n.t('projectReview.cliIdentity')}</p>
+            <code>{current().baseline.slice(0,12)} · {i18n.t('shell.nav.flower')} · {initial.model}</code><p>{i18n.t('projectReview.cliIdentity')}</p>
           </div>}</Show>
           <p>{i18n.t('projectReview.scope')}</p>
         </div>
