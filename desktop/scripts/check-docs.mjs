@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdir, mkdtemp, readFile, writeFile, readlink, symlink, unlink } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, writeFile, symlink } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -23,10 +23,14 @@ await session.run(async () => {
   // while its short socket path is still reachable.
   await session.target(binary, root);
   await symlink(state, root);
-  await session.defer('Short Runtime state alias', async () => {
-    assert.equal(await readlink(root), state);
-    await unlink(root);
-  });
+  // A supervisor retry can release this exact alias even if the worker has exited.
+  await session.command('Short Runtime state alias', process.execPath, [
+    '-e',
+    "const fs=require('node:fs');const [alias,state]=process.argv.slice(1);" +
+      "try{require('node:assert/strict').equal(fs.readlinkSync(alias),state);fs.unlinkSync(alias)}catch(e){if(e.code!=='ENOENT')throw e}",
+    root,
+    state,
+  ]);
   const home = path.join(directory, 'home');
   await mkdir(home);
   await mkdir(path.join(root, 'local-environment'), { recursive: true });
@@ -111,7 +115,12 @@ await session.run(async () => {
   const body = page.locator('.docs-body .ProseMirror');
   await body.click();
   await page.keyboard.insertText('From Desktop');
-  await page.locator('.docs-status').filter({ hasText: 'Saved' }).waitFor();
+  await body.filter({ hasText: 'From Desktop' }).waitFor();
+  await page
+    .locator('.docs-status')
+    .filter({ hasText: /^Saved$/ })
+    .waitFor();
+  await page.screenshot({ path: path.join(output, 'desktop-saved.png') });
   await page.reload();
   await openDocs();
   await body.filter({ hasText: 'From Desktop' }).waitFor();
