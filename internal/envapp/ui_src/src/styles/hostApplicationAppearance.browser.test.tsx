@@ -80,7 +80,9 @@ it.each(builtInShellThemePresets)('matches Env App colors and floating material 
   await new Promise(resolve => reference.onload = resolve);
   if (bundledShellPresets.includes(preset)) {
     const root = reference.contentDocument!.documentElement;
-    for (const [key, value] of Object.entries(preset.semanticTokens!)) root.style.setProperty(key, value);
+    for (const [key, value] of Object.entries(preset.semanticTokens!)) {
+      if (value !== undefined) root.style.setProperty(key, value);
+    }
   }
   const canonical = reference.contentWindow!.getComputedStyle(reference.contentDocument!.querySelector('#reference')!);
   expect(view.getComputedStyle(doc.querySelector('.mac-app-controls')!).backgroundColor).toBe(canonical.backgroundColor);
