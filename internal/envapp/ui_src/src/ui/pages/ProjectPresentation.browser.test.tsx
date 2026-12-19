@@ -344,9 +344,20 @@ async function openProjectCreation() {
   await page.getByRole('button',{name:'新建项目',exact:true}).click();
 }
 
-async function capture(host: HTMLElement) {
+async function settleMotion(host: HTMLElement) {
   await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
   await Promise.all(host.getAnimations({subtree:true}).filter(animation => Number.isFinite(Number(animation.effect?.getComputedTiming().endTime))).map(animation => animation.finished.catch(() => undefined)));
+}
+
+async function openWorkerSettings(host: HTMLElement) {
+  await page.getByRole('button',{name:'设置',exact:true}).click();
+  // The controls mount outside the viewport while the companion slides in.
+  const settings = host.querySelector<HTMLElement>('.pr-settings')!;
+  await settleMotion(settings.closest<HTMLElement>('.pr-panels') ?? settings);
+}
+
+async function capture(host: HTMLElement) {
+  await settleMotion(host);
   await page.screenshot({element:host});
 }
 
@@ -357,8 +368,7 @@ it('explains who delegates development and saves separate manager and specialist
   fixture = example(true);
   Object.assign(fixture.roles[1], {worker_agents:['opencode','codex']});
   const host = mount(true);
-  const settings = page.getByRole('button',{name:'设置',exact:true});
-  await settings.click();
+  await openWorkerSettings(host);
   await expect.element(page.getByRole('heading',{name:'任务 Worker 委派'})).toBeVisible();
   await expect.element(page.getByText(/不会改变对话模型/)).toBeVisible();
   const manager = page.getByRole('combobox',{name:'项目管理者 · 任务 Worker Agent'});
@@ -373,7 +383,7 @@ it('explains who delegates development and saves separate manager and specialist
   await page.getByRole('button',{name:'保存',exact:true}).click();
   await expect.poll(() => fixture.project.revision).toBe(2);
   await page.getByRole('button',{name:/关闭.*设置/}).click();
-  await settings.click();
+  await openWorkerSettings(host);
   await expect.element(manager).toHaveTextContent('Codex');
   await expect.element(specialist).toHaveTextContent('OpenCode');
   await expect.element(page.getByRole('radiogroup',{name:'移动端工程师 · OpenCode'}).getByRole('radio',{name:'固定使用'})).toHaveAttribute('aria-checked','true');
@@ -409,8 +419,7 @@ it('loads task Worker models on demand and explains native access', async () => 
   localStorage.setItem('redeven_ui_language_preference','zh-CN');
   fixture = example(true);
   const host = mount(true);
-  const settings = page.getByRole('button',{name:'设置',exact:true});
-  await settings.click();
+  await openWorkerSettings(host);
   const codex = page.getByRole('combobox',{name:'Codex · 任务 Worker 模型'});
   const pi = page.getByRole('combobox',{name:'Pi · 任务 Worker 模型'});
   await expect.element(codex).toHaveTextContent('Agent 默认模型');
@@ -424,7 +433,7 @@ it('loads task Worker models on demand and explains native access', async () => 
   await page.getByRole('button',{name:'保存',exact:true}).click();
   await expect.poll(() => fixture.project.revision).toBe(2);
   await page.getByRole('button',{name:/关闭.*设置/}).click();
-  await settings.click();
+  await openWorkerSettings(host);
   await expect.element(codex).toHaveTextContent('fixture-b');
   await expect.element(page.getByRole('combobox',{name:'项目管理者 · 任务 Worker Agent'})).toHaveTextContent('跟随项目');
   expect(fixture.modelQueries).toHaveLength(1);
@@ -449,8 +458,7 @@ it('keeps Antigravity CLI and Claude Code choices and models separate', async ()
   fixture = example(true);
   Object.assign(fixture.roles[1], {worker_agents:['claude_code','antigravity']});
   const host = mount(true);
-  const settings = page.getByRole('button',{name:'设置',exact:true});
-  await settings.click();
+  await openWorkerSettings(host);
   const save = page.getByRole('button',{name:'保存',exact:true});
   const project = page.getByRole('combobox',{name:'项目默认 · 任务 Worker Agent'});
   const specialist = page.getByRole('combobox',{name:'移动端工程师 · 任务 Worker Agent'});
@@ -473,7 +481,7 @@ it('keeps Antigravity CLI and Claude Code choices and models separate', async ()
   await save.click();
   await expect.poll(() => fixture.project.revision).toBe(2);
   await page.getByRole('button',{name:/关闭.*设置/}).click();
-  await settings.click();
+  await openWorkerSettings(host);
   await expect.element(project).toHaveTextContent('Antigravity CLI');
   await expect.element(specialist).toHaveTextContent('Claude Code');
   await expect.element(agy).toHaveTextContent('fixture-a');
@@ -492,8 +500,7 @@ it('routes new tasks by description at project and role level without touching c
   fixture = example(true);
   Object.assign(fixture.roles[1], {worker_agents:['opencode','codex']});
   const host = mount(true);
-  const settings = page.getByRole('button',{name:'设置',exact:true});
-  await settings.click();
+  await openWorkerSettings(host);
   const manager = page.getByRole('combobox',{name:'项目管理者 · 任务 Worker Agent'});
   const specialist = page.getByRole('combobox',{name:'移动端工程师 · 任务 Worker Agent'});
   const project = page.getByRole('combobox',{name:'项目默认 · 任务 Worker Agent'});
@@ -527,7 +534,7 @@ it('routes new tasks by description at project and role level without touching c
   await save.click();
   await expect.poll(() => fixture.project.revision).toBe(2);
   await page.getByRole('button',{name:/关闭.*设置/}).click();
-  await settings.click();
+  await openWorkerSettings(host);
   await expect.element(description).toHaveValue(text);
   await expect.element(override).toHaveValue(rule);
   await expect.element(page.getByText(/角色会根据任务和这段描述/)).toBeVisible();
