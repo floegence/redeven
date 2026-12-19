@@ -99,7 +99,7 @@ func workerProcessGroupUnconfirmed(cmd *exec.Cmd) bool {
 		if errors.Is(err, syscall.ESRCH) {
 			return false
 		}
-		if err != nil || time.Now().After(deadline) {
+		if !time.Now().Before(deadline) {
 			return true
 		}
 		time.Sleep(10 * time.Millisecond)

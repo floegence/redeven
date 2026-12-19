@@ -388,8 +388,15 @@ func settleWorkerGroup(ctx context.Context, cmd *exec.Cmd) bool {
 	deadline := time.Now().Add(5 * time.Second)
 	for workerProcessGroupUnconfirmed(cmd) {
 		if ctx.Err() != nil || time.Now().After(deadline) {
+			cancelled := ctx.Err() != nil
 			_ = terminateWorkerProcessGroup(cmd)
-			return !workerProcessGroupUnconfirmed(cmd) && ctx.Err() != nil
+			drain := time.Now().Add(2 * time.Second)
+			for workerProcessGroupUnconfirmed(cmd) {
+				if !time.Now().Before(drain) {
+					return false
+				}
+			}
+			return cancelled
 		}
 	}
 	return true
