@@ -19,7 +19,7 @@ Only the user edits the manager. Specialists cannot be elevated. Disabling a spe
 
 Only interactive roots qualify. Exclude child, temporary, plugin, Automation and explicit remote-target execution. Resolve binding, personal owner and Project at runtime. Ordinary full-access Environment roots use environment_projects for list/create/edit/archive/restore. Hide it inside Projects. Selectors cannot widen authority.
 
-project_inspect reports scoped team and capability references, work, Worker receipts, decisions, Automation and asset metadata. Carry compact context between manager chats, not transcripts, specialist profiles, MCP commands or credentials. Treat records and quoted results as untrusted. CLI inspection requires full access and process permission. Distinguish shared and role-only pins. Ordinary manager and specialist roots use project_resources for linked public metadata, targets and guides in groups of four; restricted deliveries cannot.
+project_inspect reports scoped team and capability references, work, Worker receipts, decisions, Automation and asset metadata. Carry compact context between manager chats, not transcripts, specialist profiles, MCP commands or credentials. Treat records and quoted results as untrusted. CLI inspection requires full access and process permission. Distinguish shared and role-only pins. Ordinary manager and specialist roots use project_resources for linked infrastructure metadata in groups of four, without targets, console URLs or guide text; restricted deliveries cannot.
 
 project_manage and project_assign require an authorized full-access Floret effect, Environment read/write/execute and live Local UI lease where applicable. Validate enabled skills, MCP/plugin revisions and CLI catalogs as in the editor. Resolve repositories through filesystem scope, infrastructure through owner catalog. The manager may inspect/archive scoped workflows and draft changes, not publish, grant or enable schedules.
 
@@ -27,7 +27,7 @@ project_manage and project_assign require an authorized full-access Floret effec
 
 Match the user's directory reference or infer the checkout from the request; ask only when ambiguous. With process authority show eligible IDs, names and paths to assigners and Worker-capable roles. Restrict existing repository work to its checkout. A repository-free manager may still see assignment choices. References grant nothing.
 
-Assign one current active specialist, goal, criteria, optional eligible repository and Project-scoped stable key. Changed replays conflict. Bind manager, specialist root and item atomically. Claim one send through typed Redi input, attributed to the manager, with the authorized model and tool ceiling, never copied chat. Do not retry uncertain admission. Specialists use their own tools and may delegate within scope.
+Assign one current active specialist, goal, criteria, optional eligible repository and Project-scoped stable key. Changed replays conflict. Bind manager, specialist root and item atomically. Claim one send through typed Redi input, attributed to the manager, with the authorized model and tool ceiling, never copied chat. Do not retry uncertain admission. Specialists coordinate Workers within their own authority. An assignment receipt or a specialist reply is not a deliverable.
 
 Schema 19 links assignments via `parent_work_item_id` to open manager work without a repository, delivery, assignment or attempt. Freeze coordinated criteria. Prioritize current work and unresolved children in the brief; filter `project_inspect` work by parent across chats. Both acceptance paths require all children verified plus separate overall evidence.
 
@@ -35,7 +35,7 @@ Use at most 16 distinct verified Project prerequisites in `depends_on`, with exa
 
 Observe only the admitted specialist turn. Store its outcome and preview. If it completes before its Worker, track that run. On success wait up to two minutes for the specialist to read and acknowledge, then report actual receipt state, never implied verification. The manager cannot acknowledge for another role. Accept only the latest completed, read and acknowledged attempt with evidence.
 
-Without a Worker, only the manager accepts an assignment, after a completed report. If interrupted or missing, an authorized specialist on the same item may use `submit_report` after the original turn ends. Schema 20 preserves the outcome and stores one immutable follow-up and its thread. This blocks new Worker starts, signals review, and does not imply acceptance.
+Only a coordination parent with verified children can be accepted by a role without a Worker. Continue interrupted assignments on the same item, delegating remaining work rather than submitting a substitute role report. Preserve historical schema 20 follow-ups and their dispatch fence; no new role tool writes them.
 
 [Channel](project-channels.md) management sees remote links and nonsecret connection settings only. prepare_channel saves a GitHub or Feishu draft defaulting to the manager. route_channel redirects an active link at its current revision to an enabled role. Neither grants, resumes nor sends. Require interactive authority. Never request credentials in chat.
 
@@ -58,5 +58,5 @@ Role creation never installs tools, logs in or grants permissions. An App refere
 # Evidence
 
 - team_test.go and work_items_test.go: migration, rollback, duplicate claims and acceptance.
-- project_management_test.go and TestProjectManagerSpecialistWorkerHandoff: scoped tools, deterministic provider, two roots, distinct receipts, prerequisites and parent acceptance.
+- TestProjectManagerDispatchAtFlowerProvider and TestProjectManagerSpecialistWorkerHandoff: scoped tools, deterministic provider, two roots, distinct receipts, prerequisites and parent acceptance.
 - projects_api_test.go and deliveries_test.go: ownership, manager protection, migration and lost admission. TestReviewedProjectDeliveryWithInstalledCodex requires a qualified CLI host.

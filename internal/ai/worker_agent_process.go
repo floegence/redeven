@@ -291,6 +291,8 @@ func (m *workerAgentManager) Start(request workerAgentStartRequest) (string, err
 			status, code, reason := workerAgentExitStatus(ctx, process, err)
 			if status == "completed" {
 				reason = "Redi returned a result for review."
+			} else if status == "failed" && errors.Is(err, projects.ErrMaterialBudget) {
+				reason = "Selected text exceeds 96 KiB. Choose fewer or smaller sources. No model request was made."
 			} else if status == "failed" {
 				reason = "Redi could not produce a confirmed result. Check model and source access; no automatic retry."
 			}

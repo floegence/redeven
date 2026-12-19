@@ -199,7 +199,7 @@ func (r *run) manageProjectWorker(ctx context.Context, meta *session.Meta, toolI
 	action := strings.TrimSpace(anyToString(args["action"]))
 	switch toolName {
 	case "worker_agent_manage":
-		if action != "open" && action != "cancel" && action != "accept" && action != "submit_report" {
+		if action != "open" && action != "cancel" && action != "accept" {
 			return nil, errors.New("unsupported Worker management action")
 		}
 		snapshot, ok := toolAuthorizationSnapshotFromContext(ctx)
@@ -237,20 +237,6 @@ func (r *run) manageProjectWorker(ctx context.Context, meta *session.Meta, toolI
 		return map[string]any{"work_item_id": id, "repository_id": repo}, nil
 	}
 	workID := strings.TrimSpace(anyToString(args["work_id"]))
-	if action == "submit_report" {
-		if workID != "" || developmentRequest(meta) != "" {
-			return nil, projects.ErrInvalid
-		}
-		store := r.host.workerAgents.store
-		item, err := store.ThreadWorkItem(ctx, meta.PersonalOwner(), work.Binding.Scope, work.Binding.ID, r.threadID)
-		if err != nil {
-			return nil, err
-		}
-		if err := store.SubmitAssignmentReport(ctx, meta.PersonalOwner(), work.Binding.Scope, work.Binding.ID, r.threadID, anyToString(args["evidence"])); err != nil {
-			return nil, err
-		}
-		return map[string]any{"work_item_id": item.ID, "parent_work_item_id": item.Parent, "awaiting_manager_review": true}, nil
-	}
 	if action == "accept" {
 		item, err := r.host.workerAgents.store.ThreadWorkItem(ctx, meta.PersonalOwner(), work.Binding.Scope, work.Binding.ID, r.threadID)
 		if err != nil {

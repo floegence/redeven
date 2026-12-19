@@ -88,7 +88,9 @@ func exerciseManagerAssignment(t *testing.T, interrupt bool) {
 	const defaultRule = "Prefer OpenCode for review."
 	var project, role string
 	var managerCalls, specialistCalls, globalCalls atomic.Int32
-	var remembered, notice, submitted, reportVisible atomic.Bool
+	var remembered, notice, delegated, cancelled, reportVisible atomic.Bool
+	var assignedItem atomic.Value
+	var workerCalls atomic.Int32
 	provider := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
 		var body map[string]any
 		if err := json.NewDecoder(request.Body).Decode(&body); err != nil {
@@ -101,6 +103,20 @@ func exerciseManagerAssignment(t *testing.T, interrupt bool) {
 		text := string(input)
 		has := func(name string) bool { return strings.Contains(string(tools), `"name":"`+name+`"`) }
 		switch {
+		case strings.Contains(text, "CHECK_REMAINING") && !has("worker_agent_manage") && !strings.Contains(text, "SPECIALIST_PRIVATE_PROFILE"):
+			if strings.Contains(text, "PRIVATE_MANAGER_CHAT") || strings.Contains(text, "FINISH_REVIEW") || len(toAnySlice(body["tools"])) != 0 {
+				t.Error("Worker inherited conversation state or unrequested tools")
+			}
+			writer.WriteHeader(http.StatusOK)
+			writer.(http.Flusher).Flush()
+			workerCalls.Add(1)
+			select {
+			case <-request.Context().Done():
+				cancelled.Store(true)
+			case <-time.After(12 * time.Second):
+				t.Error("stopping the Worker did not stop the model request")
+			}
+			return
 		case has("environment_projects"):
 			if has("project_assign") || has("project_manage") || strings.Contains(text, "Project manager assignment") {
 				t.Error("project scope leaked to environment")
@@ -174,11 +190,16 @@ func exerciseManagerAssignment(t *testing.T, interrupt bool) {
 				if !has("worker_agent_manage") || !strings.Contains(text, "cancelled") || strings.Contains(text, "PRIVATE_MANAGER_CHAT") {
 					t.Error("follow-up received incorrect authority or context")
 				}
-				if submitted.CompareAndSwap(false, true) {
-					writeEncodingIntegrationCall(writer, "worker_agent_manage", "report", `{"action":"submit_report","evidence":"Checked remaining conditions"}`)
+				if strings.Contains(string(tools), "submit_report") {
+					t.Error("specialist can still replace a Worker with its own report")
+				}
+				if delegated.CompareAndSwap(false, true) {
+					writeEncodingIntegrationCall(writer, "worker_agent_delegate", "resume", fmt.Sprintf(`{"work_item_id":%q,"task":"CHECK_REMAINING"}`, assignedItem.Load()))
 					return
 				}
-				reportVisible.Store(strings.Contains(text, "awaiting_manager_review"))
+				if has("worker_agent_report") && strings.Contains(text, "status=cancelled") {
+					reportVisible.Store(true)
+				}
 				break
 			}
 			specialistCalls.Add(1)
@@ -300,14 +321,23 @@ func exerciseManagerAssignment(t *testing.T, interrupt bool) {
 		t.Fatal(replay, err)
 	}
 	if interrupt {
+		assignedItem.Store(items[0].ID)
 		resumed := start(role, "FINISH_REVIEW", items[0].ID)
-		await(resumed, reportVisible.Load)
-		review, err := store.ProjectWorkItem(ctx, owner, project, items[0].ID)
-		if err != nil || review.ReportThread != resumed || review.Report != "Checked remaining conditions" || review.AssignmentStatus != "cancelled" || review.Status != "open" || review.LastRun != "" {
-			t.Fatal(review, err)
+		await(resumed, func() bool { return workerCalls.Load() > 0 })
+		active, err := store.WorkerAttempts(ctx, owner, project, items[0].ID)
+		if err != nil || len(active) != 1 || active[0].ThreadID != resumed || active[0].WorkerID != projects.NativeWorker {
+			t.Fatal(active, err)
 		}
-		if err := store.ManagerAccept(ctx, owner, project, next, review.ID, "", "Reviewed the follow-up"); err != nil {
-			t.Fatal(err)
+		if status, err := svc.StopProjectWorker(ctx, meta, project, active[0].ID); err != nil || status != "cancelling" {
+			t.Fatal(status, err)
+		}
+		await(resumed, func() bool { return cancelled.Load() && reportVisible.Load() })
+		attempts, err := store.WorkerAttempts(ctx, owner, project, items[0].ID)
+		if err != nil || len(attempts) != 1 || attempts[0].ID != active[0].ID || attempts[0].Status != "cancelled" || attempts[0].Ended == 0 || workerCalls.Load() != 1 {
+			t.Fatal(attempts, err)
+		}
+		if err := store.ManagerAccept(ctx, owner, project, next, items[0].ID, active[0].ID, "No evidence"); err == nil {
+			t.Fatal("accepted cancelled Worker")
 		}
 	}
 	req.Goal = "Another task"

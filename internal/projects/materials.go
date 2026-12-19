@@ -18,6 +18,8 @@ import (
 	"github.com/google/uuid"
 )
 
+var ErrMaterialBudget = errors.New("selected text exceeds the material budget")
+
 const maxInlineMaterialBytes = 8 << 20
 const materialsSchema = `CREATE TABLE project_materials (project_id TEXT NOT NULL REFERENCES projects(id), id TEXT NOT NULL, kind TEXT NOT NULL CHECK(kind IN ('document','link','upload')), name TEXT NOT NULL, address TEXT NOT NULL, digest TEXT NOT NULL, size INTEGER NOT NULL CHECK(size>=0), PRIMARY KEY(project_id,id))`
 
@@ -151,35 +153,49 @@ func (store *Store) MaterialPage(ctx context.Context, owner session.PersonalData
 		count := min(16, len(items))
 		return map[string]any{"items": items[:count], "has_more": len(items) > count, "next_offset": offset + count}, rows.Err()
 	}
-	item, file, err := store.OpenMaterial(ctx, owner, project, id, true)
+	item, data, err := store.WorkerMaterialText(ctx, owner, project, id, digest, maxInlineMaterialBytes)
 	if err != nil {
 		return nil, err
 	}
-	if file == nil {
-		return nil, ErrInvalid
-	}
-	defer file.Close()
-	if digest == "" || digest != item.Digest {
-		return nil, ErrConflict
-	}
-	if item.Size > maxInlineMaterialBytes || int64(offset) > item.Size {
-		return nil, errors.New("select a UTF-8 document or text upload up to 8 MiB for reading")
-	}
-	data, err := io.ReadAll(io.LimitReader(file, item.Size+1))
-	sum := sha256.Sum256(data)
-	if err != nil || int64(len(data)) != item.Size || hex.EncodeToString(sum[:]) != digest || !utf8.Valid(data) || bytes.IndexByte(data, 0) >= 0 || offset < len(data) && !utf8.RuneStart(data[offset]) {
+	if offset > len(data) || offset < len(data) && !utf8.RuneStart(data[offset]) {
 		return nil, ErrInvalid
 	}
 	end := min(len(data), offset+8192)
 	for end < len(data) && !utf8.RuneStart(data[end]) {
 		end--
 	}
+	return map[string]any{"source": item, "text": string(data[offset:end]), "offset": offset, "next_offset": end, "has_more": end < len(data)}, nil
+}
+
+func (store *Store) WorkerMaterialText(ctx context.Context, owner session.PersonalDataOwner, project, id, digest string, remaining int) (Material, []byte, error) {
+	if id == "" || digest == "" || remaining < 0 || store.ProjectExists(ctx, owner, project, false) != nil {
+		return Material{}, nil, ErrInvalid
+	}
+	item, file, err := store.OpenMaterial(ctx, owner, project, id, true)
+	if err != nil {
+		return Material{}, nil, err
+	}
+	if file == nil {
+		return Material{}, nil, ErrInvalid
+	}
+	defer file.Close()
+	if digest != item.Digest {
+		return Material{}, nil, ErrConflict
+	}
+	if item.Size > int64(min(remaining, maxInlineMaterialBytes)) {
+		return Material{}, nil, ErrMaterialBudget
+	}
+	data, err := io.ReadAll(io.LimitReader(file, item.Size+1))
+	sum := sha256.Sum256(data)
+	if err != nil || int64(len(data)) != item.Size || hex.EncodeToString(sum[:]) != digest || !utf8.Valid(data) || bytes.IndexByte(data, 0) >= 0 {
+		return Material{}, nil, ErrInvalid
+	}
 	var current bool
 	err = store.db.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM project_materials m JOIN projects p ON p.id=m.project_id WHERE `+owned+` AND p.id=? AND p.archived=0 AND m.id=? AND m.digest=?)`, owner.Namespace, owner.Environment, owner.User, project, id, digest).Scan(&current)
 	if err != nil || !current {
-		return nil, ErrConflict
+		return Material{}, nil, ErrConflict
 	}
-	return map[string]any{"source": item, "text": string(data[offset:end]), "offset": offset, "next_offset": end, "has_more": end < len(data)}, nil
+	return item, data, nil
 }
 
 func (store *Store) OpenMaterial(ctx context.Context, owner session.PersonalDataOwner, projectID, materialID string, partial bool) (Material, *os.File, error) {

@@ -158,11 +158,11 @@ func (r *run) buildRunToolSurface(cfg runToolSurfaceConfig, permissionType Flowe
 		// permission policy, including when an interaction resumes after restart.
 		hosted = cfg.InitialProviderSurface.HostedToolDefinitions
 	}
-	if sandboxedPermission(permissionType) {
-		hosted = nil
-	} else if detached || coordinator {
+	if coordinator || detached {
 		// Nil inherits the previous provider surface in Floret.
 		hosted = []flprovider.HostedToolDefinition{}
+	} else if sandboxedPermission(permissionType) {
+		hosted = nil
 	}
 	capabilityContract := resolveRunCapabilityContract(r, activeTools, activeSignals, cfg.SupportsAskUserQuestionBatches, hosted...)
 	floretToolItems, err := buildFloretTools(r, activeTools, bindings, cfg.review)

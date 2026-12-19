@@ -17,6 +17,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	flconfig "github.com/floegence/floret/v7/config"
 	"github.com/floegence/floret/v7/identity"
 	flprovider "github.com/floegence/floret/v7/provider"
 	flruntime "github.com/floegence/floret/v7/runtime"
@@ -194,6 +195,7 @@ type run struct {
 
 	finalizationReason string
 	workerProvider     *floretProviderAdapter
+	workerContext      flconfig.ContextPolicy
 	currentModelID     string
 	currentReasoning   config.AIReasoningSelection
 

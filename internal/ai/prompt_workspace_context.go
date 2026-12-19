@@ -65,7 +65,7 @@ type promptRepoRuleDiscovery struct {
 
 func collectPromptWorkspaceContext(ctx context.Context, r *run, permission FlowerPermissionType) promptWorkspaceContext {
 	if coordinator, err := r.projectCoordinator(ctx); coordinator || err != nil {
-		return promptWorkspaceContext{Environment: promptEnvironmentFacts{PermissionType:permission,WorkingDir:r.workingDir},RepoRulesError:err}
+		return promptWorkspaceContext{Environment: promptEnvironmentFacts{PermissionType: permission, WorkingDir: r.workingDir}, RepoRulesError: err}
 	}
 	workspace := promptWorkspaceContext{
 		Environment: collectPromptEnvironmentFacts(r, permission),
@@ -348,7 +348,7 @@ func (r *run) modelContextFromWorkspace(ctx context.Context, permission FlowerPe
 	}}
 	if coordinator {
 		snapshot.Sections = snapshot.Sections[:2:2]
-  snapshot.Sections[0].Text="Working directory: "+workspace.Environment.WorkingDir+" (routing reference only, not a tool grant)"
+		snapshot.Sections[0].Text = "Working directory: " + workspace.Environment.WorkingDir + " (routing reference only, not a tool grant)"
 	}
 	if r.pluginFlower != nil && r.pluginFlower.contextSnapshot != nil {
 		section, err := r.pluginFlower.contextSnapshot(ctx)

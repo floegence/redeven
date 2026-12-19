@@ -206,12 +206,13 @@ func (r *run) prepareFloretHostedAgent(ctx context.Context, req RunRequest, prov
 	r.bindFloretAttachments(flProvider, capability, frozenAttachments)
 	flProvider.identity = gatewayIdentity
 	r.workerProvider = flProvider
+	r.workerContext = floretModelContextPolicy(contextWindow, req.Options.MaxOutputTokens, req.ModelCapability.MaxOutputTokens)
 	agent, err := buildFloretThreadAgent(
 		r,
 		initialSurface,
 		surfaceConfig,
 		labels,
-		floretModelContextPolicy(contextWindow, req.Options.MaxOutputTokens, req.ModelCapability.MaxOutputTokens),
+		r.workerContext,
 		req.Options,
 		flProvider,
 	)

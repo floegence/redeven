@@ -296,6 +296,12 @@ func TestProjectDocumentRevisionAndRevocation(t *testing.T) {
 		t.Fatal(err)
 	}
 	first := workspace.Materials[0]
+	if _, data, err := store.WorkerMaterialText(ctx, owner, project, first.ID, first.Digest, len(text)-1); !errors.Is(err, ErrMaterialBudget) || data != nil {
+		t.Fatal("oversized material was silently truncated", err)
+	}
+	if item, data, err := store.WorkerMaterialText(ctx, owner, project, first.ID, first.Digest, len(text)); err != nil || item.ID != first.ID || string(data) != text {
+		t.Fatal("incomplete Worker source", err)
+	}
 	var result string
 	for offset := 0; offset < len(text); {
 		value, err := store.MaterialPage(ctx, owner, project, first.ID, first.Digest, offset)

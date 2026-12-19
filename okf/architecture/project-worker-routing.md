@@ -7,9 +7,15 @@ reviewed_at: "2026-12-18"
 ---
 # Summary
 
-The delegating role determines which authorized Worker handles new work. The Project can select a model per Worker independently of the role’s Redi model. [Development](project-worker-development.md) uses the CLI’s native tools in one authorized working tree. The role chooses an independent check for an approved copy.
+The delegating role determines which authorized Worker handles new work. The Project can select a model per CLI independently of the role’s Redi model. [Development](project-worker-development.md) uses the CLI’s native tools in one authorized working tree. The role chooses an independent check for an approved copy.
 
 # Contract
+
+## Work without a checkout
+
+Omit the repository at both item creation and delegation to use the built-in Redi Worker. Require ordinary full-access delegation authority. Never substitute for a fixed CLI, a scoped delivery or an unattended development grant. This is not an extra CLI or a synthetic process. Use the same admission, budget, cancellation, retained output and original-thread completion path. Show no PID. End the coordinating turn after dispatch; do not ask the model to poll.
+
+Use a separate temporary Floret session with the role's model and context limits. Supply only the assignment, goal, criteria and explicitly selected [sources](project-sources.md); no transcript, SOUL, checkout or shell. Only explicit requests enable configured web tools or selected skills, MCP and plugin capabilities. Recheck live authority, thread binding and relevant extension selections at model and effect boundaries. Bound model requests to twelve, disable provider retries and never delegate recursively. On interruption report the outcome, not success.
 
 ## Selection
 
@@ -40,6 +46,8 @@ A routing description guides selection only. It grants no permissions and trigge
 Never expose credentials, provider metadata or raw CLI errors. Listing models makes no inference request and cannot prove entitlement, remaining quota or the actual model behind a default.
 
 # Evidence
+
+TestProjectNativeWorkerWithoutRepository, TestProjectRoleExtensionsAtFlowerProvider and TestProjectManagerDispatchAtFlowerProvider cover routing, scoped inputs, cancellation and reporting.
 
 TestProjectWorkerInstructions checks persistence, overrides, length and stale decisions. TestProjectRoleWorkerRoutingContext, TestProjectDelegationChoice and TestProjectPolicyRoutingInstruction check live inheritance, grant narrowing, explicit choices and continuity.
 

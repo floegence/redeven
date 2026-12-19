@@ -69,26 +69,14 @@ func (r *run) nativeWorkerTask(ctx context.Context, binding ProjectThreadBinding
 			return "", err
 		}
 		var sources []any
+		remaining := 96 << 10
 		for _, ref := range scope.Materials {
-			if ref.ID == "" || ref.SHA256 == "" {
-				return "", projects.ErrInvalid
+			source, data, err := store.WorkerMaterialText(ctx, owner, binding.ProjectID, ref.ID, ref.SHA256, remaining)
+			if err != nil {
+				return "", err
 			}
-			offset := 0
-			for {
-				page, err := store.MaterialPage(ctx, owner, binding.ProjectID, ref.ID, ref.SHA256, offset)
-				if err != nil {
-					return "", err
-				}
-				fields, ok := page.(map[string]any)
-				if !ok || len(sources) >= 12 {
-					return "", projects.ErrInvalid
-				}
-				sources = append(sources, fields)
-				if fields["has_more"] != true {
-					break
-				}
-				offset = fields["next_offset"].(int)
-			}
+			remaining -= len(data)
+			sources = append(sources, map[string]any{"source": source, "text": string(data)})
 		}
 		for _, id := range scope.Resources {
 			guide, err := store.WorkerResourceGuide(ctx, owner, binding.ProjectID, id)
@@ -145,7 +133,7 @@ func (r *run) nativeWorkerTask(ctx context.Context, binding ProjectThreadBinding
 			proof := flruntime.EffectAuthorizationProof{EffectAttemptID: req.EffectAttemptID, RequestFingerprint: req.RequestFingerprint, ThreadID: req.ThreadID, TurnID: req.TurnID, RunID: req.RunID, ToolCallID: req.ToolCallID, PolicyRevision: revision, AuditReference: "project_worker:" + workID + ":" + req.EffectAttemptID, AuditHash: floretEffectAuditHash(req, snapshot, revision, ""), AuthorizedAt: time.Now()}
 			return effect(execution, proof)
 		})
-		config := redevenFloretAgentConfig(prompt, floretModelContextPolicy(modelGatewayDefaultContextWindowTokens, provider.budgets.MaxOutputToken, 0), provider.controls.ReasoningSelection)
+		config := redevenFloretAgentConfig(prompt, r.workerContext, provider.controls.ReasoningSelection)
 		agent, err := flruntime.NewAgent(config, gateway, flruntime.WithAgentUserInput(false), flruntime.WithAgentProviderRetryPolicy(flruntime.ProviderRetryPolicy{Disabled: true}), flruntime.WithAgentProviderRequestTimeoutPolicy(r.providerRequestTimeoutPolicy), flruntime.WithAgentEffectAuthorization(authorize), flruntime.WithAgentTools(items...), flruntime.WithAgentHostedTools(hosted...), flruntime.WithAgentLoopLimits(flruntime.LoopLimits{NoProgressLimit: 2, DuplicateToolLimit: 3}))
 		if err != nil {
 			return "", err
@@ -157,6 +145,9 @@ func (r *run) nativeWorkerTask(ctx context.Context, binding ProjectThreadBinding
 		reply, err := runTemporaryChat(ctx, agent, flruntime.UserInput{Text: string(input)})
 		if err != nil {
 			return "", err
+		}
+		if strings.TrimSpace(reply.Text) == "" {
+			return "", errors.New("empty Worker response")
 		}
 		return reply.Text, check(ctx)
 	}, nil
