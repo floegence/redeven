@@ -1,0 +1,226 @@
+package appserver
+
+import (
+	"context"
+	"errors"
+	"io"
+	"net/http"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/floegence/redeven/internal/ai"
+	"github.com/floegence/redeven/internal/documents"
+	"github.com/google/uuid"
+)
+
+const docsPath = "/_redeven_proxy/api/docs"
+const docsScopeHeader = "X-Redeven-Docs-Scope"
+
+func (g *Server) handleDocuments(w http.ResponseWriter, r *http.Request) bool {
+	if r.URL.Path != docsPath && !strings.HasPrefix(r.URL.Path, docsPath+"/") {
+		return false
+	}
+	w.Header().Set("Cache-Control", "private, no-store")
+	fail := func(code int) bool { writeJSON(w, code, apiResp{OK: false, Error: http.StatusText(code)}); return true }
+	meta, ok := g.requirePermission(w, r, requiredPermissionRead)
+	if !ok {
+		return true
+	}
+	owner := meta.PersonalOwner()
+	live := func() bool {
+		return r.Context().Err() == nil && meta.RestoredPersonalOwner == nil && (meta.ChannelID != LocalUIChannelID || meta.LocalEntry != nil && meta.LocalEntry.Current != nil && meta.LocalEntry.Current())
+	}
+	if owner.User == "" || owner.Environment == "" || owner.Namespace == "" || !live() {
+		return fail(403)
+	}
+	// Fence in-flight requests to the identity that opened the editor. The
+	// header confers no authority. Document access is checked inside the store.
+	if len(r.Header.Values(docsScopeHeader)) != 1 || r.Header.Get(docsScopeHeader) != uiCacheScope(meta) {
+		return fail(403)
+	}
+	if g.documents == nil {
+		return fail(503)
+	}
+	if r.URL.RawQuery != "" {
+		return fail(400)
+	}
+	path := strings.TrimPrefix(r.URL.Path, docsPath)
+	if r.Method != "GET" && path != "/join" && !requireSessionPermission(w, meta, requiredPermissionWrite) {
+		return true
+	}
+	ctx := r.Context()
+	decode := func(v any) bool { return decodeStrictJSON(http.MaxBytesReader(w, r.Body, 4<<20), v) == nil }
+	var data any
+	var err error
+	switch {
+	case r.Method == "GET" && path == "":
+		data, err = g.documents.List(ctx, owner, "", 0)
+	case r.Method == "GET" && path == "/events":
+		g.documentEvents(w, r, owner, live)
+		return true
+	case r.Method == "POST" && path == "/join":
+		var in struct {
+			Code string `json:"code"`
+		}
+		if !decode(&in) {
+			return fail(400)
+		}
+		if !live() {
+			return fail(403)
+		}
+		data, err = g.documents.Join(ctx, owner, in.Code)
+	default:
+		id, action, _ := strings.Cut(strings.TrimPrefix(path, "/"), "/")
+		if uuid.Validate(id) != nil {
+			return fail(404)
+		}
+		switch {
+		case r.Method == "GET" && action == "":
+			data, err = g.documents.Read(ctx, owner, id, 0)
+		case r.Method == "GET" && strings.HasPrefix(action, "version/"):
+			version, e := strconv.ParseInt(strings.TrimPrefix(action, "version/"), 10, 64)
+			if e != nil || version < 1 {
+				return fail(400)
+			}
+			data, err = g.documents.Read(ctx, owner, id, version)
+		case r.Method == "GET" && strings.HasPrefix(action, "history/"):
+			before, e := strconv.ParseInt(strings.TrimPrefix(action, "history/"), 10, 64)
+			if e != nil {
+				return fail(400)
+			}
+			data, err = g.documents.List(ctx, owner, id, before)
+		case r.Method == "PUT" && action == "":
+			var in documents.Change
+			if !decode(&in) {
+				return fail(400)
+			}
+			if !live() {
+				return fail(403)
+			}
+			data, err = g.documents.Save(ctx, owner, id, in)
+		case r.Method == "POST" && action == "invite":
+			var in struct {
+				Editable bool `json:"editable"`
+			}
+			if !decode(&in) {
+				return fail(400)
+			}
+			if !live() {
+				return fail(403)
+			}
+			data, err = g.documents.Invite(ctx, owner, id, in.Editable)
+		case r.Method == "DELETE" && action == "access":
+			err = g.documents.Revoke(ctx, owner, id)
+			data = struct{}{}
+		case r.Method == "POST" && action == "suggest":
+			if !requireSessionPermission(w, meta, requiredPermissionFull) {
+				return true
+			}
+			var in struct {
+				Revision  int64   `json:"revision"`
+				Request   string  `json:"request"`
+				Selection *string `json:"selection"`
+			}
+			if !decode(&in) || strings.TrimSpace(in.Request) == "" || len(in.Request) > 4096 {
+				return fail(400)
+			}
+			// A proposal has no write authority. It must still refer to a live editable revision.
+			doc, e := g.documents.Read(ctx, owner, id, 0)
+			if e != nil || !doc.Editable {
+				return fail(404)
+			}
+			if doc.Revision != in.Revision {
+				return fail(409)
+			}
+			source := doc.Markdown
+			if in.Selection != nil {
+				source = *in.Selection
+				if source == "" {
+					return fail(400)
+				}
+			}
+			if len(source) > 64<<10 {
+				return fail(413)
+			}
+			if g.aiProvider == nil {
+				return fail(503)
+			}
+			limit, cancel := context.WithTimeout(ctx, 90*time.Second)
+			defer cancel()
+			service, lease, _, release, e := g.aiProvider.AcquireAIService(limit)
+			if release != nil {
+				defer release()
+			}
+			if e != nil || service == nil || release == nil || lease == nil {
+				return fail(503)
+			}
+			current := func() bool {
+				if !live() {
+					return false
+				}
+				snapshot, e := g.documents.Read(lease, owner, id, 0)
+				return e == nil && snapshot.Editable && snapshot.Revision == in.Revision
+			}
+			suggestion, e := service.SuggestDocument(lease, meta, in.Request, source, current)
+			if !current() {
+				return fail(409)
+			}
+			if e != nil {
+				if errors.Is(e, ai.ErrNotConfigured) {
+					return fail(503)
+				}
+				return fail(502)
+			}
+			data = map[string]string{"markdown": suggestion}
+		default:
+			return fail(405)
+		}
+	}
+	switch {
+	case errors.Is(err, documents.ErrInvalid):
+		return fail(400)
+	case errors.Is(err, documents.ErrMissing):
+		return fail(404)
+	case errors.Is(err, documents.ErrConflict):
+		return fail(409)
+	case err != nil:
+		return fail(500)
+	}
+	writeJSON(w, 200, apiResp{OK: true, Data: data})
+	return true
+}
+
+func (g *Server) documentEvents(w http.ResponseWriter, r *http.Request, owner documents.Owner, live func() bool) {
+	flusher, ok := w.(http.Flusher)
+	if !ok {
+		http.Error(w, "stream unavailable", 503)
+		return
+	}
+	changes, release := g.documents.Subscribe(owner)
+	defer release()
+	w.Header().Set("Content-Type", "text/event-stream")
+	w.Header().Set("X-Accel-Buffering", "no")
+	ticker := time.NewTicker(20 * time.Second)
+	defer ticker.Stop()
+	const changed = "event: changed\ndata: {}\n\n"
+	frame := changed
+	for live() {
+		_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(10 * time.Second))
+		if _, err := io.WriteString(w, frame); err != nil {
+			return
+		}
+		flusher.Flush()
+		select {
+		case <-r.Context().Done():
+			return
+		case _, ok := <-changes:
+			if !ok {
+				return
+			}
+			frame = changed
+		case <-ticker.C:
+			frame = ": keepalive\n\n"
+		}
+	}
+}

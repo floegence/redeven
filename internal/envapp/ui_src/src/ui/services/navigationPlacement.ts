@@ -12,6 +12,7 @@ export const ACTIVITY_BUILTINS = [
   'containers',
   'tessiven',
   'automation',
+  'docs',
   'projects',
 ] as const;
 export type ActivityBuiltin = (typeof ACTIVITY_BUILTINS)[number];

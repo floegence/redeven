@@ -61,6 +61,7 @@ import {
   ActivityBarRediIcon,
   ActivityBarTessivenIcon,
   ActivityBarAutomationIcon,
+  ActivityBarDocsIcon,
   ActivityBarProjectsIcon,
   ActivityBarPluginsIcon,
   ActivityBarContainersIcon,
@@ -367,6 +368,7 @@ const AppWorkspaceNavigation = lazy(() => import('./apps/AppWorkspaceNavigation'
 const AppPageViewport = lazy(() => import('./apps/AppPageViewport').then(module => ({ default: module.AppPageViewport })));
 const AppDraftLibrary = lazy(() => import('./apps/AppDraftLibrary').then(module => ({ default: module.AppDraftLibrary })));
 const EnvAutomationPage = lazy(() => import('./pages/EnvAutomationPage').then(afterFeatureStyles));
+const EnvDocsPage = lazy(() => import('./docs/DocsPage').then(afterFeatureStyles));
 const EnvProjectsPage = lazy(() => import('./pages/EnvProjectsPage').then(afterFeatureStyles));
 const EnvTessivenPage = lazy(() => import('./pages/EnvTessivenPage').then(afterFeatureStyles));
 const EnvTerminalPage = lazy(() => import('./pages/EnvTerminalPage').then((module) => ({ default: module.EnvTerminalPage })));
@@ -389,7 +391,7 @@ const FilePreviewHost = lazy(() => import('./widgets/FilePreviewHost').then((mod
 const FileBrowserSurfaceHost = lazy(() => import('./widgets/FileBrowserSurfaceHost').then((module) => ({ default: module.FileBrowserSurfaceHost })));
 const EnvWorkbenchPage = lazy(() => import('./workbench/EnvWorkbenchPage').then((module) => ({ default: module.EnvWorkbenchPage })));
 
-type EnvActivitySurfaceId = EnvSurfaceId | typeof ENV_TESSIVEN_ACTIVITY_ID | 'automation' | 'projects';
+type EnvActivitySurfaceId = EnvSurfaceId | typeof ENV_TESSIVEN_ACTIVITY_ID | 'automation' | 'projects' | 'docs';
 
 type PluginWindowOwner = Readonly<{ kind: 'center' } | { kind: 'creation'; id: string }>;
 
@@ -1407,6 +1409,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     ...(isLocalMode() || (!layout.isMobile() && desktopLocalRail) ? [{ id: 'tessiven', label: i18n.t('shell.tessivenLabel'), icon: ActivityBarTessivenIcon }] : []),
     { id: 'containers', label: i18n.t('shell.nav.containers'), icon: ActivityBarContainersIcon },
     { id: 'automation', label: i18n.t('automation.title'), icon: ActivityBarAutomationIcon },
+    { id: 'docs', label: i18n.t('docs.title'), icon: ActivityBarDocsIcon },
     { id: 'projects', label: i18n.t('projects.title'), icon: ActivityBarProjectsIcon },
   ]);
   const hiddenBuiltinEntries = createMemo(() => builtinEntries().filter(entry => navigationPlacements().activity.hidden.includes(entry.id)));
@@ -4603,6 +4606,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     list.push({
       id: 'automation', name: i18n.t('automation.title'), icon: ActivityBarAutomationIcon, component: () => <EnvAutomationPage registerAsk={automationAsk.register} visible={activityDocumentVisible('automation')} />, sidebar: {order:96,fullScreen:true},
     });
+    list.push({ id: 'docs', name: i18n.t('docs.title'), icon: ActivityBarDocsIcon, component: () => <EnvDocsPage visible={activityDocumentVisible('docs')} />, sidebar: { order: 94, fullScreen: true } });
     list.push({ id: 'projects', name: i18n.t('projects.title'), icon: ActivityBarProjectsIcon, component: EnvProjectsPage, sidebar: { order: 95, fullScreen: true } });
     list.push({
       id: ENV_TESSIVEN_ACTIVITY_ID,
@@ -4621,7 +4625,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
 
   const pageModules = { terminal: EnvTerminalPage, monitor: EnvMonitorPage, files: EnvFileBrowserPage,
     codespaces: EnvCodespacesPage, ports: EnvPortForwardsPage, applications: EnvHostApplicationsPage,
-    containers: EnvContainersPage, ai: EnvAIPage, tessiven: EnvTessivenPage, automation: EnvAutomationPage, projects: EnvProjectsPage };
+    containers: EnvContainersPage, ai: EnvAIPage, tessiven: EnvTessivenPage, automation: EnvAutomationPage, projects: EnvProjectsPage, docs: EnvDocsPage };
   if (initialSurface in pageModules) void pageModules[initialSurface as keyof typeof pageModules].preload().catch(() => undefined);
 
   const [persistReady, setPersistReady] = createSignal(false);
@@ -5058,6 +5062,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
       });
     }
     items.push({id:'automation',icon:ActivityBarAutomationIcon,label:i18n.t('automation.title'),collapseBehavior:'preserve',onClick:()=>activateActivitySurface('automation')});
+    items.push({id:'docs',icon:ActivityBarDocsIcon,label:i18n.t('docs.title'),collapseBehavior:'preserve',onClick:()=>activateActivitySurface('docs')});
     items.push({id:'projects',icon:ActivityBarProjectsIcon,label:i18n.t('projects.title'),collapseBehavior:'preserve',onClick:()=>activateActivitySurface('projects')});
     items.push(pluginPanelItem);
     if (!layout.isMobile() && hiddenBuiltinEntries().length) items.push({
@@ -6258,7 +6263,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
                 refetchMaintenanceContext: refetchRuntimeMaintenanceContext,
               }}
             >
-              <Show when={settingsVisited()}><Suspense><EnvSettingsDialog onOpenAutomation={() => { setViewMode("activity"); activateActivitySurface("automation"); }} onOpenServiceCanvas={openTessiven} onOpenPluginCenter={() => void openPluginCenter()} session={settingsSession} panels={settingsPanels()} pluginSettings={{
+              <Show when={settingsVisited()}><Suspense><EnvSettingsDialog onOpenDocs={() => { setViewMode('activity'); activateActivitySurface('docs'); }} onOpenAutomation={() => { setViewMode("activity"); activateActivitySurface("automation"); }} onOpenServiceCanvas={openTessiven} onOpenPluginCenter={() => void openPluginCenter()} session={settingsSession} panels={settingsPanels()} pluginSettings={{
                 get items() { return pluginInventoryProjection()?.items ?? []; }, get ownerScope() { return pluginInventorySource(); },
                 get failed() { return Boolean(pluginInventoryError()); },
                 get loading() { return pluginInventoryInitialPending(); }, get canManage() { return Boolean(pluginInventorySource() && canAdmin() && env()?.permissions?.can_read && env()?.permissions?.can_write && env()?.permissions?.can_execute); },

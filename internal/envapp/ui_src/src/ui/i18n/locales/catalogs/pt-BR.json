@@ -1,4 +1,5 @@
 {
+  "docs": {"title":"Documentos","create":"Novo documento","blank":"Sem título","search":"Buscar por título","all":"Todos os documentos","archive":"Arquivar","archiveAsk":"Arquivar este documento e revogar o acesso compartilhado?","archived":"Arquivados","restore":"Restaurar","history":"Histórico de versões","more":"Versões anteriores","current":"Atual","join":"Usar código","share":"Compartilhar","code":"Código de convite","invite":"Criar código","inviteHint":"Uso único em até 5 minutos neste ambiente. Um novo código substitui o anterior.","revoke":"Revogar todos os acessos","revoked":"Acessos revogados","viewer":"Ver","editor":"Editar","shared":"Compartilhados comigo","copy":"Copiar código","copied":"Copiado","saved":"Salvo","saving":"Salvando…","pending":"Não salvo","failed":"Não foi possível concluir a solicitação","conflict":"Outra versão foi salva. Suas alterações foram mantidas.","remote":"Versão mais recente","mine":"Meu rascunho","keep":"Salvar uma cópia","useRemote":"Descartar minhas alterações","source":"Markdown","rich":"Editor visual","body":"Texto do documento","write":"Comece a escrever…","redi":"Editar com Redi","selection":"Trecho selecionado","whole":"Documento inteiro","prompt":"O que Redi deve escrever ou alterar?","propose":"Gerar sugestão","accept":"Aplicar sugestão","rediFailed":"Verifique o modelo de Redi e tente novamente.","stale":"O documento mudou. Envie o pedido com o texto atualizado.","large":"O documento excede 512 KiB","export":"Baixar Markdown","bold":"Negrito","italic":"Itálico","heading":"Título","list":"Lista com marcadores","numbers":"Lista numerada","tasks":"Lista de tarefas","quote":"Citação","table":"Tabela","codeBlock":"Bloco de código","undo":"Desfazer","redo":"Refazer","offline":"Reconectando…","missing":"Você perdeu acesso ao documento.","empty":"Nenhum documento","access":"Biblioteca de documentos","editLimit":"Selecione menos de 64 KiB para Redi.","plain":"Parágrafo","retry":"Tentar novamente","compare":"Comparar","insertImage":"Inserir imagem","imageLimit":"Escolha uma imagem PNG, JPEG ou WebP com menos de 256 KiB."},
   "projectArchive": {"title":"Projetos arquivados","noActive":"Nenhum projeto ativo","empty":"Nenhum projeto arquivado","search":"Buscar projetos arquivados","readOnly":"Arquivado · Somente leitura"},
   "projectPanels": {"title":"Abas do projeto","add":"Abrir aba","hide":"Ocultar abas do projeto","show":"Mostrar abas do projeto"},
   "profileLink": { "reviewExpires": "Verificação válida até {time}","title":"Preferências vinculadas","detail":"Vincule esta sessão ao aplicativo de desktop para compartilhar pastas favoritas e preferências de navegação. Desvincule para voltar às preferências originais.","request":"Parear com o aplicativo de desktop","code":"Código de pareamento","linked":"Preferências do desktop em uso","unlink":"Desvincular","review":"Conferir sessão","approve":"Compartilhar preferências","expires":"Insira este código no aplicativo de desktop antes das {time}.","failed":"Não foi possível atualizar o vínculo. Confira o código e atualize a página."},
@@ -8879,6 +8880,7 @@
       "tessiven": "Tessiven",
       "workbench": "Workbench",
       "terminal": "Terminal",
+      "documents": "Documentos",
       "favorites": "Diretórios favoritos",
       "read_state": "Estado de leitura",
       "app_drafts": "Rascunhos de apps",
@@ -9003,6 +9005,7 @@
         "automation": "Definições de automações, agendamentos e registros de execução.",
         "workbench": "Layouts, widgets e estado do espaço de trabalho do Workbench.",
         "terminal": "Configurações do terminal e dados de sessões retidos. Gerencie a retenção nas configurações do terminal.",
+        "documents": "Documentos, histórico de versões e permissões de compartilhamento neste ambiente.",
         "favorites": "Diretórios favoritos salvos, sem incluir o conteúdo dos diretórios referenciados.",
         "read_state": "Posições de leitura e estado de não lido das conversas.",
         "app_drafts": "Rascunhos de apps e seu estado. Gerencie-os pelo histórico de criação.",

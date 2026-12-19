@@ -103,7 +103,7 @@ function mount(section: 'terminal' | 'ai' | 'flower_providers' | 'flower_permiss
     if (!session.target()) session.open({ section });
     return <I18nProvider><FloeProvider config={{theme: {shellPresets: redevenShellPresets, defaultShellPreset: BUILT_IN_SHELL_THEME_DEFAULTS}}}><TerminalSettingsAttachmentsProvider><LiveTerminalFixture /><SettingsPanelContext.Provider value={{ ...session, register, supportsResourceHeader: true }}>
       {contextualBrowser && <FlowerComputerConnections open={browserOpen()} onOpenChange={setBrowserOpen} threadID="context-thread" installationOnly adapter={adapter as never} copy={computerUseEnUS} />}
-      <EnvSettingsDialog onOpenAutomation={storageNavigation.automation} onOpenServiceCanvas={storageNavigation.canvas} onOpenPluginCenter={storageNavigation.plugins} session={session} panels={registrations()} onThemeSourceChange={() => true} onShellThemeChange={() => true} /></SettingsPanelContext.Provider></TerminalSettingsAttachmentsProvider></FloeProvider></I18nProvider>;
+      <EnvSettingsDialog onOpenDocs={() => undefined} onOpenAutomation={storageNavigation.automation} onOpenServiceCanvas={storageNavigation.canvas} onOpenPluginCenter={storageNavigation.plugins} session={session} panels={registrations()} onThemeSourceChange={() => true} onShellThemeChange={() => true} /></SettingsPanelContext.Provider></TerminalSettingsAttachmentsProvider></FloeProvider></I18nProvider>;
   }, host);
 }
 it.each([1440, 390])('keeps Redi suggestions compact and the disclosure inset at %ipx', async width => {

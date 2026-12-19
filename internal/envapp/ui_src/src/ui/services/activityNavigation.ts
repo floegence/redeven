@@ -3,7 +3,7 @@ import { ENV_TESSIVEN_ACTIVITY_ID, isEnvSurfaceId, type EnvSurfaceId } from '../
 import { isDesktopStateStorageAvailable, readUIStorageItem, readUIStorageJSON, removeUIStorageItem, rendererScopedUIStorageKey, writeUIStorageJSON } from './uiStorage';
 import { resolveEnvAppStorageBinding } from './uiPersistence';
 
-export type BuiltinActivityPage = EnvSurfaceId | typeof ENV_TESSIVEN_ACTIVITY_ID | 'automation' | 'projects';
+export type BuiltinActivityPage = EnvSurfaceId | typeof ENV_TESSIVEN_ACTIVITY_ID | 'automation' | 'projects' | 'docs';
 export type ActivityTarget = Readonly<{ kind: 'builtin'; page: BuiltinActivityPage }> | Readonly<{
   kind: 'app'; appInstanceID: string; appID: string; surfaceID: string;
 }>;
@@ -14,7 +14,7 @@ export const PENDING_ACTIVITY_APP_ID = 'redeven.activity-app-restore';
 export type ActivityRestoreTarget = ActivityTarget;
 
 export function isBuiltinActivityPage(value: unknown): value is BuiltinActivityPage {
-  return typeof value === 'string' && (isEnvSurfaceId(value) || value === ENV_TESSIVEN_ACTIVITY_ID || value === 'automation' || value === 'projects');
+  return typeof value === 'string' && (isEnvSurfaceId(value) || value === ENV_TESSIVEN_ACTIVITY_ID || value === 'automation' || value === 'projects' || value === 'docs');
 }
 
 export function activityTargetID(target: ActivityRestoreTarget): string {

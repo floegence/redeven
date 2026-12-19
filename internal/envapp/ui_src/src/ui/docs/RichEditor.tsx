@@ -1,0 +1,247 @@
+import {
+  Editor,
+  defaultValueCtx,
+  editorViewCtx,
+  editorViewOptionsCtx,
+  parserCtx,
+  preserveSourceCtx,
+  rootCtx,
+} from '@milkdown/kit/core';
+import {
+  commonmark,
+  createCodeBlockCommand,
+  insertImageCommand,
+  toggleBlockquoteCommand,
+  toggleBulletListCommand,
+  toggleEmphasisCommand,
+  toggleOrderedListCommand,
+  toggleStrongCommand,
+  turnIntoTextCommand,
+  wrapInHeadingCommand,
+} from '@milkdown/kit/preset/commonmark';
+import { gfm, insertTableCommand, taskCheckboxPlugin, toggleTaskListCommand } from '@milkdown/kit/preset/gfm';
+import { history, redoCommand, undoCommand } from '@milkdown/kit/plugin/history';
+import { clipboard } from '@milkdown/kit/plugin/clipboard';
+import { listener, listenerCtx } from '@milkdown/kit/plugin/listener';
+import { callCommand, getMarkdown, replaceAll } from '@milkdown/kit/utils';
+import { Slice } from '@milkdown/kit/prose/model';
+import type { EditorView } from '@milkdown/kit/prose/view';
+import '@milkdown/kit/prose/view/style/prosemirror.css';
+import '@milkdown/kit/prose/tables/style/tables.css';
+import {
+  Bold,
+  CodeXml,
+  Heading2,
+  ImagePlus,
+  Italic,
+  List,
+  ListChecks,
+  ListOrdered,
+  Pilcrow,
+  Quote,
+  Redo2,
+  Table2,
+  Undo2,
+} from 'lucide-solid';
+import { createEffect, createSignal, For, onCleanup, onMount, Show } from 'solid-js';
+import { bytes, limit, type EditTarget, type Label } from './workspace';
+
+export function RichEditor(props: {
+  initial: string;
+  editable: boolean;
+  label: (key: Label) => string;
+  change: (markdown: string) => void;
+  bind: (capture?: () => EditTarget) => void;
+  failure: (key: Label) => void;
+  fallback: () => void;
+}) {
+  let root!: HTMLDivElement;
+  let image!: HTMLInputElement;
+  let destroyed = false;
+  const [view, setView] = createSignal<EditorView>();
+  const [active, setActive] = createSignal<string[]>([]);
+  const [empty, setEmpty] = createSignal(!props.initial);
+  const editor = Editor.make()
+    .config((ctx) => {
+      ctx.set(rootCtx, root);
+      ctx.set(defaultValueCtx, props.initial);
+      ctx.set(preserveSourceCtx, true);
+      ctx.set(editorViewOptionsCtx, {
+        editable: () => props.editable,
+        attributes: () => ({
+          'aria-label': props.label('body'),
+          'aria-multiline': 'true',
+          'aria-readonly': String(!props.editable),
+        }),
+        // A shared document must never issue an authenticated request to a URL
+        // supplied by its author. Only bounded, inline raster images are rendered.
+        nodeViews: {
+          image(node) {
+            const src = String(node.attrs.src);
+            if (/^data:image[/](?:png|jpeg|webp);base64,[a-z0-9+/=]+$/i.test(src)) {
+              const dom = document.createElement('img');
+              dom.src = src;
+              dom.alt = node.attrs.alt;
+              return { dom };
+            }
+            const dom = document.createElement('span');
+            dom.className = 'docs-image-ref';
+            dom.textContent = node.attrs.alt || props.label('insertImage');
+            return { dom };
+          },
+        },
+        markViews: {
+          link(mark) {
+            const dom = document.createElement('a');
+            const href = String(mark.attrs.href);
+            if (/^https?:[/][/]/i.test(href)) {
+              dom.href = href;
+              dom.rel = 'noreferrer noopener';
+              dom.target = '_blank';
+            }
+            return { dom, contentDOM: dom };
+          },
+        },
+      });
+      ctx.get(listenerCtx).stateUpdated((ctx, state, previous) => {
+        if (destroyed) return;
+        const { $from } = state.selection;
+        setActive([
+          ...$from.marks().map((mark) => mark.type.name),
+          ...Array.from({ length: $from.depth }, (_, i) => $from.node(i + 1).type.name),
+        ]);
+        if (state.doc !== previous.doc) {
+          setEmpty(!state.doc.textContent && state.doc.childCount === 1 && state.doc.firstChild?.content.size === 0);
+          props.change(getMarkdown()(ctx));
+        }
+      });
+    })
+    .use(commonmark)
+    .use(gfm)
+    .use(taskCheckboxPlugin)
+    .use(history)
+    .use(clipboard)
+    .use(listener);
+  function capture(): EditTarget {
+    const v = view()!;
+    const { doc, selection } = v.state;
+    const { from, to } = selection;
+    return {
+      selection: selection.empty ? undefined : editor.action(getMarkdown({ from, to })),
+      replace(markdown) {
+        if (destroyed || v.state.doc !== doc || !props.editable) return false;
+        if (selection.empty) editor.action(replaceAll(markdown));
+        else
+          editor.action((ctx) => {
+            const parsed = ctx.get(parserCtx)(markdown);
+            if (!parsed) throw new Error('Invalid suggestion');
+            v.dispatch(v.state.tr.replaceRange(from, to, Slice.maxOpen(parsed.content)).scrollIntoView());
+          });
+        v.focus();
+        return true;
+      },
+    };
+  }
+  onMount(() => {
+    void editor
+      .create()
+      .then(() => {
+        if (destroyed) {
+          void editor.destroy();
+          return;
+        }
+        setView(editor.action((ctx) => ctx.get(editorViewCtx)));
+        props.bind(capture);
+      })
+      .catch(() => {
+        if (!destroyed) props.fallback();
+      });
+  });
+  createEffect(() => {
+    const v = view(),
+      editable = props.editable;
+    props.label('body');
+    if (v) v.setProps({ editable: () => editable });
+  });
+  onCleanup(() => {
+    destroyed = true;
+    props.bind();
+    if (view()) void editor.destroy();
+  });
+  function addImage(file?: File) {
+    const v = view();
+    if (!file || !v || !props.editable) return;
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size >= 256 * 1024) {
+      props.failure('imageLimit');
+      return;
+    }
+    const state = v.state;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (destroyed || !props.editable || v.state !== state) return;
+      const src = String(reader.result);
+      if (src.length + bytes(editor.action(getMarkdown())) + file.name.length + 12 > limit) {
+        props.failure('large');
+        return;
+      }
+      editor.action(callCommand(insertImageCommand.key, { src, alt: file.name }));
+      v.focus();
+    };
+    reader.onerror = () => props.failure('imageLimit');
+    reader.readAsDataURL(file);
+  }
+  const tools: Array<[Label, typeof Bold, () => unknown, string?]> = [
+    ['undo', Undo2, () => editor.action(callCommand(undoCommand.key))],
+    ['redo', Redo2, () => editor.action(callCommand(redoCommand.key))],
+    ['plain', Pilcrow, () => editor.action(callCommand(turnIntoTextCommand.key))],
+    ['heading', Heading2, () => editor.action(callCommand(wrapInHeadingCommand.key, 2)), 'heading'],
+    ['bold', Bold, () => editor.action(callCommand(toggleStrongCommand.key)), 'strong'],
+    ['italic', Italic, () => editor.action(callCommand(toggleEmphasisCommand.key)), 'emphasis'],
+    ['list', List, () => editor.action(callCommand(toggleBulletListCommand.key)), 'bullet_list'],
+    ['numbers', ListOrdered, () => editor.action(callCommand(toggleOrderedListCommand.key)), 'ordered_list'],
+    ['tasks', ListChecks, () => editor.action(callCommand(toggleTaskListCommand.key))],
+    ['quote', Quote, () => editor.action(callCommand(toggleBlockquoteCommand.key)), 'blockquote'],
+    ['codeBlock', CodeXml, () => editor.action(callCommand(createCodeBlockCommand.key)), 'code_block'],
+    ['table', Table2, () => editor.action(callCommand(insertTableCommand.key, { row: 3, col: 3 }))],
+    ['insertImage', ImagePlus, () => image.click()],
+  ];
+  return (
+    <>
+      <Show when={props.editable}>
+        <div class="docs-format" role="group" aria-label={props.label('rich')}>
+          <For each={tools}>
+            {([label, Icon, execute, name]) => (
+              <button
+                type="button"
+                title={props.label(label)}
+                aria-label={props.label(label)}
+                aria-pressed={name ? active().includes(name) : undefined}
+                disabled={!view()}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => {
+                  if (view() && props.editable) {
+                    view()!.focus();
+                    execute();
+                  }
+                }}
+              >
+                <Icon size={16} />
+              </button>
+            )}
+          </For>
+          <input
+            type="file"
+            hidden
+            ref={image}
+            accept="image/png,image/jpeg,image/webp"
+            onChange={() => {
+              addImage(image.files?.[0]);
+              image.value = '';
+            }}
+          />
+        </div>
+      </Show>
+      <div class="docs-body" data-hint={empty() && props.editable ? props.label('write') : undefined} ref={root} />
+    </>
+  );
+}

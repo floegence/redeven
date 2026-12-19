@@ -1,4 +1,5 @@
 {
+  "docs": {"title":"Documentos","create":"Nuevo documento","blank":"Sin título","search":"Buscar por título","all":"Todos los documentos","archive":"Archivar","archiveAsk":"¿Archivar el documento y revocar el acceso compartido?","archived":"Archivados","restore":"Restaurar","history":"Historial de versiones","more":"Versiones anteriores","current":"Actual","join":"Usar código","share":"Compartir","code":"Código de invitación","invite":"Generar código","inviteHint":"Un solo uso en 5 minutos dentro de este entorno. Un código nuevo sustituye al anterior.","revoke":"Revocar todo acceso compartido","revoked":"Acceso revocado","viewer":"Ver","editor":"Editar","shared":"Compartidos conmigo","copy":"Copiar código","copied":"Copiado","saved":"Guardado","saving":"Guardando…","pending":"Sin guardar","failed":"No se pudo completar la solicitud","conflict":"Se guardó otra versión. Tus cambios se han conservado.","remote":"Última versión","mine":"Mi borrador","keep":"Guardar una copia","useRemote":"Descartar mis cambios","source":"Markdown","rich":"Editor visual","body":"Texto del documento","write":"Empieza a escribir…","redi":"Editar con Redi","selection":"Texto seleccionado","whole":"Documento completo","prompt":"¿Qué debe escribir o cambiar Redi?","propose":"Generar sugerencia","accept":"Aplicar sugerencia","rediFailed":"Comprueba el modelo de Redi e inténtalo de nuevo.","stale":"El documento ha cambiado. Vuelve a solicitarlo con el texto actualizado.","large":"El documento supera los 512 KiB","export":"Descargar Markdown","bold":"Negrita","italic":"Cursiva","heading":"Encabezado","list":"Lista con viñetas","numbers":"Lista numerada","tasks":"Lista de tareas","quote":"Cita","table":"Tabla","codeBlock":"Bloque de código","undo":"Deshacer","redo":"Rehacer","offline":"Reconectando…","missing":"Ya no tienes acceso al documento.","empty":"No hay documentos","access":"Biblioteca de documentos","editLimit":"Selecciona menos de 64 KiB para Redi.","plain":"Párrafo","retry":"Reintentar","compare":"Comparar","insertImage":"Insertar imagen","imageLimit":"Elige una imagen PNG, JPEG o WebP de menos de 256 KiB."},
   "projectArchive": {"title":"Proyectos archivados","noActive":"No hay proyectos activos","empty":"No hay proyectos archivados","search":"Buscar proyectos archivados","readOnly":"Archivado · Solo lectura"},
   "projectPanels": {"title":"Pestañas del proyecto","add":"Abrir pestaña","hide":"Ocultar pestañas del proyecto","show":"Mostrar pestañas del proyecto"},
   "profileLink": { "reviewExpires": "Verificación válida hasta las {time}","title":"Preferencias vinculadas","detail":"Vincula esta sesión con la aplicación de escritorio para compartir carpetas favoritas y preferencias de navegación. Al desvincularla recuperarás tus preferencias originales.","request":"Vincular con la aplicación de escritorio","code":"Código de vinculación","linked":"Preferencias de escritorio activas","unlink":"Desvincular","review":"Revisar sesión","approve":"Compartir preferencias","expires":"Introduce este código en la aplicación de escritorio antes de las {time}.","failed":"No se pudo actualizar el vínculo. Comprueba el código y actualiza la vista."},
@@ -8879,6 +8880,7 @@
       "tessiven": "Tessiven",
       "workbench": "Workbench",
       "terminal": "Terminal",
+      "documents": "Documentos",
       "favorites": "Directorios favoritos",
       "read_state": "Estado de lectura",
       "app_drafts": "Borradores de aplicaciones",
@@ -9003,6 +9005,7 @@
         "automation": "Definiciones de automatizaciones, programaciones y registros de ejecución.",
         "workbench": "Diseños, widgets y estado del espacio de trabajo de Workbench.",
         "terminal": "Ajustes del terminal y datos de sesiones conservados. Gestione la retención desde los ajustes del terminal.",
+        "documents": "Documentos, historial de versiones y permisos para compartir en este entorno.",
         "favorites": "Directorios favoritos. No incluye el contenido de los directorios marcados.",
         "read_state": "Posiciones de lectura y estado de no leído de las conversaciones.",
         "app_drafts": "Borradores de aplicaciones y su estado. Gestione los borradores desde el historial de creación.",

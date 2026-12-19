@@ -25,6 +25,7 @@ import (
 	"github.com/floegence/redeven/internal/containerresource"
 	"github.com/floegence/redeven/internal/diagnostics"
 	"github.com/floegence/redeven/internal/directoryfavorites"
+	"github.com/floegence/redeven/internal/documents"
 	envui "github.com/floegence/redeven/internal/envapp/ui"
 	"github.com/floegence/redeven/internal/filesystemscope"
 	"github.com/floegence/redeven/internal/gitruntime"
@@ -122,6 +123,7 @@ type Service struct {
 	containers           *containerresource.Service
 	runner               *codeserver.Runner
 	runtime              *codeserver.RuntimeManager
+	documents            *documents.Store
 	directoryFavorites   *directoryfavorites.Store
 	projects             *projects.Store
 	layouts              *workbenchlayout.Service
@@ -490,6 +492,19 @@ func New(ctx context.Context, opts Options) (*Service, error) {
 		InteractionSafetyGate: opts.InteractionSafetyGate,
 	}, opts.newAIService, opts.closeAIService)
 
+	docs, err := documents.Open(filepath.Join(storagecontract.LocationPath(stateAbs, "documents"), "documents.sqlite"))
+	if err != nil {
+		_ = reg.Close()
+		_ = pfSvc.Close()
+		_ = aiReady.Close()
+		return nil, err
+	}
+	docsOwned := true
+	defer func() {
+		if docsOwned {
+			_ = docs.Close()
+		}
+	}()
 	directoryFavorites, err := directoryfavorites.Open(filepath.Join(storagecontract.LocationPath(stateAbs, "favorites"), "directory-favorites.sqlite"))
 	if err != nil {
 		_ = reg.Close()
@@ -593,6 +608,7 @@ func New(ctx context.Context, opts Options) (*Service, error) {
 		ContainerResources:            containerResourceSvc,
 		AIServiceProvider:             aiReady,
 		BrowserRuntime:                browserRuntime,
+		Documents:                     docs,
 		DirectoryFavorites:            directoryFavorites,
 		Projects:                      projectStore,
 		ProjectChannelsFile:           os.Getenv("REDEVEN_PROJECT_CHANNELS_FILE"),
@@ -644,6 +660,8 @@ func New(ctx context.Context, opts Options) (*Service, error) {
 	svc.remoteDesktop = remoteDesktop
 	desktopOwned = false
 	svc.appSrv = appSrv
+	svc.documents = docs
+	docsOwned = false
 	svc.directoryFavorites = directoryFavorites
 	svc.projects = projectStore
 	projectStoreOwned = false
@@ -725,6 +743,9 @@ func (s *Service) Close() error {
 	}
 	if s.pf != nil {
 		_ = s.pf.Close()
+	}
+	if s.documents != nil {
+		_ = s.documents.Close()
 	}
 	if s.directoryFavorites != nil {
 		_ = s.directoryFavorites.Close()

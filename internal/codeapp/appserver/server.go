@@ -42,6 +42,7 @@ import (
 	"github.com/floegence/redeven/internal/containerresource"
 	"github.com/floegence/redeven/internal/diagnostics"
 	"github.com/floegence/redeven/internal/directoryfavorites"
+	"github.com/floegence/redeven/internal/documents"
 	"github.com/floegence/redeven/internal/filesystemscope"
 	runtimefs "github.com/floegence/redeven/internal/fs"
 	"github.com/floegence/redeven/internal/gitruntime"
@@ -84,6 +85,7 @@ type Options struct {
 	ContainerResources   *containerresource.Service
 	AIServiceProvider    AIServiceProvider
 	BrowserRuntime       *ai.ComputerUseRuntime
+	Documents            *documents.Store
 	DirectoryFavorites   *directoryfavorites.Store
 	Projects             *projects.Store
 	ProjectChannelsFile  string
@@ -274,6 +276,7 @@ type Server struct {
 	containers         *containerresource.Service
 	aiProvider         AIServiceProvider
 	browserRuntime     *ai.ComputerUseRuntime
+	documents          *documents.Store
 	directoryFavorites *directoryfavorites.Store
 	projects           *projects.Store
 	projectChannels    *projectchannels.Gateway
@@ -498,6 +501,7 @@ func New(opts Options) (*Server, error) {
 		containers:            opts.ContainerResources,
 		aiProvider:            opts.AIServiceProvider,
 		browserRuntime:        opts.BrowserRuntime,
+		documents:             opts.Documents,
 		directoryFavorites:    opts.DirectoryFavorites,
 		projects:              opts.Projects,
 		projectChannels:       channels,
@@ -3054,6 +3058,9 @@ func (g *Server) handleAPI(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if g.handleDirectoryFavoritesAPI(w, r) {
+		return
+	}
+	if g.handleDocuments(w, r) {
 		return
 	}
 	if g.handleProjectsAPI(w, r) {

@@ -1,0 +1,67 @@
+package appserver
+
+import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/floegence/redeven/internal/documents"
+	"github.com/floegence/redeven/internal/session"
+	"github.com/google/uuid"
+)
+
+func TestDocumentsHTTP(t *testing.T) {
+	store, err := documents.Open(filepath.Join(t.TempDir(), "docs.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	client := func(actor string, write bool) func(string, string, string, int) []byte {
+		meta := session.Meta{NamespacePublicID: "ns", EndpointID: "env", UserPublicID: actor, CanRead: true, CanWrite: write}
+		srv, origin := newFSFileTestServer(t, t.TempDir(), meta, nil)
+		t.Cleanup(func() { _ = srv.Close() })
+		srv.documents = store
+		if code := performFSAPIRequest(srv, "GET", docsPath, origin, "").Code; code != 403 {
+			t.Fatalf("missing editor scope returned %d", code)
+		}
+		return func(method, path, body string, status int) []byte {
+			t.Helper()
+			req := httptest.NewRequest(method, docsPath+path, strings.NewReader(body))
+			req.Header.Set("Origin", origin)
+			req.Header.Set(docsScopeHeader, uiCacheScope(&meta))
+			req.Header.Set("Content-Type", "application/json")
+			r := httptest.NewRecorder()
+			srv.serveHTTP(r, req)
+			if r.Code != status || r.Header().Get("Cache-Control") == "" {
+				t.Fatalf("%s %s: %d %s", method, path, r.Code, r.Body)
+			}
+			if status != http.StatusOK {
+				return nil
+			}
+			return decodeFSAPIEnvelope(t, r).Data
+		}
+	}
+	owner, editor, readonly := client("host", true), client("web", true), client("host", false)
+	path := "/" + uuid.NewString()
+	owner("PUT", path, `{"content":{"title":"Brief","markdown":"Hello"}}`, 200)
+	owner("PUT", path, `{"owner":"abc"}`, 400)
+	editor("GET", path, "", 404)
+	readonly("GET", path, "", 200)
+	readonly("PUT", path, `{}`, 403)
+	var invite documents.Invitation
+	if err := json.Unmarshal(owner("POST", path+"/invite", `{"editable":true}`, 200), &invite); err != nil {
+		t.Fatal(err)
+	}
+	editor("POST", "/join", `{"code":"`+invite.Code+`"}`, 200)
+	editor("PUT", path, `{"base_revision":1,"content":{"title":"New","markdown":"## Edited"}}`, 200)
+	owner("PUT", path, `{"base_revision":1,"content":{"title":"Stale"}}`, 409)
+	owner("GET", path+"/history/0", "", 200)
+	owner("GET", path+"/version/1", "", 200)
+	editor("POST", path+"/suggest", `{"revision":2,"request":"edit"}`, 403)
+	editor("DELETE", path+"/access", "", 404)
+	owner("DELETE", path+"/access", "", 200)
+	editor("GET", path, "", 404)
+}

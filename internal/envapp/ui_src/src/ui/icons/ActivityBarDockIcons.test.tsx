@@ -8,7 +8,7 @@ import {
   ActivityBarCodespacesIcon, ActivityBarContainersIcon, ActivityBarFolderIcon,
   ActivityBarHostApplicationsIcon, ActivityBarMonitorIcon, ActivityBarPortsIcon,
   ActivityBarSettingsIcon, ActivityBarSwitchIcon, ActivityBarTerminalIcon,
-  ActivityBarRediIcon, ActivityBarTessivenIcon, ActivityBarPluginsIcon, ActivityBarAutomationIcon, ActivityBarProjectsIcon, ActivityBarMoreIcon,
+  ActivityBarRediIcon, ActivityBarTessivenIcon, ActivityBarPluginsIcon, ActivityBarAutomationIcon, ActivityBarProjectsIcon, ActivityBarDocsIcon, ActivityBarMoreIcon,
 } from './ActivityBarDockIcons';
 
 const disposers: Array<() => void> = [];
@@ -20,7 +20,7 @@ const cases: Array<[string, Component<ActivityRailIconProps>]> = [
   ['containers', ActivityBarContainersIcon], ['switch', ActivityBarSwitchIcon],
   ['settings', ActivityBarSettingsIcon],
   ['connections', ActivityBarTessivenIcon], ['launchpad', ActivityBarPluginsIcon],
-  ['automation', ActivityBarAutomationIcon], ['projects', ActivityBarProjectsIcon], ['more', ActivityBarMoreIcon],
+  ['automation', ActivityBarAutomationIcon], ['projects', ActivityBarProjectsIcon], ['docs', ActivityBarDocsIcon], ['more', ActivityBarMoreIcon],
 ];
 describe('Activity Bar published Floe adapters', () => {
   it('reuses the Redi artwork through selection without resizing or remounting', () => {

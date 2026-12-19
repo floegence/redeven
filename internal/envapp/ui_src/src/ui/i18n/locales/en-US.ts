@@ -6,6 +6,7 @@ import { enUSActivityChrome } from './activityChrome';
 import { enUSDebugConsole } from './debugConsole';
 
 export const enUS = defineDictionary({
+  "docs": {"title":"Docs","create":"New document","blank":"Untitled","search":"Search titles","all":"All documents","archive":"Archive","archiveAsk":"Archive this document and revoke shared access?","archived":"Archived","restore":"Restore","history":"Version history","more":"Older versions","current":"Current","join":"Join with code","share":"Share","code":"Invitation code","invite":"Create code","inviteHint":"Single use within 5 minutes. Anyone with this code in this Environment can join. A new code replaces the previous one.","revoke":"Revoke all access","revoked":"Access revoked","viewer":"View","editor":"Edit","shared":"Shared with me","copy":"Copy code","copied":"Copied","saved":"Saved","saving":"Saving…","pending":"Unsaved","failed":"Could not complete the request","conflict":"Another version was saved. Your edits are still here.","remote":"Latest version","mine":"My draft","keep":"Save as copy","useRemote":"Discard my edits","source":"Markdown","rich":"Visual editor","body":"Document text","write":"Start writing…","redi":"Edit with Redi","selection":"Selected passage","whole":"Entire document","prompt":"What should Redi write or change?","propose":"Generate suggestion","accept":"Apply suggestion","rediFailed":"Check the Redi model and try again.","stale":"The document changed. Ask again with the latest text.","large":"Document exceeds 512 KiB","export":"Download Markdown","bold":"Bold","italic":"Italic","heading":"Heading","list":"Bulleted list","numbers":"Numbered list","tasks":"Checklist","quote":"Quote","table":"Table","codeBlock":"Code block","undo":"Undo","redo":"Redo","offline":"Reconnecting…","missing":"Access to this document ended.","empty":"No documents here yet","access":"Document library","editLimit":"Select a passage under 64 KiB for Redi.","plain":"Paragraph","retry":"Try again","compare":"Compare","insertImage":"Insert image","imageLimit":"Choose a PNG, JPEG or WebP under 256 KiB."},
   projectArchive: {"title":"Archived projects","noActive":"No active projects","empty":"No archived projects","search":"Search archived projects","readOnly":"Archived · Read only"},
   projectPanels: {"title":"Project tabs","add":"Open a tab","hide":"Hide project tabs","show":"Show project tabs"},
   profileLink: { reviewExpires: "Review valid until {time}", title: 'Linked preferences', detail: 'Link this sign-in to Desktop to share directory favorites and navigation preferences. Unlink to return to the original preferences.', request: 'Pair with Desktop', code: 'Pairing code', linked: 'Using Desktop preferences', unlink: 'Unlink', review: 'Review sign-in', approve: 'Share preferences', expires: 'Enter this code on Desktop before {time}.', failed: 'Could not update the link. Check the code and refresh.' },
@@ -167,6 +168,7 @@ export const enUS = defineDictionary({
     "workbench": "Saved Workbench layouts, widgets and workspace state.",
     "terminal": "Terminal settings and retained session data. Manage retention through Terminal settings.",
     "favorites": "Saved directory favorites. The contents of the bookmarked directories are not included.",
+    "documents": "Documents, version history and sharing permissions in this Environment.",
     "read_state": "Conversation read positions and unread state used by the interface.",
     "app_drafts": "App creation drafts and their product state. Manage drafts through creation history.",
     "snapshots": "Retained recovery material managed by Redi diagnostics. It is not disposable browser cache.",
@@ -283,6 +285,7 @@ export const enUS = defineDictionary({
     "workbench": "Workbench",
     "terminal": "Terminal",
     "favorites": "Directory favorites",
+    "documents": "Docs",
     "read_state": "Conversation read state",
     "app_drafts": "App drafts",
     "snapshots": "Recovery snapshots",

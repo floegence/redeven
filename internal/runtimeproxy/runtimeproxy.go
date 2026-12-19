@@ -17,7 +17,7 @@ const (
 // EnvAppRequestHeaders is shared by the issuer scope and the session server.
 func EnvAppRequestHeaders() []string {
 	return []string{
-		"X-Redeven-Project-ID",
+		"X-Redeven-Project-ID", "X-Redeven-Docs-Scope",
 		"X-ReDevPlugin-CSRF", "X-ReDevPlugin-Expected-Management-Revision",
 		"Upload-Staging-Scope-ID", "Upload-Staging-Capability", "Upload-Content-Length",
 		"Upload-Content-SHA256", "Upload-Display-Name-SHA256", "Idempotency-Key",

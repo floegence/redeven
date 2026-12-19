@@ -36,6 +36,7 @@ export function EnvSettingsDialog(props: {
   panels: readonly SettingsPanelRegistration[];
   pluginSettings?: AppSettingsOwner;
   onOpenPluginCenter: () => void;
+  onOpenDocs: () => void;
   onOpenAutomation: () => void;
   onOpenServiceCanvas: (request?: TessivenOpenRequest) => void;
   onThemeSourceChange: (value: ThemeType) => boolean | Promise<boolean>;
@@ -136,6 +137,7 @@ export function EnvSettingsDialog(props: {
           if (destination.tessivenCanvasID) props.onOpenServiceCanvas({ canvasID: destination.tessivenCanvasID, threadID: destination.threadID, nonce: Date.now() });
           else env.openFlowerConversation(destination.threadID);
         }
+        else if (destination.kind === 'docs') props.onOpenDocs();
         else if (destination.kind === 'automation') props.onOpenAutomation();
         else if (destination.kind === 'canvas') props.onOpenServiceCanvas();
         else if (destination.kind === 'surface') env.openSurface(destination.surface);

@@ -1,0 +1,119 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdir, mkdtemp, readFile, writeFile, readlink, symlink, unlink } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
+import electron from 'electron';
+import { _electron } from '../../internal/envapp/ui_src/node_modules/playwright/index.mjs';
+import { createDesktopTestSession, bounded } from '../../scripts/desktop_test_session.mjs';
+
+const output = process.env.FLOEGENCE_TEST_REPORTS;
+const session = await createDesktopTestSession(import.meta.url, { reportFile: path.join(output, 'lifecycle.json') });
+await session.run(async () => {
+  const desktop = path.resolve(import.meta.dirname, '..');
+  const bundle = process.env.REDEVEN_DESKTOP_BUNDLED_RUNTIME_ROOT;
+  const manifest = JSON.parse(await readFile(path.join(bundle, 'desktop-bundle-manifest.json'), 'utf8'));
+  const binary = path.join(bundle, 'redeven');
+  const directory = await session.directory(await mkdtemp(path.join(tmpdir(), 'rd-docs-')));
+  const state = path.join(directory, 'state');
+  const root = path.join(process.env.FLOEGENCE_TEST_PROJECT_ROOT, 'e' + path.basename(directory).split('-').at(-1));
+  await mkdir(state);
+  await symlink(state, root);
+  await session.defer('Short Runtime state alias', async () => {
+    assert.equal(await readlink(root), state);
+    await unlink(root);
+  });
+  const home = path.join(directory, 'home');
+  await session.target(binary, root);
+  await mkdir(home);
+  await mkdir(path.join(root, 'local-environment'), { recursive: true });
+  await writeFile(
+    path.join(root, 'local-environment/config.json'),
+    JSON.stringify({
+      runtime_config_version: 1,
+      agent_home_dir: home,
+      shell: '/bin/bash',
+      permission_policy: { schema_version: 1, local_max: { read: true, write: true, execute: true } },
+    }),
+  );
+  const env = {
+    ...process.env,
+    HOME: home,
+    ELECTRON_RUN_AS_NODE: undefined,
+    REDEVEN_STATE_ROOT: root,
+    REDEVEN_DESKTOP_USER_DATA_ROOT: path.join(directory, 'profile'),
+    REDEVEN_DESKTOP_CACHE_ROOT: path.join(directory, 'cache'),
+    REDEVEN_DESKTOP_TEMP_ROOT: path.join(directory, 'temp'),
+    REDEVEN_DESKTOP_AUTO_START_RUNTIME: '1',
+    REDEVEN_DESKTOP_OPEN_DEVTOOLS: '0',
+    REDEVEN_DESKTOP_LOCAL_UI_BIND: '127.0.0.1:0',
+    REDEVEN_DESKTOP_BUNDLE_VERSION: manifest.version,
+    REDEVEN_DESKTOP_BUNDLE_COMMIT: manifest.commit,
+  };
+  const report = {
+    commit: execFileSync('git', ['rev-parse', 'HEAD'], { cwd: desktop, encoding: 'utf8' }).trim(),
+    checks: [],
+    clients: [],
+  };
+  assert(report.commit.startsWith(manifest.commit));
+  const app = await session.launchElectron(_electron, {
+    executablePath: electron,
+    cwd: directory,
+    args: [desktop, '--user-data-dir=' + env.REDEVEN_DESKTOP_USER_DATA_ROOT],
+    env,
+  });
+  report.clients.push(app.process().pid);
+  const welcome = await app.firstWindow();
+  await welcome.waitForFunction(() => Boolean(window.redevenDesktopLanguage));
+  await welcome.evaluate(() => window.redevenDesktopLanguage.setPreference('en-US'));
+  await welcome.waitForFunction(
+    async () =>
+      (
+        await window.redevenDesktopSettings.requestRuntimeFlower({
+          method: 'GET',
+          path: '/_redeven_proxy/api/ai/readiness',
+        })
+      ).ok,
+    undefined,
+    { timeout: 60000 },
+  );
+  await welcome
+    .getByRole('button', { name: /^(Open|Show) window$/ })
+    .first()
+    .click({ timeout: 30000 });
+  const page = await bounded(
+    async () => {
+      while (true) {
+        const win = app
+          .context()
+          .pages()
+          .find((p) => p.url().includes('/_redeven_proxy/env/'));
+        if (win) return win;
+        await delay(50);
+      }
+    },
+    30000,
+    'Environment window',
+  );
+  const button = (scope, name) => scope.getByRole('button', { name, exact: true });
+  async function openDocs() {
+    await page.getByRole('tab', { name: 'Activity', exact: true }).click();
+    await button(page.locator('nav[data-floe-shell-slot="activity-bar"]'), 'Docs').click();
+  }
+  await openDocs();
+  await button(page.locator('.docs-page aside'), 'New document').click();
+  await page.locator('.docs-title').fill('Desktop notes');
+  const body = page.locator('.docs-body .ProseMirror');
+  await body.click();
+  await page.keyboard.insertText('From Desktop');
+  await page.locator('.docs-status').filter({ hasText: 'Saved' }).waitFor();
+  await page.reload();
+  await openDocs();
+  await body.filter({ hasText: 'From Desktop' }).waitFor();
+  assert.equal(await page.locator('.docs-title').inputValue(), 'Desktop notes');
+  await page.screenshot({ path: path.join(output, 'desktop-docs.png') });
+  report.checks.push('Desktop create, edit, save and reopen');
+  await session.closeElectron(app);
+  await session.writeEvidence(path.join(output, 'desktop-docs.json'), report);
+});

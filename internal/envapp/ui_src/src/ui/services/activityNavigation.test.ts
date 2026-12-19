@@ -4,7 +4,7 @@ import { createActivityNavigation, decodeActivityNavigation, PENDING_ACTIVITY_AP
 import { resolveEnvAppStorageBinding } from './uiPersistence';
 
 beforeEach(() => { localStorage.clear(); sessionStorage.clear(); vi.restoreAllMocks(); });
-const pages = ['terminal', 'monitor', 'files', 'codespaces', 'ports', 'applications', 'containers', 'ai', 'projects'] as const;
+const pages = ['terminal', 'monitor', 'files', 'codespaces', 'ports', 'applications', 'containers', 'ai', 'projects', 'docs'] as const;
 describe('Activity navigation record', () => {
   it.each(pages)('restores %s immediately across new owners', page => {
     const first = createActivityNavigation({ envID: 'host-a' });

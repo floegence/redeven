@@ -1,0 +1,135 @@
+// @vitest-environment jsdom
+import { createRoot, createSignal } from 'solid-js';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { createDocsWorkspace, limit, type Content, type Snapshot } from './workspace';
+
+const http = vi.hoisted(() => vi.fn());
+vi.mock('../services/sessionHTTP', () => ({
+  fetchSessionJSON: http,
+  isSessionEventAuthorizationError: () => false,
+  readSessionEvents: async function* () {
+    yield { data: '{}' };
+  },
+}));
+let doc: Snapshot;
+let dispose: () => void;
+let writes: Content[];
+async function setup() {
+  const [ready, setReady] = createSignal(true);
+  const w = createRoot((stop) => {
+    dispose = stop;
+    return createDocsWorkspace({ scope: 'actor', visible: () => false, writable: () => true, ready });
+  });
+  await w.open('one');
+  return { w, setReady };
+}
+beforeEach(() => {
+  vi.useFakeTimers();
+  writes = [];
+  doc = {
+    id: 'one',
+    title: 'Draft',
+    markdown: 'Start',
+    editable: true,
+    archived: false,
+    owner: true,
+    updated: 1,
+    revision: 1,
+  };
+  http.mockReset().mockImplementation(async (url: string, init: RequestInit) => {
+    if (init.method === 'GET') return url.endsWith('/one') ? doc : [doc];
+    const { base_revision, content } = JSON.parse(String(init.body));
+    expect(base_revision).toBe(doc.revision);
+    writes.push(content);
+    doc = { ...doc, ...content, revision: doc.revision + 1 };
+    return doc;
+  });
+});
+afterEach(() => {
+  dispose();
+  vi.useRealTimers();
+});
+
+describe('Docs autosave', () => {
+  it('waits for composition, coalesces typing and flushes on the deadline', async () => {
+    const { w } = await setup();
+    w.compose(true);
+    w.update({ markdown: 'intermediate' });
+    await vi.advanceTimersByTimeAsync(5500);
+    expect(writes).toHaveLength(0);
+    w.update({ markdown: '确定' });
+    w.compose(false);
+    await vi.advanceTimersByTimeAsync(799);
+    expect(writes).toHaveLength(0);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(writes[0]?.markdown).toBe('确定');
+    for (let n = 0; n < 10; n++) {
+      w.update({ title: String(n) });
+      await vi.advanceTimersByTimeAsync(500);
+    }
+    expect(writes).toHaveLength(2);
+    expect(doc.title).toBe('9');
+    expect(w.dirty()).toBe(false);
+  });
+  it('retains edits made during a save and uses the acknowledged revision next', async () => {
+    const { w } = await setup();
+    let release!: (value: Snapshot) => void;
+    http.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          release = resolve;
+        }),
+    );
+    w.update({ title: 'First' });
+    const first = w.save();
+    w.update({ title: 'Latest' });
+    doc = { ...doc, title: 'First', revision: 2 };
+    release(doc);
+    await first;
+    expect(w.draft().title).toBe('Latest');
+    expect(w.dirty()).toBe(true);
+    await vi.advanceTimersByTimeAsync(800);
+    expect(doc.revision).toBe(3);
+    expect(doc.title).toBe('Latest');
+  });
+  it('revalidates before resuming interrupted work and retains both sides of a conflict', async () => {
+    const { w, setReady } = await setup();
+    w.update({ title: 'Local' });
+    setReady(false);
+    await vi.advanceTimersByTimeAsync(1200);
+    expect(writes).toHaveLength(0);
+    setReady(true);
+    await vi.advanceTimersByTimeAsync(801);
+    expect(doc.title).toBe('Local');
+    w.update({ title: 'Unsaved' });
+    setReady(false);
+    doc = { ...doc, title: 'Peer', revision: 3 };
+    setReady(true);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(writes).toHaveLength(1);
+    expect(w.draft().title).toBe('Unsaved');
+    expect(w.remote()?.title).toBe('Peer');
+    expect(await w.open('two')).toBe(false);
+    w.discard();
+    expect(w.draft().title).toBe('Peer');
+  });
+  it('does not apply a new remote version behind a review dialog', async () => {
+    const { w } = await setup();
+    w.reviewing(true);
+    doc = { ...doc, title: 'Changed', revision: 2 };
+    await w.refresh();
+    expect(w.remote()?.revision).toBe(2);
+    expect(w.head()?.revision).toBe(1);
+    w.reviewing(false);
+    expect(w.draft().title).toBe('Changed');
+  });
+  it('rejects oversized content without losing the draft or switching documents', async () => {
+    const { w } = await setup();
+    const markdown = '界'.repeat(Math.ceil(limit / 3));
+    w.update({ markdown });
+    expect(await w.open('two')).toBe(false);
+    expect(w.failure()).toBe('large');
+    expect(writes).toHaveLength(0);
+    expect(w.draft().markdown).toBe(markdown);
+  });
+});

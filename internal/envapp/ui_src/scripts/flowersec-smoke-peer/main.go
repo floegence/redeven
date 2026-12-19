@@ -72,7 +72,7 @@ func run(certificatePath, privateKeyPath, allowedOrigin, httpUpstream string, na
 		return fmt.Errorf("create endpoint set: %w", err)
 	}
 	expiresAt := time.Now().UTC().Add(4 * time.Minute).Truncate(time.Second)
-	requestHeaders := []string{"X-Redeven-Project-ID", "X-ReDevPlugin-CSRF", "X-ReDevPlugin-Expected-Management-Revision", "Upload-Staging-Scope-ID", "Upload-Staging-Capability", "Upload-Content-Length", "Upload-Content-SHA256", "Upload-Display-Name-SHA256", "Idempotency-Key"}
+	requestHeaders := []string{"X-Redeven-Project-ID", "X-Redeven-Docs-Scope", "X-ReDevPlugin-CSRF", "X-ReDevPlugin-Expected-Management-Revision", "Upload-Staging-Scope-ID", "Upload-Staging-Capability", "Upload-Content-Length", "Upload-Content-SHA256", "Upload-Display-Name-SHA256", "Idempotency-Key"}
 	responseHeaders := []string{"Upload-Staging-Capability"}
 	projection, err := json.Marshal(map[string]any{
 		"appBasePath": "/_redeven_proxy/env/", "mode": "service_worker", "version": 2,
