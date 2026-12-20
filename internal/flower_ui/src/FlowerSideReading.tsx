@@ -179,7 +179,7 @@ export function FlowerSideReading(props: {
   };
   const activity = process.timelineProps({entry: renderEntry,
     tool: item => heading(item, () => Boolean(execution())), preview: headings.argumentPreviewHeading});
-  return <FlowerConversationTimeline session={session} process={process} bodies={bodies} chat={props.copy.chat}
+  return <FlowerConversationTimeline session={session} process={process} bodies={bodies} surfaceCopy={props.copy}
     activeExecution={execution()} published={o => ({activity, renderNode: (parent, node) => {
         if (!node().tool) return <FlowerReadingMessage threadID={props.child} document={o.document} parent={parent} node={node()} scroll={props.scroll} transport={o.api} copy={props.copy.chat} presentedText={() => process.presentedText(node())} render={entry => renderEntry(entry,parent,node)}/>;
         const item = createMemo(() => process.toolTitle(node()));

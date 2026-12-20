@@ -3,7 +3,7 @@ type: UI Contract
 title: Redi timeline ordering
 tags: [ui, flower, timeline, ordering]
 lifecycle: contract
-reviewed_at: "2026-12-16"
+reviewed_at: "2026-12-19"
 ---
 # Summary
 
@@ -12,6 +12,8 @@ Redi renders Floret ordered facts using stable item, TurnID and RunID identities
 # Contract
 
 Use Floret's `canonical_ordinal` on public items and parent events (v7.61.0+).
+
+Reading pages own the positions of committed tools and compaction dividers. The shared timeline updates each divider in place. Each host supplies its authorized actions. Append [new tool calls](flower-tool-sequences.md#progressive-completion) and their following drafts only when the observation, root and process tail agree on the journal leaf. Keep existing rows responsive during a refresh. If a write crosses sibling reads, discard mixed pages and reread together at the witnessed leaf without polling.
 
 Show Cancel and Reject on the affected turn or tool row.
 
@@ -29,4 +31,5 @@ On follow-up submission show one answer in the selected transcript, keyed by thr
 
 - `redeven:go.mod` and `redeven:internal/ai/floret_timeline_messages_test.go` pin and exercise source order.
 - `redeven:internal/envapp/ui_src/src/ui/FlowerSurface.pagedSend.browser.test.tsx` counts visible bubbles per frame during delayed publication.
+- `redeven:internal/envapp/ui_src/src/ui/FlowerSurface.readingSequence.browser.test.tsx` checks both arrival orders, folded membership and compaction transitions across readers.
 - `redeven:internal/envapp/ui_src/src/ui/FlowerSurface.pagedInputResponse.browser.test.tsx` checks Continue, answer text, unique rows and viewport intersection across receipt orderings.

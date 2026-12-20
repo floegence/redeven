@@ -187,10 +187,11 @@ it('never opens historical processes from an absent outcome, including a previou
   const [revision, notify] = createSignal(0);
   const rows = ['previous', 'current'].map(run => ({ key: { kind: 'process' as const, id: run }, run_id: run, turn_id: 'turn', created_at: '2026-11-28T00:00:00Z', revision: 1 }));
   const reply: ReadingNode = { ...rows[0], key: { kind: 'item', id: 'previous-reply' }, item: { kind: 'assistant', canonical_ordinal: 1, text: 'Progress' } };
+  const call: ReadingNode = { ...rows[0], key: { kind: 'item', id: 'previous-call' }, tool: { name: 'file_read', status: 'success' } };
   const calls: ReadingKey[] = [];
   const model = createFlowerReadingDocument('test', async request => {
     calls.push(request.parent);
-    return { thread_id: 'test', generation: 1, leaf_id: 'leaf', parent: request.parent, nodes: request.parent.kind ? [reply] : rows,
+    return { thread_id: 'test', generation: 1, leaf_id: 'leaf', parent: request.parent, nodes: request.parent.kind ? [reply, call] : rows,
       turns: request.parent.kind ? undefined : { turn: { run_id: 'previous' } } } as ReadingPage;
   }, () => notify(value => value + 1));
   const scroll = createFlowerScrollTailController({ reducedMotionPreferred: () => true, requestAnimationFrame: () => 0, cancelAnimationFrame: () => {} });
@@ -205,7 +206,12 @@ it('never opens historical processes from an absent outcome, including a previou
     expect(calls).toEqual([readingRoot]);
     setActive({ turn_id: 'turn', run_id: 'previous' });
     await vi.waitFor(() => expect(calls).toEqual([readingRoot, rows[0].key]));
-    mount.querySelector<HTMLButtonElement>('button[aria-expanded="true"]')!.click();
+    const opened = await vi.waitFor(() => {
+      const button = mount.querySelector<HTMLButtonElement>('button[aria-expanded="true"]');
+      expect(button).toBeTruthy();
+      return button!;
+    });
+    opened.click();
     setActive({ turn_id: 'turn', run_id: 'previous' });
     await Promise.resolve();
     expect(mount.querySelectorAll('button[aria-expanded="false"]')).toHaveLength(2);

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { FlowerTimelineEntry } from './flowerTimelineProjection';
 import type { FlowerActivityItem, FlowerParentEvent, FlowerRuntimeTurn } from './contracts/flowerSurfaceContracts';
 import { projectFlowerToolSequences } from './flowerToolSequences';
-import { directReadingAnswer, foldableTurnActivity, projectReadingProcess, readingActivityGroups } from './flowerReadingActivityGroups';
+import { directReadingAnswer, foldableTurnActivity, projectReadingProcess, readingActivityGroups, reconcileReadingCalls } from './flowerReadingActivityGroups';
 import { createFlowerReadingDocument, readingRoot, type ReadingNode } from './flowerReadingDocument';
 
 type Message = Extract<FlowerTimelineEntry, { type: 'message' }>;
@@ -113,6 +113,29 @@ describe('consecutive tool presentation', () => {
     const unapplied = tool('goal', { tool_name: 'goal_manage', payload: { goal: { operation: 'set', applied: false } } });
     expect(project([first], [unapplied, ...live]).rows.map(row => row.key)).toEqual([first.key, { kind: 'item', id: 'goal' }, { kind: 'item', id: 'second' }]);
     expect(projectFlowerToolSequences([live[0], unapplied, live[1]]).groups.size).toBe(0);
+  });
+  it('requires a matching process tail and forgets prior ownership on a run or generation change', async () => {
+    const execution = { turn_id: 'turn', run_id: 'run' };
+    const process: ReadingNode = { ...execution, key: { kind: 'process', id: 'turn' }, revision: 1, created_at: '' };
+    const group: ReadingNode = { ...process, key: { kind: 'sequence', id: 'first' }, tool_count: 2 };
+    const model = createFlowerReadingDocument('thread', async ({ parent }) => ({ thread_id: 'thread', generation: 1, parent,
+      leaf_id: parent.kind ? 'next' : 'start', nodes: parent.kind ? [group] : [process] }), () => {});
+    try {
+      await model.read(readingRoot, 'before');
+      await model.open(readingRoot, process.key, 'before', true);
+      const live = [tool('first'), tool('next')];
+      const observed = reconcileReadingCalls(model, 'thread', execution, process, 'start', live);
+      expect(observed.entries).toEqual([]);
+      expect(observed.owners.has('first')).toBe(true);
+      expect(reconcileReadingCalls(model, 'thread', execution, process, 'next', live, observed).entries).toEqual([]);
+      model.acceptOpening({ thread_id: 'thread', generation: 2, leaf_id: 'next', parent: readingRoot, nodes: [process] });
+      const fresh = reconcileReadingCalls(model, 'thread', execution, process, 'next', live, observed);
+      expect(fresh.entries).toEqual(live);
+      const retry = scopedTool('first', 'retry');
+      const replaced = reconcileReadingCalls(model, 'thread', { ...execution, run_id: 'retry' }, undefined, 'pending', [retry], fresh);
+      expect(replaced.entries).toEqual([]);
+      expect(replaced.placed.size).toBe(0);
+    } finally { model.dispose(); }
   });
   it('never records a member page read as a disclosure choice', async () => {
     const process: ReadingNode = { key: { kind: 'process', id: 'turn' }, revision: 1, created_at: '' };

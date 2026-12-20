@@ -1,5 +1,6 @@
 import { showCompaction } from './chat/flowerContextPresentation';
-import type { createFlowerReadingDocument, ReadingKey, ReadingNode } from './flowerReadingDocument';
+import { readingRoot, type createFlowerReadingDocument, type ReadingExecution, type ReadingKey, type ReadingNode, type ReadingTool } from './flowerReadingDocument';
+import { headingActive, publishedHeading, readingDraftHeadings, type ReadingHeading } from './flowerReadingHeadings';
 import type { FlowerTimelineEntry } from './flowerTimelineProjection';
 import { flowerSequenceMembers, formsToolSequence, isSequenceCancellation, sequenceGoalOperation } from './flowerToolSequences';
 import { historicalToolName } from './historicalToolName';
@@ -117,20 +118,82 @@ export function projectReadingProcess(document: Pick<ReturnType<typeof createFlo
     ? { ...row, incomplete: true } : row) : rows };
 }
 
-export function readingPublishedCalls(rows: readonly ReadingDisplayNode[], process: ReadingNode, members: (parent: ReadingKey) => readonly ReadingNode[]) {
+type ReadingCalls = {
+  document: ReturnType<typeof createFlowerReadingDocument>; generation: number; execution: ReadingExecution; leaf: string;
+  owners: Map<string, string>; sizes: Map<string, number>; headings: Map<string, ReadingHeading>;
+  placed: Set<string>; turnHeading?: ReadingHeading; entries: readonly FlowerTimelineEntry[];
+};
+
+// A page owns positions. Observations update the same occurrence, or extend the
+// tail of the page they were observed against. A disclosure only changes which
+// members we can see, never whether an already published call is a new draft.
+export function reconcileReadingCalls(document: ReadingCalls['document'], threadID: string, execution: ReadingExecution,
+  process: ReadingNode | undefined, observed: string, entries: readonly FlowerTimelineEntry[], prior?: ReadingCalls): ReadingCalls {
+  const generation = document.generation();
+  const matches = (row: { turn_id?: string; run_id?: string }) => row.turn_id === execution.turn_id && row.run_id === execution.run_id;
+  const previous = prior?.document === document && prior.generation === generation && matches(prior.execution) ? prior : undefined;
+  const belongs = (entry: FlowerTimelineEntry): entry is DraftMessage => entry.type === 'message' && entry.message.thread_id === threadID
+    && entry.message.role === 'assistant' && matches(entry.message);
+  const live = readingDraftHeadings(entries.filter(belongs));
+  const headings = new Map(live.map(heading => [heading.id, heading]));
   const owners = new Map<string, string>();
-  for (const row of rows) {
-    if (row.turn_id !== process.turn_id || row.run_id !== process.run_id) continue;
-    for (const part of row.parts ?? [row]) {
-      if (part.tool) owners.set(part.key.id, row.key.id);
-      if (part.key.kind !== 'sequence') continue;
-      for (const preview of part.sequence_previews ?? []) owners.set(preview.item_id, row.key.id);
-      for (const member of members(part.key)) if (member.tool) owners.set(member.key.id, row.key.id);
+  const published = (owner: string, id: string, tool: ReadingTool) => {
+    owners.set(id, owner);
+    if (tool.status !== 'running' && ('item_id' in tool || headings.has(id) || previous?.headings.has(id))) {
+      headings.set(id, publishedHeading({ ...tool, item_id: id }));
+    }
+  };
+  for (const row of process ? document.rows(process.key) : []) {
+    if (!matches(row)) continue;
+    if (row.tool) published(row.key.id, row.key.id, row.tool);
+    if (row.key.kind !== 'sequence') continue;
+    // The group key identifies its first member, which may also be thinking.
+    if (headings.has(row.key.id)) owners.set(row.key.id, row.key.id);
+    for (const preview of row.sequence_previews ?? []) published(row.key.id, preview.item_id, preview);
+    for (const member of document.rows(row.key)) {
+      if (member.tool && matches(member)) published(row.key.id, member.key.id, member.tool);
     }
   }
+  // Retain only proven overlaps still in the bounded live window. Never load a
+  // folded group or infer identity from the number of tools in it.
+  for (const { id } of live) {
+    const owner = previous?.owners.get(id);
+    if (owner && !owners.has(id)) owners.set(id, owner);
+  }
   const sizes = new Map<string, number>();
-  for (const owner of owners.values()) sizes.set(owner, (sizes.get(owner) ?? 0) + 1);
-  return { owners, sizes };
+  for (const [id, owner] of owners) {
+    sizes.set(owner, (sizes.get(owner) ?? 0) + 1);
+    // Neither a delayed page nor a stale observation can restart a settled call.
+    const last = previous?.headings.get(id), current = headings.get(id);
+    if (last && !headingActive(last) && (!current || headingActive(current))) headings.set(id, last);
+  }
+  const rootLeaf = document.tailLeaf(readingRoot);
+  const leaf = (process && document.tailLeaf(process.key)) ?? rootLeaf ?? '';
+  const atTail = !document.hasMore(readingRoot, 'after') && (!process || !document.hasMore(process.key, 'after'));
+  const aligned = Boolean(observed && observed === leaf && leaf === rootLeaf);
+  const turn = document.turn(readingRoot, execution.turn_id);
+  const settled = turn?.run_id === execution.run_id && turn.outcome;
+  const placed = new Set<string>();
+  let turnHeading: ReadingHeading | undefined;
+  let waiting = false;
+  const visible = entries.filter(entry => {
+    if (!belongs(entry)) return true;
+    const { id, canonical_ordinal } = entry.message;
+    if (!headings.has(id)) return !waiting;
+    if (settled || owners.has(id)) return false;
+    const mounted = previous?.leaf === leaf && previous.placed.has(id);
+    if (!atTail || !aligned && !mounted) waiting = true;
+    if (waiting) return false;
+    // A committed live tool can describe its turn even if its member is on an
+    // unloaded page. Its ordinal precludes adding another row at the end.
+    if (canonical_ordinal && aligned) {
+      turnHeading = headings.get(id);
+      return false;
+    }
+    placed.add(id);
+    return true;
+  });
+  return { document, generation, execution: { turn_id: execution.turn_id, run_id: execution.run_id }, leaf, owners, sizes, headings, placed, turnHeading, entries: visible };
 }
 
 export function readingDraftCalls(rows: readonly ReadingDisplayNode[]) {
@@ -143,7 +206,7 @@ export function readingDraftCalls(rows: readonly ReadingDisplayNode[]) {
   return calls;
 }
 
-export function readingCallTotals(node: ReadingDisplayNode, publishedCalls: ReturnType<typeof readingPublishedCalls>, drafts: ReturnType<typeof readingDraftCalls>) {
+export function readingCallTotals(node: ReadingDisplayNode, publishedCalls: ReadingCalls, drafts: ReturnType<typeof readingDraftCalls>) {
   const { owners, sizes } = publishedCalls;
   const process = node.key.kind === 'process';
   let added = 0, failed = node.failure_count ?? 0, canceled = node.canceled_count ?? 0;
@@ -154,7 +217,7 @@ export function readingCallTotals(node: ReadingDisplayNode, publishedCalls: Retu
     if (call.canceled) canceled++;
   }
   const published = node.tool_count ?? 0;
-  const known = process ? owners.size : sizes.get(node.key.id) ?? 0;
+  const known = process ? owners.size : (node.parts ?? [node]).reduce((sum, part) => sum + (sizes.get(part.key.id) ?? 0), 0);
   if (known > published || (added && known < published)) return {};
   return { tool_count: published + added, failure_count: failed, canceled_count: canceled };
 }

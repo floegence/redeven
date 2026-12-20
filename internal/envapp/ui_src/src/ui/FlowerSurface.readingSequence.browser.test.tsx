@@ -139,6 +139,131 @@ async function openTurn(children: Map<string, ReadingNode[]>, turn: () => Readin
 const readingPanes = ['main', 'private', 'subagent'] as const;
 const livePanes = [...readingPanes, 'automation', 'automation-run', 'tessiven', 'plugin-creation', 'project', 'terminal'];
 
+const checkpoint = (running: boolean): ReadingNode => ({ ...process, key: { kind: 'compaction', id: 'checkpoint' }, revision: running ? 2 : 3,
+  compaction: running ? { phase: 'start', status: 'running' } : { phase: 'complete', status: 'compacted' } });
+
+it.each(livePanes)('keeps a published tool in its original group when previews retire in %s', async pane => {
+  const last = occurrence('last', 14);
+  const group = sequence('first', 14);
+  const intro = text('intro', 'Checking sources', 1);
+  const children = new Map([['turn', [intro, { ...group, sequence_previews: [{ ...tool(last.id, 'running').tool!, item_id: last.id }] }]]]);
+  const { root, publish, buttons, read } = await openTurn(children, () => ({ ...process, tool_count: 14 }), true, [last], undefined, pane);
+  const header = buttons()[0];
+  await expect.poll(() => header.textContent).toContain('Inspect last');
+  children.set('turn', [intro, { ...group, revision: 2 }, checkpoint(true)]);
+  await publish([last], 'summarizing', true);
+  await expect.poll(() => root.querySelector('[data-flower-compaction-status="compacting"]')).toBeTruthy();
+  expect(root.textContent).not.toContain('Inspect last');
+  expect(buttons()).toEqual([header]);
+  expect(header.textContent).toContain('14 tool calls');
+  expect(read.mock.calls.some(([, request]) => request.parent.kind === 'sequence')).toBe(false);
+});
+
+it.each(livePanes)('publishes the previous boundary before the next live tool in %s', async pane => {
+  const children = new Map([['turn', [sequence('first', 14), checkpoint(true)]]]);
+  const { root, hold, publish } = await openTurn(children, () => ({ ...process, tool_count: 14 }), true, [], undefined, pane);
+  const divider = () => root.querySelector<HTMLElement>('[data-flower-compaction-status]');
+  await expect.poll(() => divider()?.dataset.flowerCompactionStatus).toBe('compacting');
+  const before = divider();
+  const next = occurrence('next', 15);
+  const outOfOrder: string[] = [];
+  let frame = requestAnimationFrame(function observe() {
+    if (root.textContent?.includes('Inspect next') && divider()?.dataset.flowerCompactionStatus !== 'compacted') outOfOrder.push('premature tool');
+    frame = requestAnimationFrame(observe);
+  });
+  const blocked = hold();
+  children.set('turn', [sequence('first', 14), checkpoint(false)]);
+  try {
+    await publish([next], 'resumed', true);
+    expect(root.textContent).not.toContain('Inspect next');
+    blocked.resolve();
+    await expect.poll(() => divider()?.dataset.flowerCompactionStatus).toBe('compacted');
+    await expect.poll(() => root.textContent).toContain('Inspect next');
+    await paint();
+  } finally { blocked.resolve(); cancelAnimationFrame(frame); }
+  expect(outOfOrder).toEqual([]);
+  expect(divider()).toBe(before);
+  const row = root.querySelector('[data-flower-reading-draft="tool:turn:next"]')!;
+  expect(divider()!.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
+it('keeps a committed live occurrence in its folded sequence on a cold opening', async () => {
+  const old = { ...occurrence('old', 2), canonical_ordinal: 2 };
+  const children = new Map([['turn', [sequence('first', 2), text('progress', 'Next step', 3)]], ['first', [tool('first'), tool(old.id)]]]);
+  const { root, buttons, read } = await openTurn(children, () => ({ ...process, tool_count: 2 }), true, [old, occurrence('next', 4)]);
+  await expect.poll(() => root.textContent).toContain('Inspect next');
+  const rows = () => [...root.querySelectorAll<HTMLElement>('[data-flower-activity-item-id]')].map(row => row.dataset.flowerActivityItemId);
+  expect(rows()).toEqual(['tool:turn:next']);
+  expect(read.mock.calls.some(([, request]) => request.parent.kind === 'sequence')).toBe(false);
+  const header = buttons()[0];
+  await userEvent.click(header);
+  await expect.poll(rows).toEqual(['first', old.id, 'tool:turn:next']);
+  expect(root.querySelector('[data-flower-activity-item-id="tool:turn:old"]')?.getAttribute('data-flower-activity-status')).toBe('success');
+});
+
+it('retains a confirmed member and its outcome when disclosure releases the page', async () => {
+  const call = occurrence('member', 2);
+  const group = sequence('first', 2);
+  const children = new Map([['turn', [group, text('progress', 'Next step', 3)]], ['first', [tool('first'), tool(call.id)]]]);
+  const { root, buttons, publish, read } = await openTurn(children, () => ({ ...process, tool_count: 2 }));
+  const header = buttons()[0];
+  await userEvent.click(header);
+  const rows = () => [...root.querySelectorAll('[data-flower-activity-item-id="tool:turn:member"]')];
+  await expect.poll(() => rows().length).toBe(1);
+  await publish([call]);
+  expect(rows().map(row => row.getAttribute('data-flower-activity-status'))).toEqual(['success']);
+  await userEvent.click(header);
+  await expect.poll(() => rows().length).toBe(0);
+  await publish([call, occurrence('next', 4)]);
+  await expect.poll(() => root.textContent).toContain('Inspect next');
+  expect(rows()).toEqual([]);
+  expect(buttons()).toEqual([header]);
+  expect(read.mock.calls.filter(([, request]) => request.parent.kind === 'sequence')).toHaveLength(1);
+});
+
+it('waits for the matching observation when the page overtakes the live stream', async () => {
+  const group = sequence('first', 2);
+  const children = new Map([['turn', [group, text('before', 'Before', 3)]]]);
+  const { root, publish, read } = await openTurn(children, () => ({ ...process, tool_count: 2 }));
+  const load = read.getMockImplementation()!;
+  read.mockImplementation(async (...args) => ({ ...await load(...args), leaf_id: 'ahead' }));
+  children.set('turn', [group, text('after', 'After publication', 4)]);
+  const next = occurrence('next', 5);
+  await publish([next], 'intermediate', true);
+  await expect.poll(() => root.textContent).toContain('After publication');
+  expect(root.textContent).not.toContain('Inspect next');
+  const reads = read.mock.calls.length;
+  await publish([next], 'ahead', true);
+  await expect.poll(() => root.textContent).toContain('Inspect next');
+  expect(read.mock.calls.length).toBe(reads);
+});
+
+it('updates a mounted call in place and publishes only the newest ordered tail', async () => {
+  const intro = text('intro', 'Start', 1);
+  const children = new Map([['turn', [intro]]]);
+  const { root, publish, hold } = await openTurn(children, () => process, false, [occurrence('first', 2)]);
+  const row = () => root.querySelector('[data-flower-activity-item-id="tool:turn:first"]');
+  await expect.poll(() => row()?.getAttribute('data-flower-activity-status')).toBe('running');
+  const first = row()!.closest('[data-flower-reading-draft]');
+  expect(first).toBeTruthy();
+  const settled = occurrence('first', 2, 'success');
+  const after = { ...thought, kind: 'assistant' as const, id: 'after', ordinal: 5, text: 'Following prose' };
+  const blocked = hold();
+  try {
+    await publish([settled, occurrence('withdrawn', 4), after], 'middle', true);
+    expect(row()?.closest('[data-flower-reading-draft]')).toBe(first);
+    expect(row()?.getAttribute('data-flower-activity-status')).toBe('success');
+    expect(root.textContent).not.toContain('Following prose');
+    expect(root.textContent).not.toContain('Inspect withdrawn');
+    children.set('turn', [intro, tool(settled.id), text('progress', 'Published progress', 3)]);
+    await publish([settled, occurrence('next', 4), after], 'latest', true, false, 'withdrawn');
+    expect(root.textContent).not.toContain('Inspect next');
+  } finally { blocked.resolve(); }
+  await expect.poll(() => root.textContent).toMatch(/Published progress.*Inspect next.*Following prose/s);
+  expect(root.textContent).not.toContain('Inspect withdrawn');
+  expect(root.querySelectorAll('[data-flower-activity-item-id="tool:turn:first"]')).toHaveLength(1);
+});
+
 it.each(readingPanes)('keeps a paused answer stable across the automatic tool fold in %s', async pane => {
   await page.viewport(1180, 900);
   const turn = { ...process, tool_count: 1 };

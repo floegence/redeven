@@ -1,10 +1,10 @@
 import { Match, Switch, createMemo, type Accessor, type JSX } from 'solid-js';
-import { readingDraftHeadings, type ReadingHeading } from './flowerReadingHeadings';
+import type { ReadingHeading } from './flowerReadingHeadings';
 import { readingToolTitle } from './flowerReadingTool';
 import { readingRoot, type ReadingNode } from './flowerReadingDocument';
 import type { createFlowerReadingSession } from './flowerReadingSession';
-import { createFlowerReadingTail } from './flowerReadingTail';
-import { projectReadingProcess, readingCallTotals, readingDraftCalls, readingPublishedCalls, type ReadingDisplayNode } from './flowerReadingActivityGroups';
+import { canRetainReadingDrafts, createFlowerReadingTail } from './flowerReadingTail';
+import { projectReadingProcess, readingCallTotals, readingDraftCalls, reconcileReadingCalls, type ReadingDisplayNode } from './flowerReadingActivityGroups';
 import type { FlowerActivityItem, FlowerThreadSnapshot, FlowerToolCallPreviewBlock } from './contracts/flowerSurfaceContracts';
 import type { FlowerTimelineEntry } from './flowerTimelineProjection';
 
@@ -48,34 +48,27 @@ export function createFlowerReadingProcess(session: ReturnType<typeof createFlow
   });
   const presentedText = (node: ReadingNode) => node.item?.kind === 'assistant'
     ? session.current()?.document.presentedAnswer(node) ?? liveText().get(JSON.stringify([node.turn_id, node.run_id, node.key.id])) : undefined;
-  const observedHeadings = createMemo(() => {
-    const process = activeProcess();
-    const entries = process ? tail().filter((entry): entry is Extract<FlowerTimelineEntry, { type: 'message' }> => entry.type === 'message'
-      && entry.message.turn_id === process.turn_id && entry.message.run_id === process.run_id) : [];
-    return new Map(readingDraftHeadings(entries).map(heading => [heading.id, heading]));
+  const calls = createMemo<ReturnType<typeof reconcileReadingCalls> | undefined>(previous => {
+    session.revision();
+    const owner = session.current(), current = thread(), execution = current?.current_execution;
+    if (!owner || !execution || owner.threadID !== current.thread_id) return;
+    const observed = owner.pending() === 'opening' ? '' : owner.observed();
+    return reconcileReadingCalls(owner.document, owner.threadID, execution, activeProcess(), observed, tail(), canRetainReadingDrafts(current) ? previous : undefined);
   });
   const toolTitle = (node: ReadingNode) => {
-    const title = readingToolTitle(node), observed = observedHeadings().get(node.key.id)?.tool;
+    const title = readingToolTitle(node), observed = calls()?.headings.get(node.key.id)?.tool;
     if (observed && node.turn_id === activeProcess()?.turn_id && node.run_id === activeProcess()?.run_id && title.status === 'running') {
       return { ...title, status: observed.status, started_at_unix_ms: observed.started_at_unix_ms, ended_at_unix_ms: observed.ended_at_unix_ms };
     }
     return title;
   };
-  const unsettledEntries = createMemo(() => {
-    session.revision();
-    const process = activeProcess(), document = session.current()?.document, entries = tail();
-    if (!document || !process || !observedHeadings().size) return entries;
-    const settled = document.turn(readingRoot, process.turn_id!)?.outcome;
-    const { owners } = readingPublishedCalls(document.rows(process.key), process, document.rows);
-    return entries.filter(entry => entry.type !== 'message' || !observedHeadings().has(entry.message.id) || !settled && !owners.has(entry.message.id));
-  });
   const placement = createMemo(() => {
     session.revision();
     const process = activeProcess(), rows = rootRows(), owner = session.current();
     type Message = Extract<FlowerTimelineEntry, { type: 'message' }>;
     const owned: Message[] = [];
     let pendingAnswers: Map<string, Message[]> | undefined;
-    const rest = unsettledEntries().filter(entry => {
+    const rest = (calls()?.entries ?? tail()).filter(entry => {
       if (entry.type !== 'message') return true;
       const message = entry.message;
       if (message.role === 'assistant') return !liveText().has(JSON.stringify([message.turn_id, message.run_id, message.id]));
@@ -109,16 +102,10 @@ export function createFlowerReadingProcess(session: ReturnType<typeof createFlow
   });
   const draftCalls = createMemo(() => readingDraftCalls(projection()?.rows ?? []));
   const draftApprovalIDs = createMemo(() => Array.from(draftCalls()).filter(([, call]) => call.approval).map(([id]) => id));
-  const publishedCalls = createMemo(() => {
-    if (!draftCalls().size) return;
-    session.revision();
-    const process = activeProcess(), owner = session.current();
-    if (owner && process) return readingPublishedCalls(projection()?.rows ?? [], process, owner.document.rows);
-  });
   const activeCounts = (row: ReadingDisplayNode) => {
-    const process = activeProcess(), calls = publishedCalls();
-    if (!calls || !process || process.turn_id !== row.turn_id || process.run_id !== row.run_id || row.key.kind !== 'process' && !row.drafts) return row;
-    return readingCallTotals(row, calls, draftCalls());
+    const process = activeProcess(), published = calls();
+    if (!draftCalls().size || !published || !process || process.turn_id !== row.turn_id || process.run_id !== row.run_id || row.key.kind !== 'process' && !row.drafts) return row;
+    return readingCallTotals(row, published, draftCalls());
   };
   const remainingTail = createMemo(() => placement().rest);
   const pendingAnswers = createMemo(() => placement().pendingAnswers);
@@ -147,7 +134,8 @@ export function createFlowerReadingProcess(session: ReturnType<typeof createFlow
       get pendingAnswers() { return pendingAnswers(); },
       get activeRows() { return projection()?.rows; },
       renderHeading,
-      get observedHeadings() { return observedHeadings(); },
+      get observedHeadings() { return calls()?.headings; },
+      get turnHeading() { return calls()?.turnHeading; },
       renderDraft: render.entry,
       activeCounts,
       get mixedDraft() { return mixedDraft(); },

@@ -3,7 +3,7 @@ type: UI Contract
 title: Redi consecutive tool sequences
 tags: [ui, flower, activity, thinking, disclosure, accessibility]
 lifecycle: contract
-reviewed_at: "2026-12-18"
+reviewed_at: "2026-12-19"
 ---
 # Summary
 
@@ -35,9 +35,9 @@ Paging alone never expands former singletons. Keep focus, gesture, selection, in
 
 ## Progressive completion
 
-Main, SubAgent and private readers share session/projection with independent authority and receipts. Publish accepted frame with journal leaf. Server/client coalescing stops at leaf or reading changes. Page/navigation settlement including failure wakes pending reads. Keep one streamed reply in place until committed body is readable.
+Main, private, SubAgent, Tessiven, Automations, Apps Build Studio, Projects and terminal conversations share the same [timeline order](flower-timeline-ordering.md). Each reader keeps its own authority and receipts. Publish accepted frames with the journal leaf. Coalescing stops at leaf or reading changes. Page and navigation settlement wake pending reads even after failure. Keep one streamed reply in place until the committed body is readable.
 
-Join live and published calls by Floret outer occurrence ID. Turn and group use the same order and confirmed outcomes through settlement. Final text settles neither tools nor background processes. If append crosses sibling reads, discard mixed pages and reread together at witnessed leaf immediately without polling.
+Join live and published calls by Floret outer occurrence ID within one document generation, turn and run. Direct rows, sequence anchors, previews and opened members establish ownership. Keep confirmed overlaps while the call remains live, even after folding or preview retirement. A committed call may update a heading without adding a row. Turn and group counts use the same identities. A late running observation cannot restart a settled tool. Only execution facts settle calls and background work.
 
 Only explicit opening completes boundaries. If the first node changes, transfer anchor/focus/detail before paint. Preserve newer facts on immutable page arrival. Mutable members join the bounded tail. Fence thread, connection, navigation, document and collapse. An abort-ignoring transport retains its slot until settlement. Parent receipts reuse interval events.
 

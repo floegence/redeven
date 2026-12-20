@@ -29,6 +29,7 @@ type Props = Readonly<{
   renderNode: (parent: ReadingKey, node: Accessor<ReadingNode>) => JSX.Element;
   renderHeading?: (heading: Accessor<ReadingHeading>) => JSX.Element;
   observedHeadings?: ReadonlyMap<string, ReadingHeading>;
+  turnHeading?: ReadingHeading;
   processOwner?: ReadingNode;
   pendingAnswers?: ReadonlyMap<string, NonNullable<ReadingDisplayNode['drafts']>>;
   renderDraft?: (entry: Accessor<NonNullable<ReadingDisplayNode['drafts']>[number]>) => JSX.Element;
@@ -308,7 +309,8 @@ function SiblingList(props: Props & { parent: ReadingKey; directSequence?: strin
         const last = activeTurn() && !expanded() ? members()?.at(-1) : undefined;
         if (!last) return;
         const previews = last.tool ? [{ ...last.tool, item_id: last.key.id }] : last.sequence_previews;
-        return readingHeadings(previews, readingDraftHeadings(last.drafts ?? []), props.observedHeadings)[0];
+        return readingHeadings(previews, readingDraftHeadings(last.drafts ?? []), props.observedHeadings)[0]
+          ?? (activityOnly() ? props.turnHeading : undefined);
       });
       const bodyVisible = createMemo(() => !closing() && (Boolean(turnPreview()) || expanded() && (sequence || props.document.initialized(key))));
       const automaticFold = createMemo(() => !sequence && !bodyVisible() && !activeTurn() && props.document.automatic(key)
@@ -472,7 +474,7 @@ function SiblingList(props: Props & { parent: ReadingKey; directSequence?: strin
         const pending = () => { props.revision(); return !props.folding && !closing() && node().key.kind === 'sequence' && !props.document.initialized(node().key); };
         return <>
           <Show when={pending()}>
-            <FlowerKeyedList each={props.renderHeading ? node().sequence_previews?.map(tool => publishedHeading(tool, props.observedHeadings?.get(tool.item_id))) ?? [] : []} identity={heading => heading.id}>{heading =>
+            <FlowerKeyedList each={props.renderHeading ? node().sequence_previews?.map(tool => publishedHeading(tool, execution() ? props.observedHeadings?.get(tool.item_id) : undefined)) ?? [] : []} identity={heading => heading.id}>{heading =>
               <div class="flower-tool-sequence-preview" data-flower-member-preview={heading().id}>{props.renderHeading!(heading)}</div>}
             </FlowerKeyedList>
             <Show when={(props.revision(), props.document.loading(node().key))}><HistoryReadPending /></Show>

@@ -58,6 +58,7 @@ export function createFlowerReadingSession(thread: Accessor<string>, transport: 
     // after a fresh authorized opening, never retained private content.
     const key = privateKey?.(threadID) ?? threadID;
     const saved = bookmarks.get(key)?.window;
+    const [observed, setObserved] = createSignal('');
     const [pending, setPending] = createSignal<ReadingDemand | 'opening'>();
     const document = createFlowerReadingDocument(threadID, (request, signal) => api.page(threadID, request, signal),
       () => { if (!retired) notify(value => value + 1); }, key => protectedNode(scroll.viewport(), key), () => scroll.preserveLayoutAnchor(), saved, (leaf, stillRetired) => {
@@ -77,7 +78,7 @@ export function createFlowerReadingSession(thread: Accessor<string>, transport: 
     const [failure, setFailure] = createSignal<unknown>();
     const [latestRetry, setLatestRetry] = createSignal<() => void>();
     return { threadID, key, document, api, opening: undefined as ReadingPage | undefined, interruptedTurn: undefined as ReturnType<typeof interruptedOpeningTurn>, initialAnchor: undefined as ReadingKey | undefined,
-      preparing: false, observed: '', failure, setFailure, latestRetry, setLatestRetry, pending, setPending,
+      preparing: false, observed, setObserved, failure, setFailure, latestRetry, setLatestRetry, pending, setPending,
       refreshing: false, restored: false, prepared: Boolean(saved) };
   });
   const failure = () => current()?.failure();
@@ -155,20 +156,20 @@ export function createFlowerReadingSession(thread: Accessor<string>, transport: 
         void open();
       } else if (page.generation > owner.document.generation()) {
         owner.setPending(undefined);
-        owner.observed = '';
+        owner.setObserved('');
         owner.document.acceptOpening(page);
         owner.setFailure(undefined);
       } else if (untrack(owner.failure)) {
         owner.setFailure(undefined);
-        owner.observed = '';
+        owner.setObserved('');
       }
     }
-    if (!leaf || owner.observed === leaf) {
+    if (!leaf || untrack(owner.observed) === leaf) {
       if (page && untrack(owner.pending) === 'opening') owner.setPending(undefined);
       else if (!page && publication.changed && !untrack(owner.pending)) owner.setPending('opening');
       return;
     }
-    owner.observed = leaf;
+    owner.setObserved(leaf);
     if (owner.prepared && invalidReadingBoundary(untrack(owner.failure))) owner.setFailure(undefined);
     const authorizedPage = page?.leaf_id === leaf ? page : undefined;
     if (authorizedPage) owner.document.cancelRefresh();

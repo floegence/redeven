@@ -6,6 +6,12 @@ import type { FlowerTimelineEntry } from './flowerTimelineProjection';
 
 type AssistantRow = Extract<FlowerTimelineEntry, { type: 'message' }>;
 
+export function canRetainReadingDrafts(thread: Pick<FlowerThreadSnapshot, 'current_execution' | 'run_progress'>) {
+  const status = thread.current_execution?.status, retry = thread.run_progress?.retry;
+  return status !== 'canceled' && status !== 'failed' && status !== 'read_only'
+    && retry?.replaced_attempt_epoch === undefined && !retry?.replaced_attempt_id;
+}
+
 export function belongsInReadingTail(entry: FlowerTimelineEntry): boolean {
   switch (entry.type) {
     case 'message': return Boolean(entry.message.live || !entry.message.canonical_ordinal);
@@ -21,7 +27,7 @@ export function createFlowerReadingTail(session: ReturnType<typeof createFlowerR
   return createMemo(() => {
     const entries = liveEntries();
     session.revision();
-    const owner = session.current(), execution = thread()?.current_execution;
+    const owner = session.current(), current = thread(), execution = current?.current_execution;
     const leaf = owner?.document.leaf();
     if (!owner || !execution || !leaf) {
       priorDraft = undefined;
@@ -31,11 +37,9 @@ export function createFlowerReadingTail(session: ReturnType<typeof createFlowerR
     const previous = priorDraft?.document === owner.document && priorDraft.generation === generation
       && priorDraft.turnID === execution.turn_id && priorDraft.runID === execution.run_id ? priorDraft : undefined;
     const belongs = (entry: FlowerTimelineEntry): entry is AssistantRow => entry.type === 'message' && entry.message.role === 'assistant'
-      && entry.message.turn_id === execution.turn_id && entry.message.run_id === execution.run_id;
+      && entry.message.thread_id === owner.threadID && entry.message.turn_id === execution.turn_id && entry.message.run_id === execution.run_id;
     let result = entries, messages = entries.filter(belongs);
-    const retry = thread()?.run_progress?.retry;
-    if (previous && execution.status !== 'canceled' && execution.status !== 'failed' && execution.status !== 'read_only'
-      && retry?.replaced_attempt_epoch === undefined && !retry?.replaced_attempt_id
+    if (previous && canRetainReadingDrafts(current)
       && previous.messages.some((entry, index) => entry.key !== messages[index]?.key)) {
       const incoming = new Map(entries.map(entry => [entry.key, entry]));
       const pending = owner.pending();

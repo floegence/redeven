@@ -160,7 +160,7 @@ import {
   flowerTurnAdmissionFailureKind,
 } from './flowerTurnAdmission';
 import { FlowerContextCompactionDivider } from './chat/FlowerContextCompactionDivider';
-import { compactionDividerDetail, readingCompactionDisplayFacts, showCompaction } from './chat/flowerContextPresentation';
+import { compactionDividerDetail, showCompaction } from './chat/flowerContextPresentation';
 import { SubagentAvatar } from './SubagentAvatar';
 import { FlowerSequenceHeadingPart, FlowerToolSequenceNode, useStaticFlowerToolRow } from './FlowerToolSequenceNode';
 import { FlowerThinkingDisclosure } from './FlowerThinkingDisclosure';
@@ -14969,17 +14969,16 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       const published = publishedFailure();
       return remainingTail().filter(entry => entry !== published?.entry);
     });
-    return <FlowerConversationTimeline session={session} process={process} bodies={bodies} chat={copy().chat}
+    return <FlowerConversationTimeline session={session} process={process} bodies={bodies} surfaceCopy={copy()}
+      compactionRecovery={node => {
+        const retry = latestCompactionRecovery(thread())?.operation_id === node.key.id && props.adapter.canMutate !== false && props.adapter.compactThreadContext && !thread()?.read_only_reason;
+        return { retrying: compactionRecoveryPending(thread()), retryDisabled: threadRecoveryBlocked(thread()),
+          onRetry: retry ? () => void retryThreadContinuation(thread, node.run_id) : undefined };
+      }}
       currentFailure={publishedFailure()} activeExecution={activeReadingExecution(thread()?.thread_id ?? '')}
       published={owner => {
         const render = (parent: ReadingKey, node: Accessor<ReadingNode>) => {
           if (node().receipt) return timelineEntry(() => ({ type: 'parent_event', key: readingIdentity(node().key), event: node().receipt! }), scroll, thread, media, visible, events);
-          if (node().compaction) {
-            const retry = () => latestCompactionRecovery(thread())?.operation_id === node().key.id && props.adapter.canMutate !== false && props.adapter.compactThreadContext && !thread()?.read_only_reason;
-            return <FlowerContextCompactionDivider decoration={{ decoration_id: node().key.id, compaction: readingCompactionDisplayFacts(node().compaction!) }}
-              copy={copy()} visible={visible()} retrying={compactionRecoveryPending(thread())} retryDisabled={threadRecoveryBlocked(thread())}
-              onRetry={retry() ? () => void retryThreadContinuation(thread, node().run_id) : undefined} />;
-          }
           if (node().tool) {
             const title = createMemo(() => toolTitle(node()));
             const block = createMemo(() => readingToolBlock(owner.threadID, node(), title()));

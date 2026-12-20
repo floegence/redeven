@@ -71,6 +71,7 @@ type Direction = ReadingRequest['direction'];
 type Disclosure = { parent: string; source: 'manual' | 'automatic' | 'navigation' };
 type Boundary = { cursor: ReadingCursor } | { start_at: ReadingKey };
 type Siblings = {
+  tailLeaf?: string;
   initial?: ReadingKey;
   front?: { count: number; next?: ReadingCursor; revision: number; runID: string };
   owner?: Siblings; rows: readonly ReadingNode[]; turns: Map<string, ReadingTurn>; initialized: boolean;
@@ -85,7 +86,7 @@ function terminalRun(owner: Siblings | undefined, process: ReadingNode | undefin
 }
 type ReadingWindow = {
   threadID: string; generation: number; leaf: string; loadedTailRevision: number;
-  lists: { id: string; parent?: string; rows: readonly ReadingNode[]; turns: Map<string, ReadingTurn>; initial?: ReadingKey; before?: Boundary; after?: Boundary }[];
+  lists: { id: string; parent?: string; rows: readonly ReadingNode[]; turns: Map<string, ReadingTurn>; tailLeaf?: string; initial?: ReadingKey; before?: Boundary; after?: Boundary }[];
   disclosures: ReadonlyMap<string, Disclosure>; collapsed: string[];
   offscreen?: ReadonlyMap<string, number>;
 };
@@ -215,6 +216,9 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
         if (process && runID) list.front = { count: page.nodes.length, next, revision: process.revision, runID };
       }
     }
+    // A standalone disclosure read can sample a newer journal than the root.
+    // Prepending older pages does not move the boundary for new live work.
+    if (!list.initialized || !before) list.tailLeaf = page.leaf_id;
     list.turns = turns;
     list.rows = rows;
     list.initialized = true;
@@ -466,6 +470,7 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
         });
         list.before = result.before; list.after = result.after; list.turns = result.turns;
         list.front = result.front;
+        list.tailLeaf = result.tailLeaf;
       }
       leaf = sampledLeaf ?? leaf;
       changed();
@@ -515,6 +520,7 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
         target.list.before = next.before;
         target.list.after = next.after;
         target.list.turns = next.turns;
+        target.list.tailLeaf = next.tailLeaf;
         for (const row of next.rows) {
           if (row.item?.kind === 'assistant' && row.item.canonical_ordinal > 0 && !row.item.body && row.item.text?.trim()) {
             const revision = Date.parse(row.created_at);
@@ -561,7 +567,7 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
           if (textSize > 512 * 1024) return;
         }
         parents.set(list, id);
-        lists.push({ id, parent: list.owner && parents.get(list.owner), rows: list.rows, turns: list.turns, initial: list.initial, before: list.before, after: list.after });
+        lists.push({ id, parent: list.owner && parents.get(list.owner), rows: list.rows, turns: list.turns, tailLeaf: list.tailLeaf, initial: list.initial, before: list.before, after: list.after });
       }
       return { threadID, generation, leaf, loadedTailRevision, lists, disclosures: new Map(disclosures), collapsed: [...collapsed], offscreen: offscreenRows?.() };
     },
@@ -683,6 +689,7 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
     },
     generation: () => generation,
     leaf: () => leaf,
+    tailLeaf: (parent: ReadingKey) => opened.get(readingIdentity(parent))?.tailLeaf,
     loadedTailRevision: () => loadedTailRevision,
     ready: () => opened.get(readingIdentity(readingRoot))?.initialized === true,
     initialized: (parent: ReadingKey) => opened.get(readingIdentity(parent))?.initialized === true,

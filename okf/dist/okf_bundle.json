@@ -26103,7 +26103,7 @@
       ],
       "frontmatter": {
         "lifecycle": "contract",
-        "reviewed_at": "2026-12-16",
+        "reviewed_at": "2026-12-19",
         "tags": [
           "flower",
           "ordering",
@@ -26113,15 +26113,15 @@
         "title": "Redi timeline ordering",
         "type": "UI Contract"
       },
-      "body_length": 2339,
+      "body_length": 3025,
       "summary": "Redi renders Floret ordered facts using stable item, TurnID and RunID identities. Captured ordinary input appears immediately; only that draft is consumed. Queued inputs stay in the dock. Canonical request-key confirmation preserves mounted rows without duplicates, and summaries never author timeline detail.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "Use Floret's `canonical_ordinal` on public items and parent events (v7.61.0+).\n\nShow Cancel and Reject on the affected turn or tool row.",
-          "char_count": 136
+          "body": "Use Floret's `canonical_ordinal` on public items and parent events (v7.61.0+).\n\nReading pages own the positions of committed tools and compaction dividers. The shared timeline updates each divider in place. Each host supplies its authorized actions. Append [new tool calls](flower-tool-sequences.md#progressive-completion) and their following drafts only when the observation, root and process tail agree on the journal leaf. Keep existing rows responsive during a refresh. If a write crosses sibling reads, discard mixed pages and reread together at the witnessed leaf without polling.\n\nShow Cancel and Reject on the affected turn or tool row.",
+          "char_count": 644
         },
         {
           "id": "boundaries",
@@ -26134,11 +26134,19 @@
           "id": "evidence",
           "title": "Evidence",
           "level": 1,
-          "body": "- `redeven:go.mod` and `redeven:internal/ai/floret_timeline_messages_test.go` pin and exercise source order.\n- `redeven:internal/envapp/ui_src/src/ui/FlowerSurface.pagedSend.browser.test.tsx` counts visible bubbles per frame during delayed publication.\n- `redeven:internal/envapp/ui_src/src/ui/FlowerSurface.pagedInputResponse.browser.test.tsx` checks Continue, answer text, unique rows and viewport intersection across receipt orderings.",
-          "char_count": 438
+          "body": "- `redeven:go.mod` and `redeven:internal/ai/floret_timeline_messages_test.go` pin and exercise source order.\n- `redeven:internal/envapp/ui_src/src/ui/FlowerSurface.pagedSend.browser.test.tsx` counts visible bubbles per frame during delayed publication.\n- `redeven:internal/envapp/ui_src/src/ui/FlowerSurface.readingSequence.browser.test.tsx` checks both arrival orders, folded membership and compaction transitions across readers.\n- `redeven:internal/envapp/ui_src/src/ui/FlowerSurface.pagedInputResponse.browser.test.tsx` checks Continue, answer text, unique rows and viewport intersection across receipt orderings.",
+          "char_count": 616
         }
       ],
       "snippet": "Redi renders Floret ordered facts using stable item, TurnID and RunID identities. Captured ordinary input appears immediately; only that draft is consumed. Queued inputs stay in the dock. Canonical request-key confirmation preserves mounted",
+      "links": [
+        {
+          "label": "new tool calls",
+          "path": "ui/flower-tool-sequences.md",
+          "concept_id": "ui.flower-tool-sequences",
+          "title": "Redi consecutive tool sequences"
+        }
+      ],
       "backlinks": [
         {
           "label": "Project workspace interaction",
@@ -26150,6 +26158,12 @@
           "label": "Redeven OKF Bundle",
           "path": "index.md",
           "title": "Redeven OKF Bundle"
+        },
+        {
+          "label": "Redi consecutive tool sequences",
+          "path": "ui/flower-tool-sequences.md",
+          "concept_id": "ui.flower-tool-sequences",
+          "title": "Redi consecutive tool sequences"
         }
       ]
     },
@@ -26168,7 +26182,7 @@
       ],
       "frontmatter": {
         "lifecycle": "contract",
-        "reviewed_at": "2026-12-18",
+        "reviewed_at": "2026-12-19",
         "tags": [
           "accessibility",
           "activity",
@@ -26180,15 +26194,15 @@
         "title": "Redi consecutive tool sequences",
         "type": "UI Contract"
       },
-      "body_length": 7021,
+      "body_length": 7318,
       "summary": "Desktop/Env group consecutive public activities. Prose/users/interactions/compaction/approvals/non-tool errors and unconfirmed Goal operations break groups. Confirmed applied Goal sets and successful no-op Goal reviews bridge adjacent activity. Goal/Web Search calls remain tools. Scoped child calls/reports/completion/attention/waits join; unknown parent/other waits break.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "## Membership and counts\n\nGroup ≥2 same-thread/turn/run nodes including a tool. Anchor on first member and retain published order. [Thinking records](flower-live-timeline.md) fold with their tools and never count as members, calls or failures. Render a complete one-call sequence directly without an extra heading. Saved searches join local tools. Preserve first query, additional count and sources or page target/find pattern on reopen. Inspect terms/sources on demand. Show unknown outcomes once. Singletons retain inspection and may settle prior work.\n\nBreak at answered inputs, uncertain parents, invalid outcomes or unknown text. Confirmed empty assistant text leaves no gap. Join settled cancellations in place even after late background settlement. Count separately from failures and label on expansion. Preserve deferred body, final, approval and uncertain-effect boundaries. [Read interruptions](flower-activity-interaction.md#saved-output-and-interruptions)\n\nShow counts, failures and unconfirmed outcomes only with exact boundary/item/event coverage. Otherwise show the neutral group label. Sparse islands share maximal proof from accepted endpoints or ≤8 indexed reads per baseline. Streaming performs none. Scope changes, hidden prose/compaction/interactions and unknown, active or unsafe facts invalidate proof. Surviving endpoints retain ephemeral proof. Expand ≤40 members/page without tail resampling.\n\n## Disclosure and bodies\n\nProject draft through publication once in turn order. Split at proven boundaries including draft prose. Keep each disclosure’s identity, heading, counts and members. Show sole sequence members directly. If later prose makes it foldable, keep open only by explicit choice. Follow [transcript visibility contract](flower-live-timeline.md).\n\nPrivate turns share parent timeline. Reconcile live activity, published members and counts by thread/turn/run/item through history admission. Use parent-scoped child adapter for reads and actions.\n\nFold complete activity-only work under one status/totals button with live preview on a separate noninteractive line. Preserve chronology for mixed prose, gaps and attention. Count approval tools only with complete process page. Inspect decisions by authorized Floret item/leaf and flag unknowns. Composer owns pending actions and next-turn permission.\n\nCollapsed by default, show summary or current preview. Opening shows summary above ordered previews with loading or local retry. Retain one-line running icons, descriptions and times past draft eviction. Between tools show latest settled tool by finish then journal order. Page headings with parent. Count scoped live/published IDs once per group/turn. Hide unresolved totals and show proven failures. Check gaps through final prose at all widths.\n\nLocalize draft reads and edit-receipt lookups separately. Fold live failed canvas reads by identical recorded validation cause only. Other tools, causes and unclassified errors stay separate. Error prose and hidden bodies cannot prove repetition.\n\nPaging alone never expands former singletons. Keep focus, gesture, selection, inspected detail, offsets and choices keyed by execution/occurrence despite reused call IDs. Argument preview shares only first projected call ID. Expose ordered public members in one accessible controlled region before scroll correction. Omit uninspected inactive interiors and empty wrappers. Hide and disable retained collapsed details. Preserve boundaries, previews, controls, anchors and title motion.\n\n## Progressive completion\n\nMain, SubAgent and private readers share session/projection with independent authority and receipts. Publish accepted frame with journal leaf. Server/client coalescing stops at leaf or reading changes. Page/navigation settlement including failure wakes pending reads. Keep one streamed reply in place until committed body is readable.\n\nJoin live and published calls by Floret outer occurrence ID. Turn and group use the same order and confirmed outcomes through settlement. Final text settles neither tools nor background processes. If append crosses sibling reads, discard mixed pages and reread together at witnessed leaf immediately without polling.\n\nOnly explicit opening completes boundaries. If the first node changes, transfer anchor/focus/detail before paint. Preserve newer facts on immutable page arrival. Mutable members join the bounded tail. Fence thread, connection, navigation, document and collapse. An abort-ignoring transport retains its slot until settlement. Parent receipts reuse interval events.\n\n## Geometry and input\n\nSeparate visible main/private blocks including final by 0.75 rem at turn/reading level only. Interactions always break groups but need rows only for receipts or detail controls. Keep expanded members compact.\n\nReveal live row and gap over 220 ms. Retain baseline, height, button and focus on replacement/publication. Use [shared heading reveal](flower-activity-interaction.md#thinking-and-motion) across folded calls. Time parallel arrivals independently. Chevron follows all visible titles. Settle paging/manual reopen immediately. [Turn completion](flower-turn-process-disclosure.md#placement-and-motion)\n\nKeep one baseline for parallel calls and localized statistics. Truncate within each field, retain the full accessible label and give failure counts priority. Settled and offscreen icons do not run decorative tracks.\n\nAlign full-width keyboard button with tool/Goal rows. Use transparent rest, regular secondary settled text and inline trailing chevron. On open emphasize total and indent once. Measure one viewport across owners. Announce loading over a retained preview without extra height. Closing releases reads immediately and keeps rows inert until settled, then restores preview or removes body. Guide spans summary icon center to last elbow. Keep 1.5 rem target (2.75 rem touch) clear. Reveal button on deep fold. Settle reduced motion immediately.\n\nUse 13 px/18 px labels and 2 rem rows (2.75 rem coarse). Expanded sequences use native transcript scrolling without size limits. Chain detail scrolling at edges. Support narrow, touch, focus and forced colors on both hosts.",
-          "char_count": 6177
+          "body": "## Membership and counts\n\nGroup ≥2 same-thread/turn/run nodes including a tool. Anchor on first member and retain published order. [Thinking records](flower-live-timeline.md) fold with their tools and never count as members, calls or failures. Render a complete one-call sequence directly without an extra heading. Saved searches join local tools. Preserve first query, additional count and sources or page target/find pattern on reopen. Inspect terms/sources on demand. Show unknown outcomes once. Singletons retain inspection and may settle prior work.\n\nBreak at answered inputs, uncertain parents, invalid outcomes or unknown text. Confirmed empty assistant text leaves no gap. Join settled cancellations in place even after late background settlement. Count separately from failures and label on expansion. Preserve deferred body, final, approval and uncertain-effect boundaries. [Read interruptions](flower-activity-interaction.md#saved-output-and-interruptions)\n\nShow counts, failures and unconfirmed outcomes only with exact boundary/item/event coverage. Otherwise show the neutral group label. Sparse islands share maximal proof from accepted endpoints or ≤8 indexed reads per baseline. Streaming performs none. Scope changes, hidden prose/compaction/interactions and unknown, active or unsafe facts invalidate proof. Surviving endpoints retain ephemeral proof. Expand ≤40 members/page without tail resampling.\n\n## Disclosure and bodies\n\nProject draft through publication once in turn order. Split at proven boundaries including draft prose. Keep each disclosure’s identity, heading, counts and members. Show sole sequence members directly. If later prose makes it foldable, keep open only by explicit choice. Follow [transcript visibility contract](flower-live-timeline.md).\n\nPrivate turns share parent timeline. Reconcile live activity, published members and counts by thread/turn/run/item through history admission. Use parent-scoped child adapter for reads and actions.\n\nFold complete activity-only work under one status/totals button with live preview on a separate noninteractive line. Preserve chronology for mixed prose, gaps and attention. Count approval tools only with complete process page. Inspect decisions by authorized Floret item/leaf and flag unknowns. Composer owns pending actions and next-turn permission.\n\nCollapsed by default, show summary or current preview. Opening shows summary above ordered previews with loading or local retry. Retain one-line running icons, descriptions and times past draft eviction. Between tools show latest settled tool by finish then journal order. Page headings with parent. Count scoped live/published IDs once per group/turn. Hide unresolved totals and show proven failures. Check gaps through final prose at all widths.\n\nLocalize draft reads and edit-receipt lookups separately. Fold live failed canvas reads by identical recorded validation cause only. Other tools, causes and unclassified errors stay separate. Error prose and hidden bodies cannot prove repetition.\n\nPaging alone never expands former singletons. Keep focus, gesture, selection, inspected detail, offsets and choices keyed by execution/occurrence despite reused call IDs. Argument preview shares only first projected call ID. Expose ordered public members in one accessible controlled region before scroll correction. Omit uninspected inactive interiors and empty wrappers. Hide and disable retained collapsed details. Preserve boundaries, previews, controls, anchors and title motion.\n\n## Progressive completion\n\nMain, private, SubAgent, Tessiven, Automations, Apps Build Studio, Projects and terminal conversations share the same [timeline order](flower-timeline-ordering.md). Each reader keeps its own authority and receipts. Publish accepted frames with the journal leaf. Coalescing stops at leaf or reading changes. Page and navigation settlement wake pending reads even after failure. Keep one streamed reply in place until the committed body is readable.\n\nJoin live and published calls by Floret outer occurrence ID within one document generation, turn and run. Direct rows, sequence anchors, previews and opened members establish ownership. Keep confirmed overlaps while the call remains live, even after folding or preview retirement. A committed call may update a heading without adding a row. Turn and group counts use the same identities. A late running observation cannot restart a settled tool. Only execution facts settle calls and background work.\n\nOnly explicit opening completes boundaries. If the first node changes, transfer anchor/focus/detail before paint. Preserve newer facts on immutable page arrival. Mutable members join the bounded tail. Fence thread, connection, navigation, document and collapse. An abort-ignoring transport retains its slot until settlement. Parent receipts reuse interval events.\n\n## Geometry and input\n\nSeparate visible main/private blocks including final by 0.75 rem at turn/reading level only. Interactions always break groups but need rows only for receipts or detail controls. Keep expanded members compact.\n\nReveal live row and gap over 220 ms. Retain baseline, height, button and focus on replacement/publication. Use [shared heading reveal](flower-activity-interaction.md#thinking-and-motion) across folded calls. Time parallel arrivals independently. Chevron follows all visible titles. Settle paging/manual reopen immediately. [Turn completion](flower-turn-process-disclosure.md#placement-and-motion)\n\nKeep one baseline for parallel calls and localized statistics. Truncate within each field, retain the full accessible label and give failure counts priority. Settled and offscreen icons do not run decorative tracks.\n\nAlign full-width keyboard button with tool/Goal rows. Use transparent rest, regular secondary settled text and inline trailing chevron. On open emphasize total and indent once. Measure one viewport across owners. Announce loading over a retained preview without extra height. Closing releases reads immediately and keeps rows inert until settled, then restores preview or removes body. Guide spans summary icon center to last elbow. Keep 1.5 rem target (2.75 rem touch) clear. Reveal button on deep fold. Settle reduced motion immediately.\n\nUse 13 px/18 px labels and 2 rem rows (2.75 rem coarse). Expanded sequences use native transcript scrolling without size limits. Chain detail scrolling at edges. Support narrow, touch, focus and forced colors on both hosts.",
+          "char_count": 6474
         },
         {
           "id": "boundaries",
@@ -26232,6 +26246,12 @@
           "title": "Redi incremental live state"
         },
         {
+          "label": "timeline order",
+          "path": "ui/flower-timeline-ordering.md",
+          "concept_id": "ui.flower-timeline-ordering",
+          "title": "Redi timeline ordering"
+        },
+        {
           "label": "Turn completion",
           "path": "ui/flower-turn-process-disclosure.md",
           "concept_id": "ui.flower-turn-process-disclosure",
@@ -26261,6 +26281,12 @@
           "path": "ui/flower-thread-selection.md",
           "concept_id": "ui.flower-thread-selection",
           "title": "Redi conversation selection and detail reads"
+        },
+        {
+          "label": "Redi timeline ordering",
+          "path": "ui/flower-timeline-ordering.md",
+          "concept_id": "ui.flower-timeline-ordering",
+          "title": "Redi timeline ordering"
         },
         {
           "label": "Redi turn status and process disclosure",
@@ -28445,5 +28471,5 @@
       ]
     }
   ],
-  "source_sha256": "6d1e56056fc3a33d2bbaddad88052a0cd3f993ea42561f48370ade352d65f275"
+  "source_sha256": "0da143a41181bff66f7829f53db3c305746c8ce5f40d342dc162d8bd5a2d9d0c"
 }
