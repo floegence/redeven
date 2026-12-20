@@ -192,3 +192,74 @@ func flowerReadingQualificationMux(t *testing.T, server *Server, origin, id, dis
 	mux.Handle("/", http.FileServer(http.Dir(dist)))
 	return mux
 }
+
+// TestServerFlowerDenseEditQualification runs only with a disposable copy of
+// the published synthetic history. Tools can read fixture files in that copy.
+func TestServerFlowerDenseEditQualification(t *testing.T) {
+	endpoint := os.Getenv("REDEVEN_DENSE_EDIT_PROVIDER")
+	if endpoint == "" {
+		t.Skip("requires the local dense edit qualification")
+	}
+	u, err := url.Parse(endpoint)
+	if err != nil || u.Scheme != "http" || u.Hostname() != "127.0.0.1" || u.Port() == "" || u.Path != "/v1" || u.User != nil || u.RawQuery != "" {
+		t.Fatal("expected loopback model")
+	}
+	state := os.Getenv("REDEVEN_HISTORY_HTTP_STATE")
+	id, dist := os.Getenv("REDEVEN_THREAD_OPEN_ID"), os.Getenv("REDEVEN_THREAD_OPEN_DIST")
+	if !filepath.IsAbs(state) || filepath.Dir(state) != filepath.Clean(os.TempDir()) || filepath.Base(state) != "state" || id != "thread-synthetic-long-history" || dist == "" || os.Getenv("REDEVEN_THREAD_OPEN_SYNTHETIC") != "1" {
+		t.Fatal("isolated dense history required")
+	}
+	marker, err := os.ReadFile(filepath.Join(state, "qualification-owner.json"))
+	var owner struct{ Purpose string }
+	if err != nil || json.Unmarshal(marker, &owner) != nil || owner.Purpose != "thread-open-qualification" {
+		t.Fatal("missing qualification ownership marker")
+	}
+	raw, err := os.ReadFile(filepath.Join(state, "ai", "manifest.json"))
+	var manifest struct {
+		ThreadID            string `json:"thread_id"`
+		Items, Tools, Turns int
+	}
+	if err != nil || json.Unmarshal(raw, &manifest) != nil || manifest.ThreadID != id || manifest.Items != 109600 || manifest.Tools != 104600 || manifest.Turns != 900 {
+		t.Fatal("published dense fixture required")
+	}
+	meta := session.Meta{ChannelID: "ch_ai_readiness", EndpointID: "switch-endpoint", NamespacePublicID: "switch-namespace", UserPublicID: "isolated-history-reader", CanRead: true, CanWrite: true, CanExecute: true}
+	settings, err := threadstore.Open(filepath.Join(state, "ai", "threads.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = settings.CreateThreadSettings(t.Context(), threadstore.ThreadSettings{ThreadID: id, EndpointID: meta.EndpointID, NamespacePublicID: meta.NamespacePublicID, ModelID: "fixture/model", PermissionType: "readonly", WorkingDir: filepath.Join(state, "files"), WorkingDirBound: true})
+	if closeErr := settings.Close(); err == nil {
+		err = closeErr
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	config := appserverTestAIConfig()
+	config.Providers[0].BaseURL = endpoint
+	config.Providers[0].Models[0].ContextWindow = 400000
+	config.Providers[0].ID = "fixture"
+	config.Providers[0].Models[0].ModelName = "model"
+	config.CurrentModelID = "fixture/model"
+	service, err := ai.NewService(ai.Options{StateDir: state, AgentHomeDir: state, Shell: "/bin/sh", Config: config, Logger: slog.New(slog.NewTextHandler(os.Stderr, &slog.HandlerOptions{Level: slog.LevelWarn})), ResolveProviderAPIKey: func(string) (string, bool, error) { return "fixture", true, nil }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer service.Close()
+	server, origin := newAIReadinessTestServer(t, newStaticAIServiceProvider(service), meta)
+	defer server.Close()
+	done := make(chan struct{})
+	httpServer := httptest.NewServer(flowerReadingQualificationMux(t, server, origin, id, dist, sync.OnceFunc(func() { close(done) })))
+	defer httpServer.Close()
+	info, err := json.Marshal(map[string]any{"url": httpServer.URL, "pid": os.Getpid(), "thread": id})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(state, "fixture.json"), info, 0600); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-done:
+	case <-t.Context().Done():
+		t.Fatal(t.Context().Err())
+	}
+}

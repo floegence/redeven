@@ -1349,3 +1349,63 @@ it('reads each viewport metric once on a settled scroll event', () => {
   for (const read of [offset, extent, height]) expect(read).toHaveBeenCalledTimes(1);
   controller.dispose();
 });
+
+it.each([
+  ['unmeasured growth', true], ['measured growth', true], ['native before wheel', true], ['partially clipped', true],
+  ['expired geometry', false], ['stopped stream', false], ['short wheel', false], ['missed edge', false], ['resize', false],
+] as const)('checks clipped downward movement at a streaming edge: %s', (race, resumes) => {
+  const raf = createRafHarness();
+  const controller = createFlowerScrollTailController({ smoothContentGrowth: true, liveContentGrowing: () => race !== 'stopped stream',
+    reducedMotionPreferred: () => false, requestAnimationFrame: raf.requestAnimationFrame, cancelAnimationFrame: raf.cancelAnimationFrame });
+  const metrics = createViewport(1000);
+  controller.bind(metrics.viewport); controller.flushLayout(); controller.stopFollowing();
+  metrics.setScrollTop(253); controller.onScroll(); raf.flushAll();
+  metrics.setScrollHeight(1035);
+  if (race === 'resize') metrics.setViewportWidth(420);
+  if (race === 'measured growth' || race === 'expired geometry') controller.flushLayout();
+  if (race === 'expired geometry') raf.flushAll();
+  const top = race === 'missed edge' ? 892 : 899.5;
+  if (race === 'native before wheel') metrics.setScrollTop(top);
+  controller.onWheel({ target: metrics.viewport, deltaY: race === 'short wheel' ? 646.5 : race === 'partially clipped' ? 660 : 1350 } as unknown as WheelEvent);
+  metrics.setScrollTop(top); controller.onScroll(); raf.flushAll();
+  metrics.setScrollHeight(1100); controller.measureAfterLayout(); raf.flushAll();
+  expect(controller.followingLatest()).toBe(resumes);
+  expect(metrics.scrollTop()).toBe(resumes ? 1000 : top);
+  controller.dispose();
+});
+
+it('keeps an ordinary short reply steady when no streaming spacer was present', () => {
+  const raf = createRafHarness();
+  let running = true;
+  const controller = createFlowerScrollTailController({ ...raf, smoothContentGrowth: true, liveContentGrowing: () => running, reducedMotionPreferred: () => false });
+  const metrics = createViewport(1000);
+  controller.bind(metrics.viewport); controller.flushLayout();
+  controller.preserveReplyPosition();
+  running = false;
+  metrics.setScrollHeight(964); controller.flushLayout();
+  raf.flushAll();
+  expect(metrics.scrollTop()).toBe(900);
+  expect(metrics.tailSpace()).toBe(36);
+  metrics.setScrollHeight(1050); controller.measureAfterLayout(); raf.flushAll();
+  expect(metrics.tailSpace()).toBe(0);
+  expect(metrics.scrollTop()).toBe(950);
+  controller.dispose();
+});
+
+it('releases the final retained gap without another resize or user input', () => {
+  const raf = createRafHarness();
+  let running = true;
+  const controller = createFlowerScrollTailController({ ...raf, smoothContentGrowth: true, liveContentGrowing: () => running, reducedMotionPreferred: () => false });
+  const metrics = createViewport(1000);
+  controller.bind(metrics.viewport); controller.flushLayout();
+  metrics.setScrollHeight(964); controller.flushLayout();
+  expect(metrics.tailSpace()).toBe(36);
+  controller.preserveReplyPosition();
+  running = false;
+  metrics.setScrollHeight(956); controller.flushLayout();
+  raf.flushAll();
+  expect(metrics.tailSpace()).toBe(0);
+  expect(metrics.scrollTop()).toBe(856);
+  expect(controller.followingLatest()).toBe(true);
+  controller.dispose();
+});

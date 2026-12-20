@@ -3987,6 +3987,14 @@
   margin: 0 auto;
 }
 
+/* A changing end spacer must not invalidate inherited styles in every
+   paragraph. Only the viewport's own pseudo-element consumes this length. */
+@property --flower-reading-tail-space {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+
 /* Paused reading may retain trailing room during history insertion. Automatic
    folding follows real content instead of extending the scrollable range. */
 .flower-chat-transcript::after,
@@ -3994,6 +4002,7 @@
 .flower-subagent-detail-transcript::after {
   content: '';
   display: block;
+  --flower-reading-tail-space: inherit;
   height: var(--flower-reading-tail-space, 0px);
   flex-shrink: 0;
   pointer-events: none;

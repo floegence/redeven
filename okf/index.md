@@ -182,6 +182,7 @@ Repository knowledge derived from current source, generated contracts and releas
 - [conversation sidebar](ui/flower-thread-sidebar.md)
 - [inline media](ui/flower-inline-media.md)
 - [streaming stability](ui/flower-streaming-stability.md)
+- [automatic follow and reading](ui/flower-follow.md)
 - [received output progress](ui/flower-output-progress.md)
 - [Markdown diagrams](ui/markdown-diagrams.md)
 - [code highlighting](ui/flower-code-highlighting.md)

@@ -3,7 +3,7 @@ type: UI Contract
 title: Redi streaming stability
 tags: [flower, streaming, performance, interaction]
 lifecycle: contract
-reviewed_at: "2026-12-19"
+reviewed_at: "2026-12-20"
 ---
 # Summary
 
@@ -19,11 +19,7 @@ Validate references on definition change, replacement or removal. Long disclosur
 
 Unavailable nodes/invalid cursors fail their leaf until new demand. [quiet and overtaken failures](../../internal/envapp/ui_src/src/ui/FlowerSurface.readingSequence.browser.test.tsx) require tool identity, terminal duration and answer to match reopening before navigation across main, private and SubAgent views. [Commit checks](../../internal/flower_ui/src/flowerReadingSession.client.test.ts) cover child failure, replacement, cancellation and denial.
 
-A clipped upward gesture at the very top preserves live follow through first overflow unless earlier history is available. Resolve wheel travel before advancing animations or an [edited reply](flower-message-editing.md#interaction-and-reading-position). Actual upward scrolling immediately hands control to the reader. Show Latest while paused more than 1 CSS px short of the end, past it in retained reading space, or missing a later page. At the physical end including retained space, downward input or End can restore follow without a native scroll event. Ease away remaining space. Respect selections, disclosure inspection and preparation. Layout changes alone keep reading intent.
-
-Downward input advances live animation. Opening a tool group holds its title. Closing restores prior live follow across blur and plain clicks. The disclosure owns this decision independently of its layout anchor. After partial downward scroll require [real closing range](flower-turn-process-disclosure.md#placement-and-motion) to reach live edge. Scrolling up or selecting cancels. Contraction alone cannot resume. Accept real downward travel to a shrinking tail before anchor correction. Set `data-redi-scroll-debug` on a viewport in DevTools for local input, geometry and follow logs without message data. [Browser coverage](../../internal/envapp/ui_src/src/ui/FlowerSurface.readingSequence.browser.test.tsx)
-
-[FlowerConversationTimeline](../../internal/flower_ui/src/FlowerConversationTimeline.tsx) joins published pages and live tail across main, private, SubAgent, Automation design/execution, Tessiven, Apps Build Studio, Projects and terminal. Share viewport Latest even read-only, controller, gutter, tail compensation, interruption and reduced motion. Measure reading anchors within their own scrollport so moving a panel preserves selection and adds no reading space. Apply clipped upward wheel once on arrival.
+[Shared follow and reading](flower-follow.md) covers the common timeline, bottom-edge races, final Markdown transfer, selection and motion across every host.
 
 Drain each authorized stream’s [presentation queue](../../internal/flower_ui/src/flowerPresentationQueue.ts) before private revision change. Reconnect retains authorized content/draft but pauses receipts and execution controls. Drop reader on terminal failure or owner change. Restore bounded private position and folds by adapter/parent/child/generation after authorization. Isolate text/tool request IDs under one concurrency cap. [Read state](flower-read-state.md)
 

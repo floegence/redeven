@@ -3,7 +3,7 @@ type: Validation Contract
 title: Redi explicit long-thread qualification
 tags: [flower, performance, correctness, gates]
 lifecycle: contract
-reviewed_at: "2026-12-19"
+reviewed_at: "2026-12-20"
 ---
 # Summary
 
@@ -38,6 +38,12 @@ Test [DOM stability](../ui/flower-streaming-stability.md) on root and child. Shr
 - `scripts/qualify_flower_thread_open.mjs --fixture=<isolated-fixture.json> --output=<evidence.json> --history-scroll-steps=80` with `TestServerFlowerHistoryScrollQualification` uses native 900 px steps (compact folded `--history-scroll-pixels=180`). Reach controls by scrolling. Match every visible item to opening/reading pages by key and canonical ordinal within thread/generation/leaf. Require eight identities including short nonleading rows, signed progress both ways, bounded windows, zero new idle reads and settled drift ≤1 CSS px. Reject lost coverage, wrong identity and reversed travel.
 - Decode/repeat ordered 150-item HTTP selection independently of folded UI. 512 KiB metadata may lower count. `TestServerFlowerHistoryAcceptsCompleteReadingSelection` covers 150 and >8 KiB requests. Expand via authorized history-page. Locate current process/sequence after reads/motion settle and groups split. Preserve explicit expansions.
 - Inspect separate `--visual-frames` compositor JPEGs/timestamps/geometry for flashes, gaps, clipping, overlap and pre-observer paintability. Exclude capture from latency. Separate canceled reads/parent events from HTTP/sync errors. `--stability-seconds=1800` (max 3600) tracks same paragraph/table/code every frame without loading, errors or owner loss. Compare collected heap/DOM/document/listener counts. Keep reports and require active generation separately.
+
+## Dense edit and follow
+
+Run [the desktop edit qualification](../../scripts/qualify_redi_dense_edit.mjs) with Node and `REDEVEN_SWITCH_PUBLISHED_FIXTURE` pointing to the verified published writer directory. The script edits turn 900 in a disposable copy, requires automatic compaction and four real read-only tools before prose, and checks at least 1,000 ordered paragraphs. The local provider holds completion until reading, selection, ten first-wheel returns and Latest have run.
+
+Require steady follow frame P95 ≤25 ms, gap <220 px, held anchor drift ≤1 px and the same paragraph through completion. Terminal frames must stay below 100 ms and height range below half a viewport. Retain metrics, RSS, frames, gestures, screenshots and session cleanup evidence. Only a pre-stream history rebuild with explicit recovery is transient.
 
 ## Responsiveness
 

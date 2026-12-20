@@ -186,6 +186,7 @@ import { FlowerEmptyState } from './chat/FlowerEmptyState';
 import { FlowerWorkingDirectoryControl } from './chat/FlowerWorkingDirectoryControl';
 import { FlowerSetupWelcome } from './chat/FlowerSetupWelcome';
 import type { FlowerChatContextChip, FlowerChatContextSnapshotPreview } from './contracts/flowerChatContextTypes';
+import { AnswerMarkdown } from './AnswerMarkdown';
 import { FlowerMarkdownBlock } from './chat/markdown/FlowerMarkdownBlock';
 import { htmlPreviewSourceDirectory, openHtmlPreviewLink, readMessageFilePreview, resolveFlowerMarkdownMedia } from './chat/markdown/flowerMarkdownMedia';
 import { createFlowerPictureLayouts } from './chat/markdown/inlinePictures';
@@ -14231,7 +14232,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         when={markdown() && (message().role !== 'user' || formattedUser?.())}
         fallback={<><span class="flower-message-plain-text">{reading?.presentedText?.() ?? block().content}</span><AnswerFooter /></>}
       >
-        <FlowerMarkdownBlock diagramLabels={copy().chat.diagram}
+        <AnswerMarkdown message={message()} index={block().block_index} diagramLabels={copy().chat.diagram}
           content={reading?.presentedText?.() ?? block().content}
           userLineBreaks={message().role === 'user'}
           textSource={message().text_source}

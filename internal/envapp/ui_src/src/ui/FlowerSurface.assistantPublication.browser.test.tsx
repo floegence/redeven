@@ -353,8 +353,16 @@ it.each((['retired first', 'publication first', 'unchanged source'] as const).fl
   const words = () => viewport.querySelectorAll<HTMLElement>('[data-flower-message-id="answer-item"] strong');
   const middle = [...words()].findIndex(word => word.getBoundingClientRect().top > viewport.getBoundingClientRect().top + 200);
   expect(middle).toBeGreaterThan(0);
+  const paragraph = paragraphs()[0];
+  const selectedNode = words()[middle].firstChild!;
+  const selection = document.getSelection()!;
+  if (mode === 'paused') selection.setBaseAndExtent(selectedNode, selectedNode.textContent!.length, selectedNode, 0);
+  const selected = selection.toString();
+  const initialHeight = viewport.scrollHeight;
   const positions: number[] = [];
+  const heights: number[] = [];
   let frame = requestAnimationFrame(function tick() {
+    heights.push(viewport.scrollHeight);
     positions.push(words()[middle]?.getBoundingClientRect().top);
     frame = requestAnimationFrame(tick);
   });
@@ -383,8 +391,16 @@ it.each((['retired first', 'publication first', 'unchanged source'] as const).fl
     await paint(); await paint(); sample();
     expect(violations).toEqual([]);
     expect(positions.length).toBeGreaterThan(2);
+    expect(paragraphs()[0]).toBe(paragraph);
+    if (mode === 'paused') {
+      expect(selected.length).toBeGreaterThan(0);
+      expect(selection.toString()).toBe(selected);
+      expect(selection.anchorNode).toBe(selectedNode);
+      expect(selection.focusOffset).toBe(0);
+    }
+    expect(Math.max(...heights)).toBeLessThanOrEqual(initialHeight + 96);
     if (mode === 'paused') expect(Math.max(...positions) - Math.min(...positions)).toBeLessThanOrEqual(1);
     else await expect.poll(tailGap).toBeLessThanOrEqual(1);
     expect(reads).toEqual([3, 4]);
-  } finally { cancelAnimationFrame(frame); gate.resolve(); finalBody.resolve(); observer.disconnect(); }
+  } finally { selection.removeAllRanges(); cancelAnimationFrame(frame); gate.resolve(); finalBody.resolve(); observer.disconnect(); }
 });

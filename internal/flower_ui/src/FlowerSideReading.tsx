@@ -27,7 +27,7 @@ import { presentFlowerActivityItem } from './flowerActivityPresentation';
 import type { FlowerScrollTailController } from './flowerScrollTail';
 import type { FlowerActivityItem, FlowerSurfaceAdapter } from './contracts/flowerSurfaceContracts';
 import type { FlowerSurfaceCopy } from './copy';
-import { FlowerMarkdownBlock } from './chat/markdown/FlowerMarkdownBlock';
+import { AnswerMarkdown } from './AnswerMarkdown';
 import { FlowerMessageBubble } from './chat/FlowerConversationPresentation';
 import { isSettledPassage } from './chat/transcriptPassage';
 import type { SideConversationAdapter } from './sideConversation';
@@ -135,7 +135,7 @@ export function FlowerSideReading(props: {
         <ul class="flower-side-files" aria-label={props.copy.attachments.listLabel}><For each={message().blocks}>{block => block.type === 'file' && <li><FileText class="h-3.5 w-3.5" aria-hidden="true"/>{block.name}</li>}</For></ul>
       </Show>
       <FlowerReadingBody boundary={edge}>
-        <Show when={message().role === 'user' && !formatted()} fallback={<FlowerMarkdownBlock userLineBreaks={message().role === 'user'} content={presented() ?? message().content} streaming={message().live || presented() !== undefined}
+        <Show when={message().role === 'user' && !formatted()} fallback={<AnswerMarkdown message={message()} userLineBreaks={message().role === 'user'} content={presented() ?? message().content} streaming={message().live || presented() !== undefined}
           textSource={presented() === undefined ? message().text_source : undefined}
           footer={<Footer/>} codePreviews mediaLabels={props.copy.chat.media} mediaEnabled={false} diagramLabels={props.copy.chat.diagram}
           copyCodeLabel={props.copy.chat.copyCode} codeCopiedLabel={props.copy.chat.codeCopied}/>}><span class="flower-message-plain-text">{message().content}</span></Show>

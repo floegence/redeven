@@ -1,4 +1,5 @@
 import { Show, createMemo, splitProps, type ComponentProps } from 'solid-js';
+import { AnswerPublication, createAnswerPublication } from './AnswerMarkdown';
 import { ThinkingRecordsContext } from './FlowerThinkingRecord';
 import { currentThinkingRecords, type ThinkingRecords } from './flowerThinkingRecords';
 import type { FlowerSurfaceCopy } from './copy';
@@ -48,7 +49,8 @@ export function FlowerConversationTimeline(props: Omit<Tail, 'copy' | 'errorStat
     if (!thread || thread.read_only_reason === 'workspace_history_only' || !bodies.canReadThinking()) return;
     return thread.thread_id;
   };
-  return <ThinkingRecordsContext.Provider value={{ records, copy: chat, scroll, thread: detailThread,
+  const publish = createAnswerPublication(() => session.current()?.document);
+  return <AnswerPublication.Provider value={publish}><ThinkingRecordsContext.Provider value={{ records, copy: chat, scroll, thread: detailThread,
     read: bodies.readThinking, connection: bodies.connection, visible }}><div class="flower-transcript-flow">
     <Show when={session.current()} keyed>{owner => {
       const { activity, renderNode } = reading.published(owner);
@@ -69,5 +71,5 @@ export function FlowerConversationTimeline(props: Omit<Tail, 'copy' | 'errorStat
     }}</Show>
     <FlowerTurnTimeline {...tail} publishedRuns={process.publishedRuns()} reducedMotion={scroll.reducedMotionPreferred}
       copy={chat().turnProcess} errorStatusLabel={chat().toolStatuses.error} />
-  </div></ThinkingRecordsContext.Provider>;
+  </div></ThinkingRecordsContext.Provider></AnswerPublication.Provider>;
 }

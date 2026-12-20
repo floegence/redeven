@@ -1,0 +1,75 @@
+import { children, createContext, createRoot, createSignal, getOwner, mergeProps, onCleanup, useContext, type JSX } from 'solid-js';
+import type { FlowerChatMessage } from './contracts/flowerSurfaceContracts';
+import { FlowerMarkdownBlock, type FlowerMarkdownBlockProps } from './chat/markdown/FlowerMarkdownBlock';
+
+// Moving a text subtree across two lists collapses the native selection.
+// Save both endpoints (including direction) only for the current batch.
+function selectionIn(element: JSX.Element) {
+  if (!(element instanceof HTMLElement)) return;
+  const selection = element.ownerDocument.getSelection();
+  if (!selection || selection.isCollapsed) return;
+  const { anchorNode, anchorOffset, focusNode, focusOffset } = selection;
+  if (!anchorNode || !focusNode || !element.contains(anchorNode) || !element.contains(focusNode)) return;
+  const active = element.ownerDocument.activeElement;
+  return () => {
+    if (!selection.isCollapsed || !element.isConnected || active !== element.ownerDocument.activeElement) return;
+    if (!element.contains(anchorNode) || !element.contains(focusNode)) return;
+    const size = (node: Node) => node instanceof Text ? node.length : node.childNodes.length;
+    if (anchorOffset <= size(anchorNode) && focusOffset <= size(focusNode)) {
+      selection.setBaseAndExtent(anchorNode, anchorOffset, focusNode, focusOffset);
+    }
+  };
+}
+
+// A streamed answer can be owned by the tail, the open process and finally
+// the root page. Only the row shell changes. Transfer the parser and mounted
+// content within that publication, never between readers or authorizations.
+export function createAnswerPublication(document: () => { generation(): number } | undefined) {
+  const owner = getOwner();
+  const mount = (props: FlowerMarkdownBlockProps) => createRoot(dispose => {
+    const [current, update] = createSignal(props);
+    const element = children(() => <FlowerMarkdownBlock {...mergeProps(current)} />)();
+    return { element, dispose, update, current };
+  }, owner);
+  const blocks = new Map<string, ReturnType<typeof mount>>();
+  let previous: ReturnType<typeof document>;
+  onCleanup(() => {
+    for (const block of blocks.values()) block.dispose();
+    blocks.clear();
+  });
+  return (props: FlowerMarkdownBlockProps, message: FlowerChatMessage, index: number): JSX.Element => {
+    const reader = document();
+    if (!reader || !message.turn_id || !message.run_id || message.role !== 'assistant') return <FlowerMarkdownBlock {...props} />;
+    if (previous !== reader) {
+      previous = reader;
+      for (const block of blocks.values()) block.dispose();
+      blocks.clear();
+    }
+    const key = JSON.stringify([reader.generation(), message.thread_id, message.turn_id, message.run_id, message.id, index]);
+    const prior = blocks.get(key);
+    const block = prior ?? mount(props);
+    const restore = prior && selectionIn(block.element);
+    if (restore) queueMicrotask(() => { if (blocks.get(key) === block) restore(); });
+    blocks.set(key, block);
+    block.update(() => props);
+    // Solid may dismantle one list before mounting the other in the same
+    // batch. Dispose at the checkpoint unless that exact source was claimed.
+    onCleanup(() => {
+      const restore = selectionIn(block.element);
+      queueMicrotask(() => {
+        if (blocks.get(key) !== block) return;
+        if (block.current() !== props) return restore?.();
+        blocks.delete(key);
+        block.dispose();
+      });
+    });
+    return block.element;
+  };
+}
+
+export const AnswerPublication = createContext<ReturnType<typeof createAnswerPublication>>();
+
+export function AnswerMarkdown(props: FlowerMarkdownBlockProps & { message: FlowerChatMessage; index?: number }) {
+  const publish = useContext(AnswerPublication);
+  return publish ? publish(props, props.message, props.index ?? 0) : <FlowerMarkdownBlock {...props} />;
+}

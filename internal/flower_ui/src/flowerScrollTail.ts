@@ -95,6 +95,7 @@ export function createFlowerScrollTailController(
   let knownViewportWidth = 0;
   let readingTailSpace = 0;
   let streamingTailSpace = 0;
+  let settle: { extent: number; progress: ReturnType<typeof createFlowerLayoutMotion> } | undefined;
   let replyPosition: { top: number; width: number; originalBottom: number } | undefined;
   let retainedTail: { content: HTMLElement; viewportWidth: number; scrollHeight: number } | undefined;
   const releaseTailExtent = () => {
@@ -161,11 +162,15 @@ export function createFlowerScrollTailController(
   const [gesture, setGesture] = createSignal<Gesture>();
   let releaseFrame = 0;
   let scrollIntentFrame = 0;
+  // Wheel default actions can be clipped by the last painted scroll range
+  // even when a streaming append has already changed the DOM geometry.
+  let paintedEdge: number | undefined;
+  let edgeFrame = 0;
   let disconnect: (() => void) | undefined;
   let touchY: number | undefined;
   type ScrollInput = {
     top: number; height: number; viewportHeight: number; direction: number;
-    moved: boolean; pending: boolean; wheelEnd?: number; snapshot?: typeof anchor;
+    moved: boolean; pending: boolean; wheelEnd?: number; clippedEdge?: number; snapshot?: typeof anchor;
     onNoMovement?: () => void;
   };
   let userScroll: ScrollInput | undefined;
@@ -179,6 +184,10 @@ export function createFlowerScrollTailController(
   const clearFrame = (id: number) => {
     if (id) options.cancelAnimationFrame(id);
     return 0;
+  };
+  const forgetEdge = () => {
+    paintedEdge = undefined;
+    edgeFrame = clearFrame(edgeFrame);
   };
   const clearAnchor = () => { anchor = undefined; };
   const endUserScroll = () => {
@@ -554,9 +563,6 @@ export function createFlowerScrollTailController(
       && naturalDelta < 0 && streamingTailSpace - naturalDelta <= nearBottomThreshold) {
       setStreamingTailSpace(streamingTailSpace - naturalDelta);
       scrollHeight = target.scrollHeight;
-    } else if (!live && !lastLayoutLive && streamingTailSpace) {
-      setStreamingTailSpace(0);
-      scrollHeight = target.scrollHeight;
     }
     lastLayoutLive = live;
     if (options.preparing?.() || automaticFold || presentationHidden) cancelSmoothScroll();
@@ -580,6 +586,24 @@ export function createFlowerScrollTailController(
       else preserveReadingRange(nextTop);
       scrollHeight = target.scrollHeight;
     }
+    // A final answer can remove both the process gap and the streaming
+    // margin. Retire a streaming spacer on our own frames even without
+    // another resize. A reply anchor on its own keeps a short answer and
+    // its preceding question stationary until subsequent content grows.
+    if (!live && followingLatest() && !smoothScroll && !gesture() && !inspection && !options.preparing?.()
+      && (options.canFollowLatest?.() ?? true) && streamingTailSpace) {
+      const extent = streamingTailSpace + readingTailSpace;
+      if (!settle) settle = { extent, progress: createFlowerLayoutMotion(200) };
+      const fraction = options.reducedMotionPreferred() || presentationHidden ? 1 : settle.progress(advanceInput ? timestamp : undefined);
+      if (fraction > 0) {
+        replyPosition = undefined;
+        setReadingTailSpace(0);
+        setStreamingTailSpace(Math.min(extent, settle.extent * (1 - fraction)));
+        scrollHeight = target.scrollHeight;
+      }
+      if (streamingTailSpace || readingTailSpace) { layoutDirty = true; requestFrame(); }
+      else settle = undefined;
+    } else settle = undefined;
     if (followingLatest() && (options.canFollowLatest?.() ?? true)) {
       const returningWithSpace = Boolean(smoothScroll && readingTailSpace);
       const bottom = Math.max(0, scrollHeight - (returningWithSpace ? readingTailSpace : 0) - viewportHeight);
@@ -593,7 +617,7 @@ export function createFlowerScrollTailController(
         smoothScroll = undefined;
         const growing = viewportWidth === knownViewportWidth && (contracting || scrollHeight >= knownScrollHeight
           && (growthScroll || scrollHeight > knownScrollHeight));
-        const animateGrowth = paceGrowth && !automaticFold && !presentationHidden && !options.preparing?.()
+        const animateGrowth = paceGrowth && (!settle || replyPosition) && !automaticFold && !presentationHidden && !options.preparing?.()
           && !options.reducedMotionPreferred() && bottom > scrollTop && (sending || !immediateTail && growing);
         if (animateGrowth) {
           // A shorter published row can clamp native scrollTop before the
@@ -631,6 +655,12 @@ export function createFlowerScrollTailController(
     }
     if (nextTop !== scrollTop) setScrollTop(target, nextTop);
     if (automaticFold && !automaticFold()) clearAutomaticFold();
+    if (viewportHeight !== knownViewportHeight || viewportWidth !== knownViewportWidth || scrollHeight < knownScrollHeight
+      || !live || followingLatest() || streamingTailSpace || readingTailSpace) forgetEdge();
+    else if (scrollHeight > knownScrollHeight && knownScrollHeight > viewportHeight && paintedEdge === undefined) {
+      paintedEdge = knownScrollHeight - viewportHeight;
+      edgeFrame = options.requestAnimationFrame(forgetEdge);
+    }
     knownScrollHeight = scrollHeight;
     knownNaturalScrollHeight = scrollHeight - readingTailSpace - streamingTailSpace;
     knownViewportHeight = viewportHeight;
@@ -752,6 +782,9 @@ export function createFlowerScrollTailController(
   const startUserScroll = (direction: number, wheelPixels?: number) => {
     if (!node) return;
     const inputTop = node.scrollTop;
+    const priorTop = knownScrollTop;
+    const lastEdge = paintedEdge ?? knownScrollHeight - knownViewportHeight;
+    forgetEdge();
     if (userScroll?.pending) acceptNativeReadingScroll(inputTop);
     trace('input', direction);
     const measured = measuredViewport;
@@ -772,6 +805,18 @@ export function createFlowerScrollTailController(
     }
     const height = node.scrollHeight, viewportHeight = node.clientHeight;
     const physicalGap = height - viewportHeight - inputTop;
+    // Require a downward wheel clipped by the last painted range, plus
+    // travel to that edge. An append can exceed the unused wheel distance.
+    const clippedEdge = direction > 0 && wheelPixels !== undefined && intent() === 'reading' && !inspection
+      && !readingTailSpace && !streamingTailSpace && options.liveContentGrowing?.() && canResume()
+      && viewportHeight === knownViewportHeight && node.clientWidth === knownViewportWidth
+      && height >= knownScrollHeight && height - viewportHeight > lastEdge && lastEdge > priorTop
+      && priorTop + wheelPixels > lastEdge + 1 ? lastEdge : undefined;
+    if (clippedEdge !== undefined && inputTop > priorTop && Math.abs(clippedEdge - inputTop) <= 1) {
+      resumeAtTail();
+      notifyIntent();
+      return;
+    }
     // At the padded end a downward gesture has no native scroll event.
     // Only deliberate input may release this space, never a layout clamp.
     if (direction > 0 && intent() === 'reading' && !inspection && physicalGap <= 1
@@ -806,7 +851,7 @@ export function createFlowerScrollTailController(
     }
     const wheelEnd = direction > 0 && wheelPixels !== undefined
       ? Math.max(inputTop, userScroll?.wheelEnd ?? 0) + wheelPixels : undefined;
-    userScroll = { top: inputTop, height, viewportHeight, direction, moved: false, pending, wheelEnd,
+    userScroll = { top: inputTop, height, viewportHeight, direction, moved: false, pending, wheelEnd, clippedEdge,
       onNoMovement: pending ? userScroll?.onNoMovement : undefined };
     scrollIntentFrame = clearFrame(scrollIntentFrame);
     // Native scrolling happens after the input default action. Expire input
@@ -942,7 +987,11 @@ export function createFlowerScrollTailController(
       // Require forward travel to the real edge within the downward gesture.
       const moved = delta !== 0 && (sameLayout || delta > 0 && rangeDidNotShrink
         || reachesContractedTail(input, scrollTop, height, viewportHeight));
-      const reachedPreviousBottom = scrollTop >= Math.max(0, input.height - input.viewportHeight) - 1;
+      const reachedPreviousBottom = scrollTop >= Math.max(0, input.height - input.viewportHeight) - 1
+        || input.clippedEdge !== undefined && rangeDidNotShrink && input.viewportHeight === viewportHeight
+          && node.clientWidth === knownViewportWidth && !inspection && options.liveContentGrowing?.()
+          && Math.abs(input.clippedEdge - scrollTop) <= 1;
+      input.clippedEdge = undefined;
       input.top = scrollTop;
       input.height = height;
       input.viewportHeight = viewportHeight;
@@ -1062,6 +1111,7 @@ export function createFlowerScrollTailController(
     replyPosition = undefined;
     releaseTailExtent();
     disconnect?.();
+    forgetEdge();
     inspection = undefined;
     clearHistoryWheel();
     finishGesture();
@@ -1078,6 +1128,7 @@ export function createFlowerScrollTailController(
     presentationHidden = false;
     immediateTail = true;
     lastLayoutLive = false;
+    settle = undefined;
     node = nextNode;
     knownScrollTop = 0;
     measuredViewport = false;
@@ -1323,6 +1374,7 @@ export function createFlowerScrollTailController(
       releaseTailExtent();
       clearAutomaticFold();
       disconnect?.();
+      forgetEdge();
       inspection = undefined;
       setGesture(undefined);
       clearAnchor();
