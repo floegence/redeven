@@ -67,7 +67,9 @@ async function openTurn(children: Map<string, ReadingNode[]>, turn: () => Readin
     } }, embedded ? {
       presentation: 'companion', engaged: true, transcriptVisible: true,
       embeddedConversation: {
-        scope: pane + ':canvas', threadID: seed.thread_id, tessivenCanvasID: canvas, allowFork: pane !== 'plugin-creation',
+        scope: pane === 'project' ? 'project:demo:role:review:thread:' + seed.thread_id
+          : pane === 'terminal' ? 'ordinary:terminal:["local","term"]' : pane + ':canvas',
+        threadID: seed.thread_id, tessivenCanvasID: canvas, allowFork: pane !== 'plugin-creation',
         render: parts => <div class="flower-surface flower-surface-companion" style={{ display: 'grid', height: '600px' }}>
           <div class="flower-chat-main">{parts.conversation}</div>
         </div>,
@@ -135,7 +137,7 @@ async function openTurn(children: Map<string, ReadingNode[]>, turn: () => Readin
 }
 
 const readingPanes = ['main', 'private', 'subagent'] as const;
-const livePanes = [...readingPanes, 'automation', 'automation-run', 'tessiven', 'plugin-creation'];
+const livePanes = [...readingPanes, 'automation', 'automation-run', 'tessiven', 'plugin-creation', 'project', 'terminal'];
 
 it.each(readingPanes)('keeps a paused answer stable across the automatic tool fold in %s', async pane => {
   await page.viewport(1180, 900);
@@ -379,6 +381,40 @@ async function openStreamingTools(pane: string) {
   };
   return { viewport, button, atLatest, toggle, wheel, append, appendAndFollow, publish };
 }
+
+it.each(livePanes)('protects selection, yields to reading and follows again at the native bottom in %s', async pane => {
+  const { viewport, atLatest, wheel, publish } = await openStreamingTools(pane);
+  const items: FlowerRuntimeCurrentItem[] = [];
+  const grow = async (label: string) => {
+    items.push({ ...thought, kind: 'assistant', id: label, ordinal: 14 + items.length, text: (label + ' paragraph.\n\n').repeat(8) });
+    await publish([...items], 'initial', true);
+    await expect.poll(() => viewport.innerText).toContain(label + ' paragraph.');
+    await paint();
+  };
+  const top = viewport.scrollTop;
+  const paragraph = [...viewport.querySelectorAll('p')].find(row => row.textContent === 'Checking the next file.')!;
+  const selection = document.getSelection()!;
+  try {
+    selection.selectAllChildren(paragraph);
+    await paint();
+    await grow('selected');
+    expect(selection.toString()).toBe('Checking the next file.');
+    expect(Math.abs(viewport.scrollTop - top)).toBeLessThanOrEqual(1);
+  } finally { selection.removeAllRanges(); }
+  await wheel(4000);
+  await expect.poll(atLatest).toBe(true);
+  await wheel(-85);
+  await expect.poll(atLatest).toBe(false);
+  const paused = viewport.scrollTop;
+  await grow('paused');
+  expect(Math.abs(viewport.scrollTop - paused)).toBeLessThanOrEqual(1);
+  await wheel(4000);
+  await expect.poll(atLatest).toBe(true);
+  await wheel(-0.05);
+  await grow('resumed');
+  await expect.poll(atLatest).toBe(true);
+  expect(viewport.scrollTop).toBeGreaterThan(paused + 300);
+});
 
 it('follows continuous text and tool batches without input through publication', async () => {
   const { viewport, atLatest, publish } = await openStreamingTools('main');

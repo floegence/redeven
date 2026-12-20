@@ -227,18 +227,18 @@ export function createFlowerReadingSession(thread: Accessor<string>, transport: 
     scroll.preserveLayoutAnchor(target);
     return true;
   };
-  const latest = async (motion: FlowerTailScrollOptions) => {
+  const latest = async (motion: FlowerTailScrollOptions, requested?: () => boolean) => {
     const owner = current();
     owner?.setLatestRetry(undefined);
     const moved = scroll.userInterruptionRevision();
-    const stillRequested = () => current() === owner && moved === scroll.userInterruptionRevision();
+    const stillRequested = () => current() === owner && moved === scroll.userInterruptionRevision() && (!requested || requested());
     try {
       if (owner) await owner.document.latest(activeExecution(owner.threadID), stillRequested);
-      if (stillRequested()) scroll.scrollToBottom(motion);
+      if (stillRequested()) scroll.scrollToBottom(motion, requested && stillRequested);
     } catch (error) {
       if (!owner || !stillRequested() || error instanceof DOMException && error.name === 'AbortError') return;
       owner.setLatestRetry(() => () => {
-        if (stillRequested()) void latest(motion);
+        if (stillRequested()) void latest(motion, requested);
         else owner.setLatestRetry(undefined);
       });
     }

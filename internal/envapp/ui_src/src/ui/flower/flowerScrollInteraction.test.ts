@@ -64,6 +64,42 @@ function touchMove(target: Element, clientY: number) {
 }
 
 describe('Redi viewport input ownership', () => {
+  it.each([-1, 0, 1])('settles an edit return after native wheel travel of %i px', async movement => {
+    const { controller, viewport, frame } = harness({ smoothContentGrowth: true });
+    const request = controller.deferReturn();
+    viewport.dispatchEvent(new WheelEvent('wheel', { deltaY: movement || -0.05 }));
+    controller.scrollToBottom({ smooth: true }, request.current);
+    expect(controller.followingLatest()).toBe(false);
+    viewport.scrollTop += movement;
+    if (movement) viewport.dispatchEvent(new Event('scroll'));
+    frame(); frame();
+    await Promise.resolve();
+    for (let i = 0; i < 36; i++) frame();
+    expect(controller.followingLatest()).toBe(!movement);
+    expect(viewport.scrollTop).toBe(movement ? 300 + movement : 400);
+  });
+
+  it('invalidates an edit return on selection, supersession, rebind or disposal', () => {
+    const { controller, viewport, title } = harness({ smoothContentGrowth: true });
+    const first = controller.deferReturn();
+    const second = controller.deferReturn();
+    first.cancel();
+    expect(first.current()).toBe(false);
+    expect(second.current()).toBe(true);
+    title.textContent = 'Previous answer';
+    const selection = document.getSelection()!;
+    selection.selectAllChildren(title);
+    document.dispatchEvent(new Event('selectionchange'));
+    selection.removeAllRanges();
+    expect(second.current()).toBe(false);
+    const third = controller.deferReturn();
+    controller.bind(viewport);
+    expect(third.current()).toBe(false);
+    const fourth = controller.deferReturn();
+    controller.dispose();
+    expect(fourth.current()).toBe(false);
+  });
+
   it.each([{ deltaY: -0.05 }, { deltaX: 41, deltaY: -0.0625 }, { deltaY: -1 }])(
     'keeps live follow and pending navigation after a wheel without movement %o', init => {
       const onUserInteraction = vi.fn();

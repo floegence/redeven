@@ -73,6 +73,29 @@ test('a new published generation replaces cached rows and retires the previous c
   assert.equal(reader.generation(), 4);
 });
 
+for (const interrupted of [false, true]) test('latest joins an opening process and respects interruption before paging (' + interrupted + ')', async () => {
+  const active = { turn_id: 'current', run_id: 'run' };
+  const current = { ...node('process', 'current'), ...active };
+  const calls = [];
+  const model = createFlowerReadingDocument('thread', async ({ parent, direction }) => {
+    if (!parent.kind) return page(parent, [current]);
+    calls.push(direction);
+    const first = direction === 'after';
+    const row = { ...node('item', first ? 'first' : 'last'), tool: { name: 'file_read' } };
+    return { ...page(parent, [row]), next: first ? { thread_id: 'thread', generation: 3, parent, anchor: row.key, scope: 'reader' } : undefined };
+  }, () => {});
+  try {
+    await model.read(readingRoot, 'before');
+    const opening = model.open(readingRoot, current.key, 'after', true);
+    let requested = true;
+    const latest = model.latest(active, () => requested);
+    requested = !interrupted;
+    await Promise.all([opening, latest]);
+    assert.deepEqual(calls, interrupted ? ['after'] : ['after', 'before']);
+    assert.equal(model.rows(current.key)[0].key.id, interrupted ? 'first' : 'last');
+  } finally { model.dispose(); }
+});
+
 test('following a growing active process reads its latest bounded page while a previous run stays in place', async () => {
   const active = { turn_id: 'current', run_id: 'run' };
   const current = { ...node('process', 'current'), ...active };

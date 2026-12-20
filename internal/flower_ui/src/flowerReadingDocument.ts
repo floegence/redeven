@@ -481,8 +481,14 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
     if (disposed || !root) return;
     const activeNode = active && root.rows.find(row => row.key.kind === 'process' && row.turn_id === active.turn_id && row.run_id === active.run_id);
     const activeList = activeNode && opened.get(readingIdentity(activeNode.key));
+    // The automatic opening may still be fetching the first tool or text.
+    // That read owns initialization, including the boundary for a long turn.
+    if (!root.after && activeList?.pending && !activeList.initialized) {
+      await activeList.pending.promise;
+      if (disposed || activeList.lifetime.signal.aborted || !stillRequested()) return;
+    }
     for (const list of [root, activeList]) {
-      if (!list?.pending) continue;
+      if (!list?.initialized || !list.pending) continue;
       list.pending.controller.abort();
       list.pending = undefined;
       changed();

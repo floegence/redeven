@@ -10,7 +10,7 @@ import { applyFlowerRuntimeCurrentView } from '../../../../flower_ui/src/runtime
 import { flowerTurnAdmissionError } from '../../../../flower_ui/src/flowerTurnAdmission';
 import { adapter, thread, liveBootstrap, renderSurfaceWithAdapter, waitFor } from './FlowerSurface.media.test-support';
 import { withModelDirectoryFixture } from '../../../../flower_ui/testing/modelDirectoryFixture';
-import { deferred, renderSurfaceWithAdapterProps } from './FlowerSurface.navigation.testHarness';
+import { deferred, openThreadStatus, renderSurfaceWithAdapterProps } from './FlowerSurface.navigation.testHarness';
 import { liveStream, publishedItem, publishedTranscript } from './FlowerSurface.publishedTranscript.testFixture';
 
 beforeEach(async () => {
@@ -24,14 +24,33 @@ function view(active = false): FlowerThreadView {
   items: [{ id: 'user:old', turn_id: 'old', run_id: 'old-run', ordinal: 1, kind: 'user', text: 'Original input', created_at: '2026-11-09T00:00:00Z' }], queue: [] };
  return { thread: applyFlowerRuntimeCurrentView(result.thread, current), current };
 }
-async function mount(extra: Partial<FlowerSurfaceAdapter> = {}, active = false) {
- await page.viewport(900, 800);
+async function mount(extra: Partial<FlowerSurfaceAdapter> = {}, active = false, pane = 'main') {
+ await page.viewport(pane === 'private' ? 1400 : 900, 800);
  const stop = vi.fn(async () => undefined);
  const runtime = { ...adapter(true), loadSettings: async () => withModelDirectoryFixture(await adapter(true).loadSettings()), listThreads: async () => [initial], loadThread: async () => view(active), prepareMessageEdit: vi.fn(async () => draft), editLastMessage: vi.fn(async () => {}), stopThread: stop, ...extra };
- const surface = extra.connectLiveStream ? renderSurfaceWithAdapterProps(runtime, { layout: true }) : renderSurfaceWithAdapter(runtime);
+ const parent = thread({ thread_id: 'parent', persistent_side_threads: 'create' });
+ const surface = pane === 'private' ? renderSurfaceWithAdapterProps({ ...adapter(true), ...publishedTranscript(parent, [], 0), listThreads: async () => [parent],
+  sideConversations: {
+   list: async () => ({ threads: [initial] }), open: (_parent, id, req, signal) => extra.loadHistory!(id, req, signal),
+   connect: (_parent, _id, signal) => extra.connectLiveStream!({ signal }),
+   reading: () => ({ ...extra.reading!, loadHistoryBody: vi.fn() }),
+   messageEditor: () => ({ prepareMessageEdit: runtime.prepareMessageEdit, editLastMessage: runtime.editLastMessage, loadMessageEditHistory: vi.fn() }),
+   start: vi.fn(), stop: vi.fn(), send: vi.fn(), remove: vi.fn(), reviewDeletion: vi.fn(), deleteFamily: vi.fn(),
+  } }, { focusThreadRequest: { request_id: 'open', thread_id: parent.thread_id } })
+  : pane !== 'main' ? renderSurfaceWithAdapterProps(runtime, { presentation: 'companion', engaged: true, transcriptVisible: true,
+   embeddedConversation: { scope: pane + ':test', threadID: initial.thread_id, allowFork: pane !== 'plugin-creation',
+    render: parts => <div class="flower-surface flower-surface-companion" style={{ display: 'grid', height: '600px' }}><div class="flower-chat-main">{parts.conversation}</div></div> },
+  }) : extra.connectLiveStream ? renderSurfaceWithAdapterProps(runtime, { layout: true }) : renderSurfaceWithAdapter(runtime);
  surface.style.height = '760px';
- await waitFor(() => !!surface.querySelector('[data-thread-id="edit-message"] button'));
- (surface.querySelector('[data-thread-id="edit-message"] button') as HTMLButtonElement).click();
+ if (pane === 'private') {
+  await openThreadStatus(surface);
+  await userEvent.click(surface.querySelector('.flower-side-trigger')!);
+  await waitFor(() => !!surface.querySelector('.flower-side-row'));
+  await userEvent.click(surface.querySelector('.flower-side-row')!);
+ } else if (pane === 'main') {
+  await waitFor(() => !!surface.querySelector('[data-thread-id="edit-message"] button'));
+  (surface.querySelector('[data-thread-id="edit-message"] button') as HTMLButtonElement).click();
+ }
  await waitFor(() => !!surface.querySelector('[data-flower-message-id="user:old"] .flower-message-copy-button-user'));
  surface.querySelector<HTMLButtonElement>('[data-flower-message-id="user:old"] .flower-message-copy-button-user')!.focus();
  await waitFor(() => !!surface.querySelector('[data-flower-message-edit="user:old"][aria-busy="false"]'));
@@ -52,6 +71,114 @@ async function open(surface: HTMLElement) {
 function send(surface: HTMLElement) { composerScope(surface).querySelector<HTMLButtonElement>('[data-flower-primary-action="send"]')!.click(); }
 
 describe('Redi latest message editing', () => {
+ it.each([
+  ...['main', 'private', 'project', 'tessiven', 'automation', 'plugin-creation', 'terminal'].flatMap(pane => ['tool first', 'text first'].map(mode => ({ pane, mode }))),
+  ...['selection', 'cleared selection', 'wheel at padded end', 'End at padded end', 'small gap'].map(mode => ({ pane: 'main', mode })),
+ ])('keeps the latest reading intent through edit admission, publication and continued output ($pane, $mode)', async ({ pane, mode }) => {
+   const selection = mode.includes('selection');
+   const padded = mode.includes('padded') || mode === 'small gap';
+   const tools = mode !== 'text first';
+   const earlier = publishedItem({ id: 'past', turn_id: 'past', run_id: 'past-run', ordinal: 1, canonical_ordinal: 1,
+    kind: 'assistant', text: 'Previous conversation.\n\n'.repeat(29) }, true);
+   const old = [earlier, publishedItem({ ...view().current!.items![0]!, ordinal: 2, canonical_ordinal: 2 }),
+    publishedItem({ id: 'prior', turn_id: 'old', run_id: 'old-run', ordinal: 3, canonical_ordinal: 3,
+     kind: 'assistant', text: 'Superseded paragraph.\n\n'.repeat(35) }, true)];
+   const run = { turn_id: 'new', run_id: 'new-run', created_at: '2026-12-10T00:00:00Z' };
+   let next = '', paragraphs = 0, subscription: number | undefined;
+   const history = () => !next ? publishedTranscript(initial, old, 0) : publishedTranscript(initial, [earlier,
+    publishedItem({ ...run, id: next, kind: 'user', ordinal: 2, canonical_ordinal: 2, text: 'Edited question' }),
+    { ...run, key: { kind: 'process', id: 'new' }, revision: 1 + paragraphs, tool_count: Number(tools) },
+   ], 0, {
+    leaf: 'replaced-' + paragraphs, current: { view_version: 3 + paragraphs, activity: 'active', turn_id: 'new', run_id: 'new-run', run_progress: { phase: 'streaming' } },
+    turns: { new: { run_id: run.run_id, started_at: run.created_at, elapsed_ms: 0, waiting_ms: 0, work_duration_ms: 0 } },
+    children: new Map([['new', [
+     ...(tools ? [{ ...run, key: { kind: 'item' as const, id: 'work' }, revision: 1,
+      tool: { name: 'terminal_exec', renderer: 'terminal', description: 'Inspect folder', status: 'running' } }] : []),
+     ...Array.from({ length: paragraphs + Number(!tools) }, (_, i) => publishedItem({ ...run, id: 'paragraph-' + i,
+      kind: 'assistant', ordinal: 4 + i, canonical_ordinal: 4 + i, text: 'New output ' + i })),
+    ]]]),
+   });
+   const snapshot = async () => (await history().loadHistory(initial.thread_id, { reading_tail: true }, AbortSignal.timeout(5000))).current;
+   const stream = liveStream(await snapshot());
+   const release = deferred<void>();
+   const { surface } = await mount({
+    async *connectLiveStream(input) {
+     yield { schema_version: 3, kind: 'ready', observer_id: crypto.randomUUID(), baseline_complete: true, summaries: [initial] };
+     yield* stream.connect(input);
+    },
+    async editLastMessage(_id, command) { next = 'user:edit-message:' + command.client_request_id; },
+    async loadHistory(id, request, signal) {
+     if (request.observer_id) subscription = request.reading_revision;
+     if (next) await release.promise;
+     return history().loadHistory(id, request, signal);
+    },
+    reading: { ...history().reading, page: (...args) => history().reading.page(...args) },
+   }, false, pane);
+   const regionSelector = pane === 'private' ? '.flower-side-transcript' : '.flower-chat-transcript';
+   const viewport = surface.querySelector<HTMLElement>(regionSelector)!;
+   const wheel = (deltaY: number) => (commands as unknown as { wheelScrollRegion: (input: { regionSelector: string; deltaY: number; preserveScroll: boolean }) => Promise<unknown> })
+    .wheelScrollRegion({ regionSelector, deltaY, preserveScroll: true });
+   const source = viewport.querySelector<HTMLElement>('[data-flower-message-id="user:old"]')!;
+   await wheel(source.getBoundingClientRect().top - viewport.getBoundingClientRect().top - 180);
+   await open(surface);
+   const field = setText(surface, 'Edited question');
+   const previous = () => viewport.querySelector('[data-flower-message-id="past"]')!.getBoundingClientRect().bottom;
+   const paint = () => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+   await paint();
+   field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+   try {
+    await waitFor(() => !!next && !surface.querySelector('[data-flower-message-editing]'));
+    await paint();
+    const top = viewport.scrollTop;
+    if (selection) {
+     const paragraph = [...viewport.querySelectorAll<HTMLElement>('[data-flower-message-id="past"] p')].find(p => {
+      const y = p.getBoundingClientRect().top - viewport.getBoundingClientRect().top;
+      return y > 35 && y < 130;
+     })!;
+     const range = document.createRange(); range.selectNodeContents(paragraph);
+     document.getSelection()!.removeAllRanges(); document.getSelection()!.addRange(range);
+     onTestFinished(() => document.getSelection()?.removeAllRanges());
+     await paint();
+     if (mode === 'cleared selection') document.getSelection()!.removeAllRanges();
+    } else {
+     const delta = padded ? mode === 'small gap' ? -180 : -80 : tools ? -0.05 : 0.05;
+     await wheel(delta);
+     expect(viewport.scrollTop).toBe(padded ? top + delta : top);
+    }
+   } finally { release.resolve(); }
+   const position = previous();
+   const space = () => parseFloat(viewport.style.getPropertyValue('--flower-reading-tail-space')) || 0;
+   const atTail = () => !space() && viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop <= 1;
+   await expect.poll(() => viewport.innerText).toContain(tools ? 'Inspect folder' : 'New output 0');
+   if (padded) {
+    await expect.poll(space).toBeGreaterThan(1);
+    if (mode === 'small gap') {
+     expect(space()).toBeLessThan(96);
+     await expect.poll(() => surface.querySelector('[data-flower-scroll-to-latest]')).toBeTruthy();
+    }
+    if (mode === 'End at padded end') {
+     viewport.focus({ preventScroll: true }); await userEvent.keyboard('{End}');
+    } else await wheel(3000);
+   }
+   if (!selection) await expect.poll(atTail).toBe(true);
+   const top = viewport.scrollTop;
+   for (paragraphs of [4, 10, 22]) {
+    const current = await snapshot();
+    stream.envelope({ schema_version: 3, kind: 'thread.batch', thread_id: initial.thread_id, reading_revision: subscription, window: current.window, current });
+    await expect.poll(() => viewport.innerText).toContain('New output ' + (paragraphs - 1));
+   }
+   if (selection) {
+    expect(Math.abs(previous() - position)).toBeLessThanOrEqual(1);
+    expect(atTail()).toBe(false);
+    if (mode === 'selection') expect(document.getSelection()?.toString()).toContain('Previous conversation');
+   } else {
+    await expect.poll(atTail).toBe(true);
+    expect(viewport.scrollTop).toBeGreaterThan(top + 300);
+    expect(surface.querySelector('[data-flower-scroll-to-latest]')).toBeNull();
+   }
+  },
+ );
+
  it.each(['receipt first', 'publication first', 'reader interruption', 'reduced motion'])('returns from a long superseded reply only when its edited replacement is published (%s)', async mode => {
   if (mode === 'reduced motion') {
    const media = commands as unknown as { emulateMediaPreferences: (input: { reducedMotion: 'reduce' | 'no-preference' }) => Promise<void> };

@@ -2151,26 +2151,28 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     let messageEditInput: HTMLTextAreaElement | undefined;
     const [messageVersionLoading, setMessageVersionLoading] = createSignal(false);
     const [messageEditRefresh, setMessageEditRefresh] = createSignal(0);
-    const [returnToEdit, setReturnToEdit] = createSignal<{ threadID: string; itemID: string; offset: number; navigation: number; interruption: number }>();
+    const [returnToEdit, setReturnToEdit] = createSignal<{ threadID: string; itemID: string; offset: number; navigation: number;
+      request: ReturnType<FlowerScrollTailController['deferReturn']> }>();
     const canReturn = (intent: NonNullable<ReturnType<typeof returnToEdit>>) => !surfaceDisposed
       && scope.id() === intent.threadID && scope.selection() === intent.threadID && threadLoadSequence === intent.navigation
-      && scope.scroll.userInterruptionRevision() === intent.interruption;
+      && intent.request.current();
     createEffect(() => {
       const intent = returnToEdit();
       if (!intent) return;
-      if (!canReturn(intent)) { setReturnToEdit(undefined); return; }
+      if (!canReturn(intent)) { intent.request.cancel(); setReturnToEdit(undefined); return; }
       scope.reading.revision();
       const owner = scope.reading.current();
       const latest = owner ? owner.document.latestUserAtTail() : flowerLatestUserMessageID(scope.thread()?.messages ?? []);
       if (latest !== intent.itemID) return;
       queueMicrotask(() => {
-        if (returnToEdit() !== intent || !canReturn(intent)) return;
+        if (returnToEdit() !== intent) return;
+        if (!canReturn(intent)) { intent.request.cancel(); setReturnToEdit(undefined); return; }
         const viewport = scope.scroll.viewport();
         const row = viewport?.querySelector<HTMLElement>(`[data-flower-message-id="${CSS.escape(intent.itemID)}"]`);
         if (!row || !viewport) return;
         setReturnToEdit(undefined);
         scope.scroll.restoreReadingAnchor(row, viewport.getBoundingClientRect().top + intent.offset);
-        scope.scroll.scrollToBottom({ smooth: true });
+        void scope.reading.latest({ smooth: true }, () => canReturn(intent));
       });
     });
     const [messageVersion, setMessageVersion] = createSignal<{ entry: MessageEntry; threadID: string; key: string; history: FlowerMessageEditHistory }>();
@@ -2280,17 +2282,19 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       const source = viewport?.querySelector<HTMLElement>(`[data-flower-message-id="${CSS.escape(submitted.target.item_id)}"]`);
       const intent = viewport && source && { threadID: submitted.threadID, itemID: 'user:edit-message:' + submitted.command!.client_request_id,
         offset: source.getBoundingClientRect().top - viewport.getBoundingClientRect().top,
-        navigation: threadLoadSequence, interruption: scope.scroll.userInterruptionRevision() };
+        navigation: threadLoadSequence, request: scope.scroll.deferReturn() };
       putMessageEdit(submitted);
       try {
         await withFlowerRequestDeadline(() => adapter.editLastMessage!(submitted.threadID, submitted.command!), copy().chat.syncTimeout);
         closeMessageEdit(true, submitted);
         if (intent && canReturn(intent)) setReturnToEdit(intent);
+        else intent?.request.cancel();
         setMessageEditRefresh(value => value + 1);
         if (!surfaceDisposed) await scope.refresh(submitted.threadID);
       } catch (error) {
         // A failed refresh after admission must never turn an accepted command into a retry.
         if (!messageEdits().has(submitted.threadID)) return;
+        intent?.request.cancel();
         const unknown = flowerTurnAdmissionFailureKind(error) !== 'rejected';
         putMessageEdit({ ...submitted, state: unknown ? 'unknown' : 'editing', command: unknown ? submitted.command : undefined,
           error: unknown ? copy().chat.messageEditUnknown : getErrorMessage(error) });

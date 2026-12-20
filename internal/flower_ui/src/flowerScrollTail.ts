@@ -1,4 +1,4 @@
-import { createSignal, type Accessor } from 'solid-js';
+import { createSignal, untrack, type Accessor } from 'solid-js';
 import { hasSelectedRange } from './flowerSelection';
 import { createFlowerLayoutMotion } from './flowerLayoutMotion';
 
@@ -12,6 +12,7 @@ const GROWTH_SPEED_PX_PER_MS = 0.96;
 const GROWTH_BACKLOG_MS = 650;
 
 export type FlowerTailScrollOptions = Readonly<{ smooth?: boolean; send?: boolean; reveal?: { element: HTMLElement; from: number } }>;
+type PendingReturn = Readonly<{ current: () => boolean; cancel: () => void }>;
 
 export type FlowerScrollTailController = Readonly<{
   reducedMotionPreferred: Accessor<boolean>;
@@ -38,6 +39,7 @@ export type FlowerScrollTailController = Readonly<{
   finishDisclosure: (title: HTMLElement) => void;
   releaseDisclosure: (title: HTMLElement) => void;
   userInterruptionRevision: () => number;
+  deferReturn: () => PendingReturn;
   startFollowing: () => void;
   stopFollowing: () => void;
   onScroll: () => 'before' | 'after' | 'following' | undefined;
@@ -46,7 +48,7 @@ export type FlowerScrollTailController = Readonly<{
   flushLayout: (notify?: boolean) => void;
   prepareArrival: () => number;
   scheduleTailScroll: (options?: Readonly<{ smooth?: boolean; force?: boolean }>) => void;
-  scrollToBottom: (options?: FlowerTailScrollOptions) => void;
+  scrollToBottom: (options?: FlowerTailScrollOptions, requested?: () => boolean) => void;
   dispose: () => void;
 }>;
 
@@ -82,7 +84,7 @@ export function createFlowerScrollTailController(
     setNearBottom(Math.abs(distance) <= nearBottomThreshold);
     // Return as soon as content leaves view. Preserve the existing return
     // action when a reading anchor holds the viewport past the real tail.
-    setAwayFromTail(distance > 1 || distance < -nearBottomThreshold);
+    setAwayFromTail(distance > 1 || distance < -(readingTailSpace > 0 ? 1 : nearBottomThreshold));
   };
   let node: HTMLDivElement | undefined;
   let knownScrollTop = 0;
@@ -130,7 +132,11 @@ export function createFlowerScrollTailController(
   let pendingScroll: Readonly<{ smooth?: boolean; force?: boolean; arrival?: boolean; send?: boolean }> | undefined;
   let lastLayoutLive = false;
   let smoothScroll: { progress: ReturnType<typeof createFlowerLayoutMotion>; startTop: number; send?: boolean } | undefined;
-  const [followingLatest, setFollowingLatest] = createSignal(true);
+  // A replacement waits for both admission and publication. The viewport
+  // still holds its anchor, but a real reading gesture can revoke the return.
+  const [intent, setIntent] = createSignal<'following' | 'reading' | PendingReturn>('following');
+  const followingLatest = () => intent() === 'following';
+  const awaitingReturn = () => typeof intent() === 'object';
   let userInterruptionRevision = 0;
   // Temporary inspection belongs to the disclosure, even when focus changes
   // or a click releases the geometry anchor before the user closes it.
@@ -160,6 +166,7 @@ export function createFlowerScrollTailController(
   type ScrollInput = {
     top: number; height: number; viewportHeight: number; direction: number;
     moved: boolean; pending: boolean; wheelEnd?: number; snapshot?: typeof anchor;
+    onNoMovement?: () => void;
   };
   let userScroll: ScrollInput | undefined;
 
@@ -175,6 +182,7 @@ export function createFlowerScrollTailController(
   };
   const clearAnchor = () => { anchor = undefined; };
   const endUserScroll = () => {
+    if (userScroll?.pending && userScroll.onNoMovement) queueMicrotask(userScroll.onNoMovement);
     userScroll = undefined;
     scrollIntentFrame = clearFrame(scrollIntentFrame);
   };
@@ -306,7 +314,7 @@ export function createFlowerScrollTailController(
     cancelScheduledScroll();
     cancelSmoothScroll();
     immediateTail = true;
-    setFollowingLatest(true);
+    setIntent('following');
     trace('follow');
     // Changing intent does not need synchronous geometry. The scheduled
     // tail/layout pass publishes current extents before the next paint.
@@ -324,7 +332,7 @@ export function createFlowerScrollTailController(
   const stopFollowing = () => {
     replyPosition = undefined;
     clearAutomaticFold();
-    setFollowingLatest(false);
+    setIntent('reading');
     setStreamingTailSpace(0);
     if (retainedTail && node) {
       const top = node.scrollTop;
@@ -366,27 +374,34 @@ export function createFlowerScrollTailController(
     height - viewport < input.height - input.viewportHeight && input.direction >= 0 && top > input.top
     && Math.abs(height - readingTailSpace - viewport - top) <= 1
     && (input.wheelEnd === undefined || top <= input.wheelEnd + 1);
+  const canResume = () => !options.preparing?.() && !hasTranscriptSelection() && (options.canFollowLatest?.() ?? true);
   const resumeAtTail = () => {
-    if (options.preparing?.() || hasTranscriptSelection() || !(options.canFollowLatest?.() ?? true)) return;
+    if (!canResume()) return;
+    if (readingTailSpace && !inspection) {
+      // The browser can reach its limit beyond the content edge. Reclaim
+      // the anchor's space through the same motion as an explicit Latest.
+      scrollToBottom({ smooth: true });
+      return;
+    }
     inspection = undefined;
     clearAnchor();
     clearAutomaticFold();
-    setFollowingLatest(true);
+    setIntent('following');
     trace('returned to tail');
     scheduleLayout();
   };
   const acceptNativeReadingScroll = (scrollTop: number) => {
-    // A wheel can be delivered without any scrolling (including trackpad
-    // diagonal drift). Only commit the interruption on native upward travel.
     // Check before layout writes too, since ResizeObserver may beat scroll.
-    if (userScroll?.pending && node && scrollTop < userScroll.top
-      && scrollTop < node.scrollHeight - node.clientHeight) {
+    // A range contraction can clamp the offset without any upward travel.
+    if (userScroll?.pending && node && (userScroll.direction < 0
+      ? scrollTop < userScroll.top && scrollTop < node.scrollHeight - node.clientHeight
+      : scrollTop > userScroll.top)) {
       userScroll.pending = false;
       userScroll.moved = true;
       const current = gesture();
       if (current) current.scrolled = true;
       const snapshot = userScroll.snapshot;
-      interruptForReading(-1);
+      interruptForReading(userScroll.direction);
       if (snapshot) anchor = snapshot;
       else {
         knownScrollTop = scrollTop;
@@ -648,8 +663,15 @@ export function createFlowerScrollTailController(
     if (notify) layoutFrame = clearFrame(layoutFrame);
     layout(performance.now(), notify);
   };
-  const scrollToBottom = (scrollOptions: FlowerTailScrollOptions = {}) => {
+  const scrollToBottom = (scrollOptions: FlowerTailScrollOptions = {}, requested?: () => boolean) => {
+    if (requested && !requested()) return;
     if (!node || !(options.canFollowLatest?.() ?? true)) return;
+    // Publication can beat the default wheel action. Recheck ownership after
+    // the existing input frame resolves, even with reduced motion enabled.
+    if (requested && userScroll?.pending) {
+      userScroll.onNoMovement = () => scrollToBottom(scrollOptions, requested);
+      return;
+    }
     releaseTailExtent();
     if (scrollOptions.send && !scrollOptions.reveal && followingLatest() && (pendingScroll?.send || smoothScroll?.send || growthScroll)) {
       // Steer an in-flight reply without discarding its current velocity.
@@ -713,9 +735,19 @@ export function createFlowerScrollTailController(
     const selection = node?.ownerDocument?.getSelection() ?? null;
     return hasSelectedRange(selection) && (node?.contains(selection.anchorNode) || node?.contains(selection.focusNode));
   };
+  const deferReturn = (): PendingReturn => {
+    const request: PendingReturn = {
+      current: () => intent() === request && !hasTranscriptSelection(),
+      cancel: () => { if (untrack(intent) === request) setIntent('reading'); },
+    };
+    inspection = undefined;
+    setIntent(request);
+    return request;
+  };
   const startUserScroll = (direction: number, wheelPixels?: number) => {
     if (!node) return;
     const inputTop = node.scrollTop;
+    if (userScroll?.pending) acceptNativeReadingScroll(inputTop);
     trace('input', direction);
     const measured = measuredViewport;
     if (!measuredViewport) { knownScrollTop = inputTop; measuredViewport = true; }
@@ -733,16 +765,20 @@ export function createFlowerScrollTailController(
       notifyIntent();
       return;
     }
-    if (node.scrollHeight <= node.clientHeight) {
-      if (direction < 0 && followingLatest() && options.canReadBefore?.()) {
+    const height = node.scrollHeight, viewportHeight = node.clientHeight;
+    const physicalGap = height - viewportHeight - inputTop;
+    // At the padded end a downward gesture has no native scroll event.
+    // Only deliberate input may release this space, never a layout clamp.
+    if (direction > 0 && intent() === 'reading' && !inspection && physicalGap <= 1
+      && (height <= viewportHeight || readingTailSpace > 0) && canResume()) {
+      scrollToBottom({ smooth: readingTailSpace > 0 });
+      notifyIntent();
+      return;
+    }
+    if (height <= viewportHeight) {
+      if (direction < 0 && (followingLatest() || awaitingReturn()) && options.canReadBefore?.()) {
         stopFollowing();
         options.onUserInteraction?.();
-      }
-      // There will be no native scroll event to signal a return to latest.
-      if (direction > 0 && !followingLatest() && !options.preparing?.() && (options.canFollowLatest?.() ?? true)
-        && !inspection && !hasTranscriptSelection()) {
-        startFollowing();
-        scheduleLayout();
       }
       notifyIntent();
       // The host may accept an older-history intent even when the loaded
@@ -752,11 +788,12 @@ export function createFlowerScrollTailController(
     }
     // At an unloaded edge the clipped distance is already a history request.
     // Native input can also have moved the viewport before wheel dispatch.
-    const pending = wheelPixels !== undefined && direction < 0 && !pendingHistoryWheel
-      && inputTop >= knownScrollTop && (measured || distanceToLatest() <= 1)
-      && (followingLatest() || Boolean(inspection?.resume));
+    const pending = wheelPixels !== undefined && !pendingHistoryWheel
+      && (direction < 0 ? inputTop >= knownScrollTop : inputTop <= knownScrollTop)
+      && (awaitingReturn() || direction < 0 && (measured || distanceToLatest() <= 1)
+        && (followingLatest() || Boolean(inspection?.resume)));
     // Repeated non-scrolling deltas must not extend the same pause forever.
-    if (pending && userScroll?.pending) return;
+    if (pending && userScroll?.pending && Math.sign(userScroll.direction) === Math.sign(direction)) return;
     if (!pending) {
       interruptForReading(direction);
       knownScrollTop = inputTop;
@@ -764,7 +801,8 @@ export function createFlowerScrollTailController(
     }
     const wheelEnd = direction > 0 && wheelPixels !== undefined
       ? Math.max(inputTop, userScroll?.wheelEnd ?? 0) + wheelPixels : undefined;
-    userScroll = { top: inputTop, height: node.scrollHeight, viewportHeight: node.clientHeight, direction, moved: false, pending, wheelEnd };
+    userScroll = { top: inputTop, height, viewportHeight, direction, moved: false, pending, wheelEnd,
+      onNoMovement: pending ? userScroll?.onNoMovement : undefined };
     scrollIntentFrame = clearFrame(scrollIntentFrame);
     // Native scrolling happens after the input default action. Expire input
     // that did not scroll; an actual scroll keeps ownership until scrollend.
@@ -782,8 +820,7 @@ export function createFlowerScrollTailController(
         }
       });
     });
-    if (direction > 0 && !hasTranscriptSelection() && !options.preparing?.() && Math.abs(distanceToLatest()) <= 1
-      && (options.canFollowLatest?.() ?? true)) startFollowing();
+    if (direction > 0 && !pending && Math.abs(distanceToLatest()) <= 1 && canResume()) startFollowing();
     notifyIntent();
   };
   const stabilizeAnchor = () => {
@@ -912,7 +949,8 @@ export function createFlowerScrollTailController(
         const current = gesture();
         if (current) current.scrolled = true;
         if (delta < 0 && followingLatest()) stopFollowing();
-        if (delta > 0 && input.direction >= 0 && (Math.abs(remaining) <= 1 || !readingTailSpace && reachedPreviousBottom)) {
+        const atPaddedEnd = readingTailSpace > 0 && !inspection && height - viewportHeight - scrollTop <= 1;
+        if (delta > 0 && input.direction >= 0 && (atPaddedEnd || Math.abs(remaining) <= 1 || !readingTailSpace && reachedPreviousBottom)) {
           resumeAtTail();
         }
       }
@@ -1015,6 +1053,7 @@ export function createFlowerScrollTailController(
     disclosure[action](title);
   };
   const bind = (nextNode: HTMLDivElement | undefined) => {
+    if (untrack(awaitingReturn)) setIntent('reading');
     replyPosition = undefined;
     releaseTailExtent();
     disconnect?.();
@@ -1065,7 +1104,7 @@ export function createFlowerScrollTailController(
     };
     const onBlur = () => { trace('blur'); finishGesture(); clearHistoryWheel(); clearAnchor(); endUserScroll(); };
     const onSelectionChange = () => {
-      if (!options.smoothContentGrowth || (!followingLatest() && !inspection?.resume)) return;
+      if (!options.smoothContentGrowth || (intent() === 'reading' && !inspection?.resume)) return;
       if (!hasTranscriptSelection()) return;
       trace('selection');
       if (inspection) inspection.resume = undefined;
@@ -1257,6 +1296,7 @@ export function createFlowerScrollTailController(
     finishDisclosure: title => handleDisclosure(title, 'finishDisclosure'),
     releaseDisclosure: title => handleDisclosure(title, 'releaseDisclosure'),
     userInterruptionRevision: () => userInterruptionRevision,
+    deferReturn,
     startFollowing: () => { releaseTailExtent(); startFollowing(); },
     stopFollowing: () => { inspection = undefined; stopFollowing(); },
     onScroll,
@@ -1273,6 +1313,7 @@ export function createFlowerScrollTailController(
     scheduleTailScroll,
     scrollToBottom,
     dispose: () => {
+      if (untrack(awaitingReturn)) setIntent('reading');
       replyPosition = undefined;
       releaseTailExtent();
       clearAutomaticFold();
