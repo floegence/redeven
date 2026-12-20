@@ -3,7 +3,7 @@ type: AI Tool Contract
 title: AI terminal tool runtime
 tags: [ai, terminal, tools, runtime]
 lifecycle: contract
-reviewed_at: "2026-12-19"
+reviewed_at: "2026-12-20"
 ---
 # Summary
 
@@ -33,9 +33,9 @@ Only eligible turns can control input. Users can type in writable shells even wh
 
 A live observation is single-use for input and bound to the exact presentation and reservation. Reject stale, partial, graphics-omitted or historical input bases. A bounded wait can expire without completion. A successful write means PTY delivery. Uncertain delivery must never be replayed automatically. Takeover cancels pending reads under the previous revision and invalidates outstanding input. Stop revokes both capabilities. Reopening historical results never mints a grant.
 
-[Human takeover](../../internal/ai/shared_terminal_handoff.go) releases the reservation, cancels the previous observation and holds the exact active Floret turn. Floret owns the pause count, settlement, pending interactions and wakeup. A human changing views adds no hold. A second terminal has an independent hold. The original shell continues running. Never replay delivered or uncertain input.
+[Human takeover](../../internal/ai/shared_terminal_handoff.go) releases the reservation, cancels the previous observation and holds the exact active Floret turn. Floret owns the pause count, settlement, pending interactions and wakeup. A human changing views adds no hold. Each terminal has an independent hold. Order takeover and release requests per thread through the entire Floret call. Never let a return or a decision about a closed shell overtake a pending pause. Invalidate model reads and input references on every sibling in the same turn while preserving user previews and keyboard ownership. The original shell continues running. Never replay delivered or uncertain input.
 
-The last release permits a fresh provider request after settlement and any outstanding user question. Communicate the change in managed context and require a fresh observation before writing. Return checks both the active controller generation and foreground application under Floeterm's reservation lock. Read-only continuation keeps the keyboard with the human. Closing or revoking a held shell preserves an explicit choice to continue without it while authority remains. A 30-minute wait can be extended. Expiry, authority loss or failure to establish the hold retires the grants and requests cancellation of that exact turn. No pause handle survives Runtime shutdown.
+The last release permits a fresh provider request after settlement and any outstanding user question. Communicate the change in managed context and require a fresh observation before writing. Return checks both the active controller generation and foreground application under Floeterm's reservation lock. Read-only continuation keeps the keyboard with the human. Closing or revoking a held shell preserves an explicit choice to continue without it while authority remains. Block reattachment to that turn until the matching decision is resolved. Closing an unheld shell creates no wait. A 30-minute wait can be extended. Expiry, authority loss or failure to establish the hold retires the grants and requests cancellation of that exact turn. No pause handle survives Runtime shutdown.
 
 ## Command tools
 
@@ -79,7 +79,7 @@ No authority barriers, admission receipts, recovery handles or projection-cursor
 
 # Evidence
 
-- [Cloud client exit](../../internal/agent/shared_terminal_cloud_test.go) uses the remote Env App, separate encrypted proxy and RPC channels, six fresh Chromium launches and a real shell. The local fixture supplies Region acquisition, a controlling worker and scripted model replies. Build Env App first. Run `REDEVEN_CLOUD_TERMINAL_ACCEPTANCE=1 go test -tags floeterm_native -count=1 -timeout 180s ./internal/agent -run '^TestCloudSharedTerminalClientExit$'` with the project runner.
+- [Cloud client exit](../../internal/agent/shared_terminal_cloud_test.go) uses the remote Env App, separate encrypted proxy and RPC channels, fresh Chromium launches and real shells. It reopens with two closed terminals, resolves their waits in reverse order and verifies a single wakeup. The local fixture supplies Region acquisition, a controlling worker and scripted model replies. Build Env App first. Run `REDEVEN_CLOUD_TERMINAL_ACCEPTANCE=1 go test -tags floeterm_native -count=1 -timeout 180s ./internal/agent -run '^TestCloudSharedTerminalClientExit$'` with the project runner.
 - Set `REDEVEN_TERMINAL_STREAM_STRESS=1` for Cloud client exit or [Desktop Quit](../../desktop/scripts/check-shared-terminal-quit.mjs) to add [four-pane streaming](../../internal/envapp/ui_src/scripts/terminalStreamStability.mjs). Requires interactive `top` and Python 3 on the PTY host. Two process monitors, a 30 Hz redraw loop and streamed Redi text run together. The probe samples canvas pixels, exposure, geometry, draft and keyboard routing through both divider axes and completion. Readiness fires on load and recovery. Live previews receive all advancing frames independently.
 - [Shared shell integration](../../internal/ai/shared_terminal_integration_test.go) checks the real PTY, provider wire, approval, takeover and revocation.
 

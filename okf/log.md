@@ -2,6 +2,7 @@
 
 ## 2026-12-20
 
+- Order [multi-terminal handoffs](ai/terminal-tool-runtime.md#shared-interactive-shells) and identify each [closed shell awaiting a decision](ui/flower-terminal-activity.md#shared-shell-controls).
 - Require fresh [terminal sharing consent on Retry](ui/flower-terminal-activity.md#shared-shell-controls), including replies that previously failed before the model request.
 - Use the user's feedback and intended use of existing results to guide [message suggestions](ui/flower-conversation-preferences.md#message-suggestions) when a goal remains open.
 - Separate terminal readiness from live frame updates and add [multi-pane streaming verification](ai/terminal-tool-runtime.md#evidence) for Desktop and Cloud.
