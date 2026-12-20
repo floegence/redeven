@@ -55,6 +55,37 @@ func (g *Server) handleDocuments(w http.ResponseWriter, r *http.Request) bool {
 	var data any
 	var err error
 	switch {
+	case r.Method == "POST" && path == "/spaces":
+		var change documents.SpaceChange
+		if !decode(&change) {
+			return fail(400)
+		}
+		if !live() {
+			return fail(403)
+		}
+		data, err = g.documents.ChangeSpace(ctx, owner, change)
+	case r.Method == "GET" && strings.HasPrefix(path, "/spaces/"):
+		data, err = g.documents.TeamMembers(ctx, owner, strings.TrimPrefix(path, "/spaces/"))
+	case r.Method == "GET" && strings.HasPrefix(path, "/inbox/"):
+		scope, value, _ := strings.Cut(strings.TrimPrefix(path, "/inbox/"), "/")
+		before, e := strconv.ParseInt(value, 10, 64)
+		if e != nil || (scope != "unread" && scope != "all") {
+			return fail(400)
+		}
+		data, err = g.documents.Inbox(ctx, owner, before, scope == "unread")
+	case r.Method == "POST" && path == "/inbox":
+		var change struct {
+			Seq int64 `json:"seq"`
+			All bool  `json:"all"`
+		}
+		if !decode(&change) {
+			return fail(400)
+		}
+		if !live() {
+			return fail(403)
+		}
+		err = g.documents.MarkSeen(ctx, owner, change.Seq, change.All)
+		data = struct{}{}
 	case r.Method == "GET" && path == "":
 		data, err = g.documents.List(ctx, owner, "", 0)
 	case r.Method == "POST" && path == "/search":
@@ -117,6 +148,30 @@ func (g *Server) handleDocuments(w http.ResponseWriter, r *http.Request) bool {
 				return fail(403)
 			}
 			err = g.documents.Move(ctx, owner, id, c.Client, c.Cursor)
+			data = struct{}{}
+		case r.Method == "GET" && (action == "directory" || strings.HasPrefix(action, "directory/")):
+			_, thread, _ := strings.Cut(action, "/")
+			data, err = g.documents.Directory(ctx, owner, id, thread)
+		case r.Method == "GET" && strings.HasPrefix(action, "revisions/"):
+			value := strings.TrimPrefix(action, "revisions/")
+			if uuid.Validate(value) == nil {
+				data, err = g.documents.Revisions(ctx, owner, id, value, 0)
+			} else {
+				before, e := strconv.ParseInt(value, 10, 64)
+				if e != nil {
+					return fail(400)
+				}
+				data, err = g.documents.Revisions(ctx, owner, id, "", before)
+			}
+		case r.Method == "POST" && action == "revisions":
+			var change documents.RevisionChange
+			if !decode(&change) {
+				return fail(400)
+			}
+			if !live() {
+				return fail(403)
+			}
+			err = g.documents.ChangeRevision(ctx, owner, id, change)
 			data = struct{}{}
 		case r.Method == "GET" && action == "members":
 			data, err = g.documents.Members(ctx, owner, id)

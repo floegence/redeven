@@ -1,11 +1,12 @@
 import { Button } from '@floegence/floe-webapp-core/ui';
-import { Check, MessageSquare, RotateCcw, Send, X } from 'lucide-solid';
+import { AtSign, Check, MessageSquare, RotateCcw, Send, X } from 'lucide-solid';
 import { batch, createEffect, createMemo, createSignal, For, on, onCleanup, Show } from 'solid-js';
 import { useI18n } from '../i18n';
 import { createClientId } from '../utils/clientId';
+import { MemberPicker } from './MemberPicker';
 import { Avatar, personName } from './People';
 import { bytes } from './documentText';
-import { moveQuote, type Person } from './collaboration';
+import { moveQuote, moveTags, commentBody, type CommentTag, type Person } from './collaboration';
 import type { TextSurface } from './textSurface';
 import type { DocsWorkspace, Label, Span } from './workspace';
 
@@ -37,6 +38,8 @@ export function createDiscussions(
     [selected, setSelected] = createSignal(''),
     [anchor, setAnchor] = createSignal<Anchor>();
   const [drafts, setDrafts] = createSignal<Record<string, string>>({});
+  const tags = new Map<string, CommentTag[]>();
+  const messageBody = () => commentBody(text(), tags.get(selected()) ?? []);
   const attempts = new Map<string, { id: string; message: string }>();
   const [list, setList] = createSignal<List>();
   const [failed, setFailed] = createSignal<Label>();
@@ -54,7 +57,18 @@ export function createDiscussions(
   const current = () => threads().find((item) => item.id === selected());
   const anchored = () => list()?.revision === w.head()?.revision && !w.dirty() && !w.remote();
   const text = () => drafts()[selected()] ?? '';
-  const setText = (value: string) => setDrafts((prev) => ({ ...prev, [selected()]: value }));
+  function setText(value: string, tag?: CommentTag) {
+    const key = selected();
+    const refs = moveTags(text(), value, tags.get(key) ?? []);
+    if (tag) refs.push(tag);
+    if (refs.length)
+      tags.set(
+        key,
+        refs.sort((a, b) => a.start - b.start),
+      );
+    else tags.delete(key);
+    setDrafts((prev) => ({ ...prev, [key]: value }));
+  }
   const refresh = () => retry((n) => n + 1);
   function close() {
     setOpen(false);
@@ -69,6 +83,7 @@ export function createDiscussions(
         setFailed();
         setDrafts({});
         attempts.clear();
+        tags.clear();
         setResolved(false);
         setBusy(false);
       });
@@ -156,7 +171,7 @@ export function createDiscussions(
   async function send(done?: boolean) {
     const item = current(),
       root = anchor(),
-      message = text().trim(),
+      message = messageBody(),
       key = docKey(),
       dest = selected();
     if (!canPost() || busy() || !key || (!item && !root) || (!item && root?.revision !== w.head()?.revision)) return;
@@ -179,6 +194,7 @@ export function createDiscussions(
       if (key !== docKey()) return;
       if (done === undefined) {
         attempts.delete(dest);
+        tags.delete(dest);
         setDrafts((prev) => ({ ...prev, [dest]: '' }));
         if (!item) {
           setAnchor();
@@ -212,6 +228,7 @@ export function createDiscussions(
     start,
     text,
     setText,
+    messageBody,
     send,
     busy,
     failed,
@@ -219,6 +236,7 @@ export function createDiscussions(
     reload,
     discard: () => {
       attempts.delete('');
+      tags.delete('');
       setAnchor();
       setText('');
       setFailed();
@@ -244,7 +262,11 @@ function Message(props: { value: Comment; t: Props['t'] }) {
           })}
         </small>
       </div>
-      <p>{props.value.message}</p>
+      <p>
+        <For each={props.value.message.split(/(\[@[^\]\r\n]{1,80}\]\(#member\/[a-f0-9]{20}\))/g)}>
+          {(chunk, i) => (i() % 2 ? <span class="docs-person-ref">{chunk.slice(1, chunk.indexOf(']'))}</span> : chunk)}
+        </For>
+      </p>
     </div>
   );
 }
@@ -295,7 +317,29 @@ function Compose(props: Props & { newThread?: boolean }) {
   const i18n = useI18n();
   const label = () => t(props.newThread ? 'addComment' : 'reply');
   const stale = () => props.newThread && c.anchor()?.revision !== w.head()?.revision;
-  const tooLong = () => bytes(c.text().trim()) > 4096;
+  const tooLong = () => bytes(c.messageBody()) > 4096;
+  const [pick, setPick] = createSignal<number>();
+  function finish(label?: string, id?: string) {
+    const pos = pick();
+    setPick();
+    if (pos === undefined) return;
+    let end = pos + 1;
+    if (label && id) {
+      c.setText(c.text().slice(0, pos) + label + ' ' + c.text().slice(pos + 1), { start: pos, label, id });
+      end = pos + label.length + 1;
+    }
+    queueMicrotask(() => {
+      if (input?.isConnected) {
+        input.focus();
+        input.setSelectionRange(end, end);
+      }
+    });
+  }
+  function at() {
+    input.setRangeText('@', input.selectionStart, input.selectionEnd, 'end');
+    c.setText(input.value);
+    setPick(input.selectionStart - 1);
+  }
   let input!: HTMLTextAreaElement;
   queueMicrotask(() => {
     if (input?.isConnected && props.newThread) input.focus();
@@ -310,18 +354,41 @@ function Compose(props: Props & { newThread?: boolean }) {
         maxLength={4096}
         value={c.text()}
         readOnly={c.busy()}
-        onInput={(e) => c.setText(e.currentTarget.value)}
+        onInput={(e) => {
+          const node = e.currentTarget;
+          setPick();
+          c.setText(node.value);
+          const pos = node.selectionStart - 1;
+          if (!e.isComposing && e.data === '@' && w.entry()?.shared && (pos === 0 || /\s/.test(node.value[pos - 1])))
+            setPick(pos);
+        }}
         onKeyDown={(e) => {
-          if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.isComposing) {
+          if (pick() === undefined && e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.isComposing) {
             e.preventDefault();
             void c.send();
           }
         }}
       />
+      <Show when={pick() !== undefined}>
+        <MemberPicker w={w} t={t} close={() => finish()} thread={c.selected()} pick={finish} />
+      </Show>
       <Show when={stale() || tooLong()}>
         <p role="alert">{t(stale() ? 'stale' : 'promptLimit')}</p>
       </Show>
       <div class="docs-controls">
+        <Show when={w.entry()?.shared}>
+          <button
+            type="button"
+            class="docs-icon"
+            aria-label={t('pickMember')}
+            title={t('pickMember')}
+            disabled={c.busy() || pick() !== undefined}
+            onClick={at}
+          >
+            <AtSign />
+          </button>
+          <span class="docs-space" />
+        </Show>
         <Show when={props.newThread}>
           <Button variant="ghost" size="sm" disabled={c.busy()} onClick={c.discard}>
             {i18n.t('common.actions.cancel')}
@@ -330,7 +397,7 @@ function Compose(props: Props & { newThread?: boolean }) {
         <Button
           size="sm"
           loading={c.busy()}
-          disabled={!c.text().trim() || stale() || tooLong() || c.busy()}
+          disabled={pick() !== undefined || !c.text().trim() || stale() || tooLong() || c.busy()}
           onClick={() => void c.send()}
         >
           <Send size={14} />

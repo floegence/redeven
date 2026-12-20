@@ -8,6 +8,7 @@ import {
   Download,
   FilePlus2,
   History,
+  GitPullRequest,
   Network,
   MessageSquare,
   ListTree,
@@ -20,9 +21,11 @@ import {
   Sparkles,
 } from 'lucide-solid';
 import { createEffect, createMemo, createSignal, on, Show, untrack } from 'solid-js';
+import { docsTeams, isTeamLabel } from '../i18n/locales/docsTeams';
 import { useI18n } from '../i18n';
 import { useEnvContext } from '../pages/EnvContext';
 import { readRendererScopedUIStorageItem, writeRendererScopedUIStorageItem } from '../services/uiStorage';
+import { Inbox, Revisions, SuggestionBar, reviewNotice, type Notice } from './ReviewCenter';
 import { People } from './People';
 import { CollaborationLayer } from './CollaborationLayer';
 import { createDiscussions, Discussions } from './Discussions';
@@ -40,6 +43,7 @@ import { RichEditor } from './RichEditor';
 import { createDocsWorkspace, type DocumentRequest, type EditTarget, type Span, type Label } from './workspace';
 import './docs.css';
 import './collaboration.css';
+import './teams.css';
 
 type Navigation = { request?: DocumentRequest; consumed?: (request: DocumentRequest) => void };
 export default function DocsPage(props: { visible: boolean } & Navigation) {
@@ -95,7 +99,7 @@ export function DocsLibrary(
   },
 ) {
   const i18n = useI18n();
-  const t = (key: Label) => i18n.t(('docs.' + key) as `docs.${Label}`);
+  const t = (key: Label) => (isTeamLabel(key) ? docsTeams[i18n.locale()][key] : i18n.t(`docs.${key}`));
   const w = createDocsWorkspace({
     scope: props.scope,
     ready: () => props.ready,
@@ -146,6 +150,8 @@ export function DocsLibrary(
   }
   let commands: RichCommand | undefined;
   let jumpHeading: ((node: HTMLElement) => void) | undefined;
+  const [revisions, setRevisions] = createSignal<{ target: string }>();
+  const [jump, setJump] = createSignal<Notice>();
   const [detail, setDetail] = createSignal(false);
   const [panel, setPanel] = createSignal<Panel>();
   const [reviewID, setReviewID] = createSignal<string>();
@@ -156,7 +162,7 @@ export function DocsLibrary(
   const discussion = createDiscussions(
     w,
     () => props.ready && props.visible,
-    () => props.ready && props.write,
+    () => props.ready && props.write && !w.suggesting(),
     surface,
     () => {
       opening++;
@@ -176,15 +182,22 @@ export function DocsLibrary(
     setWriting(undefined);
   }
   const [bound, setBound] = createSignal(false);
-  const canAsk = () => props.execute && w.editable() && (source() || bound()) && !w.composing();
+  const canAsk = () => !w.suggesting() && props.execute && w.editable() && (source() || bound()) && !w.composing();
   const key = 'redeven.docs.current:' + props.scope;
   let container!: HTMLElement;
   let capture: ((whole?: boolean, range?: Span) => EditTarget) | undefined;
   let text: HTMLTextAreaElement | undefined, title: HTMLInputElement | undefined;
   let newTitle = false;
+  const destination = () => w.destination(filter());
+  const canCreate = () => !w.suggesting() && (!destination() || ['owner', 'editor'].includes(destination()!.role));
   const folder = () => w.folders().find((f) => f.id === filter())?.id;
   createEffect(() => {
-    if (w.loaded() && !['all', 'recent', 'favorites', 'shared', 'archived'].includes(filter()) && !folder())
+    if (
+      w.loaded() &&
+      !['all', 'recent', 'favorites', 'shared', 'archived'].includes(filter()) &&
+      !folder() &&
+      !destination()
+    )
       setFilter('all');
   });
   createEffect(
@@ -216,6 +229,8 @@ export function DocsLibrary(
   createEffect(
     on(w.epoch, () => {
       setLinks();
+      setRevisions();
+      setJump();
       setBroken(false);
       setReveal();
       if (panel() === 'join' || panel() === 'compare') {
@@ -335,12 +350,13 @@ export function DocsLibrary(
   }
   async function create() {
     newTitle = true;
+    const team = destination() ? filter() : undefined;
     const group = folder();
-    const ok = await w.create(false, undefined, group);
+    const ok = team ? await w.createInSpace(team) : await w.create(false, undefined, group);
     newTitle = false;
     if (ok) {
       setQuery('');
-      setFilter(group ?? 'all');
+      setFilter(team ?? group ?? 'all');
       setDetail(true);
     }
   }
@@ -357,19 +373,21 @@ export function DocsLibrary(
     if (w.dirty() && !w.failure()) void w.save();
   }
   const status = (): Label =>
-    w.offline() || !props.ready
-      ? 'offline'
-      : w.saving()
-        ? 'saving'
-        : w.dirty()
-          ? 'pending'
-          : w.head()?.archived
-            ? 'archived'
-            : w.editable()
-              ? 'saved'
-              : w.head()?.role === 'commenter'
-                ? 'commenter'
-                : 'viewer';
+    w.suggesting()
+      ? 'suggestMode'
+      : w.offline() || !props.ready
+        ? 'offline'
+        : w.saving()
+          ? 'saving'
+          : w.dirty()
+            ? 'pending'
+            : w.head()?.archived
+              ? 'archived'
+              : w.editable()
+                ? 'saved'
+                : w.head()?.role === 'commenter'
+                  ? 'commenter'
+                  : 'viewer';
   const toggleLibrary = () => {
     if ((sidebar() || discussion.open()) && container.clientWidth <= 1080) {
       discussion.close();
@@ -381,6 +399,62 @@ export function DocsLibrary(
     setDetail(false);
     setCollapsed(container.clientWidth > 660 && !collapsed());
   };
+  async function reviewChanges() {
+    const id = w.head()?.id;
+    if (!id || w.suggesting() || !(await w.flush()) || w.head()?.id !== id) return;
+    setRevisions({ target: '' });
+  }
+  async function startSuggestion() {
+    if (await w.startSuggestion()) {
+      discussion.close();
+      resetWriting();
+      setRevisions();
+      setDetail(true);
+      queueMicrotask(() => surface()?.node.focus());
+    }
+  }
+  async function visitNotice(n: Notice) {
+    if (
+      w.suggesting() ||
+      !(await w.flush()) ||
+      (w.head()?.id !== n.doc && !(await w.open(n.doc))) ||
+      w.head()?.id !== n.doc
+    )
+      return false;
+    setQuery('');
+    setFilter('all');
+    setDetail(true);
+    setExpanded(false);
+    discussion.close();
+    if (reviewNotice(n)) setRevisions({ target: n.target });
+    else setJump(n);
+    return true;
+  }
+  createEffect(() => {
+    const n = jump(),
+      s = surface();
+    if (!n || !s?.node.isConnected || n.doc !== w.head()?.id) return;
+    if (n.kind === 'bodyMention') {
+      const marker = '#member/' + n.target;
+      const start = w.draft().markdown.indexOf(marker);
+      if (start >= 0) {
+        const from = w.draft().markdown.lastIndexOf('[', start);
+        if (from >= 0) {
+          const span = { start: from + 1, end: start - 2 };
+          requestAnimationFrame(() => {
+            if (surface() === s && n.doc === w.head()?.id) s.reveal(span);
+          });
+        }
+      }
+      setJump();
+      return;
+    }
+    const item = discussion.threads().find((r) => r.id === n.target);
+    if (item && discussion.anchored()) {
+      setJump();
+      discussion.select(item);
+    }
+  });
   function choose(id: string) {
     const term = query().trim();
     const showHit = () => {
@@ -426,6 +500,7 @@ export function DocsLibrary(
           <BookOpen size={18} />
           <strong>{t('title')}</strong>
           <span class="docs-space" />
+          <Inbox w={w} t={t} write={props.ready && props.write} open={visitNotice} />
           <button
             class="docs-icon"
             type="button"
@@ -442,7 +517,7 @@ export function DocsLibrary(
               type="button"
               title={t('create')}
               aria-label={t('create')}
-              disabled={w.busy() || !props.ready}
+              disabled={w.busy() || !props.ready || !canCreate()}
               onClick={() => void create()}
             >
               <Plus />
@@ -478,7 +553,7 @@ export function DocsLibrary(
               <FilePlus2 size={38} />
               <h2>{t(w.failure() ?? (w.loaded() ? 'empty' : 'title'))}</h2>
               <Show when={props.write}>
-                <Button disabled={!props.ready || w.busy()} onClick={() => void create()}>
+                <Button disabled={!props.ready || w.busy() || !canCreate()} onClick={() => void create()}>
                   {t('create')}
                 </Button>
               </Show>
@@ -531,8 +606,22 @@ export function DocsLibrary(
                 <Show when={!doc().archived}>
                   <People w={w} t={t} write={props.write && props.ready} />
                   <button
-                    class="docs-icon docs-open-comments"
                     type="button"
+                    class="docs-icon docs-badge-button"
+                    title={t('revisions')}
+                    aria-label={t('revisions')}
+                    disabled={w.suggesting() || w.busy() || !!w.remote()}
+                    onClick={() => void reviewChanges()}
+                  >
+                    <GitPullRequest />
+                    <Show when={w.entry()?.pending}>
+                      <small>{w.entry()?.pending}</small>
+                    </Show>
+                  </button>
+                  <button
+                    class="docs-icon docs-open-comments docs-badge-button"
+                    type="button"
+                    disabled={w.suggesting()}
                     aria-label={t('comments')}
                     title={t('comments')}
                     aria-pressed={discussion.open()}
@@ -544,7 +633,7 @@ export function DocsLibrary(
                     </Show>
                   </button>
                 </Show>
-                <Show when={props.execute && doc().editable && props.write}>
+                <Show when={props.execute && doc().editable && props.write && !w.suggesting()}>
                   <button
                     ref={askButton}
                     class="docs-ask"
@@ -577,6 +666,7 @@ export function DocsLibrary(
                 <button
                   type="button"
                   class="docs-icon"
+                  disabled={w.suggesting()}
                   aria-label={t('history')}
                   title={t('history')}
                   onClick={() => void show('history')}
@@ -586,7 +676,7 @@ export function DocsLibrary(
                 <button type="button" class="docs-icon" aria-label={t('export')} title={t('export')} onClick={download}>
                   <Download />
                 </button>
-                <Show when={props.write && doc().owner}>
+                <Show when={props.write && doc().owner && !w.suggesting()}>
                   <Show
                     when={!doc().archived}
                     fallback={
@@ -626,6 +716,9 @@ export function DocsLibrary(
                   </Show>
                 </Show>
               </header>
+              <Show when={w.suggesting()}>
+                <SuggestionBar w={w} t={t} />
+              </Show>
               <Show when={broken()}>
                 <div class="docs-warning" role="status">
                   <span>{t('brokenLink')}</span>
@@ -642,7 +735,7 @@ export function DocsLibrary(
                   </Button>
                 </div>
               </Show>
-              <Show when={!w.remote() && !w.failure() && w.proposalID()}>
+              <Show when={!w.remote() && !w.failure() && !w.suggesting() && w.proposalID()}>
                 {(id) => (
                   <div class="docs-suggestion" role="status">
                     <Sparkles size={16} aria-hidden="true" />
@@ -761,7 +854,7 @@ export function DocsLibrary(
                       t={t}
                       surface={surface()}
                       state={discussion}
-                      visible={props.visible && props.ready}
+                      visible={props.visible && props.ready && !w.suggesting()}
                       write={props.write}
                     />
                   </div>
@@ -783,6 +876,18 @@ export function DocsLibrary(
             open={expanded()}
             close={hideSidebar}
             restart={() => void startWriting('new')}
+          />
+        )}
+      </Show>
+      <Show when={revisions()} keyed>
+        {(v) => (
+          <Revisions
+            w={w}
+            t={t}
+            target={v.target}
+            close={() => setRevisions()}
+            start={() => void startSuggestion()}
+            write={props.ready && props.write}
           />
         )}
       </Show>

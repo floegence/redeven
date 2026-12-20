@@ -31,6 +31,19 @@ var accessSchema = map[string]string{
 	"invites": `CREATE TABLE invites (doc TEXT PRIMARY KEY NOT NULL REFERENCES documents(id),digest BLOB NOT NULL UNIQUE,role TEXT NOT NULL CHECK(role IN ('viewer','commenter','editor')),expires INTEGER NOT NULL)`,
 }
 var schema = map[string]string{
+	"spaces":             `CREATE TABLE spaces(id TEXT PRIMARY KEY NOT NULL, owner TEXT NOT NULL, name TEXT NOT NULL, version INTEGER NOT NULL, UNIQUE(owner,name))`,
+	"team_members":       `CREATE TABLE team_members(space TEXT NOT NULL REFERENCES spaces(id),actor TEXT NOT NULL,name TEXT NOT NULL,role TEXT NOT NULL CHECK(role IN ('owner','editor','commenter','viewer')),token TEXT UNIQUE NOT NULL,PRIMARY KEY(space,actor))`,
+	"team_invites":       `CREATE TABLE team_invites(space TEXT PRIMARY KEY NOT NULL REFERENCES spaces(id),digest BLOB UNIQUE NOT NULL,role TEXT NOT NULL CHECK(role IN ('editor','commenter','viewer')),expires INTEGER NOT NULL)`,
+	"team_folders":       `CREATE TABLE team_folders(id TEXT PRIMARY KEY NOT NULL,space TEXT NOT NULL REFERENCES spaces(id),name TEXT NOT NULL,UNIQUE(space,name))`,
+	"team_docs":          `CREATE TABLE team_docs(doc TEXT PRIMARY KEY NOT NULL REFERENCES documents(id),space TEXT NOT NULL REFERENCES spaces(id),folder TEXT REFERENCES team_folders(id))`,
+	"team_contents":      `CREATE INDEX team_contents ON team_docs(space,folder)`,
+	"team_roles":         `CREATE TABLE team_roles(space TEXT NOT NULL,actor TEXT NOT NULL,scope TEXT NOT NULL,role TEXT NOT NULL CHECK(role IN ('hidden','viewer','commenter','editor')),PRIMARY KEY(space,actor,scope),FOREIGN KEY(space,actor) REFERENCES team_members(space,actor) ON DELETE CASCADE)`,
+	"notices":            `CREATE TABLE notices(seq INTEGER PRIMARY KEY AUTOINCREMENT,recipient TEXT NOT NULL,doc TEXT NOT NULL REFERENCES documents(id),actor TEXT NOT NULL,kind TEXT NOT NULL,target TEXT NOT NULL,created INTEGER NOT NULL,seen INTEGER NOT NULL DEFAULT 0)`,
+	"inbox":              `CREATE INDEX inbox ON notices(recipient,seen,seq)`,
+	"body_mentions":      `CREATE TABLE body_mentions(doc TEXT NOT NULL REFERENCES documents(id),person TEXT NOT NULL,PRIMARY KEY(doc,person))`,
+	"tracked":            `CREATE TABLE tracked(id TEXT UNIQUE NOT NULL,doc TEXT NOT NULL,base INTEGER NOT NULL,author TEXT NOT NULL,title TEXT NOT NULL,markdown TEXT NOT NULL,created INTEGER NOT NULL,state TEXT NOT NULL CHECK(state IN ('pending','accepted','rejected','withdrawn','outdated')),reviewer TEXT NOT NULL DEFAULT '',decided INTEGER NOT NULL DEFAULT 0,published INTEGER NOT NULL DEFAULT 0,selection TEXT NOT NULL DEFAULT '',FOREIGN KEY(doc,base) REFERENCES versions(doc,revision))`,
+	"tracked_doc":        `CREATE INDEX tracked_doc ON tracked(doc,state,created)`,
+	"version_authors":    `CREATE TABLE version_authors(doc TEXT NOT NULL,revision INTEGER NOT NULL,actor TEXT NOT NULL,kind TEXT NOT NULL,PRIMARY KEY(doc,revision),FOREIGN KEY(doc,revision) REFERENCES versions(doc,revision))`,
 	"doc_members":        `CREATE INDEX doc_members ON members(doc,actor)`,
 	"doc_names":          `CREATE TABLE doc_names (doc TEXT NOT NULL REFERENCES documents(id),actor TEXT NOT NULL,name TEXT NOT NULL CHECK(length(name) BETWEEN 1 AND 48),PRIMARY KEY(doc,actor))`,
 	"live_floor":         `CREATE TABLE live_floor (doc TEXT PRIMARY KEY NOT NULL,revision INTEGER NOT NULL,FOREIGN KEY(doc,revision) REFERENCES versions(doc,revision))`,
@@ -62,7 +75,7 @@ type Store struct {
 	rooms     map[string]map[*Presence]struct{}
 }
 
-var generations = [][]string{{"documents", "versions", "members", "invites"}, {"proposals", "chat_links"}, {"folders", "placements", "writing_threads", "writing_turns"}, {"search_heads", "doc_links", "doc_backlinks", "joint_sessions", "joint_sources", "joint_dependencies"}, {"doc_members", "doc_names", "live_floor", "discussions", "doc_discussions", "comments"}}
+var generations = [][]string{{"documents", "versions", "members", "invites"}, {"proposals", "chat_links"}, {"folders", "placements", "writing_threads", "writing_turns"}, {"search_heads", "doc_links", "doc_backlinks", "joint_sessions", "joint_sources", "joint_dependencies"}, {"doc_members", "doc_names", "live_floor", "discussions", "doc_discussions", "comments"}, {"spaces", "team_members", "team_invites", "team_folders", "team_docs", "team_contents", "team_roles", "notices", "inbox", "body_mentions", "tracked", "tracked_doc", "version_authors"}}
 
 func createTables(tx *sql.Tx, version int) error {
 	for _, name := range generations[version-1] {
@@ -74,7 +87,7 @@ func createTables(tx *sql.Tx, version int) error {
 }
 
 func Open(path string) (*Store, error) {
-	spec := sqliteutil.Spec{Kind: "documents", MinimumVersion: 1, CurrentVersion: 5,
+	spec := sqliteutil.Spec{Kind: "documents", MinimumVersion: 1, CurrentVersion: 6,
 		ValidateExisting: func(tx *sql.Tx) error {
 			var version int
 			if err := tx.QueryRow("PRAGMA user_version").Scan(&version); err != nil {
@@ -103,6 +116,7 @@ func Open(path string) (*Store, error) {
 			}},
 			{FromVersion: 3, ToVersion: 4, Apply: migrateKnowledge},
 			{FromVersion: 4, ToVersion: 5, Apply: migrateCollaboration},
+			{FromVersion: 5, ToVersion: 6, Apply: migrateTeams},
 		},
 		Pragmas: []string{"PRAGMA foreign_keys=ON", "PRAGMA journal_mode=WAL", "PRAGMA busy_timeout=3000"},
 		Initialize: func(tx *sql.Tx) error {
@@ -111,7 +125,10 @@ func Open(path string) (*Store, error) {
 					return err
 				}
 			}
-			return migrateCollaboration(tx)
+			if err := migrateCollaboration(tx); err != nil {
+				return err
+			}
+			return migrateTeams(tx)
 		}, Verify: verify}
 	if _, err := sqliteutil.Inspect(path, spec); err != nil {
 		return nil, err
@@ -124,7 +141,7 @@ func Open(path string) (*Store, error) {
 }
 
 func verify(tx *sql.Tx) error {
-	if err := verifySchema(tx, 5); err != nil {
+	if err := verifySchema(tx, 6); err != nil {
 		return err
 	}
 	var invalid bool
@@ -144,7 +161,10 @@ func verify(tx *sql.Tx) error {
 	if err := verifyKnowledge(tx); err != nil {
 		return err
 	}
-	return verifyCollaboration(tx)
+	if err := verifyCollaboration(tx); err != nil {
+		return err
+	}
+	return verifyTeams(tx)
 }
 
 func verifySchema(tx *sql.Tx, version int) error {
@@ -215,6 +235,11 @@ func key(o Owner) string {
 }
 
 type Summary struct {
+	Space      string  `json:"space,omitempty"`
+	TeamFolder string  `json:"team_folder,omitempty"`
+	Pending    int     `json:"pending,omitempty"`
+	Author     *Person `json:"author,omitempty"`
+	Kind       string  `json:"kind,omitempty"`
 	Placement
 	Role       string `json:"role"`
 	Grant      string `json:"grant,omitempty"`
@@ -241,13 +266,13 @@ type Content struct {
 }
 
 // Use the same membership predicate for listings, historical snapshots and writes.
-const fields = `coalesce(l.folder,''),coalesce(l.favorite,0),coalesce(l.pinned,0),coalesce(l.visited,0),d.id,v.title,v.revision,v.updated,d.owner=?1,(d.owner=?1 OR coalesce(m.editable,0)) AND d.archived=0,d.archived,coalesce((SELECT p.id FROM proposals p WHERE p.actor=?1 AND p.doc=d.id AND v.revision=d.revision),''),CASE WHEN d.owner=?1 THEN 'owner' ELSE m.role END,coalesce(m.grant_id,''),max(coalesce(m.since,1),coalesce((SELECT f.revision FROM live_floor f WHERE f.doc=d.id),d.revision)),EXISTS(SELECT 1 FROM members a WHERE a.doc=d.id)`
-const documentJoins = ` FROM documents d JOIN versions v ON v.doc=d.id LEFT JOIN placements l ON l.doc=d.id AND l.actor=?1 LEFT JOIN members m ON m.actor=?1 AND m.doc=d.id`
+const fields = `coalesce(l.folder,''),coalesce(l.favorite,0),coalesce(l.pinned,0),coalesce(l.visited,0),d.id,v.title,v.revision,v.updated,d.owner=?1,(d.owner=?1 OR coalesce(m.editable,0)) AND d.archived=0,d.archived,coalesce((SELECT p.id FROM proposals p WHERE p.actor=?1 AND p.doc=d.id AND v.revision=d.revision),''),CASE WHEN d.owner=?1 THEN 'owner' ELSE m.role END,coalesce(m.grant_id,''),max(coalesce(m.since,1),coalesce((SELECT f.revision FROM live_floor f WHERE f.doc=d.id),d.revision)),EXISTS(SELECT 1 FROM members a WHERE a.doc=d.id),coalesce(team.space,''),coalesce(team.folder,''),(SELECT count(*) FROM tracked tr WHERE tr.doc=d.id AND tr.state='pending' AND tr.base>=coalesce(m.since,1))`
+const documentJoins = ` FROM documents d JOIN versions v ON v.doc=d.id LEFT JOIN placements l ON l.doc=d.id AND l.actor=?1 LEFT JOIN members m ON m.actor=?1 AND m.doc=d.id LEFT JOIN team_docs team ON team.doc=d.id`
 const membership = ` WHERE (d.owner=?1 OR (d.archived=0 AND v.revision>=m.since))`
 const visible = documentJoins + membership
 
 func (v *Summary) fields() []any {
-	return []any{&v.Folder, &v.Favorite, &v.Pinned, &v.Visited, &v.ID, &v.Title, &v.Revision, &v.Updated, &v.Owner, &v.Editable, &v.Archived, &v.ProposalID, &v.Role, &v.Grant, &v.Floor, &v.Shared}
+	return []any{&v.Folder, &v.Favorite, &v.Pinned, &v.Visited, &v.ID, &v.Title, &v.Revision, &v.Updated, &v.Owner, &v.Editable, &v.Archived, &v.ProposalID, &v.Role, &v.Grant, &v.Floor, &v.Shared, &v.Space, &v.TeamFolder, &v.Pending}
 }
 
 // List returns the current library, or a page of versions before an exclusive cursor.
@@ -266,7 +291,12 @@ func list(ctx context.Context, q interface {
 		suffix = ` AND d.id=?2 AND (?3=0 OR v.revision<?3) ORDER BY v.revision DESC LIMIT 50`
 		args = append(args, id, before)
 	}
-	rows, err := q.QueryContext(ctx, "SELECT "+fields+visible+suffix, args...)
+	cols, joins := fields, visible
+	if id != "" {
+		cols += `,coalesce(va.actor,''),coalesce(va.kind,''),coalesce(dn.name,''),coalesce(d.owner=va.actor,0)`
+		joins = documentJoins + ` LEFT JOIN version_authors va ON va.doc=d.id AND va.revision=v.revision LEFT JOIN doc_names dn ON dn.doc=d.id AND dn.actor=va.actor` + membership
+	}
+	rows, err := q.QueryContext(ctx, "SELECT "+cols+joins+suffix, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -274,8 +304,18 @@ func list(ctx context.Context, q interface {
 	out := []Summary{}
 	for rows.Next() {
 		var v Summary
-		if err := rows.Scan(v.fields()...); err != nil {
+		var who, name string
+		var owner bool
+		dest := v.fields()
+		if id != "" {
+			dest = append(dest, &who, &v.Kind, &name, &owner)
+		}
+		if err := rows.Scan(dest...); err != nil {
 			return nil, err
+		}
+		if who != "" {
+			p := person(id, who, name, owner)
+			v.Author = &p
 		}
 		out = append(out, v)
 	}
@@ -483,14 +523,31 @@ func (s *Store) save(ctx context.Context, o Owner, id string, c Change, origin O
 	}
 	if c.Archived != nil {
 		doc.Archived = *c.Archived
+		if _, err := tx.ExecContext(ctx, "DELETE FROM notices WHERE doc=?", id); err != nil {
+			return empty, err
+		}
 		if _, err := tx.ExecContext(ctx, "DELETE FROM proposals WHERE doc=?", id); err != nil {
+			return empty, err
+		}
+		if err := detachTeam(ctx, tx, id); err != nil {
 			return empty, err
 		}
 		if err := revoke(ctx, tx, id); err != nil {
 			return empty, err
 		}
 	}
-	if err := appendSnapshot(ctx, tx, id, c.Base+1, doc, c.Live); err != nil {
+	kind := "edited"
+	switch {
+	case c.Base == 0:
+		kind = "createdDoc"
+	case c.Restore > 0:
+		kind = "restoredDoc"
+	case c.Archived != nil:
+		kind = "archiveChange"
+	case c.ProposalID != "" || origin.Thread != "":
+		kind = "redi"
+	}
+	if err := appendSnapshot(ctx, tx, id, c.Base+1, doc, c.Live, actor, kind); err != nil {
 		return empty, err
 	}
 	if origin.Thread != "" {
@@ -505,7 +562,7 @@ func (s *Store) save(ctx context.Context, o Owner, id string, c Change, origin O
 	return saved, s.commit(tx, users)
 }
 
-func appendSnapshot(ctx context.Context, tx *sql.Tx, id string, next int64, doc Document, live bool) error {
+func appendSnapshot(ctx context.Context, tx *sql.Tx, id string, next int64, doc Document, live bool, actor, kind string) error {
 	if next > 1 {
 		if err := moveDiscussions(ctx, tx, id, next-1, doc.Markdown); err != nil {
 			return err
@@ -525,5 +582,11 @@ func appendSnapshot(ctx context.Context, tx *sql.Tx, id string, next int64, doc 
 	if err := invalidateJoint(ctx, tx, id, ""); err != nil {
 		return err
 	}
-	return indexHead(ctx, tx, id, next, doc.Title, doc.Markdown)
+	if _, err := tx.ExecContext(ctx, "INSERT INTO version_authors VALUES(?,?,?,?)", id, next, actor, kind); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, "UPDATE tracked SET state='outdated',decided=? WHERE doc=? AND state='pending' AND base<?", time.Now().UnixMilli(), id, next); err != nil {
+		return err
+	}
+	return indexHeadBy(ctx, tx, id, next, doc.Title, doc.Markdown, actor)
 }

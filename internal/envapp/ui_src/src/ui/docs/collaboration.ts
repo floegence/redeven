@@ -52,6 +52,31 @@ export function moveQuote(before: string, after: string, offset: number, quote: 
   return after.startsWith(quote, moved) ? moved : undefined;
 }
 
+// A typed name is plain text. Only an intact occurrence picked from the
+// directory may encode a recipient, even when the name appears twice.
+export type CommentTag = { start: number; label: string; id: string };
+export function moveTags(before: string, after: string, tags: CommentTag[]) {
+  if (!tags.length) return [];
+  const edits = splices(before, after);
+  if (!edits) return [];
+  return tags.flatMap(({ start, label, id }) => {
+    if (edits.some((e) => e.from < start + label.length && e.to > start)) return [];
+    const pos = mapOffset(edits, start);
+    if (!after.startsWith(label, pos) || /^[\p{L}\p{M}\p{N}_]/u.test(after.slice(pos + label.length))) return [];
+    return [{ start: pos, label, id }];
+  });
+}
+export function commentBody(value: string, tags: CommentTag[]) {
+  let end = 0,
+    result = '';
+  for (const { start, label, id } of tags) {
+    if (start < end || !value.startsWith(label, start)) continue;
+    result += value.slice(end, start) + '[' + label + '](#member/' + id + ')';
+    end = start + label.length;
+  }
+  return (result + value.slice(end)).trim();
+}
+
 // The Runtime serializes revisions. Rebuild both Yjs branches from that exact
 // common ancestor so neither a browser nor a relay has to persist binary state.
 // Client IDs are local to this isolated merge and order same-position inserts

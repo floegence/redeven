@@ -1,18 +1,38 @@
 import { createClientId } from '../utils/clientId';
-import { mergeRevision, type Roster, type Cursor, type Role } from './collaboration';
+import { mergeRevision, type Roster, type Cursor, type Role, type Person } from './collaboration';
 import { batch, createEffect, createMemo, createSignal, on, onCleanup } from 'solid-js';
 import { fetchSessionJSON, isSessionEventAuthorizationError, readSessionEvents } from '../services/sessionHTTP';
 import { bytes } from './documentText';
+import type { TeamLabel } from '../i18n/locales/docsTeams';
 import type { enUS } from '../i18n/locales';
 
 export type DocsWorkspace = ReturnType<typeof createDocsWorkspace>;
-export type Label = keyof typeof enUS.docs;
+export type Label = keyof typeof enUS.docs | TeamLabel;
 export type Content = { title: string; markdown: string };
 export type DocumentRequest = { scope: string; id: string; proposalID?: string };
 export type Proposal = Content & { id: string; base_revision: number };
 export type Folder = { id: string; name: string };
+export type Space = Folder & { role: Role; version: number; folders: (Folder & { role: Role })[] };
+export type SpaceChange = {
+  action: string;
+  id?: string;
+  version?: number;
+  name?: string;
+  folder?: string;
+  grant?: string;
+  scope?: string;
+  role?: string;
+  document?: string;
+  base?: number;
+  code?: string;
+};
 export type Placement = { folder?: string; pinned?: boolean; favorite?: boolean };
 export type Summary = Placement & {
+  space?: string;
+  team_folder?: string;
+  author?: Person;
+  kind?: Label;
+  pending?: number;
   role?: Role;
   grant?: string;
   floor?: number;
@@ -58,6 +78,9 @@ export function createDocsWorkspace(options: {
       signal,
       body: body === undefined ? undefined : JSON.stringify(body),
     });
+  const [spaces, setSpaces] = createSignal<Space[]>([]);
+  const [unread, setUnread] = createSignal(0);
+  const [suggesting, setSuggesting] = createSignal(false);
   const [folders, setFolders] = createSignal<Folder[]>([]);
   const [library, setLibrary] = createSignal<Summary[]>([]);
   const [loaded, setLoaded] = createSignal(false);
@@ -72,7 +95,7 @@ export function createDocsWorkspace(options: {
   const [composing, setComposing] = createSignal(false);
   const dirty = () => !!head() && !same(head()!, draft());
   const editable = () =>
-    !!head()?.editable &&
+    (!!head()?.editable || (suggesting() && head()?.role === 'commenter' && !head()?.archived)) &&
     (!remote() || (remote()?.grant === head()?.grant && !!remote()?.editable)) &&
     options.writable() &&
     options.ready() &&
@@ -109,6 +132,7 @@ export function createDocsWorkspace(options: {
     batch(() => {
       uncertain = false;
       publishing = false;
+      setSuggesting(false);
       setHead(snapshot);
       setDraft({ title: snapshot?.title ?? '', markdown: snapshot?.markdown ?? '' });
       setFailure(undefined);
@@ -127,7 +151,29 @@ export function createDocsWorkspace(options: {
     display();
     setFailure('missing');
   }
-  async function refresh() {
+  // An SSE invalidation can race the refresh awaited by the folder or space
+  // picker. Both callers must see the confirmed library before selecting it.
+  let refreshing: Promise<void> | undefined;
+  let again = false;
+  function refresh(): Promise<void> {
+    if (refreshing) {
+      again = true;
+      return refreshing;
+    }
+    const drain = async () => {
+      try {
+        do {
+          again = false;
+          await refreshOnce();
+        } while (again && current());
+      } finally {
+        refreshing = undefined;
+      }
+    };
+    refreshing = drain();
+    return refreshing;
+  }
+  async function refreshOnce() {
     if (!current()) return;
     if (busy() || writing || composing()) {
       pendingRefresh = true;
@@ -137,7 +183,12 @@ export function createDocsWorkspace(options: {
     const seq = ++sequence;
     const valid = () => current() && seq === sequence;
     try {
-      const { items: rows, folders: groups } = await request<{ items: Summary[]; folders: Folder[] }>(
+      const {
+        items: rows,
+        folders: groups,
+        spaces: teams,
+        unread: count,
+      } = await request<{ items: Summary[]; folders: Folder[]; spaces: Space[]; unread: number }>(
         '/library',
         'GET',
         undefined,
@@ -146,6 +197,8 @@ export function createDocsWorkspace(options: {
       if (!valid()) return;
       batch(() => {
         setChanged((n) => n + 1);
+        setSpaces(teams ?? []);
+        setUnread(count ?? 0);
         setFolders(groups);
         setLibrary(rows);
         setLoaded(true);
@@ -186,6 +239,7 @@ export function createDocsWorkspace(options: {
         !remote() &&
         !uncertain &&
         !publishing &&
+        !suggesting() &&
         next.floor &&
         next.floor <= previous.revision &&
         next.grant === previous.grant &&
@@ -223,6 +277,8 @@ export function createDocsWorkspace(options: {
         if (denied(e)) {
           setLibrary([]);
           setFolders([]);
+          setSpaces([]);
+          setUnread(0);
           retire();
         } else setFailure('failed');
       }
@@ -235,7 +291,7 @@ export function createDocsWorkspace(options: {
   }
   function schedule() {
     clearTimeout(timer);
-    if (!dirty() || remote() || composing() || !editable() || resumeAfterValidation) {
+    if (suggesting() || !dirty() || remote() || composing() || !editable() || resumeAfterValidation) {
       stopTimer();
       return;
     }
@@ -263,7 +319,7 @@ export function createDocsWorkspace(options: {
     const base = head(),
       content = draft();
     if (!base || !dirty()) return Promise.resolve(true);
-    if (!editable() || remote() || composing() || resumeAfterValidation) return Promise.resolve(false);
+    if (suggesting() || !editable() || remote() || composing() || resumeAfterValidation) return Promise.resolve(false);
     if (bytes(content.markdown) > limit) {
       setFailure('large');
       return Promise.resolve(false);
@@ -366,6 +422,87 @@ export function createDocsWorkspace(options: {
       if (ok) pendingCreate = undefined;
       return ok;
     });
+  }
+  const entry = () => library().find((row) => row.id === head()?.id);
+  const destination = (filter: string) => {
+    const space = spaces().find((s) => 's:' + s.id === filter || s.folders.some((f) => 'f:' + f.id === filter));
+    if (!space) return;
+    const folder = space.folders.find((f) => 'f:' + f.id === filter);
+    return { space, folder, role: folder?.role ?? space.role };
+  };
+  async function changeSpace(change: SpaceChange) {
+    const result = await request<{ id: string; invitation?: { code: string } }>(
+      '/spaces',
+      'POST',
+      change,
+      lifetime.signal,
+    );
+    await refresh();
+    return result;
+  }
+  function createInSpace(filter: string) {
+    const target = destination(filter);
+    if (!target || !['owner', 'editor'].includes(target.role) || !options.writable()) return Promise.resolve(false);
+    const id = createClientId();
+    return navigate(async () => {
+      await request(
+        '/spaces',
+        'POST',
+        { action: 'new', id: target.space.id, version: target.space.version, folder: target.folder?.id, document: id },
+        lifetime.signal,
+      );
+      pendingRefresh = true;
+      return request('/' + id, 'GET', undefined, lifetime.signal);
+    });
+  }
+  let attempt: { id: string; content: Content } | undefined;
+  async function startSuggestion() {
+    const base = head();
+    if (
+      !base ||
+      base.archived ||
+      (!base.editable && base.role !== 'commenter') ||
+      !options.writable() ||
+      !(await flush()) ||
+      head() !== base ||
+      remote()
+    )
+      return false;
+    attempt = undefined;
+    setSuggesting(true);
+    return true;
+  }
+  function cancelSuggestion() {
+    if (suggesting() && !busy()) display(remote() ?? head());
+  }
+  async function submitSuggestion() {
+    const base = head(),
+      content = draft();
+    if (!base || !suggesting() || busy() || !editable() || composing() || remote() || !dirty()) return false;
+    if (bytes(content.markdown) > limit) {
+      setFailure('large');
+      return false;
+    }
+    if (!attempt || !same(attempt.content, content)) attempt = { id: createClientId(), content };
+    setBusy(true);
+    sequence++;
+    try {
+      await request(
+        '/' + base.id + '/revisions',
+        'POST',
+        { action: 'submit', id: attempt.id, grant: base.grant, base: base.revision, content },
+        lifetime.signal,
+      );
+      if (!current() || head() !== base) return false;
+      display(base);
+      return true;
+    } catch {
+      if (current()) setFailure('failed');
+      return false;
+    } finally {
+      setBusy(false);
+      void refresh();
+    }
   }
   async function organize(id: string, patch: Placement & { visit?: boolean }) {
     if (!options.writable() || !current()) return false;
@@ -477,6 +614,8 @@ export function createDocsWorkspace(options: {
           if (isSessionEventAuthorizationError(error)) {
             setLibrary([]);
             setFolders([]);
+            setSpaces([]);
+            setUnread(0);
             retire();
             return;
           }
@@ -506,6 +645,16 @@ export function createDocsWorkspace(options: {
     }),
   );
   return {
+    entry,
+    spaces,
+    unread,
+    destination,
+    changeSpace,
+    createInSpace,
+    suggesting,
+    startSuggestion,
+    submitSuggestion,
+    cancelSuggestion,
     roster,
     changed,
     cursor,

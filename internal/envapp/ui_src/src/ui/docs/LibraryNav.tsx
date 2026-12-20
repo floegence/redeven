@@ -17,6 +17,7 @@ import {
   Users,
 } from 'lucide-solid';
 import { createMemo, createSignal, For, Show } from 'solid-js';
+import { TeamNavigation } from './TeamSpaces';
 import { createSearch, Match } from './search';
 import { useI18n } from '../i18n';
 import { Dialog } from '../primitives/EnvAppModal';
@@ -45,7 +46,11 @@ function libraryRows(rows: Summary[], filter: string) {
         case 'favorites':
           return row.favorite;
         default:
-          return row.folder === filter;
+          return (
+            row.folder === filter ||
+            (row.space && 's:' + row.space === filter) ||
+            (row.team_folder && 'f:' + row.team_folder === filter)
+          );
       }
     })
     .sort((a, b) =>
@@ -140,6 +145,7 @@ export function LibraryNav(props: {
           )}
         </For>
       </div>
+      <TeamNavigation w={w} t={t} write={props.write} filter={props.filter} select={select} />
       <div class="docs-folders-head">
         <button type="button" aria-expanded={open()} onClick={() => setOpen(!open())}>
           {open() ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
@@ -183,7 +189,12 @@ export function LibraryNav(props: {
         </div>
       </Show>
       <div class="docs-group-label">
-        <span>{currentFolder()?.name ?? t(filters.find(([key]) => key === props.filter)?.[0] ?? 'all')}</span>
+        <span>
+          {w.destination(props.filter)?.folder?.name ??
+            w.destination(props.filter)?.space.name ??
+            currentFolder()?.name ??
+            t(filters.find(([key]) => key === props.filter)?.[0] ?? 'all')}
+        </span>
         <small aria-live="polite">
           {rows().length}
           {term() && search.more() ? '+' : ''}

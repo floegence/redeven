@@ -23,6 +23,8 @@ export function createSearch(w: DocsWorkspace, term: () => string, filter: () =>
         [
           row.id,
           row.revision,
+          row.space,
+          row.team_folder,
           scope === 'recent' ? row.visited : scope === 'favorites' ? row.favorite : row.folder,
         ].join('/'),
       )

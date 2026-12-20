@@ -31,6 +31,8 @@ type PlacementChange struct {
 }
 
 type Library struct {
+	Spaces  []Space   `json:"spaces"`
+	Unread  int       `json:"unread"`
 	Items   []Summary `json:"items"`
 	Folders []Folder  `json:"folders"`
 }
@@ -60,7 +62,15 @@ func (s *Store) Library(ctx context.Context, o Owner) (Library, error) {
 		}
 		out.Folders = append(out.Folders, f)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return out, err
+	}
+	out.Spaces, err = spaces(ctx, tx, actor)
+	if err != nil {
+		return out, err
+	}
+	err = tx.QueryRowContext(ctx, "SELECT count(*) FROM notices WHERE recipient=? AND seen=0", actor).Scan(&out.Unread)
+	return out, err
 }
 
 func validID(id string) bool {

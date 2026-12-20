@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { mapOffset, mergeBody, mergeRevision, moveQuote, splices } from './collaboration';
+import { commentBody, moveTags, mapOffset, mergeBody, mergeRevision, moveQuote, splices } from './collaboration';
 import type { Snapshot } from './workspace';
 
 const base: Snapshot = {
@@ -15,6 +15,18 @@ const base: Snapshot = {
   updated: 1,
   archived: false,
 };
+describe('Comment mentions', () => {
+  it('keeps a picked occurrence separate from repeated literal names', () => {
+    const tags = [{ start: 5, label: '@Ann', id: 'p' }];
+    const next = '🙂 @Ann @Ann ';
+    expect(commentBody(next, moveTags('@Ann @Ann ', next, tags))).toBe('🙂 @Ann [@Ann](#member/p)');
+  });
+  it('drops a mention when the name changes or extends', () => {
+    for (const next of ['@Anna ', '@Ana ', '@An ', 'Ann ', '@Ann_1']) {
+      expect(moveTags('@Ann ', next, [{ start: 0, label: '@Ann', id: 'p' }])).toEqual([]);
+    }
+  });
+});
 describe('Shared document revisions', () => {
   it('merges independent edits, including identical text in different paragraphs', () => {
     expect(mergeBody('same and same', 'one and same', 'same and two')).toBe('one and two');

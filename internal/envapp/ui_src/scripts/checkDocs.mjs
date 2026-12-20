@@ -53,6 +53,198 @@ async function signIn() {
   await navigate(page);
   return page;
 }
+async function teamCollaboration() {
+  const lead = await signIn();
+  const nav = (p) => p.locator('.docs-page > aside');
+  const open = (p, title) => button(nav(p), title).click();
+  const modal = dialog(lead);
+  const shot = async (p, name) => {
+    last = p;
+    await p.evaluate(async () => {
+      await globalThis.document.fonts.ready;
+      await new Promise((resolve) => globalThis.requestAnimationFrame(() => globalThis.requestAnimationFrame(resolve)));
+      await Promise.allSettled(
+        globalThis.document
+          .getAnimations()
+          .filter((a) => a.effect?.getTiming().iterations === 1)
+          .map((a) => a.finished),
+      );
+    });
+    await p.screenshot({ path: path.join(reports, name + '.png'), animations: 'disabled' });
+  };
+  const close = async (p) => {
+    await p.keyboard.press('Escape');
+    await expect(dialog(p)).toHaveCount(0);
+  };
+  await open(lead, 'Add a space');
+  await modal.getByRole('textbox').fill('Studio');
+  await modal.locator('button[type=submit]').click();
+  await button(modal, 'Shared folders').click();
+  await modal.getByRole('textbox').fill('Launch');
+  await button(modal, 'New shared folder').click();
+  await expect(modal).toContainText('Launch');
+  await close(lead);
+  await open(lead, 'Launch');
+  await open(lead, 'New document');
+  await lead.locator('.docs-title').fill('Studio brief');
+  await button(lead, 'Markdown').click();
+  const body = lead.locator('.docs-source');
+  await body.fill('Release date\n\nCover art');
+  await saved(lead);
+  await button(lead, 'Visual editor').click();
+  await open(lead, 'Manage space · Studio');
+  await button(modal, 'Share').click();
+  await button(modal, 'Create code').click();
+  const invitation = await modal.getByRole('textbox').inputValue();
+  assert.ok(invitation);
+  const writer = await signIn();
+  await open(writer, 'Add a space');
+  await button(dialog(writer), 'Join space').click();
+  await dialog(writer).getByRole('textbox').first().fill('Riley');
+  await dialog(writer).getByRole('textbox').last().fill(invitation);
+  await dialog(writer).locator('button[type=submit]').click();
+  await expect(dialog(writer)).toHaveCount(0);
+  await expect(modal.getByRole('textbox')).toHaveCount(0);
+  await close(lead);
+  await nav(writer).locator('.docs-row').filter({ hasText: 'Studio brief' }).click();
+  await expect(editor(writer)).toHaveAttribute('contenteditable', 'false');
+  last = lead;
+  await open(lead, 'Manage space · Studio');
+  await modal.getByRole('combobox').first().selectOption({ label: 'Studio / Launch' });
+  const permissions = modal.getByRole('combobox', { name: /Access level · Riley/ });
+  await expect(permissions).toHaveValue('inherit');
+  await permissions.selectOption('commenter');
+  await expect(writer.locator('.docs-status')).toHaveText('Comment');
+  await expect(permissions).toHaveValue('commenter');
+  await expect(modal.getByRole('combobox').first().locator('option:checked')).toHaveText('Studio / Launch');
+  await shot(lead, 'team-access');
+  await close(lead);
+  await button(lead, 'Share').click();
+  await expect(permissions).toHaveValue('inherit');
+  await permissions.selectOption('viewer');
+  await expect(writer.locator('.docs-status')).toHaveText('View');
+  await expect(permissions).toHaveValue('viewer');
+  await permissions.selectOption('inherit');
+  await expect(writer.locator('.docs-status')).toHaveText('Comment');
+  await close(lead);
+  result.checks.push('Space and shared folder creation, join, inherited folder role and document override');
+  last = writer;
+  await button(writer, 'Suggestions and revisions').click();
+  await button(dialog(writer), 'Suggest changes').click();
+  await expect(editor(writer)).toHaveAttribute('contenteditable', 'true');
+  await writer.locator('.docs-title').fill('Revised studio brief');
+  await button(writer, 'Markdown').click();
+  await writer.locator('.docs-source').fill('Release in March\n\nCover art');
+  await button(writer, 'Visual editor').click();
+  await writer.locator('.docs-title').press('Control+s');
+  await expect(lead.locator('.docs-title')).toHaveValue('Studio brief');
+  await expect(editor(lead)).toContainText('Release date');
+  await button(writer.locator('.docs-suggest-mode'), 'Compare').click();
+  await button(dialog(writer), 'Submit suggestion').click();
+  await expect(editor(writer)).toHaveAttribute('contenteditable', 'false');
+  await expect(editor(writer)).toContainText('Release date');
+  await expect(button(nav(lead), 'Notifications')).toHaveText('1');
+  last = lead;
+  await open(lead, 'Notifications');
+  await modal.getByRole('button', { name: /Suggested changes/ }).click();
+  await expect(modal.locator('.docs-change')).toHaveCount(2);
+  await modal.getByRole('checkbox').first().uncheck();
+  await expect(button(modal, 'Apply selected')).toBeInViewport();
+  await shot(lead, 'team-review');
+  await lead.setViewportSize({ width: 390, height: 780 });
+  await expect(button(modal, 'Apply selected')).toBeInViewport();
+  await shot(lead, 'review-compact');
+  await lead.setViewportSize({ width: 1440, height: 940 });
+  await button(modal, 'Apply selected').click();
+  await expect(editor(writer)).toContainText('Release in March');
+  await expect(writer.locator('.docs-title')).toHaveValue('Studio brief');
+  await button(lead, 'Version history').click();
+  await expect(modal).toContainText('Accepted');
+  await close(lead);
+  result.checks.push(
+    'Commenter suggestion never autosaves to the document, selective publication and attributed history',
+  );
+  await button(lead, 'Markdown').click();
+  await body.focus();
+  await body.evaluate((node) => node.setSelectionRange(node.value.length, node.value.length));
+  await lead.keyboard.insertText(' ');
+  await lead.keyboard.press('@');
+  await button(modal, 'Mention a member').click();
+  await modal.getByRole('option', { name: /Riley/ }).click();
+  await saved(lead);
+  await button(lead, 'Visual editor').click();
+  await expect(editor(writer).locator('.docs-person-ref')).toHaveText('@Riley');
+  await editor(lead).focus();
+  await editor(lead)
+    .locator('p')
+    .first()
+    .evaluate((p) => globalThis.getSelection().setBaseAndExtent(p.firstChild, 0, p.firstChild, 7));
+  await button(lead.locator('.docs-selection'), 'Add comment').click();
+  const thread = (p) => p.locator('.docs-discussions');
+  await thread(lead).getByRole('textbox').fill('Please check ');
+  await button(thread(lead), 'Mention a member').click();
+  await thread(lead).getByRole('option', { name: /Riley/ }).click();
+  await button(thread(lead), 'Add comment').click();
+  await expect(button(nav(writer), 'Notifications')).toHaveText('3');
+  const second = await writer.context().newPage();
+  second.setDefaultTimeout(7500);
+  await second.goto(writer.url());
+  await navigate(second);
+  await expect(button(nav(second), 'Notifications')).toHaveText('3');
+  await writer.bringToFront();
+  await open(writer, 'Notifications');
+  await expect(dialog(writer)).toContainText('Mentioned you in a document');
+  await expect(dialog(writer)).toContainText('Accepted');
+  await expect(dialog(writer).getByRole('button', { name: /Mentioned you in a comment/ })).toBeInViewport();
+  await shot(writer, 'inbox');
+  await dialog(writer)
+    .getByRole('button', { name: /Mentioned you in a comment/ })
+    .click();
+  await expect(thread(writer).locator('.docs-person-ref')).toHaveText('@Riley');
+  await expect(button(nav(writer), 'Notifications')).toHaveText('2');
+  await expect(button(nav(second), 'Notifications')).toHaveText('2');
+  await thread(writer).getByRole('textbox').fill('Looks good');
+  await button(thread(writer), 'Reply').click();
+  await expect(thread(lead)).toContainText('Looks good');
+  await button(thread(writer), 'Close').click();
+  await open(writer, 'Notifications');
+  await dialog(writer)
+    .getByRole('button', { name: /Mentioned you in a document/ })
+    .click();
+  await expect.poll(() => writer.evaluate(() => globalThis.getSelection().toString())).toBe('@Riley');
+  await open(writer, 'Notifications');
+  await button(dialog(writer), 'Mark all as read').click();
+  await expect(button(nav(writer), 'Notifications')).toHaveText('');
+  await expect(button(nav(second), 'Notifications')).toHaveText('');
+  await second.close();
+  await close(writer);
+  await writer.reload();
+  await navigate(writer);
+  await expect(editor(writer)).toContainText('Release in March');
+  await expect(button(nav(writer), 'Notifications')).toHaveText('');
+  await shot(writer, 'team');
+  await button(writer, 'Suggestions and revisions').click();
+  await dialog(writer)
+    .getByRole('button', { name: /Riley · Accepted/ })
+    .click();
+  await expect(dialog(writer).locator('.docs-change').first()).toContainText('Rejected');
+  await expect(dialog(writer).locator('.docs-change').last()).toContainText('Accepted');
+  await close(writer);
+  result.checks.push(
+    'Body and comment mentions, cross-client unread count, discussion deep link, replies and persisted acknowledgement',
+  );
+  last = lead;
+  await open(lead, 'Manage space · Studio');
+  await permissions.selectOption('remove');
+  await button(modal, 'Remove access').click();
+  await expect(nav(writer)).not.toContainText('Studio');
+  await expect(editor(writer)).toHaveCount(0);
+  await open(writer, 'Notifications');
+  await expect(dialog(writer)).toContainText('No notifications here');
+  await lead.context().close();
+  await writer.context().close();
+  result.checks.push('Space membership removal retires document access and notifications');
+}
 const requests = [];
 const chatPrompt = 'Prepare a document for the Atlas launch review.';
 const followup = 'Suggest a second revision of Atlas launch.';
@@ -184,6 +376,7 @@ try {
   models('apply', '--state-root', state, '--revision', revision);
   browser = await webkit.launch({ headless: true, downloadsPath: path.join(root, 'downloads') });
   result.browser = browser.version();
+  await teamCollaboration();
   const a = await signIn();
   const aside = a.locator('.docs-page aside');
   await button(aside, 'New document').click();
@@ -664,7 +857,7 @@ try {
   await button(aside, 'New folder').click();
   await dialog(a).getByRole('textbox').fill('Roadmaps');
   await button(dialog(a), 'Save').click();
-  await expect(button(aside, 'Roadmaps')).toBeVisible();
+  await expect(button(aside, 'Roadmaps')).toHaveAttribute('aria-pressed', 'true');
   await expect(button(organized, 'Roadmaps')).toBeVisible();
   await button(aside, 'New document').click();
   await a.locator('.docs-title').fill('North star');
@@ -818,6 +1011,8 @@ try {
   await organized.locator('.docs-row').filter({ hasText: 'Team briefing' }).click();
   await expect(editor(organized).locator('.docs-internal-link')).toHaveCount(2);
   await a.locator('.docs-ask').click();
+  await expect(input).toBeEditable();
+  await expect(button(side, 'Work across documents')).toBeEnabled();
   await input.press('@');
   await pickDoc('Launch metrics');
   const joint = dialog(a);

@@ -1,6 +1,7 @@
 import { createSignal, For, onCleanup, onMount, Show } from 'solid-js';
 import { Button, Input } from '@floegence/floe-webapp-core/ui';
-import { Members, roles } from './People';
+import { TeamPlacement } from './TeamSpaces';
+import { Members, roles, personName } from './People';
 import { ChangeReview, Diff } from './ChangeReview';
 import { reviewedContent, type ReviewPart } from './documentText';
 import { useI18n } from '../i18n';
@@ -129,84 +130,87 @@ export function DocumentDialogs(props: {
           </div>
         </Show>
         <Show when={mode === 'share'}>
-          <strong>{base?.title || t('blank')}</strong>
-          <p>{t('inviteHint')}</p>
-          <div class="docs-controls">
-            <For each={roles}>
-              {(role) => (
-                <Button
-                  size="sm"
-                  variant={inviteRole() === role ? 'secondary' : 'ghost'}
-                  aria-pressed={inviteRole() === role}
-                  disabled={busy()}
-                  onClick={() => {
-                    setInviteRole(role);
-                    setCode('');
-                    setMessage(undefined);
-                  }}
-                >
-                  {t(role)}
-                </Button>
-              )}
-            </For>
+          <TeamPlacement w={w} t={t} close={close} />
+          <Show when={!w.entry()?.space}>
+            <strong>{base?.title || t('blank')}</strong>
+            <p>{t('inviteHint')}</p>
+            <div class="docs-controls">
+              <For each={roles}>
+                {(role) => (
+                  <Button
+                    size="sm"
+                    variant={inviteRole() === role ? 'secondary' : 'ghost'}
+                    aria-pressed={inviteRole() === role}
+                    disabled={busy()}
+                    onClick={() => {
+                      setInviteRole(role);
+                      setCode('');
+                      setMessage(undefined);
+                    }}
+                  >
+                    {t(role)}
+                  </Button>
+                )}
+              </For>
+              <Button
+                size="sm"
+                loading={busy()}
+                disabled={!props.editable}
+                onClick={() =>
+                  void run(async () => {
+                    const invitation = await request<{ code: string }>(
+                      id + '/invite',
+                      'POST',
+                      { role: inviteRole() },
+                      signal,
+                    );
+                    setCode(invitation.code);
+                  })
+                }
+              >
+                {t('invite')}
+              </Button>
+            </div>
+            <Show when={code()}>
+              <Input value={code()} aria-label={t('code')} readOnly onFocus={(e) => e.currentTarget.select()} />
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() =>
+                  void run(async () => {
+                    await navigator.clipboard.writeText(code());
+                    setMessage('copied');
+                  })
+                }
+              >
+                {t('copy')}
+              </Button>
+            </Show>
+            <Members
+              w={w}
+              t={t}
+              id={id}
+              disabled={busy() || !props.editable}
+              changed={() => {
+                setCode('');
+                setMessage();
+              }}
+            />
             <Button
               size="sm"
-              loading={busy()}
-              disabled={!props.editable}
+              variant="ghost"
+              disabled={!props.editable || busy()}
               onClick={() =>
                 void run(async () => {
-                  const invitation = await request<{ code: string }>(
-                    id + '/invite',
-                    'POST',
-                    { role: inviteRole() },
-                    signal,
-                  );
-                  setCode(invitation.code);
+                  await request(id + '/access', 'DELETE', undefined, signal);
+                  setCode('');
+                  setMessage('revoked');
                 })
               }
             >
-              {t('invite')}
-            </Button>
-          </div>
-          <Show when={code()}>
-            <Input value={code()} aria-label={t('code')} readOnly onFocus={(e) => e.currentTarget.select()} />
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() =>
-                void run(async () => {
-                  await navigator.clipboard.writeText(code());
-                  setMessage('copied');
-                })
-              }
-            >
-              {t('copy')}
+              {t('revoke')}
             </Button>
           </Show>
-          <Members
-            w={w}
-            t={t}
-            id={id}
-            disabled={busy() || !props.editable}
-            changed={() => {
-              setCode('');
-              setMessage();
-            }}
-          />
-          <Button
-            size="sm"
-            variant="ghost"
-            disabled={!props.editable || busy()}
-            onClick={() =>
-              void run(async () => {
-                await request(id + '/access', 'DELETE', undefined, signal);
-                setCode('');
-                setMessage('revoked');
-              })
-            }
-          >
-            {t('revoke')}
-          </Button>
         </Show>
         <Show when={mode === 'compare' && w.remote()}>
           {(latest) => (
@@ -265,6 +269,13 @@ export function DocumentDialogs(props: {
                     <strong>
                       {'#' + v.revision} {v.revision === base?.revision ? t('current') : ''}
                     </strong>
+                    <Show when={v.author}>
+                      {(author) => (
+                        <small>
+                          {personName(author(), t)} · {t(v.kind ?? 'edited')}
+                        </small>
+                      )}
+                    </Show>
                     <small>{i18n.formatDateTime(v.updated, { dateStyle: 'medium', timeStyle: 'medium' })}</small>
                   </button>
                 )}

@@ -60,6 +60,10 @@ var markdownParser = goldmark.New(goldmark.WithExtensions(extension.GFM)).Parser
 // Derive text and edges from the same parse. Link destinations, raw HTML,
 // inline image data and code that resembles a link cannot create edges.
 func indexHead(ctx context.Context, tx *sql.Tx, id string, revision int64, title, body string) error {
+	return indexHeadBy(ctx, tx, id, revision, title, body, "")
+}
+func indexHeadBy(ctx context.Context, tx *sql.Tx, id string, revision int64, title, body, actor string) error {
+	mentions := map[string]bool{}
 	source := []byte(body)
 	root := markdownParser.Parse(text.NewReader(source))
 	targets := map[string]bool{}
@@ -73,6 +77,9 @@ func indexHead(ctx context.Context, tx *sql.Tx, id string, revision int64, title
 		}
 		switch node := n.(type) {
 		case *ast.Link:
+			if target, ok := strings.CutPrefix(string(node.Destination), "#member/"); ok && len(target) == 20 {
+				mentions[target] = true
+			}
 			if target, ok := strings.CutPrefix(string(node.Destination), "#docs/"); ok && target != id {
 				if u, e := uuid.Parse(target); e == nil && u.Version() == 4 && u.String() == target {
 					targets[target] = true
@@ -101,6 +108,11 @@ func indexHead(ctx context.Context, tx *sql.Tx, id string, revision int64, title
 	})
 	if err != nil {
 		return err
+	}
+	if actor != "" {
+		if err := syncMentions(ctx, tx, id, actor, mentions); err != nil {
+			return err
+		}
 	}
 	value := strings.Join(strings.Fields(plain.String()), " ")
 	if _, err := tx.ExecContext(ctx, `INSERT INTO search_heads VALUES(?,?,?,?,?) ON CONFLICT(doc) DO UPDATE SET revision=excluded.revision,title=excluded.title,body=excluded.body,folded=excluded.folded`, id, revision, strings.ToLower(title), value, strings.ToLower(value)); err != nil {
@@ -154,6 +166,11 @@ func (s *Store) Search(ctx context.Context, o Owner, q SearchQuery, limit int) (
 		filter = " AND l.favorite=1"
 	default:
 		filter = " AND l.folder=?6"
+		if strings.HasPrefix(q.Filter, "s:") {
+			filter = " AND team.space=substr(?6,3)"
+		} else if strings.HasPrefix(q.Filter, "f:") {
+			filter = " AND team.folder=substr(?6,3)"
+		}
 		args = append(args, q.Filter)
 	}
 	// Join the current projection only. Never fetch full bodies for a result page.

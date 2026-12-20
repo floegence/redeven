@@ -306,6 +306,9 @@ func (s *Store) Discuss(ctx context.Context, o Owner, id string, c CommentChange
 			return ErrConflict
 		}
 	}
+	if err := commentActivity(ctx, tx, id, actor, c); err != nil {
+		return err
+	}
 	users, err := audience(ctx, tx, id)
 	if err != nil {
 		return err

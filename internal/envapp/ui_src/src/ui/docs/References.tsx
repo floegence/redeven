@@ -3,11 +3,12 @@ import { FileText, ArrowDownLeft, ArrowUpRight, AtSign } from 'lucide-solid';
 import { createSignal, createMemo, createEffect, createUniqueId, For, Show, onCleanup } from 'solid-js';
 import { useI18n } from '../i18n';
 import { Dialog } from '../primitives/EnvAppModal';
+import { MemberPicker } from './MemberPicker';
 import { Match } from './search';
 import type { Summary, Label, DocsWorkspace } from './workspace';
 
 type Common = { w: DocsWorkspace; t: (l: Label) => string };
-export const internalLink = (id: string) => '#docs/' + id;
+export const internalLink = (id: string) => (id.startsWith('member/') ? '#' + id : '#docs/' + id);
 export const linkID = (href: string) =>
   /^#docs[/]([a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[a-f0-9]{4}-[a-f0-9]{12})$/.exec(href)?.[1];
 export function referenceMarkdown(title: string, id: string) {
@@ -132,6 +133,7 @@ export function ReferencePicker(
 export function LinkDialog(props: Common & { insert?: InsertLink; choose: (id: string) => void; close: () => void }) {
   const { w, t } = props;
   const i18n = useI18n();
+  const [members, setMembers] = createSignal(false);
   const [data, setData] = createSignal<{ outgoing: Summary[]; incoming: Summary[] }>();
   const [failed, setFailed] = createSignal(false);
   createEffect(() => {
@@ -155,7 +157,7 @@ export function LinkDialog(props: Common & { insert?: InsertLink; choose: (id: s
   return (
     <Dialog
       open
-      title={t(props.insert ? 'mention' : 'links')}
+      title={t(props.insert ? (members() ? 'pickMember' : 'mention') : 'links')}
       class="max-w-md"
       closeLabel={i18n.t('common.actions.close')}
       onOpenChange={(v) => {
@@ -206,18 +208,45 @@ export function LinkDialog(props: Common & { insert?: InsertLink; choose: (id: s
         >
           {(insert) => (
             <>
-              <ReferencePicker
-                w={w}
-                t={t}
-                literal
-                exclude={[w.head()!.id]}
-                choose={(row) => {
-                  const run = insert();
-                  props.close();
-                  run(row ? row.title || t('blank') : undefined, row?.id);
-                }}
-              />
-              <p>{t('linkHint')}</p>
+              <Show when={w.entry()?.shared}>
+                <div class="docs-thread-tabs">
+                  <For each={[false, true]}>
+                    {(yes) => (
+                      <button type="button" aria-pressed={members() === yes} onClick={() => setMembers(yes)}>
+                        {t(yes ? 'pickMember' : 'title')}
+                      </button>
+                    )}
+                  </For>
+                </div>
+              </Show>
+              <Show
+                when={!members()}
+                fallback={
+                  <MemberPicker
+                    w={w}
+                    t={t}
+                    close={() => setMembers(false)}
+                    pick={(label, id) => {
+                      const run = insert();
+                      props.close();
+                      run(label, 'member/' + id);
+                    }}
+                  />
+                }
+              >
+                <ReferencePicker
+                  w={w}
+                  t={t}
+                  literal
+                  exclude={[w.head()!.id]}
+                  choose={(row) => {
+                    const run = insert();
+                    props.close();
+                    run(row ? row.title || t('blank') : undefined, row?.id);
+                  }}
+                />
+                <p>{t('linkHint')}</p>
+              </Show>
             </>
           )}
         </Show>

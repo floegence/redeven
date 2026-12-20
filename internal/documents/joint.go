@@ -271,7 +271,7 @@ func (s *Store) ApplyJoint(ctx context.Context, o Owner, id, expected string, se
 		return empty, ErrInvalid
 	}
 	for _, d := range changes {
-		if err := appendSnapshot(ctx, tx, d.ID, d.Revision+1, d, false); err != nil {
+		if err := appendSnapshot(ctx, tx, d.ID, d.Revision+1, d, false, actor, "redi"); err != nil {
 			return empty, err
 		}
 	}

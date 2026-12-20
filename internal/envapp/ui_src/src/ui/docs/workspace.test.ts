@@ -196,6 +196,65 @@ describe('Docs autosave', () => {
     await w.flush();
     expect(JSON.parse(http.mock.calls.at(-1)![1].body).live).toBe(true);
   });
+  it('waits for the latest invalidation before selecting a new folder', async () => {
+    const { w } = await setup();
+    let release!: (result: unknown) => void;
+    http
+      .mockImplementationOnce(async () => ({}))
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            release = resolve;
+          }),
+      );
+    const save = w.changeFolder('roadmaps', '', 'Roadmaps');
+    await vi.advanceTimersByTimeAsync(0);
+    http.mockImplementationOnce(async () => ({ items: [doc], folders: [{ id: 'roadmaps', name: 'Roadmaps' }] }));
+    const incoming = w.refresh();
+    release({ items: [doc], folders: [] });
+    expect(await save).toBe(true);
+    expect(w.folders()[0]?.name).toBe('Roadmaps');
+    await incoming;
+  });
+  it('isolates a commenter draft from all autosaves and keeps the base immutable', async () => {
+    doc = { ...doc, owner: false, editable: false, grant: 'member', role: 'commenter', floor: 1 };
+    const { w } = await setup();
+    expect(w.editable()).toBe(false);
+    expect(await w.startSuggestion()).toBe(true);
+    w.update({ markdown: 'Review me' });
+    await vi.advanceTimersByTimeAsync(5500);
+    expect(await w.save()).toBe(false);
+    expect(await w.open('two')).toBe(false);
+    expect(writes).toEqual([]);
+    doc = { ...doc, revision: 2, title: 'New title' };
+    await w.refresh();
+    expect(w.remote()?.revision).toBe(2);
+    expect(await w.submitSuggestion()).toBe(false);
+    expect(w.draft().markdown).toBe('Review me');
+    w.cancelSuggestion();
+    expect(w.suggesting()).toBe(false);
+    expect(w.editable()).toBe(false);
+    expect(w.draft().title).toBe('New title');
+  });
+  it('submits exact content as a separate suggestion and returns to the published head', async () => {
+    const { w } = await setup();
+    await w.startSuggestion();
+    w.update({ title: 'Proposed' });
+    http.mockImplementationOnce(async (url, init) => {
+      expect(url).toMatch(/revisions$/);
+      expect(init.method).toBe('POST');
+      expect(JSON.parse(init.body)).toMatchObject({
+        action: 'submit',
+        base: 1,
+        content: { title: 'Proposed', markdown: 'Start' },
+      });
+      return {};
+    });
+    expect(await w.submitSuggestion()).toBe(true);
+    expect(w.suggesting()).toBe(false);
+    expect(w.draft().title).toBe('Draft');
+    expect(writes).toEqual([]);
+  });
   it('retains the unsaved draft and stops writing after a downgrade', async () => {
     doc.floor = 1;
     doc.grant = 'stable';

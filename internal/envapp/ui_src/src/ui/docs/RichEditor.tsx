@@ -177,6 +177,8 @@ export function RichEditor(props: {
                   props.open(id);
                 }
               };
+            } else if (/^#member[/][0-9a-f]{20}$/.test(href)) {
+              dom.className = 'docs-person-ref';
             } else if (/^https?:[/][/]/i.test(href)) {
               dom.href = href;
               dom.rel = 'noreferrer noopener';

@@ -1,10 +1,19 @@
 // @vitest-environment jsdom
 import { createRoot, createSignal } from 'solid-js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { docsTeams } from '../i18n/locales/docsTeams';
+import { SUPPORTED_LOCALES } from '../i18n/localeMeta';
 import { marked } from 'marked';
 import { internalLink, linkID, referenceMarkdown, mentionBoundary } from './References';
 import { createSearch, literalPattern } from './search';
 import type { DocsWorkspace } from './workspace';
+
+describe('Team translations', () => {
+  it.each(SUPPORTED_LOCALES)('defines every team label for %s', (locale) => {
+    expect(Object.keys(docsTeams[locale]).sort()).toEqual(Object.keys(docsTeams['en-US']).sort());
+    expect(Object.values(docsTeams[locale]).every((value) => value.trim().length > 0)).toBe(true);
+  });
+});
 
 describe('Document references', () => {
   const id = '6c636da2-3fce-4a80-82fb-65296eac8dc7';

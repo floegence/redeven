@@ -33,7 +33,7 @@ func (s *Store) InviteRole(ctx context.Context, o Owner, id, role string) (Invit
 	if err != nil {
 		return Invitation{}, err
 	}
-	if !doc.Owner || doc.Archived {
+	if !doc.Owner || doc.Archived || doc.Space != "" {
 		return Invitation{}, ErrMissing
 	}
 	invite := Invitation{Code: uuid.NewString(), Expires: time.Now().Add(5 * time.Minute).UnixMilli()}
@@ -74,7 +74,7 @@ func (s *Store) Join(ctx context.Context, o Owner, code string) (Document, error
 		return Document{}, err
 	}
 	if role != "editor" {
-		if err := clearEditing(ctx, tx, id, actor); err != nil {
+		if err := restrictEditing(ctx, tx, id, actor, role); err != nil {
 			return Document{}, err
 		}
 	}
@@ -93,6 +93,12 @@ func (s *Store) Join(ctx context.Context, o Owner, code string) (Document, error
 }
 
 func revoke(ctx context.Context, tx *sql.Tx, id string) error {
+	if err := retireSuggestions(ctx, tx, id, ""); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, "DELETE FROM notices WHERE doc=? AND (recipient IN (SELECT actor FROM members WHERE doc=?) OR EXISTS(SELECT 1 FROM documents WHERE id=? AND archived=1))", id, id, id); err != nil {
+		return err
+	}
 	if _, err := tx.ExecContext(ctx, `DELETE FROM joint_sessions WHERE id IN (SELECT session FROM joint_sources WHERE doc=?1) AND actor IN (SELECT actor FROM members WHERE doc=?1)`, id); err != nil {
 		return err
 	}
@@ -124,7 +130,7 @@ func (s *Store) Revoke(ctx context.Context, o Owner, id string) error {
 	if err != nil {
 		return err
 	}
-	if !doc.Owner {
+	if !doc.Owner || doc.Space != "" {
 		return ErrMissing
 	}
 	users, err := audience(ctx, tx, id)

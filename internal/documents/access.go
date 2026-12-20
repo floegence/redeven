@@ -92,7 +92,7 @@ func (s *Store) Members(ctx context.Context, o Owner, id string) ([]Member, erro
 	if err != nil {
 		return nil, err
 	}
-	if !doc.Owner || doc.Archived {
+	if !doc.Owner || doc.Archived || doc.Space != "" {
 		return nil, ErrMissing
 	}
 	rows, err := tx.QueryContext(ctx, `SELECT m.actor,m.role,m.grant_id,coalesce(n.name,'') FROM members m LEFT JOIN doc_names n ON n.actor=m.actor AND n.doc=m.doc WHERE m.doc=? ORDER BY m.rowid`, id)
@@ -144,11 +144,33 @@ func (s *Store) SetName(ctx context.Context, o Owner, id, name string) error {
 	}
 	return s.commit(tx, users)
 }
-func clearEditing(ctx context.Context, tx *sql.Tx, id, actor string) error {
+
+// Losing the right to suggest retires pending edits without erasing their audit trail.
+func restrictEditing(ctx context.Context, tx *sql.Tx, id, actor, role string) error {
+	if role != "commenter" {
+		if err := retireSuggestions(ctx, tx, id, actor); err != nil {
+			return err
+		}
+	}
 	if err := invalidateJoint(ctx, tx, id, actor); err != nil {
 		return err
 	}
 	for _, table := range []string{"writing_threads", "proposals"} {
+		if _, err := tx.ExecContext(ctx, "DELETE FROM "+table+" WHERE doc=? AND actor=?", id, actor); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func removeMember(ctx context.Context, tx *sql.Tx, id, actor string) error {
+	if err := restrictEditing(ctx, tx, id, actor, "remove"); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, "DELETE FROM notices WHERE doc=? AND recipient=?", id, actor); err != nil {
+		return err
+	}
+	for _, table := range []string{"placements", "chat_links", "doc_names", "members"} {
 		if _, err := tx.ExecContext(ctx, "DELETE FROM "+table+" WHERE doc=? AND actor=?", id, actor); err != nil {
 			return err
 		}
@@ -171,7 +193,7 @@ func (s *Store) ChangeMember(ctx context.Context, o Owner, id, grant, role strin
 	if err != nil {
 		return err
 	}
-	if !doc.Owner || doc.Archived {
+	if !doc.Owner || doc.Archived || doc.Space != "" {
 		return ErrMissing
 	}
 	var actor, current string
@@ -189,16 +211,14 @@ func (s *Store) ChangeMember(ctx context.Context, o Owner, id, grant, role strin
 	if err != nil {
 		return err
 	}
-	if role != "editor" {
-		if err := clearEditing(ctx, tx, id, actor); err != nil {
+	if role != "editor" && role != "remove" {
+		if err := restrictEditing(ctx, tx, id, actor, role); err != nil {
 			return err
 		}
 	}
 	if role == "remove" {
-		for _, table := range []string{"placements", "chat_links", "doc_names", "members"} {
-			if _, err := tx.ExecContext(ctx, "DELETE FROM "+table+" WHERE doc=? AND actor=?", id, actor); err != nil {
-				return err
-			}
+		if err := removeMember(ctx, tx, id, actor); err != nil {
+			return err
 		}
 	} else if _, err := tx.ExecContext(ctx, "UPDATE members SET role=?,grant_id=? WHERE doc=? AND actor=?", role, uuid.NewString(), id, actor); err != nil {
 		return err
