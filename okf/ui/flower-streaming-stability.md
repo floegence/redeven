@@ -3,7 +3,7 @@ type: UI Contract
 title: Redi streaming stability
 tags: [flower, streaming, performance, interaction]
 lifecycle: contract
-reviewed_at: "2026-12-18"
+reviewed_at: "2026-12-19"
 ---
 # Summary
 
@@ -77,7 +77,7 @@ Ease live lines toward measured bottom through height changes and retarget burst
 
 - [Indexed records](../../internal/flower_ui/src/runtimeThreadRecord.test.ts)
 - [Visible prose across delayed page/body reads](../../internal/envapp/ui_src/src/ui/FlowerSurface.assistantPublication.browser.test.tsx) checks one answer per frame during publication.
-- [Reply publication qualification](../../scripts/check_flower_reply_publication.mjs) edits a live conversation in Chromium over HTTP and SSE, including a transient history failure, delayed reads and the UTF-8 preview boundary.
+- [Reply publication qualification](../../scripts/check_flower_reply_publication.mjs) edits a live conversation in Chromium over HTTP and SSE across the UTF-8 preview boundary. Run both a transient history failure with delayed reads and an intermediate [direct reply](flower-turn-process-disclosure.md#placement-and-motion) before finalization. Require the latter to paint inside the process. In both, verify one visible reply, no header and ≤1 CSS px drift of question and reply edges.
 - [Link completion, scroll extent, offset and paragraph position](../../internal/envapp/ui_src/src/ui/FlowerSurface.streamingLinkScroll.browser.test.tsx)
 - [Table link wrapping](../../internal/envapp/ui_src/src/ui/FlowerMarkdown.liveGeometry.browser.test.tsx) and [paused table drift during automatic folds](../../internal/envapp/ui_src/src/ui/FlowerSurface.readingSequence.browser.test.tsx) (≤1 CSS px in main, private and SubAgent readers).
 - [Streaming CSS optimizer regression](../../scripts/flower_streaming_css.test.mjs)

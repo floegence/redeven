@@ -3,7 +3,7 @@ type: UI Contract
 title: Redi turn status and process disclosure
 tags: [ui, flower, turns, disclosure, accessibility]
 lifecycle: contract
-reviewed_at: "2026-12-18"
+reviewed_at: "2026-12-19"
 ---
 # Summary
 
@@ -25,7 +25,7 @@ Collapse history on fresh open except latest stopped/failed/interrupted run with
 
 Anchor within real extent, keeping preceding rows near end and trigger focus through prepend. Paged/live groups share geometry. Lay concurrent headings from process page side by side with quiet historical counts, indented children and aligned conclusions at all widths. Preserve canonical order through stops and compactions.
 
-Omit empty automatic disclosure for direct replies. Composer shows generation. Retain work, pending actions, errors and manual choices. Use quiet 13 px label and small chevron without rule. Target ≥32 px desktop, ≥44 px coarse.
+Hide an empty automatic process. When all siblings are known and only provisional assistant prose from this turn and run remains, show the prose directly. Do not mount a header, animate a fold or add its gap. Keep the action space at the answer tail without claiming finality. Disclose real work, unknown page edges, pending actions and errors. Preserve explicit choices, including reversal during close. Use a quiet 13 px label and small chevron without rule. Target ≥32 px desktop, ≥44 px coarse.
 
 Share one live/published viewport. Auto-fold activity-only rows inert, fading last heading before clipping. Shrink row and gap from displayed height even during entry, advancing ≤1/30 s per frame. Follow shrinking edge directly. Publication neither restarts nor reads members. Reverse on reopen. Settle reduced motion immediately. Skip folds for direct replies.
 
