@@ -23,6 +23,8 @@ import { useI18n } from '../i18n';
 import { useEnvContext } from '../pages/EnvContext';
 import { readRendererScopedUIStorageItem, writeRendererScopedUIStorageItem } from '../services/uiStorage';
 import { DocumentDialogs, type Panel } from './DocumentDialogs';
+import { RediSidebar, type WritingAction, type WritingSession } from './RediSidebar';
+import { SelectionTools } from './SelectionTools';
 import { RichEditor } from './RichEditor';
 import { createDocsWorkspace, type DocumentRequest, type EditTarget, type Label } from './workspace';
 import './docs.css';
@@ -95,12 +97,26 @@ export function DocsLibrary(
   const [detail, setDetail] = createSignal(false);
   const [panel, setPanel] = createSignal<Panel>();
   const [reviewID, setReviewID] = createSignal<string>();
-  const [target, setTarget] = createSignal<EditTarget>();
+  const [writing, setWriting] = createSignal<WritingSession>();
+  const [expanded, setExpanded] = createSignal(false);
+  let askButton: HTMLButtonElement | undefined;
+  let opening = 0;
+  const sidebar = () => !!writing() && expanded();
+  const hideSidebar = () => {
+    opening++;
+    setExpanded(false);
+    queueMicrotask(() => askButton?.focus());
+  };
+  function resetWriting() {
+    opening++;
+    setExpanded(false);
+    setWriting(undefined);
+  }
   const [bound, setBound] = createSignal(false);
   const canAsk = () => props.execute && w.editable() && (source() || bound()) && !w.composing();
   const key = 'redeven.docs.current:' + props.scope;
   let container!: HTMLElement;
-  let capture: (() => EditTarget) | undefined;
+  let capture: ((whole?: boolean) => EditTarget) | undefined;
   let text: HTMLTextAreaElement | undefined, title: HTMLInputElement | undefined;
   let newTitle = false;
   const rows = createMemo(() =>
@@ -115,7 +131,6 @@ export function DocsLibrary(
   );
   const close = () => {
     setPanel(undefined);
-    setTarget(undefined);
     setReviewID(undefined);
     w.reviewing(false);
   };
@@ -137,6 +152,7 @@ export function DocsLibrary(
       }
       close();
       const doc = w.head();
+      if (!doc || writing()?.base.id !== doc.id) resetWriting();
       if (!doc) {
         setDetail(false);
         setCollapsed(false);
@@ -172,32 +188,65 @@ export function DocsLibrary(
       });
     });
   });
-  async function show(mode: Panel, proposalID?: string) {
-    const snapshot = w.head();
-    const id = snapshot?.id;
-    const before = w.epoch();
-    let edit: EditTarget | undefined;
-    if (mode === 'redi') {
-      if (!canAsk()) return;
-      if (source() && text) {
-        const before = text.value,
-          from = text.selectionStart,
-          to = text.selectionEnd;
-        edit = {
-          selection: from !== to ? before.slice(from, to) : undefined,
-          replace: (value) => {
-            if (before !== w.draft().markdown || !w.editable()) return false;
-            w.update({ markdown: from === to ? value : before.slice(0, from) + value + before.slice(to) });
-            return true;
-          },
-        };
-      } else edit = capture?.();
-      if (!edit) return;
+  createEffect(() => {
+    if (!props.execute || !props.write || !props.ready || !w.head()?.editable || w.remote()?.editable === false)
+      resetWriting();
+  });
+  function captureTarget(whole: boolean): EditTarget | undefined {
+    if (!source()) return capture?.(whole);
+    if (!text) return;
+    const before = text.value,
+      from = whole ? 0 : text.selectionStart,
+      to = whole ? 0 : text.selectionEnd;
+    return {
+      range: from !== to ? from + '-' + to : undefined,
+      selection: from !== to ? before.slice(from, to) : undefined,
+      replace(value) {
+        if (before !== w.draft().markdown || !w.editable()) return false;
+        w.update({ markdown: from === to ? value : before.slice(0, from) + value + before.slice(to) });
+        return true;
+      },
+    };
+  }
+  async function startWriting(kind: 'header' | 'selection' | 'new', action?: WritingAction) {
+    if (!canAsk() || w.remote()) return;
+    if (kind === 'header' && sidebar()) {
+      hideSidebar();
+      return;
     }
+    const target = captureTarget(kind === 'new');
+    if (!target || (kind === 'selection' && !target.selection)) return;
+    if (
+      kind === 'header' &&
+      writing() &&
+      (!target.selection || (writing()!.base === w.head() && writing()!.target.range === target.range))
+    ) {
+      setExpanded(true);
+      return;
+    }
+    const token = ++opening,
+      epoch = w.epoch(),
+      original = w.draft();
+    if (
+      !(await w.flush()) ||
+      token !== opening ||
+      epoch !== w.epoch() ||
+      w.remote() ||
+      !canAsk() ||
+      original !== w.draft() ||
+      !props.visible
+    )
+      return;
+    setWriting({ base: w.head()!, target, action });
+    setExpanded(true);
+    setDetail(true);
+  }
+  async function show(mode: Panel, proposalID?: string) {
+    const id = w.head()?.id;
+    const before = w.epoch();
     if (mode !== 'compare' && (!(await w.flush()) || id !== w.head()?.id || before !== w.epoch() || w.remote())) return;
-    w.reviewing(mode === 'redi' || mode === 'history' || mode === 'review');
+    w.reviewing(mode === 'history' || mode === 'review');
     setReviewID(proposalID);
-    setTarget(edit);
     setPanel(mode);
   }
   async function create() {
@@ -235,6 +284,12 @@ export function DocsLibrary(
               ? 'saved'
               : 'viewer';
   const toggleLibrary = () => {
+    if (sidebar() && container.clientWidth <= 1080) {
+      setExpanded(false);
+      setCollapsed(false);
+      setDetail(false);
+      return;
+    }
     setDetail(false);
     setCollapsed(container.clientWidth > 660 && !collapsed());
   };
@@ -254,14 +309,13 @@ export function DocsLibrary(
       aria-label={t('title')}
       data-detail={detail()}
       data-collapsed={collapsed()}
+      data-writing={sidebar()}
       onKeyDown={(event) => {
         if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') {
           event.preventDefault();
           void w.save();
         }
       }}
-      onCompositionStart={() => w.compose(true)}
-      onCompositionEnd={() => w.compose(false)}
     >
       <aside aria-label={t('access')}>
         <header>
@@ -367,7 +421,7 @@ export function DocsLibrary(
           </Button>
         </Show>
       </aside>
-      <main>
+      <main onCompositionStart={() => w.compose(true)} onCompositionEnd={() => w.compose(false)}>
         <Show
           when={w.head()}
           fallback={
@@ -405,13 +459,15 @@ export function DocsLibrary(
                 <span class="docs-space" />
                 <Show when={props.execute && doc().editable && props.write}>
                   <button
+                    ref={askButton}
                     class="docs-ask"
+                    aria-expanded={sidebar()}
                     type="button"
                     disabled={!canAsk() || !!w.remote()}
                     onMouseDown={(e) => e.preventDefault()}
                     aria-label={t('redi')}
                     title={t('redi')}
-                    onClick={() => void show('redi')}
+                    onClick={() => void startWriting('header')}
                   >
                     <Sparkles size={15} />
                     <span>{t('redi')}</span>
@@ -424,7 +480,10 @@ export function DocsLibrary(
                   aria-label={t(source() ? 'rich' : 'source')}
                   title={t(source() ? 'rich' : 'source')}
                   aria-pressed={source()}
-                  onClick={() => setSource((s) => !s)}
+                  onClick={() => {
+                    resetWriting();
+                    setSource((s) => !s);
+                  }}
                 >
                   {source() ? <PenLine /> : <CodeXml />}
                 </button>
@@ -504,6 +563,11 @@ export function DocsLibrary(
                   </div>
                 )}
               </Show>
+              <SelectionTools
+                t={t}
+                enabled={props.visible && canAsk() && !w.remote() && !panel()}
+                open={(key) => void startWriting('selection', key)}
+              />
               <div class="docs-scroll">
                 <div class="docs-sheet">
                   <input
@@ -565,18 +629,21 @@ export function DocsLibrary(
           )}
         </Show>
       </main>
+      <Show when={writing()} keyed>
+        {(session) => (
+          <RediSidebar
+            session={session}
+            w={w}
+            t={t}
+            open={expanded()}
+            close={hideSidebar}
+            restart={() => void startWriting('new')}
+          />
+        )}
+      </Show>
       <Show when={panel()} keyed>
         {(mode) => (
-          <DocumentDialogs
-            mode={mode}
-            w={w}
-            target={target()}
-            reviewID={reviewID()}
-            t={t}
-            redi={canAsk()}
-            editable={w.editable()}
-            close={close}
-          />
+          <DocumentDialogs mode={mode} w={w} reviewID={reviewID()} t={t} editable={w.editable()} close={close} />
         )}
       </Show>
     </section>

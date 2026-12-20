@@ -282,11 +282,12 @@ func (c Content) valid() bool {
 }
 
 type Change struct {
-	ProposalID string   `json:"proposal_id,omitempty"`
-	Base       int64    `json:"base_revision"`
-	Content    *Content `json:"content,omitempty"`
-	Restore    int64    `json:"restore,omitempty"`
-	Archived   *bool    `json:"archived,omitempty"`
+	SelectedChanges []int    `json:"selected_changes,omitempty"`
+	ProposalID      string   `json:"proposal_id,omitempty"`
+	Base            int64    `json:"base_revision"`
+	Content         *Content `json:"content,omitempty"`
+	Restore         int64    `json:"restore,omitempty"`
+	Archived        *bool    `json:"archived,omitempty"`
 }
 
 // Save appends a snapshot. A client-generated document ID makes creation replay-safe.
@@ -319,7 +320,7 @@ func (s *Store) save(ctx context.Context, o Owner, id string, c Change, origin O
 	if c.Archived != nil {
 		modes++
 	}
-	if modes != 1 || c.Base == 0 && c.Content == nil {
+	if c.SelectedChanges != nil && c.ProposalID == "" || modes != 1 || c.Base == 0 && c.Content == nil {
 		return empty, ErrInvalid
 	}
 	tx, err := s.db.BeginTx(ctx, nil)
@@ -371,7 +372,14 @@ func (s *Store) save(ctx context.Context, o Owner, id string, c Change, origin O
 		if suggestion.Base != doc.Revision {
 			return empty, ErrConflict
 		}
-		doc.Title, doc.Markdown = suggestion.Title, suggestion.Markdown
+		accepted := suggestion.Content
+		if c.SelectedChanges != nil {
+			accepted, err = applySelected(Content{Title: doc.Title, Markdown: doc.Markdown}, accepted, c.SelectedChanges)
+			if err != nil {
+				return empty, err
+			}
+		}
+		doc.Title, doc.Markdown = accepted.Title, accepted.Markdown
 		if _, err := tx.ExecContext(ctx, "DELETE FROM proposals WHERE id=?", suggestion.ID); err != nil {
 			return empty, err
 		}

@@ -70,6 +70,18 @@ describe('Docs suggestions', () => {
     expect(w.proposalID()).toBeUndefined();
     expect(w.draft().markdown).toBe(p.markdown);
   });
+  it('sends only reviewed positions and the frozen proposal identity', async () => {
+    doc = { ...doc, proposal_id: 'one-review' };
+    const { w } = await setup();
+    const p = { id: 'one-review', base_revision: 1, title: 'New', markdown: 'New body' };
+    expect(await w.resolveProposal(p, true, [])).toBe(false);
+    http.mockImplementationOnce(async (_url, init) => {
+      expect(JSON.parse(init.body)).toEqual({ proposal_id: p.id, base_revision: 1, selected_changes: [1] });
+      return { ...doc, proposal_id: undefined, revision: 2, markdown: p.markdown };
+    });
+    expect(await w.resolveProposal(p, true, [1])).toBe(true);
+    expect(w.draft()).toEqual({ title: 'Draft', markdown: p.markdown });
+  });
   it('preserves a concurrent draft and refuses both review actions until it is resolved', async () => {
     doc = { ...doc, proposal_id: 'one-review' };
     const { w } = await setup();

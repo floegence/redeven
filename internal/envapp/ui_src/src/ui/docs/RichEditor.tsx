@@ -44,14 +44,15 @@ import {
   Undo2,
 } from 'lucide-solid';
 import { createEffect, createSignal, For, onCleanup, onMount, Show } from 'solid-js';
-import { bytes, limit, type EditTarget, type Label } from './workspace';
+import { bytes } from './documentText';
+import { limit, type EditTarget, type Label } from './workspace';
 
 export function RichEditor(props: {
   initial: string;
   editable: boolean;
   label: (key: Label) => string;
   change: (markdown: string) => void;
-  bind: (capture?: () => EditTarget) => void;
+  bind: (capture?: (whole?: boolean) => EditTarget) => void;
   failure: (key: Label) => void;
   fallback: () => void;
 }) {
@@ -122,15 +123,16 @@ export function RichEditor(props: {
     .use(history)
     .use(clipboard)
     .use(listener);
-  function capture(): EditTarget {
+  function capture(whole = false): EditTarget {
     const v = view()!;
     const { doc, selection } = v.state;
     const { from, to } = selection;
     return {
-      selection: selection.empty ? undefined : editor.action(getMarkdown({ from, to })),
+      range: whole || selection.empty ? undefined : from + '-' + to,
+      selection: whole || selection.empty ? undefined : editor.action(getMarkdown({ from, to })),
       replace(markdown) {
         if (destroyed || v.state.doc !== doc || !props.editable) return false;
-        if (selection.empty) editor.action(replaceAll(markdown));
+        if (whole || selection.empty) editor.action(replaceAll(markdown));
         else
           editor.action((ctx) => {
             const parsed = ctx.get(parserCtx)(markdown);

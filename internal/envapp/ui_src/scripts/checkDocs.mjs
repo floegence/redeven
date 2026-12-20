@@ -65,9 +65,16 @@ const provider = createServer(async (req, res) => {
   requests.push(payload);
   res.writeHead(200, { 'content-type': 'text/event-stream' });
   const id = randomUUID();
-  const reply = 'refined';
+  let reply = 'refined';
   const send = (value) => res.write('data: ' + JSON.stringify(value) + '\n\n');
   const messages = JSON.stringify(payload.messages ?? payload.input ?? []).replace(/\\+"/g, '"');
+  if (!payload.tools?.length) {
+    if (messages.includes('Rewrite both paragraphs')) reply = 'Revised first.\n\nMiddle stays.\n\nRevised last.';
+    else if (messages.includes('Prefer refined')) reply = 'refined';
+    else if (messages.includes('Improve the adjective')) reply = 'careful';
+    else if (messages.includes('Which word is selected?')) reply = 'The selected word is original.';
+    else if (messages.includes('Pause this response')) return;
+  }
   if (payload.tools?.length && messages.includes(chatPrompt)) {
     const names = payload.tools.map((tool) => (tool.function ?? tool).name).filter((name) => name?.startsWith('docs_'));
     result.chatTools = names;
@@ -110,8 +117,7 @@ const provider = createServer(async (req, res) => {
         return emitTool('docs_propose', {
           document_id: documentID,
           revision: 1,
-          old_string: 'draft',
-          new_string: 'release plan',
+          markdown: '## Schedule\n\nReview the release plan with the team.',
         });
       if (messages.includes(followup) && calls.length === 4) return emitTool('docs_read', { document_id: documentID });
       if (messages.includes(followup) && calls.length === 5 && /"revision"\s*:\s*2/.test(messages))
@@ -185,6 +191,7 @@ try {
   await navigate(a);
   await expect(editor(a)).toContainText('Private original passage');
   result.checks.push('Create, automatic save, source, reopen');
+  await editor(a).focus();
   await editor(a)
     .locator('p')
     .evaluate((p) => {
@@ -193,20 +200,51 @@ try {
       s.setBaseAndExtent(text, 8, text, 16);
     });
   await expect.poll(() => a.evaluate(() => globalThis.getSelection().toString())).toBe('original');
-  await button(a, 'Edit with Redi').click();
-  await expect(dialog(a).locator('.docs-passage')).toHaveText('original');
-  await dialog(a).locator('textarea').fill('Improve the adjective');
-  await button(dialog(a), 'Generate suggestion').click();
-  await expect(dialog(a).locator('ins')).toHaveText('refined');
+  const toolbar = a.locator('.docs-selection');
+  const side = a.locator('.docs-redi');
+  const input = side.locator('textarea');
+  await expect(toolbar).toBeVisible();
+  await a.screenshot({ path: path.join(reports, 'selection.png') });
+  await button(toolbar, 'Polish').click();
+  await expect(input).toHaveValue(/Polish/);
+  await expect(side.locator('.docs-passage')).toHaveText('original');
+  await expect(side.locator('.docs-passage')).toBeVisible();
+  await button(side, 'Ask').click();
+  await input.fill('Which word is selected?');
+  await input.press('Enter');
+  await expect(side.locator('.docs-answer')).toHaveText('The selected word is original.');
+  await expect(button(side, 'Apply suggestion')).toHaveCount(0);
+  await input.press('Escape');
+  await expect(side).not.toBeVisible();
+  await a.locator('.docs-ask').click();
+  await expect(side.locator('.docs-answer')).toContainText('original');
+  await button(side, 'Edit').click();
+  await input.fill('Improve the adjective');
+  await button(side, 'Generate suggestion').click();
+  await expect(side.locator('ins')).toHaveText('careful');
+  await input.fill('Prefer refined');
+  await input.dispatchEvent('compositionstart');
+  await input.press('Enter');
+  await expect(side.locator('.docs-user-turn')).toHaveCount(2);
+  await input.dispatchEvent('compositionend');
+  await input.fill('Prefer refined');
+  await input.press('Enter');
+  await expect(side.locator('ins')).toHaveText('refined');
+  const refinement = requests.find((req) => JSON.stringify(req).includes('Prefer refined'));
+  assert.ok(JSON.stringify(refinement).includes('careful'));
+  assert.ok(!JSON.stringify(refinement).includes('Private'));
   const turn = requests.find((req) => JSON.stringify(req).includes('Improve the adjective'));
   assert.ok(turn);
   assert.equal(turn.tools?.length ?? 0, 0);
   assert.ok(!JSON.stringify(turn).includes('Private'));
+  assert.ok(JSON.stringify(turn).includes('The selected word is original.'));
   await expect(editor(a)).toContainText('Private original passage');
-  await button(dialog(a), 'Apply suggestion').click();
+  await a.screenshot({ path: path.join(reports, 'sidebar.png') });
+  await button(side, 'Apply suggestion').click();
   await expect(editor(a)).toContainText('Private refined passage');
   await saved(a);
-  result.checks.push('Redi sends only selection, no tools, review then replace');
+  await button(side, 'Close').click();
+  result.checks.push('Selection toolbar, scoped question and follow-up, hide and reopen, explicit application');
   await button(a, 'Share').click();
   await button(dialog(a), 'Edit').click();
   await button(dialog(a), 'Create code').click();
@@ -232,6 +270,76 @@ try {
   await expect(editor(b)).toContainText('Private original passage');
   result.checks.push('Restore published as a new revision');
   await button(a, 'Markdown').click();
+  const source = a.locator('.docs-source');
+  await source.fill('First draft.\n\nMiddle stays.\n\nLast draft.');
+  await saved(a);
+  await source.evaluate((node) => node.setSelectionRange(0, 5));
+  await button(toolbar, 'Translate').click();
+  await expect(input).toHaveValue(/Translate into/);
+  await expect(side.locator('.docs-passage')).toHaveText('First');
+  await expect(side.locator('article')).toHaveCount(0);
+  await input.fill('Pause this response');
+  await input.press('Enter');
+  await expect.poll(() => requests.some((req) => JSON.stringify(req).includes('Pause this response'))).toBe(true);
+  await button(side, 'Stop generating').click();
+  await expect(input).toHaveValue('Pause this response');
+  await button(side, 'New conversation').click();
+  await expect(side.locator('summary')).toContainText('Entire document');
+  await input.fill('Rewrite both paragraphs');
+  await input.press('Enter');
+  await expect(side.locator('.docs-change')).toHaveCount(2);
+  await button(side, 'Clear all').click();
+  await expect(button(side, 'Apply selected')).toBeDisabled();
+  await side.getByRole('checkbox').first().check();
+  await a.screenshot({ path: path.join(reports, 'partial.png') });
+  await button(side, 'Apply selected').click();
+  await expect(source).toHaveValue('Revised first.\n\nMiddle stays.\n\nLast draft.');
+  await saved(a);
+  await expect(editor(b)).toContainText('Revised first.');
+  await expect(editor(b)).toContainText('Last draft.');
+  await button(side, 'Close').click();
+  result.checks.push('Source selection, cancellation, scope reset and selective paragraph acceptance across clients');
+  await source.fill('First draft.\n\nMiddle stays.\n\nLast draft.');
+  await saved(a);
+  await button(a, 'Visual editor').click();
+  await expect(editor(a).locator('p')).toHaveCount(3);
+  await expect(a.locator('.docs-ask')).toBeEnabled();
+  await a.locator('.docs-ask').click();
+  await input.fill('Rewrite both paragraphs');
+  await input.press('Enter');
+  await side.getByRole('checkbox').first().uncheck();
+  await button(side, 'Apply selected').click();
+  await expect(editor(a).locator('p')).toHaveText(['First draft.', 'Middle stays.', 'Revised last.']);
+  await saved(a);
+  await button(side, 'Close').click();
+  await button(a, 'Markdown').click();
+  result.checks.push('Milkdown commits only the chosen paragraph');
+  await source.fill('draft and draft');
+  await source.evaluate((node) => node.setSelectionRange(0, 5));
+  await a.locator('.docs-ask').click();
+  await input.fill('first selection');
+  await input.press('Escape');
+  await source.focus();
+  await source.evaluate((node) => node.setSelectionRange(10, 15));
+  await a.locator('.docs-ask').click();
+  await expect(input).toHaveValue('');
+  await input.fill('Improve the adjective');
+  await input.press('Enter');
+  await button(side, 'Apply suggestion').click();
+  await expect(source).toHaveValue('draft and careful');
+  await saved(a);
+  await button(side, 'New conversation').first().click();
+  await input.fill('Improve the adjective');
+  await input.press('Enter');
+  await expect(button(side, 'Apply suggestion')).toBeEnabled();
+  await input.fill('Unsent next request');
+  await b.locator('.docs-title').fill('Edited during review');
+  await saved(b);
+  await expect(button(side, 'Apply suggestion')).toBeDisabled();
+  await expect(side.locator('footer')).toContainText('Unsent next request');
+  await expect(side.locator('footer')).toContainText('The document changed');
+  await button(side, 'Close').click();
+  result.checks.push('Exact duplicate occurrence, IME, iterative editing and concurrent sidebar invalidation');
   await a
     .locator('.docs-source')
     .fill(
@@ -273,7 +381,13 @@ try {
   await a.setViewportSize({ width: 390, height: 780 });
   await expect(editor(a)).toBeVisible();
   await a.screenshot({ path: path.join(reports, 'compact.png'), animations: 'disabled' });
-  result.checks.push('Revocation and compact layout');
+  await a.locator('.docs-ask').click();
+  await expect(side).toBeVisible();
+  await expect(editor(a)).not.toBeVisible();
+  await a.screenshot({ path: path.join(reports, 'compact-redi.png') });
+  await input.press('Escape');
+  await expect(editor(a)).toBeVisible();
+  result.checks.push('Revocation and compact writing panel');
   await a.setViewportSize({ width: 1440, height: 940 });
   await button(a.locator('nav[data-floe-shell-slot="activity-bar"]'), 'Redi').click();
   const composer = a.locator('.flower-composer textarea:visible');
@@ -300,15 +414,20 @@ try {
   await a.mouse.move(20, 50);
   await a.screenshot({ path: path.join(reports, 'chat.png'), animations: 'disabled' });
   await review.click();
-  await expect(dialog(a).locator('ins')).toHaveText(['release', 'plan']);
+  await expect(dialog(a).locator('.docs-change')).toHaveCount(2);
+  await expect(dialog(a).locator('.docs-change').last().locator('ins')).toHaveText(['release', 'plan']);
   await expect(editor(a)).toContainText('Review the draft');
+  await dialog(a).getByRole('checkbox').first().uncheck();
+  await expect(dialog(a)).toContainText('dismisses the remaining suggestions');
   await a.screenshot({ path: path.join(reports, 'review.png'), animations: 'disabled' });
   await a.keyboard.press('Escape');
   await a.reload();
   await navigate(a);
   await expect(a.locator('.docs-title')).toHaveValue('Atlas launch');
   await button(a.locator('.docs-suggestion'), 'Compare').click();
-  await button(dialog(a), 'Apply suggestion').click();
+  await dialog(a).getByRole('checkbox').first().uncheck();
+  await button(dialog(a), 'Apply selected').click();
+  await expect(editor(a).locator('h2')).toHaveText('Checklist');
   await expect(editor(a)).toContainText('Review the release plan');
   await expect(a.locator('.docs-suggestion')).toHaveCount(0);
   await button(a, 'Version history').click();

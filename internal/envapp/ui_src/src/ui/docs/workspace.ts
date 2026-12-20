@@ -1,8 +1,10 @@
 import { createClientId } from '../utils/clientId';
 import { batch, createEffect, createSignal, on, onCleanup } from 'solid-js';
 import { fetchSessionJSON, isSessionEventAuthorizationError, readSessionEvents } from '../services/sessionHTTP';
+import { bytes } from './documentText';
 import type { enUS } from '../i18n/locales';
 
+export type DocsWorkspace = ReturnType<typeof createDocsWorkspace>;
 export type Label = keyof typeof enUS.docs;
 export type Content = { title: string; markdown: string };
 export type DocumentRequest = { scope: string; id: string; proposalID?: string };
@@ -18,10 +20,9 @@ export type Summary = {
   archived: boolean;
 };
 export type Snapshot = Summary & Content;
-export type EditTarget = { selection?: string; replace: (markdown: string) => boolean };
+export type EditTarget = { range?: string; selection?: string; replace: (markdown: string) => boolean };
 const root = '/_redeven_proxy/api/docs';
 const same = (a: Content, b: Content) => a.title === b.title && a.markdown === b.markdown;
-export const bytes = (text: string) => new TextEncoder().encode(text).length;
 export const limit = 512 * 1024;
 
 // Keep the acknowledged snapshot separate from the live draft. An acknowledgement
@@ -285,13 +286,13 @@ export function createDocsWorkspace(options: {
     return navigate(() => request('/' + base.id, 'PUT', { base_revision: base.revision, ...change }, lifetime.signal));
   }
   const proposalID = () => library().find((row) => row.id === head()?.id)?.proposal_id;
-  function resolveProposal(p: Proposal, accept: boolean) {
+  function resolveProposal(p: Proposal, accept: boolean, selected?: number[]) {
     const base = head();
     if (
       !base ||
       !editable() ||
       dirty() ||
-      (accept && remote()) ||
+      (accept && (remote() || selected?.length === 0)) ||
       p.id !== proposalID() ||
       (accept && base.revision !== p.base_revision)
     )
@@ -299,7 +300,12 @@ export function createDocsWorkspace(options: {
     return navigate(
       () =>
         accept
-          ? request('/' + base.id, 'PUT', { base_revision: p.base_revision, proposal_id: p.id }, lifetime.signal)
+          ? request(
+              '/' + base.id,
+              'PUT',
+              { base_revision: p.base_revision, proposal_id: p.id, selected_changes: selected },
+              lifetime.signal,
+            )
           : request('/' + base.id + '/proposal/' + p.id, 'DELETE', undefined, lifetime.signal),
       !accept,
     );

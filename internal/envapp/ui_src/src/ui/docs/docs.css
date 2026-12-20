@@ -496,3 +496,296 @@
     font-size: 1rem;
   }
 }
+
+.docs-page > main {
+  position: relative;
+}
+.docs-ask[aria-expanded='true'] {
+  background: var(--floe-state-selected);
+}
+.docs-redi:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  width: clamp(335px, 30cqw, 430px);
+  min-width: 0;
+  border-inline-start: 1px solid var(--floe-line);
+  background: var(--background);
+  font-size: 0.84375rem;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.docs-redi header {
+  border-bottom: 1px solid var(--floe-line);
+}
+.docs-redi header > svg,
+.docs-working,
+.docs-selection button:first-child,
+.docs-ideas svg {
+  color: var(--floe-accent-ink);
+}
+.docs-redi-scope {
+  padding: 12px 14px 0;
+}
+.docs-redi-scope details {
+  border-radius: var(--floe-radius-md);
+  background: var(--muted);
+}
+.docs-redi summary {
+  cursor: pointer;
+  font-size: 0.8rem;
+  color: var(--docs-quiet);
+}
+.docs-redi-scope summary {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 5px 10px;
+}
+.docs-redi-scope summary::-webkit-details-marker {
+  display: none;
+}
+.docs-redi-scope small {
+  margin-inline-start: auto;
+  font-size: 0.75rem;
+}
+.docs-redi-scope details[open] svg {
+  transform: rotate(180deg);
+}
+.docs-redi .docs-passage {
+  padding: 6px 12px 12px;
+  font-size: 0.82rem;
+}
+.docs-turns {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 0 14px 12px;
+  scrollbar-gutter: stable;
+}
+.docs-turns article {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+  padding-top: 20px;
+}
+.docs-turns article + article {
+  margin-top: 8px;
+}
+.docs-user-turn,
+.docs-answer {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.docs-user-turn {
+  justify-self: end;
+  max-width: 92%;
+  background: var(--floe-state-selected);
+  padding: 9px 13px;
+  border-radius: 16px 16px 4px 16px;
+}
+.docs-answer {
+  padding-inline: 3px;
+  line-height: 1.75;
+}
+.docs-working,
+.docs-redi footer p {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 0.8rem;
+}
+.docs-redi footer {
+  padding: 12px 14px 14px;
+}
+.docs-redi footer p {
+  margin-bottom: 10px;
+}
+.docs-compose {
+  border: 1px solid var(--floe-line);
+  border-radius: 14px;
+  background: var(--background);
+  padding: 10px;
+}
+.docs-compose:focus-within {
+  border-color: var(--ring);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--ring) 13%, transparent);
+}
+.docs-compose textarea {
+  display: block;
+  width: 100%;
+  padding: 2px 3px;
+  resize: none;
+  background: transparent;
+  outline: none;
+  border: none;
+  max-height: 24dvh;
+  field-sizing: content;
+  min-height: 72px;
+}
+.docs-compose-controls,
+.docs-compose-controls button,
+.docs-selection,
+.docs-selection button,
+.docs-ideas button {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.docs-compose-controls button,
+.docs-ideas button,
+.docs-selection button {
+  color: var(--docs-quiet);
+  font-size: 0.8rem;
+  font-weight: 500;
+  min-height: 32px;
+  justify-content: center;
+  padding: 5px 9px;
+  border-radius: var(--floe-radius-md);
+}
+.docs-ideas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-content: center;
+  min-height: 70%;
+  padding-inline: 4px;
+}
+.docs-ideas p {
+  width: 100%;
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  margin-bottom: 8px;
+}
+.docs-ideas button {
+  border: 1px solid var(--floe-line);
+  color: var(--foreground);
+}
+.docs-compose-controls button[aria-pressed='true'] {
+  font-weight: 600;
+  background: var(--floe-state-selected);
+  color: var(--floe-accent-ink);
+}
+.docs-ideas button:hover,
+.docs-selection button:hover,
+.docs-compose-controls button[aria-pressed]:hover {
+  background: var(--floe-state-hover);
+  color: var(--foreground);
+}
+.docs-compose-controls .docs-send {
+  height: 32px;
+  width: 32px;
+  padding: 0;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  border-radius: 50%;
+}
+.docs-compose-controls .docs-send:disabled {
+  background: var(--muted);
+  color: var(--docs-quiet);
+}
+.docs-selection {
+  position: absolute;
+  z-index: 3;
+  max-width: calc(100% - 12px);
+  padding: 4px;
+  gap: 2px;
+  overflow-x: auto;
+  background: var(--background);
+  border: 1px solid var(--floe-line);
+  border-radius: 12px;
+  box-shadow: 0 6px 22px color-mix(in srgb, var(--foreground) 12%, transparent);
+}
+.docs-selection button {
+  flex: none;
+  white-space: nowrap;
+}
+.docs-review,
+.docs-changes {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.docs-modal .docs-changes {
+  max-height: 48dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.docs-change {
+  border-radius: var(--floe-radius-md);
+  background: var(--muted);
+}
+.docs-change[data-selected='false'] {
+  background: var(--background);
+  box-shadow: inset 0 0 0 1px var(--floe-line);
+}
+.docs-change label,
+.docs-review-count,
+.docs-change strong {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 0.8rem;
+  font-weight: 550;
+}
+.docs-change label,
+.docs-change strong {
+  padding: 10px 12px 0;
+  cursor: pointer;
+}
+.docs-change input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--primary);
+}
+.docs-change .docs-diff {
+  padding: 10px 12px;
+  background: transparent;
+  font-size: 0.86rem;
+}
+.docs-modal .docs-change .docs-diff {
+  max-height: none;
+}
+.docs-review-count {
+  justify-content: space-between;
+  color: var(--floe-ink-soft);
+}
+.docs-review-note {
+  font-size: 0.8rem;
+  color: var(--floe-ink-soft);
+}
+.docs-review-count button {
+  color: var(--floe-accent-ink);
+  padding: 4px;
+}
+@container docs (max-width:1080px) {
+  .docs-page[data-writing='true'] > aside {
+    display: none;
+  }
+}
+@container docs (max-width:800px) {
+  .docs-page[data-writing='true'] > main {
+    display: none;
+  }
+  .docs-page[data-writing='true'] > .docs-redi {
+    width: 100%;
+    border: 0;
+  }
+  .docs-selection button span {
+    display: none;
+  }
+  .docs-redi .docs-compose textarea {
+    font-size: 1rem;
+  }
+}
+@media (pointer: coarse) {
+  .docs-selection button,
+  .docs-ideas button,
+  .docs-compose-controls button {
+    min-height: 42px;
+    min-width: 42px;
+  }
+}

@@ -131,6 +131,21 @@ await session.run(async () => {
   assert.equal(await page.locator('.docs-title').inputValue(), 'Desktop notes');
   await page.screenshot({ path: path.join(output, 'desktop-docs.png') });
   report.checks.push('Desktop create, edit, save and reopen');
+  await body.focus();
+  await body.locator('p').evaluate((p) => {
+    const text = p.firstChild;
+    globalThis.getSelection().setBaseAndExtent(text, 5, text, 12);
+  });
+  await button(page.locator('.docs-selection'), 'Polish').click();
+  const side = page.locator('.docs-redi');
+  await side.locator('.docs-passage').waitFor();
+  assert.equal((await side.locator('.docs-passage').innerText()).trim(), 'Desktop');
+  assert.match(await side.locator('textarea').inputValue(), /Polish/);
+  await page.screenshot({ path: path.join(output, 'desktop-side.png') });
+  await side.locator('textarea').press('Escape');
+  await side.waitFor({ state: 'hidden' });
+  assert.equal((await body.innerText()).trim(), 'From Desktop');
+  report.checks.push('Desktop selection toolbar and scoped Redi composer leave the text untouched');
   await button(page.locator('nav[data-floe-shell-slot="activity-bar"]'), 'Redi').click();
   await page.locator('.flower-composer textarea:visible').waitFor();
   const local = await welcome.evaluate(async () =>

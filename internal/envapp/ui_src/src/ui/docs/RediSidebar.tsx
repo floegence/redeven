@@ -1,0 +1,351 @@
+import { Button } from '@floegence/floe-webapp-core/ui';
+import {
+  ArrowUp,
+  Check,
+  ChevronDown,
+  Languages,
+  ListCollapse,
+  MessageSquarePlus,
+  PenLine,
+  Sparkles,
+  Square,
+  StretchHorizontal,
+  WandSparkles,
+  X,
+} from 'lucide-solid';
+import { batch, createEffect, createMemo, createSignal, For, onCleanup, Show } from 'solid-js';
+import { useI18n } from '../i18n';
+import { ChangeReview } from './ChangeReview';
+import { bytes, recentTurns, reviewedMarkdown, type Exchange, type ReviewPart } from './documentText';
+import type { DocsWorkspace, EditTarget, Label, Snapshot } from './workspace';
+
+export const writingActions = [
+  ['polish', WandSparkles, 'polishPrompt'],
+  ['expand', StretchHorizontal, 'expandPrompt'],
+  ['summarize', ListCollapse, 'summarizePrompt'],
+  ['translate', Languages, 'translatePrompt'],
+] as const;
+export type WritingAction = (typeof writingActions)[number][2];
+export type WritingSession = { base: Snapshot; target: EditTarget; action?: WritingAction };
+type Result = { answer: string } | { markdown: string; parts: ReviewPart[] | null };
+
+export function RediSidebar(props: {
+  session: WritingSession;
+  open: boolean;
+  w: DocsWorkspace;
+  t: (key: Label) => string;
+  close: () => void;
+  restart: () => void;
+}) {
+  const {
+    w,
+    t,
+    session: { base, target, action },
+  } = props;
+  const i18n = useI18n();
+  const [turns, setTurns] = createSignal<Exchange[]>([]);
+  const [parts, setParts] = createSignal<ReviewPart[]>([]);
+  const [prompt, setPrompt] = createSignal('');
+  const [ask, setAsk] = createSignal(false);
+  const [pending, setPending] = createSignal('');
+  const [error, setError] = createSignal<Label>();
+  const [applied, setApplied] = createSignal(false);
+  const [composing, setComposing] = createSignal(false);
+  const stale = () => w.head() !== base || w.dirty() || !!w.remote();
+  const unavailable = () => stale() || !w.editable() || w.composing() || applied();
+  const tooLarge = bytes(target.selection ?? base.markdown) > 65536;
+  const promptTooLong = createMemo(() => bytes(prompt().trim()) > 4096);
+  const canSend = () =>
+    !unavailable() &&
+    !tooLarge &&
+    !pending() &&
+    !composing() &&
+    !!prompt().trim() &&
+    !promptTooLong() &&
+    prompt().trim() !== t('translatePrompt').trim();
+  let input!: HTMLTextAreaElement;
+  let log!: HTMLDivElement;
+  let request: AbortController | undefined;
+  const focus = () =>
+    queueMicrotask(() => {
+      if (props.open) input?.focus();
+    });
+  function preset(key: WritingAction) {
+    setAsk(false);
+    setPrompt(t(key) + (key === 'translatePrompt' ? ' ' : ''));
+    focus();
+  }
+  if (action) preset(action);
+  function stop() {
+    request?.abort();
+    request = undefined;
+    if (pending() && !prompt()) setPrompt(pending());
+    setPending('');
+  }
+  onCleanup(() => request?.abort());
+  createEffect(() => {
+    if (props.open) focus();
+  });
+  createEffect(() => {
+    if (stale()) stop();
+  });
+  function revealLatest() {
+    queueMicrotask(() => {
+      const latest = log?.lastElementChild as HTMLElement | undefined;
+      if (latest) log.scrollTop = latest.offsetTop;
+    });
+  }
+  async function send() {
+    if (!canSend()) return;
+    const controller = new AbortController();
+    request = controller;
+    const message = prompt().trim();
+    const question = ask();
+    setPending(message);
+    setPrompt('');
+    setError(undefined);
+    revealLatest();
+    try {
+      const data = await w.request<Result>(
+        '/' + base.id + '/suggest',
+        'POST',
+        {
+          revision: base.revision,
+          request: message,
+          selection: target.selection,
+          ask: question,
+          history: recentTurns(turns()),
+        },
+        controller.signal,
+      );
+      if (controller.signal.aborted || stale()) return;
+      const reply = 'answer' in data ? data.answer : data.markdown;
+      batch(() => {
+        setTurns([...turns(), { request: message, ask: question, reply }]);
+        if ('markdown' in data) setParts(data.parts ?? []);
+      });
+      revealLatest();
+    } catch (e) {
+      if (controller.signal.aborted) return;
+      const status = (e as { status?: number })?.status;
+      setError(status === 409 ? 'stale' : status === 413 ? 'editLimit' : 'rediFailed');
+      if (status === 404 || status === 409) void w.refresh();
+      setPrompt(message);
+    } finally {
+      if (request === controller) {
+        request = undefined;
+        setPending('');
+        if (input?.closest('.docs-redi')?.contains(document.activeElement)) focus();
+      }
+    }
+  }
+  function apply(selected: number[]) {
+    if (unavailable() || pending()) return;
+    try {
+      if (!target.replace(reviewedMarkdown(parts(), selected))) {
+        setError('stale');
+        return;
+      }
+      setApplied(true);
+      void w.save();
+    } catch {
+      setError('failed');
+    }
+  }
+  const lastEdit = createMemo(() =>
+    turns()
+      .map((turn) => turn.ask)
+      .lastIndexOf(false),
+  );
+  return (
+    <section
+      class="docs-redi"
+      hidden={!props.open}
+      aria-label={t('redi')}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape' && !e.isComposing) {
+          e.preventDefault();
+          e.stopPropagation();
+          props.close();
+        }
+      }}
+    >
+      <header>
+        <Sparkles size={16} />
+        <strong>{t('redi')}</strong>
+        <span class="docs-space" />
+        <button
+          class="docs-icon"
+          type="button"
+          title={t('newChat')}
+          aria-label={t('newChat')}
+          disabled={w.busy() || w.composing() || !!w.remote()}
+          onClick={props.restart}
+        >
+          <MessageSquarePlus />
+        </button>
+        <button class="docs-icon" type="button" aria-label={i18n.t('common.actions.close')} onClick={props.close}>
+          <X />
+        </button>
+      </header>
+      <div class="docs-redi-scope">
+        <details open={target.selection !== undefined}>
+          <summary>
+            <ChevronDown size={14} />
+            <span>{t(target.selection === undefined ? 'whole' : 'selection')}</span>
+            <small>#{base.revision}</small>
+          </summary>
+          <div class="docs-passage">{target.selection ?? base.markdown}</div>
+        </details>
+      </div>
+      <div class="docs-turns" ref={log} role="log" aria-label={t('redi')}>
+        <Show when={!turns().length && !pending()}>
+          <div class="docs-ideas">
+            <p>{t('prompt')}</p>
+            <For each={writingActions}>
+              {([name, Icon, key]) => (
+                <button type="button" disabled={unavailable()} onClick={() => preset(key)}>
+                  <Icon size={15} />
+                  {t(name)}
+                </button>
+              )}
+            </For>
+          </div>
+        </Show>
+        <For each={turns()}>
+          {(turn, index) => (
+            <article>
+              <div class="docs-user-turn">{turn.request}</div>
+              <Show when={!turn.ask} fallback={<div class="docs-answer">{turn.reply}</div>}>
+                <Show
+                  when={index() === lastEdit() && !applied()}
+                  fallback={
+                    <details>
+                      <summary>{t('review')}</summary>
+                      <div class="docs-answer">{turn.reply}</div>
+                    </details>
+                  }
+                >
+                  <Show when={parts().length} fallback={<p role="status">{t('unchanged')}</p>}>
+                    <ChangeReview t={t} parts={parts()} disabled={unavailable() || !!pending()} apply={apply} />
+                  </Show>
+                </Show>
+              </Show>
+            </article>
+          )}
+        </For>
+        <Show when={pending()}>
+          <article>
+            <div class="docs-user-turn">{pending()}</div>
+            <div class="docs-working" role="status">
+              <Sparkles size={14} />
+              {t('thinking')}
+            </div>
+          </article>
+        </Show>
+      </div>
+      <footer>
+        <Show when={stale() && !applied() && prompt()}>
+          <div class="docs-passage">{prompt()}</div>
+        </Show>
+        <Show when={applied() || stale() || tooLarge || promptTooLong() || error()}>
+          <p role="status">
+            <Show when={applied()}>
+              <Check size={15} />
+            </Show>
+            {t(
+              applied()
+                ? 'applied'
+                : stale()
+                  ? 'stale'
+                  : tooLarge
+                    ? 'editLimit'
+                    : promptTooLong()
+                      ? 'promptLimit'
+                      : error()!,
+            )}
+          </p>
+        </Show>
+        <Show
+          when={!applied() && !stale()}
+          fallback={
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={w.busy() || w.composing() || !!w.remote()}
+              onClick={props.restart}
+            >
+              {t('newChat')}
+            </Button>
+          }
+        >
+          <div class="docs-compose">
+            <textarea
+              ref={input}
+              rows={3}
+              maxLength={4096}
+              aria-label={t('prompt')}
+              placeholder={t(ask() ? 'question' : 'prompt')}
+              value={prompt()}
+              readOnly={!!pending()}
+              onInput={(e) => setPrompt(e.currentTarget.value)}
+              onCompositionStart={() => setComposing(true)}
+              onCompositionEnd={() => setComposing(false)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.isComposing && !composing() && !e.shiftKey && e.keyCode !== 229) {
+                  e.preventDefault();
+                  void send();
+                }
+              }}
+            />
+            <div class="docs-compose-controls">
+              <button
+                type="button"
+                aria-pressed={!ask()}
+                disabled={!!pending()}
+                onClick={() => {
+                  setAsk(false);
+                  focus();
+                }}
+              >
+                <PenLine size={13} />
+                {t('editMode')}
+              </button>
+              <button
+                type="button"
+                aria-pressed={ask()}
+                disabled={!!pending()}
+                onClick={() => {
+                  setAsk(true);
+                  focus();
+                }}
+              >
+                {t('askMode')}
+              </button>
+              <span class="docs-space" />
+              <Show
+                when={pending()}
+                fallback={
+                  <button
+                    type="button"
+                    class="docs-send"
+                    aria-label={t(ask() ? 'sendQuestion' : 'propose')}
+                    title={t(ask() ? 'sendQuestion' : 'propose')}
+                    disabled={!canSend()}
+                    onClick={() => void send()}
+                  >
+                    <ArrowUp size={17} />
+                  </button>
+                }
+              >
+                <button type="button" class="docs-send" aria-label={t('stop')} title={t('stop')} onClick={stop}>
+                  <Square size={13} />
+                </button>
+              </Show>
+            </div>
+          </div>
+        </Show>
+      </footer>
+    </section>
+  );
+}

@@ -84,7 +84,7 @@ func (g *Server) handleDocuments(w http.ResponseWriter, r *http.Request) bool {
 				return fail(400)
 			}
 			if r.Method == "GET" {
-				data, err = g.documents.Proposal(ctx, owner, id, proposal)
+				data, err = g.documents.Review(ctx, owner, id, proposal)
 			} else {
 				data, err = g.documents.Dismiss(ctx, owner, id, proposal)
 			}
@@ -128,11 +128,13 @@ func (g *Server) handleDocuments(w http.ResponseWriter, r *http.Request) bool {
 				return true
 			}
 			var in struct {
-				Revision  int64   `json:"revision"`
-				Request   string  `json:"request"`
-				Selection *string `json:"selection"`
+				Revision  int64                 `json:"revision"`
+				Request   string                `json:"request"`
+				Selection *string               `json:"selection"`
+				Ask       bool                  `json:"ask"`
+				History   []ai.DocumentExchange `json:"history,omitempty"`
 			}
-			if !decode(&in) || strings.TrimSpace(in.Request) == "" || len(in.Request) > 4096 {
+			if !decode(&in) {
 				return fail(400)
 			}
 			// A proposal has no write authority. It must still refer to a live editable revision.
@@ -153,6 +155,10 @@ func (g *Server) handleDocuments(w http.ResponseWriter, r *http.Request) bool {
 			if len(source) > 64<<10 {
 				return fail(413)
 			}
+			turn := ai.DocumentTurn{Request: in.Request, Passage: source, Ask: in.Ask, History: in.History}
+			if !turn.Valid() {
+				return fail(400)
+			}
 			if g.aiProvider == nil {
 				return fail(503)
 			}
@@ -172,7 +178,7 @@ func (g *Server) handleDocuments(w http.ResponseWriter, r *http.Request) bool {
 				snapshot, e := g.documents.Read(lease, owner, id, 0)
 				return e == nil && snapshot.Editable && snapshot.Revision == in.Revision
 			}
-			suggestion, e := service.SuggestDocument(lease, meta, in.Request, source, current)
+			suggestion, e := service.SuggestDocument(lease, meta, turn, current)
 			if !current() {
 				return fail(409)
 			}
@@ -182,7 +188,12 @@ func (g *Server) handleDocuments(w http.ResponseWriter, r *http.Request) bool {
 				}
 				return fail(502)
 			}
-			data = map[string]string{"markdown": suggestion}
+			if in.Ask {
+				data = map[string]string{"answer": suggestion}
+			} else {
+				parts := documents.ReviewPlan(documents.Content{Markdown: source}, documents.Content{Markdown: suggestion})
+				data = map[string]any{"markdown": suggestion, "parts": parts}
+			}
 		default:
 			return fail(405)
 		}

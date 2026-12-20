@@ -1,39 +1,21 @@
-import { createMemo, createSignal, For, onCleanup, onMount, Show } from 'solid-js';
-import { Button, Input, Textarea } from '@floegence/floe-webapp-core/ui';
-import { diffWordsWithSpace } from 'diff';
+import { createSignal, For, onCleanup, onMount, Show } from 'solid-js';
+import { Button, Input } from '@floegence/floe-webapp-core/ui';
+import { ChangeReview, Diff } from './ChangeReview';
+import { reviewedContent, type ReviewPart } from './documentText';
 import { useI18n } from '../i18n';
 import { Dialog } from '../primitives/EnvAppModal';
-import { bytes, type EditTarget, type Label, type Proposal, type Snapshot, type Summary } from './workspace';
+import type { DocsWorkspace, Label, Proposal, Snapshot, Summary } from './workspace';
 
-export type Panel = 'archive' | 'history' | 'join' | 'share' | 'compare' | 'redi' | 'review';
-export type DocsWorkspace = ReturnType<typeof import('./workspace').createDocsWorkspace>;
-
-function Diff(props: { before: string; after: string }) {
-  const chunks = createMemo(
-    () =>
-      diffWordsWithSpace(props.before, props.after, { maxEditLength: 240, timeout: 60 }) ?? [
-        { removed: true, added: false, value: props.before },
-        { removed: false, added: true, value: props.after },
-      ],
-  );
-  return (
-    <div class="docs-diff">
-      <For each={chunks()}>
-        {(part) => (part.added ? <ins>{part.value}</ins> : part.removed ? <del>{part.value}</del> : part.value)}
-      </For>
-    </div>
-  );
-}
+type Review = Proposal & { parts: ReviewPart[] };
+export type Panel = 'archive' | 'history' | 'join' | 'share' | 'compare' | 'review';
 
 export function DocumentDialogs(props: {
   mode: Panel;
   w: DocsWorkspace;
   t: (key: Label) => string;
   close: () => void;
-  target?: EditTarget;
   reviewID?: string;
   editable: boolean;
-  redi: boolean;
 }) {
   const { t, w, mode } = props;
   const { request } = w;
@@ -51,10 +33,8 @@ export function DocumentDialogs(props: {
   const [history, setHistory] = createSignal<Summary[]>([]);
   const [more, setMore] = createSignal(false);
   const [past, setPast] = createSignal<Snapshot>();
-  const [prompt, setPrompt] = createSignal('');
-  const [review, setReview] = createSignal<Proposal>();
+  const [review, setReview] = createSignal<Review>();
   const available = () => !!props.reviewID && props.reviewID === w.proposalID() && w.remote()?.editable !== false;
-  const [proposal, setProposal] = createSignal('');
   const stale = () => w.head() !== base || !!w.remote() || w.dirty();
   async function run(task: () => Promise<unknown>) {
     if (busy()) return;
@@ -66,7 +46,7 @@ export function DocumentDialogs(props: {
     } catch (e) {
       if (!signal.aborted) {
         const status = (e as { status?: number })?.status;
-        setError(status === 409 ? 'stale' : status === 413 ? 'editLimit' : mode === 'redi' ? 'rediFailed' : 'failed');
+        setError(status === 409 ? 'stale' : status === 413 ? 'editLimit' : 'failed');
         if (status === 404 || status === 409) void w.refresh();
       }
     } finally {
@@ -93,26 +73,12 @@ export function DocumentDialogs(props: {
     if (mode === 'history') load();
     if (mode === 'review' && available())
       void run(async () => {
-        const p = await request<Proposal>(id + '/proposal/' + props.reviewID, 'GET', undefined, signal);
+        const p = await request<Review>(id + '/proposal/' + props.reviewID, 'GET', undefined, signal);
         if (!signal.aborted && p.id === props.reviewID) setReview(p);
       });
   });
-  async function suggest() {
-    const selection = props.target?.selection;
-    if (bytes(selection ?? base!.markdown) > 65536) {
-      setError('editLimit');
-      return;
-    }
-    const data = await request<{ markdown: string }>(
-      id + '/suggest',
-      'POST',
-      { revision: base!.revision, selection, request: prompt().trim() },
-      signal,
-    );
-    if (!signal.aborted) setProposal(data.markdown);
-  }
   const close = () => {
-    if (mode === 'redi' || (mode === 'review' && !w.busy()) || !busy()) props.close();
+    if ((mode === 'review' && !w.busy()) || !busy()) props.close();
   };
   return (
     <Dialog
@@ -122,7 +88,7 @@ export function DocumentDialogs(props: {
       }}
       title={t(mode)}
       closeLabel={i18n.t('common.actions.close')}
-      class={['compare', 'redi', 'history', 'review'].includes(mode) ? 'max-w-3xl' : 'max-w-md'}
+      class={['compare', 'history', 'review'].includes(mode) ? 'max-w-3xl' : 'max-w-md'}
     >
       <div class="docs-modal">
         <Show when={mode === 'join'}>
@@ -326,6 +292,30 @@ export function DocumentDialogs(props: {
             >
               {(p) => {
                 const outdated = () => stale() || base!.revision !== p.base_revision;
+                const actions = (selected?: () => number[]) => (
+                  <>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      disabled={!props.editable || busy() || w.dirty()}
+                      onClick={() => void run(() => change(w.resolveProposal(p, false)))}
+                    >
+                      {t('dismiss')}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={!props.editable || busy() || selected?.().length === 0}
+                      onClick={() =>
+                        void run(() =>
+                          change(w.create(true, selected ? reviewedContent(base!, p.parts, selected()) : p)),
+                        )
+                      }
+                    >
+                      {t('keep')}
+                    </Button>
+                  </>
+                );
                 return (
                   <>
                     <div class="docs-version-pair">
@@ -340,91 +330,33 @@ export function DocumentDialogs(props: {
                       <p role="alert">{t('outdated')}</p>
                     </Show>
                     <Show
-                      when={(w.remote() ?? base!).title !== p.title}
-                      fallback={<strong>{p.title || t('blank')}</strong>}
+                      when={outdated()}
+                      fallback={
+                        <ChangeReview
+                          parts={p.parts}
+                          t={t}
+                          disabled={!props.editable || busy() || outdated()}
+                          apply={(ids) => void run(() => change(w.resolveProposal(p, true, ids)))}
+                          actions={actions}
+                        />
+                      }
                     >
-                      <Diff before={(w.remote() ?? base!).title || t('blank')} after={p.title || t('blank')} />
+                      <Show when={(w.remote() ?? base!).title !== p.title}>
+                        <Diff before={(w.remote() ?? base!).title || t('blank')} after={p.title || t('blank')} />
+                      </Show>
+                      <Diff before={(w.remote() ?? base!).markdown} after={p.markdown} />
+                      <div class="docs-controls">
+                        {actions()}
+                        <Button disabled>{t('accept')}</Button>
+                      </div>
                     </Show>
-                    <Diff before={(w.remote() ?? base!).markdown} after={p.markdown} />
-                    <div class="docs-controls">
-                      <Button
-                        variant="ghost"
-                        disabled={!props.editable || busy() || w.dirty()}
-                        onClick={() => void run(() => change(w.resolveProposal(p, false)))}
-                      >
-                        {t('dismiss')}
-                      </Button>
-                      <Button
-                        variant="outline"
-                        disabled={!props.editable || busy()}
-                        onClick={() => void run(() => change(w.create(true, p)))}
-                      >
-                        {t('keep')}
-                      </Button>
-                      <Button
-                        disabled={!props.editable || busy() || outdated()}
-                        onClick={() => void run(() => change(w.resolveProposal(p, true)))}
-                      >
-                        {t('accept')}
-                      </Button>
-                    </div>
                   </>
                 );
               }}
             </Show>
           </Show>
         </Show>
-        <Show when={mode === 'redi'}>
-          <strong>
-            {t(props.target?.selection === undefined ? 'whole' : 'selection')} · {base?.title || t('blank')}
-          </strong>
-          <Show when={props.target?.selection}>
-            <div class="docs-passage">{props.target?.selection}</div>
-          </Show>
-          <Textarea
-            rows={3}
-            maxLength={4096}
-            aria-label={t('prompt')}
-            value={prompt()}
-            onInput={(e) => {
-              setPrompt(e.currentTarget.value);
-              setProposal('');
-            }}
-            disabled={busy()}
-            placeholder={t('prompt')}
-          />
-          <Show when={proposal()}>
-            <Diff before={props.target?.selection ?? base!.markdown} after={proposal()} />
-          </Show>
-          <div class="docs-controls">
-            <Button
-              variant="outline"
-              disabled={stale() || !props.redi || !prompt().trim()}
-              loading={busy()}
-              onClick={() => void run(suggest)}
-            >
-              {t('propose')}
-            </Button>
-            <Show when={proposal()}>
-              <Button
-                disabled={stale() || busy() || !props.redi}
-                onClick={() =>
-                  void run(async () => {
-                    if (stale() || !props.target?.replace(proposal())) {
-                      setError('stale');
-                      return;
-                    }
-                    props.close();
-                    void w.save();
-                  })
-                }
-              >
-                {t('accept')}
-              </Button>
-            </Show>
-          </div>
-        </Show>
-        <Show when={error() || ((mode === 'redi' || mode === 'history') && stale() ? 'stale' : undefined)}>
+        <Show when={error() || (mode === 'history' && stale() ? 'stale' : undefined)}>
           {(reason) => <p role="alert">{t(reason())}</p>}
         </Show>
         <Show when={message()}>{(status) => <p role="status">{t(status())}</p>}</Show>

@@ -67,14 +67,28 @@ func TestDocumentsHTTP(t *testing.T) {
 		t.Fatal(err)
 	}
 	review := path + "/proposal/" + proposal.ID
-	owner("GET", review, "", 200)
+	var plan documents.Review
+	if err := json.Unmarshal(owner("GET", review, "", 200), &plan); err != nil || len(plan.Parts) != 2 || !plan.Parts[0].Title || plan.Parts[1].Before != "## Edited" {
+		t.Fatalf("invalid review: %+v %v", plan, err)
+	}
 	editor("GET", review, "", 404)
 	readonly("DELETE", review, "", 403)
 	editor("DELETE", review, "", 404)
 	apply := `{"base_revision":2,"proposal_id":"` + proposal.ID + `"}`
 	readonly("PUT", path, apply, 403)
 	editor("PUT", path, apply, 404)
-	owner("PUT", path, apply, 200)
+	partial := func(indices string) string {
+		return strings.TrimSuffix(apply, "}") + `,"selected_changes":` + indices + "}"
+	}
+	for _, indices := range []string{"[]", "[-1]", "[0,0]", "[1,0]", "[9]"} {
+		owner("PUT", path, partial(indices), 400)
+	}
+	owner("PUT", path, `{"base_revision":2,"content":{"title":"Bad"},"selected_changes":[1]}`, 400)
+	owner("PUT", path, strings.TrimSuffix(partial("[1]"), "}")+`,"content":{"title":"Bad"}}`, 400)
+	var accepted documents.Document
+	if err := json.Unmarshal(owner("PUT", path, partial("[1]"), 200), &accepted); err != nil || accepted.Title != "New" || accepted.Markdown != "Revised" || accepted.Revision != 3 || accepted.ProposalID != "" {
+		t.Fatalf("unexpected subset: %+v %v", accepted, err)
+	}
 	owner("GET", review, "", 404)
 	owner("PUT", path, apply, 409)
 	editor("DELETE", path+"/access", "", 404)
