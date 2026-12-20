@@ -415,6 +415,219 @@ async function spreadsheets() {
   );
   await a.context().close();
 }
+async function sheetEditing() {
+  const a = await signIn();
+  const cell = (key) => a.locator('[data-cell="' + key + '"]');
+  const tool = (name) => button(a.locator('.sheets-tools'), name);
+  const input = async (key, value) => {
+    await cell(key).click();
+    const formula = a.locator('.sheets-formula');
+    await formula.fill(value);
+    await formula.press('Enter');
+  };
+  const select = async (first, last) => {
+    await cell(first).click();
+    await cell(last).click({ modifiers: ['Shift'] });
+  };
+  await button(a.locator('.docs-page > aside'), 'New spreadsheet').click();
+  await a.locator('.docs-book-title').fill('Quarterly margin');
+  for (const [key, v] of Object.entries({
+    A1: 'Revenue',
+    B1: 'Cost',
+    C1: 'Margin',
+    D1: 'Excluded note',
+    A2: '180',
+    B2: '45',
+    A3: '90',
+    B3: '30',
+  }))
+    await input(key, v);
+  await saved(a);
+  await select('A1', 'C3');
+  await tool('Edit with Redi').click();
+  const side = a.locator('.sheets-redi');
+  const prompt = side.locator('textarea');
+  await expect(side).toContainText('A1:C3');
+  await prompt.fill('Explain the selected margin data');
+  await prompt.press('Enter');
+  await expect(side).toContainText('Revenue totals 270');
+  assert.equal(result.sheetScope, true);
+  await button(side, 'Formula').click();
+  await prompt.fill('Calculate both margin cells');
+  await prompt.press('Enter');
+  await expect(side.locator('.sheets-proposal')).toHaveCount(2);
+  await expect(side.locator('.sheets-proposal output')).toHaveText(['135', '60']);
+  await expect(cell('C2')).toHaveText('');
+  await side.getByRole('checkbox', { name: 'C3' }).uncheck();
+  await expect(side.locator('.sheets-proposal output')).toHaveText(['135']);
+  await a.mouse.move(500, 60);
+  await a.screenshot({ path: path.join(reports, 'sheets-redi.png'), animations: 'disabled' });
+  await button(side, 'Apply selected (1)').click();
+  await expect(cell('C2')).toHaveText('135');
+  await expect(cell('C3')).toHaveText('');
+  await expect(side).toContainText('Changes applied');
+  await button(side, 'Close').click();
+  await tool('Undo').click();
+  await expect(cell('C2')).toHaveText('');
+  await tool('Redo').click();
+  await expect(cell('C2')).toHaveText('135');
+  await saved(a);
+  result.checks.push('Redi scoped analysis, inherited context, formula generation, selective acceptance and undo/redo');
+  await tool('Edit with Redi').click();
+  await button(side, 'Conversation history').click();
+  await dialog(a)
+    .getByRole('button', { name: /Explain the selected margin data/ })
+    .click();
+  await expect(side).toContainText('Revenue totals 270');
+  await expect(side.locator('.sheets-review')).toHaveCount(0);
+  await button(side, 'Close').click();
+  await tool('Bold').click();
+  await tool('Freeze first row').click();
+  await saved(a);
+  const [download] = await Promise.all([a.waitForEvent('download'), tool('Download Excel workbook').click()]);
+  try {
+    assert.equal(download.suggestedFilename(), 'Quarterly margin.xlsx');
+    await tool('Import Excel workbook').click();
+    await dialog(a)
+      .locator('input[type=file]')
+      .setInputFiles({
+        name: 'Workbook copy.xlsx',
+        mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        buffer: await readFile(await download.path()),
+      });
+    await expect(dialog(a).locator('.sheets-import-list')).toContainText('Sheet1');
+    await expect(button(dialog(a), 'New spreadsheet')).toBeEnabled();
+    await a.screenshot({ path: path.join(reports, 'sheets-excel.png'), animations: 'disabled' });
+    await button(dialog(a), 'New spreadsheet').click();
+  } finally {
+    await download.delete();
+  }
+  await expect(a.locator('.docs-book-title')).toHaveValue('Workbook copy');
+  await expect(cell('C2')).toHaveText('135');
+  await expect(cell('A1')).toHaveClass(/is-bold/);
+  await expect(a.locator('.sheets-row').first()).toHaveAttribute('data-frozen', 'true');
+  await cell('C2').click();
+  await expect(a.locator('.sheets-formula')).toHaveValue('=A2-B2');
+  const handle = await cell('C2').locator('.sheets-handle').boundingBox();
+  const end = await cell('C3').boundingBox();
+  await a.mouse.move(handle.x + 4, handle.y + 4);
+  await a.mouse.down();
+  await a.mouse.move(end.x + 40, end.y + 14, { steps: 8 });
+  await a.mouse.up();
+  await expect(cell('C3')).toHaveText('60');
+  await tool('Undo').click();
+  await expect(cell('C3')).toHaveText('');
+  result.checks.push('Dragging the fill handle relocates relative references and undoes as one edit');
+  result.checks.push(
+    'Private conversation reload and stale review lock, real Excel download and import as a separate workbook',
+  );
+  await select('A1', 'C3');
+  await tool('Sort and filter').click();
+  await button(dialog(a), 'Ascending').click();
+  await expect(cell('A2')).toHaveText('90');
+  await expect(cell('C3')).toHaveText('135');
+  await cell('C3').click();
+  await expect(a.locator('.sheets-formula')).toHaveValue('=A3-B3');
+  await cell('A1').click();
+  await tool('Sort and filter').click();
+  await dialog(a).getByRole('textbox').fill('180');
+  await button(dialog(a), 'Filter by text').click();
+  await expect(cell('A2')).toHaveCount(0);
+  await expect(cell('A3')).toHaveText('180');
+  await button(a, 'Clear filter').click();
+  await expect(cell('A2')).toHaveText('90');
+  await cell('A2').click();
+  await tool('Rows, columns and sheets').click();
+  await button(dialog(a), 'Insert rows above').click();
+  await expect(cell('C4')).toHaveText('135');
+  await tool('Undo').click();
+  await expect(cell('C3')).toHaveText('135');
+  await tool('Rows, columns and sheets').click();
+  await button(dialog(a), 'Duplicate sheet').click();
+  await expect(a.getByRole('tab', { name: 'Sheet1 (2)' })).toBeVisible();
+  await tool('Find and replace').click();
+  await dialog(a).getByRole('textbox').first().fill('Revenue');
+  await dialog(a).getByRole('textbox').last().fill('Sales');
+  await button(dialog(a), 'Replace exact matches (1)').click();
+  await expect(cell('A1')).toHaveText('Sales');
+  await saved(a);
+  await select('A1', 'B1');
+  await tool('Edit with Redi').click();
+  await button(side, 'Edit').click();
+  await prompt.fill('Update these column labels');
+  await prompt.press('Enter');
+  await expect(side.locator('.sheets-proposal')).toHaveCount(2);
+  await expect(cell('A1')).toHaveText('Sales');
+  await button(side, 'Apply selected (2)').click();
+  await expect(cell('A1')).toHaveText('Net sales');
+  await expect(cell('B1')).toHaveText('Expenses');
+  await button(side, 'Close').click();
+  await tool('Undo').click();
+  await saved(a);
+  await expect(cell('A1')).toHaveText('Sales');
+  await expect(cell('B1')).toHaveText('Cost');
+  result.checks.push('Non-formula edits on a duplicate are reviewed together and undo as one version');
+  await a.setViewportSize({ width: 390, height: 820 });
+  await tool('Edit with Redi').click();
+  await expect(prompt).toBeVisible();
+  await a.screenshot({ path: path.join(reports, 'sheets-redi-compact.png') });
+  await button(side, 'Close').click();
+  await expect(cell('A1')).toHaveText('Sales');
+  result.checks.push(
+    'Row insertion, sorting with relocated formulas, local filter, duplication, replacement and compact Redi',
+  );
+  if (process.argv.includes('--excel-interop')) {
+    // Use a second OOXML implementation to avoid a self-consistent codec bug.
+    const create = `import openpyxl,sys
+from openpyxl.styles import Font
+w=openpyxl.Workbook()
+s=w.active
+s.title='Unit costs'
+s.append(['Code','Rate','Units','Total'])
+s.append(['00032',17.25,4,'=B2*C2'])
+s.freeze_panes='A2'
+s['A1'].font=Font(bold=True)
+s.column_dimensions['A'].width=22
+w.create_sheet('Summary')['A1']="='Unit costs'!D2"
+w.save(sys.stdout.buffer)`;
+    const check = `import io,openpyxl,sys
+w=openpyxl.load_workbook(io.BytesIO(sys.stdin.buffer.read()))
+assert w.sheetnames==['Unit costs','Summary']
+s=w.active
+assert s['A2'].value=='00032' and s['B2'].value==17.25 and s['C2'].value==4
+assert s['D2'].value=='=B2*C2' and s['A1'].font.bold and s.freeze_panes=='A2'
+assert abs(s.column_dimensions['A'].width-22)<0.2
+assert w['Summary']['A1'].value=="='Unit costs'!D2"
+print(openpyxl.__version__)`;
+    await a.setViewportSize({ width: 1440, height: 940 });
+    await button(a.locator('.docs-page > aside'), 'Import Excel workbook').click();
+    await dialog(a)
+      .locator('input[type=file]')
+      .setInputFiles({
+        name: 'Interchange.xlsx',
+        mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        buffer: execFileSync('python3', ['-B', '-c', create]),
+      });
+    await button(dialog(a), 'New spreadsheet').click();
+    await expect(cell('A2')).toHaveText('00032');
+    await expect(cell('D2')).toHaveText('69');
+    await a.getByRole('tab', { name: 'Summary', exact: true }).click();
+    await expect(cell('A1')).toHaveText('69');
+    const [output] = await Promise.all([a.waitForEvent('download'), tool('Download Excel workbook').click()]);
+    try {
+      result.openpyxl = execFileSync('python3', ['-B', '-c', check], {
+        input: await readFile(await output.path()),
+        encoding: 'utf8',
+      }).trim();
+    } finally {
+      await output.delete();
+    }
+    result.checks.push(
+      'Independent XLSX round trip with two tabs, cross-tab formula, literal identifier, typed numbers, font, freeze and width',
+    );
+  }
+  await a.context().close();
+}
 const requests = [];
 const chatPrompt = 'Prepare a document for the Atlas launch review.';
 const followup = 'Suggest a second revision of Atlas launch.';
@@ -431,7 +644,23 @@ const provider = createServer(async (req, res) => {
   const send = (value) => res.write('data: ' + JSON.stringify(value) + '\n\n');
   const messages = JSON.stringify(payload.messages ?? payload.input ?? []).replace(/\\+"/g, '"');
   if (!payload.tools?.length) {
-    if (messages.includes('Compare the selected launch notes')) reply = 'Launch metrics records a March shipment.';
+    if (messages.includes('Update these column labels'))
+      reply = JSON.stringify([
+        ['A1', 'Net sales'],
+        ['B1', 'Expenses'],
+      ]);
+    else if (messages.includes('Calculate both margin cells')) {
+      if (messages.includes('Revenue totals 270') && messages.includes('"formulas":true'))
+        reply = JSON.stringify([
+          ['C2', '=A2-B2'],
+          ['C3', '=A3-B3'],
+        ]);
+    } else if (messages.includes('Explain the selected margin data')) {
+      result.sheetScope =
+        messages.includes('"range":"A1:C3"') && messages.includes('"A2":"180"') && !messages.includes('Excluded note');
+      reply = 'Revenue totals 270 across A2:A3. Subtract the cost in column B for each row.';
+    } else if (messages.includes('Compare the selected launch notes'))
+      reply = 'Launch metrics records a March shipment.';
     else if (messages.includes('Revise the two launch notes'))
       reply = JSON.stringify([
         [0, 'Updated briefing.'],
@@ -582,6 +811,7 @@ try {
   models('apply', '--state-root', state, '--revision', revision);
   browser = await webkit.launch({ headless: true, downloadsPath: path.join(root, 'downloads') });
   result.browser = browser.version();
+  await sheetEditing();
   await spreadsheets();
   await teamCollaboration();
   const a = await signIn();

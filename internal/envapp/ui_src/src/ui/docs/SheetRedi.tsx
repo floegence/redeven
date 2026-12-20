@@ -1,0 +1,431 @@
+import { batch, createEffect, createMemo, createSignal, For, onCleanup, Show } from 'solid-js';
+import { ArrowRight, ArrowUp, Check, History, MessageSquarePlus, ScanLine, Sparkles, Square, X } from 'lucide-solid';
+import { Button } from '@floegence/floe-webapp-core/ui';
+import { useI18n } from '../i18n';
+import { bytes } from './documentText';
+import { createWriting, type SheetSession } from './writing';
+import { WritingHistory } from './WritingHistory';
+import { address, position, type Workbook } from './workbook';
+import type { DocsWorkspace, Label } from './workspace';
+import type { Calculation } from './sheetEngine';
+
+import { createPreview, type Pair } from './sheetPreview';
+function cells(reply: string): Pair[] {
+  return JSON.parse(reply) as Pair[];
+}
+export function SheetRedi(props: {
+  w: DocsWorkspace;
+  t: (key: Label) => string;
+  session: SheetSession;
+  open: boolean;
+  range: string;
+  calc?: Calculation;
+  close: () => void;
+  restart: () => void;
+  commit: (next: Workbook) => void;
+  locate: (id: string, key: string) => void;
+}) {
+  const { w, t, session } = props;
+  const i18n = useI18n();
+  const [mode, setMode] = createSignal<'sheetAnalyze' | 'sheetGenerate' | 'editMode'>('sheetAnalyze');
+  const [prompt, setPrompt] = createSignal(''),
+    [pending, setPending] = createSignal(''),
+    [error, setError] = createSignal<Label>(),
+    [history, setHistory] = createSignal(false),
+    [applied, setApplied] = createSignal(false);
+  let input: HTMLTextAreaElement | undefined, log!: HTMLDivElement, abort: AbortController | undefined;
+  const chat = createWriting(
+    w,
+    session,
+    () => props.open,
+    props.restart,
+    () => !!prompt().trim(),
+  );
+  const v = chat.thread;
+  const target = createMemo(() => {
+    const [id, range] = (v().selection ?? '!').split('!');
+    const tab = session.base.workbook!.sheets.findIndex((s) => s.id === id);
+    return { id, range, tab, sheet: session.base.workbook!.sheets[tab] };
+  });
+  const stale = () =>
+    w.head()?.revision !== v().revision ||
+    session.base.revision !== v().revision ||
+    w.head()?.grant !== session.base.grant ||
+    !target().sheet ||
+    w.dirty() ||
+    !!w.remote();
+  const locked = () =>
+    stale() ||
+    !w.editable() ||
+    w.gridTask() ||
+    chat.syncing() ||
+    !!chat.failure() ||
+    chat.loading() ||
+    !!pending() ||
+    w.composing() ||
+    applied();
+  const lastEdit = createMemo(() =>
+    chat
+      .turns()
+      .map((turn) => turn.ask)
+      .lastIndexOf(false),
+  );
+  const [picked, setPicked] = createSignal<number[]>([]);
+  const currentEdit = createMemo(() => chat.turns()[lastEdit()]);
+  const proposed = createMemo(() => {
+    const edit = currentEdit();
+    return edit ? cells(edit.reply) : [];
+  });
+  const [dismissed, dismiss] = createSignal(false);
+  createEffect(() => {
+    setPicked(proposed().map((_, i) => i));
+    dismiss(false);
+  });
+  const preview = createPreview(
+    () => props.open && !stale() && !dismissed() && !applied(),
+    session.base.workbook!,
+    () => target().tab,
+    proposed,
+    picked,
+  );
+  const whenReady = () =>
+    queueMicrotask(() => {
+      if (props.open) input?.focus();
+    });
+  const reveal = () =>
+    queueMicrotask(() => {
+      if (log) log.scrollTop = log.scrollHeight;
+    });
+  createEffect(() => {
+    if (props.open) whenReady();
+  });
+  function stop() {
+    abort?.abort();
+    abort = undefined;
+    if (pending()) setPrompt(pending());
+    setPending('');
+  }
+  createEffect(() => {
+    if (stale() && pending()) stop();
+  });
+  onCleanup(() => abort?.abort());
+  const canSend = () => !locked() && !!prompt().trim() && bytes(prompt().trim()) <= 4096 && !!props.calc;
+  async function send() {
+    if (!canSend()) return;
+    const { range, sheet, tab } = target();
+    const [first, last] = range.split(':').map(position);
+    if (!first || !last) return;
+    const results: Record<string, string> = {};
+    for (let y = first.y; y <= last.y; y++)
+      for (let x = first.x; x <= last.x; x++) {
+        const a = address({ x, y });
+        if (sheet.cells[a]?.startsWith('=')) results[a] = props.calc?.values[tab]?.[a]?.value ?? '';
+      }
+    const message = prompt().trim();
+    const controller = new AbortController();
+    abort = controller;
+    batch(() => {
+      setPrompt('');
+      setPending(message);
+      setError();
+    });
+    reveal();
+    try {
+      await chat.send(message, mode() === 'sheetAnalyze', controller.signal, {
+        results,
+        formulas: mode() === 'sheetGenerate',
+      });
+    } catch (e) {
+      if (abort === controller) {
+        setPrompt(message);
+        const status = (e as { status?: number }).status;
+        setError(
+          status === 413
+            ? 'sheetRangeLimit'
+            : status === 409
+              ? 'stale'
+              : status === 503
+                ? 'rediFailed'
+                : status === 502
+                  ? 'sheetResponse'
+                  : 'failed',
+        );
+        if (status === 409) void w.refresh();
+      }
+    } finally {
+      if (abort === controller) {
+        abort = undefined;
+        setPending('');
+        reveal();
+        whenReady();
+      }
+    }
+  }
+  async function apply() {
+    if (locked() || !picked().length || !preview.result()) return;
+    const ok = await w.applyCells(v(), picked(), props.commit);
+    if (ok) {
+      setApplied(true);
+      setError();
+    } else setError('failed');
+  }
+  return (
+    <aside class="docs-redi sheets-redi" hidden={!props.open} aria-label={t('redi')}>
+      <header>
+        <Sparkles size={16} />
+        <strong>{t('redi')}</strong>
+        <span class="docs-space" />
+        <button
+          type="button"
+          class="docs-icon"
+          aria-label={t('chats')}
+          title={t('chats')}
+          disabled={!!pending() || chat.loading() || w.busy()}
+          onClick={() => setHistory(true)}
+        >
+          <History />
+        </button>
+        <button
+          type="button"
+          class="docs-icon"
+          aria-label={t('newChat')}
+          title={t('newChat')}
+          disabled={!!pending() || w.busy()}
+          onClick={props.restart}
+        >
+          <MessageSquarePlus />
+        </button>
+        <button type="button" class="docs-icon" aria-label={i18n.t('common.actions.close')} onClick={props.close}>
+          <X />
+        </button>
+      </header>
+      <Show when={history()}>
+        <WritingHistory
+          t={t}
+          chat={chat}
+          close={() => setHistory(false)}
+          chosen={() => {
+            setHistory(false);
+            setApplied(false);
+            setPrompt('');
+            setError();
+            reveal();
+            whenReady();
+          }}
+        />
+      </Show>
+      <div class="sheets-context">
+        <span title={target().sheet?.name}>
+          <ScanLine size={15} />
+          {target().sheet?.name} ·{' '}
+          {target().range.split(':')[0] === target().range.split(':')[1]
+            ? target().range.split(':')[0]
+            : target().range}
+        </span>
+        <small>#{v().revision}</small>
+        <Show when={props.range !== v().selection && !stale()}>
+          <button type="button" disabled={!!pending()} onClick={props.restart}>
+            {t('sheetRetarget')}
+          </button>
+        </Show>
+      </div>
+      <div class="docs-turns" role="log" aria-label={t('redi')} ref={log}>
+        <Show when={chat.loading()}>{i18n.t('common.status.loading')}</Show>
+        <Show when={chat.failure()}>
+          <button type="button" onClick={() => void chat.refresh()}>
+            {t('retry')}
+          </button>
+        </Show>
+        <Show when={chat.first() > 1}>
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={(locked() && !stale()) || !!pending()}
+            onClick={() => void chat.earlier()}
+          >
+            {t('earlier')}
+          </Button>
+        </Show>
+        <Show when={!chat.loading() && !chat.turns().length && !pending()}>
+          <div class="docs-ideas">
+            <p>{t('sheetPrivacy')}</p>
+            <For each={['sheetAnalyze', 'sheetGenerate', 'editMode'] as const}>
+              {(kind, i) => (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode(kind);
+                    setPrompt(t((['sheetAskIdea', 'sheetFormulaIdea', 'sheetEditIdea'] as const)[i()]));
+                    whenReady();
+                  }}
+                >
+                  <Sparkles size={14} />
+                  {t((['sheetAskIdea', 'sheetFormulaIdea', 'sheetEditIdea'] as const)[i()])}
+                </button>
+              )}
+            </For>
+          </div>
+        </Show>
+        <For each={chat.turns()}>
+          {(turn, i) => (
+            <article>
+              <div class="docs-user-turn">{turn.request}</div>
+              <Show when={!turn.ask} fallback={<div class="docs-answer">{turn.reply}</div>}>
+                <Show
+                  when={i() === lastEdit() && !applied() && !stale() && !dismissed()}
+                  fallback={
+                    <details>
+                      <summary>{t('review')}</summary>
+                      <For each={cells(turn.reply)}>
+                        {(pair) => (
+                          <div class="sheets-old-edit">
+                            <b>{pair[0]}</b> {pair[1] || '∅'}
+                          </div>
+                        )}
+                      </For>
+                    </details>
+                  }
+                >
+                  <div class="sheets-review">
+                    <div>
+                      <strong>
+                        {t('selected')} · {picked().length}/{proposed().length}
+                      </strong>
+                      <button
+                        type="button"
+                        disabled={locked()}
+                        onClick={() =>
+                          setPicked(picked().length === proposed().length ? [] : proposed().map((_, j) => j))
+                        }
+                      >
+                        {t(picked().length === proposed().length ? 'clearAll' : 'selectAll')}
+                      </button>
+                    </div>
+                    <For each={proposed()}>
+                      {([a, value], idx) => (
+                        <div class="sheets-proposal" data-picked={picked().includes(idx())}>
+                          <input
+                            type="checkbox"
+                            aria-label={a}
+                            disabled={locked()}
+                            checked={picked().includes(idx())}
+                            onChange={(e) =>
+                              setPicked(
+                                e.currentTarget.checked ? [...picked(), idx()] : picked().filter((j) => j !== idx()),
+                              )
+                            }
+                          />
+                          <button type="button" title={a} onClick={() => props.locate(target().id, a)}>
+                            <b>{a}</b>
+                            <span>
+                              <del>{target().sheet?.cells[a] || '∅'}</del>
+                              <ArrowRight size={13} />
+                              <ins>{value || '∅'}</ins>
+                              <Show when={picked().includes(idx()) && value.startsWith('=') && preview.result()?.[a]}>
+                                {(cell) => <output data-error={cell().error}>{cell().value}</output>}
+                              </Show>
+                            </span>
+                          </button>
+                        </div>
+                      )}
+                    </For>
+                    <Show when={preview.error()}>{(message) => <small role="alert">{t(message())}</small>}</Show>
+                    <div class="docs-controls">
+                      <Button size="sm" variant="ghost" disabled={locked()} onClick={() => dismiss(true)}>
+                        {t('dismiss')}
+                      </Button>
+                      <Button
+                        size="sm"
+                        disabled={locked() || !picked().length || !preview.result()}
+                        onClick={() => void apply()}
+                      >
+                        <Check size={14} />
+                        {t('applySelected')} ({picked().length})
+                      </Button>
+                    </div>
+                  </div>
+                </Show>
+              </Show>
+            </article>
+          )}
+        </For>
+        <Show when={pending()}>
+          <article>
+            <div class="docs-user-turn">{pending()}</div>
+            <div class="docs-working">{t('thinking')}</div>
+          </article>
+        </Show>
+      </div>
+      <footer>
+        <Show when={error() || bytes(prompt()) > 4096}>
+          <p role="alert">{t(error() ?? 'promptLimit')}</p>
+        </Show>
+        <Show
+          when={!applied() && !stale()}
+          fallback={
+            <>
+              <p role="status">{t(applied() ? 'applied' : 'stale')}</p>
+              <Button variant="outline" size="sm" disabled={w.busy() || !!w.remote()} onClick={props.restart}>
+                {t('newChat')}
+              </Button>
+            </>
+          }
+        >
+          <div class="docs-compose">
+            <textarea
+              ref={input}
+              rows={3}
+              aria-label={t('sheetAsk')}
+              placeholder={t('sheetAsk')}
+              value={prompt()}
+              readOnly={!!pending() || chat.loading()}
+              onInput={(e) => setPrompt(e.currentTarget.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229) {
+                  e.preventDefault();
+                  void send();
+                }
+              }}
+            />
+            <div class="docs-compose-controls">
+              <For each={['sheetAnalyze', 'sheetGenerate', 'editMode'] as const}>
+                {(m) => (
+                  <button
+                    type="button"
+                    aria-pressed={mode() === m}
+                    disabled={!!pending()}
+                    onClick={() => {
+                      setMode(m);
+                      whenReady();
+                    }}
+                  >
+                    {t(m)}
+                  </button>
+                )}
+              </For>
+              <span class="docs-space" />
+              <Show
+                when={pending()}
+                fallback={
+                  <button
+                    class="docs-send"
+                    type="button"
+                    aria-label={t(mode() === 'sheetAnalyze' ? 'sendQuestion' : 'propose')}
+                    disabled={!canSend()}
+                    onClick={() => void send()}
+                  >
+                    <ArrowUp size={17} />
+                  </button>
+                }
+              >
+                <button class="docs-send" type="button" aria-label={t('stop')} onClick={stop}>
+                  <Square size={15} />
+                </button>
+              </Show>
+            </div>
+          </div>
+        </Show>
+      </footer>
+    </aside>
+  );
+}

@@ -37,6 +37,13 @@ export function validSize(book: Workbook) {
   let count = 0,
     formats = 0;
   for (const s of book.sheets) {
+    if (
+      Object.values(s.cells).some(
+        (v) =>
+          !v || v.includes('\0') || v.length > 8192 || (v.length > 2730 && new TextEncoder().encode(v).length > 8192),
+      )
+    )
+      return false;
     count += Object.keys(s.cells).length;
     formats += Object.keys(s.formats ?? {}).length;
   }

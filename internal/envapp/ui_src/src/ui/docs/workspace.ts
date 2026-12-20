@@ -2,7 +2,12 @@ import { sameBook, mergeBooks, validSize, type Workbook } from './workbook';
 import { createClientId } from '../utils/clientId';
 import { mergeRevision, type Roster, type Cursor, type Role, type Person } from './collaboration';
 import { batch, createEffect, createMemo, createSignal, on, onCleanup } from 'solid-js';
-import { fetchSessionJSON, isSessionEventAuthorizationError, readSessionEvents } from '../services/sessionHTTP';
+import {
+  fetchSessionHTTP,
+  fetchSessionJSON,
+  isSessionEventAuthorizationError,
+  readSessionEvents,
+} from '../services/sessionHTTP';
 import { bytes } from './documentText';
 import type { SheetLabel } from '../i18n/locales/docsSheets';
 import type { TeamLabel } from '../i18n/locales/docsTeams';
@@ -77,6 +82,8 @@ export function createDocsWorkspace(options: {
   // An accepted suggestion belongs to its exact reviewed base. Keep this
   // barrier through a failed write and any further typing until confirmed.
   let publishing = false;
+  let barrier = 0;
+  const [gridTask, setGridTask] = createSignal(false);
   const request = <T>(path: string, method = 'GET', body?: unknown, signal?: AbortSignal) =>
     fetchSessionJSON<T>(root + path, {
       method,
@@ -181,7 +188,7 @@ export function createDocsWorkspace(options: {
   }
   async function refreshOnce() {
     if (!current()) return;
-    if (busy() || writing || composing()) {
+    if (busy() || writing || composing() || gridTask()) {
       pendingRefresh = true;
       return;
     }
@@ -232,7 +239,7 @@ export function createDocsWorkspace(options: {
       }
       const next = await request<Snapshot>('/' + row.id, 'GET', undefined, lifetime.signal);
       if (!valid()) return;
-      if (composing() || writing || busy()) {
+      if (composing() || writing || busy() || gridTask()) {
         pendingRefresh = true;
         return;
       }
@@ -314,8 +321,12 @@ export function createDocsWorkspace(options: {
     timer = window.setTimeout(() => void save(), together() ? 210 : 800);
     deadline ??= window.setTimeout(() => void save(), together() ? 750 : 5000);
   }
-  function update(patch: Partial<Content>) {
+  function update(patch: Partial<Content>, structural = false) {
     if (!editable()) return;
+    if (structural) {
+      barrier++;
+      publishing = true;
+    }
     setDraft((value) => ({ ...value, ...patch }));
     if (!dirty()) publishing = false;
     setFailure(undefined);
@@ -344,6 +355,7 @@ export function createDocsWorkspace(options: {
     setFailure(undefined);
     resumeAfterValidation = false;
     sequence++;
+    const fence = barrier;
     writing = request<Snapshot>(
       '/' + base.id,
       'PUT',
@@ -353,7 +365,7 @@ export function createDocsWorkspace(options: {
       .then((saved) => {
         if (head() !== base || !current()) return false;
         uncertain = false;
-        publishing = false;
+        if (fence === barrier) publishing = false;
         setHead(saved);
         remember(saved);
         return true;
@@ -379,7 +391,7 @@ export function createDocsWorkspace(options: {
     return writing;
   }
   async function flush() {
-    if (composing() || remote() || busy()) return false;
+    if (composing() || remote() || busy() || gridTask()) return false;
     if (writing && !(await writing)) return false;
     return !dirty() || ((await save()) && !dirty());
   }
@@ -414,7 +426,7 @@ export function createDocsWorkspace(options: {
       if (pendingRefresh) void refresh();
     }
   }
-  function create(copy = false, suggestion?: Content, folder?: string, workbook?: Workbook) {
+  function create(copy = false, suggestion?: Content, folder?: string, workbook?: Workbook, title = '') {
     if (!options.writable() || !current()) return Promise.resolve(false);
     if (pendingCreate && library().some((row) => row.id === pendingCreate!.id)) pendingCreate = undefined;
     if (suggestion && (dirty() || !editable())) return Promise.resolve(false);
@@ -422,7 +434,7 @@ export function createDocsWorkspace(options: {
       ? { title: suggestion.title, markdown: suggestion.markdown }
       : copy
         ? draft()
-        : { title: '', markdown: '', workbook };
+        : { title, markdown: '', workbook };
     if (bytes(content.markdown) > limit) {
       setFailure('large');
       return Promise.resolve(false);
@@ -550,6 +562,79 @@ export function createDocsWorkspace(options: {
       if (current()) void refresh();
       return false;
     }
+  }
+  // Commit only positions from a persisted, revision-bound review. Keep the
+  // editor mounted and let the editor record this as one reversible action.
+  async function applyCells(
+    thread: { id: string; total: number; revision: number },
+    selected: number[],
+    commit: (book: Workbook) => void,
+  ) {
+    const base = head();
+    if (
+      gridTask() ||
+      !base?.workbook ||
+      base.revision !== thread.revision ||
+      !editable() ||
+      composing() ||
+      remote() ||
+      dirty() ||
+      writing ||
+      !current() ||
+      !selected.length
+    )
+      return false;
+    setBusy(true);
+    sequence++;
+    try {
+      const saved = await request<Snapshot>(
+        '/' + base.id,
+        'PUT',
+        {
+          base_revision: base.revision,
+          grant: base.grant,
+          cell_review: { thread: thread.id, total: thread.total, selected },
+        },
+        lifetime.signal,
+      );
+      if (!current() || head() !== base || !saved.workbook) return false;
+      const book = saved.workbook;
+      batch(() => {
+        commit(book);
+        setHead(saved);
+        setDraft({ title: saved.title, markdown: '', workbook: book });
+        remember(saved);
+        setFailure(undefined);
+      });
+      return true;
+    } catch (e) {
+      if (denied(e)) retire();
+      else pendingRefresh = true;
+      return false;
+    } finally {
+      setBusy(false);
+      if (pendingRefresh) void refresh();
+    }
+  }
+  async function importExcel(file: File, signal: AbortSignal) {
+    return fetchSessionJSON<Workbook>(root + '/xlsx', {
+      method: 'POST',
+      headers,
+      body: await file.arrayBuffer(),
+      signal,
+    });
+  }
+  async function exportExcel() {
+    const id = head()?.id;
+    if (!id || !(await flush()) || head()?.id !== id || !current()) return;
+    const snapshot = head()!;
+    const response = await fetchSessionHTTP(root + '/' + id + '/xlsx/' + snapshot.revision, {
+      headers,
+      signal: lifetime.signal,
+    });
+    if (!response.ok) throw new Error();
+    const blob = await response.blob();
+    if (current() && head() === snapshot && !dirty()) return blob;
   }
   function mutate(change: { archived: boolean } | { restore: number }) {
     const base = head();
@@ -714,6 +799,14 @@ export function createDocsWorkspace(options: {
     proposalID,
     resolveProposal,
     applyJoint,
+    gridTask,
+    setGridTask: (pending: boolean) => {
+      setGridTask(pending);
+      if (!pending && pendingRefresh) void refresh();
+    },
+    applyCells,
+    importExcel,
+    exportExcel,
     mutate,
     publishSuggestion: () => {
       publishing = dirty();

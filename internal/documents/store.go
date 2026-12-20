@@ -408,16 +408,17 @@ func (c Content) valid() bool {
 }
 
 type Change struct {
-	Workbook        *Workbook `json:"workbook,omitempty"`
-	Live            bool      `json:"live,omitempty"`
-	Grant           string    `json:"grant,omitempty"`
-	Folder          string    `json:"folder,omitempty"`
-	SelectedChanges []int     `json:"selected_changes,omitempty"`
-	ProposalID      string    `json:"proposal_id,omitempty"`
-	Base            int64     `json:"base_revision"`
-	Content         *Content  `json:"content,omitempty"`
-	Restore         int64     `json:"restore,omitempty"`
-	Archived        *bool     `json:"archived,omitempty"`
+	CellReview      *CellReview `json:"cell_review,omitempty"`
+	Workbook        *Workbook   `json:"workbook,omitempty"`
+	Live            bool        `json:"live,omitempty"`
+	Grant           string      `json:"grant,omitempty"`
+	Folder          string      `json:"folder,omitempty"`
+	SelectedChanges []int       `json:"selected_changes,omitempty"`
+	ProposalID      string      `json:"proposal_id,omitempty"`
+	Base            int64       `json:"base_revision"`
+	Content         *Content    `json:"content,omitempty"`
+	Restore         int64       `json:"restore,omitempty"`
+	Archived        *bool       `json:"archived,omitempty"`
 }
 
 // Save appends a snapshot. A client-generated document ID makes creation replay-safe.
@@ -446,6 +447,9 @@ func (s *Store) save(ctx context.Context, o Owner, id string, c Change, origin O
 		}
 	}
 	modes := 0
+	if c.CellReview != nil {
+		modes++
+	}
 	if c.ProposalID != "" {
 		modes++
 	}
@@ -514,6 +518,11 @@ func (s *Store) save(ctx context.Context, o Owner, id string, c Change, origin O
 			return empty, err
 		}
 	}
+	if c.CellReview != nil {
+		if err := applyCellReview(ctx, tx, actor, id, doc, *c.CellReview); err != nil {
+			return empty, err
+		}
+	}
 	if c.ProposalID != "" {
 		suggestion, err := proposal(ctx, tx, actor, id, c.ProposalID)
 		if err != nil {
@@ -573,7 +582,7 @@ func (s *Store) save(ctx context.Context, o Owner, id string, c Change, origin O
 		kind = "restoredDoc"
 	case c.Archived != nil:
 		kind = "archiveChange"
-	case c.ProposalID != "" || origin.Thread != "":
+	case c.ProposalID != "" || c.CellReview != nil || origin.Thread != "":
 		kind = "redi"
 	}
 	if err := appendSnapshot(ctx, tx, id, c.Base+1, doc, c.Live, actor, kind); err != nil {

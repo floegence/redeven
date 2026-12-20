@@ -3040,6 +3040,8 @@ SOFTWARE.
 | github.com/quic-go/webtransport-go | v0.13.0 | MIT | Runtime | https://pkg.go.dev/github.com/quic-go/webtransport-go@v0.13.0 | Detected from LICENSE. |
 | github.com/redis/go-redis/v9 | v9.22.0 | BSD-style | Runtime | https://pkg.go.dev/github.com/redis/go-redis/v9@v9.22.0 | Detected from LICENSE. |
 | github.com/remyoudompheng/bigfft | v0.0.0-20230129092748-24d4a6f8daec | BSD-style | Runtime | https://pkg.go.dev/github.com/remyoudompheng/bigfft@v0.0.0-20230129092748-24d4a6f8daec | Detected from LICENSE. |
+| github.com/richardlehane/mscfb | v1.0.9 | Apache-2.0 | Runtime | https://pkg.go.dev/github.com/richardlehane/mscfb@v1.0.9 | Detected from LICENSE.txt. |
+| github.com/richardlehane/msoleps | v1.0.6 | Apache-2.0 | Runtime | https://pkg.go.dev/github.com/richardlehane/msoleps@v1.0.6 | Detected from LICENSE.txt. |
 | github.com/rivo/uniseg | v0.4.7 | MIT | Runtime | https://pkg.go.dev/github.com/rivo/uniseg@v0.4.7 | Detected from LICENSE.txt. |
 | github.com/santhosh-tekuri/jsonschema/v5 | v5.3.1 | Apache-2.0 | Runtime | https://pkg.go.dev/github.com/santhosh-tekuri/jsonschema/v5@v5.3.1 | Detected from LICENSE. |
 | github.com/sassoftware/relic/v8 | v8.2.0 | Apache-2.0 | Runtime | https://pkg.go.dev/github.com/sassoftware/relic/v8@v8.2.0 | Detected from LICENSE. |
@@ -3069,11 +3071,15 @@ SOFTWARE.
 | github.com/tidwall/match | v1.1.1 | MIT | Runtime | https://pkg.go.dev/github.com/tidwall/match@v1.1.1 | Detected from LICENSE. |
 | github.com/tidwall/pretty | v1.2.1 | MIT | Runtime | https://pkg.go.dev/github.com/tidwall/pretty@v1.2.1 | Detected from LICENSE. |
 | github.com/tidwall/sjson | v1.2.5 | MIT | Runtime | https://pkg.go.dev/github.com/tidwall/sjson@v1.2.5 | Detected from LICENSE. |
+| github.com/tiendc/go-deepcopy | v1.7.2 | MIT | Runtime | https://pkg.go.dev/github.com/tiendc/go-deepcopy@v1.7.2 | Detected from LICENSE. |
 | github.com/tklauser/go-sysconf | v0.3.16 | BSD-style | Runtime | https://pkg.go.dev/github.com/tklauser/go-sysconf@v0.3.16 | Detected from LICENSE. |
 | github.com/tklauser/numcpus | v0.11.0 | Apache-2.0 | Runtime | https://pkg.go.dev/github.com/tklauser/numcpus@v0.11.0 | Detected from LICENSE. |
 | github.com/transparency-dev/formats | v0.1.1 | Apache-2.0 | Runtime | https://pkg.go.dev/github.com/transparency-dev/formats@v0.1.1 | Detected from LICENSE. |
 | github.com/transparency-dev/merkle | v0.0.2 | Apache-2.0 | Runtime | https://pkg.go.dev/github.com/transparency-dev/merkle@v0.0.2 | Detected from LICENSE. |
 | github.com/ulikunitz/xz | v0.5.15 | BSD-style | Runtime | https://pkg.go.dev/github.com/ulikunitz/xz@v0.5.15 | Detected from LICENSE. |
+| github.com/xuri/efp | v0.0.3-0.20260924042702-217b81952dec | BSD-style | Runtime | https://pkg.go.dev/github.com/xuri/efp@v0.0.3-0.20260924042702-217b81952dec | Detected from LICENSE. |
+| github.com/xuri/excelize/v2 | v2.11.1 | BSD-style | Runtime | https://pkg.go.dev/github.com/xuri/excelize/v2@v2.11.1 | Detected from LICENSE. |
+| github.com/xuri/nfp | v0.0.2-0.20250530014748-2ddeb826f9a9 | BSD-style | Runtime | https://pkg.go.dev/github.com/xuri/nfp@v0.0.2-0.20250530014748-2ddeb826f9a9 | Detected from LICENSE. |
 | github.com/yeka/zip | v0.0.0-20231116150916-03d6312748a9 | MIT | Runtime | https://pkg.go.dev/github.com/yeka/zip@v0.0.0-20231116150916-03d6312748a9 | Detected from LICENSE. |
 | github.com/yosida95/uritemplate/v3 | v3.0.2 | BSD-style | Runtime | https://pkg.go.dev/github.com/yosida95/uritemplate/v3@v3.0.2 | Detected from LICENSE. |
 | github.com/youmark/pkcs8 | v0.0.0-20240726163527-a2c0da244d78 | MIT | Runtime | https://pkg.go.dev/github.com/youmark/pkcs8@v0.0.0-20240726163527-a2c0da244d78 | Detected from LICENSE. |

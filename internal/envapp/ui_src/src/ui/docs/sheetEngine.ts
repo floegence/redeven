@@ -1,7 +1,9 @@
+import { gridOperation, type GridOperation } from './sheetOperations';
 import { Model } from '@ironcalc/wasm';
 import { address, position, type Workbook } from './workbook';
 
 export type SheetOperation =
+  | GridOperation
   | { sheet: number; rename: string }
   | { sheet: number; top: number; left: number; right: number; bottom: number };
 export type Calculated = { value: string; number?: number; error?: boolean };
@@ -30,7 +32,10 @@ export function evaluate(book: Workbook, op?: SheetOperation): Calculation {
     model.evaluate();
     if (op) {
       const updated = structuredClone(book);
-      if ('rename' in op) {
+      if ('kind' in op) {
+        model.pauseEvaluation();
+        gridOperation(model, updated, op);
+      } else if ('rename' in op) {
         model.renameSheet(op.sheet, op.rename);
         updated.sheets[op.sheet].name = op.rename;
         for (const [i, s] of updated.sheets.entries())

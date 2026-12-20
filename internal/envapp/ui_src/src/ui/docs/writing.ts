@@ -10,36 +10,38 @@ export type WritingSession = {
   editor: 'source' | 'rich';
   capture: (whole: boolean, range?: Span) => EditTarget | undefined;
 };
+export type SheetSession = { base: Snapshot; selection: string; resume: boolean; editor: 'cells' };
 type Thread = Span & {
   id: string;
   revision: number;
-  kind: 'body' | 'source' | 'rich';
+  kind: 'body' | 'source' | 'rich' | 'cells';
   selection?: string;
   total: number;
 };
 export type ThreadSummary = Pick<Thread, 'id' | 'revision' | 'kind' | 'total'> & { updated: number; preview: string };
 type Page = Thread & { first: number; passage: string; turns: Exchange[]; parts?: ReviewPart[] };
-type Result = { answer: string } | { markdown: string; parts: ReviewPart[] | null };
+type Result = { edits: string } | { answer: string } | { markdown: string; parts: ReviewPart[] | null };
 
 // Keep the editor target local. Only the server can append a completed pair,
 // and only against the exact saved revision, range and conversation length.
 export function createWriting(
   w: DocsWorkspace,
-  session: WritingSession,
+  session: WritingSession | SheetSession,
   open: () => boolean,
   removed: () => void,
   hasDraft: () => boolean,
 ) {
-  const { base, target } = session;
+  const { base } = session;
+  const target = session.editor === 'cells' ? undefined : session.target;
   const path = '/' + base.id + '/writing';
   const lifetime = new AbortController();
   const [thread, setThread] = createSignal<Thread>({
     id: createClientId(),
     revision: base.revision,
-    kind: target.range ? session.editor : 'body',
-    start: target.range?.start ?? 0,
-    end: target.range?.end ?? 0,
-    selection: target.selection,
+    kind: session.editor === 'cells' || target?.range ? session.editor : 'body',
+    start: target?.range?.start ?? 0,
+    end: target?.range?.end ?? 0,
+    selection: session.editor === 'cells' ? session.selection : target?.selection,
     total: 0,
   });
   const [items, setItems] = createSignal<ThreadSummary[]>([]);
@@ -47,7 +49,7 @@ export function createWriting(
   const [turns, setTurns] = createSignal<Exchange[]>([]);
   const [parts, setParts] = createSignal<ReviewPart[]>([]);
   const [first, setFirst] = createSignal(1);
-  const [passage, setPassage] = createSignal(target.selection ?? base.markdown);
+  const [passage, setPassage] = createSignal(target?.selection ?? base.markdown);
   const [loading, setLoading] = createSignal(session.resume);
   const [failure, setFailure] = createSignal<Label>();
   const [syncing, setSyncing] = createSignal(false);
@@ -56,7 +58,7 @@ export function createWriting(
   let sending = false;
   const current = (token: number) => token === serial && !lifetime.signal.aborted;
   function capture(page: Page) {
-    if (page.revision !== base.revision || w.head() !== base || w.dirty()) return;
+    if (session.editor === 'cells' || page.revision !== base.revision || w.head() !== base || w.dirty()) return;
     if (page.kind === 'body') return session.capture(true);
     if (page.kind !== session.editor) return;
     try {
@@ -161,7 +163,12 @@ export function createWriting(
       if (thread().id === item.id) removed();
     });
   }
-  async function send(message: string, ask: boolean, signal: AbortSignal) {
+  async function send(
+    message: string,
+    ask: boolean,
+    signal: AbortSignal,
+    cells?: { results: Record<string, string>; formulas: boolean },
+  ) {
     const v = thread();
     sending = true;
     resume = false;
@@ -170,11 +177,11 @@ export function createWriting(
       const data = await w.request<Result>(
         '/' + base.id + '/suggest',
         'POST',
-        { revision: v.revision, request: message, ask, thread: v },
+        { revision: v.revision, request: message, ask, thread: v, ...(cells ? { ...cells, grant: base.grant } : {}) },
         signal,
       );
       if (signal.aborted || lifetime.signal.aborted) return;
-      const reply = 'answer' in data ? data.answer : data.markdown;
+      const reply = 'answer' in data ? data.answer : 'edits' in data ? data.edits : data.markdown;
       batch(() => {
         setThread({ ...v, total: v.total + 1 });
         setTurns([...turns(), { request: message, ask, reply }]);

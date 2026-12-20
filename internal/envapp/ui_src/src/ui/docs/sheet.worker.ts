@@ -1,3 +1,4 @@
+import { SheetInUse } from './sheetOperations';
 import init from '@ironcalc/wasm';
 import { evaluate, type SheetOperation } from './sheetEngine';
 import type { Workbook } from './workbook';
@@ -8,7 +9,7 @@ self.onmessage = async ({ data }: { data: { sequence: number; book: Workbook; op
   try {
     await ready;
     self.postMessage({ sequence, result: evaluate(book, op) });
-  } catch {
-    self.postMessage({ sequence, failed: true });
+  } catch (e) {
+    self.postMessage({ sequence, blocked: e instanceof SheetInUse });
   }
 };

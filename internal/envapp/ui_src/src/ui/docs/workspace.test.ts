@@ -116,6 +116,24 @@ describe('Sheets autosave', () => {
     expect(doc.workbook?.sheets[0].cells).toEqual({ A1: '2', B1: '=A1*4' });
     expect(w.dirty()).toBe(false);
   });
+  it('fences changes to coordinates across a structural operation', async () => {
+    const { w } = await setup();
+    w.setGridTask(true);
+    expect(await w.flush()).toBe(false);
+    w.setGridTask(false);
+    w.update({ workbook: book({ A2: '1' }) }, true);
+    doc = { ...doc, revision: 2, workbook: book({ A1: '1', B1: 'peer' }) };
+    await w.refresh();
+    expect(w.remote()?.revision).toBe(2);
+    expect(await w.flush()).toBe(false);
+    expect(writes).toHaveLength(0);
+  });
+  it('publishes a sort or axis edit as a revision boundary', async () => {
+    const { w } = await setup();
+    w.update({ workbook: book({ A2: '1' }) }, true);
+    expect(await w.flush()).toBe(true);
+    expect(JSON.parse(http.mock.calls.at(-1)![1].body).live).toBe(false);
+  });
   it('stops autosave on conflicting cell edits and retains both versions until resolved', async () => {
     const { w } = await setup();
     w.update({ workbook: book({ A1: '2' }) });

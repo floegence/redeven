@@ -3,6 +3,7 @@ package documents
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"strings"
 	"time"
@@ -30,6 +31,8 @@ type WritingSummary struct {
 }
 
 type Exchange struct {
+	// Recheck a collaborator's grant at commit, after the model round trip.
+	Grant   string `json:"-"`
 	Request string `json:"request"`
 	Reply   string `json:"reply"`
 	Ask     bool   `json:"ask"`
@@ -47,6 +50,10 @@ func (s WritingScope) Valid() bool {
 	if !validID(s.ID) || s.Total < 0 || s.Revision < 1 {
 		return false
 	}
+	if s.Kind == "cells" {
+		_, ok := selectionRect(s.Selection)
+		return ok && s.Start == 0 && s.End == 0
+	}
 	if s.Kind == "body" {
 		return s.Start == 0 && s.End == 0 && s.Selection == ""
 	}
@@ -55,7 +62,7 @@ func (s WritingScope) Valid() bool {
 
 func writingDocument(ctx context.Context, tx *sql.Tx, actor, id string) (Document, error) {
 	doc, err := read(ctx, tx, actor, id, 0)
-	if err == nil && (doc.Spreadsheet || !doc.Editable) {
+	if err == nil && !doc.Editable {
 		return Document{}, ErrMissing
 	}
 	return doc, err
@@ -152,7 +159,7 @@ func (s *Store) Writing(ctx context.Context, o Owner, id, thread string, before 
 		}
 		out.Passage = base.Markdown
 	}
-	if doc.Revision == scope.Revision {
+	if !doc.Spreadsheet && doc.Revision == scope.Revision {
 		// The last editable reply may precede the latest page of questions.
 		var draft string
 		err = tx.QueryRowContext(ctx, "SELECT reply FROM writing_turns WHERE actor=? AND doc=? AND thread=? AND ask=0 ORDER BY seq DESC LIMIT 1", actor, id, thread).Scan(&draft)
@@ -173,6 +180,14 @@ func checkWriting(ctx context.Context, tx *sql.Tx, actor, id string, scope Writi
 	doc, err := writingDocument(ctx, tx, actor, id)
 	if err != nil {
 		return Document{}, err
+	}
+	if doc.Spreadsheet != (scope.Kind == "cells") {
+		return Document{}, ErrInvalid
+	}
+	if doc.Spreadsheet {
+		if _, err := scope.SheetContext(doc.Workbook, nil); err != nil {
+			return Document{}, err
+		}
 	}
 	if doc.Revision != scope.Revision {
 		return Document{}, ErrConflict
@@ -233,8 +248,20 @@ func (s *Store) AppendWriting(ctx context.Context, o Owner, id string, v Writing
 		return err
 	}
 	defer tx.Rollback()
-	if _, err = checkWriting(ctx, tx, actor, id, v); err != nil {
+	doc, err := checkWriting(ctx, tx, actor, id, v)
+	if err != nil {
 		return err
+	}
+	if v.Kind == "cells" && doc.Grant != e.Grant {
+		return ErrConflict
+	}
+	if v.Kind == "cells" && !e.Ask {
+		edits, err := v.CellEdits(doc.Workbook, e.Reply, false)
+		if err != nil {
+			return err
+		}
+		raw, _ := json.Marshal(edits)
+		e.Reply = string(raw)
 	}
 	now := time.Now().UnixMilli()
 	if v.Total == 0 {

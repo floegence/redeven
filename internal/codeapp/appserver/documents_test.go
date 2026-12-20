@@ -41,6 +41,9 @@ func TestDocumentsHTTP(t *testing.T) {
 			if status != http.StatusOK {
 				return nil
 			}
+			if r.Header().Get("Content-Type") == "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" {
+				return r.Body.Bytes()
+			}
 			return decodeFSAPIEnvelope(t, r).Data
 		}
 	}
@@ -157,4 +160,16 @@ func TestDocumentsHTTP(t *testing.T) {
 	editor("DELETE", path+"/access", "", 404)
 	owner("DELETE", path+"/access", "", 200)
 	editor("GET", path, "", 404)
+	book := "/" + uuid.NewString()
+	owner("PUT", book, `{"content":{"title":"Costs"},"workbook":{"version":1,"sheets":[{"id":"`+uuid.NewString()+`","name":"Cost","cells":{"A1":"=1+2"}}]}}`, 200)
+	owner("PUT", book, `{"base_revision":1,"cell_review":{"thread":"fake","total":1,"selected":[0]}}`, 403)
+	editor("GET", book+"/xlsx/1", "", 404)
+	owner("GET", book+"/xlsx/2", "", 409)
+	readonly("POST", "/xlsx", "not a file", 403)
+	owner("POST", "/xlsx", "not a file", 400)
+	payload := readonly("GET", book+"/xlsx/1", "", 200)
+	var converted documents.Workbook
+	if err := json.Unmarshal(owner("POST", "/xlsx", string(payload), 200), &converted); err != nil || len(converted.Sheets) != 1 || converted.Sheets[0].Cells["A1"] != "=1+2" {
+		t.Fatal(converted, err)
+	}
 }

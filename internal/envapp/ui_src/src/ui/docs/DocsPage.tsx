@@ -7,6 +7,7 @@ import {
   CodeXml,
   Download,
   FilePlus2,
+  FileSpreadsheet,
   History,
   GitPullRequest,
   Network,
@@ -48,6 +49,7 @@ import './docs.css';
 import './collaboration.css';
 import './teams.css';
 
+import { ExcelImport } from './ExcelImport';
 const SheetsEditor = lazy(() => import('./SheetsEditor'));
 type Navigation = { request?: DocumentRequest; consumed?: (request: DocumentRequest) => void };
 export default function DocsPage(props: { visible: boolean } & Navigation) {
@@ -120,6 +122,7 @@ export function DocsLibrary(
     w.bindPatch(next ? (before, after) => next.node.isConnected && next.patch(before, after) : () => false);
     setSurface(next);
   };
+  const [importing, setImporting] = createSignal(false);
   const [filter, setFilter] = createSignal('all');
   const [query, setQuery] = createSignal('');
   const [source, setSource] = createSignal(false);
@@ -543,6 +546,16 @@ export function DocsLibrary(
             <button
               class="docs-icon"
               type="button"
+              title={t('sheetExcelImport')}
+              aria-label={t('sheetExcelImport')}
+              disabled={w.busy() || !props.ready || w.suggesting()}
+              onClick={() => setImporting(true)}
+            >
+              <FileSpreadsheet />
+            </button>
+            <button
+              class="docs-icon"
+              type="button"
               title={t('create')}
               aria-label={t('create')}
               disabled={w.busy() || !props.ready || !canCreate()}
@@ -552,6 +565,19 @@ export function DocsLibrary(
             </button>
           </Show>
         </header>
+        <Show when={importing()}>
+          <ExcelImport
+            w={w}
+            t={t}
+            close={() => setImporting(false)}
+            created={() => {
+              setImporting(false);
+              setQuery('');
+              setFilter('sheetView');
+              setDetail(true);
+            }}
+          />
+        </Show>
         <LibraryNav
           w={w}
           t={t}
@@ -828,7 +854,14 @@ export function DocsLibrary(
                 when={!doc().spreadsheet}
                 fallback={
                   <Show when={w.epoch()} keyed>
-                    {(_epoch) => <SheetsEditor w={w} t={t} />}
+                    {(_epoch) => (
+                      <SheetsEditor
+                        w={w}
+                        t={t}
+                        execute={props.execute && props.ready && props.write}
+                        importExcel={() => setImporting(true)}
+                      />
+                    )}
                   </Show>
                 }
               >

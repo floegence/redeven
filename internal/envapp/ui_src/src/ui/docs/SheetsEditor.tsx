@@ -12,6 +12,12 @@ import {
 } from 'solid-js';
 import {
   ArrowDownToLine,
+  ArrowDownWideNarrow,
+  FileSpreadsheet,
+  FileDown,
+  Grid2X2Plus,
+  Search,
+  Sparkles,
   Bold,
   Download,
   FileUp,
@@ -51,6 +57,10 @@ import {
   type Worksheet,
 } from './workbook';
 import type { Calculation, SheetOperation } from './sheetEngine';
+import { SheetTools, type Filter, type Panel } from './SheetTools';
+import { calculationWorker } from './sheetPreview';
+import { SheetRedi } from './SheetRedi';
+import type { SheetSession } from './writing';
 import './sheets.css';
 
 const origin = { x: 1, y: 1 },
@@ -61,7 +71,12 @@ const cellBytes = (s: string) => new TextEncoder().encode(s).length;
 const columnIds = Array.from({ length: columns }, (_, i) => i + 1);
 const emptyBook: Workbook = { version: 1, sheets: [{ id: '', name: '', cells: {} }] };
 
-export default function SheetsEditor(props: { w: DocsWorkspace; t: (k: Label) => string }) {
+export default function SheetsEditor(props: {
+  w: DocsWorkspace;
+  t: (k: Label) => string;
+  execute: boolean;
+  importExcel: () => void;
+}) {
   const { w, t } = props,
     i18n = useI18n();
   const book = createMemo(() => w.draft().workbook ?? emptyBook);
@@ -72,7 +87,6 @@ export default function SheetsEditor(props: { w: DocsWorkspace; t: (k: Label) =>
   const range = createMemo(() => bounds(anchor(), end()));
   const ref = () => address(anchor());
   const [error, fail] = createSignal<Label>(),
-    [changing, change] = createSignal(false),
     [failed, setFailed] = createSignal(false),
     [pending, setPending] = createSignal(true);
   const [calc, setCalc] = createSignal<Calculation>(),
@@ -83,6 +97,82 @@ export default function SheetsEditor(props: { w: DocsWorkspace; t: (k: Label) =>
     [scroll, setScroll] = createSignal({ x: 0, y: 0 });
   const [undoDepth, setUndo] = createSignal(0),
     [redoDepth, setRedo] = createSignal(0);
+  const [panel, setPanel] = createSignal<Panel>(),
+    [filter, setFilter] = createSignal<Filter>();
+  const [chat, setChat] = createSignal<SheetSession>(),
+    [chatOpen, openChat] = createSignal(false);
+  const scope = () => {
+    const r = range();
+    return sheet().id + '!' + letter(r.left) + r.top + ':' + letter(r.right) + r.bottom;
+  };
+  async function startChat() {
+    if (!props.execute || !editable()) return;
+    const r = range(),
+      selection = scope();
+    if ((r.right - r.left + 1) * (r.bottom - r.top + 1) > 1000) {
+      fail('sheetRangeLimit');
+      return;
+    }
+    if (!(await w.flush()) || !editable() || closed || selection !== scope()) return;
+    setChat({ base: w.head()!, selection, editor: 'cells', resume: false });
+    openChat(true);
+  }
+  function toggleChat() {
+    if (chatOpen()) openChat(false);
+    else if (chat() && chat()!.base === w.head()) openChat(true);
+    else void startChat();
+  }
+  function accept(next: Workbook) {
+    undo.push(book());
+    if (undo.length > 40) undo.shift();
+    setUndo(undo.length);
+    redo = [];
+    setRedo(0);
+    session = undefined;
+    own = next;
+  }
+  function locate(id: string, key: string) {
+    const i = book().sheets.findIndex((s) => s.id === id),
+      c = position(key);
+    if (c && i >= 0) {
+      switchTab(i);
+      select(c);
+      if (grid.closest('.sheets-workspace')!.clientWidth < 760) openChat(false);
+    }
+  }
+  function duplicate() {
+    setPanel();
+    if (!editable() || book().sheets.length >= maxSheets) return;
+    const original = sheet();
+    let n = 2,
+      name = '';
+    do {
+      const suffix = ' (' + n++ + ')';
+      name =
+        Array.from(original.name)
+          .slice(0, 31 - suffix.length)
+          .join('') + suffix;
+    } while (!validSheet(name, book().sheets));
+    const tab = { ...structuredClone(original), id: createClientId(), name };
+    publish({ version: 1, sheets: [...book().sheets, tab] });
+    if (book().sheets.at(-1) === tab) switchTab(book().sheets.length - 1);
+  }
+  async function excel() {
+    try {
+      const blob = await w.exportExcel();
+      if (!blob || closed) {
+        if (!closed) fail('failed');
+        return;
+      }
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = (w.draft().title || t('sheetBlank')) + '.xlsx';
+      a.click();
+      window.setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    } catch {
+      if (!closed) fail('sheetExcelBlocked');
+    }
+  }
   let grid!: HTMLDivElement, file!: HTMLInputElement;
   let worker: Worker | undefined,
     seq = 0,
@@ -93,7 +183,8 @@ export default function SheetsEditor(props: { w: DocsWorkspace; t: (k: Label) =>
     redo: Workbook[] = [];
   let own = book(),
     session: Workbook | undefined;
-  const editable = () => w.editable() && !changing() && !w.remote();
+  const change = w.setGridTask;
+  const editable = () => w.editable() && !w.gridTask() && !w.remote() && !filter();
   const renderNumbers = createMemo(() => new Intl.NumberFormat(i18n.locale(), { maximumFractionDigits: 6 }));
   const percentage = createMemo(
     () => new Intl.NumberFormat(i18n.locale(), { style: 'percent', maximumFractionDigits: 2 }),
@@ -109,11 +200,11 @@ export default function SheetsEditor(props: { w: DocsWorkspace; t: (k: Label) =>
     setRedo(0);
     setEditing(false);
   }
-  function install(next: Workbook) {
+  function install(next: Workbook, structural = false) {
     own = next;
-    w.update({ workbook: next });
+    w.update({ workbook: next }, structural);
   }
-  function publish(next: Workbook, typing = false) {
+  function publish(next: Workbook, typing = false, structural = false) {
     if (!editable()) return;
     if (!validSize(next)) {
       fail('sheetLimit');
@@ -129,10 +220,11 @@ export default function SheetsEditor(props: { w: DocsWorkspace; t: (k: Label) =>
       session = typing ? old : undefined;
     }
     fail();
-    install(next);
+    install(next, structural);
   }
   function travel(back = true) {
     if (!editable()) return;
+    setFilter();
     const next = (back ? undo : redo).pop();
     if (!next) return;
     (back ? redo : undo).push(book());
@@ -140,7 +232,7 @@ export default function SheetsEditor(props: { w: DocsWorkspace; t: (k: Label) =>
     setUndo(undo.length);
     setRedo(redo.length);
     setIndex(Math.min(index(), next.sheets.length - 1));
-    install(next);
+    install(next, true);
     grid.focus({ preventScroll: true });
   }
   function updateTab(patch: Partial<Worksheet>, typing = false) {
@@ -169,10 +261,17 @@ export default function SheetsEditor(props: { w: DocsWorkspace; t: (k: Label) =>
       setCalc(undefined);
     }
     try {
-      if (!worker) worker = new Worker(new URL('./sheet.worker.ts', import.meta.url), { type: 'module' });
+      if (!worker) worker = calculationWorker();
       worker.onerror = reject;
-      worker.onmessage = ({ data }: { data: { sequence: number; result?: Calculation } }) => {
+      worker.onmessage = ({ data }: { data: { sequence: number; result?: Calculation; blocked?: boolean } }) => {
         if (closed || data.sequence !== seq) return;
+        if (data.blocked) {
+          clearTimeout(watch);
+          change(false);
+          setPending(false);
+          fail('sheetReferenced');
+          return;
+        }
         if (!data.result) {
           reject();
           return;
@@ -183,8 +282,11 @@ export default function SheetsEditor(props: { w: DocsWorkspace; t: (k: Label) =>
         if (data.result.updated) {
           setPending(false);
           if (editable()) {
-            publish(data.result.updated);
-            setRename(false);
+            batch(() => {
+              publish(data.result!.updated!, false, !!op && ('kind' in op || 'rename' in op));
+              setRename(false);
+              if (op && 'kind' in op && op.kind === 'deleteTab') switchTab(Math.min(index(), book().sheets.length - 1));
+            });
           }
           return;
         }
@@ -202,6 +304,7 @@ export default function SheetsEditor(props: { w: DocsWorkspace; t: (k: Label) =>
     untrack(() => {
       if (input !== own) {
         clearUndo();
+        setFilter();
         own = input;
         change(false);
         setRename(false);
@@ -217,6 +320,7 @@ export default function SheetsEditor(props: { w: DocsWorkspace; t: (k: Label) =>
   });
   onCleanup(() => {
     closed = true;
+    change(false);
     clearTimeout(timer);
     stopWorker();
   });
@@ -266,7 +370,35 @@ export default function SheetsEditor(props: { w: DocsWorkspace; t: (k: Label) =>
   const visibleX = createMemo(() =>
     columnIds.filter((x) => offsets()[x] >= scroll().x - 150 && offsets()[x - 1] <= scroll().x + width() + 150),
   );
+  // Filtering is a view over physical coordinates. Never renumber cells or
+  // silently apply a rectangular command across hidden rows.
+  const filtered = createMemo<number[] | undefined>((previous) => {
+    const f = filter();
+    if (!f) return;
+    if (!calc()) return previous;
+    const out: number[] = [];
+    const needle = f.text.toLowerCase();
+    const last = Math.max(extent(sheet()).y, f.last);
+    for (let y = 1; y <= last; y++)
+      if (
+        y < f.start ||
+        y > f.last ||
+        display(letter(f.column) + y)
+          .toLowerCase()
+          .includes(needle)
+      )
+        out.push(y);
+    return out;
+  });
+  const rowIndex = (n: number) => (filtered() ? filtered()!.indexOf(n) : n - 1);
   const visibleY = createMemo(() => {
+    const list = filtered();
+    if (list) {
+      const first = Math.max(0, Math.floor(scroll().y / rowHeight) - 3);
+      const shown = list.slice(first, first + Math.ceil(height() / rowHeight) + 8);
+      if (first && list[0] === 1 && sheet().frozen) shown.unshift(1);
+      return shown;
+    }
     const first = Math.max(sheet().frozen ? 2 : 1, Math.floor(scroll().y / rowHeight) - 4),
       count = Math.min(rows - first + 1, Math.ceil(height() / rowHeight) + 10);
     const lines = Array.from({ length: Math.max(0, count) }, (_, i) => first + i);
@@ -284,7 +416,7 @@ export default function SheetsEditor(props: { w: DocsWorkspace; t: (k: Label) =>
   function reveal(c: Cell) {
     const left = offsets()[c.x - 1],
       right = offsets()[c.x],
-      y = top + (c.y - 1) * rowHeight;
+      y = top + rowIndex(c.y) * rowHeight;
     if (left < grid.scrollLeft + gutter) grid.scrollLeft = left - gutter;
     else if (right > grid.scrollLeft + grid.clientWidth) grid.scrollLeft = right - grid.clientWidth;
     const margin = top + (sheet().frozen && c.y > 1 ? rowHeight : 0);
@@ -292,6 +424,8 @@ export default function SheetsEditor(props: { w: DocsWorkspace; t: (k: Label) =>
     else if (y + rowHeight > grid.scrollTop + grid.clientHeight) grid.scrollTop = y + rowHeight - grid.clientHeight;
   }
   function select(c: Cell, extend = false, move = true) {
+    if (filter() && extend) return;
+    if (filtered() && !filtered()!.includes(c.y)) return;
     const next = { x: Math.min(columns, Math.max(1, c.x)), y: Math.min(rows, Math.max(1, c.y)) };
     finish();
     batch(() => {
@@ -303,6 +437,7 @@ export default function SheetsEditor(props: { w: DocsWorkspace; t: (k: Label) =>
   }
   function switchTab(i: number) {
     finish();
+    setFilter();
     fail();
     setRename(false);
     setIndex(i);
@@ -480,7 +615,7 @@ export default function SheetsEditor(props: { w: DocsWorkspace; t: (k: Label) =>
     e.clipboardData?.setData('text/plain', encodeRows(data, '\t'));
   }
   function paste(e: ClipboardEvent) {
-    if (e.target !== grid || !editable()) return;
+    if (e.target !== grid || !editable() || filter()) return;
     e.preventDefault();
     const data = delimited(e.clipboardData?.getData('text/plain') ?? '', '\t');
     if (data) populate(data);
@@ -488,7 +623,7 @@ export default function SheetsEditor(props: { w: DocsWorkspace; t: (k: Label) =>
   }
   function fill() {
     const r = range();
-    if (!editable() || r.top === r.bottom) return;
+    if (!editable() || filter() || r.top === r.bottom) return;
     if ((r.bottom - r.top + 1) * (r.right - r.left + 1) > maxCells) {
       fail('sheetLimit');
       return;
@@ -501,6 +636,15 @@ export default function SheetsEditor(props: { w: DocsWorkspace; t: (k: Label) =>
       k = e.key.toLowerCase();
     const from = e.shiftKey ? end() : anchor();
     let dest: Cell | undefined;
+    if (mod && k === 'f') {
+      e.preventDefault();
+      if (!filter()) setPanel('sheetFind');
+      return;
+    }
+    if (filter() && mod && k === 'a') {
+      e.preventDefault();
+      return;
+    }
     if (mod && k === 'z') {
       e.preventDefault();
       travel(!e.shiftKey);
@@ -545,10 +689,13 @@ export default function SheetsEditor(props: { w: DocsWorkspace; t: (k: Label) =>
     }
     if (dest) {
       e.preventDefault();
+      if (filtered() && dest.y !== from.y)
+        dest.y = filtered()![rowIndex(from.y) + Math.sign(dest.y - from.y)] ?? from.y;
       select(dest, e.shiftKey && e.key !== 'Tab');
     }
   }
   let drag = false;
+  let filling: { x: number; y: number; sheet: string; source: Workbook } | undefined;
   let resizing: { x: number; start: number; old: number } | undefined;
   const [size, setSize] = createSignal<{ x: number; value: number }>();
   function pointer(e: PointerEvent) {
@@ -558,7 +705,12 @@ export default function SheetsEditor(props: { w: DocsWorkspace; t: (k: Label) =>
         value: Math.max(56, Math.min(480, Math.round(resizing.old + e.clientX - resizing.start))),
       });
   }
-  function release() {
+  function release(e: PointerEvent) {
+    if (filling) {
+      const from = filling;
+      filling = undefined;
+      if (e.type === 'pointerup' && from.sheet === sheet().id && from.source === book() && end().y > from.y) fill();
+    }
     drag = false;
     resizing = undefined;
     const s = size();
@@ -604,233 +756,350 @@ export default function SheetsEditor(props: { w: DocsWorkspace; t: (k: Label) =>
     };
   }
   return (
-    <div class="sheets-editor">
-      <div class="sheets-tools" role="toolbar" aria-label={t('sheetBook')}>
-        {actions('sheetUndo', <Undo2 />, () => travel(), !editable() || !undoDepth())}
-        {actions('sheetRedo', <Redo2 />, () => travel(false), !editable() || !redoDepth())}
-        <i />
-        {format(1, 'sheetBold', <Bold />)}
-        {format(2, 'sheetItalic', <Italic />)}
-        {format(4, 'sheetFill', <Highlighter />)}
-        <i />
-        {format(8, 'sheetPercent', <Percent />)}
-        {format(16, 'sheetDecimal', <span>{decimal().format(0)}</span>)}
-        <i />
-        {actions(
-          'sheetFreeze',
-          <PanelTop />,
-          () => updateTab({ frozen: !sheet().frozen }),
-          !editable(),
-          !!sheet().frozen,
-        )}
-        {actions('sheetDown', <ArrowDownToLine />, fill, !editable() || range().top === range().bottom)}
-        <span class="docs-space" />
-        <input
-          type="file"
-          accept=".csv,.tsv"
-          ref={file}
-          hidden
-          onChange={() => {
-            if (file.files?.[0]) void loadCSV(file.files[0]);
-            file.value = '';
-          }}
-        />
-        {actions('sheetImport', <FileUp />, () => file.click(), !editable() || book().sheets.length >= maxSheets)}
-        {actions('sheetCSV', <Download />, exportCSV, pending() || failed())}
-      </div>
-      <div class="sheets-fx">
-        <input
-          class="sheets-address"
-          aria-label={t('sheetCell')}
-          value={ref() + (ref() !== address(end()) ? ' : ' + address(end()) : '')}
-          onFocus={(e) => e.currentTarget.select()}
-          onBlur={(e) => (e.currentTarget.value = ref())}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter') {
-              const a = position(e.currentTarget.value.trim());
-              if (a) select(a);
-              else e.currentTarget.select();
-            } else if (e.key === 'Escape') grid.focus();
-          }}
-        />
-        <span aria-hidden="true">ƒx</span>
-        <input
-          class="sheets-formula"
-          ref={inputs}
-          aria-label={t('sheetFormula')}
-          readOnly={!editable()}
-          value={sheet().cells[ref()] ?? ''}
-        />
-        <Show when={pending()}>
-          <small role="status">{t('sheetBusy')}</small>
-        </Show>
-      </div>
-      <Show when={error() || failed()}>
-        <div class="docs-warning" role="alert">
-          {t(error() ?? 'sheetError')}
-          <button
-            type="button"
-            onClick={() => {
-              if (failed()) request();
-              fail();
+    <div class="sheets-workspace" data-redi={chatOpen()}>
+      <div class="sheets-editor">
+        <div class="sheets-tools" role="toolbar" aria-label={t('sheetBook')}>
+          {actions('sheetUndo', <Undo2 />, () => travel(), !editable() || !undoDepth())}
+          {actions('sheetRedo', <Redo2 />, () => travel(false), !editable() || !redoDepth())}
+          <i />
+          {format(1, 'sheetBold', <Bold />)}
+          {format(2, 'sheetItalic', <Italic />)}
+          {format(4, 'sheetFill', <Highlighter />)}
+          <i />
+          {format(8, 'sheetPercent', <Percent />)}
+          {format(16, 'sheetDecimal', <span>{decimal().format(0)}</span>)}
+          <i />
+          {actions(
+            'sheetFreeze',
+            <PanelTop />,
+            () => updateTab({ frozen: !sheet().frozen }),
+            !editable(),
+            !!sheet().frozen,
+          )}
+          {actions('sheetDown', <ArrowDownToLine />, fill, !editable() || range().top === range().bottom)}
+          <i />
+          {actions('sheetStructure', <Grid2X2Plus />, () => setPanel('sheetStructure'), !editable() || !!filter())}
+          {actions('sheetOrder', <ArrowDownWideNarrow />, () => setPanel('sheetOrder'), !!pending(), !!filter())}
+          {actions('sheetFind', <Search />, () => setPanel('sheetFind'), !!filter())}
+          <span class="docs-space" />
+          <input
+            type="file"
+            accept=".csv,.tsv"
+            ref={file}
+            hidden
+            onChange={() => {
+              if (file.files?.[0]) void loadCSV(file.files[0]);
+              file.value = '';
             }}
-          >
-            {failed() ? t('retry') : i18n.t('common.actions.close')}
-          </button>
+          />
+          {actions('sheetImport', <FileUp />, () => file.click(), !editable() || book().sheets.length >= maxSheets)}
+          {actions('sheetCSV', <Download />, exportCSV, pending() || failed())}
+          {actions('sheetExcelImport', <FileSpreadsheet />, props.importExcel, !editable())}
+          {actions('sheetExcelExport', <FileDown />, () => void excel(), !!w.remote() || w.busy())}
+          <Show when={props.execute && w.head()?.editable}>
+            <button
+              type="button"
+              class="docs-ask sheets-ask"
+              aria-expanded={chatOpen()}
+              aria-label={t('redi')}
+              title={t('redi')}
+              disabled={!editable() || !!filter()}
+              onClick={toggleChat}
+            >
+              <Sparkles size={15} />
+              <span>{t('redi')}</span>
+            </button>
+          </Show>
         </div>
-      </Show>
-      <div
-        class="sheets-grid"
-        role="grid"
-        aria-label={sheet().name}
-        aria-rowcount={rows}
-        aria-colcount={columns}
-        aria-readonly={!editable()}
-        tabIndex={0}
-        ref={grid}
-        onScroll={scrollEvent}
-        onKeyDown={key}
-        onCopy={copy}
-        onPaste={paste}
-      >
-        <div class="sheets-canvas" style={{ width: offsets().at(-1) + 'px', height: top + rows * rowHeight + 'px' }}>
-          <div role="row" class="sheets-head">
-            <div class="sheets-corner" />
-            <For each={visibleX()}>
-              {(x) => (
+        <Show when={filter()}>
+          {(f) => (
+            <div class="sheets-filter">
+              <b>
+                {letter(f().column)} · {f().text} · {t('viewer')}
+              </b>
+              <button
+                type="button"
+                onClick={() => {
+                  setFilter();
+                  select(origin);
+                }}
+              >
+                {t('sheetClearFilter')} <X size={14} />
+              </button>
+            </div>
+          )}
+        </Show>
+        <div class="sheets-fx">
+          <input
+            class="sheets-address"
+            aria-label={t('sheetCell')}
+            value={ref() + (ref() !== address(end()) ? ' : ' + address(end()) : '')}
+            onFocus={(e) => e.currentTarget.select()}
+            onBlur={(e) => (e.currentTarget.value = ref())}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                const a = position(e.currentTarget.value.trim());
+                if (a) select(a);
+                else e.currentTarget.select();
+              } else if (e.key === 'Escape') grid.focus();
+            }}
+          />
+          <span aria-hidden="true">ƒx</span>
+          <input
+            class="sheets-formula"
+            ref={inputs}
+            aria-label={t('sheetFormula')}
+            readOnly={!editable()}
+            value={sheet().cells[ref()] ?? ''}
+          />
+          <Show when={pending()}>
+            <small role="status">{t('sheetBusy')}</small>
+          </Show>
+        </div>
+        <Show when={error() || failed()}>
+          <div class="docs-warning" role="alert">
+            {t(error() ?? 'sheetError')}
+            <button
+              type="button"
+              onClick={() => {
+                if (failed()) request();
+                fail();
+              }}
+            >
+              {failed() ? t('retry') : i18n.t('common.actions.close')}
+            </button>
+          </div>
+        </Show>
+        <div
+          class="sheets-grid"
+          role="grid"
+          aria-label={sheet().name}
+          aria-rowcount={rows}
+          aria-colcount={columns}
+          aria-readonly={!editable()}
+          tabIndex={0}
+          ref={grid}
+          onScroll={scrollEvent}
+          onKeyDown={key}
+          onCopy={copy}
+          onPaste={paste}
+        >
+          <div
+            class="sheets-canvas"
+            style={{ width: offsets().at(-1) + 'px', height: top + (filtered()?.length ?? rows) * rowHeight + 'px' }}
+          >
+            <div role="row" class="sheets-head">
+              <div class="sheets-corner" />
+              <For each={visibleX()}>
+                {(x) => (
+                  <div
+                    role="columnheader"
+                    class="sheets-col"
+                    style={colStyle(x)}
+                    data-chosen={x >= range().left && x <= range().right}
+                  >
+                    {letter(x)}
+                    <Show when={editable()}>
+                      <span
+                        class="sheets-grip"
+                        title={t('sheetWidth')}
+                        onPointerDown={(e) => {
+                          e.preventDefault();
+                          resizing = { x, start: e.clientX, old: offsets()[x] - offsets()[x - 1] };
+                        }}
+                      />
+                    </Show>
+                  </div>
+                )}
+              </For>
+            </div>
+            <For each={visibleY()}>
+              {(y) => (
                 <div
-                  role="columnheader"
-                  class="sheets-col"
-                  style={colStyle(x)}
-                  data-chosen={x >= range().left && x <= range().right}
+                  role="row"
+                  class="sheets-row"
+                  aria-rowindex={y}
+                  data-frozen={y === 1 && sheet().frozen}
+                  style={{ top: (y === 1 && sheet().frozen ? top : top + rowIndex(y) * rowHeight) + 'px' }}
                 >
-                  {letter(x)}
-                  <Show when={editable()}>
-                    <span
-                      class="sheets-grip"
-                      title={t('sheetWidth')}
-                      onPointerDown={(e) => {
-                        e.preventDefault();
-                        resizing = { x, start: e.clientX, old: offsets()[x] - offsets()[x - 1] };
-                      }}
-                    />
-                  </Show>
+                  <div class="sheets-row-num" role="rowheader" data-chosen={y >= range().top && y <= range().bottom}>
+                    {y}
+                  </div>
+                  <For each={visibleX()}>
+                    {(x) => {
+                      const a = address({ x, y });
+                      return (
+                        <div
+                          class="sheets-cell"
+                          role="gridcell"
+                          aria-colindex={x}
+                          data-cell={a}
+                          aria-selected={
+                            x >= range().left && x <= range().right && y >= range().top && y <= range().bottom
+                          }
+                          classList={style(x, y)}
+                          style={colStyle(x)}
+                          onPointerDown={(e) => {
+                            if (e.target !== e.currentTarget || e.button !== 0) return;
+                            if (e.pointerType === 'mouse') e.preventDefault();
+                            select({ x, y }, e.shiftKey, false);
+                            drag = !filter() && e.pointerType === 'mouse';
+                          }}
+                          onPointerEnter={(e) => {
+                            if (filling && e.buttons === 1) setEnd({ x: filling.x, y: Math.max(filling.y, y) });
+                            else if (drag && e.buttons === 1) setEnd({ x, y });
+                          }}
+                          onDblClick={(e) => {
+                            if (e.target === e.currentTarget) start();
+                          }}
+                        >
+                          <Show
+                            when={
+                              editable() &&
+                              !editing() &&
+                              ref() === a &&
+                              end().x === x &&
+                              end().y === y &&
+                              y < rows &&
+                              !!sheet().cells[a]
+                            }
+                          >
+                            <span
+                              class="sheets-handle"
+                              title={t('sheetDown')}
+                              onPointerDown={(e) => {
+                                if (e.button !== 0 || e.pointerType !== 'mouse') return;
+                                e.preventDefault();
+                                e.stopPropagation();
+                                filling = { x, y, sheet: sheet().id, source: book() };
+                              }}
+                            />
+                          </Show>
+                          <Show when={editing() && ref() === a} fallback={display(a)}>
+                            <input aria-label={a} ref={inputs} class="sheets-entry" value={sheet().cells[a] ?? ''} />
+                          </Show>
+                        </div>
+                      );
+                    }}
+                  </For>
                 </div>
               )}
             </For>
+            <Show when={size()}>
+              {(s) => <div class="sheets-guide" style={{ left: offsets()[s().x - 1] + s().value + 'px' }} />}
+            </Show>
           </div>
-          <For each={visibleY()}>
-            {(y) => (
-              <div
-                role="row"
-                class="sheets-row"
-                aria-rowindex={y}
-                data-frozen={y === 1 && sheet().frozen}
-                style={{ top: (y === 1 && sheet().frozen ? top : top + (y - 1) * rowHeight) + 'px' }}
-              >
-                <div class="sheets-row-num" role="rowheader" data-chosen={y >= range().top && y <= range().bottom}>
-                  {y}
-                </div>
-                <For each={visibleX()}>
-                  {(x) => {
-                    const a = address({ x, y });
-                    return (
-                      <div
-                        class="sheets-cell"
-                        role="gridcell"
-                        aria-colindex={x}
-                        data-cell={a}
-                        aria-selected={
-                          x >= range().left && x <= range().right && y >= range().top && y <= range().bottom
-                        }
-                        classList={style(x, y)}
-                        style={colStyle(x)}
-                        onPointerDown={(e) => {
-                          if (e.target !== e.currentTarget || e.button !== 0) return;
-                          if (e.pointerType === 'mouse') e.preventDefault();
-                          select({ x, y }, e.shiftKey, false);
-                          drag = e.pointerType === 'mouse';
-                        }}
-                        onPointerEnter={(e) => {
-                          if (drag && e.buttons === 1) setEnd({ x, y });
-                        }}
-                        onDblClick={(e) => {
-                          if (e.target === e.currentTarget) start();
-                        }}
-                      >
-                        <Show when={editing() && ref() === a} fallback={display(a)}>
-                          <input aria-label={a} ref={inputs} class="sheets-entry" value={sheet().cells[a] ?? ''} />
-                        </Show>
-                      </div>
-                    );
+        </div>
+        <footer class="sheets-tabs">
+          {actions('sheetAdd', <Plus />, () => nextTab(), !editable() || book().sheets.length >= maxSheets)}
+          <div class="sheets-tab-list" role="tablist" aria-label={t('sheetTab')}>
+            <For each={book().sheets.map((s) => s.id)}>
+              {(id, i) => (
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={sheet().id === id}
+                  onClick={() => switchTab(i())}
+                  onDblClick={() => {
+                    if (editable()) setRename(true);
                   }}
-                </For>
-              </div>
-            )}
-          </For>
-          <Show when={size()}>
-            {(s) => <div class="sheets-guide" style={{ left: offsets()[s().x - 1] + s().value + 'px' }} />}
-          </Show>
-        </div>
-      </div>
-      <footer class="sheets-tabs">
-        {actions('sheetAdd', <Plus />, () => nextTab(), !editable() || book().sheets.length >= maxSheets)}
-        <div class="sheets-tab-list" role="tablist" aria-label={t('sheetTab')}>
-          <For each={book().sheets.map((s) => s.id)}>
-            {(id, i) => (
-              <button
-                type="button"
-                role="tab"
-                aria-selected={sheet().id === id}
-                onClick={() => switchTab(i())}
-                onDblClick={() => {
-                  if (editable()) setRename(true);
-                }}
-              >
-                {book().sheets[i()].name}
-              </button>
-            )}
-          </For>
-        </div>
-        {actions('sheetRename', <SquarePen />, () => setRename(true), !editable())}
-        <span class="docs-space" />
-        <small>{stats()}</small>
-      </footer>
-      <Show when={rename()}>
-        <form
-          class="sheets-rename"
-          onSubmit={(e) => {
-            e.preventDefault();
-            renameTab(String(new FormData(e.currentTarget).get('name')));
-          }}
-          onKeyDown={(e) => {
-            if (e.key === 'Escape') setRename(false);
-          }}
-        >
-          <input
-            ref={(el) =>
-              queueMicrotask(() => {
-                el.focus();
-                el.select();
-              })
-            }
-            aria-label={t('sheetRename')}
-            maxLength={31}
-            name="name"
-            value={sheet().name}
-          />
-          <button class="docs-icon" type="submit" aria-label={t('sheetRename')} disabled={!editable()}>
-            <Check />
-          </button>
-          <button
-            class="docs-icon"
-            type="button"
-            onClick={() => setRename(false)}
-            aria-label={i18n.t('common.actions.cancel')}
+                >
+                  {book().sheets[i()].name}
+                </button>
+              )}
+            </For>
+          </div>
+          {actions('sheetRename', <SquarePen />, () => setRename(true), !editable())}
+          <span class="docs-space" />
+          <small>{stats()}</small>
+        </footer>
+        <Show when={panel()} keyed>
+          {(mode) => (
+            <SheetTools
+              panel={mode}
+              t={t}
+              sheet={sheet()}
+              index={index()}
+              count={book().sheets.length}
+              area={range()}
+              editable={editable()}
+              filter={filter()}
+              close={() => setPanel()}
+              run={(op) => {
+                setPanel();
+                if (editable()) request(op);
+              }}
+              duplicate={duplicate}
+              replace={(cells) => {
+                setPanel();
+                updateTab({ cells });
+              }}
+              display={display}
+              find={(p) => {
+                setPanel();
+                select(p);
+              }}
+              onFilter={(f) => {
+                setPanel();
+                setFilter(f);
+                grid.scrollTo(0, 0);
+                select({ x: f?.column ?? 1, y: filtered()?.[0] ?? 1 });
+              }}
+            />
+          )}
+        </Show>
+        <Show when={rename()}>
+          <form
+            class="sheets-rename"
+            onSubmit={(e) => {
+              e.preventDefault();
+              renameTab(String(new FormData(e.currentTarget).get('name')));
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') setRename(false);
+            }}
           >
-            <X />
-          </button>
-        </form>
+            <input
+              ref={(el) =>
+                queueMicrotask(() => {
+                  el.focus();
+                  el.select();
+                })
+              }
+              aria-label={t('sheetRename')}
+              maxLength={31}
+              name="name"
+              value={sheet().name}
+            />
+            <button class="docs-icon" type="submit" aria-label={t('sheetRename')} disabled={!editable()}>
+              <Check />
+            </button>
+            <button
+              class="docs-icon"
+              type="button"
+              onClick={() => setRename(false)}
+              aria-label={i18n.t('common.actions.cancel')}
+            >
+              <X />
+            </button>
+          </form>
+        </Show>
+      </div>
+      <Show when={props.execute && w.head()?.editable && chat()} keyed>
+        {(session) => (
+          <SheetRedi
+            w={w}
+            t={t}
+            session={session}
+            open={chatOpen()}
+            range={scope()}
+            calc={calc()}
+            close={() => openChat(false)}
+            restart={() => void startChat()}
+            commit={accept}
+            locate={locate}
+          />
+        )}
       </Show>
     </div>
   );

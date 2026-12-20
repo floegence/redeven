@@ -55,6 +55,12 @@ func (g *Server) handleDocuments(w http.ResponseWriter, r *http.Request) bool {
 	var data any
 	var err error
 	switch {
+	case r.Method == "POST" && path == "/xlsx":
+		raw, e := io.ReadAll(http.MaxBytesReader(w, r.Body, documents.MaxExcelUpload))
+		if e != nil {
+			return fail(413)
+		}
+		data, err = documents.ImportExcel(raw)
 	case r.Method == "POST" && path == "/spaces":
 		var change documents.SpaceChange
 		if !decode(&change) {
@@ -129,6 +135,30 @@ func (g *Server) handleDocuments(w http.ResponseWriter, r *http.Request) bool {
 			return fail(404)
 		}
 		switch {
+		case r.Method == "GET" && strings.HasPrefix(action, "xlsx/"):
+			rev, e := strconv.ParseInt(strings.TrimPrefix(action, "xlsx/"), 10, 64)
+			if e != nil || rev < 1 {
+				return fail(400)
+			}
+			doc, e := g.documents.Read(ctx, owner, id, 0)
+			if e != nil || doc.Workbook == nil {
+				return fail(404)
+			}
+			if doc.Revision != rev {
+				return fail(409)
+			}
+			file, e := doc.Workbook.ExportExcel()
+			if e != nil {
+				return fail(422)
+			}
+			latest, e := g.documents.Read(ctx, owner, id, 0)
+			if !live() || e != nil || latest.Grant != doc.Grant || latest.Revision != rev {
+				return fail(409)
+			}
+			w.Header().Set("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+			w.Header().Set("Content-Disposition", `attachment; filename="workbook.xlsx"`)
+			_, _ = w.Write(file)
+			return true
 		case r.Method == "GET" && strings.HasPrefix(action, "events/"):
 			client := strings.TrimPrefix(action, "events/")
 			if uuid.Validate(client) != nil {
@@ -289,6 +319,9 @@ func (g *Server) handleDocuments(w http.ResponseWriter, r *http.Request) bool {
 			if !live() {
 				return fail(403)
 			}
+			if in.CellReview != nil && !requireSessionPermission(w, meta, requiredPermissionFull) {
+				return true
+			}
 			data, err = g.documents.Save(ctx, owner, id, in)
 		case r.Method == "POST" && action == "invite":
 			var in struct {
@@ -346,6 +379,9 @@ func (g *Server) handleDocuments(w http.ResponseWriter, r *http.Request) bool {
 				return true
 			}
 			var in struct {
+				Results   map[string]string       `json:"results,omitempty"`
+				Formulas  bool                    `json:"formulas,omitempty"`
+				Grant     string                  `json:"grant,omitempty"`
 				Thread    *documents.WritingScope `json:"thread,omitempty"`
 				Revision  int64                   `json:"revision"`
 				Request   string                  `json:"request"`
@@ -377,11 +413,26 @@ func (g *Server) handleDocuments(w http.ResponseWriter, r *http.Request) bool {
 				}
 				// A proposal has no write authority. It must still refer to a live editable revision.
 				doc, e := g.documents.Read(ctx, owner, id, 0)
-				if e != nil || doc.Spreadsheet || !doc.Editable {
+				if e != nil || !doc.Editable {
 					return fail(404)
 				}
 				if doc.Revision != in.Revision {
 					return fail(409)
+				}
+				if doc.Spreadsheet {
+					if in.Thread == nil || in.Thread.Kind != "cells" || in.Selection != nil || in.History != nil {
+						return fail(400)
+					}
+					if in.Grant != doc.Grant {
+						return fail(409)
+					}
+					turn.Cells, err = in.Thread.SheetContext(doc.Workbook, in.Results)
+					if err != nil {
+						break
+					}
+					turn.Formulas = in.Formulas
+				} else if in.Formulas || in.Results != nil || in.Grant != "" {
+					return fail(400)
 				}
 				source = doc.Markdown
 				if in.Selection != nil {
@@ -402,7 +453,10 @@ func (g *Server) handleDocuments(w http.ResponseWriter, r *http.Request) bool {
 				if len(source) > 64<<10 {
 					return fail(413)
 				}
-				turn = ai.DocumentTurn{Request: in.Request, Passage: source, Ask: in.Ask, History: in.History}
+				turn.Request, turn.Ask, turn.History = in.Request, in.Ask, in.History
+				if turn.Cells == nil {
+					turn.Passage = source
+				}
 			}
 			if !turn.Valid() {
 				return fail(400)
@@ -428,7 +482,7 @@ func (g *Server) handleDocuments(w http.ResponseWriter, r *http.Request) bool {
 					return e == nil
 				}
 				snapshot, e := g.documents.Read(lease, owner, id, 0)
-				return e == nil && snapshot.Editable && snapshot.Revision == in.Revision
+				return e == nil && snapshot.Editable && snapshot.Revision == in.Revision && (turn.Cells == nil || snapshot.Grant == in.Grant)
 			}
 			suggestion, e := service.SuggestDocument(lease, meta, turn, current)
 			if !current() {
@@ -448,14 +502,28 @@ func (g *Server) handleDocuments(w http.ResponseWriter, r *http.Request) bool {
 				data, err = g.documents.StageJoint(lease, owner, id, joint, answer, drafts)
 				break
 			}
+			if turn.Cells != nil && !in.Ask {
+				doc, e := g.documents.Read(lease, owner, id, 0)
+				if e != nil || doc.Revision != in.Revision || doc.Grant != in.Grant {
+					return fail(409)
+				}
+				changes, e := in.Thread.CellEdits(doc.Workbook, suggestion, in.Formulas)
+				if e != nil {
+					return fail(502)
+				}
+				raw, _ := json.Marshal(changes)
+				suggestion = string(raw)
+			}
 			if in.Thread != nil {
-				err = g.documents.AppendWriting(lease, owner, id, *in.Thread, documents.Exchange{Request: in.Request, Reply: suggestion, Ask: in.Ask})
+				err = g.documents.AppendWriting(lease, owner, id, *in.Thread, documents.Exchange{Request: in.Request, Reply: suggestion, Ask: in.Ask, Grant: in.Grant})
 				if err != nil {
 					break
 				}
 			}
 			if in.Ask {
 				data = map[string]string{"answer": suggestion}
+			} else if turn.Cells != nil {
+				data = map[string]string{"edits": suggestion}
 			} else {
 				parts := documents.ReviewPlan(documents.Content{Markdown: source}, documents.Content{Markdown: suggestion})
 				data = map[string]any{"markdown": suggestion, "parts": parts}
