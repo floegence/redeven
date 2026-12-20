@@ -119,7 +119,7 @@ func TestRediWorkerDefaultUpgrade(t *testing.T) {
 	if _, err = s.db.Exec(`UPDATE project_role_extensions SET worker_agents='["codex","pi"]' WHERE role_id=?`, manager); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = s.db.Exec(`PRAGMA user_version=23`); err != nil {
+	if _, err = s.db.Exec(dropConversationWork + `PRAGMA user_version=23`); err != nil {
 		t.Fatal(err)
 	}
 	reopen()

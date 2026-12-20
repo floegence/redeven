@@ -21,6 +21,7 @@ import (
 	"github.com/floegence/redeven/internal/logsafe"
 	"github.com/floegence/redeven/internal/plugincreation"
 	"github.com/floegence/redeven/internal/pluginflower"
+	"github.com/floegence/redeven/internal/projects"
 	"github.com/floegence/redeven/internal/session"
 	"github.com/floegence/redeven/internal/tessiven"
 )
@@ -1651,7 +1652,7 @@ func (s *Service) ForkThreadWithOptions(ctx context.Context, meta *session.Meta,
 		return nil, err
 	}
 	if project != nil {
-		if err := s.projectThreads.BindThread(ctx, meta.PersonalOwner(), project.ProjectID, project.RoleID, project.RoleVersion, clientRequestID, forked.ThreadID); err != nil {
+		if err := s.projectThreads.BindThread(projects.WithConversationFork(ctx, sourceThreadID), meta.PersonalOwner(), project.ProjectID, project.RoleID, project.RoleVersion, clientRequestID, forked.ThreadID); err != nil {
 			return nil, err
 		}
 	}

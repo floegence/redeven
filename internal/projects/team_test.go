@@ -75,8 +75,11 @@ func TestProjectManagerV6MigrationPreservesSameNameRoleAndWork(t *testing.T) {
 			t.Fatal(ws, err)
 		}
 		page, err := store.ThreadPage(ctx, owner, id, 10, "")
-		if err != nil || len(page.Threads) != 1 || page.Threads[0].Manager || page.Threads[0].WorkItemID == "" {
+		if err != nil || len(page.Threads) != 1 || page.Threads[0].Manager || page.Threads[0].WorkItemID != "" {
 			t.Fatal(page, err)
+		}
+		if item, err := store.ThreadWorkItem(ctx, owner, id, page.Threads[0].RoleID, page.Threads[0].ThreadID); err != nil || item.ID == "" {
+			t.Fatal("lost work", err)
 		}
 	}
 }

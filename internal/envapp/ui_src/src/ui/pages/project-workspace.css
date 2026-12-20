@@ -519,7 +519,12 @@
 .pr-context-actions:has(button) { min-height: 30px; }
 .pr-context[data-in-rail=true] .pr-title-line { position: absolute; width: 1px; height: 1px; min-height: 0; overflow: hidden; clip-path: inset(50%); }
 .pr-context[data-in-rail=true] .pr-meta { grid-area: 1 / 1; min-height: 30px; margin-top: 0; }
-.pr-context[data-in-rail=true] .pr-repository { max-width: min(45%,22rem); }
+.pr-work-facts { margin-block: 10px 15px; padding-block-end: 12px; border-bottom: 1px solid var(--pr-edge); }
+.pr-work-facts .pr-meta { gap: 5px 8px; }
+.pr-work-facts .pr-repository { max-width: min(55%,22rem); }
+.pr-work-facts .pr-children { max-height: min(32dvh,240px); margin-top: 6px; }
+.pr-scoped-execution { display: flex; height: clamp(320px,55dvh,640px); margin-block-start: 10px; overflow: hidden; border-top: 1px solid var(--pr-edge); }
+.pr-context .pr-meta .pr-criteria-toggle { font-variant-numeric: tabular-nums; font-weight: 500; }
 .pr-conversation__head:has(.pr-context[data-in-rail=true]):not(:has(button,.pr-meta > *,[role=alert])) { padding: 0; border: 0; }
 .pr-title-line { gap: 7px; min-height: 30px; }
 .pr-title-line h1 { min-width: 0; margin: 0; font-size: var(--floe-type-body); line-height: 1.45; font-weight: 600; letter-spacing: -.012em; }
@@ -534,7 +539,7 @@
 .pr-repository,.pr-criteria-toggle,.pr-parent-goal { max-width: 100%; min-height: 24px; }
 .pr-criteria-toggle { padding-inline: 5px; border-radius: var(--floe-radius-sm); }
 .pr-criteria-toggle[aria-expanded=true] { color: var(--foreground); background: var(--floe-state-selected); }
-.pr-criteria { margin: 10px 0 3px 31px; padding-inline-start: 12px; border-inline-start: 2px solid var(--floe-accent-line); white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--floe-type-body); line-height: 1.65; }
+.pr-criteria { margin: 8px 0 0; padding: 12px; background: var(--floe-state-hover); border-radius: var(--floe-radius-md); white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--floe-type-body); line-height: 1.65; }
 .pr-start,.pr-pending { display: grid; grid-template-columns: minmax(0,1fr); height: 100%; min-height: 0; overflow: auto; padding: clamp(20px,5cqi,64px); place-items: safe center; }
 .pr-pending { font-size: var(--floe-type-body); color: var(--pr-quiet); }
 .pr-start-content { display: grid; grid-template-columns: minmax(0,1fr); justify-items: center; text-align: center; width: min(100%, 31rem); gap: 8px; padding-block: 0 clamp(24px,10dvh,100px); }

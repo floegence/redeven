@@ -1045,11 +1045,13 @@ func (g *Server) handleProjectFlowerThreads(w http.ResponseWriter, r *http.Reque
 		workingDir := ""
 		if input.WorkItemID != "" {
 			item, err := g.projects.RoleWorkItem(r.Context(), owner, projectID, role.ID, input.WorkItemID)
-			if err != nil || input.RepositoryID != "" && input.RepositoryID != item.RepositoryID {
+			if err != nil || item.ExecutionThread != "" && input.RepositoryID != "" && input.RepositoryID != item.RepositoryID {
 				writeJSON(w, http.StatusNotFound, apiResp{OK: false, Error: "work item or repository not found"})
 				return true
 			}
-			input.RepositoryID = item.RepositoryID
+			if item.ExecutionThread != "" {
+				input.RepositoryID = item.RepositoryID
+			}
 		}
 		if input.RepositoryID != "" {
 			workspace, err := g.projects.Workspace(r.Context(), owner, projectID)

@@ -88,7 +88,10 @@ func (r *run) nativeWorkerTask(ctx context.Context, binding ProjectThreadBinding
 			return ErrProjectThreadScope
 		}
 		current, found, err := r.host.projectThreads.Thread(ctx, owner, binding.ThreadID)
-		if err != nil || !found || current.Disabled || current.Archived || current.Delivery != binding.Delivery || current.ProjectID != binding.ProjectID || current.RoleID != binding.RoleID || current.RoleVersion != binding.RoleVersion || current.WorkItemID != item.ID {
+		if err != nil || !found || current.Disabled || current.Archived || current.Delivery != binding.Delivery || current.ProjectID != binding.ProjectID || current.RoleID != binding.RoleID || current.RoleVersion != binding.RoleVersion {
+			return ErrProjectThreadScope
+		}
+		if _, err := store.ConversationItem(ctx, owner, binding.ProjectID, binding.RoleID, binding.ThreadID, item.ID); err != nil {
 			return ErrProjectThreadScope
 		}
 		route, err := store.WorkerRoute(ctx, owner, binding.ProjectID, binding.RoleID, current.RoleWorkers)

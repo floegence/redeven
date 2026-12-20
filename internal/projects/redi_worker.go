@@ -6,7 +6,7 @@ import (
 	"maps"
 )
 
-var schema = func() map[string]string {
+var schemaV23 = func() map[string]string {
 	current := maps.Clone(schemaV22)
 	current["project_redi_steps"] = `CREATE TABLE project_redi_steps(run_id TEXT NOT NULL REFERENCES project_worker_runs(id),seq INTEGER NOT NULL,tool TEXT NOT NULL,PRIMARY KEY(run_id,seq))`
 	return current

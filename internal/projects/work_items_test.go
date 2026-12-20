@@ -10,6 +10,93 @@ import (
 	"github.com/google/uuid"
 )
 
+func TestConversationParallelWork(t *testing.T) {
+	ctx := t.Context()
+	path := filepath.Join(t.TempDir(), "projects.sqlite")
+	store, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { store.Close() }()
+	owner := session.PersonalDataOwner{User: "owner", Environment: "local", Namespace: "test"}
+	project, err := store.Apply(ctx, owner, "", "create", "", Change{Name: "Studio", RequestID: uuid.NewString()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	workspace, err := store.Workspace(ctx, owner, project)
+	if err != nil {
+		t.Fatal(err)
+	}
+	role := workspace.Roles[0].ID
+	bindTestThread(t, ctx, store, owner, project, role, 1, "origin")
+	for _, task := range []string{"design", "review"} {
+		item, err := store.OpenConversationWork(ctx, owner, project, role, "origin", "", task, "Cite sources", task)
+		if err != nil {
+			t.Fatalf("open %s: %v", task, err)
+		}
+		if replay, err := store.OpenConversationWork(ctx, owner, project, role, "origin", "", task, "Cite sources", task); err != nil || replay != item {
+			t.Fatal("open replay", replay, err)
+		}
+		if _, err := store.OpenConversationWork(ctx, owner, project, role, "origin", "", "changed", "Cite sources", task); !errors.Is(err, ErrConflict) {
+			t.Fatal("changed replay", err)
+		}
+		attempt := WorkerRun{ID: task, ProjectID: project, RoleID: role, ThreadID: "origin", WorkItemID: item, WorkerID: "redi", WorkerModel: "local/model", Task: task}
+		if err := store.ReserveWorker(ctx, owner, attempt, task, task, task, "native", ""); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := store.ThreadWorkItem(ctx, owner, project, role, "origin"); !errors.Is(err, ErrMissing) {
+		t.Fatal("ambiguous work was selected", err)
+	}
+	if err := store.SettleWorker(ctx, "design", "completed", "ready"); err != nil {
+		t.Fatal(err)
+	}
+	if ok, err := store.HasWorkerReport(ctx, owner, project, role, "origin"); err != nil || !ok {
+		t.Fatal("newer active work hid completion", err)
+	}
+	if err := store.RecordWorkOutputRead(ctx, owner, project, role, "origin", "design", 1); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.AcknowledgeWorker(ctx, owner, project, role, "origin", "design"); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.AcceptWorkItem(ctx, owner, project, role, "origin", "design", "checked"); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Close(); err != nil {
+		t.Fatal(err)
+	}
+	store, err = Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	items, err := store.WorkItems(ctx, owner, project)
+	if err != nil || len(items) != 2 || items[1].Goal != "design" || items[1].Status != "verified" || items[0].AcceptedThread != "" {
+		t.Fatalf("wrong result: %+v %v", items, err)
+	}
+	bindTestThread(t, ctx, store, owner, project, role, 1, "next")
+	other := owner
+	other.User = "other"
+	if _, err := store.FollowWork(ctx, other, project, role, "next", items[1].ID); err == nil {
+		t.Fatal("cross-owner follow")
+	}
+	if _, err := store.FollowWork(ctx, owner, project, "other", "next", items[1].ID); err == nil {
+		t.Fatal("cross-role follow")
+	}
+	if _, err := store.ThreadWorker(ctx, owner, project, role, "next", "design"); !errors.Is(err, ErrMissing) {
+		t.Fatal("unlinked report", err)
+	}
+	for range 2 {
+		linked, err := store.FollowWork(ctx, owner, project, role, "next", items[1].ID)
+		if err != nil || len(linked.Conversations) != 2 || linked.LastRun != "design" {
+			t.Fatal("follow", linked, err)
+		}
+	}
+	if _, err := store.ThreadWorker(ctx, owner, project, role, "next", "review"); !errors.Is(err, ErrMissing) {
+		t.Fatal("unrelated report", err)
+	}
+}
+
 func TestProjectNativeWorkerWithoutRepository(t *testing.T) {
 	ctx := t.Context()
 	store, err := Open(filepath.Join(t.TempDir(), "projects.sqlite"))
@@ -274,6 +361,9 @@ func TestProjectWorkItemMigrationRetainsLegacyRunInSourceOnly(t *testing.T) {
 	}
 	tx, err := store.db.Begin()
 	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tx.Exec(dropConversationWork); err != nil {
 		t.Fatal(err)
 	}
 	for _, table := range []string{"project_redi_steps", "project_native_deliveries", "project_worker_models", "project_assignment_reports", "project_work_children", "project_development_jobs", "project_development_grants", "project_reply_proofs", "project_answer_attempts", "project_answer_grants", "project_scope_renewals", "project_handoffs", "project_work_progress", "project_execution", "project_patch_receipts", "project_reply_grants", "project_delivery_evidence", "project_delivery_scopes", "project_channel_links", "project_channel_accounts", "project_extensions", "project_resource_guides", "project_connections", "project_sources", "project_cloud_resources", "project_channel_requests", "project_channel_routes", "project_deliveries", "project_assignments", "project_decisions", "project_team", "project_work_attempts", "project_work_intents", "project_work_threads", "project_work_items"} {

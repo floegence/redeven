@@ -1,7 +1,5 @@
 import { createMemo, createSignal, For, Show } from 'solid-js';
-import { Activity } from 'lucide-solid';
 import { useI18n, type EnvAppTranslationKey } from '../i18n';
-import { runText } from '../i18n/locales/projectRuns';
 import { ProjectSelect } from './ProjectChrome';
 import type { WorkItem } from './ProjectDeliveryDialog';
 import { RoleMark, useProjectRoleName, type ProjectRoleIdentity } from './ProjectIdentity';
@@ -16,7 +14,6 @@ export function ProjectWorkList(props: {
   statusKey: (state: string) => EnvAppTranslationKey;
   label: (item: WorkItem) => string;
   open: (item: WorkItem) => void;
-  inspect: (item: WorkItem) => void;
 }) {
   const i18n = useI18n();
   const displayName = useProjectRoleName();
@@ -50,7 +47,6 @@ export function ProjectWorkList(props: {
             <span><bdi>{item.goal}</bdi><small>{[displayName(member()),repository()?.name].filter(Boolean).join(' · ')}</small></span>
             <span class="pr-status" data-state={props.state(item)}>{props.label(item)}</span>
           </button>
-          <Show when={item.last_run_id}><button class="pr-icon" type="button" aria-label={runText[i18n.locale()].title + ': ' + item.goal} title={runText[i18n.locale()].title} onClick={() => props.inspect(item)}><Activity size={15}/></button></Show>
         </div>;
       }}
     </For>

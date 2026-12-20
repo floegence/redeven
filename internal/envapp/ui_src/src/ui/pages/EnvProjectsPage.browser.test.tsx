@@ -354,22 +354,25 @@ it('navigates by conversation identity and keeps internal execution out of the r
   workItems = [work,mobileItem];
   await page.viewport(1200,820); seedSelection(); mount(1200);
   const rail = page.getByRole('complementary',{name:'Projects'});
-  await expect.element(rail.getByRole('button',{name:/Check keyboard support/})).toBeVisible();
+  await expect.element(rail.getByRole('button',{name:/Offline calculator/}).first()).toBeVisible();
+  await expect.element(rail.getByRole('button',{name:/Check keyboard support/})).not.toBeInTheDocument();
   const branch = host.querySelector('.pr-role .pr-branches')!;
   expect(branch.querySelector('summary')).toBeNull();
-  expect(branch.querySelectorAll('.pr-work')).toHaveLength(3);
+  expect(branch.querySelectorAll('.pr-work')).toHaveLength(2);
   expect(branch.textContent).not.toContain(work.goal);
   const chat = () => host.querySelector('[data-project-thread]')?.getAttribute('data-project-thread');
   await rail.getByRole('button',{name:/Offline calculator/}).last().click();
   expect(chat()).toBe('unrelated');
-  await rail.getByRole('button',{name:/Check keyboard support/}).click();
-  expect(chat()).toBe('follow-up');
+  await rail.getByRole('button',{name:/Offline calculator/}).first().click();
+  await page.getByRole('button',{name:'Work · 1'}).click();
+  await expect.element(page.getByRole('tabpanel').getByText('Failed',{exact:true})).toBeVisible();
+  expect(chat()).toBe(source.thread_id);
   const draft = page.getByRole('textbox',{name:'Project draft'});
   await draft.fill('Keep only here');
   await rail.getByRole('button',{name:'Developer',exact:true}).click();
   expect(chat()).toBe('thread-c');
   await rail.getByRole('button',{name:'Architect',exact:true}).click();
-  expect(chat()).toBe('follow-up');
+  expect(chat()).toBe(source.thread_id);
   await expect.element(draft).toHaveValue('Keep only here');
   await page.getByRole('radio',{name:'Features'}).click();
   await rail.getByRole('button',{name:/^Work\b/}).click();
@@ -378,7 +381,7 @@ it('navigates by conversation identity and keeps internal execution out of the r
   await expect.element(draft).toHaveValue('Keep only here');
 });
 
-it('remembers the last user chat even after visiting an internal work thread', async () => {
+it('preserves the last role conversation while inspecting restricted work', async () => {
   const source = initialThreads[1];
   const delivery = {...source,thread_id:'internal',work_item_id:'calculator',title:'Internal execution'};
   const work = {...mobileItem,role_id:source.project_role_id,work_item_id:'calculator',goal:'Build calculator',latest_thread_id:delivery.thread_id,status:'verified',execution_thread_id:delivery.thread_id,source_thread_id:source.thread_id};
@@ -394,7 +397,7 @@ it('remembers the last user chat even after visiting an internal work thread', a
   await page.getByRole('radio',{name:'Features'}).click();
   await rail.getByRole('button',{name:/^Work\b/}).click();
   await page.getByRole('button',{name:/^Build calculator/}).click();
-  expect(chat()).toBe('internal');
+  expect(chat()).toBe(source.thread_id);
   await rail.getByRole('button',{name:'Developer',exact:true}).click();
   await rail.getByRole('button',{name:'Architect',exact:true}).click();
   expect(chat()).toBe(source.thread_id);
@@ -416,6 +419,30 @@ it('filters work by state rather than the number of verified subtasks', async ()
   group.verified_children = 2;
   await expect.element(records,{timeout:7200}).toHaveTextContent('2/3');
   expect(host.querySelectorAll('.pr-work-record')).toHaveLength(1);
+});
+
+it('keeps the role conversation independent of parallel work and later follow-up', async () => {
+  const first = {...mobileItem, conversation_ids:['thread-c','follow'],latest_thread_id:'follow', last_run_id:'worker-1'};
+  const second = {...mobileItem, conversation_ids:['thread-c'], work_item_id:'another',goal:'Compare desktop', status:'failed',last_run_id:'worker-2'};
+  workItems = [first,second];
+  threads = [...initialThreads,{...initialThreads[2],thread_id:'follow',title:'Follow up'}];
+  await page.viewport(1200,820); mount(1200);
+  const group = page.getByRole('group',{name:'Mobile shell'});
+  await group.getByRole('button',{name:'Mobile shell'}).click();
+  const draft = page.getByRole('textbox',{name:'Project draft'});
+  await draft.fill('New independent question');
+  expect(host.querySelector('.pr-conversation__head')?.textContent).not.toMatch(/Main|Acceptance criteria|Failed/);
+  expect(group.element().textContent).not.toContain('Failed');
+  await page.getByRole('button',{name:'Work · 2'}).click();
+  const panel = page.getByRole('tabpanel');
+  await expect.element(panel.getByText('PID 2178')).toBeVisible();
+  await panel.getByRole('combobox',{name:'Execution'}).click();
+  await page.getByRole('option',{name:'Compare desktop'}).click();
+  await panel.getByRole('button',{name:'Acceptance criteria'}).click();
+  await expect.element(panel.getByText('Pass navigation tests')).toBeVisible();
+  expect(host.querySelector('[data-project-thread]')?.getAttribute('data-project-thread')).toBe('thread-c');
+  await expect.element(draft).toHaveValue('New independent question');
+  expect(createBody).toBeUndefined();
 });
 
 it('keeps the selected draft when inspecting concurrent deliveries from another conversation', async () => {
@@ -983,10 +1010,12 @@ it.each(['completed', 'cancelled'])('reconciles a %s specialist turn with its re
   const report = outcome === 'completed' ? { assignment_summary:'Original report' } : { role_report:'Follow-up after interruption' };
   const assigned={...mobileItem,status:'open',assignment_status:outcome,...report};
   workItems=[assigned];
-  await expect.poll(() => host.querySelector('.pr-work')?.textContent,{timeout:8000}).toContain('Awaiting review');
+  await expect.poll(() => host.querySelector('.pr-work')?.textContent,{timeout:8000}).toContain('Mobile shell');
   expect(draft.element()).toBe(node); await expect.element(draft).toHaveValue('Keep planning');
   await page.getByRole('button',{name:/Mobile shell/}).click();
   expect(host.querySelector('[data-project-thread]')?.getAttribute('data-project-thread')).toBe('thread-c');
+  await page.getByRole('button',{name:'Work · 1'}).click();
+  await expect.element(page.getByRole('tabpanel').getByText('Awaiting review',{exact:true})).toBeVisible();
   await page.getByRole('button',{name:'Acceptance criteria'}).click();
   await expect.element(page.getByText(outcome === 'completed' ? 'Original report' : 'Follow-up after interruption')).toBeVisible();
 },10000);
@@ -1188,7 +1217,7 @@ it('keeps long running Codex work and its stop action visible on a narrow rail',
   await page.screenshot({element: document.body});
 });
 
-it.each([1200, 360])('opens the exact role and returns to a coordinated item at %ipx', async width => {
+it.each([1200, 360])('inspects child work and its parent beside the same conversation at %ipx', async width => {
   workspace.roles.push(manager);
   workerRows = [];
   const root = { ...mobileItem, role_id:manager.id, work_item_id:'release', latest_thread_id:'manager-thread', repository_id:'', goal:'Release review', status:'open', child_count:2, verified_children:1 };
@@ -1198,8 +1227,10 @@ it.each([1200, 360])('opens the exact role and returns to a coordinated item at 
   threads = [...initialThreads, { thread_id:root.latest_thread_id, project_role_id:manager.id, project_role_name:manager.name, title:root.goal, run_status:'idle', run_updated_at_unix_ms:50 }];
   await page.viewport(width,820); mount(width);
   if (width === 360) await page.getByRole('button',{name:'Roles and work'}).click();
-  await page.getByRole('button',{name:/Release review.*Verified 1\/2/}).click();
+  await page.getByRole('button',{name:'Release review',exact:true}).click();
   if (width === 360) await expect.element(page.getByRole('main')).toHaveFocus();
+  await page.getByRole('button',{name:'Work · 1'}).click();
+  await expect.element(page.getByRole('tabpanel').getByText('Verified 1/2')).toBeVisible();
   const group = page.getByRole('button',{name:'Subtasks · 2'});
   (group.element() as HTMLButtonElement).focus();
   await userEvent.keyboard('{Enter}');
@@ -1211,7 +1242,7 @@ it.each([1200, 360])('opens the exact role and returns to a coordinated item at 
   await page.screenshot({element:document.body});
   await row.click();
   await expect.element(page.getByRole('heading',{name:'Mobile shell'})).toBeVisible();
-  expect(host.querySelector('[data-project-thread]')?.getAttribute('data-project-thread')).toBe('thread-c');
+  expect(host.querySelector('[data-project-thread]')?.getAttribute('data-project-thread')).toBe('manager-thread');
   await page.getByRole('button',{name:'Acceptance criteria'}).click();
   await expect.element(page.getByText('Ready for the test pass')).toBeVisible();
   await page.getByRole('button',{name:'Parent task · Release review'}).click();
@@ -1255,7 +1286,7 @@ it.each([1280,360])('inspects paged live and interrupted attempts without sendin
   await draft.fill('Still typing');
   await expect.element(draft).toHaveValue('Still typing');
   await expect.element(page.getByRole('tabpanel')).not.toBeInTheDocument();
-  await page.getByRole('button',{name:'Execution'}).click();
+  await page.getByRole('button',{name:'Work · 1'}).click();
   const panel = page.getByRole('tabpanel');
   await expect.element(panel.getByText('PID 2178')).toBeVisible();
   await expect.element(panel.getByText('Worker running')).toBeVisible();
@@ -1297,12 +1328,12 @@ it('groups running workers under their source work after the Redi turn ends', as
   const identity = () => header.querySelector('.pr-role-mark,.pr-worker-icon,.pr-worker-parent,.pr-status');
   await expect.poll(identity).toBeNull();
   expect(header.getBoundingClientRect().height).toBeLessThanOrEqual(41);
+  await page.getByRole('button',{name:'Work · 1'}).click();
   await page.getByRole('button',{name:'Acceptance criteria'}).click();
   await expect.element(page.getByText('Pass navigation tests')).toBeVisible();
   host.style.width = '720px';
-  await expect.element(page.getByRole('img',{name:'Claude Code'})).toBeVisible();
+  await expect.element(page.getByRole('tabpanel').getByText('PID 2178',{exact:true})).toBeVisible();
   expect(header.textContent).not.toContain('Claude Code');
-  await expect.element(page.getByRole('heading',{name:'Mobile shell',exact:true})).toBeVisible();
   host.style.width = '1280px';
   await expect.poll(identity).toBeNull();
   await expect.element(page.getByText('Pass navigation tests')).toBeVisible();
@@ -1339,21 +1370,26 @@ it('restores the conversation context when filtering, folding or scrolling the c
 });
 
 it('keeps a continuation draft inside one work item while the same role works on another', async () => {
+  threads = [...initialThreads,{...initialThreads[2],thread_id:'other-thread',title:'Desktop shell'}];
   workItems = [mobileItem, {...mobileItem, work_item_id: 'work-desktop', goal: 'Desktop shell', latest_thread_id: 'other-thread', status: 'interrupted'}];
   await page.viewport(1280, 900); seedSelection(); mount();
-  await page.getByRole('button', {name: /Desktop shell/}).click();
-  await page.getByRole('button', {name: 'Continue in a new conversation'}).click();
+  await page.getByRole('complementary',{name:'Projects'}).getByRole('button',{name:'Desktop shell',exact:true}).click();
+  await page.getByRole('button',{name:'Work · 1'}).click();
+  await page.getByRole('button',{name:'Continue in a new conversation'}).click();
   const draft = page.getByRole('textbox', {name:'Project draft'});
   await draft.fill('Inspect the partial desktop edit');
-  await page.getByRole('button', {name:/Mobile shell/}).click();
-  await page.getByRole('button', {name:'Continue in a new conversation'}).click();
+  await page.getByRole('complementary',{name:'Projects'}).getByRole('button',{name:'Mobile shell',exact:true}).click();
+  await page.getByRole('button',{name:'Work · 1'}).click();
+  await page.getByRole('button',{name:'Continue in a new conversation'}).click();
   await expect.element(draft).toHaveValue('');
-  await page.getByRole('button', {name:/Desktop shell/}).click();
-  await page.getByRole('button', {name:'Continue in a new conversation'}).click();
+  await page.getByRole('complementary',{name:'Projects'}).getByRole('button',{name:'Desktop shell',exact:true}).click();
+  await page.getByRole('button',{name:'Work · 1'}).click();
+  await page.getByRole('button',{name:'Continue in a new conversation'}).click();
   await expect.element(draft).toHaveValue('Inspect the partial desktop edit');
   expect(createBody).toBeUndefined();
   await page.getByRole('button',{name:'Prepare project thread'}).click();
-  await expect.poll(() => createBody).toMatchObject({work_item_id:'work-desktop',role_id:roleDeveloper.id,repository_id:'repo-main'});
+  await expect.poll(() => createBody).toMatchObject({work_item_id:'work-desktop',role_id:roleDeveloper.id});
+  expect(createBody).not.toHaveProperty('repository_id');
 });
 
 it('finds roles, work and workers without moving the conversation, and restores disclosure state', async () => {
@@ -2224,6 +2260,7 @@ it('links shared infrastructure resources and queries their other Projects', asy
 
 it('keeps focus, open criteria and the composer mounted through a real polling interval', async () => {
   await page.viewport(1120, 800); seedSelection(); mount(1120);
+  await page.getByRole('button',{name:'Work · 1'}).click();
   const criteria = page.getByRole('button', { name: 'Acceptance criteria' });
   await criteria.click();
   const draft = page.getByRole('textbox', { name: 'Project draft' });
@@ -2232,7 +2269,7 @@ it('keeps focus, open criteria and the composer mounted through a real polling i
   const editor = draft.element(); stop.focus();
   workItems = initialItems.map(item => item.goal === 'Data model' ? {...item, status:'interrupted'} : item);
   await expect.poll(() => workLoads, { timeout: 7200 }).toBeGreaterThan(1);
-  await expect.element(page.getByRole('button', { name: 'Data model Interrupted' })).toBeVisible();
+  await expect.element(page.getByRole('button', { name: 'Data model', exact:true })).toBeVisible();
   expect(document.activeElement).toBe(stop); expect(stop.isConnected).toBe(true);
   expect(draft.element()).toBe(editor); await expect.element(draft).toHaveValue('Keep this draft');
   await expect.element(criteria).toHaveAttribute('aria-expanded', 'true');
@@ -2514,7 +2551,7 @@ it('retains the chosen worker on transient failures without accepting a stale st
   await expect.poll(() => stop.getAttribute('aria-disabled'),{timeout:6800}).toBe('true');
   expect(worker.element().querySelector('time, .pr-running')).toBeNull();
   expect(worker.element().textContent).not.toContain('Worker running');
-  expect(host.querySelector('.pr-meta .pr-status')?.textContent).toBeTruthy();
+  expect(worker.element().getAttribute('aria-description')).toBeTruthy();
   expect(host.querySelector('.pr-meta .pr-worker-icon')).toBeNull();
   expect(document.activeElement).toBe(stop); stop.click(); expect(stoppedWorker).toBe('');
   await expect.element(page.getByRole('heading',{name:'Mobile shell'})).toBeVisible();

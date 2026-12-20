@@ -46,16 +46,17 @@ func (r *run) delegateProjectWorker(ctx context.Context, toolID string, args map
 	}
 	repositoryID := strings.TrimSpace(anyToString(args["repository_id"]))
 	withoutDirectory := repositoryID == ""
-	if withoutDirectory && workerID != "" && workerID != projects.NativeWorker {
-		return nil, errors.New("Only Redi handles work without a repository. For a CLI select a registered repository. Do not substitute Workers.")
-	}
-	if withoutDirectory {
-		workerID = projects.NativeWorker
-	}
 	owner := meta.PersonalOwner()
 	binding, found, err := r.host.projectThreads.Thread(ctx, owner, r.host.authorityThreadID)
 	if err != nil || !found || binding.Archived || binding.Disabled || binding.ThreadID != threadID || binding.ProjectID != work.Binding.Scope || binding.RoleID != work.Binding.ID || strconv.FormatInt(binding.RoleVersion, 10) != work.Binding.Revision || workerID != "" && !slices.Contains(binding.RoleWorkers, workerID) {
 		return nil, errors.New("Project Role Worker selection is unavailable or has changed")
+	}
+	if r.host.workerAgents.store == nil || anyToString(args["work_item_id"]) == "" {
+		return nil, errors.New("a linked work_item_id is required before dispatch")
+	}
+	item, err := r.host.workerAgents.store.ConversationItem(ctx, owner, binding.ProjectID, binding.RoleID, threadID, anyToString(args["work_item_id"]))
+	if err != nil || item.RepositoryID != repositoryID {
+		return nil, errors.New("use an exact linked work_item_id and its repository; follow existing work before delegating")
 	}
 	var directory string
 	if !withoutDirectory {
@@ -71,10 +72,6 @@ func (r *run) delegateProjectWorker(ctx context.Context, toolID string, args map
 		return nil, err
 	}
 	hasInputs := len(inputs.Materials) > 0 || len(inputs.Resources) > 0 || inputs.Web || inputs.Extensions
-	item, err := r.host.workerAgents.store.ThreadWorkItem(ctx, owner, binding.ProjectID, binding.RoleID, threadID)
-	if err != nil || item.ID != anyToString(args["work_item_id"]) || item.RepositoryID != repositoryID {
-		return nil, errors.New("delegate only within the work item and repository bound to this conversation; open a work item first")
-	}
 	var reason string
 	workerModel := item.WorkerModel
 	var routeRevision *int64
@@ -110,7 +107,10 @@ func (r *run) delegateProjectWorker(ctx context.Context, toolID string, args map
 			return nil, err
 		}
 		routeRevision = &route.Revision
-		if hasInputs && workerID == "" {
+		if withoutDirectory && workerID == "" {
+			workerID = previous
+		}
+		if (hasInputs || withoutDirectory) && workerID == "" {
 			workerID = projects.NativeWorker
 		}
 		workerID, reason, err = r.host.workerAgents.delegationWorker(ctx, route, directory, r.stateDir, workerID, previous)
@@ -154,7 +154,7 @@ func (r *run) delegateProjectWorker(ctx context.Context, toolID string, args map
 	if err != nil {
 		return nil, err
 	}
-	return map[string]any{"work_item_id": item.ID, "work_id": workID, "worker_agent_id": workerID, "worker_model": workerModel, "route_reason": reason, "repository_id": repositoryID, "status": "accepted", "instruction": "End the turn now. The runtime will deliver the report; do not poll.", "project_id": binding.ProjectID, "role_id": binding.RoleID, "thread_id": binding.ThreadID}, nil
+	return map[string]any{"work_item_id": item.ID, "work_id": workID, "worker_agent_id": workerID, "worker_model": workerModel, "route_reason": reason, "repository_id": repositoryID, "status": "accepted", "instruction": "End the turn after all requested independent assignments. The runtime will deliver the report; do not poll.", "project_id": binding.ProjectID, "role_id": binding.RoleID, "thread_id": binding.ThreadID}, nil
 }
 
 func (r *run) workerRepositories(ctx context.Context, owner session.PersonalDataOwner, projectID string) ([]projects.Repository, error) {
@@ -189,7 +189,7 @@ func eligibleWorkerRepositories(ctx context.Context, store *projects.Store, scop
 }
 
 func (r *run) manageProjectWorker(ctx context.Context, meta *session.Meta, toolID, toolName string, args map[string]any) (map[string]any, error) {
-	if r == nil || r.host.workerAgents == nil || r.host.projectThreads == nil {
+	if r == nil || r.host.workerAgents == nil || r.host.workerAgents.store == nil || r.host.projectThreads == nil {
 		return nil, errors.New("Project Worker Agent execution is unavailable")
 	}
 	work, err := r.resolveFlowerWork(ctx)
@@ -203,7 +203,7 @@ func (r *run) manageProjectWorker(ctx context.Context, meta *session.Meta, toolI
 	action := strings.TrimSpace(anyToString(args["action"]))
 	switch toolName {
 	case "worker_agent_manage":
-		if action != "open" && action != "cancel" && action != "accept" {
+		if action != "open" && action != "list" && action != "follow" && action != "cancel" && action != "accept" {
 			return nil, errors.New("unsupported Worker management action")
 		}
 		snapshot, ok := toolAuthorizationSnapshotFromContext(ctx)
@@ -220,12 +220,29 @@ func (r *run) manageProjectWorker(ctx context.Context, meta *session.Meta, toolI
 	if err := r.checkDevelopment(ctx); err != nil {
 		return nil, err
 	}
+	itemID := strings.TrimSpace(anyToString(args["work_item_id"]))
+	if action == "list" || action == "follow" {
+		binding, found, err := r.host.projectThreads.Thread(ctx, meta.PersonalOwner(), r.threadID)
+		if err != nil || !found || binding.ThreadID != r.threadID || binding.ProjectID != work.Binding.Scope || binding.RoleID != work.Binding.ID || binding.WorkItemID != "" || binding.Disabled || binding.Archived || developmentRequest(meta) != "" {
+			return nil, ErrProjectThreadScope
+		}
+	}
+	if action == "list" {
+		return r.host.workerAgents.store.RoleWorkPage(ctx, meta.PersonalOwner(), work.Binding.Scope, work.Binding.ID, r.threadID, readInt64Field(args, "offset"))
+	}
+	if action == "follow" {
+		if itemID == "" {
+			return nil, ErrProjectThreadScope
+		}
+		item, err := r.host.workerAgents.store.FollowWork(ctx, meta.PersonalOwner(), work.Binding.Scope, work.Binding.ID, r.threadID, itemID)
+		if err != nil {
+			return nil, err
+		}
+		return map[string]any{"item": item, "instruction": "Linked, not launched. Wait for notification if running. Inspect the retained report before continuing."}, nil
+	}
 	if toolName == "worker_agent_manage" && action == "open" {
 		if developmentRequest(meta) != "" {
 			return nil, projects.ErrConflict
-		}
-		if r.host.workerAgents.store == nil {
-			return nil, projects.ErrMissing
 		}
 		repo := anyToString(args["repository_id"])
 		if repo != "" {
@@ -234,7 +251,7 @@ func (r *run) manageProjectWorker(ctx context.Context, meta *session.Meta, toolI
 				return nil, projects.ErrMissing
 			}
 		}
-		id, err := r.host.workerAgents.store.OpenWorkItem(ctx, meta.PersonalOwner(), work.Binding.Scope, work.Binding.ID, r.threadID, repo, anyToString(args["goal"]), anyToString(args["acceptance_criteria"]))
+		id, err := r.host.workerAgents.store.OpenConversationWork(ctx, meta.PersonalOwner(), work.Binding.Scope, work.Binding.ID, r.threadID, repo, anyToString(args["goal"]), anyToString(args["acceptance_criteria"]), auth.effectAttemptID)
 		if err != nil {
 			return nil, err
 		}
@@ -242,7 +259,7 @@ func (r *run) manageProjectWorker(ctx context.Context, meta *session.Meta, toolI
 	}
 	workID := strings.TrimSpace(anyToString(args["work_id"]))
 	if action == "accept" {
-		item, err := r.host.workerAgents.store.ThreadWorkItem(ctx, meta.PersonalOwner(), work.Binding.Scope, work.Binding.ID, r.threadID)
+		item, err := r.host.workerAgents.store.WorkForAcceptance(ctx, meta.PersonalOwner(), work.Binding.Scope, work.Binding.ID, r.threadID, itemID, workID)
 		if err != nil {
 			return nil, err
 		}
@@ -252,7 +269,7 @@ func (r *run) manageProjectWorker(ctx context.Context, meta *session.Meta, toolI
 		if err := r.checkDevelopment(ctx); err != nil {
 			return nil, err
 		}
-		if err := r.host.workerAgents.store.AcceptWorkItem(ctx, meta.PersonalOwner(), work.Binding.Scope, work.Binding.ID, r.threadID, workID, anyToString(args["evidence"])); err != nil {
+		if err := r.host.workerAgents.store.AcceptConversationWork(ctx, meta.PersonalOwner(), work.Binding.Scope, work.Binding.ID, r.threadID, item.ID, workID, anyToString(args["evidence"])); err != nil {
 			return nil, err
 		}
 		return map[string]any{"work_item_id": item.ID, "verified": true}, nil
@@ -263,6 +280,9 @@ func (r *run) manageProjectWorker(ctx context.Context, meta *session.Meta, toolI
 	record, err := r.host.workerAgents.store.ThreadWorker(ctx, meta.PersonalOwner(), work.Binding.Scope, work.Binding.ID, r.threadID, workID)
 	if err != nil {
 		return nil, err
+	}
+	if itemID != "" && record.WorkItemID != itemID {
+		return nil, projects.ErrConflict
 	}
 	switch action {
 	case "read_output":

@@ -95,7 +95,7 @@ func exerciseProjectRoleAutomation(t *testing.T, cadence string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	item, err := store.OpenWorkItem(ctx, owner, project, role, thread.ThreadID, "", "Release quality", "Review the draft")
+	_, err = store.OpenWorkItem(ctx, owner, project, role, thread.ThreadID, "", "Release quality", "Review the draft")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -110,7 +110,7 @@ func exerciseProjectRoleAutomation(t *testing.T, cadence string) {
 	if actual := flow.Definition.Nodes[0].Trigger.Cadence; actual.Kind != cadence || cadence == "weekly" && actual.Weekday != 1 {
 		t.Fatal(actual)
 	}
-	if flow.RoleOrigin == nil || flow.RoleOrigin.WorkItemID != item || flow.RoleOrigin.ThreadID != thread.ThreadID || flow.RoleOrigin.RoleID != role || flow.RoleOrigin.RoleVersion != 1 || flow.PublishedVersion != 0 || len(flow.TriggerStates) != 0 || len(flow.Definition.Nodes) != 3 || flow.Definition.Nodes[0].Trigger.Cadence.Minute != 15 || flow.Definition.Nodes[2].DependsOn[0] != "step_1" {
+	if flow.RoleOrigin == nil || flow.RoleOrigin.WorkItemID != "" || flow.RoleOrigin.ThreadID != thread.ThreadID || flow.RoleOrigin.RoleID != role || flow.RoleOrigin.RoleVersion != 1 || flow.PublishedVersion != 0 || len(flow.TriggerStates) != 0 || len(flow.Definition.Nodes) != 3 || flow.Definition.Nodes[0].Trigger.Cadence.Minute != 15 || flow.Definition.Nodes[2].DependsOn[0] != "step_1" {
 		t.Fatalf("unexpected role draft: %+v", flow)
 	}
 }

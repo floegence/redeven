@@ -438,7 +438,10 @@ func TestProjectAnswerForkKeepsMembershipAndHistory(t *testing.T) {
 		t.Fatal(err)
 	}
 	binding, found, err := store.Thread(ctx, owner, workFork.ThreadID)
-	if err != nil || !found || binding.WorkItemID != item || binding.RoleID != role.ID || binding.RoleVersion != role.Version {
+	if _, linkErr := store.ConversationItem(ctx, owner, project, role.ID, workFork.ThreadID, item); linkErr != nil {
+		t.Fatal(linkErr)
+	}
+	if err != nil || !found || binding.WorkItemID != "" || binding.RoleID != role.ID || binding.RoleVersion != role.Version {
 		t.Fatalf("fork lost the work item or changed role version: %+v %v", binding, err)
 	}
 	if _, err := store.Apply(ctx, owner, project, "archive", "", projects.Change{RequestID: uuid.NewString(), Revision: ws.Project.Revision + 1}); err != nil {

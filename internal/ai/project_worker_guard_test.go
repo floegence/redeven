@@ -48,7 +48,7 @@ func TestProjectWorkerDelegationFailsClosedBeforeStarting(t *testing.T) {
 			effect := "effect"
 			worker := "claude_code"
 			repoID := "unregistered"
-			want := "registered repository"
+			want := "linked work_item_id"
 			switch kind {
 			case "readonly":
 				permission = FlowerPermissionReadonly
@@ -73,7 +73,7 @@ func TestProjectWorkerDelegationFailsClosedBeforeStarting(t *testing.T) {
 				want = "authorized Redi effect"
 			case "no-repository":
 				repoID = ""
-				want = "select a registered"
+				want = "linked work_item_id"
 			case "archived":
 				binding.Archived = true
 				want = "unavailable or has changed"

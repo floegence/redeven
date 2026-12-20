@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"os/exec"
 	"slices"
 	"strings"
@@ -90,6 +91,7 @@ type workerAgentStartRequest struct {
 	WorkerID             string
 	Task                 string
 	WorkingDir           string
+	ScratchIdentity      string
 	StateDir             string
 	EffectAttemptID      string
 	ExecutionContext     context.Context
@@ -144,7 +146,11 @@ func (m *workerAgentManager) Start(request workerAgentStartRequest) (string, err
 	}
 	native := request.WorkerID == projects.NativeWorker
 	withoutDirectory := request.RepositoryID == ""
-	if native != (request.Native != nil) || !slices.Contains(request.RoleWorkers, request.WorkerID) || withoutDirectory && (!native || request.WorkingDir != "" || request.AuthorizeDevelopment != nil) || !withoutDirectory && request.WorkingDir == "" {
+	scratch := !native && withoutDirectory
+	if scratch && !slices.Contains(projects.DevelopmentWorkers(), request.WorkerID) {
+		return "", ErrProjectThreadScope
+	}
+	if native != (request.Native != nil) || !slices.Contains(request.RoleWorkers, request.WorkerID) || withoutDirectory && (request.WorkingDir != "" || request.AuthorizeDevelopment != nil) || !withoutDirectory && request.WorkingDir == "" {
 		return "", errors.New("worker agent is not selected for this project role")
 	}
 	if len(request.Task) == 0 || len(request.Task) > workerAgentMaxTaskBytes {
@@ -163,7 +169,7 @@ func (m *workerAgentManager) Start(request workerAgentStartRequest) (string, err
 	if developmentRequest(request.SessionMeta) != "" && request.AuthorizeDevelopment == nil {
 		return "", ErrProjectThreadScope
 	}
-	reservation := projects.WorkerRun{DevelopmentRequest: developmentRequest(request.SessionMeta), ID: workID, WorkItemID: request.WorkItemID, Predecessor: request.Predecessor, RepositoryID: request.RepositoryID, ProjectID: request.ProjectID, RoleID: request.RoleID, ThreadID: request.ThreadID, WorkerID: request.WorkerID, Task: request.Task}
+	reservation := projects.WorkerRun{Scratch: scratch, DevelopmentRequest: developmentRequest(request.SessionMeta), ID: workID, WorkItemID: request.WorkItemID, Predecessor: request.Predecessor, RepositoryID: request.RepositoryID, ProjectID: request.ProjectID, RoleID: request.RoleID, ThreadID: request.ThreadID, WorkerID: request.WorkerID, Task: request.Task}
 	reservation.RouteRevision = request.RouteRevision
 	reservation.WorkerModel = request.WorkerModel
 	wait, stopWaiting := context.WithCancel(request.ExecutionContext)
@@ -179,8 +185,23 @@ func (m *workerAgentManager) Start(request workerAgentStartRequest) (string, err
 		return "", ErrProjectThreadScope
 	}
 	var cwdID string
+	releaseScratch := false
+	if scratch {
+		request.WorkingDir, err = workerPrivateDir(request.StateDir, "task-")
+		if err != nil {
+			return "", err
+		}
+		releaseScratch = true
+		defer func() {
+			if releaseScratch && cwdID != "" {
+				if current, err := workerDirectoryIdentity(request.WorkingDir); err == nil && current == cwdID {
+					os.RemoveAll(request.WorkingDir)
+				}
+			}
+		}()
+	}
 	cli := workerAgentCLI{id: projects.NativeWorker, name: workerAgentNames[projects.NativeWorker].display, version: "native"}
-	if !withoutDirectory {
+	if !withoutDirectory || scratch {
 		cwdID, err = workerDirectoryIdentity(request.WorkingDir)
 		if err != nil {
 			return "", err
@@ -190,7 +211,7 @@ func (m *workerAgentManager) Start(request workerAgentStartRequest) (string, err
 			return "", err
 		}
 	}
-	item, err := m.store.ThreadWorkItem(request.ExecutionContext, request.SessionMeta.PersonalOwner(), request.ProjectID, request.RoleID, request.ThreadID)
+	item, err := m.store.ConversationItem(request.ExecutionContext, request.SessionMeta.PersonalOwner(), request.ProjectID, request.RoleID, request.ThreadID, request.WorkItemID)
 	if err != nil || item.ID != request.WorkItemID || item.RepositoryID != request.RepositoryID {
 		return "", projects.ErrConflict
 	}
@@ -347,6 +368,7 @@ func (m *workerAgentManager) Start(request workerAgentStartRequest) (string, err
 		waitErr := cmd.Wait()
 		status, notice := "interrupted", "The Worker launched but startup tracking was interrupted. The process exited; partial changes may remain. Do not automatically replay."
 		if workerProcessGroupUnconfirmed(cmd) || errors.Is(waitErr, exec.ErrWaitDelay) {
+			releaseScratch = false
 			status, notice = "unknown", "The Worker launched but its process group or output could not be confirmed. Inspect the repository and local processes; do not automatically replay."
 		}
 		m.completeStartFailure(request.Runtime, request, workID, status, notice, workloadRelease)
@@ -355,6 +377,10 @@ func (m *workerAgentManager) Start(request workerAgentStartRequest) (string, err
 	m.processes[workID] = process
 	m.store.SetWorkerProgress(workID, "worker", cmd.Process.Pid)
 	m.mu.Unlock()
+	releaseScratch = false
+	if scratch {
+		request.ScratchIdentity = cwdID
+	}
 	go m.runWorkerProcess(ctx, cancel, cmd, capture, request, cli, process, workloadRelease)
 	return workID, nil
 }
@@ -375,6 +401,9 @@ func (request workerAgentStartRequest) validateVerification() error {
 
 func buildWorkerAgentPrompt(request workerAgentStartRequest) string {
 	instructions := "Complete the assignment in the current repository. Report actual changes, checks and limitations."
+	if request.RepositoryID == "" {
+		return "Complete this standalone assignment in a new temporary directory. No repository or project files are assigned. Do not access other directories. Return the answer, sources and any limitations as text. Never claim a live lookup without evidence.\n\n" + request.Task
+	}
 	if request.Scope != nil {
 		instructions += " This is a private copy of the approved commit. Redeven will check your patch independently."
 		if request.ReturnedDigest != "" {
@@ -425,6 +454,11 @@ func (m *workerAgentManager) runWorkerProcess(ctx context.Context, cancel contex
 	}
 	if status == "completed" && capture.preview() == "" {
 		status, reason = "failed", "The CLI exited without returning an answer. Verify the CLI account and model settings; the task was not replayed."
+	}
+	if groupStopped && request.RepositoryID == "" && request.WorkingDir != "" {
+		if identity, checkErr := workerDirectoryIdentity(request.WorkingDir); checkErr == nil && identity == request.ScratchIdentity {
+			os.RemoveAll(request.WorkingDir)
+		}
 	}
 	if !groupStopped || errors.Is(err, exec.ErrWaitDelay) {
 		status = "unknown"

@@ -61,6 +61,12 @@ func TestInstalledOpenCodeRoleWorkContinuity(t *testing.T) {
 	exerciseInstalledRoleWorkContinuity(t, "opencode", false)
 }
 
+func TestInstalledSharedConversation(t *testing.T) {
+	for _, worker := range []string{"pi", "opencode"} {
+		t.Run(worker, func(t *testing.T) { exerciseRoleWorkInRepositories(t, worker, false, false, true) })
+	}
+}
+
 func TestInstalledPiRoleWorkContinuity(t *testing.T) {
 	exerciseInstalledRoleWorkContinuity(t, "pi", false)
 }
@@ -72,6 +78,7 @@ func exerciseInstalledRoleWorkContinuity(t *testing.T, agent string, reviewed bo
 
 func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone, bothFromChat bool) {
 	t.Helper()
+	shared := bothFromChat && !reviewed
 	isolated := reviewed
 	if os.Getenv("REDEVEN_WORKER_TEST_AGENTS") != agent {
 		t.Skipf("requires REDEVEN_WORKER_TEST_AGENTS=%s", agent)
@@ -107,6 +114,13 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 				}
 				key = marker
 			}
+		}
+		if shared && strings.Contains(text, "INDEPENDENT_QUERY") {
+			if key != "" || strings.Contains(text, "ORIGINAL_TURN_ONLY") {
+				t.Error("independent CLI received earlier assignments")
+			}
+			writeWorkerModelReply(w, req.URL.Path, "SEPARATE_RESULT")
+			return
 		}
 		if key == "" {
 			t.Error("missing assignment")
@@ -245,10 +259,30 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 				}
 			}
 		}
+		if shared && strings.Contains(text, "INDEPENDENT_QUERY") {
+			switch stage["independent"] {
+			case 0:
+				stage["independent"]++
+				writeEncodingIntegrationCall(w, "worker_agent_manage", "separate-open", `{"action":"open","goal":"INDEPENDENT_QUERY","acceptance_criteria":"Return the independent answer"}`)
+			case 1:
+				for _, result := range collectOpenAIFunctionOutputs(body["input"]) {
+					if match := itemRef.FindStringSubmatch(result.Output); result.CallID == "separate-open" && len(match) == 2 {
+						stage["independent"]++
+						writeEncodingIntegrationCall(w, "worker_agent_delegate", "separate-run", fmt.Sprintf(`{"work_item_id":%q,"worker_agent_id":%q,"task":"Bounded fixture assignment INDEPENDENT_QUERY"}`, match[1], agent))
+						return
+					}
+				}
+				t.Error("independent work not opened")
+				done()
+			default:
+				done()
+			}
+			return
+		}
 		key := ""
 		for _, marker := range markers {
 			if strings.Contains(text, marker) {
-				if key != "" {
+				if key != "" && !shared {
 					t.Error("role provider received both work contexts")
 					done()
 					return
@@ -260,8 +294,11 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 			done()
 			return
 		}
-		repo := repoIDs[key]
 		resume := strings.Contains(text, "FRESH_RECIPIENT")
+		if shared && !resume && strings.Contains(text, "status=completed") {
+			key = markers[0]
+		}
+		repo := repoIDs[key]
 		if resume {
 			key += "/resume"
 		}
@@ -269,9 +306,13 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 			stage[key] = 1
 		}
 		step := stage[key]
+		prefix := "step-"
+		if shared {
+			prefix = key + "-step-"
+		}
 		toolOutput := func(step int) string {
 			for _, result := range collectOpenAIFunctionOutputs(body["input"]) {
-				if result.CallID == fmt.Sprintf("step-%d", step) {
+				if result.CallID == fmt.Sprintf("%s%d", prefix, step) {
 					return result.Output
 				}
 			}
@@ -286,9 +327,12 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 			}
 			stage[key]++
 			payload, _ := json.Marshal(args)
-			writeEncodingIntegrationCall(w, tool, fmt.Sprintf("step-%d", step), string(payload))
+			writeEncodingIntegrationCall(w, tool, fmt.Sprintf("%s%d", prefix, step), string(payload))
 		}
 		match := itemRef.FindStringSubmatch(text)
+		if shared && !resume && step > 0 {
+			match = itemRef.FindStringSubmatch(toolOutput(0))
+		}
 		runs := activeReceipt.FindAllString(text, -1)
 		if !resume && step == 0 {
 			if !strings.Contains(text, repo) {
@@ -344,6 +388,9 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 				latest = id
 				break
 			}
+		}
+		if shared && !resume {
+			latest = activeReceipt.FindString(toolOutput(1))
 		}
 		if resume {
 			latest = activeReceipt.FindString(toolOutput(2))
@@ -610,8 +657,30 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 		}
 		first, second = begin(markers[0]), begin(markers[1])
 	} else {
-		first, second = create("", paths[0]), create("", paths[1])
+		if shared {
+			first = create("", opts.AgentHomeDir)
+			second = first
+		} else {
+			first = create("", paths[0])
+			second = create("", paths[1])
+		}
 		send(first, markers[0])
+		if shared {
+			for {
+				view, err := svc.threadRuntime.View(ctx, identity.ThreadID(first))
+				if err != nil || ctx.Err() != nil {
+					t.Fatalf("first turn: %v %v", err, ctx.Err())
+				}
+				active, err := store.ActiveWorkers(ctx, owner, project)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if view.Activity == flruntime.ThreadActivityIdle && len(active) == 1 {
+					break
+				}
+				time.Sleep(30 * time.Millisecond)
+			}
+		}
 		send(second, markers[1]+" ORIGINAL_TURN_ONLY")
 	}
 	for range 2 {
@@ -631,7 +700,9 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 	svc.workerAgents.mu.Lock()
 	var interrupted *workerAgentProcess
 	for _, process := range svc.workerAgents.processes {
-		if process.threadID == second {
+		if process.threadID == second && slices.ContainsFunc(active, func(run projects.WorkerRun) bool {
+			return run.ID == process.workID && run.RepositoryID == repoIDs[markers[1]]
+		}) {
 			interrupted = process
 		}
 	}
@@ -644,6 +715,17 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 	wait := func(thread, status string) projects.WorkItem {
 		for ctx.Err() == nil {
 			item, err := store.ThreadWorkItem(ctx, owner, project, role, thread)
+			if shared && thread == first {
+				target := markers[0]
+				if status == "interrupted" {
+					target = markers[1]
+				}
+				for _, run := range active {
+					if run.RepositoryID == repoIDs[target] {
+						item, err = store.ConversationItem(ctx, owner, project, role, thread, run.WorkItemID)
+					}
+				}
+			}
 			if err == nil && item.Status == status {
 				return item
 			}
@@ -655,15 +737,25 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 	}
 	alpha := wait(first, "verified")
 	bravo := wait(second, "interrupted")
-	for _, pair := range [][2]string{{first, bravo.LastRun}, {second, alpha.LastRun}} {
-		if _, err := store.ThreadWorker(ctx, owner, project, role, pair[0], pair[1]); !errors.Is(err, projects.ErrMissing) {
-			t.Fatal("unexpected sibling report result", err)
+	if shared {
+		if first != second || alpha.ThreadID != first || bravo.ThreadID != first || alpha.ID == bravo.ID {
+			t.Fatal("not the same conversation")
 		}
-		if err := store.AcknowledgeWorker(ctx, owner, project, role, pair[0], pair[1]); !errors.Is(err, projects.ErrConflict) {
-			t.Fatal("unexpected sibling acknowledgment result", err)
+		if _, err := store.WorkForAcceptance(ctx, owner, project, role, first, bravo.ID, alpha.LastRun); !errors.Is(err, projects.ErrConflict) {
+			t.Fatal("accepted mismatched work", err)
 		}
-		if err := store.AcceptWorkItem(ctx, owner, project, role, pair[0], pair[1], "wrong"); !errors.Is(err, projects.ErrConflict) {
-			t.Fatal("unexpected sibling acceptance result", err)
+		t.Log("two concurrent CLI processes launched by one role conversation", first)
+	} else {
+		for _, pair := range [][2]string{{first, bravo.LastRun}, {second, alpha.LastRun}} {
+			if _, err := store.ThreadWorker(ctx, owner, project, role, pair[0], pair[1]); !errors.Is(err, projects.ErrMissing) {
+				t.Fatal("unexpected sibling report result", err)
+			}
+			if err := store.AcknowledgeWorker(ctx, owner, project, role, pair[0], pair[1]); !errors.Is(err, projects.ErrConflict) {
+				t.Fatal("unexpected sibling acknowledgment result", err)
+			}
+			if err := store.AcceptWorkItem(ctx, owner, project, role, pair[0], pair[1], "wrong"); !errors.Is(err, projects.ErrConflict) {
+				t.Fatal("unexpected sibling acceptance result", err)
+			}
 		}
 	}
 	unread, err := store.WorkerInbox(ctx, owner, project, role, second)
@@ -680,6 +772,11 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 		t.Fatalf("partial edit missing: %q", data)
 	}
 	fresh := create(bravo.ID, paths[1])
+	if shared {
+		if _, err := store.ThreadWorker(ctx, owner, project, role, fresh, alpha.LastRun); !errors.Is(err, projects.ErrMissing) {
+			t.Fatal("follow-up saw unrelated output", err)
+		}
+	}
 	if fresh == second {
 		t.Fatal("not a new conversation")
 	}
@@ -727,6 +824,24 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 		}
 		t.Logf("%s: item=%s repo=%s run=%s predecessor=%q origin=%s status=%s acknowledged_by=%s accepted_by=%q evidence=%q", version, run.WorkItemID, run.RepositoryID, run.ID, run.Predecessor, run.ThreadID, run.Status, recipient, proof.item.AcceptedThread, proof.item.Evidence)
 	}
+	if shared {
+		send(first, "INDEPENDENT_QUERY: use the requested CLI without a repository")
+		for {
+			items, err := store.ConversationWork(ctx, owner, project, role, first)
+			if err != nil || ctx.Err() != nil {
+				t.Fatalf("independent task not delivered: %v %v", err, ctx.Err())
+			}
+			if len(items) == 3 && items[0].Goal == "INDEPENDENT_QUERY" && items[0].Status == "review" {
+				run, err := store.ThreadWorker(ctx, owner, project, role, first, items[0].LastRun)
+				if err != nil || run.WorkerID != agent || run.RepositoryID != "" || run.Predecessor != "" || run.Status != "completed" {
+					t.Fatal("unrelated request inherited a target", run, err)
+				}
+				t.Logf("independent task: %s run=%s, no repository or predecessor", agent, run.ID)
+				break
+			}
+			time.Sleep(30 * time.Millisecond)
+		}
+	}
 	if isolated {
 		for index, item := range []projects.WorkItem{alpha, finished} {
 			if got := workerTestGit(t, paths[index], "status", "--porcelain"); got != "" {
@@ -754,5 +869,5 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 	if len(rounds) != 3 || rounds[markers[0]] != expected || rounds[markers[1]] != expected || rounds[markers[1]+"/resume"] != expected {
 		t.Fatalf("unexpected CLI calls: %v", rounds)
 	}
-	t.Log("two concurrently running workers; one runtime interruption with partial edit; fresh recipient reviewed prior output and finished remaining work; three assignments, both repository tests passed")
+	t.Log("two concurrently running workers; one runtime interruption with partial edit; fresh recipient reviewed prior output and finished remaining work; three repository assignments, both repository tests passed")
 }

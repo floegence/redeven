@@ -40,6 +40,12 @@ type ThreadBinding struct {
 	Actor       string             `json:"-"`
 }
 
+type conversationForkKey struct{}
+
+func WithConversationFork(ctx context.Context, source string) context.Context {
+	return context.WithValue(ctx, conversationForkKey{}, source)
+}
+
 type ThreadPage struct {
 	Threads    []ThreadBinding `json:"threads"`
 	NextCursor string          `json:"next_cursor,omitempty"`
@@ -198,11 +204,24 @@ func (store *Store) BindThread(ctx context.Context, owner session.PersonalDataOw
 	}
 	var itemID string
 	if err := tx.QueryRowContext(ctx, `SELECT item_id FROM project_work_intents WHERE `+owned+` AND request=?`, owner.Namespace, owner.Environment, owner.User, requestID).Scan(&itemID); err == nil {
-		if err := workerChanged(tx.ExecContext(ctx, `INSERT INTO project_work_threads(thread_id,item_id) SELECT ?,? WHERE EXISTS(SELECT 1 FROM projects WHERE id=? AND archived=0) ON CONFLICT(thread_id) DO UPDATE SET item_id=excluded.item_id WHERE item_id=excluded.item_id`, threadID, itemID, projectID)); err != nil {
+		var restricted bool
+		if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM project_deliveries WHERE item_id=? UNION ALL SELECT 1 FROM project_assignments WHERE item_id=?)`, itemID, itemID).Scan(&restricted); err != nil {
+			return err
+		}
+		if !restricted {
+			if err := linkConversation(ctx, tx, projectID, roleID, threadID, itemID); err != nil {
+				return err
+			}
+		} else if err := workerChanged(tx.ExecContext(ctx, `INSERT INTO project_work_threads(thread_id,item_id) SELECT ?,? WHERE EXISTS(SELECT 1 FROM projects WHERE id=? AND archived=0) AND NOT EXISTS(SELECT 1 FROM project_conversation_work WHERE conversation_id=?) ON CONFLICT(thread_id) DO UPDATE SET item_id=excluded.item_id WHERE item_id=excluded.item_id`, threadID, itemID, projectID, threadID)); err != nil {
 			return err
 		}
 	} else if !errors.Is(err, sql.ErrNoRows) {
 		return err
+	}
+	if source, ok := ctx.Value(conversationForkKey{}).(string); ok && !intentThreadID.Valid && itemID == "" {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO project_conversation_work(conversation_id,item_id) SELECT ?,c.item_id FROM project_conversation_work c JOIN project_threads src ON src.thread_id=c.conversation_id WHERE src.project_id=? AND src.role_id=? AND src.role_version=? AND src.thread_id=? AND NOT EXISTS(SELECT 1 FROM project_work_threads WHERE thread_id=?)`, threadID, projectID, roleID, roleVersion, source, threadID); err != nil {
+			return err
+		}
 	}
 	if _, err := tx.ExecContext(ctx, `UPDATE project_thread_intents SET thread_id=COALESCE(thread_id,?) WHERE `+owned+` AND request=?`, threadID, owner.Namespace, owner.Environment, owner.User, requestID); err != nil {
 		return err

@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"slices"
 	"strings"
 	"time"
 
@@ -67,6 +68,7 @@ func (progress *WorkerProgress) Wait(ctx context.Context, revision string) bool 
 }
 
 type WorkerRun struct {
+	Scratch            bool            `json:"-"`
 	WorkerModel        string          `json:"worker_model,omitempty"`
 	Tools              []string        `json:"worker_tools,omitempty"`
 	Ended              int64           `json:"ended_at_ms,omitempty"`
@@ -111,6 +113,9 @@ const NativeWorker = "redi"
 func (store *Store) ReserveWorker(ctx context.Context, owner session.PersonalDataOwner, w WorkerRun, turn, run, call, version, cwd string) error {
 	redi := w.WorkerID == NativeWorker
 	withoutDirectory := redi && w.RepositoryID == ""
+	if w.Scratch && (redi || w.RepositoryID != "" || w.DevelopmentRequest != "" || !slices.Contains(DevelopmentWorkers(), w.WorkerID)) {
+		return ErrInvalid
+	}
 	if redi && (!ValidWorkerModel(NativeWorker, w.WorkerModel) || version != "native") || withoutDirectory && (cwd != "" || w.DevelopmentRequest != "") {
 		return ErrInvalid
 	}
@@ -145,7 +150,7 @@ func (store *Store) ReserveWorker(ctx context.Context, owner session.PersonalDat
 	if err := checkRoutedExecution(ctx, tx, w.ProjectID, w.RoleID, w.WorkerID, w.RouteRevision); err != nil {
 		return err
 	}
-	result, err := tx.ExecContext(ctx, `INSERT INTO project_worker_runs(id,project_id,role_id,thread_id,turn_id,run_id,call_id,worker_id,cli_version,cwd,task,status,started) SELECT ?,p.id,t.role_id,t.thread_id,?,?,?,?,?,?,?,'accepted',? FROM projects p JOIN project_threads t ON t.project_id=p.id JOIN project_role_extensions e ON e.project_id=p.id AND e.role_id=t.role_id AND e.version=t.role_version WHERE `+owned+` AND p.id=? AND p.archived=0 AND t.role_id=? AND t.thread_id=? AND (? OR (EXISTS(SELECT 1 FROM project_repositories WHERE project_id=p.id AND path=? AND id=?)) AND EXISTS(SELECT 1 FROM json_each(e.worker_agents) WHERE value=?) AND EXISTS(SELECT 1 FROM json_each((SELECT worker_agents FROM project_role_extensions WHERE project_id=p.id AND role_id=t.role_id ORDER BY version DESC LIMIT 1)) WHERE value=?)) ON CONFLICT DO NOTHING`, w.ID, turn, run, call, w.WorkerID, version, cwd, w.Task, time.Now().UnixMilli(), owner.Namespace, owner.Environment, owner.User, w.ProjectID, w.RoleID, w.ThreadID, withoutDirectory, cwd, w.RepositoryID, w.WorkerID, w.WorkerID)
+	result, err := tx.ExecContext(ctx, `INSERT INTO project_worker_runs(id,project_id,role_id,thread_id,turn_id,run_id,call_id,worker_id,cli_version,cwd,task,status,started) SELECT ?,p.id,t.role_id,t.thread_id,?,?,?,?,?,?,?,'accepted',? FROM projects p JOIN project_threads t ON t.project_id=p.id JOIN project_role_extensions e ON e.project_id=p.id AND e.role_id=t.role_id AND e.version=t.role_version WHERE `+owned+` AND p.id=? AND p.archived=0 AND t.role_id=? AND t.thread_id=? AND (? OR ((? OR EXISTS(SELECT 1 FROM project_repositories WHERE project_id=p.id AND path=? AND id=?)) AND EXISTS(SELECT 1 FROM json_each(e.worker_agents) WHERE value=?) AND EXISTS(SELECT 1 FROM json_each((SELECT worker_agents FROM project_role_extensions WHERE project_id=p.id AND role_id=t.role_id ORDER BY version DESC LIMIT 1)) WHERE value=?))) ON CONFLICT DO NOTHING`, w.ID, turn, run, call, w.WorkerID, version, cwd, w.Task, time.Now().UnixMilli(), owner.Namespace, owner.Environment, owner.User, w.ProjectID, w.RoleID, w.ThreadID, withoutDirectory, w.Scratch, cwd, w.RepositoryID, w.WorkerID, w.WorkerID)
 	if err := workerChanged(result, err); err != nil {
 		return err
 	}
@@ -161,9 +166,9 @@ func (store *Store) ReserveWorker(ctx context.Context, owner session.PersonalDat
 	if err := reserveWorkerModel(ctx, tx, w); err != nil {
 		return err
 	}
-	if withoutDirectory {
+	if withoutDirectory || w.Scratch {
 		var denied bool
-		if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM project_deliveries WHERE item_id=?) OR EXISTS(SELECT 1 FROM project_worker_runs WHERE id=? AND worker_id<>?)`, w.WorkItemID, w.Predecessor, NativeWorker).Scan(&denied); err != nil {
+		if err := tx.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM project_deliveries WHERE item_id=?) OR EXISTS(SELECT 1 FROM project_worker_runs WHERE id=? AND worker_id<>?)`, w.WorkItemID, w.Predecessor, w.WorkerID).Scan(&denied); err != nil {
 			return err
 		}
 		if denied {
@@ -180,7 +185,7 @@ func (store *Store) ReserveWorker(ctx context.Context, owner session.PersonalDat
 			return ErrConflict
 		}
 	}
-	if err := workerChanged(tx.ExecContext(ctx, `INSERT INTO project_work_attempts(run_id,item_id,predecessor) SELECT ?,i.id,? FROM project_work_items i JOIN project_work_threads t ON t.item_id=i.id WHERE i.project_id=? AND i.role_id=? AND i.id=? AND i.repository_id=? AND t.thread_id=? AND i.accepted_thread IS NULL AND NOT EXISTS(SELECT 1 FROM project_assignment_reports WHERE item_id=i.id) AND ?=COALESCE((SELECT run_id FROM project_work_attempts WHERE item_id=i.id ORDER BY rowid DESC LIMIT 1),'') AND (?='' OR EXISTS(SELECT 1 FROM project_worker_runs WHERE id=? AND ended>0 AND ack_thread!='' AND status!='unknown')) ON CONFLICT DO NOTHING`, w.ID, w.Predecessor, w.ProjectID, w.RoleID, w.WorkItemID, w.RepositoryID, w.ThreadID, w.Predecessor, w.Predecessor, w.Predecessor)); err != nil {
+	if err := workerChanged(tx.ExecContext(ctx, `INSERT INTO project_work_attempts(run_id,item_id,predecessor) SELECT ?,i.id,? FROM project_work_items i JOIN project_work_links t ON t.item_id=i.id WHERE i.project_id=? AND i.role_id=? AND i.id=? AND i.repository_id=? AND t.thread_id=? AND i.accepted_thread IS NULL AND NOT EXISTS(SELECT 1 FROM project_assignment_reports WHERE item_id=i.id) AND ?=COALESCE((SELECT run_id FROM project_work_attempts WHERE item_id=i.id ORDER BY rowid DESC LIMIT 1),'') AND (?='' OR EXISTS(SELECT 1 FROM project_worker_runs WHERE id=? AND ended>0 AND ack_thread!='' AND status!='unknown')) ON CONFLICT DO NOTHING`, w.ID, w.Predecessor, w.ProjectID, w.RoleID, w.WorkItemID, w.RepositoryID, w.ThreadID, w.Predecessor, w.Predecessor, w.Predecessor)); err != nil {
 		return err
 	}
 	return tx.Commit()
@@ -289,11 +294,11 @@ func (store *Store) WorkerAttempts(ctx context.Context, owner session.PersonalDa
 	return store.withProgress(rows), err
 }
 
-const workerVisible = `(a.item_id=(SELECT item_id FROM project_work_threads WHERE thread_id=?) OR (a.item_id IS NULL AND w.thread_id=?))`
+const workerVisible = `(EXISTS(SELECT 1 FROM project_work_links WHERE thread_id=? AND item_id=a.item_id) OR (a.item_id IS NULL AND w.thread_id=?))`
 
 func (store *Store) HasWorkerReport(ctx context.Context, owner session.PersonalDataOwner, project, role, thread string) (bool, error) {
 	var terminal bool
-	err := store.db.QueryRowContext(ctx, `SELECT w.ended>0 FROM project_worker_runs w JOIN projects p ON p.id=w.project_id LEFT JOIN project_work_attempts a ON a.run_id=w.id WHERE `+owned+` AND p.id=? AND w.role_id=? AND `+workerVisible+` ORDER BY w.rowid DESC LIMIT 1`, owner.Namespace, owner.Environment, owner.User, project, role, thread, thread).Scan(&terminal)
+	err := store.db.QueryRowContext(ctx, `SELECT w.ended>0 FROM project_worker_runs w JOIN projects p ON p.id=w.project_id LEFT JOIN project_work_attempts a ON a.run_id=w.id WHERE `+owned+` AND p.id=? AND w.role_id=? AND `+workerVisible+` AND (a.item_id IS NULL OR a.run_id=(SELECT run_id FROM project_work_attempts WHERE item_id=a.item_id ORDER BY rowid DESC LIMIT 1)) AND w.ended>0 LIMIT 1`, owner.Namespace, owner.Environment, owner.User, project, role, thread, thread).Scan(&terminal)
 	if errors.Is(err, sql.ErrNoRows) {
 		return false, nil
 	}

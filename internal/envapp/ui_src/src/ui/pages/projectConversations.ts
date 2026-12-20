@@ -20,25 +20,20 @@ export function conversationTitle(thread: ProjectThread | undefined, fallback: s
 }
 
 export function projectConversations(threads: ProjectThread[], items: WorkItem[]) {
-  const execution = new Set(items.map(item => item.execution_thread_id).filter(Boolean));
+  const execution = new Set(items.flatMap(item => item.execution_thread_id ? [item.execution_thread_id,item.latest_thread_id] : []));
   const rows = new Map<string, ConversationRow>();
   for (const thread of threads) {
-    if (!execution.has(thread.thread_id)) rows.set(thread.thread_id, {thread, work:[]});
+    if (!thread.work_item_id && !execution.has(thread.thread_id)) rows.set(thread.thread_id, {thread, work:[]});
   }
   for (const item of items) {
-    const latest = item.latest_thread_id;
-    if (!latest) continue;
-    if (execution.has(latest)) {
-      const source = item.source_thread_id ?? item.execution_scope?.source_thread;
-      if (source) rows.get(source)?.work.push(item);
-      continue;
-    }
-    const existing = rows.get(latest);
-    if (existing) {
-      if (existing.thread.project_role_id === item.role_id) existing.work.unshift(item);
-    } else {
-      const thread = {thread_id:latest,project_role_id:item.role_id,work_item_id:item.work_item_id,title:item.goal,run_status:'unknown'};
-      rows.set(latest,{thread,work:[item]});
+    const source = item.source_thread_id ?? item.execution_scope?.source_thread;
+    if (source) {
+      rows.get(source)?.work.push(item);
+    } else if (!item.execution_thread_id) {
+      for (const id of item.conversation_ids ?? [item.latest_thread_id]) {
+        const row = rows.get(id);
+        if (row?.thread.project_role_id === item.role_id) row.work.push(item);
+      }
     }
   }
   return rows;

@@ -44,7 +44,7 @@ function example(chinese: boolean) {
     {id:'reply',role:'assistant',turn_id:'review',status:'complete',created_at_ms:2,content:work.role_id === 'role-1' ? progress : answer},
   ] }));
   const conversation: Partial<FlowerSurfaceAdapter> = {};
-  const branches: {thread_id:string; title:string; project_role_id:string; work_item_id:string; run_status:string}[] = [];
+  const branches: {thread_id:string; title:string; project_role_id:string; run_status:string}[] = [];
   const launches: Parameters<FlowerSurfaceAdapter['launchTurn']>[0][] = [];
   const preparations: Record<string,unknown>[] = [];
   const deliveries: Record<string,unknown>[] = [];
@@ -351,7 +351,7 @@ function mount(withManager = false, managerWorkers = ['codex','pi']) {
         break;
       case `${api}/atlas/work-items`: data = works; break;
       case `${api}/atlas/workers`: data = [{work_id:'worker',role_id:'role-1',thread_id:'thread-2',work_item_id:'work-2',repository_id:'mobile',worker_agent_id:'codex',task,status:'running'}]; break;
-      case `${api}/atlas/flower/threads`: data = {threads:[...fixture.branches, ...summaries.map((row,index) => ({thread_id:row.thread_id,title:row.title,project_role_id:works[index].role_id,work_item_id:works[index].work_item_id,run_status:'idle'}))]}; break;
+      case `${api}/atlas/flower/threads`: data = {threads:[...fixture.branches, ...summaries.map((row,index) => ({thread_id:row.thread_id,title:row.title,project_role_id:works[index].role_id,run_status:'idle'}))]}; break;
       default: throw new Error(`Unexpected project presentation request: ${url}`);
     } return Response.json({ok:true,data});
   },events: async function* () {}});
@@ -728,7 +728,8 @@ it('opens a fork from an answer in the same Project role and work item', async (
   const original = history(source);
   const forked = history(branch);
   const forkThread = vi.fn<NonNullable<FlowerSurfaceAdapter['forkThread']>>(async () => {
-    fixture.branches.push({thread_id:branch.thread_id,title:branch.title,project_role_id:'role-0',work_item_id:'work-0',run_status:'idle'});
+    Object.assign(fixture.works[0],{conversation_ids:[source.thread_id,branch.thread_id]});
+    fixture.branches.push({thread_id:branch.thread_id,title:branch.title,project_role_id:'role-0',run_status:'idle'});
     return branch;
   });
   fixture.conversation = {forkThread,reading:original.reading,
@@ -1209,7 +1210,8 @@ it('keeps a new result unread until its exact prerequisite is opened', async () 
   await page.getByRole('button',{name:'取消: 优化构建缓存'}).click();
   await expect.poll(()=>host.querySelector('.pr-waiting')).toBeNull();
   await page.getByRole('button',{name:/地图页导航与手势/}).first().click();
-  await page.elementLocator(host.querySelector<HTMLButtonElement>('.pr-criteria-toggle')!).click();
+  await page.getByRole('button',{name:'工作 · 1'}).click();
+  await page.getByRole('button',{name:'验收标准'}).click();
   await expect.element(page.getByText('已验收的前置工作')).toBeVisible();
   const links=host.querySelectorAll<HTMLButtonElement>('.pr-criteria .pr-related button');
   expect(links).toHaveLength(1);
@@ -1279,7 +1281,7 @@ it.each([1280, 360, 320, 390])('keeps the original chat during isolated delivery
   expect(fixture.deliveries[0]).not.toHaveProperty('reason');
   await expect.element(composer).toHaveValue('保留我的下一条问题');
   await expect.element(page.getByRole('heading',{name:'预约取书'})).toBeVisible();
-  await page.elementLocator(host.querySelector<HTMLButtonElement>('.pr-related button')!).click();
+  await page.getByRole('button',{name:'工作 · 1'}).click();
   fixture.staleEvidence=true;
   await page.getByRole('button',{name:'查看变更与测试'}).click();
   const evidence=page.getByRole('dialog',{name:'查看变更与测试'});
@@ -1417,7 +1419,9 @@ it.each([1280, 360, 768])('reviews an incoming delivery without granting the pla
     await dialog.getByRole('button',{name:'重试'}).click();
     expect(fixture.deliveries[1]).toEqual(fixture.deliveries[0]);
   }
-  await expect.element(page.getByText('已修复重复预约。')).toBeVisible();
+  const execution = page.getByRole('tabpanel');
+  await execution.getByRole('button',{name:'仅限此工作项'}).click();
+  await expect.element(execution.getByText('已修复重复预约。')).toBeVisible();
   expect(fixture.deliveries[0]).toMatchObject({native_permissions:true,source_request_id:'external',role_id:'manager',role_version:1,repository_id:'mobile',worker_agents:['codex'],goal:'修复重复预约，补上回归测试',acceptance_criteria:'重复点击只会生成一条预约记录'});
   expect(fixture.launches).toHaveLength(0);
   await page.getByRole('button',{name:'验收记录'}).click();
@@ -1589,7 +1593,9 @@ it.each(['feishu','github'])('binds a %s source, reviews a mention and replies o
   await page.getByRole('option',{name:/atlas-core/}).click();
   await dialog.getByRole('button',{name:'查看授权范围'}).click();
   await dialog.getByRole('button',{name:'确认并交给角色'}).click();
-  await expect.element(page.getByText('已修复重复预约。')).toBeVisible();
+  const execution = page.getByRole('tabpanel');
+  await execution.getByRole('button',{name:'仅限此工作项'}).click();
+  await expect.element(execution.getByText('已修复重复预约。')).toBeVisible();
   expect(fixture.deliveries).toMatchObject([{source_request_id:'external',role_id:'manager',repository_id:'core'}]);
   expect(fixture.replies).toBe(0);
   await channels.click();
@@ -1632,7 +1638,7 @@ it('opens the localized manager composer and restores its draft after visiting a
   const workComposer = page.elementLocator(host.querySelector<HTMLTextAreaElement>('.flower-composer textarea')!);
   await workComposer.fill('@atlas');
   await expect.element(page.getByRole('option',{name:/atlas-mobile/})).toBeVisible();
-  await expect.element(page.getByRole('option',{name:/atlas-core/})).not.toBeInTheDocument();
+  await expect.element(page.getByRole('option',{name:/atlas-core/})).toBeVisible();
   await userEvent.keyboard('{Escape}');
   await workComposer.fill('');
   await page.getByRole('button',{name:'项目管理者',exact:true}).click();
@@ -1670,12 +1676,7 @@ function expectRailAlignment(host: HTMLElement) {
   expectAligned(rail, '.pr-automation > svg, .pr-thread .pr-work-title', 'left');
   expectAligned(rail, '.pr-tree-head > .pr-icon, .pr-role-disclosure, .pr-stop, ' + endAction, 'center');
   expectAligned(rail, '.pr-live-filter, .pr-worker-count', 'center');
-  expectAligned(rail, '.pr-work .pr-status:not([data-state=running],[data-state=queued])', 'right');
-  for (const status of rail.querySelectorAll('.pr-work .pr-status:not([data-state=running])')) {
-    const text = document.createRange();
-    text.selectNodeContents(status);
-    expect.soft(text.getBoundingClientRect().right, status.textContent ?? '').toBeLessThanOrEqual(status.getBoundingClientRect().right + 1);
-  }
+  expect(rail.querySelector('.pr-thread .pr-work .pr-status:not([data-state=queued])')).toBeNull();
 }
 
 it('preserves role, history and action columns at both sidebar resize limits', async () => {
@@ -1790,7 +1791,7 @@ it.each([[1280,'light'],[1100,'dark'],[390,'compact'],[320,'small'],[1200,'zh-CN
     expectAligned(host, '.pr-shortcut-actions button svg, .pr-picker-mark', 'center');
     expect(header.querySelector('.pr-role-mark,.pr-worker-parent,.pr-worker-icon,.pr-status')).toBeNull();
     expect(header.querySelector('h1')!.getBoundingClientRect().width).toBeLessThanOrEqual(1);
-    expect(header.querySelector('.pr-repository')?.textContent).toBe('atlas-mobile');
+    expect(header.querySelector('.pr-repository')).toBeNull();
     expect(header.querySelector('.pr-criteria-toggle')!.getBoundingClientRect().width).toBeGreaterThan(24);
     expectAligned(host, '.pr-panel-hide, .pr-files .pr-asset button:last-child', 'center');
     expectAligned(host, '.pr-panel-head .pr-icon:not(.pr-panel-hide), .pr-files .pr-asset button:first-of-type', 'center');

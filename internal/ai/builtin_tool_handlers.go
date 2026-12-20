@@ -769,13 +769,13 @@ func builtInToolDefinitionsForWorkspace(managedOutputs bool) []ToolDef {
 		},
 		{
 			Name:        "worker_agent_delegate",
-			Description: "Delegate one bounded assignment. An authorized Redi Worker can use the assigned workspace and sandboxed commands when repository_id is supplied. It can also use explicitly selected sources (UTF-8 documents or uploads, 96 KiB combined), web and selected extensions. Approved copies exclude additional inputs. Local CLIs require a directory. A CLI owns its tools, settings, approvals and access beyond that directory. For approved copies specify an independent offline check. CLIs do not inherit role extensions. End this turn after admission. Review the asynchronous result and acknowledge it; never automatically replay an interrupted assignment.",
+			Description: "Delegate one bounded assignment. An authorized Redi Worker can use the assigned workspace and sandboxed commands when repository_id is supplied. It can also use explicitly selected sources (UTF-8 documents or uploads, 96 KiB combined), web and selected extensions. Approved copies exclude additional inputs. Without a repository, name an authorized CLI explicitly for a standalone task in a new temporary directory; otherwise use an authorized Redi Worker. A CLI owns its tools, settings, approvals and access beyond that directory. For approved copies specify an independent offline check. CLIs do not inherit role extensions. End this turn after admitting all requested independent assignments. Review the asynchronous result and acknowledge it; never automatically replay an interrupted assignment.",
 			InputSchema: toSchema(map[string]any{"type": "object", "properties": map[string]any{
 				"worker_agent_id": workerSelectionSchema(),
 				"materials":       map[string]any{"type": "array", "maxItems": 8, "items": map[string]any{"type": "object", "properties": map[string]any{"id": map[string]any{"type": "string"}, "sha256": map[string]any{"type": "string"}}, "required": []string{"id", "sha256"}, "additionalProperties": false}},
 				"resource_ids":    map[string]any{"type": "array", "maxItems": 8, "items": map[string]any{"type": "string"}},
 				"use_web":         map[string]any{"type": "boolean"}, "use_extensions": map[string]any{"type": "boolean"},
-				"work_item_id":         map[string]any{"type": "string", "description": "The work item bound to this conversation."},
+				"work_item_id":         map[string]any{"type": "string", "description": "Exact linked work item ID, never infer from message order."},
 				"previous_run_id":      map[string]any{"type": "string", "description": "Only for a deliberate follow-up: supply the latest terminal work_id after reviewing its effects and acknowledging it. Never replay an uncertain effect."},
 				"returned_sha256":      map[string]any{"type": "string", "description": "Required only after the user edits and returns this attempt. Review the current item and user_return in read_output. Preserve their edits; the old tests no longer apply. Never delegate while user_editing."},
 				"repository_id":        map[string]any{"type": "string", "description": "Choose one authorized repository ID from the project worker repositories in your context. Do not supply a path."},
@@ -791,9 +791,10 @@ func builtInToolDefinitionsForWorkspace(managedOutputs bool) []ToolDef {
 		},
 		{
 			Name:        "worker_agent_manage",
-			Description: "Open a durable role work item for this conversation (goal and acceptance_criteria; include repository_id only when a working directory is needed). Only coordination and status questions need none. Cancel a run of the current item by work_id, or accept the item after checking its criteria: supply evidence and the latest completed, acknowledged work_id, omitting work_id only for a coordination parent with verified children. An interrupted assignment can continue on the same item. A role response cannot substitute for a Worker report. Neither opening an item nor receiving a report launches a worker.",
+			Description: "Open an independent work item (goal and acceptance_criteria; optional repository_id). Multiple items can run concurrently. List this role's work with action=list and offset, then follow an existing ordinary item by work_item_id without copying another conversation or granting permissions. Never follow internal executions. Cancel a run by work_id. To accept provide evidence and the reviewed and acknowledged completed work_id; for a coordination parent with verified children supply work_item_id instead. Never substitute a role response for a Worker report.",
 			InputSchema: toSchema(map[string]any{"type": "object", "properties": map[string]any{
-				"action":        map[string]any{"type": "string", "enum": []string{"open", "cancel", "accept"}},
+				"action":       map[string]any{"type": "string", "enum": []string{"open", "list", "follow", "cancel", "accept"}},
+				"work_item_id": map[string]any{"type": "string"}, "offset": map[string]any{"type": "integer", "minimum": 0},
 				"repository_id": map[string]any{"type": "string"}, "goal": map[string]any{"type": "string", "maxLength": 512}, "acceptance_criteria": map[string]any{"type": "string", "maxLength": 2048}, "evidence": map[string]any{"type": "string", "maxLength": 2048},
 				"work_id": map[string]any{"type": "string", "minLength": 1, "maxLength": 128},
 			}, "required": []string{"action"}, "additionalProperties": false}),
