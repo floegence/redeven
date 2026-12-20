@@ -447,7 +447,7 @@ async function checkManagerReference() {
       await expect(dialog()).toHaveCount(0);
       await expect(project().locator('.pr-role-button').filter({hasText:member.name})).toBeVisible();
     }
-    await project().locator('.pr-role-button').filter({hasText:'Project manager'}).click();
+    await project().locator('.pr-role-button').filter({hasText:'Manager Redi'}).click();
     const enable = async () => {
       const trigger = project().locator('button.flower-permission-trigger:visible');
       await expect(trigger).toBeEnabled();
@@ -505,7 +505,7 @@ async function checkManagerReference() {
     result.checks.push('Inspected two parallel Redi Workers from their own child rows without changing the selected conversation');
     const transcript = project().locator('.pr-conversation .pr-transcript');
     await expect(transcript).toContainText('PRIVATE_MANAGER_INPUT');
-    await expect(transcript).not.toContainText('Project Manager → '+team[0].goal);
+    await expect(transcript).not.toContainText('Manager Redi → '+team[0].goal);
     await expect(transcript).not.toContainText(coordination.roles.Planner.item);
     await expect(transcript).not.toContainText('repository_id');
     await expect(panel.getByText(/PID \d+/)).toHaveCount(0);
@@ -942,7 +942,7 @@ agy() {
   await dialog().getByRole('button',{name:/GitHub.*Issue/}).click();
   await input(dialog(),'Repository').fill('floegence/redeven');
   await expect(button(dialog(),'Verify and connect')).toBeDisabled();
-  await expect(dialog().getByRole('combobox',{name:'Roles'})).toContainText('Project manager');
+  await expect(dialog().getByRole('combobox',{name:'Roles'})).toContainText('Manager Redi');
   await dialog().evaluate(async element => {
     await Promise.allSettled(element.getAnimations({subtree:true}).filter(animation=>Number.isFinite(animation.effect?.getComputedTiming().endTime)).map(animation=>animation.finished));
   });

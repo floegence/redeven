@@ -15,6 +15,8 @@ An ordinary Environment Redi conversation manages the user's Project index. The 
 
 Schema 7 creates one manager transactionally. Migrate v6 roles as specialists and add the manager even on archived Projects. Keep historical versions, IDs, revisions and ordering timestamps. Enforce uniqueness, non-disablement and membership on reopen. Names, SOUL.md and client fields convey no rights.
 
+New managers start as “Manager Redi”. Localize that name and the original “Project Manager” default only for the built-in manager. Preserve custom names and show the role title separately. Do not rewrite stored role versions when the display language changes.
+
 Only the user edits the manager. Specialists cannot be elevated. Disabling a specialist preserves history but blocks new chats, turns, items and Worker starts. Refuse while a Worker is active. Profile capability or SOUL changes create versions; chats retain their pins. CLI selections are candidates only; enforce [Worker admission](project-worker-development.md).
 
 Only interactive roots qualify. Exclude child, temporary, plugin, Automation and explicit remote-target execution. Resolve binding, personal owner and Project at runtime. Ordinary full-access Environment roots use environment_projects for list/create/edit/archive/restore. Hide it inside Projects. Selectors cannot widen authority.

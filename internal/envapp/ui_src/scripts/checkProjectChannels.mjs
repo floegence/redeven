@@ -282,7 +282,7 @@ try {
   await input(dialog(),'SOUL.md').fill('PRIVATE_LIBRARIAN_ROLE');
   await button(dialog(),'Add role').click();
   await expect(dialog()).toHaveCount(0);
-  await project().locator('.pr-role-button').filter({hasText:'Project manager'}).click();
+  await project().locator('.pr-role-button').filter({hasText:'Manager Redi'}).click();
   await button(project(),'Message channels').click();
   await dialog().getByRole('button',{name:/GitHub.*Issue/}).click();
   await input(dialog(),'Repository').fill(repo);
@@ -412,9 +412,9 @@ try {
   assert.equal(posts[5].text,passages[0]);
   assert.equal(new Set(posts.filter(post=>post.channel==='feishu').map(post=>post.receipt)).size,3);
   assert.deepEqual(calls.map(call=>call.previous),[0,0,1,0,0,0]);
-  assert.deepEqual(calls.map(call=>call.role),['Project Manager','Librarian','Project Manager','Project Manager','Librarian','Librarian']);
+  assert.deepEqual(calls.map(call=>call.role),['Manager Redi','Librarian','Manager Redi','Manager Redi','Librarian','Librarian']);
   assert.deepEqual(calls.map(call=>call.question),['How long is my reservation held?', 'What should I bring to the library?', 'What should I bring there?', 'After revocation: how long is a reservation held?', 'What should I bring for pickup?', 'How long can I keep it?']);
-  result.checks.push('GitHub routed only to Project Manager, Feishu only to Librarian, no private role profile or private material in model input');
+  result.checks.push('GitHub routed only to Manager Redi, Feishu only to Librarian, no private role profile or private material in model input');
   result.checks.push('Restarted on the same state with no browser; old event ignored and a new Feishu message answered');
   await poll(() => inbox().find(row => row.message === 'om_restarted')?.reply, 'sent:om_restarted_answer');
   await emit(event('om_limit', 'Over daily budget'));

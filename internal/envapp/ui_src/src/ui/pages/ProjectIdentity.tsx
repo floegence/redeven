@@ -12,7 +12,8 @@ export type ProjectRoleIdentity = { id: string; name: string; manager?: boolean;
 
 export function useProjectRoleName() {
   const i18n = useI18n();
-  return (role?: ProjectRoleIdentity) => role?.manager && role.name === 'Project Manager' ? i18n.t('projectManager.name') : role?.name ?? '';
+  return (role?: ProjectRoleIdentity) => role?.manager && (role.name === 'Manager Redi' || role.name === 'Project Manager')
+    ? i18n.t('projectManager.name') : role?.name ?? '';
 }
 
 export function ProjectRunActivity() {

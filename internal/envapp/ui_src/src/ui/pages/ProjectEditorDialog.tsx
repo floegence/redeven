@@ -95,7 +95,7 @@ export function ProjectEditorDialog(props: {
               <Textarea id={`${formID}-content`} rows={target.kind === 'role' ? 9 : 3} class={target.kind === 'role' ? 'font-mono' : undefined} required={target.kind === 'role'} placeholder={creatingRole ? i18n.t('projectTemplates.placeholder') : target.kind === 'create' ? i18n.t('projectKickoff.brief') : undefined} value={content()} onInput={event => setContent(event.currentTarget.value)} />
             </Show>
           </div>
-          <Show when={target.kind === 'create'}><div class="pr-create-intro"><RoleMark manager greeting /><span>{i18n.t('projectKickoff.create')}</span></div></Show>
+          <Show when={target.kind === 'create'}><div class="pr-create-intro"><RoleMark manager greeting /><span>{i18n.t('projectKickoff.create', {role:i18n.t('projectManager.name')})}</span></div></Show>
           <Show when={role && !role.manager}><div class="pr-choice"><label for={`${formID}-disabled`}>{i18n.t('projectManager.disable')}</label><Checkbox id={`${formID}-disabled`} checked={disabled()} onChange={setDisabled} /></div></Show>
         </div>
         {target.kind === 'role' && <ProjectRoleExtensions project={target.projectID} shared={props.shared} value={{...(target.role ?? {worker_agents: ['redi']}), ...patch()}} change={delta => setPatch(current => ({...current, ...delta}))} />}

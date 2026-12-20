@@ -506,7 +506,7 @@ it('opens the manager before specialists and resumes an explicit specialist sele
   workspace.roles.push(manager);
   workItems = [...initialItems, {...mobileItem, role_id:manager.id, work_item_id:'planning',latest_thread_id:'planning-chat',goal:'Plan the launch'}];
   await page.viewport(1200,820); mount(1200);
-  await expect.element(page.getByRole('heading',{name:'Project manager'})).toBeVisible();
+  await expect.element(page.getByRole('heading',{name:'Manager Redi'})).toBeVisible();
   expect(host.querySelector('.pr-role')?.getAttribute('data-manager')).toBe('true');
   expect(host.querySelector('[data-project-scope]')?.getAttribute('data-project-scope')).toBe('project:project-a:role:manager:thread:draft');
   expect(host.querySelector('.pr-role .pr-tree-note')).toBeNull();
@@ -947,10 +947,11 @@ it('restores the Redeven pixel manager after saving a human portrait without rel
   const edit = page.getByRole('button',{name:'Edit role'}).first();
   const editor = page.getByRole('dialog',{name:'Edit role'});
   const gallery = page.getByRole('dialog',{name:'Choose avatar'});
+  await expect.element(page.getByRole('button',{name:'Coordinator Project manager',exact:true})).toBeVisible();
   const open = async () => {
     await edit.click();
     await editor.getByRole('button',{name:'Choose avatar'}).click();
-    await expect.element(gallery.getByRole('radio',{name:'Project manager',exact:true})).toBeChecked();
+    await expect.element(gallery.getByRole('radio',{name:'Manager Redi',exact:true})).toBeChecked();
   };
   const save = async (value: string) => {
     await gallery.getByRole('button',{name:'Confirm',exact:true}).click();
@@ -981,7 +982,7 @@ it('edits the protected manager identity without granting or clearing worker cap
   expect(dialog.element().querySelector('.pr-avatar-trigger [data-redi-variant="manager"]')).not.toBeNull();
   await dialog.getByRole('button',{name:'Choose avatar'}).click();
   const gallery=page.getByRole('dialog',{name:'Choose avatar'});
-  await gallery.getByRole('radio',{name:'Project manager'}).click();
+  await gallery.getByRole('radio',{name:'Manager Redi'}).click();
   expect(gallery.element().querySelector('.pr-gallery-preview [data-icon="manager"][data-style="pixel"]')).not.toBeNull();
   await gallery.getByRole('radio',{name:'3D',exact:true}).click();
   expect(gallery.element().querySelector('.pr-gallery-preview [data-icon="manager"][data-style="clay"]')).not.toBeNull();

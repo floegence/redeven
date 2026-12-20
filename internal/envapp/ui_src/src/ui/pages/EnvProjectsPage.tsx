@@ -1246,7 +1246,7 @@ export default function EnvProjectsPage() {
                 const [includeArchive, setIncludeArchive] = createSignal(false);
                 const archiveCount = () => threads().filter(thread => thread.project_role_id === item.id && archivedThread(thread.thread_id)).length;
                 const name = () => displayName(item);
-                const roleMatch = () => matches(name()) || (!!item.manager && matches(i18n.t('projectManager.name')));
+                const roleMatch = () => matches(name()) || (!!item.manager && matches(i18n.t('projectManager.title')));
                 const automations = createMemo(() => liveOnly() ? [] : roleFlows.filter(flow => flow.role_id === item.id && (roleMatch() || matches(flow.title))));
                 const matching = createMemo(() => {
                   const ids: string[] = [];
@@ -1274,7 +1274,7 @@ export default function EnvProjectsPage() {
                   <div class="pr-role-head">
                     <button type="button" title={name()} {...sidebar.row('role', () => role()?.id === item.id && !roleThreadID() && !selectedItem())} class="pr-role-button" onClick={() => {setExpanded(true); setFoldedMatch(false); selectRole(item);}}>
                       <RoleMark manager={item.manager} avatar={item.avatar} scene={item.id === roleID() ? managerScene() : 'idle'} />
-                      <span class="truncate">{name()}</span><Show when={item.disabled || (item.manager && name() !== i18n.t('projectManager.name'))}><small>{i18n.t(item.disabled ? 'projectManager.disabled' : 'projectManager.name')}</small></Show>
+                      <span class="truncate">{name()}</span><Show when={item.disabled || (item.manager && name() !== i18n.t('projectManager.name') && name() !== i18n.t('projectManager.title'))}><small>{i18n.t(item.disabled ? 'projectManager.disabled' : 'projectManager.title')}</small></Show>
                     </button>
                     <Show when={allowed() && !item.disabled}><button type="button" class="pr-icon pr-new-thread" aria-label={i18n.t('projects.newConversation') + ': ' + name()} title={i18n.t('projects.newConversation')} onClick={() => {setExpanded(true); startRoleConversation(item);}}><Pencil size={15}/></button></Show>
                     <Show when={activeWorkers().length}><span role="img" title={i18n.t('projectRole.workers')} aria-label={`${i18n.t('projectRole.workers')}: ${activeWorkers().length}`} class="pr-worker-count" data-live={!workerFailed()}><Cpu size={13} />{activeWorkers().length}</span></Show>

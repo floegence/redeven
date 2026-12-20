@@ -15,7 +15,7 @@ import (
 	"github.com/google/uuid"
 )
 
-const ManagerName = "Project Manager"
+const ManagerName = "Manager Redi"
 
 func CreatedRoleID(project, request string) string {
 	return uuid.NewSHA1(uuid.NameSpaceOID, []byte("project-role\x00"+project+"\x00"+request)).String()

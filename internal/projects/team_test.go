@@ -114,6 +114,9 @@ func TestProjectManagerAuthorityAndAssignmentRecovery(t *testing.T) {
 		return ws
 	}
 	ws := create("source")
+	if !ws.Roles[0].Manager || ws.Roles[0].Name != "Manager Redi" {
+		t.Fatalf("unexpected default manager: %q", ws.Roles[0].Name)
+	}
 	foreign := create("foreign")
 	project, role, repo := ws.Project.ID, ws.Roles[1].ID, ws.Repositories[0]
 	bindTestThread(t, ctx, store, owner, project, role, 1, "ordinary")
