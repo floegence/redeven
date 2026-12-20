@@ -9,7 +9,10 @@ export type Label = keyof typeof enUS.docs;
 export type Content = { title: string; markdown: string };
 export type DocumentRequest = { scope: string; id: string; proposalID?: string };
 export type Proposal = Content & { id: string; base_revision: number };
-export type Summary = {
+export type Folder = { id: string; name: string };
+export type Placement = { folder?: string; pinned?: boolean; favorite?: boolean };
+export type Summary = Placement & {
+  visited?: number;
   proposal_id?: string;
   id: string;
   title: string;
@@ -20,7 +23,8 @@ export type Summary = {
   archived: boolean;
 };
 export type Snapshot = Summary & Content;
-export type EditTarget = { range?: string; selection?: string; replace: (markdown: string) => boolean };
+export type Span = { start: number; end: number };
+export type EditTarget = { range?: Span; selection?: string; replace: (markdown: string) => boolean };
 const root = '/_redeven_proxy/api/docs';
 const same = (a: Content, b: Content) => a.title === b.title && a.markdown === b.markdown;
 export const limit = 512 * 1024;
@@ -41,6 +45,7 @@ export function createDocsWorkspace(options: {
       signal,
       body: body === undefined ? undefined : JSON.stringify(body),
     });
+  const [folders, setFolders] = createSignal<Folder[]>([]);
   const [library, setLibrary] = createSignal<Summary[]>([]);
   const [loaded, setLoaded] = createSignal(false);
   const [head, setHead] = createSignal<Snapshot>();
@@ -61,7 +66,7 @@ export function createDocsWorkspace(options: {
   let pendingRefresh = false;
   let review = false;
   let resumeAfterValidation = false;
-  let pendingCreate: { id: string; content: Content } | undefined;
+  let pendingCreate: { id: string; content: Content; folder?: string } | undefined;
   const stopTimer = () => {
     clearTimeout(timer);
     clearTimeout(deadline);
@@ -82,11 +87,8 @@ export function createDocsWorkspace(options: {
     });
   }
   function remember(doc: Snapshot) {
-    const { id, title, revision, updated, editable, owner, archived, proposal_id } = doc;
-    setLibrary((rows) => [
-      { id, title, revision, updated, editable, owner, archived, proposal_id },
-      ...rows.filter((row) => row.id !== id),
-    ]);
+    const { markdown: _, ...row } = doc;
+    setLibrary((rows) => [row, ...rows.filter((item) => item.id !== doc.id)]);
   }
   function denied(error: unknown) {
     return isSessionEventAuthorizationError(error) || (error as { status?: number })?.status === 404;
@@ -105,9 +107,15 @@ export function createDocsWorkspace(options: {
     const seq = ++sequence;
     const valid = () => current() && seq === sequence;
     try {
-      const rows = await request<Summary[]>('', 'GET', undefined, lifetime.signal);
+      const { items: rows, folders: groups } = await request<{ items: Summary[]; folders: Folder[] }>(
+        '/library',
+        'GET',
+        undefined,
+        lifetime.signal,
+      );
       if (!valid()) return;
       batch(() => {
+        setFolders(groups);
         setLibrary(rows);
         setLoaded(true);
       });
@@ -148,6 +156,7 @@ export function createDocsWorkspace(options: {
       if (valid()) {
         if (denied(e)) {
           setLibrary([]);
+          setFolders([]);
           retire();
         } else setFailure('failed');
       }
@@ -257,7 +266,7 @@ export function createDocsWorkspace(options: {
       if (pendingRefresh) void refresh();
     }
   }
-  function create(copy = false, suggestion?: Content) {
+  function create(copy = false, suggestion?: Content, folder?: string) {
     if (!options.writable() || !current()) return Promise.resolve(false);
     if (pendingCreate && library().some((row) => row.id === pendingCreate!.id)) pendingCreate = undefined;
     if (suggestion && (dirty() || !editable())) return Promise.resolve(false);
@@ -271,14 +280,40 @@ export function createDocsWorkspace(options: {
       return Promise.resolve(false);
     }
     // Reuse the same create identity after a lost response.
-    if (!pendingCreate || !same(pendingCreate.content, content)) pendingCreate = { id: createClientId(), content };
+    if (!pendingCreate || pendingCreate.folder !== folder || !same(pendingCreate.content, content))
+      pendingCreate = { id: createClientId(), content, folder };
     const target = pendingCreate;
-    return navigate(() => request('/' + target.id, 'PUT', { base_revision: 0, content }, lifetime.signal), copy).then(
-      (ok) => {
-        if (ok) pendingCreate = undefined;
-        return ok;
-      },
-    );
+    return navigate(
+      () => request('/' + target.id, 'PUT', { base_revision: 0, content, folder }, lifetime.signal),
+      copy,
+    ).then((ok) => {
+      if (ok) pendingCreate = undefined;
+      return ok;
+    });
+  }
+  async function organize(id: string, patch: Placement & { visit?: boolean }) {
+    if (!options.writable() || !current()) return false;
+    try {
+      await request('/' + id + '/organize', 'POST', patch, lifetime.signal);
+      if (!current()) return false;
+      await refresh();
+      return true;
+    } catch {
+      if (current()) void refresh();
+      return false;
+    }
+  }
+  async function changeFolder(id: string, previous: string, name?: string) {
+    if (!options.writable() || !current()) return false;
+    try {
+      await request('/folders/' + id, name === undefined ? 'DELETE' : 'PUT', { previous, name }, lifetime.signal);
+      if (!current()) return false;
+      await refresh();
+      return true;
+    } catch {
+      if (current()) void refresh();
+      return false;
+    }
   }
   function mutate(change: { archived: boolean } | { restore: number }) {
     const base = head();
@@ -355,6 +390,7 @@ export function createDocsWorkspace(options: {
             if (stream.signal.aborted) return;
             if (isSessionEventAuthorizationError(error)) {
               setLibrary([]);
+              setFolders([]);
               retire();
               return;
             }
@@ -384,6 +420,9 @@ export function createDocsWorkspace(options: {
     }),
   );
   return {
+    folders,
+    organize,
+    changeFolder,
     library,
     request,
     loaded,

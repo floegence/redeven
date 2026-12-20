@@ -1,0 +1,373 @@
+import { Button, Input } from '@floegence/floe-webapp-core/ui';
+import {
+  Archive,
+  Check,
+  ChevronDown,
+  ChevronRight,
+  Clock3,
+  Ellipsis,
+  FileText,
+  Files,
+  FolderClosed,
+  FolderPlus,
+  Pin,
+  PinOff,
+  Sparkles,
+  Star,
+  Users,
+} from 'lucide-solid';
+import { createMemo, createSignal, For, Show } from 'solid-js';
+import { useI18n } from '../i18n';
+import { Dialog } from '../primitives/EnvAppModal';
+import { createClientId } from '../utils/clientId';
+import type { DocsWorkspace, Folder, Label, Summary } from './workspace';
+
+const filters = [
+  ['all', Files],
+  ['recent', Clock3],
+  ['favorites', Star],
+  ['shared', Users],
+  ['archived', Archive],
+] as const;
+export function libraryRows(rows: Summary[], filter: string, query: string, blank: string) {
+  const search = query.trim().toLocaleLowerCase();
+  return rows
+    .filter((row) => {
+      if (row.archived !== (filter === 'archived') || !(row.title || blank).toLocaleLowerCase().includes(search))
+        return false;
+      switch (filter) {
+        case 'all':
+        case 'archived':
+          return true;
+        case 'shared':
+          return !row.owner;
+        case 'recent':
+          return !!row.visited;
+        case 'favorites':
+          return row.favorite;
+        default:
+          return row.folder === filter;
+      }
+    })
+    .sort((a, b) =>
+      filter === 'recent'
+        ? (b.visited ?? 0) - (a.visited ?? 0)
+        : Number(!!b.pinned) - Number(!!a.pinned) || b.updated - a.updated,
+    );
+}
+
+type Task = { kind: 'folder' | 'remove'; folder: Folder } | { kind: 'organize'; id: string };
+export function LibraryNav(props: {
+  w: DocsWorkspace;
+  t: (l: Label) => string;
+  write: boolean;
+  filter: string;
+  query: string;
+  setQuery: (s: string) => void;
+  select: (s: string) => void;
+  choose: (id: string) => void;
+}) {
+  const { w, t } = props;
+  const i18n = useI18n();
+  const [open, setOpen] = createSignal(true);
+  const [task, setTask] = createSignal<Task>();
+  const [name, setName] = createSignal('');
+  const [pending, setPending] = createSignal(false);
+  const [failed, setFailed] = createSignal(false);
+  const currentFolder = () => w.folders().find((f) => f.id === props.filter);
+  const rows = createMemo(() => libraryRows(w.library(), props.filter, props.query, t('blank')));
+  const index = createMemo(() => new Map(w.library().map((row) => [row.id, row])));
+  const select = (key: string) => {
+    props.setQuery('');
+    props.select(key);
+  };
+  function edit(folder: Folder = { id: createClientId(), name: '' }) {
+    setName(folder.name);
+    setTask({ kind: 'folder', folder });
+  }
+  function close() {
+    if (!pending()) {
+      setTask();
+      setFailed(false);
+    }
+  }
+  async function run(action: Promise<boolean>, done?: () => void) {
+    setPending(true);
+    setFailed(false);
+    const ok = await action;
+    setPending(false);
+    if (ok) {
+      close();
+      done?.();
+    } else setFailed(true);
+  }
+  return (
+    <>
+      <div class="docs-search">
+        <Input
+          aria-label={t('search')}
+          placeholder={t('search')}
+          value={props.query}
+          onInput={(e) => props.setQuery(e.currentTarget.value)}
+        />
+      </div>
+      <div class="docs-views" role="group" aria-label={t('access')}>
+        <For each={filters}>
+          {([key, Icon]) => (
+            <button
+              class="docs-icon"
+              type="button"
+              title={t(key)}
+              aria-label={t(key)}
+              aria-pressed={props.filter === key}
+              onClick={() => select(key)}
+            >
+              <Icon />
+            </button>
+          )}
+        </For>
+      </div>
+      <div class="docs-folders-head">
+        <button type="button" aria-expanded={open()} onClick={() => setOpen(!open())}>
+          {open() ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+          {t('folders')}
+        </button>
+        <Show when={props.write}>
+          <button
+            type="button"
+            class="docs-icon"
+            aria-label={t('newFolder')}
+            title={t('newFolder')}
+            onClick={() => edit()}
+          >
+            <FolderPlus />
+          </button>
+        </Show>
+      </div>
+      <Show when={open() && w.folders().length}>
+        <div class="docs-folder-list">
+          <For each={w.folders()}>
+            {(folder) => (
+              <div class="docs-folder-row" data-selected={folder.id === props.filter}>
+                <button type="button" aria-pressed={folder.id === props.filter} onClick={() => select(folder.id)}>
+                  <FolderClosed size={15} />
+                  <span title={folder.name}>{folder.name}</span>
+                </button>
+                <Show when={props.write}>
+                  <button
+                    type="button"
+                    class="docs-icon"
+                    aria-label={t('editFolder') + ' · ' + folder.name}
+                    title={t('editFolder')}
+                    onClick={() => edit(folder)}
+                  >
+                    <Ellipsis />
+                  </button>
+                </Show>
+              </div>
+            )}
+          </For>
+        </div>
+      </Show>
+      <div class="docs-group-label">
+        <span>{currentFolder()?.name ?? t(filters.find(([key]) => key === props.filter)?.[0] ?? 'all')}</span>
+        <small>{rows().length}</small>
+      </div>
+      <div class="docs-rows" aria-busy={!w.loaded()}>
+        <For
+          each={rows().map((v) => v.id)}
+          fallback={
+            <Show when={w.loaded()}>
+              <p>{t('empty')}</p>
+            </Show>
+          }
+        >
+          {(id) => {
+            const row = () => index().get(id)!;
+            const selected = () => id === w.head()?.id;
+            const title = () => (selected() ? w.draft().title : row().title) || t('blank');
+            return (
+              <div class="docs-entry" data-selected={selected()}>
+                <button
+                  type="button"
+                  class="docs-row"
+                  aria-current={selected() ? 'page' : undefined}
+                  disabled={w.busy()}
+                  onClick={() => props.choose(id)}
+                >
+                  <Show
+                    when={row().pinned}
+                    fallback={row().owner ? <FileText size={16} /> : <Users size={16} aria-label={t('shared')} />}
+                  >
+                    <Pin size={15} aria-label={t('pinned')} />
+                  </Show>
+                  <span>
+                    <span title={title()}>{title()}</span>
+                    <small>
+                      {i18n.formatDateTime(props.filter === 'recent' ? row().visited! : row().updated, {
+                        month: 'short',
+                        day: 'numeric',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })}
+                    </small>
+                  </span>
+                  <Show when={row().favorite}>
+                    <Star size={14} class="docs-star" fill="currentColor" aria-label={t('favorites')} />
+                  </Show>
+                  <Show when={row().proposal_id}>
+                    <Sparkles size={15} class="docs-spark" aria-label={t('review')} />
+                  </Show>
+                </button>
+                <Show when={props.write && !row().archived}>
+                  <button
+                    type="button"
+                    class="docs-icon"
+                    aria-label={t('organize') + ' · ' + title()}
+                    title={t('organize')}
+                    onClick={() => setTask({ kind: 'organize', id })}
+                  >
+                    <Ellipsis />
+                  </button>
+                </Show>
+              </div>
+            );
+          }}
+        </For>
+      </div>
+      <Show when={task()} keyed>
+        {(action) => {
+          const kind = action.kind;
+          const title = () =>
+            kind === 'organize'
+              ? t('organize')
+              : kind === 'remove'
+                ? t('removeFolder')
+                : t(action.folder.name ? 'editFolder' : 'newFolder');
+          return (
+            <Dialog
+              open
+              onOpenChange={(v) => {
+                if (!v) close();
+              }}
+              closeLabel={i18n.t('common.actions.close')}
+              title={title()}
+              class="max-w-sm"
+            >
+              <div class="docs-modal">
+                {action.kind === 'organize' ? (
+                  <Show when={index().get(action.id)} fallback={t('missing')}>
+                    {(row) => (
+                      <>
+                        <strong>{row().title || t('blank')}</strong>
+                        <div class="docs-place-buttons">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={pending()}
+                            onClick={() => void run(w.organize(action.id, { favorite: !row().favorite }))}
+                          >
+                            <Star size={14} />
+                            {t(row().favorite ? 'unfavorite' : 'favorite')}
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={pending()}
+                            onClick={() => void run(w.organize(action.id, { pinned: !row().pinned }))}
+                          >
+                            {row().pinned ? <PinOff size={14} /> : <Pin size={14} />}
+                            {t(row().pinned ? 'unpin' : 'pin')}
+                          </Button>
+                        </div>
+                        <span>{t('move')}</span>
+                        <div class="docs-places">
+                          <For each={[{ id: '', name: t('unfiled') }, ...w.folders()]}>
+                            {(f) => {
+                              const active = () => (row().folder ?? '') === f.id;
+                              return (
+                                <button
+                                  type="button"
+                                  aria-pressed={active()}
+                                  disabled={pending()}
+                                  onClick={() =>
+                                    active() ? close() : void run(w.organize(action.id, { folder: f.id }))
+                                  }
+                                >
+                                  <FolderClosed size={15} />
+                                  <span>{f.name}</span>
+                                  <Show when={active()}>
+                                    <Check size={15} />
+                                  </Show>
+                                </button>
+                              );
+                            }}
+                          </For>
+                        </div>
+                      </>
+                    )}
+                  </Show>
+                ) : action.kind === 'remove' ? (
+                  <>
+                    <strong>{action.folder.name}</strong>
+                    <p>{t('removeHint')}</p>
+                    <div class="docs-controls">
+                      <Button variant="ghost" onClick={close}>
+                        {i18n.t('common.actions.cancel')}
+                      </Button>
+                      <Button
+                        variant="destructive"
+                        loading={pending()}
+                        onClick={() => void run(w.changeFolder(action.folder.id, action.folder.name))}
+                      >
+                        {t('removeFolder')}
+                      </Button>
+                    </div>
+                  </>
+                ) : (
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      if (!pending() && name().trim())
+                        void run(w.changeFolder(action.folder.id, action.folder.name, name().trim()), () => {
+                          setOpen(true);
+                          select(action.folder.id);
+                        });
+                    }}
+                  >
+                    <Input
+                      autofocus
+                      aria-label={t('folderName')}
+                      placeholder={t('folderName')}
+                      maxLength={100}
+                      value={name()}
+                      onInput={(e) => setName(e.currentTarget.value)}
+                    />
+                    <div class="docs-controls">
+                      <Show when={action.folder.name}>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          disabled={pending()}
+                          onClick={() => setTask({ ...action, kind: 'remove' })}
+                        >
+                          {t('removeFolder')}
+                        </Button>
+                      </Show>
+                      <Button type="submit" loading={pending()} disabled={!name().trim()}>
+                        {t('saveFolder')}
+                      </Button>
+                    </div>
+                  </form>
+                )}
+                <Show when={failed()}>
+                  <p role="alert">{t(kind === 'organize' ? 'failed' : 'folderFailed')}</p>
+                </Show>
+              </div>
+            </Dialog>
+          );
+        }}
+      </Show>
+    </>
+  );
+}

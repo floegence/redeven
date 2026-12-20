@@ -56,6 +56,21 @@ func (g *Server) handleDocuments(w http.ResponseWriter, r *http.Request) bool {
 	switch {
 	case r.Method == "GET" && path == "":
 		data, err = g.documents.List(ctx, owner, "", 0)
+	case r.Method == "GET" && path == "/library":
+		data, err = g.documents.Library(ctx, owner)
+	case (r.Method == "PUT" || r.Method == "DELETE") && strings.HasPrefix(path, "/folders/"):
+		var change struct {
+			Previous string `json:"previous"`
+			Name     string `json:"name"`
+		}
+		if !decode(&change) || (r.Method == "DELETE") != (strings.TrimSpace(change.Name) == "") {
+			return fail(400)
+		}
+		if !live() {
+			return fail(403)
+		}
+		err = g.documents.ChangeFolder(ctx, owner, strings.TrimPrefix(path, "/folders/"), change.Previous, change.Name)
+		data = struct{}{}
 	case r.Method == "GET" && path == "/events":
 		g.documentEvents(w, r, owner, live)
 		return true
@@ -76,6 +91,44 @@ func (g *Server) handleDocuments(w http.ResponseWriter, r *http.Request) bool {
 			return fail(404)
 		}
 		switch {
+		case r.Method == "POST" && action == "organize":
+			var change documents.PlacementChange
+			if !decode(&change) {
+				return fail(400)
+			}
+			if !live() {
+				return fail(403)
+			}
+			err = g.documents.Organize(ctx, owner, id, change)
+			data = struct{}{}
+		case action == "writing" || strings.HasPrefix(action, "writing/"):
+			if !requireSessionPermission(w, meta, requiredPermissionFull) {
+				return true
+			}
+			if r.Method == "GET" && action == "writing" {
+				data, err = g.documents.Writings(ctx, owner, id)
+				break
+			}
+			thread, num, hasNum := strings.Cut(strings.TrimPrefix(action, "writing/"), "/")
+			if uuid.Validate(thread) != nil {
+				return fail(400)
+			}
+			n := 0
+			if hasNum {
+				v, e := strconv.Atoi(num)
+				if e != nil || v < 1 {
+					return fail(400)
+				}
+				n = v
+			}
+			if r.Method == "GET" {
+				data, err = g.documents.Writing(ctx, owner, id, thread, n)
+			} else if r.Method == "DELETE" && hasNum {
+				err = g.documents.DeleteWriting(ctx, owner, id, thread, n)
+				data = struct{}{}
+			} else {
+				return fail(405)
+			}
 		case r.Method == "GET" && action == "":
 			data, err = g.documents.Read(ctx, owner, id, 0)
 		case (r.Method == "GET" || r.Method == "DELETE") && strings.HasPrefix(action, "proposal/"):
@@ -128,11 +181,12 @@ func (g *Server) handleDocuments(w http.ResponseWriter, r *http.Request) bool {
 				return true
 			}
 			var in struct {
-				Revision  int64                 `json:"revision"`
-				Request   string                `json:"request"`
-				Selection *string               `json:"selection"`
-				Ask       bool                  `json:"ask"`
-				History   []ai.DocumentExchange `json:"history,omitempty"`
+				Thread    *documents.WritingScope `json:"thread,omitempty"`
+				Revision  int64                   `json:"revision"`
+				Request   string                  `json:"request"`
+				Selection *string                 `json:"selection"`
+				Ask       bool                    `json:"ask"`
+				History   []ai.DocumentExchange   `json:"history,omitempty"`
 			}
 			if !decode(&in) {
 				return fail(400)
@@ -150,6 +204,15 @@ func (g *Server) handleDocuments(w http.ResponseWriter, r *http.Request) bool {
 				source = *in.Selection
 				if source == "" {
 					return fail(400)
+				}
+			}
+			if in.Thread != nil {
+				if in.Thread.Revision != in.Revision || in.Selection != nil || in.History != nil {
+					return fail(400)
+				}
+				source, in.History, err = g.documents.WritingContext(ctx, owner, id, *in.Thread)
+				if err != nil {
+					break
 				}
 			}
 			if len(source) > 64<<10 {
@@ -187,6 +250,12 @@ func (g *Server) handleDocuments(w http.ResponseWriter, r *http.Request) bool {
 					return fail(503)
 				}
 				return fail(502)
+			}
+			if in.Thread != nil {
+				err = g.documents.AppendWriting(lease, owner, id, *in.Thread, documents.Exchange{Request: in.Request, Reply: suggestion, Ask: in.Ask})
+				if err != nil {
+					break
+				}
 			}
 			if in.Ask {
 				data = map[string]string{"answer": suggestion}

@@ -48,6 +48,20 @@ func TestDocumentsHTTP(t *testing.T) {
 	path := "/" + uuid.NewString()
 	owner("PUT", path, `{"content":{"title":"Brief","markdown":"Hello"}}`, 200)
 	owner("PUT", path, `{"owner":"abc"}`, 400)
+	folder := "/folders/" + uuid.NewString()
+	readonly("PUT", folder, `{"name":"Personal"}`, 403)
+	owner("PUT", folder, `{"name":"Personal"}`, 200)
+	owner("PUT", folder, `{"name":"Duplicate"}`, 409)
+	owner("PUT", folder, `{"previous":"Personal","name":" "}`, 400)
+	editor("POST", path+"/organize", `{"favorite":true}`, 404)
+	owner("POST", path+"/organize", `{"pinned":true,"favorite":true,"visit":true}`, 200)
+	owner("POST", path+"/organize", `{"actor":"fake"}`, 400)
+	owner("GET", path+"/writing", "", 403)
+	var library documents.Library
+	if err := json.Unmarshal(owner("GET", "/library", "", 200), &library); err != nil || len(library.Items) != 1 || !library.Items[0].Favorite || !library.Items[0].Pinned || library.Items[0].Revision != 1 || len(library.Folders) != 1 {
+		t.Fatal(err, library)
+	}
+	owner("DELETE", folder, `{"previous":"Personal"}`, 200)
 	editor("GET", path, "", 404)
 	readonly("GET", path, "", 200)
 	readonly("PUT", path, `{}`, 403)

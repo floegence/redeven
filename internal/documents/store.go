@@ -26,12 +26,16 @@ var (
 )
 
 var schema = map[string]string{
-	"chat_links": `CREATE TABLE chat_links (actor TEXT NOT NULL, thread TEXT NOT NULL, run TEXT NOT NULL, doc TEXT NOT NULL REFERENCES documents(id), proposal TEXT NOT NULL, PRIMARY KEY(actor,thread,run,doc))`,
-	"proposals":  `CREATE TABLE proposals (id TEXT PRIMARY KEY NOT NULL, actor TEXT NOT NULL, doc TEXT NOT NULL, base INTEGER NOT NULL, title TEXT NOT NULL, markdown TEXT NOT NULL, UNIQUE(actor,doc), FOREIGN KEY(doc,base) REFERENCES versions(doc,revision))`,
-	"documents":  `CREATE TABLE documents (id TEXT PRIMARY KEY NOT NULL, owner TEXT NOT NULL, revision INTEGER NOT NULL CHECK(revision>0), archived INTEGER NOT NULL CHECK(archived IN (0,1)))`,
-	"versions":   `CREATE TABLE versions (doc TEXT NOT NULL REFERENCES documents(id), revision INTEGER NOT NULL CHECK(revision>0), title TEXT NOT NULL, markdown TEXT NOT NULL, updated INTEGER NOT NULL, PRIMARY KEY(doc,revision))`,
-	"members":    `CREATE TABLE members (doc TEXT NOT NULL REFERENCES documents(id), actor TEXT NOT NULL, editable INTEGER NOT NULL CHECK(editable IN (0,1)), since INTEGER NOT NULL, PRIMARY KEY(actor,doc), FOREIGN KEY(doc,since) REFERENCES versions(doc,revision))`,
-	"invites":    `CREATE TABLE invites (doc TEXT PRIMARY KEY NOT NULL REFERENCES documents(id), digest BLOB NOT NULL UNIQUE, editable INTEGER NOT NULL CHECK(editable IN (0,1)), expires INTEGER NOT NULL)`,
+	"folders":         `CREATE TABLE folders (actor TEXT NOT NULL,id TEXT NOT NULL,name TEXT NOT NULL COLLATE NOCASE CHECK(length(name) BETWEEN 1 AND 100),PRIMARY KEY(actor,id),UNIQUE(actor,name))`,
+	"placements":      `CREATE TABLE placements (actor TEXT NOT NULL,doc TEXT NOT NULL REFERENCES documents(id),folder TEXT,favorite INTEGER NOT NULL DEFAULT 0 CHECK(favorite IN (0,1)),pinned INTEGER NOT NULL DEFAULT 0 CHECK(pinned IN (0,1)),visited INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(actor,doc),FOREIGN KEY(actor,folder) REFERENCES folders(actor,id))`,
+	"writing_threads": `CREATE TABLE writing_threads (actor TEXT NOT NULL,doc TEXT NOT NULL,id TEXT NOT NULL,base INTEGER NOT NULL,kind TEXT NOT NULL,start INTEGER NOT NULL,end INTEGER NOT NULL,selection TEXT NOT NULL,total INTEGER NOT NULL CHECK(total>0),updated INTEGER NOT NULL,PRIMARY KEY(actor,doc,id),FOREIGN KEY(doc,base) REFERENCES versions(doc,revision))`,
+	"writing_turns":   `CREATE TABLE writing_turns (actor TEXT NOT NULL,doc TEXT NOT NULL,thread TEXT NOT NULL,seq INTEGER NOT NULL CHECK(seq>0),ask INTEGER NOT NULL CHECK(ask IN (0,1)),request TEXT NOT NULL,reply TEXT NOT NULL,PRIMARY KEY(actor,doc,thread,seq),FOREIGN KEY(actor,doc,thread) REFERENCES writing_threads(actor,doc,id) ON DELETE CASCADE)`,
+	"chat_links":      `CREATE TABLE chat_links (actor TEXT NOT NULL, thread TEXT NOT NULL, run TEXT NOT NULL, doc TEXT NOT NULL REFERENCES documents(id), proposal TEXT NOT NULL, PRIMARY KEY(actor,thread,run,doc))`,
+	"proposals":       `CREATE TABLE proposals (id TEXT PRIMARY KEY NOT NULL, actor TEXT NOT NULL, doc TEXT NOT NULL, base INTEGER NOT NULL, title TEXT NOT NULL, markdown TEXT NOT NULL, UNIQUE(actor,doc), FOREIGN KEY(doc,base) REFERENCES versions(doc,revision))`,
+	"documents":       `CREATE TABLE documents (id TEXT PRIMARY KEY NOT NULL, owner TEXT NOT NULL, revision INTEGER NOT NULL CHECK(revision>0), archived INTEGER NOT NULL CHECK(archived IN (0,1)))`,
+	"versions":        `CREATE TABLE versions (doc TEXT NOT NULL REFERENCES documents(id), revision INTEGER NOT NULL CHECK(revision>0), title TEXT NOT NULL, markdown TEXT NOT NULL, updated INTEGER NOT NULL, PRIMARY KEY(doc,revision))`,
+	"members":         `CREATE TABLE members (doc TEXT NOT NULL REFERENCES documents(id), actor TEXT NOT NULL, editable INTEGER NOT NULL CHECK(editable IN (0,1)), since INTEGER NOT NULL, PRIMARY KEY(actor,doc), FOREIGN KEY(doc,since) REFERENCES versions(doc,revision))`,
+	"invites":         `CREATE TABLE invites (doc TEXT PRIMARY KEY NOT NULL REFERENCES documents(id), digest BLOB NOT NULL UNIQUE, editable INTEGER NOT NULL CHECK(editable IN (0,1)), expires INTEGER NOT NULL)`,
 }
 
 type Store struct {
@@ -40,32 +44,50 @@ type Store struct {
 	observers map[chan struct{}]string
 }
 
+var generations = [][]string{{"documents", "versions", "members", "invites"}, {"proposals", "chat_links"}, {"folders", "placements", "writing_threads", "writing_turns"}}
+
+func createTables(tx *sql.Tx, version int) error {
+	for _, name := range generations[version-1] {
+		if _, err := tx.Exec(schema[name]); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func Open(path string) (*Store, error) {
-	spec := sqliteutil.Spec{Kind: "documents", MinimumVersion: 1, CurrentVersion: 2,
+	spec := sqliteutil.Spec{Kind: "documents", MinimumVersion: 1, CurrentVersion: 3,
 		ValidateExisting: func(tx *sql.Tx) error {
 			var version int
 			if err := tx.QueryRow("PRAGMA user_version").Scan(&version); err != nil {
 				return err
 			}
-			if version == 1 {
-				return verifySchema(tx, true)
+			if version < 1 || version > len(generations) {
+				return errors.New("unsupported documents version")
+			}
+			if version < 3 {
+				return verifySchema(tx, version)
 			}
 			return nil
 		},
-		Migrations: []sqliteutil.Migration{{FromVersion: 1, ToVersion: 2, Apply: func(tx *sql.Tx) error {
-			if err := verifySchema(tx, true); err != nil {
-				return err
-			}
-			if _, err := tx.Exec(schema["proposals"]); err != nil {
-				return err
-			}
-			_, err := tx.Exec(schema["chat_links"])
-			return err
-		}}},
+		Migrations: []sqliteutil.Migration{
+			{FromVersion: 1, ToVersion: 2, Apply: func(tx *sql.Tx) error {
+				if err := verifySchema(tx, 1); err != nil {
+					return err
+				}
+				return createTables(tx, 2)
+			}},
+			{FromVersion: 2, ToVersion: 3, Apply: func(tx *sql.Tx) error {
+				if err := verifySchema(tx, 2); err != nil {
+					return err
+				}
+				return createTables(tx, 3)
+			}},
+		},
 		Pragmas: []string{"PRAGMA foreign_keys=ON", "PRAGMA journal_mode=WAL", "PRAGMA busy_timeout=3000"},
 		Initialize: func(tx *sql.Tx) error {
-			for _, name := range []string{"documents", "versions", "members", "invites", "proposals", "chat_links"} {
-				if _, err := tx.Exec(schema[name]); err != nil {
+			for version := range generations {
+				if err := createTables(tx, version+1); err != nil {
 					return err
 				}
 			}
@@ -82,7 +104,7 @@ func Open(path string) (*Store, error) {
 }
 
 func verify(tx *sql.Tx) error {
-	if err := verifySchema(tx, false); err != nil {
+	if err := verifySchema(tx, 3); err != nil {
 		return err
 	}
 	var invalid bool
@@ -92,10 +114,23 @@ func verify(tx *sql.Tx) error {
 	if invalid {
 		return errors.New("inconsistent document suggestions")
 	}
+	if err := tx.QueryRow(`SELECT EXISTS(SELECT 1 FROM placements p JOIN documents d ON d.id=p.doc LEFT JOIN members m ON m.doc=p.doc AND m.actor=p.actor WHERE p.actor!=d.owner AND m.actor IS NULL)
+ OR EXISTS(SELECT 1 FROM writing_threads t JOIN documents d ON d.id=t.doc LEFT JOIN members m ON m.doc=t.doc AND m.actor=t.actor WHERE t.base>d.revision OR (t.actor!=d.owner AND (coalesce(m.editable,0)=0 OR t.base<m.since)) OR t.kind NOT IN ('body','rich','source') OR t.total!=(SELECT count(*) FROM writing_turns r WHERE (r.actor,r.doc,r.thread)=(t.actor,t.doc,t.id)) OR t.total!=(SELECT max(seq) FROM writing_turns r WHERE (r.actor,r.doc,r.thread)=(t.actor,t.doc,t.id)))`).Scan(&invalid); err != nil {
+		return err
+	}
+	if invalid {
+		return errors.New("inconsistent private document data")
+	}
 	return nil
 }
 
-func verifySchema(tx *sql.Tx, legacy bool) error {
+func verifySchema(tx *sql.Tx, version int) error {
+	expected := map[string]bool{}
+	for _, group := range generations[:version] {
+		for _, name := range group {
+			expected[name] = true
+		}
+	}
 	rows, err := tx.Query(`SELECT name,sql FROM sqlite_master WHERE name NOT GLOB 'sqlite_*' AND name!='__redeven_db_meta'`)
 	if err != nil {
 		return err
@@ -107,7 +142,7 @@ func verifySchema(tx *sql.Tx, legacy bool) error {
 		if err := rows.Scan(&name, &ddl); err != nil {
 			return err
 		}
-		if schema[name] != ddl || legacy && (name == "proposals" || name == "chat_links") {
+		if schema[name] != ddl || !expected[name] {
 			return fmt.Errorf("unexpected documents schema object %q", name)
 		}
 		count++
@@ -115,11 +150,7 @@ func verifySchema(tx *sql.Tx, legacy bool) error {
 	if err := rows.Err(); err != nil {
 		return err
 	}
-	expected := len(schema)
-	if legacy {
-		expected -= 2
-	}
-	if count != expected {
+	if count != len(expected) {
 		return errors.New("incomplete documents schema")
 	}
 	var invalid bool
@@ -157,6 +188,7 @@ func key(o Owner) string {
 }
 
 type Summary struct {
+	Placement
 	ProposalID string `json:"proposal_id,omitempty"`
 	ID         string `json:"id"`
 	Title      string `json:"title"`
@@ -178,17 +210,21 @@ type Content struct {
 }
 
 // Use the same membership predicate for listings, historical snapshots and writes.
-const fields = `d.id,v.title,v.revision,v.updated,d.owner=?1,(d.owner=?1 OR coalesce(m.editable,0)) AND d.archived=0,d.archived,coalesce((SELECT p.id FROM proposals p WHERE p.actor=?1 AND p.doc=d.id AND v.revision=d.revision),'')`
-const visible = ` FROM documents d JOIN versions v ON v.doc=d.id LEFT JOIN members m ON m.actor=?1 AND m.doc=d.id
+const fields = `coalesce(l.folder,''),coalesce(l.favorite,0),coalesce(l.pinned,0),coalesce(l.visited,0),d.id,v.title,v.revision,v.updated,d.owner=?1,(d.owner=?1 OR coalesce(m.editable,0)) AND d.archived=0,d.archived,coalesce((SELECT p.id FROM proposals p WHERE p.actor=?1 AND p.doc=d.id AND v.revision=d.revision),'')`
+const visible = ` FROM documents d JOIN versions v ON v.doc=d.id LEFT JOIN placements l ON l.doc=d.id AND l.actor=?1 LEFT JOIN members m ON m.actor=?1 AND m.doc=d.id
  WHERE (d.owner=?1 OR (d.archived=0 AND v.revision>=m.since))`
 
 func (v *Summary) fields() []any {
-	return []any{&v.ID, &v.Title, &v.Revision, &v.Updated, &v.Owner, &v.Editable, &v.Archived, &v.ProposalID}
+	return []any{&v.Folder, &v.Favorite, &v.Pinned, &v.Visited, &v.ID, &v.Title, &v.Revision, &v.Updated, &v.Owner, &v.Editable, &v.Archived, &v.ProposalID}
 }
 
 // List returns the current library, or a page of versions before an exclusive cursor.
 func (s *Store) List(ctx context.Context, o Owner, id string, before int64) ([]Summary, error) {
-	actor := key(o)
+	return list(ctx, s.db, key(o), id, before)
+}
+func list(ctx context.Context, q interface {
+	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
+}, actor, id string, before int64) ([]Summary, error) {
 	if actor == "" || before < 0 {
 		return nil, ErrInvalid
 	}
@@ -198,7 +234,7 @@ func (s *Store) List(ctx context.Context, o Owner, id string, before int64) ([]S
 		suffix = ` AND d.id=?2 AND (?3=0 OR v.revision<?3) ORDER BY v.revision DESC LIMIT 50`
 		args = append(args, id, before)
 	}
-	rows, err := s.db.QueryContext(ctx, "SELECT "+fields+visible+suffix, args...)
+	rows, err := q.QueryContext(ctx, "SELECT "+fields+visible+suffix, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -282,6 +318,7 @@ func (c Content) valid() bool {
 }
 
 type Change struct {
+	Folder          string   `json:"folder,omitempty"`
 	SelectedChanges []int    `json:"selected_changes,omitempty"`
 	ProposalID      string   `json:"proposal_id,omitempty"`
 	Base            int64    `json:"base_revision"`
@@ -320,7 +357,7 @@ func (s *Store) save(ctx context.Context, o Owner, id string, c Change, origin O
 	if c.Archived != nil {
 		modes++
 	}
-	if c.SelectedChanges != nil && c.ProposalID == "" || modes != 1 || c.Base == 0 && c.Content == nil {
+	if (c.Folder != "" && c.Base != 0) || c.SelectedChanges != nil && c.ProposalID == "" || modes != 1 || c.Base == 0 && c.Content == nil {
 		return empty, ErrInvalid
 	}
 	tx, err := s.db.BeginTx(ctx, nil)
@@ -363,6 +400,11 @@ func (s *Store) save(ctx context.Context, o Owner, id string, c Change, origin O
 	users, err := audience(ctx, tx, id)
 	if err != nil {
 		return empty, err
+	}
+	if c.Base == 0 && c.Folder != "" {
+		if err := place(ctx, tx, actor, id, PlacementChange{Folder: &c.Folder}); err != nil {
+			return empty, err
+		}
 	}
 	if c.ProposalID != "" {
 		suggestion, err := proposal(ctx, tx, actor, id, c.ProposalID)

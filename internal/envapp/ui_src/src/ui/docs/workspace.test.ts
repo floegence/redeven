@@ -37,7 +37,7 @@ beforeEach(() => {
     revision: 1,
   };
   http.mockReset().mockImplementation(async (url: string, init: RequestInit) => {
-    if (init.method === 'GET') return url.endsWith('/one') ? doc : [doc];
+    if (init.method === 'GET') return url.endsWith('/one') ? doc : { items: [doc], folders: [] };
     const { base_revision, content } = JSON.parse(String(init.body));
     expect(base_revision).toBe(doc.revision);
     writes.push(content);

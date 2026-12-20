@@ -1,13 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { recentTurns, reviewedContent, reviewedMarkdown } from './documentText';
+import { reviewedContent, reviewedMarkdown } from './documentText';
 
 describe('Redi writing scope', () => {
-  it('limits model context to the most recent complete pairs by count and UTF-8 bytes', () => {
-    const turns = Array.from({ length: 9 }, (_, i) => ({ request: String(i), reply: 'reply', ask: true }));
-    expect(recentTurns(turns)).toEqual(turns.slice(-6));
-    const large = { request: 'draft', reply: '界'.repeat(17000), ask: false };
-    expect(recentTurns([...turns, large, large])).toEqual([large]);
-  });
   it('saves only included changes in a copy and keeps the body for title-only suggestions', () => {
     const base = { title: 'Old', markdown: 'Draft' };
     const title = { before: 'Old', after: 'New', title: true };

@@ -1,4 +1,4 @@
-import { Button, Input } from '@floegence/floe-webapp-core/ui';
+import { Button } from '@floegence/floe-webapp-core/ui';
 import {
   Archive,
   BookOpen,
@@ -7,8 +7,8 @@ import {
   CodeXml,
   Download,
   FilePlus2,
-  FileText,
   History,
+  ListTree,
   KeyRound,
   PanelLeft,
   PenLine,
@@ -16,17 +16,20 @@ import {
   RotateCcw,
   Share2,
   Sparkles,
-  Users,
 } from 'lucide-solid';
-import { createEffect, createMemo, createSignal, For, on, Show, untrack } from 'solid-js';
+import { createEffect, createMemo, createSignal, on, Show, untrack } from 'solid-js';
 import { useI18n } from '../i18n';
 import { useEnvContext } from '../pages/EnvContext';
 import { readRendererScopedUIStorageItem, writeRendererScopedUIStorageItem } from '../services/uiStorage';
 import { DocumentDialogs, type Panel } from './DocumentDialogs';
 import { RediSidebar, type WritingAction, type WritingSession } from './RediSidebar';
 import { SelectionTools } from './SelectionTools';
+import { Outline } from './Outline';
+import { CommandMenu } from './CommandMenu';
+import type { RichCommand } from './structure';
+import { LibraryNav } from './LibraryNav';
 import { RichEditor } from './RichEditor';
-import { createDocsWorkspace, type DocumentRequest, type EditTarget, type Label } from './workspace';
+import { createDocsWorkspace, type DocumentRequest, type EditTarget, type Span, type Label } from './workspace';
 import './docs.css';
 
 type Navigation = { request?: DocumentRequest; consumed?: (request: DocumentRequest) => void };
@@ -90,14 +93,17 @@ export function DocsLibrary(
     visible: () => props.visible,
     writable: () => props.write,
   });
-  const [filter, setFilter] = createSignal<'all' | 'shared' | 'archived'>('all');
+  const [filter, setFilter] = createSignal('all');
   const [query, setQuery] = createSignal('');
   const [source, setSource] = createSignal(false);
   const [collapsed, setCollapsed] = createSignal(false);
+  const [outline, setOutline] = createSignal(false);
+  let commands: RichCommand | undefined;
+  let jumpHeading: ((node: HTMLElement) => void) | undefined;
   const [detail, setDetail] = createSignal(false);
   const [panel, setPanel] = createSignal<Panel>();
   const [reviewID, setReviewID] = createSignal<string>();
-  const [writing, setWriting] = createSignal<WritingSession>();
+  const [writing, setWriting] = createSignal<WritingSession & { action?: WritingAction }>();
   const [expanded, setExpanded] = createSignal(false);
   let askButton: HTMLButtonElement | undefined;
   let opening = 0;
@@ -116,18 +122,21 @@ export function DocsLibrary(
   const canAsk = () => props.execute && w.editable() && (source() || bound()) && !w.composing();
   const key = 'redeven.docs.current:' + props.scope;
   let container!: HTMLElement;
-  let capture: ((whole?: boolean) => EditTarget) | undefined;
+  let capture: ((whole?: boolean, range?: Span) => EditTarget) | undefined;
   let text: HTMLTextAreaElement | undefined, title: HTMLInputElement | undefined;
   let newTitle = false;
-  const rows = createMemo(() =>
-    w
-      .library()
-      .filter(
-        (row) =>
-          row.archived === (filter() === 'archived') &&
-          (filter() !== 'shared' || !row.owner) &&
-          (row.title || t('blank')).toLocaleLowerCase().includes(query().trim().toLocaleLowerCase()),
-      ),
+  const folder = () => w.folders().find((f) => f.id === filter())?.id;
+  createEffect(() => {
+    if (w.loaded() && !['all', 'recent', 'favorites', 'shared', 'archived'].includes(filter()) && !folder())
+      setFilter('all');
+  });
+  createEffect(
+    on(
+      createMemo(() => props.visible && props.ready && props.write && !w.head()?.archived && w.head()?.id),
+      (id) => {
+        if (id) void w.organize(id, { visit: true });
+      },
+    ),
   );
   const close = () => {
     setPanel(undefined);
@@ -139,7 +148,11 @@ export function DocsLibrary(
       if (!loaded || w.head() || w.busy() || props.request?.scope === props.scope) return;
       const last = readRendererScopedUIStorageItem(key);
       const first =
-        w.library().find((row) => row.id === last && !row.archived) ?? w.library().find((row) => !row.archived);
+        w.library().find((row) => row.id === last && !row.archived) ??
+        w
+          .library()
+          .filter((row) => !row.archived)
+          .sort((a, b) => (b.visited ?? 0) - (a.visited ?? 0))[0];
       if (first) void w.open(first.id);
     }),
   );
@@ -192,14 +205,14 @@ export function DocsLibrary(
     if (!props.execute || !props.write || !props.ready || !w.head()?.editable || w.remote()?.editable === false)
       resetWriting();
   });
-  function captureTarget(whole: boolean): EditTarget | undefined {
-    if (!source()) return capture?.(whole);
+  function captureTarget(whole: boolean, range?: Span): EditTarget | undefined {
+    if (!source()) return capture?.(whole, range);
     if (!text) return;
     const before = text.value,
-      from = whole ? 0 : text.selectionStart,
-      to = whole ? 0 : text.selectionEnd;
+      from = whole ? 0 : (range?.start ?? text.selectionStart),
+      to = whole ? 0 : (range?.end ?? text.selectionEnd);
     return {
-      range: from !== to ? from + '-' + to : undefined,
+      range: from !== to ? { start: from, end: to } : undefined,
       selection: from !== to ? before.slice(from, to) : undefined,
       replace(value) {
         if (before !== w.draft().markdown || !w.editable()) return false;
@@ -219,7 +232,10 @@ export function DocsLibrary(
     if (
       kind === 'header' &&
       writing() &&
-      (!target.selection || (writing()!.base === w.head() && writing()!.target.range === target.range))
+      (!target.selection ||
+        (writing()!.base === w.head() &&
+          writing()!.target.range?.start === target.range?.start &&
+          writing()!.target.range?.end === target.range?.end))
     ) {
       setExpanded(true);
       return;
@@ -237,7 +253,14 @@ export function DocsLibrary(
       !props.visible
     )
       return;
-    setWriting({ base: w.head()!, target, action });
+    setWriting({
+      base: w.head()!,
+      target,
+      action,
+      resume: kind === 'header' && !target.selection,
+      editor: source() ? 'source' : 'rich',
+      capture: captureTarget,
+    });
     setExpanded(true);
     setDetail(true);
   }
@@ -251,11 +274,12 @@ export function DocsLibrary(
   }
   async function create() {
     newTitle = true;
-    const ok = await w.create();
+    const group = folder();
+    const ok = await w.create(false, undefined, group);
     newTitle = false;
     if (ok) {
       setQuery('');
-      setFilter('all');
+      setFilter(group ?? 'all');
       setDetail(true);
     }
   }
@@ -295,6 +319,7 @@ export function DocsLibrary(
   };
   function choose(id: string) {
     if (id === w.head()?.id) {
+      if (!w.head()?.archived) void w.organize(id, { visit: true });
       setDetail(true);
       return;
     }
@@ -345,71 +370,16 @@ export function DocsLibrary(
             </button>
           </Show>
         </header>
-        <div class="docs-search">
-          <Input
-            aria-label={t('search')}
-            placeholder={t('search')}
-            value={query()}
-            onInput={(e) => setQuery(e.currentTarget.value)}
-          />
-        </div>
-        <div class="docs-filters">
-          <For each={['all', 'shared', 'archived'] as const}>
-            {(kind) => (
-              <button
-                type="button"
-                title={t(kind)}
-                aria-label={t(kind)}
-                aria-pressed={filter() === kind}
-                onClick={() => setFilter(kind)}
-              >
-                <Show when={kind !== 'all'} fallback={<span>{t(kind)}</span>}>
-                  {kind === 'archived' ? <Archive size={15} /> : <Users size={15} />}
-                </Show>
-              </button>
-            )}
-          </For>
-        </div>
-        <div class="docs-rows" aria-busy={!w.loaded()}>
-          <For
-            each={rows()}
-            fallback={
-              <Show when={w.loaded()}>
-                <p>{t('empty')}</p>
-              </Show>
-            }
-          >
-            {(row) => {
-              const selected = () => row.id === w.head()?.id;
-              const name = () => (selected() ? w.draft().title : row.title) || t('blank');
-              return (
-                <button
-                  type="button"
-                  class="docs-row"
-                  aria-current={selected() ? 'page' : undefined}
-                  disabled={w.busy()}
-                  onClick={() => choose(row.id)}
-                >
-                  {row.owner ? <FileText size={16} /> : <Users size={16} aria-label={t('shared')} />}
-                  <span>
-                    <span title={name()}>{name()}</span>
-                    <small>
-                      {i18n.formatDateTime(row.updated, {
-                        month: 'short',
-                        day: 'numeric',
-                        hour: '2-digit',
-                        minute: '2-digit',
-                      })}
-                    </small>
-                  </span>
-                  <Show when={row.proposal_id}>
-                    <Sparkles size={15} class="docs-spark" aria-label={t('review')} />
-                  </Show>
-                </button>
-              );
-            }}
-          </For>
-        </div>
+        <LibraryNav
+          w={w}
+          t={t}
+          write={props.write && props.ready}
+          filter={filter()}
+          query={query()}
+          setQuery={setQuery}
+          select={setFilter}
+          choose={choose}
+        />
         <Show when={w.failure() && !w.remote()}>
           <button type="button" class="docs-retry" onClick={retry}>
             {t(w.failure()!)} · {t('retry')}
@@ -421,7 +391,7 @@ export function DocsLibrary(
           </Button>
         </Show>
       </aside>
-      <main onCompositionStart={() => w.compose(true)} onCompositionEnd={() => w.compose(false)}>
+      <main>
         <Show
           when={w.head()}
           fallback={
@@ -449,6 +419,16 @@ export function DocsLibrary(
                   <Show when={!collapsed()} fallback={<PanelLeft />}>
                     <ChevronsLeft />
                   </Show>
+                </button>
+                <button
+                  type="button"
+                  class="docs-icon"
+                  aria-pressed={outline()}
+                  aria-label={t('outline')}
+                  title={t('outline')}
+                  onClick={() => setOutline(!outline())}
+                >
+                  <ListTree />
                 </button>
                 <span class="docs-status" role="status">
                   <Show when={status() === 'saved'}>
@@ -568,61 +548,83 @@ export function DocsLibrary(
                 enabled={props.visible && canAsk() && !w.remote() && !panel()}
                 open={(key) => void startWriting('selection', key)}
               />
-              <div class="docs-scroll">
-                <div class="docs-sheet">
-                  <input
-                    ref={title}
-                    class="docs-title"
-                    aria-label={t('title')}
-                    maxLength={240}
-                    value={w.draft().title}
-                    placeholder={t('blank')}
-                    readOnly={!w.editable()}
-                    onInput={(e) => w.update({ title: e.currentTarget.value })}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' && !e.isComposing) {
-                        e.preventDefault();
-                        e.currentTarget
-                          .closest('.docs-sheet')
-                          ?.querySelector<HTMLElement>('.ProseMirror,textarea')
-                          ?.focus();
-                      }
-                    }}
+              <Show when={props.visible && w.editable() && !panel() && !w.composing()}>
+                <CommandMenu t={t} rich={() => commands?.()} source={(markdown) => w.update({ markdown })} />
+              </Show>
+              <div class="docs-editor-region">
+                <Show when={outline()}>
+                  <Outline
+                    t={t}
+                    source={source()}
+                    markdown={w.draft().markdown}
+                    bound={bound()}
+                    jump={(node) => jumpHeading?.(node)}
+                    close={() => setOutline(false)}
                   />
-                  <Show when={w.epoch()} keyed>
-                    {(_epoch) => (
-                      <Show
-                        when={!source()}
-                        fallback={
-                          <textarea
-                            ref={text}
-                            aria-label={t('source')}
-                            value={w.draft().markdown}
-                            class="docs-source"
-                            readOnly={!w.editable()}
-                            spellcheck={false}
-                            onInput={(e) => w.update({ markdown: e.currentTarget.value })}
-                          />
+                </Show>
+                <div class="docs-scroll">
+                  <div
+                    class="docs-sheet"
+                    onCompositionStart={() => w.compose(true)}
+                    onCompositionEnd={() => w.compose(false)}
+                  >
+                    <input
+                      ref={title}
+                      class="docs-title"
+                      aria-label={t('title')}
+                      maxLength={240}
+                      value={w.draft().title}
+                      placeholder={t('blank')}
+                      readOnly={!w.editable()}
+                      onInput={(e) => w.update({ title: e.currentTarget.value })}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' && !e.isComposing) {
+                          e.preventDefault();
+                          e.currentTarget
+                            .closest('.docs-sheet')
+                            ?.querySelector<HTMLElement>('.ProseMirror,textarea')
+                            ?.focus();
                         }
-                      >
-                        <RichEditor
-                          initial={untrack(w.draft).markdown}
-                          editable={w.editable()}
-                          label={t}
-                          change={(markdown) => w.update({ markdown })}
-                          failure={w.setFailure}
-                          fallback={() => {
-                            setSource(true);
-                            w.setFailure('failed');
-                          }}
-                          bind={(value) => {
-                            capture = value;
-                            setBound(!!value);
-                          }}
-                        />
-                      </Show>
-                    )}
-                  </Show>
+                      }}
+                    />
+                    <Show when={w.epoch()} keyed>
+                      {(_epoch) => (
+                        <Show
+                          when={!source()}
+                          fallback={
+                            <textarea
+                              ref={text}
+                              aria-label={t('source')}
+                              value={w.draft().markdown}
+                              class="docs-source"
+                              placeholder={w.editable() ? t('write') : undefined}
+                              readOnly={!w.editable()}
+                              spellcheck={false}
+                              onInput={(e) => w.update({ markdown: e.currentTarget.value })}
+                            />
+                          }
+                        >
+                          <RichEditor
+                            initial={untrack(w.draft).markdown}
+                            editable={w.editable()}
+                            label={t}
+                            change={(markdown) => w.update({ markdown })}
+                            failure={w.setFailure}
+                            fallback={() => {
+                              setSource(true);
+                              w.setFailure('failed');
+                            }}
+                            bind={(value, run, jump) => {
+                              jumpHeading = jump;
+                              commands = run;
+                              capture = value;
+                              setBound(!!value);
+                            }}
+                          />
+                        </Show>
+                      )}
+                    </Show>
+                  </div>
                 </div>
               </div>
             </>

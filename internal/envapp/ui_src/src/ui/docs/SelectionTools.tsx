@@ -5,8 +5,8 @@ import type { Label } from './workspace';
 
 // Native textareas expose offsets but no range geometry. Mirror only the
 // prefix through the selected endpoint, with the editor's exact line wrapping.
-function sourceAnchor(input: HTMLTextAreaElement) {
-  if (input.selectionStart === input.selectionEnd) return;
+export function sourceAnchor(input: HTMLTextAreaElement, offset?: number) {
+  if (offset === undefined && input.selectionStart === input.selectionEnd) return;
   const mirror = document.createElement('div');
   const style = getComputedStyle(input);
   for (const key of [
@@ -32,13 +32,13 @@ function sourceAnchor(input: HTMLTextAreaElement) {
     top: box.top + input.clientTop - input.scrollTop + 'px',
   });
   const marker = document.createElement('span');
-  const end = input.selectionDirection === 'backward' ? input.selectionStart : input.selectionEnd;
+  const end = offset ?? (input.selectionDirection === 'backward' ? input.selectionStart : input.selectionEnd);
   marker.textContent = input.value.slice(end, end + 1) || ' ';
   mirror.append(input.value.slice(0, end), marker);
   input.parentElement!.append(mirror);
   const rect = marker.getBoundingClientRect();
   mirror.remove();
-  if (rect.top < box.top || rect.bottom > box.bottom) return;
+  if (offset === undefined && (rect.top < box.top || rect.bottom > box.bottom)) return;
   return rect;
 }
 

@@ -3,6 +3,7 @@ import {
   ArrowUp,
   Check,
   ChevronDown,
+  History,
   Languages,
   ListCollapse,
   MessageSquarePlus,
@@ -13,11 +14,13 @@ import {
   WandSparkles,
   X,
 } from 'lucide-solid';
-import { batch, createEffect, createMemo, createSignal, For, onCleanup, Show } from 'solid-js';
+import { createEffect, createMemo, createSignal, For, on, onCleanup, Show } from 'solid-js';
 import { useI18n } from '../i18n';
 import { ChangeReview } from './ChangeReview';
-import { bytes, recentTurns, reviewedMarkdown, type Exchange, type ReviewPart } from './documentText';
-import type { DocsWorkspace, EditTarget, Label, Snapshot } from './workspace';
+import { bytes, reviewedMarkdown } from './documentText';
+import type { DocsWorkspace, Label } from './workspace';
+import { createWriting, type WritingSession } from './writing';
+import { WritingHistory } from './WritingHistory';
 
 export const writingActions = [
   ['polish', WandSparkles, 'polishPrompt'],
@@ -26,11 +29,9 @@ export const writingActions = [
   ['translate', Languages, 'translatePrompt'],
 ] as const;
 export type WritingAction = (typeof writingActions)[number][2];
-export type WritingSession = { base: Snapshot; target: EditTarget; action?: WritingAction };
-type Result = { answer: string } | { markdown: string; parts: ReviewPart[] | null };
-
+export type { WritingSession } from './writing';
 export function RediSidebar(props: {
-  session: WritingSession;
+  session: WritingSession & { action?: WritingAction };
   open: boolean;
   w: DocsWorkspace;
   t: (key: Label) => string;
@@ -40,24 +41,32 @@ export function RediSidebar(props: {
   const {
     w,
     t,
-    session: { base, target, action },
+    session: { base, action },
   } = props;
   const i18n = useI18n();
-  const [turns, setTurns] = createSignal<Exchange[]>([]);
-  const [parts, setParts] = createSignal<ReviewPart[]>([]);
+  const [history, setHistory] = createSignal(false);
   const [prompt, setPrompt] = createSignal('');
+  const chat = createWriting(
+    w,
+    props.session,
+    () => props.open,
+    props.restart,
+    () => !!prompt(),
+  );
+  const { turns, parts, thread } = chat;
   const [ask, setAsk] = createSignal(false);
   const [pending, setPending] = createSignal('');
   const [error, setError] = createSignal<Label>();
   const [applied, setApplied] = createSignal(false);
   const [composing, setComposing] = createSignal(false);
-  const stale = () => w.head() !== base || w.dirty() || !!w.remote();
-  const unavailable = () => stale() || !w.editable() || w.composing() || applied();
-  const tooLarge = bytes(target.selection ?? base.markdown) > 65536;
+  const stale = () => !chat.attached() || w.head() !== base || w.dirty() || !!w.remote();
+  const unavailable = () =>
+    !!chat.failure() || chat.loading() || chat.syncing() || stale() || !w.editable() || w.composing() || applied();
+  const tooLarge = createMemo(() => bytes(chat.passage()) > 65536);
   const promptTooLong = createMemo(() => bytes(prompt().trim()) > 4096);
   const canSend = () =>
     !unavailable() &&
-    !tooLarge &&
+    !tooLarge() &&
     !pending() &&
     !composing() &&
     !!prompt().trim() &&
@@ -95,6 +104,14 @@ export function RediSidebar(props: {
       if (latest) log.scrollTop = latest.offsetTop;
     });
   }
+  createEffect(
+    on(
+      () => thread().total,
+      (count, previous) => {
+        if (count && (!previous || log.scrollHeight - log.scrollTop - log.clientHeight < 180)) revealLatest();
+      },
+    ),
+  );
   async function send() {
     if (!canSend()) return;
     const controller = new AbortController();
@@ -106,29 +123,13 @@ export function RediSidebar(props: {
     setError(undefined);
     revealLatest();
     try {
-      const data = await w.request<Result>(
-        '/' + base.id + '/suggest',
-        'POST',
-        {
-          revision: base.revision,
-          request: message,
-          selection: target.selection,
-          ask: question,
-          history: recentTurns(turns()),
-        },
-        controller.signal,
-      );
+      await chat.send(message, question, controller.signal);
       if (controller.signal.aborted || stale()) return;
-      const reply = 'answer' in data ? data.answer : data.markdown;
-      batch(() => {
-        setTurns([...turns(), { request: message, ask: question, reply }]);
-        if ('markdown' in data) setParts(data.parts ?? []);
-      });
       revealLatest();
     } catch (e) {
       if (controller.signal.aborted) return;
       const status = (e as { status?: number })?.status;
-      setError(status === 409 ? 'stale' : status === 413 ? 'editLimit' : 'rediFailed');
+      setError(status === 409 ? 'chatConflict' : status === 413 ? 'editLimit' : 'rediFailed');
       if (status === 404 || status === 409) void w.refresh();
       setPrompt(message);
     } finally {
@@ -142,7 +143,7 @@ export function RediSidebar(props: {
   function apply(selected: number[]) {
     if (unavailable() || pending()) return;
     try {
-      if (!target.replace(reviewedMarkdown(parts(), selected))) {
+      if (!chat.attached()?.replace(reviewedMarkdown(parts(), selected))) {
         setError('stale');
         return;
       }
@@ -175,6 +176,19 @@ export function RediSidebar(props: {
         <strong>{t('redi')}</strong>
         <span class="docs-space" />
         <button
+          type="button"
+          class="docs-icon"
+          aria-label={t('chats')}
+          title={t('chats')}
+          disabled={!!pending() || chat.loading()}
+          onClick={() => {
+            setHistory(true);
+            void chat.refresh();
+          }}
+        >
+          <History />
+        </button>
+        <button
           class="docs-icon"
           type="button"
           title={t('newChat')}
@@ -188,18 +202,54 @@ export function RediSidebar(props: {
           <X />
         </button>
       </header>
+      <Show when={history()}>
+        <WritingHistory
+          t={t}
+          chat={chat}
+          close={() => setHistory(false)}
+          chosen={() => {
+            setHistory(false);
+            setApplied(false);
+            setPrompt('');
+            setError();
+            revealLatest();
+            focus();
+          }}
+        />
+      </Show>
       <div class="docs-redi-scope">
-        <details open={target.selection !== undefined}>
+        <details open={thread().kind !== 'body'}>
           <summary>
             <ChevronDown size={14} />
-            <span>{t(target.selection === undefined ? 'whole' : 'selection')}</span>
-            <small>#{base.revision}</small>
+            <span>{t(thread().kind === 'body' ? 'whole' : 'selection')}</span>
+            <small>#{thread().revision}</small>
           </summary>
-          <div class="docs-passage">{target.selection ?? base.markdown}</div>
+          <div class="docs-passage">{chat.passage()}</div>
         </details>
       </div>
       <div class="docs-turns" ref={log} role="log" aria-label={t('redi')}>
-        <Show when={!turns().length && !pending()}>
+        <Show when={chat.loading()}>
+          <p role="status">{i18n.t('common.status.loading')}</p>
+        </Show>
+        <Show when={chat.failure()}>
+          <button type="button" class="docs-retry" onClick={() => void chat.refresh()}>
+            {t('failed')} · {t('retry')}
+          </button>
+        </Show>
+        <Show when={chat.first() > 1}>
+          <Button
+            size="sm"
+            variant="ghost"
+            loading={chat.syncing()}
+            onClick={async () => {
+              const old = log.scrollHeight;
+              if (await chat.earlier()) log.scrollTop += log.scrollHeight - old;
+            }}
+          >
+            {t('earlier')}
+          </Button>
+        </Show>
+        <Show when={!chat.loading() && !turns().length && !pending()}>
           <div class="docs-ideas">
             <p>{t('prompt')}</p>
             <For each={writingActions}>
@@ -218,7 +268,7 @@ export function RediSidebar(props: {
               <div class="docs-user-turn">{turn.request}</div>
               <Show when={!turn.ask} fallback={<div class="docs-answer">{turn.reply}</div>}>
                 <Show
-                  when={index() === lastEdit() && !applied()}
+                  when={index() === lastEdit() && !applied() && (parts().length > 0 || !stale())}
                   fallback={
                     <details>
                       <summary>{t('review')}</summary>
@@ -248,7 +298,7 @@ export function RediSidebar(props: {
         <Show when={stale() && !applied() && prompt()}>
           <div class="docs-passage">{prompt()}</div>
         </Show>
-        <Show when={applied() || stale() || tooLarge || promptTooLong() || error()}>
+        <Show when={applied() || stale() || tooLarge() || promptTooLong() || error()}>
           <p role="status">
             <Show when={applied()}>
               <Check size={15} />
@@ -258,7 +308,7 @@ export function RediSidebar(props: {
                 ? 'applied'
                 : stale()
                   ? 'stale'
-                  : tooLarge
+                  : tooLarge()
                     ? 'editLimit'
                     : promptTooLong()
                       ? 'promptLimit'
@@ -287,7 +337,7 @@ export function RediSidebar(props: {
               aria-label={t('prompt')}
               placeholder={t(ask() ? 'question' : 'prompt')}
               value={prompt()}
-              readOnly={!!pending()}
+              readOnly={!!pending() || chat.loading()}
               onInput={(e) => setPrompt(e.currentTarget.value)}
               onCompositionStart={() => setComposing(true)}
               onCompositionEnd={() => setComposing(false)}

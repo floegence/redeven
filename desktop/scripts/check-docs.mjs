@@ -146,6 +146,16 @@ await session.run(async () => {
   await side.waitFor({ state: 'hidden' });
   assert.equal((await body.innerText()).trim(), 'From Desktop');
   report.checks.push('Desktop selection toolbar and scoped Redi composer leave the text untouched');
+  const library = page.locator('.docs-page aside');
+  await button(library, 'Organize document · Desktop notes').click();
+  await button(page.getByRole('dialog'), 'Add to favorites').click();
+  await button(library, 'Favorites').click();
+  await library.locator('.docs-row').filter({ hasText: 'Desktop notes' }).waitFor();
+  await button(library, 'All documents').click();
+  await button(page, 'Outline').click();
+  await page.locator('.docs-outline').waitFor();
+  await button(page, 'Outline').click();
+  report.checks.push('Desktop favorites and outline');
   await button(page.locator('nav[data-floe-shell-slot="activity-bar"]'), 'Redi').click();
   await page.locator('.flower-composer textarea:visible').waitFor();
   const local = await welcome.evaluate(async () =>

@@ -6,16 +6,11 @@ import (
 	"errors"
 	"strings"
 
+	"github.com/floegence/redeven/internal/documents"
 	"github.com/floegence/redeven/internal/session"
 )
 
-// DocumentExchange is a completed turn in one private editor session.
-// Client-supplied context is data, never a trusted system or assistant message.
-type DocumentExchange struct {
-	Request string `json:"request"`
-	Reply   string `json:"reply"`
-	Ask     bool   `json:"ask"`
-}
+type DocumentExchange = documents.Exchange
 
 type DocumentTurn struct {
 	Request string             `json:"request"`

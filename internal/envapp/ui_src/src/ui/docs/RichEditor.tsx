@@ -24,6 +24,7 @@ import { history, redoCommand, undoCommand } from '@milkdown/kit/plugin/history'
 import { clipboard } from '@milkdown/kit/plugin/clipboard';
 import { listener, listenerCtx } from '@milkdown/kit/plugin/listener';
 import { callCommand, getMarkdown, replaceAll } from '@milkdown/kit/utils';
+import { TextSelection } from '@milkdown/kit/prose/state';
 import { Slice } from '@milkdown/kit/prose/model';
 import type { EditorView } from '@milkdown/kit/prose/view';
 import '@milkdown/kit/prose/view/style/prosemirror.css';
@@ -44,15 +45,20 @@ import {
   Undo2,
 } from 'lucide-solid';
 import { createEffect, createSignal, For, onCleanup, onMount, Show } from 'solid-js';
+import type { RichCommand } from './structure';
 import { bytes } from './documentText';
-import { limit, type EditTarget, type Label } from './workspace';
+import { limit, type EditTarget, type Span, type Label } from './workspace';
 
 export function RichEditor(props: {
   initial: string;
   editable: boolean;
   label: (key: Label) => string;
   change: (markdown: string) => void;
-  bind: (capture?: (whole?: boolean) => EditTarget) => void;
+  bind: (
+    capture?: (whole?: boolean, range?: Span) => EditTarget,
+    commands?: RichCommand,
+    jump?: (heading: HTMLElement) => void,
+  ) => void;
   failure: (key: Label) => void;
   fallback: () => void;
 }) {
@@ -123,16 +129,17 @@ export function RichEditor(props: {
     .use(history)
     .use(clipboard)
     .use(listener);
-  function capture(whole = false): EditTarget {
+  function capture(whole = false, range?: Span): EditTarget {
     const v = view()!;
     const { doc, selection } = v.state;
-    const { from, to } = selection;
+    const from = range?.start ?? selection.from,
+      to = range?.end ?? selection.to;
     return {
-      range: whole || selection.empty ? undefined : from + '-' + to,
-      selection: whole || selection.empty ? undefined : editor.action(getMarkdown({ from, to })),
+      range: whole || from === to ? undefined : { start: from, end: to },
+      selection: whole || from === to ? undefined : editor.action(getMarkdown({ from, to })),
       replace(markdown) {
         if (destroyed || v.state.doc !== doc || !props.editable) return false;
-        if (whole || selection.empty) editor.action(replaceAll(markdown));
+        if (whole || from === to) editor.action(replaceAll(markdown));
         else
           editor.action((ctx) => {
             const parsed = ctx.get(parserCtx)(markdown);
@@ -153,7 +160,35 @@ export function RichEditor(props: {
           return;
         }
         setView(editor.action((ctx) => ctx.get(editorViewCtx)));
-        props.bind(capture);
+        props.bind(
+          capture,
+          () => {
+            const v = view()!;
+            const { doc, selection } = v.state;
+            if (
+              v.composing ||
+              !selection.empty ||
+              selection.$from.parent.type.name !== 'paragraph' ||
+              selection.$from.parent.content.size
+            )
+              return;
+            return (key) => {
+              if (destroyed || !props.editable || doc !== v.state.doc || !selection.eq(v.state.selection)) return;
+              v.focus();
+              if (key === 'literalSlash') v.dispatch(v.state.tr.insertText('/'));
+              else if (key === 'heading1' || key === 'heading2' || key === 'heading3')
+                editor.action(callCommand(wrapInHeadingCommand.key, Number(key.at(-1))));
+              else tools.find(([label]) => label === key)?.[2]();
+            };
+          },
+          (node) => {
+            const v = view();
+            if (!v || destroyed || v.composing || !v.dom.contains(node)) return;
+            const pos = v.posAtDOM(node, 0);
+            v.dispatch(v.state.tr.setSelection(TextSelection.create(v.state.doc, pos)));
+            v.focus();
+          },
+        );
       })
       .catch(() => {
         if (!destroyed) props.fallback();
