@@ -144,6 +144,22 @@ func applyCellReview(ctx context.Context, tx *sql.Tx, actor, id string, doc Docu
 		return err
 	}
 	if strings.HasPrefix(reply, "{") {
+		if isPivotProposal(reply) {
+			p, e := scope.PivotProposal(doc.Workbook, reply)
+			if e != nil || len(review.Selected) != 1 || review.Selected[0] != 0 {
+				return ErrInvalid
+			}
+			r, _ := selectionRect(scope.Selection)
+			s := r.sheet(doc.Workbook)
+			if s.Pivots == nil {
+				s.Pivots = map[string]Pivot{}
+			}
+			if _, used := s.Pivots[scope.ID]; used {
+				return ErrConflict
+			}
+			s.Pivots[scope.ID] = p
+			return nil
+		}
 		c, err := scope.ChartProposal(doc.Workbook, reply)
 		if err != nil || len(review.Selected) != 1 || review.Selected[0] != 0 {
 			return ErrInvalid

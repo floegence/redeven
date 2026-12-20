@@ -1,4 +1,7 @@
 import { areas, areaName, overlap, parseArea, freezeRows } from './gridRules';
+import { orderedRows, partialTable, type SortKey } from './sheetOrder';
+import { sources, analysisError } from './sheetAnalysis';
+import { calculatedCell } from './sheetValue';
 import type { Model } from '@ironcalc/wasm';
 import {
   validChart,
@@ -16,7 +19,7 @@ export type Rectangle = { top: number; bottom: number; left: number; right: numb
 export type GridOperation = { sheet: number } & (
   | { kind: 'axis'; axis: 'x' | 'y'; at: number; count: number; remove: boolean }
   | { kind: 'deleteTab' }
-  | { kind: 'sort'; column: number; descending: boolean; area: Rectangle }
+  | { kind: 'sort'; column: number; descending: boolean; area: Rectangle; then?: SortKey[] }
 );
 export function shifted(n: number, at: number, count: number, remove: boolean) {
   if (n < at) return n;
@@ -59,10 +62,31 @@ export function shiftedLayout(tab: Worksheet, op: Extract<GridOperation, { kind:
     validation = move(tab.validation),
     conditions = move(tab.conditions);
   if (!merges || !conditions || !validation) return;
+  const tables = { ...tab.tables },
+    pivots = { ...tab.pivots };
+  for (const { id, spec, rect } of [...sources(tables), ...sources(pivots)]) {
+    const mapped = move({ [spec.range]: true });
+    if (!mapped) return;
+    const range = Object.keys(mapped)[0];
+    if ('aggregate' in spec) {
+      const relocate = (field: number) =>
+        axis === 'x' && at > rect.left && at <= rect.left + field - 1 ? field + count : field;
+      pivots[id] = {
+        ...spec,
+        range,
+        row: relocate(spec.row),
+        column: relocate(spec.column),
+        value: relocate(spec.value),
+      };
+    } else tables[id] = { ...spec, range };
+  }
+  if (analysisError({ ...tab, tables, pivots, merges })) return;
   const fx = tab.freeze_cols ?? 0,
     fy = freezeRows(tab);
   if (areas(merges).some(({ rect: r }) => (r.left <= fx && fx < r.right) || (r.top <= fy && fy < r.bottom))) return;
   return {
+    ...(tab.tables ? { tables } : {}),
+    ...(tab.pivots ? { pivots } : {}),
     ...(tab.merges ? { merges } : {}),
     ...(tab.conditions ? { conditions } : {}),
     ...(tab.validation ? { validation } : {}),
@@ -75,7 +99,9 @@ export function canShift(s: Worksheet, op: Extract<GridOperation, { kind: 'axis'
   const limit = axis === 'x' ? columns : rows;
   const fits = (n: number) => n < at || n + count <= limit;
   return (
-    [...Object.keys(s.cells), ...Object.keys(s.formats ?? {})].every((key) => fits(position(key)![axis])) &&
+    [...Object.keys(s.cells), ...Object.keys(s.formats ?? {}), ...Object.keys(s.numbers ?? {})].every((key) =>
+      fits(position(key)![axis]),
+    ) &&
     (axis === 'y' || Object.keys(s.widths ?? {}).every((col) => fits(position(col + '1')!.x)))
   );
 }
@@ -94,6 +120,7 @@ function shiftTab(s: Worksheet, op: Extract<GridOperation, { kind: 'axis' }>) {
   if (s.charts) s.charts = shiftCharts(s, op)!;
   s.cells = move(s.cells);
   if (s.formats) s.formats = move(s.formats);
+  if (s.numbers) s.numbers = move(s.numbers);
   if (s.widths && axis === 'x') s.widths = move(s.widths, true);
 }
 // Capture all formula sources before reordering. IronCalc relocates relative
@@ -107,22 +134,13 @@ function sortRows(model: Model, book: Workbook, op: Extract<GridOperation, { kin
   } = op;
   const s = book.sheets[sheet];
   if (areas(s.merges).some((m) => overlap(m.rect, op.area))) throw new RangeError();
-  const order = Array.from({ length: bottom - top + 1 }, (_, i) => {
-    const y = top + i;
-    return { y, value: model.getFormattedCellValue(sheet, y, column) };
-  });
-  const compare = new Intl.Collator('en', { numeric: true, sensitivity: 'base' });
-  order.sort((a, b) => {
-    if (!a.value || !b.value) return Number(!a.value) - Number(!b.value);
-    const x = Number(a.value),
-      y = Number(b.value);
-    return (
-      (descending ? -1 : 1) * (Number.isFinite(x) && Number.isFinite(y) ? x - y : compare.compare(a.value, b.value))
-    );
-  });
+  const keys = [{ column, descending }, ...(op.then ?? [])];
+  if (partialTable(s, op.area) || keys.some((k) => k.column < left || k.column > right)) throw new RangeError();
+  const order = orderedRows(top, bottom, keys, (x, y) => calculatedCell(model, sheet, y, x));
   model.setSelectedSheet(sheet);
   const cells = { ...s.cells },
-    formats = { ...s.formats };
+    formats = { ...s.formats },
+    numbers = { ...s.numbers };
   const moves = order.map(({ y }, i) => {
     if (y === top + i) return;
     for (let x = left; x <= right; x++)
@@ -144,6 +162,10 @@ function sortRows(model: Model, book: Workbook, op: Extract<GridOperation, { kin
         b = address({ x, y });
       if (cells[b]) s.cells[a] = cells[b].startsWith('=') ? model.getCellContent(sheet, top + i, x) : cells[b];
       else delete s.cells[a];
+      if (s.numbers) {
+        if (numbers[b]) s.numbers[a] = numbers[b];
+        else delete s.numbers[a];
+      }
       if (s.formats) {
         if (formats[b]) s.formats[a] = formats[b];
         else delete s.formats[a];

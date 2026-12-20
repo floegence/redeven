@@ -18,6 +18,9 @@ import {
   ListFilter,
   ChevronRight,
   ChevronLeft,
+  PanelsTopLeft,
+  Table2,
+  Hash,
   ChartColumn,
   MessageSquarePlus,
   Palette,
@@ -99,6 +102,20 @@ import { paintRange } from './gridActions';
 import { RangeTools, type RangePanel } from './RangeTools';
 import { SheetCommands, type Command } from './SheetCommands';
 import './gridTools.css';
+import { SheetDesign, type DesignPanel } from './SheetDesign';
+import { SheetPivots } from './SheetPivots';
+import {
+  profile,
+  analysisError,
+  numberRenderer,
+  extendTables,
+  sources,
+  numberPatch,
+  type PivotData,
+} from './sheetAnalysis';
+import { matchRow } from './sheetOrder';
+import './sheetAnalysis.css';
+import { formulaAssist } from './FormulaAssist';
 
 import { gridViewport, top, rowHeight } from './gridViewport';
 import { SheetControl } from './SheetControl';
@@ -130,6 +147,14 @@ export default function SheetsEditor(props: {
   const unmerge = createMemo(() => merges().some((m) => overlap(m.rect, range())));
   const [rangePanel, setRangePanel] = createSignal<RangePanel>();
   const [painter, setPainter] = createSignal<number>();
+  let paintCode = '';
+  const [design, setDesign] = createSignal<DesignPanel>();
+  const [pivots, setPivots] = createSignal(false);
+  const tables = createMemo(() => sources(sheet().tables));
+  const tableAt = (p: Cell) => tables().find((v) => includesCell(v.rect, p));
+  const activeTable = createMemo(() => tableAt(anchor()));
+  const source = () => (areaSize(range()) > 1 ? range() : (activeTable()?.rect ?? bounds(origin, extent(sheet()))));
+  const renderCustom = createMemo(() => numberRenderer(i18n.locale()));
   const [menuPoint, setMenuPoint] = createSignal({ x: 0, y: 0, keyboard: false });
   let editor!: HTMLDivElement;
   const ref = () => address(anchor());
@@ -183,6 +208,7 @@ export default function SheetsEditor(props: {
   const comment = () => void discussion.startCell(sheet().id, ref());
   createEffect(() => {
     if (discussion.open()) {
+      setPivots(false);
       setCharts(false);
       openChat(false);
       setMenu();
@@ -190,6 +216,7 @@ export default function SheetsEditor(props: {
   });
   createEffect(() => {
     if (chatOpen()) {
+      setPivots(false);
       discussion.close();
       setCharts(false);
       setMenu();
@@ -232,7 +259,34 @@ export default function SheetsEditor(props: {
       left: dir * primary.clientWidth * 0.8,
       behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
     });
+  const canPivot = () => !filter() && (editable() || Object.keys(sheet().pivots ?? {}).length > 0);
+  function showPivots() {
+    discussion.close();
+    openChat(false);
+    setCharts(false);
+    setMenu();
+    setPivots(!pivots());
+  }
+  function snapshot(d: PivotData) {
+    if (!editable() || book().sheets.length >= maxSheets) {
+      fail('sheetLimit');
+      return;
+    }
+    const cells: Worksheet['cells'] = {};
+    const write = (i: number, label: string, nums: (string | number | undefined)[]) => {
+      cells['A' + i] = safeText(label || '—');
+      nums.forEach((v, j) => {
+        if (v !== undefined) cells[letter(j + 2) + i] = typeof v === 'string' ? safeText(v || '—') : String(v);
+      });
+    };
+    write(1, d.dimension, [...d.columns, d.columns.length ? t('sheetTotal') : d.metric]);
+    d.rows.forEach((row, i) => write(i + 2, row.label, row.cells));
+    write(d.rows.length + 2, t('sheetTotal'), d.totals);
+    nextTab(cells);
+    setPivots(false);
+  }
   function showCharts() {
+    setPivots(false);
     discussion.close();
     openChat(false);
     setMenu();
@@ -244,7 +298,10 @@ export default function SheetsEditor(props: {
     setFilter();
     select(a);
     setEnd(b);
-    if (grid.closest('.sheets-workspace')!.clientWidth < 760) setCharts(false);
+    if (grid.closest('.sheets-workspace')!.clientWidth < 760) {
+      setCharts(false);
+      setPivots(false);
+    }
   }
   async function startChat() {
     if (!props.execute || !editable()) return;
@@ -363,7 +420,7 @@ export default function SheetsEditor(props: {
   function publish(next: Workbook, typing = false, structural = false) {
     if (!editable()) return false;
     if (!validSize(next)) {
-      fail(next.sheets.map(layoutError).find(Boolean) ?? 'sheetLimit');
+      fail(next.sheets.map((s) => layoutError(s) ?? analysisError(s)).find(Boolean) ?? 'sheetLimit');
       return false;
     }
     if (!typing || !session) {
@@ -405,6 +462,7 @@ export default function SheetsEditor(props: {
     worker = undefined;
   }
   let calculated: Workbook | undefined;
+  let previousResult: Calculation | undefined;
   function request(op?: SheetOperation) {
     const input = book();
     if (closed || input === emptyBook) return;
@@ -453,6 +511,7 @@ export default function SheetsEditor(props: {
           return;
         }
         calculated = input;
+        previousResult = data.result;
         setCalc(data.result);
         setPending(false);
       };
@@ -501,10 +560,23 @@ export default function SheetsEditor(props: {
   function point(a: string) {
     return calc()?.values[index()]?.[a];
   }
+  // Only unchanged literals can retain their presentation while the worker
+  // recalculates. Never let a cached value reach analysis or formula results.
+  function visiblePoint(a: string) {
+    const current = point(a);
+    if (current || !pending()) return current;
+    const last = calculated?.sheets[index()],
+      tab = sheet(),
+      raw = tab.cells[a];
+    if (raw && !raw.startsWith('=') && tab.id === last?.id && raw === last.cells[a])
+      return previousResult?.values[index()]?.[a];
+  }
   function display(a: string) {
-    const p = point(a),
+    const p = visiblePoint(a),
       format = sheet().formats?.[a] ?? 0;
     if (p?.number !== undefined) {
+      const pattern = sheet().numbers?.[a];
+      if (pattern) return renderCustom()(pattern, p.number);
       if (format & 8) return percentage().format(p.number);
       if (format & 16) return decimal().format(p.number);
     }
@@ -516,7 +588,8 @@ export default function SheetsEditor(props: {
     const cells = { ...sheet().cells };
     if (value) cells[a] = value;
     else delete cells[a];
-    updateTab({ cells }, typing);
+    const p = position(a)!;
+    updateTab(extendTables(sheet(), cells, bounds(p, p)), typing);
   }
   // Validated inputs may pass through incomplete values during typing or IME.
   let draft: { node: HTMLInputElement; key: string; id: string; rule: GridRule; before: string } | undefined;
@@ -539,7 +612,14 @@ export default function SheetsEditor(props: {
     setValue(key, value, true);
     if ((sheet().cells[key] ?? '') !== value) node.value = existing;
   }
+  const assistance = formulaAssist(
+    () => editor,
+    () => sheet().name,
+    cellInput,
+    t,
+  );
   function finish(cancel = false) {
+    assistance.close();
     if (draft) {
       const { node, key, id, rule, before } = draft;
       draft = undefined;
@@ -566,21 +646,34 @@ export default function SheetsEditor(props: {
     if (!f) return;
     if (!calc()) return previous;
     const out: number[] = [];
-    const needle = f.text.toLowerCase();
-    const last = Math.max(extent(sheet()).y, f.last);
+    const last = Math.max(extent(sheet()).y, f.area.bottom);
     for (let y = 1; y <= last; y++)
       if (
-        y < f.start ||
-        y > f.last ||
-        display(letter(f.column) + y)
-          .toLowerCase()
-          .includes(needle)
+        matchRow(f, y, (x) => {
+          const a = letter(x) + y;
+          return { shown: display(a), raw: point(a) };
+        })
       )
         out.push(y);
     return out;
   });
   const { scroll, scrollEvent, offsets, panes, template, visibleX, visibleY, rowIndex, reveal, colStyle } =
     gridViewport(() => grid, sheet, merges, filtered);
+  const totals = createMemo(() => {
+    const table = activeTable();
+    if (!table) return { count: 0, metrics: [] };
+    const r = table.rect,
+      values = calc()?.values[index()];
+    const lines = filtered();
+    const included = lines ? new Set(lines) : undefined;
+    return {
+      count: lines ? lines.filter((y) => y > r.top && y <= r.bottom).length : r.bottom - r.top,
+      metrics:
+        table.spec.totals && values
+          ? profile(r, values, (y) => !included || included.has(y)).filter((m) => m.numeric && Number.isFinite(m.sum))
+          : [],
+    };
+  });
   function advance(p: Cell, x: number, y: number) {
     const r = merged(p);
     return { x: (r && x > 0 ? r.right : p.x) + x, y: (r && y > 0 ? r.bottom : p.y) + y };
@@ -635,15 +728,34 @@ export default function SheetsEditor(props: {
       input.focus({ preventScroll: true });
       if (initial !== undefined) cellInput(initial, input);
       input.setSelectionRange(input.value.length, input.value.length);
+      assistance.inspect(input);
     });
   }
   function inputs(node: HTMLInputElement) {
-    node.oninput = () => cellInput(node.value, node);
+    const inspect = () => {
+      if (!w.composing()) assistance.inspect(node);
+    };
+    node.oninput = () => {
+      cellInput(node.value, node);
+      inspect();
+    };
+    node.onfocus = inspect;
+    node.onclick = inspect;
+    node.onkeyup = (e) => {
+      if (e.key !== 'Escape') inspect();
+    };
+    node.onselect = inspect;
     node.onblur = () => finish();
-    node.addEventListener('compositionstart', () => w.compose(true));
-    node.addEventListener('compositionend', () => w.compose(false));
+    node.addEventListener('compositionstart', () => {
+      assistance.close();
+      w.compose(true);
+    });
+    node.addEventListener('compositionend', () => {
+      w.compose(false);
+      inspect();
+    });
     node.onkeydown = (e) => {
-      if (e.isComposing) return;
+      if (e.isComposing || assistance.handle(e)) return;
       if (['Enter', 'Tab', 'Escape'].includes(e.key)) {
         e.preventDefault();
         e.stopPropagation();
@@ -698,7 +810,11 @@ export default function SheetsEditor(props: {
         if (flag) formats[a] = flag;
         else delete formats[a];
       }
-    updateTab(key === 'formats' ? { formats } : { cells: values });
+    updateTab(
+      key === 'formats'
+        ? { formats, ...(mask & 24 && sheet().numbers ? { numbers: numberPatch(sheet(), r, '')!.numbers } : {}) }
+        : { cells: values },
+    );
   }
   function nextTab(cells: Worksheet['cells'] = {}) {
     if (!editable() || book().sheets.length >= maxSheets) return;
@@ -750,7 +866,7 @@ export default function SheetsEditor(props: {
       }
     if (importing) nextTab(cells);
     else {
-      if (!updateTab({ cells })) return;
+      if (!updateTab(extendTables(sheet(), cells, bounds(start, { x: last, y: start.y + data.length - 1 })))) return;
       setEnd({ x: last, y: start.y + data.length - 1 });
     }
   }
@@ -943,7 +1059,7 @@ export default function SheetsEditor(props: {
     if (source === undefined || !editable()) return;
     const formats = paintRange(sheet(), range(), source);
     if (!formats) fail('sheetLimit');
-    else updateTab({ formats });
+    else updateTab({ formats, numbers: numberPatch(sheet(), range(), paintCode)!.numbers });
   }
   function openCommands(x: number, y: number, keyboard = false) {
     const box = editor.getBoundingClientRect();
@@ -965,7 +1081,15 @@ export default function SheetsEditor(props: {
       case 'sheetFind':
         setPanel(cmd);
         return;
+      case 'sheetPivot':
+        showPivots();
+        return;
+      case 'sheetTable':
+      case 'sheetNumberFormat':
+        setDesign(cmd);
+        return;
       case 'sheetPainter':
+        paintCode = sheet().numbers?.[ref()] ?? '';
         setPainter(painter() === undefined ? (sheet().formats?.[ref()] ?? 0) : undefined);
         return;
       case 'sheetMerge':
@@ -1004,27 +1128,33 @@ export default function SheetsEditor(props: {
     if (cond && matchesRule(cond, point(a))) flag = (flag & ~57348) | (cond.color! << 13);
     return {
       ...colStyle(p.x, m?.right),
+      ...assistance.highlight(p),
       ...cellStyle(flag),
       height: m ? (m.bottom - m.top + 1) * rowHeight + 'px' : undefined,
     };
   }
   function style(x: number, y: number) {
+    const table = tableAt({ x, y });
     const r = range(),
       a = address({ x, y }),
       flag = sheet().formats?.[a] ?? 0;
     return {
+      'is-table-header': table?.rect.top === y,
+      'is-table-band': !!table?.spec.banded && y > table.rect.top && (y - table.rect.top) % 2 === 0,
+      'is-ref': !!assistance.highlight({ x, y }),
       'is-active': ref() === a,
       'is-selected': x >= r.left && x <= r.right && y >= r.top && y <= r.bottom,
       'is-bold': !!(flag & 1),
       'is-italic': !!(flag & 2),
       'is-tinted': !!(flag & 4),
-      'is-number': point(a)?.number !== undefined,
-      'is-error': point(a)?.error === true,
+      'is-number': visiblePoint(a)?.number !== undefined,
+      'is-error': point(a)?.error === true && !(a === ref() && assistance.completing()),
     };
   }
   return (
     <div class="sheets-workspace" data-redi={chatOpen()}>
       <div class="sheets-editor" ref={editor}>
+        {assistance.ui()}
         <Show when={menu() === 'data'}>
           <SheetCommands
             t={t}
@@ -1035,9 +1165,28 @@ export default function SheetsEditor(props: {
             single={areaSize(range()) === 1}
             unmerge={unmerge()}
             pending={pending()}
+            canPivot={canPivot()}
             run={command}
             close={() => setMenu()}
           />
+        </Show>
+        <Show when={design()} keyed>
+          {(mode) => (
+            <SheetDesign
+              panel={mode}
+              tab={sheet()}
+              anchor={anchor()}
+              source={mode === 'sheetTable' ? source() : range()}
+              sample={point(ref())?.number}
+              editable={editable()}
+              t={t}
+              close={() => {
+                setDesign();
+                queueMicrotask(() => grid.focus({ preventScroll: true }));
+              }}
+              apply={(patch) => updateTab(patch)}
+            />
+          )}
         </Show>
         <Show when={rangePanel()} keyed>
           {(mode) => (
@@ -1094,6 +1243,13 @@ export default function SheetsEditor(props: {
               () => command(unmerge() ? 'sheetUnmerge' : 'sheetMerge'),
               !editable() || areaSize(range()) < 2,
             )}
+            {actions(
+              'sheetNumberFormat',
+              <Hash />,
+              () => command('sheetNumberFormat'),
+              !editable(),
+              !!sheet().numbers?.[ref()],
+            )}
             {format(8, 'sheetPercent', <Percent />)}
             {format(16, 'sheetDecimal', <span>{decimal().format(0)}</span>)}
             <i />
@@ -1109,6 +1265,7 @@ export default function SheetsEditor(props: {
             )}
             {actions('sheetDown', <ArrowDownToLine />, fill, !editable() || range().top === range().bottom)}
             <i />
+            {actions('sheetTable', <Table2 />, () => command('sheetTable'), !editable(), !!activeTable())}
             {actions('sheetStructure', <Grid2X2Plus />, () => setPanel('sheetStructure'), !editable() || !!filter())}
             {actions('sheetOrder', <ArrowDownWideNarrow />, () => setPanel('sheetOrder'), !!pending(), !!filter())}
             {actions('sheetFind', <Search />, () => setPanel('sheetFind'), !!filter())}
@@ -1136,6 +1293,7 @@ export default function SheetsEditor(props: {
               <span>{t('sheetData')}</span>
               <ChevronDown size={12} />
             </button>
+            {actions('sheetPivot', <PanelsTopLeft />, showPivots, !canPivot(), pivots())}
             <Show when={discussion.canPost()}>
               {actions('sheetComment', <MessageSquarePlus />, comment, discussion.busy() || w.gridTask())}
             </Show>
@@ -1244,7 +1402,11 @@ export default function SheetsEditor(props: {
           {(f) => (
             <div class="sheets-filter">
               <b>
-                {letter(f().column)} · {f().text} · {t('viewer')}
+                {t('sheetFilterRows')} ·{' '}
+                {f()
+                  .conditions.map((c) => letter(c.column))
+                  .join(', ')}{' '}
+                · {t('viewer')}
               </b>
               <button
                 type="button"
@@ -1284,6 +1446,7 @@ export default function SheetsEditor(props: {
             readOnly={!editable()}
             value={sheet().cells[ref()] ?? ''}
           />
+          {assistance.hints()}
           <For each={selectedRules()}>
             {(r) => (
               <button
@@ -1438,6 +1601,20 @@ export default function SheetsEditor(props: {
                             if (e.target === e.currentTarget) start();
                           }}
                         >
+                          <Show when={tableAt(p)?.rect.top === y && !editing()}>
+                            <button
+                              class="sheets-header-filter"
+                              aria-label={t('sheetOrder') + ' · ' + letter(x)}
+                              type="button"
+                              title={t('sheetOrder')}
+                              onClick={() => {
+                                select(p, false, false);
+                                setPanel('sheetOrder');
+                              }}
+                            >
+                              <ChevronDown size={13} />
+                            </button>
+                          </Show>
                           <Show when={notes().get(a)}>
                             {(item) => (
                               <button
@@ -1476,7 +1653,10 @@ export default function SheetsEditor(props: {
                           <Show
                             when={editing() && ref() === a}
                             fallback={
-                              <Show when={rule()?.kind === 'check' || rule()?.kind === 'list'} fallback={display(a)}>
+                              <Show
+                                when={rule()?.kind === 'check' || rule()?.kind === 'list'}
+                                fallback={a === ref() && assistance.completing() ? sheet().cells[a] : display(a)}
+                              >
                                 <SheetControl
                                   rule={rule()!}
                                   t={t}
@@ -1534,6 +1714,27 @@ export default function SheetsEditor(props: {
             </Show>
           </div>
         </div>
+        <Show when={activeTable()}>
+          {(table) => (
+            <div class="sheets-summary-strip">
+              <button type="button" disabled={!editable()} onClick={() => setDesign('sheetTable')}>
+                <Table2 size={14} />
+                {table().spec.name}
+              </button>
+              <span>
+                {t('sheetRecords')} <b>{totals().count}</b>
+              </span>
+              <For each={totals().metrics}>
+                {(m) => (
+                  <span>
+                    {m.name}
+                    <b>{renderNumbers().format(m.sum)}</b>
+                  </span>
+                )}
+              </For>
+            </div>
+          )}
+        </Show>
         <footer class="sheets-tabs">
           {actions('sheetAdd', <Plus />, () => nextTab(), !editable() || book().sheets.length >= maxSheets)}
           <div class="sheets-tab-list" role="tablist" aria-label={t('sheetTab')}>
@@ -1597,6 +1798,8 @@ export default function SheetsEditor(props: {
               index={index()}
               count={book().sheets.length}
               area={range()}
+              anchor={anchor()}
+              point={point}
               editable={editable()}
               filter={filter()}
               close={() => setPanel()}
@@ -1618,7 +1821,7 @@ export default function SheetsEditor(props: {
                 setPanel();
                 setFilter(f);
                 grid.scrollTo(0, 0);
-                select({ x: f?.column ?? 1, y: filtered()?.[0] ?? 1 });
+                select({ x: f?.area.left ?? 1, y: f?.header ? f.area.top : (filtered()?.[0] ?? 1) });
               }}
             />
           )}
@@ -1660,6 +1863,21 @@ export default function SheetsEditor(props: {
           </form>
         </Show>
       </div>
+      <Show when={pivots() && sheet().id} keyed>
+        {(_id) => (
+          <SheetPivots
+            t={t}
+            tab={sheet()}
+            selection={areaName(source())}
+            values={calc()?.values[index()]}
+            editable={editable() && !filter()}
+            close={() => setPivots(false)}
+            save={(next) => updateTab({ pivots: next })}
+            locate={mark}
+            snapshot={snapshot}
+          />
+        )}
+      </Show>
       <Show when={charts() && sheet().id} keyed>
         {(_id) => (
           <SheetCharts

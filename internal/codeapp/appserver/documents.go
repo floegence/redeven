@@ -380,6 +380,7 @@ func (g *Server) handleDocuments(w http.ResponseWriter, r *http.Request) bool {
 			}
 			var in struct {
 				Results   map[string]string       `json:"results,omitempty"`
+				Pivot     bool                    `json:"pivot,omitempty"`
 				Chart     bool                    `json:"chart,omitempty"`
 				Formulas  bool                    `json:"formulas,omitempty"`
 				Grant     string                  `json:"grant,omitempty"`
@@ -432,11 +433,12 @@ func (g *Server) handleDocuments(w http.ResponseWriter, r *http.Request) bool {
 						break
 					}
 					turn.Formulas = in.Formulas
+					turn.Pivot = in.Pivot
 					turn.Chart = in.Chart
-					if in.Chart && (in.Ask || in.Formulas) {
+					if (in.Chart || in.Pivot) && (in.Chart && in.Pivot || in.Ask || in.Formulas) {
 						return fail(400)
 					}
-				} else if in.Chart || in.Formulas || in.Results != nil || in.Grant != "" {
+				} else if in.Pivot || in.Chart || in.Formulas || in.Results != nil || in.Grant != "" {
 					return fail(400)
 				}
 				source = doc.Markdown
@@ -512,7 +514,13 @@ func (g *Server) handleDocuments(w http.ResponseWriter, r *http.Request) bool {
 				if e != nil || doc.Revision != in.Revision || doc.Grant != in.Grant {
 					return fail(409)
 				}
-				if in.Chart {
+				if in.Pivot {
+					p, e := in.Thread.PivotProposal(doc.Workbook, suggestion)
+					if e != nil {
+						return fail(502)
+					}
+					suggestion = p.Proposal()
+				} else if in.Chart {
 					c, e := in.Thread.ChartProposal(doc.Workbook, suggestion)
 					if e != nil {
 						return fail(502)

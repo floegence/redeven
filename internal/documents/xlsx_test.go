@@ -49,6 +49,22 @@ func TestWorkbookExcelRoundTrip(t *testing.T) {
 		t.Fatal("invalid input")
 	}
 }
+func TestExcelNumberPatterns(t *testing.T) {
+	book := &Workbook{Version: 1, Sheets: []Worksheet{{ID: uuid.NewString(), Name: "Orders", Cells: map[string]string{"A1": "-12.5", "A2": "0.245", "A3": "=A1+A2"}, Formats: map[string]int{"A1": 1}, Numbers: map[string]string{"A1": "$#,##0.00", "A2": "0.0#%", "A3": "#,##0.000", "B5": "0.###"}}}}
+	data, err := book.ExportExcel()
+	if err != nil {
+		t.Fatal(err)
+	}
+	loaded, err := ImportExcel(data)
+	if err != nil {
+		t.Fatal(err)
+	}
+	loaded.Sheets[0].ID = book.Sheets[0].ID
+	if !sameWorkbook(book, loaded) {
+		t.Fatalf("unexpected format conversion: %+v", loaded)
+	}
+}
+
 func TestExcelMergePreflight(t *testing.T) {
 	for _, refs := range []string{`<mergeCell ref="A1:A3"/><mergeCell ref="A2:C2"/>`, `<mergeCell ref="A1:CZ9999"/>`, `<mergeCell ref="D1:C1"/>`} {
 		var count int

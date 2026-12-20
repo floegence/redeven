@@ -28,9 +28,9 @@ const button = (scope, name) => scope.getByRole('button', { name, exact: true })
 const editor = (page) => page.locator('.docs-body .ProseMirror');
 const saved = (page) => expect(page.locator('.docs-status')).toHaveText('Saved', { timeout: 8000 });
 const dialog = (page) => page.getByRole('dialog');
-async function navigate(page) {
+async function navigate(page, docs = 'Docs') {
   await page.getByRole('tab', { name: 'Activity', exact: true }).click();
-  await button(page.locator('nav[data-floe-shell-slot="activity-bar"]'), 'Docs').click();
+  await button(page.locator('nav[data-floe-shell-slot="activity-bar"]'), docs).click();
   await expect(page.locator('.docs-page')).toBeVisible({ timeout: 10000 });
 }
 async function signIn() {
@@ -248,6 +248,211 @@ async function teamCollaboration() {
 const sheetPrompt = 'Build an editable forecast spreadsheet with line totals.';
 let sheetCall = false,
   sheetResult = false;
+async function sheetAnalysis() {
+  const a = await signIn(),
+    modal = dialog(a),
+    bar = a.locator('.sheets-address'),
+    fx = a.locator('.sheets-formula');
+  const tool = (name) => button(a.locator('.sheets-tools'), name),
+    cell = (key) => a.locator('[data-cell="' + key + '"]');
+  const select = async (key) => {
+    await bar.fill(key);
+    await bar.press('Enter');
+    await expect(bar).toHaveValue(key);
+  };
+  const menu = async (name) => {
+    await tool('Data').click();
+    await a.getByRole('menuitem', { name, exact: true }).click();
+  };
+  const apply = async () => {
+    await button(modal, 'Apply').click();
+    await expect(modal).toHaveCount(0);
+  };
+  const shot = async (name) => {
+    await a.mouse.move(458, 48);
+    await a.screenshot({ path: path.join(reports, 'sheets-' + name + '.png'), animations: 'disabled' });
+  };
+  await button(a.locator('.docs-page > aside'), 'New spreadsheet').click();
+  await a.locator('.docs-book-title').fill('Revenue by market');
+  const raw = [
+    'Market,Channel,Revenue,Units,Quarter,Owner',
+    'North,Direct,12400,81,Q1,Ada',
+    'South,Retail,18350,113,Q1,Nora',
+    'West,Direct,15600,94,Q1,Theo',
+    'East,Retail,14200,89,Q1,Jo',
+    'North,Retail,11000,75,Q2,Ada',
+    'South,Direct,12300,88,Q2,Nora',
+    'West,Retail,9400,72,Q2,Theo',
+    'East,Direct,10000,64,Q2,Jo',
+    'North,Direct,12800,91,Q3,Ada',
+    'South,Retail,16400,107,Q3,Nora',
+    'West,Direct,17600,108,Q3,Theo',
+    'East,Direct,13800,86,Q3,Jo',
+  ].join('\n');
+  await a
+    .locator('.sheets-tools input[type=file]')
+    .setInputFiles({ name: 'Sales.csv', mimeType: 'text/csv', buffer: Buffer.from(raw) });
+  await expect(cell('C13')).toHaveText('13800');
+  await button(a, 'Rename sheet').click();
+  await a.locator('.sheets-rename input').fill('Sales');
+  await a.locator('.sheets-rename input').press('Enter');
+  await expect(a.getByRole('tab', { name: 'Sales' })).toBeVisible();
+  await select('A1:F13');
+  await menu('Table');
+  await modal.getByLabel('Name', { exact: true }).fill('Orders');
+  await shot('table-design');
+  await apply();
+  await expect(a.locator('.sheets-summary-strip')).toContainText('Orders');
+  await select('C2:C13');
+  await menu('Custom number format');
+  await modal.getByLabel('Format code').fill('$#,##0.00');
+  await expect(modal.locator('output')).toHaveText('$12,400.00');
+  await apply();
+  await expect(cell('C2')).toHaveText('$12,400.00');
+  await select('A14');
+  await fx.fill('West');
+  await fx.press('Enter');
+  await expect(cell('A14')).toHaveText('West');
+  await select('A14');
+  await expect(a.locator('.sheets-summary-strip')).toContainText('13');
+  await tool('Undo').click();
+  await expect(cell('A14')).toHaveText('');
+  await select('G2');
+  await fx.fill('=SU');
+  await expect(a.locator('.sheets-functions')).toContainText('SUMIF');
+  await expect(cell('G2')).toHaveText('=SU');
+  await shot('completion');
+  await fx.press('Tab');
+  await expect(fx).toHaveValue('=SUM(');
+  await fx.fill('=SUM(C2:C13,D2:D13');
+  await expect(cell('C5')).toHaveClass(/is-ref/);
+  await expect(cell('D5')).toHaveClass(/is-ref/);
+  await expect(a.locator('.sheets-fn-hints')).toContainText('D2:D13');
+  await expect(cell('C2')).toHaveText('$12,400.00');
+  await shot('references');
+  await fx.press('Escape');
+  await expect(cell('G2')).toHaveText('');
+  await select('A2');
+  await expect(cell('C2')).toHaveText('$12,400.00');
+  await tool('Pivot table').click();
+  const pane = a.locator('.sheets-pivots');
+  await pane.getByLabel('Name', { exact: true }).fill('Revenue by market');
+  await pane.getByLabel('Group columns by').selectOption('2');
+  await expect(pane.getByLabel('Table', { exact: true }).locator('option:checked')).toContainText('Orders');
+  await pane.getByLabel('Value', { exact: true }).selectOption('3');
+  await expect(pane.locator('tbody')).toContainText('36,200');
+  await shot('pivot-design');
+  await button(pane, 'Insert pivot table').click();
+  await expect(pane.locator('.sheets-matrix')).toContainText('42,600');
+  await saved(a);
+  await shot('pivot');
+  await select('C14');
+  await fx.fill('100');
+  await fx.press('Enter');
+  await expect(pane.locator('tfoot')).toContainText('163,950');
+  await expect(pane.locator('.sheets-source')).toContainText('A1:F14');
+  await tool('Undo').click();
+  await expect(pane.locator('tfoot')).toContainText('163,850');
+  await select('A2');
+  await a.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+  await expect(a.locator('html')).toHaveClass(/dark/);
+  await a.setViewportSize({ width: 1200, height: 800 });
+  await shot('pivot-dark');
+  await a.emulateMedia({ colorScheme: 'light', reducedMotion: 'no-preference' });
+  await a.setViewportSize({ width: 390, height: 820 });
+  await shot('pivot-compact');
+  await a.setViewportSize({ width: 1440, height: 940 });
+  const twin = await a.context().newPage();
+  await twin.goto(a.url());
+  await navigate(twin);
+  await twin.getByRole('tab', { name: 'Sales' }).click();
+  await expect(twin.locator('[data-cell="C2"]')).toHaveText('$12,400.00');
+  await twin.locator('[data-cell="C2"]').click();
+  await twin.locator('.sheets-formula').fill('13400');
+  await twin.locator('.sheets-formula').press('Enter');
+  await saved(twin);
+  await expect(pane.locator('tbody')).toContainText('37,200');
+  await twin.close();
+  await button(pane, 'Copy values to new sheet').click();
+  await expect(cell('D2')).toHaveText('37200');
+  await a.getByRole('tab', { name: 'Sales' }).click();
+  await select('A2');
+  await cell('A1').locator('.sheets-header-filter').click();
+  await button(modal, 'Add sort level').click();
+  await modal.getByLabel('Add sort level 2').selectOption('3');
+  await shot('sort');
+  await button(modal, 'Sort rows').click();
+  await expect(cell('A2')).toHaveText('East');
+  await expect(cell('C2')).toHaveText('$10,000.00');
+  await select('A2');
+  await tool('Sort and filter').click();
+  await modal.getByLabel('Filter by text').fill('East');
+  await button(modal, 'Add filter').click();
+  await modal.getByLabel('Filter rows 2').selectOption('3');
+  await modal.getByLabel('Add filter 2').selectOption('above');
+  await modal.getByLabel('Value 2').fill('12000');
+  await expect(modal.getByLabel('Filter rows 2')).toHaveCSS('appearance', 'none');
+  await shot('filter');
+  await button(modal, 'Filter rows').click();
+  await expect(cell('A2')).toHaveCount(0);
+  await expect(cell('A3')).toHaveText('East');
+  await expect(a.locator('.sheets-summary-strip')).toContainText('28,000');
+  await button(a, 'Clear filter').click();
+  await saved(a);
+  await select('A1:D13');
+  await tool('Edit with Redi').click();
+  const side = a.locator('.sheets-redi');
+  await side.locator('.sheets-insight summary').click();
+  await expect(side.locator('.sheets-insight')).toContainText('Distinct values 4');
+  await expect
+    .poll(() =>
+      side.locator('.sheets-insight').evaluate((el) => {
+        const panel = el.closest('aside').getBoundingClientRect(),
+          box = el.getBoundingClientRect();
+        return box.left >= panel.left + 8 && box.right <= panel.right - 8;
+      }),
+    )
+    .toBe(true);
+  await shot('insights');
+  await side.locator('.sheets-insight summary').click();
+  await button(side, 'Pivot table').click();
+  await side.locator('textarea').fill('Summarize selected market revenue with a pivot chart');
+  await side.locator('textarea').press('Enter');
+  await expect(side.locator('.sheets-matrix')).toContainText('37,200');
+  await expect(side.locator('.sheets-plot')).toBeVisible();
+  assert.equal(result.pivotScope, true);
+  await shot('pivot-redi');
+  await button(side, 'Insert pivot table').click();
+  await expect(side.locator('footer')).toContainText(/applied/i);
+  await button(side, 'Close').click();
+  await saved(a);
+  await a.reload();
+  await navigate(a);
+  await a.getByRole('tab', { name: 'Sales' }).click();
+  await tool('Pivot table').click();
+  await pane.locator('select').selectOption({ label: 'Regional sales' });
+  await expect(pane.locator('.sheets-matrix')).toContainText('37,200');
+  await button(pane, 'Delete pivot table').click();
+  await tool('Undo').click();
+  await expect(pane.locator('select option')).toHaveCount(2);
+  await saved(a);
+  await a.evaluate(() => localStorage.setItem('redeven_ui_language_preference', 'zh-CN'));
+  await a.reload();
+  await navigate(a, '文档');
+  await a.getByRole('tab', { name: 'Sales' }).click();
+  await tool('数据透视表').click();
+  await pane.locator('select').selectOption({ label: 'Regional sales' });
+  await expect(pane.locator('tfoot')).toContainText('164,850');
+  await expect(pane.locator('tfoot')).toContainText('总计');
+  await shot('pivot-zh');
+  await a.context().close();
+  result.checks.push(
+    'Table growth, custom currency, grammar completion and reference colors',
+    'Two-axis pivot, live peer update, totals and snapshot',
+    'Multi-key sort, two-column numeric filter and visible totals',
+    'Selection-only Redi insights, reviewed pivot and chart, reload and undo',
+  );
+}
 async function sheetRangeTools() {
   const a = await signIn(),
     grid = a.locator('.sheets-grid'),
@@ -981,6 +1186,7 @@ s.append(['Code','Rate','Units','Total'])
 s.append(['00032',17.25,4,'=B2*C2'])
 s.freeze_panes='A2'
 s['A1'].font=Font(bold=True)
+s['B2'].number_format='$#,##0.000'
 s.column_dimensions['A'].width=22
 w.create_sheet('Summary')['A1']="='Unit costs'!D2"
 w.save(sys.stdout.buffer)`;
@@ -990,6 +1196,7 @@ assert w.sheetnames==['Unit costs','Summary']
 s=w.active
 assert s['A2'].value=='00032' and s['B2'].value==17.25 and s['C2'].value==4
 assert s['D2'].value=='=B2*C2' and s['A1'].font.bold and s.freeze_panes=='A2'
+assert s['B2'].number_format=='$#,##0.000'
 assert abs(s.column_dimensions['A'].width-22)<0.2
 assert w['Summary']['A1'].value=="='Unit costs'!D2"
 print(openpyxl.__version__)`;
@@ -1004,6 +1211,7 @@ print(openpyxl.__version__)`;
       });
     await button(dialog(a), 'New spreadsheet').click();
     await expect(cell('A2')).toHaveText('00032');
+    await expect(cell('B2')).toHaveText('$17.250');
     await expect(cell('D2')).toHaveText('69');
     await a.getByRole('tab', { name: 'Summary', exact: true }).click();
     await expect(cell('A1')).toHaveText('69');
@@ -1018,7 +1226,7 @@ print(openpyxl.__version__)`;
       await output.delete();
     }
     result.checks.push(
-      'Independent XLSX round trip with two tabs, cross-tab formula, literal identifier, typed numbers, font, freeze and width',
+      'Independent XLSX round trip with two tabs, cross-tab formula, literal identifier, custom currency, typed numbers, font, freeze and width',
     );
   }
   await a.context().close();
@@ -1039,7 +1247,23 @@ const provider = createServer(async (req, res) => {
   const send = (value) => res.write('data: ' + JSON.stringify(value) + '\n\n');
   const messages = JSON.stringify(payload.messages ?? payload.input ?? []).replace(/\\+"/g, '"');
   if (!payload.tools?.length) {
-    if (messages.includes('Chart the selected studio data')) {
+    if (messages.includes('Summarize selected market revenue with a pivot chart')) {
+      result.pivotScope =
+        messages.includes('"pivot":true') &&
+        messages.includes('"range":"A1:D13"') &&
+        messages.includes('13400') &&
+        !messages.includes('Nora') &&
+        messages.includes('one-based column positions');
+      reply = JSON.stringify({
+        kind: 'pivot',
+        title: 'Regional sales',
+        row: 1,
+        column: 2,
+        value: 3,
+        aggregate: 'sum',
+        chart: 'column',
+      });
+    } else if (messages.includes('Chart the selected studio data')) {
       result.chartScope =
         messages.includes('"chart":true') &&
         messages.includes('"range":"A1:C7"') &&
@@ -1213,6 +1437,7 @@ try {
   models('apply', '--state-root', state, '--revision', revision);
   browser = await webkit.launch({ headless: true, downloadsPath: path.join(root, 'downloads') });
   result.browser = browser.version();
+  await sheetAnalysis();
   await sheetRangeTools();
   await sheetCharts();
   await sheetEditing();

@@ -1,5 +1,6 @@
 import { createMemo, createSignal, For, onCleanup, onMount, Show } from 'solid-js';
 import { Button, Input } from '@floegence/floe-webapp-core/ui';
+import { aggregates } from './sheetAnalysis';
 import { freezeRows, ruleLabels } from './gridRules';
 import { colorNames } from './SheetFormats';
 import { position, letter, sameChart, type Workbook, type Worksheet } from './workbook';
@@ -24,6 +25,29 @@ function SheetPreview(props: { book: Workbook; compare?: Workbook; t: (key: Labe
     if (!tab) return values;
     if (freezeRows(tab) || tab.freeze_cols)
       values.set(props.t('sheetPanes'), freezeRows(tab) + ' × ' + (tab.freeze_cols ?? 0));
+    for (const table of Object.values(tab.tables ?? {}))
+      values.set(
+        props.t('sheetTable') + ' · ' + table.name,
+        [
+          table.range,
+          ...(table.banded ? [props.t('sheetBanded')] : []),
+          ...(table.totals ? [props.t('sheetTotals')] : []),
+          ...(table.expand ? [props.t('sheetGrow')] : []),
+        ].join(' · '),
+      );
+    for (const [i, p] of Object.values(tab.pivots ?? {}).entries())
+      values.set(
+        props.t('sheetPivot') + ' ' + (i + 1) + ' · ' + p.title,
+        [
+          ...(p.table_id && tab.tables?.[p.table_id] ? [tab.tables[p.table_id].name] : []),
+          p.range,
+          props.t(aggregates[p.aggregate]),
+          props.t('sheetGroupRows') + ' ' + p.row,
+          props.t('sheetGroupCols') + ' ' + (p.column || '—'),
+          props.t('sheetValue') + ' ' + p.value,
+          props.t(p.chart === 'none' ? 'sheetNone' : p.chart === 'column' ? 'sheetColumn' : 'sheetLine'),
+        ].join(' · '),
+      );
     for (const key of Object.keys(tab.merges ?? {})) values.set(props.t('sheetMerge') + ' · ' + key, '');
     for (const k of ['conditions', 'validation'] as const)
       for (const [key, rule] of Object.entries(tab[k] ?? {})) {
@@ -53,7 +77,7 @@ function SheetPreview(props: { book: Workbook; compare?: Workbook; t: (key: Labe
       cols = new Set<number>();
     for (const s of [active(), other()]) {
       if (!s) continue;
-      for (const a of [...Object.keys(s.cells), ...Object.keys(s.formats ?? {})]) {
+      for (const a of [...Object.keys(s.cells), ...Object.keys(s.formats ?? {}), ...Object.keys(s.numbers ?? {})]) {
         const p = position(a)!;
         rows.add(p.y);
         cols.add(p.x);
@@ -158,10 +182,13 @@ function SheetPreview(props: { book: Workbook; compare?: Workbook; t: (key: Labe
                               title={key}
                               data-changed={
                                 !!other() &&
-                                (value() !== other()?.cells[key] || active().formats?.[key] !== other()?.formats?.[key])
+                                (value() !== other()?.cells[key] ||
+                                  active().numbers?.[key] !== other()?.numbers?.[key] ||
+                                  active().formats?.[key] !== other()?.formats?.[key])
                               }
                             >
                               {value()}
+                              <Show when={active().numbers?.[key]}>{(code) => <small> · {code()}</small>}</Show>
                             </td>
                           );
                         }}

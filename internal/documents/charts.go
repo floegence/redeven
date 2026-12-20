@@ -30,28 +30,9 @@ func (scope WritingScope) ChartProposal(book *Workbook, reply string) (Chart, er
 	var c Chart
 	r, ok := selectionRect(scope.Selection)
 	tab := r.sheet(book)
-	if scope.Kind != "cells" || !ok || tab == nil || len(tab.Charts) >= MaxCharts || len(reply) > 2048 || !json.Valid([]byte(reply)) {
+	if scope.Kind != "cells" || !ok || tab == nil || len(tab.Charts) >= MaxCharts || !proposalObject(reply, map[string]any{"kind": &c.Kind, "title": &c.Title, "header": &c.Header}) {
 		return Chart{}, ErrInvalid
 	}
-	dec := json.NewDecoder(strings.NewReader(reply))
-	if first, _ := dec.Token(); first != json.Delim('{') {
-		return Chart{}, ErrInvalid
-	}
-	var header *bool
-	fields := map[string]any{"kind": &c.Kind, "title": &c.Title, "header": &header}
-	for dec.More() {
-		key, _ := dec.Token()
-		name, _ := key.(string)
-		dest, ok := fields[name]
-		if !ok || dec.Decode(dest) != nil {
-			return Chart{}, ErrInvalid
-		}
-		delete(fields, name)
-	}
-	if len(fields) > 0 || header == nil {
-		return Chart{}, ErrInvalid
-	}
-	c.Header = *header
 	_, c.Range, _ = strings.Cut(scope.Selection, "!")
 	if !c.valid(tab.ID) {
 		return Chart{}, ErrInvalid

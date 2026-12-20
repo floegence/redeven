@@ -256,11 +256,19 @@ func (s *Store) AppendWriting(ctx context.Context, o Owner, id string, v Writing
 		return ErrConflict
 	}
 	if v.Kind == "cells" && !e.Ask && strings.HasPrefix(e.Reply, "{") {
-		c, err := v.ChartProposal(doc.Workbook, e.Reply)
-		if err != nil {
-			return err
+		if isPivotProposal(e.Reply) {
+			p, err := v.PivotProposal(doc.Workbook, e.Reply)
+			if err != nil {
+				return err
+			}
+			e.Reply = p.Proposal()
+		} else {
+			c, err := v.ChartProposal(doc.Workbook, e.Reply)
+			if err != nil {
+				return err
+			}
+			e.Reply = c.Proposal()
 		}
-		e.Reply = c.Proposal()
 	} else if v.Kind == "cells" && !e.Ask {
 		edits, err := v.CellEdits(doc.Workbook, e.Reply, false)
 		if err != nil {

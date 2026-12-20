@@ -25,9 +25,12 @@ type Workbook struct {
 	Sheets  []Worksheet `json:"sheets"`
 }
 type Worksheet struct {
-	ID    string            `json:"id"`
-	Name  string            `json:"name"`
-	Cells map[string]string `json:"cells"`
+	Tables  map[string]DataTable `json:"tables,omitempty"`
+	Pivots  map[string]Pivot     `json:"pivots,omitempty"`
+	Numbers map[string]string    `json:"numbers,omitempty"`
+	ID      string               `json:"id"`
+	Name    string               `json:"name"`
+	Cells   map[string]string    `json:"cells"`
 	// Bit flags for emphasis, fill and presentation of numeric values.
 	Formats    map[string]int      `json:"formats,omitempty"`
 	Widths     map[string]int      `json:"widths,omitempty"`
@@ -50,7 +53,7 @@ func sameWorkbook(a, b *Workbook) bool {
 	}
 	for i, x := range a.Sheets {
 		y := b.Sheets[i]
-		if x.ID != y.ID || x.Name != y.Name || !sameLayout(x, y) || !maps.Equal(x.Charts, y.Charts) || !maps.Equal(x.Cells, y.Cells) || !maps.Equal(x.Formats, y.Formats) || !maps.Equal(x.Widths, y.Widths) {
+		if x.ID != y.ID || x.Name != y.Name || !sameAnalysis(x, y) || !sameLayout(x, y) || !maps.Equal(x.Charts, y.Charts) || !maps.Equal(x.Cells, y.Cells) || !maps.Equal(x.Formats, y.Formats) || !maps.Equal(x.Widths, y.Widths) {
 			return false
 		}
 	}
@@ -80,6 +83,7 @@ func (w *Workbook) encode() ([]byte, error) {
 	if w == nil || w.Version != 1 || len(w.Sheets) < 1 || len(w.Sheets) > MaxSheets {
 		return nil, ErrInvalid
 	}
+	numbers := 0
 	ids, names := map[string]bool{}, map[string]bool{}
 	cells, formats := 0, 0
 	for _, s := range w.Sheets {
@@ -98,7 +102,11 @@ func (w *Workbook) encode() ([]byte, error) {
 				return nil, ErrInvalid
 			}
 		}
-		if !s.validLayout() || len(s.Charts) > MaxCharts {
+		numbers += len(s.Numbers)
+		if numbers > MaxWorkbookCells {
+			return nil, ErrInvalid
+		}
+		if !s.validLayout() || !s.validAnalysis() || len(s.Charts) > MaxCharts {
 			return nil, ErrInvalid
 		}
 		for id, c := range s.Charts {

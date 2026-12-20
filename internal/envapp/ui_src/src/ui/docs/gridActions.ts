@@ -1,4 +1,5 @@
 import { address, columns, maxCells, safeText, type Worksheet, type Rectangle } from './workbook';
+import { partialTable } from './sheetOrder';
 import { areaSize, areas, overlap, layoutError } from './gridRules';
 import type { Label } from './workspace';
 export type CleanupKind = 'sheetTrim' | 'sheetUnique' | 'sheetSplit';
@@ -21,6 +22,8 @@ export function cleanRange(
   const reject = (error: Label): Preview => ({ error, changes: [], count: 0 });
   const first = r.top + Number(header);
   if (first > r.bottom || areaSize(r) > maxCells) return reject('sheetLimit');
+  if (kind === 'sheetUnique' && partialTable(tab, { ...r, top: first })) return reject('sheetTableOrder');
+  const numbers = { ...tab.numbers };
   const merges = areas(tab.merges);
   if (merges.some((m) => overlap(m.rect, r))) return reject('sheetMergedBlocked');
   if (kind === 'sheetSplit' && (r.left !== r.right || !separator)) return reject('sheetSplitHint');
@@ -70,6 +73,8 @@ export function cleanRange(
       const source = address({ x: r.left + i, y }),
         dest = address({ x: r.left + i, y: writeRow });
       put(dest, v);
+      if (tab.numbers?.[source]) numbers[dest] = tab.numbers[source];
+      else delete numbers[dest];
       if (tab.formats?.[source]) formats[dest] = tab.formats[source];
       else delete formats[dest];
     }
@@ -80,9 +85,10 @@ export function cleanRange(
       for (let x = r.left; x <= r.right; x++) {
         const key = address({ x, y });
         put(key, '');
+        delete numbers[key];
         delete formats[key];
       }
-  const patch = kind === 'sheetUnique' ? { cells, formats } : { cells };
+  const patch = kind === 'sheetUnique' ? { cells, formats, ...(tab.numbers ? { numbers } : {}) } : { cells };
   const problem = layoutError({ ...tab, ...patch });
   if (problem) return reject(problem);
   if (count > maxCells || Object.keys(cells).length > maxCells) return reject('sheetLimit');

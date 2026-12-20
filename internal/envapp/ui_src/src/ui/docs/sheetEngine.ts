@@ -1,4 +1,5 @@
 import { gridOperation, type GridOperation } from './sheetOperations';
+import { calculatedCell } from './sheetValue';
 import { Model } from '@ironcalc/wasm';
 import { address, position, type Workbook } from './workbook';
 
@@ -56,6 +57,10 @@ export function evaluate(book: Workbook, op?: SheetOperation): Calculation {
             const v = s.cells[source]?.startsWith('=') ? model.getCellContent(sheet, y, x) : s.cells[source];
             if (v) s.cells[key] = v;
             else delete s.cells[key];
+            if (s.numbers) {
+              if (s.numbers[source]) s.numbers[key] = s.numbers[source];
+              else delete s.numbers[key];
+            }
             if (s.formats) {
               if (s.formats[source]) s.formats[key] = s.formats[source];
               else delete s.formats[key];
@@ -69,11 +74,7 @@ export function evaluate(book: Workbook, op?: SheetOperation): Calculation {
         const cells: Record<string, Calculated> = {};
         for (const a of Object.keys(s.cells)) {
           const { x, y } = position(a)!;
-          const value = model.getFormattedCellValue(i, y, x),
-            type = model.getCellType(i, y, x);
-          const n =
-            type === 1 ? Number(value.replaceAll(',', '').replace(/%$/, '')) / (value.endsWith('%') ? 100 : 1) : NaN;
-          cells[a] = { value, ...(Number.isFinite(n) ? { number: n } : {}), ...(type === 16 ? { error: true } : {}) };
+          cells[a] = calculatedCell(model, i, y, x);
         }
         return cells;
       }),

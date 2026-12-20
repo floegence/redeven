@@ -6,6 +6,9 @@ import { bytes } from './documentText';
 import { createWriting, type SheetSession } from './writing';
 import { WritingHistory } from './WritingHistory';
 import { ChartView } from './SheetCharts';
+import { PivotView } from './SheetPivots';
+import { parseArea } from './gridRules';
+import { profile, pivotData, type Pivot } from './sheetAnalysis';
 import { chartData } from './chartData';
 import { maxCharts, type Chart, address, position, type Workbook } from './workbook';
 import type { DocsWorkspace, Label } from './workspace';
@@ -29,7 +32,9 @@ export function SheetRedi(props: {
 }) {
   const { w, t, session } = props;
   const i18n = useI18n();
-  const [mode, setMode] = createSignal<'sheetAnalyze' | 'sheetGenerate' | 'editMode' | 'sheetChart'>('sheetAnalyze');
+  const modes = ['sheetAnalyze', 'sheetGenerate', 'editMode', 'sheetChart', 'sheetPivot'] as const;
+  const ideas = ['sheetAskIdea', 'sheetFormulaIdea', 'sheetEditIdea', 'sheetChartIdea', 'sheetPivotIdea'] as const;
+  const [mode, setMode] = createSignal<(typeof modes)[number]>('sheetAnalyze');
   const [prompt, setPrompt] = createSignal(''),
     [pending, setPending] = createSignal(''),
     [error, setError] = createSignal<Label>(),
@@ -117,6 +122,16 @@ export function SheetRedi(props: {
     const { range, sheet, tab } = target();
     const [first, last] = range.split(':').map(position);
     if (!first || !last) return;
+    if (mode() === 'sheetPivot') {
+      if (Object.keys(sheet.pivots ?? {}).length >= 12) {
+        setError('sheetViewLimit');
+        return;
+      }
+      if (first.x >= last.x || first.y >= last.y) {
+        setError('sheetSourceHint');
+        return;
+      }
+    }
     if (mode() === 'sheetChart') {
       if (Object.keys(sheet.charts ?? {}).length >= maxCharts) {
         setError('sheetChartLimit');
@@ -145,6 +160,7 @@ export function SheetRedi(props: {
     try {
       await chat.send(message, mode() === 'sheetAnalyze', controller.signal, {
         results,
+        pivot: mode() === 'sheetPivot',
         chart: mode() === 'sheetChart',
         formulas: mode() === 'sheetGenerate',
       });
@@ -175,7 +191,19 @@ export function SheetRedi(props: {
     }
   }
   const chart = (reply: string): Chart => ({ ...JSON.parse(reply), range: target().range });
-  async function insertChart() {
+  const insight = createMemo(() => {
+    const r = parseArea(target().range ?? '');
+    const values = props.calc?.values[target().tab];
+    if (!r || r.top === r.bottom || !values || stale()) return [];
+    return profile(r, values);
+  });
+  const nf = createMemo(() => new Intl.NumberFormat(i18n.locale(), { maximumFractionDigits: 4 }));
+  function pivot(reply: string) {
+    if (!reply.startsWith('{')) return;
+    const p = JSON.parse(reply);
+    if (p.kind === 'pivot') return { ...p, range: target().range } as Pivot;
+  }
+  async function insertView() {
     if (locked()) return;
     const ok = await w.applyCells(v(), [0], props.commit);
     if (ok) {
@@ -271,20 +299,52 @@ export function SheetRedi(props: {
         <Show when={!chat.loading() && !chat.turns().length && !pending()}>
           <div class="docs-ideas">
             <p>{t('sheetPrivacy')}</p>
-            <For each={['sheetAnalyze', 'sheetGenerate', 'editMode', 'sheetChart'] as const}>
+            <Show when={insight().length}>
+              <details class="sheets-insight">
+                <summary>
+                  {t('sheetProfile')} · {target().range}
+                </summary>
+                <small>{t('sheetHeader')}</small>
+                <For each={insight()}>
+                  {(f) => (
+                    <div>
+                      <strong>
+                        {f.col} · {f.name}
+                      </strong>
+                      <p>
+                        {t('sheetDistinct')} {f.distinct} · {t('sheetBlanks')} {f.missing} · {t('sheetErrors')}{' '}
+                        {f.errors}
+                      </p>
+                      <Show when={f.numeric}>
+                        <p>
+                          {t('sheetAverage')} {nf().format(f.sum / f.numeric)}
+                        </p>
+                        <div>
+                          <button type="button" onClick={() => props.locate(target().id, f.low)}>
+                            {t('sheetMin')} {nf().format(f.min)} · {f.low}
+                          </button>
+                          <button type="button" onClick={() => props.locate(target().id, f.high)}>
+                            {t('sheetMax')} {nf().format(f.max)} · {f.high}
+                          </button>
+                        </div>
+                      </Show>
+                    </div>
+                  )}
+                </For>
+              </details>
+            </Show>
+            <For each={modes}>
               {(kind, i) => (
                 <button
                   type="button"
                   onClick={() => {
                     setMode(kind);
-                    setPrompt(
-                      t((['sheetAskIdea', 'sheetFormulaIdea', 'sheetEditIdea', 'sheetChartIdea'] as const)[i()]),
-                    );
+                    setPrompt(t(ideas[i()]));
                     whenReady();
                   }}
                 >
                   <Sparkles size={14} />
-                  {t((['sheetAskIdea', 'sheetFormulaIdea', 'sheetEditIdea', 'sheetChartIdea'] as const)[i()])}
+                  {t(ideas[i()])}
                 </button>
               )}
             </For>
@@ -298,31 +358,67 @@ export function SheetRedi(props: {
                 <Show
                   when={!turn.reply.startsWith('{')}
                   fallback={
-                    <div class="sheets-chart-review">
-                      <Show
-                        when={i() === lastEdit() && !applied() && !stale() && !dismissed()}
-                        fallback={
-                          <p>
-                            {t('sheetChart')} · {chart(turn.reply).title}
-                          </p>
-                        }
-                      >
-                        <ChartView t={t} chart={chart(turn.reply)} values={props.calc?.values[target().tab]} />
-                        <div class="docs-controls">
-                          <Button size="sm" variant="ghost" disabled={locked()} onClick={() => dismiss(true)}>
-                            {t('dismiss')}
-                          </Button>
-                          <Button
-                            size="sm"
-                            disabled={locked() || !chartData(chart(turn.reply), props.calc?.values[target().tab] ?? {})}
-                            onClick={() => void insertChart()}
+                    <Show
+                      when={pivot(turn.reply)}
+                      fallback={
+                        <div class="sheets-chart-review">
+                          <Show
+                            when={i() === lastEdit() && !applied() && !stale() && !dismissed()}
+                            fallback={
+                              <p>
+                                {t('sheetChart')} · {chart(turn.reply).title}
+                              </p>
+                            }
                           >
-                            <Check size={14} />
-                            {t('sheetInsertChart')}
-                          </Button>
+                            <ChartView t={t} chart={chart(turn.reply)} values={props.calc?.values[target().tab]} />
+                            <div class="docs-controls">
+                              <Button size="sm" variant="ghost" disabled={locked()} onClick={() => dismiss(true)}>
+                                {t('dismiss')}
+                              </Button>
+                              <Button
+                                size="sm"
+                                disabled={
+                                  locked() || !chartData(chart(turn.reply), props.calc?.values[target().tab] ?? {})
+                                }
+                                onClick={() => void insertView()}
+                              >
+                                <Check size={14} />
+                                {t('sheetInsertChart')}
+                              </Button>
+                            </div>
+                          </Show>
                         </div>
-                      </Show>
-                    </div>
+                      }
+                    >
+                      {(p) => {
+                        const data = createMemo(() =>
+                          !stale() && i() === lastEdit() && !dismissed() && !applied() && props.calc
+                            ? pivotData(p(), props.calc.values[target().tab])
+                            : undefined,
+                        );
+                        return (
+                          <div class="sheets-pivot-review">
+                            <strong>
+                              {t('sheetPivot')} · {p().title}
+                            </strong>
+                            <Show when={i() === lastEdit() && !applied() && !stale() && !dismissed()}>
+                              <Show when={data()} fallback={<p role="status">{t('sheetPivotHint')}</p>}>
+                                {(d) => <PivotView p={p()} data={d()} t={t} />}
+                              </Show>
+                              <div class="docs-controls">
+                                <Button size="sm" variant="ghost" disabled={locked()} onClick={() => dismiss(true)}>
+                                  {t('dismiss')}
+                                </Button>
+                                <Button size="sm" disabled={locked() || !data()} onClick={() => void insertView()}>
+                                  <Check size={14} />
+                                  {t('sheetInsertPivot')}
+                                </Button>
+                              </div>
+                            </Show>
+                          </div>
+                        );
+                      }}
+                    </Show>
                   }
                 >
                   <Show
@@ -443,23 +539,24 @@ export function SheetRedi(props: {
               }}
             />
             <div class="docs-compose-controls">
-              <For each={['sheetAnalyze', 'sheetGenerate', 'editMode', 'sheetChart'] as const}>
-                {(m) => (
-                  <button
-                    type="button"
-                    aria-pressed={mode() === m}
-                    disabled={!!pending()}
-                    onClick={() => {
-                      setError();
-                      setMode(m);
-                      whenReady();
-                    }}
-                  >
-                    {t(m)}
-                  </button>
-                )}
-              </For>
-              <span class="docs-space" />
+              <div class="sheets-analysis-modes">
+                <For each={modes}>
+                  {(m) => (
+                    <button
+                      type="button"
+                      aria-pressed={mode() === m}
+                      disabled={!!pending()}
+                      onClick={() => {
+                        setError();
+                        setMode(m);
+                        whenReady();
+                      }}
+                    >
+                      {t(m)}
+                    </button>
+                  )}
+                </For>
+              </div>
               <Show
                 when={pending()}
                 fallback={

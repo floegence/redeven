@@ -167,7 +167,7 @@ export function createWriting(
     message: string,
     ask: boolean,
     signal: AbortSignal,
-    cells?: { results: Record<string, string>; formulas: boolean; chart?: boolean },
+    cells?: { results: Record<string, string>; formulas: boolean; chart?: boolean; pivot?: boolean },
   ) {
     const v = thread();
     sending = true;

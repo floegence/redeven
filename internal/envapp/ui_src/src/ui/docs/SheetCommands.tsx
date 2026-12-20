@@ -1,5 +1,8 @@
 import { onMount, type JSX } from 'solid-js';
 import {
+  Table2,
+  Hash,
+  PanelsTopLeft,
   ArrowDownWideNarrow,
   BrushCleaning,
   ChartColumn,
@@ -17,6 +20,9 @@ import type { Label } from './workspace';
 import type { RangePanel } from './RangeTools';
 import type { Panel } from './SheetTools';
 export type Command =
+  | 'sheetPivot'
+  | 'sheetTable'
+  | 'sheetNumberFormat'
   | RangePanel
   | Panel
   | 'sheetPainter'
@@ -34,6 +40,7 @@ export function SheetCommands(props: {
   editable: boolean;
   comment: boolean;
   pending: boolean;
+  canPivot: boolean;
   run: (cmd: Command) => void;
   close: () => void;
 }) {
@@ -86,6 +93,10 @@ export function SheetCommands(props: {
       </header>
       {item('sheetConditions', <TableProperties />)}
       {item('sheetValidation', <Grid2X2Check />)}
+      {item('sheetNumberFormat', <Hash />)}
+      <hr />
+      {item('sheetTable', <Table2 />)}
+      {item('sheetPivot', <PanelsTopLeft />, !props.canPivot)}
       {item('sheetClean', <BrushCleaning />)}
       {item('sheetOrder', <ArrowDownWideNarrow />, props.pending)}
       <hr />

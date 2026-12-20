@@ -300,7 +300,12 @@ func ImportExcel(data []byte) (*Workbook, error) {
 			if sides["left"] && sides["right"] && sides["top"] && sides["bottom"] {
 				flags |= 128
 			}
-			if st.NumFmt == 9 || st.NumFmt == 10 {
+			if st.CustomNumFmt != nil && validPattern(*st.CustomNumFmt) {
+				if s.Numbers == nil {
+					s.Numbers = make(map[string]string)
+				}
+				s.Numbers[a] = *st.CustomNumFmt
+			} else if st.NumFmt == 9 || st.NumFmt == 10 {
 				flags |= 8
 			} else if st.NumFmt == 2 || st.NumFmt == 4 {
 				flags |= 16
@@ -386,7 +391,11 @@ func (book *Workbook) ExportExcel() ([]byte, error) {
 	}
 	f := excelize.NewFile()
 	defer f.Close()
-	styles := map[int]int{}
+	type styleKey struct {
+		flags   int
+		pattern string
+	}
+	styles := map[styleKey]int{}
 	for i, s := range book.Sheets {
 		if i == 0 {
 			if err := f.SetSheetName("Sheet1", s.Name); err != nil {
@@ -424,8 +433,17 @@ func (book *Workbook) ExportExcel() ([]byte, error) {
 				return nil, err
 			}
 		}
+		// A custom display code can also cover a blank cell with no static styling.
+		targets := make(map[string]int, len(s.Formats)+len(s.Numbers))
+		for a := range s.Numbers {
+			targets[a] = 0
+		}
 		for a, flags := range s.Formats {
-			id, ok := styles[flags]
+			targets[a] = flags
+		}
+		for a, flags := range targets {
+			key := styleKey{flags, s.Numbers[a]}
+			id, ok := styles[key]
 			if !ok {
 				st := &excelize.Style{Font: &excelize.Font{Bold: flags&1 != 0, Italic: flags&2 != 0}}
 				if flags&32 != 0 {
@@ -446,7 +464,9 @@ func (book *Workbook) ExportExcel() ([]byte, error) {
 				} else if flags&4 != 0 {
 					st.Fill = excelize.Fill{Type: "pattern", Pattern: 1, Color: []string{"DEDDFB"}}
 				}
-				if flags&8 != 0 {
+				if key.pattern != "" {
+					st.CustomNumFmt = &key.pattern
+				} else if flags&8 != 0 {
 					st.NumFmt = 10
 				} else if flags&16 != 0 {
 					st.NumFmt = 2
@@ -456,7 +476,7 @@ func (book *Workbook) ExportExcel() ([]byte, error) {
 				if err != nil {
 					return nil, err
 				}
-				styles[flags] = id
+				styles[key] = id
 			}
 			if err := f.SetCellStyle(s.Name, a, a, id); err != nil {
 				return nil, err

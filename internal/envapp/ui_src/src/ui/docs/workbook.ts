@@ -1,10 +1,14 @@
 import { address, position, bounds, columns, rows, type Cell, maxCells, maxBytes } from './gridGeometry';
 export * from './gridGeometry';
 import { type GridRule, sameRule, layoutError, freezeRows } from './gridRules';
+import { analysisError, samePivot, sameTable, type Pivot, type DataTable } from './sheetAnalysis';
 export type ChartSpec = { kind: 'column' | 'line' | 'donut'; header: boolean; title: string };
 export type Chart = ChartSpec & { range: string };
 export const maxCharts = 12;
 export type Worksheet = {
+  tables?: Record<string, DataTable>;
+  pivots?: Record<string, Pivot>;
+  numbers?: Record<string, string>;
   validation?: Record<string, GridRule>;
   conditions?: Record<string, GridRule>;
   merges?: Record<string, boolean>;
@@ -30,10 +34,12 @@ export function validSheet(name: string, others: Worksheet[]) {
 }
 export function validSize(book: Workbook) {
   let count = 0,
+    numbers = 0,
     formats = 0;
   for (const s of book.sheets) {
     if (
       layoutError(s) ||
+      analysisError(s) ||
       Object.keys(s.charts ?? {}).length > maxCharts ||
       Object.values(s.charts ?? {}).some((c) => !validChart(c)) ||
       Object.values(s.cells).some(
@@ -42,10 +48,12 @@ export function validSize(book: Workbook) {
       )
     )
       return false;
+    numbers += Object.keys(s.numbers ?? {}).length;
     count += Object.keys(s.cells).length;
     formats += Object.keys(s.formats ?? {}).length;
   }
   return (
+    numbers <= maxCells &&
     count <= maxCells &&
     formats <= maxCells &&
     new TextEncoder().encode(JSON.stringify(book).replace(/[<>&\u2028\u2029]/g, '------')).length <= maxBytes
@@ -93,6 +101,9 @@ export function sameBook(a?: Workbook, b?: Workbook) {
             s.name === t.name &&
             freezeRows(s) === freezeRows(t) &&
             (s.freeze_cols ?? 0) === (t.freeze_cols ?? 0) &&
+            identical(s.tables, t.tables, sameTable) &&
+            identical(s.pivots, t.pivots, samePivot) &&
+            identical(s.numbers, t.numbers) &&
             identical(s.merges, t.merges) &&
             identical(s.conditions, t.conditions, sameRule) &&
             identical(s.validation, t.validation, sameRule) &&
@@ -139,6 +150,9 @@ export function mergeBooks(base: Workbook, mine: Workbook, remote: Workbook): Wo
     const cells = mergeMap(b.cells, l.cells, r.cells),
       formats = mergeMap(b.formats, l.formats, r.formats),
       widths = mergeMap(b.widths, l.widths, r.widths);
+    const tables = mergeMap(b.tables, l.tables, r.tables, sameTable),
+      pivots = mergeMap(b.pivots, l.pivots, r.pivots, samePivot),
+      numbers = mergeMap(b.numbers, l.numbers, r.numbers);
     const charts = mergeMap(b.charts, l.charts, r.charts, sameChart);
     const merges = mergeMap(b.merges, l.merges, r.merges),
       validation = mergeMap(b.validation, l.validation, r.validation, sameRule),
@@ -151,6 +165,9 @@ export function mergeBooks(base: Workbook, mine: Workbook, remote: Workbook): Wo
       !cells ||
       !formats ||
       !widths ||
+      !tables ||
+      !pivots ||
+      !numbers ||
       !charts ||
       !merges ||
       !validation ||
@@ -161,6 +178,9 @@ export function mergeBooks(base: Workbook, mine: Workbook, remote: Workbook): Wo
       return;
     sheets.push({
       ...r,
+      tables,
+      pivots,
+      numbers,
       cells,
       formats,
       widths,
