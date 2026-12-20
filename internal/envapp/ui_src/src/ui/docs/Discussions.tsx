@@ -12,6 +12,7 @@ import type { DocsWorkspace, Label, Span } from './workspace';
 
 type Comment = { id: string; author: Person; message: string; created: number; seq: number };
 export type Discussion = {
+  cell?: string;
   id: string;
   quote: string;
   offset: number;
@@ -22,7 +23,7 @@ export type Discussion = {
   first: Comment;
 };
 type List = { revision: number; items: Discussion[] };
-type Anchor = { offset: number; quote: string; revision: number };
+type Anchor = { cell?: string; offset: number; quote: string; revision: number };
 export function commentSpan(item: Discussion): Span {
   return { start: item.offset, end: item.offset + item.quote.length };
 }
@@ -47,7 +48,7 @@ export function createDiscussions(
   const [reload, retry] = createSignal(0);
   const docKey = createMemo(() => {
     const d = w.head();
-    return d && !d.spreadsheet && !d.archived ? d.id + '/' + (d.grant ?? '') : '';
+    return d && !d.archived ? d.id + '/' + (d.grant ?? '') : '';
   });
   const id = () => w.head()?.id;
   const canPost = () =>
@@ -77,6 +78,7 @@ export function createDiscussions(
     on(docKey, () => {
       batch(() => {
         close();
+        pendingCell = undefined;
         setSelected('');
         setAnchor();
         setList();
@@ -104,6 +106,11 @@ export function createDiscussions(
         next.revision <= a.revision
       )
         return;
+      if (a.cell) {
+        const tab = next.workbook?.sheets.find((s) => s.id === a.cell!.split('!')[0]);
+        if (tab) setAnchor({ ...a, revision: next.revision, quote: tab.name + ' · ' + a.cell.split('!')[1] });
+        return;
+      }
       const offset = moveQuote(previous.markdown, next.markdown, a.offset, a.quote);
       if (offset !== undefined) setAnchor({ ...a, offset, revision: next.revision });
     }),
@@ -136,8 +143,43 @@ export function createDiscussions(
     setResolved(item.resolved);
     setFailed();
     show();
-    if (jump && item.offset >= 0 && anchored()) surface()?.reveal(commentSpan(item));
+    if (jump && item.offset >= 0 && anchored()) {
+      if (item.cell) jumpCell(item.cell);
+      else surface()?.reveal(commentSpan(item));
+    }
     queueMicrotask(() => document.getElementById('discussion-' + item.id)?.scrollIntoView({ block: 'nearest' }));
+  }
+  let navigate: ((id: string, key: string) => void) | undefined;
+  let pendingCell: string | undefined;
+  function jumpCell(cell: string) {
+    const [tab, ref] = cell.split('!');
+    if (navigate) navigate(tab, ref);
+    else pendingCell = cell;
+  }
+  function bindCell(fn?: typeof navigate) {
+    navigate = fn;
+    if (fn && pendingCell) {
+      jumpCell(pendingCell);
+      pendingCell = undefined;
+    }
+  }
+  async function startCell(tab: string, ref: string) {
+    const key = docKey();
+    if (!canPost() || busy() || !(await w.flush()) || !canPost() || key !== docKey()) return;
+    const sheet = w.head()?.workbook?.sheets.find((s) => s.id === tab);
+    if (!sheet) return;
+    if (drafts()[''] && anchor()?.cell !== tab + '!' + ref) {
+      setSelected('');
+      setResolved(false);
+      show();
+      return;
+    }
+    attempts.delete('');
+    setAnchor({ cell: tab + '!' + ref, offset: 0, quote: sheet.name + ' · ' + ref, revision: w.head()!.revision });
+    setSelected('');
+    setResolved(false);
+    setFailed();
+    show();
   }
   async function start() {
     if (!canPost() || busy()) return;
@@ -188,7 +230,7 @@ export function createDiscussions(
       if (done === undefined) attempts.set(dest, { id: cid, message });
       await w.request('/' + id() + '/comments', 'POST', {
         revision: w.head()!.revision,
-        ...(item ? { thread: item.id, version: item.version } : root),
+        ...(item ? { thread: item.id, version: item.version } : root?.cell ? { cell: root.cell } : root),
         ...(done === undefined ? { id: cid, message } : { resolved: done }),
       });
       if (key !== docKey()) return;
@@ -225,6 +267,8 @@ export function createDiscussions(
     current,
     resolved,
     anchor,
+    startCell,
+    bindCell,
     start,
     text,
     setText,
@@ -244,7 +288,7 @@ export function createDiscussions(
   };
 }
 
-type State = ReturnType<typeof createDiscussions>;
+export type State = ReturnType<typeof createDiscussions>;
 type Props = { w: DocsWorkspace; t: (l: Label) => string; state: State };
 function Message(props: { value: Comment; t: Props['t'] }) {
   const i18n = useI18n();
@@ -455,7 +499,15 @@ export function Discussions(props: Props) {
         </Show>
         <Show when={!ids().length && !c.anchor()}>
           <p class="docs-empty-discussions">
-            {t(c.resolved() ? 'noResolved' : c.canPost() ? 'selectText' : 'noComments')}
+            {t(
+              c.resolved()
+                ? 'noResolved'
+                : c.canPost()
+                  ? w.head()?.spreadsheet
+                    ? 'sheetDiscussHint'
+                    : 'selectText'
+                  : 'noComments',
+            )}
           </p>
         </Show>
         <For each={ids()}>

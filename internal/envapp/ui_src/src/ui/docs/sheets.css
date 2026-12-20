@@ -255,11 +255,6 @@
   min-width: 0;
   border-radius: 0;
 }
-.sheets-editor input:focus-visible,
-.docs-book-title:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: -2px;
-}
 .sheets-tools,
 .sheets-tabs,
 .sheets-fx,

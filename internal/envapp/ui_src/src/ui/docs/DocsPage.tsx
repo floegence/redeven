@@ -454,8 +454,9 @@ export function DocsLibrary(
   createEffect(() => {
     const n = jump(),
       s = surface();
-    if (!n || !s?.node.isConnected || n.doc !== w.head()?.id) return;
+    if (!n || n.doc !== w.head()?.id || (!w.head()?.spreadsheet && !s?.node.isConnected)) return;
     if (n.kind === 'bodyMention') {
+      if (!s?.node.isConnected) return;
       const marker = '#member/' + n.target;
       const start = w.draft().markdown.indexOf(marker);
       if (start >= 0) {
@@ -599,7 +600,14 @@ export function DocsLibrary(
           </Button>
         </Show>
       </aside>
-      <main>
+      <main
+        onPointerDown={() => {
+          if (w.head()?.spreadsheet) setDetail(true);
+        }}
+        onFocusIn={() => {
+          if (w.head()?.spreadsheet) setDetail(true);
+        }}
+      >
         <Show
           when={w.head()}
           fallback={
@@ -706,21 +714,21 @@ export function DocsLibrary(
                         <small>{w.entry()?.pending}</small>
                       </Show>
                     </button>
-                    <button
-                      class="docs-icon docs-open-comments docs-badge-button"
-                      type="button"
-                      disabled={w.suggesting()}
-                      aria-label={t('comments')}
-                      title={t('comments')}
-                      aria-pressed={discussion.open()}
-                      onClick={() => (discussion.open() ? discussion.close() : discussion.show())}
-                    >
-                      <MessageSquare />
-                      <Show when={discussion.active().length}>
-                        <small>{discussion.active().length}</small>
-                      </Show>
-                    </button>
                   </Show>
+                  <button
+                    class="docs-icon docs-open-comments docs-badge-button"
+                    type="button"
+                    disabled={w.suggesting()}
+                    aria-label={t('comments')}
+                    title={t('comments')}
+                    aria-pressed={discussion.open()}
+                    onClick={() => (discussion.open() ? discussion.close() : discussion.show())}
+                  >
+                    <MessageSquare />
+                    <Show when={discussion.active().length}>
+                      <small>{discussion.active().length}</small>
+                    </Show>
+                  </button>
                 </Show>
                 <Show when={!doc().spreadsheet}>
                   <Show when={props.execute && doc().editable && props.write && !w.suggesting()}>
@@ -856,6 +864,8 @@ export function DocsLibrary(
                   <Show when={w.epoch()} keyed>
                     {(_epoch) => (
                       <SheetsEditor
+                        discussion={discussion}
+                        visible={props.ready && props.visible && props.write}
                         w={w}
                         t={t}
                         execute={props.execute && props.ready && props.write}
@@ -979,7 +989,7 @@ export function DocsLibrary(
           )}
         </Show>
       </main>
-      <Show when={discussion.open() && w.head() && !w.head()?.spreadsheet && !w.head()?.archived}>
+      <Show when={discussion.open() && w.head() && !w.head()?.archived}>
         <Discussions w={w} t={t} state={discussion} />
       </Show>
       <Show when={writing()} keyed>

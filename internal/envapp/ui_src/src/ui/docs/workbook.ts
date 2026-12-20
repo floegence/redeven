@@ -3,7 +3,11 @@ export const columns = 104,
   maxCells = 50000,
   maxSheets = 16,
   maxBytes = 2 * 1024 * 1024;
+export type ChartSpec = { kind: 'column' | 'line' | 'donut'; header: boolean; title: string };
+export type Chart = ChartSpec & { range: string };
+export const maxCharts = 12;
 export type Worksheet = {
+  charts?: Record<string, Chart>;
   id: string;
   name: string;
   cells: Record<string, string>;
@@ -38,6 +42,8 @@ export function validSize(book: Workbook) {
     formats = 0;
   for (const s of book.sheets) {
     if (
+      Object.keys(s.charts ?? {}).length > maxCharts ||
+      Object.values(s.charts ?? {}).some((c) => !validChart(c)) ||
       Object.values(s.cells).some(
         (v) =>
           !v || v.includes('\0') || v.length > 8192 || (v.length > 2730 && new TextEncoder().encode(v).length > 8192),
@@ -53,9 +59,32 @@ export function validSize(book: Workbook) {
     new TextEncoder().encode(JSON.stringify(book).replace(/[<>&\u2028\u2029]/g, '------')).length <= maxBytes
   );
 }
-function identical<T>(a: Record<string, T> = {}, b: Record<string, T> = {}) {
+export function validChart(chart: Chart) {
+  const parts = chart.range.split(':');
+  const [a, b] = parts.map(position);
   return (
-    a === b || (Object.keys(a).length === Object.keys(b).length && Object.entries(a).every(([k, v]) => b[k] === v))
+    parts.length === 2 &&
+    !!a &&
+    !!b &&
+    a.x < b.x &&
+    b.x - a.x <= 6 &&
+    a.y < b.y &&
+    b.y - a.y <= 200 &&
+    (chart.kind !== 'donut' || a.x + 1 === b.x) &&
+    !!chart.title &&
+    chart.title === chart.title.trim() &&
+    Array.from(chart.title).length <= 80 &&
+    !/[\p{Cc}\p{Bidi_Control}]/u.test(chart.title)
+  );
+}
+export function sameChart(a?: Chart, b?: Chart) {
+  return (
+    a === b || (!!a && !!b && a.kind === b.kind && a.title === b.title && a.header === b.header && a.range === b.range)
+  );
+}
+function identical<T>(a: Record<string, T> = {}, b: Record<string, T> = {}, same: (x: T, y: T) => boolean = Object.is) {
+  return (
+    a === b || (Object.keys(a).length === Object.keys(b).length && Object.entries(a).every(([k, v]) => same(b[k], v)))
   );
 }
 export function sameBook(a?: Workbook, b?: Workbook) {
@@ -71,6 +100,7 @@ export function sameBook(a?: Workbook, b?: Workbook) {
           (s.id === t.id &&
             s.name === t.name &&
             !!s.frozen === !!t.frozen &&
+            identical(s.charts, t.charts, sameChart) &&
             identical(s.cells, t.cells) &&
             identical(s.formats, t.formats) &&
             identical(s.widths, t.widths))
@@ -78,11 +108,16 @@ export function sameBook(a?: Workbook, b?: Workbook) {
       }))
   );
 }
-function mergeMap<T>(base: Record<string, T> = {}, mine: Record<string, T> = {}, remote: Record<string, T> = {}) {
+function mergeMap<T>(
+  base: Record<string, T> = {},
+  mine: Record<string, T> = {},
+  remote: Record<string, T> = {},
+  same: (x: T, y: T) => boolean = Object.is,
+) {
   const out = { ...remote };
   for (const k of new Set([...Object.keys(base), ...Object.keys(mine)])) {
-    if (mine[k] === base[k]) continue;
-    if (remote[k] !== base[k] && mine[k] !== remote[k]) return;
+    if (same(mine[k], base[k])) continue;
+    if (!same(remote[k], base[k]) && !same(mine[k], remote[k])) return;
     if (mine[k] === undefined) delete out[k];
     else out[k] = mine[k];
   }
@@ -108,8 +143,16 @@ export function mergeBooks(base: Workbook, mine: Workbook, remote: Workbook): Wo
     const cells = mergeMap(b.cells, l.cells, r.cells),
       formats = mergeMap(b.formats, l.formats, r.formats),
       widths = mergeMap(b.widths, l.widths, r.widths);
-    if (!cells || !formats || !widths) return;
-    sheets.push({ ...r, cells, formats, widths, frozen: !!l.frozen === !!b.frozen ? r.frozen : l.frozen });
+    const charts = mergeMap(b.charts, l.charts, r.charts, sameChart);
+    if (!cells || !formats || !widths || !charts) return;
+    sheets.push({
+      ...r,
+      cells,
+      formats,
+      widths,
+      ...(Object.keys(charts).length || r.charts ? { charts } : {}),
+      frozen: !!l.frozen === !!b.frozen ? r.frozen : l.frozen,
+    });
   }
   const book: Workbook = { version: 1, sheets };
   if (validSize(book)) return book;

@@ -10,7 +10,7 @@ import (
 
 func TestWorkbookExcelRoundTrip(t *testing.T) {
 	book := &Workbook{Version: 1, Sheets: []Worksheet{
-		{ID: uuid.NewString(), Name: "Costs", Cells: map[string]string{"A1": "Product", "B2": "12.5", "B3": "23", "C1": "'=2+3", "C2": "'00127", "C3": "TRUE", "D3": "=SUM(B2:B3)"}, Formats: map[string]int{"A1": 7, "B2": 16, "B3": 8, "E4": 2}, Frozen: true, Widths: map[string]int{"C": 130}},
+		{ID: uuid.NewString(), Name: "Costs", Cells: map[string]string{"A1": "Product", "B2": "12.5", "B3": "23", "C1": "'=2+3", "C2": "'00127", "C3": "TRUE", "D3": "=SUM(B2:B3)"}, Formats: map[string]int{"A1": 7, "B2": 16, "B3": 8, "E4": 2, "F3": 32 | 64 | 128 | 2<<8 | 3<<10 | 6<<13}, Frozen: true, Widths: map[string]int{"C": 130}},
 		{ID: uuid.NewString(), Name: "Total", Cells: map[string]string{"A1": "=Costs!D3"}},
 	}}
 	file, err := book.ExportExcel()

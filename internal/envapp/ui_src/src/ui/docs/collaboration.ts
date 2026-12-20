@@ -4,7 +4,7 @@ import type { Content, Snapshot } from './workspace';
 
 export type Role = 'owner' | 'editor' | 'commenter' | 'viewer';
 export type Person = { id: string; name?: string; owner?: boolean };
-export type Cursor = { start: number; end: number; revision: number };
+export type Cursor = { cells?: string; start: number; end: number; revision: number };
 export type Peer = Person & { session: string; role: Role; cursor?: Cursor };
 export type Roster = { self: Person; peers: Peer[] };
 export type Splice = { from: number; to: number; text: string };

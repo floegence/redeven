@@ -1,5 +1,6 @@
 import type { Model } from '@ironcalc/wasm';
 import {
+  validChart,
   address,
   columns,
   letter,
@@ -21,7 +22,23 @@ export function shifted(n: number, at: number, count: number, remove: boolean) {
   if (!remove) return n + count;
   return n < at + count ? 0 : n - count;
 }
+// Do not silently remove a series or truncate the source of a chart.
+function shiftCharts(s: Worksheet, op: Extract<GridOperation, { kind: 'axis' }>) {
+  const charts = { ...s.charts };
+  const { axis, at, count, remove } = op;
+  for (const [id, c] of Object.entries(charts)) {
+    const [a, b] = c.range.split(':').map((k) => position(k)!);
+    if (remove && at <= b[axis] && at + count > a[axis]) return;
+    a[axis] = shifted(a[axis], at, count, remove);
+    b[axis] = shifted(b[axis], at, count, remove);
+    const next = { ...c, range: address(a) + ':' + address(b) };
+    if (!validChart(next)) return;
+    charts[id] = next;
+  }
+  return charts;
+}
 export function canShift(s: Worksheet, op: Extract<GridOperation, { kind: 'axis' }>) {
+  if (!shiftCharts(s, op)) return false;
   if (op.remove) return true;
   const { axis, at, count } = op;
   const limit = axis === 'x' ? columns : rows;
@@ -42,6 +59,7 @@ function shiftTab(s: Worksheet, op: Extract<GridOperation, { kind: 'axis' }>) {
     }
     return result;
   }
+  if (s.charts) s.charts = shiftCharts(s, op)!;
   s.cells = move(s.cells);
   if (s.formats) s.formats = move(s.formats);
   if (s.widths && axis === 'x') s.widths = move(s.widths, true);

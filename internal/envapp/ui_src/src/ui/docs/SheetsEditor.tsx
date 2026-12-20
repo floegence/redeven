@@ -11,6 +11,12 @@ import {
   type JSX,
 } from 'solid-js';
 import {
+  ChevronRight,
+  ChevronLeft,
+  ChartColumn,
+  MessageSquarePlus,
+  Palette,
+  ArrowLeftRight,
   ArrowDownToLine,
   ArrowDownWideNarrow,
   FileSpreadsheet,
@@ -61,7 +67,13 @@ import { SheetTools, type Filter, type Panel } from './SheetTools';
 import { calculationWorker } from './sheetPreview';
 import { SheetRedi } from './SheetRedi';
 import type { SheetSession } from './writing';
+import { SheetCharts } from './SheetCharts';
+import { SheetFormats, cellStyle } from './SheetFormats';
+import { sheetPresence } from './sheetPresence';
+import { hue, personName } from './People';
+import type { State as DiscussionState } from './Discussions';
 import './sheets.css';
+import './sheetDetails.css';
 
 const origin = { x: 1, y: 1 },
   rowHeight = 30,
@@ -75,6 +87,8 @@ export default function SheetsEditor(props: {
   w: DocsWorkspace;
   t: (k: Label) => string;
   execute: boolean;
+  visible: boolean;
+  discussion: DiscussionState;
   importExcel: () => void;
 }) {
   const { w, t } = props,
@@ -105,6 +119,85 @@ export default function SheetsEditor(props: {
     const r = range();
     return sheet().id + '!' + letter(r.left) + r.top + ':' + letter(r.right) + r.bottom;
   };
+  const discussion = props.discussion;
+  const [charts, setCharts] = createSignal(false);
+  const [menu, setMenu] = createSignal<'format' | 'files'>();
+  const peers = sheetPresence(w, () => props.visible, scope);
+  const tabPeers = createMemo(() => peers().filter((p) => p.tab === sheet().id));
+  const notes = createMemo(() => {
+    const items = new Map<string, ReturnType<typeof discussion.active>[number]>();
+    for (const item of discussion.active()) {
+      if (!item.cell || item.offset < 0) continue;
+      const [id, a] = item.cell.split('!');
+      if (id === sheet().id && !items.has(a)) items.set(a, item);
+    }
+    return items;
+  });
+  const comment = () => void discussion.startCell(sheet().id, ref());
+  createEffect(() => {
+    if (discussion.open()) {
+      setCharts(false);
+      openChat(false);
+      setMenu();
+    }
+  });
+  createEffect(() => {
+    if (chatOpen()) {
+      discussion.close();
+      setCharts(false);
+      setMenu();
+    }
+  });
+  onMount(() => {
+    discussion.bindCell(locate);
+    const outside = (e: PointerEvent) => {
+      if (!(e.target as Element).closest('.sheets-menu,.sheets-menu-toggle')) setMenu();
+    };
+    const escape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && menu()) {
+        setMenu();
+        grid.focus();
+      }
+    };
+    document.addEventListener('pointerdown', outside);
+    document.addEventListener('keydown', escape);
+    onCleanup(() => {
+      discussion.bindCell();
+      document.removeEventListener('pointerdown', outside);
+      document.removeEventListener('keydown', escape);
+    });
+  });
+  let primary!: HTMLDivElement;
+  const [overflow, setOverflow] = createSignal({ left: false, right: false });
+  const measure = () =>
+    setOverflow({
+      left: primary.scrollLeft > 1,
+      right: primary.scrollWidth - primary.clientWidth - primary.scrollLeft > 1,
+    });
+  onMount(() => {
+    const observer = new ResizeObserver(measure);
+    observer.observe(primary);
+    onCleanup(() => observer.disconnect());
+  });
+  const slide = (dir: number) =>
+    primary.scrollBy({
+      left: dir * primary.clientWidth * 0.8,
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+    });
+  function showCharts() {
+    discussion.close();
+    openChat(false);
+    setMenu();
+    setCharts(!charts());
+  }
+  function mark(area: string) {
+    const [a, b] = area.split(':').map(position);
+    if (!a || !b) return;
+    setFilter();
+    select(a);
+    setEnd(b);
+    if (grid.closest('.sheets-workspace')!.clientWidth < 760) setCharts(false);
+  }
   async function startChat() {
     if (!props.execute || !editable()) return;
     const r = range(),
@@ -185,7 +278,7 @@ export default function SheetsEditor(props: {
     session: Workbook | undefined;
   const change = w.setGridTask;
   const editable = () => w.editable() && !w.gridTask() && !w.remote() && !filter();
-  const renderNumbers = createMemo(() => new Intl.NumberFormat(i18n.locale(), { maximumFractionDigits: 6 }));
+  const renderNumbers = createMemo(() => new Intl.NumberFormat(i18n.locale(), { maximumFractionDigits: 2 }));
   const percentage = createMemo(
     () => new Intl.NumberFormat(i18n.locale(), { style: 'percent', maximumFractionDigits: 2 }),
   );
@@ -198,17 +291,20 @@ export default function SheetsEditor(props: {
     session = undefined;
     setUndo(0);
     setRedo(0);
-    setEditing(false);
+    // An unrelated peer transaction must not tear down the focused input.
+    const old = own.sheets[index()],
+      current = sheet();
+    if (!editable() || old?.id !== current.id || old.cells[ref()] !== current.cells[ref()]) setEditing(false);
   }
   function install(next: Workbook, structural = false) {
     own = next;
     w.update({ workbook: next }, structural);
   }
   function publish(next: Workbook, typing = false, structural = false) {
-    if (!editable()) return;
+    if (!editable()) return false;
     if (!validSize(next)) {
       fail('sheetLimit');
-      return;
+      return false;
     }
     if (!typing || !session) {
       const old = book();
@@ -221,6 +317,7 @@ export default function SheetsEditor(props: {
     }
     fail();
     install(next, structural);
+    return true;
   }
   function travel(back = true) {
     if (!editable()) return;
@@ -236,13 +333,17 @@ export default function SheetsEditor(props: {
     grid.focus({ preventScroll: true });
   }
   function updateTab(patch: Partial<Worksheet>, typing = false) {
-    publish({ ...book(), sheets: book().sheets.map((s, i) => (index() === i ? { ...s, ...patch } : s)) }, typing);
+    return publish(
+      { ...book(), sheets: book().sheets.map((s, i) => (index() === i ? { ...s, ...patch } : s)) },
+      typing,
+    );
   }
   function stopWorker() {
     clearTimeout(watch);
     worker?.terminate();
     worker = undefined;
   }
+  let calculated: Workbook | undefined;
   function request(op?: SheetOperation) {
     const input = book();
     if (closed || input === emptyBook) return;
@@ -290,6 +391,7 @@ export default function SheetsEditor(props: {
           }
           return;
         }
+        calculated = input;
         setCalc(data.result);
         setPending(false);
       };
@@ -310,6 +412,15 @@ export default function SheetsEditor(props: {
         setRename(false);
         if (index() >= input.sheets.length) setIndex(0);
       }
+      if (
+        calc() &&
+        calculated?.sheets.length === input.sheets.length &&
+        input.sheets.every(
+          (s, i) => s.name === calculated!.sheets[i].name && s.cells === calculated!.sheets[i].cells,
+        ) &&
+        !w.gridTask()
+      )
+        return;
       seq++;
       clearTimeout(watch);
       clearTimeout(timer);
@@ -494,26 +605,26 @@ export default function SheetsEditor(props: {
       ...(num ? [t('sheetSum') + ' ' + fmt.format(total), t('sheetAverage') + ' ' + fmt.format(total / num)] : []),
     ].join('  ·  ');
   }
-  function transform(bit: number) {
+  function transform(bit: number, mask = bit === 8 || bit === 16 ? 24 : bit === 4 ? 57348 : bit) {
+    if (!editable()) return;
     const r = range();
     if ((r.right - r.left + 1) * (r.bottom - r.top + 1) > maxCells) {
       fail('sheetLimit');
       return;
     }
-    const key = bit ? 'formats' : 'cells';
+    const key = mask ? 'formats' : 'cells';
     const values = { ...sheet().cells },
       formats = { ...sheet().formats };
-    const on = !((formats[ref()] ?? 0) & bit);
+    const on = ((formats[ref()] ?? 0) & mask) !== bit;
     for (let x = r.left; x <= r.right; x++)
       for (let y = r.top; y <= r.bottom; y++) {
         const a = address({ x, y });
-        if (!bit) {
+        if (!mask) {
           delete values[a];
           continue;
         }
         let flag = formats[a] ?? 0;
-        if (bit >= 8) flag &= 7;
-        flag = on ? flag | bit : flag & ~bit;
+        flag = (flag & ~mask) | (on ? bit : 0);
         if (flag) formats[a] = flag;
         else delete formats[a];
       }
@@ -634,6 +745,11 @@ export default function SheetsEditor(props: {
     if (e.target !== grid || e.isComposing) return;
     const mod = e.ctrlKey || e.metaKey,
       k = e.key.toLowerCase();
+    if (mod && e.altKey && k === 'm' && discussion.canPost()) {
+      e.preventDefault();
+      comment();
+      return;
+    }
     const from = e.shiftKey ? end() : anchor();
     let dest: Cell | undefined;
     if (mod && k === 'f') {
@@ -759,57 +875,155 @@ export default function SheetsEditor(props: {
     <div class="sheets-workspace" data-redi={chatOpen()}>
       <div class="sheets-editor">
         <div class="sheets-tools" role="toolbar" aria-label={t('sheetBook')}>
-          {actions('sheetUndo', <Undo2 />, () => travel(), !editable() || !undoDepth())}
-          {actions('sheetRedo', <Redo2 />, () => travel(false), !editable() || !redoDepth())}
-          <i />
-          {format(1, 'sheetBold', <Bold />)}
-          {format(2, 'sheetItalic', <Italic />)}
-          {format(4, 'sheetFill', <Highlighter />)}
-          <i />
-          {format(8, 'sheetPercent', <Percent />)}
-          {format(16, 'sheetDecimal', <span>{decimal().format(0)}</span>)}
-          <i />
-          {actions(
-            'sheetFreeze',
-            <PanelTop />,
-            () => updateTab({ frozen: !sheet().frozen }),
-            !editable(),
-            !!sheet().frozen,
-          )}
-          {actions('sheetDown', <ArrowDownToLine />, fill, !editable() || range().top === range().bottom)}
-          <i />
-          {actions('sheetStructure', <Grid2X2Plus />, () => setPanel('sheetStructure'), !editable() || !!filter())}
-          {actions('sheetOrder', <ArrowDownWideNarrow />, () => setPanel('sheetOrder'), !!pending(), !!filter())}
-          {actions('sheetFind', <Search />, () => setPanel('sheetFind'), !!filter())}
-          <span class="docs-space" />
-          <input
-            type="file"
-            accept=".csv,.tsv"
-            ref={file}
-            hidden
-            onChange={() => {
-              if (file.files?.[0]) void loadCSV(file.files[0]);
-              file.value = '';
-            }}
-          />
-          {actions('sheetImport', <FileUp />, () => file.click(), !editable() || book().sheets.length >= maxSheets)}
-          {actions('sheetCSV', <Download />, exportCSV, pending() || failed())}
-          {actions('sheetExcelImport', <FileSpreadsheet />, props.importExcel, !editable())}
-          {actions('sheetExcelExport', <FileDown />, () => void excel(), !!w.remote() || w.busy())}
-          <Show when={props.execute && w.head()?.editable}>
-            <button
-              type="button"
-              class="docs-ask sheets-ask"
-              aria-expanded={chatOpen()}
-              aria-label={t('redi')}
-              title={t('redi')}
-              disabled={!editable() || !!filter()}
-              onClick={toggleChat}
-            >
-              <Sparkles size={15} />
-              <span>{t('redi')}</span>
+          <Show when={overflow().left}>
+            <button type="button" class="sheets-slide" aria-label={t('sheetPrevTools')} onClick={() => slide(-1)}>
+              <ChevronLeft size={14} />
             </button>
           </Show>
+          <div class="sheets-primary" data-overflow={overflow().right} ref={primary} onScroll={measure}>
+            {actions('sheetUndo', <Undo2 />, () => travel(), !editable() || !undoDepth())}
+            {actions('sheetRedo', <Redo2 />, () => travel(false), !editable() || !redoDepth())}
+            <i />
+            {format(1, 'sheetBold', <Bold />)}
+            {format(2, 'sheetItalic', <Italic />)}
+            {format(4, 'sheetFill', <Highlighter />)}
+            <button
+              type="button"
+              class="docs-icon sheets-menu-toggle"
+              aria-label={t('sheetFormat')}
+              title={t('sheetFormat')}
+              disabled={!editable()}
+              aria-expanded={menu() === 'format'}
+              onClick={() => setMenu(menu() === 'format' ? undefined : 'format')}
+            >
+              <Palette />
+            </button>
+            <i />
+            {format(8, 'sheetPercent', <Percent />)}
+            {format(16, 'sheetDecimal', <span>{decimal().format(0)}</span>)}
+            <i />
+            {actions(
+              'sheetFreeze',
+              <PanelTop />,
+              () => updateTab({ frozen: !sheet().frozen }),
+              !editable(),
+              !!sheet().frozen,
+            )}
+            {actions('sheetDown', <ArrowDownToLine />, fill, !editable() || range().top === range().bottom)}
+            <i />
+            {actions('sheetStructure', <Grid2X2Plus />, () => setPanel('sheetStructure'), !editable() || !!filter())}
+            {actions('sheetOrder', <ArrowDownWideNarrow />, () => setPanel('sheetOrder'), !!pending(), !!filter())}
+            {actions('sheetFind', <Search />, () => setPanel('sheetFind'), !!filter())}
+          </div>
+          <Show when={overflow().right}>
+            <button type="button" class="sheets-slide" aria-label={t('sheetNextTools')} onClick={() => slide(1)}>
+              <ChevronRight size={14} />
+            </button>
+          </Show>
+          <div class="sheets-quick">
+            <Show when={discussion.canPost()}>
+              {actions('sheetComment', <MessageSquarePlus />, comment, discussion.busy() || w.gridTask())}
+            </Show>
+            <button
+              type="button"
+              class="docs-icon sheets-chart-action"
+              title={t('sheetCharts')}
+              aria-label={t('sheetCharts')}
+              aria-pressed={charts()}
+              disabled={!editable() && !Object.keys(sheet().charts ?? {}).length}
+              onClick={showCharts}
+            >
+              <ChartColumn />
+              <Show when={Object.keys(sheet().charts ?? {}).length}>{(n) => <small>{n()}</small>}</Show>
+            </button>
+            <button
+              type="button"
+              class="docs-icon sheets-menu-toggle"
+              aria-label={t('sheetFiles')}
+              title={t('sheetFiles')}
+              aria-expanded={menu() === 'files'}
+              onClick={() => setMenu(menu() === 'files' ? undefined : 'files')}
+            >
+              <ArrowLeftRight />
+            </button>
+            <input
+              type="file"
+              accept=".csv,.tsv"
+              ref={file}
+              hidden
+              onChange={() => {
+                if (file.files?.[0]) void loadCSV(file.files[0]);
+                file.value = '';
+              }}
+            />
+            <Show when={menu() === 'format' && editable()}>
+              <div class="sheets-menu">
+                <SheetFormats t={t} flag={sheet().formats?.[ref()] ?? 0} apply={transform} />
+              </div>
+            </Show>
+            <Show when={menu() === 'files'}>
+              <div class="sheets-menu sheets-files">
+                <button
+                  type="button"
+                  disabled={!editable()}
+                  onClick={() => {
+                    setMenu();
+                    props.importExcel();
+                  }}
+                >
+                  <FileSpreadsheet />
+                  {t('sheetExcelImport')}
+                </button>
+                <button
+                  type="button"
+                  disabled={!!w.remote() || w.busy()}
+                  onClick={() => {
+                    setMenu();
+                    void excel();
+                  }}
+                >
+                  <FileDown />
+                  {t('sheetExcelExport')}
+                </button>
+                <button
+                  type="button"
+                  disabled={!editable() || book().sheets.length >= maxSheets}
+                  onClick={() => {
+                    setMenu();
+                    file.click();
+                  }}
+                >
+                  <FileUp />
+                  {t('sheetImport')}
+                </button>
+                <button
+                  type="button"
+                  disabled={pending() || failed()}
+                  onClick={() => {
+                    setMenu();
+                    exportCSV();
+                  }}
+                >
+                  <Download />
+                  {t('sheetCSV')}
+                </button>
+              </div>
+            </Show>
+            <Show when={props.execute && w.head()?.editable}>
+              <button
+                type="button"
+                class="docs-ask sheets-ask"
+                aria-expanded={chatOpen()}
+                aria-label={t('redi')}
+                title={t('redi')}
+                disabled={!editable() || !!filter()}
+                onClick={toggleChat}
+              >
+                <Sparkles size={15} />
+                <span>{t('redi')}</span>
+              </button>
+            </Show>
+          </div>
         </div>
         <Show when={filter()}>
           {(f) => (
@@ -938,7 +1152,7 @@ export default function SheetsEditor(props: {
                             x >= range().left && x <= range().right && y >= range().top && y <= range().bottom
                           }
                           classList={style(x, y)}
-                          style={colStyle(x)}
+                          style={{ ...colStyle(x), ...cellStyle(sheet().formats?.[a] ?? 0) }}
                           onPointerDown={(e) => {
                             if (e.target !== e.currentTarget || e.button !== 0) return;
                             if (e.pointerType === 'mouse') e.preventDefault();
@@ -953,6 +1167,17 @@ export default function SheetsEditor(props: {
                             if (e.target === e.currentTarget) start();
                           }}
                         >
+                          <Show when={notes().get(a)}>
+                            {(item) => (
+                              <button
+                                type="button"
+                                class="sheets-note"
+                                title={item().first.message}
+                                aria-label={t('comments') + ' · ' + a}
+                                onClick={() => discussion.select(item())}
+                              />
+                            )}
+                          </Show>
                           <Show
                             when={
                               editable() &&
@@ -985,6 +1210,26 @@ export default function SheetsEditor(props: {
                 </div>
               )}
             </For>
+            <Show when={!filter() && !w.remote()}>
+              <For each={tabPeers()}>
+                {(p) => (
+                  <div
+                    class="sheets-peer"
+                    data-edge={p.a.y === 1 || top + (p.a.y - 1) * rowHeight - scroll().y < top + 20}
+                    data-range={p.area}
+                    style={{
+                      '--peer': hue(p.peer.id),
+                      left: offsets()[p.a.x - 1] + 'px',
+                      top: top + (p.a.y - 1) * rowHeight + (p.a.y === 1 && sheet().frozen ? scroll().y : 0) + 'px',
+                      width: offsets()[p.b.x] - offsets()[p.a.x - 1] + 'px',
+                      height: (p.b.y - p.a.y + 1) * rowHeight + 'px',
+                    }}
+                  >
+                    <span>{personName(p.peer, t)}</span>
+                  </div>
+                )}
+              </For>
+            </Show>
             <Show when={size()}>
               {(s) => <div class="sheets-guide" style={{ left: offsets()[s().x - 1] + s().value + 'px' }} />}
             </Show>
@@ -998,6 +1243,7 @@ export default function SheetsEditor(props: {
                 <button
                   type="button"
                   role="tab"
+                  aria-label={book().sheets[i()].name}
                   aria-selected={sheet().id === id}
                   onClick={() => switchTab(i())}
                   onDblClick={() => {
@@ -1005,12 +1251,42 @@ export default function SheetsEditor(props: {
                   }}
                 >
                   {book().sheets[i()].name}
+                  <For
+                    each={peers()
+                      .filter((p) => p.tab === id)
+                      .slice(0, 3)}
+                  >
+                    {(p) => (
+                      <i
+                        aria-hidden="true"
+                        class="sheets-peer-dot"
+                        title={personName(p.peer, t) + ' · ' + p.area}
+                        style={{ '--peer': hue(p.peer.id) }}
+                      />
+                    )}
+                  </For>
                 </button>
               )}
             </For>
           </div>
           {actions('sheetRename', <SquarePen />, () => setRename(true), !editable())}
           <span class="docs-space" />
+          <For each={peers().slice(0, 3)}>
+            {(p) => (
+              <button
+                class="sheets-follow"
+                type="button"
+                title={personName(p.peer, t) + ' · ' + p.area}
+                onClick={() => {
+                  locate(p.tab, address(p.a));
+                  setEnd(p.b);
+                }}
+              >
+                <i class="sheets-peer-dot" style={{ '--peer': hue(p.peer.id) }} />
+                {personName(p.peer, t)} · {address(p.a)}
+              </button>
+            )}
+          </For>
           <small>{stats()}</small>
         </footer>
         <Show when={panel()} keyed>
@@ -1085,6 +1361,20 @@ export default function SheetsEditor(props: {
           </form>
         </Show>
       </div>
+      <Show when={charts() && sheet().id} keyed>
+        {(_id) => (
+          <SheetCharts
+            t={t}
+            tab={sheet()}
+            selection={scope().split('!')[1]}
+            values={calc()?.values[index()]}
+            editable={editable()}
+            close={() => setCharts(false)}
+            save={(next) => updateTab({ charts: next })}
+            locate={mark}
+          />
+        )}
+      </Show>
       <Show when={props.execute && w.head()?.editable && chat()} keyed>
         {(session) => (
           <SheetRedi

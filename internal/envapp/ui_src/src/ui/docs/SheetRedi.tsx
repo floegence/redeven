@@ -5,13 +5,15 @@ import { useI18n } from '../i18n';
 import { bytes } from './documentText';
 import { createWriting, type SheetSession } from './writing';
 import { WritingHistory } from './WritingHistory';
-import { address, position, type Workbook } from './workbook';
+import { ChartView } from './SheetCharts';
+import { chartData } from './chartData';
+import { maxCharts, type Chart, address, position, type Workbook } from './workbook';
 import type { DocsWorkspace, Label } from './workspace';
 import type { Calculation } from './sheetEngine';
 
 import { createPreview, type Pair } from './sheetPreview';
 function cells(reply: string): Pair[] {
-  return JSON.parse(reply) as Pair[];
+  return reply.startsWith('{') ? [] : (JSON.parse(reply) as Pair[]);
 }
 export function SheetRedi(props: {
   w: DocsWorkspace;
@@ -27,7 +29,7 @@ export function SheetRedi(props: {
 }) {
   const { w, t, session } = props;
   const i18n = useI18n();
-  const [mode, setMode] = createSignal<'sheetAnalyze' | 'sheetGenerate' | 'editMode'>('sheetAnalyze');
+  const [mode, setMode] = createSignal<'sheetAnalyze' | 'sheetGenerate' | 'editMode' | 'sheetChart'>('sheetAnalyze');
   const [prompt, setPrompt] = createSignal(''),
     [pending, setPending] = createSignal(''),
     [error, setError] = createSignal<Label>(),
@@ -115,6 +117,16 @@ export function SheetRedi(props: {
     const { range, sheet, tab } = target();
     const [first, last] = range.split(':').map(position);
     if (!first || !last) return;
+    if (mode() === 'sheetChart') {
+      if (Object.keys(sheet.charts ?? {}).length >= maxCharts) {
+        setError('sheetChartLimit');
+        return;
+      }
+      if (first.x >= last.x || last.x - first.x > 6 || first.y >= last.y || last.y - first.y > 200) {
+        setError('sheetChartHint');
+        return;
+      }
+    }
     const results: Record<string, string> = {};
     for (let y = first.y; y <= last.y; y++)
       for (let x = first.x; x <= last.x; x++) {
@@ -133,6 +145,7 @@ export function SheetRedi(props: {
     try {
       await chat.send(message, mode() === 'sheetAnalyze', controller.signal, {
         results,
+        chart: mode() === 'sheetChart',
         formulas: mode() === 'sheetGenerate',
       });
     } catch (e) {
@@ -160,6 +173,15 @@ export function SheetRedi(props: {
         whenReady();
       }
     }
+  }
+  const chart = (reply: string): Chart => ({ ...JSON.parse(reply), range: target().range });
+  async function insertChart() {
+    if (locked()) return;
+    const ok = await w.applyCells(v(), [0], props.commit);
+    if (ok) {
+      setApplied(true);
+      setError();
+    } else setError('failed');
   }
   async function apply() {
     if (locked() || !picked().length || !preview.result()) return;
@@ -249,18 +271,20 @@ export function SheetRedi(props: {
         <Show when={!chat.loading() && !chat.turns().length && !pending()}>
           <div class="docs-ideas">
             <p>{t('sheetPrivacy')}</p>
-            <For each={['sheetAnalyze', 'sheetGenerate', 'editMode'] as const}>
+            <For each={['sheetAnalyze', 'sheetGenerate', 'editMode', 'sheetChart'] as const}>
               {(kind, i) => (
                 <button
                   type="button"
                   onClick={() => {
                     setMode(kind);
-                    setPrompt(t((['sheetAskIdea', 'sheetFormulaIdea', 'sheetEditIdea'] as const)[i()]));
+                    setPrompt(
+                      t((['sheetAskIdea', 'sheetFormulaIdea', 'sheetEditIdea', 'sheetChartIdea'] as const)[i()]),
+                    );
                     whenReady();
                   }}
                 >
                   <Sparkles size={14} />
-                  {t((['sheetAskIdea', 'sheetFormulaIdea', 'sheetEditIdea'] as const)[i()])}
+                  {t((['sheetAskIdea', 'sheetFormulaIdea', 'sheetEditIdea', 'sheetChartIdea'] as const)[i()])}
                 </button>
               )}
             </For>
@@ -272,78 +296,109 @@ export function SheetRedi(props: {
               <div class="docs-user-turn">{turn.request}</div>
               <Show when={!turn.ask} fallback={<div class="docs-answer">{turn.reply}</div>}>
                 <Show
-                  when={i() === lastEdit() && !applied() && !stale() && !dismissed()}
+                  when={!turn.reply.startsWith('{')}
                   fallback={
-                    <details>
-                      <summary>{t('review')}</summary>
-                      <For each={cells(turn.reply)}>
-                        {(pair) => (
-                          <div class="sheets-old-edit">
-                            <b>{pair[0]}</b> {pair[1] || '∅'}
+                    <div class="sheets-chart-review">
+                      <Show
+                        when={i() === lastEdit() && !applied() && !stale() && !dismissed()}
+                        fallback={
+                          <p>
+                            {t('sheetChart')} · {chart(turn.reply).title}
+                          </p>
+                        }
+                      >
+                        <ChartView t={t} chart={chart(turn.reply)} values={props.calc?.values[target().tab]} />
+                        <div class="docs-controls">
+                          <Button size="sm" variant="ghost" disabled={locked()} onClick={() => dismiss(true)}>
+                            {t('dismiss')}
+                          </Button>
+                          <Button
+                            size="sm"
+                            disabled={locked() || !chartData(chart(turn.reply), props.calc?.values[target().tab] ?? {})}
+                            onClick={() => void insertChart()}
+                          >
+                            <Check size={14} />
+                            {t('sheetInsertChart')}
+                          </Button>
+                        </div>
+                      </Show>
+                    </div>
+                  }
+                >
+                  <Show
+                    when={i() === lastEdit() && !applied() && !stale() && !dismissed()}
+                    fallback={
+                      <details>
+                        <summary>{t('review')}</summary>
+                        <For each={cells(turn.reply)}>
+                          {(pair) => (
+                            <div class="sheets-old-edit">
+                              <b>{pair[0]}</b> {pair[1] || '∅'}
+                            </div>
+                          )}
+                        </For>
+                      </details>
+                    }
+                  >
+                    <div class="sheets-review">
+                      <div>
+                        <strong>
+                          {t('selected')} · {picked().length}/{proposed().length}
+                        </strong>
+                        <button
+                          type="button"
+                          disabled={locked()}
+                          onClick={() =>
+                            setPicked(picked().length === proposed().length ? [] : proposed().map((_, j) => j))
+                          }
+                        >
+                          {t(picked().length === proposed().length ? 'clearAll' : 'selectAll')}
+                        </button>
+                      </div>
+                      <For each={proposed()}>
+                        {([a, value], idx) => (
+                          <div class="sheets-proposal" data-picked={picked().includes(idx())}>
+                            <input
+                              type="checkbox"
+                              aria-label={a}
+                              disabled={locked()}
+                              checked={picked().includes(idx())}
+                              onChange={(e) =>
+                                setPicked(
+                                  e.currentTarget.checked ? [...picked(), idx()] : picked().filter((j) => j !== idx()),
+                                )
+                              }
+                            />
+                            <button type="button" title={a} onClick={() => props.locate(target().id, a)}>
+                              <b>{a}</b>
+                              <span>
+                                <del>{target().sheet?.cells[a] || '∅'}</del>
+                                <ArrowRight size={13} />
+                                <ins>{value || '∅'}</ins>
+                                <Show when={picked().includes(idx()) && value.startsWith('=') && preview.result()?.[a]}>
+                                  {(cell) => <output data-error={cell().error}>{cell().value}</output>}
+                                </Show>
+                              </span>
+                            </button>
                           </div>
                         )}
                       </For>
-                    </details>
-                  }
-                >
-                  <div class="sheets-review">
-                    <div>
-                      <strong>
-                        {t('selected')} · {picked().length}/{proposed().length}
-                      </strong>
-                      <button
-                        type="button"
-                        disabled={locked()}
-                        onClick={() =>
-                          setPicked(picked().length === proposed().length ? [] : proposed().map((_, j) => j))
-                        }
-                      >
-                        {t(picked().length === proposed().length ? 'clearAll' : 'selectAll')}
-                      </button>
+                      <Show when={preview.error()}>{(message) => <small role="alert">{t(message())}</small>}</Show>
+                      <div class="docs-controls">
+                        <Button size="sm" variant="ghost" disabled={locked()} onClick={() => dismiss(true)}>
+                          {t('dismiss')}
+                        </Button>
+                        <Button
+                          size="sm"
+                          disabled={locked() || !picked().length || !preview.result()}
+                          onClick={() => void apply()}
+                        >
+                          <Check size={14} />
+                          {t('applySelected')} ({picked().length})
+                        </Button>
+                      </div>
                     </div>
-                    <For each={proposed()}>
-                      {([a, value], idx) => (
-                        <div class="sheets-proposal" data-picked={picked().includes(idx())}>
-                          <input
-                            type="checkbox"
-                            aria-label={a}
-                            disabled={locked()}
-                            checked={picked().includes(idx())}
-                            onChange={(e) =>
-                              setPicked(
-                                e.currentTarget.checked ? [...picked(), idx()] : picked().filter((j) => j !== idx()),
-                              )
-                            }
-                          />
-                          <button type="button" title={a} onClick={() => props.locate(target().id, a)}>
-                            <b>{a}</b>
-                            <span>
-                              <del>{target().sheet?.cells[a] || '∅'}</del>
-                              <ArrowRight size={13} />
-                              <ins>{value || '∅'}</ins>
-                              <Show when={picked().includes(idx()) && value.startsWith('=') && preview.result()?.[a]}>
-                                {(cell) => <output data-error={cell().error}>{cell().value}</output>}
-                              </Show>
-                            </span>
-                          </button>
-                        </div>
-                      )}
-                    </For>
-                    <Show when={preview.error()}>{(message) => <small role="alert">{t(message())}</small>}</Show>
-                    <div class="docs-controls">
-                      <Button size="sm" variant="ghost" disabled={locked()} onClick={() => dismiss(true)}>
-                        {t('dismiss')}
-                      </Button>
-                      <Button
-                        size="sm"
-                        disabled={locked() || !picked().length || !preview.result()}
-                        onClick={() => void apply()}
-                      >
-                        <Check size={14} />
-                        {t('applySelected')} ({picked().length})
-                      </Button>
-                    </div>
-                  </div>
+                  </Show>
                 </Show>
               </Show>
             </article>
@@ -388,13 +443,14 @@ export function SheetRedi(props: {
               }}
             />
             <div class="docs-compose-controls">
-              <For each={['sheetAnalyze', 'sheetGenerate', 'editMode'] as const}>
+              <For each={['sheetAnalyze', 'sheetGenerate', 'editMode', 'sheetChart'] as const}>
                 {(m) => (
                   <button
                     type="button"
                     aria-pressed={mode() === m}
                     disabled={!!pending()}
                     onClick={() => {
+                      setError();
                       setMode(m);
                       whenReady();
                     }}

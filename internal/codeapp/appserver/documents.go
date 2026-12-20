@@ -380,6 +380,7 @@ func (g *Server) handleDocuments(w http.ResponseWriter, r *http.Request) bool {
 			}
 			var in struct {
 				Results   map[string]string       `json:"results,omitempty"`
+				Chart     bool                    `json:"chart,omitempty"`
 				Formulas  bool                    `json:"formulas,omitempty"`
 				Grant     string                  `json:"grant,omitempty"`
 				Thread    *documents.WritingScope `json:"thread,omitempty"`
@@ -431,7 +432,11 @@ func (g *Server) handleDocuments(w http.ResponseWriter, r *http.Request) bool {
 						break
 					}
 					turn.Formulas = in.Formulas
-				} else if in.Formulas || in.Results != nil || in.Grant != "" {
+					turn.Chart = in.Chart
+					if in.Chart && (in.Ask || in.Formulas) {
+						return fail(400)
+					}
+				} else if in.Chart || in.Formulas || in.Results != nil || in.Grant != "" {
 					return fail(400)
 				}
 				source = doc.Markdown
@@ -507,12 +512,20 @@ func (g *Server) handleDocuments(w http.ResponseWriter, r *http.Request) bool {
 				if e != nil || doc.Revision != in.Revision || doc.Grant != in.Grant {
 					return fail(409)
 				}
-				changes, e := in.Thread.CellEdits(doc.Workbook, suggestion, in.Formulas)
-				if e != nil {
-					return fail(502)
+				if in.Chart {
+					c, e := in.Thread.ChartProposal(doc.Workbook, suggestion)
+					if e != nil {
+						return fail(502)
+					}
+					suggestion = c.Proposal()
+				} else {
+					changes, e := in.Thread.CellEdits(doc.Workbook, suggestion, in.Formulas)
+					if e != nil {
+						return fail(502)
+					}
+					raw, _ := json.Marshal(changes)
+					suggestion = string(raw)
 				}
-				raw, _ := json.Marshal(changes)
-				suggestion = string(raw)
 			}
 			if in.Thread != nil {
 				err = g.documents.AppendWriting(lease, owner, id, *in.Thread, documents.Exchange{Request: in.Request, Reply: suggestion, Ask: in.Ask, Grant: in.Grant})

@@ -261,9 +261,11 @@ await session.run(async () => {
   await page.locator('[data-cell="B2"]').filter({ hasText: /^42$/ }).waitFor();
   await button(tools, 'Undo').click();
   await total.waitFor();
+  await button(tools, 'Import and export').click();
   await button(tools, 'Import Excel workbook').click();
   await page.getByRole('dialog').locator('input[type=file]').waitFor({ state: 'attached' });
   await page.keyboard.press('Escape');
+  await button(tools, 'Import and export').click();
   await button(tools, 'Download Excel workbook').waitFor();
   report.checks.push('Desktop selection context, structural adjustment, undo and XLSX controls');
   await session.closeElectron(app);

@@ -248,6 +248,114 @@ async function teamCollaboration() {
 const sheetPrompt = 'Build an editable forecast spreadsheet with line totals.';
 let sheetCall = false,
   sheetResult = false;
+async function sheetCharts() {
+  const a = await signIn();
+  const tool = (name) => button(a.locator('.sheets-tools'), name);
+  const cell = (key) => a.locator('[data-cell="' + key + '"]');
+  const select = async (start, end) => {
+    await cell(start).click();
+    await cell(end).click({ modifiers: ['Shift'] });
+  };
+  await button(a.locator('.docs-page > aside'), 'New spreadsheet').click();
+  await a.locator('.docs-book-title').fill('Studio performance');
+  const data = [
+    'Month,Revenue,Costs,Profit',
+    'Jan,18400,11200,7200',
+    'Feb,24600,13200,11400',
+    'Mar,23800,14300,9500',
+    'Apr,31500,14900,16600',
+    'May,38200,18200,20000',
+    'Jun,43600,20600,23000',
+  ].join('\n');
+  await a
+    .locator('.sheets-tools input[type=file]')
+    .setInputFiles({ name: 'Studio.csv', mimeType: 'text/csv', buffer: Buffer.from(data) });
+  await expect(cell('C7')).toHaveText('20600');
+  await button(a, 'Rename sheet').click();
+  await a.locator('.sheets-rename input').fill('Overview');
+  await a.locator('.sheets-rename input').press('Enter');
+  await select('A1', 'D1');
+  await tool('Bold').click();
+  await tool('Cell formatting').click();
+  await button(a, 'Fill color · Indigo').click();
+  await button(a, 'Center').click();
+  await a.screenshot({ path: path.join(reports, 'sheets-format.png'), animations: 'disabled' });
+  await select('D2', 'D7');
+  await tool('Cell formatting').click();
+  await button(a, 'Text color · Teal').click();
+  await button(a, 'Fill color · Teal').click();
+  await cell('D7').click();
+  await a.locator('.sheets-formula').fill('=B7-C7');
+  await a.locator('.sheets-formula').press('Enter');
+  await saved(a);
+  await select('A1', 'C7');
+  await tool('Edit with Redi').click();
+  const side = a.locator('.sheets-redi');
+  await button(side, 'Chart').click();
+  await side.locator('textarea').fill('Chart the selected studio data');
+  await side.locator('textarea').press('Enter');
+  await expect(side.locator('.sheets-plot')).toContainText('43,600');
+  assert.equal(result.chartScope, true);
+  await a.screenshot({ path: path.join(reports, 'sheets-chart-redi.png'), animations: 'disabled' });
+  await button(side, 'Insert chart').click();
+  await expect(side.locator('footer')).toContainText(/applied/i);
+  await button(side, 'Close').click();
+  await saved(a);
+  await tool('Undo').click();
+  await expect(tool('Charts').locator('small')).toHaveCount(0);
+  await tool('Redo').click();
+  await saved(a);
+  await a.reload();
+  await navigate(a);
+  await a.getByRole('tab', { name: 'Overview' }).click();
+  await expect(cell('D7')).toHaveText('23000');
+  await expect(cell('B1')).toHaveCSS('justify-content', 'safe center');
+  await tool('Charts').click();
+  const pane = a.locator('.sheets-charts');
+  await expect(pane).toContainText('Revenue and costs');
+  await cell('D7').click();
+  await a.mouse.move(640, 57);
+  await a.screenshot({ path: path.join(reports, 'sheets-chart.png'), animations: 'disabled' });
+  await a.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+  await expect(a.locator('html')).toHaveClass(/dark/);
+  await expect(pane).toHaveCSS('animation-name', 'none');
+  await a.setViewportSize({ width: 1200, height: 800 });
+  await a.screenshot({ path: path.join(reports, 'sheets-dark.png'), animations: 'disabled' });
+  await a.emulateMedia({ colorScheme: 'light', reducedMotion: 'no-preference' });
+  await expect(a.locator('html')).toHaveClass(/light/);
+  await a.setViewportSize({ width: 1440, height: 940 });
+  await button(pane, 'Edit chart').click();
+  await button(pane, 'Line').click();
+  await button(pane, 'Edit chart').click();
+  await expect(pane.locator('svg path[stroke-linejoin=round]')).toHaveCount(2);
+  await saved(a);
+  await select('A1', 'B7');
+  await button(pane, 'Insert chart').click();
+  await button(pane, 'Donut').click();
+  await button(pane, 'Insert chart').click();
+  await saved(a);
+  await expect(pane.locator('.sheets-total')).toHaveCount(1);
+  await a.setViewportSize({ width: 390, height: 820 });
+  await a.screenshot({ path: path.join(reports, 'sheets-chart-compact.png'), animations: 'disabled' });
+  await button(pane, 'Close').click();
+  await a.setViewportSize({ width: 1440, height: 940 });
+  await tool('Charts').click();
+  const twin = await a.context().newPage();
+  await twin.goto(a.url());
+  await navigate(twin);
+  await twin.getByRole('tab', { name: 'Overview' }).click();
+  await twin.locator('[data-cell="B7"]').click();
+  await twin.locator('.sheets-formula').fill('52900');
+  await twin.locator('.sheets-formula').press('Enter');
+  await saved(twin);
+  await expect(pane.locator('.sheets-plot').first()).toContainText('52,900');
+  await expect(cell('D7')).toHaveText('32300');
+  await twin.close();
+  await a.context().close();
+  result.checks.push(
+    'Advanced formats, selection-only Redi chart preview, explicit insert, undo, reload, live line and donut charts',
+  );
+}
 async function spreadsheets() {
   const a = await signIn();
   const cell = (p, key) => p.locator('[data-cell="' + key + '"]');
@@ -361,6 +469,7 @@ async function spreadsheets() {
   await expect(cell(a, 'B2')).toHaveText('00127');
   await expect(cell(a, 'A3')).toHaveText('=2+3');
   await saved(a);
+  await button(a, 'Import and export').click();
   const [csv] = await Promise.all([a.waitForEvent('download'), button(a, 'Export sheet as CSV').click()]);
   try {
     assert.equal(await readFile(await csv.path(), 'utf8'), '\uFEFFItem,Units\r\n"Blue, red",\'00127\r\n\'=2+3,4');
@@ -384,7 +493,7 @@ async function spreadsheets() {
     'Shared library, formula editing, selection fill, undo/redo, tabs, CSV literals, compact view and reload',
   );
   await button(a, 'Share').click();
-  await expect(button(dialog(a), 'Comment')).toHaveCount(0);
+  await expect(button(dialog(a), 'Comment')).toBeVisible();
   await button(dialog(a), 'Edit').click();
   await button(dialog(a), 'Create code').click();
   const code = await dialog(a).getByRole('textbox').inputValue();
@@ -401,8 +510,70 @@ async function spreadsheets() {
     await expect(cell(p, 'B2')).toHaveText('33');
     await saved(p);
   }
+  await peer.locator('.docs-online').click();
+  await dialog(peer).getByRole('textbox').fill('Morgan');
+  await button(dialog(peer), 'Save name').click();
+  await expect(a.locator('.docs-online .docs-avatar')).toHaveAttribute('title', 'Morgan');
+  await cell(a, 'C5').dblclick();
+  const local = a.locator('.sheets-entry');
+  await local.fill('draft');
+  await saved(a);
+  await input(peer, 'D6', '500');
+  await expect(cell(a, 'D6')).toHaveText('500');
+  await expect(local).toBeFocused();
+  await local.press('End');
+  await local.press('s');
+  await local.press('Enter');
+  await expect(cell(peer, 'C5')).toHaveText('drafts');
+  await saved(a);
+  result.checks.push('Unrelated collaborator edits preserve active in-cell focus and input');
+  await cell(peer, 'C4').click();
+  await cell(peer, 'D5').click({ modifiers: ['Shift'] });
+  await expect(a.locator('.sheets-peer[data-range="C4:D5"]')).toHaveText('Morgan');
+  await a.screenshot({ path: path.join(reports, 'sheets-presence.png'), animations: 'disabled' });
+  await a.locator('.sheets-follow').click();
+  await expect(cell(a, 'D5')).toHaveAttribute('aria-selected', 'true');
+  await button(a, 'Share').click();
+  await dialog(a).getByRole('combobox').selectOption('commenter');
+  await a.keyboard.press('Escape');
+  await expect(peer.locator('.sheets-grid')).toHaveAttribute('aria-readonly', 'true');
+  await cell(peer, 'B2').click();
+  await button(peer, 'Comment on cell').click();
+  const discussion = (p) => p.locator('.docs-discussions');
+  await discussion(peer).getByRole('textbox').fill('Can we verify this total?');
+  await button(discussion(peer), 'Add comment').click();
+  await cell(a, 'B2').locator('.sheets-note').click();
+  await expect(discussion(a).locator('.docs-anchor')).toContainText('B2');
+  await discussion(a).getByRole('textbox').fill('Confirmed against the invoice.');
+  await button(discussion(a), 'Mention a member').click();
+  await discussion(a)
+    .getByRole('option', { name: /Morgan/ })
+    .click();
+  await button(discussion(a), 'Reply').click();
+  await expect(discussion(peer)).toContainText('Confirmed against the invoice.');
+  await a.screenshot({ path: path.join(reports, 'sheets-discussion.png'), animations: 'disabled' });
+  await button(discussion(peer), 'Close').click();
+  await tab(peer, 'Sheet2').click();
+  await button(peer.locator('.docs-page > aside'), 'Notifications').click();
+  await dialog(peer)
+    .getByRole('button', { name: /Mentioned you in a comment/ })
+    .click();
+  await expect(discussion(peer).locator('.docs-person-ref')).toHaveText('@Morgan');
+  await expect(tab(peer, 'Sheet1')).toHaveAttribute('aria-selected', 'true');
+  await expect(cell(peer, 'B2')).toHaveAttribute('aria-selected', 'true');
+  result.checks.push('Inbox mention opens the exact worksheet and commented cell');
+  await button(discussion(a), 'Resolve').click();
+  await expect(peer.locator('.sheets-note')).toHaveCount(0);
+  await button(discussion(peer), 'Resolved · 1').click();
+  await discussion(peer).locator('.docs-anchor').click();
+  await button(discussion(peer), 'Reopen').click();
+  await expect(a.locator('.sheets-note')).toHaveCount(1);
+  await button(discussion(peer), 'Close').click();
+  await button(discussion(a), 'Close').click();
+  result.checks.push('Peer selection and jump, commenter role, cell thread, synchronized reply, resolve and reopen');
   await button(a, 'Share').click();
   await dialog(a).getByRole('combobox').selectOption('viewer');
+  await expect(button(peer, 'Comment on cell')).toHaveCount(0);
   await expect(peer.locator('.sheets-grid')).toHaveAttribute('aria-readonly', 'true');
   await expect(formula(peer)).toHaveAttribute('readonly', '');
   await expect(button(peer, 'Add sheet')).toBeDisabled();
@@ -484,9 +655,11 @@ async function sheetEditing() {
   await tool('Bold').click();
   await tool('Freeze first row').click();
   await saved(a);
+  await tool('Import and export').click();
   const [download] = await Promise.all([a.waitForEvent('download'), tool('Download Excel workbook').click()]);
   try {
     assert.equal(download.suggestedFilename(), 'Quarterly margin.xlsx');
+    await tool('Import and export').click();
     await tool('Import Excel workbook').click();
     await dialog(a)
       .locator('input[type=file]')
@@ -613,6 +786,7 @@ print(openpyxl.__version__)`;
     await expect(cell('D2')).toHaveText('69');
     await a.getByRole('tab', { name: 'Summary', exact: true }).click();
     await expect(cell('A1')).toHaveText('69');
+    await tool('Import and export').click();
     const [output] = await Promise.all([a.waitForEvent('download'), tool('Download Excel workbook').click()]);
     try {
       result.openpyxl = execFileSync('python3', ['-B', '-c', check], {
@@ -644,7 +818,14 @@ const provider = createServer(async (req, res) => {
   const send = (value) => res.write('data: ' + JSON.stringify(value) + '\n\n');
   const messages = JSON.stringify(payload.messages ?? payload.input ?? []).replace(/\\+"/g, '"');
   if (!payload.tools?.length) {
-    if (messages.includes('Update these column labels'))
+    if (messages.includes('Chart the selected studio data')) {
+      result.chartScope =
+        messages.includes('"chart":true') &&
+        messages.includes('"range":"A1:C7"') &&
+        !messages.includes('Profit') &&
+        messages.includes('43600');
+      reply = JSON.stringify({ kind: 'column', title: 'Revenue and costs', header: true });
+    } else if (messages.includes('Update these column labels'))
       reply = JSON.stringify([
         ['A1', 'Net sales'],
         ['B1', 'Expenses'],
@@ -811,6 +992,7 @@ try {
   models('apply', '--state-root', state, '--revision', revision);
   browser = await webkit.launch({ headless: true, downloadsPath: path.join(root, 'downloads') });
   result.browser = browser.version();
+  await sheetCharts();
   await sheetEditing();
   await spreadsheets();
   await teamCollaboration();

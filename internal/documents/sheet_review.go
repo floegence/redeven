@@ -42,11 +42,15 @@ func coordinate(a string) (int, int) {
 	return x, y
 }
 func selectionRect(selection string) (rectangle, bool) {
+	r, ok := sheetRect(selection)
+	return r, ok && (r.right-r.left+1)*(r.bottom-r.top+1) <= 1000
+}
+func sheetRect(selection string) (rectangle, bool) {
 	id, area, _ := strings.Cut(selection, "!")
 	first, last, _ := strings.Cut(area, ":")
 	x, y := coordinate(first)
 	r, b := coordinate(last)
-	return rectangle{id, x, y, r, b}, validID(id) && x >= 1 && y >= 1 && x <= r && y <= b && r <= MaxColumns && b <= MaxRows && (r-x+1)*(b-y+1) <= 1000
+	return rectangle{id, x, y, r, b}, validID(id) && x >= 1 && y >= 1 && x <= r && y <= b && r <= MaxColumns && b <= MaxRows
 }
 func (r rectangle) contains(a string) bool {
 	x, y := coordinate(a)
@@ -138,6 +142,22 @@ func applyCellReview(ctx context.Context, tx *sql.Tx, actor, id string, doc Docu
 	}
 	if err != nil {
 		return err
+	}
+	if strings.HasPrefix(reply, "{") {
+		c, err := scope.ChartProposal(doc.Workbook, reply)
+		if err != nil || len(review.Selected) != 1 || review.Selected[0] != 0 {
+			return ErrInvalid
+		}
+		rect, _ := selectionRect(scope.Selection)
+		tab := rect.sheet(doc.Workbook)
+		if tab.Charts == nil {
+			tab.Charts = map[string]Chart{}
+		}
+		if _, exists := tab.Charts[scope.ID]; exists {
+			return ErrConflict
+		}
+		tab.Charts[scope.ID] = c
+		return nil
 	}
 	changes, err := scope.CellEdits(doc.Workbook, reply, false)
 	if err != nil {

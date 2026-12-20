@@ -21,6 +21,7 @@ type Comment struct {
 	Seq     int    `json:"seq"`
 }
 type Discussion struct {
+	Cell       string  `json:"cell,omitempty"`
 	ID         string  `json:"id"`
 	Quote      string  `json:"quote"`
 	Offset     int     `json:"offset"`
@@ -35,6 +36,7 @@ type DiscussionList struct {
 	Items    []Discussion `json:"items"`
 }
 type CommentChange struct {
+	Cell     string `json:"cell,omitempty"`
 	ID       string `json:"id"`
 	Thread   string `json:"thread,omitempty"`
 	Revision int64  `json:"revision"`
@@ -165,7 +167,15 @@ func (s *Store) Discussions(ctx context.Context, o Owner, id string) (Discussion
 		if err := t.First.scan(rows, id, &t.ID, &t.Quote, &t.Offset, &t.Version, &t.Resolved, &t.Total, &mine); err != nil {
 			return out, err
 		}
-		if t.Offset >= 0 {
+		if doc.Spreadsheet {
+			tab, cell, _ := strings.Cut(t.Quote, "!")
+			t.Cell = t.Quote
+			t.Quote = cell
+			if sheet := (rectangle{tab: tab}).sheet(doc.Workbook); sheet != nil {
+				t.Quote = sheet.Name + " · " + cell
+				t.Offset = 0
+			}
+		} else if t.Offset >= 0 {
 			if t.Offset > len(doc.Markdown) || !strings.HasPrefix(doc.Markdown[t.Offset:], t.Quote) {
 				return out, ErrConflict
 			}
@@ -230,16 +240,19 @@ func (s *Store) Discuss(ctx context.Context, o Owner, id string, c CommentChange
 	if err != nil {
 		return err
 	}
-	if doc.Spreadsheet || doc.Archived || (!doc.Editable && doc.Role != "commenter") {
+	if doc.Archived || (!doc.Editable && doc.Role != "commenter") {
 		return ErrMissing
+	}
+	if c.Cell != "" && (!doc.Spreadsheet || c.Thread != "" || c.Quote != "" || c.Offset != 0) {
+		return ErrInvalid
 	}
 	// A retry after a lost response may confirm its own committed message.
 	// A different author, target or body cannot reuse that identity.
 	if c.Resolved == nil {
-		var thread, message string
-		err = tx.QueryRowContext(ctx, "SELECT t.id,c.message"+commentFrom+" AND c.id=?3 AND c.author=?1", actor, id, c.ID).Scan(&thread, &message)
+		var thread, message, quote string
+		err = tx.QueryRowContext(ctx, "SELECT t.id,c.message,t.quote"+commentFrom+" AND c.id=?3 AND c.author=?1", actor, id, c.ID).Scan(&thread, &message, &quote)
 		if err == nil {
-			if message == c.Message && ((c.Thread == "" && thread == c.ID) || (c.Thread != "" && thread == c.Thread && thread != c.ID)) {
+			if message == c.Message && ((c.Thread == "" && thread == c.ID && (!doc.Spreadsheet || quote == c.Cell)) || (c.Thread != "" && thread == c.Thread && thread != c.ID)) {
 				return nil
 			}
 			return ErrConflict
@@ -255,7 +268,16 @@ func (s *Store) Discuss(ctx context.Context, o Owner, id string, c CommentChange
 	seq := 1
 	if c.Thread == "" {
 		at := byteOffset(doc.Markdown, c.Offset)
-		if c.Version != 0 || at < 0 || strings.TrimSpace(c.Quote) == "" || len(c.Quote) > 4096 || !strings.HasPrefix(doc.Markdown[at:], c.Quote) {
+		if doc.Spreadsheet {
+			// Spreadsheet threads follow a tab identity and a physical address, even
+			// when its value changes. A deleted tab leaves a detached discussion.
+			tab, cell, _ := strings.Cut(c.Cell, "!")
+			if c.Version != 0 || !validAddress(cell) || (rectangle{tab: tab}).sheet(doc.Workbook) == nil {
+				return ErrInvalid
+			}
+			c.Quote = c.Cell
+			at = -1
+		} else if c.Version != 0 || at < 0 || strings.TrimSpace(c.Quote) == "" || len(c.Quote) > 4096 || !strings.HasPrefix(doc.Markdown[at:], c.Quote) {
 			return ErrInvalid
 		}
 		c.Thread = c.ID

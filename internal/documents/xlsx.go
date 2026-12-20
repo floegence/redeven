@@ -15,6 +15,11 @@ import (
 	"github.com/xuri/excelize/v2"
 )
 
+// Excel stores RGB while the editor adapts its palette to the active theme.
+var workbookInk = [...]string{"", "5364D8", "087EAB", "008578", "509036", "C67A11", "D54459", "9441CA"}
+var workbookFill = [...]string{"", "E0E4FB", "D4EBFA", "CDEEE7", "DFEDD4", "FAE8CB", "FCE0E3", "EFDFFB"}
+var workbookAlign = [...]string{"", "left", "center", "right"}
+
 const MaxExcelUpload = 8 << 20
 const xmlBudget = 32 << 20
 
@@ -220,6 +225,17 @@ func ImportExcel(data []byte) (*Workbook, error) {
 			}
 			flags := 0
 			if st.Font != nil {
+				if st.Font.Underline != "" && st.Font.Underline != "none" {
+					flags |= 32
+				}
+				if st.Font.Strike {
+					flags |= 64
+				}
+				for n, rgb := range workbookInk {
+					if strings.EqualFold(rgb, st.Font.Color) {
+						flags |= n << 10
+					}
+				}
 				if st.Font.Bold {
 					flags |= 1
 				}
@@ -229,6 +245,29 @@ func ImportExcel(data []byte) (*Workbook, error) {
 			}
 			if st.Fill.Pattern == 1 {
 				flags |= 4
+				if len(st.Fill.Color) > 0 {
+					for n, rgb := range workbookFill {
+						if n > 0 && strings.EqualFold(rgb, st.Fill.Color[0]) {
+							flags = flags&^4 | n<<13
+						}
+					}
+				}
+			}
+			if st.Alignment != nil {
+				for n, kind := range workbookAlign {
+					if st.Alignment.Horizontal == kind {
+						flags |= n << 8
+					}
+				}
+			}
+			sides := map[string]bool{}
+			for _, b := range st.Border {
+				if b.Style > 0 {
+					sides[b.Type] = true
+				}
+			}
+			if sides["left"] && sides["right"] && sides["top"] && sides["bottom"] {
+				flags |= 128
 			}
 			if st.NumFmt == 9 || st.NumFmt == 10 {
 				flags |= 8
@@ -346,7 +385,22 @@ func (book *Workbook) ExportExcel() ([]byte, error) {
 			id, ok := styles[flags]
 			if !ok {
 				st := &excelize.Style{Font: &excelize.Font{Bold: flags&1 != 0, Italic: flags&2 != 0}}
-				if flags&4 != 0 {
+				if flags&32 != 0 {
+					st.Font.Underline = "single"
+				}
+				st.Font.Strike = flags&64 != 0
+				if flags&128 != 0 {
+					for _, side := range []string{"left", "top", "right", "bottom"} {
+						st.Border = append(st.Border, excelize.Border{Type: side, Style: 1, Color: "8792A2"})
+					}
+				}
+				if a := workbookAlign[flags>>8&3]; a != "" {
+					st.Alignment = &excelize.Alignment{Horizontal: a}
+				}
+				st.Font.Color = workbookInk[flags>>10&7]
+				if fill := workbookFill[flags>>13&7]; fill != "" {
+					st.Fill = excelize.Fill{Type: "pattern", Pattern: 1, Color: []string{fill}}
+				} else if flags&4 != 0 {
 					st.Fill = excelize.Fill{Type: "pattern", Pattern: 1, Color: []string{"DEDDFB"}}
 				}
 				if flags&8 != 0 {

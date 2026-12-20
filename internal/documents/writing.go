@@ -255,7 +255,13 @@ func (s *Store) AppendWriting(ctx context.Context, o Owner, id string, v Writing
 	if v.Kind == "cells" && doc.Grant != e.Grant {
 		return ErrConflict
 	}
-	if v.Kind == "cells" && !e.Ask {
+	if v.Kind == "cells" && !e.Ask && strings.HasPrefix(e.Reply, "{") {
+		c, err := v.ChartProposal(doc.Workbook, e.Reply)
+		if err != nil {
+			return err
+		}
+		e.Reply = c.Proposal()
+	} else if v.Kind == "cells" && !e.Ask {
 		edits, err := v.CellEdits(doc.Workbook, e.Reply, false)
 		if err != nil {
 			return err

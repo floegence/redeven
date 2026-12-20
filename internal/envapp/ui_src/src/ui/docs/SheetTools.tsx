@@ -50,7 +50,7 @@ export function SheetTools(props: {
       count = (axis === 'x' ? sel.right : sel.bottom) - at + 1;
     const op = { kind: 'axis' as const, sheet: idx, axis, at, count, remove };
     if (!canShift(tab, op)) {
-      setError('sheetLimit');
+      setError(canShift({ ...tab, charts: undefined }, op) ? 'sheetChartBlocked' : 'sheetLimit');
       return;
     }
     props.run(op);

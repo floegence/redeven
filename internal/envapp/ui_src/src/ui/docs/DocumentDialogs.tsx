@@ -1,8 +1,8 @@
 import { createMemo, createSignal, For, onCleanup, onMount, Show } from 'solid-js';
 import { Button, Input } from '@floegence/floe-webapp-core/ui';
-import { position, letter, type Workbook } from './workbook';
+import { position, letter, sameChart, type Workbook } from './workbook';
 import { TeamPlacement } from './TeamSpaces';
-import { Members, roles, documentRoles, personName } from './People';
+import { Members, roles, personName } from './People';
 import { ChangeReview, Diff } from './ChangeReview';
 import { reviewedContent, type ReviewPart } from './documentText';
 import { useI18n } from '../i18n';
@@ -22,7 +22,7 @@ function SheetPreview(props: { book: Workbook; compare?: Workbook; t: (key: Labe
       cols = new Set<number>();
     for (const s of [active(), other()]) {
       if (!s) continue;
-      for (const a of Object.keys(s.cells)) {
+      for (const a of [...Object.keys(s.cells), ...Object.keys(s.formats ?? {})]) {
         const p = position(a)!;
         rows.add(p.y);
         cols.add(p.x);
@@ -47,6 +47,27 @@ function SheetPreview(props: { book: Workbook; compare?: Workbook; t: (key: Labe
             <For each={props.book.sheets}>{(s) => <option>{s.name}</option>}</For>
           </select>
         </Show>
+        <For each={Array.from(new Set([...Object.keys(active().charts ?? {}), ...Object.keys(other()?.charts ?? {})]))}>
+          {(id) => {
+            const current = () => active().charts?.[id],
+              compare = () => other()?.charts?.[id];
+            const detail = (c: NonNullable<ReturnType<typeof current>>) =>
+              c.title +
+              ' · ' +
+              props.t(c.kind === 'donut' ? 'sheetDonut' : c.kind === 'column' ? 'sheetColumn' : 'sheetLine') +
+              ' · ' +
+              c.range +
+              (c.header ? ' · ' + props.t('sheetHeader') : '');
+            return (
+              <div class="docs-chart-history">
+                <Show when={compare() && !sameChart(current(), compare())}>
+                  <del>{detail(compare()!)}</del>
+                </Show>
+                <Show when={current()}>{(chart) => <span>{detail(chart())}</span>}</Show>
+              </div>
+            );
+          }}
+        </For>
         <Show when={layout().pages.length > 1}>
           <select aria-label={props.t('sheetCell')} onChange={(e) => setPage(e.currentTarget.selectedIndex)}>
             <For each={layout().pages}>
@@ -79,7 +100,13 @@ function SheetPreview(props: { book: Workbook; compare?: Workbook; t: (key: Labe
                           const key = col + row;
                           const value = () => active().cells[key];
                           return (
-                            <td title={key} data-changed={!!other() && value() !== other()?.cells[key]}>
+                            <td
+                              title={key}
+                              data-changed={
+                                !!other() &&
+                                (value() !== other()?.cells[key] || active().formats?.[key] !== other()?.formats?.[key])
+                              }
+                            >
                               {value()}
                             </td>
                           );
@@ -222,7 +249,7 @@ export function DocumentDialogs(props: {
             <strong>{base?.title || t(base?.spreadsheet ? 'sheetBlank' : 'blank')}</strong>
             <p>{t('inviteHint')}</p>
             <div class="docs-controls">
-              <For each={documentRoles(base?.spreadsheet)}>
+              <For each={roles}>
                 {(role) => (
                   <Button
                     size="sm"

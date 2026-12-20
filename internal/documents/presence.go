@@ -11,12 +11,13 @@ import (
 	"github.com/google/uuid"
 )
 
-// A cursor is a UTF-16 range into an acknowledged Markdown revision. The
+// A cursor is a UTF-16 range or sheet rectangle at a saved revision. The
 // server never accepts a peer name, identity or role from a cursor update.
 type Cursor struct {
-	Revision int64 `json:"revision"`
-	Start    int   `json:"start"`
-	End      int   `json:"end"`
+	Revision int64  `json:"revision"`
+	Cells    string `json:"cells,omitempty"`
+	Start    int    `json:"start"`
+	End      int    `json:"end"`
 }
 type Peer struct {
 	Person
@@ -103,12 +104,22 @@ func (s *Store) Move(ctx context.Context, o Owner, id, client string, c Cursor) 
 	}
 	var revision int64
 	var grant string
-	err := s.db.QueryRowContext(ctx, accessQuery, actor, id).Scan(&revision, &grant)
+	rect, ok := sheetRect(c.Cells)
+	if c.Cells != "" && (!ok || c.Start != 0 || c.End != 0 || c.Revision == 0) {
+		return ErrInvalid
+	}
+	var valid bool
+	// Resolve the matching tab and grant in one snapshot. Do not load cell
+	// values into the room or fan out workbook content to other sessions.
+	err := s.db.QueryRowContext(ctx, `SELECT a.*, CASE WHEN w.doc IS NULL THEN ?3='' ELSE ?3!='' AND EXISTS(SELECT 1 FROM json_each(w.data,'$.sheets') t WHERE t.value ->> 'id'=?3) END FROM (`+accessQuery+`) a LEFT JOIN workbook_versions w ON w.doc=?2 AND w.revision=a.revision`, actor, id, rect.tab).Scan(&revision, &grant, &valid)
 	if errors.Is(err, sql.ErrNoRows) {
 		return ErrMissing
 	}
 	if err != nil {
 		return err
+	}
+	if c.Revision == revision && !valid {
+		return ErrInvalid
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()

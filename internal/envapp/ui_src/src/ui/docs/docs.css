@@ -984,9 +984,6 @@
   background: var(--muted);
   border-radius: var(--floe-radius-md);
 }
-.docs-command input:focus-visible {
-  outline: 1px solid var(--ring);
-}
 .docs-command [role='listbox'] {
   min-height: 0;
   overflow: auto;
@@ -1185,10 +1182,6 @@
   font-size: 0.88rem;
   line-height: 1.5;
 }
-.docs-joint textarea:focus-visible {
-  outline: 2px solid var(--ring);
-  outline-offset: 1px;
-}
 .docs-joint-review {
   max-height: 46dvh;
   overflow: auto;
@@ -1289,8 +1282,7 @@
 .docs-page .docs-new-book {
   color: var(--floe-accent-ink);
 }
-.docs-book-title:hover,
-.docs-book-title:focus-visible {
+.docs-book-title:hover {
   background: var(--muted);
 }
 .docs-book-preview select {
@@ -1346,6 +1338,19 @@
   max-width: 240px;
   overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;
+}
+.docs-chart-history {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  padding: 8px;
+  background: var(--floe-state-hover);
+  border-radius: var(--floe-radius-md);
+}
+.docs-chart-history del {
+  color: var(--docs-quiet);
 }
 .docs-book-table td[data-changed='true'] {
   background: var(--floe-state-selected-strong);
