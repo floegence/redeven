@@ -3,7 +3,7 @@ type: UI Contract
 title: Redi terminal activity presentation
 tags: [ai, flower, terminal, presentation]
 lifecycle: contract
-reviewed_at: "2026-12-19"
+reviewed_at: "2026-12-20"
 ---
 # Summary
 
@@ -14,6 +14,10 @@ Redi renders canonical Floret Activity with host task labels and safe details fo
 ## Shared shell controls
 
 [Shared shells](../ai/terminal-tool-runtime.md#shared-interactive-shells) use the ordinary Terminal surface. Opening it never takes the keyboard. The user can resize while Redi controls input, take over while keeping observation enabled, hand input back or stop sharing. Stop before entering private information. Previously delivered observations remain part of the conversation. The header offers four directions directly. Ask again to move the same pane. A terminal selection routes to the open conversation. The history menu can attach a running task explicitly. Sending with the shell attached requests input for this turn when the shell and task allow it. Removing the target sends a normal message. Closing a chat pane leaves sharing and the PTY intact. Stop revokes observation and input, while ending a shared terminal requires confirmation. The header remains available for takeover. Existing terminals have no history access.
+
+[Retry](../../internal/ai/shared_terminal_retry.go) treats a saved terminal attachment as a request for fresh consent. This also covers older replies that repeatedly failed during preparation. Before starting a turn, the server returns HTTP 409 with `TERMINAL_RETRY_REQUIRED`, the failed turn and run IDs, and eligible terminals in the same project. The [dialog](../../internal/flower_ui/src/FlowerTerminalRetry.tsx) can preselect only the original live terminal. Show its access level and explain unavailable, busy or restricted targets. Confirm sharing for this retry or continue without a terminal. Dismissal starts nothing.
+
+Confirmation rechecks the failed execution, caller, project, permissions and live session. Input requires the original input intent and current keyboard permission. Only a new reservation can authorize observation. Keep prior tool results, require a fresh observation before input and never replay keystrokes automatically. Retrying without sharing drops the attachment from the new request alone.
 
 The [embedded conversation](../../internal/envapp/ui_src/src/ui/widgets/TerminalRediPane.tsx) uses the normal composer, draft coordinator, transport, transcript and approval overlays. Project drafts retain their terminal when assigned a thread and detach on intentional navigation. Reconnecting uses the exact session and confirmed thread. Loading a layout never authorizes access. The conversation has its own loading boundary and uses the live terminal palette. Only its content animates.
 
@@ -54,6 +58,8 @@ Desktop and Env App show the selected conversation's status in the upper-right h
 Designed details, not a payload inspector. Presentation never changes Floret status/order/persistence, acknowledgements, audit or settlement.
 
 # Evidence
+
+- [Retry tests](../../internal/ai/shared_terminal_retry_test.go) cover historical failures, restart, access changes and a confirmed PTY write followed by an upstream outage. [HTTP](../../internal/codeapp/appserver/terminal_retry_test.go) and [browser](../../internal/envapp/ui_src/src/ui/FlowerSurface.terminalRetry.browser.test.tsx) tests cover confirmation and cancellation.
 
 - [Shared terminal acceptance](../../internal/envapp/ui_src/scripts/checkSharedTerminal.mjs) compares the model and browser, exercises ownership transitions, offline work, cancellation and cold restart.
 
