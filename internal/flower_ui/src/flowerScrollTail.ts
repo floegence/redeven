@@ -241,22 +241,25 @@ export function createFlowerScrollTailController(
       return rect.height > 0 && rect.top >= bounds.top && rect.top < bounds.bottom;
     });
   };
+  // Hold positions within the scrollport. A floating window or pane can
+  // translate on screen while its contents remain completely still.
+  const anchorOffset = (title: HTMLElement) => title.getBoundingClientRect().top - node!.getBoundingClientRect().top;
   const readingAnchor = (title: HTMLElement) => {
     const fallbacks: { title: HTMLElement; top: number }[] = [];
     // A group header can move to its canonical first item when history is
     // completed. Keep independent visible rows as well as ancestor shells.
-    const bounds = node?.getBoundingClientRect();
-    if (bounds && node?.ownerDocument) {
+    const bounds = node!.getBoundingClientRect();
+    if (node?.ownerDocument) {
       for (const y of [bounds.top + 40, bounds.top + bounds.height / 2, bounds.bottom - 40]) {
         const hit = node.ownerDocument.elementFromPoint(bounds.left + bounds.width / 2, y);
         const row = hit?.closest<HTMLElement>('[data-flower-row-message-id], [data-parent-event], [data-flower-reading-node]');
         if (row && node.contains(row) && !row.contains(title) && row.getBoundingClientRect().height > 0
-          && !fallbacks.some(value => value.title === row)) fallbacks.push({ title: row, top: row.getBoundingClientRect().top });
+          && !fallbacks.some(value => value.title === row)) fallbacks.push({ title: row, top: row.getBoundingClientRect().top - bounds.top });
       }
     }
     for (let parent = title.parentElement; parent && parent !== node; parent = parent.parentElement) {
       if (parent.matches('[data-flower-row-message-id], [data-flower-message-id], [data-parent-event], .flower-history-message, [data-flower-reading-node]')) {
-        fallbacks.push({ title: parent, top: parent.getBoundingClientRect().top });
+        fallbacks.push({ title: parent, top: parent.getBoundingClientRect().top - bounds.top });
       }
     }
     const turnHeaderID = title.closest<HTMLElement>('[data-flower-turn-header]')?.dataset.flowerTurnHeader;
@@ -268,7 +271,7 @@ export function createFlowerScrollTailController(
       ? { messageID: message.dataset.flowerMessageId, tag, index: [...message.querySelectorAll(tag)].indexOf(title) } : undefined;
     const textOffset = message?.dataset.flowerMessageId && title.dataset.flowerTextOffset !== undefined
       ? { messageID: message.dataset.flowerMessageId, offset: title.dataset.flowerTextOffset } : undefined;
-    return { title, top: title.getBoundingClientRect().top, activated: true, reading: true, fallbacks, turnHeaderID, bodyTarget, textOffset };
+    return { title, top: title.getBoundingClientRect().top - bounds.top, activated: true, reading: true, fallbacks, turnHeaderID, bodyTarget, textOffset };
   };
   const restoreConnectedAnchor = () => {
     if (!anchor || !node) return false;
@@ -524,7 +527,7 @@ export function createFlowerScrollTailController(
     if (anchor && userScroll && reachesContractedTail(userScroll, scrollTop, scrollHeight, viewportHeight)) resumeAtTail();
     restoreConnectedAnchor();
     const viewportWidth = target.clientWidth;
-    const anchorDelta = anchor ? anchor.title.getBoundingClientRect().top - anchor.top : 0;
+    const anchorDelta = anchor ? anchorOffset(anchor.title) - anchor.top : 0;
     const request = pendingScroll;
     pendingScroll = undefined;
     const live = Boolean(options.smoothContentGrowth && (options.liveContentGrowing?.() ?? true));
@@ -829,7 +832,7 @@ export function createFlowerScrollTailController(
       clearAnchor();
       return;
     }
-    const delta = anchor.title.getBoundingClientRect().top - anchor.top;
+    const delta = anchorOffset(anchor.title) - anchor.top;
     if (Math.abs(delta) > 0.01) setScrollTop(node, node.scrollTop + delta);
   };
   const finishGesture = () => {
@@ -858,7 +861,7 @@ export function createFlowerScrollTailController(
     const closing = activated && title.getAttribute('aria-expanded') === 'true';
     if (activated) trace(closing ? 'close details' : 'open details');
     title = outerReadingTarget(title);
-    const top = activated && anchor?.title === title && !anchor.reading ? anchor.top : title.getBoundingClientRect().top;
+    const top = activated && anchor?.title === title && !anchor.reading ? anchor.top : anchorOffset(title);
     const resume = inspection?.trigger === title ? inspection.resume
       : followingLatest() && options.liveContentGrowing?.() ? 'always' : undefined;
     inspection = activated || resume ? { trigger: title, closing, resume } : undefined;
@@ -1277,14 +1280,14 @@ export function createFlowerScrollTailController(
     restoreReadingAnchor: (title, screenTop, range) => {
       if (!node?.contains(title) || followingLatest()) return;
       if (range === 'content') setReadingTailSpace(0);
-      anchor = { title, top: screenTop, activated: true, finished: true, range };
+      anchor = { title, top: screenTop - node.getBoundingClientRect().top, activated: true, finished: true, range };
       flushLayout(false);
     },
     transferReadingAnchor: (previous, next, screenTop) => {
       if (!node?.contains(next) || followingLatest() || !anchor || anchor.title !== previous) return;
       // Prepending can move the shared viewport to an earlier canonical row.
       // The former viewport remains connected, but no longer owns scrolling.
-      anchor = { title: next, top: screenTop, activated: true, finished: true, reading: true };
+      anchor = { title: next, top: screenTop - node.getBoundingClientRect().top, activated: true, finished: true, reading: true };
       flushLayout(false);
     },
     showLatest: () => gesture()?.latestVisible ?? latestVisible(),

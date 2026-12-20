@@ -64,6 +64,21 @@ function touchMove(target: Element, clientY: number) {
 }
 
 describe('Redi viewport input ownership', () => {
+  it('keeps a reading anchor local to a moving viewport while correcting content shifts', () => {
+    const { controller, viewport, title } = harness();
+    let origin = 44, content = 330;
+    vi.spyOn(viewport, 'getBoundingClientRect').mockImplementation(() => new DOMRect(0, origin, 500, 100));
+    vi.spyOn(title, 'getBoundingClientRect').mockImplementation(() => new DOMRect(0, origin + content - viewport.scrollTop, 200, 20));
+    controller.restoreReadingAnchor(title, origin + 30);
+    origin += 132;
+    controller.flushLayout();
+    expect(viewport.scrollTop).toBe(300);
+    origin -= 3;
+    content += 12;
+    controller.flushLayout();
+    expect(viewport.scrollTop).toBe(312);
+  });
+
   it.each([-1, 0, 1])('settles an edit return after native wheel travel of %i px', async movement => {
     const { controller, viewport, frame } = harness({ smoothContentGrowth: true });
     const request = controller.deferReturn();
