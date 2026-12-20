@@ -10,6 +10,8 @@ import { developmentWorkers, projectWorkerName, workerDetail, type Choice, type 
 
 type Role = ProjectRoleIdentity & RoleExtensions;
 
+const antigravityCommands = { native: 'agy', magpie: 'magpie agy run' } as const;
+
 function WorkerModelSelect(props: {
   project: string; worker: string; model?: string; magpie: boolean; disabled: boolean; available: boolean;
   change: (model: string) => void;
@@ -25,7 +27,7 @@ function WorkerModelSelect(props: {
   const claude = () => props.worker === 'claude_code';
   const error = () => {
     if (!failed()) return models()?.length === 0 ? labels().modelsEmpty : undefined;
-    if (props.worker === 'antigravity') return labels().agyError.replace('{command}', props.magpie ? 'magpie agy run models' : 'agy models');
+    if (props.worker === 'antigravity') return labels().agyError.replace('{command}', antigravityCommands[props.magpie ? 'magpie' : 'native'] + ' models');
     if (claude()) return labels().claudeError;
     return labels().modelsFailed;
   };
@@ -108,7 +110,7 @@ export function ProjectWorkerCatalog(props: {
     const status = () => {
       const item = profile();
       if (!item) return i18n.t('terminal.programNotChecked');
-      if (item.reason === 'magpie_missing') return 'Magpie · ' + i18n.t('terminal.programNotInstalled');
+      if (item.reason === 'magpie_missing') return labels().magpieMissing;
       if (installed()) return i18n.t('terminal.programInstalled');
       if (item.reason === 'not_installed') return i18n.t('terminal.programNotInstalled');
       return i18n.t(workerDetail(item) ?? 'projectRole.unavailable');
@@ -137,7 +139,7 @@ export function ProjectWorkerCatalog(props: {
         <div class="pr-worker-launcher">
           <Checkbox id={launcherID} checked={magpie()} disabled={props.disabled} onChange={props.useMagpie} />
           <label for={launcherID}>{labels().magpie}</label>
-          <code dir="ltr">magpie agy run</code>
+          <code dir="ltr">{antigravityCommands.magpie}</code>
         </div>
       </Show>
       <div class="pr-dispatch-options" data-open={open()} inert={!open()} aria-hidden={!open()} id={panel}>

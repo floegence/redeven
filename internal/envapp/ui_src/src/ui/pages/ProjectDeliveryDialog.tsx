@@ -169,7 +169,7 @@ export function ProjectDeliveryDialog(props: {
             <Show when={manual() && eligible().length}><p class="whitespace-pre-wrap [overflow-wrap:anywhere]">{policy().instruction}</p></Show>
             <Show when={agents() && !eligible().length}>
               <p>{i18n.t('projectDelivery.noWorker')}</p>
-              <For each={workers()}>{agent => <p>{agent.reason === 'magpie_missing' ? 'Magpie' : agent.name} · {i18n.t(workerDetail(agent) ?? 'projectRole.unavailable')}</p>}</For>
+              <For each={workers()}>{agent => <p>{agent.name} · {agent.reason === 'magpie_missing' ? labels().magpieMissing : i18n.t(workerDetail(agent) ?? 'projectRole.unavailable')}</p>}</For>
             </Show>
           </Show>
           <Show when={review()}>{current => <div class="pr-application">

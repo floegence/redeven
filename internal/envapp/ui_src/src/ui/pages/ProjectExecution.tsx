@@ -111,7 +111,7 @@ export function ProjectExecution(props: {
     function warning(id: string) {
       if (!allowed(id)) return labels().excluded;
       const profile = profileFor(id);
-      if (profile?.reason === 'magpie_missing') return 'Magpie · ' + i18n.t('terminal.programNotInstalled');
+      if (profile?.reason === 'magpie_missing') return labels().magpieMissing;
       if (profile && (!profile.available || profile.task_mode !== 'development')) return i18n.t(workerDetail(profile) ?? 'projectRole.unavailable');
     }
     const options = () => {

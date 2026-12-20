@@ -574,7 +574,7 @@ it('shows a missing saved Magpie launcher without silently querying standalone A
   const host = mount(true);
   await openWorkerSettings(host);
   const agy = page.getByRole('combobox',{name:'Antigravity CLI · 任务 Worker 模型'});
-  await expect.element(page.getByText('Magpie · 未安装')).toBeVisible();
+  await expect.element(page.getByText('未安装 Magpie')).toBeVisible();
   await expect.element(agy).toBeDisabled();
   expect(fixture.modelQueries).toHaveLength(0);
   await page.getByText('使用 Magpie 启动').click();
