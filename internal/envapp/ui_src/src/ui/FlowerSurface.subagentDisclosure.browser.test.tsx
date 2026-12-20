@@ -306,7 +306,7 @@ describe('Subagent inline capsules', () => {
     expect(loadDetail).not.toHaveBeenCalled();
   });
 
-  it('keeps a target read failure in the reserved line without retrying or hiding it', async () => {
+  it('floats a target read failure without moving the reserved line or retrying automatically', async () => {
     const pending = deferred<never>();
     const loadActivityValue = vi.fn(async (_thread: string, request: { item_id: string; path: string }) => ({
       thread_id: parentID, item_id: request.item_id, turn_id: 'parent-turn', run_id: 'parent-run', path: request.path,
@@ -320,11 +320,15 @@ describe('Subagent inline capsules', () => {
     })], 1, { loadActivityValue });
     await waitFor(() => loadActivityValue.mock.calls.length === 2);
     const activity = row(runtime, 'failed-field');
-    const height = activity.getBoundingClientRect().height;
+    const { height, top } = activity.getBoundingClientRect();
     pending.reject(new Error('Unavailable target'));
-    await waitFor(() => activity.querySelector('[role="status"]')?.textContent?.includes('Could not load') === true);
+    const notice = () => runtime.querySelector<HTMLElement>('.flower-chat-notices .flower-history-navigation[role="alert"]');
+    await waitFor(() => notice()?.textContent?.includes('Could not load') === true);
+    expect(notice()!.getBoundingClientRect().height).toBeGreaterThan(0);
+    expect(notice()!.querySelector('button')?.disabled).toBe(false);
+    expect(activity.contains(notice())).toBe(false);
     expect(activity.getBoundingClientRect().height).toBe(height);
-    expect(activity.querySelector('.flower-activity-inline-line')!.contains(activity.querySelector('[role="status"]'))).toBe(true);
+    expect(Math.abs(activity.getBoundingClientRect().top - top)).toBeLessThanOrEqual(1);
     expect(activity.querySelector('[data-flower-subagent-capsule]')).toBeNull();
     expect(loadActivityValue).toHaveBeenCalledTimes(2);
     expect(loadDetail).not.toHaveBeenCalled();
