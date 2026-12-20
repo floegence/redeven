@@ -27,11 +27,8 @@ func TestProjectNativeWorkerWithoutRepository(t *testing.T) {
 		t.Fatal(err)
 	}
 	role := workspace.Roles[0].ID
-	if _, err := store.Apply(ctx, owner, project, "roles", role, Change{Revision: 1, RequestID: uuid.NewString(), Name: workspace.Roles[0].Name, Soul: workspace.Roles[0].Soul, WorkerAgents: []string{NativeWorker}}); err != nil {
-		t.Fatal(err)
-	}
 	for _, thread := range []string{"first", "second"} {
-		bindTestThread(t, ctx, store, owner, project, role, 2, thread)
+		bindTestThread(t, ctx, store, owner, project, role, 1, thread)
 		item, err := store.OpenWorkItem(ctx, owner, project, role, thread, "", "Summarize", "Cite sources")
 		if err != nil {
 			t.Fatal(err)

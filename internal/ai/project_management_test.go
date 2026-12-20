@@ -250,11 +250,7 @@ func exerciseManagerAssignment(t *testing.T, interrupt bool) {
 			if len(work) == 1 {
 				create = projects.WithWorkItemCreation(create, work[0])
 			}
-			version := int64(1)
-			if len(work) == 1 {
-				version = 2
-			}
-			create = WithProjectThreadCreation(create, project, roleID, version, key, digest[:])
+			create = WithProjectThreadCreation(create, project, roleID, 1, key, digest[:])
 		}
 		thread, err := svc.CreateThreadWithOptions(create, meta, CreateThreadRequest{ClientRequestID: key, Title: "Test", ModelID: "openai/gpt-5-mini", PermissionType: config.AIPermissionFullAccess})
 		if err != nil {
@@ -328,13 +324,6 @@ func exerciseManagerAssignment(t *testing.T, interrupt bool) {
 		t.Fatal(replay, err)
 	}
 	if interrupt {
-		current, err := store.Workspace(ctx, owner, project)
-		if err != nil {
-			t.Fatal(err)
-		}
-		if _, err := store.Apply(ctx, owner, project, "roles", role, projects.Change{RequestID: uuid.NewString(), Revision: current.Project.Revision, Name: "Reviewer", Soul: "SPECIALIST_PRIVATE_PROFILE", WorkerAgents: []string{projects.NativeWorker}}); err != nil {
-			t.Fatal(err)
-		}
 		assignedItem.Store(items[0].ID)
 		resumed := start(role, "FINISH_REVIEW", items[0].ID)
 		await(resumed, func() bool { return workerCalls.Load() > 0 })
@@ -557,7 +546,7 @@ func TestProjectManagerTeamAssetsAndAutomation(t *testing.T) {
 		return []ProjectResource{{Owner: "managed_web_service", ID: "service", Name: "Preview"}}, nil
 	}
 	runner.host.projectCatalog = func(_ *session.Meta, group string) ([]projectCapability, error) {
-		return map[string][]projectCapability{"skills": {{ID: "user:/audit"}}, "mcp_connections": {{ID: "docs", Revision: 3}}, "agent_plugins": {{ID: "review", Revision: 5}}, "worker_agents": {{ID: "codex"}}}[group], nil
+		return map[string][]projectCapability{"skills": {{ID: "user:/audit"}}, "mcp_connections": {{ID: "docs", Revision: 3}}, "agent_plugins": {{ID: "review", Revision: 5}}, "worker_agents": {{ID: "codex"}, {ID: projects.NativeWorker}}}[group], nil
 	}
 	project, err := store.Apply(ctx, owner, "", "create", "", projects.Change{RequestID: uuid.NewString(), Name: "Atlas"})
 	if err != nil {
@@ -582,17 +571,23 @@ func TestProjectManagerTeamAssetsAndAutomation(t *testing.T) {
 			t.Fatal("unexpected revision", action)
 		}
 	}
-	manage("create_role", map[string]any{"name": "Review", "soul": "Validate evidence", "avatar": "iris", "skills": []string{"user:/audit"}, "mcp_connections": []projects.MCPConnectionRef{{ID: "docs", Revision: 3}}, "agent_plugins": []projects.AgentPluginRef{{ID: "review", Revision: 5}}, "worker_agents": []string{"codex"}})
+	manage("create_role", map[string]any{"name": "Review", "soul": "Validate evidence", "avatar": "iris", "skills": []string{"user:/audit"}, "mcp_connections": []projects.MCPConnectionRef{{ID: "docs", Revision: 3}}, "agent_plugins": []projects.AgentPluginRef{{ID: "review", Revision: 5}}, "worker_agents": []string{"codex", projects.NativeWorker}})
 	role := get().Roles[1]
 	manage("update_role", map[string]any{"role_id": role.ID, "name": "QA", "disabled": true})
 	current := get().Roles[1]
-	if current.Name != "QA" || !current.Disabled || current.Soul != role.Soul || current.Version != 2 || current.Avatar != "iris" || len(current.WorkerAgents) != 1 || len(current.MCPConnections) != 1 || len(current.AgentPlugins) != 1 || len(current.Skills) != 1 {
+	if current.Name != "QA" || !current.Disabled || current.Soul != role.Soul || current.Version != 2 || current.Avatar != "iris" || len(current.WorkerAgents) != 2 || len(current.MCPConnections) != 1 || len(current.AgentPlugins) != 1 || len(current.Skills) != 1 {
 		t.Fatal(current)
 	}
 	manage("update_role", map[string]any{"role_id": role.ID, "disabled": false, "worker_agents": []string{}})
 	current = get().Roles[1]
 	if current.Disabled || len(current.WorkerAgents) != 0 {
 		t.Fatal(current)
+	}
+	if _, err := runner.manageProject(ctx, owner, project, map[string]any{
+		"action": "update_role", "request_id": uuid.NewString(), "revision": get().Project.Revision,
+		"role_id": role.ID, "worker_agents": []string{projects.NativeWorker},
+	}); !errors.Is(err, ErrProjectThreadScope) {
+		t.Fatalf("manager must not restore revoked Redi access: %v", err)
 	}
 	if _, err := runner.manageProject(ctx, owner, project, map[string]any{"action": "add_document", "request_id": "document", "name": "Checklist", "text": "Test the mobile client.", "revision": get().Project.Revision}); err == nil {
 		t.Fatal("role authored a document")

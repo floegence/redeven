@@ -210,6 +210,7 @@ function bind() {
       if (path === `/_redeven_proxy/api/projects/${projectID}/work-items`) { workLoads++; return json(workItems); }
       if (path === `/_redeven_proxy/api/projects/${projectID}/workers/worker-1/stop` && init?.method === 'POST') { stoppedWorker = 'worker-1'; return json({ status: 'cancelling' }); }
       if (path === `/_redeven_proxy/api/projects/${projectID}/workers/catalog`) return json({ items: [
+        { id: 'redi', name: 'Redi Worker', available: true, task_mode: 'development' },
         { id: 'claude_code', name: 'Claude Code', available: true, task_mode: 'development' }, { id: 'codex', name: 'Codex', available: true, task_mode: 'development', version: 'codex-cli 0.172.0' },
         { id: 'opencode', name: 'OpenCode', available: true, task_mode: 'development' }, { id: 'pi', name: 'Pi', available: false, reason: 'unsupported_version' }, { id: 'antigravity', name: 'Antigravity CLI', available: false, reason: 'not_installed' },
       ] });
@@ -487,6 +488,10 @@ it('preserves separate role template drafts and retries only the chosen profile 
   const name = dialog.getByRole('textbox', {name:'Name'});
   const soul = dialog.getByRole('textbox', {name:'SOUL.md'});
   await expect.element(submit).toBeDisabled();
+  const redi = dialog.getByRole('checkbox',{name:/Redi Worker/});
+  await expect.element(redi).toBeChecked();
+  await dialog.getByText('Redi Worker',{exact:true}).click();
+  await expect.element(redi).not.toBeChecked();
   await name.fill('My blank draft');
   await templates.getByRole('radio', {name:'Blank role'}).click();
   await userEvent.keyboard('{ArrowDown}');
@@ -504,10 +509,12 @@ it('preserves separate role template drafts and retries only the chosen profile 
   await templates.getByRole('radio', {name:'Mobile engineer'}).click();
   await expect.element(name).toHaveValue('Mobile engineer');
   expect((soul.element() as HTMLTextAreaElement).value).toContain('offline');
-  expect(dialog.element().querySelectorAll('input[type=checkbox]:checked')).toHaveLength(0);
+  expect(dialog.element().querySelectorAll('input[type=checkbox]:checked')).toHaveLength(1);
+  await expect.element(redi).toBeChecked();
   await expect.element(dialog.getByRole('checkbox', {name:/Codex/})).not.toBeChecked();
   await templates.getByRole('radio', {name:'Blank role'}).click();
   await expect.element(name).toHaveValue('My blank draft');
+  await expect.element(redi).not.toBeChecked();
   await expect.element(soul).toHaveValue('');
   await expect.element(submit).toBeDisabled();
   await templates.getByRole('radio', {name:'System architect'}).click();
@@ -525,7 +532,7 @@ it('preserves separate role template drafts and retries only the chosen profile 
   await expect.element(dialog).not.toBeInTheDocument();
   await expect.element(page.getByRole('button', {name:'Release architect', exact:true})).toBeVisible();
   expect(roleBody).toEqual(failedRequest);
-  expect(roleBody).toEqual({name:'Release architect', soul:'Trace the change and verify rollback.', avatar:'portrait-011', revision:4, request_id:expect.any(String), worker_agents:['codex'], mcp_connections:[{id:'docs',revision:3}]});
+  expect(roleBody).toEqual({name:'Release architect', soul:'Trace the change and verify rollback.', avatar:'portrait-011', revision:4, request_id:expect.any(String), worker_agents:['redi','codex'], mcp_connections:[{id:'docs',revision:3}]});
   expect(page.getByRole('button', {name:'Release architect', exact:true}).element().querySelector('[data-portrait="portrait-011"]')).not.toBeNull();
   expect(createBody).toBeUndefined();
 });
@@ -551,10 +558,12 @@ it('discards role template drafts on cancel and supports a fresh custom role in 
   await expect.element(dialog.getByRole('radio',{name:'Blank role'})).toBeChecked();
   await expect.element(dialog.getByRole('textbox',{name:'SOUL.md'})).toHaveValue('');
   await expect.element(dialog.getByRole('checkbox',{name:/Design review/})).not.toBeChecked();
+  await expect.element(dialog.getByRole('checkbox',{name:/Redi Worker/})).toBeChecked();
+  await dialog.getByText('Redi Worker',{exact:true}).click();
   await dialog.getByRole('textbox',{name:'Name'}).fill('Writer');
   await dialog.getByRole('textbox',{name:'SOUL.md'}).fill('Maintain release notes.');
   await dialog.getByRole('button',{name:'Add role',exact:true}).click();
-  await expect.poll(() => roleBody).toEqual({name:'Writer',soul:'Maintain release notes.',revision:4,request_id:expect.any(String)});
+  await expect.poll(() => roleBody).toEqual({name:'Writer',soul:'Maintain release notes.',revision:4,request_id:expect.any(String),worker_agents:[]});
 });
 
 it.each([1280, 820, 360, 320])('offers localized role templates without granting tools at %ipx', async width => {

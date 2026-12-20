@@ -92,7 +92,7 @@ func insertManager(ctx context.Context, tx *sql.Tx, project string) error {
 	if _, err := tx.ExecContext(ctx, `INSERT INTO project_role_versions(project_id,id,version,name,soul) VALUES(?,?,1,?,?)`, project, id, ManagerName, managerSoul); err != nil {
 		return err
 	}
-	workers, err := json.Marshal(CLIWorkers())
+	workers, err := json.Marshal(DevelopmentWorkers())
 	if err != nil {
 		return err
 	}

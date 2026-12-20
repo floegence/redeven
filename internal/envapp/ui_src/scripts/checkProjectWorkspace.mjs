@@ -397,7 +397,6 @@ async function checkManagerReference() {
       await button(project(),'Add role').click();
       await input(dialog(),'Name').fill(member.name);
       await input(dialog(),'SOUL.md').fill(member.profile);
-      await dialog().getByText('Redi Worker',{exact:true}).click();
       await expect(dialog().getByRole('checkbox',{name:/Redi Worker/})).toBeChecked();
       await button(dialog(),'Add role').click();
       await expect(dialog()).toHaveCount(0);
@@ -482,7 +481,7 @@ async function checkManagerReference() {
     result.checks.push('Only the two user conversations appear under their role; all three accepted assignments stay accessible in Work');
     assert.deepEqual([...coordination.workers].sort(),['Editor','Planner']);
     assert.notEqual(coordination.roles.Editor.run,coordination.roles.Planner.run);
-    result.checks.push('Two simultaneous repository-free Redi Workers, no CLI PID, no coordinator polling while inspecting, independent retained outputs and acknowledgments');
+    result.checks.push('Two new roles delegate concurrently to Redi by default, no CLI PID, no coordinator polling while inspecting, independent retained outputs and acknowledgments');
     assert.deepEqual([...coordination.reports].sort(),['Editor','Planner']);
     assert.equal(new Set([coordination.parent,...Object.values(coordination.items)]).size,3);
     assert.equal(coordination.mixed,undefined);
@@ -994,6 +993,7 @@ agy() {
   const policy=project().locator('.pr-policy');
   const projectWorker = policy.getByRole('combobox',{name:'Project default · Task Worker Agent'});
   await expect(projectWorker).toContainText('Fewest running tasks');
+  await expect(policy.getByRole('combobox',{name:'Redi Worker · Task Worker models'})).toBeEnabled();
   await expect(policy).toContainText('Ties go to Codex, then OpenCode, Pi, Claude Code, Antigravity CLI, and Redi Worker.');
   await expect(policy.getByRole('combobox',{name:'Codex · Task Worker models'})).toContainText('Agent default');
   result.checks.push('Settings separate runtime task counts, tie order and Worker model selection');

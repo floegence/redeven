@@ -73,12 +73,12 @@ function flowerAdapter(options: Parameters<typeof createEnvLocalFlowerSurfaceAda
   };
 }
 
-function mount(withManager = false) {
+function mount(withManager = false, managerWorkers = ['codex','pi']) {
   const {project, roles, works, summaries, task} = fixture;
   const north = {...project,id:'north',name:'Northline',description:'Service catalog and deployment tools.',archived:false};
   const host = document.createElement('div'); host.style.cssText = 'height:100dvh;width:100%;'; document.body.append(host);
   const api = '/_redeven_proxy/api/projects';
-  const manager = {id:'manager', name:'Project Manager', version:1, soul:'Coordinate this project.', manager:true, worker_agents:['codex','pi']};
+  const manager = {id:'manager', name:'Project Manager', version:1, soul:'Coordinate this project.', manager:true, worker_agents:managerWorkers};
   const state = {project,roles:withManager ? [manager,...roles] : roles,execution:fixture.execution,repositories:[{id:'core',name:'atlas-core',path:'/workspace/atlas-core'},{id:'mobile',name:'atlas-mobile',path:'/workspace/atlas-mobile'}],materials:[],apps:[],resources:[]};
   let created: typeof project | undefined;
   const directories: typeof state.repositories = [];
@@ -439,19 +439,31 @@ it('explains who delegates development and saves separate manager and specialist
   expect(fixture.launches).toHaveLength(0);
 },30000);
 
-it('keeps Redi Worker access opt-in and its model independent', async () => {
+it('lets the user turn off default Redi Worker access and select its model independently', async () => {
   await page.viewport(1360,1120);
   localStorage.setItem('redeven_ui_language_preference','zh-CN');
   fixture = example(true);
-  const host = mount(true);
+  const host = mount(true, ['codex','pi','redi']);
   await openWorkerSettings(host);
   const first = host.querySelector<HTMLElement>('.pr-worker-entry')!;
   await expect.element(first).toHaveTextContent('内置');
   const picker = page.getByRole('combobox',{name:'Redi Worker · 任务 Worker 模型'});
-  await expect.element(picker).toBeDisabled();
+  await expect.element(picker).toBeEnabled();
   await page.getByRole('button',{name:/Redi Worker · 角色授权/}).click();
   const access = page.getByRole('group',{name:'Redi Worker · 角色授权'});
   const manager = access.getByRole('checkbox',{name:'项目管理者'});
+  await expect.element(manager).toBeChecked();
+  await access.getByText('项目管理者').click();
+  await expect.element(manager).not.toBeChecked();
+  await expect.poll(() => fixture.project.revision).toBe(2);
+  await expect.element(picker).toBeDisabled();
+  const grants = page.getByRole('button',{name:/Redi Worker · 角色授权/});
+  await grants.click();
+  await expect.element(grants).toHaveAttribute('aria-expanded','false');
+  await page.getByRole('button',{name:/关闭.*设置/}).click();
+  await openWorkerSettings(host);
+  await expect.element(picker).toBeDisabled();
+  await grants.click();
   await expect.element(manager).not.toBeChecked();
   await access.getByText('项目管理者').click();
   await expect.element(manager).toBeChecked();
@@ -460,7 +472,7 @@ it('keeps Redi Worker access opt-in and its model independent', async () => {
   await picker.click();
   await page.getByRole('option',{name:'studio/worker'}).click();
   await page.getByRole('button',{name:'保存',exact:true}).click();
-  await expect.poll(() => fixture.project.revision).toBe(3);
+  await expect.poll(() => fixture.project.revision).toBe(4);
   await page.getByRole('button',{name:/关闭.*设置/}).click();
   await openWorkerSettings(host);
   await expect.element(picker).toHaveTextContent('studio/worker');

@@ -62,7 +62,7 @@ func TestProjectManagerSurvivesReplayAndRename(t *testing.T) {
 	}
 }
 
-func TestProjectTemplateRolesPersistWithoutGrants(t *testing.T) {
+func TestProjectTemplateRolesStartWithOnlyRediWorker(t *testing.T) {
 	ctx := t.Context()
 	path := filepath.Join(t.TempDir(), "templates.sqlite")
 	store, err := Open(path)
@@ -106,7 +106,7 @@ func TestProjectTemplateRolesPersistWithoutGrants(t *testing.T) {
 		t.Fatal(workspace, err)
 	}
 	for _, role := range workspace.Roles[1:] {
-		if role.Manager || role.Disabled || role.Version != 1 || role.Avatar != role.Name || role.Soul != "Review evidence for "+role.Name || len(role.WorkerAgents)+len(role.Skills)+len(role.MCPConnections)+len(role.AgentPlugins) != 0 {
+		if role.Manager || role.Disabled || role.Version != 1 || role.Avatar != role.Name || role.Soul != "Review evidence for "+role.Name || len(role.WorkerAgents) != 1 || role.WorkerAgents[0] != NativeWorker || len(role.Skills)+len(role.MCPConnections)+len(role.AgentPlugins) != 0 {
 			t.Fatal(role)
 		}
 	}
@@ -428,11 +428,11 @@ func TestProjectStoreMigratesV1WithoutChangingExistingRecords(t *testing.T) {
 	}
 	defer store.Close()
 	workspace, err := store.Workspace(t.Context(), owner, id)
-	if err != nil || workspace.Project.Name != "Retained" || workspace.Project.Revision != 2 || workspace.Apps == nil || len(workspace.Roles) != 2 || !workspace.Roles[0].Manager || workspace.Roles[1].Manager || workspace.Roles[1].Skills == nil || workspace.Roles[1].MCPConnections == nil || workspace.Roles[1].AgentPlugins == nil || workspace.Roles[1].WorkerAgents == nil {
+	if err != nil || workspace.Project.Name != "Retained" || workspace.Project.Revision != 2 || workspace.Apps == nil || len(workspace.Roles) != 2 || !workspace.Roles[0].Manager || workspace.Roles[1].Manager || workspace.Roles[1].Skills == nil || workspace.Roles[1].MCPConnections == nil || workspace.Roles[1].AgentPlugins == nil || len(workspace.Roles[1].WorkerAgents) != 1 || workspace.Roles[1].WorkerAgents[0] != NativeWorker {
 		t.Fatalf("migrated workspace = %+v, %v", workspace, err)
 	}
 	var version int
-	if err := store.db.QueryRow(`PRAGMA user_version`).Scan(&version); err != nil || version != 23 {
+	if err := store.db.QueryRow(`PRAGMA user_version`).Scan(&version); err != nil || version != 24 {
 		t.Fatalf("database version = %d, %v", version, err)
 	}
 }

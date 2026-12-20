@@ -98,7 +98,7 @@ export function ProjectEditorDialog(props: {
           <Show when={target.kind === 'create'}><div class="pr-create-intro"><RoleMark manager greeting /><span>{i18n.t('projectKickoff.create')}</span></div></Show>
           <Show when={role && !role.manager}><div class="pr-choice"><label for={`${formID}-disabled`}>{i18n.t('projectManager.disable')}</label><Checkbox id={`${formID}-disabled`} checked={disabled()} onChange={setDisabled} /></div></Show>
         </div>
-        {target.kind === 'role' && <ProjectRoleExtensions project={target.projectID} shared={props.shared} value={{...target.role, ...patch()}} change={delta => setPatch(current => ({...current, ...delta}))} />}
+        {target.kind === 'role' && <ProjectRoleExtensions project={target.projectID} shared={props.shared} value={{...(target.role ?? {worker_agents: ['redi']}), ...patch()}} change={delta => setPatch(current => ({...current, ...delta}))} />}
       </fieldset>
       <Show when={props.failed}><p role="alert" class="mt-3 text-xs text-destructive">{i18n.t('projects.writeFailed')}</p></Show>
     </form>

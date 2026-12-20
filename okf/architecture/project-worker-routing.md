@@ -13,7 +13,9 @@ The delegating role determines which authorized Worker handles new work. The Pro
 
 ## Built-in Redi Worker
 
-Use one versioned role grant, worker_agents containing redi. Existing projects keep their saved lists. New managers initially have the five CLI entries. Enable Redi explicitly in settings, including when no directory is bound. Check the intersection of the conversation and current role grants at admission, before further model requests and at effect boundaries.
+Redi is enabled by default for every role, including roles without a bound directory. New managers also start with the five CLI entries. Use one versioned list, `worker_agents`. An explicit selection replaces the list, including an empty selection. Omitting it on edit preserves the current list. A manager cannot restore Redi access the user has removed from an existing role.
+
+Schema 24 adds `redi` once to every version of roles that have never listed it, including versions pinned by existing conversations. Preserve all choices for roles with recorded Redi access so a later revocation survives the upgrade. Leave CLI grants, routing and models unchanged. Check the intersection of the conversation and current role grants at admission, before further model requests and at effect boundaries.
 
 A single assignment can combine a working directory and explicitly selected [sources](project-sources.md). The optional repository ID determines file and terminal access. Source references, configured web tools and approved role extensions require explicit selection. Reviewed deliveries stay within the approved copy and verification scope. Local CLIs require a directory and do not receive Redi tools or source grants. Missing permissions and incompatible pins stop the request.
 
@@ -50,7 +52,7 @@ Never expose credentials, provider metadata or raw CLI errors. Listing models ma
 
 # Evidence
 
-TestRediWorkerAccess, TestRediWorkerRepository, TestProjectNativeWorkerWithoutRepository, TestProjectRoleExtensionsAtFlowerProvider and TestProjectManagerDispatchAtFlowerProvider cover routing, scoped inputs, cancellation and reporting.
+TestRediWorkerDefaultUpgrade, TestRediWorkerAccess, TestRediWorkerRepository, TestProjectNativeWorkerWithoutRepository, TestProjectRoleExtensionsAtFlowerProvider and TestProjectManagerDispatchAtFlowerProvider cover routing, scoped inputs, cancellation and reporting.
 
 TestProjectWorkerInstructions checks persistence, overrides, length and stale decisions. TestProjectRoleWorkerRoutingContext, TestProjectDelegationChoice and TestProjectPolicyRoutingInstruction check live inheritance, grant narrowing, explicit choices and continuity.
 
