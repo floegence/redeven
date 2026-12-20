@@ -228,6 +228,42 @@ export async function exerciseTerminalStream({ app, panel }, report, state, firs
     await app.keyboard.press('Enter');
     await until('PTY input', async () => (await marker('keyboard.txt')) === 'typed-into-third');
     await delay(1700);
+    // Exercise the actual header, grant and live progress icons together. A
+    // light shell surrounding a dark terminal must not invert the Redi face.
+    report.rediIcons = await panel.evaluate((root) => {
+      const selectors = [
+        '.tr-controls:not([data-terminal-control]) .tr-trigger',
+        '.tr-controls[data-terminal-control] .tr-trigger',
+        '.tr-header',
+        '.tr-chat .flower-model-status-redi',
+      ];
+      return selectors.map((selector) => {
+        const icon = root.querySelector(selector + ' > svg.redeven-redi-icon');
+        if (!icon) throw new Error('Missing Redi artwork in ' + selector);
+        const { width, height } = icon.getBoundingClientRect();
+        const styles = globalThis.getComputedStyle(icon);
+        const eyes = globalThis.getComputedStyle(icon.querySelector('.redi-glance rect'));
+        const screen = globalThis.getComputedStyle(icon.querySelector('.redi-cap > rect[fill]'));
+        return {
+          selector,
+          width,
+          height,
+          visible: icon.checkVisibility({ opacityProperty: true, visibilityProperty: true }),
+          ink: styles.fill,
+          eyes: eyes.fill,
+          screen: screen.fill,
+          foreground: styles.getPropertyValue('--foreground').trim(),
+          background: styles.getPropertyValue('--background').trim(),
+        };
+      });
+    });
+    for (const icon of report.rediIcons) {
+      assert(icon.visible && icon.width >= 16 && icon.height >= 16, JSON.stringify(icon));
+      assert.equal(icon.eyes, icon.ink);
+      assert.notEqual(icon.screen, icon.ink);
+      assert.equal(icon.ink, report.rediIcons[0].ink);
+      assert.equal(icon.screen, report.rediIcons[0].screen);
+    }
     await app.screenshot({ path: file('stream.png') });
     const box = await chat.boundingBox();
     const divider = panel.locator('[data-floe-split-divider]:visible');

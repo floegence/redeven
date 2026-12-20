@@ -47,6 +47,13 @@
   color: var(--foreground);
 }
 @media (forced-colors: none) {
+  /* The shell and terminal can have opposite palettes. Keep the face, eyes
+     and moving parts legible even in inactive headers and the progress row. */
+  :is(.terminal-work-area, .tr-controls, .tr-header, .tr-chat) .redeven-redi-icon[data-redi-scene] {
+    --redi-ink: var(--foreground);
+    --redi-screen: var(--background);
+    --redi-signal: var(--primary);
+  }
   /* The app's light writing surface is independent of the terminal mode. */
   .terminal-work-area .tr-chat .flower-surface .flower-composer[data-flower-bottom-mode='chat'] {
     --flower-writing-fill: color-mix(in srgb, var(--background) 92%, var(--foreground));
@@ -94,10 +101,11 @@
   gap: 5px;
   color: inherit;
 }
-.tr-header > svg,
-.tr-welcome > svg {
-  color: var(--tr-accent);
-  flex: none;
+.tr-trigger > .redeven-redi-icon,
+.tr-header > .redeven-redi-icon {
+  display: block;
+  width: 16px;
+  height: 16px;
 }
 .tr-header .tr-history {
   max-width: min(75%, 36ch);

@@ -1289,6 +1289,14 @@ describe('TerminalPanel loading continuity', () => {
         expect(style.colorScheme).toBe(mode);
         for (const name of ['--background','--redeven-surface-main']) expect(style.getPropertyValue(name).trim()).toBe(colors().background);
         for (const name of ['--foreground','--card-foreground','--floe-ink','--redeven-chat-text']) expect(style.getPropertyValue(name).trim()).toBe(colors().foreground);
+        for (const selector of ['.tr-trigger', '.tr-header']) {
+          const icon = host.querySelector<SVGSVGElement>(selector + ' > svg.redeven-redi-icon')!;
+          expect(icon.getAttribute('viewBox')).toBe('0 0 16 16');
+          expect(icon.getBoundingClientRect().width).toBe(16);
+          expect(icon.getBoundingClientRect().height).toBe(16);
+          expect(getComputedStyle(icon).getPropertyValue('--redi-ink').trim()).toBe(colors().foreground);
+          expect(getComputedStyle(icon).getPropertyValue('--redi-screen').trim()).toBe(colors().background);
+        }
         expect(host.querySelector('.tr-chat')).toBe(pane);
         expect(host.querySelector('[data-terminal-runtime-session="palette-redi"]')).toBe(surface);
       };

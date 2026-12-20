@@ -1,8 +1,9 @@
 import { batch, createEffect, createSignal, lazy, on, onCleanup, Show, Suspense, ErrorBoundary } from 'solid-js';
 import { Dropdown } from '@floegence/floe-webapp-core/ui';
-import { Bot, ChevronDown, ExternalLink, History, SquarePen, Terminal, X, Plus } from 'lucide-solid';
+import { ChevronDown, ExternalLink, History, SquarePen, Terminal, X, Plus } from 'lucide-solid';
 import type { FlowerConversationParts, FlowerEmbeddedConversation } from '../../../../../flower_ui/src';
 import { FlowerConversationLayout } from '../../../../../flower_ui/src/FlowerConversationLayout';
+import { RediIcon } from '../icons/RediIcon';
 import { useI18n } from '../i18n';
 import { useEnvContext } from '../pages/EnvContext';
 import type { TerminalSharing, TerminalEligibility } from './TerminalSharing';
@@ -386,7 +387,7 @@ export function createTerminalRedi(props: Props) {
     get emptyContent() {
       return (
         <div class="tr-welcome">
-          <Bot size={29} />
+          <RediIcon size={24} scene="hello" still={!props.visible} />
           <strong>{copy().ask}</strong>
           <button type="button" onClick={() => parts()?.replaceDraftText?.('', copy().example)}>
             {copy().example}
@@ -408,7 +409,7 @@ export function createTerminalRedi(props: Props) {
   };
   const Header = () => (
     <div class="tr-header" data-redi-header={props.id}>
-      <Bot size={15} />
+      <RediIcon size={16} still />
       <Dropdown
         align="start"
         open={menu()}
@@ -490,7 +491,7 @@ export function createTerminalRedi(props: Props) {
         <Suspense
           fallback={
             <div class="tr-loading" role="status">
-              <Bot size={20} />
+              <RediIcon size={20} scene="sync" still={!props.visible} />
               Redi
             </div>
           }

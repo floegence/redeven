@@ -1,8 +1,9 @@
 import { batch, createEffect, createSignal, For, onCleanup, Show } from 'solid-js';
 import { Button, Dialog, Dropdown } from '@floegence/floe-webapp-core/ui';
-import { Bot, CircleStop, Keyboard, ChevronDown, ExternalLink } from 'lucide-solid';
+import { CircleStop, Keyboard, ChevronDown, ExternalLink } from 'lucide-solid';
 import type { SplitWorkspaceEdge } from '@floegence/floe-webapp-core/layout';
 import { terminalSharingText } from '../i18n/locales/terminalSharing';
+import { RediIcon } from '../icons/RediIcon';
 import { useI18n } from '../i18n';
 import { useEnvContext } from '../pages/EnvContext';
 import { prepareLocalApiRequestInit, readApiJSONResponse } from '../services/localApi';
@@ -317,32 +318,28 @@ export function createTerminalSharing(enabled: () => boolean, project: () => str
       const direction = props.directions.find((d) => d.id === item);
       if (direction && !props.disabled) props.ask(direction.id);
     };
+    const triggerLabel = () => {
+      const current = grant(props.id);
+      if (!current) return i18n.t('terminal.askFlower');
+      if (!known()) return copy().unknown;
+      if (current.pending) return copy().waiting;
+      if (current.input) return copy().writing;
+      return waitFor(props.id) ? waitLabel(props.id) : copy().reading;
+    };
     const trigger = () => (
       <button
         type="button"
         class="tr-trigger"
         data-terminal-share={props.id}
-        title={i18n.t('terminal.askFlower')}
-        aria-label={grant(props.id) ? undefined : i18n.t('terminal.askFlower')}
+        title={triggerLabel()}
+        aria-label={triggerLabel()}
         disabled={!grant(props.id) && props.disabled}
         onClick={() => {
           if (project() && !grant(props.id)) props.ask('bottom');
         }}
       >
-        <Bot size={15} />
-        <span>
-          {!known() && grant(props.id)
-            ? copy().unknown
-            : grant(props.id)?.pending
-              ? copy().waiting
-              : grant(props.id)?.input
-                ? copy().writing
-                : waitFor(props.id)
-                  ? waitLabel(props.id)
-                  : grant(props.id)
-                    ? copy().reading
-                    : i18n.t('terminal.askFlower')}
-        </span>
+        <RediIcon size={16} />
+        <span>{triggerLabel()}</span>
         <Show when={!project() || grant(props.id)}>
           <ChevronDown size={11} />
         </Show>
