@@ -198,7 +198,7 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 	directRouting := !reviewed && agent == "codex"
 	byDescription := agent == "codex" && !clone
 	stage := map[string]int{}
-	var interruptedID string
+	var interruptedID, followedItem string
 	repoIDs := map[string]string{}
 	activeReceipt := regexp.MustCompile(`worker_[0-9a-f-]{36}`)
 	itemRef := regexp.MustCompile(`work_item_id[^0-9a-z-]+([0-9a-f-]{36})`)
@@ -257,6 +257,56 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 				if !slices.Contains(deliveryTools(), name) {
 					t.Errorf("unreviewed tool: %v", tool["name"])
 				}
+			}
+		}
+		if shared && strings.Contains(text, "FRESH_RECIPIENT") && followedItem == "" {
+			switch stage["follow"] {
+			case 0:
+				if strings.Contains(text, "ORIGINAL_TURN_ONLY") || strings.Contains(text, "EDIT_COMPLETE") {
+					t.Error("new conversation received another chat's messages")
+				}
+				stage["follow"]++
+				writeEncodingIntegrationCall(w, "worker_agent_manage", "find-work", `{"action":"list"}`)
+				return
+			case 1:
+				for _, result := range collectOpenAIFunctionOutputs(body["input"]) {
+					if result.CallID != "find-work" {
+						continue
+					}
+					var catalog struct {
+						Data struct {
+							Items []projects.WorkItem `json:"items"`
+						} `json:"data"`
+					}
+					if err := json.Unmarshal([]byte(result.Output), &catalog); err != nil {
+						t.Error(err)
+					}
+					for _, entry := range catalog.Data.Items {
+						if entry.Goal == markers[1] && entry.Status == "interrupted" {
+							stage["follow"]++
+							writeEncodingIntegrationCall(w, "worker_agent_manage", "link-work", fmt.Sprintf(`{"action":"follow","work_item_id":%q}`, entry.ID))
+							return
+						}
+					}
+				}
+			case 2:
+				for _, result := range collectOpenAIFunctionOutputs(body["input"]) {
+					if result.CallID == "link-work" {
+						var linked struct {
+							Data struct {
+								Item projects.WorkItem `json:"item"`
+							} `json:"data"`
+						}
+						if err := json.Unmarshal([]byte(result.Output), &linked); err == nil && linked.Data.Item.Goal == markers[1] && linked.Data.Item.Status == "interrupted" {
+							followedItem, interruptedID = linked.Data.Item.ID, linked.Data.Item.LastRun
+						}
+					}
+				}
+			}
+			if followedItem == "" {
+				t.Errorf("cannot follow selected work at stage %d", stage["follow"])
+				done()
+				return
 			}
 		}
 		if shared && strings.Contains(text, "INDEPENDENT_QUERY") {
@@ -330,6 +380,9 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 			writeEncodingIntegrationCall(w, tool, fmt.Sprintf("%s%d", prefix, step), string(payload))
 		}
 		match := itemRef.FindStringSubmatch(text)
+		if shared && resume {
+			match = []string{"", followedItem}
+		}
 		if shared && !resume && step > 0 {
 			match = itemRef.FindStringSubmatch(toolOutput(0))
 		}
@@ -355,12 +408,14 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 			return
 		}
 		if resume && step == 0 {
-			if len(runs) == 0 || !strings.Contains(text, "status=interrupted") || strings.Contains(text, "ORIGINAL_TURN_ONLY") {
+			if shared && interruptedID == "" || !shared && (len(runs) == 0 || !strings.Contains(text, "status=interrupted")) || strings.Contains(text, "ORIGINAL_TURN_ONLY") {
 				t.Error("new conversation did not receive isolated interruption evidence")
 				done()
 				return
 			}
-			interruptedID = runs[0]
+			if !shared {
+				interruptedID = runs[0]
+			}
 			call("worker_agent_report", map[string]string{"action": "read_output", "work_id": interruptedID})
 			return
 		}
@@ -771,11 +826,17 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 	if data, _ := os.ReadFile(filepath.Join(checkedPaths[1], "value.sh")); string(data) != "echo partial\n" {
 		t.Fatalf("partial edit missing: %q", data)
 	}
-	fresh := create(bravo.ID, paths[1])
+	var fresh string
 	if shared {
+		fresh = create("", opts.AgentHomeDir)
+		if _, err := store.ThreadWorker(ctx, owner, project, role, fresh, bravo.LastRun); !errors.Is(err, projects.ErrMissing) {
+			t.Fatal("unlinked attempt exposed", err)
+		}
 		if _, err := store.ThreadWorker(ctx, owner, project, role, fresh, alpha.LastRun); !errors.Is(err, projects.ErrMissing) {
 			t.Fatal("follow-up saw unrelated output", err)
 		}
+	} else {
+		fresh = create(bravo.ID, paths[1])
 	}
 	if fresh == second {
 		t.Fatal("not a new conversation")
@@ -783,7 +844,7 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 	if items, err := store.ActiveWorkers(ctx, owner, project); err != nil || len(items) != 0 {
 		t.Fatal("opening conversation launched work", items, err)
 	}
-	send(fresh, "FRESH_RECIPIENT: review the interrupted work and finish only what remains.")
+	send(fresh, "FRESH_RECIPIENT: find and review the interrupted work and finish only what remains.")
 	finished := wait(fresh, "verified")
 	if finished.LastRun == bravo.LastRun || finished.ID != bravo.ID {
 		t.Fatal("wrong continuation", finished)

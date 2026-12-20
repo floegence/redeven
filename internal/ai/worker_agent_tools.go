@@ -189,7 +189,7 @@ func eligibleWorkerRepositories(ctx context.Context, store *projects.Store, scop
 }
 
 func (r *run) manageProjectWorker(ctx context.Context, meta *session.Meta, toolID, toolName string, args map[string]any) (map[string]any, error) {
-	if r == nil || r.host.workerAgents == nil || r.host.workerAgents.store == nil || r.host.projectThreads == nil {
+	if r == nil || r.host.workerAgents == nil || r.host.projectThreads == nil {
 		return nil, errors.New("Project Worker Agent execution is unavailable")
 	}
 	work, err := r.resolveFlowerWork(ctx)
@@ -220,6 +220,9 @@ func (r *run) manageProjectWorker(ctx context.Context, meta *session.Meta, toolI
 	if err := r.checkDevelopment(ctx); err != nil {
 		return nil, err
 	}
+	if r.host.workerAgents.store == nil {
+		return nil, projects.ErrMissing
+	}
 	itemID := strings.TrimSpace(anyToString(args["work_item_id"]))
 	if action == "list" || action == "follow" {
 		binding, found, err := r.host.projectThreads.Thread(ctx, meta.PersonalOwner(), r.threadID)
@@ -238,6 +241,7 @@ func (r *run) manageProjectWorker(ctx context.Context, meta *session.Meta, toolI
 		if err != nil {
 			return nil, err
 		}
+		item.Conversations = nil
 		return map[string]any{"item": item, "instruction": "Linked, not launched. Wait for notification if running. Inspect the retained report before continuing."}, nil
 	}
 	if toolName == "worker_agent_manage" && action == "open" {
