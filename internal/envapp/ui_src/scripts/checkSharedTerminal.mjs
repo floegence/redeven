@@ -254,12 +254,25 @@ async function verifyNewConversation(panel) {
     () => modelState.pending?.context.includes('control=read_only_continuation'),
     'keep keyboard for two views',
   );
-  const frame = await next('floeterm_observe_screen', { terminal_ref: id });
+  // The stream advances while opening the mirror. Compare one settled frame
+  // from the provider, the original canvas and the mirror, including its size.
   const liveChip = chat.locator('[data-thread-terminal="' + id + '"]');
   await liveChip.click({ timeout: 5000 });
   const monitor = page.locator('[data-terminal-preview="' + id + '"]');
   await expect(monitor.locator('canvas')).toBeVisible();
-  await expect(monitor).toHaveAttribute('data-sequence', String(frame.sequence));
+  const frame = await until(async () => {
+    const screen = await next('floeterm_observe_screen', { terminal_ref: id });
+    if (!screen.screen.includes('sample 36')) return false;
+    const seq = String(screen.sequence);
+    return (
+      (await monitor.getAttribute('data-sequence')) === seq &&
+      (await created.runtime.getAttribute('data-terminal-presentation-sequence')) === seq &&
+      screen
+    );
+  }, 'same final output frame in both views');
+  await expect(monitor).toHaveAttribute('data-cols', String(frame.cols));
+  await expect(monitor).toHaveAttribute('data-rows', String(frame.rows));
+  report.stream = { sequence: frame.sequence, cols: frame.cols, rows: frame.rows };
   const here = monitor.getByRole('button', { name: 'Use here', exact: true });
   const activeWindow = monitor.locator('[data-terminal-runtime-session="' + id + '"]');
   const keyboard = activeWindow.locator('[data-terminal-input-bridge]');
