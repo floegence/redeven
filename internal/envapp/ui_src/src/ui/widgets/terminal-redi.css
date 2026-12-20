@@ -33,6 +33,12 @@
   --floe-line: var(--border);
   --floe-line-quiet: var(--border);
   --floe-plane-float: var(--popover);
+  /* Overlay roles on :root have already resolved against the application.
+     The menu and its top-layer submenus must inherit the same local palette. */
+  --redeven-surface-overlay: var(--popover);
+  --redeven-stroke-overlay: var(--border);
+  --redeven-stroke-control: var(--border);
+  --redeven-stroke-divider: var(--border);
   --floe-field-fill: var(--card);
   --floe-field-edge: var(--input);
   --floe-well: var(--muted);
@@ -67,6 +73,14 @@
   }
 }
 
+.terminal-work-area [role='menu'].redeven-surface-overlay {
+  color: var(--popover-foreground);
+  --floe-state-hover: color-mix(in srgb, var(--foreground) 10%, var(--popover));
+}
+.terminal-work-area [role='menu'].redeven-surface-overlay [role='menuitem']:is(:disabled, [aria-disabled='true']) {
+  opacity: 0.58;
+  background: transparent;
+}
 .terminal-work-area [data-floe-dropdown][role='menu'] {
   border-color: var(--border);
   box-shadow:
@@ -153,9 +167,58 @@
   cursor: default;
 }
 .terminal-work-area [data-floe-split-header] .tr-controls[data-terminal-control] .tr-trigger,
-.tr-take {
-  color: var(--tr-accent);
+.terminal-work-area [data-floe-split-header] .tr-take {
+  color: var(--foreground);
   background: var(--tr-tint);
+}
+.tr-controls[data-terminal-control='redi'] {
+  gap: 0;
+}
+.tr-controls[data-terminal-control='redi'] button.tr-trigger {
+  border-radius: 0 6px 6px 0;
+  padding-inline: 3px 5px;
+}
+.tr-controls button.tr-take {
+  display: grid;
+  border-radius: 6px 0 0 6px;
+  padding-inline: 6px 3px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.tr-take > span {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  grid-area: 1/1;
+}
+.tr-take .tr-action {
+  opacity: 0;
+  translate: 0 2px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tr-take > span {
+    transition:
+      opacity 120ms ease-out,
+      translate 140ms ease-out;
+  }
+}
+.tr-take:is(:enabled:hover, :focus-visible) .tr-action {
+  opacity: 1;
+  translate: none;
+}
+.tr-take:is(:enabled:hover, :focus-visible) .tr-state {
+  opacity: 0;
+  translate: 0 -2px;
+}
+@media (hover: none) {
+  .tr-take .tr-action {
+    opacity: 1;
+    translate: none;
+  }
+  .tr-take .tr-state {
+    opacity: 0;
+  }
 }
 .tr-chat {
   display: flex;
@@ -213,18 +276,12 @@
   border-radius: 7px;
   background: var(--muted);
 }
-.tr-chip > svg,
-.tr-chip .tr-live-name {
+.tr-chip > svg {
   color: var(--tr-accent);
 }
 .tr-chip bdi {
   max-width: min(24ch, 50cqi);
 }
-.tr-chip .tr-live-name {
-  padding-inline: 0 4px;
-  max-width: 100%;
-}
-.tr-chip span,
 .tr-context .tr-attach,
 .tr-context small {
   color: var(--muted-foreground);
@@ -235,14 +292,14 @@
   margin: 4px 2px 0;
   white-space: normal;
 }
-.tr-chip button:not(.tr-live-name) {
+.tr-chip button {
   font-weight: 500;
 }
 .terminal-work-area [data-floe-split-pane] {
   container: terminal-pane / inline-size;
 }
 @container terminal-pane (width < 440px) {
-  .tr-take span,
+  .tr-take > span > span,
   .tr-trigger span,
   .terminal-pane-path {
     display: none;
@@ -266,9 +323,6 @@
   :is(.tr-controls, .tr-header, .tr-context) button {
     min-width: 36px;
     min-height: 36px;
-  }
-  .tr-take span {
-    display: none;
   }
 }
 @media (prefers-reduced-motion: no-preference) {

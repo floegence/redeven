@@ -776,3 +776,91 @@ func TestSharedTerminalPauseLifecycle(t *testing.T) {
 		})
 	}
 }
+
+func TestSharedTerminalLiveConversationCatalog(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	meta, dir := sharedTerminalMeta(), t.TempDir()
+	host := terminal.NewManager("/bin/sh", dir, t.TempDir(), nil)
+	defer host.Cleanup()
+	b := newTerminalSharing(host)
+	svc := &Service{sharing: b}
+	svc.installHandoff()
+	defer b.unsubscribe()
+	create := func() *termgo.Session {
+		s, err := host.CreateSharedShell(ctx, meta, "", "same title", dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return s
+	}
+	a, c := create(), create()
+	link := func(thread string, shell *termgo.Session) {
+		task := terminalTask{thread: thread, turn: "live", owner: meta.PersonalOwner(), entry: meta.LocalEntry, mode: FlowerPermissionFullAccess, input: true}
+		b.mu.Lock()
+		defer b.mu.Unlock()
+		b.tasks[thread] = task
+		if _, err := b.grantLocked(task, shell, true, false, true); err != nil {
+			t.Fatal(err)
+		}
+	}
+	snapshot := func(m *session.Meta, project string) map[string]any {
+		value, err := svc.TerminalSharing(ctx, m, TerminalSharingRequest{Action: "watch", ProjectID: project})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return value.(map[string]any)
+	}
+	link("one", a)
+	link("one", c)
+	req := TerminalSharingRequest{Terminal: a.ID, Action: "linked_screen", Thread: "one"}
+	deny := func(m *session.Meta, r TerminalSharingRequest) {
+		if _, err := svc.TerminalSharing(ctx, m, r); !errors.Is(err, ErrTerminalShareUnavailable) {
+			t.Fatalf("unexpected %s: %v", r.Action, err)
+		}
+	}
+	deny(meta, req)
+	b.release("one", "live")
+	link("two", a)
+	deny(meta, req)
+	b.release("two", "")
+	link("two", a)
+	b.release("two", "live")
+	state := snapshot(meta, "")
+	links := state["linked"].(map[string]any)
+	if len(links) != 2 || len(state["sessions"].(map[string]any)) != 0 || fmt.Sprint(links[a.ID].(map[string]any)["threads"]) != "[two one]" {
+		t.Fatalf("unexpected catalog: %v", state)
+	}
+	other := sharedTerminalMeta()
+	other.NamespacePublicID = "different"
+	for _, view := range []map[string]any{snapshot(other, ""), snapshot(meta, "another")} {
+		if len(view["linked"].(map[string]any)) != 0 {
+			t.Fatalf("cross-scope link: %v", view)
+		}
+	}
+	deny(other, req)
+	if value, err := svc.TerminalSharing(ctx, meta, req); err != nil || value == "" {
+		t.Fatalf("missing live presentation: %v", err)
+	}
+	for _, action := range []string{"screen", "give", "take", "control"} {
+		bad := req
+		bad.Action = action
+		deny(meta, bad)
+	}
+	bad := req
+	bad.Thread = "three"
+	deny(meta, bad)
+	b.forgetThread("one")
+	deny(meta, req)
+	state = snapshot(meta, "")
+	if len(state["linked"].(map[string]any)) != 1 {
+		t.Fatal(state)
+	}
+	if err := host.DeleteSession(a.ID); err != nil {
+		t.Fatal(err)
+	}
+	next, err := svc.TerminalSharing(ctx, meta, TerminalSharingRequest{Action: "watch", Revision: state["revision"].(string)})
+	if err != nil || len(next.(map[string]any)["linked"].(map[string]any)) != 0 {
+		t.Fatalf("close did not wake watch: %v %v", next, err)
+	}
+}

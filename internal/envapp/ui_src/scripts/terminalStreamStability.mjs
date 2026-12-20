@@ -230,33 +230,40 @@ export async function exerciseTerminalStream({ app, panel }, report, state, firs
     await delay(1700);
     // Exercise the actual header, grant and live progress icons together. A
     // light shell surrounding a dark terminal must not invert the Redi face.
-    report.rediIcons = await panel.evaluate((root) => {
-      const selectors = [
-        '.tr-controls:not([data-terminal-control]) .tr-trigger',
-        '.tr-controls[data-terminal-control] .tr-trigger',
-        '.tr-header',
-        '.tr-chat .flower-model-status-redi',
-      ];
-      return selectors.map((selector) => {
-        const icon = root.querySelector(selector + ' > svg.redeven-redi-icon');
-        if (!icon) throw new Error('Missing Redi artwork in ' + selector);
-        const { width, height } = icon.getBoundingClientRect();
-        const styles = globalThis.getComputedStyle(icon);
-        const eyes = globalThis.getComputedStyle(icon.querySelector('.redi-glance rect'));
-        const screen = globalThis.getComputedStyle(icon.querySelector('.redi-cap > rect[fill]'));
-        return {
-          selector,
-          width,
-          height,
-          visible: icon.checkVisibility({ opacityProperty: true, visibilityProperty: true }),
-          ink: styles.fill,
-          eyes: eyes.fill,
-          screen: screen.fill,
-          foreground: styles.getPropertyValue('--foreground').trim(),
-          background: styles.getPropertyValue('--background').trim(),
-        };
-      });
-    });
+    report.rediIcons = [];
+    // Hidden retained terminals also have header controls. Verify each of the
+    // five marks in this layout against its own visible split pane.
+    for (const [host, selector] of [
+      [pane(first), '.tr-trigger'],
+      [pane(second), '.tr-controls[data-terminal-control] .tr-state'],
+      [pane(third), '.tr-trigger'],
+      [chat, '.tr-header'],
+      [chat, '.flower-model-status-redi'],
+    ]) {
+      const icon = host.locator(selector + ' > svg.redeven-redi-icon');
+      report.rediIcons.push(
+        await icon.evaluate(
+          (el) => {
+            const { width, height } = el.getBoundingClientRect();
+            const styles = globalThis.getComputedStyle(el);
+            const eyes = globalThis.getComputedStyle(el.querySelector('.redi-glance rect'));
+            const screen = globalThis.getComputedStyle(el.querySelector('.redi-cap > rect[fill]'));
+            return {
+              pane: el.closest('[data-floe-split-pane]').dataset.floeSplitPane,
+              position: el.parentElement.className,
+              width,
+              height,
+              visible: el.checkVisibility({ opacityProperty: true, visibilityProperty: true }),
+              ink: styles.fill,
+              eyes: eyes.fill,
+              screen: screen.fill,
+            };
+          },
+          undefined,
+          { timeout: 3000 },
+        ),
+      );
+    }
     for (const icon of report.rediIcons) {
       assert(icon.visible && icon.width >= 16 && icon.height >= 16, JSON.stringify(icon));
       assert.equal(icon.eyes, icon.ink);

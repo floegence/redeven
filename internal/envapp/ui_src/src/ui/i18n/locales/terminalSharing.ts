@@ -3,7 +3,10 @@ import type { RedevenLocale } from '../localeMeta';
 export const terminalSharingText = {
   "en-US": {
     "share": "Share terminal with Redi",
-    "writing": "Redi can type",
+    "writing": "Redi in control",
+    "terminals": "Terminals",
+    "idle": "Not shared",
+    "inUse": "In use",
     "reading": "Redi can view",
     "take": "Take over",
     "give": "Allow input",
@@ -44,7 +47,10 @@ export const terminalSharingText = {
   },
   "de-DE": {
     "share": "Terminal mit Redi teilen",
-    "writing": "Redi darf tippen",
+    "writing": "Redi steuert",
+    "terminals": "Terminals",
+    "idle": "Nicht geteilt",
+    "inUse": "In Benutzung",
     "reading": "Redi darf mitlesen",
     "take": "Übernehmen",
     "give": "Eingabe erlauben",
@@ -85,7 +91,10 @@ export const terminalSharingText = {
   },
   "es-ES": {
     "share": "Compartir terminal con Redi",
-    "writing": "Redi puede escribir",
+    "writing": "Redi controla",
+    "terminals": "Terminales",
+    "idle": "Sin compartir",
+    "inUse": "En uso",
     "reading": "Redi puede ver",
     "take": "Tomar control",
     "give": "Permitir entrada",
@@ -126,7 +135,10 @@ export const terminalSharingText = {
   },
   "fr-FR": {
     "share": "Partager le terminal avec Redi",
-    "writing": "Redi peut saisir",
+    "writing": "Redi contrôle",
+    "terminals": "Terminaux",
+    "idle": "Non partagé",
+    "inUse": "Occupé",
     "reading": "Redi peut voir",
     "take": "Reprendre",
     "give": "Autoriser la saisie",
@@ -167,7 +179,10 @@ export const terminalSharingText = {
   },
   "ja-JP": {
     "share": "Redi とターミナルを共有",
-    "writing": "Redi が入力可能",
+    "writing": "Redi が操作中",
+    "terminals": "ターミナル",
+    "idle": "共有なし",
+    "inUse": "使用中",
     "reading": "Redi が閲覧可能",
     "take": "引き継ぐ",
     "give": "操作を許可",
@@ -208,7 +223,10 @@ export const terminalSharingText = {
   },
   "ko-KR": {
     "share": "Redi와 터미널 공유",
-    "writing": "Redi 입력 가능",
+    "writing": "Redi 조작 중",
+    "terminals": "터미널",
+    "idle": "공유 안 함",
+    "inUse": "사용 중",
     "reading": "Redi 보기 가능",
     "take": "제어권 가져오기",
     "give": "입력 허용",
@@ -249,7 +267,10 @@ export const terminalSharingText = {
   },
   "pt-BR": {
     "share": "Compartilhar terminal com Redi",
-    "writing": "Redi pode digitar",
+    "writing": "Redi no controle",
+    "terminals": "Terminais",
+    "idle": "Não compartilhado",
+    "inUse": "Em uso",
     "reading": "Redi pode ver",
     "take": "Assumir",
     "give": "Permitir entrada",
@@ -290,7 +311,10 @@ export const terminalSharingText = {
   },
   "ru-RU": {
     "share": "Поделиться терминалом с Redi",
-    "writing": "Redi может вводить",
+    "writing": "Управляет Redi",
+    "terminals": "Терминалы",
+    "idle": "Нет доступа Redi",
+    "inUse": "Занят",
     "reading": "Redi может читать",
     "take": "Перехватить",
     "give": "Разрешить ввод",
@@ -331,7 +355,10 @@ export const terminalSharingText = {
   },
   "zh-CN": {
     "share": "与 Redi 共享终端",
-    "writing": "Redi 可输入",
+    "writing": "Redi 操作中",
+    "terminals": "终端",
+    "idle": "未共享",
+    "inUse": "使用中",
     "reading": "Redi 可查看",
     "take": "接管",
     "give": "允许操作",
@@ -372,7 +399,10 @@ export const terminalSharingText = {
   },
   "zh-TW": {
     "share": "與 Redi 共用終端機",
-    "writing": "Redi 可輸入",
+    "writing": "Redi 操作中",
+    "terminals": "終端機",
+    "idle": "未共享",
+    "inUse": "使用中",
     "reading": "Redi 可檢視",
     "take": "接管",
     "give": "允許操作",
@@ -411,4 +441,4 @@ export const terminalSharingText = {
     "left": "在左側詢問",
     "top": "在上方詢問"
   }
-} satisfies Record<RedevenLocale, Record<'share' | 'writing' | 'reading' | 'take' | 'give' | 'stop' | 'chat' | 'failed' | 'ask' | 'example' | 'plain' | 'privacy' | 'unknown' | 'waiting' | 'connect' | 'new' | 'blocked' | 'queue' | 'occupied' | 'end' | 'endNotice' | 'operate' | 'controlling' | 'pausing' | 'paused' | 'resume' | 'keepKeys' | 'without' | 'extend' | 'giveBack' | 'unconfirmed' | 'selection' | 'shared' | 'live' | 'openTerminal' | 'bottom' | 'right' | 'left' | 'top', string>>;
+} satisfies Record<RedevenLocale, Record<'share' | 'terminals' | 'idle' | 'inUse' | 'writing' | 'reading' | 'take' | 'give' | 'stop' | 'chat' | 'failed' | 'ask' | 'example' | 'plain' | 'privacy' | 'unknown' | 'waiting' | 'connect' | 'new' | 'blocked' | 'queue' | 'occupied' | 'end' | 'endNotice' | 'operate' | 'controlling' | 'pausing' | 'paused' | 'resume' | 'keepKeys' | 'without' | 'extend' | 'giveBack' | 'unconfirmed' | 'selection' | 'shared' | 'live' | 'openTerminal' | 'bottom' | 'right' | 'left' | 'top', string>>;

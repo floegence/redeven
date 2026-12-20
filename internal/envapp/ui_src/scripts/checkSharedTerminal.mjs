@@ -247,9 +247,10 @@ async function verifyNewConversation(panel) {
   const first = await check();
   assert(first?.turn_id && first.input);
   assert(modelState.pending.context.includes('terminal_ref=' + id + ' input=true history=false'));
-  await chat.getByRole('button', { name: 'Take over', exact: true }).click();
+  await panel.getByRole('button', { name: 'Take over', exact: true }).click();
   await until(() => !modelState.pending, 'user pauses first turn');
-  await chat.getByRole('button', { name: 'Keep keyboard · read only', exact: true }).click();
+  await trigger.click();
+  await page.getByRole('menuitem', { name: 'Keep keyboard · read only', exact: true }).click();
   await until(
     () => modelState.pending?.context.includes('control=read_only_continuation'),
     'keep keyboard for two views',
@@ -493,7 +494,7 @@ try {
     tool_call_id: 'tool-4',
   });
   assert.deepEqual(JSON.parse(historical.rows[0].content).data, saved);
-  await panel.getByRole('button', { name: 'Redi can type', exact: true }).first().click();
+  await panel.getByRole('button', { name: 'Redi in control', exact: true }).first().click();
   await page.getByRole('menuitem', { name: 'Open chat', exact: true }).click();
   {
     const extra = (await next('floeterm_create_session', { title: 'Shared fixture' })).terminal_ref;
@@ -532,7 +533,8 @@ try {
   surface = panel.locator('[data-terminal-runtime-session="' + terminal + '"]');
   await expect(surface).toBeVisible();
   report.checks.push('chat screen matches model and links to exact shell');
-  await panel.getByRole('button', { name: 'Stop sharing' }).first().click();
+  await panel.locator('[data-terminal-control] [data-terminal-share]').first().click();
+  await page.getByRole('menuitem', { name: 'Stop sharing' }).first().click();
   await expect(panel.locator('[data-terminal-control]')).toHaveCount(0);
   await next('floeterm_observe_screen', ref, true);
   await input(rejoined, 'echo REVOKED > revoked', true);

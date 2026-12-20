@@ -311,7 +311,7 @@ export async function exerciseClientExit(client, report) {
       await until('retired provider stream', () => !state.pending);
       assert.equal(state.step, count);
     };
-    await panel.getByRole('button', { name: 'Redi can type', exact: true }).first().click();
+    await panel.getByRole('button', { name: 'Redi in control', exact: true }).first().click();
     await app.getByRole('menuitem', { name: 'Open chat', exact: true }).click();
     {
       const chip = app
@@ -545,7 +545,7 @@ export async function exerciseClientExit(client, report) {
     ({ app, panel } = client.view());
     const continued = (await client.api(route)).current;
     assert(continued.turn_id === turn.turn_id && continued.run_id === turn.run_id && !continued.pause_count);
-    await panel.locator('[data-terminal-control="redi"] button').first().click();
+    await panel.locator('[data-terminal-control="redi"] [data-terminal-share]').first().click();
     await app.getByRole('menuitem', { name: 'Open chat', exact: true }).click();
     await app.locator('.flower-composer textarea:visible').waitFor({ timeout: 8000 });
     state.finished = true;
@@ -560,6 +560,38 @@ export async function exerciseClientExit(client, report) {
     };
     await complete(turn.turn_id);
     report.checks.push('turn completed and control released');
+    const catalog = async (page, ids) => {
+      const toggle = page.locator('.flower-thread-status-toggle:visible').first();
+      await toggle.waitFor({ timeout: 6000 });
+      if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
+      const group = page.locator('[data-status-terminals="' + thread.thread_id + '"]:visible');
+      await until(
+        'all live links in the conversation status',
+        async () => (await group.locator('[data-status-terminal]').count()) === ids.length,
+      );
+      for (const id of ids) {
+        const row = group.locator('[data-status-terminal="' + id + '"]');
+        await until('idle session after release', async () =>
+          (await row.textContent({ timeout: 2000 })).includes('Not shared'),
+        );
+        assert(await row.isEnabled());
+      }
+      assert.equal(await page.locator('[data-thread-terminals]:visible').count(), 0);
+      return group;
+    };
+    const completed = await catalog(app, [terminal_ref]);
+    await completed.locator('[data-status-terminal]').click();
+    const idle = app.locator('[data-terminal-preview="' + terminal_ref + '"]');
+    await idle.locator('canvas').waitFor({ timeout: 6000 });
+    assert.equal(await idle.getByRole('button', { name: 'Stop sharing' }).count(), 0);
+    await idle.getByRole('button', { name: 'Use here' }).click();
+    await until('idle terminal keyboard', () =>
+      idle.locator('[data-terminal-input-bridge]').evaluate((el) => el === globalThis.document.activeElement),
+    );
+    await app.keyboard.insertText('export idle_check=1');
+    await app.keyboard.press('Enter');
+    await app.locator('.rt-window [data-floe-floating-window-control="close"]').click();
+    report.checks.push('completed turn retains a usable shell in conversation status without a model grant');
     // Submit through the real composer, then let Redi finish the entire task
     // without attaching a terminal viewer. Reopen after the final response.
     state.pending = null;
@@ -576,6 +608,64 @@ export async function exerciseClientExit(client, report) {
       const sessions = await client.watch();
       assert(sessions[second]?.input && !sessions[terminal_ref]);
     }
+    const more = [];
+    for (let i = 0; i < 2; i++)
+      more.push((await call('floeterm_create_session', { title: 'Unviewed shell' })).terminal_ref);
+    const strip = app.locator('[data-thread-terminals="' + thread.thread_id + '"]:visible');
+    const items = strip.locator('[data-thread-terminal]');
+    const fold = strip.getByRole('button', { name: 'Shared terminals · 3' });
+    await fold.waitFor({ timeout: 6000 });
+    assert.equal(await items.count(), 2);
+    await fold.click();
+    await until('three expanded terminal references', async () => (await items.count()) === 3);
+    const pick = async (id) => {
+      await strip.locator('[data-thread-terminal="' + id + '"]').click({ timeout: 4000 });
+      const win = app.locator('[data-terminal-preview="' + id + '"]');
+      await win.locator('canvas').waitFor({ timeout: 5000 });
+      return win;
+    };
+    const closeMirror = () =>
+      app.locator('.rt-window [data-floe-floating-window-control="close"]').click({ timeout: 5000 });
+    const pauseCount = async (n) =>
+      until('pause count ' + n, async () => {
+        const active = (await client.api(route)).current;
+        return (
+          active.turn_id === current.turn_id &&
+          active.run_id === current.run_id &&
+          (active.pause_count || 0) === n &&
+          !active.pausing
+        );
+      });
+    for (const id of [second, ...more])
+      await until('disambiguated shared terminal', async () =>
+        (await strip.locator('[data-thread-terminal="' + id + '"]').textContent()).includes(id.slice(-6)),
+      );
+    await app.screenshot({ path: path.join(process.env.FLOEGENCE_TEST_REPORTS, 'three-terminals.png') });
+    const beforeHolds = state.step;
+    for (const [i, id] of more.entries()) {
+      const win = await pick(id);
+      await win.getByRole('button', { name: 'Take over', exact: true }).click();
+      await pauseCount(i + 1);
+      await win.locator('[data-terminal-input-bridge]').waitFor({ state: 'attached', timeout: 5000 });
+      await closeMirror();
+    }
+    await until('both holds suspend provider', () => !state.pending);
+    for (const [i, id] of more.entries()) {
+      const win = await pick(id);
+      await win.getByRole('button', { name: 'Use here', exact: true }).click();
+      await win
+        .getByRole('button', { name: i ? 'Give back and resume' : 'Give back to Redi', exact: true })
+        .click({ timeout: 6000 });
+      await pauseCount(1 - i);
+      await closeMirror();
+      if (!i) assert.equal(state.step, beforeHolds);
+    }
+    await until('one continuation after last return', () => state.pending);
+    assert.equal(state.step, beforeHolds + 1);
+    report.multiple = { before: beforeHolds, after: state.step, terminals: [terminal_ref, second, ...more] };
+    report.checks.push(
+      'three same-name terminals fold and expand, two concurrent takeovers, only final give resumes the turn',
+    );
     const secondObserve = () => call('floeterm_observe_screen', { terminal_ref: second });
     const initial = await secondObserve();
     await client.quit();
@@ -614,7 +704,7 @@ export async function exerciseClientExit(client, report) {
     report.checks.push(
       'composer starts fresh turn, no inherited grants, offline final answer, saved observation and original keyboard after completion',
     );
-    await exerciseSplit(client, report, state, second, call, until);
+    await exerciseSplit(client, report, state, second, call, until, catalog);
     if (process.env.REDEVEN_TERMINAL_STREAM_STRESS === '1') {
       const { exerciseTerminalStream } = await import('./terminalStreamStability.mjs');
       state.finished = false;
@@ -626,7 +716,7 @@ export async function exerciseClientExit(client, report) {
     await new Promise((resolve) => server.close(resolve));
   }
 }
-async function exerciseSplit(client, report, state, id, call, until) {
+async function exerciseSplit(client, report, state, id, call, until, catalog) {
   const { app, panel } = client.view();
   const output = process.env.FLOEGENCE_TEST_REPORTS;
   const trigger = panel.locator('[data-terminal-share="' + id + '"]:visible').first();
@@ -641,6 +731,26 @@ async function exerciseSplit(client, report, state, id, call, until) {
   await ask.click();
   const direction = (page, name) => page.getByRole('menuitem', { name: 'Ask ' + name, exact: true });
   await direction(app, 'right').waitFor({ timeout: 4000 });
+  const menuColors = await direction(app, 'right').evaluate((el) => {
+    const child = el.closest('[role="menu"]');
+    const root = child.parentElement.closest('[role="menu"]');
+    const work = root.closest('[data-terminal-work-area]');
+    const probe = globalThis.document.createElement('div');
+    probe.style.backgroundColor = 'var(--popover)';
+    probe.style.color = 'var(--foreground)';
+    work.append(probe);
+    const colors = (node) => {
+      const style = globalThis.getComputedStyle(node);
+      return [style.color, style.backgroundColor];
+    };
+    const result = [colors(probe), colors(root), colors(child)];
+    probe.remove();
+    return result;
+  });
+  assert.deepEqual(menuColors[0], menuColors[1]);
+  assert.deepEqual(menuColors[1], menuColors[2]);
+  report.contextMenu = menuColors;
+  await app.screenshot({ path: path.join(output, 'context-menu.png'), animations: 'disabled' });
   assert.equal(await panel.locator('.tr-place,.tr-preview').count(), 0);
   assert.deepEqual(await size(), starting);
   await direction(app, 'right').press('Escape');
@@ -688,7 +798,8 @@ async function exerciseSplit(client, report, state, id, call, until) {
   const closeChat = (host) => header(host).locator('button').last().click({ timeout: 5000 });
   const editor = chat.locator('.flower-composer textarea:visible');
   await editor.waitFor({ timeout: 10000 });
-  const divider = panel.locator('[data-floe-split-divider]:visible').last();
+  const divider = panel.locator('[data-floe-split-divider]:visible');
+  assert.equal(await divider.count(), 1);
   assert.equal(await chat.locator('.tr-chip select').count(), 0);
   assert.equal(await chat.evaluate((el) => el.closest('[data-floe-split-pane]').dataset.floeSplitPane), 'redi:' + id);
   const bounds = await divider.boundingBox();
@@ -713,6 +824,16 @@ async function exerciseSplit(client, report, state, id, call, until) {
     return next[0] < old[0] || next[1] < old[1];
   });
   await divider.press(edge === 'right' ? 'ArrowRight' : 'ArrowDown');
+  await header(panel).getByRole('button', { name: 'Open chat' }).click({ timeout: 6000 });
+  const returned = await catalog(app, report.multiple.terminals);
+  await app.screenshot({ path: path.join(output, 'status-terminals.png'), animations: 'disabled' });
+  await returned.locator('[data-status-terminal="' + id + '"]').click();
+  await app.locator('[data-terminal-preview="' + id + '"] canvas').waitFor({ timeout: 6000 });
+  await app.locator('.rt-window').getByRole('button', { name: 'Open in Terminal' }).click({ timeout: 5000 });
+  await screen.waitFor({ timeout: 6000 });
+  report.checks.push(
+    'all four shell links across two completed turns survive full client exit, status opens exact shell',
+  );
   await header(panel).locator('.tr-history button').click();
   await app.getByRole('menuitem', { name: 'New chat', exact: true }).click({ timeout: 3000 });
   await header(panel).getByRole('button', { name: 'Open chat' }).waitFor({ state: 'hidden', timeout: 5000 });
@@ -866,7 +987,17 @@ async function exerciseSplit(client, report, state, id, call, until) {
   const controlled = await read();
   assert(controlled.observation_ref);
   await closeChat(back);
-  await back.getByRole('button', { name: 'Take over' }).first().click();
+  const takeover = back.locator('.tr-take:visible').first();
+  await again.mouse.move(20, 100);
+  const visibleLayer = (name) =>
+    takeover.locator(name).evaluate((el) => globalThis.getComputedStyle(el).opacity === '1');
+  await until('normal Redi label', () => visibleLayer('.tr-state'));
+  const atRest = await takeover.boundingBox();
+  await takeover.hover();
+  await until('takeover label on hover', () => visibleLayer('.tr-action'));
+  assert.deepEqual(await takeover.boundingBox(), atRest);
+  await again.screenshot({ path: path.join(output, 'takeover.png'), animations: 'disabled' });
+  await takeover.click();
   await until('take over hidden chat', async () => !(await status()).input);
   await until('split request retired', () => !state.pending);
   const prior = state.step;
@@ -879,7 +1010,8 @@ async function exerciseSplit(client, report, state, id, call, until) {
   report.checks.push('no keystroke or chat message needed for automatic continuation');
   await back.getByRole('button', { name: 'Take over' }).first().click();
   await until('retired again', () => !state.pending);
-  await back.getByRole('button', { name: 'Stop sharing' }).first().click();
+  await menu.click();
+  await again.getByRole('menuitem', { name: 'Stop sharing' }).first().click();
   await until('revoke hidden chat', async () => !(await status()));
   if (!client.watch) {
     await icon.click();

@@ -58,7 +58,7 @@ type terminalSharing struct {
 	cancelTurn  func(string, string)
 	unsubscribe func()
 	pending     map[string]*terminalStart
-	recent      map[terminalLink]recentTerminalThread
+	recent      map[terminalLink]terminalConversations
 	changed     chan struct{}
 	version     string
 	mu          sync.Mutex
@@ -71,7 +71,7 @@ func newTerminalSharing(host SharedShellHost) *terminalSharing {
 	if host == nil {
 		return nil
 	}
-	return &terminalSharing{holds: map[string]*terminalHandoff{}, pausing: map[string]bool{}, pending: map[string]*terminalStart{}, recent: map[terminalLink]recentTerminalThread{}, changed: make(chan struct{}), version: uuid.NewString(), host: host, tasks: map[string]terminalTask{}, grants: map[string]*terminalGrant{}}
+	return &terminalSharing{holds: map[string]*terminalHandoff{}, pausing: map[string]bool{}, pending: map[string]*terminalStart{}, recent: map[terminalLink]terminalConversations{}, changed: make(chan struct{}), version: uuid.NewString(), host: host, tasks: map[string]terminalTask{}, grants: map[string]*terminalGrant{}}
 }
 
 func (t terminalTask) current() bool {
@@ -163,12 +163,8 @@ func (b *terminalSharing) release(thread, turn string) {
 	}
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	if turn == "" {
-		for link, recent := range b.recent {
-			if thread == "" || recent.thread == thread {
-				delete(b.recent, link)
-			}
-		}
+	if thread == "" && turn == "" {
+		clear(b.recent)
 	}
 	for _, p := range b.pending {
 		if (thread == "" || p.thread == thread) && (turn == "" || p.turn == turn) {
@@ -303,7 +299,7 @@ func (b *terminalSharing) grantLocked(task terminalTask, shell *termgo.Session, 
 		}
 	}
 	b.grants[shell.ID] = g
-	b.recent[terminalLink{task.owner, task.project, shell.ID}] = recentTerminalThread{shell, task.thread}
+	b.rememberLocked(g)
 	b.signalLocked()
 	return g, nil
 }
@@ -524,7 +520,7 @@ func (s *Service) TerminalSharing(ctx context.Context, meta *session.Meta, req T
 	if req.Action == "extend" || req.Action == "continue" {
 		return b.resolveWait(owner, req)
 	}
-	if req.Action == "screen" {
+	if req.Action == "screen" || req.Action == "linked_screen" {
 		return b.preview(ctx, meta, req)
 	}
 	if req.Action == "inspect" {
@@ -535,14 +531,21 @@ func (s *Service) TerminalSharing(ctx context.Context, meta *session.Meta, req T
 		b.mu.Lock()
 		b.forgetClosedLocked()
 		link := b.recent[terminalLink{owner, req.ProjectID, shell.ID}]
+		thread, title := "", ""
+		if link.shell == shell && len(link.threads) > 0 {
+			thread = link.threads[0]
+		}
 		occupied := b.grants[shell.ID] != nil || b.pending[shell.ID] != nil
 		b.mu.Unlock()
 		// A navigation hint is never a source of authority or conversation content.
-		thread, title := "", ""
-		if reader, ok := s.threadRuntime.(flruntime.ThreadSummaryReader); ok && link.shell == shell {
-			if summary, e := reader.Summary(ctx, identity.ThreadID(link.thread)); e == nil && terminalPrincipal(meta) {
-				thread, title = link.thread, summary.Title
+		if reader, ok := s.threadRuntime.(flruntime.ThreadSummaryReader); ok && thread != "" {
+			if summary, e := reader.Summary(ctx, identity.ThreadID(thread)); e == nil && terminalPrincipal(meta) {
+				title = summary.Title
+			} else {
+				thread = ""
 			}
+		} else {
+			thread = ""
 		}
 		return map[string]any{"can_input": keyboard, "thread_id": thread, "title": title, "occupied": occupied}, nil
 	}
@@ -665,7 +668,14 @@ func (b *terminalSharing) snapshotLocked(owner session.PersonalDataOwner, projec
 		b.takeOnApplicationChangeLocked(g)
 		sessions[id] = map[string]any{"title": g.shell.GetName(), "thread_id": g.task.thread, "turn_id": g.task.turn, "input": g.input != nil, "control": g.control, "can_operate": g.keyboard, "can_input": g.task.input && g.keyboard, "revision": g.revision, "history": g.history}
 	}
-	return map[string]any{"revision": b.version, "sessions": sessions, "waits": b.waitsLocked(owner, project)}
+	linked := map[string]any{}
+	for key, list := range b.recent {
+		if key.owner != owner || key.project != project {
+			continue
+		}
+		linked[key.id] = map[string]any{"threads": slices.Clone(list.threads), "title": list.title, "can_operate": list.keyboard, "occupied": b.pending[key.id] != nil || b.grants[key.id] != nil}
+	}
+	return map[string]any{"revision": b.version, "linked": linked, "sessions": sessions, "waits": b.waitsLocked(owner, project)}
 }
 
 // preview returns a Floeterm wire frame to the user without attaching another
@@ -677,11 +687,23 @@ func (b *terminalSharing) preview(ctx context.Context, meta *session.Meta, req T
 	}
 	b.mu.Lock()
 	g := b.grants[req.Terminal]
-	if g == nil || g.shell != shell || g.revision != req.Revision || g.task.owner != meta.PersonalOwner() || g.task.thread != req.Thread || g.task.turn != req.Turn || g.task.project != req.ProjectID || !g.task.current() {
+	// A user may revisit an idle shell through its live catalog entry. Never
+	// downgrade a stale grant request to this path or cross an active grant.
+	valid := func() bool {
+		if req.Action == "linked_screen" {
+			link := b.recent[terminalLink{meta.PersonalOwner(), req.ProjectID, req.Terminal}]
+			return req.Revision == "" && req.Turn == "" && b.grants[req.Terminal] == nil && b.pending[req.Terminal] == nil && link.shell == shell && slices.Contains(link.threads, req.Thread)
+		}
+		return g != nil && b.grants[req.Terminal] == g && g.shell == shell && g.revision == req.Revision && g.task.owner == meta.PersonalOwner() && g.task.thread == req.Thread && g.task.turn == req.Turn && g.task.project == req.ProjectID && g.task.current()
+	}
+	if !valid() {
 		b.mu.Unlock()
 		return "", ErrTerminalShareUnavailable
 	}
-	lifetime := g.ctx
+	lifetime := ctx
+	if g != nil {
+		lifetime = g.ctx
+	}
 	b.mu.Unlock()
 	wait, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
@@ -701,7 +723,7 @@ func (b *terminalSharing) preview(ctx context.Context, meta *session.Meta, req T
 	current, _, err := b.host.SharedTerminal(ctx, meta, req.ProjectID, req.Terminal)
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	if err != nil || ctx.Err() != nil || current != shell || !terminalPrincipal(meta) || b.grants[req.Terminal] != g || lifetime.Err() != nil || !g.task.current() {
+	if err != nil || ctx.Err() != nil || current != shell || !terminalPrincipal(meta) || lifetime.Err() != nil || !valid() {
 		return "", ErrTerminalShareUnavailable
 	}
 	return string(encoded), nil

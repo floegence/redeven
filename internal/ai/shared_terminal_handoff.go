@@ -35,9 +35,7 @@ func (s *Service) installHandoff() {
 			}
 			b.mu.Lock()
 			defer b.mu.Unlock()
-			if g := b.grants[e.SessionID]; g != nil && !g.shell.IsActive() {
-				b.removeLocked(e.SessionID)
-			}
+			b.forgetClosedLocked()
 		})
 	}
 }

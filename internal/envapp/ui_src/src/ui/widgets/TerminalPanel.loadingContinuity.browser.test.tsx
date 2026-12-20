@@ -389,6 +389,39 @@ describe('TerminalPanel loading continuity', () => {
     return { host, mount, panes, menu, openMenu };
   }
 
+  it('resolves terminal context menus and nested directions against the active terminal palette', async () => {
+    const { openMenu } = await renderProjectTerminal();
+    const prefs = useTerminalPreferences();
+    const original = prefs.userTheme();
+    const root = document.documentElement;
+    const originalClass = root.className;
+    const appearance = await personalUIFixture('terminal-context-palette');
+    try {
+      for (const [shell, theme] of [['light','terracottaDark'],['dark','light'],['light','solarizedDark']] as const) {
+        root.className = shell;
+        await prefs.setUserTheme(theme);
+        const action = await openMenu('original', 'Split left');
+        await expect.element(action).toBeVisible();
+        const submenu = action.element().closest<HTMLElement>('[role="menu"]')!;
+        const menu = submenu.parentElement!.closest<HTMLElement>('[role="menu"]')!;
+        const work = menu.closest<HTMLElement>('[data-terminal-work-area]')!;
+        const probe = document.createElement('div');
+        probe.style.background = 'var(--popover)';
+        probe.style.color = 'var(--foreground)';
+        work.append(probe);
+        for (const el of [menu, submenu]) {
+          expect(getComputedStyle(el).backgroundColor).toBe(getComputedStyle(probe).backgroundColor);
+          expect(getComputedStyle(el).color).toBe(getComputedStyle(probe).color);
+          const button = el.querySelector<HTMLElement>('[role="menuitem"]:enabled')!;
+          expect(getComputedStyle(button).color).toBe(getComputedStyle(probe).color);
+        }
+        probe.remove();
+        await userEvent.keyboard('{Escape}{Escape}');
+        await expect.poll(() => menu.isConnected).toBe(false);
+      }
+    } finally { await prefs.setUserTheme(original); appearance.dispose(); root.className = originalClass; }
+  });
+
   it('keeps focus on the split direction until click without launching a shell on press', async () => {
     const { openMenu, panes } = await renderProjectTerminal();
     await expect.poll(panes).toEqual(['original']);

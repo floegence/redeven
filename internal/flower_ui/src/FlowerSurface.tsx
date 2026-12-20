@@ -739,7 +739,7 @@ export type FlowerSurfaceProps = Readonly<{
   captureNewConversationContext?: () => FlowerPageContextSnapshot | undefined;
   /** Pull current visible thread identity without copying transcript state. */
   registerContextReader?: (read: () => Readonly<Record<string, unknown>>) => void;
-  renderThreadTerminals?: (threadID: () => string, active: () => boolean, sourceID: () => string | undefined) => JSX.Element;
+  renderThreadTerminals?: (threadID: () => string, active: () => boolean, registerStatus: (render?: () => JSX.Element) => void) => JSX.Element;
   onSelectedTurnCompleted?: (threadID: string, turnID: string) => void;
   /** Capture the current draft before asynchronous host content selection. */
   registerDraftInsertion?: (capture: () => FlowerDraftInsertion) => void;
@@ -16949,6 +16949,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
             </div>
   );
 
+  const [terminalStatus, setTerminalStatus] = createSignal<() => JSX.Element>();
   const composerPanel = () => (
         <div class="flower-chat-bottom-dock" data-flower-action-layout={bottomActionMode()}>
           <div class="flower-chat-bottom-dock-track">
@@ -16957,7 +16958,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
               <Show when={bottomActionMode() === 'chat'}>
                 {props.embeddedConversation?.terminal?.render(displayedPermissionType(), selectedThreadHasActiveTurnEvidence())}
               </Show>
-              {props.renderThreadTerminals?.(selectedThreadID, () => surfaceEngaged() && selectedThreadHasActiveTurnEvidence(), () => bottomActionMode() === 'chat' ? props.embeddedConversation?.terminal?.sourceID : undefined)}
+              {props.renderThreadTerminals?.(selectedThreadID, surfaceEngaged, render => setTerminalStatus(() => render))}
               <Show when={bottomActionMode() !== 'approval'}>
                 {pathPickerMenu.render()}
                 {composerReferenceMenu()}
@@ -17065,7 +17066,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   // message. Only a confirmed thread can supply commands or enable shortcuts.
   const statusSideShortcut = () => Boolean(sideParent() || (props.adapter.sideConversations && readingAuthorized()
     && (selectedComposerPendingSend() || acceptedComposerSettings() || selectedThread()?.settings_revision === 0)));
-  const statusShortcuts = () => Boolean(props.adapter.loadTaskFiles || statusSideShortcut());
+  const statusShortcuts = () => Boolean(props.adapter.loadTaskFiles || statusSideShortcut() || terminalStatus());
   const conversationActionKey = () => selectedThreadID() || (selectedComposerPendingSend() && statusShortcuts() && pendingDraftKey());
   const connectionAction = { id: 'connections', visible: () => Boolean(!headerIsland() && computerUseEnabled() && selectedThreadID() && props.adapter.computerManagement),
     label: () => copy().computer.title, icon: () => <Link class="h-4 w-4" aria-hidden="true" />,
@@ -17129,6 +17130,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
             <Show when={sideParent()}>{sideChats.statusRows()}</Show>
           </section>
         </Show>
+        {terminalStatus()?.()}
         <StatusSubagents/>
       </FlowerThreadStatusCard>
     }</Show>

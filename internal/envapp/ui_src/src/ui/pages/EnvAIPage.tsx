@@ -244,8 +244,8 @@ export function EnvAIPage(props: EnvAIPageProps) {
           } : undefined}
           threadListPreferenceStorage={threadListPreferenceStorage}
           embeddedConversation={props.embeddedConversation}
-          renderThreadTerminals={(threadID, active, sourceID) => <Show when={active() && accessConfirmed() && !props.readOnly && threadID()} keyed>{id =>
-            <ThreadTerminals threadID={id} projectID={props.projectID} sourceID={sourceID()} open={adapter.openSharedTerminal} />
+          renderThreadTerminals={(threadID, active, registerStatus) => <Show when={active() && accessConfirmed() && !props.readOnly && threadID()} keyed>{id =>
+            <ThreadTerminals threadID={id} projectID={props.projectID} registerStatus={registerStatus} open={adapter.openSharedTerminal} />
           }</Show>}
           captureNewConversationContext={props.captureNewConversationContext}
           registerContextReader={read => registerFlowerPageReader(read, undefined, () => String(read().thread_id ?? ''))}

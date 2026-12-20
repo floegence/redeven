@@ -2,6 +2,7 @@ package ai
 
 import (
 	"context"
+	"slices"
 	"time"
 
 	termgo "github.com/floegence/floeterm/terminal-go"
@@ -31,10 +32,47 @@ type terminalStart struct {
 	consumed               bool
 }
 
-type recentTerminalThread struct {
-	shell  *termgo.Session
-	thread string
+// A live shell can appear in several conversations. Keep only navigation
+// metadata, most recent first. No turn keys, model frames or input handles.
+type terminalConversations struct {
+	shell    *termgo.Session
+	threads  []string
+	keyboard bool
+	title    string
 }
+
+func (b *terminalSharing) rememberLocked(g *terminalGrant) {
+	key := terminalLink{g.task.owner, g.task.project, g.shell.ID}
+	list := b.recent[key]
+	if list.shell != g.shell {
+		list = terminalConversations{shell: g.shell}
+	}
+	list.threads = append([]string{g.task.thread}, slices.DeleteFunc(list.threads, func(id string) bool { return id == g.task.thread })...)
+	list.title, list.keyboard = g.shell.GetName(), g.keyboard
+	b.recent[key] = list
+}
+
+func (b *terminalSharing) forgetThread(thread string) {
+	if b == nil {
+		return
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	for key, list := range b.recent {
+		idx := slices.Index(list.threads, thread)
+		if idx < 0 {
+			continue
+		}
+		list.threads = slices.Delete(list.threads, idx, idx+1)
+		if len(list.threads) == 0 {
+			delete(b.recent, key)
+		} else {
+			b.recent[key] = list
+		}
+		b.signalLocked()
+	}
+}
+
 type terminalLink struct {
 	owner       session.PersonalDataOwner
 	project, id string
@@ -117,6 +155,11 @@ func (b *terminalSharing) forgetClosedLocked() {
 	for link, g := range b.recent {
 		if !g.shell.IsActive() {
 			delete(b.recent, link)
+			b.signalLocked()
+		} else if title := g.shell.GetName(); title != g.title {
+			g.title = title
+			b.recent[link] = g
+			b.signalLocked()
 		}
 	}
 	for id, g := range b.grants {

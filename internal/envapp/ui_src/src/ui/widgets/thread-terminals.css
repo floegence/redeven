@@ -4,8 +4,7 @@
 .rt-heading,
 .rt-footer,
 .rt-footer > span,
-.rt-action,
-.tr-live-name {
+.rt-action {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -15,13 +14,74 @@
 }
 .rt-strip {
   padding: 3px 4px 7px;
-  overflow-x: auto;
+  max-width: 100%;
+  container: rt-strip / inline-size;
   scrollbar-width: thin;
   overscroll-behavior: contain;
 }
 .rt-strip > * {
-  flex: none;
   white-space: nowrap;
+}
+.rt-strip[data-expanded='true'] {
+  flex-wrap: wrap;
+  max-height: 110px;
+  overflow-y: auto;
+}
+.rt-strip .rt-count {
+  flex: none;
+  border-radius: 6px;
+  padding: 5px;
+  gap: 2px;
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+}
+.rt-count[aria-expanded='true'] svg {
+  rotate: 180deg;
+}
+.rt-count:hover,
+.rt-count:focus-visible {
+  color: var(--foreground);
+  background: var(--muted);
+}
+.rt-strip .rt-item {
+  color: var(--foreground);
+  gap: 5px;
+}
+.rt-item svg:first-child {
+  color: var(--muted-foreground);
+}
+.rt-item .redeven-redi-icon {
+  margin-inline-start: 2px;
+}
+.rt-item:disabled,
+.rt-catalog button:disabled {
+  opacity: 0.68;
+  cursor: default;
+}
+.rt-catalog button > small {
+  color: var(--muted-foreground);
+  font-size: 0.625rem;
+  max-width: 45%;
+}
+.rt-catalog .flower-status-row > span {
+  font: inherit;
+}
+.rt-catalog .rt-suffix {
+  font-size: 0.625rem;
+  color: var(--muted-foreground);
+}
+.rt-catalog button {
+  font-size: 0.75rem;
+}
+@container rt-strip (width < 480px) {
+  .rt-item:not(:only-child) > span {
+    display: none;
+  }
+}
+@container rt-strip (width < 320px) {
+  .rt-item:not(:only-child) > svg:first-child {
+    display: none;
+  }
 }
 .rt-item,
 .rt-action {

@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createSignal, For, onCleanup, onMount, Show, untrack } from 'solid-js';
+import { createEffect, createMemo, createSignal, For, type JSX, onCleanup, onMount, Show, untrack } from 'solid-js';
 import { useResolvedFloeConfig, useResizeObserver, useTheme } from '@floegence/floe-webapp-core';
 import { decodePresentation, TerminalLiveFrameType } from '@floegence/floeterm-terminal-web/live';
 import {
@@ -6,10 +6,22 @@ import {
   validatePresentation,
   type SemanticPresentation,
 } from '@floegence/floeterm-terminal-web/semantic';
-import { CircleStop, ExternalLink, Eye, Keyboard, Pause, Timer, RefreshCw, Terminal } from 'lucide-solid';
+import {
+  ChevronDown,
+  ChevronRight,
+  CircleStop,
+  ExternalLink,
+  Eye,
+  Keyboard,
+  Pause,
+  Timer,
+  RefreshCw,
+  Terminal,
+} from 'lucide-solid';
 import { useI18n } from '../i18n';
 import { ensureTerminalPreferencesInitialized, useTerminalPreferences } from '../services/terminalPreferences';
 import { createResolvedTerminalFont } from '../services/terminalFonts';
+import { RediIcon } from '../icons/RediIcon';
 import { StandaloneTerminal } from './StandaloneTerminal';
 import type { TerminalSessionRuntimeActions } from './TerminalSessionRuntime';
 import { PersistentFloatingWindow } from './PersistentFloatingWindow';
@@ -20,73 +32,156 @@ import './thread-terminals.css';
 export function ThreadTerminals(props: {
   threadID: string;
   projectID?: string;
-  sourceID?: string;
+  registerStatus: (render?: () => JSX.Element) => void;
   open?: (id: string) => Promise<void>;
 }) {
   const sharing = createTerminalSharing(
     () => true,
     () => props.projectID,
   );
+  const copy = sharing.copy;
   const [selected, select] = createSignal('');
-  const ids = createMemo(() =>
+  const [expanded, expand] = createSignal(false);
+  const grant = (id: string) => {
+    const current = sharing.grant(id);
+    return current?.thread_id === props.threadID ? current : undefined;
+  };
+  const active = createMemo(() =>
     Object.keys(sharing.sessions())
-      .filter(
-        (id) => id !== props.sourceID && sharing.grant(id).thread_id === props.threadID && !sharing.grant(id).pending,
-      )
+      .filter((id) => grant(id))
       .sort(),
   );
-  createEffect(() => {
-    if (!ids().includes(selected())) select('');
-  });
-  const label = (id: string) => sharing.grant(id)?.title?.trim() || id.slice(-8);
+  const links = createMemo(() =>
+    Object.keys(sharing.linked())
+      .filter((id) => sharing.linked()[id].threads.includes(props.threadID))
+      .sort(),
+  );
+  const ids = createMemo(() => [...new Set([...active(), ...links()])]);
+  const available = (id: string) =>
+    sharing.known() && !grant(id)?.pending && (!!grant(id) || !sharing.linked()[id]?.occupied);
+  const label = (id: string) => grant(id)?.title?.trim() || sharing.linked()[id]?.title?.trim() || id.slice(-8);
   const suffix = (id: string) =>
     ids().some((other) => other !== id && label(other) === label(id)) ? ' · ' + id.slice(-6) : '';
+  const status = (id: string) =>
+    !sharing.known()
+      ? copy().unknown
+      : grant(id)?.pending
+        ? copy().waiting
+        : !grant(id)
+          ? sharing.linked()[id]?.occupied
+            ? copy().inUse
+            : copy().idle
+          : sharing.waitFor(id)
+            ? copy().controlling
+            : grant(id)?.input
+              ? copy().writing
+              : copy().reading;
+  const toggle = (id: string) => {
+    if (available(id)) select(selected() === id ? '' : id);
+  };
+  const description = (id: string) => copy().live + ' · ' + label(id) + suffix(id) + ' · ' + status(id);
+  const Status = () => (
+    <section class="rt-catalog" data-status-terminals={props.threadID}>
+      <h3>
+        {copy().terminals}
+        <small>{ids().length}</small>
+      </h3>
+      <For each={ids()}>
+        {(id) => (
+          <button
+            type="button"
+            class="flower-status-row"
+            data-status-terminal={id}
+            aria-haspopup="dialog"
+            title={description(id)}
+            disabled={!available(id)}
+            onClick={() => toggle(id)}
+          >
+            <Terminal />
+            <span>
+              <bdi>{label(id)}</bdi>
+              <Show when={suffix(id)}>
+                <bdi class="rt-suffix">{suffix(id)}</bdi>
+              </Show>
+            </span>
+            <small>{status(id)}</small>
+            <ChevronRight />
+          </button>
+        )}
+      </For>
+    </section>
+  );
+  const present = createMemo(() => !!ids().length);
+  createEffect(() => {
+    if (present()) {
+      props.registerStatus(Status);
+      onCleanup(() => props.registerStatus());
+    }
+  });
+  createEffect(() => {
+    if (!ids().includes(selected())) select('');
+    if (active().length <= 2) expand(false);
+  });
   return (
     <>
       <HandoffNotice sharing={sharing} threadID={props.threadID} />
-      <Show when={ids().length}>
-        <div class="rt-strip" role="group" aria-label={sharing.copy().shared} data-thread-terminals={props.threadID}>
-          <span class="rt-count">
-            <Terminal size={15} />
-            {sharing.copy().shared}
-            <Show when={ids().length > 1}> · {ids().length}</Show>
-          </span>
-          <For each={ids()}>
-            {(id) => {
-              const status = () =>
-                !sharing.known()
-                  ? sharing.copy().unknown
-                  : sharing.waitFor(id)
-                    ? sharing.copy().controlling
-                    : sharing.grant(id)?.input
-                      ? sharing.copy().writing
-                      : sharing.copy().reading;
-              return (
-                <button
-                  type="button"
-                  class="rt-item"
-                  data-thread-terminal={id}
-                  disabled={!sharing.known()}
-                  aria-pressed={selected() === id}
-                  title={sharing.copy().live + ' · ' + label(id) + suffix(id) + ' · ' + status()}
-                  onClick={() => select(selected() === id ? '' : id)}
-                >
-                  <Show when={sharing.grant(id)?.input || sharing.waitFor(id)} fallback={<Eye size={14} />}>
-                    <Keyboard size={14} />
-                  </Show>
-                  <bdi>{label(id)}</bdi>
-                  <Show when={suffix(id)}>{(code) => <bdi class="rt-suffix">{code()}</bdi>}</Show>
-                  <span>{status()}</span>
-                </button>
-              );
-            }}
+      <Show when={active().length}>
+        <div
+          class="rt-strip"
+          role="group"
+          aria-label={copy().shared}
+          data-thread-terminals={props.threadID}
+          data-expanded={expanded()}
+        >
+          <For each={expanded() ? active() : active().slice(0, 2)}>
+            {(id) => (
+              <button
+                type="button"
+                class="rt-item"
+                data-thread-terminal={id}
+                disabled={!available(id)}
+                aria-pressed={selected() === id}
+                aria-haspopup="dialog"
+                title={description(id)}
+                onClick={() => toggle(id)}
+              >
+                <Terminal size={14} />
+                <bdi>{label(id)}</bdi>
+                <Show when={suffix(id)}>
+                  <bdi class="rt-suffix">{suffix(id)}</bdi>
+                </Show>
+                <Show when={grant(id)?.input} fallback={<Keyboard size={14} />}>
+                  <RediIcon size={15} still />
+                </Show>
+                <span>{status(id)}</span>
+              </button>
+            )}
           </For>
+          <Show when={active().length > 2}>
+            <button
+              type="button"
+              class="rt-count"
+              aria-label={copy().shared + ' · ' + active().length}
+              aria-expanded={expanded()}
+              onClick={() => expand(!expanded())}
+            >
+              {expanded() ? active().length : '+' + (active().length - 2)}
+              <ChevronDown size={13} />
+            </button>
+          </Show>
         </div>
-        <Show when={selected()} keyed>
-          {(id) => (
-            <TerminalPreview id={id} suffix={suffix(id)} sharing={sharing} open={props.open} close={() => select('')} />
-          )}
-        </Show>
+      </Show>
+      <Show when={selected()} keyed>
+        {(id) => (
+          <TerminalPreview
+            id={id}
+            threadID={props.threadID}
+            suffix={suffix(id)}
+            sharing={sharing}
+            open={props.open}
+            close={() => select('')}
+          />
+        )}
       </Show>
     </>
   );
@@ -162,7 +257,8 @@ function HandoffNotice(props: { sharing: TerminalSharing; threadID: string }) {
 
 // A passive window fits the existing grid. Only an explicit user takeover
 // mounts a live Floeterm view, pinned to this grant and this client.
-export function TerminalPreview(props: {
+function TerminalPreview(props: {
+  threadID: string;
   id: string;
   suffix?: string;
   sharing: TerminalSharing;
@@ -178,7 +274,8 @@ export function TerminalPreview(props: {
   const palette = createMemo(() => terminalPalette(prefs.themeColors(theme)));
   const copy = sharing.copy;
   const grant = () => sharing.grant(id);
-  const title = () => grant()?.title?.trim() || id.slice(-8);
+  const link = () => sharing.linked()[id];
+  const title = () => grant()?.title?.trim() || link()?.title?.trim() || id.slice(-8);
   const [frame, setFrame] = createSignal<SemanticPresentation>();
   const [failed, fail] = createSignal(false);
   const [retry, reload] = createSignal(0);
@@ -198,11 +295,13 @@ export function TerminalPreview(props: {
   const height = () => Math.ceil((frame()?.geometry.rows ?? 24) * metrics().cellHeightCssPx);
   const scale = () => Math.min(1, (size()?.width || width()) / width(), (size()?.height || height()) / height());
   const owner = untrack(grant);
+  const idle = !owner;
+  const linked = createMemo(() => idle && !link()?.occupied && !!link()?.threads.includes(props.threadID));
   const [editing, edit] = createSignal('');
   const [handingBack, handing] = createSignal(false);
   const [ready, setReady] = createSignal(false);
   const interactive = createMemo(
-    () => !!editing() && sharing.known() && !grant()?.input && grant()?.revision === editing(),
+    () => !!editing() && sharing.known() && !grant()?.input && (linked() || grant()?.revision === editing()),
   );
   const busy = () => sharing.busy() || handingBack();
   let actions: TerminalSessionRuntimeActions | null = null;
@@ -219,7 +318,7 @@ export function TerminalPreview(props: {
     const epoch = revision();
     retry();
     const g = untrack(grant);
-    if (!g || !epoch || g.thread_id !== owner?.thread_id || g.turn_id !== owner?.turn_id) {
+    if (idle ? !linked() || !!g : !g || !epoch || g.thread_id !== props.threadID || g.turn_id !== owner?.turn_id) {
       props.close();
       return;
     }
@@ -241,7 +340,7 @@ export function TerminalPreview(props: {
     fail(false);
     const read = async (after = 0) => {
       try {
-        const wire = await sharing.screen(id, g, after, controller.signal);
+        const wire = await sharing.screen(id, props.threadID, g, after, controller.signal);
         if (controller.signal.aborted) return;
         if (wire) {
           const next = validatePresentation(
@@ -290,7 +389,13 @@ export function TerminalPreview(props: {
   };
   const take = async () => {
     const g = grant();
-    if (!g?.can_operate || busy() || !sharing.known()) return;
+    if (busy() || !sharing.known()) return;
+    if (linked() && !g && link()?.can_operate) {
+      setReady(false);
+      edit('user');
+      return;
+    }
+    if (!g?.can_operate) return;
     const scope = host()?.closest('[data-floe-floating-window-surface]');
     const ok = await sharing.change(id, 'take', g);
     // The operator may have moved on to another pane while access was changing.
@@ -477,25 +582,31 @@ export function TerminalPreview(props: {
               </div>
             </Show>
             <div class="rt-footer" aria-busy={busy()}>
-              <span role="status" title={interactive() ? copy().privacy : undefined}>
+              <span role="status" title={!idle && interactive() ? copy().privacy : undefined}>
                 <Show when={interactive() || grant()?.input} fallback={<Eye size={14} />}>
                   <Keyboard size={14} />
                 </Show>
                 {!sharing.known()
                   ? copy().unknown
-                  : interactive()
-                    ? ready()
-                      ? sharing.waitFor(id)
-                        ? sharing.waitLabel(id)
-                        : copy().controlling + ' · ' + copy().reading
-                      : copy().waiting
-                    : grant()?.input
-                      ? copy().writing
-                      : sharing.waitFor(id)
-                        ? sharing.waitLabel(id)
-                        : copy().reading}
+                  : idle
+                    ? interactive()
+                      ? ready()
+                        ? copy().controlling
+                        : copy().waiting
+                      : copy().idle
+                    : interactive()
+                      ? ready()
+                        ? sharing.waitFor(id)
+                          ? sharing.waitLabel(id)
+                          : copy().controlling + ' · ' + copy().reading
+                        : copy().waiting
+                      : grant()?.input
+                        ? copy().writing
+                        : sharing.waitFor(id)
+                          ? sharing.waitLabel(id)
+                          : copy().reading}
               </span>
-              <Show when={grant()?.can_operate && !interactive()}>
+              <Show when={(grant()?.can_operate || (linked() && link()?.can_operate)) && !interactive()}>
                 <button
                   class="rt-action rt-primary"
                   type="button"
@@ -528,16 +639,18 @@ export function TerminalPreview(props: {
                   {sharing.giveLabel(id)}
                 </button>
               </Show>
-              <button
-                class="rt-action"
-                type="button"
-                aria-label={copy().stop}
-                title={copy().stop}
-                disabled={!sharing.known() || sharing.busy()}
-                onClick={() => void sharing.change(id, 'stop', grant())}
-              >
-                <CircleStop size={15} />
-              </button>
+              <Show when={!idle}>
+                <button
+                  class="rt-action"
+                  type="button"
+                  aria-label={copy().stop}
+                  title={copy().stop}
+                  disabled={!sharing.known() || sharing.busy()}
+                  onClick={() => void sharing.change(id, 'stop', grant())}
+                >
+                  <CircleStop size={15} />
+                </button>
+              </Show>
             </div>
           </div>
         </PersistentFloatingWindow>

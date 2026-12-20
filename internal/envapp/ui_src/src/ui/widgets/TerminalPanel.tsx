@@ -3544,7 +3544,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
   }, []);
   const chatPanes = createMemo(() => splitWorkspaceItems(renderedLayout()).filter(id => rediSource(id)));
   const chatControllers = mapArray(() => renderableSessions().map(session => session.id), id => createTerminalRedi({
-    id, sharing, runtime: () => actionsRegistry.get(id),
+    id, sharing,
     get title() { return sessionListItemById().get(id)?.title || id; },
     get selected() { return workspace.activeChat() === rediPaneId(id); },
     get visible() {

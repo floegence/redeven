@@ -19,7 +19,8 @@ type Handoff = Pick<Task, 'thread_id' | 'turn_id'> & {
   detached: boolean;
   deadline: number;
 };
-type State = { waits?: Handoff[]; revision: string; sessions: Record<string, Grant> };
+type Link = { threads: string[]; title: string; can_operate: boolean; occupied: boolean };
+type State = { linked?: Record<string, Link>; waits?: Handoff[]; revision: string; sessions: Record<string, Grant> };
 export type TerminalEligibility = { can_input: boolean; thread_id: string; title?: string; occupied: boolean };
 export type TerminalSharing = ReturnType<typeof createTerminalSharing>;
 
@@ -88,6 +89,7 @@ export function createTerminalSharing(enabled: () => boolean, project: () => str
   const i18n = useI18n();
   const copy = () => terminalSharingText[i18n.locale()];
   const [sessions, setSessions] = createSignal<Record<string, Grant>>({});
+  const [linked, setLinked] = createSignal<Record<string, Link>>({});
   const [waits, setWaits] = createSignal<Handoff[]>([]);
   const waitFor = (id: string) => waits().find((w) => w.terminal_ref === id && !w.detached);
   const waitLabel = (id: string) => (waitFor(id)?.pausing ? copy().pausing : copy().paused);
@@ -110,6 +112,7 @@ export function createTerminalSharing(enabled: () => boolean, project: () => str
     scope();
     setStopped(new Set<string>());
     setSessions({});
+    setLinked({});
     setWaits([]);
     setClosing(undefined);
     setKnown(false);
@@ -135,6 +138,7 @@ export function createTerminalSharing(enabled: () => boolean, project: () => str
         batch(() => {
           if (state) {
             setSessions(state.sessions);
+            setLinked(state.linked ?? {});
             setWaits(state.waits ?? []);
           }
           setKnown(!!state);
@@ -294,6 +298,7 @@ export function createTerminalSharing(enabled: () => boolean, project: () => str
               ? [{ id: 'give', label: giveLabel(props.id), disabled: busy() || !known() }]
               : []),
             ...(waitFor(props.id) ? [{ id: 'readonly', label: copy().keepKeys, disabled: busy() || !known() }] : []),
+            { id: 'stop', label: copy().stop, icon: () => <CircleStop size={14} />, disabled: busy() || !known() },
           ];
       return [
         ...commands,
@@ -311,7 +316,7 @@ export function createTerminalSharing(enabled: () => boolean, project: () => str
         }
         return;
       }
-      if (item === 'give' || item === 'readonly') {
+      if (item === 'give' || item === 'readonly' || item === 'stop') {
         if (g) void change(props.id, item, g, props.runtime());
         return;
       }
@@ -338,8 +343,10 @@ export function createTerminalSharing(enabled: () => boolean, project: () => str
           if (project() && !grant(props.id)) props.ask('bottom');
         }}
       >
-        <RediIcon size={16} />
-        <span>{triggerLabel()}</span>
+        <Show when={!grant(props.id)?.input}>
+          <RediIcon size={16} still />
+          <span>{triggerLabel()}</span>
+        </Show>
         <Show when={!project() || grant(props.id)}>
           <ChevronDown size={11} />
         </Show>
@@ -353,6 +360,28 @@ export function createTerminalSharing(enabled: () => boolean, project: () => str
           data-turn-id={grant(props.id)?.turn_id}
           data-terminal-control={grant(props.id) ? (grant(props.id).input ? 'redi' : 'human') : undefined}
         >
+          <Show when={grant(props.id)?.input}>
+            <button
+              type="button"
+              class="tr-take"
+              title={copy().take}
+              aria-label={copy().take}
+              disabled={busy() || !known()}
+              onClick={() => {
+                const current = grant(props.id);
+                if (current?.input) void change(props.id, 'take', current);
+              }}
+            >
+              <span class="tr-state">
+                <RediIcon size={16} still />
+                <span>{triggerLabel()}</span>
+              </span>
+              <span class="tr-action">
+                <Keyboard size={15} />
+                <span>{copy().take}</span>
+              </span>
+            </button>
+          </Show>
           <Show when={!project() || grant(props.id)} fallback={trigger()}>
             <Dropdown
               align="end"
@@ -361,34 +390,6 @@ export function createTerminalSharing(enabled: () => boolean, project: () => str
               trigger={trigger()}
               disabled={!grant(props.id) && props.disabled}
             />
-          </Show>
-          <Show when={grant(props.id)}>
-            {(g) => (
-              <>
-                <Show when={g().input}>
-                  <button
-                    type="button"
-                    class="tr-take"
-                    title={copy().take}
-                    aria-label={copy().take}
-                    disabled={busy() || !known()}
-                    onClick={() => void change(props.id, 'take', g())}
-                  >
-                    <Keyboard size={14} />
-                    <span>{copy().take}</span>
-                  </button>
-                </Show>
-                <button
-                  type="button"
-                  title={copy().stop}
-                  aria-label={copy().stop}
-                  disabled={busy() || !known()}
-                  onClick={() => void change(props.id, 'stop', g())}
-                >
-                  <CircleStop size={15} />
-                </button>
-              </>
-            )}
           </Show>
           <Show when={failed() === props.id}>
             <button type="button" role="alert" title={copy().failed} onClick={() => props.ask('bottom')}>
@@ -403,14 +404,15 @@ export function createTerminalSharing(enabled: () => boolean, project: () => str
     Controls,
     DialogView,
     sessions,
+    linked,
     waits,
     waitFor,
     waitLabel,
     giveLabel,
-    screen: (id: string, g: Grant, after: number, signal: AbortSignal) =>
+    screen: (id: string, thread: string, g: Grant | undefined, after: number, signal: AbortSignal) =>
       request<string>(
-        'screen',
-        { terminal_ref: id, thread_id: g.thread_id, turn_id: g.turn_id, revision: g.revision, after_sequence: after },
+        g ? 'screen' : 'linked_screen',
+        { terminal_ref: id, thread_id: thread, turn_id: g?.turn_id, revision: g?.revision, after_sequence: after },
         signal,
       ),
     scope,

@@ -9,7 +9,6 @@ import { useEnvContext } from '../pages/EnvContext';
 import type { TerminalSharing, TerminalEligibility } from './TerminalSharing';
 import './terminal-redi.css';
 
-const TerminalPreview = lazy(() => import('./ThreadTerminals').then((m) => ({ default: m.TerminalPreview })));
 const EnvAIPage = lazy(() => import('../pages/EnvAIPage').then((m) => ({ default: m.EnvAIPage })));
 export type TerminalComposer = NonNullable<FlowerEmbeddedConversation['terminal']>;
 export type TerminalProjectTarget = {
@@ -26,7 +25,6 @@ export type ProjectChatDestination = {
 };
 
 type Props = {
-  runtime: () => import('./TerminalSessionRuntime').TerminalSessionRuntimeActions | undefined;
   id: string;
   title: string;
   visible: boolean;
@@ -62,7 +60,6 @@ export function createTerminalRedi(props: Props) {
   const [refreshing, setRefreshing] = createSignal(false);
 
   let disposed = false;
-  const [previewOpen, setPreviewOpen] = createSignal(false);
   onCleanup(() => {
     disposed = true;
   });
@@ -89,7 +86,6 @@ export function createTerminalRedi(props: Props) {
   createEffect(() => {
     if (props.visible) setOpened(true);
     else setMenu(false);
-    if (!grant() || (!props.visible && !props.useProject)) setPreviewOpen(false);
   });
   const focusComposer = () => requestFocus((n) => n + 1);
   function ask(selection?: TerminalQuote) {
@@ -193,13 +189,6 @@ export function createTerminalRedi(props: Props) {
       },
     ),
   );
-  const change = async (action: string) => {
-    const g = grant();
-    if (!g) return;
-    const ok = await sharing.change(props.id, action, g, props.runtime());
-    if (ok && action === 'stop') attach(false);
-    return ok;
-  };
   const join = async (task: ReturnType<typeof tasks>[number]) => {
     if (await sharing.change(props.id, task.can_input && details()?.can_input ? 'control' : 'observe', task))
       selectThread(task.thread_id);
@@ -237,114 +226,46 @@ export function createTerminalRedi(props: Props) {
       };
     },
     render: (permission, running) => (
-      <div class="tr-context" data-terminal-context={props.id}>
-        <Show
-          when={attached() || grant()}
-          fallback={
-            <button
-              class="tr-attach"
-              type="button"
-              onClick={() => {
-                sharing.resetStop(props.id);
-                attach(true);
-                check((n) => n + 1);
-              }}
-            >
-              <Plus size={13} />
-              {copy().share}
-            </button>
-          }
-        >
-          <div class="tr-chip">
-            <Show
-              when={grant() && !grant()?.pending}
-              fallback={
-                <>
-                  <Terminal size={14} />
-                  <bdi>{props.title}</bdi>
-                </>
-              }
-            >
+      <Show when={!grant()}>
+        <div class="tr-context" data-terminal-context={props.id}>
+          <Show
+            when={attached()}
+            fallback={
               <button
+                class="tr-attach"
                 type="button"
-                class="tr-live-name"
-                data-thread-terminal={props.id}
-                title={copy().live}
-                onClick={() => setPreviewOpen(true)}
+                onClick={() => {
+                  sharing.resetStop(props.id);
+                  attach(true);
+                  check((n) => n + 1);
+                }}
               >
-                <Terminal size={14} />
-                <bdi>{props.title}</bdi>
+                <Plus size={13} />
+                {copy().share}
               </button>
-              <Show when={previewOpen()}>
-                <TerminalPreview id={props.id} sharing={sharing} close={() => setPreviewOpen(false)} />
+            }
+          >
+            <div class="tr-chip">
+              <Terminal size={14} />
+              <bdi>{props.title}</bdi>
+              <button type="button" aria-label={copy().plain} title={copy().plain} onClick={() => attach(false)}>
+                <X size={13} />
+              </button>
+            </div>
+            <Show when={details() === null || unavailable(permission) || details()?.occupied || running}>
+              <small>{details()?.occupied || running ? copy().occupied : copy().blocked}</small>
+              <Show when={details() === null || details()?.occupied}>
+                <button type="button" onClick={() => check((n) => n + 1)}>
+                  {i18n.t('common.actions.retry')}
+                </button>
               </Show>
             </Show>
-            <Show
-              when={grant()}
-              fallback={
-                <button type="button" aria-label={copy().plain} title={copy().plain} onClick={() => attach(false)}>
-                  <X size={13} />
-                </button>
-              }
-            >
-              {(g) => (
-                <>
-                  <span>
-                    {!sharing.known()
-                      ? copy().unknown
-                      : g().pending
-                        ? copy().waiting
-                        : g().input
-                          ? copy().writing
-                          : sharing.waitFor(props.id)
-                            ? sharing.waitLabel(props.id)
-                            : copy().reading}
-                  </span>
-                  <Show when={g().can_input}>
-                    <button
-                      type="button"
-                      disabled={sharing.busy() || !sharing.known()}
-                      onClick={() => void change(g().input ? 'take' : 'give')}
-                    >
-                      {g().input ? copy().take : sharing.giveLabel(props.id)}
-                    </button>
-                  </Show>
-                  <Show when={sharing.waitFor(props.id)}>
-                    <button
-                      type="button"
-                      disabled={sharing.busy() || !sharing.known()}
-                      onClick={() => void change('readonly')}
-                    >
-                      {copy().keepKeys}
-                    </button>
-                  </Show>
-                  <button
-                    type="button"
-                    disabled={sharing.busy() || !sharing.known()}
-                    onClick={() => void change('stop')}
-                  >
-                    {copy().stop}
-                  </button>
-                </>
-              )}
-            </Show>
-          </div>
-          <Show when={!grant() && (details() === null || unavailable(permission) || details()?.occupied || running)}>
-            <small>{details()?.occupied || running ? copy().occupied : copy().blocked}</small>
-            <Show when={details() === null || details()?.occupied}>
-              <button type="button" onClick={() => check((n) => n + 1)}>
-                {i18n.t('common.actions.retry')}
-              </button>
-            </Show>
           </Show>
-        </Show>
-        <Show when={sharing.failed() === props.id}>
-          <small role="alert">{sharing.failure(props.id)}</small>
-        </Show>
-        <Show when={grant() && !grant()?.input}>
-          <small>{copy().privacy}</small>
-        </Show>
-      </div>
+          <Show when={sharing.failed() === props.id}>
+            <small role="alert">{sharing.failure(props.id)}</small>
+          </Show>
+        </div>
+      </Show>
     ),
   };
   const openProject = (id: string) => {
