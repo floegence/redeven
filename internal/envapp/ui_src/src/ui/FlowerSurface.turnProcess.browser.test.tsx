@@ -1192,25 +1192,40 @@ describe('completed turn process disclosure', () => {
     expect(viewport.scrollTop).toBeGreaterThan(viewport.clientHeight);
     const done = current(true, { last_outcome: outcome, items: initial.items!.map(item => ({ ...item, live: false })),
       turns: [turn({ outcome, final_item_ids: outcome === 'completed' ? ['final-a'] : [], final_boundary_complete: outcome === 'completed' })] });
-    const samples: { time: number; state: string | null; bottom: number; top: number; tail: number }[] = [];
+    const measure = (time: number) => {
+      const bounds = viewport.getBoundingClientRect();
+      const rect = final.getBoundingClientRect();
+      const prose = final.querySelector('p')!.getBoundingClientRect();
+      return { time, state: messageRow(root, 'progress').querySelector('.flower-turn-row-viewport')!.getAttribute('data-state'),
+        bottom: rect.bottom - bounds.top, top: rect.top - bounds.top, textBottom: prose.bottom - bounds.top,
+        actions: Boolean(final.querySelector('.flower-answer-actions')), tail: parseFloat(viewport.style.getPropertyValue('--flower-reading-tail-space')) || 0 };
+    };
+    // Always include the live frame, even when completion lands before the next paint.
+    const samples = [measure(performance.now())];
     live.push(done);
     for (let i = 0; i < 80; i++) {
       await new Promise<void>(resolve => requestAnimationFrame(time => {
-        const rect = final.getBoundingClientRect(); const bounds = viewport.getBoundingClientRect();
-        samples.push({ time, state: messageRow(root, 'progress').querySelector('.flower-turn-row-viewport')!.getAttribute('data-state'),
-          bottom: rect.bottom - bounds.top, top: rect.top - bounds.top, tail: parseFloat(viewport.style.getPropertyValue('--flower-reading-tail-space')) || 0 });
+        samples.push(measure(time));
         resolve();
       }));
       if (samples.length >= 3 && samples.slice(-3).every(sample => sample.state === 'closed')) break;
     }
     expect(message(root, 'final-a')).toBe(final);
-    expect(samples.every(sample => sample.top >= 0 && sample.bottom <= viewport.clientHeight + 1 && sample.tail === 0), JSON.stringify(samples)).toBe(true);
+    expect(samples.every(sample => sample.top >= 0 && sample.textBottom > sample.top && sample.bottom <= viewport.clientHeight + 1 && sample.tail === 0), JSON.stringify(samples)).toBe(true);
+    if (outcome === 'completed') {
+      expect(samples[0].actions).toBe(false);
+      expect(samples.at(-1)!.actions).toBe(true);
+    }
     expect(samples.at(-1)!.state).toBe('closed');
     if (reducedMotion === 'no-preference') {
       expect(samples.some(sample => sample.state === 'closing')).toBe(true);
-      const steps = samples.slice(1).map((sample, i) => ({ dt: sample.time - samples[i].time, delta: sample.bottom - samples[i].bottom }));
-      expect(Math.max(...steps.filter(step => step.dt <= 25).map(step => Math.abs(step.delta))), JSON.stringify(samples)).toBeLessThan(viewport.clientHeight / 5);
-      expect(steps.every(step => step.delta <= 3), JSON.stringify(samples)).toBe(true);
+      // The action bar extends the message below the prose on completion.
+      // Track the same text edge throughout, and also the bar once mounted.
+      const steps = samples.slice(1).map((sample, i) => ({ dt: sample.time - samples[i].time,
+        delta: sample.textBottom - samples[i].textBottom, boxDelta: sample.bottom - samples[i].bottom,
+        addedActions: sample.actions && !samples[i].actions }));
+      expect(Math.max(...steps.filter(step => step.dt <= 25).flatMap(step => [Math.abs(step.delta), Math.abs(step.boxDelta)])), JSON.stringify(samples)).toBeLessThan(viewport.clientHeight / 5);
+      expect(steps.every(step => step.delta <= 3 && (step.addedActions || step.boxDelta <= 3)), JSON.stringify(samples)).toBe(true);
       const lastMoving = samples.map(sample => sample.state).lastIndexOf('closing');
       // Bound the last normal frame independently of the preceding long fold.
       // A dropped frame is covered by the visibility and monotonicity checks.
