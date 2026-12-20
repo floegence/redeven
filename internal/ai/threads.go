@@ -156,6 +156,7 @@ func applyThreadSummaryPresentation(view *ThreadView, summary *flruntime.ThreadS
 // both Floret summaries and complete current views. Keeping this shape small
 // prevents either source from growing a second Redi-specific state machine.
 type flowerThreadRuntimeProjection struct {
+	PauseCount   int
 	Cancellation *flruntime.ThreadCancellation
 	QueueCount   int
 	Activity     flruntime.ThreadActivity
@@ -169,7 +170,7 @@ type flowerThreadRuntimeProjection struct {
 
 func flowerThreadRuntimeProjectionFromSummary(summary flruntime.ThreadSummary) flowerThreadRuntimeProjection {
 	return flowerThreadRuntimeProjection{
-		QueueCount:   summary.QueueCount,
+		PauseCount: summary.PauseCount, QueueCount: summary.QueueCount,
 		Cancellation: summary.Cancellation,
 		Activity:     summary.Activity,
 		Attention:    summary.Attention,
@@ -183,7 +184,7 @@ func flowerThreadRuntimeProjectionFromSummary(summary flruntime.ThreadSummary) f
 
 func flowerThreadRuntimeProjectionFromCurrent(current flruntime.ThreadView) flowerThreadRuntimeProjection {
 	return flowerThreadRuntimeProjection{
-		QueueCount:   len(current.Queue),
+		PauseCount: current.PauseCount, QueueCount: len(current.Queue),
 		Cancellation: current.Cancellation,
 		Activity:     current.Activity,
 		Attention:    current.Attention,
@@ -210,6 +211,9 @@ func applyFlowerThreadRuntimeProjection(view *ThreadView, projection flowerThrea
 	view.ApprovalPendingCount = approvalCount
 	lifecycle := projectFlowerThreadLifecycle(projection.Activity, projection.Attention, projection.LastOutcome, projection.Failure)
 	view.RunStatus, view.RunErrorCode, view.RunError = lifecycle.RunStatus, lifecycle.RunErrorCode, lifecycle.RunError
+	if projection.PauseCount > 0 && projection.Activity == flruntime.ThreadActivityActive && approvalCount == 0 {
+		view.RunStatus = "waiting_user"
+	}
 	if view.RunErrorCode != "" {
 		view.RunErrorDetail = scopedFailureDetail(projection.Failure, view.ThreadID, projection.TurnID.String(), projection.RunID.String())
 	}

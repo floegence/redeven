@@ -316,7 +316,7 @@ func flowerHistoryCurrent(update flruntime.ThreadUpdate) (flruntime.ThreadView, 
 	w := update.Window.Value
 	current := flruntime.ThreadView{ThreadID: update.ThreadID, ViewVersion: update.ViewVersion, TurnID: update.TurnID, RunID: update.RunID,
 		Activity: update.Facts.Activity, Attention: update.Facts.Attention, TurnKind: update.Facts.TurnKind,
-		LastOutcome: update.Facts.LastOutcome, Failure: update.Facts.Failure, Cancellation: update.Facts.Cancellation, RunProgress: update.Facts.RunProgress, Items: w.Items}
+		PauseCount: update.Facts.PauseCount, Pausing: update.Facts.Pausing, LastOutcome: update.Facts.LastOutcome, Failure: update.Facts.Failure, Cancellation: update.Facts.Cancellation, RunProgress: update.Facts.RunProgress, Items: w.Items}
 	if update.Context != nil {
 		current.Context = flowerWindowContext(update.Context.Value, w.Items, current.RunID)
 	}

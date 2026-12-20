@@ -126,7 +126,7 @@ function copyResult(
 export type TerminalSessionRuntimeActions = Readonly<{
   reload: () => Promise<void>;
   retryOutputRecovery: () => Promise<void>;
-  flushInput: () => Promise<boolean>;
+  flushInput: () => Promise<false | { controller_epoch: number; generation: number }>;
   focusIfInteractive: () => 'focused' | 'not_interactive' | 'selection_active';
 }>;
 
@@ -279,6 +279,8 @@ export function TerminalSessionRuntime(props: TerminalSessionRuntimeProps) {
   let desiredActivationSize: GridSize | null = null;
   let activationWork: Promise<void> | null = null;
   let interactionTail: Promise<void> = Promise.resolve();
+  let composing = false;
+  let inputFailure = false;
   let pendingInteractions = 0;
 
   const currentFrame = (): SemanticFrame | null => (
@@ -435,6 +437,7 @@ export function TerminalSessionRuntime(props: TerminalSessionRuntimeProps) {
       if (disposed || operation !== attachmentOperation) return;
       attached = true;
       runtimeAttachGeneration = result.runtimeAttachGeneration;
+      inputFailure = false;
       paletteGeneration = runtimeAttachGeneration;
       lastColorKey = result.isController && streamColors ? colorKey(paletteGeneration, result.controllerEpoch, streamColors) : '';
       historyController?.setTransportGeneration(runtimeAttachGeneration);
@@ -671,16 +674,18 @@ export function TerminalSessionRuntime(props: TerminalSessionRuntimeProps) {
         throw error;
       }
     };
-    if (pendingInteractions === 0 && isController && sameGrid(appliedSize, measure())) {
-      void send().catch((error) => { if (current()) failClosed(error, 'terminal_input_failed'); });
+    // A live controller must dispatch synchronously. The stream orders keys,
+    // but handback also waits for every outstanding send, even on this path.
+    const failed = () => { if (operation === attachmentOperation) inputFailure = true; };
+    if (!pendingInteractions && isController && sameGrid(appliedSize, measure())) {
+      const immediate = run().catch(failed);
+      interactionTail = Promise.all([interactionTail, immediate]).then(() => undefined);
       return;
     }
     pendingInteractions += 1;
-    const next = interactionTail.then(run, run).finally(() => {
+    interactionTail = interactionTail.then(run).catch(failed).finally(() => {
       pendingInteractions -= 1;
     });
-    interactionTail = next.catch(() => undefined);
-    void next.catch(() => undefined);
   };
 
   const sendInput = (data: string) => {
@@ -1048,13 +1053,16 @@ export function TerminalSessionRuntime(props: TerminalSessionRuntimeProps) {
       const epoch = controllerEpoch;
       const owns = () => !disposed && attached && isController && generation === runtimeAttachGeneration
         && epoch === controllerEpoch && props.connected() && !runtimeError();
-      await interactionTail;
+      const tail = interactionTail;
+      if (composing) return false;
+      await tail;
       await activationWork;
       await resizeWork;
       if (!owns()) return false;
       const { cols, rows } = measure();
       const result = await props.transport.resizeWithEffectiveGeometry(sessionId, cols, rows);
-      return owns() && result.runtimeAttachGeneration === generation && sameGrid(result.effective, { cols, rows });
+      return owns() && !composing && !inputFailure && tail === interactionTail && result.runtimeAttachGeneration === generation && sameGrid(result.effective, { cols, rows })
+        ? { controller_epoch: epoch, generation } : false;
     },
     reload: async () => {
       reconnectAttempt = 0;
@@ -1173,6 +1181,8 @@ export function TerminalSessionRuntime(props: TerminalSessionRuntimeProps) {
     historySearchController = new HistorySearchController({ request: requestHistoryViewport });
     if (runtimeAttachGeneration > 0) historyController.setTransportGeneration(runtimeAttachGeneration);
     if (runtimeAttachGeneration > 0) historySearchController.setTransportGeneration(runtimeAttachGeneration);
+    inputElement.addEventListener('compositionstart', () => { composing = true; });
+    inputElement.addEventListener('compositionend', () => { composing = false; });
     inputBridge = new TerminalInputBridge({
       inputHost: canvas,
       inputElement,

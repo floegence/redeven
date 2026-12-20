@@ -67,14 +67,17 @@ func exerciseSharedTurn(t *testing.T, mode string, take bool) {
 			send("floeterm_create_session", map[string]any{"title": "Shared fixture"})
 			return
 		}
-		result := localFeedbackWireResult(t, body, fmt.Sprintf("shared-%d", n-1))
 		if take && n == 4 {
-			if result["error"] == nil && result["status"] != "error" {
-				t.Errorf("late approval delivered: %v", result)
+			if !strings.Contains(fmt.Sprint(body["input"]), "control=returned") {
+				t.Error("model advanced before handback")
+			}
+			if !strings.Contains(fmt.Sprint(body["input"]), "Tool call did not complete because the turn was interrupted.") {
+				t.Error("missing paired withdrawal confirmation")
 			}
 			done()
 			return
 		}
+		result := localFeedbackWireResult(t, body, fmt.Sprintf("shared-%d", n-1))
 		id, _ := ref.Load().(string)
 		data, _ := result["data"].(map[string]any)
 		if data == nil {
@@ -181,6 +184,40 @@ func exerciseSharedTurn(t *testing.T, mode string, take bool) {
 					if _, e = svc.TerminalSharing(ctx, meta, TerminalSharingRequest{Action: "take", Thread: th.ThreadID, Turn: i.TurnID.String(), Terminal: id, Revision: rev}); e != nil {
 						t.Fatal(e)
 					}
+					for {
+						paused, e := svc.threadRuntime.View(ctx, v.ThreadID)
+						if e != nil {
+							t.Fatal(e)
+						}
+						if paused.PauseCount == 1 && !paused.Pausing && paused.Attention.ApprovalCount == 0 {
+							break
+						}
+						if paused.Activity == flruntime.ThreadActivityIdle || ctx.Err() != nil {
+							t.Fatal("task did not pause")
+						}
+						time.Sleep(5 * time.Millisecond)
+					}
+					if _, e = svc.SubmitFlowerApproval(meta, req); e == nil {
+						t.Fatal("stale approval was accepted")
+					}
+					if calls.Load() != 3 {
+						t.Fatal("provider advanced while paused")
+					}
+					svc.sharing.mu.Lock()
+					rev = svc.sharing.grants[id].revision
+					svc.sharing.mu.Unlock()
+					give := TerminalSharingRequest{Action: "give", Thread: th.ThreadID, Turn: i.TurnID.String(), Terminal: id, Revision: rev, ControllerEpoch: 99}
+					if _, e = svc.TerminalSharing(ctx, meta, give); e == nil {
+						t.Fatal("stale controller admitted")
+					}
+					give.ControllerEpoch = 0
+					if _, e = svc.TerminalSharing(ctx, meta, give); e != nil {
+						t.Fatal(e)
+					}
+					if _, e = svc.TerminalSharing(ctx, meta, give); e == nil {
+						t.Fatal("second resume accepted")
+					}
+					continue
 				}
 			default:
 				t.Fatalf("unexpected approval %q", i.Approval.ToolName)
@@ -360,8 +397,14 @@ func TestSharedTerminalExplicitSharing(t *testing.T) {
 	g := b.grants[shell.ID]
 	waitCtx, rev := g.ctx, g.revision
 	go func() { _, err := r.observeShared(ctx, g, waitCtx, rev, args); result <- err }()
-	req.Revision = b.grants[shell.ID].revision
-	change("take", true)
+	// The live-turn integration covers explicit handback. A foreground change
+	// also withdraws references, without introducing a user pause.
+	b.mu.Lock()
+	g.app.Identity = "previous application"
+	if !b.takeOnApplicationChangeLocked(g) || len(b.holds) > 0 {
+		t.Fatal("automatic keyboard release")
+	}
+	b.mu.Unlock()
 	if _, err := svc.TerminalSharing(ctx, meta, preview); err == nil {
 		t.Fatal("preview survived grant rotation")
 	}
@@ -553,5 +596,183 @@ func TestSharedTerminalStopDuringFirstMessage(t *testing.T) {
 		if _, e = svc.TerminalSharing(ctx, meta, stop); e == nil {
 			t.Fatal("old stop applied twice")
 		}
+	}
+}
+
+// Start with a real in-flight Responses stream. The test never unblocks it.
+// Only a fresh model request after the last release can complete the turn.
+func TestSharedTerminalPauseLifecycle(t *testing.T) {
+	for _, scenario := range []string{"two holds", "shell closes", "expiry", "authority lost", "cancel"} {
+		t.Run(scenario, func(t *testing.T) {
+			ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
+			defer cancel()
+			var calls atomic.Int32
+			var revoked atomic.Bool
+			started := make(chan struct{})
+			resumed := make(chan string, 4)
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				var body map[string]any
+				if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+					t.Error(err)
+					return
+				}
+				w.Header().Set("Content-Type", "text/event-stream")
+				if tools, _ := body["tools"].([]any); len(tools) > 0 {
+					if calls.Add(1) == 1 {
+						close(started)
+						select {
+						case <-r.Context().Done():
+						case <-ctx.Done():
+						}
+						return
+					}
+					resumed <- fmt.Sprint(body["input"])
+				}
+				writeAskUserIntegrationTextResponse(w, w.(http.Flusher), "done", "Finished.")
+			}))
+			defer server.Close()
+			opts := encodingIntegrationOptions(t, server.URL, &encodingComputerExecutor{})
+			host := terminal.NewManager("/bin/sh", opts.AgentHomeDir, t.TempDir(), opts.Logger)
+			defer host.Cleanup()
+			opts.SharedShells = host
+			svc, err := NewService(opts)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer svc.Close()
+			meta := sharedTerminalMeta()
+			meta.LocalEntry.Current = func() bool { return !revoked.Load() }
+			shell := func() string {
+				s, e := host.CreateSharedShell(ctx, meta, "", "Live", opts.AgentHomeDir)
+				if e != nil {
+					t.Fatal(e)
+				}
+				return s.ID
+			}
+			first := shell()
+			ack, err := svc.SendUserTurn(ctx, meta, SendUserTurnRequest{SubmissionMode: "steer", Create: &CreateThreadRequest{ClientRequestID: "pause", ModelID: "openai/gpt-5-mini", PermissionType: config.AIPermissionFullAccess}, Input: RunInput{Text: "Use the live shell"}, TerminalShare: &TerminalShareIntent{Terminal: first, Input: true}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			select {
+			case <-started:
+			case <-ctx.Done():
+				t.Fatal(ctx.Err())
+			}
+			b := svc.sharing
+			request := func(id, action string) TerminalSharingRequest {
+				b.mu.Lock()
+				defer b.mu.Unlock()
+				req := TerminalSharingRequest{Terminal: id, Thread: ack.ThreadID, Turn: ack.TurnID, Action: action}
+				if g := b.grants[id]; g != nil {
+					req.Revision = g.revision
+				}
+				for _, h := range b.holds {
+					if h.terminal == id {
+						req.Wait = h.id
+					}
+				}
+				return req
+			}
+			do := func(req TerminalSharingRequest) {
+				t.Helper()
+				if _, e := svc.TerminalSharing(ctx, meta, req); e != nil {
+					t.Fatal(req.Action, e)
+				}
+			}
+			view := func() flruntime.ThreadView {
+				v, e := svc.threadRuntime.View(ctx, identity.ThreadID(ack.ThreadID))
+				if e != nil {
+					t.Fatal(e)
+				}
+				return v
+			}
+			do(request(first, "take"))
+			extend := request(first, "extend")
+			do(extend)
+			// Moving a human keyboard must not create another pause.
+			do(request(first, "take"))
+			if view().PauseCount != 1 {
+				t.Fatal("wrong hold count")
+			}
+			want := flruntime.TurnOutcomeCancelled
+			switch scenario {
+			case "two holds":
+				second := shell()
+				do(request(second, "control"))
+				do(request(second, "take"))
+				if view().PauseCount != 2 {
+					t.Fatal("independent holds not registered")
+				}
+				give := request(second, "give")
+				race := make(chan error, 2)
+				for range 2 {
+					go func() { _, e := svc.TerminalSharing(ctx, meta, give); race <- e }()
+				}
+				if (<-race == nil) == (<-race == nil) {
+					t.Fatal("expected one accepted give")
+				}
+				if view().PauseCount != 1 || calls.Load() != 1 {
+					t.Fatal("first release woke model")
+				}
+				do(request(first, "readonly"))
+				want = flruntime.TurnOutcomeCompleted
+			case "shell closes":
+				if err := host.DeleteSession(first); err != nil {
+					t.Fatal(err)
+				}
+				for {
+					b.mu.Lock()
+					removed := b.grants[first] == nil
+					b.mu.Unlock()
+					if removed {
+						break
+					}
+					if ctx.Err() != nil {
+						t.Fatal(ctx.Err())
+					}
+					time.Sleep(10 * time.Millisecond)
+				}
+				if view().PauseCount != 1 || calls.Load() != 1 {
+					t.Fatal("close resumed model")
+				}
+				do(request(first, "continue"))
+				want = flruntime.TurnOutcomeCompleted
+			case "authority lost":
+				revoked.Store(true) // No watch or user request can help settle this turn.
+			case "expiry":
+				b.mu.Lock()
+				h := b.holds[extend.Wait]
+				h.deadline = time.Now()
+				b.armLocked(h)
+				b.mu.Unlock()
+			case "cancel":
+				svc.cancelHandoffTurn(ack.ThreadID, ack.TurnID)
+			}
+			for {
+				v := view()
+				if v.Activity == flruntime.ThreadActivityIdle {
+					if v.PauseCount != 0 || v.LastOutcome == nil || *v.LastOutcome != want || v.TurnID.String() != ack.TurnID {
+						t.Fatalf("unexpected settlement %v %v %v", v.PauseCount, v.LastOutcome, v.Failure)
+					}
+					break
+				}
+				time.Sleep(10 * time.Millisecond)
+			}
+			if want == flruntime.TurnOutcomeCompleted {
+				if calls.Load() != 2 {
+					t.Fatalf("requests %v", calls.Load())
+				}
+				input := <-resumed
+				if scenario == "two holds" && (!strings.Contains(input, "control=read_only_continuation") || !strings.Contains(input, "control=returned")) {
+					t.Fatal("missing model handoff facts")
+				}
+			} else if calls.Load() != 1 {
+				t.Fatal("cancel woke the model")
+			}
+			if _, err := svc.TerminalSharing(ctx, meta, extend); err == nil {
+				t.Fatal("retired wait extended")
+			}
+		})
 	}
 }

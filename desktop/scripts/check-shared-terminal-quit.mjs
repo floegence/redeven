@@ -127,9 +127,9 @@ await session.run(async () => {
       assert(result.ok, route + ' ' + JSON.stringify(result).slice(0, 300));
       return result.data;
     },
-    async attach(id) {
+    async attach(id, owner = 'redi') {
       surface = await activateSession(panel, id);
-      await panel.locator('[data-terminal-control="redi"]').first().waitFor({ timeout: 10000 });
+      await panel.locator(`[data-terminal-control="${owner}"]`).first().waitFor({ timeout: 10000 });
     },
     async compare(frame) {
       const trace = await runtimeTrace(surface);

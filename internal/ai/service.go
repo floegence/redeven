@@ -721,6 +721,7 @@ func NewServiceContext(ctx context.Context, opts Options) (*Service, error) {
 			return nil, errors.Join(err, svc.Close())
 		}
 	}
+	svc.installHandoff()
 	if !opts.DeferExecution {
 		if err := svc.Activate(ctx); err != nil {
 			return nil, errors.Join(err, svc.Close())
@@ -741,6 +742,9 @@ func (s *Service) closeService() error {
 	s.activationMu.Lock()
 	defer s.activationMu.Unlock()
 	s.serviceClosed = true
+	if b := s.sharing; b != nil && b.unsubscribe != nil {
+		b.unsubscribe()
+	}
 	s.sharing.release("", "")
 	s.closePluginUploads("")
 	if s.accountUnsubscribe != nil {

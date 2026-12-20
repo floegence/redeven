@@ -498,7 +498,7 @@ export function projectFlowerRuntimeComponents(
   const approvalCount = current.window?.reading_generation ? current.attention?.approval_count ?? 0 : interactionsChanged ? pending.filter((interaction) => interaction.kind === 'approval').length : base.approval_pending_count ?? 0;
   const hasInput = interactionsChanged ? pending.some((interaction) => interaction.kind === 'input') : Boolean(base.input_request);
   const runtimeError = trim(current.error);
-  const status: FlowerThreadSnapshot['status'] = hasInput
+  const status: FlowerThreadSnapshot['status'] = hasInput || (Boolean(current.pause_count) && !approvalCount)
     ? 'waiting_user'
     : approvalCount > 0
       ? 'waiting_approval'

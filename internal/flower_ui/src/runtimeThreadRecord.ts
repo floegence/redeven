@@ -663,7 +663,7 @@ export function createRuntimeThreadRecord(current: FlowerRuntimeCurrentView, ini
         ...components, ...update.facts, thread_id: update.thread_id, turn_id: update.turn_id, run_id: update.run_id, view_version: update.view_version,
         computer_view: update.facts.computer_view,
         turn_kind: update.facts.turn_kind, can_resume: update.facts.can_resume, last_outcome: update.facts.last_outcome, cancellation: update.facts.cancellation,
-        run_progress: update.facts.run_progress, sampled_at_ms: update.facts.sampled_at_ms, error: update.facts.error,
+        pause_count: update.facts.pause_count, pausing: update.facts.pausing, run_progress: update.facts.run_progress, sampled_at_ms: update.facts.sampled_at_ms, error: update.facts.error,
         run_error_code: update.facts.run_error_code, run_error_detail: update.facts.run_error_detail,
         ...(update.goal ? { goal: update.goal.value ?? undefined } : {}),
         ...(update.parent_events ? { parent_events: update.parent_events.value ?? undefined } : {}),

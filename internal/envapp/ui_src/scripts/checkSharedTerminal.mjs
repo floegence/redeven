@@ -426,13 +426,21 @@ try {
   const before = await observe();
   await panel.getByRole('button', { name: 'Take over' }).first().click();
   await expect(panel.locator('[data-terminal-control="human"]').first()).toBeVisible();
-  await input(before, 'echo LATE > late', true);
+  const pausedAt = modelState.step;
+  await until(async () => {
+    const snapshot = (await api(route)).current;
+    return snapshot.turn_id === current.turn_id && snapshot.pause_count === 1 && !snapshot.pausing && !modelState.pending;
+  }, 'paused turn');
   await sendTerminalCommand(page, "printf 'HUMAN-%s\\n' $shared", surface);
   await delay(250);
+  assert.equal(modelState.step, pausedAt);
+  await panel.locator('[data-terminal-control="human"] button').first().click();
+  await page.getByRole('button', { name: 'Give back and resume', exact: true }).first().click();
+  await until(() => modelState.pending?.context.includes('control=returned'), 'new model request');
+  assert.equal(modelState.step, pausedAt + 1);
   const human = await observe();
-  assert(!human.observation_ref && human.screen.join('\n').includes('HUMAN-8372'));
-  await panel.getByRole('button', { name: 'Redi can view', exact: true }).first().click();
-  await page.getByRole('button', { name: 'Allow input' }).click();
+  assert(human.observation_ref && human.screen.join('\n').includes('HUMAN-8372'));
+  await input(before, 'echo LATE > late', true);
   await expect(panel.locator('[data-terminal-control="redi"]').first()).toBeVisible();
   await input(before, 'echo REPLAY > replay', true);
   report.checks.push('takeover, human keyboard, return, one-use input');
@@ -519,6 +527,16 @@ try {
   await delay(200);
   assert((await observe()).screen.join('\n').includes('RESHARED-8372'));
   report.checks.push('existing session shared view-only, no history, explicit keyboard grant');
+  await panel.getByRole('button', { name: 'Take over' }).first().click();
+  await until(() => !modelState.pending, 'new pause before read-only release');
+  await panel.locator('[data-terminal-control="human"] button').first().click();
+  await page.getByRole('button', { name: 'Keep keyboard · read only', exact: true }).first().click();
+  await until(() => modelState.pending?.context.includes('control=read_only_continuation'), 'read-only release');
+  const readOnly = await observe();
+  assert.equal(readOnly.input, false);
+  assert(!readOnly.observation_ref);
+  await input(resumed, 'echo REPLAY > replay', true);
+  report.checks.push('resume with human keyboard retained and no model input reference');
   for (const name of ['stale', 'late', 'replay', 'revoked', 'blocked'])
     await assert.rejects(readFile(path.join(workspace, name)), { code: 'ENOENT' });
   modelState.finished = true;

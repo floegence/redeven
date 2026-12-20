@@ -135,6 +135,8 @@ type flowerPublicRestoredInput struct {
 	Input flowerPublicInput `json:"input"`
 }
 type flowerPublicFacts struct {
+	PauseCount     int                           `json:"pause_count,omitempty"`
+	Pausing        bool                          `json:"pausing,omitempty"`
 	ComputerView   *computerView                 `json:"computer_view,omitempty"`
 	CanResume      bool                          `json:"can_resume,omitempty"`
 	Activity       flruntime.ThreadActivity      `json:"activity"`
@@ -322,7 +324,7 @@ func projectFlowerRestored(values []flruntime.RestoredInput) []flowerPublicResto
 	return out
 }
 func projectFlowerFacts(facts flruntime.ThreadRuntimeFacts, threadID, turnID, runID string, sampledAt time.Time) flowerPublicFacts {
-	out := flowerPublicFacts{Activity: facts.Activity, Attention: facts.Attention, TurnKind: facts.TurnKind, LastOutcome: facts.LastOutcome, Cancellation: facts.Cancellation, RunProgress: facts.RunProgress, QueueCount: facts.QueueCount}
+	out := flowerPublicFacts{PauseCount: facts.PauseCount, Pausing: facts.Pausing, Activity: facts.Activity, Attention: facts.Attention, TurnKind: facts.TurnKind, LastOutcome: facts.LastOutcome, Cancellation: facts.Cancellation, RunProgress: facts.RunProgress, QueueCount: facts.QueueCount}
 	out.CanResume = facts.CanResume(identity.ThreadID(threadID), identity.TurnID(turnID), identity.RunID(runID))
 	if facts.RunProgress != nil && !sampledAt.IsZero() {
 		out.SampledAtMS = sampledAt.UnixMilli()
@@ -341,7 +343,7 @@ func projectFlowerCurrent(current flruntime.ThreadView, sampledAt time.Time, evi
 	if err := validateFlowerCurrentIdentity(current); err != nil {
 		return flowerPublicCurrent{}, err
 	}
-	out := flowerPublicCurrent{flowerPublicFacts: projectFlowerFacts(flruntime.ThreadRuntimeFacts{Activity: current.Activity, Attention: current.Attention, TurnKind: current.TurnKind, LastOutcome: current.LastOutcome, Failure: current.Failure, Cancellation: current.Cancellation, RunProgress: current.RunProgress, QueueCount: len(current.Queue)}, current.ThreadID.String(), current.TurnID.String(), current.RunID.String(), sampledAt), Goal: current.Goal, ParentEvents: current.ParentEvents, ToolCallPreviews: current.ToolCallPreviews, Turns: current.Turns, ThreadID: current.ThreadID, ViewVersion: current.ViewVersion, TurnID: current.TurnID, RunID: current.RunID, Queue: projectFlowerQueue(current.Queue, current.ThreadID.String()), RestoredInputs: projectFlowerRestored(current.RestoredInputs)}
+	out := flowerPublicCurrent{flowerPublicFacts: projectFlowerFacts(flruntime.ThreadRuntimeFacts{PauseCount: current.PauseCount, Pausing: current.Pausing, Activity: current.Activity, Attention: current.Attention, TurnKind: current.TurnKind, LastOutcome: current.LastOutcome, Failure: current.Failure, Cancellation: current.Cancellation, RunProgress: current.RunProgress, QueueCount: len(current.Queue)}, current.ThreadID.String(), current.TurnID.String(), current.RunID.String(), sampledAt), Goal: current.Goal, ParentEvents: current.ParentEvents, ToolCallPreviews: current.ToolCallPreviews, Turns: current.Turns, ThreadID: current.ThreadID, ViewVersion: current.ViewVersion, TurnID: current.TurnID, RunID: current.RunID, Queue: projectFlowerQueue(current.Queue, current.ThreadID.String()), RestoredInputs: projectFlowerRestored(current.RestoredInputs)}
 	out.ComputerView = source.view
 	if current.Items != nil {
 		out.Items = make([]flowerPublicItem, len(current.Items))

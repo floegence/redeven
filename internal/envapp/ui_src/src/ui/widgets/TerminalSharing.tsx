@@ -9,7 +9,15 @@ import { fetchSessionHTTP } from '../services/sessionHTTP';
 
 type Task = { thread_id: string; turn_id: string; can_input: boolean; title?: string };
 type Grant = Task & { can_operate: boolean; input: boolean; revision: string; pending?: boolean };
-type State = { revision: string; sessions: Record<string, Grant> };
+type Handoff = Pick<Task, 'thread_id' | 'turn_id'> & {
+  id: string;
+  title: string;
+  terminal_ref: string;
+  pausing: boolean;
+  detached: boolean;
+  deadline: number;
+};
+type State = { waits?: Handoff[]; revision: string; sessions: Record<string, Grant> };
 export type TerminalEligibility = { can_input: boolean; thread_id: string; title?: string; occupied: boolean };
 export type TerminalSharing = ReturnType<typeof createTerminalSharing>;
 
@@ -77,6 +85,14 @@ export function createTerminalSharing(enabled: () => boolean, project: () => str
   const i18n = useI18n();
   const copy = () => terminalSharingText[i18n.locale()];
   const [sessions, setSessions] = createSignal<Record<string, Grant>>({});
+  const [waits, setWaits] = createSignal<Handoff[]>([]);
+  const waitFor = (id: string) => waits().find((w) => w.terminal_ref === id && !w.detached);
+  const waitLabel = (id: string) => (waitFor(id)?.pausing ? copy().pausing : copy().paused);
+  const giveLabel = (id: string) => {
+    const h = waitFor(id);
+    if (!h) return copy().give;
+    return waits().some((w) => w.thread_id === h.thread_id && w.id !== h.id) ? copy().giveBack : copy().resume;
+  };
   const [known, setKnown] = createSignal(false);
   const [selected, setSelected] = createSignal('');
   type Selection = { text: string; truncated: boolean };
@@ -88,6 +104,8 @@ export function createTerminalSharing(enabled: () => boolean, project: () => str
     });
   const [busy, setBusy] = createSignal(false);
   const [failed, setFailed] = createSignal('');
+  const [unconfirmed, setUnconfirmed] = createSignal('');
+  const failure = (id: string) => (unconfirmed() === id ? copy().unconfirmed : copy().failed);
   const [stopped, setStopped] = createSignal(new Set<string>());
   const [closing, setClosing] = createSignal<{ id: string; revision: string; close: () => void }>();
   const scope = () => JSON.stringify([env.flowerScopeKey?.() ?? env.env_id(), project()]);
@@ -97,6 +115,7 @@ export function createTerminalSharing(enabled: () => boolean, project: () => str
     scope();
     setStopped(new Set<string>());
     setSessions({});
+    setWaits([]);
     select('');
     setClosing(undefined);
     setKnown(false);
@@ -120,7 +139,10 @@ export function createTerminalSharing(enabled: () => boolean, project: () => str
       const source = feed;
       const update = (state?: State, stoppedID?: string) =>
         batch(() => {
-          if (state) setSessions(state.sessions);
+          if (state) {
+            setSessions(state.sessions);
+            setWaits(state.waits ?? []);
+          }
           setKnown(!!state);
           if (stoppedID) setStopped((ids) => new Set(ids).add(stoppedID));
         });
@@ -147,15 +169,42 @@ export function createTerminalSharing(enabled: () => boolean, project: () => str
       next.delete(id);
       return next;
     });
-  const change = async (id: string, action: string, task: Task) => {
+  const change = async (
+    id: string,
+    action: string,
+    task: Task | Handoff,
+    runtime?: import('./TerminalSessionRuntime').TerminalSessionRuntimeActions | null,
+  ) => {
     if (busy()) return false;
     const key = scope();
     const source = environments.get(env)?.get(key);
     const before = source?.current;
     setBusy(true);
     setFailed('');
+    setUnconfirmed('');
+    let confirming = action === 'give';
     try {
+      let fence: false | { controller_epoch: number; generation: number } = false;
+      if (action === 'give') {
+        if (!runtime) throw new Error('Missing input controller');
+        let timeout: ReturnType<typeof setTimeout> | undefined;
+        try {
+          fence = await Promise.race([
+            runtime.flushInput(),
+            new Promise<false>((resolve) => {
+              timeout = setTimeout(() => resolve(false), 5000);
+            }),
+          ]);
+        } finally {
+          clearTimeout(timeout);
+        }
+        if (!fence || key !== scope() || !('revision' in task) || grant(id)?.revision !== task.revision)
+          throw new Error('Input not acknowledged');
+      }
+      confirming = false;
       const next = await request<State>(action, {
+        ...(fence || {}),
+        wait_id: 'id' in task ? task.id : undefined,
         terminal_ref: id,
         thread_id: task.thread_id,
         turn_id: task.turn_id,
@@ -172,7 +221,8 @@ export function createTerminalSharing(enabled: () => boolean, project: () => str
     } catch {
       if (key === scope()) {
         setFailed(id);
-        environments.get(env)?.get(key)?.refresh();
+        if (confirming) setUnconfirmed(id);
+        else environments.get(env)?.get(key)?.refresh();
       }
       return false;
     } finally {
@@ -256,9 +306,11 @@ export function createTerminalSharing(enabled: () => boolean, project: () => str
                 ? copy().waiting
                 : grant(props.id)?.input
                   ? copy().writing
-                  : grant(props.id)
-                    ? copy().reading
-                    : i18n.t('terminal.askFlower')}
+                  : waitFor(props.id)
+                    ? waitLabel(props.id)
+                    : grant(props.id)
+                      ? copy().reading
+                      : i18n.t('terminal.askFlower')}
           </span>
         </button>
         <Show when={grant(props.id)}>
@@ -304,6 +356,10 @@ export function createTerminalSharing(enabled: () => boolean, project: () => str
     selected,
     selection,
     sessions,
+    waits,
+    waitFor,
+    waitLabel,
+    giveLabel,
     screen: (id: string, g: Grant, after: number, signal: AbortSignal) =>
       request<string>(
         'screen',
@@ -314,6 +370,7 @@ export function createTerminalSharing(enabled: () => boolean, project: () => str
     scope,
     known,
     failed,
+    failure,
     project,
     grant,
     change,

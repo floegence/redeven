@@ -216,8 +216,13 @@ func (s *Service) reconcileFlowerRuntimeRecovery(ctx context.Context) {
 			idle := summary.Activity == flruntime.ThreadActivityIdle
 			if b := s.sharing; b != nil {
 				b.mu.Lock()
-				if t, exists := b.tasks[id]; exists && (idle || t.turn != summary.TurnID.String()) {
-					b.endLocked(t)
+				if t, exists := b.tasks[id]; exists {
+					if idle || t.turn != summary.TurnID.String() || summary.Cancellation != nil {
+						b.endLocked(t)
+					} else if b.pausing[id] != summary.Pausing {
+						b.pausing[id] = summary.Pausing
+						b.signalLocked()
+					}
 				}
 				b.mu.Unlock()
 			}
@@ -272,6 +277,8 @@ func (s *Service) reconcileFlowerRuntimeRecovery(ctx context.Context) {
 func (s *Service) reconcileFlowerRuntimeFacts(update flruntime.ThreadUpdate) {
 	if update.Facts.Activity == flruntime.ThreadActivityIdle || update.Facts.Cancellation != nil {
 		s.sharing.release(update.ThreadID.String(), update.TurnID.String())
+	} else {
+		s.sharing.updatePause(update)
 	}
 	threadID := update.ThreadID.String()
 	if update.Facts.Activity == flruntime.ThreadActivityIdle {

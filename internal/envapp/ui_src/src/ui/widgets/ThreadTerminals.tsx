@@ -6,7 +6,7 @@ import {
   validatePresentation,
   type SemanticPresentation,
 } from '@floegence/floeterm-terminal-web/semantic';
-import { CircleStop, ExternalLink, Eye, Keyboard, RefreshCw, Terminal } from 'lucide-solid';
+import { CircleStop, ExternalLink, Eye, Keyboard, Pause, Timer, RefreshCw, Terminal } from 'lucide-solid';
 import { useI18n } from '../i18n';
 import { ensureTerminalPreferencesInitialized, useTerminalPreferences } from '../services/terminalPreferences';
 import { createResolvedTerminalFont } from '../services/terminalFonts';
@@ -42,47 +42,120 @@ export function ThreadTerminals(props: {
   const suffix = (id: string) =>
     ids().some((other) => other !== id && label(other) === label(id)) ? ' · ' + id.slice(-6) : '';
   return (
-    <Show when={ids().length}>
-      <div class="rt-strip" role="group" aria-label={sharing.copy().shared} data-thread-terminals={props.threadID}>
-        <span class="rt-count">
-          <Terminal size={15} />
-          {sharing.copy().shared}
-          <Show when={ids().length > 1}> · {ids().length}</Show>
-        </span>
-        <For each={ids()}>
-          {(id) => {
-            const status = () =>
-              !sharing.known()
-                ? sharing.copy().unknown
-                : sharing.grant(id)?.input
-                  ? sharing.copy().writing
-                  : sharing.copy().reading;
-            return (
-              <button
-                type="button"
-                class="rt-item"
-                data-thread-terminal={id}
-                disabled={!sharing.known()}
-                aria-pressed={selected() === id}
-                title={sharing.copy().live + ' · ' + label(id) + suffix(id) + ' · ' + status()}
-                onClick={() => select(selected() === id ? '' : id)}
-              >
-                <Show when={sharing.grant(id)?.input} fallback={<Eye size={14} />}>
-                  <Keyboard size={14} />
-                </Show>
-                <bdi>{label(id)}</bdi>
-                <Show when={suffix(id)}>{(code) => <bdi class="rt-suffix">{code()}</bdi>}</Show>
-                <span>{status()}</span>
-              </button>
-            );
-          }}
-        </For>
-      </div>
-      <Show when={selected()} keyed>
-        {(id) => (
-          <TerminalPreview id={id} suffix={suffix(id)} sharing={sharing} open={props.open} close={() => select('')} />
-        )}
+    <>
+      <HandoffNotice sharing={sharing} threadID={props.threadID} />
+      <Show when={ids().length}>
+        <div class="rt-strip" role="group" aria-label={sharing.copy().shared} data-thread-terminals={props.threadID}>
+          <span class="rt-count">
+            <Terminal size={15} />
+            {sharing.copy().shared}
+            <Show when={ids().length > 1}> · {ids().length}</Show>
+          </span>
+          <For each={ids()}>
+            {(id) => {
+              const status = () =>
+                !sharing.known()
+                  ? sharing.copy().unknown
+                  : sharing.waitFor(id)
+                    ? sharing.copy().controlling
+                    : sharing.grant(id)?.input
+                      ? sharing.copy().writing
+                      : sharing.copy().reading;
+              return (
+                <button
+                  type="button"
+                  class="rt-item"
+                  data-thread-terminal={id}
+                  disabled={!sharing.known()}
+                  aria-pressed={selected() === id}
+                  title={sharing.copy().live + ' · ' + label(id) + suffix(id) + ' · ' + status()}
+                  onClick={() => select(selected() === id ? '' : id)}
+                >
+                  <Show when={sharing.grant(id)?.input || sharing.waitFor(id)} fallback={<Eye size={14} />}>
+                    <Keyboard size={14} />
+                  </Show>
+                  <bdi>{label(id)}</bdi>
+                  <Show when={suffix(id)}>{(code) => <bdi class="rt-suffix">{code()}</bdi>}</Show>
+                  <span>{status()}</span>
+                </button>
+              );
+            }}
+          </For>
+        </div>
+        <Show when={selected()} keyed>
+          {(id) => (
+            <TerminalPreview id={id} suffix={suffix(id)} sharing={sharing} open={props.open} close={() => select('')} />
+          )}
+        </Show>
       </Show>
+    </>
+  );
+}
+
+function HandoffNotice(props: { sharing: TerminalSharing; threadID: string }) {
+  const sharing = props.sharing,
+    copy = sharing.copy;
+  const i18n = useI18n();
+  const minutes = createMemo(
+    () => new Intl.NumberFormat(i18n.locale(), { style: 'unit', unit: 'minute', unitDisplay: 'short' }),
+  );
+  const holds = createMemo(() =>
+    sharing
+      .waits()
+      .filter((h) => h.thread_id === props.threadID)
+      .sort((a, b) => a.deadline - b.deadline),
+  );
+  const [now, tick] = createSignal(Date.now());
+  createEffect(() => {
+    if (!holds().length) return;
+    tick(Date.now());
+    const timer = setInterval(() => tick(Date.now()), 10000);
+    onCleanup(() => clearInterval(timer));
+  });
+  return (
+    <Show when={holds().length}>
+      <section class="rt-hold" data-turn-hold={props.threadID}>
+        <div class="rt-hold-summary" role="status">
+          <Pause size={13} fill="currentColor" />
+          <strong>
+            {!sharing.known() ? copy().unknown : holds().some((h) => h.pausing) ? copy().pausing : copy().paused}
+          </strong>
+          <Show when={holds().length > 1}> · {holds().length}</Show>
+        </div>
+        <For each={holds()}>
+          {(h) => (
+            <Show when={h.detached || h.deadline - now() <= 300000 || sharing.failed() === h.terminal_ref}>
+              <div class="rt-hold-row">
+                <bdi>{h.title || h.terminal_ref.slice(-8)}</bdi>
+                <Show when={h.detached}>
+                  <button
+                    type="button"
+                    class="rt-action rt-primary"
+                    disabled={!sharing.known() || sharing.busy()}
+                    onClick={() => void sharing.change(h.terminal_ref, 'continue', h)}
+                  >
+                    {copy().without}
+                  </button>
+                </Show>
+                <Show when={h.deadline - now() <= 300000}>
+                  <button
+                    type="button"
+                    class="rt-action"
+                    disabled={!sharing.known() || sharing.busy()}
+                    onClick={() => void sharing.change(h.terminal_ref, 'extend', h)}
+                  >
+                    <Timer size={13} />
+                    {copy().extend} · {minutes().format(Math.max(0, Math.ceil((h.deadline - now()) / 60000)))}
+                  </button>
+                </Show>
+                <Show when={sharing.failed() === h.terminal_ref}>
+                  <span role="alert">{sharing.failure(h.terminal_ref)}</span>
+                </Show>
+              </div>
+            </Show>
+          )}
+        </For>
+      </section>
     </Show>
   );
 }
@@ -127,7 +200,6 @@ export function TerminalPreview(props: {
   const owner = untrack(grant);
   const [editing, edit] = createSignal('');
   const [handingBack, handing] = createSignal(false);
-  const [unconfirmed, warn] = createSignal(false);
   const [ready, setReady] = createSignal(false);
   const interactive = createMemo(
     () => !!editing() && sharing.known() && !grant()?.input && grant()?.revision === editing(),
@@ -234,7 +306,6 @@ export function TerminalPreview(props: {
       next.turn_id !== g.turn_id
     )
       return;
-    warn(false);
     setReady(false);
     edit(next.revision);
   };
@@ -242,29 +313,13 @@ export function TerminalPreview(props: {
     const g = grant();
     if (!g?.can_input || busy() || !interactive() || !ready() || !actions) return;
     handing(true);
-    warn(false);
-    let deadline: ReturnType<typeof setTimeout> | undefined;
     try {
-      const confirmed = await Promise.race([
-        actions.flushInput(),
-        new Promise<boolean>((resolve) => {
-          deadline = setTimeout(() => resolve(false), 5000);
-        }),
-      ]);
-      if (disposed || !interactive() || grant()?.revision !== g.revision) return;
-      if (!confirmed) {
-        warn(true);
-        return;
-      }
-      if (await sharing.change(id, 'give', g)) {
+      if (await sharing.change(id, 'give', g, actions)) {
         release();
         if (!disposed && document.activeElement === document.body)
           host()?.parentElement?.querySelector<HTMLButtonElement>('.rt-primary')?.focus({ preventScroll: true });
       }
-    } catch {
-      if (!disposed && interactive()) warn(true);
     } finally {
-      clearTimeout(deadline);
       handing(false);
     }
   };
@@ -416,9 +471,9 @@ export function TerminalPreview(props: {
                 </Show>
               </Show>
             </div>
-            <Show when={unconfirmed()}>
+            <Show when={sharing.failed() === id}>
               <div role="alert" class="rt-warning">
-                {copy().unconfirmed}
+                {sharing.failure(id)}
               </div>
             </Show>
             <div class="rt-footer" aria-busy={busy()}>
@@ -426,16 +481,18 @@ export function TerminalPreview(props: {
                 <Show when={interactive() || grant()?.input} fallback={<Eye size={14} />}>
                   <Keyboard size={14} />
                 </Show>
-                {sharing.failed() === id
-                  ? copy().failed
-                  : !sharing.known()
-                    ? copy().unknown
-                    : interactive()
-                      ? ready()
-                        ? copy().controlling + ' · ' + copy().reading
-                        : copy().waiting
-                      : grant()?.input
-                        ? copy().writing
+                {!sharing.known()
+                  ? copy().unknown
+                  : interactive()
+                    ? ready()
+                      ? sharing.waitFor(id)
+                        ? sharing.waitLabel(id)
+                        : copy().controlling + ' · ' + copy().reading
+                      : copy().waiting
+                    : grant()?.input
+                      ? copy().writing
+                      : sharing.waitFor(id)
+                        ? sharing.waitLabel(id)
                         : copy().reading}
               </span>
               <Show when={grant()?.can_operate && !interactive()}>
@@ -448,6 +505,19 @@ export function TerminalPreview(props: {
                   {grant()?.input ? copy().take : copy().operate}
                 </button>
               </Show>
+              <Show when={sharing.waitFor(id)}>
+                <button
+                  type="button"
+                  class="rt-action"
+                  disabled={busy() || !sharing.known()}
+                  title={copy().keepKeys}
+                  aria-label={copy().keepKeys}
+                  onClick={() => void sharing.change(id, 'readonly', grant())}
+                >
+                  <Eye size={15} />
+                  <span class="rt-optional">{copy().keepKeys}</span>
+                </button>
+              </Show>
               <Show when={interactive() && grant()?.can_input}>
                 <button
                   class="rt-action rt-primary"
@@ -455,7 +525,7 @@ export function TerminalPreview(props: {
                   disabled={busy() || !ready()}
                   onClick={() => void give()}
                 >
-                  {copy().giveBack}
+                  {sharing.giveLabel(id)}
                 </button>
               </Show>
               <button

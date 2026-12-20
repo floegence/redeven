@@ -5463,7 +5463,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
                         <Show when={workspace.unavailablePaneIds().includes(sessionId)}><div role="status" class="grid h-full place-items-center text-xs text-muted-foreground">{missingPaneLabel()}</div></Show>
                         <Show when={mountedSessionForId()}>
                           {/* Keep runtime identity tied to sessionId; metadata snapshots may replace session objects. */}
-                          <TerminalRediPane id={sessionId} sharing={sharing} panel={panelId} title={sessionListItemById().get(sessionId)?.title || sessionId}
+                          <TerminalRediPane id={sessionId} runtime={() => actionsRegistry.get(sessionId)} sharing={sharing} panel={panelId} title={sessionListItemById().get(sessionId)?.title || sessionId}
                             visible={visible() && view.visible() && displayModeSelected()} useProject={props.useProjectChat}>
                             <TerminalSessionRuntime
                               inputReserved={() => sharing.reserved(sessionId)}

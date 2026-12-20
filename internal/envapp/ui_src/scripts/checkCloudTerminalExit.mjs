@@ -134,9 +134,9 @@ const client = {
     assert(response.status < 300, route + ' ' + response.status + ' ' + response.body.slice(0, 320));
     return JSON.parse(response.body).data;
   },
-  async attach(id) {
+  async attach(id, owner = 'redi') {
     surface = await activateSession(panel, id);
-    await expect(panel.locator('[data-terminal-control="redi"]').first()).toBeVisible();
+    await expect(panel.locator(`[data-terminal-control="${owner}"]`).first()).toBeVisible();
   },
   async compare(f) {
     await expect

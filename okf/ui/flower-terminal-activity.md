@@ -3,7 +3,7 @@ type: UI Contract
 title: Redi terminal activity presentation
 tags: [ai, flower, terminal, presentation]
 lifecycle: contract
-reviewed_at: "2026-12-18"
+reviewed_at: "2026-12-19"
 ---
 # Summary
 
@@ -22,6 +22,8 @@ Ask Redi is the single terminal menu, sidebar and header action. It continues th
 [Thread terminals](../../internal/envapp/ui_src/src/ui/widgets/ThreadTerminals.tsx) filters current grants by project and selected thread. The live window starts as a fitted mirror. Its screen request rechecks the owner, turn, session object and grant revision after waiting. Reading, maximizing or closing a mirror leaves geometry and observation references intact.
 
 Take over (or Use here when the human already owns input) rotates the grant before opening an independent [Floeterm view](../../internal/envapp/ui_src/src/ui/widgets/StandaloneTerminal.tsx) on the same authorized shell. Only that window claims focus. Its controller drives real PTY dimensions during resize. Other views follow the canonical frame. Losing the controller, grant, client or connection retires the floating input surface without automatic reacquisition. Closing leaves the keyboard with its current owner. Revocation, task end and thread switches retire the window.
+
+The waiting notice follows the active thread even when all terminal chips have disappeared. Show pause settlement separately from waiting. Preserve other waits when one keyboard returns. Offer read-only continuation, explicit continuation without a revoked shell and extension in the final five minutes. Disconnect, time passing and shell output never give Redi the keyboard. The thread list reflects the runtime pause facts and preserves real questions and approvals.
 
 Giving back is explicit and requires an input-capable turn. Freeze local input, drain earlier interactions and await the live stream's ordered resize acknowledgement for the same controller epoch and generation. Unconfirmed delivery cannot trigger a grant or automatic replay. On success rotate the reservation and require a fresh model observation. The acknowledgement covers PTY delivery only. The command can still be running.
 

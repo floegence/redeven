@@ -42,6 +42,7 @@ export type ProjectChatDestination = {
 };
 
 type Props = {
+  runtime: () => import('./TerminalSessionRuntime').TerminalSessionRuntimeActions | undefined;
   id: string;
   title: string;
   panel: string;
@@ -351,7 +352,9 @@ export function TerminalRediPane(props: Props) {
   const change = async (action: string) => {
     const g = grant();
     if (!g) return;
-    if ((await sharing.change(props.id, action, g)) && action === 'stop') setMode('off');
+    const ok = await sharing.change(props.id, action, g, props.runtime());
+    if (ok && action === 'stop') setMode('off');
+    return ok;
   };
   const join = async (task: ReturnType<typeof tasks>[number], input: boolean) => {
     if (!(await sharing.change(props.id, input ? 'control' : 'observe', task))) return;
@@ -464,7 +467,9 @@ export function TerminalRediPane(props: Props) {
                       ? copy().waiting
                       : g().input
                         ? copy().writing
-                        : copy().reading}
+                        : sharing.waitFor(props.id)
+                          ? sharing.waitLabel(props.id)
+                          : copy().reading}
                 </span>
                 <Show when={g().can_input}>
                   <button
@@ -472,7 +477,16 @@ export function TerminalRediPane(props: Props) {
                     disabled={sharing.busy() || !sharing.known()}
                     onClick={() => void change(g().input ? 'take' : 'give')}
                   >
-                    {g().input ? copy().take : copy().give}
+                    {g().input ? copy().take : sharing.giveLabel(props.id)}
+                  </button>
+                </Show>
+                <Show when={sharing.waitFor(props.id)}>
+                  <button
+                    type="button"
+                    disabled={sharing.busy() || !sharing.known()}
+                    onClick={() => void change('readonly')}
+                  >
+                    {copy().keepKeys}
                   </button>
                 </Show>
                 <button type="button" disabled={sharing.busy() || !sharing.known()} onClick={() => void change('stop')}>
@@ -501,7 +515,7 @@ export function TerminalRediPane(props: Props) {
           </Show>
         </Show>
         <Show when={sharing.failed() === props.id}>
-          <small role="alert">{copy().failed}</small>
+          <small role="alert">{sharing.failure(props.id)}</small>
         </Show>
         <Show when={grant() && !grant()?.input}>
           <small>{copy().privacy}</small>
@@ -693,9 +707,22 @@ export function TerminalRediPane(props: Props) {
                     {copy().chat}
                   </button>
                 </Show>
+                <Show when={sharing.waitFor(props.id)}>
+                  <button type="button" disabled={sharing.busy()} onClick={() => void change('readonly')}>
+                    {copy().keepKeys}
+                  </button>
+                </Show>
                 <Show when={!g().input && g().can_input}>
-                  <button type="button" disabled={sharing.busy()} onClick={() => void change('give').then(dismiss)}>
-                    {copy().give}
+                  <button
+                    type="button"
+                    disabled={sharing.busy()}
+                    onClick={() =>
+                      void change('give').then((ok) => {
+                        if (ok) dismiss();
+                      })
+                    }
+                  >
+                    {sharing.giveLabel(props.id)}
                   </button>
                 </Show>
               </div>
@@ -703,7 +730,7 @@ export function TerminalRediPane(props: Props) {
           </Show>
           <Tasks />
           <Show when={sharing.failed() === props.id}>
-            <small role="alert">{copy().failed}</small>
+            <small role="alert">{sharing.failure(props.id)}</small>
           </Show>
         </div>
       </Show>

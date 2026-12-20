@@ -37,6 +37,9 @@ type terminalTask struct {
 }
 
 type terminalGrant struct {
+	control               string
+	handoff               *terminalHandoff
+	changes               uint64
 	keyboard              bool
 	app                   termgo.TerminalApplicationInfo
 	task                  terminalTask
@@ -50,21 +53,25 @@ type terminalGrant struct {
 }
 
 type terminalSharing struct {
-	pending map[string]*terminalStart
-	recent  map[terminalLink]recentTerminalThread
-	changed chan struct{}
-	version string
-	mu      sync.Mutex
-	host    SharedShellHost
-	tasks   map[string]terminalTask
-	grants  map[string]*terminalGrant
+	holds       map[string]*terminalHandoff
+	pausing     map[string]bool
+	cancelTurn  func(string, string)
+	unsubscribe func()
+	pending     map[string]*terminalStart
+	recent      map[terminalLink]recentTerminalThread
+	changed     chan struct{}
+	version     string
+	mu          sync.Mutex
+	host        SharedShellHost
+	tasks       map[string]terminalTask
+	grants      map[string]*terminalGrant
 }
 
 func newTerminalSharing(host SharedShellHost) *terminalSharing {
 	if host == nil {
 		return nil
 	}
-	return &terminalSharing{pending: map[string]*terminalStart{}, recent: map[terminalLink]recentTerminalThread{}, changed: make(chan struct{}), version: uuid.NewString(), host: host, tasks: map[string]terminalTask{}, grants: map[string]*terminalGrant{}}
+	return &terminalSharing{holds: map[string]*terminalHandoff{}, pausing: map[string]bool{}, pending: map[string]*terminalStart{}, recent: map[terminalLink]recentTerminalThread{}, changed: make(chan struct{}), version: uuid.NewString(), host: host, tasks: map[string]terminalTask{}, grants: map[string]*terminalGrant{}}
 }
 
 func (t terminalTask) current() bool {
@@ -143,6 +150,9 @@ func (b *terminalSharing) removeLocked(id string) {
 			task := g.task
 			task.continued = nil
 			b.tasks[task.thread] = task
+			if !task.current() {
+				b.endLocked(task)
+			}
 		}
 	}
 }
@@ -174,6 +184,8 @@ func (b *terminalSharing) release(thread, turn string) {
 
 func (b *terminalSharing) endLocked(t terminalTask) {
 	delete(b.tasks, t.thread)
+	delete(b.pausing, t.thread)
+	b.endHandoffsLocked(t)
 	for id, g := range b.grants {
 		if g.task == t {
 			b.removeLocked(id)
@@ -244,7 +256,11 @@ func (r *run) shareContext(ctx context.Context, request flruntime.ToolSurfaceReq
 				continue
 			}
 			b.takeOnApplicationChangeLocked(g)
-			lines = append(lines, fmt.Sprintf("terminal_ref=%s input=%t history=%t", id, g.input != nil, g.history))
+			line := fmt.Sprintf("terminal_ref=%s input=%t history=%t control=%s handoff_sequence=%d", id, g.input != nil, g.history, g.control, g.changes)
+			if g.changes > 0 {
+				line += " User intervened. Inspect the current screen before acting. Do not assume completion or replay previous input."
+			}
+			lines = append(lines, line)
 		}
 	}
 	if len(lines) > 0 {
@@ -261,9 +277,10 @@ func (b *terminalSharing) grantLocked(task terminalTask, shell *termgo.Session, 
 	if !task.current() || b.tasks[task.thread] != task || b.pending[shell.ID] != nil || b.grants[shell.ID] != nil || !shell.IsActive() || write && (!task.input || !keyboard) {
 		return nil, ErrTerminalShareUnavailable
 	}
-	g := &terminalGrant{keyboard: keyboard, app: shell.ToSessionInfo().ExecutionContext.Application, task: task, shell: shell, history: history, revision: uuid.NewString()}
+	g := &terminalGrant{control: "view_only", keyboard: keyboard, app: shell.ToSessionInfo().ExecutionContext.Application, task: task, shell: shell, history: history, revision: uuid.NewString()}
 	if write {
 		var err error
+		g.control = "granted"
 		g.input, err = shell.ReserveInput()
 		if err != nil {
 			return nil, err
@@ -448,6 +465,8 @@ func (r *run) observeShared(ctx context.Context, g *terminalGrant, grantCtx cont
 	out["terminal_ref"] = s.ID
 	b.takeOnApplicationChangeLocked(g)
 	out["input"] = g.input != nil
+	out["control"] = g.control
+	out["handoff_sequence"] = g.changes
 	if g.history {
 		out["history_rows"] = p.Frame.History.ScreenStartOffset
 	}
@@ -470,11 +489,8 @@ func (b *terminalSharing) takeOnApplicationChangeLocked(g *terminalGrant) bool {
 	}
 	g.input.Release()
 	g.input = nil
-	g.cancel()
-	g.ctx, g.cancel = context.WithCancel(context.Background())
-	g.observation = ""
-	g.revision = uuid.NewString()
-	b.signalLocked()
+	g.control = "application_changed"
+	b.rotateLocked(g)
 	return true
 }
 
@@ -485,13 +501,16 @@ func (b *terminalSharing) signalLocked() {
 }
 
 type TerminalSharingRequest struct {
-	After     uint64 `json:"after_sequence,omitempty"`
-	Action    string `json:"action"`
-	ProjectID string `json:"project_id"`
-	Terminal  string `json:"terminal_ref"`
-	Thread    string `json:"thread_id"`
-	Turn      string `json:"turn_id"`
-	Revision  string `json:"revision"`
+	Wait            string `json:"wait_id"`
+	ControllerEpoch uint64 `json:"controller_epoch"`
+	Generation      uint64 `json:"generation"`
+	After           uint64 `json:"after_sequence,omitempty"`
+	Action          string `json:"action"`
+	ProjectID       string `json:"project_id"`
+	Terminal        string `json:"terminal_ref"`
+	Thread          string `json:"thread_id"`
+	Turn            string `json:"turn_id"`
+	Revision        string `json:"revision"`
 }
 
 // TerminalSharing is an authenticated user operation. Model tool input cannot
@@ -502,6 +521,9 @@ func (s *Service) TerminalSharing(ctx context.Context, meta *session.Meta, req T
 		return nil, ErrTerminalShareUnavailable
 	}
 	owner := meta.PersonalOwner()
+	if req.Action == "extend" || req.Action == "continue" {
+		return b.resolveWait(owner, req)
+	}
 	if req.Action == "screen" {
 		return b.preview(ctx, meta, req)
 	}
@@ -595,31 +617,21 @@ func (s *Service) TerminalSharing(ctx context.Context, meta *session.Meta, req T
 			case "stop":
 				b.removeLocked(req.Terminal)
 			case "take":
-				// A user may claim a real view even on a view-only Redi turn.
-				// Rotating the revision also retires any previous floating editor.
-				if !writable || !g.keyboard {
+				if !writable || !g.keyboard || g.handoff != nil && g.handoff.hold == nil {
 					return nil, ErrTerminalShareUnavailable
 				}
-				g.input.Release()
-				g.input = nil
-			case "give":
-				if !writable || !g.keyboard || !t.input || g.input != nil {
+				if err := s.takeLocked(g); err != nil {
+					return nil, err
+				}
+			case "give", "readonly":
+				if !writable {
 					return nil, ErrTerminalShareUnavailable
 				}
-				g.app = shell.ToSessionInfo().ExecutionContext.Application
-				g.input, err = g.shell.ReserveInput()
-				if err != nil {
+				if err := b.giveLocked(g, req, req.Action == "readonly"); err != nil {
 					return nil, err
 				}
 			default:
 				return nil, ErrTerminalShareUnavailable
-			}
-			if req.Action != "stop" {
-				g.cancel()
-				g.ctx, g.cancel = context.WithCancel(context.Background())
-				g.observation = ""
-				g.revision = uuid.NewString()
-				b.signalLocked()
 			}
 		}
 		return b.snapshotLocked(owner, req.ProjectID), nil
@@ -651,9 +663,9 @@ func (b *terminalSharing) snapshotLocked(owner session.PersonalDataOwner, projec
 			continue
 		}
 		b.takeOnApplicationChangeLocked(g)
-		sessions[id] = map[string]any{"title": g.shell.GetName(), "thread_id": g.task.thread, "turn_id": g.task.turn, "input": g.input != nil, "can_operate": g.keyboard, "can_input": g.task.input && g.keyboard, "revision": g.revision, "history": g.history}
+		sessions[id] = map[string]any{"title": g.shell.GetName(), "thread_id": g.task.thread, "turn_id": g.task.turn, "input": g.input != nil, "control": g.control, "can_operate": g.keyboard, "can_input": g.task.input && g.keyboard, "revision": g.revision, "history": g.history}
 	}
-	return map[string]any{"revision": b.version, "sessions": sessions}
+	return map[string]any{"revision": b.version, "sessions": sessions, "waits": b.waitsLocked(owner, project)}
 }
 
 // preview returns a Floeterm wire frame to the user without attaching another

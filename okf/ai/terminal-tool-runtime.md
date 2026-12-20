@@ -3,7 +3,7 @@ type: AI Tool Contract
 title: AI terminal tool runtime
 tags: [ai, terminal, tools, runtime]
 lifecycle: contract
-reviewed_at: "2026-12-18"
+reviewed_at: "2026-12-19"
 ---
 # Summary
 
@@ -28,6 +28,10 @@ The authenticated interactive Env App grants access for one personal owner, proj
 An explicit `terminal_share` on an idle interactive submission freezes the terminal, project and requested input in the existing request identity. Reserve the live instance in memory, bind its turn during Agent preparation and consume the reservation at the first provider snapshot. A pending stop still applies to its first grant. Handoffs invalidate that revision. The user may operate a writable shell even when Redi has view-only access. Only eligible turns may receive input control. Claiming a new floating view advances the grant revision, fencing late returns from the previous window. Cancellation, expiry, failure, missing live authority and changed targets never reconstruct access from a receipt. Existing terminals have no history grant. Registered group agents support observation only. Container exec and other program sessions remain excluded.
 
 A live observation is single-use for input and bound to the exact presentation and reservation. Reject stale, partial, graphics-omitted or historical input bases. A bounded wait can expire without completion. A successful write means PTY delivery. Uncertain delivery must never be replayed automatically. Takeover cancels pending reads under the previous revision and invalidates outstanding input. Stop revokes both capabilities. Reopening historical results never mints a grant.
+
+[Human takeover](../../internal/ai/shared_terminal_handoff.go) releases the reservation, cancels the previous observation and holds the exact active Floret turn. Floret owns the pause count, settlement, pending interactions and wakeup. A human changing views adds no hold. A second terminal has an independent hold. The original shell continues running. Never replay delivered or uncertain input.
+
+The last release permits a fresh provider request after settlement and any outstanding user question. Communicate the change in managed context and require a fresh observation before writing. Return checks both the active controller generation and foreground application under Floeterm's reservation lock. Read-only continuation keeps the keyboard with the human. Closing or revoking a held shell preserves an explicit choice to continue without it while authority remains. A 30-minute wait can be extended. Expiry, authority loss or failure to establish the hold retires the grants and requests cancellation of that exact turn. No pause handle survives Runtime shutdown.
 
 ## Command tools
 

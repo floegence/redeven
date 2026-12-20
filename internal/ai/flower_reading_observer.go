@@ -54,11 +54,12 @@ func (s *Service) openFlowerReading(ctx, lifetime context.Context, meta *session
 		Title: head.Title, TitleStatus: head.TitleStatus, TitleGeneration: head.TitleGeneration, CreatedAt: head.CreatedAt, UpdatedAt: head.UpdatedAt, LastItemPreview: head.Preview, LastItemAt: head.PreviewAt,
 		Activity: head.Activity, LastOutcome: head.LastOutcome, TurnID: head.TurnID, RunID: head.RunID, TurnKind: head.TurnKind, QueueCount: head.Queued}
 	view := flruntime.ThreadView{ThreadID: id, ViewVersion: observation.ViewVersion, Activity: head.Activity, LastOutcome: head.LastOutcome, TurnID: head.TurnID, RunID: head.RunID, TurnKind: head.TurnKind,
-		Items: observation.Drafts, Attention: head.Attention, Failure: head.Failure, Cancellation: head.Cancellation, RunProgress: head.RunProgress, Context: &flruntime.ThreadContextSnapshot{Policy: head.Policy, UsageTotals: head.UsageTotals}}
+		PauseCount: head.PauseCount, Pausing: head.Pausing, Items: observation.Drafts, Attention: head.Attention, Failure: head.Failure, Cancellation: head.Cancellation, RunProgress: head.RunProgress, Context: &flruntime.ThreadContextSnapshot{Policy: head.Policy, UsageTotals: head.UsageTotals}}
 	window := &FlowerHistoryWindow{LeafID: page.LeafID, Summary: &summary, ReadingPage: &page, ReadingGeneration: page.Generation, PublicationRevision: head.Revision, TurnContent: head.TurnContent}
 	window.ChildCount, window.hasStopCandidate = &head.ChildCount, head.HasStopCandidate
 	window.QueuedCount = &head.Queued
 	if facts := observation.Execution; facts != nil {
+		view.PauseCount, view.Pausing = facts.PauseCount, facts.Pausing
 		view.Attention, view.Cancellation, view.Failure, view.RunProgress = facts.Attention, facts.Cancellation, facts.Failure, facts.RunProgress
 	}
 	view.Goal = head.CurrentGoal
@@ -90,6 +91,7 @@ func (s *Service) openFlowerReading(ctx, lifetime context.Context, meta *session
 			view.RestoredInputs = controls.Restored
 		}
 	}
+	summary.PauseCount, summary.Pausing = view.PauseCount, view.Pausing
 	summary.Attention, summary.Cancellation, summary.Failure, summary.RunProgress = view.Attention, view.Cancellation, view.Failure, view.RunProgress
 	_, settings, err := s.flowerHistoryAccess(ctx, meta, id.String())
 	if err != nil {

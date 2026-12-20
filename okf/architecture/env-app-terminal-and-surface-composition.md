@@ -3,7 +3,7 @@ type: Frontend Contract
 title: Env App terminal and surface composition
 tags: [architecture, env-app, terminal, ui]
 lifecycle: contract
-reviewed_at: "2026-12-18"
+reviewed_at: "2026-12-19"
 ---
 # Summary
 
@@ -17,6 +17,8 @@ Chunked history remains an atomic canonical-dimension snapshot; compound control
 Floeterm owns presets and rendering. `.terminal-theme.json` v1 specifies only `kind: terminal`, name, mode (light/dark) and 22 hex roles. System follows shell. Apply explicit palettes independently in Activity, Workbench and containers. Preview isolated drafts. Save ID and library together. Read legacy strings. Preserve ID on edit and create on import.
 
 `redeven theme terminal list/schema/export/validate/import` manages files independently of preferences and sessions. Design with Redi uses [scoped import](../desktop/desktop-shell-theme-state.md) with terminal validation/storage. Settings stages drafts. Install deliveries from preview.
+
+The [Redi window](../ui/flower-terminal-activity.md#shared-shell-controls) follows the same PTY and has no workspace placement of its own. The focused human controller alone supplies its geometry. A handback checks pending IME composition, immediate keys, queued interactions and the ordered resize acknowledgement without reactivating a former controller.
 
 ## Placement
 

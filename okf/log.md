@@ -3,6 +3,7 @@
 ## 2026-12-19
 
 - Inspect [settled thinking details](ui/flower-activity-interaction.md#thinking-and-motion) on demand beside tools.
+- Define [turn holds and automatic continuation](ai/terminal-tool-runtime.md#shared-interactive-shells) and [visible handoff actions](ui/flower-terminal-activity.md#shared-shell-controls).
 - Document [floating terminal takeover, resize and handback](ui/flower-terminal-activity.md#shared-shell-controls).
 
 ## 2026-12-18

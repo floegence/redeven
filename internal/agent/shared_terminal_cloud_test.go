@@ -36,7 +36,7 @@ func TestCloudSharedTerminalClientExit(t *testing.T) {
 	if os.Getenv("REDEVEN_CLOUD_TERMINAL_ACCEPTANCE") != "1" {
 		t.Skip("explicit Cloud browser acceptance")
 	}
-	ctx, cancel := context.WithTimeout(t.Context(), 90*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 150*time.Second)
 	defer cancel()
 	cfg := cloudLinkRemoteConfig(t, "")
 	cfg.Shell = "/bin/bash"
@@ -122,11 +122,11 @@ func TestCloudSharedTerminalClientExit(t *testing.T) {
 		notifications [][]byte
 	}
 	var clients []connection
-	for _, client := range []string{"first", "reopened", "completed", "split"} {
+	for _, client := range []string{"first", "reopened", "paused", "resumed", "completed", "split"} {
 		c := connection{artifacts: map[string]string{"appOrigin": origin, "controllerOrigin": controllerOrigin, "namespace": cfg.CloudAssociation.NamespacePublicID, "env": cfg.EnvironmentID, "spki": base64.StdEncoding.EncodeToString(spki[:]), "scope": scopeJSON}}
 		for _, kind := range []string{"envapp_proxy", "envapp_rpc"} {
 			id := client + "-" + kind
-			expiry := time.Now().Add(2 * time.Minute).Truncate(time.Second)
+			expiry := time.Now().Add(3 * time.Minute).Truncate(time.Second)
 			pair, err := controlplane.NewIssuer().IssueTunnelPair(controlplane.TunnelIssueOptions{
 				Session:   controlplane.SessionOptions{ChannelID: id, ExpiresAt: expiry, MaxInboundStreams: 128},
 				Endpoints: endpoints, RendezvousGroupID: id, ListenerAudience: "terminal-relay",
@@ -186,6 +186,6 @@ func TestCloudSharedTerminalClientExit(t *testing.T) {
 	mu.Lock()
 	defer mu.Unlock()
 	if issued != len(clients) {
-		t.Fatalf("expected four Cloud connections, got %d", issued)
+		t.Fatalf("expected six Cloud connections, got %d", issued)
 	}
 }

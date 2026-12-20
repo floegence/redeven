@@ -600,13 +600,40 @@ describe('TerminalSessionRuntime semantic-only surface', () => {
     expect(runtime.statuses.some((status) => status.state === 'blocking')).toBe(false);
   });
 
+  it('defers handback through paste delivery and rejects composition or a newer key during confirmation', async () => {
+    const runtime = harness();
+    mounted.push(runtime);
+    runtime.emitPresentation(presentation(1, 'handoff'));
+    await waitForHistoryAttachment(runtime);
+    await waitForPaint();
+    const input = runtime.root.querySelector<HTMLTextAreaElement>('[data-terminal-input-bridge="semantic"]')!;
+    input.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }));
+    expect(await runtime.flushInput()).toBe(false);
+    input.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true }));
+    const paste = () => {
+      input.value = 'more';
+      input.dispatchEvent(new InputEvent('input', { inputType: 'insertFromPaste', bubbles: true }));
+    };
+    runtime.resizeWithEffectiveGeometry.mockClear();
+    let delivered!: () => void;
+    runtime.sendInput.mockImplementationOnce(() => new Promise<undefined>(resolve => { delivered = () => resolve(undefined); }));
+    paste();
+    const first = runtime.flushInput();
+    await waitForPaint();
+    expect(runtime.resizeWithEffectiveGeometry).not.toHaveBeenCalled();
+    paste();
+    delivered();
+    expect(await first).toBe(false);
+    expect(await runtime.flushInput()).toEqual({ controller_epoch: 1, generation: 1 });
+  });
+
   it('confirms the final input in stream order and never reacquires control to hand it back', async () => {
     const runtime = harness();
     mounted.push(runtime);
     runtime.emitPresentation(presentation(1, 'handoff'));
     await waitForHistoryAttachment(runtime);
     await waitForPaint();
-    expect(await runtime.flushInput()).toBe(true);
+    expect(await runtime.flushInput()).toEqual({ controller_epoch: 1, generation: 1 });
     runtime.resizeWithEffectiveGeometry.mockClear();
     let settle!: () => void;
     runtime.resizeWithEffectiveGeometry.mockImplementationOnce((_, cols, rows) => new Promise(resolve => {

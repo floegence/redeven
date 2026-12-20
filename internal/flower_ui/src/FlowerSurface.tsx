@@ -6746,13 +6746,13 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       if (!update || retiredThreadIDs.has(update.thread_id)
         || (threadCache().views.get(update.thread_id)?.version ?? 0) >= update.view_version) return;
       const facts = update.facts;
-      const status: FlowerThreadSnapshot['status'] = facts.attention?.input_count ? 'waiting_user'
+      const status: FlowerThreadSnapshot['status'] = facts.attention?.input_count || (facts.pause_count && !facts.attention?.approval_count) ? 'waiting_user'
         : facts.attention?.approval_count ? 'waiting_approval' : facts.activity === 'active' ? 'running'
           : facts.last_outcome === 'failed' || facts.last_outcome === 'interrupted' ? 'failed'
             : facts.last_outcome === 'cancelled' ? 'canceled' : facts.last_outcome === 'completed' ? 'success' : 'idle';
       const summary = threadCache().summaries.get(update.thread_id);
       const adjunct = { status, active_run_id: facts.activity === 'active' ? update.run_id : undefined,
-        run_progress: facts.activity === 'active' && summary && summary.active_run_id === update.run_id ? summary.run_progress : null,
+        run_progress: !facts.pause_count && facts.activity === 'active' && summary && summary.active_run_id === update.run_id ? summary.run_progress : null,
         approval_pending: Boolean(facts.attention?.approval_count), approval_pending_count: facts.attention?.approval_count ?? 0,
         queued_turn_count: facts.queue_count };
       // Text growth can repeat the same facts at streaming cadence. Preserve

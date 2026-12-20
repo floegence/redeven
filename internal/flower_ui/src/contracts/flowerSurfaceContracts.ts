@@ -1204,6 +1204,8 @@ export type FlowerParentEventPage = Readonly<{ leaf_id?: string; thread_id: stri
 export type FlowerParentEventQuery = Readonly<{ leaf_id?: string; after_ordinal?: number; before_ordinal?: number; action: 'list' | 'read'; event_id?: string; first_event_id?: string; last_event_id?: string; after_event_id?: string; before_event_id?: string; latest?: boolean; limit?: number }>;
 
 export type FlowerRuntimeCurrentView = Readonly<{
+  pause_count?: number;
+  pausing?: boolean;
   computer_view?: FlowerComputerView;
   window?: FlowerHistoryWindow;
   goal?: FlowerGoal;
@@ -1264,7 +1266,7 @@ export type FlowerRuntimeUpdate = Readonly<{
   run_id?: string;
   base_version: number;
   view_version: number;
-  facts: Pick<FlowerRuntimeCurrentView, 'computer_view' | 'activity' | 'attention' | 'turn_kind' | 'can_resume' | 'last_outcome' | 'cancellation' | 'run_progress' | 'sampled_at_ms' | 'error' | 'run_error_code' | 'run_error_detail'> & { queue_count: number };
+  facts: Pick<FlowerRuntimeCurrentView, 'pause_count' | 'pausing' | 'computer_view' | 'activity' | 'attention' | 'turn_kind' | 'can_resume' | 'last_outcome' | 'cancellation' | 'run_progress' | 'sampled_at_ms' | 'error' | 'run_error_code' | 'run_error_detail'> & { queue_count: number };
   items?: readonly Readonly<{
     kind: 'add' | 'replace' | 'remove' | 'append' | 'body';
     draft_disposition?: FlowerDraftDisposition;

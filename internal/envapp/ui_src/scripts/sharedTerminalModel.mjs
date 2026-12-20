@@ -86,13 +86,55 @@ export function sharedModelServer(report, state) {
         event({ type: 'response.output_item.done', output_index: 0, item });
         complete(item);
       };
-      state.pending = {
+      const pending = {
         call,
         answer,
         output,
         context: JSON.stringify(input.input),
         tools: input.tools.map((t) => t.name || t.type),
+        step,
       };
+      // Only a newly arrived Responses request can advance this sequence.
+      // No release of the interrupted HTTP response, chat send or UI poll.
+      if (state.auto) {
+        const a = state.auto;
+        if (step !== a.before + 1 + a.steps.length) throw new Error('duplicate wake');
+        a.steps.push(step);
+        if (a.steps.length === 1) {
+          assert(
+            pending.context.includes('control=returned') && pending.context.includes('handoff_sequence=' + a.sequence),
+          );
+          if (a.slow) {
+            // Simulate a slow new response. The test never releases a pending stream.
+            await new Promise((resolve) => setTimeout(resolve, 4500));
+            assert(a.disconnected, 'client should have exited before resumed tool dispatch');
+          }
+          call('floeterm_observe_screen', { terminal_ref: a.id });
+          return;
+        }
+        if (a.steps.length === 2) {
+          const f = JSON.parse(output).data;
+          assert(f.input && f.observation_ref && f.terminal_ref === a.id);
+          assert(!f.screen.join('').includes('WRONGLY-ACCEPTED'));
+          a.frame = f;
+          if (a.command) {
+            call('floeterm_send_input', {
+              terminal_ref: a.id,
+              observation_ref: f.observation_ref,
+              text: a.command,
+              submit: true,
+            });
+            return;
+          }
+        } else {
+          assert.equal(JSON.parse(output).data.delivered_to_pty, true);
+        }
+        state.auto = null;
+      }
+      state.pending = pending;
+      res.once('close', () => {
+        if (state.pending === pending) state.pending = null;
+      });
     } catch (error) {
       report.provider_error = error.stack;
       res.destroy();
@@ -248,7 +290,21 @@ export async function exerciseClientExit(client, report) {
     });
     assert.deepEqual(JSON.parse(history.rows[0].content).data, after);
     report.checks.push('same terminal, live presentation and exact offline observation on reopen');
-    const { app, panel } = client.view();
+    let { app, panel } = client.view();
+    const paused = async (count) => {
+      await until('settled runtime pause', async () => {
+        const { current } = await client.api(route);
+        return (
+          current.turn_id === turn.turn_id &&
+          current.run_id === turn.run_id &&
+          current.activity === 'active' &&
+          current.pause_count === 1 &&
+          !current.pausing
+        );
+      });
+      await until('retired provider stream', () => !state.pending);
+      assert.equal(state.step, count);
+    };
     await panel.getByRole('button', { name: 'Redi can type', exact: true }).first().click();
     await app.getByRole('button', { name: 'Open chat', exact: true }).click();
     {
@@ -330,6 +386,7 @@ export async function exerciseClientExit(client, report) {
         [inWindow.cols, inWindow.rows, inWindow.geometry_generation],
       );
       await until('live window received output', () => matches(changed));
+      const prior = state.step;
       await floating.getByRole('button', { name: 'Take over', exact: true }).click({ timeout: 4000 });
       const runtime = preview.locator('[data-terminal-runtime-session="' + terminal_ref + '"]');
       const keys = runtime.locator('textarea[data-terminal-input-bridge]');
@@ -341,13 +398,22 @@ export async function exerciseClientExit(client, report) {
             el.querySelector('textarea') === globalThis.document.activeElement,
         );
       await until('direct keyboard focus in the terminal window', owns);
-      const own = await observe();
-      assert(!own.input && !own.observation_ref);
-      await call(
-        'floeterm_send_input',
-        { terminal_ref, observation_ref: changed.observation_ref, text: 'echo WRONGLY-ACCEPTED', submit: true },
-        true,
-      );
+      await paused(prior);
+      await app
+        .locator('[data-turn-hold]')
+        .first()
+        .getByText('Redi is waiting for you', { exact: true })
+        .waitFor({ state: 'visible', timeout: 6000 });
+      const grid = () =>
+        preview.evaluate((el) => ({
+          cols: Number(el.dataset.cols),
+          rows: Number(el.dataset.rows),
+          sequence: Number(el.dataset.sequence),
+        }));
+      const own = await until('live view sized', async () => {
+        const f = await grid();
+        return f.cols > 0 && f.rows > 0 && f;
+      });
       await app.keyboard.press('Escape');
       await app.keyboard.press('Control+u');
       await floating.locator('[data-floe-floating-window-control="maximize"]').click({ timeout: 4000 });
@@ -363,41 +429,54 @@ export async function exerciseClientExit(client, report) {
       await app.mouse.up();
       await until('resize keeps keyboard focus', owns);
       const resized = await until('resized live frame after dragging', async () => {
-        const f = await observe();
-        return (
-          f.cols < own.cols &&
-          f.rows < own.rows &&
-          f.geometry_generation > own.geometry_generation &&
-          (await matches(f)) &&
-          f
-        );
+        const f = await grid();
+        return f.cols < own.cols && f.rows < own.rows && f;
       });
       await app.keyboard.insertText("printf 'WINDOW-%s-%s\\n' $shared $$; stty size");
       await app.keyboard.press('Enter');
-      const userFrame = await until('real PTY size and original shell in the window', async () => {
-        const f = await observe();
-        return (
-          f.screen.includes('WINDOW-' + marker) && f.screen.includes(f.rows + ' ' + f.cols) && (await matches(f)) && f
-        );
+      await until('user output while paused', async () => {
+        const f = await grid();
+        return f.sequence > resized.sequence;
       });
-      assert.deepEqual([userFrame.cols, userFrame.rows], [resized.cols, resized.rows]);
+      await paused(prior);
+      // Wait for the last resize acknowledgement, not an intermediate drag frame.
+      const userFrame = await until('settled user geometry', async () => {
+        const first = await grid();
+        await pause(300);
+        const last = await grid();
+        return first.cols === last.cols && first.rows === last.rows && last;
+      });
       await app.screenshot({
         path: path.join(process.env.FLOEGENCE_TEST_REPORTS, 'window-control.png'),
         animations: 'disabled',
       });
+      const auto = (state.auto = {
+        id: terminal_ref,
+        before: prior,
+        steps: [],
+        sequence: 1,
+        command: "printf 'RETURN-%s-%s\\n' $fromwindow $$",
+      });
       await app.keyboard.insertText('export fromwindow=7319');
       await app.keyboard.press('Enter');
-      await floating.getByRole('button', { name: 'Give back to Redi', exact: true }).click({ timeout: 4000 });
+      await floating.getByRole('button', { name: 'Give back and resume', exact: true }).click({ timeout: 4000 });
       await keys.waitFor({ state: 'detached', timeout: 5000 });
+      await until('automatic observe and input after handback', () => !state.auto && state.pending);
+      assert.deepEqual(auto.steps, [prior + 1, prior + 2, prior + 3]);
+      assert.deepEqual([auto.frame.cols, auto.frame.rows], [userFrame.cols, userFrame.rows]);
+      assert(
+        auto.frame.screen.includes('WINDOW-' + marker) &&
+          auto.frame.screen.includes(userFrame.rows + ' ' + userFrame.cols),
+      );
+      report.autonomous = { turn: turn.turn_id, run: turn.run_id, before: prior, paused: prior, after: auto.steps };
+      report.checks.push(
+        'same active turn, no requests while typing and resizing, one fresh request initiates observe and write automatically',
+      );
       await call(
         'floeterm_send_input',
         { terminal_ref, observation_ref: changed.observation_ref, text: 'echo WRONGLY-ACCEPTED', submit: true },
         true,
       );
-      const resumed = await observe();
-      assert(resumed.input && resumed.observation_ref && !resumed.screen.join('').includes('WRONGLY-ACCEPTED'));
-      assert.deepEqual([resumed.cols, resumed.rows], [userFrame.cols, userFrame.rows]);
-      await send(resumed, "printf 'RETURN-%s-%s\\n' $fromwindow $$");
       const returned = await until('Redi resumes with window state', async () => {
         const f = await observe();
         return f.screen.includes('RETURN-7319-' + report.shellPID) && (await matches(f)) && f;
@@ -405,11 +484,11 @@ export async function exerciseClientExit(client, report) {
       report.handoff = {
         original: [changed.cols, changed.rows],
         maximized: [own.cols, own.rows],
-        resized: [resized.cols, resized.rows],
+        resized: [userFrame.cols, userFrame.rows],
         returned: [returned.cols, returned.rows],
       };
       report.checks.push(
-        'take over in place, focused keyboard, Escape, drag both axes, stty size, stale input denied twice, hand back with the last input flushed and same shell',
+        'take over in place, focused keyboard, Escape, drag both axes, stty size, stale input denied, hand back with the last input flushed and same shell',
       );
       await floating.locator('[data-floe-floating-window-control="close"]').click({ timeout: 4000 });
       await preview.waitFor({ state: 'hidden', timeout: 4000 });
@@ -433,14 +512,34 @@ export async function exerciseClientExit(client, report) {
     await row.locator('[data-shared-terminal]').click({ timeout: 5000 });
     await client.attach(terminal_ref);
     report.checks.push('Activity renders the model screen and links back to the exact terminal');
+    const beforeQuit = state.step;
     await client.take(terminal_ref, thread.thread_id, turn.turn_id);
-    const human = await until('user keyboard', async () => {
-      const f = await observe();
-      return f.screen.includes('USER-' + marker) && f;
-    });
-    assert(!human.observation_ref);
-    report.checks.push('user input reaches original shell after takeover');
-    await panel.locator('[data-terminal-control="human"] button').first().click();
+    await paused(beforeQuit);
+    await client.quit();
+    await pause(500);
+    assert.equal(state.step, beforeQuit);
+    await client.open();
+    await client.attach(terminal_ref, 'human');
+    ({ app, panel } = client.view());
+    await paused(beforeQuit);
+    const humanControl = panel.locator('[data-terminal-control="human"] button').first();
+    await humanControl.click({ timeout: 6000 });
+    const continuation = (state.auto = { id: terminal_ref, before: beforeQuit, sequence: 2, steps: [], slow: true });
+    await app.getByRole('button', { name: 'Give back and resume', exact: true }).first().click({ timeout: 6000 });
+    await until('fresh autonomous request', () => continuation.steps.length === 1);
+    await client.quit();
+    continuation.disconnected = true;
+    await until('wake after reopen', () => !state.auto && state.pending);
+    assert(continuation.frame.screen.includes('USER-' + marker));
+    assert.deepEqual(continuation.steps, [beforeQuit + 1, beforeQuit + 2]);
+    report.checks.push('paused through full client exit; same turn automatically observes human changes on return');
+    report.checks.push('client exits immediately after give; resumed observation dispatched without a viewer');
+    await client.open();
+    await client.attach(terminal_ref);
+    ({ app, panel } = client.view());
+    const continued = (await client.api(route)).current;
+    assert(continued.turn_id === turn.turn_id && continued.run_id === turn.run_id && !continued.pause_count);
+    await panel.locator('[data-terminal-control="redi"] button').first().click();
     await app.getByRole('button', { name: 'Open chat', exact: true }).click();
     await app.locator('.flower-composer textarea:visible').waitFor({ timeout: 8000 });
     state.finished = true;
@@ -687,22 +786,37 @@ async function exerciseSplit(client, report, state, id, call, until) {
   await reopened.getByRole('button', { name: 'Collapse Redi' }).click();
   await back.getByRole('button', { name: 'Take over' }).first().click();
   await until('take over hidden chat', async () => !(await status()).input);
-  await call(
-    'floeterm_send_input',
-    { terminal_ref: id, observation_ref: controlled.observation_ref, text: 'stale' },
-    true,
-  );
+  await until('split request retired', () => !state.pending);
+  const prior = state.step;
+  const menu = back.locator('[data-terminal-control="human"] button').first();
+  await menu.click();
+  state.auto = { id, before: prior, sequence: 1, steps: [] };
+  await again.getByRole('button', { name: 'Give back and resume', exact: true }).first().click({ timeout: 5000 });
+  await until('silent handback', () => !state.auto && state.pending);
+  assert.equal(state.step, prior + 2);
+  report.checks.push('no keystroke or chat message needed for automatic continuation');
+  await back.getByRole('button', { name: 'Take over' }).first().click();
+  await until('retired again', () => !state.pending);
   await back.getByRole('button', { name: 'Stop sharing' }).first().click();
   await until('revoke hidden chat', async () => !(await status()));
-  if (!client.watch) await call('floeterm_observe_screen', { terminal_ref: id }, true);
-  state.finished = true;
-  state.pending.answer();
+  if (!client.watch) {
+    await icon.click();
+    await again
+      .getByRole('button', { name: 'Continue without this terminal', exact: true })
+      .first()
+      .click({ timeout: 8000 });
+    await until('explicitly resume without terminal', () => state.pending);
+    await call('floeterm_observe_screen', { terminal_ref: id }, true);
+    state.finished = true;
+    state.pending.answer();
+    await reopened.getByRole('button', { name: 'Collapse Redi' }).click();
+  }
   const ended = await until('settled split', async () => {
     const { current } = await client.api('/_redeven_proxy/api/ai/threads/' + initial.thread_id);
     return current.turn_id === initial.turn_id && current.activity === 'idle' && current;
   });
   report.splitOutcome = ended.last_outcome;
-  assert.equal(ended.last_outcome, client.watch ? 'failed' : 'completed');
+  assert.equal(ended.last_outcome, client.watch ? 'cancelled' : 'completed');
   await icon.click();
   await reopened.locator('.tr-chip select').waitFor({ timeout: 4000 });
   assert.equal(await reopened.locator('.tr-chip select').inputValue(), 'off');
