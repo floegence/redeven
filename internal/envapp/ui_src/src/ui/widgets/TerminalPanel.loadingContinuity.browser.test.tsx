@@ -377,16 +377,32 @@ describe('TerminalPanel loading continuity', () => {
     const mount = () => render(() => <ProjectTerminalWorkspace projectID="p1" projectName="Demo" writable
       repositories={[{ id: 'repo', name: 'Repo', path: '/workspace' }]} onAddRepository={vi.fn()} />, host);
     const panes = () => visibleElements(host, '[data-floe-split-pane]').map(node => node.getAttribute('data-floe-split-pane'));
-    const menu = async (id: string, action: string) => {
+    const openMenu = async (id: string, action: string) => {
       await expect.poll(() => runtimeState.propsBySession.has(id)).toBe(true);
       runtimeState.propsBySession.get(id).onInteractive?.(id);
       host.querySelector('[data-terminal-runtime-session="' + id + '"]')!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: 360, clientY: 210 }));
       if (action.startsWith('Split')) await userEvent.hover(page.getByRole('menuitem', { name: 'Split pane', exact: true }));
-      await userEvent.click(page.getByRole('menuitem', { name: action, exact: true }));
+      return page.getByRole('menuitem', { name: action, exact: true });
     };
+    const menu = async (id: string, action: string) => userEvent.click(await openMenu(id, action));
     disposeRendered = mount();
-    return { host, mount, panes, menu };
+    return { host, mount, panes, menu, openMenu };
   }
+
+  it('keeps focus on the split direction until click without launching a shell on press', async () => {
+    const { openMenu, panes } = await renderProjectTerminal();
+    await expect.poll(panes).toEqual(['original']);
+    const direction = await openMenu('original', 'Split left');
+    await expect.element(direction).toBeVisible();
+    const press = new MouseEvent('mousedown', { bubbles: true, cancelable: true, button: 0 });
+    direction.element().dispatchEvent(press);
+    expect(press.defaultPrevented).toBe(true);
+    await expect.element(direction).toHaveFocus();
+    expect(rpcState.createSession).not.toHaveBeenCalled();
+    await userEvent.keyboard('{Escape}');
+    await expect.element(page.getByRole('menuitem', { name: 'Split pane', exact: true })).toHaveFocus();
+    expect(panes()).toEqual(['original']);
+  });
 
   it('keeps the original shell and discards only the preview when project split creation fails', async () => {
     const create = deferred<never>();

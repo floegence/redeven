@@ -3,7 +3,7 @@ type: Frontend Contract
 title: Env App terminal and surface composition
 tags: [architecture, env-app, terminal, ui]
 lifecycle: contract
-reviewed_at: "2026-12-19"
+reviewed_at: "2026-12-20"
 ---
 # Summary
 
@@ -26,7 +26,7 @@ Split creates a Runtime view, then edits update it. [Groups](../ui/terminal-sess
 
 An [Ask Redi](../ui/flower-terminal-activity.md#shared-shell-controls) pane is a leaf in this same tree. A layout may contain one `redi:<source>` per occupied shell. Its `redi_for` must match that shell in the same view. Validate this on both sides, restore occupancy metadata after docking and exclude it from session ownership and transport. Removing or transferring the source retires its chat leaf. Keep the layout object stable on identical save echoes so ongoing pointer resizes can commit. Compact tabs select a chat without sending its pane ID to a session.
 
-Occupied splits launch within group at verified local cwd or group startup directory. Never infer cwd from membership. Vacancies split four ways via upper-right button or menu. Both accept same-view sessions. Keep target selected. Alt+Shift+Left/Right cycles without overlay/maximize. Mobile tabs retain desktop trees. Use pane colors and sidebar shell tokens. Support hover, keys and touch. Fence on Environment/view changes.
+Occupied splits launch within group at verified local cwd or group startup directory. Never infer cwd from membership. Vacancies split four ways via upper-right button or menu. Both accept same-view sessions. Keep target selected. Alt+Shift+Left/Right cycles without overlay/maximize. Mobile tabs retain desktop trees. Use pane colors and sidebar shell tokens. Support hover, keys and touch. On primary mouse press keep focus on the submenu direction until click, not on the underlying terminal. Press alone must not launch a shell. Fence on Environment/view changes.
 
 ## Projection
 

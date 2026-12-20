@@ -74,7 +74,13 @@ export function FloatingContextSubmenu(props: { item: FloatingSubmenuItem; onDis
         <For each={props.item.children.map(child => child.id)}>{childId => {
           const child = () => props.item.children.find(candidate => candidate.id === childId)!;
           const Icon = child().icon;
-          return <button type="button" role="menuitem" class={rowClass} title={child().label} onClick={() => child().onSelect()}>
+          return <button type="button" role="menuitem" class={rowClass} title={child().label}
+            onMouseDown={event => {
+              if (event.button !== 0) return;
+              event.preventDefault();
+              event.currentTarget.focus({ preventScroll: true });
+            }}
+            onClick={() => child().onSelect()}>
             <Icon class={iconClass} /><span class="min-w-0 truncate">{child().label}</span>
           </button>;
         }}</For>
