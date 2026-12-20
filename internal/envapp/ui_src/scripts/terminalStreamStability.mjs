@@ -37,7 +37,12 @@ function startProbe(panel, ids) {
     focus,
     lastSample = 0;
   const onFocus = (e) => {
-    if (focus && e.target !== focus) fault('focus moved to ' + e.target.tagName);
+    if (focus && e.target !== focus) {
+      fault(
+        'focus moved to ' + (e.target === editor ? 'Redi' : e.target.tagName),
+        panes.findIndex((el) => el.contains(e.target)),
+      );
+    }
   };
   doc.addEventListener('focusin', onFocus, true);
   function begin(name, owner) {

@@ -369,6 +369,9 @@ export function createTerminalRedi(props: Props) {
   };
   const embedded: FlowerEmbeddedConversation = {
     controlledThread: true,
+    get focusEnabled() {
+      return props.visible && props.selected;
+    },
     ordinaryDraft: true,
     get scope() {
       return 'ordinary:terminal:' + JSON.stringify([sharing.scope(), props.id]);

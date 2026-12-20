@@ -230,7 +230,7 @@ export function EnvAIPage(props: EnvAIPageProps) {
       onReviewIssues={() => env.openSettings('flower_recovery', { origin: { kind: 'flower', returnSurfaceId: props.settingsReturnSurfaceId ?? 'ai' } })}
       canReviewIssues={Boolean(env.env()?.permissions?.can_admin || env.env()?.permissions?.is_owner)}
       canRetryGeneration={Boolean(env.env()?.permissions?.can_admin || env.env()?.permissions?.is_owner)}
-      focusEnabled={props.engaged ?? true}
+      focusEnabled={(props.engaged ?? true) && props.embeddedConversation?.focusEnabled !== false}
       renderContent={() => <Show keyed when={scopeKey()}>{(_scope) => {
         const lifetime = new AbortController();
         onCleanup(() => lifetime.abort());

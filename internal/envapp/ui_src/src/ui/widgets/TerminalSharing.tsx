@@ -78,6 +78,7 @@ function createFeed(project: string | undefined) {
     },
     close,
     refresh,
+    notifyStop: (id: string) => publish(current, id),
   };
 }
 
@@ -202,7 +203,12 @@ export function createTerminalSharing(enabled: () => boolean, project: () => str
       // A watch may have advanced while this HTTP reply was in flight. Never
       // resurrect an older keyboard owner or overwrite unrelated grants.
       if (source.current !== before && source.current?.revision !== next.revision) {
-        return !!source.current && source.current.sessions[id]?.revision === next.sessions[id]?.revision;
+        const current = source.current;
+        if (!current || current.sessions[id]?.revision !== next.sessions[id]?.revision) return false;
+        // The watch can confirm removal before Stop returns. Keep the newer
+        // snapshot, but still detach the composer in every subscribed pane.
+        if (action === 'stop' && !current.sessions[id]) source.notifyStop(id);
+        return true;
       }
       source.refresh(next, action === 'stop' ? id : undefined);
       return true;

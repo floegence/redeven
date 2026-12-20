@@ -1,9 +1,37 @@
 import '../index.css';
 import './flower-feature.css';
 
+import { createSignal } from 'solid-js';
 import { commands, page } from 'vitest/browser';
 import { expect, it, onTestFinished, vi } from 'vitest';
 import { adapter, renderSurface, renderSurfaceWithAdapterProps, waitFor } from './FlowerSurface.navigation.testHarness';
+
+it('binds a late embedded thread without transferring the keyboard from another pane', async () => {
+  await page.viewport(1280, 900);
+  const [id, bind] = createSignal('');
+  const source = adapter(true);
+  const surface = renderSurfaceWithAdapterProps(source, {
+    engaged: true,
+    transcriptVisible: true,
+    embeddedConversation: {
+      scope: 'split-pane', controlledThread: true, ordinaryDraft: true,
+      get threadID() { return id(); },
+      focusEnabled: false,
+      render: parts => <>{parts.conversation}{parts.composer}</>,
+    },
+  });
+  await waitFor(() => Boolean(surface.querySelector('.flower-composer textarea:not(:disabled)')));
+  const terminal = document.body.appendChild(document.createElement('textarea'));
+  onTestFinished(() => terminal.remove());
+  terminal.focus();
+  const blur = vi.fn();
+  terminal.addEventListener('blur', blur);
+  bind('thread-1');
+  await vi.waitFor(() => expect(source.loadThread).toHaveBeenCalled());
+  await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  expect(blur).not.toHaveBeenCalled();
+  expect(document.activeElement).toBe(terminal);
+});
 
 it.each([
   ['light', 'page'], ['dark', 'page'],

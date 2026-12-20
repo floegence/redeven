@@ -657,6 +657,8 @@ export type FlowerEmbeddedConversation = Readonly<{
   /** Durable conversation identity supplied by an embedding surface. */
   threadID?: string;
   controlledThread?: boolean;
+  /** A visible split can receive live updates without owning the keyboard. */
+  focusEnabled?: boolean;
   /** A normal unsent conversation remains reachable after its embedding surface closes. */
   ordinaryDraft?: boolean;
   /** Implicit surface context for the first turn of a new conversation only. */
@@ -1476,7 +1478,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   };
   const bottomActionFocusStillOwned = (handoff: BottomActionFocusHandoff): boolean => {
     if (!handoff.owned || typeof document === 'undefined') return false;
-    if (!surfaceEngaged() || companionCollapsed() || surfaceRef?.closest('[inert]')) return false;
+    if (!surfaceEngaged() || props.embeddedConversation?.focusEnabled === false || companionCollapsed() || surfaceRef?.closest('[inert]')) return false;
     const active = deepActiveElement(document);
     return active == null
       || active === document.body
@@ -3406,6 +3408,9 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const scheduleComposerFocus = (request: ComposerFocusRequest) => {
     queueMicrotask(() => {
       if (pendingThreadSelection() || request.token !== composerFocusToken || request.identity !== bottomActionFocusIdentity()) return;
+      // A host can bind an accepted thread after focus moved to another pane.
+      // Read ownership at delivery time, independently of transcript visibility.
+      if (props.embeddedConversation?.focusEnabled === false) return;
       const active = deepActiveElement(document);
       if (active !== document.body && active !== request.owner && active !== composerRef) return;
       if (!surfaceRef?.isConnected || surfaceRef.closest('[inert]')) return;
