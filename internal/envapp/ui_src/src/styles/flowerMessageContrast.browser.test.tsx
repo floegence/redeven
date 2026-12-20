@@ -159,7 +159,7 @@ function checkMessageSelection(host: HTMLElement, label: string) {
   }
 }
 
-it('keeps island conversation ink and both progress shimmer stops readable in every workspace theme', () => {
+it('keeps island conversation text, Redi and progress shimmer readable in every workspace theme', () => {
   const surface = document.createElement('div');
   surface.className = 'flower-header-surface floe-bottom-bar-companion';
   surface.dataset.companionPhase = 'expanded';
@@ -184,6 +184,11 @@ it('keeps island conversation ink and both progress shimmer stops readable in ev
         paint[3] *= Number(getComputedStyle(node).opacity);
         expect.soft(contrast(mix(paint, face), face), `${preset.name}: ${node.textContent}`).toBeGreaterThanOrEqual(node.matches('.flower-message-plain-text') ? 7 : 4.5);
       }
+      const redi = shell.querySelector<SVGSVGElement>('.flower-model-status-redi-icon')!;
+      const rediInk = rgb(getComputedStyle(redi).fill);
+      const rediScreen = rgb(getComputedStyle(redi.querySelector('.redi-cap rect[fill]')!).fill);
+      expect.soft(contrast(rediInk, background(redi.parentElement)), `${preset.name}: Redi silhouette`).toBeGreaterThanOrEqual(3);
+      expect.soft(contrast(rediInk, rediScreen), `${preset.name}: Redi eyes`).toBeGreaterThanOrEqual(3);
       const progress = shell.querySelector<HTMLElement>('[data-floe-progress-shimmer="text"]')!;
       const editor = shell.querySelector('textarea')!;
       const placeholder = getComputedStyle(editor, '::placeholder');

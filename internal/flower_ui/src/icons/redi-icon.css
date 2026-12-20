@@ -6,7 +6,7 @@
   vertical-align: middle;
 }
 
-.dark .redeven-redi-icon {
+:is(.dark, [data-floe-theme="dark"]) .redeven-redi-icon {
   --redi-ink: #f0eeea;
   --redi-screen: #292c33;
   --redi-signal: var(--primary, #a7b2ff);
