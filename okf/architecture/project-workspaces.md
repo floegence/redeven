@@ -3,7 +3,7 @@ type: Product Architecture
 title: Project workspaces and Redi scope
 tags: [projects, flower, storage, scope]
 lifecycle: contract
-reviewed_at: "2026-12-18"
+reviewed_at: "2026-12-19"
 ---
 # Summary
 
@@ -18,6 +18,8 @@ Key by personal owner (namespace, Environment, actor) and stable Project ID. Kee
 Projects owns metadata, team, immutable role versions, work, assignments, decisions, [repositories and Materials](project-sources.md), App/resource references, encrypted connections and [channel accounts](project-channels.md), plus bindings between Redi roots and role versions. It does not own history, plugin state, remote infrastructure, callback files, Worker processes, Automation or PTYs.
 
 ## Redi membership
+
+A Redi Worker uses a dedicated Floret host and persistent store per work item under apps/projects/worker-threads/{project}/{item}. Use only public runtime APIs. Bind continuation to the owner, role version, grants, selected inputs, repository, working generation and effective model. Only the current attempt may obtain an agent. Never recover unfinished effects by replaying the assignment. Worker threads have no Environment runtime entry, thread settings, observer or project role membership. Ordinary lists, search, events, unread counts and direct thread operations cannot reach them. Project runs expose the delegating thread, never the private thread ID.
 
 Each Project has one [manager](project-management.md), not an Environment administrator. Forward X-Redeven-Project-ID through the Environment session proxy for history, live observation and turns. Authenticate owner and membership at list, detail, stream and mutation boundaries. An unscoped request sees only Environment roots. No cross-Project, cross-principal or missing-owner fallback. Resolve a child's canonical owner root first. Test browser proxy paths as well as HTTP.
 
@@ -39,9 +41,9 @@ Only a full-access role root with Environment read/write/execute and a Floret-au
 
 Reserve `(thread, turn, tool call)` once, retaining role, repository, task, version and outcome. Floret owns invocation, output and original-thread continuation. Run outside the sending turn with workload admission and a timeout.
 
-On macOS and Linux, Codex, OpenCode, Pi, Claude Code and Antigravity CLI participate in [Worker routing](project-worker-routing.md). The CLI owns [native permissions](project-worker-development.md). The picker reports availability and installed version. Do not infer tool or model support from version strings.
+On macOS and Linux, built-in Redi, Codex, OpenCode, Pi, Claude Code and Antigravity CLI participate in [Worker routing](project-worker-routing.md). The CLI owns [native permissions](project-worker-development.md). The picker reports availability and installed version. Do not infer tool or model support from version strings.
 
-GET `/projects/{project}/work-items/{item}/runs` requires read access, explicit Project scope and owner membership. Return attempts newest first. A matching X-Redeven-Run-Revision waits up to ten seconds for progress or retained output to change. A PID describes a live CLI, not a durable identity or control handle. Append /{run}/{afterSeq} to page through retained output on the bound source thread. Recheck the run and item; never invoke a role, mark a report reviewed or change acknowledgment for inspection.
+GET `/projects/{project}/work-items/{item}/runs` requires read access, explicit Project scope and owner membership. Return attempts newest first with the bound Worker model and ordered Redi tool names. Schema 23 persists admitted tool names only, without tool arguments or intermediate messages. A matching X-Redeven-Run-Revision waits up to ten seconds for progress or retained output to change. A PID describes a live CLI, not a durable identity or control handle. Append /{run}/{afterSeq} to page through retained output on the bound source thread. Recheck the run and item; never invoke a role, mark a report reviewed or change acknowledgment for inspection.
 
 Persist the item receipt before Floret notification. Expose the report tool when the latest attempt has ended, not as a polling tool. A live read request must yield to notification without returning output. Same-item conversations can inspect output and acknowledge; stopping needs full control. Readonly and approval-required conversations retain receipt-only access. Acceptance requires criteria evidence, latest completed attempt, reading the final chunk of its sealed complete output, and acknowledgment. Preserve each bounded output page and its next and final cursors in the role request. Reading an earlier page alone never completes review. Incomplete capture fails the attempt. Record thread and run. Interrupted or unknown never means success. Schema 6 retains legacy runs in their source conversation without inferring items. Projects never edits Floret history or invents user messages.
 

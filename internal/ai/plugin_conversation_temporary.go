@@ -147,7 +147,12 @@ func runTemporaryChat(ctx context.Context, agent *flruntime.Agent, input flrunti
 	if err != nil {
 		return empty, err
 	}
-	turn, err := threads.Send(ctx, flruntime.SendInput{ThreadID: thread.ThreadID, RequestKey: "reply", Input: input})
+	return sendBoundChat(ctx, threads, thread, "reply", input)
+}
+
+func sendBoundChat(ctx context.Context, threads flruntime.ThreadService, thread flruntime.ThreadView, key flruntime.RequestKey, input flruntime.UserInput) (temporaryChatReply, error) {
+	var empty temporaryChatReply
+	turn, err := threads.Send(ctx, flruntime.SendInput{ThreadID: thread.ThreadID, RequestKey: key, Input: input})
 	if err != nil {
 		return empty, err
 	}

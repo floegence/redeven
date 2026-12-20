@@ -397,6 +397,8 @@ async function checkManagerReference() {
       await button(project(),'Add role').click();
       await input(dialog(),'Name').fill(member.name);
       await input(dialog(),'SOUL.md').fill(member.profile);
+      await dialog().getByText('Redi Worker',{exact:true}).click();
+      await expect(dialog().getByRole('checkbox',{name:/Redi Worker/})).toBeChecked();
       await button(dialog(),'Add role').click();
       await expect(dialog()).toHaveCount(0);
       await expect(project().locator('.pr-role-button').filter({hasText:member.name})).toBeVisible();
@@ -426,7 +428,8 @@ async function checkManagerReference() {
     await children.filter({hasText:team[0].goal}).click();
     await button(header,'Execution').click();
     const panel = project().getByRole('tabpanel');
-    await expect(panel.getByText('Redi',{exact:true})).toBeVisible();
+    await expect(panel.getByText('Redi Worker',{exact:true})).toBeVisible();
+    await expect(panel.locator('.pr-run-model')).toHaveText('local/studio');
     const transcript = project().locator('.pr-transcript');
     await expect(transcript.getByText('Project Manager → '+team[0].goal,{exact:true})).toBeVisible();
     await expect(transcript).not.toContainText(coordination.roles.Planner.item);
@@ -991,7 +994,7 @@ agy() {
   const policy=project().locator('.pr-policy');
   const projectWorker = policy.getByRole('combobox',{name:'Project default · Task Worker Agent'});
   await expect(projectWorker).toContainText('Fewest running tasks');
-  await expect(policy).toContainText('Ties go to Codex, then OpenCode, Pi, Claude Code and Antigravity CLI.');
+  await expect(policy).toContainText('Ties go to Codex, then OpenCode, Pi, Claude Code, Antigravity CLI, and Redi Worker.');
   await expect(policy.getByRole('combobox',{name:'Codex · Task Worker models'})).toContainText('Agent default');
   result.checks.push('Settings separate runtime task counts, tie order and Worker model selection');
   await projectWorker.click();

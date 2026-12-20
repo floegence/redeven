@@ -83,7 +83,7 @@
   "projectConversation": {"options":"對話選項","rename":"重新命名","pin":"釘選","unpin":"取消釘選","archive":"在此裝置封存","archived":"此裝置已封存"},
   "projectWork":{"title":"工作","roles":"所有角色","statuses":"所有狀態","source":"來源對話","empty":"目前沒有工作項目","continue":"在新對話中繼續","open":"待處理","review":"待驗收","verified":"已驗收","cancelled":"已停止","interrupted":"已中斷","failed":"失敗"},
   "projectWorker":{"missing":"在 PATH 中找不到此程式","unverified":"尚未驗證此 CLI 的非互動式介面","checkFailed":"無法驗證本機執行檔"},
-  "projectRole":{"skills":"技能","mcp":"MCP 連線","plugins":"Redi 外掛程式","workers":"任務 Worker Agent","nativeAccess":"Worker 沿用本機 Agent 的帳號、工具與權限，可能連網或存取工作目錄外的檔案。Redeven 不會代為核准。","noSandbox":"無法使用獨立驗收沙箱","none":"沒有可選項目","unavailable":"無法使用"},
+  "projectRole":{"skills":"技能","mcp":"MCP 連線","plugins":"Redi 外掛程式","workers":"任務 Worker Agent","nativeAccess":"第三方 Worker 沿用本機 Agent 的帳號、工具與權限，可能連網或存取工作目錄外的檔案。Redeven 不會代為核准。","noSandbox":"無法使用獨立驗收沙箱","none":"沒有可選項目","unavailable":"無法使用"},
   "projectResourceProjectLookupFailed":"無法載入關聯此資源的專案。",
   "projectInfrastructure":{"title":"基礎設施","addResource":"關聯基礎設施資源","managedService":"Web 服務","containerService":"容器服務","resourceActionFailed":"無法關聯或解除關聯此資源。","resourceCatalogUnavailable":"基礎設施資源目錄目前無法使用。","noResourcesAvailable":"此環境中沒有可用的基礎設施資源。","allResourcesBound":"所有可用資源都已關聯至此專案。","noProjectResources":"此專案尚未關聯基礎設施資源。","showProjects":"查看關聯專案","removeResource":"解除專案關聯","sharedWith":"同時關聯至","noSharedProjects":"沒有其他專案關聯此資源。"},
   "projectAssets":{"empty":"尚無資料","materials":"專案資料","add":"新增資料","document":"文件","link":"連結","upload":"檔案","choose":"選擇檔案","drop":"或將檔案拖曳到這裡","send":"上傳","replace":"更換","remove":"移除檔案","single":"一次請選擇一個檔案。","verifying":"正在驗證檔案…","unknown":"尚未確認上傳結果。請按一下重試，確認檔案是否已儲存。","failed":"無法開啟或儲存這份資料。"},

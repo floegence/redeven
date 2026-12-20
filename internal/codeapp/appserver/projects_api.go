@@ -521,7 +521,9 @@ func (g *Server) handleProjectsAPI(w http.ResponseWriter, r *http.Request) bool 
 		if err != nil || workspace.Project.Archived {
 			return fail(404, "project unavailable")
 		}
-		if !slices.ContainsFunc(workspace.Roles, func(role projects.Role) bool { return !role.Disabled && slices.Contains(role.WorkerAgents, worker) }) {
+		if !slices.ContainsFunc(workspace.Roles, func(role projects.Role) bool {
+			return !role.Disabled && slices.Contains(role.WorkerAgents, worker)
+		}) {
 			return fail(403, "worker not enabled")
 		}
 		if g.aiProvider == nil {
@@ -534,7 +536,12 @@ func (g *Server) handleProjectsAPI(w http.ResponseWriter, r *http.Request) bool 
 		if err != nil || service == nil || ctx == nil || release == nil {
 			return fail(503, "Redi unavailable")
 		}
-		models, err := service.ProjectWorkerModels(ctx, worker)
+		var models []string
+		if worker == projects.NativeWorker {
+			models, err = service.ProjectRediModels(ctx, meta)
+		} else {
+			models, err = service.ProjectWorkerModels(ctx, worker)
+		}
 		if err != nil {
 			return fail(424, "worker models unavailable")
 		}

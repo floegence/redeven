@@ -7,19 +7,21 @@ reviewed_at: "2026-12-19"
 ---
 # Summary
 
-The delegating role determines which authorized Worker handles new work. The Project can select a model per CLI independently of the role’s Redi model. [Development](project-worker-development.md) uses the CLI’s native tools in one authorized working tree. The role chooses an independent check for an approved copy.
+The delegating role determines which authorized Worker handles new work. The Project can select a model per Worker independently of the role’s Redi model. [Development](project-worker-development.md) uses the selected Worker in one authorized working tree. The role chooses an independent check for an approved copy.
 
 # Contract
 
-## Work without a checkout
+## Built-in Redi Worker
 
-Omit the repository at both item creation and delegation to use the built-in Redi Worker. Require ordinary full-access delegation authority. Never substitute for a fixed CLI, a scoped delivery or an unattended development grant. This is not an extra CLI or a synthetic process. Use the same admission, budget, cancellation, retained output and original-thread completion path. Show no PID. End the coordinating turn after dispatch; do not ask the model to poll.
+Use one versioned role grant, worker_agents containing redi. Existing projects keep their saved lists. New managers initially have the five CLI entries. Enable Redi explicitly in settings, including when no directory is bound. Check the intersection of the conversation and current role grants at admission, before further model requests and at effect boundaries.
 
-Use a separate temporary Floret session with the role's model and context limits. Supply only the assignment, goal, criteria and explicitly selected [sources](project-sources.md); no transcript, SOUL, checkout or shell. Only explicit requests enable configured web tools or selected skills, MCP and plugin capabilities. Recheck live authority, thread binding and relevant extension selections at model and effect boundaries. Bound model requests to twelve, disable provider retries and never delegate recursively. On interruption report the outcome, not success.
+A single assignment can combine a working directory and explicitly selected [sources](project-sources.md). The optional repository ID determines file and terminal access. Source references, configured web tools and approved role extensions require explicit selection. Reviewed deliveries stay within the approved copy and verification scope. Local CLIs require a directory and do not receive Redi tools or source grants. Missing permissions and incompatible pins stop the request.
+
+Use [private Worker threads](project-workspaces.md#redi-membership). Supply the assignment, goal, criteria, selected resources and applicable workspace rules. Exclude the coordinator transcript and SOUL. Limit model requests to twelve per attempt, disable provider retries and recursive delegation. Share admission, budget, cancellation, retained output and originating role notification with other Workers. End the coordinating turn after dispatch. Never poll with the model.
 
 ## Selection
 
-The schema 15 execution policy stores a Project default and optional role overrides. A Project lock is absolute. An allowed explicit Worker takes precedence over load ranking. Without an explicit choice, resolve the authorized development adapters and installed CLI identities for this repository. For the stored `auto` policy choose the fewest active Worker processes across all Projects on this runtime. Exclude waiting tickets. Break ties in the stable order Codex, OpenCode, Pi, Claude Code, Antigravity CLI. New managers start with these five Workers. Existing roles retain their saved authorizations. The `prefer` policy breaks minimum-load ties in favor of one Worker. A fixed selection never switches. Check the independent offline verifier separately for reviewed deliveries. A failed verifier never disqualifies a direct Worker or model query.
+The schema 15 execution policy stores a Project default and optional role overrides. A Project lock is absolute. An allowed explicit Worker takes precedence over load ranking. Without an explicit choice, resolve the authorized development adapters and installed CLI identities for this repository. For the stored `auto` policy choose the fewest active Worker runs across all Projects on this runtime. Exclude waiting tickets. Break ties in the stable order Codex, OpenCode, Pi, Claude Code, Antigravity CLI, Redi. The `prefer` policy breaks minimum-load ties in favor of one Worker. A fixed selection never switches. Check the independent offline verifier separately for reviewed deliveries. A failed verifier never disqualifies a direct Worker or model query.
 
 An instruction contains 1–280 Unicode code points, with nonblank text and no NUL or Worker ID field. For new work the role's dynamic Floret context includes the effective policy, authorized IDs common to the conversation and the current role, task modes, explicit Worker model IDs and active counts in this Project. A PATH lookup alone cannot identify shell functions or aliases. Defer availability checks to dispatch. Building context starts no processes. Read-only chats, reviewed items and continuations receive no new routing choice.
 
@@ -29,8 +31,9 @@ Pin the chosen ID and version at proposal creation for instruction routing. Rech
 
 ## Model discovery and binding
 
-An interactive owner with read, write and execute access requests `POST /_redeven_proxy/api/projects/{id}/workers/{worker}/models` with a matching Project header. Require a live unarchived Project and an enabled role with this Worker. Use a private working directory, the Worker environment and bounded output and time. Return visible model IDs, deduplicated and sorted. Discovery starts no repository sandbox and performs no CLI version or tool qualification.
+An interactive owner with read, write and execute access requests `POST /_redeven_proxy/api/projects/{id}/workers/{worker}/models` with a matching Project header. Require a live unarchived Project and an enabled role with this Worker. For external Workers use a private working directory, the Worker environment and bounded output and time. Return visible model IDs, deduplicated and sorted. Discovery starts no repository sandbox and performs no CLI version or tool qualification.
 
+- Redi uses the authenticated Environment model directory. An empty choice follows the role at first direct dispatch or review. Pin the resolved ID on the work item for continuation. Resolve an explicit selection through the normal Redi provider and credential path.
 - Codex uses [App Server](https://developers.openai.com/codex/app-server/#list-models-modellist) over stdio. Initialize, follow `model/list` cursors and use visible model slugs. Pass the selected ID to `exec --model`.
 - OpenCode lists qualified IDs via `models --standalone` and accepts the full ID with `run --model`. Reject unexpected output formats.
 - Pi RPC `get_available_models` supplies provider and ID. Use RPC `set_model` and confirm the provider and ID before sending a prompt. The CLI flag can match partial names.
@@ -47,7 +50,7 @@ Never expose credentials, provider metadata or raw CLI errors. Listing models ma
 
 # Evidence
 
-TestProjectNativeWorkerWithoutRepository, TestProjectRoleExtensionsAtFlowerProvider and TestProjectManagerDispatchAtFlowerProvider cover routing, scoped inputs, cancellation and reporting.
+TestRediWorkerAccess, TestRediWorkerRepository, TestProjectNativeWorkerWithoutRepository, TestProjectRoleExtensionsAtFlowerProvider and TestProjectManagerDispatchAtFlowerProvider cover routing, scoped inputs, cancellation and reporting.
 
 TestProjectWorkerInstructions checks persistence, overrides, length and stale decisions. TestProjectRoleWorkerRoutingContext, TestProjectDelegationChoice and TestProjectPolicyRoutingInstruction check live inheritance, grant narrowing, explicit choices and continuity.
 

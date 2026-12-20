@@ -297,6 +297,7 @@ func exerciseProjectExtensions(t *testing.T, shared bool) {
 	if shared {
 		member = projects.Change{}
 	}
+	member.WorkerAgents = []string{projects.NativeWorker}
 	member.RequestID, member.Revision, member.Name, member.Soul = uuid.NewString(), 1, "Reviewer", "ROLE_SELECTED_PROFILE"
 	if _, err := store.Apply(ctx, owner, project, "roles", "", member); err != nil {
 		t.Fatal(err)

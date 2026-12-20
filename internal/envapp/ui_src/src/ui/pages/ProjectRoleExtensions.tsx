@@ -6,6 +6,7 @@ import { useEnvContext } from './EnvContext';
 import { Button, Checkbox } from '@floegence/floe-webapp-core/ui';
 import { useI18n, type EnvAppTranslationKey } from '../i18n';
 import { fetchSessionJSON } from '../services/sessionHTTP';
+import { projectExecution } from '../i18n/locales/projectExecution';
 import { ProjectWorkerMark } from './ProjectIdentity';
 
 type Ref = { id: string; revision: number };
@@ -13,9 +14,9 @@ export type RoleExtensions = Partial<{ skills: string[]; mcp_connections: Ref[];
 type Group = keyof RoleExtensions;
 export type ExtensionGroup = Exclude<Group, 'worker_agents'>;
 export type Choice = { id: string; revision?: number; name: string; available: boolean; reason?: string; version?: string; task_mode?: string };
-const workerNames: Record<string, string> = { codex: 'Codex', opencode: 'OpenCode', pi: 'Pi', claude_code: 'Claude Code', antigravity: 'Antigravity CLI' };
+const workerNames: Record<string, string> = { redi: 'Redi Worker', codex: 'Codex', opencode: 'OpenCode', pi: 'Pi', claude_code: 'Claude Code', antigravity: 'Antigravity CLI' };
 export const developmentWorkers = Object.keys(workerNames);
-export const projectWorkerName = (id: string) => id === 'redi' ? 'Redi' : workerNames[id] ?? id;
+export const projectWorkerName = (id: string) => workerNames[id] ?? id;
 
 export function workerBlockReason(code?: string): EnvAppTranslationKey {
   return code === 'sandbox' ? 'projectRole.noSandbox' : 'projectDelivery.noWorker';
@@ -96,7 +97,8 @@ export function ProjectRoleExtensions(props: { project: string; value: RoleExten
           <label for={id}>
             <Show when={workers}><ProjectWorkerMark agent={item.id} /></Show>
             <span class="min-w-0 flex-1">
-              <span class="pr-choice-name"><span>{item.name}</span><small>{item.revision ? `v${item.revision}` : item.version}</small></span>
+              <span class="pr-choice-name"><span>{item.name}</span><small>{item.revision ? `v${item.revision}` : workers && item.id === 'redi' ? projectExecution[i18n.locale()].builtin : item.version}</small></span>
+              <Show when={workers && item.id === 'redi'}><small>{projectExecution[i18n.locale()].rediScope}</small></Show>
               <Show when={shared()}><small>{i18n.t('projectSetup.inherited')}</small></Show>
               <Show when={available() && workers && workerDetail(item)}>{key => <small>{i18n.t(key())}</small>}</Show>
               <Show when={available() && !workers && !item.available}><small>{i18n.t('projectRole.unavailable')}</small></Show>

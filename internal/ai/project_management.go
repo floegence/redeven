@@ -493,6 +493,10 @@ func (r *run) manageProject(ctx context.Context, owner session.PersonalDataOwner
 		_, err := r.host.automation.Archive(ctx, projectFlowOwner(owner, project), req.Workflow, req.Revision)
 		return receipt, err
 	case "create_role", "update_role":
+		grantsRedi := slices.Contains(change.WorkerAgents, projects.NativeWorker)
+		if grantsRedi && req.Role == "" {
+			return nil, ErrProjectThreadScope
+		}
 		if (req.Action == "update_role") != (req.Role != "") {
 			return nil, projects.ErrInvalid
 		}
@@ -506,6 +510,9 @@ func (r *run) manageProject(ctx context.Context, owner session.PersonalDataOwner
 				return nil, ErrProjectThreadScope
 			}
 			role := workspace.Roles[index]
+			if grantsRedi && !slices.Contains(role.WorkerAgents, projects.NativeWorker) {
+				return nil, ErrProjectThreadScope
+			}
 			if change.Name == "" {
 				change.Name = role.Name
 			}

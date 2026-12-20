@@ -24,7 +24,7 @@ func createDeliveries(tx *sql.Tx) error {
 
 // A previous delivery approval covered a restricted adapter. Never infer
 // permission to run the native CLI from the old version or Worker ID.
-var schema = func() map[string]string {
+var schemaV22 = func() map[string]string {
 	current := maps.Clone(schemaV21)
 	current["project_native_deliveries"] = "CREATE TABLE project_native_deliveries(item_id TEXT PRIMARY KEY NOT NULL REFERENCES project_deliveries(item_id))"
 	return current
@@ -48,6 +48,7 @@ func authorizeNativeDelivery(ctx context.Context, tx *sql.Tx, item string) error
 }
 
 type Delivery struct {
+	RoleModel   string         `json:"-"`
 	WorkerModel string         `json:"worker_model,omitempty"`
 	Development bool           `json:"-"`
 	Scope       *DeliveryScope `json:"-"`

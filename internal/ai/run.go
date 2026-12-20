@@ -2018,105 +2018,13 @@ func (r *run) execTool(ctx context.Context, meta *session.Meta, toolID string, t
 		}
 		return r.toolAttachmentRead(ctx, meta, p)
 
-	case "file_read":
-		if meta == nil || !meta.CanRead {
-			return nil, &aitools.ToolError{Code: aitools.ErrorCodePermissionDenied, Message: "read permission denied"}
-		}
-		var p struct {
-			Path   string `json:"path"`
-			Offset int    `json:"offset"`
-			Limit  int    `json:"limit"`
-		}
-		b, _ := json.Marshal(args)
-		if err := json.Unmarshal(b, &p); err != nil {
-			return nil, errors.New("invalid args")
-		}
-		return r.readScopedFile(ctx, FileReadArgs{FilePath: p.Path, Offset: p.Offset, Limit: p.Limit}, projectRuleBudget)
-
-	case "file_read_many":
-		if meta == nil || !meta.CanRead {
-			return nil, &aitools.ToolError{Code: aitools.ErrorCodePermissionDenied, Message: "read permission denied"}
-		}
-		var p struct {
-			Paths []string `json:"paths"`
-			Limit int      `json:"limit"`
-		}
-		b, _ := json.Marshal(args)
-		if err := json.Unmarshal(b, &p); err != nil {
-			return nil, errors.New("invalid args")
-		}
-		return r.toolReadFiles(ctx, p.Paths, p.Limit)
-
-	case "path_find":
-		if meta == nil || !meta.CanRead {
-			return nil, &aitools.ToolError{Code: aitools.ErrorCodePermissionDenied, Message: "read permission denied"}
-		}
-		var p struct {
-			Root          string `json:"root"`
-			Name          string `json:"name"`
-			Type          string `json:"type"`
-			MaxResults    int    `json:"max_results"`
-			MaxDepth      int    `json:"max_depth"`
-			IncludeHidden bool   `json:"include_hidden"`
-		}
-		b, _ := json.Marshal(args)
-		if err := json.Unmarshal(b, &p); err != nil {
-			return nil, errors.New("invalid args")
-		}
-		return r.toolReadonlyFind(ctx, p.Root, p.Name, p.Type, p.MaxResults, p.MaxDepth, p.IncludeHidden)
-
-	case "file_search":
-		snapshot, ok := toolAuthorizationSnapshotFromContext(ctx)
-		if !ok || snapshot.PermissionType != FlowerPermissionReadonly && !sandboxedPermission(snapshot.PermissionType) {
-			return nil, errors.New("file search unavailable for current permission type")
-		}
-		if meta == nil || !meta.CanRead {
-			return nil, &aitools.ToolError{Code: aitools.ErrorCodePermissionDenied, Message: "read permission denied"}
-		}
-		var p struct {
-			Query         string   `json:"query"`
-			Paths         []string `json:"paths"`
-			Glob          []string `json:"glob"`
-			CaseSensitive bool     `json:"case_sensitive"`
-			FixedStrings  bool     `json:"fixed_strings"`
-			MaxMatches    int      `json:"max_matches"`
-			ContextLines  int      `json:"context_lines"`
-		}
-		b, _ := json.Marshal(args)
-		if err := json.Unmarshal(b, &p); err != nil {
-			return nil, errors.New("invalid args")
-		}
-		return r.toolReadonlyGrep(ctx, p.Query, p.Paths, p.Glob, p.CaseSensitive, p.FixedStrings, p.MaxMatches, p.ContextLines)
-
+	case "file_read", "file_read_many", "path_find", "file_search", "file_write", "file_apply_patch":
+		return r.executeWorkspaceFile(ctx, meta, toolName, args)
 	case "file_present":
 		if err := requireRead(meta); err != nil {
 			return nil, err
 		}
 		return r.presentFile(ctx, anyToString(args["file_path"]), anyToString(args["title"]))
-
-	case "file_write":
-		if meta == nil || !meta.CanWrite {
-			return nil, &aitools.ToolError{Code: aitools.ErrorCodePermissionDenied, Message: "write permission denied"}
-		}
-		var p FileWriteArgs
-		b, _ := json.Marshal(args)
-		if err := json.Unmarshal(b, &p); err != nil {
-			return nil, errors.New("invalid args")
-		}
-		return r.toolFileWrite(ctx, p)
-
-	case "file_apply_patch":
-		if meta == nil || !meta.CanWrite {
-			return nil, &aitools.ToolError{Code: aitools.ErrorCodePermissionDenied, Message: "write permission denied"}
-		}
-		var p struct {
-			Input string `json:"input"`
-		}
-		b, _ := json.Marshal(args)
-		if err := json.Unmarshal(b, &p); err != nil {
-			return nil, errors.New("invalid args")
-		}
-		return r.toolApplyPatch(ctx, p.Input)
 
 	case "terminal_exec":
 		return nil, errors.New("terminal_exec must be executed through the hosted terminal process lifecycle")
@@ -4142,5 +4050,107 @@ func (r *run) computerToolRevalidator(toolID, toolName string) func(context.Cont
 			return errors.New("computer permission was revoked")
 		}
 		return nil
+	}
+}
+
+// Called by the regular authorized dispatcher and the isolated project Worker.
+func (r *run) executeWorkspaceFile(ctx context.Context, meta *session.Meta, toolName string, args map[string]any) (any, error) {
+	switch toolName {
+	case "file_read":
+		if meta == nil || !meta.CanRead {
+			return nil, &aitools.ToolError{Code: aitools.ErrorCodePermissionDenied, Message: "read permission denied"}
+		}
+		var p struct {
+			Path   string `json:"path"`
+			Offset int    `json:"offset"`
+			Limit  int    `json:"limit"`
+		}
+		b, _ := json.Marshal(args)
+		if err := json.Unmarshal(b, &p); err != nil {
+			return nil, errors.New("invalid args")
+		}
+		return r.readScopedFile(ctx, FileReadArgs{FilePath: p.Path, Offset: p.Offset, Limit: p.Limit}, projectRuleBudget)
+
+	case "file_read_many":
+		if meta == nil || !meta.CanRead {
+			return nil, &aitools.ToolError{Code: aitools.ErrorCodePermissionDenied, Message: "read permission denied"}
+		}
+		var p struct {
+			Paths []string `json:"paths"`
+			Limit int      `json:"limit"`
+		}
+		b, _ := json.Marshal(args)
+		if err := json.Unmarshal(b, &p); err != nil {
+			return nil, errors.New("invalid args")
+		}
+		return r.toolReadFiles(ctx, p.Paths, p.Limit)
+
+	case "path_find":
+		if meta == nil || !meta.CanRead {
+			return nil, &aitools.ToolError{Code: aitools.ErrorCodePermissionDenied, Message: "read permission denied"}
+		}
+		var p struct {
+			Root          string `json:"root"`
+			Name          string `json:"name"`
+			Type          string `json:"type"`
+			MaxResults    int    `json:"max_results"`
+			MaxDepth      int    `json:"max_depth"`
+			IncludeHidden bool   `json:"include_hidden"`
+		}
+		b, _ := json.Marshal(args)
+		if err := json.Unmarshal(b, &p); err != nil {
+			return nil, errors.New("invalid args")
+		}
+		return r.toolReadonlyFind(ctx, p.Root, p.Name, p.Type, p.MaxResults, p.MaxDepth, p.IncludeHidden)
+
+	case "file_search":
+		snapshot, ok := toolAuthorizationSnapshotFromContext(ctx)
+		if !ok || snapshot.PermissionType != FlowerPermissionReadonly && !sandboxedPermission(snapshot.PermissionType) {
+			return nil, errors.New("file search unavailable for current permission type")
+		}
+		if meta == nil || !meta.CanRead {
+			return nil, &aitools.ToolError{Code: aitools.ErrorCodePermissionDenied, Message: "read permission denied"}
+		}
+		var p struct {
+			Query         string   `json:"query"`
+			Paths         []string `json:"paths"`
+			Glob          []string `json:"glob"`
+			CaseSensitive bool     `json:"case_sensitive"`
+			FixedStrings  bool     `json:"fixed_strings"`
+			MaxMatches    int      `json:"max_matches"`
+			ContextLines  int      `json:"context_lines"`
+		}
+		b, _ := json.Marshal(args)
+		if err := json.Unmarshal(b, &p); err != nil {
+			return nil, errors.New("invalid args")
+		}
+		return r.toolReadonlyGrep(ctx, p.Query, p.Paths, p.Glob, p.CaseSensitive, p.FixedStrings, p.MaxMatches, p.ContextLines)
+
+	case "file_write":
+		if meta == nil || !meta.CanWrite {
+			return nil, &aitools.ToolError{Code: aitools.ErrorCodePermissionDenied, Message: "write permission denied"}
+		}
+		var p FileWriteArgs
+		b, _ := json.Marshal(args)
+		if err := json.Unmarshal(b, &p); err != nil {
+			return nil, errors.New("invalid args")
+		}
+		return r.toolFileWrite(ctx, p)
+
+	case "file_apply_patch":
+		if meta == nil || !meta.CanWrite {
+			return nil, &aitools.ToolError{Code: aitools.ErrorCodePermissionDenied, Message: "write permission denied"}
+		}
+		var p struct {
+			Input string `json:"input"`
+		}
+		b, _ := json.Marshal(args)
+		if err := json.Unmarshal(b, &p); err != nil {
+			return nil, errors.New("invalid args")
+		}
+		return r.toolApplyPatch(ctx, p.Input)
+
+	default:
+		return nil, errors.New("unsupported workspace tool")
 	}
 }

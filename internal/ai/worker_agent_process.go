@@ -32,6 +32,7 @@ const (
 )
 
 type workerAgentManager struct {
+	service           *Service
 	shell             string
 	runtimeLimit      time.Duration
 	store             *projects.Store
@@ -142,7 +143,8 @@ func (m *workerAgentManager) Start(request workerAgentStartRequest) (string, err
 		return "", errors.New("worker execution requires Environment write and execute permission")
 	}
 	native := request.WorkerID == projects.NativeWorker
-	if native != (request.Native != nil) || native && (request.RepositoryID != "" || request.WorkingDir != "" || request.AuthorizeDevelopment != nil) || !native && (request.WorkingDir == "" || !slices.Contains(request.RoleWorkers, request.WorkerID)) {
+	withoutDirectory := request.RepositoryID == ""
+	if native != (request.Native != nil) || !slices.Contains(request.RoleWorkers, request.WorkerID) || withoutDirectory && (!native || request.WorkingDir != "" || request.AuthorizeDevelopment != nil) || !withoutDirectory && request.WorkingDir == "" {
 		return "", errors.New("worker agent is not selected for this project role")
 	}
 	if len(request.Task) == 0 || len(request.Task) > workerAgentMaxTaskBytes {
@@ -177,8 +179,8 @@ func (m *workerAgentManager) Start(request workerAgentStartRequest) (string, err
 		return "", ErrProjectThreadScope
 	}
 	var cwdID string
-	cli := workerAgentCLI{id: projects.NativeWorker, name: "Redi", version: "native"}
-	if !native {
+	cli := workerAgentCLI{id: projects.NativeWorker, name: workerAgentNames[projects.NativeWorker].display, version: "native"}
+	if !withoutDirectory {
 		cwdID, err = workerDirectoryIdentity(request.WorkingDir)
 		if err != nil {
 			return "", err
@@ -196,7 +198,7 @@ func (m *workerAgentManager) Start(request workerAgentStartRequest) (string, err
 		return "", err
 	}
 	// Preserve direct Claude Code assignments in registered non-Git directories.
-	if !native {
+	if !withoutDirectory {
 		requireGit := item.Scope != nil || cli.id != "claude_code"
 		if err := validateWorkerTree(request.ExecutionContext, request.WorkingDir, requireGit); err != nil {
 			return "", err
@@ -272,6 +274,25 @@ func (m *workerAgentManager) Start(request workerAgentStartRequest) (string, err
 	}
 
 	capture := &workerAgentOutputCapture{changed: m.store.WorkerOutputChanged, output: output, threadID: identity.ThreadID(request.ThreadID), workID: workID}
+	sourceDir := request.WorkingDir
+	if request.Scope != nil {
+		if err = request.useDeliveryCopy(ctx); err == nil {
+			cwdID, err = workerDirectoryIdentity(request.WorkingDir)
+		}
+		if err != nil || request.ExecutionContext.Err() != nil || request.SessionMeta.ChannelID == "local-ui" && (request.SessionMeta.LocalEntry == nil || request.SessionMeta.LocalEntry.Current == nil || !request.SessionMeta.LocalEntry.Current()) {
+			m.completeStartFailure(request.Runtime, request, workID, "failed", "Could not verify the authorized project copy. No worker was started.", workloadRelease)
+			cancel()
+			return "", ErrDeliveryRepository
+		}
+	}
+	if request.AuthorizeDevelopment != nil {
+		if err := request.AuthorizeDevelopment(ctx); err != nil {
+			m.completeStartFailure(request.Runtime, request, workID, "interrupted", "Development authority changed before launch.", workloadRelease)
+			cancel()
+			return "", err
+		}
+		go m.watchDevelopment(ctx, process, request)
+	}
 	if native {
 		m.mu.Lock()
 		if m.closing || ctx.Err() != nil || m.store.WorkerStarted(request.ExecutionContext, workID) != nil {
@@ -285,7 +306,7 @@ func (m *workerAgentManager) Start(request workerAgentStartRequest) (string, err
 		m.mu.Unlock()
 		go func() {
 			defer m.store.SetWorkerProgress(workID, "", 0)
-			output, err := request.Native(ctx, workID)
+			output, err := request.Native(ctx, workID, request.WorkingDir, cwdID)
 			if err == nil {
 				_, err = capture.Write([]byte(output))
 			}
@@ -297,34 +318,15 @@ func (m *workerAgentManager) Start(request workerAgentStartRequest) (string, err
 			} else if status == "failed" {
 				reason = "Redi could not produce a confirmed result. Check model and source access; no automatic retry."
 			}
-			m.finishWorker(ctx, cancel, capture, request, cli, process, workloadRelease, time.Now(), status, code, reason)
+			m.verifyAndFinish(ctx, cancel, capture, request, cli, process, workloadRelease, time.Now(), status, code, reason)
 		}()
 		return workID, nil
-	}
-	sourceDir := request.WorkingDir
-	if request.Scope != nil {
-		if err = request.useDeliveryCopy(ctx); err == nil {
-			cwdID, err = workerDirectoryIdentity(request.WorkingDir)
-		}
-		if err != nil || request.ExecutionContext.Err() != nil || request.SessionMeta.ChannelID == "local-ui" && (request.SessionMeta.LocalEntry == nil || request.SessionMeta.LocalEntry.Current == nil || !request.SessionMeta.LocalEntry.Current()) {
-			m.completeStartFailure(request.Runtime, request, workID, "failed", "Could not verify the authorized project copy. No worker was started.", workloadRelease)
-			cancel()
-			return "", ErrDeliveryRepository
-		}
 	}
 	cmd, err := prepareWorker(ctx, cli, request, cwdID, sourceDir, capture)
 	if err != nil {
 		m.completeStartFailure(request.Runtime, request, workID, "failed", "Worker task could not be prepared.", workloadRelease)
 		cancel()
 		return "", err
-	}
-	if request.AuthorizeDevelopment != nil {
-		if err := request.AuthorizeDevelopment(ctx); err != nil {
-			m.completeStartFailure(request.Runtime, request, workID, "interrupted", "Development authority changed before launch.", workloadRelease)
-			cancel()
-			return "", err
-		}
-		go m.watchDevelopment(ctx, process, request)
 	}
 	if cli.id == "pi" {
 		capture.pi, err = preparePiDialogue(cmd)
@@ -428,6 +430,10 @@ func (m *workerAgentManager) runWorkerProcess(ctx context.Context, cancel contex
 		status = "unknown"
 		reason = "The CLI exited but remaining processes or their output could not be confirmed. Inspect the repository and local processes; do not automatically replay."
 	}
+	m.verifyAndFinish(ctx, cancel, capture, request, cli, process, workloadRelease, endedAt, status, exitCode, reason)
+}
+
+func (m *workerAgentManager) verifyAndFinish(ctx context.Context, cancel context.CancelFunc, capture *workerAgentOutputCapture, request workerAgentStartRequest, cli workerAgentCLI, process *workerAgentProcess, workloadRelease func(), endedAt time.Time, status string, exitCode int, reason string) {
 	if request.Scope != nil {
 		if status == "completed" {
 			m.store.SetWorkerProgress(process.workID, "verification", 0)

@@ -703,6 +703,7 @@ func NewServiceContext(ctx context.Context, opts Options) (*Service, error) {
 		svc.workerAgents = newWorkerAgentManager(lifecycleCtx, opts.WorkloadAdmission)
 		svc.workerAgents.store = opts.ProjectWorkers
 		svc.workerAgents.shell = svc.shell
+		svc.workerAgents.service = svc
 		svc.workerAgents.logger = svc.log
 	}
 	if svc.skillManager != nil && opts.temporaryParent == nil {

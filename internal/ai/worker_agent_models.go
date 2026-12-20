@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/floegence/redeven/internal/projects"
+	"github.com/floegence/redeven/internal/session"
 )
 
 // Build the SDK with the Runtime assets. Source-only Go builds contain the
@@ -25,6 +26,23 @@ import (
 var workerModelScripts embed.FS
 
 var errWorkerModel = errors.New("Task Worker model unavailable. Check the Worker model in Project settings.")
+
+// Redi uses the authenticated Environment model directory, including desktop
+// and platform selections. Never resolve a model directory through a CLI.
+func (s *Service) ProjectRediModels(ctx context.Context, meta *session.Meta) ([]string, error) {
+	catalog, err := s.ListModelsForSession(ctx, meta)
+	if err != nil {
+		return nil, err
+	}
+	ids := []string{}
+	for _, model := range catalog.Models {
+		if projects.ValidWorkerModel(projects.NativeWorker, model.ID) {
+			ids = append(ids, model.ID)
+		}
+	}
+	slices.Sort(ids)
+	return slices.Compact(ids), nil
+}
 
 // ProjectWorkerModels lists development models for an interactive settings request.
 // Pass IDs across the API boundary, never CLI configuration or provider metadata.

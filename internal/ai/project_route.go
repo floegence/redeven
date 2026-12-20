@@ -326,7 +326,7 @@ func (s *Service) ProjectDeliveryPreview(ctx context.Context, meta *session.Meta
 	if preview.WorkerVersion != "" && selected.Version != preview.WorkerVersion {
 		return &preview, projects.ErrConflict
 	}
-	preview.WorkerModel = workspace.Execution.WorkerModels[selected.ID]
+	preview.WorkerModel = workspace.Execution.WorkerModel(selected.ID, preview.ModelID)
 	preview.Baseline, preview.WorkerVersion, preview.Reason, preview.Workers = baseline, selected.Version, reason, []string{selected.ID}
 	if err := manager.store.CheckExecution(ctx, owner, project, preview.RoleID, selected.ID); err != nil {
 		return &preview, err

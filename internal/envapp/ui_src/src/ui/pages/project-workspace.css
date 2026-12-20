@@ -645,6 +645,9 @@
 .pr-worker-access[aria-expanded=true] svg:last-child { transform: rotate(180deg); }
 .pr-worker-roles { min-width: 0; padding: 10px 6px 2px; display: grid; gap: 3px; }
 .pr-worker-roles .pr-role-mark { width: 22px; height: 22px; }
+.pr-run-model { overflow-wrap: anywhere; font-size: var(--floe-type-supporting); }
+.pr-run-steps { display: flex; flex-wrap: wrap; gap: 4px 8px; overflow-wrap: anywhere; color: var(--floe-ink-soft); font-size: var(--floe-type-caption); }
+.pr-run-steps li + li::before { content: '→'; margin-inline-end: 8px; }
 .pr-worker-roles p { font-size: var(--floe-type-caption); margin-top: 4px; }
 .pr-worker-model .pr-worker-picker,.pr-model-id { min-width: 0; overflow-wrap: anywhere; white-space: normal; }
 .pr-model-id { font-size: var(--floe-type-supporting); }

@@ -292,7 +292,7 @@ function mount(withManager = false) {
       case `${api}/atlas`: data = state; break;
       case `${api}/atlas/workers/catalog`:
         await fixture.waitForWorkers;
-        data = {items:['codex','opencode','pi','claude_code','antigravity'].map(id => ({id,available:!fixture.unavailable || id !== 'opencode',reason:'not_installed',task_mode:'development',version:'1.0'}))}; break;
+        data = {items:['redi','codex','opencode','pi','claude_code','antigravity'].map(id => ({id,available:!fixture.unavailable || id !== 'opencode',reason:'not_installed',task_mode:'development',version:'1.0'}))}; break;
       case `${api}/atlas/roles/manager`: {
         expect(init?.method).toBe('PATCH');
         const body = JSON.parse(String(init?.body));
@@ -307,6 +307,7 @@ function mount(withManager = false) {
         data = {id:manager.id};
         break;
       }
+      case `${api}/atlas/workers/redi/models`:
       case `${api}/atlas/workers/codex/models`:
       case `${api}/atlas/workers/claude_code/models`:
       case `${api}/atlas/workers/antigravity/models`:
@@ -320,7 +321,7 @@ function mount(withManager = false) {
         }
         if (fixture.unavailable && url.includes('/antigravity/') && fixture.modelQueries.length === 1) throw new Error('Catalog unavailable');
         if (url.includes('/pi/') && fixture.modelQueries.filter(entry => entry === url).length === 1) throw new Error('Catalog unavailable');
-        data = {models:url.includes('/pi/') ? [] : url.includes('/claude_code/') ? ['sonnet[1m]','custom'] : ['fixture-a','fixture-b']};
+        data = {models:url.includes('/redi/') ? ['studio/research','studio/worker'] : url.includes('/pi/') ? [] : url.includes('/claude_code/') ? ['sonnet[1m]','custom'] : ['fixture-a','fixture-b']};
         break;
       }
       case `${api}/atlas/execution`: {
@@ -438,6 +439,36 @@ it('explains who delegates development and saves separate manager and specialist
   expect(fixture.launches).toHaveLength(0);
 },30000);
 
+it('keeps Redi Worker access opt-in and its model independent', async () => {
+  await page.viewport(1360,1120);
+  localStorage.setItem('redeven_ui_language_preference','zh-CN');
+  fixture = example(true);
+  const host = mount(true);
+  await openWorkerSettings(host);
+  const first = host.querySelector<HTMLElement>('.pr-worker-entry')!;
+  await expect.element(first).toHaveTextContent('内置');
+  const picker = page.getByRole('combobox',{name:'Redi Worker · 任务 Worker 模型'});
+  await expect.element(picker).toBeDisabled();
+  await page.getByRole('button',{name:/Redi Worker · 角色授权/}).click();
+  const access = page.getByRole('group',{name:'Redi Worker · 角色授权'});
+  const manager = access.getByRole('checkbox',{name:'项目管理者'});
+  await expect.element(manager).not.toBeChecked();
+  await access.getByText('项目管理者').click();
+  await expect.element(manager).toBeChecked();
+  await expect.element(picker).toHaveTextContent('跟随委派角色');
+  await capture(first);
+  await picker.click();
+  await page.getByRole('option',{name:'studio/worker'}).click();
+  await page.getByRole('button',{name:'保存',exact:true}).click();
+  await expect.poll(() => fixture.project.revision).toBe(3);
+  await page.getByRole('button',{name:/关闭.*设置/}).click();
+  await openWorkerSettings(host);
+  await expect.element(picker).toHaveTextContent('studio/worker');
+  await page.getByRole('combobox',{name:'项目管理者 · 任务 Worker Agent'}).click();
+  await expect.element(page.getByRole('option',{name:/Redi Worker/})).toBeVisible();
+  expect(fixture.launches).toHaveLength(0);
+},30000);
+
 it('loads task Worker models on demand and explains native access', async () => {
   await page.viewport(1380,1120);
   await (commands as unknown as {installTerminalAgentIconRoutes: () => Promise<void>}).installTerminalAgentIconRoutes();
@@ -490,7 +521,7 @@ it('manages role access in settings for an existing project without an Antigravi
   const manager = group.getByRole('checkbox',{name:'项目管理者'});
   await expect.element(agy).toBeDisabled();
   await expect.element(settings).toHaveTextContent('未安装');
-  expect(settings.querySelectorAll('.pr-worker-entry')).toHaveLength(5);
+  expect(settings.querySelectorAll('.pr-worker-entry')).toHaveLength(6);
   await page.getByRole('button',{name:'OpenCode · 角色授权 · 未授权'}).click();
   await expect.element(page.getByRole('group',{name:'OpenCode · 角色授权'}).getByRole('checkbox',{name:'项目管理者'})).toBeDisabled();
   await page.getByRole('button',{name:'Antigravity CLI · 角色授权 · 未授权'}).click();

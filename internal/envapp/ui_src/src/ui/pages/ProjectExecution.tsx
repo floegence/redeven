@@ -116,7 +116,7 @@ export function ProjectExecution(props: {
         if (!allowed(id) && own()?.worker !== id) continue;
         const profile = profileFor(id);
         const detail = profile && workerDetail(profile);
-        choices.push({ value: id, label: projectWorkerName(id), description: warning(id) ?? (detail ? i18n.t(detail) : profile?.version) });
+        choices.push({ value: id, label: projectWorkerName(id), description: warning(id) ?? (detail ? i18n.t(detail) : id === 'redi' ? labels().builtin : profile?.version) });
       }
       return choices;
     };

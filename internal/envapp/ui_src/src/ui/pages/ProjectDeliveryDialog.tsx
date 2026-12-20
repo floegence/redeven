@@ -173,8 +173,8 @@ export function ProjectDeliveryDialog(props: {
             </Show>
           </Show>
           <Show when={review()}>{current => <div class="pr-application">
-            <span><ProjectWorkerMark agent={current().worker_agents[0]} /><strong>{projectWorkerName(current().worker_agents[0])}</strong>{current().worker_version} · {current().worker_model || labels().agentDefault}</span>
-            <code>{current().baseline.slice(0,12)} · {i18n.t('shell.nav.flower')} · {initial.model}</code><p>{i18n.t('projectRole.nativeAccess')}</p>
+            <span><ProjectWorkerMark agent={current().worker_agents[0]} /><strong>{projectWorkerName(current().worker_agents[0])}</strong>{current().worker_agents[0] !== 'redi' && current().worker_version} · {current().worker_model || labels().agentDefault}</span>
+            <code>{current().baseline.slice(0,12)} · {i18n.t('shell.nav.flower')} · {initial.model}</code><p>{current().worker_agents[0] === 'redi' ? labels().rediScope : i18n.t('projectRole.nativeAccess')}</p>
           </div>}</Show>
           <p>{i18n.t('projectReview.scope')}</p>
         </div>

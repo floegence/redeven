@@ -37,7 +37,7 @@ func (r *run) delegateProjectWorker(ctx context.Context, toolID string, args map
 		return nil, errors.New("Worker delegation lacks an authorized Redi effect attempt")
 	}
 	workerID := strings.TrimSpace(anyToString(args["worker_agent_id"]))
-	if _, specified := args["worker_agent_id"]; specified && (workerID == "" || workerID != projects.NativeWorker && !slices.Contains(work.Profile.WorkerAgents, workerID)) {
+	if _, specified := args["worker_agent_id"]; specified && (workerID == "" || !slices.Contains(work.Profile.WorkerAgents, workerID)) {
 		return nil, errors.New("Worker Agent is not selected for this Project Role")
 	}
 	task := strings.TrimSpace(anyToString(args["task"]))
@@ -45,32 +45,32 @@ func (r *run) delegateProjectWorker(ctx context.Context, toolID string, args map
 		return nil, errors.New("Worker task must contain 1 to 24576 bytes")
 	}
 	repositoryID := strings.TrimSpace(anyToString(args["repository_id"]))
-	native := repositoryID == ""
-	if native && workerID != "" && workerID != projects.NativeWorker || !native && workerID == projects.NativeWorker {
-		return nil, errors.New("Redi handles work without a repository; select a registered repository for a CLI worker. Do not substitute workers.")
+	withoutDirectory := repositoryID == ""
+	if withoutDirectory && workerID != "" && workerID != projects.NativeWorker {
+		return nil, errors.New("Only Redi handles work without a repository. For a CLI select a registered repository. Do not substitute Workers.")
 	}
-	if native {
+	if withoutDirectory {
 		workerID = projects.NativeWorker
 	}
 	owner := meta.PersonalOwner()
 	binding, found, err := r.host.projectThreads.Thread(ctx, owner, r.host.authorityThreadID)
-	if err != nil || !found || binding.Archived || binding.Disabled || binding.ThreadID != threadID || binding.ProjectID != work.Binding.Scope || binding.RoleID != work.Binding.ID || strconv.FormatInt(binding.RoleVersion, 10) != work.Binding.Revision || !native && workerID != "" && !slices.Contains(binding.RoleWorkers, workerID) {
+	if err != nil || !found || binding.Archived || binding.Disabled || binding.ThreadID != threadID || binding.ProjectID != work.Binding.Scope || binding.RoleID != work.Binding.ID || strconv.FormatInt(binding.RoleVersion, 10) != work.Binding.Revision || workerID != "" && !slices.Contains(binding.RoleWorkers, workerID) {
 		return nil, errors.New("Project Role Worker selection is unavailable or has changed")
 	}
 	var directory string
-	if !native {
+	if !withoutDirectory {
 		repositories, err := r.workerRepositories(ctx, owner, binding.ProjectID)
 		index := slices.IndexFunc(repositories, func(repo projects.Repository) bool { return repo.ID == repositoryID })
 		if err != nil || index < 0 {
 			return nil, errors.New("Worker working directory is not a registered repository in this Project")
 		}
 		directory = repositories[index].Path
-		for _, key := range []string{"materials", "resource_ids", "use_web", "use_extensions"} {
-			if _, exists := args[key]; exists {
-				return nil, errors.New("source and extension grants apply only to a repository-free Redi Worker")
-			}
-		}
 	}
+	inputs, err := workerInputs(args)
+	if err != nil {
+		return nil, err
+	}
+	hasInputs := len(inputs.Materials) > 0 || len(inputs.Resources) > 0 || inputs.Web || inputs.Extensions
 	item, err := r.host.workerAgents.store.ThreadWorkItem(ctx, owner, binding.ProjectID, binding.RoleID, threadID)
 	if err != nil || item.ID != anyToString(args["work_item_id"]) || item.RepositoryID != repositoryID {
 		return nil, errors.New("delegate only within the work item and repository bound to this conversation; open a work item first")
@@ -85,24 +85,13 @@ func (r *run) delegateProjectWorker(ctx context.Context, toolID string, args map
 		return nil, fmt.Errorf("worker was not newly admitted; inspect the latest attempt before continuing, do not replay: %w", projects.ErrConflict)
 	}
 	var execute nativeWorkerTask
-	if native {
-		if binding.Delivery || item.Scope != nil || item.Children != 0 || developmentRequest(meta) != "" || r.workerProvider == nil {
-			return nil, ErrProjectThreadScope
-		}
-		route, err := r.host.workerAgents.store.WorkerRoute(ctx, owner, binding.ProjectID, binding.RoleID, binding.RoleWorkers)
-		if err != nil {
-			return nil, err
-		}
-		if route.Preference.Mode == "fixed" {
-			return nil, errors.New("the fixed Worker requires a repository; repository-free execution is blocked by routing policy")
-		}
-		routeRevision = &route.Revision
-		reason = "native"
-		execute, err = r.nativeWorkerTask(ctx, binding, item, args)
-		if err != nil {
-			return nil, err
-		}
-	} else if item.Scope != nil {
+	if withoutDirectory && (binding.Delivery || item.Scope != nil || item.Children != 0 || developmentRequest(meta) != "") {
+		return nil, ErrProjectThreadScope
+	}
+	if hasInputs && (item.Scope != nil || binding.Delivery || developmentRequest(meta) != "") {
+		return nil, ErrProjectThreadScope
+	}
+	if item.Scope != nil {
 		if workerID != "" && workerID != item.Scope.Worker {
 			return nil, projects.ErrConflict
 		}
@@ -121,12 +110,27 @@ func (r *run) delegateProjectWorker(ctx context.Context, toolID string, args map
 			return nil, err
 		}
 		routeRevision = &route.Revision
+		if hasInputs && workerID == "" {
+			workerID = projects.NativeWorker
+		}
 		workerID, reason, err = r.host.workerAgents.delegationWorker(ctx, route, directory, r.stateDir, workerID, previous)
 		if err != nil {
 			return nil, err
 		}
 		if previous == "" {
 			workerModel = route.WorkerModels[workerID]
+		}
+	}
+	if hasInputs && workerID != projects.NativeWorker {
+		return nil, errors.New("selected project inputs require an authorized Redi Worker")
+	}
+	if workerID == projects.NativeWorker {
+		if workerModel == "" {
+			workerModel = r.currentModelID
+		}
+		execute, err = r.nativeWorkerTask(ctx, binding, item, inputs, task, workerModel)
+		if err != nil {
+			return nil, err
 		}
 	}
 	var authorize func(context.Context) error

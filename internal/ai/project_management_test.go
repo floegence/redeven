@@ -250,7 +250,11 @@ func exerciseManagerAssignment(t *testing.T, interrupt bool) {
 			if len(work) == 1 {
 				create = projects.WithWorkItemCreation(create, work[0])
 			}
-			create = WithProjectThreadCreation(create, project, roleID, 1, key, digest[:])
+			version := int64(1)
+			if len(work) == 1 {
+				version = 2
+			}
+			create = WithProjectThreadCreation(create, project, roleID, version, key, digest[:])
 		}
 		thread, err := svc.CreateThreadWithOptions(create, meta, CreateThreadRequest{ClientRequestID: key, Title: "Test", ModelID: "openai/gpt-5-mini", PermissionType: config.AIPermissionFullAccess})
 		if err != nil {
@@ -324,6 +328,13 @@ func exerciseManagerAssignment(t *testing.T, interrupt bool) {
 		t.Fatal(replay, err)
 	}
 	if interrupt {
+		current, err := store.Workspace(ctx, owner, project)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := store.Apply(ctx, owner, project, "roles", role, projects.Change{RequestID: uuid.NewString(), Revision: current.Project.Revision, Name: "Reviewer", Soul: "SPECIALIST_PRIVATE_PROFILE", WorkerAgents: []string{projects.NativeWorker}}); err != nil {
+			t.Fatal(err)
+		}
 		assignedItem.Store(items[0].ID)
 		resumed := start(role, "FINISH_REVIEW", items[0].ID)
 		await(resumed, func() bool { return workerCalls.Load() > 0 })
@@ -347,7 +358,11 @@ func exerciseManagerAssignment(t *testing.T, interrupt bool) {
 	if _, err := svc.sendProjectAssignment(ctx, meta, req); err == nil {
 		t.Fatal("changed request replayed")
 	}
-	if _, err := store.Apply(ctx, owner, project, "roles", role, projects.Change{RequestID: uuid.NewString(), Revision: 3, Name: "Reviewer", Soul: "Paused", Disabled: new(true)}); err != nil {
+	latest, err := store.Workspace(ctx, owner, project)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Apply(ctx, owner, project, "roles", role, projects.Change{RequestID: uuid.NewString(), Revision: latest.Project.Revision, Name: "Reviewer", Soul: "Paused", Disabled: new(true)}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := svc.SendUserTurn(ctx, meta, SendUserTurnRequest{ClientRequestID: uuid.NewString(), ThreadID: items[0].ThreadID, Input: RunInput{Text: "do not run"}}); err == nil {

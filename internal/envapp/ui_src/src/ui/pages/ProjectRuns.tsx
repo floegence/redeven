@@ -11,6 +11,7 @@ import { projectWorkerName } from './ProjectRoleExtensions';
 
 type Progress = { phase: 'worker' | 'verification'; since_ms: number; pid?: number; revision?: string };
 type Attempt = {
+  worker_model?: string; worker_tools?: string[];
   work_id: string; work_item_id: string; project_id: string; worker_agent_id: string; task: string;
   status: string; started_at_ms: number; ended_at_ms?: number; acknowledged: boolean; notice?: string; progress?: Progress;
 };
@@ -108,6 +109,8 @@ export function ProjectRuns(props: {project: string; item: string; latest?: stri
         <Show when={run().progress?.pid}>{pid => <code>{i18n.t('runtimeMonitor.pid')} {pid()}</code>}</Show>
       </header>
       <p>{run().task}</p>
+      <Show when={run().worker_model}>{model => <code class="pr-run-model">{model()}</code>}</Show>
+      <Show when={run().worker_tools?.length}><ol class="pr-run-steps"><For each={run().worker_tools}>{tool => <li><code>{tool}</code></li>}</For></ol></Show>
       <div class="pr-run-facts" role="status">
         <span>{time(run().started_at_ms)}</span>
         <Show when={run().progress}>{progress => <span>{props.phase(progress())}</span>}</Show>

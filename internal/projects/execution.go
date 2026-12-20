@@ -100,7 +100,9 @@ func (store *Store) WorkerRoute(ctx context.Context, owner session.PersonalDataO
 
 // DevelopmentWorkers gives the stable tie order for equal loads. Append new
 // adapters so installing one does not reorder existing choices.
-func DevelopmentWorkers() []string {
+func DevelopmentWorkers() []string { return append(CLIWorkers(), NativeWorker) }
+
+func CLIWorkers() []string {
 	return []string{"codex", "opencode", "pi", "claude_code", "antigravity"}
 }
 

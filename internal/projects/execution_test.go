@@ -43,7 +43,7 @@ func TestProjectWorkerInstructions(t *testing.T) {
 		t.Fatal(err)
 	}
 	role := workspace.Roles[0].ID
-	if !slices.Equal(workspace.Roles[0].WorkerAgents, DevelopmentWorkers()) {
+	if !slices.Equal(workspace.Roles[0].WorkerAgents, CLIWorkers()) {
 		t.Fatal(workspace.Roles[0].WorkerAgents)
 	}
 	for _, id := range []string{"claude_code", "antigravity"} {
@@ -67,7 +67,7 @@ func TestProjectWorkerInstructions(t *testing.T) {
 		t.Fatal(err)
 	}
 	workspace, err = store.Workspace(ctx, owner, project)
-	if err != nil || !slices.Equal(workspace.Roles[0].WorkerAgents, DevelopmentWorkers()) || workspace.Execution.WorkerModels["pi"] != "team/fixture" || workspace.Execution.WorkerModels["antigravity"] != "fixture-1" || workspace.Execution.WorkerModels["claude_code"] != "sonnet[1m]" || workspace.Execution.ForRole(role).Worker != "pi" || workspace.Execution.ForRole("other").Mode != "instruction" {
+	if err != nil || !slices.Equal(workspace.Roles[0].WorkerAgents, CLIWorkers()) || workspace.Execution.WorkerModels["pi"] != "team/fixture" || workspace.Execution.WorkerModels["antigravity"] != "fixture-1" || workspace.Execution.WorkerModels["claude_code"] != "sonnet[1m]" || workspace.Execution.ForRole(role).Worker != "pi" || workspace.Execution.ForRole("other").Mode != "instruction" {
 		t.Fatal(workspace.Execution, err)
 	}
 	data, _ := json.Marshal(workspace.Execution.Default)

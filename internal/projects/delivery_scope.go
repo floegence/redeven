@@ -61,7 +61,7 @@ func bindDeliveryScope(ctx context.Context, tx *sql.Tx, project, item string, de
 	if _, err := hex.DecodeString(scope.Baseline); err != nil {
 		return ErrInvalid
 	}
-	if err := bindWorkerModel(ctx, tx, project, item, scope.Worker, delivery.WorkerModel); err != nil {
+	if err := bindWorkerModel(ctx, tx, project, item, scope.Worker, delivery.WorkerModel, delivery.RoleModel); err != nil {
 		return err
 	}
 	if delivery.Source != "" {

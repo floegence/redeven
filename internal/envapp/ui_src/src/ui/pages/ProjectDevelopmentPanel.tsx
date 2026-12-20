@@ -86,10 +86,10 @@ export default function ProjectDevelopmentPanel(props:DevelopmentSetup & {projec
       <small>{labels().pinWorker}</small>
     </div></Show>
     <Show when={current() && preview()}>{scope=><div class="pr-answer-source" role="status">
-      <strong><ProjectWorkerMark agent={scope().worker}/>{scope().worker_version} · {scope().worker_model || labels().agentDefault}</strong>
+      <strong><ProjectWorkerMark agent={scope().worker}/>{scope().worker === 'redi' ? projectWorkerName('redi') : scope().worker_version} · {scope().worker_model || labels().agentDefault}</strong>
       <small>{target.role} · {scope().model}</small>
     </div>}</Show>
-    <p>{copy().scope}</p><p>{i18n.t('projectRole.nativeAccess')}</p><small>{copy().cost}</small>
+    <p>{copy().scope}</p><p>{preview()?.worker === 'redi' ? labels().rediScope : i18n.t('projectRole.nativeAccess')}</p><small>{copy().cost}</small>
     <Show when={error()}><div role="alert" class="text-destructive">
       {error()==='answer_model'?projectAnswers[i18n.locale()].modelError:error()==='capacity'?projectExecution[i18n.locale()].limit:i18n.t(error()==='repository'?'projectDelivery.invalidRepo':error()==='worker'||error()==='sandbox'?workerBlockReason(error()):'channelSetup.conflict')}
     </div></Show>

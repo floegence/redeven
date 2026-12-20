@@ -99,7 +99,7 @@ fi`)
 	if _, err := store.Apply(ctx, owner, project, "repositories", "", projects.Change{Revision: 2, Name: "Core", Path: repo, RequestID: uuid.NewString()}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := store.Apply(ctx, owner, project, "roles", "", projects.Change{Revision: 3, Name: "Writer", Soul: "PRIVATE_WRITER_PROFILE", WorkerAgents: []string{"claude_code"}, RequestID: uuid.NewString()}); err != nil {
+	if _, err := store.Apply(ctx, owner, project, "roles", "", projects.Change{Revision: 3, Name: "Writer", Soul: "PRIVATE_WRITER_PROFILE", WorkerAgents: []string{"claude_code", projects.NativeWorker}, RequestID: uuid.NewString()}); err != nil {
 		t.Fatal(err)
 	}
 	workspace, err := store.Workspace(ctx, owner, project)

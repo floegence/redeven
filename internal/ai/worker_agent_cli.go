@@ -35,11 +35,12 @@ type workerAgentCLI struct{ id, name, version, shell string }
 
 // Command words may appear in shell source. Only use these fixed literals.
 var workerAgentNames = map[string]struct{ display, command string }{
-	"codex":       {"Codex", "codex"},
-	"opencode":    {"OpenCode", "opencode"},
-	"pi":          {"Pi", "pi"},
-	"claude_code": {"Claude Code", "claude"},
-	"antigravity": {"Antigravity CLI", "agy"},
+	projects.NativeWorker: {"Redi Worker", ""},
+	"codex":               {"Codex", "codex"},
+	"opencode":            {"OpenCode", "opencode"},
+	"pi":                  {"Pi", "pi"},
+	"claude_code":         {"Claude Code", "claude"},
+	"antigravity":         {"Antigravity CLI", "agy"},
 }
 
 func (cli workerAgentCLI) command() string { return workerAgentNames[cli.id].command }
@@ -135,6 +136,9 @@ func workerCLI(id, shell, repo string) (workerAgentCLI, error) {
 }
 
 func resolveWorkerAgent(ctx context.Context, id, shell, repo, stateDir string) (workerAgentCLI, error) {
+	if id == projects.NativeWorker {
+		return workerAgentCLI{id: id, name: workerAgentNames[id].display, version: "native"}, nil
+	}
 	cli, err := workerCLI(id, shell, repo)
 	if err != nil {
 		return cli, err

@@ -53,7 +53,7 @@ cat
 					t.Fatal(err)
 				}
 			}
-			for _, id := range projects.DevelopmentWorkers() {
+			for _, id := range projects.CLIWorkers() {
 				name := (workerAgentCLI{id: id}).command()
 				switch {
 				case name == "agy":
@@ -73,6 +73,12 @@ cat
 				t.Fatal(catalog)
 			}
 			for i, item := range catalog.Items {
+				if item.ID == projects.NativeWorker {
+					if !item.Available || item.Version != "native" {
+						t.Fatal(item)
+					}
+					continue
+				}
 				cli, err := workerCLI(item.ID, path, repo)
 				if err != nil || !item.Available || item.ID != projects.DevelopmentWorkers()[i] || item.Version != cli.command()+" fixture" {
 					t.Fatalf("unexpected probe: %+v %v", item, err)

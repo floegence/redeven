@@ -77,7 +77,7 @@ func (service *Service) PreviewDevelopment(ctx context.Context, meta *session.Me
 	if _, err := service.initResolvedProviderAdapter(model); err != nil {
 		return empty, ErrNotConfigured
 	}
-	return projects.DevelopmentScope{Repository: repository, Baseline: baseline, Worker: worker.ID, WorkerModel: workspace.Execution.WorkerModels[worker.ID], Version: worker.Version, Policy: workspace.Execution.Revision, RoleVersion: role.Version, Model: model.ID, Profile: profile}, nil
+	return projects.DevelopmentScope{Repository: repository, Baseline: baseline, Worker: worker.ID, WorkerModel: workspace.Execution.WorkerModel(worker.ID, model.ID), Version: worker.Version, Policy: workspace.Execution.Revision, RoleVersion: role.Version, Model: model.ID, Profile: profile}, nil
 }
 
 func (service *Service) BeginDevelopment(ctx context.Context, claim projects.DevelopmentJob) error {

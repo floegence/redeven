@@ -27,13 +27,16 @@ func TestProjectNativeWorkerWithoutRepository(t *testing.T) {
 		t.Fatal(err)
 	}
 	role := workspace.Roles[0].ID
+	if _, err := store.Apply(ctx, owner, project, "roles", role, Change{Revision: 1, RequestID: uuid.NewString(), Name: workspace.Roles[0].Name, Soul: workspace.Roles[0].Soul, WorkerAgents: []string{NativeWorker}}); err != nil {
+		t.Fatal(err)
+	}
 	for _, thread := range []string{"first", "second"} {
-		bindTestThread(t, ctx, store, owner, project, role, 1, thread)
+		bindTestThread(t, ctx, store, owner, project, role, 2, thread)
 		item, err := store.OpenWorkItem(ctx, owner, project, role, thread, "", "Summarize", "Cite sources")
 		if err != nil {
 			t.Fatal(err)
 		}
-		attempt := WorkerRun{ID: thread, ProjectID: project, RoleID: role, ThreadID: thread, WorkItemID: item, WorkerID: "redi", Task: "Summarize"}
+		attempt := WorkerRun{ID: thread, ProjectID: project, RoleID: role, ThreadID: thread, WorkItemID: item, WorkerID: "redi", WorkerModel: "local/model", Task: "Summarize"}
 		reserve := func(cwd string) error {
 			return store.ReserveWorker(ctx, owner, attempt, "turn", "run", "call", "native", cwd)
 		}
@@ -276,7 +279,7 @@ func TestProjectWorkItemMigrationRetainsLegacyRunInSourceOnly(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, table := range []string{"project_native_deliveries", "project_worker_models", "project_assignment_reports", "project_work_children", "project_development_jobs", "project_development_grants", "project_reply_proofs", "project_answer_attempts", "project_answer_grants", "project_scope_renewals", "project_handoffs", "project_work_progress", "project_execution", "project_patch_receipts", "project_reply_grants", "project_delivery_evidence", "project_delivery_scopes", "project_channel_links", "project_channel_accounts", "project_extensions", "project_resource_guides", "project_connections", "project_sources", "project_cloud_resources", "project_channel_requests", "project_channel_routes", "project_deliveries", "project_assignments", "project_decisions", "project_team", "project_work_attempts", "project_work_intents", "project_work_threads", "project_work_items"} {
+	for _, table := range []string{"project_redi_steps", "project_native_deliveries", "project_worker_models", "project_assignment_reports", "project_work_children", "project_development_jobs", "project_development_grants", "project_reply_proofs", "project_answer_attempts", "project_answer_grants", "project_scope_renewals", "project_handoffs", "project_work_progress", "project_execution", "project_patch_receipts", "project_reply_grants", "project_delivery_evidence", "project_delivery_scopes", "project_channel_links", "project_channel_accounts", "project_extensions", "project_resource_guides", "project_connections", "project_sources", "project_cloud_resources", "project_channel_requests", "project_channel_routes", "project_deliveries", "project_assignments", "project_decisions", "project_team", "project_work_attempts", "project_work_intents", "project_work_threads", "project_work_items"} {
 		if _, err := tx.Exec("DROP TABLE " + table); err != nil {
 			t.Fatal(err)
 		}

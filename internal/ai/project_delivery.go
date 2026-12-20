@@ -102,7 +102,7 @@ func (s *Service) PreviewChannelDelivery(ctx context.Context, meta *session.Meta
 		return preview, err
 	}
 	request.Workers = []string{worker.ID}
-	request.WorkerModel = workspace.Execution.WorkerModels[worker.ID]
+	request.WorkerModel = workspace.Execution.WorkerModel(worker.ID, request.ModelID)
 	request.Baseline, request.WorkerVersion, request.PolicyRevision = base, worker.Version, workspace.Execution.Revision
 	return ProjectDeliveryPreview{ProjectDeliveryRequest: request, Reason: reason}, nil
 }
@@ -183,7 +183,7 @@ func (s *Service) beginProjectDelivery(ctx context.Context, meta *session.Meta, 
 	if index < 0 {
 		return empty, projects.ErrConflict
 	}
-	if request.Scope != nil && (request.PolicyRevision != workspace.Execution.Revision || request.WorkerModel != workspace.Execution.WorkerModels[request.Scope.Worker]) {
+	if request.Scope != nil && (request.PolicyRevision != workspace.Execution.Revision || request.WorkerModel != workspace.Execution.WorkerModel(request.Scope.Worker, request.ModelID)) {
 		return empty, projects.ErrConflict
 	}
 	if request.Scope != nil {
@@ -226,6 +226,7 @@ func (s *Service) beginProjectDelivery(ctx context.Context, meta *session.Meta, 
 			return empty, err
 		}
 	}
+	request.Delivery.RoleModel = request.ModelID
 	create := projects.WithDelivery(WithProjectThreadCreation(ctx, project, request.RoleID, request.Version, key, digest[:]), request.Delivery)
 	thread, err := s.CreateThreadWithOptions(create, meta, CreateThreadRequest{ClientRequestID: key, Title: workerBoundedText(request.Goal, 120), ModelID: request.ModelID, WorkingDir: &path, PermissionType: config.AIPermissionFullAccess})
 	if err != nil {

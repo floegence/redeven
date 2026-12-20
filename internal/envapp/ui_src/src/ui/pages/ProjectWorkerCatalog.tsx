@@ -36,7 +36,7 @@ function WorkerModelSelect(props: {
     // Keep an explicit alias usable even when the SDK only lists model families.
     const alias = props.available && claude() && custom.length <= 256 && /^[A-Za-z0-9_][A-Za-z0-9_.:+@-]*(?:\/[A-Za-z0-9_][A-Za-z0-9_.:+@-]*)*(?:\[[A-Za-z0-9]+\])?$/.test(custom);
     return [
-      { value: '', label: labels().agentDefault },
+      { value: '', label: props.worker === 'redi' ? labels().followRole : labels().agentDefault },
       ...(selected && !ids.includes(selected) ? [{ value: selected, label: selected, disabled: true }] : []),
       ...ids.map(id => ({ value: id, label: id })),
       ...(alias && selected !== custom && !ids.includes(custom) ? [{ value: custom, label: custom, description: labels().modelAlias }] : []),
@@ -103,6 +103,7 @@ export function ProjectWorkerCatalog(props: {
     const status = () => {
       const item = profile();
       if (!item) return i18n.t('terminal.programNotChecked');
+      if (installed() && id === 'redi') return labels().builtin;
       if (installed()) return i18n.t('terminal.programInstalled');
       if (item.reason === 'not_installed') return i18n.t('terminal.programNotInstalled');
       return i18n.t(workerDetail(item) ?? 'projectRole.unavailable');
@@ -118,7 +119,7 @@ export function ProjectWorkerCatalog(props: {
       <div class="pr-worker-model">
         <div class="pr-worker-info">
           <span class="pr-dispatch-source"><ProjectWorkerMark agent={id} />{name}</span>
-          <span class="pr-worker-install" data-installed={!!installed()} title={profile()?.version}>{status()}</span>
+          <span class="pr-worker-install" data-installed={!!installed()} title={id === 'redi' ? undefined : profile()?.version}>{status()}</span>
         </div>
         <button type="button" class="pr-worker-access" aria-expanded={open()} aria-controls={panel}
           aria-label={name + ' · ' + labels().access + ' · ' + (count() || labels().noAccess)} onClick={() => expand(open() ? undefined : id)}>
@@ -130,6 +131,7 @@ export function ProjectWorkerCatalog(props: {
       <div class="pr-dispatch-options" data-open={open()} inert={!open()} aria-hidden={!open()} id={panel}>
         <div><Show when={mounted()}><fieldset class="pr-worker-roles" disabled={props.disabled}>
           <legend class="sr-only">{name} · {labels().access}</legend>
+          <Show when={id === 'redi'}><p>{labels().rediScope}</p></Show>
           <For each={props.roles}>{role => {
             const control = createUniqueId();
             return <div class="pr-choice">
