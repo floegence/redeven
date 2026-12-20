@@ -50,6 +50,9 @@ await session.run(async () => {
     await session.wait(build, 240000);
     assert.equal(build.exitCode, 0);
   }
+  const textFirst = process.argv[2] === '--text-first';
+  assert.equal(process.argv.length, textFirst ? 3 : 2, 'expected no arguments or --text-first');
+  const prompt = textFirst ? 'Explain these findings in plain text' : 'Read the four temporary sample files';
   const dir = path.join(state, 'files');
   await mkdir(dir);
   const log = createWriteStream(out + '/server.log');
@@ -104,7 +107,7 @@ await session.run(async () => {
       Array.isArray(input.input) &&
       input.input
         .slice(-40)
-        .some((v) => v.role === 'user' && JSON.stringify(v.content).includes('Read the four temporary sample files'));
+        .some((v) => v.role === 'user' && JSON.stringify(v.content).includes(prompt));
 
     const mode = phase;
     report.requests.push({
@@ -118,6 +121,11 @@ await session.run(async () => {
       bytes: chunks.reduce((s, x) => s + x.length, 0),
       at: Date.now(),
     });
+    if (live && !isCheckpoint && mode === 'prose') {
+      assert(edited);
+      report.proseStart = Date.now();
+      permit = 3000;
+    }
     if (live && !isCheckpoint && edited && mode === 'tools' && !toolSent) {
       toolSent = true;
       report.toolsSent = Date.now();
@@ -166,7 +174,7 @@ await session.run(async () => {
         if (published < permit) {
           report.times.push(Date.now());
           delta(
-            (published ? '\n\n' : '') + mode + ' entry ' + ++published + ' for live scrolling. 可选择的中文段落，保持阅读位置。',
+            (published ? '\n\n' : '') + 'prose entry ' + ++published + ' for live scrolling. 可选择的中文段落，保持阅读位置。',
           );
         }
         await wait(52);
@@ -309,7 +317,7 @@ await session.run(async () => {
     report.sourcePrompt = original.prompt;
     assert.match(original.prompt, /Synthetic request 900/);
     console.log('Source', original.prompt);
-    report.variant = 'edit turn 900 in place after startup';
+    report.variant = textFirst ? 'text-first-terminal-selection' : 'tools-first-follow';
     await wait(1200);
     await save();
     await region.evaluate((v) => {
@@ -425,7 +433,7 @@ await session.run(async () => {
     await segment('idle', 3);
     await snap('before-edit');
     const edit = async () => {
-      phase = 'tools';
+      phase = textFirst ? 'prose' : 'tools';
       const row = region.locator('[data-flower-message-id]:has(.flower-message-copy-button-user)').last();
       await row.waitFor();
       const offset = await row.evaluate(
@@ -441,9 +449,9 @@ await session.run(async () => {
       await field.waitFor();
       console.log('editor target', await field.inputValue());
       assert.match(await field.inputValue(), /Synthetic request 900/);
-      await field.fill('Read the four temporary sample files for this scrolling check.');
+      await field.fill(prompt + ' for this scrolling check.');
       await wait(450);
-      await mark('tools-editor');
+      await mark('editor');
       await page.evaluate(() => {
         window.stage = 'submitting';
       });
@@ -455,35 +463,42 @@ await session.run(async () => {
       await region.locator('[data-flower-message-editing] [data-flower-primary-action="send"]').click();
       const reply = await receipt;
       report.ack = Date.now();
-      await page.evaluate(() => (window.stage = 'waiting-for-tools'));
+      await page.evaluate(() => (window.stage = 'waiting-for-output'));
       assert.ok(reply.ok(), (await reply.text()).slice(0, 240));
       await save();
       await field.waitFor({ state: 'detached' });
+      if (textFirst) {
+        await waitUntil(() => report.proseStart, 'first prose request', 175000);
+        assert(await has(prompt));
+        return;
+      }
       await waitUntil(() => toolResults === 4, 'four real file_read results', 175000);
       report.fileReads = toolResults;
       report.observedTools = Date.now();
       await waitUntil(async () => {
-        const display = (await region.innerText()).split('Read the four temporary sample files').at(-1);
+        const display = (await region.innerText()).split(prompt).at(-1);
         return /example-[1-4]\.txt|4 tool calls/i.test(display);
       }, 'compact tool summary');
       report.toolsDisplay = (await region.innerText()).slice(-420);
       console.log('visible', report.toolsDisplay);
-      assert(!(await has('tools entry 1')));
+      assert(!(await has('prose entry 1')));
       await wait(850);
       await mark('tools-initial');
       assert(await atTail());
-      assert(await has('Read the four temporary sample files'));
+      assert(await has(prompt));
     };
     await edit();
     await save();
-    assert.equal(published, 0);
-    permit = 3000;
-    const begin = Date.now();
+    if (!textFirst) {
+      assert.equal(published, 0);
+      permit = 3000;
+    }
+    const begin = report.proseStart ?? Date.now();
     await waitUntil(
       async () => {
         const visible = await region.innerText();
-        if (!report.firstProse && visible.includes('tools entry ')) report.firstProse = { at: Date.now(), published };
-        return visible.includes('tools entry 18 ');
+        if (!report.firstProse && visible.includes('prose entry ')) report.firstProse = { at: Date.now(), published };
+        return visible.includes('prose entry 18 ');
       },
       'live text',
       16000,
@@ -496,7 +511,7 @@ await session.run(async () => {
         const b = v.getBoundingClientRect();
         window.anchor = [...v.querySelectorAll('p')].find((p) => {
           const q = p.getBoundingClientRect();
-          return q.top > b.top + 110 && q.bottom < b.bottom - 110 && p.textContent.includes('tools entry');
+          return q.top > b.top + 110 && q.bottom < b.bottom - 110 && p.textContent.includes('prose entry');
         });
         if (!window.anchor) throw Error('anchor unavailable');
         return window.anchor.textContent;
@@ -525,20 +540,24 @@ await session.run(async () => {
     await segment('resumed', 6);
     await mark('resumed-check');
     assert(!report['resumed-check'].latest && report['resumed-check'].gap < 220);
-    const drag = await region.evaluate((v) => {
-      const r = v.getBoundingClientRect();
-      for (const p of v.querySelectorAll('p')) {
-        const b = p.getBoundingClientRect();
-        if (p.textContent.includes('tools entry') && b.top > r.top + 90 && b.bottom < r.bottom - 90)
-          return { x: b.left + 2, y: b.top + b.height / 2 };
-      }
-    });
-    assert(drag);
-    await page.mouse.move(drag.x, drag.y);
-    await page.mouse.down();
-    await page.mouse.move(drag.x + 165, drag.y, { steps: 10 });
-    await page.mouse.up();
-    await wait(350);
+    const selectParagraph = async () => {
+      const drag = await region.evaluate((v) => {
+        const r = v.getBoundingClientRect();
+        for (const p of v.querySelectorAll('p')) {
+          const b = p.getBoundingClientRect();
+          if (p.textContent.includes('prose entry') && b.top > r.top + 90 && b.bottom < r.bottom - 90)
+            return { x: b.left + 2, y: b.top + b.height / 2 };
+        }
+      });
+      assert(drag);
+      await page.mouse.move(drag.x, drag.y);
+      await page.mouse.down();
+      await page.mouse.move(drag.x + 165, drag.y, { steps: 10 });
+      await page.mouse.up();
+      await wait(350);
+      return drag;
+    };
+    const drag = await selectParagraph();
     const selected = () => page.evaluate(() => document.getSelection().toString());
     const chosen = await selected();
     assert(chosen.length >= 7);
@@ -575,18 +594,41 @@ await session.run(async () => {
     await wait(700);
     await segment('latest', 5);
     await mark('clicked-latest');
+    const target = textFirst && (await selectParagraph());
+    if (target) {
+      report.retainedSelection = await selected();
+      assert(report.retainedSelection.length >= 7);
+      await lockAnchor();
+      await mark('last-selected');
+      await wait(850);
+      assert.equal(await selected(), report.retainedSelection);
+    }
     await region.evaluate((v) => {
       window.stage = 'finish';
-      window.firstParagraph = [...v.querySelectorAll('p')].find((p) => p.textContent.startsWith('tools entry 1 '));
+      window.firstParagraph = [...v.querySelectorAll('p')].find((p) => p.textContent.startsWith('prose entry 1 '));
       window.answerID = window.firstParagraph.closest('[data-flower-message-id]').dataset.flowerMessageId;
     });
     finish = true;
     report.published = published;
-    await waitUntil(async () => (await status()) === 'success' && (await atTail()), 'final settlement', 60000);
+    await waitUntil(async () => (await status()) === 'success' && (textFirst || (await atTail())), 'final settlement', 60000);
+    if (target) {
+      await wait(1200);
+      await mark('final-held');
+      const held = await page.evaluate(() => window.framesLog.filter((f) => f.phase === 'finish'));
+      assert(held.length > 12 && held.every((f) => f.selection === report.retainedSelection && f.anchor !== null));
+      assert.equal(await selected(), report.retainedSelection);
+      report.drift = Math.max(...held.map((f) => Math.abs(f.anchor - report['last-selected'].anchor)));
+      assert(report.drift <= 1);
+      await page.mouse.click(target.x, target.y);
+      await wait(250);
+      assert.equal(await selected(), '');
+      await wheel(24000);
+      await waitUntil(atTail, 'final return', 5000);
+    }
     await wait(1200);
     await mark('final');
     assert(await atTail());
-    assert(await has('tools entry ' + published + ' '));
+    assert(await has('prose entry ' + published + ' '));
     await counters('settled');
     await cd.send('HeapProfiler.collectGarbage');
     await wait(300);
@@ -647,16 +689,19 @@ await session.run(async () => {
         assert(stats.p95 <= 25 && stats.maxGap < 220, stage);
       }
     }
-    assert(report.requests.some((r) => r.isCheckpoint && r.at >= report.submit && r.at < report.toolsSent));
+    assert(report.requests.some((r) => r.isCheckpoint && r.at >= report.submit && r.at < (report.toolsSent ?? report.proseStart)));
     assert.equal(report.returns.length, 10);
     assert(report.published >= 1000);
     assert(report.times.length === published);
-    assert.equal(report.fileReads, 4);
+    if (textFirst) {
+      assert.equal(report.requests.filter((r) => r.live && !r.isCheckpoint).length, 1);
+      assert(!toolSent);
+    } else assert.equal(report.fileReads, 4);
     assert(report.firstProse.at - report.times[0] < 1000);
     assert(report.first18Ms <= 3000);
     assert(
       await region.evaluate((v, n) => {
-        const entries = Array.from(v.innerText.matchAll(/tools entry (\d+) /g), (m) => Number(m[1]));
+        const entries = Array.from(v.innerText.matchAll(/prose entry (\d+) /g), (m) => Number(m[1]));
         return entries.length === n && entries.every((v, i) => v === i + 1);
       }, published),
       'incomplete final answer',

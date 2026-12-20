@@ -403,7 +403,7 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
         const start = !atTail && list.before ? list.rows[0]?.key : undefined;
         let boundary: Boundary | undefined = start && { start_at: start };
         const far = atTail ? list.rows[0] : list.rows.at(-1);
-        let received = 0;
+        let received = 0, completingTurn = false;
         do {
           const request: ReadingRequest = { parent, direction, generation, ...boundary, limit: 40 };
           const page: ReadingPage = !attempt && atTail && !list.owner && !boundary && tailPage ? tailPage : await load(request, controller.signal);
@@ -412,10 +412,18 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
           if (sampledLeaf !== page.leaf_id) return { from: sampledLeaf, to: page.leaf_id };
           receive(next, request, page, generation, newOwner, sampledLeaf);
           received += page.nodes.length;
-          if (far && page.nodes.some(row => sameKey(row.key, far.key))) break;
+          // A paused reader refreshes from the first mounted row. When the
+          // previous tail process ends exactly on the page boundary, its
+          // answer can move to the next root row. Read that page in the same
+          // leaf before removing the process body, without chasing history.
+          if (completingTurn) break;
+          if (far && page.nodes.some(row => sameKey(row.key, far.key))) {
+            if (atTail || list.owner || list.after || far.key.kind !== 'process' || !page.next || !sameKey(page.next.anchor, far.key)) break;
+            completingTurn = true;
+          }
           boundary = page.next && { cursor: page.next };
-        } while (boundary && received < Math.max(40, list.rows.length));
-        if (start) next.before = { start_at: start };
+        } while (boundary && (completingTurn || received < Math.max(40, list.rows.length)));
+        if (start && !next.before) next.before = { start_at: start };
         prepared.set(list, next);
       }
       controller.signal.throwIfAborted();

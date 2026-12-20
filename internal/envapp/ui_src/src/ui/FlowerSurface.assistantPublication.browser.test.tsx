@@ -299,21 +299,25 @@ it.each(['tool', 'tool body', 'completed', 'body', 'long body', 'short draft', '
   } finally { gate.resolve(); bodyGate.resolve(); cancelAnimationFrame(frame); }
 });
 
-it.each((['retired first', 'publication first', 'unchanged source'] as const).flatMap(order =>
-  (['paused', 'following'] as const).map(mode => ({ order, mode })),
-))('keeps long prose visible when the final answer moves out of the process ($order, $mode)', async ({ order, mode }) => {
+it.each((['retired first', 'publication first', 'unchanged source'] as const).flatMap(order => [
+  { order, mode: 'following', full: false }, { order, mode: 'paused', full: false }, { order, mode: 'paused', full: true },
+]))('keeps long prose visible when the final answer moves out of the process ($order, $mode, full page $full)', async ({ order, mode, full }) => {
   await page.viewport(1180, 900);
   const seed = thread({ thread_id: 'publication', messages: [] });
   const text = 'Continued delivery keeps this paragraph intact, with **stable formatting** and source links. '.repeat(140) + 'end.\n\nLast line.';
   const execution = { turn_id: 'turn', run_id: 'run' };
   const process: ReadingNode = { key: { kind: 'process', id: 'turn' }, ...execution, revision: 1, created_at: '2026-12-06T18:00:00Z' };
-  const draft = { id: 'answer-item', kind: 'assistant' as const, ordinal: 1, live: true, text, ...execution };
+  const draft = { id: 'answer-item', kind: 'assistant' as const, ordinal: full ? 41 : 1, live: true, text, ...execution };
   const body = { field: 'content', bytes: text.length, preview_bytes: 0, source_id: draft.id };
-  const published = (done: boolean) => ({ ...publishedItem({ ...draft, canonical_ordinal: 2, body }, done), revision: done ? 4 : 3 });
+  const published = (done: boolean) => ({ ...publishedItem({ ...draft, canonical_ordinal: draft.ordinal + 1, body }, done), revision: done ? 4 : 3 });
   let phase = 1, subscription: number | undefined;
   const gate = deferred<void>(), finalBody = deferred<void>();
   const reads: number[] = [];
-  const history = () => publishedTranscript(seed, phase === 3 ? [{ ...process, revision: 4 }, published(true)] : [{ ...process, revision: phase }], 0, {
+  // A paused reader can have a full page when a final answer arrives at row 41.
+  const past = Array.from({ length: full ? 40 : 0 }, (_, i) => publishedItem({ id: 'past-' + i,
+    kind: 'assistant', ordinal: i + 1, canonical_ordinal: i + 1, text: 'Previous reply ' + i }, true));
+  const history = () => publishedTranscript(seed, [...past, { ...process, revision: phase === 3 ? 4 : phase },
+    ...(phase === 3 ? [published(true)] : [])], full ? 1 : 0, {
     leaf: 'leaf-' + phase, current: { view_version: phase, ...execution, items: phase === 1 ? [draft] : [],
       ...(phase === 3 ? { activity: 'idle', last_outcome: 'completed' } : { activity: 'active', run_progress: { phase: phase === 1 ? 'streaming' : 'finalizing' } }) },
     turns: { turn: { run_id: 'run', started_at: process.created_at, elapsed_ms: 0, waiting_ms: 0, work_duration_ms: 0,

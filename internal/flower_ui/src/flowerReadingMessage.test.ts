@@ -6,6 +6,34 @@ import type { FlowerHistoryBodyRequest } from './contracts/flowerSurfaceContract
 const row = (item: NonNullable<ReadingNode['item']>): ReadingNode => ({ key: { kind: 'item', id: 'msg' }, created_at: '2026-01-01T00:00:00Z', revision: 7, turn_id: 'turn', run_id: 'run', item });
 
 describe('committed reading messages', () => {
+  it('publishes the moved answer with its process on one leaf and stops after one continuation', async () => {
+    const process: ReadingNode = { key: { kind: 'process', id: 'turn' }, revision: 1, turn_id: 'turn', run_id: 'run', created_at: '2026-01-01T00:00:00Z' };
+    const answer = row({ kind: 'assistant', canonical_ordinal: 2, final: true, text: 'Finished' });
+    const page = { thread_id: 'thread', generation: 1, parent: readingRoot };
+    const cursor = (anchor: ReadingNode) => ({ ...page, scope: 'test', anchor: anchor.key });
+    let changed = 0, calls = 0, nextLeaf = 'newer';
+    const document = createFlowerReadingDocument('thread', async request => {
+      calls++;
+      expect(request.direction).toBe('after');
+      if (!request.cursor) return { ...page, leaf_id: 'final', nodes: [{ ...process, revision: 2 }], next: cursor(process) };
+      expect(request.cursor.anchor).toEqual(process.key);
+      return { ...page, leaf_id: nextLeaf, nodes: [answer], next: cursor(answer) };
+    }, () => { changed++; });
+    try {
+      document.acceptOpening({ ...page, leaf_id: 'streaming', nodes: [process] });
+      const initial = changed;
+      expect(await document.refresh(false)).toEqual({ from: 'final', to: 'newer' });
+      expect(document.rows(readingRoot)).toEqual([process]);
+      expect(changed).toBe(initial);
+      nextLeaf = 'final';
+      expect(await document.refresh(false)).toBe(true);
+      expect(changed).toBe(initial + 1);
+      expect(document.rows(readingRoot)).toEqual([{ ...process, revision: 2 }, answer]);
+      expect(document.hasMore(readingRoot, 'after')).toBe(true);
+      expect(calls).toBe(4);
+    } finally { document.dispose(); }
+  });
+
   it.each(['before', 'after'] as const)('requires every committed UTF-8 chunk when reading %s', async direction => {
     const answer = row({ kind: 'assistant', canonical_ordinal: 1, body: { source_id: 'msg', field: 'content', bytes: 10, preview_bytes: 0 } });
     const document = createFlowerReadingDocument('thread', async ({ parent }) => ({ thread_id: 'thread', parent, generation: 1, leaf_id: 'leaf', nodes: [answer] }), () => {});

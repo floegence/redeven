@@ -41,7 +41,7 @@ Test [DOM stability](../ui/flower-streaming-stability.md) on root and child. Shr
 
 ## Dense edit and follow
 
-Run [the desktop edit qualification](../../scripts/qualify_redi_dense_edit.mjs) with Node and `REDEVEN_SWITCH_PUBLISHED_FIXTURE` pointing to the verified published writer directory. The script edits turn 900 in a disposable copy, requires automatic compaction and four real read-only tools before prose, and checks at least 1,000 ordered paragraphs. The local provider holds completion until reading, selection, ten first-wheel returns and Latest have run.
+Run [the desktop edit qualification](../../scripts/qualify_redi_dense_edit.mjs) with Node and `REDEVEN_SWITCH_PUBLISHED_FIXTURE` pointing to the verified published writer directory. The script edits turn 900 in a disposable copy, requires automatic compaction and four real read-only tools before prose, and checks at least 1,000 ordered paragraphs. Repeat with `--text-first` to stream prose directly and hold a native selection across final publication before returning by wheel. Both use a local provider that holds completion through reading, selection, ten first-wheel returns and Latest.
 
 Require steady follow frame P95 ≤25 ms, gap <220 px, held anchor drift ≤1 px and the same paragraph through completion. Terminal frames must stay below 100 ms and height range below half a viewport. Retain metrics, RSS, frames, gestures, screenshots and session cleanup evidence. Only a pre-stream history rebuild with explicit recovery is transient.
 

@@ -21,6 +21,8 @@ During a live append the browser may clip a wheel at the last painted bottom. Fo
 
 [AnswerMarkdown](../../internal/flower_ui/src/AnswerMarkdown.tsx) transfers an assistant block between live, process and final rows within the same publication. Match reader, generation, thread, turn, run, item and block. Retain the parser and mounted prose. Restore both native selection endpoints and direction only when the moved nodes survive and focus and selection still permit it. Release unclaimed blocks at the microtask checkpoint. Navigation and revocation end ownership.
 
+A paused [reading document](../../internal/flower_ui/src/flowerReadingDocument.ts) refreshes forward from its first mounted row. When its former tail process ends at the root page boundary, sample one continuation on the same journal leaf before publication. This keeps the moving answer mounted even at row 41. Preserve ordinary paging in earlier history.
+
 Absorb small transient contractions during live follow. On completion ease a remaining streaming spacer to zero without waiting for another resize. When a short reply only needs position compensation, keep the preceding question stationary until subsequent growth absorbs that space. Keep spacer changes local to the viewport and its end pseudo-element. Respect reduced motion.
 
 # Boundaries
