@@ -1,7 +1,7 @@
 import { createSignal, createUniqueId, onCleanup, Show } from 'solid-js';
 import { Button, Dropdown, Input } from '@floegence/floe-webapp-core/ui';
 import { ArchiveIcon, Pencil } from '@floegence/floe-webapp-core/icons';
-import { Ellipsis, Pin, PinOff } from 'lucide-solid';
+import { Pin, PinOff, SlidersHorizontal } from 'lucide-solid';
 import { useI18n } from '../i18n';
 import { Dialog } from '../primitives/EnvAppModal';
 import { fetchSessionJSON } from '../services/sessionHTTP';
@@ -55,7 +55,7 @@ export function ProjectThreadOptions(props: {
   }
   return <>
     <span class="pr-thread-options"><Dropdown align="end" triggerClass="pr-icon" triggerAriaLabel={i18n.t('projectConversation.options')}
-      trigger={pinned() ? <Pin size={13}/> : <Ellipsis size={15}/>} items={menu} onSelect={select} /></span>
+      trigger={pinned() ? <Pin size={13}/> : <SlidersHorizontal size={13}/>} items={menu} onSelect={select} /></span>
     <Show when={title() !== undefined}><Dialog open title={i18n.t('projectConversation.rename')} class="max-w-sm"
       closeLabel={i18n.t('common.actions.close')} onOpenChange={open => { if (!open && !busy()) setTitle(undefined); }}
       footer={<><Button size="sm" variant="outline" disabled={busy()} onClick={() => setTitle(undefined)}>{i18n.t('common.actions.cancel')}</Button>

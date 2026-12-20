@@ -3,7 +3,7 @@ type: UI Contract
 title: Redi model and navigation presentation
 tags: [ai, flower, models, navigation]
 lifecycle: contract
-reviewed_at: "2026-11-24"
+reviewed_at: "2026-12-20"
 ---
 # Summary
 
@@ -25,7 +25,7 @@ Only the [model directory](../ai/model-directory-and-selection.md) server's read
 ## Permission and navigation
 Below 768px keep permission status and selection in composer More with overflow controls. Disable only permission during save. Prevent duplicates, merge authoritative response and restore confirmed value on failure.
 
-Switch warm sessions without provider/transcript remount. Discard stale loads.
+Switch warm sessions without remounting the provider, transcript or composer. Resolve embedded scope and requested thread together, once per navigation. Remember reading state before entering a draft so returning to a warm chat presents its content without an intervening blank or stale frame. Discard stale loads.
 
 # Boundaries
 
@@ -35,5 +35,6 @@ The compact header reuses one selector and requested, committed, content-present
 
 # Evidence
 
+- `redeven:internal/envapp/ui_src/src/ui/pages/ProjectPresentation.browser.test.tsx` - Embedded reads and frame-by-frame return from drafts.
 - `redeven:internal/envapp/ui_src/src/ui/FlowerSurface.modelMenu.browser.test.tsx` - New/existing, five widths, catalog order, exit, keyboard and delayed focus.
 - `redeven:desktop/scripts/check-flower-model-picker.mjs` - Built Electron desktop/narrow frames and process cleanup.

@@ -220,7 +220,7 @@ try {
   await expect(project.locator('.pr-inspect')).toHaveAccessibleName(/Codex/,{timeout:30000});
   await expect(project.locator('.pr-thread > .pr-work')).toHaveCount(1);
   await project.locator('.pr-inspect').click();
-  await expect(project.locator('.pr-runs')).toContainText('Codex');
+  await expect(project.locator('.pr-runs').getByRole('img',{name:'Codex',exact:true})).toBeVisible();
   await expect(composer).toHaveValue('What should we review next?');
   await button(project,'Close Execution').click();
   await expect.poll(()=>result.workerRequests,{timeout:20000}).toBe(2);
@@ -230,7 +230,7 @@ try {
   await related.click();
   await button(project,'Execution').click();
   const runs=project.locator('.pr-runs');
-  await expect(runs).toContainText('Codex');
+  await expect(runs.getByRole('img',{name:'Codex',exact:true})).toBeVisible();
   await expect(runs).toContainText('Completed');
   await button(project,'Close Execution').click();
   await expect(project.locator('.flower-permission-selector:visible')).toContainText('This work item only');

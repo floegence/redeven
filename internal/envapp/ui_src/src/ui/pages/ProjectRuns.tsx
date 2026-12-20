@@ -1,7 +1,7 @@
-import { createEffect, createMemo, createSignal, For, on, onCleanup, Show } from 'solid-js';
+import { createEffect, createMemo, createSignal, For, type JSX, on, onCleanup, Show } from 'solid-js';
 import { createStore, reconcile } from 'solid-js/store';
 import { Button } from '@floegence/floe-webapp-core/ui';
-import { Refresh } from '@floegence/floe-webapp-core/icons';
+import { ChevronRight, Clock, Refresh } from '@floegence/floe-webapp-core/icons';
 import { useI18n } from '../i18n';
 import { collaboration } from '../i18n/locales/projectExecution';
 import { runText } from '../i18n/locales/projectRuns';
@@ -17,7 +17,7 @@ type Attempt = {
 };
 type OutputPage = {chunks: {seq: number; text: string}[]; last_seq: number; has_more: boolean; complete: boolean; sealed: boolean};
 
-export function ProjectRuns(props: {project: string; item: string; latest?: string; state?: string; acknowledged?: boolean; phase: (progress: Progress) => string; status: (status: string) => string}) {
+export function ProjectRuns(props: {project: string; item: string; goal: string; onStatus: (state?: string) => void; controls: (run: string) => JSX.Element; latest?: string; state?: string; acknowledged?: boolean; phase: (progress: Progress) => string; status: (status: string) => string}) {
   const i18n = useI18n();
   const labels = () => runText[i18n.locale()];
   const [data, setData] = createStore<{attempts?: Attempt[]}>({});
@@ -59,6 +59,8 @@ export function ProjectRuns(props: {project: string; item: string; latest?: stri
     onCleanup(() => {abort.abort(); clearTimeout(timer);});
   }));
   const runID = createMemo(() => current()?.work_id);
+  createEffect(() => props.onStatus(current() === history()?.[0] ? current()?.status : undefined));
+  onCleanup(() => props.onStatus(undefined));
   const outputVersion = createMemo(() => current()?.progress?.revision ?? current()?.status);
   const ended = createMemo(() => !!current()?.ended_at_ms);
   createEffect(on(runID, id => {
@@ -97,37 +99,60 @@ export function ProjectRuns(props: {project: string; item: string; latest?: stri
     createEffect(on([outputVersion,revision], () => void load()));
     onCleanup(() => { abort.abort(); clearTimeout(sealCheck); });
   }));
-  return <section class="pr-runs pr-enter" aria-label={labels().title}>
-    <Show when={failed() || outputFailed()}><div role="alert">{i18n.t('projects.workFailed')}</div></Show>
+  const [now, setNow] = createSignal(Date.now());
+  createEffect(on([runID, ended], ([id, done]) => {
+    if (!id || done) return;
+    setNow(Date.now());
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    onCleanup(() => clearInterval(timer));
+  }));
+  function elapsed(run: Attempt) {
+    const seconds = Math.max(0, Math.floor(((run.ended_at_ms || now()) - run.started_at_ms) / 1000));
+    const minutes = Math.floor(seconds / 60);
+    return (minutes ? i18n.t('aiReadiness.diagnostics.elapsedMinutes',{minutes}) + ' ' : '') + i18n.t('aiReadiness.diagnostics.elapsedSeconds',{seconds:seconds % 60});
+  }
+  const reload = () => refresh(value => value + 1);
+  return <section class="pr-runs" aria-label={labels().title}>
+    <Show when={failed() || outputFailed()}><div role="alert">{i18n.t('projects.workFailed')} <Button variant="ghost" size="sm" onClick={reload}>{i18n.t('common.actions.retry')}</Button></div></Show>
     <Show when={!history() && !failed()}><span role="status">{i18n.t('common.status.loading')}</span></Show>
-    <Show when={history()?.length === 0}>{labels().empty}</Show>
-    <Show when={current()}>{run => <>
-      <header>
-        <ProjectWorkerMark agent={run().worker_agent_id} />
-        <strong>{projectWorkerName(run().worker_agent_id)}</strong>
-        <span class="pr-status" data-state={run().status}>{status(run())}</span>
-        <Show when={run().progress?.pid}>{pid => <code>{i18n.t('runtimeMonitor.pid')} {pid()}</code>}</Show>
-      </header>
-      <p>{run().task}</p>
-      <Show when={run().worker_model}>{model => <code class="pr-run-model">{model()}</code>}</Show>
-      <Show when={run().worker_tools?.length}><ol class="pr-run-steps"><For each={run().worker_tools}>{tool => <li><code>{tool}</code></li>}</For></ol></Show>
-      <div class="pr-run-facts" role="status">
-        <span>{time(run().started_at_ms)}</span>
-        <Show when={run().progress}>{progress => <span>{props.phase(progress())}</span>}</Show>
-        <Show when={run().ended_at_ms}>{end => <>
-          <span>{(Math.max(0,end()-run().started_at_ms)/1000).toLocaleString(i18n.locale(),{style:'unit',unit:'second',maximumFractionDigits:1})}</span>
-          <span>{run().acknowledged ? labels().received : collaboration[i18n.locale()].pending}</span>
-        </>}</Show>
-      </div>
-      <Show when={run().notice && (run().worker_agent_id !== 'redi' || run().status !== 'completed' || !output()) && run().notice}>{notice => <p>{notice()}</p>}</Show>
-      <Show when={partial()}><span role="status">{labels().incomplete}</span></Show>
-      <Show when={output()} fallback={<span>{labels().empty}</span>}><pre dir="auto">{output()}</pre></Show>
-    </>}</Show>
+    <Show when={history()?.length === 0}><span>{labels().empty}</span><Button variant="ghost" size="sm" onClick={reload}>{i18n.t('common.actions.refresh')}</Button></Show>
+    <Show when={runID()} keyed>{id => {
+      const run = () => current()!;
+      const agent = () => projectWorkerName(run().worker_agent_id);
+      return <>
+        <header>
+          <span class="pr-run-mark" role="img" title={agent()} aria-label={agent()}><ProjectWorkerMark agent={run().worker_agent_id}/></span>
+          <div class="pr-run-state">
+            <strong role="status" data-state={run().status}>{!ended() && run().progress ? props.phase(run().progress!) : status(run())}</strong>
+            <time title={time(run().started_at_ms)}><Clock size={12}/>{elapsed(run())}</time>
+            <Show when={ended()}><span>{run().acknowledged ? labels().received : collaboration[i18n.locale()].pending}</span></Show>
+          </div>
+          <Show when={!ended()}>{props.controls(id)}</Show>
+        </header>
+        <details class="pr-run-brief">
+          <summary><ChevronRight size={13}/>{labels().details}</summary>
+          <div class="pr-run-facts">
+            <span>{time(run().started_at_ms)}</span>
+            <Show when={run().worker_model}>{model => <code class="pr-run-model">{model()}</code>}</Show>
+            <Show when={!ended() && run().progress?.pid}>{pid => <code>{i18n.t('runtimeMonitor.pid')} {pid()}</code>}</Show>
+          </div>
+          <Show when={run().task && run().task !== props.goal}><p dir="auto">{run().task}</p></Show>
+        </details>
+        <Show when={run().worker_tools?.length}><ol class="pr-run-steps"><For each={run().worker_tools}>{tool => <li><code>{tool}</code></li>}</For></ol></Show>
+        <Show when={run().notice && (run().worker_agent_id !== 'redi' || run().status !== 'completed' || !output()) && run().notice}>{notice => <p class="pr-run-notice" dir="auto">{notice()}</p>}</Show>
+        <div class="pr-output-heading"><h3>{i18n.t('shellBlock.output')}</h3>
+          <Show when={partial()}><span role="status">{labels().incomplete}</span></Show>
+          <button type="button" class="pr-icon" aria-label={i18n.t('common.actions.refresh')} title={i18n.t('common.actions.refresh')} onClick={reload}><Refresh size={13}/></button>
+        </div>
+        <Show when={output()} fallback={<Show when={!outputFailed()}><div class="pr-output-empty" role="status" data-waiting={!ended()}>{ended() ? labels().empty : labels().waiting}</div></Show>}>
+          <pre dir="auto" tabindex="0">{output()}</pre>
+        </Show>
+      </>;
+    }}</Show>
     <Show when={(history()?.length ?? 0) > 1}>
-      <For each={history()}>{(run,index) => <button type="button" aria-pressed={run.work_id === runID()} onClick={() => choose(index() ? run.work_id : '')}>
+      <div class="pr-attempts"><For each={history()}>{(run,index) => <button type="button" aria-pressed={run.work_id === runID()} onClick={() => choose(index() ? run.work_id : '')}>
         <ProjectWorkerMark agent={run.worker_agent_id}/><span>{time(run.started_at_ms)}</span><span class="pr-status" data-state={run.status}>{status(run)}</span>
-      </button>}</For>
+      </button>}</For></div>
     </Show>
-    <Button variant="ghost" size="sm" onClick={() => refresh(value => value+1)}><Refresh size={14}/>{i18n.t('common.actions.refresh')}</Button>
   </section>;
 }

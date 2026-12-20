@@ -14,9 +14,7 @@ export type ConversationRow = { thread: ProjectThread; work: WorkItem[] };
 
 export function conversationTitle(thread: ProjectThread | undefined, fallback: string) {
   const title = thread?.title.trim() || fallback;
-  const firstLine = title.split(/\r?\n/, 1)[0];
-  const characters = Array.from(firstLine);
-  return characters.length > 52 || title !== firstLine ? characters.slice(0, 52).join('') + '…' : firstLine;
+  return title.split(/\r?\n/, 1)[0];
 }
 
 export function projectConversations(threads: ProjectThread[], items: WorkItem[]) {

@@ -47,11 +47,13 @@ Open [channels](project-channels.md) with write and execute rights even without 
 
 ## Work and focus
 
-Show role conversations directly under their role, keyed by ID. Never add executions as chats. Remember the last chat or draft per role. New conversation clears filters even when folded. Rename, pin or locally archive without losing history. Keep active work visible. Refresh titles on settlement without inference.
+Key chats by ID directly under their role. Wrap full titles; keep type, width and action space stable on selection and hover. Remember the last chat or draft per role. New conversation clears filters even when folded. Rename, pin or locally archive without losing history. Refresh titles on settlement without inference.
+
+Expand active and queued Workers as foldable children, never as chats or inline title controls. Keep the row concise; inspect one Worker without changing chat. Prefer its label and stop action over elapsed time on narrow screens.
 
 Aggregate activity and unread results, not an overall task verdict. A single Work count opens the companion panel. Switch linked items there or filter all work by role and state in Features. Keep the chat and draft in place. Show repository, criteria, related work, evidence and scoped execution only in details. Continuing ordinary work starts a linked draft, not a restricted session. Open restricted execution explicitly in the panel.
 
-Inspect queue, attempts, PID, output, receipts and verification without sending. Mark only the opened update seen. Stop only the chosen run. On refresh failure retain selection but suppress live indicators and stop.
+Group status, duration and stop above output; disclose start time, model, PID and assignment on demand. Inspect attempts, receipts and verification without sending. Mark only the opened update seen. Stop only the chosen live run. On refresh failure retain selection but suppress live indicators and stop.
 
 Search loaded roles, chats, work, Worker names/tasks and authored workflows. Temporarily expand matches. Filter live conversations by running Workers. Reset on Project change. Show non-archived workflows under authenticated authors with revision publication, not trigger state. Open only that workflow, retaining scope through history, previews and downloads.
 

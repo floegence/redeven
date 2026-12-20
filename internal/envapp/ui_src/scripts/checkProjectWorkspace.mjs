@@ -306,7 +306,21 @@ async function checkManagerReference() {
     await expect(project().getByText(answer,{exact:true})).toBeVisible();
     await expect(project().getByText(clarification,{exact:true})).toHaveCount(0);
     await expect(project().locator('.pr-conversation__head .pr-repository')).toHaveCount(0);
-    await inactiveConversation.click();
+    const frames = await conversations.first().evaluate(async (target, expected) => {
+      const document = target.ownerDocument;
+      const transcript = document.querySelector('.pr-conversation .flower-chat-transcript');
+      const composer = document.querySelector('.pr-conversation textarea');
+      const frames = [];
+      target.click();
+      for (let frame = 0; frame < 16; frame++) {
+        await new Promise(resolve => document.defaultView.requestAnimationFrame(resolve));
+        frames.push({selected:target.hasAttribute('aria-current'),retained:transcript.isConnected && composer.isConnected,
+          busy:transcript.hasAttribute('aria-busy'),visible:transcript.innerText.includes(expected),height:document.querySelector('.pr-conversation__head').offsetHeight});
+      }
+      return frames;
+    },clarification);
+    assert.ok(frames.every(frame => frame.selected && frame.retained && !frame.busy && frame.visible && frame.height === frames[0].height),JSON.stringify(frames));
+    result.checks.push('Returned to the pinned conversation across 16 frames with its answer visible, no loading mask or composer remount');
     await expect(project().getByText(clarification,{exact:true})).toBeVisible();
     await expect(project().getByText(answer,{exact:true})).toHaveCount(0);
     await expect(project().locator('.pr-repository')).toHaveCount(0);
@@ -429,8 +443,25 @@ async function checkManagerReference() {
     await expect(children.locator('[data-state=running]')).toHaveCount(2,{timeout:30000});
     await children.filter({hasText:team[0].goal}).click();
     await expect(conversations).toHaveAttribute('aria-current','true');
-    await expect(panel.getByText('Redi Worker',{exact:true})).toBeVisible();
+    await expect(panel.getByRole('img',{name:'Redi Worker',exact:true})).toBeVisible();
+    const branches = project().locator('.pr-worker-tree .pr-inspect');
+    await expect(branches).toHaveCount(2);
+    await expect(conversations).not.toContainText(team[0].goal);
+    const originalChat = await conversations.innerText();
+    for (const person of [team[1],team[0]]) {
+      const inspect = branches.filter({hasText:person.goal});
+      await inspect.click();
+      await expect(inspect).toHaveAttribute('aria-pressed','true');
+      await expect(panel.getByRole('heading',{name:person.goal,exact:true})).toBeVisible();
+      await expect(panel.getByText('Waiting for the first output')).toBeVisible();
+      await expect(panel.getByRole('button',{name:'Stop',exact:true})).toBeVisible();
+      await expect(conversations).toHaveText(originalChat);
+      await expect(conversations).toHaveAttribute('aria-current','true');
+    }
+    await panel.getByText('Run details',{exact:true}).click();
     await expect(panel.locator('.pr-run-model')).toHaveText('local/studio');
+    await panel.getByText('Run details',{exact:true}).click();
+    result.checks.push('Inspected two parallel Redi Workers from their own child rows without changing the selected conversation');
     const transcript = project().locator('.pr-conversation .pr-transcript');
     await expect(transcript).toContainText('PRIVATE_MANAGER_INPUT');
     await expect(transcript).not.toContainText('Project Manager → '+team[0].goal);

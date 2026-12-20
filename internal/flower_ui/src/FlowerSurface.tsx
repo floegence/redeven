@@ -8571,33 +8571,34 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   });
   const [threadListRevealID, setThreadListRevealID] = createSignal('');
 
-  let embeddedSessionKey = '';
-  createEffect(() => {
-    const sessionKey = props.embeddedConversation ? pendingDraftKey() : '';
-    if (!sessionKey || sessionKey === embeddedSessionKey) return;
-    untrack(() => {
-      if (embeddedSessionKey && selectedThreadID()) embeddedThreads()?.set(embeddedSessionKey, selectedThreadID());
-      embeddedSessionKey = sessionKey;
-      const threadID = embeddedThreads()?.get(sessionKey) ?? (embeddedDraftKeys()[props.embeddedConversation!.scope] ? '' : trimString(props.embeddedConversation?.threadID));
-      if (threadID) selectThread(threadID);
-      else {
-        cancelDeferredThreadSelection();
-        cancelThreadSelectionTransaction();
-        threadLoadSequence += 1;
-        cancelPresentedSelectionSchedule();
-        setPresentedSelection(null);
-        closeSubagentOverlays(true);
-        releaseNavigationReads();
-        setSelectedThreadID('');
-        setThreadLoadError('');
-        returnToChat();
-      }
-    });
-  });
-  createEffect(on(() => props.embeddedConversation?.threadID, (id, previous) => {
-    if (!id || id === previous || id === selectedThreadID()) return;
-    untrack(() => selectThread(id));
-  }, { defer: true }));
+  createEffect(on([
+    () => props.embeddedConversation ? pendingDraftKey() : '',
+    () => trimString(props.embeddedConversation?.threadID),
+  ], ([sessionKey, requested], previous) => {
+    if (!sessionKey) return;
+    const previousKey = previous?.[0];
+    const changed = previousKey !== sessionKey;
+    if (!changed && (!requested || requested === previous?.[1])) return;
+    if (changed && previousKey && selectedThreadID()) embeddedThreads()?.set(previousKey, selectedThreadID());
+    const destination = changed
+      ? embeddedThreads()?.get(sessionKey) ?? (embeddedDraftKeys()[props.embeddedConversation!.scope] ? '' : requested)
+      : requested;
+    if (destination) {
+      if (destination !== activeThreadID()) selectThread(destination);
+      return;
+    }
+    if (selectedThreadID()) { mainReading.remember(); sideChats.remember(); }
+    cancelDeferredThreadSelection();
+    cancelThreadSelectionTransaction();
+    threadLoadSequence += 1;
+    cancelPresentedSelectionSchedule();
+    setPresentedSelection(null);
+    closeSubagentOverlays(true);
+    releaseNavigationReads();
+    setSelectedThreadID('');
+    setThreadLoadError('');
+    returnToChat();
+  }));
   createEffect(() => {
     const embedded = props.embeddedConversation;
     const quote = embedded?.terminal?.selection;

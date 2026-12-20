@@ -1,7 +1,8 @@
 import { expectFlowerColumn } from '../flowerConversationLayout.test-support';
 import '../../index.css';
 import '../flower-feature.css';
-import { FloeProvider } from '@floegence/floe-webapp-core';
+import { BUILT_IN_SHELL_THEME_DEFAULTS, FloeProvider } from '@floegence/floe-webapp-core';
+import { redevenShellPresets } from '../../../../../../desktop/src/shared/appearanceFields';
 import { ActivityAppsMain } from '@floegence/floe-webapp-core/app';
 import { render } from 'solid-js/web';
 import { expect, it, onTestFinished, vi } from 'vitest';
@@ -45,10 +46,11 @@ function example(chinese: boolean) {
   ] }));
   const conversation: Partial<FlowerSurfaceAdapter> = {};
   const branches: {thread_id:string; title:string; project_role_id:string; run_status:string}[] = [];
+  const attempts: {work_id:string;work_item_id:string;worker_agent_id:string;task:string;role_id:string;thread_id:string;status:string;started_at_ms:number;progress:{pid:number;phase:string}}[] = [];
   const launches: Parameters<FlowerSurfaceAdapter['launchTurn']>[0][] = [];
   const preparations: Record<string,unknown>[] = [];
   const deliveries: Record<string,unknown>[] = [];
-  return {project,roles,works,task,summaries,branches,question,followup,conversation,launches,preparations,deliveries,modelQueries:[] as string[],execution:undefined as ExecutionPolicy | undefined,unavailable:false,waitForWorkers:undefined as Promise<void> | undefined,sandboxBlocked:false,dropReceipt:false,platform:'',replies:0,proposal:false,staleEvidence:false,seen:0,applied:0,interrupted:false,editID:'',returned:''};
+  return {project,roles,works,task,summaries,branches,attempts,question,followup,conversation,launches,preparations,deliveries,modelQueries:[] as string[],execution:undefined as ExecutionPolicy | undefined,unavailable:false,waitForWorkers:undefined as Promise<void> | undefined,sandboxBlocked:false,dropReceipt:false,platform:'',replies:0,proposal:false,staleEvidence:false,seen:0,applied:0,interrupted:false,editID:'',returned:''};
 }
 
 let fixture: ReturnType<typeof example>;
@@ -73,7 +75,7 @@ function flowerAdapter(options: Parameters<typeof createEnvLocalFlowerSurfaceAda
   };
 }
 
-function mount(withManager = false, managerWorkers = ['codex','pi']) {
+function mount(withManager = false, managerWorkers = ['codex','pi'], dark = false) {
   const {project, roles, works, summaries, task} = fixture;
   const north = {...project,id:'north',name:'Northline',description:'Service catalog and deployment tools.',archived:false};
   const host = document.createElement('div'); host.style.cssText = 'height:100dvh;width:100%;'; document.body.append(host);
@@ -98,6 +100,9 @@ function mount(withManager = false, managerWorkers = ['codex','pi']) {
   const approved={repository_id:'mobile',baseline:'b'.repeat(40),worker:'codex',worker_version:'codex-cli 0.172.0',model:'studio/reader',profile:'fixture',role_version:1,policy_revision:0};
   const release = bindSessionHTTP({fetch: async (input,init) => {
     const url = String(input).split('?')[0]; let data: unknown;
+    if (url.startsWith(api + '/atlas/delivery-preview/')) return Response.json({ok:true,data:{preview:null}});
+    const attempt = fixture.attempts.find(run => url.startsWith(api + '/atlas/work-items/' + run.work_item_id + '/runs'));
+    if (attempt) return Response.json({ok:true,data:url.endsWith('/runs') ? [{...attempt,project_id:'atlas'}] : {last_seq:0,chunks:[],sealed:false,complete:false}});
     switch(url) {
       case '/_redeven_proxy/api/ai/skills': data = {skills:[]}; break;
       case '/_redeven_proxy/api/ai/mcp': data = {servers:[]}; break;
@@ -350,7 +355,7 @@ function mount(withManager = false, managerWorkers = ['codex','pi']) {
         data=true;
         break;
       case `${api}/atlas/work-items`: data = works; break;
-      case `${api}/atlas/workers`: data = [{work_id:'worker',role_id:'role-1',thread_id:'thread-2',work_item_id:'work-2',repository_id:'mobile',worker_agent_id:'codex',task,status:'running'}]; break;
+      case `${api}/atlas/workers`: data = fixture.attempts.length ? fixture.attempts : [{work_id:'worker',role_id:'role-1',thread_id:'thread-2',work_item_id:'work-2',repository_id:'mobile',worker_agent_id:'codex',task,status:'running'}]; break;
       case `${api}/atlas/flower/threads`: data = {threads:[...fixture.branches, ...summaries.map((row,index) => ({thread_id:row.thread_id,title:row.title,project_role_id:works[index].role_id,run_status:'idle'}))]}; break;
       default: throw new Error(`Unexpected project presentation request: ${url}`);
     } return Response.json({ok:true,data});
@@ -359,7 +364,7 @@ function mount(withManager = false, managerWorkers = ['codex','pi']) {
   const env = {env_id:() => 'presentation',env:() => ({permissions:{can_read:true,can_write:true,can_execute:true}}),resourceCacheAccess:() => ({phase:'ready',generation:1,authenticatedScope:'owner/presentation'}),
     aiReadinessController:{snapshot:ready,loading:()=>false,retryPending:()=>false,busyStartedAt:()=>null,startupElapsedMs:()=>null,longStartupReadySequence:()=>0,refresh:async()=>ready()},
   } as unknown as EnvContextValue;
-  const dispose = render(() => <FloeProvider><I18nProvider><EnvContext.Provider value={env}>
+  const dispose = render(() => <FloeProvider config={{storage:{enabled:false},theme:{defaultTheme:dark ? 'dark' : 'light',shellPresets:redevenShellPresets,defaultShellPreset:BUILT_IN_SHELL_THEME_DEFAULTS}}}><I18nProvider><EnvContext.Provider value={env}>
     <ActivityAppsMain activeId={() => 'projects'} activationMode="after-paint" views={[{id:'projects', render: () => <EnvProjectsPage />}]} />
   </EnvContext.Provider></I18nProvider></FloeProvider>,host);
   onTestFinished(() => {dispose();release();host.remove();localStorage.clear();}); return host;
@@ -711,6 +716,154 @@ it('keeps single-role delegation clear in a compact dark panel with reduced moti
   expect(panel.element().scrollWidth).toBeLessThanOrEqual(panel.element().clientWidth + 1);
   expect(host.querySelector('.pr-policy')!.getAnimations({subtree:true})).toHaveLength(0);
   expect(fixture.launches).toHaveLength(0);
+});
+
+it.each([[1440,'light'],[1120,'dark'],[360,'drawer']] as const)('expands parallel Workers under a conversation and inspects the chosen run at %ipx (%s)', async (width,appearance) => {
+  await page.viewport(width,880);
+  await (commands as unknown as {installTerminalAgentIconRoutes: () => Promise<void>}).installTerminalAgentIconRoutes();
+  localStorage.setItem('redeven_ui_language_preference','zh-CN');
+  fixture = example(true);
+  fixture.roles = [];
+  const titles = ['最近 24 小时的 AI 新闻简报','管理 floegence 目录 · 分支','管理 floegence 目录'];
+  const goals = ['检索近 24 小时的 AI 新闻','核实来源与发布时间'];
+  const request = '用 Pi 整理一份最近 24 小时的 AI 新闻简报，附上原始来源。';
+  fixture.summaries = titles.map((title,index) => thread({...fixture.summaries[index],title,messages:[
+    {id:'request',role:'user',turn_id:'review',status:'complete',created_at_ms:1,content:request},
+    {id:'reply',role:'assistant',turn_id:'review',status:'complete',created_at_ms:2,content:'正在检索新闻并核对来源。简报会按主题整理，列出发布时间和原文链接。'},
+  ]}));
+  fixture.works = titles.map((_,index) => ({...fixture.works[index],goal:goals[index] ?? '仓库整理',repository_id:'',role_id:'manager',status:index < 2 ? 'running' : 'verified',latest_thread_id:index < 2 ? 'thread-0' : 'thread-2',acceptance_criteria:'仅收录可核实的首发内容。'}));
+  fixture.attempts = goals.map((goal,index) => ({work_id:'run-' + index,work_item_id:'work-' + index,worker_agent_id:index ? 'codex' : 'pi',task:goal + '。按主题去重，保留每篇文章的原始链接，注明发布时区。',thread_id:'thread-0',role_id:'manager',started_at_ms:Date.now() - (index ? 65000 : 130000),status:'running',progress:{phase:'worker',pid:49333+index}}));
+  const host = mount(true,undefined,appearance === 'dark');
+  await expect.element(page.getByText(request)).toBeVisible();
+  const transcript = host.querySelector('.flower-chat-transcript');
+  if (width < 720) await page.getByRole('button',{name:'角色与工作'}).click();
+  const group = page.getByRole('group',{name:titles[0],exact:true});
+  await expect.element(group).toBeVisible();
+  const shell = getComputedStyle(host.querySelector('.pr-page')!);
+  const lightness = (color: string) => {
+    const canvas = document.createElement('canvas').getContext('2d')!;
+    canvas.fillStyle = color;
+    canvas.fillRect(0,0,1,1);
+    const [red,green,blue] = canvas.getImageData(0,0,1,1).data;
+    return .2126*red + .7152*green + .0722*blue;
+  };
+  const contrast = lightness(shell.color) - lightness(shell.backgroundColor);
+  expect(appearance === 'dark' ? contrast : -contrast).toBeGreaterThan(100);
+  const toggle = page.elementLocator(group.element().querySelector<HTMLElement>('.pr-worker-toggle')!);
+  const inspect = group.getByRole('button',{name:/^Pi ·/});
+  await toggle.click();
+  await expect.element(toggle).toHaveAttribute('aria-expanded','false');
+  await userEvent.keyboard('{Enter}');
+  await expect.element(inspect).toBeVisible();
+  for (const task of group.element().querySelectorAll<HTMLElement>('.pr-worker-task')) {
+    expect(task.scrollWidth).toBeLessThanOrEqual(task.clientWidth);
+    expect(task.scrollHeight).toBeLessThanOrEqual(task.clientHeight);
+  }
+  await capture(document.body);
+  await inspect.click();
+  const panel = page.getByRole('tabpanel');
+  await expect.element(panel.getByText('PID 49333')).not.toBeVisible();
+  await expect.element(panel.getByText('等待首次输出')).toBeVisible();
+  await expect.element(panel.getByText('PID 49334')).not.toBeInTheDocument();
+  expect(host.querySelector('.flower-chat-transcript')).toBe(transcript);
+  expect(panel.element().scrollWidth).toBeLessThanOrEqual(panel.element().clientWidth + 1);
+  await capture(document.body);
+  if (width < 720) {
+    for (const control of panel.element().querySelectorAll('.pr-runs .pr-stop,.pr-run-brief summary,.pr-output-heading button')) {
+      expect(control.getBoundingClientRect().height).toBeGreaterThanOrEqual(40);
+      expect(control.getBoundingClientRect().width).toBeGreaterThanOrEqual(40);
+    }
+  }
+  await panel.getByText('运行详情').click();
+  await expect.element(panel.getByText('PID 49333')).toBeVisible();
+  await expect.element(panel.getByText(fixture.attempts[0].task)).toBeVisible();
+  await capture(document.body);
+  expect(fixture.launches).toHaveLength(0);
+});
+
+it('keeps a long delegation in run details when its goal matches the chat title', async () => {
+  await page.viewport(1240,800);
+  await (commands as unknown as {installTerminalAgentIconRoutes: () => Promise<void>}).installTerminalAgentIconRoutes();
+  localStorage.setItem('redeven_ui_language_preference','zh-CN');
+  fixture = example(true);
+  const brief = '检查返回手势。';
+  const task = brief + '针对系统侧滑与屏幕按钮逐项验证导航历史，分别记录复现条件、页面状态和预期行为。'.repeat(10);
+  fixture.attempts = [{work_id:'run-nav',work_item_id:'work-2',worker_agent_id:'codex',task,thread_id:'thread-2',role_id:'role-1',started_at_ms:Date.now(),status:'running',progress:{phase:'worker',pid:49111}}];
+  const host = mount();
+  const chat = page.getByRole('group',{name:fixture.works[2].goal, exact:true});
+  await chat.getByRole('button',{name:fixture.works[2].goal, exact:true}).click();
+  const worker = chat.element().querySelector<HTMLButtonElement>('.pr-inspect')!;
+  expect(worker.offsetHeight).toBeLessThanOrEqual(48);
+  expect(worker.textContent).toBe(brief);
+  worker.click();
+  const panel = page.getByRole('tabpanel');
+  await expect.element(panel.getByText('运行详情')).toBeVisible();
+  await capture(host);
+  await panel.getByText('运行详情').click();
+  await expect.element(panel.getByText(task)).toBeVisible();
+  expect(panel.element().scrollWidth).toBeLessThanOrEqual(panel.element().clientWidth + 1);
+});
+
+it('returns to the first conversation without hiding warm content or rebuilding the layout', async () => {
+  await page.viewport(1280,800);
+  fixture = example(false);
+  const pages = new Map(fixture.summaries.map(seed => [seed.thread_id, publishedTranscript(seed, [
+    {turn_id:'review',run_id:'media-run',created_at:'2026-12-01T12:00:00Z',revision:1,key:{kind:'item',id:seed.thread_id},item:{kind:'user',canonical_ordinal:1,text:'Message: ' + seed.title}},
+  ],0)]));
+  fixture.conversation = {
+    connectLiveStream:async function* ({signal}) {
+      yield {schema_version:3,kind:'ready',observer_id:'project-observer',baseline_complete:true,summaries:fixture.summaries};
+      if (!signal.aborted) await new Promise<void>(resolve => signal.addEventListener('abort',() => resolve(),{once:true}));
+    },
+    reading:{...pages.get('thread-0')!.reading,page:(id,...args) => pages.get(id)!.reading.page(id,...args)},
+    loadHistory:(id,...args) => pages.get(id)!.loadHistory(id,...args),
+  };
+  const host = mount();
+  const message = (index: number) => 'Message: ' + fixture.summaries[index].title;
+  await expect.element(page.getByText(message(0))).toBeVisible();
+  const first = host.querySelector<HTMLButtonElement>('.pr-thread > .pr-work')!;
+  const second = host.querySelectorAll<HTMLButtonElement>('.pr-thread > .pr-work')[1];
+  const transcript = host.querySelector<HTMLElement>('.flower-chat-transcript')!;
+  const composer = host.querySelector<HTMLTextAreaElement>('.flower-composer textarea')!;
+  host.querySelector<HTMLButtonElement>('.pr-new-thread')!.click();
+  await expect.element(page.getByText(message(0))).not.toBeInTheDocument();
+  second.click();
+  await expect.element(page.getByText(message(1))).toBeVisible();
+  expect.soft(pages.get('thread-1')!.loadHistory).toHaveBeenCalledTimes(1);
+  await settleMotion(host);
+  const height = () => host.querySelector('.pr-conversation__head')!.getBoundingClientRect().height;
+  const baseline = height();
+  for (const target of [first,second,first]) {
+    target.click();
+    for (let frame = 0; frame < 8; frame++) {
+      await new Promise(requestAnimationFrame);
+      expect(host.querySelector('.flower-chat-transcript')).toBe(transcript);
+      expect(host.querySelector('.flower-composer textarea')).toBe(composer);
+      expect.soft(height(), 'header frame ' + frame).toBe(baseline);
+      expect.soft(transcript.getAttribute('aria-busy'), 'loading frame ' + frame).toBeNull();
+      expect.soft(transcript.innerText, 'message frame ' + frame).toContain(message(target === first ? 0 : 1));
+    }
+  }
+});
+
+it('keeps the whole conversation title stable on selection and hover', async () => {
+  await page.viewport(1200,800);
+  fixture = example(true);
+  const title = '管理 floegence 目录 · 分支 / ' + 'LongPathSegment'.repeat(3);
+  fixture.summaries[0] = thread({...fixture.summaries[0],title});
+  const host = mount();
+  await expect.element(page.getByText(fixture.question)).toBeVisible();
+  const label = host.querySelector<HTMLElement>('.pr-thread .pr-work-title')!;
+  const style = () => [getComputedStyle(label).font, getComputedStyle(label).fontWeight, label.offsetWidth, label.offsetHeight];
+  const selected = style();
+  await userEvent.hover(label);
+  expect.soft(style()).toEqual(selected);
+  host.querySelectorAll<HTMLButtonElement>('.pr-thread > .pr-work')[1].click();
+  expect.soft(style()).toEqual(selected);
+  expect.soft(label.textContent).toBe(title);
+  expect.soft(label.scrollWidth).toBeLessThanOrEqual(label.clientWidth);
+  expect.soft(label.scrollHeight).toBeLessThanOrEqual(label.clientHeight);
+  expect(getComputedStyle(label).textOverflow).not.toBe('ellipsis');
 });
 
 it('opens a fork from an answer in the same Project role and work item', async () => {
@@ -1672,7 +1825,9 @@ function expectRailAlignment(host: HTMLElement) {
   const endAction = rail.closest('[role=dialog]') ? '.pr-project-identity > .pr-icon' : '.pr-create';
   expectAligned(rail, '.pr-picker-mark, .pr-role-head .pr-role-mark', 'center');
   expectAligned(rail, '.pr-project-picker [role=combobox], .pr-role-button .truncate, .pr-thread .pr-work-title', 'text');
-  expectAligned(rail, '.pr-inspect .pr-worker-icon, .pr-worker-count, .pr-live-filter', 'center');
+  const branch = rail.querySelector('.pr-worker-row')!;
+  expect(branch.getBoundingClientRect().left).toBeGreaterThan(branch.closest('.pr-thread')!.getBoundingClientRect().left);
+  expect(getComputedStyle(branch,'::before').borderBottomLeftRadius).not.toBe('0px');
   expectAligned(rail, '.pr-automation > svg, .pr-thread .pr-work-title', 'left');
   expectAligned(rail, '.pr-tree-head > .pr-icon, .pr-role-disclosure, .pr-stop, ' + endAction, 'center');
   expectAligned(rail, '.pr-live-filter, .pr-worker-count', 'center');
@@ -1708,8 +1863,7 @@ it.each([[1280,'light'],[1100,'dark'],[390,'compact'],[320,'small'],[1200,'zh-CN
   const chinese = appearance === 'zh-CN';
   fixture = example(chinese);
   if (chinese) localStorage.setItem('redeven_ui_language_preference', 'zh-CN');
-  const host=mount();
-  if(appearance==='dark') {document.documentElement.classList.add('dark'); onTestFinished(() => document.documentElement.classList.remove('dark'));}
+  const host=mount(false,undefined,appearance === 'dark');
   await expect.element(page.getByText(fixture.question)).toBeVisible();
   const readingNode = host.querySelector('.flower-chat-transcript')!;
   const navigation = page.getByRole('button',{name:'Roles and work'});
@@ -1803,7 +1957,7 @@ it.each([[1280,'light'],[1100,'dark'],[390,'compact'],[320,'small'],[1200,'zh-CN
     for (const icon of actionIcons) expect(icon.getBoundingClientRect().width).toBeGreaterThanOrEqual(14);
     const meta = host.querySelector('.pr-meta')!;
     expect(meta.textContent).not.toContain('Codex');
-    const selectedWorker = host.querySelector<HTMLElement>('.pr-worker-link[aria-current]')!;
+    const selectedWorker = host.querySelector<HTMLElement>('.pr-thread > .pr-work[aria-current]')!;
     expect(selectedWorker.parentElement!.querySelector('[title="Codex"] [data-terminal-agent-glyph="codex"]')).not.toBeNull();
     expect(selectedWorker.textContent).toBe(fixture.works[2].goal);
     expect(selectedWorker.getBoundingClientRect().height).toBeLessThanOrEqual(34);
@@ -1811,11 +1965,8 @@ it.each([[1280,'light'],[1100,'dark'],[390,'compact'],[320,'small'],[1200,'zh-CN
     expect(size('.pr-work-title')).toBeLessThanOrEqual(12);
     for (const title of host.querySelectorAll<HTMLElement>('.pr-work-title')) {
       expect(title.clientWidth).toBeGreaterThan(64);
-      expect(title.getBoundingClientRect().height).toBeLessThanOrEqual(20);
-      if (title.scrollWidth > title.clientWidth) {
-        expect(getComputedStyle(title).textOverflow).toBe('ellipsis');
-        expect(title.closest('button')?.title).toContain(title.textContent);
-      }
+      expect(title.scrollWidth).toBeLessThanOrEqual(title.clientWidth);
+      expect(title.scrollHeight).toBeLessThanOrEqual(title.clientHeight);
     }
     expect(size('.pr-title-line h1')).toBeLessThanOrEqual(13);
     expect(size('.pr-files .pr-asset strong')).toBeLessThanOrEqual(13);

@@ -435,6 +435,7 @@ it('keeps the role conversation independent of parallel work and later follow-up
   expect(group.element().textContent).not.toContain('Failed');
   await page.getByRole('button',{name:'Work · 2'}).click();
   const panel = page.getByRole('tabpanel');
+  await panel.getByText('Run details').click();
   await expect.element(panel.getByText('PID 2178')).toBeVisible();
   await panel.getByRole('combobox',{name:'Execution'}).click();
   await page.getByRole('option',{name:'Compare desktop'}).click();
@@ -456,14 +457,23 @@ it('keeps the selected draft when inspecting concurrent deliveries from another 
   const draft = page.getByRole('textbox',{name:'Project draft'});
   await draft.fill('Keep this draft');
   const group = page.getByRole('group',{name:'Reservation request'});
-  const inspect = group.getByRole('button',{name:/Review navigation.*Check desktop/});
-  await expect.element(inspect).toHaveTextContent('2');
-  await inspect.click();
+  const chat = group.getByRole('button',{name:source.title,exact:true});
+  const firstWorker = group.getByRole('button',{name:'Claude Code · Mobile shell'});
+  const secondWorker = group.getByRole('button',{name:'Pi · Compare desktop'});
+  await expect.element(firstWorker).toBeVisible();
+  await expect.element(secondWorker).toBeVisible();
+  expect(chat.element().getBoundingClientRect().bottom).toBeLessThanOrEqual(firstWorker.element().getBoundingClientRect().top);
+  expect(firstWorker.element().getBoundingClientRect().bottom).toBeLessThanOrEqual(secondWorker.element().getBoundingClientRect().top);
+  expect(chat.element().textContent).toBe(source.title);
+  await firstWorker.click();
   const panel = page.getByRole('tabpanel');
+  await panel.getByText('Run details').click();
   await expect.element(panel.getByText('PID 2178')).toBeVisible();
-  await panel.getByRole('combobox',{name:'Execution'}).click();
-  await page.getByRole('option',{name:'Compare desktop'}).click();
+  await secondWorker.click();
+  await expect.element(secondWorker).toHaveAttribute('aria-pressed','true');
+  await expect.element(firstWorker).toHaveAttribute('aria-pressed','false');
   await expect.element(panel.getByText('PID 2178')).not.toBeInTheDocument();
+  await panel.getByText('Run details').click();
   await expect.element(panel.getByText('PID 3190')).toBeVisible();
   await expect.element(draft).toHaveValue('Keep this draft');
   expect(host.querySelector('[data-project-thread]')?.getAttribute('data-project-thread')).toBe('thread-a');
@@ -1194,21 +1204,22 @@ it('keeps long running Codex work and its stop action visible on a narrow rail',
   seedSelection(); mount(360);
   await page.getByRole('button', { name: 'Roles and work' }).click();
   await page.getByRole('button', { name: 'Only show work with running workers' }).click();
-  const worker = page.getByRole('button', { name: 'Codex · ' + task });
-  await expect.element(worker).toHaveAccessibleDescription('Worker running · Elapsed: 17m');
+  const worker = page.getByRole('button', { name: 'Codex · Worker running' });
+  await expect.element(worker).toHaveAccessibleDescription('Mobile shell · Elapsed: 17m');
   const glyph = worker.element().querySelector('.terminal-agent-mask')!;
   expect(getComputedStyle(glyph).maskRepeat).toBe('no-repeat');
   expect(getComputedStyle(glyph).backgroundImage).not.toBe('none');
   expect(worker.element().textContent).not.toContain('Codex');
   const title = page.getByRole('button',{name:'Mobile shell',exact:true});
   await expect.element(title).toBeVisible();
-  expect(title.element().getBoundingClientRect().right).toBeLessThanOrEqual(worker.element().getBoundingClientRect().left);
+  expect(title.element().getBoundingClientRect().bottom).toBeLessThanOrEqual(worker.element().getBoundingClientRect().top);
   expect(worker.element().getAttribute('title')).toContain('Worker running');
-  const stop = page.getByRole('button', { name: 'Stop: ' + task });
+  const stop = page.getByRole('button', { name: 'Stop: Mobile shell' });
   await expect.element(stop).toBeVisible();
   expect(worker.element().scrollWidth).toBeLessThanOrEqual(worker.element().clientWidth);
   expect(stop.element().getBoundingClientRect().right).toBeLessThanOrEqual(360);
-  for (const target of [worker.element().querySelector('time')!, stop.element()]) {
+  expect(worker.element().querySelector('time')?.textContent).toBe('17m');
+  for (const target of [worker.element(), stop.element()]) {
     await expect.poll(() => {
       const rect = target.getBoundingClientRect();
       return target.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2));
@@ -1288,6 +1299,7 @@ it.each([1280,360])('inspects paged live and interrupted attempts without sendin
   await expect.element(page.getByRole('tabpanel')).not.toBeInTheDocument();
   await page.getByRole('button',{name:'Work · 1'}).click();
   const panel = page.getByRole('tabpanel');
+  await panel.getByText('Run details').click();
   await expect.element(panel.getByText('PID 2178')).toBeVisible();
   await expect.element(panel.getByText('Worker running')).toBeVisible();
   await expect.element(panel.getByText('first part · second part')).toBeVisible();
@@ -1295,7 +1307,9 @@ it.each([1280,360])('inspects paged live and interrupted attempts without sendin
   await expect.poll(() => observingRun?.aborted).toBe(false);
   expect(runRequests.filter(request => request)).toEqual(['/worker-1/0','/worker-1/1']);
   await page.screenshot({element:host});
+  await expect.element(panel.getByRole('button',{name:'Stop',exact:true})).toBeVisible();
   await panel.getByRole('button',{name:/Failed/}).click();
+  await expect.element(panel.getByRole('button',{name:'Stop',exact:true})).not.toBeInTheDocument();
   await expect.element(panel.getByText('previous error')).toBeVisible();
   await expect.element(panel.getByText('Partial output')).toBeVisible();
   await expect.element(panel.getByText('Acknowledged')).toBeVisible();
@@ -1332,6 +1346,7 @@ it('groups running workers under their source work after the Redi turn ends', as
   await page.getByRole('button',{name:'Acceptance criteria'}).click();
   await expect.element(page.getByText('Pass navigation tests')).toBeVisible();
   host.style.width = '720px';
+  await page.getByRole('tabpanel').getByText('Run details').click();
   await expect.element(page.getByRole('tabpanel').getByText('PID 2178',{exact:true})).toBeVisible();
   expect(header.textContent).not.toContain('Claude Code');
   host.style.width = '1280px';
