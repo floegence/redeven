@@ -215,6 +215,9 @@ export function TerminalSessionRuntime(props: TerminalSessionRuntimeProps) {
   const sessionId = String(props.session.id ?? '').trim();
   const [loading, setLoading] = createSignal<SessionLoadingState>('initializing');
   const [ready, setReady] = createSignal(false);
+  // The renderer schedules its first paint after the presentation arrives.
+  // Cover a newly revealed cold pane until the canvas has visible content.
+  const [painted, setPainted] = createSignal(false);
   const [runtimeError, setRuntimeError] = createSignal('');
   const [historyViewport, setHistoryViewport] = createSignal<SemanticHistoryViewport | null>(null);
   const [historyProjected, setHistoryProjected] = createSignal(false);
@@ -1150,6 +1153,7 @@ export function TerminalSessionRuntime(props: TerminalSessionRuntimeProps) {
       (error) => failClosed(error, 'semantic_renderer_failed'),
       (metrics) => {
         if (!runtimeRoot) return;
+        if (!untrack(painted)) setPainted(true);
         runtimeRoot.dataset.terminalLastRenderDurationMs = metrics.durationMs.toFixed(3);
         if (!metrics.projectionChanged || measuredWheelSequence >= wheelSequence) return;
         measuredWheelSequence = wheelSequence;
@@ -1620,7 +1624,7 @@ export function TerminalSessionRuntime(props: TerminalSessionRuntimeProps) {
       </div>
 
       <RedevenLoadingCurtain
-        visible={!ready() && !(props.initialLoadingCurtainOwnedByParent?.() ?? false)}
+        visible={!painted() && !(props.initialLoadingCurtainOwnedByParent?.() ?? false)}
         eyebrow={i18n.t('terminal.creatingEyebrow')}
         message={loadingMessage()}
         class="redeven-terminal-loading-curtain"

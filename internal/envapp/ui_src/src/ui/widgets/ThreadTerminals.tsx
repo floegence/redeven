@@ -32,6 +32,7 @@ import './thread-terminals.css';
 export function ThreadTerminals(props: {
   threadID: string;
   projectID?: string;
+  locate?: (id: string) => void;
   registerStatus: (render?: () => JSX.Element) => void;
   open?: (id: string) => Promise<void>;
 }) {
@@ -92,10 +93,11 @@ export function ThreadTerminals(props: {
             type="button"
             class="flower-status-row"
             data-status-terminal={id}
-            aria-haspopup="dialog"
+            aria-haspopup={props.locate ? undefined : 'dialog'}
+            data-status-dismiss={props.locate ? '' : undefined}
             title={description(id)}
             disabled={!available(id)}
-            onClick={() => toggle(id)}
+            onClick={() => (props.locate ? props.locate(id) : toggle(id))}
           >
             <Terminal />
             <span>
@@ -125,7 +127,7 @@ export function ThreadTerminals(props: {
   return (
     <>
       <HandoffNotice sharing={sharing} threadID={props.threadID} />
-      <Show when={active().length}>
+      <Show when={!props.locate && active().length}>
         <div
           class="rt-strip"
           role="group"
@@ -179,7 +181,7 @@ export function ThreadTerminals(props: {
           </Show>
         </div>
       </Show>
-      <Show when={selected()} keyed>
+      <Show when={!props.locate && selected()} keyed>
         {(id) => (
           <TerminalPreview
             id={id}

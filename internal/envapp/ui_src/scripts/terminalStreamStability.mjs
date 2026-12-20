@@ -214,6 +214,22 @@ export async function exerciseTerminalStream({ app, panel }, report, state, firs
         .first()
         .isVisible(),
     );
+    await phase('locate');
+    const status = chat.locator('.tr-header .flower-thread-status-toggle');
+    await status.click({ timeout: 5000 });
+    await chat.locator('[data-status-terminal="' + second + '"]').click({ timeout: 5000 });
+    await pane(second).locator('canvas').first().waitFor({ timeout: 5000 });
+    await until(
+      'only the requested streaming pane is highlighted',
+      async () =>
+        (await panel.locator('[data-terminal-highlight]').count()) === 1 &&
+        (await pane(second).getAttribute('data-terminal-highlight')) !== null,
+    );
+    assert.equal(await status.getAttribute('aria-expanded'), 'false');
+    assert.equal(await app.locator('[data-terminal-preview], .tr-chat .rt-strip').count(), 0);
+    await delay(320);
+    await app.screenshot({ path: file('stream-locate.png') });
+    assert(await status.evaluate((el) => globalThis.document.activeElement === el));
     const draft = 'Keep this follow-up here';
     await phase('switch');
     await editor.click();

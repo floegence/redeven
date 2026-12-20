@@ -362,8 +362,9 @@ export function FlowerThreadStatusCard(props: StatusProps & {
     if (inGutter() || !open()) return;
     // The side pane is a sibling of the chat shell. Following a shortcut
     // into it should dismiss the temporary sheet, including on narrow screens.
-    const shell = floating.closest('.flower-component-main') ?? floating.closest('.flower-chat-shell');
-    if (!shell) return;
+    const host = floating.closest('.flower-component-main') ?? floating.closest('.flower-chat-shell');
+    // A split header is outside the conversation. Dismiss on sibling pane input too.
+    const shell = host?.contains(trigger) ? host : floating.ownerDocument;
     const dismiss = (event: Event) => {
       const path = event.composedPath();
       if (path.includes(floating) || path.includes(trigger)) return;
@@ -381,8 +382,12 @@ export function FlowerThreadStatusCard(props: StatusProps & {
   });
   return <>{!register && trigger}<aside ref={floating} class="flower-status-float" data-placement={inGutter() ? 'gutter' : 'sheet'} data-expanded={open()} aria-hidden={!open()} aria-label={props.copy.threadStatus.title}
     style={{ '--flower-status-width': `${statusWidthRem}rem`, '--flower-status-inset': `${statusInsetRem}rem` }}
-    onKeyDown={escape}>
-    <Show when={presence.mounted() && panelInGutter() === inGutter()}><div ref={panel} id={panelID} class="flower-status-panel" data-presence={panelState()} inert={!open()}>
+    onKeyDown={escape} onClick={event => {
+      if (inGutter() || !(event.target instanceof Element) || !event.target.closest('[data-status-dismiss]')) return;
+      setOpen(false);
+      if (trigger.isConnected) trigger.focus({ preventScroll: true });
+    }}>
+    <Show when={presence.mounted() && panelInGutter() === inGutter()}><div ref={panel} id={panelID} tabIndex={-1} class="flower-status-panel" data-presence={panelState()} inert={!open()}>
       <h2 class="flower-status-heading">{props.copy.threadStatus.title}</h2>
       <div class="flower-status-card">
         <div class="flower-status-groups">

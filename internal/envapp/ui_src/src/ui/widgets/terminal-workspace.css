@@ -1,3 +1,21 @@
+/* A separate paint layer leaves the canvas, hit testing and grid size intact. */
+.terminal-work-area [data-floe-split-pane][data-terminal-highlight]::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  box-shadow: inset 0 0 0 2px var(--primary), inset 0 0 22px var(--tr-tint);
+  background: color-mix(in srgb, var(--primary) 5%, transparent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .terminal-work-area [data-terminal-highlight]::after { animation: terminal-locate 1100ms ease-out both; }
+  @keyframes terminal-locate {
+    0%, 100% { opacity: 0; }
+    12%, 45% { opacity: 1; }
+  }
+}
+
 /* Product geometry follows the approved workspace; colors follow the selected terminal. */
 .terminal-work-area { color: var(--foreground); background: var(--background); }
 .terminal-work-area :is([data-terminal-semantic-surface], [data-floeterm-scrollbar]) { top: 4px; }

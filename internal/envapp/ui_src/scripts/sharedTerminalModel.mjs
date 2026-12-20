@@ -560,6 +560,7 @@ export async function exerciseClientExit(client, report) {
     };
     await complete(turn.turn_id);
     report.checks.push('turn completed and control released');
+    assert.deepEqual(await client.api(route + '/commands'), []);
     const catalog = async (page, ids) => {
       const toggle = page.locator('.flower-thread-status-toggle:visible').first();
       await toggle.waitFor({ timeout: 6000 });
@@ -769,7 +770,7 @@ async function exerciseSplit(client, report, state, id, call, until, catalog) {
   assert.equal(await chat.count(), 0);
   const canvasNode = await screen.locator('canvas[data-terminal-semantic-canvas]').elementHandle();
   await canvasNode.evaluate((el) => {
-    const sample = { frames: 0, blank: 0, removed: 0, away: 0 };
+    const sample = { frames: 0, blank: 0, removed: 0, away: 0, alternate: 0, loading: 0 };
     const workspace = el.closest('[data-terminal-panel-variant]');
     const observer = new globalThis.MutationObserver((records) => {
       for (const record of records)
@@ -778,21 +779,25 @@ async function exerciseSplit(client, report, state, id, call, until, catalog) {
     observer.observe(globalThis.document.body, { childList: true, subtree: true });
     let raf;
     const check = () => {
-      // The user explicitly navigates to Redi to inspect the status menu.
-      // Keep observing removals even while the entire terminal page is hidden.
+      // A cold target has a loading curtain until its first real paint.
+      // Require continuous coverage by the original or the requested pane.
+      const visible = (node) =>
+        node?.isConnected &&
+        node.clientWidth &&
+        node.clientHeight &&
+        node.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+      const painted = (node) => visible(node) && node.width && node.height;
       if (el.visitingStatus && !workspace.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
         sample.away++;
       else {
         sample.frames++;
-        if (
-          !el.isConnected ||
-          !el.clientWidth ||
-          !el.clientHeight ||
-          !el.width ||
-          !el.height ||
-          !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })
-        )
-          sample.blank++;
+        if (!painted(el)) {
+          const other =
+            el.alternate && workspace.querySelector('[data-terminal-runtime-session="' + el.alternate + '"]');
+          if (other && painted(other.querySelector('canvas[data-terminal-semantic-canvas]'))) sample.alternate++;
+          else if (other && visible(other.querySelector('.redeven-terminal-loading-curtain'))) sample.loading++;
+          else sample.blank++;
+        }
       }
       raf = globalThis.requestAnimationFrame(check);
     };
@@ -818,7 +823,50 @@ async function exerciseSplit(client, report, state, id, call, until, catalog) {
   await editor.waitFor({ timeout: 10000 });
   const divider = panel.locator('[data-floe-split-divider]:visible');
   assert.equal(await divider.count(), 1);
-  assert.equal(await chat.locator('.tr-chip select').count(), 0);
+  const noChips = async () => {
+    assert.equal(await chat.locator('.tr-chip, .rt-strip, .flower-composer-anchor [data-terminal-context]').count(), 0);
+    assert.equal(await app.locator('[data-terminal-preview]').count(), 0);
+  };
+  const toggle = header(panel).locator('.flower-thread-status-toggle');
+  const highlight = panel.locator('[data-terminal-highlight]:visible');
+  const locate = async (target, threadID, expected) => {
+    await noChips();
+    const before = await size();
+    const controller = await screen.getAttribute('data-terminal-is-controller');
+    await toggle.click({ timeout: 6000 });
+    const group = chat.locator('[data-status-terminals="' + threadID + '"]:visible');
+    const row = group.locator('[data-status-terminal="' + target + '"]');
+    await row.waitFor({ timeout: 6000 });
+    assert.equal(await group.locator('[data-status-terminal]').count(), expected);
+    assert.equal(await row.getAttribute('aria-haspopup'), null);
+    await until('status animation settled', () =>
+      row.evaluate((el) => globalThis.getComputedStyle(el.closest('.flower-status-panel')).opacity === '1'),
+    );
+    await app.screenshot({ path: path.join(output, 'pane-status-' + expected + '.png'), animations: 'disabled' });
+    if (target !== id)
+      await canvasNode.evaluate((el, alternate) => {
+        el.alternate = alternate;
+      }, target);
+    await row.click({ timeout: 5000 });
+    await highlight.waitFor({ timeout: 5000 });
+    await highlight.locator('canvas[data-terminal-semantic-canvas]').waitFor({ timeout: 5000 });
+    assert.equal(await highlight.getAttribute('data-floe-split-pane'), target);
+    assert.equal(await app.locator('[data-terminal-preview]').count(), 0);
+    if (target === id) {
+      await until('highlight visible', () =>
+        highlight.evaluate((el) => Number(globalThis.getComputedStyle(el, '::after').opacity) > 0.9),
+      );
+      await app.screenshot({ path: path.join(output, 'pane-highlight.png') });
+      assert.equal(await toggle.getAttribute('aria-expanded'), 'false');
+      assert(await toggle.evaluate((el) => globalThis.document.activeElement === el));
+      assert.deepEqual(await size(), before);
+      assert.equal(await screen.getAttribute('data-terminal-is-controller'), controller);
+      assert(await canvasNode.evaluate((el) => el.isConnected));
+      await noChips();
+    }
+    await highlight.waitFor({ state: 'hidden', timeout: 4000 });
+  };
+  await noChips();
   assert.equal(await chat.evaluate((el) => el.closest('[data-floe-split-pane]').dataset.floeSplitPane), 'redi:' + id);
   const bounds = await divider.boundingBox();
   assert(bounds);
@@ -845,6 +893,23 @@ async function exerciseSplit(client, report, state, id, call, until, catalog) {
   await canvasNode.evaluate((el) => {
     el.visitingStatus = true;
   });
+  const idleThread = await chat
+    .locator('[data-flower-selected-thread-id]:visible')
+    .first()
+    .getAttribute('data-flower-selected-thread-id', { timeout: 6000 });
+  await locate(id, idleThread, 4);
+  await locate(report.multiple.terminals[2], idleThread, 4);
+  await panel
+    .locator('button[data-terminal-session-id="' + id + '"]')
+    .first()
+    .click({ timeout: 5000 });
+  await editor.waitFor({ timeout: 6000 });
+  await canvasNode.evaluate((el) => {
+    el.alternate = undefined;
+  });
+  report.checks.push(
+    'embedded status resolves four idle shells by ID, highlights the visible pane and reveals a hidden namesake without a preview',
+  );
   await header(panel).getByRole('button', { name: 'Open chat' }).click({ timeout: 6000 });
   const returned = await catalog(app, report.multiple.terminals);
   await app.screenshot({ path: path.join(output, 'status-terminals.png'), animations: 'disabled' });
@@ -972,6 +1037,11 @@ async function exerciseSplit(client, report, state, id, call, until, catalog) {
   };
   const initial = await status();
   assert(initial && initial.input && initial.turn_id);
+  await locate(id, initial.thread_id, 1);
+  assert.deepEqual(await status(), initial);
+  report.checks.push(
+    'live embedded status dismisses on selection, retains keyboard focus in Redi, canvas, controller, grant and geometry',
+  );
   const read = () => call('floeterm_observe_screen', { terminal_ref: id });
   const frame = await read();
   assert.equal(frame.input, true);
@@ -1058,7 +1128,11 @@ async function exerciseSplit(client, report, state, id, call, until, catalog) {
   assert.equal(ended.last_outcome, client.watch ? 'cancelled' : 'completed');
   await icon.click();
   await direction(again, edge).click();
-  await reopened.locator('.tr-attach').waitFor({ timeout: 6000 });
+  await header(back).locator('.flower-thread-status-toggle').click({ timeout: 6000 });
+  const option = reopened.locator('.flower-status-panel input[role="switch"]');
+  await option.waitFor({ timeout: 6000 });
+  assert.equal(await option.isChecked(), false);
+  assert.equal(await reopened.locator('.tr-chip, .rt-strip').count(), 0);
   await again.screenshot({ path: path.join(output, 'split-ended.png'), animations: 'disabled' });
   report.checks.push(
     'split survives client exit with same thread, turn and geometry; give, collapse, take, stale input and revoke verified',

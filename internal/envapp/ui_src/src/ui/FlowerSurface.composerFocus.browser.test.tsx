@@ -6,6 +6,38 @@ import { commands, page } from 'vitest/browser';
 import { expect, it, onTestFinished, vi } from 'vitest';
 import { adapter, renderSurface, renderSurfaceWithAdapterProps, waitFor } from './FlowerSurface.navigation.testHarness';
 
+it('keeps terminal context in the floating status sheet through draft admission and dismisses it across panes', async () => {
+  await page.viewport(1280, 900);
+  const [id, bind] = createSignal('');
+  const surface = renderSurfaceWithAdapterProps(adapter(true), {
+    engaged: true, transcriptVisible: true,
+    embeddedConversation: {
+      scope: 'terminal-status', controlledThread: true, ordinaryDraft: true,
+      get threadID() { return id(); },
+      locateTerminal: vi.fn(),
+      terminal: {
+        sourceID: 'shell', attached: true, capture: () => undefined,
+        render: () => <button data-test-context>Shell</button>,
+      },
+      render: parts => <><header>{parts.statusToggle?.()}</header>{parts.conversation}{parts.composer}{parts.actionOverlays}</>,
+    },
+  });
+  await waitFor(() => Boolean(surface.querySelector('.flower-composer textarea:not(:disabled)')));
+  const toggle = () => surface.querySelector<HTMLButtonElement>('header .flower-thread-status-toggle')!;
+  expect(surface.querySelector('.flower-composer-anchor [data-test-context]')).toBeNull();
+  toggle().click();
+  const context = () => surface.querySelector<HTMLButtonElement>('.flower-status-panel:not([inert]) [data-test-context]')!;
+  await waitFor(() => Boolean(context()));
+  context().dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true}));
+  expect(document.activeElement).toBe(toggle());
+  bind('thread-1');
+  await waitFor(() => Boolean(toggle() && toggle().getAttribute('aria-expanded') === 'false'));
+  toggle().click();
+  await waitFor(() => Boolean(context()));
+  document.body.dispatchEvent(new PointerEvent('pointerdown', {bubbles: true}));
+  expect(toggle().getAttribute('aria-expanded')).toBe('false');
+});
+
 it('binds a late embedded thread without transferring the keyboard from another pane', async () => {
   await page.viewport(1280, 900);
   const [id, bind] = createSignal('');

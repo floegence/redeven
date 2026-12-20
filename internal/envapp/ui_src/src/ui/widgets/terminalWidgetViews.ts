@@ -1,7 +1,7 @@
 import { viewSessionIds, type TerminalViewLayout } from '../services/terminalViewLayout';
 
 export type TerminalWidgetLocation = Readonly<{ id: string; title: string; sessionIds: readonly string[] }>;
-export type TerminalNavigationTarget = Readonly<{ widgetId: string | null; viewId?: string; sessionId?: string }>;
+export type TerminalNavigationTarget = Readonly<{ widgetId: string | null; viewId?: string; sessionId?: string; highlight?: boolean }>;
 export type TerminalMove = Readonly<{ sessionId: string; source: string; destination: string; targetView?: string; targetSlot?: string; targetLayout?: TerminalViewLayout }>;
 
 export function uniqueTerminalMembers(widgets: readonly TerminalWidgetLocation[], widgetId: string): string[] {

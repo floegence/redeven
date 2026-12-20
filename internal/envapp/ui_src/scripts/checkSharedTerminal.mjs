@@ -255,12 +255,28 @@ async function verifyNewConversation(panel) {
     () => modelState.pending?.context.includes('control=read_only_continuation'),
     'keep keyboard for two views',
   );
-  // The stream advances while opening the mirror. Compare one settled frame
-  // from the provider, the original canvas and the mirror, including its size.
-  const liveChip = chat.locator('[data-thread-terminal="' + id + '"]');
-  await liveChip.click({ timeout: 5000 });
-  const monitor = page.locator('[data-terminal-preview="' + id + '"]');
+  const status = panel.locator('[data-redi-header="' + id + '"] .flower-thread-status-toggle');
+  await expect(chat.locator('.tr-chip,.rt-strip')).toHaveCount(0);
+  await status.click();
+  await chat.locator('[data-status-terminal="' + id + '"]').click({ timeout: 5000 });
+  await expect(panel.locator('[data-terminal-highlight]')).toHaveAttribute('data-floe-split-pane', id);
+  await expect(page.locator('[data-terminal-preview]')).toHaveCount(0);
+  await expect(status).toBeFocused();
+  // The full conversation can still open a mirror in another client. Compare
+  // one settled frame across the provider, original canvas and floating view.
+  const { page: peer } = await openEnvPage(page.context(), new URL('/_redeven_proxy/env/', origin).href);
+  const peerPanel = await selectSurface(peer, 'panel');
+  await activateSession(peerPanel, id);
+  await peerPanel
+    .locator('[data-terminal-share="' + id + '"]:visible')
+    .first()
+    .click({ timeout: 6000 });
+  await peer.getByRole('menuitem', { name: 'Open chat', exact: true }).click();
+  await peer.locator('[data-thread-terminal="' + id + '"]:visible').click({ timeout: 6000 });
+  const monitor = peer.locator('[data-terminal-preview="' + id + '"]');
   await expect(monitor.locator('canvas')).toBeVisible();
+  await originalCanvas.click({ position: { x: 2, y: 2 } });
+  await expect(created.runtime).toHaveAttribute('data-terminal-is-controller', 'true');
   const frame = await until(async () => {
     const screen = await next('floeterm_observe_screen', { terminal_ref: id });
     if (!screen.screen.includes('sample 36')) return false;
@@ -281,8 +297,8 @@ async function verifyNewConversation(panel) {
   await expect(keyboard).toBeFocused();
   await expect(activeWindow).toHaveAttribute('data-terminal-is-controller', 'true');
   await expect(created.runtime).toHaveAttribute('data-terminal-is-controller', 'false');
-  await page.keyboard.insertText("shared_window=419; printf 'FLOAT-%s\\n' $shared_window");
-  await page.keyboard.press('Enter');
+  await peer.keyboard.insertText("shared_window=419; printf 'FLOAT-%s\\n' $shared_window");
+  await peer.keyboard.press('Enter');
   const fromWindow = await until(async () => {
     const f = await next('floeterm_observe_screen', { terminal_ref: id });
     return f.screen.includes('FLOAT-419') && f;
@@ -303,16 +319,17 @@ async function verifyNewConversation(panel) {
   }, 'original view reactivated');
   assert.deepEqual([restored.cols, restored.rows], [frame.cols, frame.rows]);
   await expect(monitor).toHaveAttribute('data-sequence', String(restored.sequence));
-  await page.screenshot({ path: path.join(output, 'two-views.png'), animations: 'disabled' });
+  await peer.screenshot({ path: path.join(output, 'two-views.png'), animations: 'disabled' });
   await here.click({ timeout: 5000 });
   await expect(keyboard).toBeFocused();
-  await page.locator('.rt-window [data-floe-floating-window-control="close"]').click();
+  await peer.locator('.rt-window [data-floe-floating-window-control="close"]').click();
   assert.equal((await check()).input, false, 'closing must not hand the keyboard back automatically');
   assert(await original.evaluate((el) => el.isConnected));
   report.checks.push(
     'two live views: user transfers geometry with keyboard focus, old editor follows, original shell stays mounted, closing never grants Redi input',
   );
   await expect(monitor).toBeHidden();
+  await peer.close();
   const close = panel.locator('[data-terminal-session-close="' + id + '"]').first();
   await close.click({ timeout: 5000 });
   const confirm = page.getByRole('dialog', { name: 'End terminal?' });
@@ -341,7 +358,12 @@ async function verifyNewConversation(panel) {
   await history.click();
   await page.getByRole('menuitem').nth(1).click();
   await expect(chat.getByText('SHARED DONE', { exact: true }).first()).toBeVisible();
-  await chat.getByRole('button', { name: 'Chat only', exact: true }).click();
+  await status.click();
+  const option = chat.locator('.flower-status-panel input[role="switch"]');
+  await expect(option).toBeChecked();
+  await chat.locator('.flower-status-panel .tr-share-option').click();
+  await expect(option).not.toBeChecked();
+  await status.click();
   await editor.fill('Continue without the screen.');
   modelState.finished = false;
   modelState.pending = null;

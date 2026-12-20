@@ -1376,6 +1376,18 @@ describe('TerminalSessionRuntime semantic-only surface', () => {
     expect(runtime.frames.mock.calls.map(([frame]) => frame.sequence)).toEqual(Array.from({ length: 34 }, (_, i) => i + 1));
   });
 
+  it('covers a cold pane through the gap between presentation and first paint', async () => {
+    const runtime = harness();
+    mounted.push(runtime);
+    const curtain = () => runtime.root.querySelector('.redeven-terminal-loading-curtain');
+    expect(curtain()).not.toBeNull();
+    runtime.emitPresentation(presentation(1, 'first paint'));
+    const canvas = runtime.root.querySelector<HTMLCanvasElement>('[data-terminal-semantic-canvas]')!;
+    if (canvas.style.visibility === 'hidden') expect(curtain()).not.toBeNull();
+    await vi.waitFor(() => expect(canvas.style.visibility).toBe('visible'));
+    expect(curtain()).toBeNull();
+  });
+
   it('paints an unfocused visible split while rejecting its keyboard input', async () => {
     const runtime = harness({ splitVisible: true, controller: false });
     mounted.push(runtime);

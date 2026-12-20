@@ -1,5 +1,5 @@
 import { batch, createEffect, createSignal, lazy, on, onCleanup, Show, Suspense, ErrorBoundary } from 'solid-js';
-import { Dropdown } from '@floegence/floe-webapp-core/ui';
+import { Dropdown, Switch } from '@floegence/floe-webapp-core/ui';
 import { ChevronDown, ExternalLink, History, SquarePen, Terminal, X, Plus } from 'lucide-solid';
 import type { FlowerConversationParts, FlowerEmbeddedConversation } from '../../../../../flower_ui/src';
 import { FlowerConversationLayout } from '../../../../../flower_ui/src/FlowerConversationLayout';
@@ -31,6 +31,7 @@ type Props = {
   selected: boolean;
   sharing: TerminalSharing;
   close: () => void;
+  locate: (sessionID: string) => void;
   useProject?: ProjectChatDestination;
 };
 
@@ -194,6 +195,11 @@ export function createTerminalRedi(props: Props) {
       selectThread(task.thread_id);
   };
   const unavailable = (permission?: string) => permission === 'workspace' || permission === 'auto_approval';
+  const enableSharing = () => {
+    sharing.resetStop(props.id);
+    attach(true);
+    check((n) => n + 1);
+  };
   const composer: TerminalComposer = {
     get attached() {
       return attached();
@@ -229,29 +235,54 @@ export function createTerminalRedi(props: Props) {
       <Show when={!grant()}>
         <div class="tr-context" data-terminal-context={props.id}>
           <Show
-            when={attached()}
+            when={!props.useProject}
             fallback={
-              <button
-                class="tr-attach"
-                type="button"
-                onClick={() => {
-                  sharing.resetStop(props.id);
-                  attach(true);
-                  check((n) => n + 1);
-                }}
+              <Show
+                when={attached()}
+                fallback={
+                  <button class="tr-attach" type="button" onClick={enableSharing}>
+                    <Plus size={13} />
+                    {copy().share}
+                  </button>
+                }
               >
-                <Plus size={13} />
-                {copy().share}
-              </button>
+                <div class="tr-chip">
+                  <Terminal size={14} />
+                  <bdi>{props.title}</bdi>
+                  <button type="button" aria-label={copy().plain} title={copy().plain} onClick={() => attach(false)}>
+                    <X size={13} />
+                  </button>
+                </div>
+              </Show>
             }
           >
-            <div class="tr-chip">
-              <Terminal size={14} />
-              <bdi>{props.title}</bdi>
-              <button type="button" aria-label={copy().plain} title={copy().plain} onClick={() => attach(false)}>
-                <X size={13} />
+            <Show when={!thread()}>
+              <button
+                type="button"
+                class="flower-status-row"
+                data-status-dismiss
+                title={props.title}
+                onClick={() => props.locate(props.id)}
+              >
+                <Terminal />
+                <span class="truncate">
+                  <bdi>{props.title}</bdi>
+                </span>
               </button>
-            </div>
+            </Show>
+            <Switch
+              size="sm"
+              class="tr-share-option"
+              labelPosition="left"
+              checked={attached()}
+              label={copy().share}
+              description={thread() ? props.title : undefined}
+              aria-label={copy().share + ' · ' + props.title}
+              disabled={sending()}
+              onChange={(value) => (value ? enableSharing() : attach(false))}
+            />
+          </Show>
+          <Show when={attached()}>
             <Show when={details() === null || unavailable(permission) || details()?.occupied || running}>
               <small>{details()?.occupied || running ? copy().occupied : copy().blocked}</small>
               <Show when={details() === null || details()?.occupied}>
@@ -283,7 +314,7 @@ export function createTerminalRedi(props: Props) {
     setParts(p);
     onCleanup(() => setParts((current) => (current === p ? undefined : current)));
     return (
-      <div class="flower-surface flower-surface-companion flex h-full min-h-0 flex-col">
+      <div class="flower-surface flower-surface-companion relative flex h-full min-h-0 flex-col">
         <FlowerConversationLayout parts={p} transcriptClass="tr-transcript" composerClass="tr-composer" />
         {p.actionOverlays}
       </div>
@@ -302,6 +333,7 @@ export function createTerminalRedi(props: Props) {
       return thread();
     },
     terminal: composer,
+    locateTerminal: props.locate,
     get placeholder() {
       return copy().ask;
     },
@@ -373,6 +405,7 @@ export function createTerminalRedi(props: Props) {
         }}
       />
       <span class="flex-1" />
+      {parts()?.statusToggle?.()}
       <Show when={thread()}>
         <button
           type="button"

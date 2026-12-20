@@ -2789,6 +2789,50 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
     return [...measureSplitWorkspace(tree).panes.values()].some(pane => size.width * pane.width / 100 < 240 || size.height * pane.height / 100 < 100);
   });
   const showPaneHeaders = () => !compactPanes() && !(workspace.displayedLayout()?.type === 'pane' && workspace.vacantPaneIds().length > 0);
+  // Locating a visible shell must leave the chat, controller and grid untouched.
+  // For a hidden one, wait for the normal workspace selection to commit.
+  const [reveal, setReveal] = createSignal<string>('', { equals: false });
+  const revealVisible = createMemo(() => workspace.displayedPaneIds().includes(reveal()) && (!compactPanes() || workspace.activePaneId() === reveal()));
+  createEffect(() => {
+    const id = reveal();
+    if (!id) return;
+    const area = workArea();
+    const visible = revealVisible();
+    const timeout = window.setTimeout(() => setReveal(''), visible ? 1200 : 3000);
+    let target: HTMLElement | null = null;
+    const frame = requestAnimationFrame(() => {
+      if (!visible || !area || !area.isConnected) return;
+      target = area.querySelector<HTMLElement>('[data-floe-split-pane="' + CSS.escape(id) + '"]');
+      target?.setAttribute('data-terminal-highlight', '');
+    });
+    onCleanup(() => {
+      cancelAnimationFrame(frame);
+      clearTimeout(timeout);
+      target?.removeAttribute('data-terminal-highlight');
+    });
+  });
+  const locateTerminal = (id: string) => {
+    if (!visibleAllSessions().some(session => session.id === id) || workspace.previewingClose()) {
+      setError(i18n.t('terminalPlacement.unavailable'));
+      return;
+    }
+    if (sessions().some(session => session.id === id)) {
+      if (!workspace.displayedPaneIds().includes(id)) requestSessionSelection(id, false);
+      else if (compactPanes()) selectWorkspacePane(id);
+      setReveal(id);
+      return;
+    }
+    const widgets = props.terminalWidgets?.() ?? [];
+    const owner = terminalCatalog?.viewCatalog.ownerOf(id);
+    const owners = widgets.filter(widget => widget.sessionIds.includes(id));
+    const widgetId = owner ? terminalViewDestination(owner, widgets) : owners.length === 1 ? owners[0].id : null;
+    if (!terminalCatalog?.navigation || widgetId === (props.widgetId ?? null) || (widgetId && !props.focusTerminalWidget?.(widgetId))) {
+      setError(i18n.t('terminalPlacement.unavailable'));
+      return;
+    }
+    terminalCatalog.navigation.open({ widgetId, sessionId: id, highlight: true });
+    if (!widgetId) env.setViewMode('activity', { surfaceId: 'terminal', focusSurface: true });
+  };
   const externalResults = createMemo(() => {
     const query = sessionFilterQuery().trim().toLocaleLowerCase();
     if (!query || props.projectID || !props.widgetId || !terminalCatalog?.viewCatalog.ready()) return [];
@@ -2819,8 +2863,10 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
     const target = terminalCatalog?.navigation?.target();
     if (!target || target.widgetId !== (props.widgetId ?? null) || !terminalFocusOwner() || !sessionsHydrated() || !terminalCatalog?.viewCatalog.ready()) return;
     terminalCatalog.navigation?.open(null);
-    if (target.sessionId && sessions().some(session => session.id === target.sessionId)) requestSessionSelection(target.sessionId, true);
-    else if (target.viewId && workspace.localViews().some(view => view.id === target.viewId)) workspace.activateView(target.viewId);
+    if (target.sessionId && sessions().some(session => session.id === target.sessionId)) {
+      if (target.highlight) locateTerminal(target.sessionId);
+      else requestSessionSelection(target.sessionId, true);
+    } else if (target.viewId && workspace.localViews().some(view => view.id === target.viewId)) workspace.activateView(target.viewId);
     else setError(i18n.t('terminalPlacement.unavailable'));
   });
 
@@ -3544,7 +3590,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
   }, []);
   const chatPanes = createMemo(() => splitWorkspaceItems(renderedLayout()).filter(id => rediSource(id)));
   const chatControllers = mapArray(() => renderableSessions().map(session => session.id), id => createTerminalRedi({
-    id, sharing,
+    id, sharing, locate: locateTerminal,
     get title() { return sessionListItemById().get(id)?.title || id; },
     get selected() { return workspace.activeChat() === rediPaneId(id); },
     get visible() {

@@ -150,7 +150,9 @@ export function EnvAIPage(props: EnvAIPageProps) {
     onSettingsChanged: env.bumpSettingsSeq,
     revealHostApplication: env.revealHostApplication,
     ...env.flowerWorkingDirectoryActions,
-    openSharedTerminal: props.readOnly ? undefined : props.projectID ? props.openProjectTerminal : terminals?.navigation ? async id => {
+    openSharedTerminal: props.readOnly ? undefined : props.projectID ? props.openProjectTerminal
+      : props.embeddedConversation?.locateTerminal ? async id => props.embeddedConversation?.locateTerminal?.(id)
+      : terminals?.navigation ? async id => {
       await terminals.refresh();
       if (signal.aborted || !terminals.sessions().some(item => item.id === id)) throw new Error(i18n.t('terminalPlacement.unavailable'));
       terminals.navigation?.open({ sessionId: id, widgetId: null });
@@ -245,7 +247,7 @@ export function EnvAIPage(props: EnvAIPageProps) {
           threadListPreferenceStorage={threadListPreferenceStorage}
           embeddedConversation={props.embeddedConversation}
           renderThreadTerminals={(threadID, active, registerStatus) => <Show when={active() && accessConfirmed() && !props.readOnly && threadID()} keyed>{id =>
-            <ThreadTerminals threadID={id} projectID={props.projectID} registerStatus={registerStatus} open={adapter.openSharedTerminal} />
+            <ThreadTerminals threadID={id} projectID={props.projectID} registerStatus={registerStatus} locate={props.embeddedConversation?.locateTerminal} open={adapter.openSharedTerminal} />
           }</Show>}
           captureNewConversationContext={props.captureNewConversationContext}
           registerContextReader={read => registerFlowerPageReader(read, undefined, () => String(read().thread_id ?? ''))}

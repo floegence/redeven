@@ -241,6 +241,43 @@
   background: var(--background);
   container: redi-chat / size;
 }
+.tr-header .flower-thread-status-toggle {
+  position: relative;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+}
+.tr-header .flower-thread-status-toggle[aria-expanded='true'] {
+  color: var(--foreground);
+  background: var(--tr-tint);
+}
+/* Keep the sheet inside this split, above both the transcript and the editor. */
+.tr-chat .flower-status-float[data-placement='sheet'] {
+  inset-inline: auto 8px;
+  width: min(16rem, calc(100% - 16px));
+  max-height: calc(100% - 16px);
+  z-index: 10;
+}
+.tr-chat .flower-status-panel {
+  background: var(--popover);
+  color: var(--popover-foreground);
+}
+.tr-chat .flower-status-card .tr-context {
+  border-block-start: 1px solid var(--status-line);
+  padding: 4px 0;
+}
+.tr-context .tr-share-option {
+  width: 100%;
+  justify-content: space-between;
+  padding: 6px;
+  overflow-wrap: anywhere;
+}
+.tr-context .tr-share-option:focus-within {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+  border-radius: 6px;
+}
 .tr-loading {
   margin: auto;
   gap: 6px;

@@ -671,6 +671,8 @@ export type FlowerEmbeddedConversation = Readonly<{
   emptyContent?: JSX.Element;
   renderSetup?: (setup?: JSX.Element) => JSX.Element;
   composerContext?: JSX.Element;
+  /** The terminal workspace owns the pane and can reveal it without a second viewport. */
+  locateTerminal?: (sessionID: string) => void;
   terminal?: Readonly<{
     sourceID: string;
     attached: boolean;
@@ -704,6 +706,7 @@ export type FlowerConversationParts = Readonly<{
   actionLayout: Accessor<'chat' | 'input_request' | 'approval'>;
   actions: Accessor<readonly FlowerConversationAction[]>;
   actionOverlays: JSX.Element;
+  statusToggle?: Accessor<HTMLButtonElement | undefined>;
   trailingActions?: JSX.Element;
   threadID: Accessor<string>;
   rediScene?: Accessor<RediScene>;
@@ -16949,14 +16952,16 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
             </div>
   );
 
+  const terminalPane = () => Boolean(props.embeddedConversation?.locateTerminal);
+  const terminalContext = () => props.embeddedConversation?.terminal?.render(displayedPermissionType(), selectedThreadHasActiveTurnEvidence());
   const [terminalStatus, setTerminalStatus] = createSignal<() => JSX.Element>();
   const composerPanel = () => (
         <div class="flower-chat-bottom-dock" data-flower-action-layout={bottomActionMode()}>
           <div class="flower-chat-bottom-dock-track">
             <Show when={!progressInConversation()}>{progressLane()}</Show>
             <div class="flower-composer-anchor">
-              <Show when={bottomActionMode() === 'chat'}>
-                {props.embeddedConversation?.terminal?.render(displayedPermissionType(), selectedThreadHasActiveTurnEvidence())}
+              <Show when={!terminalPane() && bottomActionMode() === 'chat'}>
+                {terminalContext()}
               </Show>
               {props.renderThreadTerminals?.(selectedThreadID, surfaceEngaged, render => setTerminalStatus(() => render))}
               <Show when={bottomActionMode() !== 'approval'}>
@@ -17102,15 +17107,17 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       id: action.id, label: action.label(), icon: action.icon, disabled: action.disabled?.(), run: action.run,
     })));
 
-  const statusSession = () => conversationToolsVisible() && (transcriptVisible() || settingsPresent()) && conversationActionKey();
+  const statusSession = () => terminalPane()
+    ? surfaceEngaged() && transcriptVisible() && (selectedThreadID() || pendingDraftKey())
+    : conversationToolsVisible() && (transcriptVisible() || settingsPresent()) && conversationActionKey();
   const statusLayout = createFlowerStatusLayout(pendingThreadSelection, () => Boolean(statusSession() && (statusShortcuts() || selectedChildCount())));
   const statusToggle = statusLayout.toggle;
   const threadStatusCard = () => (
     <Show when={!pendingThreadSelection() && statusSession()} keyed>{session =>
       <FlowerThreadStatusCard thread={isPendingDraftKey(session) ? '' : session} busy={selectedThreadLiveStatus() === 'running'}
         writable={props.adapter.canMutate !== false && !selectedThreadReadOnly()} adapter={props.adapter} copy={copy()}
-        layout={statusLayout} suspended={settingsPresent()} shortcuts={statusShortcuts()}
-        onOpenFiles={props.adapter.loadTaskFiles ? openThreadFiles : undefined}
+        layout={statusLayout} suspended={settingsPresent()} shortcuts={terminalPane() || statusShortcuts()}
+        onOpenFiles={props.adapter.loadTaskFiles && (!terminalPane() || selectedThreadID()) ? openThreadFiles : undefined}
         childLabel={selectedChildCount() ? subagentsCopy().activity.agentsCount(String(selectedChildCount())) : undefined}>
         <Show when={statusSideShortcut()}>
           <section class="flower-status-side">
@@ -17131,6 +17138,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           </section>
         </Show>
         {terminalStatus()?.()}
+        <Show when={terminalPane() && bottomActionMode() === 'chat'}>{terminalContext()}</Show>
         <StatusSubagents/>
       </FlowerThreadStatusCard>
     }</Show>
@@ -17348,7 +17356,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           </Show>
         </div>
         <div class="flower-transcript-region">
-        <div class="flower-status-track">{threadStatusCard()}</div>
+        <Show when={!terminalPane()}><div class="flower-status-track">{threadStatusCard()}</div></Show>
         <div
           ref={(node) => {
             setComputerLauncherBoundary(node);
@@ -17914,7 +17922,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       </Show>
       <Show when={props.embeddedConversation} fallback={conversationPanel()}>
         {embedded => embedded().render({ conversation: conversationPanel(), composer: composerPanel(), submit: submitChat, canSubmit: canSubmitConversation, submitMessage, canSubmitMessage, actionLayout: bottomActionMode, actions: conversationHeaderActions,
-          actionOverlays: subagentDropdown(), get trailingActions() { return props.headerTrailingActions; },
+          statusToggle, actionOverlays: <><Show when={terminalPane()}>{threadStatusCard()}</Show>{subagentDropdown()}</>, get trailingActions() { return props.headerTrailingActions; },
           threadID: selectedThreadID, threadTitle: selectedThreadTitle, sending: () => draftSubmissionActive(reactiveDraftSnapshotFor(currentComposerDraftOperation().sessionKey).value),
           focusComposer: requestComposerFocus, rediScene: headerScene, newConversation: startCompose, selectConversation: selectThread,
           modelID: () => anyModelReady() && !selectedModelNeedsAttention() ? selectedComposerModelID() : '',

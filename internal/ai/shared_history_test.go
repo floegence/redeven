@@ -105,6 +105,10 @@ func TestSharedFlowerWorkspaceCreationAndTurnPrincipals(t *testing.T) {
 		if err != nil || len(list.Threads) != 1 || list.Threads[0].ThreadID != created.ThreadID {
 			t.Fatalf("%s list: %+v %v", meta.ChannelID, list, err)
 		}
+		commands, err := svc.RunningCommands(t.Context(), meta, created.ThreadID)
+		if err != nil || commands == nil || len(commands) != 0 {
+			t.Fatalf("%s command inventory: %+v %v", meta.ChannelID, commands, err)
+		}
 		opened, err := svc.OpenHistoryAttachment(t.Context(), meta, created.ThreadID, created.TurnID, upload.AttachmentID)
 		if err != nil {
 			t.Fatal(err)
@@ -127,6 +131,14 @@ func TestSharedFlowerWorkspaceCreationAndTurnPrincipals(t *testing.T) {
 			time.Sleep(10 * time.Millisecond)
 		}
 		t.Fatalf("missing completed reply %d on %s", count, reader.ChannelID)
+	}
+	if _, err := svc.RunningCommands(t.Context(), &cloud, "missing"); err == nil {
+		t.Fatal("an absent thread appeared as an authorized empty inventory")
+	}
+	denied := cloud
+	denied.CanExecute = false
+	if _, err := svc.RunningCommands(t.Context(), &denied, created.ThreadID); !errors.Is(err, errRWXPermissionDenied) {
+		t.Fatalf("shared history granted process access: %v", err)
 	}
 	waitForReply(&local, 1)
 	if _, err := svc.SendUserTurn(t.Context(), &local, SendUserTurnRequest{ThreadID: created.ThreadID, ClientRequestID: "local-reply", Input: RunInput{Text: "From direct"}}); err != nil {

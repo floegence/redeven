@@ -41,6 +41,16 @@ func (s *Service) RunningCommands(ctx context.Context, meta *session.Meta, threa
 		return nil, err
 	}
 	if settings == nil {
+		// A Cloud conversation may be readable through the shared local catalog.
+		// Its history grants no process access. Only list commands that the
+		// caller can also open through the endpoint-owned process API.
+		shared, err := s.sharedLocalRootForRead(ctx, meta, threadID)
+		if err != nil {
+			return nil, err
+		}
+		if shared != nil {
+			return []FlowerRunningCommand{}, nil
+		}
 		return nil, errors.New("thread unavailable")
 	}
 	manager := s.terminalProcessManager()
