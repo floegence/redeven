@@ -1,6 +1,7 @@
 import { Button } from '@floegence/floe-webapp-core/ui';
 import {
   ArrowUp,
+  AtSign,
   Check,
   ChevronDown,
   History,
@@ -16,6 +17,8 @@ import {
 } from 'lucide-solid';
 import { createEffect, createMemo, createSignal, For, on, onCleanup, Show } from 'solid-js';
 import { useI18n } from '../i18n';
+import { JointDialog } from './JointDialog';
+import { mentionKey, mentionBoundary } from './References';
 import { ChangeReview } from './ChangeReview';
 import { bytes, reviewedMarkdown } from './documentText';
 import type { DocsWorkspace, Label } from './workspace';
@@ -44,6 +47,19 @@ export function RediSidebar(props: {
     session: { base, action },
   } = props;
   const i18n = useI18n();
+  const [joint, setJoint] = createSignal(false);
+  function mention(e: KeyboardEvent | InputEvent) {
+    if (
+      !mentionKey(e) ||
+      unavailable() ||
+      pending() ||
+      composing() ||
+      !mentionBoundary(input.value.slice(0, input.selectionStart))
+    )
+      return;
+    e.preventDefault();
+    setJoint(true);
+  }
   const [history, setHistory] = createSignal(false);
   const [prompt, setPrompt] = createSignal('');
   const chat = createWriting(
@@ -202,6 +218,22 @@ export function RediSidebar(props: {
           <X />
         </button>
       </header>
+      <Show when={joint() && props.open}>
+        <JointDialog
+          w={w}
+          t={t}
+          initial={prompt()}
+          close={() => {
+            setJoint(false);
+            focus();
+          }}
+          sent={() => setPrompt('')}
+          done={() => {
+            setJoint(false);
+            props.restart();
+          }}
+        />
+      </Show>
       <Show when={history()}>
         <WritingHistory
           t={t}
@@ -338,10 +370,12 @@ export function RediSidebar(props: {
               placeholder={t(ask() ? 'question' : 'prompt')}
               value={prompt()}
               readOnly={!!pending() || chat.loading()}
+              onBeforeInput={(e) => mention(e as InputEvent)}
               onInput={(e) => setPrompt(e.currentTarget.value)}
               onCompositionStart={() => setComposing(true)}
               onCompositionEnd={() => setComposing(false)}
               onKeyDown={(e) => {
+                mention(e);
                 if (e.key === 'Enter' && !e.isComposing && !composing() && !e.shiftKey && e.keyCode !== 229) {
                   e.preventDefault();
                   void send();
@@ -371,6 +405,16 @@ export function RediSidebar(props: {
                 }}
               >
                 {t('askMode')}
+              </button>
+              <button
+                type="button"
+                class="docs-joint-open"
+                aria-label={t('joint')}
+                title={t('joint')}
+                disabled={unavailable() || !!pending()}
+                onClick={() => setJoint(true)}
+              >
+                <AtSign size={15} />
               </button>
               <span class="docs-space" />
               <Show

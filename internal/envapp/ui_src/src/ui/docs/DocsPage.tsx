@@ -8,6 +8,7 @@ import {
   Download,
   FilePlus2,
   History,
+  Network,
   ListTree,
   KeyRound,
   PanelLeft,
@@ -24,9 +25,11 @@ import { readRendererScopedUIStorageItem, writeRendererScopedUIStorageItem } fro
 import { DocumentDialogs, type Panel } from './DocumentDialogs';
 import { RediSidebar, type WritingAction, type WritingSession } from './RediSidebar';
 import { SelectionTools } from './SelectionTools';
+import { LinkDialog, mentionKey, mentionBoundary, referenceMarkdown, type InsertLink } from './References';
+import { literalPattern } from './search';
 import { Outline } from './Outline';
 import { CommandMenu } from './CommandMenu';
-import type { RichCommand } from './structure';
+import { canMention, type RichCommand } from './structure';
 import { LibraryNav } from './LibraryNav';
 import { RichEditor } from './RichEditor';
 import { createDocsWorkspace, type DocumentRequest, type EditTarget, type Span, type Label } from './workspace';
@@ -98,6 +101,38 @@ export function DocsLibrary(
   const [source, setSource] = createSignal(false);
   const [collapsed, setCollapsed] = createSignal(false);
   const [outline, setOutline] = createSignal(false);
+  const [broken, setBroken] = createSignal(false);
+  const [reveal, setReveal] = createSignal<{ id: string; term: string }>();
+  const [links, setLinks] = createSignal<{ insert?: InsertLink }>();
+  function sourceMention(event: KeyboardEvent | InputEvent) {
+    if (!text || !w.editable() || !mentionKey(event) || w.composing()) return;
+    const node = text,
+      at = node.selectionStart,
+      before = node.value;
+    if (at !== node.selectionEnd || !mentionBoundary(before.slice(0, at)) || !canMention(before, at)) return;
+    event.preventDefault();
+    setLinks({
+      insert: (label, id) => {
+        if (!w.editable() || !node.isConnected || node.value !== before) return;
+        node.setRangeText(label && id ? referenceMarkdown(label, id) : '@', at, at, 'end');
+        w.update({ markdown: node.value });
+        node.focus();
+      },
+    });
+  }
+  async function connections() {
+    const epoch = w.epoch();
+    if ((await w.flush()) && epoch === w.epoch() && !w.remote()) setLinks({});
+  }
+  function follow(id: string) {
+    if (!w.library().some((r) => r.id === id && !r.archived)) {
+      setBroken(true);
+      void w.refresh();
+      return;
+    }
+    setQuery('');
+    choose(id);
+  }
   let commands: RichCommand | undefined;
   let jumpHeading: ((node: HTMLElement) => void) | undefined;
   const [detail, setDetail] = createSignal(false);
@@ -158,6 +193,9 @@ export function DocsLibrary(
   );
   createEffect(
     on(w.epoch, () => {
+      setLinks();
+      setBroken(false);
+      setReveal();
       if (panel() === 'join' || panel() === 'compare') {
         setDetail(true);
         setFilter('all');
@@ -318,13 +356,28 @@ export function DocsLibrary(
     setCollapsed(container.clientWidth > 660 && !collapsed());
   };
   function choose(id: string) {
+    const term = query().trim();
+    const showHit = () => {
+      setDetail(true);
+      if (!term || query().trim() !== term || w.head()?.id !== id) return;
+      if (!source()) {
+        setReveal({ id, term });
+        return;
+      }
+      if (!text) return;
+      const match = literalPattern(term).exec(text.value);
+      if (match) {
+        text.focus();
+        text.setSelectionRange(match.index, match.index + match[0].length);
+      }
+    };
     if (id === w.head()?.id) {
       if (!w.head()?.archived) void w.organize(id, { visit: true });
-      setDetail(true);
+      showHit();
       return;
     }
     void w.open(id).then((ok) => {
-      if (ok) setDetail(true);
+      if (ok) showHit();
     });
   }
   return (
@@ -430,6 +483,18 @@ export function DocsLibrary(
                 >
                   <ListTree />
                 </button>
+                <Show when={!doc().archived}>
+                  <button
+                    type="button"
+                    class="docs-icon"
+                    aria-label={t('links')}
+                    title={t('links')}
+                    onClick={() => void connections()}
+                    disabled={w.busy() || w.composing() || !!w.remote()}
+                  >
+                    <Network />
+                  </button>
+                </Show>
                 <span class="docs-status" role="status">
                   <Show when={status() === 'saved'}>
                     <Check size={14} />
@@ -519,6 +584,14 @@ export function DocsLibrary(
                   </Show>
                 </Show>
               </header>
+              <Show when={broken()}>
+                <div class="docs-warning" role="status">
+                  <span>{t('brokenLink')}</span>
+                  <Button size="sm" variant="ghost" onClick={() => setBroken(false)}>
+                    {i18n.t('common.actions.close')}
+                  </Button>
+                </div>
+              </Show>
               <Show when={w.remote() || w.failure()}>
                 <div class="docs-warning" role="alert">
                   <span>{t(w.remote() ? 'conflict' : w.failure()!)}</span>
@@ -597,6 +670,8 @@ export function DocsLibrary(
                               aria-label={t('source')}
                               value={w.draft().markdown}
                               class="docs-source"
+                              onKeyDown={sourceMention}
+                              onBeforeInput={(e) => sourceMention(e as InputEvent)}
                               placeholder={w.editable() ? t('write') : undefined}
                               readOnly={!w.editable()}
                               spellcheck={false}
@@ -606,6 +681,12 @@ export function DocsLibrary(
                         >
                           <RichEditor
                             initial={untrack(w.draft).markdown}
+                            query={query().trim()}
+                            reveal={
+                              reveal()?.id === doc().id && reveal()?.term === query().trim() ? reveal() : undefined
+                            }
+                            open={follow}
+                            mention={(insert) => setLinks({ insert })}
                             editable={w.editable()}
                             label={t}
                             change={(markdown) => w.update({ markdown })}
@@ -642,6 +723,9 @@ export function DocsLibrary(
             restart={() => void startWriting('new')}
           />
         )}
+      </Show>
+      <Show when={links()} keyed>
+        {(value) => <LinkDialog t={t} w={w} insert={value.insert} close={() => setLinks()} choose={follow} />}
       </Show>
       <Show when={panel()} keyed>
         {(mode) => (

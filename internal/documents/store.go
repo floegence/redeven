@@ -26,16 +26,22 @@ var (
 )
 
 var schema = map[string]string{
-	"folders":         `CREATE TABLE folders (actor TEXT NOT NULL,id TEXT NOT NULL,name TEXT NOT NULL COLLATE NOCASE CHECK(length(name) BETWEEN 1 AND 100),PRIMARY KEY(actor,id),UNIQUE(actor,name))`,
-	"placements":      `CREATE TABLE placements (actor TEXT NOT NULL,doc TEXT NOT NULL REFERENCES documents(id),folder TEXT,favorite INTEGER NOT NULL DEFAULT 0 CHECK(favorite IN (0,1)),pinned INTEGER NOT NULL DEFAULT 0 CHECK(pinned IN (0,1)),visited INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(actor,doc),FOREIGN KEY(actor,folder) REFERENCES folders(actor,id))`,
-	"writing_threads": `CREATE TABLE writing_threads (actor TEXT NOT NULL,doc TEXT NOT NULL,id TEXT NOT NULL,base INTEGER NOT NULL,kind TEXT NOT NULL,start INTEGER NOT NULL,end INTEGER NOT NULL,selection TEXT NOT NULL,total INTEGER NOT NULL CHECK(total>0),updated INTEGER NOT NULL,PRIMARY KEY(actor,doc,id),FOREIGN KEY(doc,base) REFERENCES versions(doc,revision))`,
-	"writing_turns":   `CREATE TABLE writing_turns (actor TEXT NOT NULL,doc TEXT NOT NULL,thread TEXT NOT NULL,seq INTEGER NOT NULL CHECK(seq>0),ask INTEGER NOT NULL CHECK(ask IN (0,1)),request TEXT NOT NULL,reply TEXT NOT NULL,PRIMARY KEY(actor,doc,thread,seq),FOREIGN KEY(actor,doc,thread) REFERENCES writing_threads(actor,doc,id) ON DELETE CASCADE)`,
-	"chat_links":      `CREATE TABLE chat_links (actor TEXT NOT NULL, thread TEXT NOT NULL, run TEXT NOT NULL, doc TEXT NOT NULL REFERENCES documents(id), proposal TEXT NOT NULL, PRIMARY KEY(actor,thread,run,doc))`,
-	"proposals":       `CREATE TABLE proposals (id TEXT PRIMARY KEY NOT NULL, actor TEXT NOT NULL, doc TEXT NOT NULL, base INTEGER NOT NULL, title TEXT NOT NULL, markdown TEXT NOT NULL, UNIQUE(actor,doc), FOREIGN KEY(doc,base) REFERENCES versions(doc,revision))`,
-	"documents":       `CREATE TABLE documents (id TEXT PRIMARY KEY NOT NULL, owner TEXT NOT NULL, revision INTEGER NOT NULL CHECK(revision>0), archived INTEGER NOT NULL CHECK(archived IN (0,1)))`,
-	"versions":        `CREATE TABLE versions (doc TEXT NOT NULL REFERENCES documents(id), revision INTEGER NOT NULL CHECK(revision>0), title TEXT NOT NULL, markdown TEXT NOT NULL, updated INTEGER NOT NULL, PRIMARY KEY(doc,revision))`,
-	"members":         `CREATE TABLE members (doc TEXT NOT NULL REFERENCES documents(id), actor TEXT NOT NULL, editable INTEGER NOT NULL CHECK(editable IN (0,1)), since INTEGER NOT NULL, PRIMARY KEY(actor,doc), FOREIGN KEY(doc,since) REFERENCES versions(doc,revision))`,
-	"invites":         `CREATE TABLE invites (doc TEXT PRIMARY KEY NOT NULL REFERENCES documents(id), digest BLOB NOT NULL UNIQUE, editable INTEGER NOT NULL CHECK(editable IN (0,1)), expires INTEGER NOT NULL)`,
+	"search_heads":       `CREATE TABLE search_heads (doc TEXT PRIMARY KEY NOT NULL,revision INTEGER NOT NULL,title TEXT NOT NULL,body TEXT NOT NULL,folded TEXT NOT NULL,FOREIGN KEY(doc,revision) REFERENCES versions(doc,revision))`,
+	"doc_links":          `CREATE TABLE doc_links (source TEXT NOT NULL REFERENCES documents(id),target TEXT NOT NULL,PRIMARY KEY(source,target))`,
+	"doc_backlinks":      `CREATE INDEX doc_backlinks ON doc_links(target,source)`,
+	"joint_sessions":     `CREATE TABLE joint_sessions (id TEXT PRIMARY KEY NOT NULL,actor TEXT NOT NULL,root TEXT NOT NULL REFERENCES documents(id),request TEXT NOT NULL,answer TEXT NOT NULL,UNIQUE(actor,root))`,
+	"joint_sources":      `CREATE TABLE joint_sources (session TEXT NOT NULL REFERENCES joint_sessions(id) ON DELETE CASCADE,position INTEGER NOT NULL,doc TEXT NOT NULL,revision INTEGER NOT NULL,draft TEXT,PRIMARY KEY(session,position),UNIQUE(session,doc),FOREIGN KEY(doc,revision) REFERENCES versions(doc,revision))`,
+	"joint_dependencies": `CREATE INDEX joint_dependencies ON joint_sources(doc,session)`,
+	"folders":            `CREATE TABLE folders (actor TEXT NOT NULL,id TEXT NOT NULL,name TEXT NOT NULL COLLATE NOCASE CHECK(length(name) BETWEEN 1 AND 100),PRIMARY KEY(actor,id),UNIQUE(actor,name))`,
+	"placements":         `CREATE TABLE placements (actor TEXT NOT NULL,doc TEXT NOT NULL REFERENCES documents(id),folder TEXT,favorite INTEGER NOT NULL DEFAULT 0 CHECK(favorite IN (0,1)),pinned INTEGER NOT NULL DEFAULT 0 CHECK(pinned IN (0,1)),visited INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(actor,doc),FOREIGN KEY(actor,folder) REFERENCES folders(actor,id))`,
+	"writing_threads":    `CREATE TABLE writing_threads (actor TEXT NOT NULL,doc TEXT NOT NULL,id TEXT NOT NULL,base INTEGER NOT NULL,kind TEXT NOT NULL,start INTEGER NOT NULL,end INTEGER NOT NULL,selection TEXT NOT NULL,total INTEGER NOT NULL CHECK(total>0),updated INTEGER NOT NULL,PRIMARY KEY(actor,doc,id),FOREIGN KEY(doc,base) REFERENCES versions(doc,revision))`,
+	"writing_turns":      `CREATE TABLE writing_turns (actor TEXT NOT NULL,doc TEXT NOT NULL,thread TEXT NOT NULL,seq INTEGER NOT NULL CHECK(seq>0),ask INTEGER NOT NULL CHECK(ask IN (0,1)),request TEXT NOT NULL,reply TEXT NOT NULL,PRIMARY KEY(actor,doc,thread,seq),FOREIGN KEY(actor,doc,thread) REFERENCES writing_threads(actor,doc,id) ON DELETE CASCADE)`,
+	"chat_links":         `CREATE TABLE chat_links (actor TEXT NOT NULL, thread TEXT NOT NULL, run TEXT NOT NULL, doc TEXT NOT NULL REFERENCES documents(id), proposal TEXT NOT NULL, PRIMARY KEY(actor,thread,run,doc))`,
+	"proposals":          `CREATE TABLE proposals (id TEXT PRIMARY KEY NOT NULL, actor TEXT NOT NULL, doc TEXT NOT NULL, base INTEGER NOT NULL, title TEXT NOT NULL, markdown TEXT NOT NULL, UNIQUE(actor,doc), FOREIGN KEY(doc,base) REFERENCES versions(doc,revision))`,
+	"documents":          `CREATE TABLE documents (id TEXT PRIMARY KEY NOT NULL, owner TEXT NOT NULL, revision INTEGER NOT NULL CHECK(revision>0), archived INTEGER NOT NULL CHECK(archived IN (0,1)))`,
+	"versions":           `CREATE TABLE versions (doc TEXT NOT NULL REFERENCES documents(id), revision INTEGER NOT NULL CHECK(revision>0), title TEXT NOT NULL, markdown TEXT NOT NULL, updated INTEGER NOT NULL, PRIMARY KEY(doc,revision))`,
+	"members":            `CREATE TABLE members (doc TEXT NOT NULL REFERENCES documents(id), actor TEXT NOT NULL, editable INTEGER NOT NULL CHECK(editable IN (0,1)), since INTEGER NOT NULL, PRIMARY KEY(actor,doc), FOREIGN KEY(doc,since) REFERENCES versions(doc,revision))`,
+	"invites":            `CREATE TABLE invites (doc TEXT PRIMARY KEY NOT NULL REFERENCES documents(id), digest BLOB NOT NULL UNIQUE, editable INTEGER NOT NULL CHECK(editable IN (0,1)), expires INTEGER NOT NULL)`,
 }
 
 type Store struct {
@@ -44,7 +50,7 @@ type Store struct {
 	observers map[chan struct{}]string
 }
 
-var generations = [][]string{{"documents", "versions", "members", "invites"}, {"proposals", "chat_links"}, {"folders", "placements", "writing_threads", "writing_turns"}}
+var generations = [][]string{{"documents", "versions", "members", "invites"}, {"proposals", "chat_links"}, {"folders", "placements", "writing_threads", "writing_turns"}, {"search_heads", "doc_links", "doc_backlinks", "joint_sessions", "joint_sources", "joint_dependencies"}}
 
 func createTables(tx *sql.Tx, version int) error {
 	for _, name := range generations[version-1] {
@@ -56,7 +62,7 @@ func createTables(tx *sql.Tx, version int) error {
 }
 
 func Open(path string) (*Store, error) {
-	spec := sqliteutil.Spec{Kind: "documents", MinimumVersion: 1, CurrentVersion: 3,
+	spec := sqliteutil.Spec{Kind: "documents", MinimumVersion: 1, CurrentVersion: 4,
 		ValidateExisting: func(tx *sql.Tx) error {
 			var version int
 			if err := tx.QueryRow("PRAGMA user_version").Scan(&version); err != nil {
@@ -65,7 +71,7 @@ func Open(path string) (*Store, error) {
 			if version < 1 || version > len(generations) {
 				return errors.New("unsupported documents version")
 			}
-			if version < 3 {
+			if version < len(generations) {
 				return verifySchema(tx, version)
 			}
 			return nil
@@ -83,6 +89,7 @@ func Open(path string) (*Store, error) {
 				}
 				return createTables(tx, 3)
 			}},
+			{FromVersion: 3, ToVersion: 4, Apply: migrateKnowledge},
 		},
 		Pragmas: []string{"PRAGMA foreign_keys=ON", "PRAGMA journal_mode=WAL", "PRAGMA busy_timeout=3000"},
 		Initialize: func(tx *sql.Tx) error {
@@ -104,7 +111,7 @@ func Open(path string) (*Store, error) {
 }
 
 func verify(tx *sql.Tx) error {
-	if err := verifySchema(tx, 3); err != nil {
+	if err := verifySchema(tx, 4); err != nil {
 		return err
 	}
 	var invalid bool
@@ -121,7 +128,7 @@ func verify(tx *sql.Tx) error {
 	if invalid {
 		return errors.New("inconsistent private document data")
 	}
-	return nil
+	return verifyKnowledge(tx)
 }
 
 func verifySchema(tx *sql.Tx, version int) error {
@@ -211,8 +218,9 @@ type Content struct {
 
 // Use the same membership predicate for listings, historical snapshots and writes.
 const fields = `coalesce(l.folder,''),coalesce(l.favorite,0),coalesce(l.pinned,0),coalesce(l.visited,0),d.id,v.title,v.revision,v.updated,d.owner=?1,(d.owner=?1 OR coalesce(m.editable,0)) AND d.archived=0,d.archived,coalesce((SELECT p.id FROM proposals p WHERE p.actor=?1 AND p.doc=d.id AND v.revision=d.revision),'')`
-const visible = ` FROM documents d JOIN versions v ON v.doc=d.id LEFT JOIN placements l ON l.doc=d.id AND l.actor=?1 LEFT JOIN members m ON m.actor=?1 AND m.doc=d.id
- WHERE (d.owner=?1 OR (d.archived=0 AND v.revision>=m.since))`
+const documentJoins = ` FROM documents d JOIN versions v ON v.doc=d.id LEFT JOIN placements l ON l.doc=d.id AND l.actor=?1 LEFT JOIN members m ON m.actor=?1 AND m.doc=d.id`
+const membership = ` WHERE (d.owner=?1 OR (d.archived=0 AND v.revision>=m.since))`
+const visible = documentJoins + membership
 
 func (v *Summary) fields() []any {
 	return []any{&v.Folder, &v.Favorite, &v.Pinned, &v.Visited, &v.ID, &v.Title, &v.Revision, &v.Updated, &v.Owner, &v.Editable, &v.Archived, &v.ProposalID}
@@ -451,11 +459,7 @@ func (s *Store) save(ctx context.Context, o Owner, id string, c Change, origin O
 			return empty, err
 		}
 	}
-	next := c.Base + 1
-	if _, err := tx.ExecContext(ctx, `INSERT INTO versions(doc,revision,title,markdown,updated) VALUES(?,?,?,?,?)`, id, next, doc.Title, doc.Markdown, time.Now().UnixMilli()); err != nil {
-		return empty, err
-	}
-	if _, err := tx.ExecContext(ctx, `UPDATE documents SET revision=?,archived=? WHERE id=?`, next, doc.Archived, id); err != nil {
+	if err := appendSnapshot(ctx, tx, id, c.Base+1, doc); err != nil {
 		return empty, err
 	}
 	if origin.Thread != "" {
@@ -468,4 +472,17 @@ func (s *Store) save(ctx context.Context, o Owner, id string, c Change, origin O
 		return empty, err
 	}
 	return saved, s.commit(tx, users)
+}
+
+func appendSnapshot(ctx context.Context, tx *sql.Tx, id string, next int64, doc Document) error {
+	if _, err := tx.ExecContext(ctx, `INSERT INTO versions(doc,revision,title,markdown,updated) VALUES(?,?,?,?,?)`, id, next, doc.Title, doc.Markdown, time.Now().UnixMilli()); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `UPDATE documents SET revision=?,archived=? WHERE id=?`, next, doc.Archived, id); err != nil {
+		return err
+	}
+	if err := invalidateJoint(ctx, tx, id, ""); err != nil {
+		return err
+	}
+	return indexHead(ctx, tx, id, next, doc.Title, doc.Markdown)
 }

@@ -46,7 +46,7 @@ func (g *Server) handleDocuments(w http.ResponseWriter, r *http.Request) bool {
 		return fail(400)
 	}
 	path := strings.TrimPrefix(r.URL.Path, docsPath)
-	if r.Method != "GET" && path != "/join" && !requireSessionPermission(w, meta, requiredPermissionWrite) {
+	if r.Method != "GET" && path != "/join" && !(path == "/search" && r.Method == "POST") && !requireSessionPermission(w, meta, requiredPermissionWrite) {
 		return true
 	}
 	ctx := r.Context()
@@ -56,6 +56,12 @@ func (g *Server) handleDocuments(w http.ResponseWriter, r *http.Request) bool {
 	switch {
 	case r.Method == "GET" && path == "":
 		data, err = g.documents.List(ctx, owner, "", 0)
+	case r.Method == "POST" && path == "/search":
+		var in documents.SearchQuery
+		if !decode(&in) {
+			return fail(400)
+		}
+		data, err = g.documents.Search(ctx, owner, in, 40)
 	case r.Method == "GET" && path == "/library":
 		data, err = g.documents.Library(ctx, owner)
 	case (r.Method == "PUT" || r.Method == "DELETE") && strings.HasPrefix(path, "/folders/"):
@@ -176,7 +182,36 @@ func (g *Server) handleDocuments(w http.ResponseWriter, r *http.Request) bool {
 		case r.Method == "DELETE" && action == "access":
 			err = g.documents.Revoke(ctx, owner, id)
 			data = struct{}{}
-		case r.Method == "POST" && action == "suggest":
+		case r.Method == "GET" && action == "links":
+			data, err = g.documents.Connections(ctx, owner, id)
+		case action == "joint" && r.Method != "POST":
+			if !requireSessionPermission(w, meta, requiredPermissionFull) {
+				return true
+			}
+			if r.Method == "GET" {
+				data, err = g.documents.Joint(ctx, owner, id)
+				break
+			}
+			var review struct {
+				ID       string           `json:"id"`
+				Selected map[string][]int `json:"selected"`
+			}
+			if !decode(&review) || uuid.Validate(review.ID) != nil {
+				return fail(400)
+			}
+			if !live() {
+				return fail(403)
+			}
+			switch r.Method {
+			case "DELETE":
+				err = g.documents.DismissJoint(ctx, owner, id, review.ID)
+				data = struct{}{}
+			case "PUT":
+				data, err = g.documents.ApplyJoint(ctx, owner, id, review.ID, review.Selected)
+			default:
+				return fail(405)
+			}
+		case r.Method == "POST" && (action == "suggest" || action == "joint"):
 			if !requireSessionPermission(w, meta, requiredPermissionFull) {
 				return true
 			}
@@ -188,37 +223,57 @@ func (g *Server) handleDocuments(w http.ResponseWriter, r *http.Request) bool {
 				Ask       bool                    `json:"ask"`
 				History   []ai.DocumentExchange   `json:"history,omitempty"`
 			}
-			if !decode(&in) {
-				return fail(400)
-			}
-			// A proposal has no write authority. It must still refer to a live editable revision.
-			doc, e := g.documents.Read(ctx, owner, id, 0)
-			if e != nil || !doc.Editable {
-				return fail(404)
-			}
-			if doc.Revision != in.Revision {
-				return fail(409)
-			}
-			source := doc.Markdown
-			if in.Selection != nil {
-				source = *in.Selection
-				if source == "" {
+			var joint documents.JointRequest
+			var turn ai.DocumentTurn
+			var source string
+			if action == "joint" {
+				if !decode(&joint) {
 					return fail(400)
 				}
-			}
-			if in.Thread != nil {
-				if in.Thread.Revision != in.Revision || in.Selection != nil || in.History != nil {
-					return fail(400)
-				}
-				source, in.History, err = g.documents.WritingContext(ctx, owner, id, *in.Thread)
+				turn.Sources, err = g.documents.JointContext(ctx, owner, id, joint)
 				if err != nil {
 					break
 				}
+				turn.Request = joint.Request
+				turn.Ask = true
+				for _, p := range turn.Sources {
+					if p.Edit {
+						turn.Ask = false
+					}
+				}
+			} else {
+				if !decode(&in) {
+					return fail(400)
+				}
+				// A proposal has no write authority. It must still refer to a live editable revision.
+				doc, e := g.documents.Read(ctx, owner, id, 0)
+				if e != nil || !doc.Editable {
+					return fail(404)
+				}
+				if doc.Revision != in.Revision {
+					return fail(409)
+				}
+				source = doc.Markdown
+				if in.Selection != nil {
+					source = *in.Selection
+					if source == "" {
+						return fail(400)
+					}
+				}
+				if in.Thread != nil {
+					if in.Thread.Revision != in.Revision || in.Selection != nil || in.History != nil {
+						return fail(400)
+					}
+					source, in.History, err = g.documents.WritingContext(ctx, owner, id, *in.Thread)
+					if err != nil {
+						break
+					}
+				}
+				if len(source) > 64<<10 {
+					return fail(413)
+				}
+				turn = ai.DocumentTurn{Request: in.Request, Passage: source, Ask: in.Ask, History: in.History}
 			}
-			if len(source) > 64<<10 {
-				return fail(413)
-			}
-			turn := ai.DocumentTurn{Request: in.Request, Passage: source, Ask: in.Ask, History: in.History}
 			if !turn.Valid() {
 				return fail(400)
 			}
@@ -238,6 +293,10 @@ func (g *Server) handleDocuments(w http.ResponseWriter, r *http.Request) bool {
 				if !live() {
 					return false
 				}
+				if action == "joint" {
+					_, e := g.documents.JointContext(lease, owner, id, joint)
+					return e == nil
+				}
 				snapshot, e := g.documents.Read(lease, owner, id, 0)
 				return e == nil && snapshot.Editable && snapshot.Revision == in.Revision
 			}
@@ -250,6 +309,14 @@ func (g *Server) handleDocuments(w http.ResponseWriter, r *http.Request) bool {
 					return fail(503)
 				}
 				return fail(502)
+			}
+			if action == "joint" {
+				answer, drafts, e := turn.JointResult(suggestion)
+				if e != nil {
+					return fail(502)
+				}
+				data, err = g.documents.StageJoint(lease, owner, id, joint, answer, drafts)
+				break
 			}
 			if in.Thread != nil {
 				err = g.documents.AppendWriting(lease, owner, id, *in.Thread, documents.Exchange{Request: in.Request, Reply: suggestion, Ask: in.Ask})
@@ -268,6 +335,8 @@ func (g *Server) handleDocuments(w http.ResponseWriter, r *http.Request) bool {
 		}
 	}
 	switch {
+	case errors.Is(err, documents.ErrContextLimit):
+		return fail(413)
 	case errors.Is(err, documents.ErrInvalid):
 		return fail(400)
 	case errors.Is(err, documents.ErrMissing):

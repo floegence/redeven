@@ -69,7 +69,13 @@ const provider = createServer(async (req, res) => {
   const send = (value) => res.write('data: ' + JSON.stringify(value) + '\n\n');
   const messages = JSON.stringify(payload.messages ?? payload.input ?? []).replace(/\\+"/g, '"');
   if (!payload.tools?.length) {
-    if (messages.includes('Rewrite both paragraphs')) reply = 'Revised first.\n\nMiddle stays.\n\nRevised last.';
+    if (messages.includes('Compare the selected launch notes')) reply = 'Launch metrics records a March shipment.';
+    else if (messages.includes('Revise the two launch notes'))
+      reply = JSON.stringify([
+        [0, 'Updated briefing.'],
+        [1, 'Updated metrics.'],
+      ]);
+    else if (messages.includes('Rewrite both paragraphs')) reply = 'Revised first.\n\nMiddle stays.\n\nRevised last.';
     else if (messages.includes('Prefer refined')) reply = 'refined';
     else if (messages.includes('Improve the adjective')) reply = 'careful';
     else if (messages.includes('Which word is selected?')) reply = 'The selected word is original.';
@@ -606,6 +612,110 @@ try {
   await expect(organized.locator('.docs-ideas')).toBeVisible();
   await expect(editor(a).locator('h3').last()).toHaveText('Delivery');
   result.checks.push('Cross-client conversation deletion leaves the document intact');
+  await button(side, 'Close').click();
+  await button(organized.locator('.docs-redi'), 'Close').click();
+  await button(aside, 'New document').click();
+  await a.locator('.docs-title').fill('Launch data');
+  await editor(a).click();
+  await a.keyboard.insertText('Beacons shipped in March.');
+  await saved(a);
+  await button(aside, 'New document').click();
+  await a.locator('.docs-title').fill('Team briefing');
+  await editor(a).click();
+  await a.keyboard.insertText('关键指标 · See ');
+  await a.keyboard.press('@');
+  const pickDoc = async (name) => {
+    const picker = dialog(a).locator('.docs-picker');
+    await picker.locator('input').fill(name);
+    await picker.locator('input').press('Enter');
+  };
+  await pickDoc('Launch data');
+  const internal = editor(a).locator('.docs-internal-link');
+  await expect(internal).toHaveText('Launch data');
+  await saved(a);
+  const search = aside.locator('.docs-search input');
+  await search.fill('指标');
+  await expect(aside.locator('.docs-snippet mark')).toHaveText('指标');
+  await expect(aside.locator('.docs-row')).toHaveCount(1);
+  await a.screenshot({ path: path.join(reports, 'search.png') });
+  await search.fill('LAUNCH DATA');
+  await expect(aside.locator('.docs-row mark')).toHaveCount(2);
+  await expect(aside.locator('.docs-row').first()).toContainText('Launch data');
+  await search.fill('');
+  await internal.click();
+  await expect(a.locator('.docs-title')).toHaveValue('Launch data');
+  await a.locator('.docs-title').fill('Launch metrics');
+  await saved(a);
+  await button(a, 'Document links').click();
+  await expect(dialog(a)).toContainText('Backlinks · 1');
+  await a.screenshot({ path: path.join(reports, 'backlinks.png') });
+  await dialog(a)
+    .getByRole('button', { name: /Team briefing/ })
+    .click();
+  await expect(internal).toHaveText('Launch data');
+  await button(a, 'Document links').click();
+  await expect(dialog(a)).toContainText('Launch metrics');
+  await button(dialog(a), 'Close').click();
+  await button(a, 'Markdown').click();
+  await source.evaluate((el) => el.setSelectionRange(el.value.length, el.value.length));
+  await source.press('Space');
+  await source.press('@');
+  await pickDoc('North star');
+  await expect(source).toHaveValue(/North star.*#docs/);
+  await saved(a);
+  await button(a, 'Visual editor').click();
+  await expect(internal).toHaveCount(2);
+  result.checks.push(
+    'Literal body and title highlights, rich and source mentions, renamed destination and live backlinks',
+  );
+  await organized.locator('.docs-row').filter({ hasText: 'Team briefing' }).click();
+  await expect(editor(organized).locator('.docs-internal-link')).toHaveCount(2);
+  await a.locator('.docs-ask').click();
+  await input.press('@');
+  await pickDoc('Launch metrics');
+  const joint = dialog(a);
+  await joint.locator('textarea').fill('Compare the selected launch notes');
+  await button(joint, 'Send question').click();
+  await expect(joint.locator('.docs-answer')).toHaveText('Launch metrics records a March shipment.');
+  const bodyForRead = JSON.stringify(requests.at(-1));
+  assert.ok(
+    bodyForRead.includes('Beacons shipped') &&
+      bodyForRead.includes('Team briefing') &&
+      !bodyForRead.includes('A paragraph / keeps its slash.'),
+  );
+  await button(joint, 'Reuse documents').click();
+  await expect(joint.locator('.docs-joint-source')).toHaveCount(2);
+  await button(joint, 'View').first().click();
+  await button(joint, 'View').click();
+  await joint.locator('textarea').fill('Revise the two launch notes');
+  await button(joint, 'Preview edits · 2').click();
+  await expect(joint.locator('.docs-change')).toHaveCount(2);
+  await expect(editor(a)).toContainText('关键指标');
+  await expect(button(joint, 'Apply to documents · 2')).toBeInViewport();
+  await a.screenshot({ path: path.join(reports, 'joint.png'), animations: 'disabled' });
+  await organized.locator('.docs-ask').click();
+  await button(organized.locator('.docs-redi'), 'Work across documents').click();
+  const twinReview = dialog(organized);
+  await expect(twinReview.locator('.docs-change')).toHaveCount(2);
+  await organized.setViewportSize({ width: 390, height: 780 });
+  await expect(button(twinReview, 'Apply to documents · 2')).toBeInViewport();
+  await organized.screenshot({ path: path.join(reports, 'joint-compact.png'), animations: 'disabled' });
+  await twinReview.locator('input[type=checkbox]').last().uncheck();
+  await expect(button(twinReview, 'Apply to documents · 1')).toBeVisible();
+  await twinReview.locator('input[type=checkbox]').last().check();
+  await button(twinReview, 'Apply to documents · 2').click();
+  await organized.setViewportSize({ width: 1440, height: 940 });
+  await expect(editor(organized)).toHaveText('Updated briefing.');
+  await expect(editor(a)).toHaveText('Updated briefing.');
+  await expect(joint.locator('.docs-change')).toHaveCount(0);
+  if (await dialog(a).count()) await button(dialog(a), 'Close').click();
+  await aside.locator('.docs-row').filter({ hasText: 'Launch metrics' }).click();
+  await expect(editor(a)).toHaveText('Updated metrics.');
+  await button(a, 'Document links').click();
+  await expect(dialog(a)).toContainText('Backlinks · 0');
+  result.checks.push(
+    'Explicit multi-document model context, private cross-client review, atomic publication and edge removal',
+  );
   await organized.close();
   result.checks.push('Synced folders, pins, favorites and recent visits, rename and non-destructive removal');
   assert.deepEqual(errors.flat(), []);

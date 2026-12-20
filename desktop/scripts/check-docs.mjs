@@ -156,6 +156,28 @@ await session.run(async () => {
   await page.locator('.docs-outline').waitFor();
   await button(page, 'Outline').click();
   report.checks.push('Desktop favorites and outline');
+  const search = library.locator('.docs-search input');
+  await search.fill('from desktop');
+  await library.locator('.docs-snippet mark').filter({ hasText: 'From Desktop' }).waitFor();
+  await search.fill('');
+  await button(library, 'New document').click();
+  await page.locator('.docs-title').fill('Desktop references');
+  await body.click();
+  await page.keyboard.press('@');
+  const picker = page.getByRole('dialog').locator('.docs-picker input');
+  await picker.fill('Desktop notes');
+  await picker.press('Enter');
+  const link = body.locator('.docs-internal-link');
+  await link.filter({ hasText: 'Desktop notes' }).waitFor();
+  await page.locator('.docs-status').filter({ hasText: /^Saved$/ }).waitFor();
+  await link.click();
+  await body.filter({ hasText: 'From Desktop' }).waitFor();
+  await button(page, 'Document links').click();
+  const connections = page.getByRole('dialog');
+  await connections.getByRole('button', { name: /Desktop references/ }).waitFor();
+  await page.screenshot({ path: path.join(output, 'desktop-backlinks.png'), animations: 'disabled' });
+  await button(connections, 'Close').click();
+  report.checks.push('Desktop body search, reference insertion, navigation and backlinks');
   await button(page.locator('nav[data-floe-shell-slot="activity-bar"]'), 'Redi').click();
   await page.locator('.flower-composer textarea:visible').waitFor();
   const local = await welcome.evaluate(async () =>

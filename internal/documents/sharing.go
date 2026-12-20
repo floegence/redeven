@@ -68,6 +68,9 @@ func (s *Store) Join(ctx context.Context, o Owner, code string) (Document, error
 		return Document{}, err
 	}
 	if !editable {
+		if err := invalidateJoint(ctx, tx, id, actor); err != nil {
+			return Document{}, err
+		}
 		if _, err := tx.ExecContext(ctx, "DELETE FROM writing_threads WHERE doc=? AND actor=?", id, actor); err != nil {
 			return Document{}, err
 		}
@@ -86,6 +89,9 @@ func (s *Store) Join(ctx context.Context, o Owner, code string) (Document, error
 }
 
 func revoke(ctx context.Context, tx *sql.Tx, id string) error {
+	if _, err := tx.ExecContext(ctx, `DELETE FROM joint_sessions WHERE id IN (SELECT session FROM joint_sources WHERE doc=?1) AND actor IN (SELECT actor FROM members WHERE doc=?1)`, id); err != nil {
+		return err
+	}
 	for _, table := range []string{"placements", "writing_threads"} {
 		if _, err := tx.ExecContext(ctx, "DELETE FROM "+table+" WHERE doc=? AND actor IN (SELECT actor FROM members WHERE doc=?)", id, id); err != nil {
 			return err

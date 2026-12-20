@@ -139,12 +139,16 @@ func ReviewPlan(base, next Content) []ReviewPart {
 // Rebuild the exact reviewed subset from immutable inputs inside the save
 // transaction. Clients may identify changes, never supply their replacements.
 func applySelected(base, next Content, selected []int) (Content, error) {
+	return selectParts(base, ReviewPlan(base, next), selected)
+}
+func selectParts(base Content, parts []ReviewPart, selected []int) (Content, error) {
 	if len(selected) == 0 || len(selected) > 256 {
 		return Content{}, ErrInvalid
 	}
 	var body strings.Builder
 	out := base
-	for i, p := range ReviewPlan(base, next) {
+	hasBody := false
+	for i, p := range parts {
 		value := p.Before
 		if len(selected) > 0 && selected[0] == i && p.After != nil {
 			value = *p.After
@@ -153,10 +157,11 @@ func applySelected(base, next Content, selected []int) (Content, error) {
 		if p.Title {
 			out.Title = value
 		} else {
+			hasBody = true
 			body.WriteString(value)
 		}
 	}
-	if base.Markdown != next.Markdown {
+	if hasBody {
 		out.Markdown = body.String()
 	}
 	if len(selected) != 0 || out == base || !out.valid() {

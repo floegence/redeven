@@ -43,6 +43,7 @@ require (
 	github.com/tidwall/pretty v1.2.1
 	github.com/yeka/zip v0.0.0-20231116150916-03d6312748a9
 	github.com/yosida95/uritemplate/v3 v3.0.2
+	github.com/yuin/goldmark v1.8.2
 	golang.org/x/crypto v0.60.0
 	golang.org/x/image v0.47.0
 	golang.org/x/mod v0.42.0

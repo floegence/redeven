@@ -30,6 +30,7 @@ import type { EditorView } from '@milkdown/kit/prose/view';
 import '@milkdown/kit/prose/view/style/prosemirror.css';
 import '@milkdown/kit/prose/tables/style/tables.css';
 import {
+  AtSign,
   Bold,
   CodeXml,
   Heading2,
@@ -45,12 +46,18 @@ import {
   Undo2,
 } from 'lucide-solid';
 import { createEffect, createSignal, For, onCleanup, onMount, Show } from 'solid-js';
+import { internalLink, linkID, mentionKey, mentionBoundary, type InsertLink } from './References';
+import { highlightEditor } from './search';
 import type { RichCommand } from './structure';
 import { bytes } from './documentText';
 import { limit, type EditTarget, type Span, type Label } from './workspace';
 
 export function RichEditor(props: {
   initial: string;
+  query: string;
+  reveal?: object;
+  open: (id: string) => void;
+  mention: (insert: InsertLink) => void;
   editable: boolean;
   label: (key: Label) => string;
   change: (markdown: string) => void;
@@ -68,6 +75,51 @@ export function RichEditor(props: {
   const [view, setView] = createSignal<EditorView>();
   const [active, setActive] = createSignal<string[]>([]);
   const [empty, setEmpty] = createSignal(!props.initial);
+  let revealed: object | undefined;
+  const [stamp, setStamp] = createSignal(0);
+  createEffect(() => {
+    const v = view(),
+      term = props.query,
+      request = props.reveal;
+    stamp();
+    if (!v || !term) return;
+    let release: (() => void) | undefined;
+    const timer = window.setTimeout(() => {
+      release = highlightEditor(root, term, !!request && request !== revealed);
+      revealed = request;
+    }, 120);
+    onCleanup(() => {
+      window.clearTimeout(timer);
+      release?.();
+    });
+  });
+  function mention(v: EditorView, event?: KeyboardEvent | InputEvent) {
+    if (!props.editable || v.composing || (event && !mentionKey(event))) return false;
+    const { doc, selection, schema } = v.state;
+    const { $from, from, to } = selection;
+    if (
+      !selection.empty ||
+      !$from.parent.isTextblock ||
+      $from.parent.type.spec.code ||
+      $from.marks().some((mark) => mark.type.spec.code || mark.type === schema.marks.link) ||
+      (event && !mentionBoundary($from.parent.textBetween(0, $from.parentOffset)))
+    )
+      return false;
+    event?.preventDefault();
+    props.mention((title, id) => {
+      if (destroyed || !props.editable || v.state.doc !== doc) return;
+      const tr = v.state.tr;
+      if (title && id) {
+        const mark = schema.marks.link.create({ href: internalLink(id) });
+        tr.replaceWith(from, to, schema.text(title, [mark]));
+        tr.setSelection(TextSelection.create(tr.doc, from + title.length));
+        tr.removeStoredMark(mark);
+      } else tr.insertText('@', from, to);
+      v.dispatch(tr.scrollIntoView());
+      v.focus();
+    });
+    return true;
+  }
   const editor = Editor.make()
     .config((ctx) => {
       ctx.set(rootCtx, root);
@@ -75,6 +127,8 @@ export function RichEditor(props: {
       ctx.set(preserveSourceCtx, true);
       ctx.set(editorViewOptionsCtx, {
         editable: () => props.editable,
+        handleKeyDown: (v, e) => mention(v, e),
+        handleDOMEvents: { beforeinput: (v, e) => mention(v, e as InputEvent) },
         attributes: () => ({
           'aria-label': props.label('body'),
           'aria-multiline': 'true',
@@ -101,7 +155,23 @@ export function RichEditor(props: {
           link(mark) {
             const dom = document.createElement('a');
             const href = String(mark.attrs.href);
-            if (/^https?:[/][/]/i.test(href)) {
+            const id = linkID(href);
+            if (id) {
+              dom.className = 'docs-internal-link';
+              dom.setAttribute('role', 'link');
+              dom.tabIndex = 0;
+              dom.onclick = (e) => {
+                e.preventDefault();
+                props.open(id);
+              };
+              dom.onkeydown = (e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  props.open(id);
+                }
+              };
+            } else if (/^https?:[/][/]/i.test(href)) {
               dom.href = href;
               dom.rel = 'noreferrer noopener';
               dom.target = '_blank';
@@ -118,6 +188,7 @@ export function RichEditor(props: {
           ...Array.from({ length: $from.depth }, (_, i) => $from.node(i + 1).type.name),
         ]);
         if (state.doc !== previous.doc) {
+          setStamp((n) => n + 1);
           setEmpty(!state.doc.textContent && state.doc.childCount === 1 && state.doc.firstChild?.content.size === 0);
           props.change(getMarkdown()(ctx));
         }
@@ -240,6 +311,7 @@ export function RichEditor(props: {
     ['quote', Quote, () => editor.action(callCommand(toggleBlockquoteCommand.key)), 'blockquote'],
     ['codeBlock', CodeXml, () => editor.action(callCommand(createCodeBlockCommand.key)), 'code_block'],
     ['table', Table2, () => editor.action(callCommand(insertTableCommand.key, { row: 3, col: 3 }))],
+    ['mention', AtSign, () => view() && mention(view()!)],
     ['insertImage', ImagePlus, () => image.click()],
   ];
   return (

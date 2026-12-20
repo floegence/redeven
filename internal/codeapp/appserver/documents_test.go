@@ -57,6 +57,17 @@ func TestDocumentsHTTP(t *testing.T) {
 	owner("POST", path+"/organize", `{"pinned":true,"favorite":true,"visit":true}`, 200)
 	owner("POST", path+"/organize", `{"actor":"fake"}`, 400)
 	owner("GET", path+"/writing", "", 403)
+	owner("GET", path+"/joint", "", 403)
+	editor("POST", path+"/joint", `{}`, 403)
+	readonly("GET", path+"/links", "", 200)
+	editor("GET", path+"/links", "", 404)
+	if !strings.Contains(string(readonly("POST", "/search", `{"query":"hello"}`, 200)), "Hello") {
+		t.Fatal("read-only search")
+	}
+	if strings.Contains(string(editor("POST", "/search", `{"query":"hello"}`, 200)), "Hello") {
+		t.Fatal("private snippet disclosed")
+	}
+	readonly("POST", "/search", `{"owner":"untrusted"}`, 400)
 	var library documents.Library
 	if err := json.Unmarshal(owner("GET", "/library", "", 200), &library); err != nil || len(library.Items) != 1 || !library.Items[0].Favorite || !library.Items[0].Pinned || library.Items[0].Revision != 1 || len(library.Folders) != 1 {
 		t.Fatal(err, library)

@@ -13,6 +13,19 @@ import (
 	"github.com/floegence/redeven/internal/session"
 )
 
+func TestDocumentJointResult(t *testing.T) {
+	turn := DocumentTurn{Request: "revise", Sources: []documents.Passage{{Position: 0, Edit: true}, {Position: 1}, {Position: 2, Edit: true}}}
+	for _, raw := range []string{`[]`, `[[0,"a"]]`, `[[0,"a"],[1,"b"]]`, `[[0,"a"],[0,"b"],[2,"b"]]`, `[[null,"a"],[2,"b"]]`, `[[0,"a"],[2,""]]`, `[[0,"a"],[2,"b",0]]`, `[[0,"a"],[2,"b"]] trailing`} {
+		if _, _, err := turn.JointResult(raw); err == nil {
+			t.Fatal(raw)
+		}
+	}
+	_, drafts, err := turn.JointResult(`[[2,"b"],[0,"a"]]`)
+	if err != nil || drafts[0] != "a" || drafts[2] != "b" {
+		t.Fatal(drafts, err)
+	}
+}
+
 func TestDocumentToolResults(t *testing.T) {
 	ctx := t.Context()
 	s, err := documents.Open(filepath.Join(t.TempDir(), "docs.sqlite"))
@@ -38,6 +51,10 @@ func TestDocumentToolResults(t *testing.T) {
 	}
 	if v := call("docs_find", map[string]any{"query": "DESIGN"}); v["result_count"] != 1 {
 		t.Fatal(v)
+	}
+	found := call("docs_find", map[string]any{"query": "toward"})
+	if found["result_count"] != 1 || !strings.Contains(found["documents"].([]map[string]any)[0]["snippet"].(string), "toward the end") {
+		t.Fatal(found)
 	}
 	first := call("docs_read", map[string]any{"document_id": id})
 	last := call("docs_read", map[string]any{"document_id": id, "offset": first["next_offset"], "revision": first["revision"]})

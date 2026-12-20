@@ -345,6 +345,10 @@ export function createDocsWorkspace(options: {
       !accept,
     );
   }
+  function applyJoint(id: string, review: string, selected: Record<string, number[]>) {
+    if (!editable() || head()?.id !== id || dirty() || remote()) return Promise.resolve(false);
+    return navigate(() => request('/' + id + '/joint', 'PUT', { id: review, selected }, lifetime.signal));
+  }
   const open = (id: string) => navigate(() => request('/' + id, 'GET', undefined, lifetime.signal));
   const join = (code: string) => navigate(() => request('/join', 'POST', { code }, lifetime.signal));
   const unload = (e: BeforeUnloadEvent) => {
@@ -447,6 +451,7 @@ export function createDocsWorkspace(options: {
     create,
     proposalID,
     resolveProposal,
+    applyJoint,
     mutate,
     save,
     setFailure,

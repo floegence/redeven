@@ -3077,6 +3077,7 @@ SOFTWARE.
 | github.com/yeka/zip | v0.0.0-20231116150916-03d6312748a9 | MIT | Runtime | https://pkg.go.dev/github.com/yeka/zip@v0.0.0-20231116150916-03d6312748a9 | Detected from LICENSE. |
 | github.com/yosida95/uritemplate/v3 | v3.0.2 | BSD-style | Runtime | https://pkg.go.dev/github.com/yosida95/uritemplate/v3@v3.0.2 | Detected from LICENSE. |
 | github.com/youmark/pkcs8 | v0.0.0-20240726163527-a2c0da244d78 | MIT | Runtime | https://pkg.go.dev/github.com/youmark/pkcs8@v0.0.0-20240726163527-a2c0da244d78 | Detected from LICENSE. |
+| github.com/yuin/goldmark | v1.8.2 | MIT | Runtime | https://pkg.go.dev/github.com/yuin/goldmark@v1.8.2 | Detected from LICENSE. |
 | github.com/yusufpapurcu/wmi | v1.2.4 | MIT | Runtime | https://pkg.go.dev/github.com/yusufpapurcu/wmi@v1.2.4 | Detected from LICENSE. |
 | go.opentelemetry.io/auto/sdk | v1.2.1 | Apache-2.0 | Runtime | https://pkg.go.dev/go.opentelemetry.io/auto/sdk@v1.2.1 | Detected from LICENSE. |
 | go.opentelemetry.io/otel | v1.47.0 | Apache-2.0 | Runtime | https://pkg.go.dev/go.opentelemetry.io/otel@v1.47.0 | Detected from LICENSE. |

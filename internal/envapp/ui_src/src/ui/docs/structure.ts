@@ -25,6 +25,17 @@ export function canInsertBlock(value: string, at: number) {
   return token?.type === 'paragraph';
 }
 
+export function canMention(value: string, at: number) {
+  // Ask the Markdown lexer whether a link at the caret would be literal code.
+  const marker = 'docs-mention-marker';
+  const text = value.slice(0, at) + '[' + marker + '](#docs/)' + value.slice(at);
+  let found = false;
+  marked.walkTokens(marked.lexer(text), (token) => {
+    if (token.type === 'link' && token.text === marker && token.href === '#docs/') found = true;
+  });
+  return found;
+}
+
 export const blocks = [
   ['heading1', '# '],
   ['heading2', '## '],

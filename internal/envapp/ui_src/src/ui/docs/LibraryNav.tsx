@@ -17,6 +17,7 @@ import {
   Users,
 } from 'lucide-solid';
 import { createMemo, createSignal, For, Show } from 'solid-js';
+import { createSearch, Match } from './search';
 import { useI18n } from '../i18n';
 import { Dialog } from '../primitives/EnvAppModal';
 import { createClientId } from '../utils/clientId';
@@ -29,12 +30,10 @@ const filters = [
   ['shared', Users],
   ['archived', Archive],
 ] as const;
-export function libraryRows(rows: Summary[], filter: string, query: string, blank: string) {
-  const search = query.trim().toLocaleLowerCase();
+function libraryRows(rows: Summary[], filter: string) {
   return rows
     .filter((row) => {
-      if (row.archived !== (filter === 'archived') || !(row.title || blank).toLocaleLowerCase().includes(search))
-        return false;
+      if (row.archived !== (filter === 'archived')) return false;
       switch (filter) {
         case 'all':
         case 'archived':
@@ -75,7 +74,14 @@ export function LibraryNav(props: {
   const [pending, setPending] = createSignal(false);
   const [failed, setFailed] = createSignal(false);
   const currentFolder = () => w.folders().find((f) => f.id === props.filter);
-  const rows = createMemo(() => libraryRows(w.library(), props.filter, props.query, t('blank')));
+  const term = () => props.query.trim();
+  const search = createSearch(w, term, () => props.filter);
+  const rows = createMemo(() => {
+    const visible = libraryRows(w.library(), props.filter);
+    if (!term()) return visible;
+    const allowed = new Map(visible.map((r) => [r.id, r.revision]));
+    return [...search.hits().values()].filter((r) => allowed.get(r.id) === r.revision);
+  });
   const index = createMemo(() => new Map(w.library().map((row) => [row.id, row])));
   const select = (key: string) => {
     props.setQuery('');
@@ -105,6 +111,13 @@ export function LibraryNav(props: {
     <>
       <div class="docs-search">
         <Input
+          type="search"
+          maxLength={160}
+          onKeyDown={(e) => {
+            if (e.isComposing) return;
+            if (e.key === 'Escape') props.setQuery('');
+            if (e.key === 'Enter' && rows().length && !search.busy()) props.choose(rows()[0].id);
+          }}
           aria-label={t('search')}
           placeholder={t('search')}
           value={props.query}
@@ -171,13 +184,16 @@ export function LibraryNav(props: {
       </Show>
       <div class="docs-group-label">
         <span>{currentFolder()?.name ?? t(filters.find(([key]) => key === props.filter)?.[0] ?? 'all')}</span>
-        <small>{rows().length}</small>
+        <small aria-live="polite">
+          {rows().length}
+          {term() && search.more() ? '+' : ''}
+        </small>
       </div>
-      <div class="docs-rows" aria-busy={!w.loaded()}>
+      <div class="docs-rows" aria-busy={!w.loaded() || search.busy()}>
         <For
           each={rows().map((v) => v.id)}
           fallback={
-            <Show when={w.loaded()}>
+            <Show when={w.loaded() && !search.busy() && !search.failed()}>
               <p>{t('empty')}</p>
             </Show>
           }
@@ -202,7 +218,16 @@ export function LibraryNav(props: {
                     <Pin size={15} aria-label={t('pinned')} />
                   </Show>
                   <span>
-                    <span title={title()}>{title()}</span>
+                    <span title={title()}>
+                      <Match value={title()} query={term()} />
+                    </span>
+                    <Show when={term() && search.hits().get(id)?.snippet}>
+                      {(snippet) => (
+                        <small class="docs-snippet">
+                          <Match value={snippet()} query={term()} />
+                        </small>
+                      )}
+                    </Show>
                     <small>
                       {i18n.formatDateTime(props.filter === 'recent' ? row().visited! : row().updated, {
                         month: 'short',
@@ -234,6 +259,21 @@ export function LibraryNav(props: {
             );
           }}
         </For>
+        <Show when={term()}>
+          <Show when={search.busy()}>
+            <p role="status">{i18n.t('common.status.loading')}</p>
+          </Show>
+          <Show when={search.failed()}>
+            <Button size="sm" variant="ghost" onClick={search.retry}>
+              {t('failed')} · {t('retry')}
+            </Button>
+          </Show>
+          <Show when={search.more() && !search.failed() && !search.busy()}>
+            <Button size="sm" variant="ghost" onClick={search.next}>
+              {t('moreHits')}
+            </Button>
+          </Show>
+        </Show>
       </div>
       <Show when={task()} keyed>
         {(action) => {
