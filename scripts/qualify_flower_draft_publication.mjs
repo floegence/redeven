@@ -4,6 +4,7 @@ import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 
 export async function qualifyDraftPublication(page, { url, thread, parts: segments }) {
+  const intermediate = process.env.REDEVEN_DRAFT_PUBLICATION_SCHEDULE === 'intermediate';
   const parts = segments.slice(0, 2);
   const edits = segments.slice(2);
   page.setDefaultTimeout(10000);
@@ -61,7 +62,7 @@ export async function qualifyDraftPublication(page, { url, thread, parts: segmen
         function sample() {
           const count = [...document.querySelectorAll(row)].filter(element => markdown(element) === text).length
             + [...document.querySelectorAll(body)].filter(element => visible(element) && element.innerText === text).length;
-          window.publicationFrames.push(count);
+          window.publicationFrames.push({ count, heading: Boolean(document.querySelector('[data-flower-turn-header]')) });
           window.publicationFrame = requestAnimationFrame(sample);
         }
         sample();
@@ -83,7 +84,7 @@ export async function qualifyDraftPublication(page, { url, thread, parts: segmen
     cancelAnimationFrame(window.publicationFrame);
     return window.publicationFrames;
   });
-  assert.ok(frames.length > 1 && frames.every(count => count === 1), `visible answer copies per frame: ${frames}`);
+  assert.ok(frames.length > 1 && frames.every(frame => frame.count === 1 && !frame.heading), JSON.stringify(frames));
   const history = await page.request.post(`${url}/fixture?op=history&id=${thread}`, { data: { reading_tail: true } });
   assert.equal(history.status(), 200);
   const { current, window: { reading_page: pageSnapshot } } = await history.json();
@@ -104,13 +105,13 @@ export async function qualifyDraftPublication(page, { url, thread, parts: segmen
   assert.equal(handoff.item_id, source);
   assert.equal(handoff.text, '');
   assert.equal(handoff.bytes, 0);
-  await page.setViewportSize({ width: 740, height: 420 });
+  await page.setViewportSize({ width: 740, height: intermediate ? 555 : 420 });
   await page.locator('[data-flower-message-edit]').last().click();
   const editor = page.locator('[data-flower-message-editing]');
   await editor.locator('textarea').fill('Revise the answer.');
   const historyRequest = url => url.searchParams.get('op') === 'history';
-  await page.route(historyRequest, route => route.fulfill({ status: 503, json: { error: 'History temporarily unavailable' } }), { times: 1 });
-  const unavailable = page.waitForResponse(response => historyRequest(new URL(response.url())) && response.status() === 503);
+  if (!intermediate) await page.route(historyRequest, route => route.fulfill({ status: 503, json: { error: 'History temporarily unavailable' } }), { times: 1 });
+  const unavailable = !intermediate && page.waitForResponse(response => historyRequest(new URL(response.url())) && response.status() === 503);
   const recovered = page.waitForResponse(response => historyRequest(new URL(response.url())) && response.ok());
   const editing = page.waitForResponse(response => new URL(response.url()).searchParams.get('op') === 'message_edit' && response.request().method() === 'POST');
   await editor.locator('[data-flower-primary-action="send"]').click();
@@ -134,9 +135,13 @@ export async function qualifyDraftPublication(page, { url, thread, parts: segmen
     return viewport.scrollTop > 0 && viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop <= 1;
   });
   let delayedReads = 0;
+  let requestedProcess = false;
   await page.route(url => historyRequest(url) || url.searchParams.get('op') === 'reading_page', async route => {
-    delayedReads++;
-    await page.waitForFunction(() => window.editedFrames?.length >= 18);
+    if (!intermediate || requestedProcess) {
+      delayedReads++;
+      await page.waitForFunction(() => window.editedFrames?.length >= 18);
+    }
+    if (route.request().postDataJSON()?.parent?.kind === 'process') requestedProcess = true;
     await route.continue();
   });
   await page.evaluate(text => {
@@ -149,6 +154,8 @@ export async function qualifyDraftPublication(page, { url, thread, parts: segmen
           : [...node.querySelectorAll('p')].map(child => child.innerText).join('\n\n')) === text);
       const rect = (rows[0]?.querySelector('p:last-of-type') ?? rows[0])?.getBoundingClientRect();
       window.editedFrames.push({ copies: rows.length, bottom: rect?.bottom, height: viewport.scrollHeight, top: viewport.scrollTop,
+        answer: rows[0]?.getBoundingClientRect().top, question: viewport.querySelector('.flower-message-row-user')?.getBoundingClientRect().top,
+        process: Boolean(rows[0]?.closest('.flower-reading-process-body')), heading: Boolean(viewport.querySelector('[data-flower-turn-header]')),
         visible: Boolean(rect?.height && rect.bottom > bounds.top && rect.top < bounds.bottom) });
       window.editedFrame = requestAnimationFrame(sample);
     }
@@ -164,8 +171,13 @@ export async function qualifyDraftPublication(page, { url, thread, parts: segmen
   });
   assert.ok(delayedReads > 0, 'expected an authoritative page read for the edited reply');
   assert.ok(samples.length >= 18 && samples.every(frame => frame.copies === 1 && frame.visible), JSON.stringify(samples));
-  const bottoms = samples.map(frame => frame.bottom);
-  const drift = Math.max(...bottoms) - Math.min(...bottoms);
+  const processFrames = samples.filter(frame => frame.process).length;
+  if (intermediate) assert.ok(processFrames > 0, 'The edited reply never passed through the process page');
+  assert.ok(samples.every(frame => !frame.heading), JSON.stringify(samples));
+  const drift = Math.max(...['question', 'answer', 'bottom'].map(key => {
+    const values = samples.map(frame => frame[key]);
+    return Math.max(...values) - Math.min(...values);
+  }));
   assert.ok(drift <= 1, JSON.stringify(samples));
   const contraction = samples[0].height - Math.min(...samples.map(frame => frame.height));
   assert.ok(contraction <= 1, JSON.stringify(samples));
@@ -182,7 +194,7 @@ export async function qualifyDraftPublication(page, { url, thread, parts: segmen
   assert.deepEqual(errors, []);
   return { visibleBytes: bytes, liveReads: reads.filter(read => read.run_id).length, committedReads: reads.filter(read => read.reading).length,
     publicationFrames: frames.length, retiredRevision: final.revision - 1, finalRevision: final.revision, failedReads: 0,
-    boundaries, delayedReads, editedFrames: samples.length, drift, contraction };
+    boundaries, delayedReads, editedFrames: samples.length, processFrames, drift, contraction };
 }
 
 if (import.meta.main) {

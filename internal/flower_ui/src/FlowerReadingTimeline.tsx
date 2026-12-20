@@ -8,7 +8,7 @@ import type { FlowerScrollTailController } from './flowerScrollTail';
 import type { FlowerSurfaceCopy } from './copy';
 import { historyProseWindow, type HistoryProseWindow } from './historyProseWindow';
 import { flowerDurationParts } from './flowerTurnPresentation';
-import { blankAssistant, foldableTurnActivity, projectReadingProcess, readingApprovalFact, type ReadingDisplayNode } from './flowerReadingActivityGroups';
+import { blankAssistant, directReadingAnswer, foldableTurnActivity, projectReadingProcess, readingApprovalFact, type ReadingDisplayNode } from './flowerReadingActivityGroups';
 import { FlowerKeyedList } from './FlowerKeyedList';
 import { FlowerThinkingRecord } from './FlowerThinkingRecord';
 import { readingThinkingRecords } from './flowerThinkingRecords';
@@ -226,13 +226,13 @@ function SiblingList(props: Props & { parent: ReadingKey; directSequence?: strin
         return approved.size;
       });
       const soleSequence = () => !mixed() && members()?.length === 1 && members()![0].key.kind === 'sequence' ? members()![0] : undefined;
-      const direct = createMemo(() => sequence && (props.directSequence === key.id
+      const directSequence = createMemo(() => sequence && (props.directSequence === key.id
         || row().tool_count === 1 && !row().incomplete && !row().drafts?.length && !row().parts));
       const expanded = () => {
         props.revision();
         if (closing()) return false;
         if (!sequence && props.document.automatic(key) && (activityOnly() || props.document.manuallyClosed(key) || !props.document.initialized(key) && !failed())) return false;
-        return direct() || props.document.expanded(key);
+        return directSequence() || props.document.expanded(key);
       };
       const turn = createMemo(() => {
         props.revision();
@@ -329,7 +329,7 @@ function SiblingList(props: Props & { parent: ReadingKey; directSequence?: strin
           props.revision();
           const group = sequence ? row() : soleSequence();
           if (!expanded()) return 'preview';
-          if (direct()) return undefined;
+          if (directSequence()) return undefined;
           if (!group) return 'members';
           return (group.parts ?? [group]).map(part => props.document.initialized(part.key) ? 'ready' : props.document.loading(part.key) ? 'pending' : 'idle').join();
         },
@@ -351,8 +351,10 @@ function SiblingList(props: Props & { parent: ReadingKey; directSequence?: strin
       const toggle = (button: HTMLButtonElement) => {
         props.scroll.activateDisclosure(button);
         trigger = button;
-        if (closing()) setClosing(false);
-        else if (!expanded()) {
+        if (closing()) {
+          if (!sequence && props.document.automatic(key)) void open();
+          setClosing(false);
+        } else if (!expanded()) {
           void open();
           if (immediate()) finish();
         }
@@ -370,14 +372,16 @@ function SiblingList(props: Props & { parent: ReadingKey; directSequence?: strin
         return expanded() || !props.activeExecution ? [] : readingHeadings(preview(), readingDraftHeadings(row().drafts ?? []), props.observedHeadings);
       });
       const hasSequencePreview = () => headings().length > 0;
-      const emptyProcess = createMemo(() => {
-        if (sequence) return false;
+      const presentation = createMemo(() => {
+        if (sequence) return directSequence() ? 'direct' : 'disclosed';
         props.revision();
-        if (!props.document.automatic(key) || props.document.manuallyClosed(key)) return false;
-        if (failed() || currentFailure() || turn()?.outcome || turn()?.has_failure || counts().tool_count || counts().failure_count) return false;
+        if (closing() || !props.document.automatic(key) || props.document.manuallyClosed(key)) return 'disclosed';
+        if (failed() || currentFailure() || turn()?.outcome || turn()?.has_failure || counts().tool_count || counts().failure_count) return 'disclosed';
         const active = activeTurn();
-        if (active && (props.hasDraftWork || active.status === 'waiting_approval' || active.status === 'waiting_user')) return false;
-        return members()?.length === 0 || props.document.loading(key) && !props.document.initialized(key);
+        if (active && (props.hasDraftWork || active.status === 'waiting_approval' || active.status === 'waiting_user')) return 'disclosed';
+        const complete = members();
+        if (complete?.length === 0 || props.document.loading(key) && !props.document.initialized(key)) return 'hidden';
+        return complete && !props.pendingAnswers?.has(key.id) && directReadingAnswer(row(), complete) ? 'direct' : 'disclosed';
       });
       // An empty process already owns its slot before the first live work
       // creates a visible turn button. Its initial history stays static.
@@ -389,8 +393,8 @@ function SiblingList(props: Props & { parent: ReadingKey; directSequence?: strin
       const bindSummary = (node: HTMLElement) => bindFlowerHeading(() => node, {
         change: summaryKey, enabled: statsEnabled, expanded, arriving: Boolean((arrival || mounted && !sequence) && execution()),
       });
-      const lines = createMemo(() => direct() || emptyProcess() ? 0 : 1);
-      const group = <div ref={props.trackRow} hidden={emptyProcess()} data-flower-reading-node={id} data-flower-turn-id={!sequence ? row().turn_id : undefined} class={sequence ? 'flower-tool-sequence-node' : 'flower-turn-row'}>
+      const lines = createMemo(() => presentation() === 'disclosed' ? 1 : 0);
+      const group = <div ref={props.trackRow} hidden={presentation() === 'hidden'} data-flower-reading-node={id} data-flower-turn-id={!sequence ? row().turn_id : undefined} class={sequence ? 'flower-tool-sequence-node' : 'flower-turn-row'}>
         <Show when={pending()}><HistoryReadPending /></Show>
         <Show when={failed() && !closing() && !props.folding}><HistoryReadFailure retry={() => sequence ? setFailed(false) : void open()} /></Show>
         <For each={sequence && expanded() && !props.folding ? (row().parts ?? [row()]).filter(part => part.key.kind === 'sequence').map(part => part.key.id) : []}>{partID => {
@@ -405,7 +409,7 @@ function SiblingList(props: Props & { parent: ReadingKey; directSequence?: strin
           lines, enabled: () => enabled() && props.scroll.followingLatest(), expanded, active: () => Boolean(execution()),
           appended: arrival === 'insert', gap: () => [node.parentElement!, 'marginBlockStart'],
         })}>
-        <Show when={!direct() && !emptyProcess()}><div class={sequence ? 'flower-tool-sequence-header' : 'flower-turn-summary'} data-flower-turn-header={sequence ? undefined : row().turn_id}>
+        <Show when={presentation() === 'disclosed'}><div class={sequence ? 'flower-tool-sequence-header' : 'flower-turn-summary'} data-flower-turn-header={sequence ? undefined : row().turn_id}>
           <button type="button" data-flower-disclosure-trigger class={sequence ? 'flower-tool-sequence-toggle' : 'flower-turn-summary-button'}
             aria-expanded={expanded()} aria-controls={controls} title={timing()} aria-description={timing()} aria-label={hasSequencePreview() ? undefined : `${action()}: ${label()}`}
             onClick={event => toggle(event.currentTarget)}>
@@ -430,7 +434,9 @@ function SiblingList(props: Props & { parent: ReadingKey; directSequence?: strin
         <div id={controls} ref={motion.bindViewport} data-motion={motion.state()} hidden={!motion.mounted()} inert={closing() || !expanded() && !turnPreview()} aria-busy={pending()}
           class={sequence ? 'flower-tool-sequence-body' : 'flower-reading-process-viewport'}
           style={{ height: motion.height(), overflow: motion.state() === 'open' ? undefined : 'clip' }}>
-          <Show when={motion.mounted()}><div ref={node => { body = node; motion.bindContent(node); }} class={sequence ? 'flower-reading-sequence-content' : 'flower-reading-process-body'}>
+          <Show when={motion.mounted()}><div ref={node => { body = node; motion.bindContent(node); }} class={sequence ? 'flower-reading-sequence-content' : 'flower-reading-process-body'}
+            data-flower-direct-answer={!sequence && presentation() === 'direct' ? '' : undefined}
+            data-flower-answer-tail={!sequence && presentation() === 'direct' && !mixed() ? '' : undefined}>
             <Show when={displayedPreview()} fallback={renderMembers()}>{heading =>
               <div class="flower-turn-activity-preview"><span class="flower-tool-sequence-preview" ref={node => {
                 const fresh = props.document.claimTitle(heading().id) || Boolean(mounted && members()?.at(-1)?.drafts?.length);

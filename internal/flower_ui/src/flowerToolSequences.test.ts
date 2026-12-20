@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { FlowerTimelineEntry } from './flowerTimelineProjection';
 import type { FlowerActivityItem, FlowerParentEvent, FlowerRuntimeTurn } from './contracts/flowerSurfaceContracts';
 import { projectFlowerToolSequences } from './flowerToolSequences';
-import { foldableTurnActivity, projectReadingProcess, readingActivityGroups } from './flowerReadingActivityGroups';
+import { directReadingAnswer, foldableTurnActivity, projectReadingProcess, readingActivityGroups } from './flowerReadingActivityGroups';
 import { createFlowerReadingDocument, readingRoot, type ReadingNode } from './flowerReadingDocument';
 
 type Message = Extract<FlowerTimelineEntry, { type: 'message' }>;
@@ -75,6 +75,21 @@ describe('consecutive tool presentation', () => {
     expect(readingActivityGroups([thought])).toEqual([]);
     expect(readingActivityGroups(rows)).toEqual([call]);
     expect(rows[0].item?.text).toBe('Private reasoning');
+  });
+  it('only presents provisional answer text from one execution without a process heading', () => {
+    const process: ReadingNode = { key: { kind: 'process', id: 'turn' }, turn_id: 'turn', run_id: 'run', revision: 1, created_at: '' };
+    const item = { kind: 'assistant' as const, text: 'Checking.', canonical_ordinal: 1 };
+    const first: ReadingNode = { ...process, key: { kind: 'item', id: 'first' }, item };
+    const body: ReadingNode = { ...first, key: { kind: 'item', id: 'last' }, item: { kind: 'assistant', canonical_ordinal: 2,
+      body: { field: 'content', bytes: 7120, preview_bytes: 0, source_id: 'last' } } };
+    expect(directReadingAnswer(process, [first, body])).toBe(true);
+    expect(directReadingAnswer(process, [])).toBe(false);
+    for (const other of [
+      { ...first, run_id: 'retry' }, { ...first, turn_id: 'other' }, { ...first, item: { ...item, final: true } },
+      { ...first, item: { ...item, deferred: { sha256: 'pending', interaction: true } } },
+      { ...first, item: undefined, tool: { name: 'file_read', status: 'success' } },
+      { ...first, item: { ...item, kind: 'user' as const } }, { ...process, key: { kind: 'sequence' as const, id: 'tools' } },
+    ]) expect(directReadingAnswer(process, [first, other])).toBe(false);
   });
   it('projects the same chronological group across cold, mixed and published inputs', () => {
     const process: ReadingNode = { key: { kind: 'process', id: 'turn' }, turn_id: 'turn', run_id: 'run', revision: 1, created_at: '' };

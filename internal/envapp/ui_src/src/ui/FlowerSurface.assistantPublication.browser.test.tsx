@@ -124,6 +124,7 @@ it.each(['advance', 'invalidate', 'late notification', 'page first'])('paces a h
 it.each([
   { width: 1200, transport: 'delta', long: false }, { width: 390, transport: 'delta', long: false },
   { width: 1200, transport: 'snapshot', long: true }, { width: 390, transport: 'snapshot', long: false },
+  { width: 1200, transport: 'intermediate', long: false }, { width: 390, transport: 'intermediate', long: true },
 ])('keeps a direct reply and the preceding question steady through $transport completion at $width pixels', async ({ width, transport, long }) => {
   await page.viewport(width, 900);
   if (transport === 'delta' && width === 390) {
@@ -131,7 +132,7 @@ it.each([
     await touch.emulateTouchInput(true);
     onTestFinished(() => touch.emulateTouchInput(false));
   }
-  if (transport === 'snapshot' && width === 390) {
+  if (transport !== 'delta' && width === 390) {
     const media = commands as unknown as { emulateMediaPreferences: (input: { reducedMotion: 'reduce' | 'no-preference' }) => Promise<void> };
     await media.emulateMediaPreferences({ reducedMotion: 'reduce' });
     onTestFinished(() => media.emulateMediaPreferences({ reducedMotion: 'no-preference' }));
@@ -144,13 +145,14 @@ it.each([
     text: 'A stable reference.\n\n' + (long ? 'Earlier in the passage. '.repeat(160) + '\n\n' : '') + 'It keeps the current passage easy to follow.' };
   const answer = publishedItem({ ...draft, canonical_ordinal: 14 }, true);
   const reading = deferred<void>(), publish = deferred<void>();
-  let finished = false, subscription: number | undefined;
+  let finished = false, publishing = false, subscription: number | undefined;
   const history = () => publishedTranscript(seed, [...older, question, finished ? answer : process], 0, {
-    leaf: finished ? 'done' : 'working', current: { view_version: finished ? 2 : 1, turn_id: 'turn', run_id: 'run', items: finished ? [] : [draft],
-      ...(finished ? { activity: 'idle', last_outcome: 'completed' } : { activity: 'active', run_progress: { phase: 'streaming' } }) },
+    leaf: finished ? 'done' : publishing ? 'publishing' : 'working', current: { view_version: (finished ? 2 : 1) + Number(publishing), turn_id: 'turn', run_id: 'run', items: finished || publishing ? [] : [draft],
+      ...(finished ? { activity: 'idle', last_outcome: 'completed' } : { activity: 'active', run_progress: { phase: publishing ? 'finalizing' : 'streaming' } }) },
     turns: { turn: { run_id: 'run', started_at: process.created_at, elapsed_ms: 0, waiting_ms: 0, work_duration_ms: 0,
       ...(finished && { outcome: 'completed', ended_at: process.created_at, final_boundary_complete: true }) } },
-    children: new Map([['turn', []]]), beforeRead: async () => { if (finished) { reading.resolve(); await publish.promise; } },
+    children: new Map([['turn', publishing && !finished ? [publishedItem({ ...draft, canonical_ordinal: 14 })] : []]]),
+    beforeRead: async () => { if (finished) { reading.resolve(); await publish.promise; } },
   });
   const live = liveStream((await history().loadHistory(seed.thread_id, { reading_tail: true }, AbortSignal.timeout(5000))).current);
   live.envelope({ schema_version: 3, kind: 'ready', observer_id: 'reader', baseline_complete: true, summaries: [seed] });
@@ -166,14 +168,25 @@ it.each([
     return { offset: viewport.scrollTop, question: root.querySelector('[data-flower-reading-item="question"]')!.getBoundingClientRect().top,
       answer: paragraphs[0]?.getBoundingClientRect().top, bottom: last?.bottom, gap: viewport.getBoundingClientRect().bottom - (last?.bottom ?? -Infinity),
       viewportHeight: viewport.clientHeight, scrollHeight: viewport.scrollHeight, tailSpace: viewport.style.getPropertyValue('--flower-reading-tail-space'),
-      published: Boolean(root.querySelector('[data-flower-reading-item="direct"] p')), header: Boolean(root.querySelector('[data-flower-turn-header="turn"]')?.getBoundingClientRect().height) };
+      copies: root.querySelectorAll('[data-flower-message-id="direct"]').length, header: Boolean(root.querySelector('[data-flower-turn-header="turn"]')) };
   };
   await expect.poll(() => viewport.hasAttribute('data-flower-tail-preparing'), { timeout: 5000 }).toBe(false);
   await expect.poll(() => viewport.scrollTop).toBeGreaterThan(0);
   await expect.poll(() => viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop).toBeLessThanOrEqual(1);
   const frames = [sample()];
   let frame = requestAnimationFrame(function observe() { frames.push(sample()); frame = requestAnimationFrame(observe); });
+  const snapshot = async () => {
+    const { current } = await history().loadHistory(seed.thread_id, { reading_tail: true }, AbortSignal.timeout(5000));
+    live.envelope({ schema_version: 3, kind: 'thread.batch', thread_id: seed.thread_id, reading_revision: subscription, current, window: current.window });
+  };
   try {
+    if (transport === 'intermediate') {
+      publishing = true;
+      await snapshot();
+      await expect.poll(() => viewport.querySelector('.flower-reading-process-body [data-flower-reading-item="direct"] p')).toBeTruthy();
+      await paint(); await paint();
+      expect(viewport.querySelector('.flower-answer-actions')).toBeNull();
+    }
     finished = true;
     if (transport === 'delta') {
       live.envelope({ schema_version: 3, kind: 'thread.batch', thread_id: seed.thread_id, reading_revision: subscription, update: {
@@ -182,13 +195,10 @@ it.each([
       } });
       await reading.promise;
       await paint(); await paint();
-    } else {
-      const { current } = await history().loadHistory(seed.thread_id, { reading_tail: true }, AbortSignal.timeout(5000));
-      live.envelope({ schema_version: 3, kind: 'thread.batch', thread_id: seed.thread_id, reading_revision: subscription, current, window: current.window });
-    }
+    } else await snapshot();
     publish.resolve();
     await expect.poll(() => root.querySelector('[data-flower-reading-item="direct"] p')).toBeTruthy();
-    await expect.poll(() => viewport.querySelector('.flower-answer-actions')).toBeTruthy();
+    await expect.poll(() => viewport.querySelector('[data-flower-reading-item="direct"] .flower-answer-actions')).toBeTruthy();
     await expect.poll(() => viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop).toBeLessThanOrEqual(1);
     await paint(); await paint(); frames.push(sample());
     let maximumReversal = 0;
@@ -209,6 +219,7 @@ it.each([
     expect.soft(gap - Math.min(...gaps), gaps.join(',')).toBeLessThanOrEqual(1);
     console.info('Direct reply completion', { width, transport, frames: frames.length, maximumReversal, gap });
     expect.soft(gap, 'blank area below text').toBeLessThanOrEqual(64);
+    expect(frames.every(point => point.copies === 1), 'exactly one answer').toBe(true);
     expect(frames.some(point => point.header), 'empty process disclosure').toBe(false);
   } finally { publish.resolve(); cancelAnimationFrame(frame); }
 });
@@ -357,8 +368,8 @@ it.each((['retired first', 'publication first', 'unchanged source'] as const).fl
   try {
     phase = 2; advance(2);
     await expect.poll(() => reads).toEqual([3]);
-    // Keep the process revision mounted throughout its header entrance.
     await new Promise(resolve => setTimeout(resolve, 280));
+    expect(viewport.querySelector('[data-flower-turn-header="turn"]')).toBeNull();
     phase = 3;
     if (order === 'publication first') { advance(3); await expect.poll(() => reads).toEqual([3, 4]); }
     gate.resolve();

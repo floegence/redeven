@@ -183,11 +183,12 @@ it.each(readingPanes)('keeps a paused answer stable across the automatic tool fo
   } finally { record.disconnect(); }
 });
 
-it.each(readingPanes)('holds the last line steady when answer actions appear in %s', async pane => {
+it.each(readingPanes.flatMap(pane => [false, true].map(intermediate => ({ pane, intermediate }))))(
+  'holds the last line steady when answer actions appear in $pane (intermediate: $intermediate)', async ({ pane, intermediate }) => {
   await page.viewport(1180, 900);
   const children = new Map<string, ReadingNode[]>([['turn', []]]);
   const draft = { ...thought, id: 'answer', kind: 'assistant' as const, text: 'Streamed paragraph.\n\n'.repeat(48) + 'Last line' };
-  const { root, seed, show } = await openTurn(children, () => process, false, [draft], undefined, pane);
+  const { root, seed, show, publish } = await openTurn(children, () => process, false, [draft], undefined, pane);
   const last = () => [...root.querySelectorAll('[data-flower-message-id="answer"] p')].find(row => row.textContent === 'Last line');
   await expect.poll(last).toBeTruthy();
   if (pane === 'subagent') {
@@ -209,10 +210,22 @@ it.each(readingPanes)('holds the last line steady when answer actions appear in 
   }).toBeLessThan(0.1);
   const positions = [bottom()];
   const final = text(draft.id, draft.text, draft.ordinal);
-  let frame = requestAnimationFrame(function measure() { positions.push(bottom()); frame = requestAnimationFrame(measure); });
+  let headerFrames = 0;
+  let frame = requestAnimationFrame(function measure() {
+    positions.push(bottom());
+    if (viewport.querySelector('[data-flower-turn-header]')) headerFrames++;
+    frame = requestAnimationFrame(measure);
+  });
   try {
+    if (intermediate) {
+      children.set('turn', [final]);
+      await publish([], 'publishing', true, false, 'published');
+      await expect.poll(() => viewport.querySelector('.flower-reading-process-body [data-flower-message-id="answer"] p')).toBeTruthy();
+      await paint(); await paint();
+      children.set('turn', []);
+    }
     await show(publishedTranscript(seed, [{ ...final, item: { ...final.item!, final: true } }], 0, {
-      leaf: 'done', children, current: { view_version: 2, turn_id: 'turn', run_id: 'run', items: [], activity: 'idle', last_outcome: 'completed' },
+      leaf: 'done', children, current: { view_version: intermediate ? 3 : 2, turn_id: 'turn', run_id: 'run', items: [], activity: 'idle', last_outcome: 'completed' },
       turns: { turn: { run_id: 'run', started_at: process.created_at, elapsed_ms: 0, waiting_ms: 0, work_duration_ms: 0,
         outcome: 'completed', ended_at: process.created_at, final_boundary_complete: true } },
     }));
@@ -220,8 +233,44 @@ it.each(readingPanes)('holds the last line steady when answer actions appear in 
     await expect.poll(atTail).toBe(true);
     await paint();
     positions.push(bottom());
+    expect.soft(headerFrames).toBe(0);
     expect(Math.max(...positions) - Math.min(...positions), positions.join(',')).toBeLessThanOrEqual(1);
   } finally { cancelAnimationFrame(frame); }
+});
+
+it.each(readingPanes)('starts disclosing provisional prose only when real work arrives in %s', async pane => {
+  const thinking: ReadingNode = { ...process, key: { kind: 'item', id: 'thought' }, item: { kind: 'thinking', canonical_ordinal: 1, text: 'Consider options' } };
+  const children = new Map([['turn', [thinking, text('first', 'Checking.', 2), text('second', 'A second paragraph.', 3)]]]);
+  const { root, turnButton, publish } = await openTurn(children, () => process, false, [], undefined, pane);
+  const first = () => root.querySelector('[data-flower-reading-item="first"] p');
+  await expect.poll(first).toBeTruthy();
+  const paragraph = first();
+  expect.soft(turnButton()).toBeNull();
+  await publish([occurrence('inspect', 4)], 'initial', true);
+  await expect.poll(() => turnButton()?.getAttribute('aria-expanded')).toBe('true');
+  expect(first()).toBe(paragraph);
+  await userEvent.click(turnButton());
+  await expect.poll(() => turnButton()?.getAttribute('aria-expanded')).toBe('false');
+  await publish([], 'initial', true, false, 'withdrawn');
+  expect(turnButton().getAttribute('aria-expanded')).toBe('false');
+  await userEvent.click(turnButton());
+  await expect.poll(() => first()?.textContent).toBe('Checking.');
+  expect(turnButton().getAttribute('aria-expanded')).toBe('true');
+});
+
+it.each(['approval', 'failed'] as const)('keeps the disclosure for %s even when all loaded members are prose', async state => {
+  const children = new Map([['turn', [text('note', 'Checking the result.', 1)]]]);
+  const { root, seed, show, turnButton } = await openTurn(children, () => process, false);
+  await expect.poll(() => root.querySelector('[data-flower-reading-item="note"] p')).toBeTruthy();
+  expect(turnButton()).toBeNull();
+  await show(publishedTranscript(seed, [process], 0, {
+    leaf: state, children, current: { view_version: 2, turn_id: 'turn', run_id: 'run', items: [],
+      ...(state === 'approval' ? { activity: 'active', attention: { approval_count: 1 } } : { activity: 'idle', last_outcome: 'failed' }) },
+    turns: { turn: { run_id: 'run', started_at: process.created_at, elapsed_ms: 0, waiting_ms: 0, work_duration_ms: 0,
+      ...(state === 'failed' && { outcome: 'failed', ended_at: process.created_at, has_failure: true }) } },
+  }));
+  await expect.poll(() => turnButton()?.checkVisibility()).toBe(true);
+  expect(root.querySelector('[data-flower-reading-item="note"] p')?.textContent).toBe('Checking the result.');
 });
 
 it.each(livePanes)('keeps the common prefix clear and reveals the disclosure last in %s', async pane => {

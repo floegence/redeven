@@ -18,12 +18,15 @@ if (import.meta.main) {
       cwd: path.join(root, 'internal/envapp/ui_src'), stdio: 'inherit',
     });
     execFileSync(process.execPath, ['scripts/qualify_flower_cpu.mjs', '--build', '--dist=' + dist], { cwd: root, stdio: 'inherit' });
-    const output = execFileSync('go', ['test', '-v', './internal/codeapp/appserver', '-run', '^' + testName + '$', '-count=1'], {
-      cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'],
-      env: { ...process.env, GOWORK: 'off', REDEVEN_DRAFT_PUBLICATION_DIST: dist, REDEVEN_DRAFT_PUBLICATION_RUNNER: 'vitest' },
-    });
-    process.stdout.write(output);
-    assertPublicationPassed(output);
+    for (const schedule of ['delayed', 'intermediate']) {
+      const output = execFileSync('go', ['test', '-v', './internal/codeapp/appserver', '-run', '^' + testName + '$', '-count=1'], {
+        cwd: root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'],
+        env: { ...process.env, GOWORK: 'off', REDEVEN_DRAFT_PUBLICATION_DIST: dist, REDEVEN_DRAFT_PUBLICATION_RUNNER: 'vitest',
+          REDEVEN_DRAFT_PUBLICATION_SCHEDULE: schedule },
+      });
+      process.stdout.write(output);
+      assertPublicationPassed(output);
+    }
   } finally {
     rmSync(dist, { recursive: true, force: true });
   }
