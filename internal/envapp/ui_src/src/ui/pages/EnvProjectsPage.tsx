@@ -162,41 +162,41 @@ function ProjectWorkFacts(props: {
   return <section class="pr-work-facts pr-enter">
     <div class="pr-meta">
       <span class="pr-status" data-state={workState(props.item)}>{workLabel(i18n, props.item)}</span>
-          <Show when={!parent() && props.source}>{thread => <button type="button" class="pr-criteria-toggle" onClick={() => props.openSource(thread())}><ChevronRight size={14} class="rotate-180"/>{i18n.t('projectWork.source')}</button>}</Show>
-          <Show when={parent()}>{root => <button type="button" class="pr-criteria-toggle" onClick={() => props.openWork(root())} title={root().goal}>
-            <Layers size={14}/><span class="pr-parent-goal">{collaboration[i18n.locale()].parent} · {root().goal}</span>
-          </button>}</Show>
-          <Show when={children().length}><button type="button" class="pr-criteria-toggle" aria-controls={groupID} aria-expanded={groupOpen()} onClick={() => setGroupOpen(value => !value)}>
-            <Layers size={14}/>{collaboration[i18n.locale()].children} · {children().length}<ChevronDown size={12}/>
-          </button></Show>
-          <Show when={repository()}>{repo => <div class="pr-repository"><GitBranch size={14} /><span title={repo().path}>{repo().name}</span></div>}</Show>
-          <Show when={props.item.acceptance_criteria || props.item.acceptance_evidence}><button class="pr-criteria-toggle" type="button" aria-controls={criteriaID} aria-expanded={criteriaOpen()} onClick={() => setCriteriaOpen(value => !value)}><CheckCircle size={14} />{i18n.t(props.item.acceptance_evidence ? 'projectChrome.evidence' : 'projectChrome.criteria')}<ChevronDown size={12} /></button></Show>
-          <Show when={props.item.has_evidence}><button class="pr-criteria-toggle" type="button" onClick={() => setEvidenceOpen(true)}><GitBranch size={14} />{i18n.t('projectReview.inspect')}</button></Show>
-        <Show when={props.item.execution_thread_id}><button type="button" class="pr-criteria-toggle" aria-expanded={executionOpen()} onClick={() => setExecutionOpen(value => !value)}><User size={14}/>{i18n.t('projectReview.itemOnly')}<ChevronDown size={12}/></button></Show>
-        <Show when={props.writable && !props.item.execution_thread_id}><button type="button" class="pr-criteria-toggle" onClick={props.onContinue}><Pencil size={14}/>{i18n.t('projectWork.continue')}</button></Show>
-      </div>
+      <Show when={!parent() && props.source}>{thread => <button type="button" class="pr-criteria-toggle" onClick={() => props.openSource(thread())}><ChevronRight size={14} class="rotate-180"/>{i18n.t('projectWork.source')}</button>}</Show>
+      <Show when={parent()}>{root => <button type="button" class="pr-criteria-toggle" onClick={() => props.openWork(root())} title={root().goal}>
+        <Layers size={14}/><span class="pr-parent-goal">{collaboration[i18n.locale()].parent} · {root().goal}</span>
+      </button>}</Show>
+      <Show when={children().length}><button type="button" class="pr-criteria-toggle" aria-controls={groupID} aria-expanded={groupOpen()} onClick={() => setGroupOpen(value => !value)}>
+        <Layers size={14}/>{collaboration[i18n.locale()].children} · {children().length}<ChevronDown size={12}/>
+      </button></Show>
+      <Show when={repository()}>{repo => <div class="pr-repository"><GitBranch size={14} /><span title={repo().path}>{repo().name}</span></div>}</Show>
+      <Show when={props.item.acceptance_criteria || props.item.acceptance_evidence}><button class="pr-criteria-toggle" type="button" aria-controls={criteriaID} aria-expanded={criteriaOpen()} onClick={() => setCriteriaOpen(value => !value)}><CheckCircle size={14} />{i18n.t(props.item.acceptance_evidence ? 'projectChrome.evidence' : 'projectChrome.criteria')}<ChevronDown size={12} /></button></Show>
+      <Show when={props.item.has_evidence}><button class="pr-criteria-toggle" type="button" onClick={() => setEvidenceOpen(true)}><GitBranch size={14} />{i18n.t('projectReview.inspect')}</button></Show>
+      <Show when={props.item.execution_thread_id}><button type="button" class="pr-criteria-toggle" aria-expanded={executionOpen()} onClick={() => setExecutionOpen(value => !value)}><User size={14}/>{i18n.t('projectReview.itemOnly')}<ChevronDown size={12}/></button></Show>
+      <Show when={props.writable && !props.item.execution_thread_id}><button type="button" class="pr-criteria-toggle" onClick={props.onContinue}><Pencil size={14}/>{i18n.t('projectWork.continue')}</button></Show>
+    </div>
 
-        <div id={groupID} class="pr-related pr-children" hidden={!groupOpen()}>
-          <For each={children()}>{row => {
-            const member = () => props.team.find(role => role.id === row.role_id);
-            return <button type="button" onClick={() => props.openWork(row)}>
-              <RoleMark avatar={member()?.avatar} manager={member()?.manager}/>
-              <span title={row.goal}>{displayName(member())} · {row.goal}</span><NewResult item={row}/>
-              <small class="pr-status" data-state={workState(row)}>{workLabel(i18n, row)}</small><ChevronRight size={14}/>
-            </button>;
-          }}</For>
-        </div>
-        <div id={criteriaID} class="pr-criteria" hidden={!criteriaOpen()}>
-          <Show when={props.item.role_report || props.item.assignment_summary}>{summary => <><strong>{collaboration[i18n.locale()].report}</strong><p>{summary()}</p></>}</Show>
-          <Show when={props.item.acceptance_criteria}>{text => <><strong>{i18n.t('projectChrome.criteria')}</strong><p>{text()}</p></>}</Show>
-          <Show when={props.item.acceptance_evidence}>{text => <><strong>{i18n.t('projectChrome.evidence')}</strong><p>{text()}</p></>}</Show>
-          <Show when={prerequisites().length}><strong>{workProgress[i18n.locale()].prerequisites}</strong>
-            <div class="pr-related"><For each={prerequisites()}>{row => <button type="button" onClick={() => props.openWork(row)}>
-              <CheckCircle size={14}/><span title={row.goal}>{row.goal}</span><Show when={row.last_run_id}>{run => <code title={run()}>{run().slice(0,8)}</code>}</Show><ChevronRight size={14}/>
-            </button>}</For></div>
-          </Show>
-        </div>
-        <Show when={props.item.delivery_status && props.item.status === 'open' && props.item.delivery_status !== 'admitted'}><p role="alert" class="mt-2 text-xs">{i18n.t('projectDelivery.unknown')}</p></Show>
+    <div id={groupID} class="pr-related pr-children" hidden={!groupOpen()}>
+      <For each={children()}>{row => {
+        const member = () => props.team.find(role => role.id === row.role_id);
+        return <button type="button" onClick={() => props.openWork(row)}>
+          <RoleMark avatar={member()?.avatar} manager={member()?.manager}/>
+          <span title={row.goal}>{displayName(member())} · {row.goal}</span><NewResult item={row}/>
+          <small class="pr-status" data-state={workState(row)}>{workLabel(i18n, row)}</small><ChevronRight size={14}/>
+        </button>;
+      }}</For>
+    </div>
+    <div id={criteriaID} class="pr-criteria" hidden={!criteriaOpen()}>
+      <Show when={props.item.role_report || props.item.assignment_summary}>{summary => <><strong>{collaboration[i18n.locale()].report}</strong><p>{summary()}</p></>}</Show>
+      <Show when={props.item.acceptance_criteria}>{text => <><strong>{i18n.t('projectChrome.criteria')}</strong><p>{text()}</p></>}</Show>
+      <Show when={props.item.acceptance_evidence}>{text => <><strong>{i18n.t('projectChrome.evidence')}</strong><p>{text()}</p></>}</Show>
+      <Show when={prerequisites().length}><strong>{workProgress[i18n.locale()].prerequisites}</strong>
+        <div class="pr-related"><For each={prerequisites()}>{row => <button type="button" onClick={() => props.openWork(row)}>
+          <CheckCircle size={14}/><span title={row.goal}>{row.goal}</span><Show when={row.last_run_id}>{run => <code title={run()}>{run().slice(0,8)}</code>}</Show><ChevronRight size={14}/>
+        </button>}</For></div>
+      </Show>
+    </div>
+    <Show when={props.item.delivery_status && props.item.status === 'open' && props.item.delivery_status !== 'admitted'}><p role="alert" class="mt-2 text-xs">{i18n.t('projectDelivery.unknown')}</p></Show>
     <Show when={executionOpen() && props.item.execution_thread_id && props.item.latest_thread_id} keyed>{_thread =>
       <ScopedExecution project={props.projectID} item={props.item} writable={props.writable && !!props.item.delivery_status && props.item.status !== 'verified'} />
     }</Show>

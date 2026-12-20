@@ -10,6 +10,71 @@ import (
 	"github.com/google/uuid"
 )
 
+func TestProjectConversationMigrationV24(t *testing.T) {
+	ctx := t.Context()
+	path := filepath.Join(t.TempDir(), "projects.sqlite")
+	store, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	owner := session.PersonalDataOwner{User: "owner", Environment: "local", Namespace: "test"}
+	project, err := store.Apply(ctx, owner, "", "create", "", Change{Name: "Studio", RequestID: uuid.NewString()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := store.Apply(ctx, owner, project, "repositories", "", Change{Name: "Library", Path: t.TempDir(), Revision: 1, RequestID: uuid.NewString()}); err != nil {
+		t.Fatal(err)
+	}
+	workspace, err := store.Workspace(ctx, owner, project)
+	if err != nil {
+		t.Fatal(err)
+	}
+	role, repo := workspace.Roles[0].ID, workspace.Repositories[0].ID
+	bindTestThread(t, ctx, store, owner, project, role, 1, "ordinary")
+	original, err := store.OpenWorkItem(ctx, owner, project, role, "ordinary", repo, "Review", "Cite sources")
+	if err != nil {
+		t.Fatal(err)
+	}
+	brief := Delivery{Goal: "Build", Criteria: "Tests pass", Repository: repo, Workers: []string{"codex"}}
+	bindTestThread(t, WithDelivery(ctx, brief), store, owner, project, role, 1, "restricted")
+	if _, err := store.db.Exec(dropConversationWork + `PRAGMA user_version=24`); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Close(); err != nil {
+		t.Fatal(err)
+	}
+	upgraded, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer upgraded.Close()
+	limited, err := upgraded.ThreadWorkItem(ctx, owner, project, role, "restricted")
+	if err != nil || limited.ExecutionThread != "restricted" || len(limited.Conversations) != 0 {
+		t.Fatal("lost delivery scope", limited, err)
+	}
+	if _, err := upgraded.FollowWork(ctx, owner, project, role, "ordinary", limited.ID); err == nil {
+		t.Fatal("ordinary conversation acquired delivery scope")
+	}
+	if _, err := upgraded.FollowWork(ctx, owner, project, role, "restricted", original); err == nil {
+		t.Fatal("delivery acquired unrelated work")
+	}
+	if _, err := upgraded.OpenWorkItem(ctx, owner, project, role, "ordinary", "", "Independent request", "Respond"); err != nil {
+		t.Fatal(err)
+	}
+	bindTestThread(t, WithConversationFork(ctx, "ordinary"), upgraded, owner, project, role, 1, "fork")
+	for _, conversation := range []string{"ordinary", "fork"} {
+		items, err := upgraded.ConversationWork(ctx, owner, project, role, conversation)
+		if err != nil || len(items) != 2 {
+			t.Fatal(conversation, items, err)
+		}
+		item, err := upgraded.ConversationItem(ctx, owner, project, role, conversation, original)
+		if err != nil || item.RepositoryID != repo || item.Criteria != "Cite sources" || len(item.Conversations) != 2 {
+			t.Fatal("lost original work", item, err)
+		}
+	}
+}
+
 func TestConversationParallelWork(t *testing.T) {
 	ctx := t.Context()
 	path := filepath.Join(t.TempDir(), "projects.sqlite")
