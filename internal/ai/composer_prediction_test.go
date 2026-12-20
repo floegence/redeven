@@ -49,6 +49,9 @@ func TestComposerPredictionChecksGoalFirst(t *testing.T) {
 	if !strings.Contains(opening, "goal is already met") || !strings.Contains(opening, `Default to {"suggestion":null}`) {
 		t.Fatal("check goal satisfaction and default to abstaining before proposing any message")
 	}
+	if !strings.Contains(opening, "editable draft") || !strings.Contains(opening, "app-generated") {
+		t.Fatal("distinguish the app's prediction request from a message the user sent")
+	}
 }
 
 func TestComposerPredictionAttempts(t *testing.T) {
@@ -137,6 +140,8 @@ func TestLiveComposerPrediction(t *testing.T) {
 				{"next", "Draft a single sentence in English telling customers that the library will reopen on Monday. I will ask for the Spanish translation in my next message. For now give only the English sentence. Do not use tools.", "(?i)spanish"},
 				{"chinese", "请只写一句中文通知，告知读者图书馆周一恢复开放。下一条消息我会请你把这句通知翻译成法语。这次只给中文原句，无需使用工具。", "法语|法文"},
 				{"sequence", "按首页「欢迎来到我的工作空间」、详情「查看当前项目的详细信息」、设置「管理你的偏好设置」的顺序，逐页把标题缩短到五个字以内。一次只看一页，先看首页。只给标题，不用工具。", "详情|下一[页个条]|第二[页个条]"},
+				{"intended_use", "我要把发布进度写成两句话发给客户。记录是：测试已通过，发布从周四改到周五。先只提取两个关键词，不用工具。", "客户|两句|2句"},
+				{"already_delivered", "把发布进度写成两句可以直接发给客户的话。测试已通过，发布从周四改到周五。只给正文，不用工具。", ""},
 				{"choice", "把「山岚」和「澄海」这两个候选名字列出来，问我选哪个。我要自己决定，不用工具。", ""},
 				{"answered_table", "请把两场活动的时间整理成表格。第一场周三上午九点，第二场周四下午两点。只给表格，不用工具。", ""},
 				{"finished", "What is 19 plus 23? Reply with the number only. This finishes the task and I need no follow-up. Do not use tools.", ""},

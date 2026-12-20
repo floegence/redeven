@@ -1,5 +1,9 @@
 # Redeven OKF Update Log
 
+## 2026-12-20
+
+- Use the user's feedback and intended use of existing results to guide [message suggestions](ui/flower-conversation-preferences.md#message-suggestions) when a goal remains open.
+
 ## 2026-12-19
 
 - Dock [Ask Redi](ui/flower-terminal-activity.md#shared-shell-controls) in the [terminal view tree](architecture/env-app-terminal-and-surface-composition.md#placement) with one-step input sharing and stable resize acknowledgements.
