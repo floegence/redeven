@@ -18,9 +18,12 @@ import {
   Plus,
   RotateCcw,
   Share2,
+  Table2,
   Sparkles,
 } from 'lucide-solid';
-import { createEffect, createMemo, createSignal, on, Show, untrack } from 'solid-js';
+import { lazy, createEffect, createMemo, createSignal, on, Show, untrack } from 'solid-js';
+import { sheets, isSheetLabel } from '../i18n/locales/docsSheets';
+import { createClientId } from '../utils/clientId';
 import { docsTeams, isTeamLabel } from '../i18n/locales/docsTeams';
 import { useI18n } from '../i18n';
 import { useEnvContext } from '../pages/EnvContext';
@@ -45,6 +48,7 @@ import './docs.css';
 import './collaboration.css';
 import './teams.css';
 
+const SheetsEditor = lazy(() => import('./SheetsEditor'));
 type Navigation = { request?: DocumentRequest; consumed?: (request: DocumentRequest) => void };
 export default function DocsPage(props: { visible: boolean } & Navigation) {
   const env = useEnvContext();
@@ -99,7 +103,12 @@ export function DocsLibrary(
   },
 ) {
   const i18n = useI18n();
-  const t = (key: Label) => (isTeamLabel(key) ? docsTeams[i18n.locale()][key] : i18n.t(`docs.${key}`));
+  const t = (key: Label) =>
+    isSheetLabel(key)
+      ? sheets[i18n.locale()][key]
+      : isTeamLabel(key)
+        ? docsTeams[i18n.locale()][key]
+        : i18n.t(`docs.${key}`);
   const w = createDocsWorkspace({
     scope: props.scope,
     ready: () => props.ready,
@@ -182,7 +191,13 @@ export function DocsLibrary(
     setWriting(undefined);
   }
   const [bound, setBound] = createSignal(false);
-  const canAsk = () => !w.suggesting() && props.execute && w.editable() && (source() || bound()) && !w.composing();
+  const canAsk = () =>
+    !w.head()?.spreadsheet &&
+    !w.suggesting() &&
+    props.execute &&
+    w.editable() &&
+    (source() || bound()) &&
+    !w.composing();
   const key = 'redeven.docs.current:' + props.scope;
   let container!: HTMLElement;
   let capture: ((whole?: boolean, range?: Span) => EditTarget) | undefined;
@@ -194,7 +209,7 @@ export function DocsLibrary(
   createEffect(() => {
     if (
       w.loaded() &&
-      !['all', 'recent', 'favorites', 'shared', 'archived'].includes(filter()) &&
+      !['all', 'recent', 'favorites', 'shared', 'archived', 'sheetView'].includes(filter()) &&
       !folder() &&
       !destination()
     )
@@ -348,15 +363,18 @@ export function DocsLibrary(
     setReviewID(proposalID);
     setPanel(mode);
   }
-  async function create() {
+  async function create(spreadsheet = false) {
     newTitle = true;
+    const workbook = spreadsheet
+      ? { version: 1 as const, sheets: [{ id: createClientId(), name: t('sheetTab') + '1', cells: {} }] }
+      : undefined;
     const team = destination() ? filter() : undefined;
     const group = folder();
-    const ok = team ? await w.createInSpace(team) : await w.create(false, undefined, group);
+    const ok = team ? await w.createInSpace(team, workbook) : await w.create(false, undefined, group, workbook);
     newTitle = false;
     if (ok) {
       setQuery('');
-      setFilter(team ?? group ?? 'all');
+      setFilter(team ?? group ?? (spreadsheet && filter() === 'sheetView' ? 'sheetView' : 'all'));
       setDetail(true);
     }
   }
@@ -513,6 +531,16 @@ export function DocsLibrary(
           </button>
           <Show when={props.write}>
             <button
+              type="button"
+              class="docs-icon docs-new-book"
+              title={t('sheetNew')}
+              aria-label={t('sheetNew')}
+              disabled={w.busy() || !props.ready || !canCreate()}
+              onClick={() => void create(true)}
+            >
+              <Table2 />
+            </button>
+            <button
               class="docs-icon"
               type="button"
               title={t('create')}
@@ -556,13 +584,21 @@ export function DocsLibrary(
                 <Button disabled={!props.ready || w.busy() || !canCreate()} onClick={() => void create()}>
                   {t('create')}
                 </Button>
+                <Button
+                  variant="outline"
+                  disabled={!props.ready || w.busy() || !canCreate()}
+                  onClick={() => void create(true)}
+                >
+                  <Table2 size={16} />
+                  {t('sheetNew')}
+                </Button>
               </Show>
             </div>
           }
         >
           {(doc) => (
             <>
-              <header>
+              <header data-workbook={!!doc().spreadsheet}>
                 <button
                   class="docs-icon"
                   type="button"
@@ -574,27 +610,52 @@ export function DocsLibrary(
                     <ChevronsLeft />
                   </Show>
                 </button>
-                <button
-                  type="button"
-                  class="docs-icon"
-                  aria-pressed={outline()}
-                  aria-label={t('outline')}
-                  title={t('outline')}
-                  onClick={() => setOutline(!outline())}
+                <Show
+                  when={!doc().spreadsheet}
+                  fallback={
+                    <>
+                      <Table2 size={17} class="docs-grid-icon" />
+                      <input
+                        ref={title}
+                        class="docs-book-title"
+                        aria-label={t('sheetBook')}
+                        placeholder={t('sheetBlank')}
+                        maxLength={240}
+                        readOnly={!w.editable()}
+                        value={w.draft().title}
+                        onCompositionStart={() => w.compose(true)}
+                        onCompositionEnd={() => w.compose(false)}
+                        onInput={(e) => w.update({ title: e.currentTarget.value })}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' && !e.isComposing)
+                            container.querySelector<HTMLElement>('.sheets-grid')?.focus();
+                        }}
+                      />
+                    </>
+                  }
                 >
-                  <ListTree />
-                </button>
-                <Show when={!doc().archived}>
                   <button
                     type="button"
                     class="docs-icon"
-                    aria-label={t('links')}
-                    title={t('links')}
-                    onClick={() => void connections()}
-                    disabled={w.busy() || w.composing() || !!w.remote()}
+                    aria-pressed={outline()}
+                    aria-label={t('outline')}
+                    title={t('outline')}
+                    onClick={() => setOutline(!outline())}
                   >
-                    <Network />
+                    <ListTree />
                   </button>
+                  <Show when={!doc().archived}>
+                    <button
+                      type="button"
+                      class="docs-icon"
+                      aria-label={t('links')}
+                      title={t('links')}
+                      onClick={() => void connections()}
+                      disabled={w.busy() || w.composing() || !!w.remote()}
+                    >
+                      <Network />
+                    </button>
+                  </Show>
                 </Show>
                 <span class="docs-status" role="status">
                   <Show when={status() === 'saved'}>
@@ -605,64 +666,68 @@ export function DocsLibrary(
                 <span class="docs-space" />
                 <Show when={!doc().archived}>
                   <People w={w} t={t} write={props.write && props.ready} />
+                  <Show when={!doc().spreadsheet}>
+                    <button
+                      type="button"
+                      class="docs-icon docs-badge-button"
+                      title={t('revisions')}
+                      aria-label={t('revisions')}
+                      disabled={w.suggesting() || w.busy() || !!w.remote()}
+                      onClick={() => void reviewChanges()}
+                    >
+                      <GitPullRequest />
+                      <Show when={w.entry()?.pending}>
+                        <small>{w.entry()?.pending}</small>
+                      </Show>
+                    </button>
+                    <button
+                      class="docs-icon docs-open-comments docs-badge-button"
+                      type="button"
+                      disabled={w.suggesting()}
+                      aria-label={t('comments')}
+                      title={t('comments')}
+                      aria-pressed={discussion.open()}
+                      onClick={() => (discussion.open() ? discussion.close() : discussion.show())}
+                    >
+                      <MessageSquare />
+                      <Show when={discussion.active().length}>
+                        <small>{discussion.active().length}</small>
+                      </Show>
+                    </button>
+                  </Show>
+                </Show>
+                <Show when={!doc().spreadsheet}>
+                  <Show when={props.execute && doc().editable && props.write && !w.suggesting()}>
+                    <button
+                      ref={askButton}
+                      class="docs-ask"
+                      aria-expanded={sidebar()}
+                      type="button"
+                      disabled={!canAsk() || !!w.remote()}
+                      onMouseDown={(e) => e.preventDefault()}
+                      aria-label={t('redi')}
+                      title={t('redi')}
+                      onClick={() => void startWriting('header')}
+                    >
+                      <Sparkles size={15} />
+                      <span>{t('redi')}</span>
+                    </button>
+                  </Show>
                   <button
                     type="button"
-                    class="docs-icon docs-badge-button"
-                    title={t('revisions')}
-                    aria-label={t('revisions')}
-                    disabled={w.suggesting() || w.busy() || !!w.remote()}
-                    onClick={() => void reviewChanges()}
+                    class="docs-icon"
+                    disabled={w.composing()}
+                    aria-label={t(source() ? 'rich' : 'source')}
+                    title={t(source() ? 'rich' : 'source')}
+                    aria-pressed={source()}
+                    onClick={() => {
+                      resetWriting();
+                      setSource((s) => !s);
+                    }}
                   >
-                    <GitPullRequest />
-                    <Show when={w.entry()?.pending}>
-                      <small>{w.entry()?.pending}</small>
-                    </Show>
-                  </button>
-                  <button
-                    class="docs-icon docs-open-comments docs-badge-button"
-                    type="button"
-                    disabled={w.suggesting()}
-                    aria-label={t('comments')}
-                    title={t('comments')}
-                    aria-pressed={discussion.open()}
-                    onClick={() => (discussion.open() ? discussion.close() : discussion.show())}
-                  >
-                    <MessageSquare />
-                    <Show when={discussion.active().length}>
-                      <small>{discussion.active().length}</small>
-                    </Show>
+                    {source() ? <PenLine /> : <CodeXml />}
                   </button>
                 </Show>
-                <Show when={props.execute && doc().editable && props.write && !w.suggesting()}>
-                  <button
-                    ref={askButton}
-                    class="docs-ask"
-                    aria-expanded={sidebar()}
-                    type="button"
-                    disabled={!canAsk() || !!w.remote()}
-                    onMouseDown={(e) => e.preventDefault()}
-                    aria-label={t('redi')}
-                    title={t('redi')}
-                    onClick={() => void startWriting('header')}
-                  >
-                    <Sparkles size={15} />
-                    <span>{t('redi')}</span>
-                  </button>
-                </Show>
-                <button
-                  type="button"
-                  class="docs-icon"
-                  disabled={w.composing()}
-                  aria-label={t(source() ? 'rich' : 'source')}
-                  title={t(source() ? 'rich' : 'source')}
-                  aria-pressed={source()}
-                  onClick={() => {
-                    resetWriting();
-                    setSource((s) => !s);
-                  }}
-                >
-                  {source() ? <PenLine /> : <CodeXml />}
-                </button>
                 <button
                   type="button"
                   class="docs-icon"
@@ -673,9 +738,17 @@ export function DocsLibrary(
                 >
                   <History />
                 </button>
-                <button type="button" class="docs-icon" aria-label={t('export')} title={t('export')} onClick={download}>
-                  <Download />
-                </button>
+                <Show when={!doc().spreadsheet}>
+                  <button
+                    type="button"
+                    class="docs-icon"
+                    aria-label={t('export')}
+                    title={t('export')}
+                    onClick={download}
+                  >
+                    <Download />
+                  </button>
+                </Show>
                 <Show when={props.write && doc().owner && !w.suggesting()}>
                   <Show
                     when={!doc().archived}
@@ -751,120 +824,129 @@ export function DocsLibrary(
                   </div>
                 )}
               </Show>
-              <SelectionTools
-                t={t}
-                enabled={
-                  props.visible && (canAsk() || !!discussion.canPost()) && !w.composing() && !w.remote() && !panel()
+              <Show
+                when={!doc().spreadsheet}
+                fallback={
+                  <Show when={w.epoch()} keyed>
+                    {(_epoch) => <SheetsEditor w={w} t={t} />}
+                  </Show>
                 }
-                redi={canAsk()}
-                comment={discussion.canPost() ? () => void discussion.start() : undefined}
-                open={(key) => void startWriting('selection', key)}
-              />
-              <Show when={props.visible && w.editable() && !panel() && !w.composing()}>
-                <CommandMenu t={t} rich={() => commands?.()} source={(markdown) => w.update({ markdown })} />
-              </Show>
-              <div class="docs-editor-region">
-                <Show when={outline()}>
-                  <Outline
-                    t={t}
-                    source={source()}
-                    markdown={w.draft().markdown}
-                    bound={bound()}
-                    jump={(node) => jumpHeading?.(node)}
-                    close={() => setOutline(false)}
-                  />
+              >
+                <SelectionTools
+                  t={t}
+                  enabled={
+                    props.visible && (canAsk() || !!discussion.canPost()) && !w.composing() && !w.remote() && !panel()
+                  }
+                  redi={canAsk()}
+                  comment={discussion.canPost() ? () => void discussion.start() : undefined}
+                  open={(key) => void startWriting('selection', key)}
+                />
+                <Show when={props.visible && w.editable() && !panel() && !w.composing()}>
+                  <CommandMenu t={t} rich={() => commands?.()} source={(markdown) => w.update({ markdown })} />
                 </Show>
-                <div class="docs-scroll">
-                  <div
-                    class="docs-sheet"
-                    onCompositionStart={() => w.compose(true)}
-                    onCompositionEnd={() => w.compose(false)}
-                  >
-                    <input
-                      ref={title}
-                      class="docs-title"
-                      aria-label={t('title')}
-                      maxLength={240}
-                      value={w.draft().title}
-                      placeholder={t('blank')}
-                      readOnly={!w.editable()}
-                      onInput={(e) => w.update({ title: e.currentTarget.value })}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' && !e.isComposing) {
-                          e.preventDefault();
-                          e.currentTarget
-                            .closest('.docs-sheet')
-                            ?.querySelector<HTMLElement>('.ProseMirror,textarea')
-                            ?.focus();
-                        }
-                      }}
-                    />
-                    <Show when={w.epoch()} keyed>
-                      {(_epoch) => (
-                        <Show
-                          when={!source()}
-                          fallback={
-                            <textarea
-                              ref={(node) => {
-                                text = node;
-                                bindSurface(sourceSurface(node));
-                              }}
-                              aria-label={t('source')}
-                              value={w.draft().markdown}
-                              class="docs-source"
-                              onKeyDown={sourceMention}
-                              onBeforeInput={(e) => sourceMention(e as InputEvent)}
-                              placeholder={w.editable() ? t('write') : undefined}
-                              readOnly={!w.editable()}
-                              spellcheck={false}
-                              onInput={(e) => w.update({ markdown: e.currentTarget.value })}
-                            />
-                          }
-                        >
-                          <RichEditor
-                            initial={untrack(w.draft).markdown}
-                            markdown={() => w.draft().markdown}
-                            surface={bindSurface}
-                            query={query().trim()}
-                            reveal={
-                              reveal()?.id === doc().id && reveal()?.term === query().trim() ? reveal() : undefined
-                            }
-                            open={follow}
-                            mention={(insert) => setLinks({ insert })}
-                            editable={w.editable()}
-                            label={t}
-                            change={(markdown) => w.update({ markdown })}
-                            failure={w.setFailure}
-                            fallback={() => {
-                              setSource(true);
-                              w.setFailure('failed');
-                            }}
-                            bind={(value, run, jump) => {
-                              jumpHeading = jump;
-                              commands = run;
-                              capture = value;
-                              setBound(!!value);
-                            }}
-                          />
-                        </Show>
-                      )}
-                    </Show>
-                    <CollaborationLayer
-                      w={w}
+                <div class="docs-editor-region">
+                  <Show when={outline()}>
+                    <Outline
                       t={t}
-                      surface={surface()}
-                      state={discussion}
-                      visible={props.visible && props.ready && !w.suggesting()}
-                      write={props.write}
+                      source={source()}
+                      markdown={w.draft().markdown}
+                      bound={bound()}
+                      jump={(node) => jumpHeading?.(node)}
+                      close={() => setOutline(false)}
                     />
+                  </Show>
+                  <div class="docs-scroll">
+                    <div
+                      class="docs-sheet"
+                      onCompositionStart={() => w.compose(true)}
+                      onCompositionEnd={() => w.compose(false)}
+                    >
+                      <input
+                        ref={title}
+                        class="docs-title"
+                        aria-label={t('title')}
+                        maxLength={240}
+                        value={w.draft().title}
+                        placeholder={t('blank')}
+                        readOnly={!w.editable()}
+                        onInput={(e) => w.update({ title: e.currentTarget.value })}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' && !e.isComposing) {
+                            e.preventDefault();
+                            e.currentTarget
+                              .closest('.docs-sheet')
+                              ?.querySelector<HTMLElement>('.ProseMirror,textarea')
+                              ?.focus();
+                          }
+                        }}
+                      />
+                      <Show when={w.epoch()} keyed>
+                        {(_epoch) => (
+                          <Show
+                            when={!source()}
+                            fallback={
+                              <textarea
+                                ref={(node) => {
+                                  text = node;
+                                  bindSurface(sourceSurface(node));
+                                }}
+                                aria-label={t('source')}
+                                value={w.draft().markdown}
+                                class="docs-source"
+                                onKeyDown={sourceMention}
+                                onBeforeInput={(e) => sourceMention(e as InputEvent)}
+                                placeholder={w.editable() ? t('write') : undefined}
+                                readOnly={!w.editable()}
+                                spellcheck={false}
+                                onInput={(e) => w.update({ markdown: e.currentTarget.value })}
+                              />
+                            }
+                          >
+                            <RichEditor
+                              initial={untrack(w.draft).markdown}
+                              markdown={() => w.draft().markdown}
+                              surface={bindSurface}
+                              query={query().trim()}
+                              reveal={
+                                reveal()?.id === doc().id && reveal()?.term === query().trim() ? reveal() : undefined
+                              }
+                              open={follow}
+                              mention={(insert) => setLinks({ insert })}
+                              editable={w.editable()}
+                              label={t}
+                              change={(markdown) => w.update({ markdown })}
+                              failure={w.setFailure}
+                              fallback={() => {
+                                setSource(true);
+                                w.setFailure('failed');
+                              }}
+                              bind={(value, run, jump) => {
+                                jumpHeading = jump;
+                                commands = run;
+                                capture = value;
+                                setBound(!!value);
+                              }}
+                            />
+                          </Show>
+                        )}
+                      </Show>
+                      <CollaborationLayer
+                        w={w}
+                        t={t}
+                        surface={surface()}
+                        state={discussion}
+                        visible={props.visible && props.ready && !w.suggesting()}
+                        write={props.write}
+                      />
+                    </div>
                   </div>
                 </div>
-              </div>
+              </Show>
             </>
           )}
         </Show>
       </main>
-      <Show when={discussion.open() && w.head() && !w.head()?.archived}>
+      <Show when={discussion.open() && w.head() && !w.head()?.spreadsheet && !w.head()?.archived}>
         <Discussions w={w} t={t} state={discussion} />
       </Show>
       <Show when={writing()} keyed>

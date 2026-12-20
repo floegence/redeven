@@ -672,7 +672,7 @@ func floretPermissionMode(decision ApprovalDecisionKind) fltools.PermissionMode 
 
 func floretToolResourceKinds(toolName string) []string {
 	switch strings.TrimSpace(toolName) {
-	case "docs_find", "docs_read", "docs_create", "docs_propose":
+	case "docs_find", "docs_read", "docs_create", "sheets_create", "docs_propose":
 		return []string{"document"}
 	case "extension_query", "extension_change":
 		return []string{"environment", "extension_request"}
@@ -744,7 +744,7 @@ func floretToolResources(inv fltools.Invocation[map[string]any]) ([]fltools.Reso
 		return []fltools.ResourceRef{{Kind: "document", Value: "Docs"}}, nil
 	case "docs_read":
 		return []fltools.ResourceRef{{Kind: "document", Value: anyToString(args["document_id"])}}, nil
-	case "docs_create":
+	case "docs_create", "sheets_create":
 		return []fltools.ResourceRef{{Kind: "document", Value: anyToString(args["title"])}}, nil
 	case "attachment_read", "attachment_materialize":
 		if locator := strings.TrimSpace(anyToString(args["locator"])); locator != "" {
@@ -943,7 +943,7 @@ func floretToolEffects(def ToolDef) []fltools.Effect {
 		return []fltools.Effect{fltools.EffectWrite, fltools.EffectNetwork, fltools.EffectShell}
 	case "project_assign":
 		return []fltools.Effect{fltools.EffectWrite, fltools.EffectNetwork, fltools.EffectShell}
-	case "docs_create", "docs_propose", "worker_agent_manage", "worker_agent_report", "project_automation_create", "project_manage", "environment_projects":
+	case "docs_create", "sheets_create", "docs_propose", "worker_agent_manage", "worker_agent_report", "project_automation_create", "project_manage", "environment_projects":
 		return []fltools.Effect{fltools.EffectWrite}
 	case "computer_select_target", "computer_exec", "computer_click", "computer_double_click", "computer_type_text", "computer_press_key", "computer_scroll", "computer_drag", "browser_navigate", "browser_go_back", "browser_reload":
 		return []fltools.Effect{fltools.EffectWrite}

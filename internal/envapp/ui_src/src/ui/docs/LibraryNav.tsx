@@ -7,6 +7,7 @@ import {
   Clock3,
   Ellipsis,
   FileText,
+  Table2,
   Files,
   FolderClosed,
   FolderPlus,
@@ -26,6 +27,7 @@ import type { DocsWorkspace, Folder, Label, Summary } from './workspace';
 
 const filters = [
   ['all', Files],
+  ['sheetView', Table2],
   ['recent', Clock3],
   ['favorites', Star],
   ['shared', Users],
@@ -39,6 +41,8 @@ function libraryRows(rows: Summary[], filter: string) {
         case 'all':
         case 'archived':
           return true;
+        case 'sheetView':
+          return !!row.spreadsheet;
         case 'shared':
           return !row.owner;
         case 'recent':
@@ -212,7 +216,8 @@ export function LibraryNav(props: {
           {(id) => {
             const row = () => index().get(id)!;
             const selected = () => id === w.head()?.id;
-            const title = () => (selected() ? w.draft().title : row().title) || t('blank');
+            const title = () =>
+              (selected() ? w.draft().title : row().title) || t(row().spreadsheet ? 'sheetBlank' : 'blank');
             return (
               <div class="docs-entry" data-selected={selected()}>
                 <button
@@ -225,7 +230,9 @@ export function LibraryNav(props: {
                   <Show
                     when={row().pinned}
                     fallback={
-                      row().owner && !row().shared ? (
+                      row().spreadsheet ? (
+                        <Table2 size={16} class="docs-grid-icon" aria-label={t('sheetBook')} />
+                      ) : row().owner && !row().shared ? (
                         <FileText size={16} />
                       ) : (
                         <Users size={16} aria-label={t(row().owner ? 'members' : 'shared')} />

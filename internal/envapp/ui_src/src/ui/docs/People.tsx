@@ -8,6 +8,8 @@ import type { Person, Role } from './collaboration';
 
 type Common = { w: DocsWorkspace; t: (l: Label) => string };
 export const roles = ['viewer', 'commenter', 'editor'] as const;
+export const documentRoles = (spreadsheet?: boolean) =>
+  spreadsheet ? roles.filter((role) => role !== 'commenter') : roles;
 export const personName = (p: Person, t: Common['t']) =>
   p.name || (p.owner ? t('owner') : t('member') + ' ' + p.id.slice(0, 5));
 export const hue = (id: string) => String(parseInt(id.slice(0, 5), 16) % 360);
@@ -244,7 +246,7 @@ export function Members(props: Common & { id: string; changed: () => void; disab
                         void change(m.grant, role);
                       }}
                     >
-                      <For each={roles}>
+                      <For each={documentRoles(w.head()?.spreadsheet)}>
                         {(role) => (
                           <option value={role} selected={role === m.role}>
                             {t(role)}

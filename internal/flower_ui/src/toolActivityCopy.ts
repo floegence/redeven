@@ -129,6 +129,7 @@ export const toolActivityEnUS = {
   "docsFind": "Find documents",
   "docsRead": "Read document",
   "docsCreate": "Create document",
+  "sheetsCreate": "Create spreadsheet",
   "docsPropose": "Suggest changes",
   "docsOpen": "Open in Docs",
   "docsReview": "Review changes",

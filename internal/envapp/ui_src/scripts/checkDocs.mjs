@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { mkdir, mkdtemp, rm, symlink, unlink, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, symlink, unlink, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import path from 'node:path';
 import { webkit } from 'playwright';
@@ -245,6 +245,176 @@ async function teamCollaboration() {
   await writer.context().close();
   result.checks.push('Space membership removal retires document access and notifications');
 }
+const sheetPrompt = 'Build an editable forecast spreadsheet with line totals.';
+let sheetCall = false,
+  sheetResult = false;
+async function spreadsheets() {
+  const a = await signIn();
+  const cell = (p, key) => p.locator('[data-cell="' + key + '"]');
+  const tab = (p, name) => p.locator('.sheets-tab-list').getByRole('tab', { name, exact: true });
+  const formula = (p) => p.locator('.sheets-formula');
+  const input = async (p, key, value) => {
+    await cell(p, key).click();
+    await formula(p).fill(value);
+    await formula(p).press('Enter');
+  };
+  await button(a.locator('nav[data-floe-shell-slot="activity-bar"]'), 'Redi').click();
+  const permission = a.locator('.flower-permission-selector:visible');
+  await permission.waitFor();
+  if ((await permission.getAttribute('data-permission-type')) !== 'approval_required') {
+    await permission.locator('button').click();
+    await a.getByRole('option', { name: /Approval required/ }).click();
+  }
+  const prompt = a.locator('.flower-composer textarea:visible');
+  await prompt.fill(sheetPrompt);
+  await prompt.press('Enter');
+  await expect(a.locator('.flower-composer')).toContainText('Create spreadsheet · Studio forecast', { timeout: 12000 });
+  await a
+    .locator('button:visible')
+    .filter({ hasText: /^Allow once/ })
+    .first()
+    .click();
+  await expect.poll(() => sheetResult, { timeout: 10000 }).toBe(true);
+  const link = a.locator('[data-flower-document-result]').filter({ hasText: 'Studio forecast' });
+  await expect(link).toBeVisible();
+  await a.screenshot({ path: path.join(reports, 'sheets-chat.png') });
+  await link.click();
+  await expect(cell(a, 'D6')).toHaveText('33600', { timeout: 10000 });
+  await cell(a, 'D6').click();
+  await expect(formula(a)).toHaveValue('=SUM(D2:D5)');
+  await tab(a, 'Summary').click();
+  await expect(cell(a, 'B2')).toHaveText('33600');
+  await tab(a, 'Forecast').click();
+  result.checks.push('Redi tool approval, confirmed private workbook link, SUM and cross-sheet references');
+  await cell(a, 'A1').click();
+  await cell(a, 'D1').click({ modifiers: ['Shift'] });
+  await button(a, 'Bold').click();
+  await button(a, 'Highlight cells').click();
+  await button(a, 'Freeze first row').click();
+  await saved(a);
+  await cell(a, 'D6').click();
+  await a.mouse.move(500, 60);
+  await a.screenshot({ path: path.join(reports, 'sheets.png'), animations: 'disabled' });
+  await button(a, 'Rename sheet').click();
+  await a.locator('.sheets-rename input').fill('Costs');
+  await a.locator('.sheets-rename input').press('Enter');
+  await expect(tab(a, 'Costs')).toBeVisible();
+  await saved(a);
+  await tab(a, 'Summary').click();
+  await expect(cell(a, 'B2')).toHaveText('33600');
+  await cell(a, 'B2').click();
+  await expect(formula(a)).toHaveValue('=Costs!D6');
+  await tab(a, 'Costs').click();
+  const twin = await a.context().newPage();
+  twin.setDefaultTimeout(8000);
+  await twin.goto(a.url());
+  await navigate(twin);
+  await expect(cell(twin, 'D6')).toHaveText('33600');
+  await expect(cell(twin, 'A1')).toHaveClass(/is-bold/);
+  await expect(twin.locator('.sheets-row').first()).toHaveAttribute('data-frozen', 'true');
+  await cell(twin, 'C2').dblclick();
+  const entry = twin.locator('.sheets-entry');
+  await entry.fill('5');
+  await entry.press('Enter');
+  await saved(twin);
+  await expect(cell(a, 'D6')).toHaveText('35100');
+  await button(a, 'Version history').click();
+  const past = dialog(a).getByRole('button', { name: /#1\b/ });
+  await past.click();
+  await expect(dialog(a).locator('.docs-book-table')).toContainText('=SUM(D2:D5)');
+  await expect(dialog(a).locator('td[title="C2"][data-changed=true]')).toHaveText('4');
+  const historyTab = dialog(a).getByRole('combobox', { name: 'Sheet', exact: true });
+  await historyTab.selectOption({ label: 'Summary' });
+  await expect(dialog(a).locator('.docs-book-table')).toContainText('=Forecast!D6');
+  await historyTab.selectOption({ label: 'Forecast' });
+  await a.screenshot({ path: path.join(reports, 'sheets-history.png') });
+  await dialog(a)
+    .getByRole('button', { name: /Restore.*#1/ })
+    .click();
+  await expect(cell(twin, 'D6')).toHaveText('33600');
+  await expect(tab(a, 'Forecast')).toBeVisible();
+  await twin.close();
+  result.checks.push('Formatting, freeze, rename with migrated references, live two-client recalc and version restore');
+  await button(a.locator('.docs-page > aside'), 'New spreadsheet').click();
+  await a.locator('.docs-book-title').fill('Product plan');
+  await input(a, 'A1', '10');
+  await input(a, 'A2', '17');
+  await input(a, 'B1', '=A1*3');
+  await cell(a, 'B1').click();
+  await cell(a, 'B2').click({ modifiers: ['Shift'] });
+  await button(a, 'Fill down from the top row').click();
+  await expect(cell(a, 'B2')).toHaveText('51');
+  await button(a, 'Undo').click();
+  await expect(cell(a, 'B2')).toHaveText('');
+  await button(a, 'Redo').click();
+  await expect(cell(a, 'B2')).toHaveText('51');
+  await button(a, 'Add sheet').click();
+  await input(a, 'A1', '=Sheet1!B2+1');
+  await expect(cell(a, 'A1')).toHaveText('52');
+  await saved(a);
+  await a.locator('.sheets-tools input[type=file]').setInputFiles({
+    name: 'orders.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from('Item,Units\r\n"Blue, red",00127\r\n=2+3,4'),
+  });
+  await expect(cell(a, 'A2')).toHaveText('Blue, red');
+  await expect(cell(a, 'B2')).toHaveText('00127');
+  await expect(cell(a, 'A3')).toHaveText('=2+3');
+  await saved(a);
+  const [csv] = await Promise.all([a.waitForEvent('download'), button(a, 'Export sheet as CSV').click()]);
+  try {
+    assert.equal(await readFile(await csv.path(), 'utf8'), '\uFEFFItem,Units\r\n"Blue, red",\'00127\r\n\'=2+3,4');
+  } finally {
+    await csv.delete();
+  }
+  result.checks.push('CSV export preserves embedded separators and escapes formula-like text');
+  await a.setViewportSize({ width: 390, height: 802 });
+  await a.screenshot({ path: path.join(reports, 'sheets-compact.png') });
+  await a.setViewportSize({ width: 1440, height: 940 });
+  await button(a.locator('.docs-page > aside'), 'New document').click();
+  await expect(editor(a)).toBeVisible();
+  await button(a.locator('.docs-page > aside'), 'Sheets').click();
+  await expect(a.locator('.docs-row')).toHaveCount(2);
+  await a.locator('.docs-row').filter({ hasText: 'Product plan' }).click();
+  await expect(cell(a, 'B2')).toHaveText('51');
+  await a.reload();
+  await navigate(a);
+  await expect(cell(a, 'B2')).toHaveText('51');
+  result.checks.push(
+    'Shared library, formula editing, selection fill, undo/redo, tabs, CSV literals, compact view and reload',
+  );
+  await button(a, 'Share').click();
+  await expect(button(dialog(a), 'Comment')).toHaveCount(0);
+  await button(dialog(a), 'Edit').click();
+  await button(dialog(a), 'Create code').click();
+  const code = await dialog(a).getByRole('textbox').inputValue();
+  await a.keyboard.press('Escape');
+  const peer = await signIn();
+  await expect(peer.locator('.docs-row')).toHaveCount(0);
+  await button(peer, 'Join with code').click();
+  await dialog(peer).getByRole('textbox').fill(code);
+  await button(dialog(peer), 'Join with code').click();
+  await expect(cell(peer, 'B2')).toHaveText('51');
+  await Promise.all([input(a, 'A1', '4'), input(peer, 'A2', '11')]);
+  for (const p of [a, peer]) {
+    await expect(cell(p, 'B1')).toHaveText('12', { timeout: 10000 });
+    await expect(cell(p, 'B2')).toHaveText('33');
+    await saved(p);
+  }
+  await button(a, 'Share').click();
+  await dialog(a).getByRole('combobox').selectOption('viewer');
+  await expect(peer.locator('.sheets-grid')).toHaveAttribute('aria-readonly', 'true');
+  await expect(formula(peer)).toHaveAttribute('readonly', '');
+  await expect(button(peer, 'Add sheet')).toBeDisabled();
+  await a.keyboard.press('Escape');
+  await input(a, 'A1', '5');
+  await expect(cell(peer, 'B1')).toHaveText('15');
+  await peer.context().close();
+  result.checks.push(
+    'Two independent editors converge across cells, downgraded viewer receives recalculation without editing',
+  );
+  await a.context().close();
+}
 const requests = [];
 const chatPrompt = 'Prepare a document for the Atlas launch review.';
 const followup = 'Suggest a second revision of Atlas launch.';
@@ -273,11 +443,14 @@ const provider = createServer(async (req, res) => {
     else if (messages.includes('Which word is selected?')) reply = 'The selected word is original.';
     else if (messages.includes('Pause this response')) return;
   }
-  if (payload.tools?.length && messages.includes(chatPrompt)) {
-    const names = payload.tools.map((tool) => (tool.function ?? tool).name).filter((name) => name?.startsWith('docs_'));
+  if (payload.tools?.length && (messages.includes(chatPrompt) || messages.includes(sheetPrompt))) {
+    const names = payload.tools
+      .map((tool) => (tool.function ?? tool).name)
+      .filter((name) => name?.startsWith('docs_') || name === 'sheets_create');
     result.chatTools = names;
     const emitTool = (name, args) => {
-      calls.push(name);
+      if (name === 'sheets_create') result.sheetCall = name;
+      else calls.push(name);
       const call = { name, arguments: JSON.stringify(args) };
       if (payload.messages) {
         const chunk = { id, model: 'studio', object: 'chat.completion.chunk', created: Math.floor(Date.now() / 1000) };
@@ -299,33 +472,66 @@ const provider = createServer(async (req, res) => {
       }
       res.end('data: [DONE]\n\n');
     };
-    result.calls = calls;
-    if (names.includes('docs_create')) {
-      if (!calls.length)
-        return emitTool('docs_create', {
-          request_id: 'atlas-launch',
-          title: 'Atlas launch',
-          markdown: '## Checklist\n\nReview the draft with the team.',
+    if (messages.includes(sheetPrompt)) {
+      if (!sheetCall && payload.tools.some((tool) => (tool.function ?? tool).name === 'sheets_create')) {
+        sheetCall = true;
+        return emitTool('sheets_create', {
+          request_id: 'studio-forecast',
+          title: 'Studio forecast',
+          sheets: [
+            {
+              name: 'Forecast',
+              rows: [
+                ['Cost center', 'Unit price', 'Units', 'Total'],
+                ['Design', '1500', '4', '=B2*C2'],
+                ['Research', '1200', '5', '=B3*C3'],
+                ['Engineering', '2400', '7', '=B4*C4'],
+                ['Infrastructure', '800', '6', '=B5*C5'],
+                ['Grand total', '', '', '=SUM(D2:D5)'],
+              ],
+            },
+            {
+              name: 'Summary',
+              rows: [
+                ['Metric', 'Value'],
+                ['Total cost', '=Forecast!D6'],
+              ],
+            },
+          ],
         });
-      documentID ??= messages.match(/"document_id"\s*:\s*"([0-9a-f-]{36})"/)?.[1];
-      if (calls.length === 1 && documentID) return emitTool('docs_find', { query: 'Atlas' });
-      if (calls.length === 2 && messages.includes('"documents"'))
-        return emitTool('docs_read', { document_id: documentID });
-      if (calls.length === 3 && messages.includes('"markdown"') && messages.includes('"updated_unix_ms"'))
-        return emitTool('docs_propose', {
-          document_id: documentID,
-          revision: 1,
-          markdown: '## Schedule\n\nReview the release plan with the team.',
-        });
-      if (messages.includes(followup) && calls.length === 4) return emitTool('docs_read', { document_id: documentID });
-      if (messages.includes(followup) && calls.length === 5 && /"revision"\s*:\s*2/.test(messages))
-        return emitTool('docs_propose', {
-          document_id: documentID,
-          revision: 2,
-          old_string: 'release plan',
-          new_string: 'final proposal',
-        });
-      result.reviewRequired = /"review_required"\s*:\s*true/.test(messages) && /"applied"\s*:\s*false/.test(messages);
+      }
+      sheetResult = messages.includes('"resource_type":"spreadsheet"') && messages.includes('"sheet_count":2');
+      result.confirmedWorkbook = sheetResult;
+    } else {
+      result.calls = calls;
+      if (names.includes('docs_create')) {
+        if (!calls.length)
+          return emitTool('docs_create', {
+            request_id: 'atlas-launch',
+            title: 'Atlas launch',
+            markdown: '## Checklist\n\nReview the draft with the team.',
+          });
+        documentID ??= messages.match(/"document_id"\s*:\s*"([0-9a-f-]{36})"/)?.[1];
+        if (calls.length === 1 && documentID) return emitTool('docs_find', { query: 'Atlas' });
+        if (calls.length === 2 && messages.includes('"documents"'))
+          return emitTool('docs_read', { document_id: documentID });
+        if (calls.length === 3 && messages.includes('"markdown"') && messages.includes('"updated_unix_ms"'))
+          return emitTool('docs_propose', {
+            document_id: documentID,
+            revision: 1,
+            markdown: '## Schedule\n\nReview the release plan with the team.',
+          });
+        if (messages.includes(followup) && calls.length === 4)
+          return emitTool('docs_read', { document_id: documentID });
+        if (messages.includes(followup) && calls.length === 5 && /"revision"\s*:\s*2/.test(messages))
+          return emitTool('docs_propose', {
+            document_id: documentID,
+            revision: 2,
+            old_string: 'release plan',
+            new_string: 'final proposal',
+          });
+        result.reviewRequired = /"review_required"\s*:\s*true/.test(messages) && /"applied"\s*:\s*false/.test(messages);
+      }
     }
   }
   if (payload.messages) {
@@ -376,6 +582,7 @@ try {
   models('apply', '--state-root', state, '--revision', revision);
   browser = await webkit.launch({ headless: true, downloadsPath: path.join(root, 'downloads') });
   result.browser = browser.version();
+  await spreadsheets();
   await teamCollaboration();
   const a = await signIn();
   const aside = a.locator('.docs-page aside');

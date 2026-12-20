@@ -377,7 +377,7 @@ func (g *Server) handleDocuments(w http.ResponseWriter, r *http.Request) bool {
 				}
 				// A proposal has no write authority. It must still refer to a live editable revision.
 				doc, e := g.documents.Read(ctx, owner, id, 0)
-				if e != nil || !doc.Editable {
+				if e != nil || doc.Spreadsheet || !doc.Editable {
 					return fail(404)
 				}
 				if doc.Revision != in.Revision {

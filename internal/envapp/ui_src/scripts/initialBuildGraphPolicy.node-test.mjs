@@ -23,20 +23,23 @@ test('preserves the full critical CSS allowance independently of initial JavaScr
   assert.deepEqual(initialBuildSizeFailures(javascript + 1, css), ['initial JS 630785 > 630784']);
 });
 
-test('accepts only content-hashed graph and XLSX assets matching their published bytes', async t => {
+test('accepts only content-hashed graph, IronCalc and XLSX assets matching their published bytes', async t => {
   const directory = await mkdtemp(path.join(tmpdir(), 'redeven-approved-wasm-'));
   t.after(() => rm(directory, { recursive: true, force: true }));
   const published = async (entry, file) => readFile(path.join(path.dirname(fileURLToPath(import.meta.resolve(entry))), file));
   const graph = await published('@floegence/floe-webapp-core/graph', 'libavoid.wasm');
+  const iron = await published('@ironcalc/wasm', 'wasm_bg.wasm');
+  await writeFile(path.join(directory, 'wasm_bg-abcdefgh.wasm'), iron);
   const xlsx = await published('@silurus/ooxml/xlsx', 'xlsx_parser_bg.wasm');
   await writeFile(path.join(directory, 'libavoid-ABCDEFGH.wasm'), graph);
   await writeFile(path.join(directory, 'xlsx_parser_bg-12345678.wasm'), xlsx);
   assert.deepEqual(await findUnapprovedWasmAssets(directory), []);
   await writeFile(path.join(directory, 'xlsx_parser_bg-12345678.wasm'), graph);
+  await writeFile(path.join(directory, 'wasm_bg-abcdefgh.wasm'), graph);
   await writeFile(path.join(directory, 'terminal-ABCDEFGH.wasm'), xlsx);
   await writeFile(path.join(directory, 'xlsx_parser_bg.wasm'), xlsx);
   assert.deepEqual(await findUnapprovedWasmAssets(directory), [
-    'terminal-ABCDEFGH.wasm', 'xlsx_parser_bg-12345678.wasm', 'xlsx_parser_bg.wasm',
+    'terminal-ABCDEFGH.wasm', 'wasm_bg-abcdefgh.wasm', 'xlsx_parser_bg-12345678.wasm', 'xlsx_parser_bg.wasm',
   ]);
 });
 

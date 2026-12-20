@@ -165,7 +165,7 @@ func structuredToolResults(toolName string, data any, existing []fltools.Structu
 			doc, _ := value.(map[string]any)
 			add(anyToString(doc["title"]), fmt.Sprintf("#%v", doc["revision"]), "", fltools.StructuredActivityRowFormatText, "", false)
 		}
-	case "docs_read", "docs_propose", "docs_create":
+	case "docs_read", "docs_propose", "docs_create", "sheets_create":
 		if payload["revision"] != nil {
 			add(anyToString(payload["title"]), fmt.Sprintf("#%v", payload["revision"]), "", fltools.StructuredActivityRowFormatText, "", false)
 		}

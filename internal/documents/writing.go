@@ -55,7 +55,7 @@ func (s WritingScope) Valid() bool {
 
 func writingDocument(ctx context.Context, tx *sql.Tx, actor, id string) (Document, error) {
 	doc, err := read(ctx, tx, actor, id, 0)
-	if err == nil && !doc.Editable {
+	if err == nil && (doc.Spreadsheet || !doc.Editable) {
 		return Document{}, ErrMissing
 	}
 	return doc, err

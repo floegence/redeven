@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 
 export async function findUnapprovedWasmAssets(directory) {
   const publishedAssets = [
+    { name: /^wasm_bg-[A-Za-z0-9_-]{8,}\.wasm$/u, entry: '@ironcalc/wasm', file: 'wasm_bg.wasm' },
     { name: /^libavoid-[A-Za-z0-9_-]{8,}\.wasm$/u, entry: '@floegence/floe-webapp-core/graph', file: 'libavoid.wasm' },
     { name: /^xlsx_parser_bg-[A-Za-z0-9_-]{8,}\.wasm$/u, entry: '@silurus/ooxml/xlsx', file: 'xlsx_parser_bg.wasm' },
   ];

@@ -364,6 +364,7 @@ export function createLocalizedFlowerSurfaceCopy(i18n: FlowerSurfaceTranslator):
         docsFind: t(i18n, k('chat.toolActivity.docsFind')),
         docsRead: t(i18n, k('chat.toolActivity.docsRead')),
         docsCreate: t(i18n, k('chat.toolActivity.docsCreate')),
+        sheetsCreate: t(i18n, k('chat.toolActivity.sheetsCreate')),
         docsPropose: t(i18n, k('chat.toolActivity.docsPropose')),
         docsOpen: t(i18n, k('chat.toolActivity.docsOpen')),
         docsReview: t(i18n, k('chat.toolActivity.docsReview')),

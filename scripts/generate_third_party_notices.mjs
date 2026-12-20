@@ -953,6 +953,20 @@ ${license.toString('utf8').trim()}
 \`\`\``;
 }
 
+function renderSheetNotices() {
+  const root = path.join(repoRoot, 'internal/envapp/ui_src/node_modules/@ironcalc/wasm');
+  const files = {
+    'LICENSE-MIT': '92d835ee649fdfc82e3a34f66e520e4e526a2a38dfcb14c7c8fbd520506e78df',
+    'THIRD-PARTY-NOTICES.md': 'fd377cacea825c5db396da8af9494323e796408deca3c7d93e06b25445eb59e4',
+    'wasm_bg.wasm': '04fa0f077d11782a30f5b6a47be91fb0e26a19f7efc403cbbc175a5cb85e9569',
+  };
+  for (const [file, expected] of Object.entries(files)) {
+    if (crypto.createHash('sha256').update(fs.readFileSync(path.join(root, file))).digest('hex') !== expected) throw new Error('Review the published IronCalc release and notices.');
+  }
+  return ['## Sheets calculation engine', '', 'Redeven Sheets uses @ironcalc/wasm 0.9.1 under MIT.', '',
+    ...['LICENSE-MIT', 'THIRD-PARTY-NOTICES.md'].flatMap(file => ['### ' + file, '', '~~~~text', fs.readFileSync(path.join(root, file), 'utf8').trimEnd().replace(/[ \t]+$/gm, ''), '~~~~', ''])].join('\n');
+}
+
 function renderDelimitedPreviewNotices() {
   const roots = ['internal/envapp/ui_src', 'desktop'].map(directory => path.join(repoRoot, directory, 'node_modules/@silurus/ooxml'));
   const hashes = {
@@ -1234,6 +1248,8 @@ ${renderELKNotices()}
 ${renderLibavoidNotices()}
 
 ${renderPptxNotices()}
+
+${renderSheetNotices()}
 
 ${renderDelimitedPreviewNotices()}
 

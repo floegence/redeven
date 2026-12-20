@@ -103,7 +103,7 @@ func (s *Store) ChangeRevision(ctx context.Context, o Owner, id string, c Revisi
 	if err != nil {
 		return err
 	}
-	if doc.Archived || (!doc.Editable && doc.Role != "commenter") {
+	if doc.Spreadsheet || doc.Archived || (!doc.Editable && doc.Role != "commenter") {
 		return ErrMissing
 	}
 	if doc.Grant != c.Grant || doc.Revision != c.Base {

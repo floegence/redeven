@@ -26,6 +26,48 @@ func TestDocumentJointResult(t *testing.T) {
 	}
 }
 
+func TestDocumentSheetCreation(t *testing.T) {
+	ctx := t.Context()
+	s, err := documents.Open(filepath.Join(t.TempDir(), "library.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	actor := documents.Owner{User: "author", Environment: "runtime", Namespace: "ns"}
+	origin := documents.Origin{Thread: "thread", Run: "run"}
+	args := map[string]any{"title": "Plan", "request_id": "plan", "sheets": []any{map[string]any{"name": "Budget", "rows": [][]string{{"A", "B"}, {"42", "=A2*2"}}}}}
+	var id string
+	for i := 0; i < 2; i++ {
+		out, err := dispatchDocumentTool(ctx, s, actor, origin, "sheets_create", args)
+		if err != nil {
+			t.Fatal(err)
+		}
+		result := out.(map[string]any)
+		if result["resource_type"] != "spreadsheet" || result["sheet_count"] != 1 || i > 0 && id != result["document_id"] {
+			t.Fatal(result)
+		}
+		id = result["document_id"].(string)
+	}
+	doc, err := s.Read(ctx, actor, id, 0)
+	if err != nil || doc.Workbook.Sheets[0].Cells["B2"] != "=A2*2" || doc.Revision != 1 {
+		t.Fatal(doc, err)
+	}
+	links, err := s.Links(ctx, actor, "thread", []string{"run"})
+	if err != nil || len(links["run"]) != 1 || links["run"][0].ID != id {
+		t.Fatal(links, err)
+	}
+	if _, err := dispatchDocumentTool(ctx, s, actor, origin, "docs_read", map[string]any{"document_id": id}); err == nil {
+		t.Fatal("spreadsheet exposed through the Markdown reader")
+	}
+	if _, err := dispatchDocumentTool(ctx, s, actor, origin, "docs_create", map[string]any{"title": "Notes", "request_id": "sheets/plan", "markdown": "Hello"}); err != nil {
+		t.Fatal(err)
+	}
+	args["title"] = "Replacement"
+	if _, err := dispatchDocumentTool(ctx, s, actor, origin, "sheets_create", args); !errors.Is(err, documents.ErrConflict) {
+		t.Fatal(err)
+	}
+}
+
 func TestDocumentToolResults(t *testing.T) {
 	ctx := t.Context()
 	s, err := documents.Open(filepath.Join(t.TempDir(), "docs.sqlite"))
@@ -186,13 +228,18 @@ func TestDocumentToolAuthority(t *testing.T) {
 			case "detached":
 				r.host.documents = nil
 			}
-			snapshot, err := r.freezePermissionSnapshot(buildPermissionSnapshot(permission, filterToolsByNames(builtInToolDefinitions(), []string{"docs_create"}), nil))
+			snapshot, err := r.freezePermissionSnapshot(buildPermissionSnapshot(permission, filterToolsByNames(builtInToolDefinitions(), []string{"docs_create", "sheets_create"}), nil))
 			if err != nil {
 				t.Fatal(err)
 			}
 			ctx = contextWithToolAuthorizationSnapshot(ctx, snapshot)
 			ctx = contextWithFloretToolExecutionAuthorization(ctx, "call", "docs_create", effect, snapshot, ApprovalDecisionAsk, scenario != "unapproved", nil)
 			_, err = r.executeDocumentTool(ctx, "call", "docs_create", map[string]any{"title": "First", "markdown": "body", "request_id": scenario})
+			if (err == nil) != (scenario == "ordinary") {
+				t.Fatal(err)
+			}
+			ctx = contextWithFloretToolExecutionAuthorization(ctx, "sheet-call", "sheets_create", effect, snapshot, ApprovalDecisionAsk, scenario != "unapproved", nil)
+			_, err = r.executeDocumentTool(ctx, "sheet-call", "sheets_create", map[string]any{"title": "Workbook", "request_id": scenario, "sheets": []any{map[string]any{"name": "Data", "rows": [][]string{{"42"}}}}})
 			if (err == nil) != (scenario == "ordinary") {
 				t.Fatal(err)
 			}

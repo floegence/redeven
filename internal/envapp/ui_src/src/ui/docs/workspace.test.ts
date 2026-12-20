@@ -38,10 +38,10 @@ beforeEach(() => {
   };
   http.mockReset().mockImplementation(async (url: string, init: RequestInit) => {
     if (init.method === 'GET') return url.endsWith('/one') ? doc : { items: [doc], folders: [] };
-    const { base_revision, content } = JSON.parse(String(init.body));
+    const { base_revision, content, workbook } = JSON.parse(String(init.body));
     expect(base_revision).toBe(doc.revision);
     writes.push(content);
-    doc = { ...doc, ...content, revision: doc.revision + 1 };
+    doc = { ...doc, ...content, workbook, revision: doc.revision + 1 };
     return doc;
   });
 });
@@ -93,6 +93,41 @@ describe('Docs suggestions', () => {
     expect(await w.resolveProposal(p, false)).toBe(false);
     expect(w.draft().markdown).toBe('local');
     expect(w.remote()?.markdown).toBe('remote');
+  });
+});
+
+describe('Sheets autosave', () => {
+  function book(cells: Record<string, string>): NonNullable<Snapshot['workbook']> {
+    return { version: 1, sheets: [{ id: 'tab', name: 'Plan', cells }] };
+  }
+  beforeEach(() => {
+    doc = { ...doc, spreadsheet: true, markdown: '', workbook: book({ A1: '1' }), floor: 1, grant: 'active' };
+  });
+  it('keeps both independent edits and saves the sparse workbook on the new revision', async () => {
+    const { w } = await setup();
+    w.update({ workbook: book({ A1: '2' }) });
+    doc = { ...doc, revision: 2, workbook: book({ A1: '1', B1: '=A1*4' }) };
+    await w.refresh();
+    expect(w.remote()).toBeUndefined();
+    expect(w.dirty()).toBe(true);
+    await vi.advanceTimersByTimeAsync(810);
+    expect(writes).toEqual([{ title: 'Draft', markdown: '' }]);
+    expect(doc.revision).toBe(3);
+    expect(doc.workbook?.sheets[0].cells).toEqual({ A1: '2', B1: '=A1*4' });
+    expect(w.dirty()).toBe(false);
+  });
+  it('stops autosave on conflicting cell edits and retains both versions until resolved', async () => {
+    const { w } = await setup();
+    w.update({ workbook: book({ A1: '2' }) });
+    doc = { ...doc, revision: 2, workbook: book({ A1: '3' }) };
+    await w.refresh();
+    await vi.advanceTimersByTimeAsync(6000);
+    expect(await w.flush()).toBe(false);
+    expect(writes).toHaveLength(0);
+    expect(w.remote()?.workbook).toEqual(book({ A1: '3' }));
+    expect(w.draft().workbook).toEqual(book({ A1: '2' }));
+    w.discard();
+    expect(w.draft().workbook).toEqual(book({ A1: '3' }));
   });
 });
 

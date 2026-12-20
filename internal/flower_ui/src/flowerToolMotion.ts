@@ -78,6 +78,7 @@ export const flowerToolMotion: Readonly<Record<string, FlowerToolMotionRecipe>> 
   worker_agent_manage: writingPencilMotion,
   worker_agent_report: { icon: 'message-square-text', cycle: 2300, tracks: [] },
   docs_create: writingPencilMotion,
+  sheets_create: writingPencilMotion,
   docs_propose: writingPencilMotion,
   extension_query: { icon: 'search', cycle: 2400, tracks: [] },
   extension_change: writingPencilMotion,

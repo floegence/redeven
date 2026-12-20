@@ -561,6 +561,7 @@
         "docsFind": "문서 찾기",
         "docsRead": "문서 읽기",
         "docsCreate": "문서 만들기",
+        "sheetsCreate": "스프레드시트 만들기",
         "docsPropose": "수정 제안",
         "docsOpen": "문서 열기",
         "docsReview": "변경 사항 검토",

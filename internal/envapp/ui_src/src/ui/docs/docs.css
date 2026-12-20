@@ -1274,3 +1274,111 @@
   max-height: 28dvh;
   overflow: auto;
 }
+.docs-book-title {
+  flex: 1 1 105px;
+  min-width: 90px;
+  padding: 4px 7px;
+  font-weight: 600;
+  font-size: 14px;
+  text-overflow: ellipsis;
+  border-radius: var(--floe-radius-md);
+  color: var(--foreground);
+  background: transparent;
+}
+.docs-grid-icon,
+.docs-page .docs-new-book {
+  color: var(--floe-accent-ink);
+}
+.docs-book-title:hover,
+.docs-book-title:focus-visible {
+  background: var(--muted);
+}
+.docs-book-preview select {
+  max-width: 100%;
+  background: var(--background);
+  color: var(--foreground);
+  display: block;
+  padding: 4px;
+  border: 1px solid var(--floe-line);
+  border-radius: var(--floe-radius-md);
+}
+.docs-book-preview .docs-controls {
+  margin-block: 6px;
+}
+.docs-book-table {
+  max-height: 38dvh;
+  overflow: auto;
+  border: 1px solid var(--floe-line);
+  border-radius: var(--floe-radius-md);
+  background: var(--background);
+}
+.docs-book-table table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 13px;
+  white-space: pre-wrap;
+}
+.docs-book-table :is(td, th) {
+  padding: 6px 8px;
+  border-inline-end: 1px solid var(--floe-line);
+  border-bottom: 1px solid var(--floe-line);
+}
+.docs-book-table th {
+  background: var(--muted);
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  color: var(--floe-ink-soft);
+  font-weight: 500;
+}
+.docs-book-table tbody th {
+  left: 0;
+  top: auto;
+  z-index: 1;
+}
+.docs-book-table thead th:first-child {
+  left: 0;
+  z-index: 3;
+}
+.docs-book-table td {
+  min-width: 84px;
+  max-width: 240px;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.docs-book-table td[data-changed='true'] {
+  background: var(--floe-state-selected-strong);
+  color: var(--floe-accent-ink);
+  font-weight: 600;
+}
+.docs-page > aside > header {
+  padding-inline: 7px;
+  gap: 2px;
+}
+@container docs (max-width:1000px) {
+  .docs-page > aside > header > svg {
+    display: none;
+  }
+}
+@container docs (max-width: 520px) {
+  .docs-page main > header[data-workbook='true'] {
+    padding-inline: 6px;
+    gap: 2px;
+  }
+  .docs-page main > header[data-workbook='true'] .docs-icon {
+    min-width: 29px;
+    min-height: 32px;
+  }
+  .docs-page main > header[data-workbook='true'] .docs-space,
+  .docs-page main > header[data-workbook='true'] .docs-grid-icon {
+    display: none;
+  }
+  .docs-page .docs-book-title {
+    min-width: 50px;
+    flex: 1 1 0;
+  }
+  .docs-page .docs-views button {
+    min-width: 0;
+  }
+}

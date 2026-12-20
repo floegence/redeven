@@ -355,7 +355,13 @@ export function JointDialog(props: {
                     <ReferencePicker
                       w={w}
                       t={t}
-                      exclude={sources().map((s) => s.id)}
+                      exclude={[
+                        ...sources().map((s) => s.id),
+                        ...w
+                          .library()
+                          .filter((r) => r.spreadsheet)
+                          .map((r) => r.id),
+                      ]}
                       choose={(r) => {
                         if (r) add(r);
                       }}

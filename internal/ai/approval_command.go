@@ -126,7 +126,7 @@ func (s *Service) submitFlowerApproval(ctx context.Context, meta *session.Meta, 
 						return SubmitFlowerApprovalResponse{}, ErrTerminalShareUnavailable
 					}
 				}
-				if i.Approval.ToolName == "docs_create" || i.Approval.ToolName == "docs_propose" {
+				if i.Approval.ToolName == "sheets_create" || i.Approval.ToolName == "docs_create" || i.Approval.ToolName == "docs_propose" {
 					a, e := s.snapshotThreadStore().GetExecutionAuthorityByTurn(ctx, threadID, i.TurnID.String())
 					if e != nil || !documentApprovalAllowed(meta, a) {
 						return SubmitFlowerApprovalResponse{}, errors.New("document approval requires the requesting session")

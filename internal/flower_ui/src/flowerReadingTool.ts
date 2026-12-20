@@ -56,7 +56,7 @@ export async function readToolFields(reader: ReturnType<typeof createActivityFie
   }
   // Fetch document actions only when the user expands a confirmed call.
   let chips = item.chips;
-  if (item.status === 'success' && ['docs_read', 'docs_create', 'docs_propose'].includes(item.tool_name ?? '')) {
+  if (item.status === 'success' && ['docs_read', 'docs_create', 'sheets_create', 'docs_propose'].includes(item.tool_name ?? '')) {
     const result = await reader.snapshot(threadID, node.key.id, '', signal, 16 << 10, 32, ['chips'], undefined, 'manual');
     if (result.run_id !== node.run_id || result.turn_id !== node.turn_id) throw new Error('Tool execution changed.');
     const raw = (result.value as Record<string, unknown>).chips;

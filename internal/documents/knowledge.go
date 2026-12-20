@@ -157,6 +157,8 @@ func (s *Store) Search(ctx context.Context, o Owner, q SearchQuery, limit int) (
 	args := []any{key(o), term, archived, limit + 1, q.Offset}
 	switch q.Filter {
 	case "", "all", "archived":
+	case "sheetView":
+		filter = " AND EXISTS(SELECT 1 FROM workbook_versions wb WHERE wb.doc=d.id AND wb.revision=d.revision)"
 	case "shared":
 		filter = " AND d.owner!=?1"
 	case "recent":

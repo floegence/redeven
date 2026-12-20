@@ -1,19 +1,22 @@
+import { sameBook, mergeBooks, validSize, type Workbook } from './workbook';
 import { createClientId } from '../utils/clientId';
 import { mergeRevision, type Roster, type Cursor, type Role, type Person } from './collaboration';
 import { batch, createEffect, createMemo, createSignal, on, onCleanup } from 'solid-js';
 import { fetchSessionJSON, isSessionEventAuthorizationError, readSessionEvents } from '../services/sessionHTTP';
 import { bytes } from './documentText';
+import type { SheetLabel } from '../i18n/locales/docsSheets';
 import type { TeamLabel } from '../i18n/locales/docsTeams';
 import type { enUS } from '../i18n/locales';
 
 export type DocsWorkspace = ReturnType<typeof createDocsWorkspace>;
-export type Label = keyof typeof enUS.docs | TeamLabel;
-export type Content = { title: string; markdown: string };
+export type Label = keyof typeof enUS.docs | TeamLabel | SheetLabel;
+export type Content = { title: string; markdown: string; workbook?: Workbook };
 export type DocumentRequest = { scope: string; id: string; proposalID?: string };
 export type Proposal = Content & { id: string; base_revision: number };
 export type Folder = { id: string; name: string };
 export type Space = Folder & { role: Role; version: number; folders: (Folder & { role: Role })[] };
 export type SpaceChange = {
+  workbook?: Workbook;
   action: string;
   id?: string;
   version?: number;
@@ -28,6 +31,7 @@ export type SpaceChange = {
 };
 export type Placement = { folder?: string; pinned?: boolean; favorite?: boolean };
 export type Summary = Placement & {
+  spreadsheet?: boolean;
   space?: string;
   team_folder?: string;
   author?: Person;
@@ -51,7 +55,9 @@ export type Snapshot = Summary & Content;
 export type Span = { start: number; end: number };
 export type EditTarget = { range?: Span; selection?: string; replace: (markdown: string) => boolean };
 const root = '/_redeven_proxy/api/docs';
-const same = (a: Content, b: Content) => a.title === b.title && a.markdown === b.markdown;
+const same = (a: Content, b: Content) =>
+  a.title === b.title && a.markdown === b.markdown && sameBook(a.workbook, b.workbook);
+const payload = ({ title, markdown, workbook }: Content) => ({ content: { title, markdown }, workbook });
 export const limit = 512 * 1024;
 
 // Keep the acknowledged snapshot separate from the live draft. An acknowledgement
@@ -134,14 +140,14 @@ export function createDocsWorkspace(options: {
       publishing = false;
       setSuggesting(false);
       setHead(snapshot);
-      setDraft({ title: snapshot?.title ?? '', markdown: snapshot?.markdown ?? '' });
+      setDraft({ title: snapshot?.title ?? '', markdown: snapshot?.markdown ?? '', workbook: snapshot?.workbook });
       setFailure(undefined);
       setRemote(undefined);
       setEpoch((n) => n + 1);
     });
   }
   function remember(doc: Snapshot) {
-    const { markdown: _, ...row } = doc;
+    const { markdown: _, workbook: _book, ...row } = doc;
     setLibrary((rows) => [row, ...rows.filter((item) => item.id !== doc.id)]);
   }
   function denied(error: unknown) {
@@ -246,7 +252,17 @@ export function createDocsWorkspace(options: {
         next.role === previous.role
       ) {
         const local = draft();
-        const merged = dirty() ? mergeRevision(previous, local, next) : { title: next.title, markdown: next.markdown };
+        const merged: Content | undefined = dirty()
+          ? mergeRevision(previous, local, next)
+          : { title: next.title, markdown: next.markdown };
+        if (merged && previous.workbook && local.workbook && next.workbook) {
+          merged.workbook = mergeBooks(previous.workbook, local.workbook, next.workbook);
+          if (!merged.workbook) {
+            stopTimer();
+            setRemote(next);
+            return;
+          }
+        }
         if (
           merged &&
           bytes(merged.markdown) <= limit &&
@@ -320,7 +336,7 @@ export function createDocsWorkspace(options: {
       content = draft();
     if (!base || !dirty()) return Promise.resolve(true);
     if (suggesting() || !editable() || remote() || composing() || resumeAfterValidation) return Promise.resolve(false);
-    if (bytes(content.markdown) > limit) {
+    if (bytes(content.markdown) > limit || (content.workbook && !validSize(content.workbook))) {
       setFailure('large');
       return Promise.resolve(false);
     }
@@ -331,7 +347,7 @@ export function createDocsWorkspace(options: {
     writing = request<Snapshot>(
       '/' + base.id,
       'PUT',
-      { base_revision: base.revision, content, live: !publishing, grant: base.grant },
+      { base_revision: base.revision, ...payload(content), live: !publishing, grant: base.grant },
       lifetime.signal,
     )
       .then((saved) => {
@@ -398,7 +414,7 @@ export function createDocsWorkspace(options: {
       if (pendingRefresh) void refresh();
     }
   }
-  function create(copy = false, suggestion?: Content, folder?: string) {
+  function create(copy = false, suggestion?: Content, folder?: string, workbook?: Workbook) {
     if (!options.writable() || !current()) return Promise.resolve(false);
     if (pendingCreate && library().some((row) => row.id === pendingCreate!.id)) pendingCreate = undefined;
     if (suggestion && (dirty() || !editable())) return Promise.resolve(false);
@@ -406,7 +422,7 @@ export function createDocsWorkspace(options: {
       ? { title: suggestion.title, markdown: suggestion.markdown }
       : copy
         ? draft()
-        : { title: '', markdown: '' };
+        : { title: '', markdown: '', workbook };
     if (bytes(content.markdown) > limit) {
       setFailure('large');
       return Promise.resolve(false);
@@ -416,7 +432,7 @@ export function createDocsWorkspace(options: {
       pendingCreate = { id: createClientId(), content, folder };
     const target = pendingCreate;
     return navigate(
-      () => request('/' + target.id, 'PUT', { base_revision: 0, content, folder }, lifetime.signal),
+      () => request('/' + target.id, 'PUT', { base_revision: 0, ...payload(content), folder }, lifetime.signal),
       copy,
     ).then((ok) => {
       if (ok) pendingCreate = undefined;
@@ -440,7 +456,7 @@ export function createDocsWorkspace(options: {
     await refresh();
     return result;
   }
-  function createInSpace(filter: string) {
+  function createInSpace(filter: string, workbook?: Workbook) {
     const target = destination(filter);
     if (!target || !['owner', 'editor'].includes(target.role) || !options.writable()) return Promise.resolve(false);
     const id = createClientId();
@@ -448,7 +464,14 @@ export function createDocsWorkspace(options: {
       await request(
         '/spaces',
         'POST',
-        { action: 'new', id: target.space.id, version: target.space.version, folder: target.folder?.id, document: id },
+        {
+          action: 'new',
+          workbook,
+          id: target.space.id,
+          version: target.space.version,
+          folder: target.folder?.id,
+          document: id,
+        },
         lifetime.signal,
       );
       pendingRefresh = true;
@@ -531,7 +554,9 @@ export function createDocsWorkspace(options: {
   function mutate(change: { archived: boolean } | { restore: number }) {
     const base = head();
     if (!base || dirty() || !options.writable()) return Promise.resolve(false);
-    return navigate(() => request('/' + base.id, 'PUT', { base_revision: base.revision, ...change }, lifetime.signal));
+    return navigate(() =>
+      request('/' + base.id, 'PUT', { base_revision: base.revision, grant: base.grant, ...change }, lifetime.signal),
+    );
   }
   const proposalID = () => library().find((row) => row.id === head()?.id)?.proposal_id;
   function resolveProposal(p: Proposal, accept: boolean, selected?: number[]) {

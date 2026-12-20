@@ -1,7 +1,8 @@
-import { createSignal, For, onCleanup, onMount, Show } from 'solid-js';
+import { createMemo, createSignal, For, onCleanup, onMount, Show } from 'solid-js';
 import { Button, Input } from '@floegence/floe-webapp-core/ui';
+import { position, letter, type Workbook } from './workbook';
 import { TeamPlacement } from './TeamSpaces';
-import { Members, roles, personName } from './People';
+import { Members, roles, documentRoles, personName } from './People';
 import { ChangeReview, Diff } from './ChangeReview';
 import { reviewedContent, type ReviewPart } from './documentText';
 import { useI18n } from '../i18n';
@@ -9,6 +10,92 @@ import { Dialog } from '../primitives/EnvAppModal';
 import type { DocsWorkspace, Label, Proposal, Snapshot, Summary } from './workspace';
 
 type Review = Proposal & { parts: ReviewPart[] };
+// Review the stored inputs, including formulas. Paginate populated rows so
+// late changes stay reachable even for a sparse workbook with a large extent.
+function SheetPreview(props: { book: Workbook; compare?: Workbook; t: (key: Label) => string }) {
+  const [tab, select] = createSignal(0);
+  const [page, setPage] = createSignal(0);
+  const active = createMemo(() => props.book.sheets[tab()] ?? props.book.sheets[0]);
+  const other = createMemo(() => props.compare?.sheets.find((s) => s.id === active().id));
+  const layout = createMemo(() => {
+    const rows = new Set<number>(),
+      cols = new Set<number>();
+    for (const s of [active(), other()]) {
+      if (!s) continue;
+      for (const a of Object.keys(s.cells)) {
+        const p = position(a)!;
+        rows.add(p.y);
+        cols.add(p.x);
+      }
+    }
+    const pages: number[][] = [];
+    const sorted = [...rows].sort((a, b) => a - b);
+    for (let i = 0; i < sorted.length; i += 24) pages.push(sorted.slice(i, i + 24));
+    return { pages, columns: [...cols].sort((a, b) => a - b).map(letter) };
+  });
+  return (
+    <div class="docs-book-preview">
+      <div class="docs-controls">
+        <Show when={props.book.sheets.length > 1} fallback={<strong>{active().name}</strong>}>
+          <select
+            aria-label={props.t('sheetTab')}
+            onChange={(e) => {
+              select(e.currentTarget.selectedIndex);
+              setPage(0);
+            }}
+          >
+            <For each={props.book.sheets}>{(s) => <option>{s.name}</option>}</For>
+          </select>
+        </Show>
+        <Show when={layout().pages.length > 1}>
+          <select aria-label={props.t('sheetCell')} onChange={(e) => setPage(e.currentTarget.selectedIndex)}>
+            <For each={layout().pages}>
+              {(rows) => (
+                <option>
+                  {rows[0]}–{rows.at(-1)}
+                </option>
+              )}
+            </For>
+          </select>
+        </Show>
+      </div>
+      <Show when={layout().pages[page()] ?? layout().pages[0]} keyed fallback={<span>—</span>}>
+        {(rows) => (
+          <div class="docs-book-table" tabindex="0">
+            <table aria-label={active().name}>
+              <thead>
+                <tr>
+                  <th />
+                  <For each={layout().columns}>{(col) => <th scope="col">{col}</th>}</For>
+                </tr>
+              </thead>
+              <tbody>
+                <For each={rows}>
+                  {(row) => (
+                    <tr>
+                      <th scope="row">{row}</th>
+                      <For each={layout().columns}>
+                        {(col) => {
+                          const key = col + row;
+                          const value = () => active().cells[key];
+                          return (
+                            <td title={key} data-changed={!!other() && value() !== other()?.cells[key]}>
+                              {value()}
+                            </td>
+                          );
+                        }}
+                      </For>
+                    </tr>
+                  )}
+                </For>
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Show>
+    </div>
+  );
+}
 export type Panel = 'archive' | 'history' | 'join' | 'share' | 'compare' | 'review';
 
 export function DocumentDialogs(props: {
@@ -132,10 +219,10 @@ export function DocumentDialogs(props: {
         <Show when={mode === 'share'}>
           <TeamPlacement w={w} t={t} close={close} />
           <Show when={!w.entry()?.space}>
-            <strong>{base?.title || t('blank')}</strong>
+            <strong>{base?.title || t(base?.spreadsheet ? 'sheetBlank' : 'blank')}</strong>
             <p>{t('inviteHint')}</p>
             <div class="docs-controls">
-              <For each={roles}>
+              <For each={documentRoles(base?.spreadsheet)}>
                 {(role) => (
                   <Button
                     size="sm"
@@ -226,7 +313,15 @@ export function DocumentDialogs(props: {
                         <div class="docs-diff">
                           {value().title}
                           <br />
-                          {value().markdown}
+                          <Show when={value().workbook} fallback={value().markdown}>
+                            {(book) => (
+                              <SheetPreview
+                                book={book()}
+                                compare={kind === 'mine' ? latest().workbook : w.draft().workbook}
+                                t={t}
+                              />
+                            )}
+                          </Show>
                         </div>
                       </section>
                     );
@@ -287,8 +382,14 @@ export function DocumentDialogs(props: {
               </Show>
             </div>
             <section>
-              <strong>{(past() ?? base)?.title || t('blank')}</strong>
-              <div class="docs-diff">{(past() ?? base)?.markdown}</div>
+              <strong>{(past() ?? base)?.title || t(base?.spreadsheet ? 'sheetBlank' : 'blank')}</strong>
+              <Show
+                when={(past() ?? base)?.workbook}
+                keyed
+                fallback={<div class="docs-diff">{(past() ?? base)?.markdown}</div>}
+              >
+                {(book) => <SheetPreview book={book} compare={base?.workbook} t={t} />}
+              </Show>
             </section>
           </div>
           <Show when={props.editable && past() && past()!.revision !== base?.revision}>

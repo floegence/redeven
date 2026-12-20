@@ -188,17 +188,18 @@ func syncTeam(ctx context.Context, tx *sql.Tx, space, member, document string, u
 }
 
 type SpaceChange struct {
-	Action   string `json:"action"`
-	ID       string `json:"id"`
-	Version  int64  `json:"version"`
-	Name     string `json:"name"`
-	Folder   string `json:"folder"`
-	Role     string `json:"role"`
-	Grant    string `json:"grant"`
-	Code     string `json:"code"`
-	Document string `json:"document"`
-	Scope    string `json:"scope"`
-	Base     int64  `json:"base"`
+	Workbook *Workbook `json:"workbook,omitempty"`
+	Action   string    `json:"action"`
+	ID       string    `json:"id"`
+	Version  int64     `json:"version"`
+	Name     string    `json:"name"`
+	Folder   string    `json:"folder"`
+	Role     string    `json:"role"`
+	Grant    string    `json:"grant"`
+	Code     string    `json:"code"`
+	Document string    `json:"document"`
+	Scope    string    `json:"scope"`
+	Base     int64     `json:"base"`
 }
 type SpaceResult struct {
 	ID         string      `json:"id"`
@@ -212,6 +213,9 @@ func validName(name string, limit int) bool {
 func (s *Store) ChangeSpace(ctx context.Context, o Owner, c SpaceChange) (SpaceResult, error) {
 	var out SpaceResult
 	actor := key(o)
+	if c.Workbook != nil && c.Action != "new" {
+		return out, ErrInvalid
+	}
 	c.Name = strings.TrimSpace(c.Name)
 	if actor == "" {
 		return out, ErrMissing
@@ -352,7 +356,7 @@ func (s *Store) ChangeSpace(ctx context.Context, o Owner, c SpaceChange) (SpaceR
 				if err := exec("INSERT INTO documents VALUES(?,?,1,0) ON CONFLICT DO NOTHING", c.Document, owner); err != nil {
 					return out, err
 				}
-				if err := appendSnapshot(ctx, tx, c.Document, 1, Document{}, false, actor, "createdDoc"); err != nil {
+				if err := appendSnapshot(ctx, tx, c.Document, 1, Document{Workbook: c.Workbook}, false, actor, "createdDoc"); err != nil {
 					return out, err
 				}
 			} else {

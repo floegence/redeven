@@ -47,7 +47,7 @@ export function createDiscussions(
   const [reload, retry] = createSignal(0);
   const docKey = createMemo(() => {
     const d = w.head();
-    return d && !d.archived ? d.id + '/' + (d.grant ?? '') : '';
+    return d && !d.spreadsheet && !d.archived ? d.id + '/' + (d.grant ?? '') : '';
   });
   const id = () => w.head()?.id;
   const canPost = () =>

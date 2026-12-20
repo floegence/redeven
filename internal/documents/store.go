@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+
 	"strings"
 	"sync"
 	"time"
@@ -31,6 +32,7 @@ var accessSchema = map[string]string{
 	"invites": `CREATE TABLE invites (doc TEXT PRIMARY KEY NOT NULL REFERENCES documents(id),digest BLOB NOT NULL UNIQUE,role TEXT NOT NULL CHECK(role IN ('viewer','commenter','editor')),expires INTEGER NOT NULL)`,
 }
 var schema = map[string]string{
+	"workbook_versions":  `CREATE TABLE workbook_versions(doc TEXT NOT NULL,revision INTEGER NOT NULL,data TEXT NOT NULL CHECK(json_valid(data) AND json_extract(data,'$.version') IS 1),PRIMARY KEY(doc,revision),FOREIGN KEY(doc,revision) REFERENCES versions(doc,revision))`,
 	"spaces":             `CREATE TABLE spaces(id TEXT PRIMARY KEY NOT NULL, owner TEXT NOT NULL, name TEXT NOT NULL, version INTEGER NOT NULL, UNIQUE(owner,name))`,
 	"team_members":       `CREATE TABLE team_members(space TEXT NOT NULL REFERENCES spaces(id),actor TEXT NOT NULL,name TEXT NOT NULL,role TEXT NOT NULL CHECK(role IN ('owner','editor','commenter','viewer')),token TEXT UNIQUE NOT NULL,PRIMARY KEY(space,actor))`,
 	"team_invites":       `CREATE TABLE team_invites(space TEXT PRIMARY KEY NOT NULL REFERENCES spaces(id),digest BLOB UNIQUE NOT NULL,role TEXT NOT NULL CHECK(role IN ('editor','commenter','viewer')),expires INTEGER NOT NULL)`,
@@ -75,7 +77,7 @@ type Store struct {
 	rooms     map[string]map[*Presence]struct{}
 }
 
-var generations = [][]string{{"documents", "versions", "members", "invites"}, {"proposals", "chat_links"}, {"folders", "placements", "writing_threads", "writing_turns"}, {"search_heads", "doc_links", "doc_backlinks", "joint_sessions", "joint_sources", "joint_dependencies"}, {"doc_members", "doc_names", "live_floor", "discussions", "doc_discussions", "comments"}, {"spaces", "team_members", "team_invites", "team_folders", "team_docs", "team_contents", "team_roles", "notices", "inbox", "body_mentions", "tracked", "tracked_doc", "version_authors"}}
+var generations = [][]string{{"documents", "versions", "members", "invites"}, {"proposals", "chat_links"}, {"folders", "placements", "writing_threads", "writing_turns"}, {"search_heads", "doc_links", "doc_backlinks", "joint_sessions", "joint_sources", "joint_dependencies"}, {"doc_members", "doc_names", "live_floor", "discussions", "doc_discussions", "comments"}, {"spaces", "team_members", "team_invites", "team_folders", "team_docs", "team_contents", "team_roles", "notices", "inbox", "body_mentions", "tracked", "tracked_doc", "version_authors"}, {"workbook_versions"}}
 
 func createTables(tx *sql.Tx, version int) error {
 	for _, name := range generations[version-1] {
@@ -87,7 +89,7 @@ func createTables(tx *sql.Tx, version int) error {
 }
 
 func Open(path string) (*Store, error) {
-	spec := sqliteutil.Spec{Kind: "documents", MinimumVersion: 1, CurrentVersion: 6,
+	spec := sqliteutil.Spec{Kind: "documents", MinimumVersion: 1, CurrentVersion: 7,
 		ValidateExisting: func(tx *sql.Tx) error {
 			var version int
 			if err := tx.QueryRow("PRAGMA user_version").Scan(&version); err != nil {
@@ -117,6 +119,7 @@ func Open(path string) (*Store, error) {
 			{FromVersion: 3, ToVersion: 4, Apply: migrateKnowledge},
 			{FromVersion: 4, ToVersion: 5, Apply: migrateCollaboration},
 			{FromVersion: 5, ToVersion: 6, Apply: migrateTeams},
+			{FromVersion: 6, ToVersion: 7, Apply: migrateWorkbooks},
 		},
 		Pragmas: []string{"PRAGMA foreign_keys=ON", "PRAGMA journal_mode=WAL", "PRAGMA busy_timeout=3000"},
 		Initialize: func(tx *sql.Tx) error {
@@ -128,7 +131,10 @@ func Open(path string) (*Store, error) {
 			if err := migrateCollaboration(tx); err != nil {
 				return err
 			}
-			return migrateTeams(tx)
+			if err := migrateTeams(tx); err != nil {
+				return err
+			}
+			return migrateWorkbooks(tx)
 		}, Verify: verify}
 	if _, err := sqliteutil.Inspect(path, spec); err != nil {
 		return nil, err
@@ -141,7 +147,13 @@ func Open(path string) (*Store, error) {
 }
 
 func verify(tx *sql.Tx) error {
-	if err := verifySchema(tx, 6); err != nil {
+	if err := verifyDocs(tx, 7); err != nil {
+		return err
+	}
+	return verifyWorkbooks(tx)
+}
+func verifyDocs(tx *sql.Tx, version int) error {
+	if err := verifySchema(tx, version); err != nil {
 		return err
 	}
 	var invalid bool
@@ -235,11 +247,12 @@ func key(o Owner) string {
 }
 
 type Summary struct {
-	Space      string  `json:"space,omitempty"`
-	TeamFolder string  `json:"team_folder,omitempty"`
-	Pending    int     `json:"pending,omitempty"`
-	Author     *Person `json:"author,omitempty"`
-	Kind       string  `json:"kind,omitempty"`
+	Spreadsheet bool    `json:"spreadsheet,omitempty"`
+	Space       string  `json:"space,omitempty"`
+	TeamFolder  string  `json:"team_folder,omitempty"`
+	Pending     int     `json:"pending,omitempty"`
+	Author      *Person `json:"author,omitempty"`
+	Kind        string  `json:"kind,omitempty"`
 	Placement
 	Role       string `json:"role"`
 	Grant      string `json:"grant,omitempty"`
@@ -257,7 +270,8 @@ type Summary struct {
 
 type Document struct {
 	Summary
-	Markdown string `json:"markdown"`
+	Workbook *Workbook `json:"workbook,omitempty"`
+	Markdown string    `json:"markdown"`
 }
 
 type Content struct {
@@ -266,13 +280,13 @@ type Content struct {
 }
 
 // Use the same membership predicate for listings, historical snapshots and writes.
-const fields = `coalesce(l.folder,''),coalesce(l.favorite,0),coalesce(l.pinned,0),coalesce(l.visited,0),d.id,v.title,v.revision,v.updated,d.owner=?1,(d.owner=?1 OR coalesce(m.editable,0)) AND d.archived=0,d.archived,coalesce((SELECT p.id FROM proposals p WHERE p.actor=?1 AND p.doc=d.id AND v.revision=d.revision),''),CASE WHEN d.owner=?1 THEN 'owner' ELSE m.role END,coalesce(m.grant_id,''),max(coalesce(m.since,1),coalesce((SELECT f.revision FROM live_floor f WHERE f.doc=d.id),d.revision)),EXISTS(SELECT 1 FROM members a WHERE a.doc=d.id),coalesce(team.space,''),coalesce(team.folder,''),(SELECT count(*) FROM tracked tr WHERE tr.doc=d.id AND tr.state='pending' AND tr.base>=coalesce(m.since,1))`
+const fields = `EXISTS(SELECT 1 FROM workbook_versions wb WHERE wb.doc=d.id AND wb.revision=v.revision),coalesce(l.folder,''),coalesce(l.favorite,0),coalesce(l.pinned,0),coalesce(l.visited,0),d.id,v.title,v.revision,v.updated,d.owner=?1,(d.owner=?1 OR coalesce(m.editable,0)) AND d.archived=0,d.archived,coalesce((SELECT p.id FROM proposals p WHERE p.actor=?1 AND p.doc=d.id AND v.revision=d.revision),''),CASE WHEN d.owner=?1 THEN 'owner' ELSE m.role END,coalesce(m.grant_id,''),max(coalesce(m.since,1),coalesce((SELECT f.revision FROM live_floor f WHERE f.doc=d.id),d.revision)),EXISTS(SELECT 1 FROM members a WHERE a.doc=d.id),coalesce(team.space,''),coalesce(team.folder,''),(SELECT count(*) FROM tracked tr WHERE tr.doc=d.id AND tr.state='pending' AND tr.base>=coalesce(m.since,1))`
 const documentJoins = ` FROM documents d JOIN versions v ON v.doc=d.id LEFT JOIN placements l ON l.doc=d.id AND l.actor=?1 LEFT JOIN members m ON m.actor=?1 AND m.doc=d.id LEFT JOIN team_docs team ON team.doc=d.id`
 const membership = ` WHERE (d.owner=?1 OR (d.archived=0 AND v.revision>=m.since))`
 const visible = documentJoins + membership
 
 func (v *Summary) fields() []any {
-	return []any{&v.Folder, &v.Favorite, &v.Pinned, &v.Visited, &v.ID, &v.Title, &v.Revision, &v.Updated, &v.Owner, &v.Editable, &v.Archived, &v.ProposalID, &v.Role, &v.Grant, &v.Floor, &v.Shared, &v.Space, &v.TeamFolder, &v.Pending}
+	return []any{&v.Spreadsheet, &v.Folder, &v.Favorite, &v.Pinned, &v.Visited, &v.ID, &v.Title, &v.Revision, &v.Updated, &v.Owner, &v.Editable, &v.Archived, &v.ProposalID, &v.Role, &v.Grant, &v.Floor, &v.Shared, &v.Space, &v.TeamFolder, &v.Pending}
 }
 
 // List returns the current library, or a page of versions before an exclusive cursor.
@@ -331,7 +345,11 @@ func read(ctx context.Context, q reader, actor, id string, version int64) (Docum
 	if actor == "" || version < 0 {
 		return doc, ErrInvalid
 	}
-	err := q.QueryRowContext(ctx, "SELECT "+fields+",v.markdown"+visible+` AND d.id=?2 AND v.revision=CASE WHEN ?3=0 THEN d.revision ELSE ?3 END`, actor, id, version).Scan(append(doc.fields(), &doc.Markdown)...)
+	var raw string
+	err := q.QueryRowContext(ctx, "SELECT "+fields+",v.markdown,coalesce((SELECT wb.data FROM workbook_versions wb WHERE wb.doc=d.id AND wb.revision=v.revision),'')"+visible+` AND d.id=?2 AND v.revision=CASE WHEN ?3=0 THEN d.revision ELSE ?3 END`, actor, id, version).Scan(append(doc.fields(), &doc.Markdown, &raw)...)
+	if err == nil && doc.Spreadsheet {
+		err = json.Unmarshal([]byte(raw), &doc.Workbook)
+	}
 	if errors.Is(err, sql.ErrNoRows) {
 		err = ErrMissing
 	}
@@ -390,15 +408,16 @@ func (c Content) valid() bool {
 }
 
 type Change struct {
-	Live            bool     `json:"live,omitempty"`
-	Grant           string   `json:"grant,omitempty"`
-	Folder          string   `json:"folder,omitempty"`
-	SelectedChanges []int    `json:"selected_changes,omitempty"`
-	ProposalID      string   `json:"proposal_id,omitempty"`
-	Base            int64    `json:"base_revision"`
-	Content         *Content `json:"content,omitempty"`
-	Restore         int64    `json:"restore,omitempty"`
-	Archived        *bool    `json:"archived,omitempty"`
+	Workbook        *Workbook `json:"workbook,omitempty"`
+	Live            bool      `json:"live,omitempty"`
+	Grant           string    `json:"grant,omitempty"`
+	Folder          string    `json:"folder,omitempty"`
+	SelectedChanges []int     `json:"selected_changes,omitempty"`
+	ProposalID      string    `json:"proposal_id,omitempty"`
+	Base            int64     `json:"base_revision"`
+	Content         *Content  `json:"content,omitempty"`
+	Restore         int64     `json:"restore,omitempty"`
+	Archived        *bool     `json:"archived,omitempty"`
 }
 
 // Save appends a snapshot. A client-generated document ID makes creation replay-safe.
@@ -417,6 +436,14 @@ func (s *Store) save(ctx context.Context, o Owner, id string, c Change, origin O
 	uid, err := uuid.Parse(id)
 	if actor == "" || err != nil || uid.String() != id || uid.Version() != 4 || c.Base < 0 || c.Restore < 0 {
 		return empty, ErrInvalid
+	}
+	if c.Workbook != nil {
+		if c.Content == nil || c.Content.Markdown != "" {
+			return empty, ErrInvalid
+		}
+		if _, err := c.Workbook.encode(); err != nil {
+			return empty, err
+		}
 	}
 	modes := 0
 	if c.ProposalID != "" {
@@ -453,10 +480,12 @@ func (s *Store) save(ctx context.Context, o Owner, id string, c Change, origin O
 		}
 	} else if err != nil {
 		return empty, err
-	} else if (c.Live || c.Grant != "") && c.Grant != doc.Grant {
+	} else if (c.Content != nil && doc.Spreadsheet != (c.Workbook != nil)) || (doc.Spreadsheet && c.ProposalID != "") {
+		return empty, ErrInvalid
+	} else if (doc.Spreadsheet || c.Live || c.Grant != "") && c.Grant != doc.Grant {
 		return empty, ErrConflict
 	} else if c.Base == 0 || c.Base != doc.Revision {
-		if c.Content != nil && doc.Editable && doc.Revision == c.Base+1 && doc.Title == c.Content.Title && doc.Markdown == c.Content.Markdown && (c.Base != 0 || doc.Owner) {
+		if c.Content != nil && doc.Editable && doc.Revision == c.Base+1 && doc.Title == c.Content.Title && doc.Markdown == c.Content.Markdown && sameWorkbook(doc.Workbook, c.Workbook) && (c.Base != 0 || doc.Owner) {
 			if origin.Thread != "" {
 				if err := linkChat(ctx, tx, actor, id, "", origin); err != nil {
 					return empty, err
@@ -510,16 +539,16 @@ func (s *Store) save(ctx context.Context, o Owner, id string, c Change, origin O
 		if err != nil {
 			return empty, err
 		}
-		doc.Title, doc.Markdown = source.Title, source.Markdown
+		doc.Title, doc.Markdown, doc.Workbook = source.Title, source.Markdown, source.Workbook
 	}
 	if c.Content != nil {
 		if !c.Content.valid() {
 			return empty, ErrInvalid
 		}
-		if c.Base != 0 && doc.Title == c.Content.Title && doc.Markdown == c.Content.Markdown {
+		if c.Base != 0 && doc.Title == c.Content.Title && doc.Markdown == c.Content.Markdown && sameWorkbook(doc.Workbook, c.Workbook) {
 			return doc, nil
 		}
-		doc.Title, doc.Markdown = c.Content.Title, c.Content.Markdown
+		doc.Title, doc.Markdown, doc.Workbook = c.Content.Title, c.Content.Markdown, c.Workbook
 	}
 	if c.Archived != nil {
 		doc.Archived = *c.Archived
@@ -563,7 +592,7 @@ func (s *Store) save(ctx context.Context, o Owner, id string, c Change, origin O
 }
 
 func appendSnapshot(ctx context.Context, tx *sql.Tx, id string, next int64, doc Document, live bool, actor, kind string) error {
-	if next > 1 {
+	if next > 1 && doc.Workbook == nil {
 		if err := moveDiscussions(ctx, tx, id, next-1, doc.Markdown); err != nil {
 			return err
 		}
@@ -587,6 +616,9 @@ func appendSnapshot(ctx context.Context, tx *sql.Tx, id string, next int64, doc 
 	}
 	if _, err := tx.ExecContext(ctx, "UPDATE tracked SET state='outdated',decided=? WHERE doc=? AND state='pending' AND base<?", time.Now().UnixMilli(), id, next); err != nil {
 		return err
+	}
+	if doc.Workbook != nil {
+		return appendWorkbook(ctx, tx, id, next, doc)
 	}
 	return indexHeadBy(ctx, tx, id, next, doc.Title, doc.Markdown, actor)
 }

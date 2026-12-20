@@ -231,6 +231,25 @@ await session.run(async () => {
   await body.filter({ hasText: 'From Desktop' }).waitFor();
   assert.equal(await page.locator('.docs-title').inputValue(), 'Desktop notes');
   report.checks.push('Launcher opens the exact document and rejects an obsolete Runtime');
+  await button(page.locator('.docs-page > aside'), 'New spreadsheet').click();
+  await page.locator('.docs-book-title').fill('Desktop workbook');
+  const formula = page.locator('.sheets-formula');
+  for (const [ref, value] of [['A1', '21'], ['B1', '=A1*2']]) {
+    await page.locator('[data-cell="' + ref + '"]').click();
+    await formula.fill(value);
+    await formula.press('Enter');
+  }
+  const total = page.locator('[data-cell="B1"]').filter({ hasText: /^42$/ });
+  await total.waitFor();
+  await page.locator('.docs-status').filter({ hasText: /^Saved$/ }).waitFor();
+  await page.locator('.docs-row').filter({ hasText: 'Desktop notes' }).click();
+  await body.filter({ hasText: 'From Desktop' }).waitFor();
+  await button(page.locator('.docs-page > aside'), 'Sheets').click();
+  await page.locator('.docs-row').filter({ hasText: 'Desktop workbook' }).click();
+  await total.click();
+  assert.equal(await formula.inputValue(), '=A1*2');
+  await page.screenshot({ path: path.join(output, 'desktop-sheets.png'), animations: 'disabled' });
+  report.checks.push('Desktop workbook creation, formula evaluation, autosave and reopen from Sheets');
   await session.closeElectron(app);
   await session.writeEvidence(path.join(output, 'desktop-docs.json'), report);
 });

@@ -40,7 +40,7 @@ func Historical(name string) string {
 }
 func IsFirstParty(name string) bool {
 	switch name {
-	case "docs_find", "docs_read", "docs_create", "docs_propose":
+	case "docs_find", "docs_read", "docs_create", "sheets_create", "docs_propose":
 		return true
 	case "extension_query", "extension_change", "parent_file_copy":
 		return true

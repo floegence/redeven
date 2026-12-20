@@ -230,7 +230,7 @@ func (s *Store) Discuss(ctx context.Context, o Owner, id string, c CommentChange
 	if err != nil {
 		return err
 	}
-	if doc.Archived || (!doc.Editable && doc.Role != "commenter") {
+	if doc.Spreadsheet || doc.Archived || (!doc.Editable && doc.Role != "commenter") {
 		return ErrMissing
 	}
 	// A retry after a lost response may confirm its own committed message.
