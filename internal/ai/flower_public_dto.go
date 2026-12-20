@@ -90,30 +90,31 @@ type flowerPublicInteraction struct {
 	ComputerAssistance *ComputerInputAssistance         `json:"computer_assistance,omitempty"`
 }
 type flowerPublicItem struct {
-	RuleSources      []ruleDocument                   `json:"rule_sources,omitempty"`
-	WindowBytes      int                              `json:"window_bytes,omitempty"`
-	ActivitySummary  *flruntime.ThreadActivitySummary `json:"activity_summary,omitempty"`
-	OutputStartedAt  *time.Time                       `json:"output_started_at,omitempty"`
-	OutputEndedAt    *time.Time                       `json:"output_ended_at,omitempty"`
-	Body             *flruntime.ThreadItemBody        `json:"body,omitempty"`
-	ActivityBodies   []flruntime.ThreadActivityBody   `json:"activity_bodies,omitempty"`
-	Goal             *flruntime.ThreadGoalChange      `json:"goal,omitempty"`
-	Steering         *flruntime.ThreadSteering        `json:"steering,omitempty"`
-	Sources          []provider.Source                `json:"sources,omitempty"`
-	ID               string                           `json:"id"`
-	TurnID           identity.TurnID                  `json:"turn_id,omitempty"`
-	RunID            identity.RunID                   `json:"run_id,omitempty"`
-	CanonicalOrdinal uint64                           `json:"canonical_ordinal,omitempty"`
-	Ordinal          uint64                           `json:"ordinal"`
-	Kind             flruntime.ThreadItemKind         `json:"kind"`
-	Text             string                           `json:"text,omitempty"`
-	Live             bool                             `json:"live,omitempty"`
-	CreatedAt        time.Time                        `json:"created_at,omitempty"`
-	Attachments      []flowerPublicAttachment         `json:"attachments,omitempty"`
-	References       []flruntime.MessageReference     `json:"references,omitempty"`
-	Context          []flruntime.MessageContextItem   `json:"context,omitempty"`
-	Activity         *flowerPublicActivity            `json:"activity,omitempty"`
-	Interaction      *flowerPublicInteraction         `json:"interaction,omitempty"`
+	ThinkingDetailBytes int                              `json:"thinking_detail_bytes,omitempty"`
+	RuleSources         []ruleDocument                   `json:"rule_sources,omitempty"`
+	WindowBytes         int                              `json:"window_bytes,omitempty"`
+	ActivitySummary     *flruntime.ThreadActivitySummary `json:"activity_summary,omitempty"`
+	OutputStartedAt     *time.Time                       `json:"output_started_at,omitempty"`
+	OutputEndedAt       *time.Time                       `json:"output_ended_at,omitempty"`
+	Body                *flruntime.ThreadItemBody        `json:"body,omitempty"`
+	ActivityBodies      []flruntime.ThreadActivityBody   `json:"activity_bodies,omitempty"`
+	Goal                *flruntime.ThreadGoalChange      `json:"goal,omitempty"`
+	Steering            *flruntime.ThreadSteering        `json:"steering,omitempty"`
+	Sources             []provider.Source                `json:"sources,omitempty"`
+	ID                  string                           `json:"id"`
+	TurnID              identity.TurnID                  `json:"turn_id,omitempty"`
+	RunID               identity.RunID                   `json:"run_id,omitempty"`
+	CanonicalOrdinal    uint64                           `json:"canonical_ordinal,omitempty"`
+	Ordinal             uint64                           `json:"ordinal"`
+	Kind                flruntime.ThreadItemKind         `json:"kind"`
+	Text                string                           `json:"text,omitempty"`
+	Live                bool                             `json:"live,omitempty"`
+	CreatedAt           time.Time                        `json:"created_at,omitempty"`
+	Attachments         []flowerPublicAttachment         `json:"attachments,omitempty"`
+	References          []flruntime.MessageReference     `json:"references,omitempty"`
+	Context             []flruntime.MessageContextItem   `json:"context,omitempty"`
+	Activity            *flowerPublicActivity            `json:"activity,omitempty"`
+	Interaction         *flowerPublicInteraction         `json:"interaction,omitempty"`
 }
 type flowerPublicInput struct {
 	ModelContextSnapshot *flruntime.ModelContextSnapshot `json:"model_context_snapshot,omitempty"`
@@ -186,6 +187,26 @@ func projectFlowerInteraction(value flruntime.ThreadInteraction, evidence *Flowe
 	}
 	return out
 }
+
+// Only a sealed Floret presentation source can be inspected. This extent
+// never grants access. ReadItemText verifies the exact reasoning field and
+// source again under the requesting session's scope on every chunk.
+func thinkingDetailBytes(id string, text string, body *flruntime.ThreadItemBody) int {
+	if id == "" {
+		return 0
+	}
+	if body == nil {
+		if strings.TrimSpace(text) == "" {
+			return 0
+		}
+		return len(text)
+	}
+	if body.Field != flruntime.ThreadBodyReasoning || body.SourceID != id || body.EntryID != "" || body.RunID != "" || body.Bytes <= 0 {
+		return 0
+	}
+	return body.Bytes
+}
+
 func projectFlowerItem(value flruntime.ThreadItem, threadID string, evidence *FlowerComputerEvidence) flowerPublicItem {
 	out := flowerPublicItem{ActivitySummary: publicFlowerActivitySummary(value.ActivitySummary), OutputStartedAt: value.OutputStartedAt, OutputEndedAt: value.OutputEndedAt, Body: value.Body, ActivityBodies: value.ActivityBodies, Goal: value.Goal, Steering: value.Steering, Sources: value.Sources, ID: value.ID, TurnID: value.TurnID, RunID: value.RunID, CanonicalOrdinal: value.CanonicalOrdinal, Ordinal: value.Ordinal, Kind: value.Kind, Text: value.Text, Live: value.Live, CreatedAt: value.CreatedAt, Attachments: projectFlowerAttachments(value.Attachments, threadID, value.TurnID.String(), ""), References: publicRuntimeReferences(value.References), Context: value.Context}
 	if value.Activity != nil {
@@ -202,7 +223,12 @@ func projectFlowerItem(value flruntime.ThreadItem, threadID string, evidence *Fl
 
 func projectFlowerWindowItem(value flruntime.ThreadItem, threadID string, evidence *FlowerComputerEvidence) (flowerPublicItem, error) {
 	out := projectFlowerItem(value, threadID, evidence)
-	if value.ActivitySummary != nil {
+	sealedThinking := value.Kind == flruntime.ThreadItemThinking && !value.Live && value.CanonicalOrdinal > 0
+	if sealedThinking {
+		out.ThinkingDetailBytes = thinkingDetailBytes(value.ID, value.Text, value.Body)
+		out.Text, out.Body = "", nil
+	}
+	if value.ActivitySummary != nil || sealedThinking {
 		// The canonical window is budgeted before product-only compaction. Keep
 		// that exact cost without sending the stripped locators back to clients.
 		raw, err := json.Marshal(value)

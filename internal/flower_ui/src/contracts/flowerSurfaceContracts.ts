@@ -287,6 +287,7 @@ export type FlowerMessageTextSource = Readonly<{
 export type FlowerDraftDisposition = 'published' | 'withdrawn';
 
 export type FlowerChatMessage = Readonly<{
+  thinking_detail_bytes?: number;
   draft_disposition?: FlowerDraftDisposition;
   body_pending?: Readonly<{ kind: 'text' | 'activity'; bytes: number; retained?: boolean }>;
   /** In-memory append source owned by ThreadCache, never serialized. */
@@ -1074,6 +1075,8 @@ export type FlowerActivityFieldChunk = Readonly<{
 }>;
 export type FlowerItemBody = Readonly<{ run_id?: string; entry_id?: string; source_id?: string; field: string; bytes: number; preview_bytes: number }>;
 export type FlowerRuntimeCurrentItem = Readonly<{
+  /** Sealed presentation extent. A fresh scoped body read is required to inspect it. */
+  thinking_detail_bytes?: number;
   rule_sources?: FlowerChatMessage['rule_sources'];
   /** Canonical window cost before product summary compaction; never body bytes. */
   window_bytes?: number;

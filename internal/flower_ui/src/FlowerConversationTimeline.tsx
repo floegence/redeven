@@ -38,7 +38,13 @@ export function FlowerConversationTimeline(props: Omit<Tail, 'copy' | 'errorStat
       entry.type === 'message' && breaks.has(entry.key) ? [entry.message.id] : [])) : undefined;
     return currentThinkingRecords(thread, gaps);
   });
-  return <ThinkingRecordsContext.Provider value={{ records, copy: () => reading.chat }}><div class="flower-transcript-flow">
+  const detailThread = () => {
+    const thread = tail.thread;
+    if (!thread || thread.read_only_reason === 'workspace_history_only' || !bodies.canReadThinking()) return;
+    return thread.thread_id;
+  };
+  return <ThinkingRecordsContext.Provider value={{ records, copy: () => reading.chat, scroll, thread: detailThread,
+    read: bodies.readThinking, connection: bodies.connection, visible }}><div class="flower-transcript-flow">
     <Show when={session.current()} keyed>{owner => {
       const { activity, renderNode } = reading.published(owner);
       const bodyBoundary: NonNullable<Published['renderBodyBoundary']> = (parent, node, direction) => {

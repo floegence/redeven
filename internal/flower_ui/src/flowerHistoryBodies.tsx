@@ -4,7 +4,8 @@ import type { FlowerChatMessage, FlowerSurfaceAdapter } from './contracts/flower
 import type { ThreadCache } from './threadCache';
 import type { FlowerSurfaceCopy } from './copy';
 import { HistoryReadFailure, HistoryReadPending } from './FlowerHistoryLoading';
-import { readingIdentity } from './flowerReadingDocument';
+import { readingIdentity, validateCommittedChunk } from './flowerReadingDocument';
+import type { ThinkingRecord } from './flowerThinkingRecords';
 import type { ReadingMessageOwner } from './FlowerReadingMessage';
 import type { FlowerScrollTailController } from './flowerScrollTail';
 import { createHistoryBodyLoader, createHistoryBodyVisibility, HISTORY_BODY_VIEWPORT_MARGIN_PX } from './historyBodyLoader';
@@ -189,5 +190,34 @@ export function createFlowerHistoryBodies(options: {
       });
     });
   };
-  return { historyBodies, historyBodyKey, historyBodyState, historyBodyRevision, historyBodyControl, historyProseBoundary, readingBoundary, loadHistoryItem, observeMessageBody };
+  // Keep inspected text local to the panel. Never hydrate transcript messages
+  // with it, and cancel the queue consumer on collapse or owner replacement.
+  const readThinking = async (threadID: string, sources: NonNullable<ThinkingRecord['sources']>, signal: AbortSignal) => {
+    const fetch = options.load();
+    if (!fetch) throw new Error('Body transport unavailable.');
+    const epoch = options.connection();
+    const interest = AbortSignal.any([signal, options.lifetime()]);
+    const key = JSON.stringify(['thinking', epoch, threadID, sources]);
+    return options.queue.run(key, interest, async active => {
+      const sections: string[] = [];
+      for (const { id, bytes, reading } of sources) {
+        const parts: string[] = [];
+        for (let offset = 0; offset < bytes;) {
+          active.throwIfAborted();
+          const request = { reading, item_id: id, source_id: id, field: 'reasoning', through_bytes: bytes, offset_bytes: offset };
+          const chunk = await fetch(threadID, request, active);
+          active.throwIfAborted();
+          if (epoch !== options.connection()) throw new Error('Body read superseded.');
+          const part = validateCommittedChunk(threadID, request, chunk, bytes);
+          parts.push(part.text);
+          offset = part.end;
+        }
+        const text = parts.join('');
+        if (text.trim()) sections.push(text);
+      }
+      return sections.join('\n\n');
+    }, 'interactive');
+  };
+  return { historyBodies, historyBodyKey, historyBodyState, historyBodyRevision, historyBodyControl, historyProseBoundary, readingBoundary, loadHistoryItem, observeMessageBody,
+    readThinking, canReadThinking: () => Boolean(options.load()), connection: options.connection };
 }

@@ -299,6 +299,7 @@ export function projectFlowerMessageItems(base: MessageOwner, items: readonly Pr
         content: '', status: messageStatus(item), created_at_ms: createdAtMs, canonical_ordinal: item.canonical_ordinal,
         blocks: [{ type: 'thinking', content: String(item.text ?? '') }],
         thinking_timing: runtimeThinkingTiming(item),
+        ...(item.thinking_detail_bytes ? { thinking_detail_bytes: item.thinking_detail_bytes } : {}),
         ...(item.live ? { live: true } : {}),
         ...(references ? { references } : {}),
       });

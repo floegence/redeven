@@ -1,7 +1,7 @@
 import '../index.css';
 import './flower-feature.css';
 import { expect, it, onTestFinished, vi } from 'vitest';
-import { page, userEvent } from 'vitest/browser';
+import { commands, page, userEvent } from 'vitest/browser';
 import type { FlowerLiveStreamConnectInput, FlowerLiveStreamEnvelope, FlowerRuntimeCurrentItem, FlowerRuntimeCurrentView, FlowerRuntimeTurn } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
 import { applyFlowerRuntimeCurrentView } from '../../../../flower_ui/src/runtimeCurrentView';
 import { createLocalizedFlowerSurfaceCopy, type FlowerSurfaceTranslator } from '../../../../flower_ui/src/i18n/createLocalizedFlowerSurfaceCopy';
@@ -32,10 +32,12 @@ const current = (items: readonly FlowerRuntimeCurrentItem[] = [question, thought
 const finished = (outcome: 'completed' | 'failed') => ({ activity: 'idle' as const, last_outcome: outcome, run_progress: undefined, turns: [turn(outcome)] });
 const row = (root: ParentNode, id: string) => root.querySelector<HTMLElement>(`[data-flower-message-id="${id}"]`);
 const ids = (root: ParentNode) => [...root.querySelectorAll<HTMLElement>('[data-flower-message-id]')].map(node => node.dataset.flowerMessageId);
-const toolButton = (root: ParentNode) => row(root, 'inspect')!.querySelector<HTMLButtonElement>('button.flower-activity-inline-button')!;
+const toolButton = (root: ParentNode) => row(root, 'inspect')!.querySelector<HTMLButtonElement>('button.flower-activity-inline-button:not(.flower-thinking-toggle)')!;
 
 function expectPrivate(root: HTMLElement, snapshot: FlowerRuntimeCurrentView) {
-  expect(root.querySelector('.flower-thinking-disclosure, .flower-thinking-toggle, [data-flower-thinking-id]')).toBeNull();
+  if (!snapshot.items?.some(item => item.thinking_detail_bytes)) {
+    expect(root.querySelector('.flower-thinking-disclosure, .flower-thinking-toggle, [data-flower-thinking-id]')).toBeNull();
+  }
   for (const item of snapshot.items ?? []) {
     if (item.kind !== 'thinking') continue;
     expect(row(root, item.id)).toBeNull();
@@ -267,6 +269,80 @@ it.each(['full', 'companion'] as const)('shows receipt timing beside a tool with
   expect(toolButton(root)).toBe(toggle);
   expect(toggle.getAttribute('aria-expanded')).toBe('true');
   expect(readBody).not.toHaveBeenCalled();
+});
+
+it.each(['full', 'companion'] as const)('opens only requested thinking details in source order in %s', async presentation => {
+  if (presentation === 'companion') {
+    const media = commands as unknown as { emulateMediaPreferences: (input: { reducedMotion: 'reduce' | 'no-preference' }) => Promise<void> };
+    const html = document.documentElement, previous = html.className;
+    html.classList.remove('light'); html.classList.add('dark');
+    onTestFinished(async () => { html.className = previous; await media.emulateMediaPreferences({ reducedMotion: 'no-preference' }); });
+    await media.emulateMediaPreferences({ reducedMotion: 'reduce' });
+  }
+  const texts = ['Check the configuration.\n<em>plain text</em>', 'Compare the two options.'];
+  const records = texts.map((text, index) => ({ ...thought, id: 'source-' + index, ordinal: 2 + index, canonical_ordinal: 2 + index,
+    live: false, thinking_detail_bytes: text.length }));
+  const items = [{ ...question, canonical_ordinal: 1 }, ...records, { ...tool, ordinal: 4, canonical_ordinal: 4 }];
+  const { root, readBody, push } = await mount(current(items), presentation);
+  if (presentation === 'companion') await page.viewport(390, 850);
+  readBody.mockImplementation(async (thread_id, request) => ({ ...request, thread_id, bytes: request.through_bytes,
+    text: texts[request.item_id === 'source-0' ? 0 : 1] }));
+  const button = root.querySelector<HTMLButtonElement>('.flower-thinking-record button')!;
+  expect(button).not.toBeNull();
+  expect(button.getAttribute('aria-expanded')).toBe('false');
+  expect(readBody).not.toHaveBeenCalled();
+  const inspect = toolButton(root);
+  await userEvent.click(inspect);
+  button.focus();
+  await userEvent.keyboard('{Enter}');
+  const detail = () => document.getElementById(button.getAttribute('aria-controls')!);
+  await expect.poll(() => detail()?.textContent).toBe(texts.join('\n\n'));
+  expect(detail()?.querySelector('em')).toBeNull();
+  await push(current([...items, { ...thought, id: 'later', live: true, ordinal: 5 }], { view_version: 2 }));
+  expect(root.querySelector('.flower-thinking-record button')).toBe(button);
+  expect(detail()?.textContent).toBe(texts.join('\n\n'));
+  expect(root.querySelectorAll('.flower-model-status-indicator')).toHaveLength(1);
+  if (presentation === 'companion') {
+    const note = root.querySelector<HTMLElement>('.flower-thinking-record')!;
+    expect(note.getAnimations({ subtree: true })).toHaveLength(0);
+    expect(note.scrollWidth).toBeLessThanOrEqual(note.clientWidth + 1);
+    await page.screenshot({ element: root.querySelector<HTMLElement>('.flower-chat-transcript')!, path: '__screenshots__/thinking-detail-dark.png' });
+  }
+  expect(root.innerHTML).not.toContain(thought.text);
+  expect(readBody.mock.calls.map(([id, request]) => [id, request.item_id, request.field, request.offset_bytes])).toEqual(
+    records.map(record => ['thinking-thread', record.id, 'reasoning', 0]));
+  expect(inspect.getAttribute('aria-expanded')).toBe('true');
+  await userEvent.keyboard(' ');
+  expect(button.getAttribute('aria-expanded')).toBe('false');
+  expect(document.activeElement).toBe(button);
+  await expect.poll(() => root.textContent).not.toContain(texts[1]);
+  expect(toolButton(root)).toBe(inspect);
+});
+
+it('offers a sealed detail after live handoff and retires it when the source changes', async () => {
+  const { root, push, readBody } = await mount();
+  const items = (id: string) => [{ ...question, canonical_ordinal: 1 },
+    { ...thought, id, text: undefined, live: false, canonical_ordinal: 2, thinking_detail_bytes: 6 },
+    { ...tool, canonical_ordinal: 3 }];
+  const button = () => root.querySelector<HTMLButtonElement>('.flower-thinking-toggle');
+  expect(button()).toBeNull();
+  await push(current(items(thought.id), { view_version: 2 }));
+  await waitFor(() => !!button());
+  const response = deferred<void>();
+  readBody.mockImplementation(async (thread_id, request) => {
+    await response.promise;
+    return { ...request, thread_id, bytes: 6, text: 'STALE!' };
+  });
+  const original = button()!;
+  await userEvent.click(original);
+  await waitFor(() => readBody.mock.calls.length === 1);
+  await push(current(items('replacement'), { view_version: 3 }));
+  await waitFor(() => !!button() && button() !== original);
+  expect(readBody.mock.calls[0][2].aborted).toBe(true);
+  response.resolve(); await painted();
+  expect(button()?.getAttribute('aria-expanded')).toBe('false');
+  expect(root.innerHTML).not.toContain('STALE!');
+  expect(readBody).toHaveBeenCalledTimes(1);
 });
 
 it('coalesces consecutive private segments without inventing a public group', async () => {

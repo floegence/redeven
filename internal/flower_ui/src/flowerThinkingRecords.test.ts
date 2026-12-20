@@ -22,6 +22,17 @@ describe('published thinking records', () => {
       ['a', { before: { duration: 2400 } }], ['b', { before: { duration: 1700 }, after: { duration: 13 } }],
     ]);
   });
+  it('retains ordered detail locators without consulting inline text or duplicating a source', () => {
+    const page = { parent: { kind: 'sequence' as const, id: 'group' }, generation: 7 };
+    const detail = (id: string, bytes: number, revision: number): ReadingNode => ({ ...thought(id), revision,
+      item: { kind: 'thinking', canonical_ordinal: 2, thinking_detail_bytes: bytes,
+        get text(): string { throw new Error('Unrequested preview'); } } });
+    const rows = [a, detail('x', 7, 3), detail('x', 7, 3), first, detail('bad', -1, 4), detail('z', 11, 5), b];
+    expect(readingThinkingRecords(rows, false, false, page).get('b')?.before).toEqual({ sources: [
+      { id: 'x', bytes: 7, reading: { ...page, revision: 3 } }, { id: 'z', bytes: 11, reading: { ...page, revision: 5 } },
+    ] });
+    expect(readingThinkingRecords(rows, false, false).get('b')?.before).toEqual({});
+  });
   it('omits only the duration for a missing, invalid or instantaneous interval', () => {
     for (const unknown of [thought('u'), thought('u', 1), thought('u', 3, 3), thought('u', 10, 5)]) {
       expect(readingThinkingRecords([first, unknown, b], false, false).get('b')).toEqual({ before: {} });

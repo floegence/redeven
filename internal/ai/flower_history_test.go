@@ -67,6 +67,8 @@ func TestFlowerHistoryInlineBudgetOnlyForObservedTail(t *testing.T) {
 }
 
 type flowerHistoryNoFullView struct {
+	flruntime.ThreadReadingPageReader
+	flruntime.ThreadItemTextReader
 	flruntime.ThreadService
 	flruntime.ThreadReadingOpener
 	flruntime.ThreadReadingObserver
@@ -284,6 +286,37 @@ func TestFlowerHistoryBoundedPagesAndExactBodies(t *testing.T) {
 	qualifyFlowerHistory(t, false)
 }
 
+func TestFlowerThinkingDetailSources(t *testing.T) {
+	for _, tc := range []struct {
+		text string
+		body *flruntime.ThreadItemBody
+		want int
+	}{
+		{"就绪", nil, 6}, {" \t", nil, 0},
+		{"", &flruntime.ThreadItemBody{Field: flruntime.ThreadBodyReasoning, SourceID: "thought", Bytes: 16385}, 16385},
+		{"", &flruntime.ThreadItemBody{Field: flruntime.ThreadBodyContent, SourceID: "thought", Bytes: 12}, 0},
+		{"", &flruntime.ThreadItemBody{Field: flruntime.ThreadBodyReasoning, SourceID: "other", Bytes: 12}, 0},
+		{"", &flruntime.ThreadItemBody{Field: flruntime.ThreadBodyReasoning, SourceID: "thought", RunID: "run", Bytes: 12}, 0},
+	} {
+		item := flruntime.ThreadItem{ID: "thought", CanonicalOrdinal: 1, Kind: flruntime.ThreadItemThinking, Text: tc.text, Body: tc.body}
+		projected, err := projectFlowerWindowItem(item, "thread", nil)
+		if err != nil || projected.Text != "" || projected.Body != nil {
+			t.Fatal("unexpected preview", err)
+		}
+		page := projectFlowerNodePage(flruntime.ThreadReadingPage{Nodes: []flruntime.ThreadReadingNode{{
+			Key:  flruntime.ThreadReadingKey{ID: item.ID, Kind: flruntime.ThreadReadingItem},
+			Item: &flruntime.ThreadReadingMessage{Kind: item.Kind, CanonicalOrdinal: 1, Text: tc.text, Body: tc.body},
+		}}})
+		if projected.ThinkingDetailBytes != tc.want || page.Nodes[0].Item.ThinkingDetailBytes != tc.want {
+			t.Fatalf("current and reading source eligibility differs from %d", tc.want)
+		}
+		item.Live = true
+		if live, err := projectFlowerWindowItem(item, "thread", nil); err != nil || live.ThinkingDetailBytes != 0 {
+			t.Fatal("offered a growing draft")
+		}
+	}
+}
+
 func TestFlowerOpeningServesCompletedDialogueOnBothTransports(t *testing.T) {
 	qualifyFlowerHistory(t, true)
 }
@@ -296,8 +329,10 @@ func qualifyFlowerHistory(t *testing.T, opening bool) {
 	// Install the guard before activation starts workers. Only fixture setup
 	// may read the complete view; history reads keep the same runtime owner.
 	svc.threadRuntime = flowerHistoryNoFullView{
-		ThreadReadingOpener: runtime.(flruntime.ThreadReadingOpener),
-		ThreadService:       runtime, ThreadFactsSource: runtime.(flruntime.ThreadFactsSource),
+		ThreadReadingPageReader: runtime.(flruntime.ThreadReadingPageReader),
+		ThreadItemTextReader:    runtime.(flruntime.ThreadItemTextReader),
+		ThreadReadingOpener:     runtime.(flruntime.ThreadReadingOpener),
+		ThreadService:           runtime, ThreadFactsSource: runtime.(flruntime.ThreadFactsSource),
 		ThreadReadingObserver: runtime.(flruntime.ThreadReadingObserver), ThreadReadingControlReader: runtime.(flruntime.ThreadReadingControlReader),
 		ThreadReadingControlPageReader: runtime.(flruntime.ThreadReadingControlPageReader),
 		ThreadReadingUsageReader:       runtime.(flruntime.ThreadReadingUsageReader), ThreadReadingToolLinkReader: runtime.(flruntime.ThreadReadingToolLinkReader),
@@ -610,6 +645,18 @@ func qualifyFlowerHistory(t *testing.T, opening bool) {
 				timing[item.ID] = [2]time.Time{*item.OutputStartedAt, *item.OutputEndedAt}
 				if item.Kind == flruntime.ThreadItemThinking {
 					thinkingID = item.ID
+					projected, err := projectFlowerWindowItem(item, thread.ThreadID, nil)
+					if err != nil || projected.ThinkingDetailBytes != len(thought) {
+						t.Fatal("missing committed thought extent")
+					}
+					request := FlowerHistoryBodyRequest{ItemID: item.ID, SourceID: item.ID, Field: flruntime.ThreadBodyReasoning, ThroughBytes: projected.ThinkingDetailBytes}
+					for request.OffsetBytes < request.ThroughBytes {
+						part, err := svc.GetFlowerHistoryBody(t.Context(), meta, thread.ThreadID, request)
+						if err != nil || part.OffsetBytes != request.OffsetBytes || part.Text == "" || len(part.Text) > 16<<10 || !strings.HasPrefix(thought[request.OffsetBytes:], part.Text) {
+							t.Fatalf("invalid thinking detail chunk: %v", err)
+						}
+						request.OffsetBytes += len(part.Text)
+					}
 				}
 			}
 			if item.Kind == flruntime.ThreadItemTool && item.ActivitySummary != nil {
@@ -627,6 +674,31 @@ func qualifyFlowerHistory(t *testing.T, opening bool) {
 	}
 	if len(seen) != len(full.Current.Items) || pages < 2 || toolID == "" || answerID == "" || thinkingID == "" {
 		t.Fatalf("history lost: got=%d full=%d pages=%d tool=%q answer=%q", len(seen), len(full.Current.Items), pages, toolID, answerID)
+	}
+	// Reopening the stored process must use its actual parent, generation and
+	// item revision. No preview or provider state is needed by the client.
+	location, err := svc.LocateFlowerNode(t.Context(), meta, thread.ThreadID, flruntime.ThreadReadingKey{Kind: flruntime.ThreadReadingItem, ID: thinkingID})
+	if err != nil || len(location.Ancestors) == 0 {
+		t.Fatalf("locate thinking: %v", err)
+	}
+	parent := location.Ancestors[len(location.Ancestors)-1]
+	stored, err := svc.GetFlowerNodePage(t.Context(), meta, thread.ThreadID, FlowerNodePageInput{Parent: parent, Generation: location.Generation, StartAt: &location.Key, Limit: 1, Direction: flruntime.ThreadWindowAfter})
+	if err != nil || len(stored.Nodes) != 1 || stored.Nodes[0].Key != location.Key {
+		t.Fatalf("read stored thinking: %v", err)
+	}
+	node := stored.Nodes[0]
+	if node.Item == nil || node.Item.ThinkingDetailBytes != len(thought) || node.Item.Text != "" || node.Item.Body != nil {
+		t.Fatal("expected only the sealed thinking extent")
+	}
+	request := FlowerHistoryBodyRequest{ItemID: thinkingID, SourceID: thinkingID, Field: flruntime.ThreadBodyReasoning, ThroughBytes: node.Item.ThinkingDetailBytes,
+		Reading: &flruntime.ThreadReadingVersion{Parent: parent, Generation: location.Generation, Revision: node.Revision}}
+	part, err := svc.GetFlowerHistoryBody(t.Context(), meta, thread.ThreadID, request)
+	if err != nil || part.Text == "" || !strings.HasPrefix(thought, part.Text) {
+		t.Fatalf("pinned detail: %v", err)
+	}
+	request.Reading.Revision++
+	if _, err := svc.GetFlowerHistoryBody(t.Context(), meta, thread.ThreadID, request); err == nil {
+		t.Fatal("stale reading pin returned thinking text")
 	}
 	for _, id := range []string{toolID, answerID, thinkingID} {
 		item, e := svc.GetFlowerHistoryItem(t.Context(), meta, thread.ThreadID, id)

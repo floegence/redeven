@@ -188,6 +188,7 @@ type flowerNodeDetails struct {
 }
 
 type flowerNodeMessage struct {
+	ThinkingDetailBytes int `json:"thinking_detail_bytes,omitempty"`
 	flowerNodeDetails
 	SourceToolItemID string                             `json:"source_tool_item_id,omitempty"`
 	Kind             flruntime.ThreadItemKind           `json:"kind"`
@@ -242,6 +243,10 @@ func projectFlowerNodePage(source flruntime.ThreadReadingPage) flowerNodePage {
 		node := flowerNode{Key: row.Key, Revision: row.Revision, CreatedAt: row.CreatedAt, TurnID: row.TurnID, RunID: row.RunID, ToolCount: row.ToolCount, FailureCount: row.FailureCount, Tool: row.Tool, SequencePreviews: row.SequencePreviews, Receipt: row.Receipt, Compaction: row.Compaction}
 		if message := row.Item; message != nil {
 			node.Item = &flowerNodeMessage{flowerNodeDetails: projectFlowerNodeDetails(message.ThreadReadingMessageDetails, source.ThreadID, row.TurnID), SourceToolItemID: message.SourceToolItemID, Kind: message.Kind, CanonicalOrdinal: message.CanonicalOrdinal, Final: message.Final, Text: message.Text, Body: message.Body, Deferred: message.Deferred, OutputStartedAt: message.OutputStartedAt, OutputEndedAt: message.OutputEndedAt}
+		}
+		if item := node.Item; item != nil && item.Kind == flruntime.ThreadItemThinking && item.CanonicalOrdinal > 0 {
+			item.ThinkingDetailBytes = thinkingDetailBytes(row.Key.ID, item.Text, item.Body)
+			item.Text, item.Body = "", nil
 		}
 		out.Nodes[index] = node
 	}

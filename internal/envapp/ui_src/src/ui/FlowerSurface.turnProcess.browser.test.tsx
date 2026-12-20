@@ -218,11 +218,15 @@ it('shows a published single call with its receipt directly, including after reo
   const process: ReadingNode = { key: { kind: 'process', id: 'turn' }, turn_id: 'turn', run_id: 'run', revision: 1, created_at: '2026-11-29T16:00:00Z', tool_count: 1 };
   const sequence: ReadingNode = { ...process, key: { kind: 'sequence', id: 'first' } };
   const text: ReadingNode = { ...process, key: { kind: 'item', id: 'prose' }, item: { kind: 'assistant', text: 'Checking files.', canonical_ordinal: 1 } };
-  const first: ReadingNode = { ...process, key: { kind: 'item', id: 'first' }, item: { kind: 'thinking', canonical_ordinal: 2,
+  const content = 'Reading files. ' + 'x'.repeat(260);
+  const read = vi.fn<NonNullable<FlowerSurfaceAdapter['loadHistoryBody']>>(async (thread_id, request) => ({
+    ...request, thread_id, text: content, bytes: content.length,
+  }));
+  const first: ReadingNode = { ...process, revision: 3, key: { kind: 'item', id: 'first' }, item: { kind: 'thinking', canonical_ordinal: 2, thinking_detail_bytes: content.length,
     output_started_at: process.created_at, output_ended_at: '2026-11-29T16:01:59.999Z', text: 'Private historical reasoning' } };
   const call: ReadingNode = { ...process, key: { kind: 'item', id: 'call' }, tool: { name: 'terminal_exec', status: 'success', description: 'List files' } };
   const { root, requests } = await openPublishedProcess([process], new Map([[readingIdentity(process.key), [text, sequence]],
-    [readingIdentity(sequence.key), [first, call]]]), { turn: turn() });
+    [readingIdentity(sequence.key), [first, call]]]), { turn: turn() }, undefined, read);
   const toggle = root.querySelector<HTMLButtonElement>('[data-flower-turn-header] button')!;
   expect(requests).toHaveLength(0);
   for (let i = 0; i < 2; i++) {
@@ -231,6 +235,14 @@ it('shows a published single call with its receipt directly, including after reo
     expect(root.querySelectorAll('.flower-thinking-record')).toHaveLength(1);
     expect(root.querySelectorAll('[data-flower-activity-status]')).toHaveLength(1);
     expect(root.querySelector('.flower-tool-sequence-toggle')).toBeNull();
+    expect(root.innerHTML).not.toContain('Private historical reasoning');
+    const thought = root.querySelector<HTMLButtonElement>('.flower-thinking-record button')!;
+    expect(thought.getAttribute('aria-expanded')).toBe('false');
+    expect(read).toHaveBeenCalledTimes(i);
+    await userEvent.click(thought);
+    await expect.poll(() => root.querySelector('.flower-thinking-content')?.textContent).toBe(content);
+    expect(read.mock.calls.at(-1)?.slice(0, 2)).toMatchObject(['published', { item_id: 'first', field: 'reasoning',
+      reading: { parent: sequence.key, generation: 1, revision: 3 } }]);
     expect(root.innerHTML).not.toContain('Private historical reasoning');
     const transcript = root.querySelector<HTMLElement>('.flower-chat-transcript')!;
     expect(transcript.scrollWidth).toBeLessThanOrEqual(transcript.clientWidth + 1);

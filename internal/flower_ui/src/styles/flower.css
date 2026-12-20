@@ -6704,6 +6704,12 @@ button.flower-chat-md-link {
   overflow-wrap: anywhere;
 }
 .flower-thinking-record time { min-width: 0; font-variant-numeric: tabular-nums; }
+.flower-thinking-record > .flower-thinking-disclosure { flex: 1; }
+.flower-thinking-record .flower-thinking-toggle { font: inherit; }
+.flower-thinking-record .flower-message-plain-text { white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+@media (prefers-reduced-motion: reduce) {
+  .flower-thinking-record .flower-thinking-toggle-icon { transition: none; }
+}
 
 .flower-activity-inline-button {
   appearance: none;

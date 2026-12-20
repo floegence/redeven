@@ -158,9 +158,9 @@ export function FlowerToolSequenceNode(props: Readonly<{ nodeKey: string; tool?:
           <div ref={body} class="flower-tool-sequence-interior">
             <div class="flower-tool-sequence-viewport" hidden={!expanded()} inert={!expanded()} aria-hidden={!expanded() ? 'true' : undefined}>
               <div class="flower-tool-sequence-content"><Show when={mounted()}>
-                {thinking && <FlowerThinkingRecord record={records()?.before} copy={thinking.copy()} />}
+                {thinking && <FlowerThinkingRecord record={records()?.before} copy={thinking.copy()} hidden={!expanded()} />}
                 <PreviewSlot.Provider value={() => context?.previewSlot(props.nodeKey)}><StaticToolRow.Provider value={staticTool}>{props.children}</StaticToolRow.Provider></PreviewSlot.Provider>
-                {thinking && <FlowerThinkingRecord record={records()?.after} copy={thinking.copy()} />}
+                {thinking && <FlowerThinkingRecord record={records()?.after} copy={thinking.copy()} hidden={!expanded()} />}
               </Show></div>
             </div>
           </div>

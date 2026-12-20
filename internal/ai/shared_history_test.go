@@ -708,6 +708,9 @@ func TestMemberCloudHistoryKeepsBothPartitionsAndRevokesCursors(t *testing.T) {
 	if history, err := svc.GetFlowerThreadHistory(t.Context(), &cloud, id, FlowerHistoryRequest{}); err != nil || history.Thread.ThreadID != id || history.Thread.ReadOnlyReason != "workspace_history_only" {
 		t.Fatalf("open local history: %v", err)
 	}
+	if _, err := svc.GetFlowerHistoryBody(t.Context(), &cloud, id, FlowerHistoryBodyRequest{ItemID: "thought", SourceID: "thought", Field: flruntime.ThreadBodyReasoning}); !errors.Is(err, flruntime.ErrThreadNotFound) {
+		t.Fatalf("read-only workspace history must not authorize thinking details: %v", err)
+	}
 	controls, err := svc.GetFlowerThreadHistory(t.Context(), &cloud, id, FlowerHistoryRequest{ReadingTail: true})
 	if err != nil || controls.Thread.ReadOnlyReason != "workspace_history_only" || controls.Thread.StopScope != nil || controls.Thread.WaitingPrompt != nil || len(controls.Current.RestoredInputs) != 0 || len(controls.Current.Queue) != 0 || controls.Window.QueuedCount != nil || controls.Window.ChildCount != nil || controls.Window.ControlContinuations != nil {
 		t.Fatalf("shared reading controls exposed execution state: %v", err)

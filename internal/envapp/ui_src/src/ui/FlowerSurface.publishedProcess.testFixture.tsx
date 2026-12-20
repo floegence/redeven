@@ -1,16 +1,17 @@
 import type { FlowerSurfaceCopy } from '../../../../flower_ui/src/copy';
+import type { FlowerSurfaceAdapter } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
 import type { ReadingKey, ReadingNode, ReadingPage, ReadingRequest } from '../../../../flower_ui/src/flowerReadingDocument';
 import { readingIdentity, readingRoot } from '../../../../flower_ui/src/flowerReadingDocument';
 import { adapter, liveBootstrap, renderSurfaceWithAdapterProps, thread, waitFor } from './FlowerSurface.navigation.testHarness';
 
-export async function openPublishedProcess(content: readonly ReadingNode[], members: ReadonlyMap<string, readonly ReadingNode[]>, turns: ReadingPage['turns'], copy?: FlowerSurfaceCopy) {
+export async function openPublishedProcess(content: readonly ReadingNode[], members: ReadonlyMap<string, readonly ReadingNode[]>, turns: ReadingPage['turns'], copy?: FlowerSurfaceCopy, loadHistoryBody?: FlowerSurfaceAdapter['loadHistoryBody']) {
   const summary = thread({ thread_id: 'published', messages: [] });
   const requests: ReadingRequest[] = [];
   const envelope = (parent: ReadingKey, nodes: readonly ReadingNode[]): ReadingPage => ({ thread_id: summary.thread_id, leaf_id: 'published-leaf', generation: 1, parent, nodes,
     turns: Object.fromEntries(Object.entries(turns ?? {}).filter(([turnID]) => nodes.some(row => row.turn_id === turnID))) });
   const opening = liveBootstrap(summary);
   const view = { ...opening, current: { ...opening.current, window: { leaf_id: 'published-leaf', reading_generation: 1, has_after: false, has_before: false, reading_page: envelope(readingRoot, content) } } };
-  const root = renderSurfaceWithAdapterProps({ ...adapter(), listThreads: async () => [summary], loadHistory: async () => view,
+  const root = renderSurfaceWithAdapterProps({ ...adapter(), loadHistoryBody, listThreads: async () => [summary], loadHistory: async () => view,
     reading: {
       async page(_threadID, request) {
         requests.push(request);

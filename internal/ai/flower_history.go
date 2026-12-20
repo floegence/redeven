@@ -137,7 +137,7 @@ type FlowerHistoryBodyChunk struct {
 
 func (s *Service) GetFlowerHistoryBody(ctx context.Context, meta *session.Meta, threadID string, input FlowerHistoryBodyRequest) (FlowerHistoryBodyChunk, error) {
 	var empty FlowerHistoryBodyChunk
-	scope, err := s.flowerHistoryScope(ctx, meta, threadID)
+	scope, err := s.flowerDetailScope(ctx, meta, threadID, input.Field == flruntime.ThreadBodyReasoning)
 	if err != nil {
 		return empty, err
 	}
@@ -201,6 +201,17 @@ func (s *Service) publishedAnswerLeaf(ctx context.Context, scope threadquery.Sco
 		return ""
 	}
 	return page.LeafID
+}
+
+func (s *Service) flowerDetailScope(ctx context.Context, meta *session.Meta, threadID string, thinking bool) (threadquery.Scope, error) {
+	scope, settings, err := s.flowerHistoryAccess(ctx, meta, threadID)
+	if err != nil {
+		return threadquery.Scope{}, err
+	}
+	if thinking && settings.EndpointID != meta.EndpointID && !s.writesSharedWorkspace(ctx, meta) {
+		return threadquery.Scope{}, flruntime.ErrThreadNotFound
+	}
+	return scope, nil
 }
 
 func (s *Service) flowerHistoryScope(ctx context.Context, meta *session.Meta, threadID string) (threadquery.Scope, error) {
@@ -451,6 +462,14 @@ func (s *Service) GetFlowerHistoryItem(ctx context.Context, meta *session.Meta, 
 		return nil, flruntime.ErrThreadNotFound
 	}
 	item := current.Items[0]
+	readScope := func() (threadquery.Scope, error) {
+		return s.flowerDetailScope(ctx, meta, threadID, item.Kind == flruntime.ThreadItemThinking)
+	}
+	if item.Kind == flruntime.ThreadItemThinking {
+		if _, err := readScope(); err != nil {
+			return nil, err
+		}
+	}
 	reader, ok := s.threadRuntime.(flruntime.ThreadBodyReader)
 	if !ok {
 		return nil, errors.New("published Floret body contract is unavailable")
@@ -458,7 +477,7 @@ func (s *Service) GetFlowerHistoryItem(ctx context.Context, meta *session.Meta, 
 	readPart := func(entry string, field flruntime.ThreadBodyField, expected int, hash string) (string, error) {
 		var text strings.Builder
 		for text.Len() < expected {
-			scope, err := s.flowerHistoryScope(ctx, meta, threadID)
+			scope, err := readScope()
 			if err != nil {
 				return "", err
 			}
@@ -492,7 +511,7 @@ func (s *Service) GetFlowerHistoryItem(ctx context.Context, meta *session.Meta, 
 				return nil, errors.New("published Floret live body contract is unavailable")
 			}
 			for text.Len() < body.Bytes {
-				scope, err := s.flowerHistoryScope(ctx, meta, threadID)
+				scope, err := readScope()
 				if err != nil {
 					return nil, err
 				}
@@ -512,7 +531,7 @@ func (s *Service) GetFlowerHistoryItem(ctx context.Context, meta *session.Meta, 
 			}
 			input := flruntime.ThreadBodyManifestInput{ThreadID: current.ThreadID, SourceID: body.SourceID, Field: body.Field}
 			for {
-				scope, err := s.flowerHistoryScope(ctx, meta, threadID)
+				scope, err := readScope()
 				if err != nil {
 					return nil, err
 				}

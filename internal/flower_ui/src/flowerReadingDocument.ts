@@ -16,7 +16,7 @@ export type ReadingNode = Readonly<{
   hydratedDetailsHash?: string;
   tool_count?: number; failure_count?: number;
   approval_state?: FlowerActivityItem['approval_state'];
-  item?: Pick<FlowerRuntimeCurrentItem, 'kind' | 'body' | 'text' | 'goal' | 'steering' | 'sources' | 'references' | 'attachments' | 'interaction' | 'rule_sources' | 'output_started_at' | 'output_ended_at'> & Readonly<{
+  item?: Pick<FlowerRuntimeCurrentItem, 'kind' | 'body' | 'text' | 'goal' | 'steering' | 'sources' | 'references' | 'attachments' | 'interaction' | 'rule_sources' | 'output_started_at' | 'output_ended_at' | 'thinking_detail_bytes'> & Readonly<{
     canonical_ordinal: number; source_tool_item_id?: string; context?: readonly Readonly<{ kind: string; title: string; text: string }>[];
     final?: boolean; deferred?: Readonly<{ sha256: string; sources?: number; attachments?: number; references?: number; context?: number; interaction?: boolean; goal?: boolean; steering?: boolean }>;
   }>;
@@ -107,9 +107,9 @@ function completeReadingText(node: ReadingNode, range: ReadingTextRange): Readin
 async function readCommittedPart(threadID: string, node: ReadingNode, reading: ReadingVersion, fetch: BodyRead, signal: AbortSignal, before: boolean, offset: number) {
   const body = node.item?.body;
   if (!body || !Number.isSafeInteger(body.bytes) || body.bytes < 0 || body.preview_bytes !== 0 || Boolean(node.item?.text)) throw new Error('Invalid committed body extent.');
-  const prior = node.textRange;
   signal.throwIfAborted();
-  const chunk = await fetch(threadID, { reading, before: before || undefined, item_id: node.key.id, field: body.field, entry_id: body.entry_id, source_id: body.source_id, run_id: body.run_id, through_bytes: body.bytes, offset_bytes: offset }, signal);
+  const request = { reading, before: before || undefined, item_id: node.key.id, field: body.field, entry_id: body.entry_id, source_id: body.source_id, run_id: body.run_id, through_bytes: body.bytes, offset_bytes: offset };
+  const chunk = await fetch(threadID, request, signal);
   signal.throwIfAborted();
   if (chunk.source_changed === true && reading.parent.kind === 'process' && node.item?.kind === 'assistant'
     && body.field === 'content' && body.source_id === node.key.id && !body.entry_id && !body.run_id
@@ -118,11 +118,15 @@ async function readCommittedPart(threadID: string, node: ReadingNode, reading: R
     && typeof chunk.reading_leaf === 'string' && chunk.reading_leaf) {
     return { retired: chunk.reading_leaf } as const;
   }
-  if (chunk.source_changed || chunk.thread_id !== threadID || chunk.item_id !== node.key.id || chunk.field !== body.field || chunk.run_id !== body.run_id || chunk.entry_id !== body.entry_id || chunk.source_id !== body.source_id
-    || typeof chunk.text !== 'string' || !Number.isSafeInteger(chunk.bytes) || chunk.bytes < 0 || chunk.through_bytes !== chunk.bytes || chunk.bytes > body.bytes || prior && prior.extent !== chunk.bytes) throw new Error('Committed body source changed.');
+  return { ...validateCommittedChunk(threadID, request, chunk, node.textRange?.extent), retired: undefined };
+}
+
+export function validateCommittedChunk(threadID: string, request: FlowerHistoryBodyRequest, chunk: FlowerHistoryBodyChunk, extent?: number) {
+  if (chunk.source_changed || chunk.thread_id !== threadID || chunk.item_id !== request.item_id || chunk.field !== request.field || chunk.run_id !== request.run_id || chunk.entry_id !== request.entry_id || chunk.source_id !== request.source_id
+    || typeof chunk.text !== 'string' || !Number.isSafeInteger(chunk.bytes) || chunk.bytes < 0 || chunk.through_bytes !== chunk.bytes || chunk.bytes > request.through_bytes || extent !== undefined && extent !== chunk.bytes) throw new Error('Committed body source changed.');
   const size = utf8.encode(chunk.text).length;
   const start = chunk.offset_bytes, end = start + size;
-  if (!Number.isSafeInteger(start) || start < 0 || end > chunk.bytes || size > 16 * 1024 || size === 0 && chunk.bytes !== 0 || (before ? end : start) !== offset) throw new Error('Invalid committed body progress.');
+  if (!Number.isSafeInteger(start) || start < 0 || end > chunk.bytes || size > 16 * 1024 || size === 0 && chunk.bytes !== 0 || (request.before ? end : start) !== request.offset_bytes) throw new Error('Invalid committed body progress.');
   return { start, end, extent: chunk.bytes, text: chunk.text };
 }
 

@@ -3,7 +3,7 @@ type: UI Contract
 title: Redi activity disclosure interaction
 tags: [ai, flower, activity, interaction, accessibility]
 lifecycle: contract
-reviewed_at: "2026-12-18"
+reviewed_at: "2026-12-19"
 ---
 # Summary
 
@@ -37,7 +37,11 @@ Main, child and side prose/tools share growth motion. Retarget without changing 
 
 ## Thinking and motion
 
-First/last canonical receipt timing survives history, reconnect, restart and Fork. Redi glances during confirmed live thinking and settles on completion, cancellation or disconnect. Reversible open/close 180/140 ms and sequence handoff 260 ms. Ordinary transcripts keep [thinking records](flower-live-timeline.md) static and noninteractive. Explain receipt timing on hover and in the accessible description.
+First/last canonical receipt timing survives history, reconnect, restart and Fork. Redi glances during confirmed live thinking and settles on completion, cancellation or disconnect. Explain receipt timing on hover and in the accessible description.
+
+Keep [thinking records](flower-live-timeline.md) collapsed. Window and reading projections replace committed thinking previews with a byte count. Without a readable source or in history-only shared workspaces, keep the static label. Click, Enter or Space opens a separate [plain-text panel](../../internal/flower_ui/src/FlowerThinkingRecord.tsx) without changing tool inspection. Use shared disclosure motion and respect reduced motion.
+
+Treat the provider's separate presentation text as a private detail. Never use embedded text, signatures, provider state or a preview as a substitute. [Reauthorize](../../internal/ai/flower_history.go) each Floret item text chunk, pin published parent, generation and revision, verify identity, field and UTF-8 extent, then show distinct sources in order. Cancel on close or owner change. Discard stale results and retry locally. Keep details out of message copies and transcript caches.
 
 Turn, tool and [sequence headings](flower-tool-sequences.md#geometry-and-input) reserve accessible text and hit area immediately. Sharpen left to right, then fade in the chevron. Preserve common grapheme prefixes across edits and resume interrupted reveals at the visible edge. Skip on clock ticks, history, reconnect, manual disclosure or reduced motion.
 

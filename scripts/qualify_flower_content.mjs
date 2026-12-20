@@ -160,7 +160,17 @@ export async function verifyFlowerRendered({ page, visible, ui, output, threadID
       const response = await fetch(address, { method: 'POST', body: JSON.stringify({ item_id: item.id }), redirect: 'error', signal: AbortSignal.timeout(15000) });
       if (!response.ok) throw new Error(`Historical reasoning ${item.id}: HTTP ${response.status}`);
       const history = await response.json();
-      const exposed = await viewport.evaluate((node, id) => Boolean(node.querySelector(`[data-flower-reading-item="${CSS.escape(id)}"], [data-flower-message-id="${CSS.escape(id)}"], [data-flower-thinking-id], .flower-thinking-toggle`)), item.id);
+      const exposed = await viewport.evaluate((node, { id, text }) => {
+        const key = CSS.escape(id);
+        if (node.querySelector(`[data-flower-reading-item="${key}"], [data-flower-message-id="${key}"], [data-flower-thinking-id], .flower-thinking-content`)) return true;
+        if (text && node.textContent.includes(text)) return true;
+        return [...node.querySelectorAll('.flower-thinking-toggle')].some(button => {
+          const record = button.closest('.flower-thinking-record');
+          const panel = document.getElementById(button.getAttribute('aria-controls'));
+          return !record || !panel || !record.contains(panel) || button.getAttribute('aria-expanded') !== 'false'
+            || !panel.inert || panel.textContent !== '';
+        });
+      }, { id: item.id, text: item.text });
       rendered.push(qualificationPrivateItem(item, history, exposed));
       continue;
     }

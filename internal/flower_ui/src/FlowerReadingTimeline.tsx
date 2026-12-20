@@ -98,7 +98,8 @@ function SiblingList(props: Props & { parent: ReadingKey; directSequence?: strin
     return last?.item?.kind === 'thinking' && !!active && active.turn_id === last.turn_id && active.run_id === last.run_id
       && (props.parent.kind !== 'sequence' || !!props.atProcessEnd);
   });
-  const records = createMemo(() => readingThinkingRecords(loaded(), missingBefore(), missingAfter() || openTail()));
+  const records = createMemo(() => readingThinkingRecords(loaded(), missingBefore(), missingAfter() || openTail(),
+    { parent: props.parent, generation: props.document.generation() }));
   const rows = createMemo<readonly ReadingDisplayNode[]>((previous = []) => {
     if (props.folding) return previous;
     props.revision();

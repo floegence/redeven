@@ -4,7 +4,7 @@ import { page } from 'vitest/browser';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { FlowerLiveStreamEnvelope, FlowerRuntimeCurrentItem, FlowerRuntimeCurrentView, FlowerSurfaceAdapter } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
 import { applyFlowerRuntimeCurrentView } from '../../../../flower_ui/src/runtimeCurrentView';
-import { adapter, disposeRenderedSurface, renderSurfaceWithAdapter, thread, waitFor } from './FlowerSurface.navigation.testHarness';
+import { adapter, deferred, disposeRenderedSurface, renderSurfaceWithAdapter, thread, waitFor } from './FlowerSurface.navigation.testHarness';
 
 const text = 'Synthetic reasoning with retained context. '.repeat(45);
 const thinking = (id: string): FlowerRuntimeCurrentItem => ({ id, kind: 'thinking', ordinal: 0, turn_id: 'turn', run_id: 'run',
@@ -77,9 +77,62 @@ it.each(['leading', 'middle', 'last'] as const)('keeps %s reasoning out of expan
   expect(itemRead).not.toHaveBeenCalled();
 });
 
+const inspectable = (bytes: number): FlowerRuntimeCurrentItem => ({ ...thinking('sealed'), text: undefined, body: undefined, thinking_detail_bytes: bytes });
+
+it('cancels a thinking read on close or group folding and ignores a late result after reopening', async () => {
+  const { root, openGroup, header, read, itemRead } = await mount([tool('first'), inspectable(text.length), tool('last')]);
+  await openGroup();
+  const button = () => root.querySelector<HTMLButtonElement>('.flower-thinking-toggle')!;
+  const pending = deferred<void>();
+  read.mockImplementationOnce(async (thread_id, request) => {
+    await pending.promise;
+    return { ...request, thread_id, bytes: request.through_bytes, text: 'X'.repeat(text.length) };
+  });
+  expect(read).not.toHaveBeenCalled();
+  button().click();
+  await waitFor(() => read.mock.calls.length === 1);
+  button().click();
+  expect(read.mock.calls[0][2].aborted).toBe(true);
+  button().click();
+  await expect.poll(() => root.querySelector('.flower-thinking-content')?.textContent).toBe(text);
+  pending.resolve(); await frames();
+  expect(root.innerHTML).not.toContain('XXXXXXXX');
+  button().click();
+  const late = deferred<void>();
+  read.mockImplementationOnce(async (thread_id, request) => {
+    await late.promise;
+    return { ...request, thread_id, bytes: request.through_bytes, text };
+  });
+  button().click();
+  await waitFor(() => read.mock.calls.length === 3);
+  header.click();
+  await waitFor(() => read.mock.calls[2][2].aborted);
+  late.resolve();
+  await openGroup();
+  expect(button().getAttribute('aria-expanded')).toBe('false');
+  expect(root.textContent).not.toContain(text);
+  expect(itemRead).not.toHaveBeenCalled();
+});
+
+it('rejects mismatched thinking chunks and retries locally from UTF-8 byte zero', async () => {
+  const { root, openGroup, read, itemRead } = await mount([tool('first'), inspectable(7), tool('last')]);
+  await openGroup();
+  read.mockImplementation(async (thread_id, request) => ({ ...request, thread_id, bytes: 7, text: request.offset_bytes ? '🌍' : '读' }))
+    .mockImplementationOnce(async (thread_id, request) => ({ ...request, thread_id, bytes: 7, source_id: 'other', text: 'EXPOSED' }));
+  const button = root.querySelector<HTMLButtonElement>('.flower-thinking-toggle')!;
+  button.click();
+  await waitFor(() => !!root.querySelector('.flower-thinking-record [role="alert"] button'));
+  expect(root.innerHTML).not.toContain('EXPOSED');
+  root.querySelector<HTMLButtonElement>('.flower-thinking-record [role="alert"] button')!.click();
+  await expect.poll(() => root.querySelector('.flower-thinking-content')?.textContent).toBe('读🌍');
+  expect(read.mock.calls.map(([, request]) => request.offset_bytes)).toEqual([0, 0, 3]);
+  expect(document.activeElement).toBe(button);
+  expect(itemRead).not.toHaveBeenCalled();
+});
+
 it('keeps long unopened tool sequences and collapsed thinking free of body reads and thinking visibility observers', async () => {
   const observe = vi.spyOn(IntersectionObserver.prototype, 'observe');
-  const items = Array.from({ length: 120 }, (_, index) => index % 10 === 9 ? thinking('reasoning-' + index) : tool('tool-' + index));
+  const items = Array.from({ length: 120 }, (_, index) => index % 10 === 9 ? { ...inspectable(text.length), id: 'reasoning-' + index } : tool('tool-' + index));
   const { root, header, openGroup, read, itemRead } = await mount(items);
   expect(header.getAttribute('aria-expanded')).toBe('false');
   expect(root.querySelector('.flower-thinking-disclosure, .flower-activity-inline-button')).toBeNull();

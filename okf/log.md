@@ -2,6 +2,7 @@
 
 ## 2026-12-19
 
+- Inspect [settled thinking details](ui/flower-activity-interaction.md#thinking-and-motion) on demand beside tools.
 - Document [floating terminal takeover, resize and handback](ui/flower-terminal-activity.md#shared-shell-controls).
 
 ## 2026-12-18

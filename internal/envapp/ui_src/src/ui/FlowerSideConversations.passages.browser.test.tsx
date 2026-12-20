@@ -1215,7 +1215,8 @@ it('keeps transcript spacing and fetch headings consistent across parent and pri
     const members: ReadingNode[] = urls.map((url, i) => ({...common, key: {kind: 'item', id: 'fetch-' + i},
       tool: {name: 'web_fetch', status: 'success', renderer: 'web_fetch', target_url: url}}));
     members.splice(1, 0, {...common, key: {kind: 'item', id: 'private-thought'}, item: {kind: 'thinking', canonical_ordinal: 3,
-      text: 'Do not render these bytes', output_started_at: '2026-12-01T10:00:00Z', output_ended_at: '2026-12-01T10:00:01.200Z'}});
+      text: 'Do not render these bytes', thinking_detail_bytes: new TextEncoder().encode('核对文档来源。').length,
+      output_started_at: '2026-12-01T10:00:00Z', output_ended_at: '2026-12-01T10:00:01.200Z'}});
     const history = publishedTranscript(seed, [messageNode('intro', '开始读取文档。'), group, messageNode('answer', '文档已读取。')], 0,
       {children: new Map([['fetches', members]])});
     return {seed, history};
@@ -1229,13 +1230,16 @@ it('keeps transcript spacing and fetch headings consistent across parent and pri
     thread_id: threadID, item_id: request.item_id, turn_id: 'turn-' + threadID, run_id: 'run-' + threadID,
     path: request.path, value: {content_preview: 'Result for ' + threadID},
   }));
-  const read = {...reader(), ...child.history.reading, loadActivityStructure: structure, loadActivityValue: value};
+  const loadBody = () => vi.fn<NonNullable<FlowerSurfaceAdapter['loadHistoryBody']>>(async (thread_id, request) => ({...request,
+    thread_id, bytes: request.through_bytes, text: thread_id === 'private' ? '核对文档来源。' : '检查文档内容。'}));
+  const mainBody = loadBody(), sideBody = loadBody();
+  const read = {...reader(), ...child.history.reading, loadHistoryBody: sideBody, loadActivityStructure: structure, loadActivityValue: value};
   const side: SideConversationAdapter = {reading: () => read, open: (_parent, id, req, signal) => child.history.loadHistory(id, req, signal),
     list: async () => ({threads: [child.seed]}), async *connect(_parent, _child, signal) {
       yield {schema_version: 3, kind: 'ready', baseline_complete: true, observer_id: 'private'};
       if (!signal.aborted) await new Promise<void>(resolve => signal.addEventListener('abort', () => resolve(), {once: true}));
     }, start: vi.fn(), send: vi.fn(), stop: vi.fn(), remove: vi.fn(), reviewDeletion: vi.fn(), deleteFamily: vi.fn()};
-  const host = {...adapter(), ...parent.history, loadActivityStructure: structure, loadActivityValue: value,
+  const host = {...adapter(), ...parent.history, loadHistoryBody: mainBody, loadActivityStructure: structure, loadActivityValue: value,
     listThreads: async () => [parent.seed], sideConversations: side};
   const root = document.createElement('div'); root.style.height = '100vh'; document.body.append(root);
   const dispose = render(() => <TestFlowerSurface adapter={host} copy={copy} notify={vi.fn()} focusThreadRequest={{request_id: 'open', thread_id: 'parent'}}/>, root);
@@ -1271,6 +1275,13 @@ it('keeps transcript spacing and fetch headings consistent across parent and pri
     expect(targets().every(el => el.getBoundingClientRect().right <= pane.getBoundingClientRect().right + 1)).toBe(true);
     expect(pane.scrollWidth).toBeLessThanOrEqual(pane.clientWidth + 1);
     const id = selector === '.flower-side-transcript' ? 'private' : 'parent';
+    const body = id === 'private' ? sideBody : mainBody;
+    expect(body).not.toHaveBeenCalled();
+    await userEvent.click(note.querySelector('button')!);
+    await expect.poll(() => note.querySelector('.flower-thinking-content')?.textContent).toBe(id === 'private' ? '核对文档来源。' : '检查文档内容。');
+    expect(body.mock.calls[0]?.slice(0, 2)).toMatchObject([id, {item_id: 'private-thought', field: 'reasoning',
+      reading: {parent: {kind: 'sequence', id: 'fetches'}, generation: 1, revision: 1}}]);
+    expect(pane.innerHTML).not.toContain('Do not render these bytes');
     expect(structure.mock.calls.filter(([owner]) => owner === id)).toEqual([]);
     const details = pane.querySelector<HTMLButtonElement>('[data-flower-activity-item-id="fetch-1"] button[aria-expanded]')!;
     await userEvent.click(details);

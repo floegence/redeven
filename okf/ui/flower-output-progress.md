@@ -3,7 +3,7 @@ type: UI Contract
 title: Redi progress and provisional edit presentation
 tags: [flower, streaming, progress, tools]
 lifecycle: contract
-reviewed_at: "2026-12-18"
+reviewed_at: "2026-12-19"
 ---
 # Summary
 
@@ -16,7 +16,7 @@ Floret request facts drive output indicators; frozen tool schemas drive bounded 
 
 Measure start, first output, last semantic progress and estimated received tokens by logical request/attempt. Show waiting after 3s without first output, stalled after 15s without progress. Update tokens immediately; announce phase only. One timer per indicator wakes at next visible boundary, checks current request and retires on settlement/unmount. Never apply model clocks to tools, approvals or user input.
 
-During streaming, show “Thinking” with Redi’s thinking motion only while the last live assistant block is reasoning for the active turn and run. Keep one indicator, token count and stall clock across changes to and from prose. [Settled records](flower-live-timeline.md) never animate, tick or reveal reasoning text.
+During streaming, show “Thinking” with Redi’s thinking motion only while the last live assistant block is reasoning for the active turn and run. Keep one indicator, token count and stall clock across changes to and from prose. [Settled records](flower-live-timeline.md) never tick or shimmer. Inspection is independent of live progress.
 
 ### Indicator geometry
 

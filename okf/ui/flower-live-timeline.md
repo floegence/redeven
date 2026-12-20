@@ -3,7 +3,7 @@ type: UI Contract
 title: Redi incremental live state
 tags: [ui, flower, live, threads]
 lifecycle: contract
-reviewed_at: "2026-12-18"
+reviewed_at: "2026-12-19"
 ---
 # Summary
 
@@ -37,9 +37,9 @@ Match progress to active run. Terminal facts release composer before equal-versi
 
 One observer admits within 160 px. Share two text/disclosure slots prioritizing live/interactive, visible then background, aging every eight admissions. Cancel offscreen or on navigation. Read ≤16 KiB at accepted UTF-8 offsets per item/turn/run/source. Coalesce, yield and detach parent cancellation on completion. Preserve content across source/seal changes and progress within source. `source_changed` releases slot pending authoritative ItemBody. `live:false` alone retains source. Publish text, pending state and locator atomically. Preserve layout/offset on overlap. Reject invalid identity/range/prefix and empty nonterminal chunks. Retry read.
 
-Keep reasoning content out of ordinary transcripts, including embedded blocks. Preserve public Markdown, provider context, reading authority and canonical history. A generic thinking event does not authorize a summary.
+Keep reasoning out of prose, including embedded blocks. Preserve Markdown, provider context and canonical history. A generic thinking event never authorizes disclosure.
 
-Decorate an adjacent tool with one static [thinking record](../../internal/flower_ui/src/flowerThinkingRecords.ts) per contiguous span of settled, standalone sources. Use the following tool when both qualify. Stay within one loaded sibling list or current window, thread, turn and run. Respect prose, interactions, receipts, compaction, retry and paging boundaries. Defer uncertain edges and active tails. Never fetch a thinking body or add a message, disclosure or live region for a record.
+Decorate the next eligible tool or otherwise the preceding one with a [thinking record](../../internal/flower_ui/src/flowerThinkingRecords.ts) per contiguous span of settled standalone sources. Stay within one loaded sibling list or window, thread, turn and run. Respect prose, interaction, receipt, compaction, retry and paging boundaries. Defer uncertain edges and active tails. Add no message or live region. Only sealed presentation sources with a positive extent support [explicit inspection](flower-activity-interaction.md#thinking-and-motion).
 
 Show a duration only when every distinct source has a positive runtime receipt interval. Count overlaps once and omit gaps, local observation time and estimates. Leave totals unchanged. Preserve the [current activity](flower-output-progress.md) independently.
 

@@ -1,11 +1,12 @@
 import type { FlowerChatMessage, FlowerThreadSnapshot } from './contracts/flowerSurfaceContracts';
 import { flowerActivityIdentity } from './flowerActivityIdentity';
-import type { ReadingNode } from './flowerReadingDocument';
+import type { ReadingNode, ReadingVersion } from './flowerReadingDocument';
 import { readPresentationValue } from './presentationIdentity';
 import { recordedThinkingTiming } from './thinkingTiming';
 
 type Timing = FlowerChatMessage['thinking_timing'];
-export type ThinkingRecord = Readonly<{ duration?: number }>;
+type Source = Readonly<{ id: string; bytes: number; reading?: ReadingVersion }>;
+export type ThinkingRecord = Readonly<{ duration?: number; sources?: readonly Source[] }>;
 type Records = { before?: ThinkingRecord; after?: ThinkingRecord };
 export type ThinkingRecords = ReadonlyMap<string, Records>;
 const empty: ThinkingRecords = new Map();
@@ -27,21 +28,24 @@ function summarize(sources: ReadonlyMap<string, Timing>): ThinkingRecord {
   return { duration };
 }
 
-// Decorate existing tool occurrences. Never add a message, group member or
-// disclosure. An unknown page edge cannot prove a complete reasoning interval.
+// Decorate existing tool occurrences without adding messages or group members.
+// An unknown page edge cannot prove a complete reasoning interval.
 function collect(missingBefore: boolean) {
   const result = new Map<string, Records>();
   const pending = new Map<string, Timing>();
+  const details = new Map<string, Source>();
   let previous: string | undefined, prior: Scope | undefined;
   let incomplete = missingBefore;
   function boundary(tool?: string, gap = false) {
     const owner = tool ?? previous;
     if (owner && pending.size && !incomplete && !gap) {
       const pair = result.get(owner) ?? {};
-      pair[tool ? 'before' : 'after'] = summarize(pending);
+      const timing = summarize(pending);
+      pair[tool ? 'before' : 'after'] = details.size ? { ...timing, sources: [...details.values()] } : timing;
       result.set(owner, pair);
     }
     pending.clear();
+    details.clear();
     previous = tool;
     incomplete = gap;
   }
@@ -55,17 +59,22 @@ function collect(missingBefore: boolean) {
       boundary();
       return false;
     },
-    thought(id: string, timing: Timing) { pending.set(id, timing); },
+    thought(id: string, timing: Timing, bytes?: number, reading?: ReadingVersion) {
+      pending.set(id, timing);
+      if (id && bytes && Number.isSafeInteger(bytes) && bytes > 0) details.set(id, { id, bytes, reading });
+    },
   };
 }
 
-export function readingThinkingRecords(rows: readonly ReadingNode[], before: boolean, after: boolean): ThinkingRecords {
+export function readingThinkingRecords(rows: readonly ReadingNode[], before: boolean, after: boolean, page?: Omit<ReadingVersion, 'revision'>): ThinkingRecords {
   if (!rows.some(node => node.item?.kind === 'thinking')) return empty;
   const records = collect(before);
   for (const node of rows) {
     if (!records.enter(node)) continue;
     if (node.item?.kind === 'thinking') {
-      records.thought(node.key.id, recordedThinkingTiming(node.item));
+      const pin = page && Number.isSafeInteger(page.generation) && page.generation > 0 && Number.isSafeInteger(node.revision) && node.revision > 0
+        ? { ...page, revision: node.revision } : undefined;
+      records.thought(node.key.id, recordedThinkingTiming(node.item), pin && node.item.thinking_detail_bytes, pin);
     } else records.boundary(node.tool && node.tool.name !== 'user_ask' ? node.key.id : undefined);
   }
   records.boundary(undefined, after);
@@ -105,7 +114,7 @@ export function currentThinkingRecords(thread: FlowerThreadSnapshot, breaks?: Re
     const block = message.blocks?.length === 1 ? message.blocks[0] : undefined;
     if (block?.type === 'thinking' && !message.content) {
       if (message.live || message.status !== 'complete') records.boundary(undefined, true);
-      else records.thought(message.id, message.thinking_timing);
+      else records.thought(message.id, message.thinking_timing, message.canonical_ordinal ? message.thinking_detail_bytes : undefined);
     } else if (block?.type === 'activity-timeline' && block.thread_id === thread.thread_id
       && block.turn_id === message.turn_id && block.run_id === message.run_id && block.items.length) {
       for (const item of block.items) {
