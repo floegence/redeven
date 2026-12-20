@@ -159,6 +159,56 @@ describe('Docs autosave', () => {
     w.discard();
     expect(w.draft().title).toBe('Peer');
   });
+  it('applies a peer transaction in place and commits the merged content on the new base', async () => {
+    doc.floor = 1;
+    doc.grant = 'stable';
+    const { w } = await setup();
+    const epoch = w.epoch();
+    const patch = vi.fn(() => true);
+    w.bindPatch(patch);
+    w.update({ markdown: 'Start local' });
+    doc = { ...doc, revision: 2, markdown: 'Remote Start' };
+    await w.refresh();
+    expect(w.epoch()).toBe(epoch);
+    expect(patch).toHaveBeenCalledWith('Start local', 'Remote Start local');
+    expect(w.remote()).toBeUndefined();
+    expect(w.dirty()).toBe(true);
+    await w.flush();
+    expect(doc.markdown).toBe('Remote Start local');
+    expect(doc.revision).toBe(3);
+  });
+  it('never folds an accepted suggestion into a peer revision after a failed save', async () => {
+    doc.floor = 1;
+    const { w } = await setup();
+    w.update({ markdown: 'Reviewed Start' });
+    http.mockImplementationOnce(async (_url, init) => {
+      expect(JSON.parse(init.body).live).toBe(false);
+      doc = { ...doc, revision: 2, markdown: 'Start by peer' };
+      throw { status: 409 };
+    });
+    expect(await w.publishSuggestion()).toBe(false);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(w.remote()?.markdown).toBe('Start by peer');
+    expect(w.draft().markdown).toBe('Reviewed Start');
+    expect(writes).toEqual([]);
+    w.discard();
+    w.update({ markdown: 'Start by peer!' });
+    await w.flush();
+    expect(JSON.parse(http.mock.calls.at(-1)![1].body).live).toBe(true);
+  });
+  it('retains the unsaved draft and stops writing after a downgrade', async () => {
+    doc.floor = 1;
+    doc.grant = 'stable';
+    const { w } = await setup();
+    w.update({ markdown: 'My unsaved draft' });
+    doc = { ...doc, grant: 'downgraded', editable: false, role: 'viewer' };
+    await w.refresh();
+    expect(w.remote()?.grant).toBe('downgraded');
+    expect(w.editable()).toBe(false);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(writes).toEqual([]);
+    expect(w.draft().markdown).toBe('My unsaved draft');
+  });
   it('does not apply a new remote version behind a review dialog', async () => {
     const { w } = await setup();
     w.reviewing(true);

@@ -2,7 +2,7 @@ import { createSignal, createEffect, For, onCleanup, onMount } from 'solid-js';
 import { X } from 'lucide-solid';
 import { useI18n } from '../i18n';
 import type { Label } from './workspace';
-import { sourceAnchor } from './SelectionTools';
+import { sourceAnchor } from './textSurface';
 import { sourceHeadings, type Heading } from './structure';
 
 export function Outline(props: {

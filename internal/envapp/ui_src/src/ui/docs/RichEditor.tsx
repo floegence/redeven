@@ -6,6 +6,7 @@ import {
   parserCtx,
   preserveSourceCtx,
   rootCtx,
+  remarkCtx,
 } from '@milkdown/kit/core';
 import {
   commonmark,
@@ -23,7 +24,7 @@ import { gfm, insertTableCommand, taskCheckboxPlugin, toggleTaskListCommand } fr
 import { history, redoCommand, undoCommand } from '@milkdown/kit/plugin/history';
 import { clipboard } from '@milkdown/kit/plugin/clipboard';
 import { listener, listenerCtx } from '@milkdown/kit/plugin/listener';
-import { callCommand, getMarkdown, replaceAll } from '@milkdown/kit/utils';
+import { callCommand, getMarkdown, replaceAll, setMarkdown } from '@milkdown/kit/utils';
 import { TextSelection } from '@milkdown/kit/prose/state';
 import { Slice } from '@milkdown/kit/prose/model';
 import type { EditorView } from '@milkdown/kit/prose/view';
@@ -48,12 +49,15 @@ import {
 import { createEffect, createSignal, For, onCleanup, onMount, Show } from 'solid-js';
 import { internalLink, linkID, mentionKey, mentionBoundary, type InsertLink } from './References';
 import { highlightEditor } from './search';
+import { richSurface, type TextSurface } from './textSurface';
 import type { RichCommand } from './structure';
 import { bytes } from './documentText';
 import { limit, type EditTarget, type Span, type Label } from './workspace';
 
 export function RichEditor(props: {
   initial: string;
+  markdown: () => string;
+  surface: (s?: TextSurface) => void;
   query: string;
   reveal?: object;
   open: (id: string) => void;
@@ -72,6 +76,7 @@ export function RichEditor(props: {
   let root!: HTMLDivElement;
   let image!: HTMLInputElement;
   let destroyed = false;
+  let receiving = false;
   const [view, setView] = createSignal<EditorView>();
   const [active, setActive] = createSignal<string[]>([]);
   const [empty, setEmpty] = createSignal(!props.initial);
@@ -130,6 +135,7 @@ export function RichEditor(props: {
         handleKeyDown: (v, e) => mention(v, e),
         handleDOMEvents: { beforeinput: (v, e) => mention(v, e as InputEvent) },
         attributes: () => ({
+          tabindex: '0',
           'aria-label': props.label('body'),
           'aria-multiline': 'true',
           'aria-readonly': String(!props.editable),
@@ -190,7 +196,7 @@ export function RichEditor(props: {
         if (state.doc !== previous.doc) {
           setStamp((n) => n + 1);
           setEmpty(!state.doc.textContent && state.doc.childCount === 1 && state.doc.firstChild?.content.size === 0);
-          props.change(getMarkdown()(ctx));
+          if (!receiving) props.change(getMarkdown()(ctx));
         }
       });
     })
@@ -231,6 +237,25 @@ export function RichEditor(props: {
           return;
         }
         setView(editor.action((ctx) => ctx.get(editorViewCtx)));
+        const v = view()!;
+        props.surface(
+          richSurface(
+            v,
+            props.markdown,
+            (_before, after) => {
+              if (destroyed || v.composing) return false;
+              receiving = true;
+              try {
+                return editor.action(
+                  setMarkdown(after, { addToHistory: false, origin: 'remote', deferWhileComposing: false }),
+                );
+              } finally {
+                receiving = false;
+              }
+            },
+            (source) => editor.action((ctx) => ctx.get(remarkCtx).parse(source)),
+          ),
+        );
         props.bind(
           capture,
           () => {
@@ -274,6 +299,7 @@ export function RichEditor(props: {
   onCleanup(() => {
     destroyed = true;
     props.bind();
+    props.surface();
     if (view()) void editor.destroy();
   });
   function addImage(file?: File) {

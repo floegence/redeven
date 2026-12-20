@@ -12,7 +12,7 @@ import {
   Slash,
 } from 'lucide-solid';
 import { resolveAnchoredOverlayPosition } from '../primitives/anchoredOverlay';
-import { sourceAnchor } from './SelectionTools';
+import { sourceAnchor } from './textSurface';
 import { blocks, canInsertBlock, type Block, type RichCommand } from './structure';
 import type { Label } from './workspace';
 

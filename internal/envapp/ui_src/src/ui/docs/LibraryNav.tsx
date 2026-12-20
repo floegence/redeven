@@ -213,7 +213,13 @@ export function LibraryNav(props: {
                 >
                   <Show
                     when={row().pinned}
-                    fallback={row().owner ? <FileText size={16} /> : <Users size={16} aria-label={t('shared')} />}
+                    fallback={
+                      row().owner && !row().shared ? (
+                        <FileText size={16} />
+                      ) : (
+                        <Users size={16} aria-label={t(row().owner ? 'members' : 'shared')} />
+                      )
+                    }
                   >
                     <Pin size={15} aria-label={t('pinned')} />
                   </Show>

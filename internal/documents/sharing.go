@@ -18,6 +18,12 @@ type Invitation struct {
 // Each new invitation replaces the previous outstanding one for this document.
 // Only the short-lived digest is stored. A code never travels in the URL.
 func (s *Store) Invite(ctx context.Context, o Owner, id string, editable bool) (Invitation, error) {
+	return s.InviteRole(ctx, o, id, inviteRole(editable))
+}
+func (s *Store) InviteRole(ctx context.Context, o Owner, id, role string) (Invitation, error) {
+	if !validRole(role) {
+		return Invitation{}, ErrInvalid
+	}
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return Invitation{}, err
@@ -32,7 +38,7 @@ func (s *Store) Invite(ctx context.Context, o Owner, id string, editable bool) (
 	}
 	invite := Invitation{Code: uuid.NewString(), Expires: time.Now().Add(5 * time.Minute).UnixMilli()}
 	digest := sha256.Sum256([]byte(invite.Code))
-	_, err = tx.ExecContext(ctx, `INSERT INTO invites(doc,digest,editable,expires) VALUES(?,?,?,?) ON CONFLICT(doc) DO UPDATE SET digest=excluded.digest,editable=excluded.editable,expires=excluded.expires`, id, digest[:], editable, invite.Expires)
+	_, err = tx.ExecContext(ctx, `INSERT INTO invites(doc,digest,role,expires) VALUES(?,?,?,?) ON CONFLICT(doc) DO UPDATE SET digest=excluded.digest,role=excluded.role,expires=excluded.expires`, id, digest[:], role, invite.Expires)
 	if err != nil {
 		return Invitation{}, err
 	}
@@ -51,8 +57,8 @@ func (s *Store) Join(ctx context.Context, o Owner, code string) (Document, error
 	defer tx.Rollback()
 	digest := sha256.Sum256([]byte(code))
 	var id string
-	var editable bool
-	err = tx.QueryRowContext(ctx, `DELETE FROM invites WHERE digest=? AND expires>? RETURNING doc,editable`, digest[:], time.Now().UnixMilli()).Scan(&id, &editable)
+	var role string
+	err = tx.QueryRowContext(ctx, `DELETE FROM invites WHERE digest=? AND expires>? RETURNING doc,role`, digest[:], time.Now().UnixMilli()).Scan(&id, &role)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Document{}, ErrMissing
 	}
@@ -60,21 +66,15 @@ func (s *Store) Join(ctx context.Context, o Owner, code string) (Document, error
 		return Document{}, err
 	}
 	// History starts at redemption. Re-granting access cannot recover revoked history.
-	_, err = tx.ExecContext(ctx, `INSERT INTO members(doc,actor,editable,since) SELECT id,?,?,revision FROM documents
+	_, err = tx.ExecContext(ctx, `INSERT INTO members(doc,actor,role,grant_id,since) SELECT id,?,?,?,revision FROM documents
  WHERE id=? AND archived=0 AND owner!=?
  AND json_extract(owner,'$.environment')=? AND json_extract(owner,'$.namespace')=?
- ON CONFLICT(actor,doc) DO UPDATE SET editable=excluded.editable`, actor, editable, id, actor, o.Environment, o.Namespace)
+ ON CONFLICT(actor,doc) DO UPDATE SET role=excluded.role,grant_id=excluded.grant_id`, actor, role, uuid.NewString(), id, actor, o.Environment, o.Namespace)
 	if err != nil {
 		return Document{}, err
 	}
-	if !editable {
-		if err := invalidateJoint(ctx, tx, id, actor); err != nil {
-			return Document{}, err
-		}
-		if _, err := tx.ExecContext(ctx, "DELETE FROM writing_threads WHERE doc=? AND actor=?", id, actor); err != nil {
-			return Document{}, err
-		}
-		if _, err := tx.ExecContext(ctx, "DELETE FROM proposals WHERE doc=? AND actor=?", id, actor); err != nil {
+	if role != "editor" {
+		if err := clearEditing(ctx, tx, id, actor); err != nil {
 			return Document{}, err
 		}
 	}
@@ -85,14 +85,18 @@ func (s *Store) Join(ctx context.Context, o Owner, code string) (Document, error
 	if doc.Owner {
 		return Document{}, ErrInvalid
 	}
-	return doc, s.commit(tx, map[string]bool{actor: true})
+	users, err := audience(ctx, tx, id)
+	if err != nil {
+		return Document{}, err
+	}
+	return doc, s.commit(tx, users)
 }
 
 func revoke(ctx context.Context, tx *sql.Tx, id string) error {
 	if _, err := tx.ExecContext(ctx, `DELETE FROM joint_sessions WHERE id IN (SELECT session FROM joint_sources WHERE doc=?1) AND actor IN (SELECT actor FROM members WHERE doc=?1)`, id); err != nil {
 		return err
 	}
-	for _, table := range []string{"placements", "writing_threads"} {
+	for _, table := range []string{"placements", "writing_threads", "doc_names"} {
 		if _, err := tx.ExecContext(ctx, "DELETE FROM "+table+" WHERE doc=? AND actor IN (SELECT actor FROM members WHERE doc=?)", id, id); err != nil {
 			return err
 		}

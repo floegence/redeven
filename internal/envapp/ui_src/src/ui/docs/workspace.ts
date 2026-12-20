@@ -1,5 +1,6 @@
 import { createClientId } from '../utils/clientId';
-import { batch, createEffect, createSignal, on, onCleanup } from 'solid-js';
+import { mergeRevision, type Roster, type Cursor, type Role } from './collaboration';
+import { batch, createEffect, createMemo, createSignal, on, onCleanup } from 'solid-js';
 import { fetchSessionJSON, isSessionEventAuthorizationError, readSessionEvents } from '../services/sessionHTTP';
 import { bytes } from './documentText';
 import type { enUS } from '../i18n/locales';
@@ -12,6 +13,10 @@ export type Proposal = Content & { id: string; base_revision: number };
 export type Folder = { id: string; name: string };
 export type Placement = { folder?: string; pinned?: boolean; favorite?: boolean };
 export type Summary = Placement & {
+  role?: Role;
+  grant?: string;
+  floor?: number;
+  shared?: boolean;
   visited?: number;
   proposal_id?: string;
   id: string;
@@ -38,6 +43,14 @@ export function createDocsWorkspace(options: {
   visible: () => boolean;
 }) {
   const headers = { 'X-Redeven-Docs-Scope': options.scope };
+  const client = createClientId();
+  const [roster, setRoster] = createSignal<Roster>();
+  const [changed, setChanged] = createSignal(0);
+  let patch: ((before: string, after: string) => boolean) | undefined;
+  let uncertain = false;
+  // An accepted suggestion belongs to its exact reviewed base. Keep this
+  // barrier through a failed write and any further typing until confirmed.
+  let publishing = false;
   const request = <T>(path: string, method = 'GET', body?: unknown, signal?: AbortSignal) =>
     fetchSessionJSON<T>(root + path, {
       method,
@@ -58,7 +71,22 @@ export function createDocsWorkspace(options: {
   const [epoch, setEpoch] = createSignal(0);
   const [composing, setComposing] = createSignal(false);
   const dirty = () => !!head() && !same(head()!, draft());
-  const editable = () => !!head()?.editable && options.writable() && options.ready() && !busy();
+  const editable = () =>
+    !!head()?.editable &&
+    (!remote() || (remote()?.grant === head()?.grant && !!remote()?.editable)) &&
+    options.writable() &&
+    options.ready() &&
+    !busy();
+  const together = () => !!roster()?.peers.length;
+  const streamKey = createMemo(() =>
+    !options.ready() || !options.visible()
+      ? undefined
+      : !head() || head()!.archived
+        ? ''
+        : head()!.id + '/' + (head()!.grant ?? ''),
+  );
+  const cursor = (id: string, value: Cursor) =>
+    request('/' + id + '/cursor', 'POST', { ...value, client }, lifetime.signal);
   const lifetime = new AbortController();
   let sequence = 0;
   let timer: number | undefined, deadline: number | undefined;
@@ -79,6 +107,8 @@ export function createDocsWorkspace(options: {
     sequence++;
     resumeAfterValidation = false;
     batch(() => {
+      uncertain = false;
+      publishing = false;
       setHead(snapshot);
       setDraft({ title: snapshot?.title ?? '', markdown: snapshot?.markdown ?? '' });
       setFailure(undefined);
@@ -115,6 +145,7 @@ export function createDocsWorkspace(options: {
       );
       if (!valid()) return;
       batch(() => {
+        setChanged((n) => n + 1);
         setFolders(groups);
         setLibrary(rows);
         setLoaded(true);
@@ -126,7 +157,12 @@ export function createDocsWorkspace(options: {
         retire();
         return;
       }
-      if (row.revision === previous.revision && row.editable === previous.editable) {
+      if (
+        row.revision === previous.revision &&
+        row.editable === previous.editable &&
+        row.grant === previous.grant &&
+        row.role === previous.role
+      ) {
         // Only resume an interrupted save once the server confirms its base.
         if (resumeAfterValidation && editable() && !remote()) {
           resumeAfterValidation = false;
@@ -143,8 +179,38 @@ export function createDocsWorkspace(options: {
       }
       if (next.revision < previous.revision) return;
       resumeAfterValidation = false;
+      // Keep the focused editor and its undo stack on live revisions. A
+      // restore, role change, active review or ambiguous edit is a barrier.
+      if (
+        !review &&
+        !remote() &&
+        !uncertain &&
+        !publishing &&
+        next.floor &&
+        next.floor <= previous.revision &&
+        next.grant === previous.grant &&
+        next.role === previous.role
+      ) {
+        const local = draft();
+        const merged = dirty() ? mergeRevision(previous, local, next) : { title: next.title, markdown: next.markdown };
+        if (
+          merged &&
+          bytes(merged.markdown) <= limit &&
+          (merged.markdown === local.markdown || !patch || patch(local.markdown, merged.markdown))
+        ) {
+          batch(() => {
+            setHead(next);
+            setDraft(merged);
+            setFailure(undefined);
+          });
+          schedule();
+          return;
+        }
+      }
       if (!dirty() && !review) display(next);
       else if (!review && same(next, draft())) {
+        uncertain = false;
+        publishing = false;
         setHead(next);
         setRemote(undefined);
         setFailure(undefined);
@@ -173,12 +239,13 @@ export function createDocsWorkspace(options: {
       stopTimer();
       return;
     }
-    timer = window.setTimeout(() => void save(), 800);
-    deadline ??= window.setTimeout(() => void save(), 5000);
+    timer = window.setTimeout(() => void save(), together() ? 210 : 800);
+    deadline ??= window.setTimeout(() => void save(), together() ? 750 : 5000);
   }
   function update(patch: Partial<Content>) {
     if (!editable()) return;
     setDraft((value) => ({ ...value, ...patch }));
+    if (!dirty()) publishing = false;
     setFailure(undefined);
     schedule();
   }
@@ -205,18 +272,27 @@ export function createDocsWorkspace(options: {
     setFailure(undefined);
     resumeAfterValidation = false;
     sequence++;
-    writing = request<Snapshot>('/' + base.id, 'PUT', { base_revision: base.revision, content }, lifetime.signal)
+    writing = request<Snapshot>(
+      '/' + base.id,
+      'PUT',
+      { base_revision: base.revision, content, live: !publishing, grant: base.grant },
+      lifetime.signal,
+    )
       .then((saved) => {
         if (head() !== base || !current()) return false;
+        uncertain = false;
+        publishing = false;
         setHead(saved);
         remember(saved);
         return true;
       })
       .catch((error: unknown) => {
         if (head() === base && current()) {
-          if (denied(error)) retire();
+          const status = (error as { status?: number }).status;
+          if (isSessionEventAuthorizationError(error)) retire();
           else {
-            setFailure('failed');
+            uncertain = status !== 409 && status !== 404;
+            if (uncertain) setFailure('failed');
             pendingRefresh = true;
           }
         }
@@ -364,56 +440,62 @@ export function createDocsWorkspace(options: {
     window.removeEventListener('beforeunload', unload);
   });
   createEffect(
-    on(
-      () => options.ready() && options.visible(),
-      (visible) => {
-        if (!visible) {
-          if (current()) void save();
-          else if (dirty()) resumeAfterValidation = true;
-          return;
-        }
-        const stream = new AbortController();
-        let reconnect: number | undefined;
-        let delay = 1000;
-        async function observe() {
-          try {
-            for await (const frame of readSessionEvents(root + '/events', {
+    on(streamKey, (key) => {
+      setRoster();
+      if (key === undefined) {
+        if (current()) void save();
+        else if (dirty()) resumeAfterValidation = true;
+        return;
+      }
+      const stream = new AbortController();
+      let reconnect: number | undefined;
+      let delay = 1000;
+      async function observe() {
+        try {
+          for await (const frame of readSessionEvents(
+            root + (key ? '/' + key.split('/')[0] + '/events/' + client : '/events'),
+            {
               method: 'GET',
               headers,
               signal: stream.signal,
-            })) {
-              if (stream.signal.aborted) return;
-              if (frame.data) {
-                if (offline() && dirty()) resumeAfterValidation = true;
-                delay = 1000;
-                setOffline(false);
-                void refresh();
-              }
-            }
-          } catch (error) {
+            },
+          )) {
             if (stream.signal.aborted) return;
-            if (isSessionEventAuthorizationError(error)) {
-              setLibrary([]);
-              setFolders([]);
-              retire();
-              return;
+            if (frame.event === 'presence') {
+              setRoster(JSON.parse(frame.data) as Roster);
+              continue;
+            }
+            if (frame.data) {
+              if (offline() && dirty()) resumeAfterValidation = true;
+              delay = 1000;
+              setOffline(false);
+              void refresh();
             }
           }
-          if (!stream.signal.aborted) {
-            setOffline(true);
-            void refresh();
-            reconnect = window.setTimeout(() => void observe(), delay);
-            delay = Math.min(15000, delay * 2);
+        } catch (error) {
+          if (stream.signal.aborted) return;
+          if (isSessionEventAuthorizationError(error)) {
+            setLibrary([]);
+            setFolders([]);
+            retire();
+            return;
           }
         }
-        void refresh();
-        void observe();
-        onCleanup(() => {
-          stream.abort();
-          clearTimeout(reconnect);
-        });
-      },
-    ),
+        if (!stream.signal.aborted) {
+          setRoster();
+          setOffline(true);
+          void refresh();
+          reconnect = window.setTimeout(() => void observe(), delay);
+          delay = Math.min(15000, delay * 2);
+        }
+      }
+      void refresh();
+      void observe();
+      onCleanup(() => {
+        stream.abort();
+        clearTimeout(reconnect);
+      });
+    }),
   );
   createEffect(
     on(options.ready, (ready) => {
@@ -424,6 +506,12 @@ export function createDocsWorkspace(options: {
     }),
   );
   return {
+    roster,
+    changed,
+    cursor,
+    bindPatch: (fn: typeof patch) => {
+      patch = fn;
+    },
     folders,
     organize,
     changeFolder,
@@ -453,6 +541,10 @@ export function createDocsWorkspace(options: {
     resolveProposal,
     applyJoint,
     mutate,
+    publishSuggestion: () => {
+      publishing = dirty();
+      return save();
+    },
     save,
     setFailure,
     discard: () => {

@@ -2,6 +2,7 @@ package appserver
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
@@ -78,7 +79,7 @@ func (g *Server) handleDocuments(w http.ResponseWriter, r *http.Request) bool {
 		err = g.documents.ChangeFolder(ctx, owner, strings.TrimPrefix(path, "/folders/"), change.Previous, change.Name)
 		data = struct{}{}
 	case r.Method == "GET" && path == "/events":
-		g.documentEvents(w, r, owner, live)
+		g.documentEvents(w, r, owner, live, "", "")
 		return true
 	case r.Method == "POST" && path == "/join":
 		var in struct {
@@ -97,6 +98,72 @@ func (g *Server) handleDocuments(w http.ResponseWriter, r *http.Request) bool {
 			return fail(404)
 		}
 		switch {
+		case r.Method == "GET" && strings.HasPrefix(action, "events/"):
+			client := strings.TrimPrefix(action, "events/")
+			if uuid.Validate(client) != nil {
+				return fail(400)
+			}
+			g.documentEvents(w, r, owner, live, id, client)
+			return true
+		case r.Method == "POST" && action == "cursor":
+			var c struct {
+				documents.Cursor
+				Client string `json:"client"`
+			}
+			if !decode(&c) {
+				return fail(400)
+			}
+			if !live() {
+				return fail(403)
+			}
+			err = g.documents.Move(ctx, owner, id, c.Client, c.Cursor)
+			data = struct{}{}
+		case r.Method == "GET" && action == "members":
+			data, err = g.documents.Members(ctx, owner, id)
+		case r.Method == "PUT" && action == "members":
+			var change struct {
+				Grant string `json:"grant"`
+				Role  string `json:"role"`
+			}
+			if !decode(&change) {
+				return fail(400)
+			}
+			if !live() {
+				return fail(403)
+			}
+			err = g.documents.ChangeMember(ctx, owner, id, change.Grant, change.Role)
+			data = struct{}{}
+		case r.Method == "PUT" && action == "name":
+			var change struct {
+				Name *string `json:"name"`
+			}
+			if !decode(&change) || change.Name == nil {
+				return fail(400)
+			}
+			if !live() {
+				return fail(403)
+			}
+			err = g.documents.SetName(ctx, owner, id, *change.Name)
+			data = struct{}{}
+		case r.Method == "GET" && action == "comments":
+			data, err = g.documents.Discussions(ctx, owner, id)
+		case r.Method == "GET" && strings.HasPrefix(action, "comments/"):
+			thread, value, _ := strings.Cut(strings.TrimPrefix(action, "comments/"), "/")
+			before, e := strconv.Atoi(value)
+			if e != nil || uuid.Validate(thread) != nil {
+				return fail(400)
+			}
+			data, err = g.documents.Replies(ctx, owner, id, thread, before)
+		case r.Method == "POST" && action == "comments":
+			var input documents.CommentChange
+			if !decode(&input) {
+				return fail(400)
+			}
+			if !live() {
+				return fail(403)
+			}
+			err = g.documents.Discuss(ctx, owner, id, input)
+			data = struct{}{}
 		case r.Method == "POST" && action == "organize":
 			var change documents.PlacementChange
 			if !decode(&change) {
@@ -170,7 +237,8 @@ func (g *Server) handleDocuments(w http.ResponseWriter, r *http.Request) bool {
 			data, err = g.documents.Save(ctx, owner, id, in)
 		case r.Method == "POST" && action == "invite":
 			var in struct {
-				Editable bool `json:"editable"`
+				Editable *bool  `json:"editable"`
+				Role     string `json:"role"`
 			}
 			if !decode(&in) {
 				return fail(400)
@@ -178,7 +246,14 @@ func (g *Server) handleDocuments(w http.ResponseWriter, r *http.Request) bool {
 			if !live() {
 				return fail(403)
 			}
-			data, err = g.documents.Invite(ctx, owner, id, in.Editable)
+			if in.Editable != nil && in.Role != "" {
+				return fail(400)
+			}
+			if in.Role == "" {
+				data, err = g.documents.Invite(ctx, owner, id, in.Editable != nil && *in.Editable)
+			} else {
+				data, err = g.documents.InviteRole(ctx, owner, id, in.Role)
+			}
 		case r.Method == "DELETE" && action == "access":
 			err = g.documents.Revoke(ctx, owner, id)
 			data = struct{}{}
@@ -350,7 +425,7 @@ func (g *Server) handleDocuments(w http.ResponseWriter, r *http.Request) bool {
 	return true
 }
 
-func (g *Server) documentEvents(w http.ResponseWriter, r *http.Request, owner documents.Owner, live func() bool) {
+func (g *Server) documentEvents(w http.ResponseWriter, r *http.Request, owner documents.Owner, live func() bool, id, client string) {
 	flusher, ok := w.(http.Flusher)
 	if !ok {
 		http.Error(w, "stream unavailable", 503)
@@ -358,13 +433,32 @@ func (g *Server) documentEvents(w http.ResponseWriter, r *http.Request, owner do
 	}
 	changes, release := g.documents.Subscribe(owner)
 	defer release()
+	var presence *documents.Presence
+	if id != "" {
+		presence, _ = g.documents.Enter(r.Context(), owner, id, client)
+		defer presence.Leave()
+	}
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("X-Accel-Buffering", "no")
-	ticker := time.NewTicker(20 * time.Second)
+	ticker := time.NewTicker(12 * time.Second)
 	defer ticker.Stop()
 	const changed = "event: changed\ndata: {}\n\n"
 	frame := changed
 	for live() {
+		if presence != nil {
+			roster, err := presence.Roster(r.Context())
+			if err != nil {
+				presence.Leave()
+				presence = nil
+				frame = changed
+			} else {
+				body, err := json.Marshal(roster)
+				if err != nil || !live() {
+					return
+				}
+				frame += "event: presence\ndata: " + string(body) + "\n\n"
+			}
+		}
 		_ = http.NewResponseController(w).SetWriteDeadline(time.Now().Add(10 * time.Second))
 		if _, err := io.WriteString(w, frame); err != nil {
 			return
@@ -378,6 +472,8 @@ func (g *Server) documentEvents(w http.ResponseWriter, r *http.Request, owner do
 				return
 			}
 			frame = changed
+		case <-presence.Changes():
+			frame = ""
 		case <-ticker.C:
 			frame = ": keepalive\n\n"
 		}

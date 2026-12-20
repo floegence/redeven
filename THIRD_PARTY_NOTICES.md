@@ -3768,6 +3768,7 @@ SOFTWARE.
 | isexe | 2.0.0 | ISC | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/isexe/v/2.0.0 |  |
 | isexe | 3.1.5 | BlueOak-1.0.0 | Desktop shell | https://www.npmjs.com/package/isexe/v/3.1.5 |  |
 | isexe | 4.0.0 | BlueOak-1.0.0 | Desktop shell | https://www.npmjs.com/package/isexe/v/4.0.0 |  |
+| isomorphic.js | 0.2.5 | MIT | Env App UI | https://www.npmjs.com/package/isomorphic.js/v/0.2.5 |  |
 | jake | 10.9.4 | Apache-2.0 | Desktop shell | https://www.npmjs.com/package/jake/v/10.9.4 |  |
 | jiti | 2.7.0 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/jiti/v/2.7.0 |  |
 | jose | 6.3.1 | MIT | Env App UI | https://www.npmjs.com/package/jose/v/6.3.1 |  |
@@ -3794,6 +3795,7 @@ SOFTWARE.
 | known-css-properties | 0.30.0 | MIT | Env App UI | https://www.npmjs.com/package/known-css-properties/v/0.30.0 |  |
 | lazy-val | 1.0.5 | MIT | Desktop shell | https://www.npmjs.com/package/lazy-val/v/1.0.5 |  |
 | levn | 0.4.1 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/levn/v/0.4.1 |  |
+| lib0 | 0.2.121 | MIT | Env App UI | https://www.npmjs.com/package/lib0/v/0.2.121 |  |
 | libavoid-js | 0.5.0-beta.5 | LGPL-2.1-or-later | Desktop shell, Env App UI | https://www.npmjs.com/package/libavoid-js/v/0.5.0-beta.5 | Reviewed as an unmodified, independently replaceable WASM library; exact artifacts, corresponding source, and license are verified below. |
 | lie | 3.3.0 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/lie/v/3.3.0 |  |
 | lightningcss-android-arm64 | 1.33.0 | MPL-2.0 | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/lightningcss-android-arm64/v/1.33.0 |  |
@@ -4163,6 +4165,7 @@ SOFTWARE.
 | yallist | 4.0.0 | ISC | Desktop shell | https://www.npmjs.com/package/yallist/v/4.0.0 |  |
 | yargs-parser | 21.1.1 | ISC | Desktop shell | https://www.npmjs.com/package/yargs-parser/v/21.1.1 |  |
 | yargs | 17.7.2 | MIT | Desktop shell | https://www.npmjs.com/package/yargs/v/17.7.2 |  |
+| yjs | 13.6.33 | MIT | Env App UI | https://www.npmjs.com/package/yjs/v/13.6.33 |  |
 | yocto-queue | 0.1.0 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/yocto-queue/v/0.1.0 |  |
 | zod-to-json-schema | 3.25.2 | ISC | Env App UI | https://www.npmjs.com/package/zod-to-json-schema/v/3.25.2 |  |
 | zod | 4.6.7 | MIT | Env App UI | https://www.npmjs.com/package/zod/v/4.6.7 |  |

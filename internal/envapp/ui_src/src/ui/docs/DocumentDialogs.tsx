@@ -1,5 +1,6 @@
 import { createSignal, For, onCleanup, onMount, Show } from 'solid-js';
 import { Button, Input } from '@floegence/floe-webapp-core/ui';
+import { Members, roles } from './People';
 import { ChangeReview, Diff } from './ChangeReview';
 import { reviewedContent, type ReviewPart } from './documentText';
 import { useI18n } from '../i18n';
@@ -29,7 +30,7 @@ export function DocumentDialogs(props: {
   const [error, setError] = createSignal<Label>();
   const [message, setMessage] = createSignal<Label>();
   const [code, setCode] = createSignal('');
-  const [edit, setEdit] = createSignal(false);
+  const [inviteRole, setInviteRole] = createSignal<(typeof roles)[number]>('viewer');
   const [history, setHistory] = createSignal<Summary[]>([]);
   const [more, setMore] = createSignal(false);
   const [past, setPast] = createSignal<Snapshot>();
@@ -131,15 +132,15 @@ export function DocumentDialogs(props: {
           <strong>{base?.title || t('blank')}</strong>
           <p>{t('inviteHint')}</p>
           <div class="docs-controls">
-            <For each={['viewer', 'editor'] as const}>
+            <For each={roles}>
               {(role) => (
                 <Button
                   size="sm"
-                  variant={edit() === (role === 'editor') ? 'secondary' : 'ghost'}
-                  aria-pressed={edit() === (role === 'editor')}
+                  variant={inviteRole() === role ? 'secondary' : 'ghost'}
+                  aria-pressed={inviteRole() === role}
                   disabled={busy()}
                   onClick={() => {
-                    setEdit(role === 'editor');
+                    setInviteRole(role);
                     setCode('');
                     setMessage(undefined);
                   }}
@@ -157,7 +158,7 @@ export function DocumentDialogs(props: {
                   const invitation = await request<{ code: string }>(
                     id + '/invite',
                     'POST',
-                    { editable: edit() },
+                    { role: inviteRole() },
                     signal,
                   );
                   setCode(invitation.code);
@@ -182,6 +183,16 @@ export function DocumentDialogs(props: {
               {t('copy')}
             </Button>
           </Show>
+          <Members
+            w={w}
+            t={t}
+            id={id}
+            disabled={busy() || !props.editable}
+            changed={() => {
+              setCode('');
+              setMessage();
+            }}
+          />
           <Button
             size="sm"
             variant="ghost"

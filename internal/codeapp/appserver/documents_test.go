@@ -58,6 +58,14 @@ func TestDocumentsHTTP(t *testing.T) {
 	owner("POST", path+"/organize", `{"actor":"fake"}`, 400)
 	owner("GET", path+"/writing", "", 403)
 	owner("GET", path+"/joint", "", 403)
+	owner("POST", path+"/invite", `{"role":"owner"}`, 400)
+	owner("POST", path+"/invite", `{"role":"commenter","editable":true}`, 400)
+	owner("PUT", path+"/name", `{"name":"Owner name"}`, 200)
+	owner("PUT", path+"/members", `{"grant":"unknown","role":"viewer"}`, 409)
+	readonly("POST", path+"/comments", `{}`, 403)
+	readonly("PUT", path+"/members", `{}`, 403)
+	editor("GET", path+"/comments", "", 404)
+	owner("GET", path+"/events/invalid", "", 400)
 	editor("POST", path+"/joint", `{}`, 403)
 	readonly("GET", path+"/links", "", 200)
 	editor("GET", path+"/links", "", 404)
@@ -81,6 +89,23 @@ func TestDocumentsHTTP(t *testing.T) {
 		t.Fatal(err)
 	}
 	editor("POST", "/join", `{"code":"`+invite.Code+`"}`, 200)
+	editor("GET", path+"/members", "", 404)
+	var roster []documents.Member
+	if err := json.Unmarshal(owner("GET", path+"/members", "", 200), &roster); err != nil || len(roster) != 1 || roster[0].Role != "editor" {
+		t.Fatal(err, roster)
+	}
+	owner("PUT", path+"/members", `{"grant":"`+roster[0].Grant+`","role":"commenter"}`, 200)
+	editor("PUT", path, `{"base_revision":1,"content":{"title":"Forbidden"}}`, 404)
+	id := uuid.NewString()
+	editor("POST", path+"/comments", `{"id":"`+id+`","revision":1,"quote":"Hello","message":"Review"}`, 200)
+	owner("POST", path+"/comments", `{"id":"`+uuid.NewString()+`","thread":"`+id+`","version":1,"revision":1,"message":"Reply"}`, 200)
+	if !strings.Contains(string(editor("GET", path+"/comments/"+id+"/0", "", 200)), "Reply") {
+		t.Fatal("reply not visible")
+	}
+	if err := json.Unmarshal(owner("GET", path+"/members", "", 200), &roster); err != nil || roster[0].Role != "commenter" {
+		t.Fatal(err, roster)
+	}
+	owner("PUT", path+"/members", `{"grant":"`+roster[0].Grant+`","role":"editor"}`, 200)
 	editor("PUT", path, `{"base_revision":1,"content":{"title":"New","markdown":"## Edited"}}`, 200)
 	owner("PUT", path, `{"base_revision":1,"content":{"title":"Stale"}}`, 409)
 	owner("GET", path+"/history/0", "", 200)

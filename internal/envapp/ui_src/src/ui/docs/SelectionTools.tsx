@@ -1,49 +1,13 @@
-import { createEffect, createSignal, For, onCleanup } from 'solid-js';
-import { Sparkles } from 'lucide-solid';
+import { createEffect, createSignal, For, Show, onCleanup } from 'solid-js';
+import { Sparkles, MessageSquarePlus } from 'lucide-solid';
 import { writingActions, type WritingAction } from './RediSidebar';
 import type { Label } from './workspace';
-
-// Native textareas expose offsets but no range geometry. Mirror only the
-// prefix through the selected endpoint, with the editor's exact line wrapping.
-export function sourceAnchor(input: HTMLTextAreaElement, offset?: number) {
-  if (offset === undefined && input.selectionStart === input.selectionEnd) return;
-  const mirror = document.createElement('div');
-  const style = getComputedStyle(input);
-  for (const key of [
-    'font',
-    'letterSpacing',
-    'lineHeight',
-    'padding',
-    'wordSpacing',
-    'tabSize',
-    'direction',
-    'textIndent',
-  ] as const)
-    mirror.style[key] = style[key];
-  const box = input.getBoundingClientRect();
-  Object.assign(mirror.style, {
-    position: 'fixed',
-    visibility: 'hidden',
-    whiteSpace: 'pre-wrap',
-    overflowWrap: 'break-word',
-    boxSizing: 'border-box',
-    width: input.clientWidth + 'px',
-    left: box.left + input.clientLeft - input.scrollLeft + 'px',
-    top: box.top + input.clientTop - input.scrollTop + 'px',
-  });
-  const marker = document.createElement('span');
-  const end = offset ?? (input.selectionDirection === 'backward' ? input.selectionStart : input.selectionEnd);
-  marker.textContent = input.value.slice(end, end + 1) || ' ';
-  mirror.append(input.value.slice(0, end), marker);
-  input.parentElement!.append(mirror);
-  const rect = marker.getBoundingClientRect();
-  mirror.remove();
-  if (offset === undefined && (rect.top < box.top || rect.bottom > box.bottom)) return;
-  return rect;
-}
+import { sourceAnchor } from './textSurface';
 
 export function SelectionTools(props: {
   enabled: boolean;
+  redi: boolean;
+  comment?: () => void;
   t: (key: Label) => string;
   open: (key?: WritingAction) => void;
 }) {
@@ -74,7 +38,8 @@ export function SelectionTools(props: {
         origin = input;
       } else if (
         rich &&
-        rich.contains(document.activeElement) &&
+        (rich.contains(document.activeElement) ||
+          (!rich.isContentEditable && document.activeElement === document.body)) &&
         selection?.rangeCount &&
         !selection.isCollapsed &&
         rich.contains(selection.anchorNode) &&
@@ -170,17 +135,34 @@ export function SelectionTools(props: {
       style={{ ...position(), visibility: position() ? 'visible' : 'hidden' }}
       onMouseDown={(e) => e.preventDefault()}
     >
-      <button type="button" title={t('redi')} aria-label={t('redi')} onClick={() => launch()}>
-        <Sparkles size={16} />
-      </button>
-      <For each={writingActions}>
-        {([name, Icon, key]) => (
-          <button type="button" title={t(name)} aria-label={t(name)} onClick={() => launch(key)}>
-            <Icon size={15} />
-            <span>{t(name)}</span>
+      <Show when={props.comment}>
+        {(add) => (
+          <button
+            type="button"
+            aria-label={t('addComment')}
+            title={t('addComment')}
+            onClick={() => {
+              setPosition();
+              add()();
+            }}
+          >
+            <MessageSquarePlus size={16} />
           </button>
         )}
-      </For>
+      </Show>
+      <Show when={props.redi}>
+        <button type="button" title={t('redi')} aria-label={t('redi')} onClick={() => launch()}>
+          <Sparkles size={16} />
+        </button>
+        <For each={writingActions}>
+          {([name, Icon, key]) => (
+            <button type="button" title={t(name)} aria-label={t(name)} onClick={() => launch(key)}>
+              <Icon size={15} />
+              <span>{t(name)}</span>
+            </button>
+          )}
+        </For>
+      </Show>
     </div>
   );
 }

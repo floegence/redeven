@@ -25,7 +25,18 @@ var (
 	ErrConflict = errors.New("document changed")
 )
 
+// Keep the released table definitions for verifying earlier generations.
+var accessSchema = map[string]string{
+	"members": `CREATE TABLE members (doc TEXT NOT NULL REFERENCES documents(id),actor TEXT NOT NULL,role TEXT NOT NULL CHECK(role IN ('viewer','commenter','editor')),editable INTEGER GENERATED ALWAYS AS (role='editor') VIRTUAL,since INTEGER NOT NULL,grant_id TEXT NOT NULL UNIQUE,PRIMARY KEY(actor,doc),FOREIGN KEY(doc,since) REFERENCES versions(doc,revision))`,
+	"invites": `CREATE TABLE invites (doc TEXT PRIMARY KEY NOT NULL REFERENCES documents(id),digest BLOB NOT NULL UNIQUE,role TEXT NOT NULL CHECK(role IN ('viewer','commenter','editor')),expires INTEGER NOT NULL)`,
+}
 var schema = map[string]string{
+	"doc_members":        `CREATE INDEX doc_members ON members(doc,actor)`,
+	"doc_names":          `CREATE TABLE doc_names (doc TEXT NOT NULL REFERENCES documents(id),actor TEXT NOT NULL,name TEXT NOT NULL CHECK(length(name) BETWEEN 1 AND 48),PRIMARY KEY(doc,actor))`,
+	"live_floor":         `CREATE TABLE live_floor (doc TEXT PRIMARY KEY NOT NULL,revision INTEGER NOT NULL,FOREIGN KEY(doc,revision) REFERENCES versions(doc,revision))`,
+	"discussions":        `CREATE TABLE discussions (id TEXT PRIMARY KEY NOT NULL,doc TEXT NOT NULL,base INTEGER NOT NULL,quote TEXT NOT NULL,offset INTEGER NOT NULL CHECK(offset>=-1),resolved INTEGER NOT NULL DEFAULT 0 CHECK(resolved IN (0,1)),version INTEGER NOT NULL DEFAULT 1,updated INTEGER NOT NULL,FOREIGN KEY(doc,base) REFERENCES versions(doc,revision))`,
+	"doc_discussions":    `CREATE INDEX doc_discussions ON discussions(doc,updated)`,
+	"comments":           `CREATE TABLE comments (id TEXT PRIMARY KEY NOT NULL,discussion TEXT NOT NULL REFERENCES discussions(id),author TEXT NOT NULL,message TEXT NOT NULL,created INTEGER NOT NULL,seq INTEGER NOT NULL,UNIQUE(discussion,seq))`,
 	"search_heads":       `CREATE TABLE search_heads (doc TEXT PRIMARY KEY NOT NULL,revision INTEGER NOT NULL,title TEXT NOT NULL,body TEXT NOT NULL,folded TEXT NOT NULL,FOREIGN KEY(doc,revision) REFERENCES versions(doc,revision))`,
 	"doc_links":          `CREATE TABLE doc_links (source TEXT NOT NULL REFERENCES documents(id),target TEXT NOT NULL,PRIMARY KEY(source,target))`,
 	"doc_backlinks":      `CREATE INDEX doc_backlinks ON doc_links(target,source)`,
@@ -48,9 +59,10 @@ type Store struct {
 	db        *sql.DB
 	mu        sync.Mutex
 	observers map[chan struct{}]string
+	rooms     map[string]map[*Presence]struct{}
 }
 
-var generations = [][]string{{"documents", "versions", "members", "invites"}, {"proposals", "chat_links"}, {"folders", "placements", "writing_threads", "writing_turns"}, {"search_heads", "doc_links", "doc_backlinks", "joint_sessions", "joint_sources", "joint_dependencies"}}
+var generations = [][]string{{"documents", "versions", "members", "invites"}, {"proposals", "chat_links"}, {"folders", "placements", "writing_threads", "writing_turns"}, {"search_heads", "doc_links", "doc_backlinks", "joint_sessions", "joint_sources", "joint_dependencies"}, {"doc_members", "doc_names", "live_floor", "discussions", "doc_discussions", "comments"}}
 
 func createTables(tx *sql.Tx, version int) error {
 	for _, name := range generations[version-1] {
@@ -62,7 +74,7 @@ func createTables(tx *sql.Tx, version int) error {
 }
 
 func Open(path string) (*Store, error) {
-	spec := sqliteutil.Spec{Kind: "documents", MinimumVersion: 1, CurrentVersion: 4,
+	spec := sqliteutil.Spec{Kind: "documents", MinimumVersion: 1, CurrentVersion: 5,
 		ValidateExisting: func(tx *sql.Tx) error {
 			var version int
 			if err := tx.QueryRow("PRAGMA user_version").Scan(&version); err != nil {
@@ -90,15 +102,16 @@ func Open(path string) (*Store, error) {
 				return createTables(tx, 3)
 			}},
 			{FromVersion: 3, ToVersion: 4, Apply: migrateKnowledge},
+			{FromVersion: 4, ToVersion: 5, Apply: migrateCollaboration},
 		},
 		Pragmas: []string{"PRAGMA foreign_keys=ON", "PRAGMA journal_mode=WAL", "PRAGMA busy_timeout=3000"},
 		Initialize: func(tx *sql.Tx) error {
-			for version := range generations {
+			for version := range generations[:4] {
 				if err := createTables(tx, version+1); err != nil {
 					return err
 				}
 			}
-			return nil
+			return migrateCollaboration(tx)
 		}, Verify: verify}
 	if _, err := sqliteutil.Inspect(path, spec); err != nil {
 		return nil, err
@@ -107,11 +120,11 @@ func Open(path string) (*Store, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Store{db: db, observers: make(map[chan struct{}]string)}, nil
+	return &Store{db: db, observers: make(map[chan struct{}]string), rooms: make(map[string]map[*Presence]struct{})}, nil
 }
 
 func verify(tx *sql.Tx) error {
-	if err := verifySchema(tx, 4); err != nil {
+	if err := verifySchema(tx, 5); err != nil {
 		return err
 	}
 	var invalid bool
@@ -128,7 +141,10 @@ func verify(tx *sql.Tx) error {
 	if invalid {
 		return errors.New("inconsistent private document data")
 	}
-	return verifyKnowledge(tx)
+	if err := verifyKnowledge(tx); err != nil {
+		return err
+	}
+	return verifyCollaboration(tx)
 }
 
 func verifySchema(tx *sql.Tx, version int) error {
@@ -149,7 +165,11 @@ func verifySchema(tx *sql.Tx, version int) error {
 		if err := rows.Scan(&name, &ddl); err != nil {
 			return err
 		}
-		if schema[name] != ddl || !expected[name] {
+		definition := schema[name]
+		if version >= 5 && accessSchema[name] != "" {
+			definition = accessSchema[name]
+		}
+		if definition != ddl || !expected[name] {
 			return fmt.Errorf("unexpected documents schema object %q", name)
 		}
 		count++
@@ -196,6 +216,10 @@ func key(o Owner) string {
 
 type Summary struct {
 	Placement
+	Role       string `json:"role"`
+	Grant      string `json:"grant,omitempty"`
+	Floor      int64  `json:"floor,omitempty"`
+	Shared     bool   `json:"shared,omitempty"`
 	ProposalID string `json:"proposal_id,omitempty"`
 	ID         string `json:"id"`
 	Title      string `json:"title"`
@@ -217,13 +241,13 @@ type Content struct {
 }
 
 // Use the same membership predicate for listings, historical snapshots and writes.
-const fields = `coalesce(l.folder,''),coalesce(l.favorite,0),coalesce(l.pinned,0),coalesce(l.visited,0),d.id,v.title,v.revision,v.updated,d.owner=?1,(d.owner=?1 OR coalesce(m.editable,0)) AND d.archived=0,d.archived,coalesce((SELECT p.id FROM proposals p WHERE p.actor=?1 AND p.doc=d.id AND v.revision=d.revision),'')`
+const fields = `coalesce(l.folder,''),coalesce(l.favorite,0),coalesce(l.pinned,0),coalesce(l.visited,0),d.id,v.title,v.revision,v.updated,d.owner=?1,(d.owner=?1 OR coalesce(m.editable,0)) AND d.archived=0,d.archived,coalesce((SELECT p.id FROM proposals p WHERE p.actor=?1 AND p.doc=d.id AND v.revision=d.revision),''),CASE WHEN d.owner=?1 THEN 'owner' ELSE m.role END,coalesce(m.grant_id,''),max(coalesce(m.since,1),coalesce((SELECT f.revision FROM live_floor f WHERE f.doc=d.id),d.revision)),EXISTS(SELECT 1 FROM members a WHERE a.doc=d.id)`
 const documentJoins = ` FROM documents d JOIN versions v ON v.doc=d.id LEFT JOIN placements l ON l.doc=d.id AND l.actor=?1 LEFT JOIN members m ON m.actor=?1 AND m.doc=d.id`
 const membership = ` WHERE (d.owner=?1 OR (d.archived=0 AND v.revision>=m.since))`
 const visible = documentJoins + membership
 
 func (v *Summary) fields() []any {
-	return []any{&v.Folder, &v.Favorite, &v.Pinned, &v.Visited, &v.ID, &v.Title, &v.Revision, &v.Updated, &v.Owner, &v.Editable, &v.Archived, &v.ProposalID}
+	return []any{&v.Folder, &v.Favorite, &v.Pinned, &v.Visited, &v.ID, &v.Title, &v.Revision, &v.Updated, &v.Owner, &v.Editable, &v.Archived, &v.ProposalID, &v.Role, &v.Grant, &v.Floor, &v.Shared}
 }
 
 // List returns the current library, or a page of versions before an exclusive cursor.
@@ -326,6 +350,8 @@ func (c Content) valid() bool {
 }
 
 type Change struct {
+	Live            bool     `json:"live,omitempty"`
+	Grant           string   `json:"grant,omitempty"`
 	Folder          string   `json:"folder,omitempty"`
 	SelectedChanges []int    `json:"selected_changes,omitempty"`
 	ProposalID      string   `json:"proposal_id,omitempty"`
@@ -365,6 +391,9 @@ func (s *Store) save(ctx context.Context, o Owner, id string, c Change, origin O
 	if c.Archived != nil {
 		modes++
 	}
+	if c.Live && (c.Base == 0 || c.Content == nil) {
+		return empty, ErrInvalid
+	}
 	if (c.Folder != "" && c.Base != 0) || c.SelectedChanges != nil && c.ProposalID == "" || modes != 1 || c.Base == 0 && c.Content == nil {
 		return empty, ErrInvalid
 	}
@@ -384,6 +413,8 @@ func (s *Store) save(ctx context.Context, o Owner, id string, c Change, origin O
 		}
 	} else if err != nil {
 		return empty, err
+	} else if (c.Live || c.Grant != "") && c.Grant != doc.Grant {
+		return empty, ErrConflict
 	} else if c.Base == 0 || c.Base != doc.Revision {
 		if c.Content != nil && doc.Editable && doc.Revision == c.Base+1 && doc.Title == c.Content.Title && doc.Markdown == c.Content.Markdown && (c.Base != 0 || doc.Owner) {
 			if origin.Thread != "" {
@@ -459,7 +490,7 @@ func (s *Store) save(ctx context.Context, o Owner, id string, c Change, origin O
 			return empty, err
 		}
 	}
-	if err := appendSnapshot(ctx, tx, id, c.Base+1, doc); err != nil {
+	if err := appendSnapshot(ctx, tx, id, c.Base+1, doc, c.Live); err != nil {
 		return empty, err
 	}
 	if origin.Thread != "" {
@@ -474,12 +505,22 @@ func (s *Store) save(ctx context.Context, o Owner, id string, c Change, origin O
 	return saved, s.commit(tx, users)
 }
 
-func appendSnapshot(ctx context.Context, tx *sql.Tx, id string, next int64, doc Document) error {
+func appendSnapshot(ctx context.Context, tx *sql.Tx, id string, next int64, doc Document, live bool) error {
+	if next > 1 {
+		if err := moveDiscussions(ctx, tx, id, next-1, doc.Markdown); err != nil {
+			return err
+		}
+	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO versions(doc,revision,title,markdown,updated) VALUES(?,?,?,?,?)`, id, next, doc.Title, doc.Markdown, time.Now().UnixMilli()); err != nil {
 		return err
 	}
 	if _, err := tx.ExecContext(ctx, `UPDATE documents SET revision=?,archived=? WHERE id=?`, next, doc.Archived, id); err != nil {
 		return err
+	}
+	if !live {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO live_floor(doc,revision) VALUES(?,?) ON CONFLICT(doc) DO UPDATE SET revision=excluded.revision`, id, next); err != nil {
+			return err
+		}
 	}
 	if err := invalidateJoint(ctx, tx, id, ""); err != nil {
 		return err

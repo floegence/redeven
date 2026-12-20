@@ -1,0 +1,446 @@
+import { Button } from '@floegence/floe-webapp-core/ui';
+import { Check, MessageSquare, RotateCcw, Send, X } from 'lucide-solid';
+import { batch, createEffect, createMemo, createSignal, For, on, onCleanup, Show } from 'solid-js';
+import { useI18n } from '../i18n';
+import { createClientId } from '../utils/clientId';
+import { Avatar, personName } from './People';
+import { bytes } from './documentText';
+import { moveQuote, type Person } from './collaboration';
+import type { TextSurface } from './textSurface';
+import type { DocsWorkspace, Label, Span } from './workspace';
+
+type Comment = { id: string; author: Person; message: string; created: number; seq: number };
+export type Discussion = {
+  id: string;
+  quote: string;
+  offset: number;
+  resolved: boolean;
+  version: number;
+  total: number;
+  can_resolve: boolean;
+  first: Comment;
+};
+type List = { revision: number; items: Discussion[] };
+type Anchor = { offset: number; quote: string; revision: number };
+export function commentSpan(item: Discussion): Span {
+  return { start: item.offset, end: item.offset + item.quote.length };
+}
+export function createDiscussions(
+  w: DocsWorkspace,
+  visible: () => boolean,
+  write: () => boolean,
+  surface: () => TextSurface | undefined,
+  expand: () => void,
+) {
+  const [open, setOpen] = createSignal(false),
+    [resolved, setResolved] = createSignal(false),
+    [selected, setSelected] = createSignal(''),
+    [anchor, setAnchor] = createSignal<Anchor>();
+  const [drafts, setDrafts] = createSignal<Record<string, string>>({});
+  const attempts = new Map<string, { id: string; message: string }>();
+  const [list, setList] = createSignal<List>();
+  const [failed, setFailed] = createSignal<Label>();
+  const [busy, setBusy] = createSignal(false);
+  const [reload, retry] = createSignal(0);
+  const docKey = createMemo(() => {
+    const d = w.head();
+    return d && !d.archived ? d.id + '/' + (d.grant ?? '') : '';
+  });
+  const id = () => w.head()?.id;
+  const canPost = () =>
+    write() && !w.remote() && !w.head()?.archived && (w.head()?.editable || w.head()?.role === 'commenter');
+  const threads = () => list()?.items ?? [];
+  const active = createMemo(() => threads().filter((item) => !item.resolved));
+  const current = () => threads().find((item) => item.id === selected());
+  const anchored = () => list()?.revision === w.head()?.revision && !w.dirty() && !w.remote();
+  const text = () => drafts()[selected()] ?? '';
+  const setText = (value: string) => setDrafts((prev) => ({ ...prev, [selected()]: value }));
+  const refresh = () => retry((n) => n + 1);
+  function close() {
+    setOpen(false);
+  }
+  createEffect(
+    on(docKey, () => {
+      batch(() => {
+        close();
+        setSelected('');
+        setAnchor();
+        setList();
+        setFailed();
+        setDrafts({});
+        attempts.clear();
+        setResolved(false);
+        setBusy(false);
+      });
+    }),
+  );
+  createEffect(
+    on(w.head, (next, previous) => {
+      const a = anchor();
+      if (
+        !a ||
+        !next ||
+        !previous ||
+        previous.id !== next.id ||
+        previous.grant !== next.grant ||
+        previous.revision !== a.revision ||
+        !next.floor ||
+        next.floor > a.revision ||
+        next.revision <= a.revision
+      )
+        return;
+      const offset = moveQuote(previous.markdown, next.markdown, a.offset, a.quote);
+      if (offset !== undefined) setAnchor({ ...a, offset, revision: next.revision });
+    }),
+  );
+  createEffect(() => {
+    const key = docKey();
+    w.changed();
+    reload();
+    if (!key || !visible()) return;
+    const controller = new AbortController();
+    onCleanup(() => controller.abort());
+    void w
+      .request<List>('/' + key.split('/')[0] + '/comments', 'GET', undefined, controller.signal)
+      .then((result) => {
+        if (!controller.signal.aborted) {
+          setList(result);
+          if (failed() === 'failed') setFailed();
+        }
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setFailed('failed');
+      });
+  });
+  function show() {
+    expand();
+    setOpen(true);
+  }
+  function select(item: Discussion, jump = true) {
+    setSelected(item.id);
+    setResolved(item.resolved);
+    setFailed();
+    show();
+    if (jump && item.offset >= 0 && anchored()) surface()?.reveal(commentSpan(item));
+    queueMicrotask(() => document.getElementById('discussion-' + item.id)?.scrollIntoView({ block: 'nearest' }));
+  }
+  async function start() {
+    if (!canPost() || busy()) return;
+    const range = surface()?.selected();
+    const original = w.draft(),
+      key = docKey();
+    if (!range || range.start === range.end) {
+      setFailed('selectText');
+      show();
+      return;
+    }
+    const quote = original.markdown.slice(range.start, range.end);
+    if (!quote.trim() || bytes(quote) > 4096) {
+      setFailed('selectText');
+      show();
+      return;
+    }
+    if (!(await w.flush()) || key !== docKey() || !canPost() || w.draft() !== original) return;
+    attempts.delete('');
+    setAnchor({ offset: range.start, quote, revision: w.head()!.revision });
+    setSelected('');
+    setResolved(false);
+    setFailed();
+    show();
+  }
+  function tab(done: boolean) {
+    setResolved(done);
+    setSelected('');
+    setFailed();
+  }
+  async function send(done?: boolean) {
+    const item = current(),
+      root = anchor(),
+      message = text().trim(),
+      key = docKey(),
+      dest = selected();
+    if (!canPost() || busy() || !key || (!item && !root) || (!item && root?.revision !== w.head()?.revision)) return;
+    if (done === undefined && (!message || bytes(message) > 4096)) return;
+    setBusy(true);
+    setFailed();
+    try {
+      if (!(await w.flush()) || key !== docKey() || !canPost() || (!item && root?.revision !== w.head()?.revision)) {
+        if (key === docKey()) setFailed('stale');
+        return;
+      }
+      const earlier = attempts.get(dest);
+      const cid = earlier?.message === message ? earlier.id : createClientId();
+      if (done === undefined) attempts.set(dest, { id: cid, message });
+      await w.request('/' + id() + '/comments', 'POST', {
+        revision: w.head()!.revision,
+        ...(item ? { thread: item.id, version: item.version } : root),
+        ...(done === undefined ? { id: cid, message } : { resolved: done }),
+      });
+      if (key !== docKey()) return;
+      if (done === undefined) {
+        attempts.delete(dest);
+        setDrafts((prev) => ({ ...prev, [dest]: '' }));
+        if (!item) {
+          setAnchor();
+          setSelected(cid);
+        }
+      } else setSelected('');
+      refresh();
+    } catch (e) {
+      if (key === docKey()) {
+        setFailed((e as { status?: number }).status === 409 ? 'stale' : 'failed');
+        refresh();
+      }
+    } finally {
+      if (key === docKey()) setBusy(false);
+    }
+  }
+  return {
+    open,
+    close,
+    show,
+    select,
+    tab,
+    threads,
+    active,
+    anchored,
+    canPost,
+    selected,
+    current,
+    resolved,
+    anchor,
+    start,
+    text,
+    setText,
+    send,
+    busy,
+    failed,
+    refresh,
+    reload,
+    discard: () => {
+      attempts.delete('');
+      setAnchor();
+      setText('');
+      setFailed();
+    },
+  };
+}
+
+type State = ReturnType<typeof createDiscussions>;
+type Props = { w: DocsWorkspace; t: (l: Label) => string; state: State };
+function Message(props: { value: Comment; t: Props['t'] }) {
+  const i18n = useI18n();
+  return (
+    <div class="docs-comment">
+      <div>
+        <Avatar person={props.value.author} t={props.t} />
+        <strong>{personName(props.value.author, props.t)}</strong>
+        <small>
+          {i18n.formatDateTime(props.value.created, {
+            month: 'short',
+            day: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit',
+          })}
+        </small>
+      </div>
+      <p>{props.value.message}</p>
+    </div>
+  );
+}
+function Replies(props: Props & { thread: Discussion }) {
+  const [replies, setReplies] = createSignal<Comment[]>([]);
+  const [failed, setFailed] = createSignal(false),
+    [before, setBefore] = createSignal(0);
+  const key = createMemo(() => props.thread.id + '/' + props.thread.total);
+  createEffect(
+    on([key, before, props.state.reload], () => {
+      const controller = new AbortController();
+      onCleanup(() => controller.abort());
+      const n = before(),
+        doc = props.w.head()?.id,
+        thread = props.thread;
+      if (!doc || thread.total < 2) return;
+      void props.w
+        .request<Comment[]>('/' + doc + '/comments/' + thread.id + '/' + n, 'GET', undefined, controller.signal)
+        .then((rows) => {
+          if (controller.signal.aborted) return;
+          setFailed(false);
+          setReplies((prev) => (n ? [...rows.reverse(), ...prev.filter((r) => r.seq >= n)] : rows.reverse()));
+        })
+        .catch(() => {
+          if (!controller.signal.aborted) setFailed(true);
+        });
+    }),
+  );
+  createEffect(on(key, () => setBefore(0)));
+  return (
+    <>
+      <Show when={failed()}>
+        <button type="button" class="docs-retry" onClick={props.state.refresh}>
+          {props.t('retry')}
+        </button>
+      </Show>
+      <Show when={replies()[0]?.seq > 2}>
+        <Button size="sm" variant="ghost" onClick={() => setBefore(replies()[0].seq)}>
+          {props.t('earlier')}
+        </Button>
+      </Show>
+      <For each={replies()}>{(c) => <Message value={c} t={props.t} />}</For>
+    </>
+  );
+}
+function Compose(props: Props & { newThread?: boolean }) {
+  const { state: c, t, w } = props;
+  const i18n = useI18n();
+  const label = () => t(props.newThread ? 'addComment' : 'reply');
+  const stale = () => props.newThread && c.anchor()?.revision !== w.head()?.revision;
+  const tooLong = () => bytes(c.text().trim()) > 4096;
+  let input!: HTMLTextAreaElement;
+  queueMicrotask(() => {
+    if (input?.isConnected && props.newThread) input.focus();
+  });
+  return (
+    <div class="docs-comment-input">
+      <textarea
+        rows={2}
+        ref={input}
+        placeholder={label()}
+        aria-label={label()}
+        maxLength={4096}
+        value={c.text()}
+        readOnly={c.busy()}
+        onInput={(e) => c.setText(e.currentTarget.value)}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.isComposing) {
+            e.preventDefault();
+            void c.send();
+          }
+        }}
+      />
+      <Show when={stale() || tooLong()}>
+        <p role="alert">{t(stale() ? 'stale' : 'promptLimit')}</p>
+      </Show>
+      <div class="docs-controls">
+        <Show when={props.newThread}>
+          <Button variant="ghost" size="sm" disabled={c.busy()} onClick={c.discard}>
+            {i18n.t('common.actions.cancel')}
+          </Button>
+        </Show>
+        <Button
+          size="sm"
+          loading={c.busy()}
+          disabled={!c.text().trim() || stale() || tooLong() || c.busy()}
+          onClick={() => void c.send()}
+        >
+          <Send size={14} />
+          {label()}
+        </Button>
+      </div>
+    </div>
+  );
+}
+export function Discussions(props: Props) {
+  const { state: c, t, w } = props;
+  const i18n = useI18n();
+  const ids = createMemo(() =>
+    c
+      .threads()
+      .filter((v) => v.resolved === c.resolved())
+      .map((v) => v.id),
+  );
+  return (
+    <section
+      class="docs-discussions"
+      aria-label={t('comments')}
+      onKeyDown={(e) => {
+        if (e.key === 'Escape' && !e.isComposing) {
+          e.stopPropagation();
+          c.close();
+        }
+      }}
+    >
+      <header>
+        <MessageSquare size={16} />
+        <strong>{t('comments')}</strong>
+        <span class="docs-space" />
+        <button type="button" class="docs-icon" aria-label={i18n.t('common.actions.close')} onClick={c.close}>
+          <X />
+        </button>
+      </header>
+      <div class="docs-thread-tabs">
+        <For each={[false, true]}>
+          {(done) => (
+            <button type="button" aria-pressed={c.resolved() === done} disabled={c.busy()} onClick={() => c.tab(done)}>
+              {t(done ? 'doneThreads' : 'openThreads')} ·{' '}
+              {done ? c.threads().length - c.active().length : c.active().length}
+            </button>
+          )}
+        </For>
+      </div>
+      <div class="docs-thread-list">
+        <Show when={c.failed()}>{(error) => <p role="alert">{t(error())}</p>}</Show>
+        <Show when={c.anchor() && c.canPost() && !c.resolved() && !c.selected()}>
+          <article class="docs-thread" data-active="true">
+            <div class="docs-anchor">{c.anchor()?.quote}</div>
+            <Compose w={w} t={t} state={c} newThread />
+          </article>
+        </Show>
+        <Show when={!ids().length && !c.anchor()}>
+          <p class="docs-empty-discussions">
+            {t(c.resolved() ? 'noResolved' : c.canPost() ? 'selectText' : 'noComments')}
+          </p>
+        </Show>
+        <For each={ids()}>
+          {(id) => {
+            const thread = () => c.threads().find((v) => v.id === id)!;
+            const active = () => c.selected() === id;
+            return (
+              <article class="docs-thread" id={'discussion-' + id} data-active={active()}>
+                <button
+                  type="button"
+                  class="docs-anchor"
+                  aria-expanded={active()}
+                  disabled={c.busy()}
+                  onClick={() => c.select(thread())}
+                >
+                  {thread().quote}
+                </button>
+                <Show when={thread().offset < 0}>
+                  <small>{t('detached')}</small>
+                </Show>
+                <Message value={thread().first} t={t} />
+                <Show
+                  when={active()}
+                  fallback={
+                    <button
+                      type="button"
+                      class="docs-more-replies"
+                      disabled={c.busy()}
+                      onClick={() => c.select(thread(), false)}
+                    >
+                      {thread().total > 1
+                        ? t('replies') + ' · ' + (thread().total - 1)
+                        : t(c.canPost() && !c.resolved() ? 'reply' : 'viewer')}
+                    </button>
+                  }
+                >
+                  <Replies w={w} state={c} t={t} thread={thread()} />
+                  <Show when={c.canPost() && !c.resolved()}>
+                    <Compose w={w} state={c} t={t} />
+                  </Show>
+                  <Show when={c.canPost() && thread().can_resolve}>
+                    <Button variant="ghost" size="sm" disabled={c.busy()} onClick={() => void c.send(!c.resolved())}>
+                      {c.resolved() ? <RotateCcw size={14} /> : <Check size={14} />}
+                      {t(c.resolved() ? 'reopen' : 'resolve')}
+                    </Button>
+                  </Show>
+                </Show>
+              </article>
+            );
+          }}
+        </For>
+      </div>
+    </section>
+  );
+}

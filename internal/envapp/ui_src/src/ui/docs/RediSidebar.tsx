@@ -164,7 +164,7 @@ export function RediSidebar(props: {
         return;
       }
       setApplied(true);
-      void w.save();
+      void w.publishSuggestion();
     } catch {
       setError('failed');
     }

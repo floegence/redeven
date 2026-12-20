@@ -305,6 +305,153 @@ try {
   await b.keyboard.press('Escape');
   await button(b.locator('.docs-redi'), 'Close').click();
   result.checks.push('Shared editor cannot see the author’s writing history');
+  const online = a.locator('.docs-online');
+  await expect(online.locator('.docs-avatar')).toHaveCount(1);
+  await b.locator('.docs-online').click();
+  await dialog(b).getByRole('textbox').fill('Morgan');
+  await button(dialog(b), 'Save name').click();
+  await expect(online.locator('.docs-avatar')).toHaveAttribute('title', 'Morgan');
+  async function selectPassage(page, start, end = start) {
+    await editor(page).focus();
+    await editor(page)
+      .locator('p')
+      .first()
+      .evaluate(
+        (p, [a, b]) => globalThis.getSelection().setBaseAndExtent(p.firstChild, a, p.firstChild, b),
+        [start, end],
+      );
+    await expect.poll(() => page.evaluate(() => globalThis.getSelection().toString().length)).toBe(end - start);
+  }
+  await selectPassage(b, 8, 15);
+  await expect(a.locator('.docs-peer-caret')).toHaveText('Morgan');
+  await a.screenshot({ path: path.join(reports, 'presence.png'), animations: 'disabled' });
+  await button(b.locator('.docs-selection'), 'Add comment').click();
+  const discussion = (page) => page.locator('.docs-discussions');
+  await discussion(b).getByRole('textbox').fill('Can we keep this wording?');
+  await button(discussion(b), 'Add comment').click();
+  await expect(a.locator('.docs-comment-pin')).toHaveCount(1);
+  await a.locator('.docs-comment-pin').click();
+  await expect(discussion(a).locator('.docs-anchor')).toHaveText('refined');
+  await discussion(a).getByRole('textbox').fill('Yes, keep the wording.');
+  await button(discussion(a), 'Reply').click();
+  await expect(discussion(b)).toContainText('Yes, keep the wording.');
+  await a.screenshot({ path: path.join(reports, 'discussion.png'), animations: 'disabled' });
+  await button(discussion(a), 'Resolve').click();
+  await expect(a.locator('.docs-comment-pin')).toHaveCount(0);
+  await button(discussion(b), 'Resolved · 1').click();
+  await discussion(b).locator('.docs-anchor').click();
+  await button(discussion(b), 'Reopen').click();
+  await expect(a.locator('.docs-comment-pin')).toHaveCount(1);
+  await button(discussion(b), 'Close').click();
+  await button(discussion(a), 'Close').click();
+  result.checks.push('Presence, shared selection, anchored discussion, synchronized reply, resolve and reopen');
+  await Promise.all([selectPassage(a, 0), selectPassage(b, 23)]);
+  await Promise.all([a.keyboard.insertText('First: '), b.keyboard.insertText(' last')]);
+  await expect(editor(a)).toHaveText('First: Private refined passage last', { timeout: 8500 });
+  await expect(editor(b)).toHaveText('First: Private refined passage last');
+  await saved(a);
+  await saved(b);
+  await a.locator('.docs-comment-pin').click();
+  await expect.poll(() => a.evaluate(() => globalThis.getSelection().toString())).toBe('refined');
+  await button(discussion(a), 'Close').click();
+  await button(a, 'Share').click();
+  await expect(dialog(a)).toContainText('Morgan');
+  await a.screenshot({ path: path.join(reports, 'access.png'), animations: 'disabled' });
+  const role = dialog(a).getByRole('combobox');
+  await role.selectOption('commenter');
+  await expect(editor(b)).toHaveAttribute('contenteditable', 'false');
+  await selectPassage(b, 0, 5);
+  await expect(b.locator('.docs-ask')).toHaveCount(0);
+  await button(b.locator('.docs-selection'), 'Add comment').click();
+  await expect(discussion(b)).toContainText('First');
+  await discussion(b).getByRole('textbox').fill('Comment without edit access');
+  await button(discussion(b), 'Add comment').click();
+  await expect(discussion(b).locator('.docs-comment').filter({ hasText: 'Comment without edit access' })).toBeVisible();
+  await button(discussion(b), 'Close').click();
+  await role.selectOption('viewer');
+  await expect(b.locator('.docs-status')).toHaveText('View');
+  await selectPassage(b, 0, 5);
+  await expect(button(b.locator('.docs-selection'), 'Add comment')).toHaveCount(0);
+  await role.selectOption('editor');
+  await expect(editor(b)).toHaveAttribute('contenteditable', 'true');
+  await a.keyboard.press('Escape');
+  result.checks.push('Concurrent rich edits converge, anchor moves, named member roles update without reopening');
+  await button(a, 'Share').click();
+  await button(dialog(a), 'Comment').click();
+  await button(dialog(a), 'Create code').click();
+  const thirdCode = await invitation.inputValue();
+  await a.keyboard.press('Escape');
+  const guest = await signIn();
+  await button(guest, 'Join with code').click();
+  await dialog(guest).getByRole('textbox').fill(thirdCode);
+  await button(dialog(guest), 'Join with code').click();
+  await expect(editor(guest)).toHaveAttribute('contenteditable', 'false');
+  await expect(online.locator('.docs-avatar')).toHaveCount(2);
+  await guest.setViewportSize({ width: 390, height: 780 });
+  await guest.locator('.docs-open-comments').click();
+  await expect(discussion(guest)).toContainText('Comment without edit access');
+  await expect(discussion(guest)).not.toContainText('keep this wording');
+  await expect(editor(guest)).not.toBeVisible();
+  await guest.screenshot({ path: path.join(reports, 'compact-discussion.png'), animations: 'disabled' });
+  await button(discussion(guest), 'Close').click();
+  await selectPassage(guest, 7, 14);
+  await button(guest.locator('.docs-selection'), 'Add comment').click();
+  await discussion(guest).getByRole('textbox').fill('Still private?');
+  await button(a, 'Markdown').click();
+  const sharedSource = a.locator('.docs-source');
+  await sharedSource.fill('New ' + (await sharedSource.inputValue()));
+  await saved(a);
+  await button(a, 'Visual editor').click();
+  await expect(editor(guest)).toHaveText('New First: Private refined passage last');
+  await expect(discussion(guest).getByRole('textbox')).toHaveValue('Still private?');
+  await button(discussion(guest), 'Add comment').click();
+  await expect(discussion(guest).locator('.docs-comment').filter({ hasText: 'Still private?' })).toBeVisible();
+  await expect(discussion(guest).locator('article[data-active=true] .docs-anchor')).toHaveText('Private');
+  await button(a, 'Share').click();
+  const members = dialog(a).locator('.docs-members');
+  await expect(members.getByRole('combobox')).toHaveCount(2);
+  await button(discussion(guest), 'Close').click();
+  await members.getByRole('combobox').last().selectOption('editor');
+  await expect(editor(guest)).toHaveAttribute('contenteditable', 'true');
+  await a.keyboard.press('Escape');
+  const writers = [a, b, guest];
+  await Promise.all(writers.map((page) => button(page, 'Markdown').click()));
+  const common = await sharedSource.inputValue();
+  const contents = [
+    'A ' + common,
+    common.replace('refined', 'refined B'),
+    common.trimEnd() + ' C' + common.slice(common.trimEnd().length),
+  ];
+  await Promise.all(writers.map((page, i) => page.locator('.docs-source').fill(contents[i])));
+  await Promise.all(
+    writers.map(async (page) => {
+      await expect(page.locator('.docs-source')).toHaveValue(/^A New First: Private refined B passage last C\s*$/, {
+        timeout: 9500,
+      });
+      await saved(page);
+      await button(page, 'Visual editor').click();
+      await expect(editor(page)).toHaveText('A New First: Private refined B passage last C');
+    }),
+  );
+  result.checks.push('Pending comment survives a peer edit and three simultaneous Markdown writers converge');
+  await button(a, 'Share').click();
+  await expect(members.getByRole('combobox')).toHaveCount(2);
+  await members
+    .getByRole('button', { name: /Remove access · / })
+    .last()
+    .click();
+  await button(members, 'Remove access').click();
+  await expect(members.getByRole('combobox')).toHaveCount(1);
+  await expect(members).toContainText('Morgan');
+  await expect(guest.locator('.docs-retry')).toContainText('Access to this document ended.');
+  await expect(editor(guest)).toHaveCount(0);
+  await guest.close();
+  last = b;
+  await a.keyboard.press('Escape');
+  await expect(online.locator('.docs-avatar')).toHaveCount(1);
+  result.checks.push(
+    'Three independent identities, comment-only invitation, compact discussion, history cutoff and individual removal',
+  );
   await b.locator('.docs-title').fill('Updated from second device');
   await saved(b);
   await expect(a.locator('.docs-title')).toHaveValue('Updated from second device');

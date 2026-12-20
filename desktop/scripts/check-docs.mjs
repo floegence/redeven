@@ -146,6 +146,22 @@ await session.run(async () => {
   await side.waitFor({ state: 'hidden' });
   assert.equal((await body.innerText()).trim(), 'From Desktop');
   report.checks.push('Desktop selection toolbar and scoped Redi composer leave the text untouched');
+  await body.focus();
+  await body.locator('p').evaluate((p) => {
+    globalThis.getSelection().setBaseAndExtent(p.firstChild, 5, p.firstChild, 12);
+  });
+  await button(page.locator('.docs-selection'), 'Add comment').click();
+  const discussion = page.locator('.docs-discussions');
+  await discussion.getByRole('textbox').fill('Review the platform name');
+  await button(discussion, 'Add comment').click();
+  await discussion.locator('.docs-comment').filter({ hasText: 'Review the platform name' }).waitFor();
+  await page.locator('.docs-comment-pin').click();
+  assert.equal(await discussion.locator('.docs-anchor').innerText(), 'Desktop');
+  await page.screenshot({ path: path.join(output, 'desktop-discussion.png') });
+  await button(discussion, 'Resolve').click();
+  await page.locator('.docs-comment-pin').waitFor({ state: 'detached' });
+  await button(discussion, 'Close').click();
+  report.checks.push('Desktop anchored discussion, reveal and resolution');
   const library = page.locator('.docs-page aside');
   await button(library, 'Organize document · Desktop notes').click();
   await button(page.getByRole('dialog'), 'Add to favorites').click();

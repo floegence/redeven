@@ -9,6 +9,7 @@ import {
   FilePlus2,
   History,
   Network,
+  MessageSquare,
   ListTree,
   KeyRound,
   PanelLeft,
@@ -22,6 +23,10 @@ import { createEffect, createMemo, createSignal, on, Show, untrack } from 'solid
 import { useI18n } from '../i18n';
 import { useEnvContext } from '../pages/EnvContext';
 import { readRendererScopedUIStorageItem, writeRendererScopedUIStorageItem } from '../services/uiStorage';
+import { People } from './People';
+import { CollaborationLayer } from './CollaborationLayer';
+import { createDiscussions, Discussions } from './Discussions';
+import { sourceSurface, type TextSurface } from './textSurface';
 import { DocumentDialogs, type Panel } from './DocumentDialogs';
 import { RediSidebar, type WritingAction, type WritingSession } from './RediSidebar';
 import { SelectionTools } from './SelectionTools';
@@ -34,6 +39,7 @@ import { LibraryNav } from './LibraryNav';
 import { RichEditor } from './RichEditor';
 import { createDocsWorkspace, type DocumentRequest, type EditTarget, type Span, type Label } from './workspace';
 import './docs.css';
+import './collaboration.css';
 
 type Navigation = { request?: DocumentRequest; consumed?: (request: DocumentRequest) => void };
 export default function DocsPage(props: { visible: boolean } & Navigation) {
@@ -96,6 +102,11 @@ export function DocsLibrary(
     visible: () => props.visible,
     writable: () => props.write,
   });
+  const [surface, setSurface] = createSignal<TextSurface>();
+  const bindSurface = (next?: TextSurface) => {
+    w.bindPatch(next ? (before, after) => next.node.isConnected && next.patch(before, after) : () => false);
+    setSurface(next);
+  };
   const [filter, setFilter] = createSignal('all');
   const [query, setQuery] = createSignal('');
   const [source, setSource] = createSignal(false);
@@ -142,6 +153,17 @@ export function DocsLibrary(
   const [expanded, setExpanded] = createSignal(false);
   let askButton: HTMLButtonElement | undefined;
   let opening = 0;
+  const discussion = createDiscussions(
+    w,
+    () => props.ready && props.visible,
+    () => props.ready && props.write,
+    surface,
+    () => {
+      opening++;
+      setExpanded(false);
+      setDetail(true);
+    },
+  );
   const sidebar = () => !!writing() && expanded();
   const hideSidebar = () => {
     opening++;
@@ -261,6 +283,7 @@ export function DocsLibrary(
   }
   async function startWriting(kind: 'header' | 'selection' | 'new', action?: WritingAction) {
     if (!canAsk() || w.remote()) return;
+    discussion.close();
     if (kind === 'header' && sidebar()) {
       hideSidebar();
       return;
@@ -344,9 +367,12 @@ export function DocsLibrary(
             ? 'archived'
             : w.editable()
               ? 'saved'
-              : 'viewer';
+              : w.head()?.role === 'commenter'
+                ? 'commenter'
+                : 'viewer';
   const toggleLibrary = () => {
-    if (sidebar() && container.clientWidth <= 1080) {
+    if ((sidebar() || discussion.open()) && container.clientWidth <= 1080) {
+      discussion.close();
       setExpanded(false);
       setCollapsed(false);
       setDetail(false);
@@ -387,7 +413,7 @@ export function DocsLibrary(
       aria-label={t('title')}
       data-detail={detail()}
       data-collapsed={collapsed()}
-      data-writing={sidebar()}
+      data-writing={sidebar() || discussion.open()}
       onKeyDown={(event) => {
         if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 's') {
           event.preventDefault();
@@ -502,6 +528,22 @@ export function DocsLibrary(
                   {t(status())}
                 </span>
                 <span class="docs-space" />
+                <Show when={!doc().archived}>
+                  <People w={w} t={t} write={props.write && props.ready} />
+                  <button
+                    class="docs-icon docs-open-comments"
+                    type="button"
+                    aria-label={t('comments')}
+                    title={t('comments')}
+                    aria-pressed={discussion.open()}
+                    onClick={() => (discussion.open() ? discussion.close() : discussion.show())}
+                  >
+                    <MessageSquare />
+                    <Show when={discussion.active().length}>
+                      <small>{discussion.active().length}</small>
+                    </Show>
+                  </button>
+                </Show>
                 <Show when={props.execute && doc().editable && props.write}>
                   <button
                     ref={askButton}
@@ -618,7 +660,11 @@ export function DocsLibrary(
               </Show>
               <SelectionTools
                 t={t}
-                enabled={props.visible && canAsk() && !w.remote() && !panel()}
+                enabled={
+                  props.visible && (canAsk() || !!discussion.canPost()) && !w.composing() && !w.remote() && !panel()
+                }
+                redi={canAsk()}
+                comment={discussion.canPost() ? () => void discussion.start() : undefined}
                 open={(key) => void startWriting('selection', key)}
               />
               <Show when={props.visible && w.editable() && !panel() && !w.composing()}>
@@ -666,7 +712,10 @@ export function DocsLibrary(
                           when={!source()}
                           fallback={
                             <textarea
-                              ref={text}
+                              ref={(node) => {
+                                text = node;
+                                bindSurface(sourceSurface(node));
+                              }}
                               aria-label={t('source')}
                               value={w.draft().markdown}
                               class="docs-source"
@@ -681,6 +730,8 @@ export function DocsLibrary(
                         >
                           <RichEditor
                             initial={untrack(w.draft).markdown}
+                            markdown={() => w.draft().markdown}
+                            surface={bindSurface}
                             query={query().trim()}
                             reveal={
                               reveal()?.id === doc().id && reveal()?.term === query().trim() ? reveal() : undefined
@@ -705,6 +756,14 @@ export function DocsLibrary(
                         </Show>
                       )}
                     </Show>
+                    <CollaborationLayer
+                      w={w}
+                      t={t}
+                      surface={surface()}
+                      state={discussion}
+                      visible={props.visible && props.ready}
+                      write={props.write}
+                    />
                   </div>
                 </div>
               </div>
@@ -712,6 +771,9 @@ export function DocsLibrary(
           )}
         </Show>
       </main>
+      <Show when={discussion.open() && w.head() && !w.head()?.archived}>
+        <Discussions w={w} t={t} state={discussion} />
+      </Show>
       <Show when={writing()} keyed>
         {(session) => (
           <RediSidebar
