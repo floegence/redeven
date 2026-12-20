@@ -411,7 +411,9 @@ export function createFlowerScrollTailController(
         captureReadingAnchor();
       }
     }
-    if (!node || !userScroll || !anchor?.reading) return;
+    // Only confirmed travel may advance a reading anchor. A clamp during
+    // replacement must leave the wheel eligible for no-movement expiry.
+    if (!node || !userScroll || userScroll.pending || !anchor?.reading) return;
     const delta = scrollTop - knownScrollTop;
     // Scroll and before-paint layout may arrive in either order. Consume native
     // movement before either updates the baseline, even when offscreen content

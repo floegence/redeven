@@ -94,6 +94,41 @@ describe('Redi viewport input ownership', () => {
     expect(viewport.scrollTop).toBe(movement ? 300 + movement : 400);
   });
 
+  it.each(['scroll first', 'layout first', 'then a real scroll'])('settles a pending edit wheel when a shorter reply clamps the viewport (%s)', async order => {
+    const { controller, viewport, title, frame, pending } = harness({ smoothContentGrowth: true });
+    let height = 500;
+    const space = () => parseFloat(viewport.style.getPropertyValue('--flower-reading-tail-space')) || 0;
+    Object.defineProperty(viewport, 'scrollHeight', { get: () => height + space() });
+    vi.spyOn(title, 'getBoundingClientRect').mockImplementation(() => new DOMRect(0, 320 - viewport.scrollTop, 200, height - 320));
+    controller.restoreReadingAnchor(title, 20);
+    const request = controller.deferReturn();
+    viewport.dispatchEvent(new WheelEvent('wheel', { deltaY: -0.05 }));
+    // The long answer disappears before the wheel default action. The browser
+    // clamps to the new limit, without any travel into earlier content.
+    height = 350;
+    viewport.scrollTop = 250;
+    if (order === 'scroll first') viewport.dispatchEvent(new Event('scroll'));
+    controller.flushLayout();
+    controller.restoreReadingAnchor(title, 20);
+    if (order !== 'scroll first') viewport.dispatchEvent(new Event('scroll'));
+    controller.scrollToBottom({ smooth: true }, request.current);
+    expect(controller.followingLatest()).toBe(false);
+    expect(viewport.scrollTop).toBe(300);
+    expect(space()).toBe(50);
+    const reading = order === 'then a real scroll';
+    if (reading) {
+      viewport.scrollTop -= 1;
+      viewport.dispatchEvent(new Event('scroll'));
+    }
+    frame(); frame();
+    await Promise.resolve();
+    for (let i = 0; i < 36; i++) frame();
+    expect(controller.followingLatest()).toBe(!reading);
+    expect(viewport.scrollTop).toBe(reading ? 299 : 250);
+    expect(space()).toBe(reading ? 49 : 0);
+    expect(pending()).toBe(0);
+  });
+
   it('invalidates an edit return on selection, supersession, rebind or disposal', () => {
     const { controller, viewport, title } = harness({ smoothContentGrowth: true });
     const first = controller.deferReturn();
