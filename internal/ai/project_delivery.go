@@ -213,7 +213,7 @@ func (s *Service) beginProjectDelivery(ctx context.Context, meta *session.Meta, 
 		if !slices.Contains(workspace.Roles[index].WorkerAgents, id) || slices.Contains(request.Workers[:position], id) {
 			return empty, ErrDeliveryWorker
 		}
-		cli, _, err := resolveProjectWorker(id, path, s.stateDir, workspace.Execution.AntigravityLauncher)
+		cli, err := resolveWorkerAgent(ctx, id, s.shell, path, s.stateDir)
 		if err != nil || !cli.supportsDevelopment() || request.Scope != nil && cli.version != request.Scope.Version {
 			return empty, ErrDeliveryWorker
 		}

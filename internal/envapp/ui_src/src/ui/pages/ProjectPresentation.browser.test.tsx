@@ -48,7 +48,7 @@ function example(chinese: boolean) {
   const launches: Parameters<FlowerSurfaceAdapter['launchTurn']>[0][] = [];
   const preparations: Record<string,unknown>[] = [];
   const deliveries: Record<string,unknown>[] = [];
-  return {project,roles,works,task,summaries,branches,question,followup,conversation,launches,preparations,deliveries,modelQueries:[] as string[],execution:undefined as ExecutionPolicy | undefined,unavailable:false,magpieAvailable:true,waitForWorkers:undefined as Promise<void> | undefined,sandboxBlocked:false,dropReceipt:false,platform:'',replies:0,proposal:false,staleEvidence:false,seen:0,applied:0,interrupted:false,editID:'',returned:''};
+  return {project,roles,works,task,summaries,branches,question,followup,conversation,launches,preparations,deliveries,modelQueries:[] as string[],execution:undefined as ExecutionPolicy | undefined,unavailable:false,waitForWorkers:undefined as Promise<void> | undefined,sandboxBlocked:false,dropReceipt:false,platform:'',replies:0,proposal:false,staleEvidence:false,seen:0,applied:0,interrupted:false,editID:'',returned:''};
 }
 
 let fixture: ReturnType<typeof example>;
@@ -292,7 +292,7 @@ function mount(withManager = false) {
       case `${api}/atlas`: data = state; break;
       case `${api}/atlas/workers/catalog`:
         await fixture.waitForWorkers;
-        data = {items:['codex','opencode','pi','claude_code','antigravity'].map(id => ({id,magpie_available:id === 'antigravity' && fixture.magpieAvailable,available:!fixture.unavailable || id !== 'opencode',reason:'not_installed',task_mode:'development',version:'1.0'}))}; break;
+        data = {items:['codex','opencode','pi','claude_code','antigravity'].map(id => ({id,available:!fixture.unavailable || id !== 'opencode',reason:'not_installed',task_mode:'development',version:'1.0'}))}; break;
       case `${api}/atlas/roles/manager`: {
         expect(init?.method).toBe('PATCH');
         const body = JSON.parse(String(init?.body));
@@ -314,7 +314,7 @@ function mount(withManager = false) {
         expect(init?.method).toBe('POST');
         expect(new Headers(init?.headers).get('X-Redeven-Project-ID')).toBe('atlas');
         fixture.modelQueries.push(String(input));
-        if (String(input).endsWith('/antigravity/models?launcher=magpie')) {
+        if (url.includes('/antigravity/') && fixture.waitForWorkers) {
           data = {models:['gateway/group/model-v3:fast']};
           break;
         }
@@ -515,45 +515,13 @@ it('manages role access in settings for an existing project without an Antigravi
   expect(fixture.launches).toHaveLength(0);
 },30000);
 
-it('uses the selected Antigravity launcher for discovery and restores the saved model on cancel', async () => {
-  await page.viewport(1380,1120);
-  localStorage.setItem('redeven_ui_language_preference','zh-CN');
-  fixture = example(true);
-  Object.assign(fixture.roles[1], {worker_agents:['antigravity']});
-  const host = mount(true);
-  await openWorkerSettings(host);
-  const agy = page.getByRole('combobox',{name:'Antigravity CLI · 任务 Worker 模型'});
-  const magpie = page.getByRole('checkbox',{name:'使用 Magpie 启动'});
-  await expect.element(magpie).not.toBeChecked();
-  await agy.click();
-  await page.getByRole('option',{name:'fixture-b'}).click();
-  await page.getByText('使用 Magpie 启动').click();
-  await expect.element(agy).toHaveTextContent('Agent 默认模型');
-  await agy.click();
-  await page.getByRole('option',{name:'gateway/group/model-v3:fast'}).click();
-  expect(fixture.modelQueries).toEqual([expect.stringContaining('launcher=native'),expect.stringContaining('launcher=magpie')]);
-  await page.getByRole('button',{name:'保存',exact:true}).click();
-  await expect.poll(() => fixture.project.revision).toBe(2);
-  await page.getByRole('button',{name:/关闭.*设置/}).click();
-  await openWorkerSettings(host);
-  await expect.element(magpie).toBeChecked();
-  await expect.element(agy).toHaveTextContent('gateway/group/model-v3:fast');
-  await capture(host.querySelector<HTMLElement>('.pr-worker-entry:last-child')!);
-  await page.getByText('使用 Magpie 启动').click();
-  await expect.element(agy).toHaveTextContent('Agent 默认模型');
-  await page.getByRole('button',{name:'取消',exact:true}).click();
-  await expect.element(magpie).toBeChecked();
-  await expect.element(agy).toHaveTextContent('gateway/group/model-v3:fast');
-  expect(fixture.launches).toHaveLength(0);
-},30000);
-
 it('loads a saved Antigravity model when the picker opens before CLI detection finishes', async () => {
   await page.viewport(1380,1120);
   localStorage.setItem('redeven_ui_language_preference','zh-CN');
   fixture = example(true);
   let ready!: () => void;
   fixture.waitForWorkers = new Promise<void>(resolve => { ready = resolve; });
-  fixture.execution = {default:{mode:'auto'},roles:{},concurrent:8,per_day:0,antigravity_launcher:'magpie',worker_models:{antigravity:'gateway/group/model-v3:fast'}};
+  fixture.execution = {default:{mode:'auto'},roles:{},concurrent:8,per_day:0,worker_models:{antigravity:'gateway/group/model-v3:fast'}};
   Object.assign(fixture.roles[1], {worker_agents:['antigravity']});
   const host = mount(true);
   await openWorkerSettings(host);
@@ -561,28 +529,7 @@ it('loads a saved Antigravity model when the picker opens before CLI detection f
   expect(fixture.modelQueries).toHaveLength(0);
   ready();
   await expect.element(page.getByRole('option',{name:'gateway/group/model-v3:fast'})).toBeEnabled();
-  expect(fixture.modelQueries).toEqual([expect.stringContaining('launcher=magpie')]);
-},30000);
-
-it('shows a missing saved Magpie launcher without silently querying standalone Antigravity', async () => {
-  await page.viewport(1380,1120);
-  localStorage.setItem('redeven_ui_language_preference','zh-CN');
-  fixture = example(true);
-  fixture.magpieAvailable = false;
-  fixture.execution = {default:{mode:'auto'},roles:{},concurrent:8,per_day:0,antigravity_launcher:'magpie'};
-  Object.assign(fixture.roles[1], {worker_agents:['antigravity']});
-  const host = mount(true);
-  await openWorkerSettings(host);
-  const agy = page.getByRole('combobox',{name:'Antigravity CLI · 任务 Worker 模型'});
-  await expect.element(page.getByText('未安装 Magpie')).toBeVisible();
-  await expect.element(agy).toBeDisabled();
-  expect(fixture.modelQueries).toHaveLength(0);
-  await page.getByText('使用 Magpie 启动').click();
-  await expect.element(agy).toBeEnabled();
-  await agy.click();
-  await page.getByRole('option',{name:'fixture-b'}).click();
-  expect(fixture.modelQueries).toEqual([expect.stringContaining('launcher=native')]);
-  expect(fixture.launches).toHaveLength(0);
+  expect(fixture.modelQueries).toEqual([expect.stringMatching(/antigravity\/models$/)]);
 },30000);
 
 it('keeps Antigravity CLI and Claude Code choices and models separate', async () => {

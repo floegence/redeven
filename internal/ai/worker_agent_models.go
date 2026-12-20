@@ -28,22 +28,30 @@ var errWorkerModel = errors.New("Task Worker model unavailable. Check the Worker
 
 // ProjectWorkerModels lists development models for an interactive settings request.
 // Pass IDs across the API boundary, never CLI configuration or provider metadata.
-func (s *Service) ProjectWorkerModels(ctx context.Context, worker string, launcher projects.AntigravityLauncher) ([]string, error) {
+func (s *Service) ProjectWorkerModels(ctx context.Context, worker string) ([]string, error) {
 	s.mu.Lock()
 	ready := s.workerAgents != nil && !s.serviceClosing
 	s.mu.Unlock()
 	if !ready || !(workerAgentCLI{id: worker}).supportsDevelopment() {
 		return nil, ErrDeliveryWorker
 	}
-	cli, binary, err := findWorkerAgent(worker, "", launcher)
+	cli, err := workerCLI(worker, s.shell, "")
 	if err != nil {
 		return nil, err
 	}
-	return workerModels(ctx, cli, binary, s.stateDir, "")
+	return workerModels(ctx, cli, s.stateDir, "")
 }
 
-func workerModels(ctx context.Context, cli workerAgentCLI, binary, stateDir, repo string) ([]string, error) {
+func workerModels(ctx context.Context, cli workerAgentCLI, stateDir, repo string) ([]string, error) {
+	dir, err := workerPrivateDir(stateDir, "models-")
+	if err != nil {
+		return nil, errWorkerModel
+	}
+	defer os.RemoveAll(dir)
+	ctx, cancel := context.WithTimeout(ctx, 15*time.Second)
+	defer cancel()
 	var args []string
+	var cmd *exec.Cmd
 	var script []byte
 	switch cli.id {
 	case "codex":
@@ -57,8 +65,8 @@ func workerModels(ctx context.Context, cli workerAgentCLI, binary, stateDir, rep
 		if err != nil {
 			return nil, errWorkerModel
 		}
-		args = []string{"--input-type=module", "-", binary}
-		binary = node
+		argv := append([]string{"--input-type=module", "-", "/bin/sh"}, cli.invocation(dir, "", repo)...)
+		cmd = workerCommandProcess(ctx, node, argv, dir, workerAgentEnvironment(os.Environ(), repo))
 	case "antigravity":
 		args = []string{"models"}
 	case "opencode":
@@ -68,14 +76,9 @@ func workerModels(ctx context.Context, cli workerAgentCLI, binary, stateDir, rep
 	default:
 		return nil, errWorkerModel
 	}
-	dir, err := workerPrivateDir(stateDir, "models-")
-	if err != nil {
-		return nil, errWorkerModel
+	if cmd == nil {
+		cmd = cli.process(ctx, args, dir, "", repo)
 	}
-	defer os.RemoveAll(dir)
-	ctx, cancel := context.WithTimeout(ctx, 12*time.Second)
-	defer cancel()
-	cmd := workerCommandProcess(ctx, binary, cli.arguments(args), dir, workerAgentEnvironment(os.Environ(), repo))
 	var input io.WriteCloser
 	if script != nil {
 		cmd.Stdin = bytes.NewReader(script)

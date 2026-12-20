@@ -124,13 +124,13 @@ func TestProjectWorkerLaunchRejectsReplacedRepositoryAndLocalExecutable(t *testi
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", repo+string(os.PathListSeparator)+os.Getenv("PATH"))
-	if _, _, err := resolveWorkerAgent("claude_code", repo, root); err == nil || err.Error() != "untrusted_executable" {
+	if _, err := resolveWorkerAgent(t.Context(), "claude_code", "/bin/sh", repo, root); err == nil || err.Error() != "untrusted_executable" {
 		t.Fatal(err)
 	}
 	if slices.Contains(filepath.SplitList(trustedWorkerPath(repo)), repo) {
 		t.Fatal("repository on process PATH")
 	}
-	if (&Service{}).WorkerAgentCatalog().Items[0].Available {
+	if (&Service{}).WorkerAgentCatalog(t.Context()).Items[0].Available {
 		t.Fatal("catalog enabled without a worker owner")
 	}
 	if _, err := (&Service{}).StopProjectWorker(t.Context(), nil, "project", "work"); err != projects.ErrMissing {
@@ -205,7 +205,9 @@ func TestProjectWorkerRejectsLateStop(t *testing.T) {
 
 func TestWorkerCancelDrainsHelperBeforeClosingOutput(t *testing.T) {
 	dir := t.TempDir()
-	cli := filepath.Join(dir, "agy")
+	bin := t.TempDir()
+	t.Setenv("PATH", bin+":"+os.Getenv("PATH"))
+	cli := filepath.Join(bin, "agy")
 	script := `#!/bin/sh
 trap '' INT
 sleep 20 &
@@ -221,7 +223,7 @@ wait
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 8*time.Second)
 	defer cancel()
-	cmd, err := prepareWorker(ctx, workerAgentCLI{id: "antigravity"}, cli, workerAgentStartRequest{WorkingDir: dir}, identity, dir, &workerAgentOutputCapture{})
+	cmd, err := prepareWorker(ctx, workerAgentCLI{id: "antigravity", shell: "/bin/sh"}, workerAgentStartRequest{WorkingDir: dir}, identity, dir, &workerAgentOutputCapture{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -312,17 +314,17 @@ func TestProjectWorkerNativeEnvironment(t *testing.T) {
 func TestProjectWorkerVersionIsAnIdentityNotACompatibilityList(t *testing.T) {
 	bin := t.TempDir()
 	t.Setenv("PATH", bin)
-	if _, _, err := resolveWorkerAgent("claude_code", "", bin); err == nil || err.Error() != "not_installed" {
+	if _, err := resolveWorkerAgent(t.Context(), "claude_code", "/bin/sh", "", bin); err == nil || err.Error() != "not_installed" {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(bin, "claude"), []byte("#!/bin/sh\n[ \"$1\" = --version ] || exit 1\necho future\n"), 0700); err != nil {
 		t.Fatal(err)
 	}
-	if cli, _, err := resolveWorkerAgent("claude_code", "", bin); err != nil || cli.version != "future" {
+	if cli, err := resolveWorkerAgent(t.Context(), "claude_code", "/bin/sh", "", bin); err != nil || cli.version != "future" {
 		t.Fatal(cli, err)
 	}
 	for _, name := range []string{"codex", "pi", "antigravity", "opencode"} {
-		if _, _, err := resolveWorkerAgent(name, "", bin); err == nil || err.Error() != "not_installed" {
+		if _, err := resolveWorkerAgent(t.Context(), name, "/bin/sh", "", bin); err == nil || err.Error() != "not_installed" {
 			t.Fatal(name, err)
 		}
 	}
@@ -345,8 +347,8 @@ func TestProjectWorkerInstalledClaudeMetadata(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
-	cli, resolved, err := resolveWorkerAgent("claude_code", t.TempDir(), t.TempDir())
-	if err != nil || resolved != binary || cli.version == "" {
+	cli, err := resolveWorkerAgent(t.Context(), "claude_code", "/bin/sh", t.TempDir(), t.TempDir())
+	if err != nil || cli.version == "" {
 		t.Fatalf("installed CLI metadata: %+v, %v", cli, err)
 	}
 	t.Logf("verified executable identity for %s; no model invocation", cli.version)
@@ -361,16 +363,16 @@ func TestProjectWorkerNativeCandidates(t *testing.T) {
 			if err := os.WriteFile(binary, []byte("#!/bin/sh\ntest \"$1\" = --version || exit 1\necho fixture\n"), 0700); err != nil {
 				t.Fatal(err)
 			}
-			cli, resolved, err := resolveWorkerAgent(id, "", t.TempDir())
-			if err != nil || cli.taskMode() != "development" || resolved != binary {
-				t.Errorf("%+v %s %v", cli, resolved, err)
+			cli, err := resolveWorkerAgent(t.Context(), id, "/bin/sh", "", t.TempDir())
+			if err != nil || cli.taskMode() != "development" {
+				t.Errorf("%+v %v", cli, err)
 			}
-			if _, _, err = findWorkerAgent(id, bin, ""); err == nil || err.Error() != "untrusted_executable" {
+			if _, err = workerCLI(id, "/bin/sh", bin); err == nil || err.Error() != "untrusted_executable" {
 				t.Error("accepted repository executable", err)
 			}
-			facts := routingFacts("role", projects.WorkerRoute{Preference: projects.WorkerPreference{Mode: "instruction"}, Workers: []string{id}, WorkerModels: map[string]string{id: "fixture"}}, nil, true)
+			facts := routingFacts("role", projects.WorkerRoute{Preference: projects.WorkerPreference{Mode: "instruction"}, Workers: []string{id}, WorkerModels: map[string]string{id: "fixture"}}, nil)
 			candidate := facts["candidates"].([]map[string]any)[0]
-			if candidate["on_path"] != true || candidate["worker_model"] != "fixture" || candidate["task_mode"] != "development" {
+			if candidate["on_path"] != nil || candidate["worker_model"] != "fixture" || candidate["task_mode"] != "development" {
 				t.Errorf("incorrect candidate %v", candidate)
 			}
 		})

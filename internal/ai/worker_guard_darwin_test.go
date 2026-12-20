@@ -46,9 +46,9 @@ func TestInstalledWorkerNativeShell(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			cli, binary := installedModelCLI(t, id)
+			cli := installedModelCLI(t, id)
 			request := workerAgentStartRequest{WorkingDir: repo, WorkerID: id, RoleSoul: "Act as the project developer.", Task: "Bounded fixture assignment"}
-			cmd, err := prepareWorker(ctx, cli, binary, request, identity, repo, nil)
+			cmd, err := prepareWorker(ctx, cli, request, identity, repo, nil)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -95,7 +95,7 @@ func TestInstalledWorkerReadOnlyProfile(t *testing.T) {
 		}
 		writeNativeCommand(w, r, "printf fixture > result && echo WRITE_ALLOWED")
 	})
-	cli, binary := installedModelCLI(t, "codex")
+	cli := installedModelCLI(t, "codex")
 	identity, err := workerDirectoryIdentity(repo)
 	if err != nil {
 		t.Fatal(err)
@@ -103,7 +103,7 @@ func TestInstalledWorkerReadOnlyProfile(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 25*time.Second)
 	defer cancel()
 	request := workerAgentStartRequest{WorkingDir: repo, WorkerID: cli.id, RoleSoul: "Act as the project developer.", Task: "Bounded fixture assignment"}
-	cmd, err := prepareWorker(ctx, cli, binary, request, identity, repo, nil)
+	cmd, err := prepareWorker(ctx, cli, request, identity, repo, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

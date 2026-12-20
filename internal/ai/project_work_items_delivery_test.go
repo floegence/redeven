@@ -452,11 +452,11 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 		}
 	}
 	if !clone {
-		cli, binary, err := resolveWorkerAgent(agent, paths[0], opts.StateDir)
+		cli, err := resolveWorkerAgent(t.Context(), agent, opts.Shell, paths[0], opts.StateDir)
 		if err != nil {
 			t.Fatal(err)
 		}
-		models, err := workerModels(ctx, cli, binary, opts.StateDir, paths[0])
+		models, err := workerModels(ctx, cli, opts.StateDir, paths[0])
 		if err != nil || len(models) == 0 {
 			t.Fatal("worker models unavailable", err)
 		}
@@ -504,7 +504,7 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 		begin := func(marker string) string {
 			request := ProjectDeliveryRequest{RequestID: uuid.NewString(), RoleID: role, Version: 1, ModelID: "openai/gpt-5-mini", Delivery: projects.Delivery{Goal: marker, Repository: repoIDs[marker], Criteria: "CHECK_PASSED and isolation", Workers: []string{agent}}}
 			if bothFromChat || marker == markers[0] {
-				if _, _, err := resolveWorkerAgent(agent, paths[0], opts.StateDir); err != nil {
+				if _, err := resolveWorkerAgent(t.Context(), agent, opts.Shell, paths[0], opts.StateDir); err != nil {
 					t.Fatalf("development adapter %s: %v", agent, err)
 				}
 				key := uuid.NewString()

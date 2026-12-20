@@ -10,10 +10,8 @@ import { developmentWorkers, projectWorkerName, workerDetail, type Choice, type 
 
 type Role = ProjectRoleIdentity & RoleExtensions;
 
-const antigravityCommands = { native: 'agy', magpie: 'magpie agy run' } as const;
-
 function WorkerModelSelect(props: {
-  project: string; worker: string; model?: string; magpie: boolean; disabled: boolean; available: boolean;
+  project: string; worker: string; model?: string; disabled: boolean; available: boolean;
   change: (model: string) => void;
 }) {
   const i18n = useI18n();
@@ -27,7 +25,7 @@ function WorkerModelSelect(props: {
   const claude = () => props.worker === 'claude_code';
   const error = () => {
     if (!failed()) return models()?.length === 0 ? labels().modelsEmpty : undefined;
-    if (props.worker === 'antigravity') return labels().agyError.replace('{command}', antigravityCommands[props.magpie ? 'magpie' : 'native'] + ' models');
+    if (props.worker === 'antigravity') return labels().agyError;
     if (claude()) return labels().claudeError;
     return labels().modelsFailed;
   };
@@ -53,10 +51,9 @@ function WorkerModelSelect(props: {
     setLoading(false);
   }
   // A saved choice lets the picker open while CLI detection is still pending.
-  createEffect(on([ready, () => props.magpie, open], ([available, magpie, visible], previous) => {
-    const switched = previous && previous[1] !== magpie;
-    if (switched || !available) reset();
-    if (available && (visible || switched) && !models()?.length) void load();
+  createEffect(on([ready, open], ([available, visible]) => {
+    if (!available) reset();
+    if (available && visible && !models()?.length) void load();
   }));
   onCleanup(() => request?.abort());
   async function load() {
@@ -66,9 +63,8 @@ function WorkerModelSelect(props: {
     request = new AbortController();
     const { signal } = request;
     try {
-      const query = props.worker === 'antigravity' ? '?launcher=' + (props.magpie ? 'magpie' : 'native') : '';
       const result = await fetchSessionJSON<{ models: string[] }>(
-        `/_redeven_proxy/api/projects/${props.project}/workers/${props.worker}/models${query}`,
+        `/_redeven_proxy/api/projects/${props.project}/workers/${props.worker}/models`,
         { method: 'POST', headers: { 'X-Redeven-Project-ID': props.project }, signal },
       );
       if (!signal.aborted) setModels(result.models);
@@ -90,7 +86,6 @@ function WorkerModelSelect(props: {
 
 export function ProjectWorkerCatalog(props: {
   project: string; roles: Role[]; workers?: Choice[]; models?: Record<string, string>;
-  magpie: boolean; useMagpie: (enabled: boolean) => void;
   disabled: boolean; writable: boolean; change: (worker: string, model: string) => void;
   setAccess: (role: string, workers: string[]) => Promise<boolean>;
 }) {
@@ -101,8 +96,6 @@ export function ProjectWorkerCatalog(props: {
   return <div class="pr-dispatch-list"><For each={developmentWorkers}>{id => {
     const name = projectWorkerName(id);
     const panel = createUniqueId();
-    const launcherID = createUniqueId();
-    const magpie = createMemo(() => id === 'antigravity' && props.magpie);
     const open = () => expanded() === id;
     const mounted = createMemo(seen => seen || open(), false);
     const profile = () => props.workers?.find(item => item.id === id);
@@ -110,7 +103,6 @@ export function ProjectWorkerCatalog(props: {
     const status = () => {
       const item = profile();
       if (!item) return i18n.t('terminal.programNotChecked');
-      if (item.reason === 'magpie_missing') return labels().magpieMissing;
       if (installed()) return i18n.t('terminal.programInstalled');
       if (item.reason === 'not_installed') return i18n.t('terminal.programNotInstalled');
       return i18n.t(workerDetail(item) ?? 'projectRole.unavailable');
@@ -132,16 +124,9 @@ export function ProjectWorkerCatalog(props: {
           aria-label={name + ' · ' + labels().access + ' · ' + (count() || labels().noAccess)} onClick={() => expand(open() ? undefined : id)}>
           <Users size={14} aria-hidden="true" />{count() ? labels().access + ' ' + count() : labels().noAccess}<ChevronDown size={13} aria-hidden="true" />
         </button>
-        <WorkerModelSelect project={props.project} worker={id} magpie={magpie()} model={props.models?.[id]} available={!!installed() && count() > 0}
+        <WorkerModelSelect project={props.project} worker={id} model={props.models?.[id]} available={!!installed() && count() > 0}
           disabled={props.disabled} change={model => props.change(id, model)} />
       </div>
-      <Show when={id === 'antigravity' && (profile()?.magpie_available || magpie())}>
-        <div class="pr-worker-launcher">
-          <Checkbox id={launcherID} checked={magpie()} disabled={props.disabled} onChange={props.useMagpie} />
-          <label for={launcherID}>{labels().magpie}</label>
-          <code dir="ltr">{antigravityCommands.magpie}</code>
-        </div>
-      </Show>
       <div class="pr-dispatch-options" data-open={open()} inert={!open()} aria-hidden={!open()} id={panel}>
         <div><Show when={mounted()}><fieldset class="pr-worker-roles" disabled={props.disabled}>
           <legend class="sr-only">{name} · {labels().access}</legend>

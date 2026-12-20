@@ -3,7 +3,6 @@ package ai
 import (
 	"context"
 	"encoding/json"
-	"os"
 	"os/exec"
 	"strings"
 	"time"
@@ -11,13 +10,12 @@ import (
 
 // Use the CLI's own noninteractive mode, configuration and approval behavior.
 // The working directory is a starting point, not a sandbox.
-func prepareWorker(ctx context.Context, cli workerAgentCLI, binary string, request workerAgentStartRequest, identity, source string, capture *workerAgentOutputCapture) (*exec.Cmd, error) {
+func prepareWorker(ctx context.Context, cli workerAgentCLI, request workerAgentStartRequest, identity, source string, capture *workerAgentOutputCapture) (*exec.Cmd, error) {
 	args, err := workerModelInvocation(cli, request.WorkerModel)
 	if err != nil {
 		return nil, err
 	}
-	launcher, argv := workerProcessInvocation(request.WorkingDir, identity, binary, cli.arguments(args))
-	cmd := workerCommandProcess(ctx, launcher, argv, request.WorkingDir, workerAgentEnvironment(os.Environ(), source))
+	cmd := cli.process(ctx, args, request.WorkingDir, identity, source)
 	if cli.id == "pi" {
 		return cmd, nil
 	}
@@ -39,7 +37,7 @@ func prepareWorker(ctx context.Context, cli workerAgentCLI, binary string, reque
 		// Give the CLI time to stop its own tool sessions and private server.
 		// CommandContext still enforces WaitDelay.
 		cmd.Cancel = func() error {
-			if err := cmd.Process.Signal(os.Interrupt); err != nil {
+			if err := interruptWorkerProcessGroup(cmd); err != nil {
 				return err
 			}
 			deadline := time.Now().Add(cmd.WaitDelay)

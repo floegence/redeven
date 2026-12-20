@@ -67,7 +67,7 @@ func (s *Service) projectCapabilityCatalog(meta *session.Meta, group string) ([]
 			}
 		}
 	case "worker_agents":
-		for _, worker := range s.WorkerAgentCatalog().Items {
+		for _, worker := range s.WorkerAgentCatalog(context.Background()).Items {
 			if worker.Available {
 				result = append(result, projectCapability{ID: worker.ID, Name: worker.Name, TaskMode: worker.TaskMode})
 			}
@@ -374,7 +374,7 @@ func (r *run) inspectProject(ctx context.Context, owner session.PersonalDataOwne
 				if role.Manager || role.Disabled {
 					continue
 				}
-				routes[role.ID] = routingFacts(role.ID, workspace.Execution.Route(role.ID, role.WorkerAgents), load, auth.PermissionType == FlowerPermissionFullAccess)
+				routes[role.ID] = routingFacts(role.ID, workspace.Execution.Route(role.ID, role.WorkerAgents), load)
 			}
 			page["worker_routing"] = routes
 		}

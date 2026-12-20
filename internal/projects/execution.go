@@ -38,26 +38,13 @@ type WorkerPreference struct {
 	Instruction string `json:"instruction,omitempty"`
 }
 
-// AntigravityLauncher selects a fixed, supported entry point. Empty keeps
-// existing projects on the standalone CLI.
-type AntigravityLauncher string
-
-const Magpie AntigravityLauncher = "magpie"
-
-// The reviewed CLI identity also distinguishes launches through Magpie from
-// the same version of standalone agy. Legacy standalone identities stay valid.
-const MagpieVersionPrefix = "magpie agy run · "
-
-func (launcher AntigravityLauncher) Valid() bool { return launcher == "" || launcher == Magpie }
-
 type ExecutionPolicy struct {
-	AntigravityLauncher AntigravityLauncher         `json:"antigravity_launcher,omitempty"`
-	WorkerModels        map[string]string           `json:"worker_models,omitempty"`
-	Default             WorkerPreference            `json:"default"`
-	Roles               map[string]WorkerPreference `json:"roles"`
-	Concurrent          int                         `json:"concurrent"`
-	PerDay              int                         `json:"per_day"`
-	Revision            int64                       `json:"revision,omitempty"`
+	WorkerModels map[string]string           `json:"worker_models,omitempty"`
+	Default      WorkerPreference            `json:"default"`
+	Roles        map[string]WorkerPreference `json:"roles"`
+	Concurrent   int                         `json:"concurrent"`
+	PerDay       int                         `json:"per_day"`
+	Revision     int64                       `json:"revision,omitempty"`
 }
 
 func (policy ExecutionPolicy) ForRole(role string) WorkerPreference {
@@ -70,15 +57,14 @@ func (policy ExecutionPolicy) ForRole(role string) WorkerPreference {
 // WorkerRoute is the live policy and the overlap between this conversation's
 // pinned permissions and the enabled role. Never grant a newly added Worker.
 type WorkerRoute struct {
-	AntigravityLauncher AntigravityLauncher
-	WorkerModels        map[string]string
-	Preference          WorkerPreference
-	Workers             []string
-	Revision            int64
+	WorkerModels map[string]string
+	Preference   WorkerPreference
+	Workers      []string
+	Revision     int64
 }
 
 func (policy ExecutionPolicy) Route(role string, workers []string) WorkerRoute {
-	return WorkerRoute{AntigravityLauncher: policy.AntigravityLauncher, WorkerModels: policy.WorkerModels, Preference: policy.ForRole(role), Revision: policy.Revision, Workers: workers}
+	return WorkerRoute{WorkerModels: policy.WorkerModels, Preference: policy.ForRole(role), Revision: policy.Revision, Workers: workers}
 }
 
 func (store *Store) WorkerRoute(ctx context.Context, owner session.PersonalDataOwner, project, role string, pinned []string) (WorkerRoute, error) {
@@ -136,7 +122,7 @@ func saveExecution(ctx context.Context, tx *sql.Tx, project string, change Chang
 		return ErrInvalid
 	}
 	policy := *change.Execution
-	if !policy.AntigravityLauncher.Valid() || !policy.Default.valid() || policy.Concurrent < 1 || policy.Concurrent > 8 || policy.PerDay < 0 || policy.PerDay > 10000 || len(policy.Roles) > 128 || policy.Default.Mode == "fixed" && len(policy.Roles) > 0 {
+	if !policy.Default.valid() || policy.Concurrent < 1 || policy.Concurrent > 8 || policy.PerDay < 0 || policy.PerDay > 10000 || len(policy.Roles) > 128 || policy.Default.Mode == "fixed" && len(policy.Roles) > 0 {
 		return ErrInvalid
 	}
 	for worker, model := range policy.WorkerModels {

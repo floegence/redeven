@@ -26,6 +26,8 @@ func workerProcessInvocation(_, _, binary string, args []string) (string, []stri
 
 func workerProcessGroupUnconfirmed(*exec.Cmd) bool { return true }
 
+func interruptWorkerProcessGroup(cmd *exec.Cmd) error { return terminateWorkerProcessGroup(cmd) }
+
 func terminateWorkerProcessGroup(cmd *exec.Cmd) error {
 	if cmd == nil || cmd.Process == nil {
 		return errors.New("worker process handle is unavailable")

@@ -422,17 +422,13 @@ func writeNativeCall(w http.ResponseWriter, req *http.Request, name string, para
 	_, _ = io.WriteString(w, "data: [DONE]\n\n")
 }
 
-func installedModelCLI(t *testing.T, id string) (workerAgentCLI, string) {
+func installedModelCLI(t *testing.T, id string) workerAgentCLI {
 	t.Helper()
-	binary, err := exec.LookPath(id)
+	cli, err := resolveWorkerAgent(t.Context(), id, "/bin/sh", "", t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
-	version, err := exec.CommandContext(t.Context(), binary, "--version").Output()
-	if err != nil {
-		t.Fatal(err)
-	}
-	return workerAgentCLI{id: id, version: strings.TrimSpace(string(version))}, binary
+	return cli
 }
 
 func TestInstalledWorkerModelCatalog(t *testing.T) {
@@ -443,9 +439,9 @@ func TestInstalledWorkerModelCatalog(t *testing.T) {
 	for _, id := range strings.Split(ids, ",") {
 		t.Run(id, func(t *testing.T) {
 			model := qualifyInstalledWorker(t, id, "catalog")
-			cli, binary := installedModelCLI(t, id)
+			cli := installedModelCLI(t, id)
 			state := t.TempDir()
-			models, err := workerModels(t.Context(), cli, binary, state, "")
+			models, err := workerModels(t.Context(), cli, state, "")
 			if err != nil || len(models) == 0 || model.calls.Load() != 0 {
 				t.Fatalf("catalog count=%d requests=%d err=%v", len(models), model.calls.Load(), err)
 			}
@@ -470,7 +466,8 @@ echo '{"id":2,"result":{"data":[{"model":"next-generation"},{"model":"gpt-5.5"},
 	if err := os.WriteFile(binary, []byte(script), 0700); err != nil {
 		t.Fatal(err)
 	}
-	models, err := workerModels(t.Context(), workerAgentCLI{id: "codex", version: "codex-cli future"}, binary, state, "")
+	t.Setenv("PATH", state)
+	models, err := workerModels(t.Context(), workerAgentCLI{id: "codex", shell: "/bin/sh"}, state, "")
 	if err != nil || strings.Join(models, ",") != "gpt-5.5,next-generation" {
 		t.Fatal(models, err)
 	}

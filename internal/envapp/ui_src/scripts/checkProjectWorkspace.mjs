@@ -744,18 +744,25 @@ case "$*" in
   *) exit 1;;
 esac
 `, {mode:0o700});
-  await writeFile(path.join(bin, 'magpie'), `#!/bin/sh
-case "$*" in
-  'agy run --version') echo fixture;;
-  'agy run models') echo 'gateway/group/model-v3:fast Gateway model';;
-  *) exit 1;;
-esac
-`, {mode:0o700});
+  // Shell definitions take precedence over a standalone executable on PATH.
+  await writeFile(path.join(root,'home','.bashrc'), `echo 'shell startup message'
+agy() {
+  case "$*" in
+    --version) echo fixture;;
+    models) echo 'gateway/group/model-v3:fast Gateway model';;
+    *) return 1;;
+  esac
+}
+`);
+  const previousShellEnv = process.env.SHELL;
   try {
+    process.env.SHELL = '/bin/bash';
     process.env.PATH = bin + path.delimiter + originalPath;
     runtime = await startRuntime(root, { accessPassword, stateRoot:state, protocol:engine === 'webkit' ? 'http' : 'https', binary:process.env.REDEVEN_PROJECT_TEST_BINARY });
   } finally {
     process.env.PATH = originalPath;
+    if (previousShellEnv === undefined) delete process.env.SHELL;
+    else process.env.SHELL = previousShellEnv;
   }
   const downloadsPath = path.join(root,'downloads');
   await mkdir(downloadsPath);
@@ -1217,11 +1224,6 @@ esac
   await checkManagerReference();
   await shortcut('Settings');
   const agy = policy.getByRole('combobox',{name:'Antigravity CLI · Task Worker models'});
-  const magpie = policy.getByRole('checkbox',{name:'Launch with Magpie'});
-  await expect(magpie).not.toBeChecked();
-  await agy.click();
-  await page.getByRole('option',{name:'native-model',exact:true}).click();
-  await policy.getByText('Launch with Magpie',{exact:true}).click();
   await expect(agy).toContainText('Agent default');
   await agy.click();
   await page.getByRole('option',{name:'gateway/group/model-v3:fast',exact:true}).click();
@@ -1229,13 +1231,12 @@ esac
   await expect(button(policy,'Save')).toHaveCount(0);
   await button(project(),'Close Settings').click();
   await shortcut('Settings');
-  await expect(magpie).toBeChecked();
   await expect(agy).toContainText('gateway/group/model-v3:fast');
   await agy.click();
   await expect(page.getByRole('option',{name:'gateway/group/model-v3:fast',exact:true})).toBeEnabled();
   await expect(page.getByRole('option',{name:'native-model',exact:true})).toHaveCount(0);
   await page.screenshot({path:path.join(reports,'antigravity-models.png'),animations:'disabled'});
-  result.checks.push('Standalone and Magpie Antigravity model queries, persisted launcher and exact qualified model after reopening');
+  result.checks.push('Shell function overrides standalone Antigravity for model discovery and restores the exact qualified model after reopening');
   assert.deepEqual(opened.problems.page, []);
   result.passed = true;
 } catch (error) {

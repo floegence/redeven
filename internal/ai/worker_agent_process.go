@@ -32,6 +32,7 @@ const (
 )
 
 type workerAgentManager struct {
+	shell             string
 	runtimeLimit      time.Duration
 	store             *projects.Store
 	mu                sync.Mutex
@@ -175,23 +176,14 @@ func (m *workerAgentManager) Start(request workerAgentStartRequest) (string, err
 	if m.assignmentContext.Err() != nil || !session.AllowsProcessLaunch(request.SessionMeta) || request.SessionMeta.ChannelID == "local-ui" && (request.SessionMeta.LocalEntry == nil || request.SessionMeta.LocalEntry.Current == nil || !request.SessionMeta.LocalEntry.Current()) {
 		return "", ErrProjectThreadScope
 	}
-	var cwdID, binary string
+	var cwdID string
 	cli := workerAgentCLI{id: projects.NativeWorker, name: "Redi", version: "native"}
 	if !native {
 		cwdID, err = workerDirectoryIdentity(request.WorkingDir)
 		if err != nil {
 			return "", err
 		}
-		var launcher projects.AntigravityLauncher
-		if request.WorkerID == "antigravity" {
-			route, err := m.store.WorkerRoute(request.ExecutionContext, request.SessionMeta.PersonalOwner(), request.ProjectID, request.RoleID, request.RoleWorkers)
-			if err != nil || !slices.Contains(route.Workers, request.WorkerID) || request.RouteRevision != nil && *request.RouteRevision != route.Revision {
-				return "", projects.ErrConflict
-			}
-			launcher = route.AntigravityLauncher
-			reservation.RouteRevision = &route.Revision
-		}
-		cli, binary, err = resolveProjectWorker(request.WorkerID, request.WorkingDir, request.StateDir, launcher)
+		cli, err = resolveWorkerAgent(request.ExecutionContext, request.WorkerID, m.shell, request.WorkingDir, request.StateDir)
 		if err != nil {
 			return "", err
 		}
@@ -320,7 +312,7 @@ func (m *workerAgentManager) Start(request workerAgentStartRequest) (string, err
 			return "", ErrDeliveryRepository
 		}
 	}
-	cmd, err := prepareWorker(ctx, cli, binary, request, cwdID, sourceDir, capture)
+	cmd, err := prepareWorker(ctx, cli, request, cwdID, sourceDir, capture)
 	if err != nil {
 		m.completeStartFailure(request.Runtime, request, workID, "failed", "Worker task could not be prepared.", workloadRelease)
 		cancel()

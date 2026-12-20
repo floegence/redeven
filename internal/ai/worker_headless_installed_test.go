@@ -16,40 +16,43 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
-
-	"github.com/floegence/redeven/internal/projects"
 )
 
 // Query the configured CLI without inference or disclosure of model IDs.
 func TestInstalledAntigravityModelCatalog(t *testing.T) {
-	var launcher projects.AntigravityLauncher
-	switch os.Getenv("REDEVEN_TEST_AGY_MODELS") {
-	case "native":
-	case "magpie":
-		launcher = projects.Magpie
-	default:
-		t.Skip("set REDEVEN_TEST_AGY_MODELS to native or magpie")
+	if os.Getenv("REDEVEN_TEST_AGY_MODELS") != "1" {
+		t.Skip("requires an explicitly configured local shell")
 	}
-	service := &Service{stateDir: t.TempDir(), workerAgents: &workerAgentManager{}}
-	cli, _, err := resolveProjectWorker("antigravity", "", service.stateDir, launcher)
+	shell := os.Getenv("SHELL")
+	if !filepath.IsAbs(shell) {
+		t.Fatal("absolute system shell required")
+	}
+	service := &Service{stateDir: t.TempDir(), shell: shell, workerAgents: &workerAgentManager{}}
+	cli, err := resolveWorkerAgent(t.Context(), "antigravity", shell, "", service.stateDir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	models, err := service.ProjectWorkerModels(t.Context(), "antigravity", launcher)
+	models, err := service.ProjectWorkerModels(t.Context(), "antigravity")
 	if err != nil || len(models) == 0 {
 		t.Fatalf("no usable Antigravity catalog (%v)", err)
 	}
 	// Compare with the public command independently of the adapter parser.
 	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "agy", "models")
-	if launcher == projects.Magpie {
-		cmd = exec.CommandContext(ctx, "magpie", "agy", "run", "models")
-	}
-	cmd.Dir = service.stateDir
-	output, err := cmd.Output()
+	referenceFile, err := os.CreateTemp(service.stateDir, "reference-")
 	if err != nil {
+		t.Fatal(err)
+	}
+	defer referenceFile.Close()
+	cmd := exec.CommandContext(ctx, shell, "-ic", "agy models >&3")
+	cmd.Dir = service.stateDir
+	cmd.ExtraFiles = []*os.File{referenceFile}
+	if err := cmd.Run(); err != nil {
 		t.Fatalf("reference catalog unavailable: %v", err)
+	}
+	output, err := os.ReadFile(referenceFile.Name())
+	if err != nil {
+		t.Fatal(err)
 	}
 	var reference []string
 	for line := range strings.SplitSeq(string(output), "\n") {
@@ -58,8 +61,9 @@ func TestInstalledAntigravityModelCatalog(t *testing.T) {
 		}
 	}
 	slices.Sort(reference)
-	if !slices.Equal(models, slices.Compact(reference)) {
-		t.Fatal("catalog differs from the configured launcher")
+	reference = slices.Compact(reference)
+	if !slices.Equal(models, reference) {
+		t.Fatalf("catalog differs from the configured shell: received=%d expected=%d", len(models), len(reference))
 	}
 	qualified := 0
 	for _, id := range models {
@@ -92,13 +96,25 @@ func TestInstalledClaudeModelCatalog(t *testing.T) {
 	t.Setenv("ANTHROPIC_AUTH_TOKEN", "")
 	t.Setenv("CLAUDE_CODE_OAUTH_TOKEN", "")
 	t.Setenv("CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC", "1")
-	cli, binary, err := resolveWorkerAgent("claude_code", "", root)
+	profile := `echo 'startup message'
+claude() {
+ echo called >> "$HOME/launches"
+ command claude "$@"
+}
+`
+	if err := os.WriteFile(filepath.Join(root, ".bashrc"), []byte(profile), 0600); err != nil {
+		t.Fatal(err)
+	}
+	cli, err := resolveWorkerAgent(t.Context(), "claude_code", "/bin/bash", "", root)
 	if err != nil {
 		t.Fatal(err)
 	}
-	models, err := workerModels(t.Context(), cli, binary, root, "")
+	models, err := workerModels(t.Context(), cli, root, "")
 	if err != nil || len(models) == 0 || requests.Load() != 0 {
 		t.Fatalf("catalog=%d requests=%d error=%v", len(models), requests.Load(), err)
+	}
+	if calls, err := os.ReadFile(filepath.Join(root, "launches")); err != nil || string(calls) != "called\ncalled\n" {
+		t.Fatal("expected the configured shell for both version and SDK discovery", err)
 	}
 	t.Logf("%s returned %d models without a model request", cli.version, len(models))
 }
@@ -114,7 +130,7 @@ func TestInstalledHeadlessWorkers(t *testing.T) {
 			ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 			defer cancel()
 			root, repo := t.TempDir(), t.TempDir()
-			cli, binary, err := resolveWorkerAgent(id, repo, root)
+			cli, err := resolveWorkerAgent(t.Context(), id, "/bin/sh", repo, root)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -168,7 +184,7 @@ func TestInstalledHeadlessWorkers(t *testing.T) {
 				defer provider.Close()
 				env = append(env, "ANTHROPIC_BASE_URL="+provider.URL, "ANTHROPIC_API_KEY=sk-ant-test-only", "CLAUDE_CONFIG_DIR="+filepath.Join(root, "claude"), "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1")
 			}
-			cmd, err := prepareWorker(ctx, cli, binary, req, identity, repo, nil)
+			cmd, err := prepareWorker(ctx, cli, req, identity, repo, nil)
 			if err != nil {
 				t.Fatal(err)
 			}

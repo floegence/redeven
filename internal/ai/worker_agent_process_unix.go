@@ -106,6 +106,13 @@ func workerProcessGroupUnconfirmed(cmd *exec.Cmd) bool {
 	}
 }
 
+func interruptWorkerProcessGroup(cmd *exec.Cmd) error {
+	if cmd.Process == nil || cmd.Process.Pid <= 0 {
+		return os.ErrProcessDone
+	}
+	return syscall.Kill(-cmd.Process.Pid, syscall.SIGINT)
+}
+
 func terminateWorkerProcessGroup(cmd *exec.Cmd) error {
 	if cmd == nil || cmd.Process == nil || cmd.Process.Pid <= 0 {
 		return errors.New("worker process handle is unavailable")

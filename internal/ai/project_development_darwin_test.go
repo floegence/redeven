@@ -32,7 +32,7 @@ func TestProjectCodexSubscriptionProtocol(t *testing.T) {
 	}
 	directory := t.TempDir()
 	workerTestGit(t, directory, "init", "--template=")
-	cli, binary, err := resolveWorkerAgent("codex", directory, t.TempDir())
+	cli, err := resolveWorkerAgent(t.Context(), "codex", "", directory, t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -42,7 +42,7 @@ func TestProjectCodexSubscriptionProtocol(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 90*time.Second)
 	defer cancel()
-	cmd := workerCommandProcess(ctx, binary, args, directory, workerAgentEnvironment(os.Environ(), directory))
+	cmd := cli.process(ctx, args, directory, "", directory)
 	cmd.Stdin = strings.NewReader("Return only the word ready.")
 	output := &boundedProbeOutput{}
 	cmd.Stdout = output
@@ -270,7 +270,7 @@ echo "PASS_$1"
 		t.Fatal(err)
 	}
 	link = links[0]
-	if _, _, err := resolveWorkerAgent("codex", paths[0], opts.StateDir); err != nil {
+	if _, err := resolveWorkerAgent(t.Context(), "codex", opts.Shell, paths[0], opts.StateDir); err != nil {
 		t.Fatal(err)
 	}
 	scope, err := service.PreviewDevelopment(ctx, meta, link, repo, "codex")

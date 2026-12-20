@@ -103,13 +103,12 @@ func (g *Server) handleProjectsAPI(w http.ResponseWriter, r *http.Request) bool 
 	if g.projects == nil {
 		return fail(503, "projects unavailable")
 	}
+	if r.URL.RawQuery != "" {
+		return fail(400, "unexpected query")
+	}
 	var parts []string
 	if r.URL.Path != projectPath {
 		parts = strings.Split(strings.TrimPrefix(r.URL.Path, projectPath+"/"), "/")
-	}
-	modelQuery := len(parts) == 4 && parts[1] == "workers" && parts[3] == "models" && r.Method == http.MethodPost
-	if r.URL.RawQuery != "" && !(modelQuery && parts[2] == "antigravity") {
-		return fail(400, "unexpected query")
 	}
 	var id, action, object string
 	appProjectsLookup := len(parts) == 3 && parts[0] == "apps" && parts[2] == "projects" && r.Method == http.MethodGet
@@ -507,7 +506,7 @@ func (g *Server) handleProjectsAPI(w http.ResponseWriter, r *http.Request) bool 
 		writeJSON(w, 200, apiResp{OK: true, Data: item})
 		return true
 	}
-	if modelQuery {
+	if len(parts) == 4 && action == "workers" && parts[3] == "models" && r.Method == http.MethodPost {
 		if !requireSessionPermission(w, meta, requiredPermissionFull) {
 			return true
 		}
@@ -525,22 +524,6 @@ func (g *Server) handleProjectsAPI(w http.ResponseWriter, r *http.Request) bool 
 		if !slices.ContainsFunc(workspace.Roles, func(role projects.Role) bool { return !role.Disabled && slices.Contains(role.WorkerAgents, worker) }) {
 			return fail(403, "worker not enabled")
 		}
-		// Settings can preview a different launcher before saving the draft.
-		launcher := workspace.Execution.AntigravityLauncher
-		if r.URL.RawQuery != "" {
-			query, err := url.ParseQuery(r.URL.RawQuery)
-			if err != nil || len(query) != 1 || len(query["launcher"]) != 1 {
-				return fail(400, "invalid worker launcher")
-			}
-			switch query.Get("launcher") {
-			case "native":
-				launcher = ""
-			case string(projects.Magpie):
-				launcher = projects.Magpie
-			default:
-				return fail(400, "invalid worker launcher")
-			}
-		}
 		if g.aiProvider == nil {
 			return fail(503, "Redi unavailable")
 		}
@@ -551,7 +534,7 @@ func (g *Server) handleProjectsAPI(w http.ResponseWriter, r *http.Request) bool 
 		if err != nil || service == nil || ctx == nil || release == nil {
 			return fail(503, "Redi unavailable")
 		}
-		models, err := service.ProjectWorkerModels(ctx, worker, launcher)
+		models, err := service.ProjectWorkerModels(ctx, worker)
 		if err != nil {
 			return fail(424, "worker models unavailable")
 		}
@@ -862,7 +845,7 @@ func (g *Server) projectWorkerAgentCatalog(ctx context.Context) (ai.WorkerAgentC
 		return ai.WorkerAgentCatalog{}, errors.New("Redi is unavailable")
 	}
 	defer release()
-	return service.WorkerAgentCatalog(), nil
+	return service.WorkerAgentCatalog(ctx), nil
 }
 
 type projectResource = ai.ProjectResource

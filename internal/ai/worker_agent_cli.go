@@ -10,6 +10,7 @@ import (
 	"runtime"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/floegence/redeven/internal/projects"
@@ -22,74 +23,66 @@ type WorkerAgentCatalog struct {
 	Items []WorkerAgentCatalogItem `json:"items"`
 }
 type WorkerAgentCatalogItem struct {
-	ID              string `json:"id"`
-	Name            string `json:"name"`
-	Version         string `json:"version,omitempty"`
-	Available       bool   `json:"available"`
-	Reason          string `json:"reason,omitempty"`
-	TaskMode        string `json:"task_mode,omitempty"`
-	MagpieAvailable bool   `json:"magpie_available,omitempty"`
+	ID        string `json:"id"`
+	Name      string `json:"name"`
+	Version   string `json:"version,omitempty"`
+	Available bool   `json:"available"`
+	Reason    string `json:"reason,omitempty"`
+	TaskMode  string `json:"task_mode,omitempty"`
 }
 
-type workerAgentCLI struct {
-	id, name, version string
-	magpie            bool
+type workerAgentCLI struct{ id, name, version, shell string }
+
+// Command words may appear in shell source. Only use these fixed literals.
+var workerAgentNames = map[string]struct{ display, command string }{
+	"codex":       {"Codex", "codex"},
+	"opencode":    {"OpenCode", "opencode"},
+	"pi":          {"Pi", "pi"},
+	"claude_code": {"Claude Code", "claude"},
+	"antigravity": {"Antigravity CLI", "agy"},
 }
 
-// Magpie owns its provider configuration and resolves agy on PATH. Use the
-// same entry point for version checks, model discovery and task execution.
-func (cli workerAgentCLI) arguments(args []string) []string {
-	if cli.magpie {
-		return append([]string{"agy", "run"}, args...)
-	}
-	return args
-}
+func (cli workerAgentCLI) command() string { return workerAgentNames[cli.id].command }
 
-var workerAgentNames = map[string]string{
-	"codex": "Codex", "opencode": "OpenCode", "pi": "Pi", "claude_code": "Claude Code", "antigravity": "Antigravity CLI",
-}
-
-func (cli workerAgentCLI) command() string {
-	switch cli.id {
-	case "claude_code":
-		return "claude"
-	case "antigravity":
-		return "agy"
-	default:
-		return cli.id
-	}
-}
-
-func (s *Service) WorkerAgentCatalog() WorkerAgentCatalog {
+func (s *Service) WorkerAgentCatalog(ctx context.Context) WorkerAgentCatalog {
 	ready := false
 	if s != nil {
 		s.mu.Lock()
 		ready = s.workerAgents != nil && !s.serviceClosing
 		s.mu.Unlock()
 	}
-	items := make([]WorkerAgentCatalogItem, 0, len(workerAgentNames))
-	for _, id := range projects.DevelopmentWorkers() {
-		item := WorkerAgentCatalogItem{ID: id, Name: workerAgentNames[id]}
-		if !ready {
-			item.Reason = "runtime_unavailable"
-			items = append(items, item)
-			continue
-		}
-		cli, _, err := resolveWorkerAgent(id, "", s.stateDir)
-		if err != nil {
-			item.Reason = err.Error()
-		} else {
-			item.Available = true
-			item.Version = cli.version
-			item.TaskMode = cli.taskMode()
-			if id == "antigravity" {
-				_, err := workerExecutable("magpie", "")
-				item.MagpieAvailable = err == nil
-			}
-		}
-		items = append(items, item)
+	ids := projects.DevelopmentWorkers()
+	if ready {
+		return WorkerAgentCatalog{Items: probeWorkerAgents(ctx, ids, s.shell, "", s.stateDir)}
+	}
+	items := make([]WorkerAgentCatalogItem, len(ids))
+	for i, id := range ids {
+		items[i] = WorkerAgentCatalogItem{ID: id, Name: workerAgentNames[id].display, Reason: "runtime_unavailable"}
 	}
 	return WorkerAgentCatalog{Items: items}
+}
+
+// Probe only the eligible subset of the fixed registry. Slow shell startup
+// should cost one timeout for the whole list. Keep the stable routing order.
+func probeWorkerAgents(ctx context.Context, ids []string, shell, repo, stateDir string) []WorkerAgentCatalogItem {
+	items := make([]WorkerAgentCatalogItem, len(ids))
+	var probes sync.WaitGroup
+	for i, id := range ids {
+		probes.Go(func() {
+			cli, err := resolveWorkerAgent(ctx, id, shell, repo, stateDir)
+			item := WorkerAgentCatalogItem{ID: id, Name: cli.name}
+			if err != nil {
+				item.Reason = err.Error()
+			} else {
+				item.Available = true
+				item.Version = cli.version
+				item.TaskMode = cli.taskMode()
+			}
+			items[i] = item
+		})
+	}
+	probes.Wait()
+	return items
 }
 
 type boundedProbeOutput struct{ buffer bytes.Buffer }
@@ -100,78 +93,72 @@ func (output *boundedProbeOutput) Write(data []byte) (int, error) {
 	return size, nil
 }
 
-func findWorkerAgent(id, repo string, launcher projects.AntigravityLauncher) (workerAgentCLI, string, error) {
-	cli := workerAgentCLI{id: id, name: workerAgentNames[id]}
-	if !cli.supportsDevelopment() || (runtime.GOOS != "linux" && runtime.GOOS != "darwin") {
-		return workerAgentCLI{}, "", errors.New("unsupported_adapter")
+// workerCLI resolves the Environment shell, not the command it will run.
+// A user function or alias need not have an executable of the same name.
+func workerCLI(id, shell, repo string) (workerAgentCLI, error) {
+	cli := workerAgentCLI{id: id, name: workerAgentNames[id].display}
+	if cli.command() == "" || !cli.supportsDevelopment() || (runtime.GOOS != "linux" && runtime.GOOS != "darwin") {
+		return cli, errors.New("unsupported_adapter")
 	}
-	binary, err := workerExecutable(cli.command(), repo)
-	if err != nil {
-		return workerAgentCLI{}, "", err
+	if shell == "" {
+		shell = strings.TrimSpace(os.Getenv("SHELL"))
 	}
-	if id == "antigravity" {
-		if !launcher.Valid() {
-			return workerAgentCLI{}, "", projects.ErrInvalid
-		}
-		if launcher == projects.Magpie {
-			cli.magpie = true
-			binary, err = workerExecutable("magpie", repo)
-			if err != nil {
-				return workerAgentCLI{}, "", err
+	if shell == "" {
+		shell = "/bin/bash"
+	}
+	path, err := exec.LookPath(shell)
+	if err != nil || !filepath.IsAbs(path) {
+		return cli, errors.New("probe_failed")
+	}
+	switch filepath.Base(path) {
+	case "bash", "zsh", "sh", "dash", "ksh", "fish":
+	default:
+		return cli, errors.New("unsupported_adapter")
+	}
+	// Check both the path and its target. Keep the original shell name because
+	// shells can use argv[0] to choose their startup behavior.
+	for _, file := range []string{path, cli.command()} {
+		candidate, err := exec.LookPath(file)
+		if err != nil {
+			if errors.Is(err, exec.ErrDot) {
+				return cli, errors.New("untrusted_executable")
 			}
+			continue
+		}
+		real, err := filepath.EvalSymlinks(candidate)
+		if err != nil || !filepath.IsAbs(candidate) || insideWorkerRepository(repo, candidate) || insideWorkerRepository(repo, real) {
+			return cli, errors.New("untrusted_executable")
 		}
 	}
-	return cli, binary, nil
+	cli.shell = path
+	return cli, nil
 }
 
-func workerExecutable(name, repo string) (string, error) {
-	binary, err := exec.LookPath(name)
-	if err != nil || !filepath.IsAbs(binary) {
-		return "", errors.New("not_installed")
-	}
-	if insideWorkerRepository(repo, binary) {
-		return "", errors.New("untrusted_executable")
-	}
-	binary, err = filepath.EvalSymlinks(binary)
-	if err != nil || insideWorkerRepository(repo, binary) {
-		return "", errors.New("not_installed")
-	}
-	return binary, nil
-}
-
-func resolveWorkerAgent(id, repo, stateDir string) (workerAgentCLI, string, error) {
-	return resolveProjectWorker(id, repo, stateDir, "")
-}
-
-func resolveProjectWorker(id, repo, stateDir string, launcher projects.AntigravityLauncher) (workerAgentCLI, string, error) {
-	cli, binary, err := findWorkerAgent(id, repo, launcher)
+func resolveWorkerAgent(ctx context.Context, id, shell, repo, stateDir string) (workerAgentCLI, error) {
+	cli, err := workerCLI(id, shell, repo)
 	if err != nil {
-		return workerAgentCLI{}, "", err
+		return cli, err
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	ctx, cancel := context.WithTimeout(ctx, 8*time.Second)
 	defer cancel()
-	probeDir, err := workerPrivateDir(stateDir, "probe-")
+	dir, err := workerPrivateDir(stateDir, "probe-")
 	if err != nil {
-		return workerAgentCLI{}, "", errors.New("probe_failed")
+		return cli, errors.New("probe_failed")
 	}
-	defer os.RemoveAll(probeDir)
-	// The version identifies the executable reviewed by the user. Let the CLI
-	// validate its invocation, without interpreting help text or guessing tools.
-	cmd := workerCommandProcess(ctx, binary, cli.arguments([]string{"--version"}), probeDir, []string{"PATH=" + trustedWorkerPath(repo), "LC_ALL=C", "HOME=" + probeDir, "TMPDIR=" + probeDir})
+	defer os.RemoveAll(dir)
+	// The same shell profile must supply the version, catalog and assignment.
+	cmd := cli.process(ctx, []string{"--version"}, dir, "", repo)
 	var output boundedProbeOutput
 	cmd.Stdout = &output
 	err = cmd.Run()
 	cli.version = strings.TrimSpace(output.buffer.String())
+	if cmd.ProcessState != nil && cmd.ProcessState.ExitCode() == 127 {
+		return cli, errors.New("not_installed")
+	}
 	if err != nil || cli.version == "" || len(cli.version) > 128 || strings.ContainsAny(cli.version, "\r\n\x00") {
-		return workerAgentCLI{}, "", errors.New("probe_failed")
+		return cli, errors.New("probe_failed")
 	}
-	if cli.id == "antigravity" && strings.HasPrefix(cli.version, projects.MagpieVersionPrefix) {
-		return workerAgentCLI{}, "", errors.New("probe_failed")
-	}
-	if cli.magpie {
-		cli.version = projects.MagpieVersionPrefix + cli.version
-	}
-	return cli, binary, nil
+	return cli, nil
 }
 
 func workerPrivateDir(stateDir, prefix string) (string, error) {
@@ -182,7 +169,13 @@ func workerPrivateDir(stateDir, prefix string) (string, error) {
 	if err := os.MkdirAll(root, 0700); err != nil {
 		return "", err
 	}
-	return os.MkdirTemp(root, prefix)
+	// Keep the checked working directory identical to the shell's physical path
+	// even when the Environment state root is a symlink.
+	physical, err := filepath.EvalSymlinks(root)
+	if err != nil {
+		return "", err
+	}
+	return os.MkdirTemp(physical, prefix)
 }
 
 func insideWorkerRepository(repo, path string) bool {

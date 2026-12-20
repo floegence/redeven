@@ -121,19 +121,16 @@ func choosePolicyWorker(candidates []WorkerAgentCatalogItem, load map[string]int
 
 func (manager *workerAgentManager) routeDevelopment(ctx context.Context, route projects.WorkerRoute, repo, stateDir, pin string) (WorkerAgentCatalogItem, string, error) {
 	preference := route.Preference
-	var candidates []WorkerAgentCatalogItem
+	var ids []string
 	for _, id := range route.Workers {
-		if ctx.Err() != nil {
-			return WorkerAgentCatalogItem{}, "", ctx.Err()
-		}
 		if pin != "" && id != pin || preference.Mode == "fixed" && id != preference.Worker || !(workerAgentCLI{id: id}).supportsDevelopment() {
 			continue
 		}
-		cli, _, err := resolveProjectWorker(id, repo, stateDir, route.AntigravityLauncher)
-		if err == nil {
-			candidates = append(candidates, WorkerAgentCatalogItem{ID: id, Available: true, Version: cli.version, TaskMode: cli.taskMode()})
-
-		}
+		ids = append(ids, id)
+	}
+	candidates := probeWorkerAgents(ctx, ids, manager.shell, repo, stateDir)
+	if err := ctx.Err(); err != nil {
+		return WorkerAgentCatalogItem{}, "", err
 	}
 	return choosePolicyWorker(candidates, manager.workerLoad(""), pin, preference)
 }
@@ -152,7 +149,7 @@ func (manager *workerAgentManager) workerLoad(project string) map[string]int {
 
 // Runtime facts are refreshed with the role context. Never start a CLI just to
 // compose a prompt. Version, working tree and sandbox checks belong to dispatch.
-func routingFacts(role string, route projects.WorkerRoute, load map[string]int, inspect bool) map[string]any {
+func routingFacts(role string, route projects.WorkerRoute, load map[string]int) map[string]any {
 	preference, workers, models := route.Preference, route.Workers, route.WorkerModels
 	candidates := make([]map[string]any, 0, len(workers))
 	for _, id := range workers {
@@ -163,13 +160,6 @@ func routingFacts(role string, route projects.WorkerRoute, load map[string]int, 
 		candidate := map[string]any{"id": id, "task_mode": cli.taskMode(), "active_runs": load[id]}
 		if model := models[id]; model != "" {
 			candidate["worker_model"] = model
-		}
-		if inspect && cli.supportsDevelopment() {
-			_, _, err := findWorkerAgent(id, "", route.AntigravityLauncher)
-			candidate["on_path"] = err == nil
-			if id == "antigravity" && route.AntigravityLauncher != "" {
-				candidate["launcher"] = route.AntigravityLauncher
-			}
 		}
 		candidates = append(candidates, candidate)
 	}

@@ -8,12 +8,11 @@ import (
 	"slices"
 	"strings"
 	"testing"
-
-	"github.com/floegence/redeven/internal/projects"
 )
 
 func TestWorkerAntigravityCatalog(t *testing.T) {
 	bin := filepath.Join(t.TempDir(), "agy")
+	t.Setenv("PATH", filepath.Dir(bin))
 	for _, tc := range []struct {
 		lines string
 		want  []string
@@ -28,57 +27,46 @@ gemini-4-neon-xhigh           Gemini Neon (XHigh)`, []string{"custom-v2", "gemin
 		if err := os.WriteFile(bin, []byte(script), 0700); err != nil {
 			t.Fatal(err)
 		}
-		ids, err := workerModels(t.Context(), workerAgentCLI{id: "antigravity"}, bin, t.TempDir(), "")
+		ids, err := workerModels(t.Context(), workerAgentCLI{id: "antigravity", shell: "/bin/sh"}, t.TempDir(), "")
 		if (err == nil) != (tc.want != nil) || !slices.Equal(ids, tc.want) {
 			t.Fatalf("ids=%q err=%v", ids, err)
 		}
 	}
 }
 
-func TestWorkerAntigravityLauncher(t *testing.T) {
-	agy, launcher, state := t.TempDir(), t.TempDir(), t.TempDir()
-	write := func(path, script string) {
-		t.Helper()
-		if err := os.WriteFile(path, []byte("#!/bin/sh\nset -eu\n"+script), 0700); err != nil {
-			t.Fatal(err)
-		}
-	}
-	write(filepath.Join(agy, "agy"), `case "$*" in
- --version) echo fixture;;
- models) echo 'native-model Native';;
- *) exit 2;; esac`)
-	binary := filepath.Join(launcher, "magpie")
-	write(binary, `case "$*" in
- 'agy run --version') echo fixture;;
- 'agy run models') echo 'gateway/group/model-v3:fast Third party';;
- *) exit 3;; esac`)
-	t.Setenv("PATH", strings.Join([]string{agy, launcher}, string(os.PathListSeparator)))
-	svc := &Service{stateDir: state, workerAgents: &workerAgentManager{}}
-	for choice, want := range map[projects.AntigravityLauncher]string{"": "native-model", projects.Magpie: "gateway/group/model-v3:fast"} {
-		ids, err := svc.ProjectWorkerModels(t.Context(), "antigravity", choice)
-		if err != nil || !slices.Equal(ids, []string{want}) {
-			t.Fatal(ids, err)
-		}
-		route := projects.ExecutionPolicy{AntigravityLauncher: choice}.Route("role", []string{"antigravity"})
-		selected, _, err := svc.workerAgents.routeDevelopment(t.Context(), route, "", state, "")
-		if err != nil || selected.ID != "antigravity" || strings.HasPrefix(selected.Version, projects.MagpieVersionPrefix) != (choice == projects.Magpie) {
-			t.Fatal(selected, err)
-		}
-	}
-	for _, repo := range []string{agy, launcher} {
-		if _, _, err := findWorkerAgent("antigravity", repo, projects.Magpie); err == nil {
-			t.Fatal("accepted a repository executable")
-		}
-	}
-	write(binary, "exit 1")
-	if _, err := svc.ProjectWorkerModels(t.Context(), "antigravity", projects.Magpie); err == nil {
-		t.Fatal("retried with standalone agy")
-	}
-	if err := os.Remove(binary); err != nil {
+func TestWorkerConfiguredShellCatalog(t *testing.T) {
+	home, bin := t.TempDir(), t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+"/usr/bin:/bin")
+	if err := os.WriteFile(filepath.Join(bin, "agy"), []byte("#!/bin/sh\necho 'incorrect Standalone'\n"), 0700); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := resolveProjectWorker("antigravity", "", state, projects.Magpie); err == nil {
-		t.Fatal("missing launcher switched to standalone agy")
+	if err := os.WriteFile(filepath.Join(home, ".bashrc"), []byte(`echo 'startup noise'
+agy() {
+ case "$*" in
+ --version) echo 'configured 1';;
+ models) echo 'gateway/group/model-v3:fast My Model';;
+ *) return 1;;
+ esac
+}
+`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	state := filepath.Join(t.TempDir(), "linked-state")
+	if err := os.Symlink(t.TempDir(), state); err != nil {
+		t.Fatal(err)
+	}
+	svc := &Service{stateDir: state, shell: "/bin/bash", workerAgents: &workerAgentManager{}}
+	models, err := svc.ProjectWorkerModels(t.Context(), "antigravity")
+	if err != nil || !slices.Equal(models, []string{"gateway/group/model-v3:fast"}) {
+		t.Fatalf("shell catalog: %v %v", models, err)
+	}
+	// An error in the user's configured command must never trigger the other executable.
+	if err := os.WriteFile(filepath.Join(home, ".bashrc"), []byte(`agy() { echo private >&2; return 1; }`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if models, err = svc.ProjectWorkerModels(t.Context(), "antigravity"); err != errWorkerModel || len(models) != 0 {
+		t.Fatal("unexpected fallback or disclosure", models, err)
 	}
 }
 
@@ -115,7 +103,7 @@ func TestProjectWorkerAntigravityDelivery(t *testing.T) {
 			script := `#!/bin/sh
 set -eu
 if [ "$*" = --version ]; then echo fixture; exit; fi
-test "$*" = '--no-server --input-format stream-json --output-format stream-json --model fixture-model'
+test "$*" = '--no-server --input-format stream-json --output-format stream-json --model gateway/group/model-v3:fast'
 test -d .git
 IFS= read -r line
 case "$line" in *'"event":"user"'*'"message":{"content":'*'Bounded fixture assignment'*) ;; *) exit 8;; esac
@@ -125,21 +113,16 @@ while [ ! -f release ]; do sleep 0.02; done
 echo '{"event":"init","init":{"cwd":"private"}}'
 echo '{"event":"result","result":{"status":"` + tc.result + `","response":"WORKER_FIXTURE_RESULT"}}'
 `
-			if err := os.WriteFile(filepath.Join(bin, "agy"), []byte(script), 0700); err != nil {
+			home := t.TempDir()
+			t.Setenv("HOME", home)
+			if err := os.WriteFile(filepath.Join(home, ".bashrc"), []byte(`agy() { fixture-worker "$@"; }`), 0600); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(bin, "fixture-worker"), []byte(script), 0700); err != nil {
 				t.Fatal(err)
 			}
 			t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 			exerciseWorkerDelivery(t, "antigravity", tc.scenario, tc.status, nil)
-			if tc.scenario == "natural" {
-				t.Run("magpie", func(t *testing.T) {
-					wrapped := strings.Replace(script, "set -eu", "set -eu\ntest \"$1 $2\" = 'agy run'\nshift 2", 1)
-					wrapped = strings.Replace(wrapped, "fixture-model", "gateway/group/model-v3:fast", 1)
-					if err := os.WriteFile(filepath.Join(bin, "magpie"), []byte(wrapped), 0700); err != nil {
-						t.Fatal(err)
-					}
-					exerciseWorkerDeliveryWithLauncher(t, "antigravity", tc.scenario, tc.status, nil, projects.Magpie)
-				})
-			}
 		})
 	}
 }

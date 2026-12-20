@@ -403,7 +403,7 @@ func (r *run) modelContextFromWorkspace(ctx context.Context, permission FlowerPe
 				if err != nil {
 					return nil, fmt.Errorf("%w: Worker routing: %v", flruntime.ErrModelContextUnavailable, err)
 				}
-				facts := routingFacts(work.Binding.ID, route, r.host.workerAgents.workerLoad(work.Binding.Scope), permission == FlowerPermissionFullAccess)
+				facts := routingFacts(work.Binding.ID, route, r.host.workerAgents.workerLoad(work.Binding.Scope))
 				body, err := json.Marshal(facts)
 				if err != nil {
 					return nil, err
