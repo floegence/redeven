@@ -2,6 +2,7 @@
 
 ## 2026-12-19
 
+- Ask Redi to check whether the user's goal is already met before [suggesting a message](ui/flower-conversation-preferences.md#message-suggestions).
 - Preserve the reading position of [thinking details](ui/flower-activity-interaction.md#thinking-and-motion) and check [native Desktop interaction](desktop/desktop-test-lifecycle.md#evidence).
 - Keep [direct replies](ui/flower-turn-process-disclosure.md#placement-and-motion) steady while a provisional process member moves to the final answer. Qualify both reading orders.
 - Inspect [settled thinking details](ui/flower-activity-interaction.md#thinking-and-motion) on demand beside tools.

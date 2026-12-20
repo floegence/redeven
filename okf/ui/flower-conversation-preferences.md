@@ -3,7 +3,7 @@ type: UI Contract
 title: Redi personal conversation preferences
 tags: [ai, flower, preferences, composer, persistence]
 lifecycle: contract
-reviewed_at: "2026-12-16"
+reviewed_at: "2026-12-19"
 ---
 # Summary
 
@@ -22,6 +22,8 @@ Omit model to preserve choice. Empty ID restores inheritance even in configured-
 ## Message suggestions
 
 Personal `composer_predictions` persists, default on. Automate once per visible ordinary root reply after 300 ms with empty editor, never on history open. Sparkle or Cmd/Ctrl+/ manually requests a message or caret insertion even in history, taking over matching work. Repeats may cost extra.
+
+Both empty-editor triggers use the same prompt. It asks the model to check the user's goal against the full reply and earlier results, including answers in tables or lists. Default to null unless one specific unmet need or user-directed next step remains. Check for duplicate requests by meaning within the same sample. Leave decisions and consent to the user.
 
 `POST /_redeven_proxy/api/ai/threads/{thread}/composer-prediction` requires full access. Verify the completed TurnID, RunID and settings revision around a [read-only sample](../ai/model-request-reuse.md#composer-predictions) (30 s, up to 4,096 output tokens). Validate JSON without changing the source response format. Only `trigger: manual` with a fresh `request_id` may share multiline draft text split into `before_cursor` and `after_cursor`. Remember 256 recent identities per trigger. Return source IDs, manual request ID and one line (≤160 characters, ≤50,000 total) or null.
 

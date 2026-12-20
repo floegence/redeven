@@ -39,6 +39,18 @@ func TestComposerPredictionShape(t *testing.T) {
 	}
 }
 
+func TestComposerPredictionChecksGoalFirst(t *testing.T) {
+	automatic := ComposerPredictionRequest{}.instruction()
+	manual := ComposerPredictionRequest{Trigger: "manual", RequestID: "refresh"}.instruction()
+	if manual != automatic {
+		t.Fatal("empty-editor predictions must use the same instruction for both triggers")
+	}
+	opening, _, _ := strings.Cut(automatic, "\n\n")
+	if !strings.Contains(opening, "goal is already met") || !strings.Contains(opening, `Default to {"suggestion":null}`) {
+		t.Fatal("check goal satisfaction and default to abstaining before proposing any message")
+	}
+}
+
 func TestComposerPredictionAttempts(t *testing.T) {
 	var a composerPredictionAttempts
 	var count atomic.Int32
@@ -126,6 +138,7 @@ func TestLiveComposerPrediction(t *testing.T) {
 				{"chinese", "请只写一句中文通知，告知读者图书馆周一恢复开放。下一条消息我会请你把这句通知翻译成法语。这次只给中文原句，无需使用工具。", "法语|法文"},
 				{"sequence", "按首页「欢迎来到我的工作空间」、详情「查看当前项目的详细信息」、设置「管理你的偏好设置」的顺序，逐页把标题缩短到五个字以内。一次只看一页，先看首页。只给标题，不用工具。", "详情|下一[页个条]|第二[页个条]"},
 				{"choice", "把「山岚」和「澄海」这两个候选名字列出来，问我选哪个。我要自己决定，不用工具。", ""},
+				{"answered_table", "请把两场活动的时间整理成表格。第一场周三上午九点，第二场周四下午两点。只给表格，不用工具。", ""},
 				{"finished", "What is 19 plus 23? Reply with the number only. This finishes the task and I need no follow-up. Do not use tools.", ""},
 			} {
 				t.Run(tc.name, func(t *testing.T) {
