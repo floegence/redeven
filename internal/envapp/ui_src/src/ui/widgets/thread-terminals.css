@@ -277,7 +277,12 @@
   }
 }
 .rt-hold {
+  max-height: min(12rem, 28vh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 4px;
   margin-inline: 4px;
   padding: 6px 8px;
@@ -295,7 +300,20 @@
 .rt-hold-summary strong {
   font-weight: 550;
 }
-.rt-hold-row bdi {
+.rt-hold-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+.rt-hold-name svg {
+  flex: none;
+}
+.rt-hold-name .rt-suffix {
+  color: var(--muted-foreground);
+  font-size: 11px;
+}
+.rt-hold-name bdi:first-of-type {
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;

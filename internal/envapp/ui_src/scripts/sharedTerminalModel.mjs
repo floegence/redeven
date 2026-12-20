@@ -631,6 +631,7 @@ export async function exerciseClientExit(client, report) {
       until('pause count ' + n, async () => {
         const active = (await client.api(route)).current;
         return (
+          active.activity === 'active' &&
           active.turn_id === current.turn_id &&
           active.run_id === current.run_id &&
           (active.pause_count || 0) === n &&
@@ -678,6 +679,80 @@ export async function exerciseClientExit(client, report) {
     report.checks.push(
       'three same-name terminals fold and expand, two concurrent takeovers, only final give resumes the turn',
     );
+    // Close two identically named shells by exiting the real PTYs. Giving back
+    // a third keyboard cannot implicitly resolve either of those decisions.
+    const closing = [];
+    for (let i = 0; i < 2; i++)
+      closing.push((await call('floeterm_create_session', { title: 'Unviewed shell' })).terminal_ref);
+    const sibling = await call('floeterm_observe_screen', { terminal_ref: second });
+    assert(sibling.observation_ref);
+    const baseline = state.step;
+    const notice = () => app.locator('[data-turn-hold="' + thread.thread_id + '"]:visible');
+    const checkpoints = [];
+    const held = async (count, event) => {
+      await pauseCount(count);
+      await until('closed interrupted model stream', () => !state.pending);
+      assert.equal(state.step, baseline, event + ' unexpectedly woke the model');
+      checkpoints.push({ event, count, requests: state.step });
+    };
+    const take = async (id, count) => {
+      const win = await pick(id);
+      await win.getByRole('button', { name: 'Take over', exact: true }).click({ timeout: 5000 });
+      await until('keyboard in ' + id, () =>
+        win.locator('[data-terminal-input-bridge]').evaluate((el) => el === globalThis.document.activeElement),
+      );
+      await held(count, 'take ' + id);
+      return win;
+    };
+    await take(more[0], 1);
+    await closeMirror();
+    for (const [i, id] of closing.entries()) {
+      const win = await take(id, i + 2);
+      await app.keyboard.insertText('exit');
+      await app.keyboard.press('Enter');
+      await win.waitFor({ state: 'detached', timeout: 8000 });
+      await until('decision for each exited PTY', async () => (await notice().locator('.rt-hold-row').count()) === i + 1);
+      await held(i + 2, 'exit ' + id);
+    }
+    const handback = await pick(more[0]);
+    await handback.getByRole('button', { name: 'Use here', exact: true }).click();
+    await handback.getByRole('button', { name: 'Give back to Redi', exact: true }).click({ timeout: 6000 });
+    await closeMirror();
+    await held(2, 'return remaining keyboard');
+    await app.screenshot({ path: path.join(process.env.FLOEGENCE_TEST_REPORTS, 'closed-holds.png') });
+    for (const id of closing) {
+      assert((await notice().innerText()).includes(id.slice(-6)), 'missing distinct closed shell label ' + id);
+      assert.equal(await strip.locator('[data-thread-terminal="' + id + '"]').count(), 0);
+    }
+    await client.quit();
+    await client.open();
+    await client.attach(more[1]);
+    ({ app, panel } = client.view());
+    await held(2, 'reopen with two closed terminals');
+    await panel.locator('[data-terminal-share="' + more[1] + '"]:visible').first().click({ timeout: 5000 });
+    await app.getByRole('menuitem', { name: 'Open chat', exact: true }).click({ timeout: 5000 });
+    await until('two exit decisions restored after full client exit', async () =>
+      (await notice().locator('[data-terminal-wait]').count()) === 2,
+    );
+    report.checks.push('multiple detached waits survive client exit and reopen on their original turn');
+    const decision = (id) => notice().locator('[data-terminal-wait="' + id + '"]');
+    await decision(closing[1]).getByRole('button', { name: 'Clear this wait' }).click({ timeout: 5000 });
+    await held(1, 'clear second exit');
+    await decision(closing[1]).waitFor({ state: 'detached', timeout: 4000 });
+    await decision(closing[0]).getByRole('button', { name: 'Continue without this terminal' }).click({ timeout: 5000 });
+    await pauseCount(0);
+    await notice().waitFor({ state: 'hidden', timeout: 5000 });
+    await until('one fresh request after both exits', () => state.pending);
+    assert.equal(state.step, baseline + 1);
+    report.multiple.exits = { closing, checkpoints, after: state.step };
+    report.checks.push('three takeovers, two actual shell exits, live handback, reverse-order decisions and one wake');
+    await call('floeterm_send_input', {
+      terminal_ref: second,
+      observation_ref: sibling.observation_ref,
+      text: 'WRONGLY-ACCEPTED',
+    }, true);
+    for (const id of closing) await call('floeterm_observe_screen', { terminal_ref: id }, true);
+    report.checks.push('pre-pause sibling input and observation of both closed terminals rejected');
     const secondObserve = () => call('floeterm_observe_screen', { terminal_ref: second });
     const initial = await secondObserve();
     await client.quit();

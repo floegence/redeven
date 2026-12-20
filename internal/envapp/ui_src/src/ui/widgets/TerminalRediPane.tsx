@@ -391,7 +391,12 @@ export function createTerminalRedi(props: Props) {
                   children: tasks().map((task) => ({
                     id: 'task:' + task.turn_id,
                     label: task.title || task.thread_id,
-                    disabled: sending() || sharing.busy(),
+                    disabled:
+                      sending() ||
+                      sharing.busy() ||
+                      sharing.waits().some(
+                        (h) => h.terminal_ref === props.id && h.turn_id === task.turn_id && h.thread_id === task.thread_id,
+                      ),
                   })),
                 },
               ]

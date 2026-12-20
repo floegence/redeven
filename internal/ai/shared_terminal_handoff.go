@@ -128,10 +128,20 @@ func (b *terminalSharing) updatePause(f flruntime.ThreadUpdate) {
 	}
 }
 
+// The model read lifetime is shorter than the viewer's grant. A sibling
+// takeover must interrupt a waiting read without closing a user's preview.
+func (g *terminalGrant) resetReadLocked() {
+	if g.cancelRead != nil {
+		g.cancelRead()
+	}
+	g.readCtx, g.cancelRead = context.WithCancel(g.ctx)
+	g.observation = ""
+}
+
 func (b *terminalSharing) rotateLocked(g *terminalGrant) {
 	g.cancel()
 	g.ctx, g.cancel = context.WithCancel(context.Background())
-	g.observation = ""
+	g.resetReadLocked()
 	g.revision = uuid.NewString()
 	b.signalLocked()
 }
@@ -150,6 +160,13 @@ func (s *Service) takeLocked(g *terminalGrant) error {
 	g.control = "user"
 	g.changes++
 	t := g.task
+	// A takeover interrupts the entire provider turn. Even unchanged siblings
+	// need a fresh observation, but their viewer and controller stay intact.
+	for _, sibling := range b.grants {
+		if sibling != g && sibling.task == t {
+			sibling.resetReadLocked()
+		}
+	}
 	h := &terminalHandoff{id: uuid.NewString(), thread: t.thread, turn: t.turn, terminal: g.shell.ID, title: g.shell.GetName(), deadline: time.Now().Add(terminalWaitLimit)}
 	b.holds[h.id] = h
 	g.handoff = h

@@ -136,7 +136,7 @@ const client = {
   },
   async attach(id, owner = 'redi') {
     surface = await activateSession(panel, id);
-    await expect(panel.locator(`[data-terminal-control="${owner}"]`).first()).toBeVisible();
+    await expect(panel.locator(`[data-terminal-control="${owner}"] [data-terminal-share="${id}"]:visible`).first()).toBeVisible();
   },
   async compare(f) {
     await expect

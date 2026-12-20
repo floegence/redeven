@@ -129,7 +129,7 @@ await session.run(async () => {
     },
     async attach(id, owner = 'redi') {
       surface = await activateSession(panel, id);
-      await panel.locator(`[data-terminal-control="${owner}"]`).first().waitFor({ timeout: 10000 });
+      await panel.locator(`[data-terminal-control="${owner}"] [data-terminal-share="${id}"]:visible`).first().waitFor({ timeout: 10000 });
     },
     async compare(frame) {
       const trace = await runtimeTrace(surface);

@@ -208,7 +208,7 @@ function HandoffNotice(props: { sharing: TerminalSharing; threadID: string }) {
     sharing
       .waits()
       .filter((h) => h.thread_id === props.threadID)
-      .sort((a, b) => a.deadline - b.deadline),
+      .sort((a, b) => a.deadline - b.deadline || a.id.localeCompare(b.id)),
   );
   const [now, tick] = createSignal(Date.now());
   createEffect(() => {
@@ -230,8 +230,14 @@ function HandoffNotice(props: { sharing: TerminalSharing; threadID: string }) {
         <For each={holds()}>
           {(h) => (
             <Show when={h.detached || h.deadline - now() <= 300000 || sharing.failed() === h.terminal_ref}>
-              <div class="rt-hold-row">
-                <bdi>{h.title || h.terminal_ref.slice(-8)}</bdi>
+              <div class="rt-hold-row" data-terminal-wait={h.terminal_ref} role="group" aria-label={h.terminal_ref}>
+                <span class="rt-hold-name" title={h.title + ' · ' + h.terminal_ref}>
+                  <Terminal size={14} />
+                  <bdi>{h.title || h.terminal_ref.slice(-8)}</bdi>
+                  <Show when={h.title}>
+                    <bdi class="rt-suffix"> · {h.terminal_ref.slice(-6)}</bdi>
+                  </Show>
+                </span>
                 <Show when={h.detached}>
                   <button
                     type="button"
@@ -239,7 +245,7 @@ function HandoffNotice(props: { sharing: TerminalSharing; threadID: string }) {
                     disabled={!sharing.known() || sharing.busy()}
                     onClick={() => void sharing.change(h.terminal_ref, 'continue', h)}
                   >
-                    {copy().without}
+                    {holds().length > 1 ? copy().clearWait : copy().without}
                   </button>
                 </Show>
                 <Show when={h.deadline - now() <= 300000}>

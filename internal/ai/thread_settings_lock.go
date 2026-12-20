@@ -3,10 +3,11 @@ package ai
 import "context"
 
 type threadSettingsLockKey struct {
-	sideFamily bool
-	canvasID   string
-	endpointID string
-	threadID   string
+	sideFamily      bool
+	terminalHandoff bool
+	canvasID        string
+	endpointID      string
+	threadID        string
 }
 
 type threadSettingsLock struct {

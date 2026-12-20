@@ -52,6 +52,8 @@ type terminalGrant struct {
 	sequence              uint64
 	ctx                   context.Context
 	cancel                context.CancelFunc
+	readCtx               context.Context
+	cancelRead            context.CancelFunc
 }
 
 type terminalSharing struct {
@@ -277,6 +279,13 @@ func (b *terminalSharing) grantLocked(task terminalTask, shell *termgo.Session, 
 	if !task.current() || b.tasks[task.thread] != task || b.pending[shell.ID] != nil || b.grants[shell.ID] != nil || !shell.IsActive() || write && (!task.input || !keyboard) {
 		return nil, ErrTerminalShareUnavailable
 	}
+	// A detached wait still promises continuation without this exact shell.
+	// Do not attach a new grant underneath that decision in the same turn.
+	for _, h := range b.holds {
+		if h.thread == task.thread && h.turn == task.turn && h.terminal == shell.ID {
+			return nil, ErrTerminalShareUnavailable
+		}
+	}
 	g := &terminalGrant{control: "view_only", keyboard: keyboard, app: shell.ToSessionInfo().ExecutionContext.Application, task: task, shell: shell, history: history, revision: uuid.NewString()}
 	if write {
 		var err error
@@ -287,6 +296,7 @@ func (b *terminalSharing) grantLocked(task terminalTask, shell *termgo.Session, 
 		}
 	}
 	g.ctx, g.cancel = context.WithCancel(context.Background())
+	g.resetReadLocked()
 	if task.cloud != nil && task.continued == nil && task.cloud.RetainTerminal != nil {
 		access := task.cloud.RetainTerminal()
 		if access != nil {
@@ -331,6 +341,19 @@ func (r *run) execSharedTerminal(ctx context.Context, name string, args map[stri
 	b := r.host.sharing
 	b.mu.Lock()
 	task, ok := b.tasks[thread]
+	id := anyToString(args["terminal_ref"])
+	g := b.grants[id]
+	var grantCtx context.Context
+	var revision string
+	if g != nil && g.task == task {
+		grantCtx, revision = g.readCtx, g.revision
+	}
+	for _, h := range b.holds {
+		if h.thread == thread && h.turn == turn {
+			ok = false
+			break
+		}
+	}
 	b.mu.Unlock()
 	if !ok || !task.current() || turn == "" || turn != task.turn || thread != r.threadID || task.owner != r.sessionMeta.PersonalOwner() || task.mode != r.currentPermissionType() || sandboxedPermission(task.mode) {
 		return nil, ErrTerminalShareUnavailable
@@ -367,16 +390,9 @@ func (r *run) execSharedTerminal(ctx context.Context, name string, args map[stri
 		}
 		return out, nil
 	}
-	id := anyToString(args["terminal_ref"])
-	b.mu.Lock()
-	g := b.grants[id]
-	if g == nil || g.task != task {
-		b.mu.Unlock()
+	if grantCtx == nil {
 		return nil, ErrTerminalShareUnavailable
 	}
-	revision := g.revision
-	grantCtx := g.ctx
-	b.mu.Unlock()
 	shell, writable, err := b.host.SharedTerminal(ctx, r.sessionMeta, task.project, id)
 	if err != nil || shell != g.shell {
 		return nil, ErrTerminalShareUnavailable
@@ -459,7 +475,7 @@ func (r *run) observeShared(ctx context.Context, g *terminalGrant, grantCtx cont
 	b := r.host.sharing
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	if ctx.Err() != nil || b.grants[s.ID] != g || g.revision != revision || !g.task.current() {
+	if ctx.Err() != nil || grantCtx.Err() != nil || b.grants[s.ID] != g || g.revision != revision || !g.task.current() {
 		return nil, ErrTerminalShareUnavailable
 	}
 	out["terminal_ref"] = s.ID
@@ -519,6 +535,22 @@ func (s *Service) TerminalSharing(ctx context.Context, meta *session.Meta, req T
 	b := s.sharing
 	if b == nil || !terminalPrincipal(meta) {
 		return nil, ErrTerminalShareUnavailable
+	}
+	// Order Pause and Resume for one thread across the intervals where Floret
+	// must run outside b.mu. Stop, session exit and cancellation never queue.
+	switch req.Action {
+	case "take", "give", "readonly", "continue":
+		unlock, err := s.lockThreadAdmission(ctx, threadSettingsLockKey{terminalHandoff: true, threadID: req.Thread})
+		if err != nil {
+			return nil, err
+		}
+		defer unlock()
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		if !terminalPrincipal(meta) {
+			return nil, ErrTerminalShareUnavailable
+		}
 	}
 	owner := meta.PersonalOwner()
 	if req.Action == "extend" || req.Action == "continue" {
