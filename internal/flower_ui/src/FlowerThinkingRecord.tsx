@@ -1,4 +1,4 @@
-import { Show, createContext, createEffect, createMemo, createSignal, createUniqueId, onCleanup, useContext, type Accessor } from 'solid-js';
+import { Show, createContext, createEffect, createMemo, createSignal, createUniqueId, onCleanup, untrack, useContext, type Accessor } from 'solid-js';
 import { ChevronRight } from '@floegence/floe-webapp-core/icons';
 import { createFlowerActivityDisclosureMotion } from './activityDisclosure';
 import { FlowerFailureRetry } from './FlowerInlineFailure';
@@ -50,6 +50,8 @@ function Detail(props: { record: ThinkingRecord; copy: Copy; owner: Owner; targe
   const [failed, setFailed] = createSignal(false);
   const [retry, setRetry] = createSignal(0);
   let button!: HTMLButtonElement;
+  let content: HTMLDivElement | undefined;
+  let readingTop = 0;
   const motion = createFlowerActivityDisclosureMotion(open, {
     adaptive: true,
     resizeKey: () => failed() ? 'failed' : text() === undefined ? 'loading' : 'ready',
@@ -60,22 +62,39 @@ function Detail(props: { record: ThinkingRecord; copy: Copy; owner: Owner; targe
   onCleanup(() => owner.scroll.releaseDisclosure(button));
   const toggle = () => {
     owner.scroll.activateDisclosure(button);
+    if (open() && content) {
+      if (text() !== undefined) readingTop = content.scrollTop;
+      if (content.contains(document.activeElement)) button.focus({ preventScroll: true });
+    }
     setOpen(value => !value);
   };
   createEffect(() => {
     if (!open()) return;
+    // Revalidate every open. A reversed close still has its pinned body
+    // mounted, so a successful read must not reset an ongoing scroll.
+    const restoring = untrack(text) === undefined;
     retry();
     const controller = new AbortController();
     onCleanup(() => controller.abort());
-    setText(undefined);
     setFailed(false);
+    const fail = () => {
+      if (controller.signal.aborted) return;
+      setText(undefined);
+      setFailed(true);
+    };
     void owner.read(props.target.thread, props.target.sources, controller.signal).then(result => {
       if (controller.signal.aborted) return;
-      if (result) setText(result);
-      else setFailed(true);
-    }, () => { if (!controller.signal.aborted) setFailed(true); });
+      if (!result) return fail();
+      setText(result);
+      // Restore after the body replaces the short loading label, before paint.
+      if (restoring && content && readingTop) content.scrollTop = readingTop;
+    }, fail);
   });
-  createEffect(() => { if (motion.state() === 'closed') setText(undefined); });
+  createEffect(() => {
+    if (motion.state() !== 'closed') return;
+    content = undefined;
+    setText(undefined);
+  });
   return <div class="flower-thinking-disclosure" data-state={open() ? 'open' : 'closed'}>
     <button ref={button} type="button" class="flower-activity-inline-button flower-thinking-toggle" data-flower-disclosure-trigger
       aria-expanded={open()} aria-controls={id} data-flower-manual-open={String(open())}
@@ -88,7 +107,7 @@ function Detail(props: { record: ThinkingRecord; copy: Copy; owner: Owner; targe
       aria-hidden={!open()} inert={!open()}>
       <div ref={motion.bindContent} style={{ display: 'flow-root' }}>
         <Show when={open() || motion.state() !== 'closed'}>
-          <div class="flower-thinking-content" data-flower-thinking-view="expanded" role="region" tabIndex={0}
+          <div ref={content} class="flower-thinking-content" data-flower-thinking-view="expanded" role="region" tabIndex={0}
             aria-label={props.copy.thinkingRecord} aria-busy={text() === undefined && !failed()}>
             <Show when={!failed()} fallback={<div role="alert">{props.copy.history.failed}
               <FlowerFailureRetry onClick={() => { button.focus({ preventScroll: true }); setRetry(n => n + 1); }}>{props.copy.handlerRetry}</FlowerFailureRetry>

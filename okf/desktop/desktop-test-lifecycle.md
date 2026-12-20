@@ -3,7 +3,7 @@ type: Development Contract
 title: Desktop qualification lifecycle
 tags: [desktop, testing, lifecycle, qualification]
 lifecycle: contract
-reviewed_at: "2026-12-18"
+reviewed_at: "2026-12-19"
 ---
 # Summary
 
@@ -31,6 +31,8 @@ Release requests, allow 5 s for normal exit, then verify identity for TERM and b
 `scripts/check_desktop.sh` defaults to headless. Broad runs keep their assertions, evidence and deadlines.
 
 # Evidence
+
+- [Redi thinking details](../../desktop/scripts/check-redi-thinking.mjs) checks a native Environment window with a matching development bundle, isolated profile and offline model. Run it explicitly with a built Desktop and `REDEVEN_DESKTOP_BUNDLED_RUNTIME_ROOT`. It records disclosure frames, inner and outer scrolling, neighboring tools, keyboard focus and reduced motion.
 
 - [Shared terminal Quit](../../desktop/scripts/check-shared-terminal-quit.mjs) uses a built Desktop, its matching development bundle and the real Quit flow. It checks Electron process exit, unchanged Runtime and Bash identities, offline model input, Activity replay and user control after relaunch. The HTTP model fixture runs independently of Desktop.
 

@@ -17,7 +17,7 @@ Align prose/Activity/progress/Goal with composer. Full-row Details retains inten
 
 Reserve space through the first result row until saved details or confirmed emptiness arrive. Offer recovery on failure. Pin reads to one revision. On change retain header focus and viewport, cancel old reads and discard late results.
 
-Use [measured disclosure motion](flower-turn-process-disclosure.md#placement-and-motion) even for async details. Terminal commands and local output change clipping height under the same anchor, preserving selection. Reduced motion and direct manipulation settle naturally.
+Use [measured disclosure motion](flower-turn-process-disclosure.md#placement-and-motion) even for async details. Terminal commands and local output change clipping height under the same anchor, preserving selection. Reduced motion and direct manipulation settle naturally. Give focused rows one visible outline.
 
 Pair Thread Query/Read names with localized intent. Respect [query privacy and limits](../ai/flower-thread-queries.md). Show actual search results/errors even for URLs alone. Preserve ordered batch files, types, ranges and confirmed outcomes. Never invent ranges, code controls or authority. Keep exact names/paths/errors reachable on touch or truncation. Preserve model content and continuation.
 
@@ -40,6 +40,8 @@ Main, child and side prose/tools share growth motion. Retarget without changing 
 First/last canonical receipt timing survives history, reconnect, restart and Fork. Redi glances during confirmed live thinking and settles on completion, cancellation or disconnect. Explain receipt timing on hover and in the accessible description.
 
 Keep [thinking records](flower-live-timeline.md) collapsed. Window and reading projections replace committed thinking previews with a byte count. Without a readable source or in history-only shared workspaces, keep the static label. Click, Enter or Space opens a separate [plain-text panel](../../internal/flower_ui/src/FlowerThinkingRecord.tsx) without changing tool inspection. Use shared disclosure motion and respect reduced motion.
+
+Keep the inner reading offset for the same mounted record. Restore it after loading and release the text when the close finishes. Reverse an unfinished close in place, rechecking access without resetting the reader's scroll. Changing source, version, thread or connection discards the offset.
 
 Treat the provider's separate presentation text as a private detail. Never use embedded text, signatures, provider state or a preview as a substitute. [Reauthorize](../../internal/ai/flower_history.go) each Floret item text chunk, pin published parent, generation and revision, verify identity, field and UTF-8 extent, then show distinct sources in order. Cancel on close or owner change. Discard stale results and retry locally. Keep details out of message copies and transcript caches.
 

@@ -114,6 +114,24 @@ it('cancels a thinking read on close or group folding and ignores a late result 
   expect(itemRead).not.toHaveBeenCalled();
 });
 
+it('revalidates a reversed close and clears its mounted text on denial', async () => {
+  const { root, openGroup, read } = await mount([tool('first'), inspectable(text.length), tool('last')]);
+  await openGroup();
+  const button = root.querySelector<HTMLButtonElement>('.flower-thinking-toggle')!;
+  button.click();
+  await waitFor(() => root.querySelector('.flower-thinking-content')?.textContent === text);
+  await waitFor(() => !!root.querySelector('.flower-thinking-viewport[data-state="open"]'));
+  const panel = root.querySelector<HTMLElement>('.flower-thinking-content')!;
+  panel.focus();
+  read.mockRejectedValueOnce({ status: 403 });
+  button.click();
+  expect(document.activeElement).toBe(button);
+  button.click();
+  await waitFor(() => !!root.querySelector('.flower-thinking-content [role="alert"]'));
+  expect(read).toHaveBeenCalledTimes(2);
+  expect(root.textContent).not.toContain(text);
+});
+
 it('rejects mismatched thinking chunks and retries locally from UTF-8 byte zero', async () => {
   const { root, openGroup, read, itemRead } = await mount([tool('first'), inspectable(7), tool('last')]);
   await openGroup();

@@ -6760,6 +6760,9 @@ button.flower-chat-md-link {
   outline-offset: -2px;
 }
 
+/* Keep the row's inset outline without the shell's second focus ring. */
+.flower-activity-inline-button:is(button):focus-visible { box-shadow: none; }
+
 @media (pointer: coarse) {
   .flower-activity-inline-button { min-height: 2.75rem; }
 }

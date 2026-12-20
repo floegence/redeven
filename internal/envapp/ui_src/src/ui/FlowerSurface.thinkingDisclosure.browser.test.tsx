@@ -319,6 +319,41 @@ it.each(['full', 'companion'] as const)('opens only requested thinking details i
   expect(toolButton(root)).toBe(inspect);
 });
 
+it('restores the reading offset only for the same thinking detail after a fresh read', async () => {
+  const text = 'An example of a long stored record.\n'.repeat(100);
+  const items = (id: string) => [{ ...question, canonical_ordinal: 1 },
+    { ...thought, id, text: undefined, live: false, canonical_ordinal: 2, thinking_detail_bytes: text.length },
+    { ...tool, canonical_ordinal: 3 }];
+  const { root, readBody, push } = await mount(current(items('original')));
+  const pending = deferred<void>();
+  readBody.mockImplementation(async (thread_id, request) => {
+    if (readBody.mock.calls.length === 2) await pending.promise;
+    return { ...request, thread_id, bytes: text.length, text };
+  });
+  const button = () => root.querySelector<HTMLButtonElement>('.flower-thinking-toggle')!;
+  const content = () => root.querySelector<HTMLElement>('.flower-thinking-record .flower-thinking-content');
+  const ready = async () => {
+    await waitFor(() => content()?.textContent === text && !!root.querySelector('.flower-thinking-viewport[data-state="open"]'));
+    await painted();
+  };
+  await userEvent.click(toolButton(root));
+  await userEvent.click(button()); await ready();
+  content()!.scrollTop = 387;
+  await userEvent.click(button());
+  await waitFor(() => !content());
+  expect(root.textContent).not.toContain(text);
+  await userEvent.click(button());
+  await waitFor(() => content()?.getAttribute('aria-busy') === 'true');
+  pending.resolve(); await ready();
+  expect(content()!.scrollTop).toBe(387);
+  expect(toolButton(root).getAttribute('aria-expanded')).toBe('true');
+  await push(current(items('replacement'), { view_version: 2 }));
+  await waitFor(() => !!button() && button().getAttribute('aria-expanded') === 'false');
+  await userEvent.click(button()); await ready();
+  expect(content()!.scrollTop).toBe(0);
+  expect(readBody).toHaveBeenCalledTimes(3);
+});
+
 it('offers a sealed detail after live handoff and retires it when the source changes', async () => {
   const { root, push, readBody } = await mount();
   const items = (id: string) => [{ ...question, canonical_ordinal: 1 },
