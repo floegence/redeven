@@ -3,7 +3,7 @@ type: Product Architecture
 title: Project manager and specialist assignments
 tags: [projects, flower, permissions, delegation]
 lifecycle: contract
-reviewed_at: "2026-12-19"
+reviewed_at: "2026-12-20"
 ---
 # Summary
 
@@ -41,7 +41,7 @@ Only a coordination parent with verified children can be accepted by a role with
 
 ## Reviewed development
 
-Eligible interactive role chats without an item can propose a change with project_prepare_delivery, even under approval-required permissions. Choose one checkout and observable criteria. Only the manager can nominate another active specialist. Clarify ambiguity. Hold one proposal per source conversation for at most 15 minutes. GET delivery-preview/{thread} resolves the commit and checks the candidate. With a [routing instruction](project-worker-routing.md#selection) the proposing role chooses the Worker in its existing turn. A manager proposing for a specialist uses that recipient’s worker_routing from project_inspect view team. With project_assign the specialist makes its own choice in its own conversation. DELETE requires the exact proposal ID. Restart discards proposals, not recorded authorizations.
+An ordinary interactive role conversation can propose a change with project_prepare_delivery even with other linked work or approval-required permissions. Choose one checkout and observable criteria. Only the manager can nominate another active specialist. Clarify ambiguity. Hold one proposal per source conversation for at most 15 minutes. GET delivery-preview/{thread} resolves the commit and checks the candidate. With a [routing instruction](project-worker-routing.md#selection) the proposing role chooses the Worker in its existing turn. A manager proposing for a specialist uses that recipient’s worker_routing from project_inspect view team. With project_assign the specialist makes its own choice in its own conversation. DELETE requires the exact proposal ID. Restart discards proposals, not recorded authorizations.
 
 A restored identity can propose but not review, decline or approve. Require live access including current Local UI lease. POST /_redeven_proxy/api/projects/{id}/deliveries requires matching Project selector, read/write/execute, current enabled role version, eligible Git root, model and nonempty subset of role development CLIs. External requests require original active route and recipient. Submit a brief, not a Worker command.
 

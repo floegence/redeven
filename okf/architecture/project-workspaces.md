@@ -3,7 +3,7 @@ type: Product Architecture
 title: Project workspaces and Redi scope
 tags: [projects, flower, storage, scope]
 lifecycle: contract
-reviewed_at: "2026-12-19"
+reviewed_at: "2026-12-20"
 ---
 # Summary
 
@@ -27,7 +27,7 @@ Page membership before bounded root summaries via released Floret Runtime APIs. 
 
 PATCH /_redeven_proxy/api/projects/{id}/extensions (schema 12) requires matching scope, interactive read/write/execute, current local lease where applicable, request ID and revision. Validate enabled Environment catalogs. Replace supplied skills, mcp_connections and agent_plugins groups only. Empty arrays clear; reject empty changes or Worker fields. Merge current selections by ID on every ordinary turn, including old chats. Independent role pins prevail even over newer shared revisions. Archived Projects, disabled roles and restricted deliveries do not inherit. Selection never installs or grants.
 
-Fork a role conversation only within its authenticated Project. Prepare the source thread, answer and title under the original request key. Bind the new root to the same role version and work item, if any, before publishing its settings. A retry reuses the destination. Forking never dispatches work.
+Fork a role conversation only within its authenticated Project. Prepare the source thread, answer and title under the original request key. Pin the same role version. Copy ordinary work links at first binding, not on replay. Keep restricted execution separate. A retry reuses the destination. Forking never dispatches work.
 
 ## Role delegation and receipts
 
@@ -35,7 +35,9 @@ Project managers and specialists coordinate, not execute. Clarification, progres
 
 Limit the role surface and effect dispatch to user questions and eligible Project operations. Exclude generic agents, direct workspace and web tools, skill activation and extensions, including on restored turns. Do not load workspace rules into the role. This is a tool boundary, not a classifier of generated prose.
 
-A role owns durable goals, criteria and optional fixed repositories. Bind at most one per conversation; resume by ID with latest evidence, not other transcripts. History stays conversation-local. Opening never dispatches. See [routing and budgets](project-worker-development.md) and [coordinated work and reports](project-management.md#assignment-lifecycle).
+A role conversation coordinates requests over time. A thread is a Redi persistence identity, not a work item. Each outcome has its own goal, criteria and optional repository. Schema 25 moves ordinary links to project_conversation_work after the schema 24 grant migration. A conversation can coordinate many items and an item can span conversations. Keep reviewed deliveries and specialist assignments in dedicated single-item contexts. Never transfer their authority.
+
+Use worker_agent_manage to open independent items idempotently by effect attempt, list ordinary work for this owner, Project and role, or follow an exact ID. A link neither dispatches nor imports another transcript. Present linked work as data, never a default target. Match the exact item and repository at dispatch; validate item and run together on follow-up. See [routing and budgets](project-worker-development.md) and [coordinated work and reports](project-management.md#assignment-lifecycle).
 
 Only a full-access role root with Environment read/write/execute and a Floret-authorized effect can delegate. Match caller, role, item, adapter and any repository ID/path. No HTTP launch. Different items can run concurrently; a unique item/predecessor reservation fences competing continuations. Require the latest acknowledged terminal run; unknown state blocks redispatch. A stop request is not proof of exit.
 
@@ -45,7 +47,7 @@ On macOS and Linux, built-in Redi, Codex, OpenCode, Pi, Claude Code and Antigrav
 
 GET `/projects/{project}/work-items/{item}/runs` requires read access, explicit Project scope and owner membership. Return attempts newest first with the bound Worker model and ordered Redi tool names. Schema 23 persists admitted tool names only, without tool arguments or intermediate messages. A matching X-Redeven-Run-Revision waits up to ten seconds for progress or retained output to change. A PID describes a live CLI, not a durable identity or control handle. Append /{run}/{afterSeq} to page through retained output on the bound source thread. Recheck the run and item; never invoke a role, mark a report reviewed or change acknowledgment for inspection.
 
-Persist the item receipt before Floret notification. Expose the report tool when the latest attempt has ended, not as a polling tool. A live read request must yield to notification without returning output. Same-item conversations can inspect output and acknowledge; stopping needs full control. Readonly and approval-required conversations retain receipt-only access. Acceptance requires criteria evidence, latest completed attempt, reading the final chunk of its sealed complete output, and acknowledgment. Preserve each bounded output page and its next and final cursors in the role request. Reading an earlier page alone never completes review. Incomplete capture fails the attempt. Record thread and run. Interrupted or unknown never means success. Schema 6 retains legacy runs in their source conversation without inferring items. Projects never edits Floret history or invents user messages.
+Persist the item receipt before Floret notification. Check the latest attempt per item, not the newest run across a conversation. An eligible coordinator may follow and read a finished report in one turn; tool availability alone grants no access. A live read request must yield to notification without returning output. Same-item conversations can inspect output and acknowledge; stopping needs full control. Readonly and approval-required conversations retain receipt-only access. Acceptance requires criteria evidence, latest completed attempt, reading the final chunk of its sealed complete output, and acknowledgment. Preserve each bounded output page and its next and final cursors in the role request. Reading an earlier page alone never completes review. Incomplete capture fails the attempt. Record thread and run. Interrupted or unknown never means success. Schema 6 retains legacy runs in their source conversation without inferring items. Projects never edits Floret history or invents user messages.
 
 ## Archive and authoring
 
@@ -65,5 +67,5 @@ Provider-backed cloud discovery and platform connection selection are separate i
 
 # Evidence
 
-- internal/projects and internal/ai Project tests: ownership, migrations, role tools, membership, worker fencing and [delivery qualification](project-worker-development.md#evidence).
+- internal/projects and internal/ai Project tests: ownership, mixed-scope upgrades (TestProjectConversationMigrationV24), role tools, parallel receipts (TestConversationParallelWork), worker fencing and [delivery qualification](project-worker-development.md#evidence).
 - App Server, terminal group catalog and TestProjectScheduleAtomicScopeAndRevocation: authenticated boundaries, scoped directories, occurrence replay and revocation.

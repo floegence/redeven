@@ -3,7 +3,7 @@ type: Product Architecture
 title: Project Worker repository development
 tags: [projects, flower, workers, sandbox]
 lifecycle: contract
-reviewed_at: "2026-12-19"
+reviewed_at: "2026-12-20"
 ---
 # Summary
 
@@ -13,7 +13,7 @@ A role can delegate a bounded assignment in one registered working tree to Redi 
 
 - Show eligible Project repositories in role context. At dispatch recheck filesystem permissions, restricted subroots, archival and role configuration. Reject overlapping registrations, Environment state, nested Git repositories, mounts, special files and hard links. Reserve by ID and canonical path. Check directory identity at CLI and verifier launch. Show the repository in activity and the role inbox.
 - Redi uses an isolated Floret agent. Bind native file tools, applicable AGENTS.md documents and a private terminal manager to the assigned workspace. Recheck directory identity before dispatch. Restrict commands to the workspace sandbox with thread-owned scratch. Deny additional paths, host and network grants. Reuse the same copy, cancellation and independent evidence path as CLI delivery.
-- Start the installed CLI in the selected checkout or reviewed copy. Send the role and assignment once. Preserve the CLI's local account, provider environment, project trust, instructions, tools, permissions and session defaults. Keep Redeven-internal variables private and use trusted executable paths. Redeven supplies no extensions, tool policy, approval responses, MCP bridge or per-turn command loop. Never interpret stdout as instructions or inspect model tool lists. See [model binding](project-worker-routing.md).
+- Start the CLI in the chosen checkout, reviewed copy or [temporary directory](project-worker-routing.md). Send the assignment once. Preserve the CLI's local account, provider environment, project trust, instructions, tools, permissions and session defaults. Keep Redeven-internal variables private and use trusted executable paths. Redeven supplies no extensions, tool policy, approval responses, MCP bridge or per-turn command loop. Never interpret stdout as instructions or inspect model tool lists. See [model binding](project-worker-routing.md).
 - Run [Codex exec](https://developers.openai.com/codex/noninteractive/) without its shared daemon, [OpenCode run](https://opencode.ai/docs/cli/) with standalone JSON events, [Pi RPC](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/rpc.md), [Claude Code print](https://code.claude.com/docs/en/cli-reference) with JSON output or [Antigravity CLI](https://antigravity.google/docs/cli/headless/) with an embedded server and one stream-json user event on stdin.
 - Resolve the fixed command name for version checks, [model discovery](project-worker-routing.md) and delegation in a fresh interactive, non-login Environment shell. Support bash, zsh, sh, dash, ksh and fish on macOS and Linux. Trust persistent user startup files, including functions, aliases and PATH settings. Definitions local to another running terminal and prompts requiring a TTY are unavailable. Never parse dotfiles or retry a standalone binary after a command fails.
 - Initialize the shell outside the repository. Isolate startup output and stdin from the CLI protocol. Pass paths and options as positional arguments and the task on stdin. Check the target after changing directory and reject repository PATH executables. A configured function or alias is user code and retains the user's permissions.
@@ -22,7 +22,7 @@ A role can delegate a bounded assignment in one registered working tree to Redi 
 
 ## Single-work approval
 
-A [reviewed brief](project-management.md#reviewed-development) binds the [selected Worker and model](project-worker-routing.md), CLI version and 30-minute deadline across attempts. Retrying a blocked review never launches work.
+A [reviewed brief](project-management.md#reviewed-development) binds Worker, model, CLI version and 30-minute deadline to the item, never the role conversation. Retrying a blocked review never launches work.
 
 The UI sends native_permissions=true only on confirmation of a reviewed delivery, renewal or seven-day grant. Schema 22 expires prior active scopes and revokes prior active unattended grants, keeping history, evidence and model choices. Bind a native approval to the item transactionally at creation or explicit renewal. Reservation rejects previous deliveries without this record, including legacy unscoped deliveries. Direct work outside the delivery flow requires live full-access process authority.
 
@@ -52,7 +52,7 @@ Direct CLI execution supports macOS and Linux. Direct Claude Code work also acce
 
 # Evidence
 
-TestRediWorkerRepository covers a combined assignment with selected text, workspace rules, native edits, model binding and continuation across restart. REDEVEN_TEST_REDI_SANDBOX=1 enables TestRediWorkerSandboxCommand on a macOS host supporting native sandbox execution. It checks a reviewed copy, a terminal command, an untouched original and independent verification.
+TestRediWorkerRepository covers sources, workspace rules, edits, model and restart. On macOS with native sandbox support, REDEVEN_TEST_REDI_SANDBOX=1 enables TestRediWorkerSandboxCommand for a reviewed copy, command, unchanged original and independent verification.
 
 On macOS `REDEVEN_PROJECT_CODEX_TEST=subscription` opts into paid CLI inference. `TestProjectCodexSubscriptionProtocol` requires a plain readiness reply. `TestUnattendedParallelDevelopment` requires two concurrent, independently verified patches; the role model and channel ingress are controlled. Set `fixture` for loopback inference and mid-run revocation.
 
@@ -60,6 +60,6 @@ TestProjectHandoff, TestProjectExpiredDeliveryRenewal and TestProjectDeliverySco
 
 Run pnpm run test:project-delivery with WebKit, REDEVEN_PROJECT_TEST_BINARY, REDEVEN_PROJECT_TEST_CODEX and native sandbox admission. Verify approval, live execution, receipt, acceptance, independent patch replay and explicit application to one of two clean Git repositories.
 
-TestWorkerShellLaunch and TestWorkerShellRejectsChangedDirectoryAndProfilePath check command resolution, argument boundaries, startup isolation and working directory checks. TestWorkerCancelDrainsHelperBeforeClosingOutput, TestProjectWorkerAntigravityDelivery and TestProjectWorkerFlowerDelivery cover delegation, cancellation and terminal receipts. REDEVEN_TEST_HEADLESS_WORKERS=1 runs TestInstalledHeadlessWorkers with a loopback Claude provider and the unconfigured standalone Antigravity error path in empty homes.
+TestWorkerShellLaunch and TestWorkerShellRejectsChangedDirectoryAndProfilePath cover shell identity, arguments and startup. TestWorkerCancelDrainsHelperBeforeClosingOutput covers shutdown. TestProjectWorkerAntigravityDelivery and TestProjectWorkerFlowerDelivery check receipts. REDEVEN_TEST_HEADLESS_WORKERS=1 covers loopback Claude and unconfigured Antigravity in empty homes.
 
-REDEVEN_WORKER_TEST_AGENTS selects installed adapters with isolated loopback models, not personal subscriptions. TestInstalledPiPersistentDialogue checks concurrent CLI isolation and cancellation. TestInstalledWorkerNativeShell checks native OpenCode and Pi commands. TestInstalledWorkerReadOnlyProfile confirms that Codex retains its configured write denial. TestWorkerNativeHelperLifecycle checks shutdown and cancellation. TestProjectWorkerInstalledFlowerDelivery exercises native edits, native project guidance, process stop and terminal notices. The per-adapter RoleWorkContinuity tests check concurrent repositories, new-chat continuation, receipts and acceptance. TestProjectWorkItemConcurrentContinuation fences competing successors.
+Set REDEVEN_WORKER_TEST_AGENTS to pi or opencode for TestInstalledSharedConversation: parallel real processes from one conversation, interruption, discovery and continuation from another, then standalone work. Model endpoints are loopback fixtures. RoleWorkContinuity also tests explicit linking; TestProjectWorkItemConcurrentContinuation fences racing successors. Other installed checks cover native shells, Codex write denial, helper exit and project guidance.

@@ -3,7 +3,7 @@ type: Product Architecture
 title: Project task Worker routing and models
 tags: [projects, flower, workers]
 lifecycle: contract
-reviewed_at: "2026-12-19"
+reviewed_at: "2026-12-20"
 ---
 # Summary
 
@@ -17,7 +17,7 @@ Redi is enabled by default for every role, including roles without a bound direc
 
 Schema 24 adds `redi` once to every version of roles that have never listed it, including versions pinned by existing conversations. Preserve all choices for roles with recorded Redi access so a later revocation survives the upgrade. Leave CLI grants, routing and models unchanged. Check the intersection of the conversation and current role grants at admission, before further model requests and at effect boundaries.
 
-A single assignment can combine a working directory and explicitly selected [sources](project-sources.md). The optional repository ID determines file and terminal access. Source references, configured web tools and approved role extensions require explicit selection. Reviewed deliveries stay within the approved copy and verification scope. Local CLIs require a directory and do not receive Redi tools or source grants. Missing permissions and incompatible pins stop the request.
+A single assignment can combine a working directory and explicitly selected [sources](project-sources.md). The optional repository ID determines file and terminal access. Source references, configured web tools and approved role extensions require explicit selection. Reviewed deliveries stay within the approved copy and verification scope. For standalone work omit the repository on both opening and dispatch. Default to Redi for new standalone work. An explicitly selected, authorized CLI instead starts in a fresh temporary directory without Redi tools or source grants. The directory is not a sandbox. Remove it after confirmed group exit and directory identity checks. Missing permissions and incompatible pins stop the request.
 
 Use [private Worker threads](project-workspaces.md#redi-membership). Supply the assignment, goal, criteria, selected resources and applicable workspace rules. Exclude the coordinator transcript and SOUL. Limit model requests to twelve per attempt, disable provider retries and recursive delegation. Share admission, budget, cancellation, retained output and originating role notification with other Workers. End the coordinating turn after dispatch. Never poll with the model.
 
@@ -25,7 +25,7 @@ Use [private Worker threads](project-workspaces.md#redi-membership). Supply the 
 
 The schema 15 execution policy stores a Project default and optional role overrides. A Project lock is absolute. An allowed explicit Worker takes precedence over load ranking. Without an explicit choice, resolve the authorized development adapters and installed CLI identities for this repository. For the stored `auto` policy choose the fewest active Worker runs across all Projects on this runtime. Exclude waiting tickets. Break ties in the stable order Codex, OpenCode, Pi, Claude Code, Antigravity CLI, Redi. The `prefer` policy breaks minimum-load ties in favor of one Worker. A fixed selection never switches. Check the independent offline verifier separately for reviewed deliveries. A failed verifier never disqualifies a direct Worker or model query.
 
-An instruction contains 1–280 Unicode code points, with nonblank text and no NUL or Worker ID field. For new work the role's dynamic Floret context includes the effective policy, authorized IDs common to the conversation and the current role, task modes, explicit Worker model IDs and active counts in this Project. A PATH lookup alone cannot identify shell functions or aliases. Defer availability checks to dispatch. Building context starts no processes. Read-only chats, reviewed items and continuations receive no new routing choice.
+An instruction contains 1–280 Unicode code points, with nonblank text and no NUL or Worker ID field. For new work the role's dynamic Floret context includes the effective policy, authorized IDs common to the conversation and the current role, task modes, explicit Worker model IDs and active counts in this Project. A PATH lookup alone cannot identify shell functions or aliases. Defer availability checks to dispatch. Building context starts no processes. Read-only chats, reviewed items and continuations receive no new routing choice. Another request in the same role conversation can make its own choice.
 
 The role interprets the description within its ordinary turn and supplies one exact development ID as `worker_agent_id` to `worker_agent_delegate` or `project_prepare_delivery`. A missing choice stops before dispatch or preview. Validate the selected Worker and retain its ID without substitution. For other policies the runtime selects when the ID is omitted.
 
