@@ -229,8 +229,17 @@ func TestProjectExecutionMigrationAndAdmission(t *testing.T) {
 		_, err := store.Apply(ctx, owner, project, "execution", "", Change{Revision: revision, RequestID: uuid.NewString(), Execution: &policy})
 		return err
 	}
+	policy.AntigravityLauncher = "unsupported"
+	if !errors.Is(save(1), ErrInvalid) {
+		t.Fatal("unexpected launcher accepted")
+	}
+	policy.AntigravityLauncher = Magpie
 	if err = save(1); err != nil || !errors.Is(save(1), ErrConflict) {
 		t.Fatal(err)
+	}
+	route, err := store.WorkerRoute(ctx, owner, project, role, []string{"antigravity"})
+	if err != nil || route.AntigravityLauncher != Magpie {
+		t.Fatal(route, err)
 	}
 	policy.Default.Mode = "fixed"
 	if !errors.Is(save(2), ErrInvalid) {
@@ -272,6 +281,51 @@ func TestProjectExecutionMigrationAndAdmission(t *testing.T) {
 		} else if err := reserve("codex"); err != nil {
 			t.Fatal(err)
 		}
+	}
+}
+
+func TestProjectAntigravityContinuationRequiresOriginalLauncher(t *testing.T) {
+	ctx := t.Context()
+	store, err := Open(filepath.Join(t.TempDir(), "projects.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	owner := session.PersonalDataOwner{Namespace: "test", Environment: "local", User: "owner"}
+	project, err := store.Apply(ctx, owner, "", "create", "", Change{RequestID: uuid.NewString(), Name: "Launchers"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = store.Apply(ctx, owner, project, "repositories", "", Change{Name: "Repo", Path: t.TempDir(), Revision: 1, RequestID: uuid.NewString()}); err != nil {
+		t.Fatal(err)
+	}
+	ws, err := store.Workspace(ctx, owner, project)
+	if err != nil {
+		t.Fatal(err)
+	}
+	repo, role := ws.Repositories[0], ws.Roles[0].ID
+	bindTestThread(t, ctx, store, owner, project, role, 1, "thread")
+	item, err := store.OpenWorkItem(ctx, owner, project, role, "thread", repo.ID, "Change", "Check")
+	if err != nil {
+		t.Fatal(err)
+	}
+	reserve := func(id, prev, version string) error {
+		return store.ReserveWorker(ctx, owner, WorkerRun{ID: id, Predecessor: prev, ProjectID: project, RoleID: role, ThreadID: "thread", WorkerID: "antigravity", RepositoryID: repo.ID, WorkItemID: item}, id, id, id, version, repo.Path)
+	}
+	if err := reserve("first", "", "v1"); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.SettleWorker(ctx, "first", "interrupted", "partial"); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.AcknowledgeWorker(ctx, owner, project, role, "thread", "first"); err != nil {
+		t.Fatal(err)
+	}
+	if err := reserve("switched", "first", MagpieVersionPrefix+"v1"); !errors.Is(err, ErrConflict) {
+		t.Fatalf("changed launch method: %v", err)
+	}
+	if err := reserve("second", "first", "v2"); err != nil {
+		t.Fatal(err)
 	}
 }
 

@@ -374,7 +374,7 @@ func (r *run) inspectProject(ctx context.Context, owner session.PersonalDataOwne
 				if role.Manager || role.Disabled {
 					continue
 				}
-				routes[role.ID] = routingFacts(role.ID, workspace.Execution.ForRole(role.ID), role.WorkerAgents, workspace.Execution.WorkerModels, load, auth.PermissionType == FlowerPermissionFullAccess)
+				routes[role.ID] = routingFacts(role.ID, workspace.Execution.Route(role.ID, role.WorkerAgents), load, auth.PermissionType == FlowerPermissionFullAccess)
 			}
 			page["worker_routing"] = routes
 		}

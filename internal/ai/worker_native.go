@@ -16,7 +16,7 @@ func prepareWorker(ctx context.Context, cli workerAgentCLI, binary string, reque
 	if err != nil {
 		return nil, err
 	}
-	launcher, argv := workerProcessInvocation(request.WorkingDir, identity, binary, args)
+	launcher, argv := workerProcessInvocation(request.WorkingDir, identity, binary, cli.arguments(args))
 	cmd := workerCommandProcess(ctx, launcher, argv, request.WorkingDir, workerAgentEnvironment(os.Environ(), source))
 	if cli.id == "pi" {
 		return cmd, nil

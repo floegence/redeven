@@ -22,15 +22,28 @@ type WorkerAgentCatalog struct {
 	Items []WorkerAgentCatalogItem `json:"items"`
 }
 type WorkerAgentCatalogItem struct {
-	ID        string `json:"id"`
-	Name      string `json:"name"`
-	Version   string `json:"version,omitempty"`
-	Available bool   `json:"available"`
-	Reason    string `json:"reason,omitempty"`
-	TaskMode  string `json:"task_mode,omitempty"`
+	ID              string `json:"id"`
+	Name            string `json:"name"`
+	Version         string `json:"version,omitempty"`
+	Available       bool   `json:"available"`
+	Reason          string `json:"reason,omitempty"`
+	TaskMode        string `json:"task_mode,omitempty"`
+	MagpieAvailable bool   `json:"magpie_available,omitempty"`
 }
 
-type workerAgentCLI struct{ id, name, version string }
+type workerAgentCLI struct {
+	id, name, version string
+	magpie            bool
+}
+
+// Magpie owns its provider configuration and resolves agy on PATH. Use the
+// same entry point for version checks, model discovery and task execution.
+func (cli workerAgentCLI) arguments(args []string) []string {
+	if cli.magpie {
+		return append([]string{"agy", "run"}, args...)
+	}
+	return args
+}
 
 var workerAgentNames = map[string]string{
 	"codex": "Codex", "opencode": "OpenCode", "pi": "Pi", "claude_code": "Claude Code", "antigravity": "Antigravity CLI",
@@ -69,6 +82,10 @@ func (s *Service) WorkerAgentCatalog() WorkerAgentCatalog {
 			item.Available = true
 			item.Version = cli.version
 			item.TaskMode = cli.taskMode()
+			if id == "antigravity" {
+				_, err := workerExecutable("magpie", "")
+				item.MagpieAvailable = err == nil
+			}
 		}
 		items = append(items, item)
 	}
@@ -83,27 +100,51 @@ func (output *boundedProbeOutput) Write(data []byte) (int, error) {
 	return size, nil
 }
 
-func findWorkerAgent(id, repo string) (workerAgentCLI, string, error) {
+func findWorkerAgent(id, repo string, launcher projects.AntigravityLauncher) (workerAgentCLI, string, error) {
 	cli := workerAgentCLI{id: id, name: workerAgentNames[id]}
 	if !cli.supportsDevelopment() || (runtime.GOOS != "linux" && runtime.GOOS != "darwin") {
 		return workerAgentCLI{}, "", errors.New("unsupported_adapter")
 	}
-	binary, err := exec.LookPath(cli.command())
-	if err != nil || !filepath.IsAbs(binary) {
-		return workerAgentCLI{}, "", errors.New("not_installed")
+	binary, err := workerExecutable(cli.command(), repo)
+	if err != nil {
+		return workerAgentCLI{}, "", err
 	}
-	if insideWorkerRepository(repo, binary) {
-		return workerAgentCLI{}, "", errors.New("untrusted_executable")
-	}
-	binary, err = filepath.EvalSymlinks(binary)
-	if err != nil || insideWorkerRepository(repo, binary) {
-		return workerAgentCLI{}, "", errors.New("not_installed")
+	if id == "antigravity" {
+		if !launcher.Valid() {
+			return workerAgentCLI{}, "", projects.ErrInvalid
+		}
+		if launcher == projects.Magpie {
+			cli.magpie = true
+			binary, err = workerExecutable("magpie", repo)
+			if err != nil {
+				return workerAgentCLI{}, "", err
+			}
+		}
 	}
 	return cli, binary, nil
 }
 
+func workerExecutable(name, repo string) (string, error) {
+	binary, err := exec.LookPath(name)
+	if err != nil || !filepath.IsAbs(binary) {
+		return "", errors.New("not_installed")
+	}
+	if insideWorkerRepository(repo, binary) {
+		return "", errors.New("untrusted_executable")
+	}
+	binary, err = filepath.EvalSymlinks(binary)
+	if err != nil || insideWorkerRepository(repo, binary) {
+		return "", errors.New("not_installed")
+	}
+	return binary, nil
+}
+
 func resolveWorkerAgent(id, repo, stateDir string) (workerAgentCLI, string, error) {
-	cli, binary, err := findWorkerAgent(id, repo)
+	return resolveProjectWorker(id, repo, stateDir, "")
+}
+
+func resolveProjectWorker(id, repo, stateDir string, launcher projects.AntigravityLauncher) (workerAgentCLI, string, error) {
+	cli, binary, err := findWorkerAgent(id, repo, launcher)
 	if err != nil {
 		return workerAgentCLI{}, "", err
 	}
@@ -116,13 +157,19 @@ func resolveWorkerAgent(id, repo, stateDir string) (workerAgentCLI, string, erro
 	defer os.RemoveAll(probeDir)
 	// The version identifies the executable reviewed by the user. Let the CLI
 	// validate its invocation, without interpreting help text or guessing tools.
-	cmd := workerCommandProcess(ctx, binary, []string{"--version"}, probeDir, []string{"PATH=" + trustedWorkerPath(repo), "LC_ALL=C", "HOME=" + probeDir, "TMPDIR=" + probeDir})
+	cmd := workerCommandProcess(ctx, binary, cli.arguments([]string{"--version"}), probeDir, []string{"PATH=" + trustedWorkerPath(repo), "LC_ALL=C", "HOME=" + probeDir, "TMPDIR=" + probeDir})
 	var output boundedProbeOutput
 	cmd.Stdout = &output
 	err = cmd.Run()
 	cli.version = strings.TrimSpace(output.buffer.String())
 	if err != nil || cli.version == "" || len(cli.version) > 128 || strings.ContainsAny(cli.version, "\r\n\x00") {
 		return workerAgentCLI{}, "", errors.New("probe_failed")
+	}
+	if cli.id == "antigravity" && strings.HasPrefix(cli.version, projects.MagpieVersionPrefix) {
+		return workerAgentCLI{}, "", errors.New("probe_failed")
+	}
+	if cli.magpie {
+		cli.version = projects.MagpieVersionPrefix + cli.version
 	}
 	return cli, binary, nil
 }

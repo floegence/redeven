@@ -643,6 +643,9 @@
 .pr-worker-access:hover,.pr-worker-access[aria-expanded=true] { color: var(--foreground); background: var(--floe-state-hover); }
 .pr-worker-access:focus-visible { outline: 2px solid var(--floe-accent-ink); outline-offset: 2px; }
 .pr-worker-access[aria-expanded=true] svg:last-child { transform: rotate(180deg); }
+.pr-worker-launcher { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; margin: 8px 2px 0; font-size: var(--floe-type-supporting); }
+.pr-worker-launcher label { cursor: pointer; }
+.pr-worker-launcher code { color: var(--pr-quiet); font-size: var(--floe-type-caption); }
 .pr-worker-roles { min-width: 0; padding: 10px 6px 2px; display: grid; gap: 3px; }
 .pr-worker-roles .pr-role-mark { width: 22px; height: 22px; }
 .pr-worker-roles p { font-size: var(--floe-type-caption); margin-top: 4px; }

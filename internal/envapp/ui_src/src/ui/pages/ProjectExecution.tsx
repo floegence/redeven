@@ -7,11 +7,11 @@ import { ProjectWorkerCatalog } from './ProjectWorkerCatalog';
 import { projectExecution } from '../i18n/locales/projectExecution';
 import { ProjectSelect } from './ProjectChrome';
 import { ProjectWorkerMark, RoleMark, useProjectRoleName, type ProjectRoleIdentity } from './ProjectIdentity';
-import { catalog, developmentWorkers, projectWorkerName, workerDetail, type Choice, type RoleExtensions } from './ProjectRoleExtensions';
+import { catalog, developmentWorkers, projectWorkerName, workerDetail, workerProfile, type Choice, type RoleExtensions } from './ProjectRoleExtensions';
 
 type Preference = { mode: 'auto' | 'prefer' | 'fixed' | 'instruction'; worker?: string; instruction?: string };
 type Role = ProjectRoleIdentity & RoleExtensions;
-export type ExecutionPolicy = { worker_models?: Record<string, string>; default: Preference; roles: Record<string, Preference>; concurrent: number; per_day: number };
+export type ExecutionPolicy = { antigravity_launcher?: 'magpie'; worker_models?: Record<string, string>; default: Preference; roles: Record<string, Preference>; concurrent: number; per_day: number };
 const defaults: ExecutionPolicy = { default: { mode: 'auto' }, roles: {}, concurrent: 8, per_day: 0 };
 const instructionLimit = 280;
 
@@ -47,6 +47,7 @@ export function ProjectExecution(props: {
   const [attempt, retry] = createSignal(0);
   const current = () => props.current ?? defaults;
   const policy = () => draft() ?? current();
+  const profiles = createMemo(() => workers()?.map(item => workerProfile(item, policy().antigravity_launcher)));
   const enabled = createMemo(() => props.roles.filter(role => !role.disabled));
   const locked = () => policy().default.mode === 'fixed';
   const disabled = () => !props.writable || props.busy;
@@ -55,6 +56,7 @@ export function ProjectExecution(props: {
     return invalidInstruction(preference) || preference?.worker && !role.worker_agents?.includes(preference.worker);
   });
   const changed = () => draft() && (!samePreference(policy().default, current().default)
+    || policy().antigravity_launcher !== current().antigravity_launcher
     || developmentWorkers.some(id => policy().worker_models?.[id] !== current().worker_models?.[id])
     || policy().concurrent !== current().concurrent || policy().per_day !== current().per_day
     || enabled().some(role => !samePreference(policy().roles?.[role.id], current().roles?.[role.id])));
@@ -66,6 +68,14 @@ export function ProjectExecution(props: {
   const hasRanking = () => policy().default.mode === 'auto' || !locked() && enabled().some(role => policy().roles?.[role.id]?.mode === 'auto');
   const hasSelection = () => !!policy().default.worker || enabled().some(role => policy().roles?.[role.id]?.worker);
   const authorized = (id: string) => enabled().some(role => role.worker_agents?.includes(id));
+  function useMagpie(enabled: boolean) {
+    const worker_models = { ...policy().worker_models };
+    const antigravity_launcher = enabled ? 'magpie' : undefined;
+    const saved = current().worker_models?.antigravity;
+    if (current().antigravity_launcher === antigravity_launcher && saved) worker_models.antigravity = saved;
+    else delete worker_models.antigravity;
+    edit({ ...policy(), antigravity_launcher, worker_models });
+  }
   function chooseModel(worker: string, model: string) {
     const worker_models = { ...policy().worker_models };
     if (model) worker_models[worker] = model;
@@ -97,10 +107,11 @@ export function ProjectExecution(props: {
     };
     const configured = () => developmentWorkers.some(allowed);
     const candidates = () => developmentWorkers.filter(id => role ? allowed(id) : authorized(id));
-    const profileFor = (id: string) => workers()?.find(item => item.id === id);
+    const profileFor = (id: string) => profiles()?.find(item => item.id === id);
     function warning(id: string) {
       if (!allowed(id)) return labels().excluded;
       const profile = profileFor(id);
+      if (profile?.reason === 'magpie_missing') return 'Magpie · ' + i18n.t('terminal.programNotInstalled');
       if (profile && (!profile.available || profile.task_mode !== 'development')) return i18n.t(workerDetail(profile) ?? 'projectRole.unavailable');
     }
     const options = () => {
@@ -273,7 +284,8 @@ export function ProjectExecution(props: {
             disabled={props.busy || !workers() && !failed()} onClick={() => retry(value => value + 1)}><RefreshCw size={14} /></button>
         </Show>
       </div>
-      <ProjectWorkerCatalog project={props.project} workers={workers()} roles={enabled()} models={policy().worker_models}
+      <ProjectWorkerCatalog project={props.project} workers={profiles()} roles={enabled()} models={policy().worker_models}
+        magpie={policy().antigravity_launcher === 'magpie'} useMagpie={useMagpie}
         disabled={disabled()} writable={props.writable} setAccess={props.setAccess} change={chooseModel} />
       <p class="pr-dispatch-note">{i18n.t('projectReview.cliIdentity')} {i18n.t('projectRole.nativeAccess')}</p>
     </section>

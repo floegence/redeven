@@ -12,7 +12,7 @@ type Ref = { id: string; revision: number };
 export type RoleExtensions = Partial<{ skills: string[]; mcp_connections: Ref[]; agent_plugins: Ref[]; worker_agents: string[] }>;
 type Group = keyof RoleExtensions;
 export type ExtensionGroup = Exclude<Group, 'worker_agents'>;
-export type Choice = { id: string; revision?: number; name: string; available: boolean; reason?: string; version?: string; task_mode?: string };
+export type Choice = { id: string; revision?: number; name: string; available: boolean; reason?: string; version?: string; task_mode?: string; magpie_available?: boolean };
 const workerNames: Record<string, string> = { codex: 'Codex', opencode: 'OpenCode', pi: 'Pi', claude_code: 'Claude Code', antigravity: 'Antigravity CLI' };
 export const developmentWorkers = Object.keys(workerNames);
 export const projectWorkerName = (id: string) => id === 'redi' ? 'Redi' : workerNames[id] ?? id;
@@ -21,10 +21,17 @@ export function workerBlockReason(code?: string): EnvAppTranslationKey {
   return code === 'sandbox' ? 'projectRole.noSandbox' : 'projectDelivery.noWorker';
 }
 
+export function workerProfile(item: Choice, launcher?: 'magpie'): Choice {
+  if (item.id === 'antigravity' && item.available && launcher === 'magpie' && !item.magpie_available) {
+    return { ...item, available: false, reason: 'magpie_missing' };
+  }
+  return item;
+}
+
 export function workerDetail(item: Choice): EnvAppTranslationKey | undefined {
   if (item.available) return undefined;
   switch (item.reason) {
-    case 'not_installed': return 'projectWorker.missing';
+    case 'magpie_missing': case 'not_installed': return 'projectWorker.missing';
     case 'unsupported_adapter': case 'unsupported_version': return 'projectWorker.unverified';
     case 'probe_failed': case 'untrusted_executable': return 'projectWorker.checkFailed';
     default: return 'projectRole.unavailable';

@@ -9,29 +9,65 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/floegence/redeven/internal/projects"
 )
 
-// This opt-in check uses the local signed-in CLI. It only lists models and
-// reports the count, never account information or provider output.
+// Query the configured CLI without inference or disclosure of model IDs.
 func TestInstalledAntigravityModelCatalog(t *testing.T) {
-	if os.Getenv("REDEVEN_TEST_SIGNED_IN_AGY_MODELS") != "1" {
-		t.Skip("requires an authenticated agy CLI")
+	var launcher projects.AntigravityLauncher
+	switch os.Getenv("REDEVEN_TEST_AGY_MODELS") {
+	case "native":
+	case "magpie":
+		launcher = projects.Magpie
+	default:
+		t.Skip("set REDEVEN_TEST_AGY_MODELS to native or magpie")
 	}
-	root := t.TempDir()
-	cli, binary, err := resolveWorkerAgent("antigravity", "", root)
+	service := &Service{stateDir: t.TempDir(), workerAgents: &workerAgentManager{}}
+	cli, _, err := resolveProjectWorker("antigravity", "", service.stateDir, launcher)
 	if err != nil {
 		t.Fatal(err)
 	}
-	models, err := workerModels(t.Context(), cli, binary, root, "")
+	models, err := service.ProjectWorkerModels(t.Context(), "antigravity", launcher)
 	if err != nil || len(models) == 0 {
-		t.Fatalf("agy models returned no usable catalog, check agy login (%v)", err)
+		t.Fatalf("no usable Antigravity catalog (%v)", err)
 	}
-	t.Logf("%s %s returned %d models", cli.name, cli.version, len(models))
+	// Compare with the public command independently of the adapter parser.
+	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "agy", "models")
+	if launcher == projects.Magpie {
+		cmd = exec.CommandContext(ctx, "magpie", "agy", "run", "models")
+	}
+	cmd.Dir = service.stateDir
+	output, err := cmd.Output()
+	if err != nil {
+		t.Fatalf("reference catalog unavailable: %v", err)
+	}
+	var reference []string
+	for line := range strings.SplitSeq(string(output), "\n") {
+		if fields := strings.Fields(line); len(fields) > 0 {
+			reference = append(reference, fields[0])
+		}
+	}
+	slices.Sort(reference)
+	if !slices.Equal(models, slices.Compact(reference)) {
+		t.Fatal("catalog differs from the configured launcher")
+	}
+	qualified := 0
+	for _, id := range models {
+		if strings.Contains(id, "/") {
+			qualified++
+		}
+	}
+	t.Logf("%s %s returned %d models (%d qualified)", cli.name, cli.version, len(models), qualified)
 }
 
 // Query the embedded SDK with the actual CLI and no personal account.

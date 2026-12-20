@@ -168,6 +168,12 @@ func (store *Store) ReserveWorker(ctx context.Context, owner session.PersonalDat
 		}
 	}
 	if w.Predecessor != "" {
+		if w.WorkerID == "antigravity" {
+			var previous string
+			if err := tx.QueryRowContext(ctx, `SELECT cli_version FROM project_worker_runs WHERE project_id=? AND id=? AND worker_id=?`, w.ProjectID, w.Predecessor, w.WorkerID).Scan(&previous); err != nil || strings.HasPrefix(previous, MagpieVersionPrefix) != strings.HasPrefix(version, MagpieVersionPrefix) {
+				return ErrConflict
+			}
+		}
 		var digest string
 		err := tx.QueryRowContext(ctx, `SELECT COALESCE((SELECT CASE WHEN returned=0 THEN NULL ELSE digest END FROM project_handoffs WHERE run_id=?),''), EXISTS(SELECT 1 FROM project_handoffs WHERE run_id=? AND returned=0)`, w.Predecessor, w.Predecessor).Scan(&digest, &blocked)
 		if err != nil {

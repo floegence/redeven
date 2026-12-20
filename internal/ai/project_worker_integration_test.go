@@ -433,6 +433,11 @@ fi`)
 
 func exerciseWorkerDelivery(t *testing.T, workerID, scenario, status string, installed *installedWorkerModel) {
 	t.Helper()
+	exerciseWorkerDeliveryWithLauncher(t, workerID, scenario, status, installed, "")
+}
+
+func exerciseWorkerDeliveryWithLauncher(t *testing.T, workerID, scenario, status string, installed *installedWorkerModel, launcher projects.AntigravityLauncher) {
+	t.Helper()
 	var calls atomic.Int32
 	var observed, ackIssued, cancelIssued, readIssued, restarted atomic.Bool
 	var last atomic.Value
@@ -559,7 +564,11 @@ func exerciseWorkerDelivery(t *testing.T, workerID, scenario, status string, ins
 		t.Fatal(err)
 	}
 	if workerID == "antigravity" {
-		policy := projects.ExecutionPolicy{Default: projects.WorkerPreference{Mode: "fixed", Worker: workerID}, Concurrent: 1, WorkerModels: map[string]string{workerID: "fixture-model"}}
+		model := "fixture-model"
+		if launcher == projects.Magpie {
+			model = "gateway/group/model-v3:fast"
+		}
+		policy := projects.ExecutionPolicy{AntigravityLauncher: launcher, Default: projects.WorkerPreference{Mode: "fixed", Worker: workerID}, Concurrent: 1, WorkerModels: map[string]string{workerID: model}}
 		if _, err = store.Apply(ctx, owner, projectID, "execution", "", projects.Change{Revision: 4, RequestID: uuid.NewString(), Execution: &policy}); err != nil {
 			t.Fatal(err)
 		}

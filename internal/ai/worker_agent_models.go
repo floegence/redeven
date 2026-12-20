@@ -28,14 +28,14 @@ var errWorkerModel = errors.New("Task Worker model unavailable. Check the Worker
 
 // ProjectWorkerModels lists development models for an interactive settings request.
 // Pass IDs across the API boundary, never CLI configuration or provider metadata.
-func (s *Service) ProjectWorkerModels(ctx context.Context, worker string) ([]string, error) {
+func (s *Service) ProjectWorkerModels(ctx context.Context, worker string, launcher projects.AntigravityLauncher) ([]string, error) {
 	s.mu.Lock()
 	ready := s.workerAgents != nil && !s.serviceClosing
 	s.mu.Unlock()
 	if !ready || !(workerAgentCLI{id: worker}).supportsDevelopment() {
 		return nil, ErrDeliveryWorker
 	}
-	cli, binary, err := findWorkerAgent(worker, "")
+	cli, binary, err := findWorkerAgent(worker, "", launcher)
 	if err != nil {
 		return nil, err
 	}
@@ -75,7 +75,7 @@ func workerModels(ctx context.Context, cli workerAgentCLI, binary, stateDir, rep
 	defer os.RemoveAll(dir)
 	ctx, cancel := context.WithTimeout(ctx, 12*time.Second)
 	defer cancel()
-	cmd := workerCommandProcess(ctx, binary, args, dir, workerAgentEnvironment(os.Environ(), repo))
+	cmd := workerCommandProcess(ctx, binary, cli.arguments(args), dir, workerAgentEnvironment(os.Environ(), repo))
 	var input io.WriteCloser
 	if script != nil {
 		cmd.Stdin = bytes.NewReader(script)

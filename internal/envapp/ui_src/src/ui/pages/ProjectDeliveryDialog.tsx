@@ -9,7 +9,7 @@ import { ENV_APP_FLOATING_LAYER } from '../utils/envAppLayers';
 import { ProjectSelect } from './ProjectChrome';
 import { ProjectWorkerMark, RoleMark, useProjectRoleName, type ProjectRoleIdentity } from './ProjectIdentity';
 import { effectivePreference, type ExecutionPolicy } from './ProjectExecution';
-import { catalog, projectWorkerName, workerBlockReason, workerDetail, type Choice, type RoleExtensions } from './ProjectRoleExtensions';
+import { catalog, projectWorkerName, workerBlockReason, workerDetail, workerProfile, type Choice, type RoleExtensions } from './ProjectRoleExtensions';
 
 export type ExecutionScope = { source_thread: string; baseline: string; worker: string; version: string; reason: string; expires_at_ms: number };
 export type WorkItem = {
@@ -62,7 +62,7 @@ export function ProjectDeliveryDialog(props: {
   const policy = () => effectivePreference(props.execution, roleID());
   const manual = () => policy().mode === 'instruction';
   const fixed = () => policy().mode === 'fixed';
-  const workers = createMemo(() => agents()?.filter(agent => member()?.worker_agents?.includes(agent.id) && (!fixed() || policy().worker === agent.id)) ?? []);
+  const workers = createMemo(() => agents()?.filter(agent => member()?.worker_agents?.includes(agent.id) && (!fixed() || policy().worker === agent.id)).map(agent => workerProfile(agent, props.execution?.antigravity_launcher)) ?? []);
   const eligible = createMemo(() => workers().filter(agent => agent.available && agent.task_mode === 'development'));
   const approved = () => eligible().map(agent => agent.id).filter(id => manual() ? id === selected() : fixed() || !excluded().includes(id));
   const validText = (value: string) => value.trim() && new TextEncoder().encode(value.trim()).length <= 2048;
@@ -169,7 +169,7 @@ export function ProjectDeliveryDialog(props: {
             <Show when={manual() && eligible().length}><p class="whitespace-pre-wrap [overflow-wrap:anywhere]">{policy().instruction}</p></Show>
             <Show when={agents() && !eligible().length}>
               <p>{i18n.t('projectDelivery.noWorker')}</p>
-              <For each={workers()}>{agent => <p>{agent.name} · {i18n.t(workerDetail(agent) ?? 'projectRole.unavailable')}</p>}</For>
+              <For each={workers()}>{agent => <p>{agent.reason === 'magpie_missing' ? 'Magpie' : agent.name} · {i18n.t(workerDetail(agent) ?? 'projectRole.unavailable')}</p>}</For>
             </Show>
           </Show>
           <Show when={review()}>{current => <div class="pr-application">

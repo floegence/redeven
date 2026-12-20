@@ -70,9 +70,9 @@ func (s *Service) PreviewChannelDelivery(ctx context.Context, meta *session.Meta
 			return preview, ErrDeliveryWorker
 		}
 	}
-	pref := workspace.Execution.ForRole(request.RoleID)
+	route := workspace.Execution.Route(request.RoleID, request.Workers)
 	pin := ""
-	if pref.Mode == "instruction" {
+	if route.Preference.Mode == "instruction" {
 		if len(request.Workers) != 1 {
 			return preview, projects.ErrInvalid
 		}
@@ -91,7 +91,7 @@ func (s *Service) PreviewChannelDelivery(ctx context.Context, meta *session.Meta
 	if err := checkDeliveryVerifier(ctx, s.stateDir); err != nil {
 		return preview, err
 	}
-	worker, reason, err := manager.routeDevelopment(ctx, request.Workers, path, s.stateDir, pin, pref)
+	worker, reason, err := manager.routeDevelopment(ctx, route, path, s.stateDir, pin)
 	if err != nil {
 		return preview, err
 	}
@@ -213,7 +213,7 @@ func (s *Service) beginProjectDelivery(ctx context.Context, meta *session.Meta, 
 		if !slices.Contains(workspace.Roles[index].WorkerAgents, id) || slices.Contains(request.Workers[:position], id) {
 			return empty, ErrDeliveryWorker
 		}
-		cli, _, err := resolveWorkerAgent(id, path, s.stateDir)
+		cli, _, err := resolveProjectWorker(id, path, s.stateDir, workspace.Execution.AntigravityLauncher)
 		if err != nil || !cli.supportsDevelopment() || request.Scope != nil && cli.version != request.Scope.Version {
 			return empty, ErrDeliveryWorker
 		}

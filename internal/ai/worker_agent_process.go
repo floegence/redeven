@@ -182,7 +182,16 @@ func (m *workerAgentManager) Start(request workerAgentStartRequest) (string, err
 		if err != nil {
 			return "", err
 		}
-		cli, binary, err = resolveWorkerAgent(request.WorkerID, request.WorkingDir, request.StateDir)
+		var launcher projects.AntigravityLauncher
+		if request.WorkerID == "antigravity" {
+			route, err := m.store.WorkerRoute(request.ExecutionContext, request.SessionMeta.PersonalOwner(), request.ProjectID, request.RoleID, request.RoleWorkers)
+			if err != nil || !slices.Contains(route.Workers, request.WorkerID) || request.RouteRevision != nil && *request.RouteRevision != route.Revision {
+				return "", projects.ErrConflict
+			}
+			launcher = route.AntigravityLauncher
+			reservation.RouteRevision = &route.Revision
+		}
+		cli, binary, err = resolveProjectWorker(request.WorkerID, request.WorkingDir, request.StateDir, launcher)
 		if err != nil {
 			return "", err
 		}

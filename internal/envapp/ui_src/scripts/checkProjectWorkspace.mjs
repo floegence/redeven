@@ -734,7 +734,29 @@ try {
   await symlink(path.join(root, 'state'), state);
   linked = true;
   await writeFile(path.join(checkout, 'brief.md'), 'Project brief');
-  runtime = await startRuntime(root, { accessPassword, stateRoot:state, protocol:engine === 'webkit' ? 'http' : 'https', binary:process.env.REDEVEN_PROJECT_TEST_BINARY });
+  const originalPath = process.env.PATH;
+  const bin = path.join(root, 'worker-bin');
+  await mkdir(bin);
+  await writeFile(path.join(bin, 'agy'), `#!/bin/sh
+case "$*" in
+  --version) echo fixture;;
+  models) echo 'native-model Native';;
+  *) exit 1;;
+esac
+`, {mode:0o700});
+  await writeFile(path.join(bin, 'magpie'), `#!/bin/sh
+case "$*" in
+  'agy run --version') echo fixture;;
+  'agy run models') echo 'gateway/group/model-v3:fast Gateway model';;
+  *) exit 1;;
+esac
+`, {mode:0o700});
+  try {
+    process.env.PATH = bin + path.delimiter + originalPath;
+    runtime = await startRuntime(root, { accessPassword, stateRoot:state, protocol:engine === 'webkit' ? 'http' : 'https', binary:process.env.REDEVEN_PROJECT_TEST_BINARY });
+  } finally {
+    process.env.PATH = originalPath;
+  }
   const downloadsPath = path.join(root,'downloads');
   await mkdir(downloadsPath);
   browser = engine === 'webkit' ? await webkit.launch({headless:true, downloadsPath}) : await chromium.launch({headless:true, downloadsPath,
@@ -1193,6 +1215,27 @@ try {
   assert.deepEqual(opened.problems.page, []);
   result.checks.push('Shared resource lookup and return, project and Environment terminal isolation');
   await checkManagerReference();
+  await shortcut('Settings');
+  const agy = policy.getByRole('combobox',{name:'Antigravity CLI · Task Worker models'});
+  const magpie = policy.getByRole('checkbox',{name:'Launch with Magpie'});
+  await expect(magpie).not.toBeChecked();
+  await agy.click();
+  await page.getByRole('option',{name:'native-model',exact:true}).click();
+  await policy.getByText('Launch with Magpie',{exact:true}).click();
+  await expect(agy).toContainText('Agent default');
+  await agy.click();
+  await page.getByRole('option',{name:'gateway/group/model-v3:fast',exact:true}).click();
+  await button(policy,'Save').click();
+  await expect(button(policy,'Save')).toHaveCount(0);
+  await button(project(),'Close Settings').click();
+  await shortcut('Settings');
+  await expect(magpie).toBeChecked();
+  await expect(agy).toContainText('gateway/group/model-v3:fast');
+  await agy.click();
+  await expect(page.getByRole('option',{name:'gateway/group/model-v3:fast',exact:true})).toBeEnabled();
+  await expect(page.getByRole('option',{name:'native-model',exact:true})).toHaveCount(0);
+  await page.screenshot({path:path.join(reports,'antigravity-models.png'),animations:'disabled'});
+  result.checks.push('Standalone and Magpie Antigravity model queries, persisted launcher and exact qualified model after reopening');
   assert.deepEqual(opened.problems.page, []);
   result.passed = true;
 } catch (error) {

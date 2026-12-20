@@ -365,10 +365,10 @@ func TestProjectWorkerNativeCandidates(t *testing.T) {
 			if err != nil || cli.taskMode() != "development" || resolved != binary {
 				t.Errorf("%+v %s %v", cli, resolved, err)
 			}
-			if _, _, err = findWorkerAgent(id, bin); err == nil || err.Error() != "untrusted_executable" {
+			if _, _, err = findWorkerAgent(id, bin, ""); err == nil || err.Error() != "untrusted_executable" {
 				t.Error("accepted repository executable", err)
 			}
-			facts := routingFacts("role", projects.WorkerPreference{Mode: "instruction"}, []string{id}, map[string]string{id: "fixture"}, nil, true)
+			facts := routingFacts("role", projects.WorkerRoute{Preference: projects.WorkerPreference{Mode: "instruction"}, Workers: []string{id}, WorkerModels: map[string]string{id: "fixture"}}, nil, true)
 			candidate := facts["candidates"].([]map[string]any)[0]
 			if candidate["on_path"] != true || candidate["worker_model"] != "fixture" || candidate["task_mode"] != "development" {
 				t.Errorf("incorrect candidate %v", candidate)

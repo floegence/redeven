@@ -8,6 +8,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/floegence/redeven/internal/projects"
 )
 
 func TestWorkerAntigravityCatalog(t *testing.T) {
@@ -30,6 +32,53 @@ gemini-4-neon-xhigh           Gemini Neon (XHigh)`, []string{"custom-v2", "gemin
 		if (err == nil) != (tc.want != nil) || !slices.Equal(ids, tc.want) {
 			t.Fatalf("ids=%q err=%v", ids, err)
 		}
+	}
+}
+
+func TestWorkerAntigravityLauncher(t *testing.T) {
+	agy, launcher, state := t.TempDir(), t.TempDir(), t.TempDir()
+	write := func(path, script string) {
+		t.Helper()
+		if err := os.WriteFile(path, []byte("#!/bin/sh\nset -eu\n"+script), 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(filepath.Join(agy, "agy"), `case "$*" in
+ --version) echo fixture;;
+ models) echo 'native-model Native';;
+ *) exit 2;; esac`)
+	binary := filepath.Join(launcher, "magpie")
+	write(binary, `case "$*" in
+ 'agy run --version') echo fixture;;
+ 'agy run models') echo 'gateway/group/model-v3:fast Third party';;
+ *) exit 3;; esac`)
+	t.Setenv("PATH", strings.Join([]string{agy, launcher}, string(os.PathListSeparator)))
+	svc := &Service{stateDir: state, workerAgents: &workerAgentManager{}}
+	for choice, want := range map[projects.AntigravityLauncher]string{"": "native-model", projects.Magpie: "gateway/group/model-v3:fast"} {
+		ids, err := svc.ProjectWorkerModels(t.Context(), "antigravity", choice)
+		if err != nil || !slices.Equal(ids, []string{want}) {
+			t.Fatal(ids, err)
+		}
+		route := projects.ExecutionPolicy{AntigravityLauncher: choice}.Route("role", []string{"antigravity"})
+		selected, _, err := svc.workerAgents.routeDevelopment(t.Context(), route, "", state, "")
+		if err != nil || selected.ID != "antigravity" || strings.HasPrefix(selected.Version, projects.MagpieVersionPrefix) != (choice == projects.Magpie) {
+			t.Fatal(selected, err)
+		}
+	}
+	for _, repo := range []string{agy, launcher} {
+		if _, _, err := findWorkerAgent("antigravity", repo, projects.Magpie); err == nil {
+			t.Fatal("accepted a repository executable")
+		}
+	}
+	write(binary, "exit 1")
+	if _, err := svc.ProjectWorkerModels(t.Context(), "antigravity", projects.Magpie); err == nil {
+		t.Fatal("retried with standalone agy")
+	}
+	if err := os.Remove(binary); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := resolveProjectWorker("antigravity", "", state, projects.Magpie); err == nil {
+		t.Fatal("missing launcher switched to standalone agy")
 	}
 }
 
@@ -81,6 +130,16 @@ echo '{"event":"result","result":{"status":"` + tc.result + `","response":"WORKE
 			}
 			t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 			exerciseWorkerDelivery(t, "antigravity", tc.scenario, tc.status, nil)
+			if tc.scenario == "natural" {
+				t.Run("magpie", func(t *testing.T) {
+					wrapped := strings.Replace(script, "set -eu", "set -eu\ntest \"$1 $2\" = 'agy run'\nshift 2", 1)
+					wrapped = strings.Replace(wrapped, "fixture-model", "gateway/group/model-v3:fast", 1)
+					if err := os.WriteFile(filepath.Join(bin, "magpie"), []byte(wrapped), 0700); err != nil {
+						t.Fatal(err)
+					}
+					exerciseWorkerDeliveryWithLauncher(t, "antigravity", tc.scenario, tc.status, nil, projects.Magpie)
+				})
+			}
 		})
 	}
 }

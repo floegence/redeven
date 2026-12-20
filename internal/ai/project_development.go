@@ -59,11 +59,11 @@ func (service *Service) PreviewDevelopment(ctx context.Context, meta *session.Me
 		return empty, ErrDeliveryRepository
 	}
 	// An unattended grant has no task yet and the owner approves a single CLI for its lifetime.
-	preference := workspace.Execution.ForRole(role.ID)
+	route := workspace.Execution.Route(role.ID, role.WorkerAgents)
 	if err := checkDeliveryVerifier(ctx, service.stateDir); err != nil {
 		return empty, err
 	}
-	worker, _, err := manager.routeDevelopment(ctx, role.WorkerAgents, path, service.stateDir, pin, preference)
+	worker, _, err := manager.routeDevelopment(ctx, route, path, service.stateDir, pin)
 	if err != nil {
 		return empty, err
 	}

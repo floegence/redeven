@@ -3,8 +3,6 @@ package ai
 import (
 	"context"
 	"errors"
-	"os/exec"
-	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -40,7 +38,7 @@ func (manager *workerAgentManager) delegationWorker(ctx context.Context, route p
 		if route.Preference.Mode == "instruction" {
 			return "", "", errWorkerChoiceRequired
 		}
-		selected, reason, err := manager.routeDevelopment(ctx, route.Workers, repo, stateDir, "", route.Preference)
+		selected, reason, err := manager.routeDevelopment(ctx, route, repo, stateDir, "")
 		return selected.ID, reason, err
 	}
 	if !slices.Contains(route.Workers, pin) || route.Preference.Mode == "fixed" && pin != route.Preference.Worker {
@@ -121,16 +119,17 @@ func choosePolicyWorker(candidates []WorkerAgentCatalogItem, load map[string]int
 	return selected, reason, nil
 }
 
-func (manager *workerAgentManager) routeDevelopment(ctx context.Context, allowed []string, repo, stateDir, pin string, preference projects.WorkerPreference) (WorkerAgentCatalogItem, string, error) {
+func (manager *workerAgentManager) routeDevelopment(ctx context.Context, route projects.WorkerRoute, repo, stateDir, pin string) (WorkerAgentCatalogItem, string, error) {
+	preference := route.Preference
 	var candidates []WorkerAgentCatalogItem
-	for _, id := range allowed {
+	for _, id := range route.Workers {
 		if ctx.Err() != nil {
 			return WorkerAgentCatalogItem{}, "", ctx.Err()
 		}
 		if pin != "" && id != pin || preference.Mode == "fixed" && id != preference.Worker || !(workerAgentCLI{id: id}).supportsDevelopment() {
 			continue
 		}
-		cli, _, err := resolveWorkerAgent(id, repo, stateDir)
+		cli, _, err := resolveProjectWorker(id, repo, stateDir, route.AntigravityLauncher)
 		if err == nil {
 			candidates = append(candidates, WorkerAgentCatalogItem{ID: id, Available: true, Version: cli.version, TaskMode: cli.taskMode()})
 
@@ -153,7 +152,8 @@ func (manager *workerAgentManager) workerLoad(project string) map[string]int {
 
 // Runtime facts are refreshed with the role context. Never start a CLI just to
 // compose a prompt. Version, working tree and sandbox checks belong to dispatch.
-func routingFacts(role string, preference projects.WorkerPreference, workers []string, models map[string]string, load map[string]int, inspect bool) map[string]any {
+func routingFacts(role string, route projects.WorkerRoute, load map[string]int, inspect bool) map[string]any {
+	preference, workers, models := route.Preference, route.Workers, route.WorkerModels
 	candidates := make([]map[string]any, 0, len(workers))
 	for _, id := range workers {
 		if preference.Mode == "fixed" && id != preference.Worker {
@@ -165,8 +165,11 @@ func routingFacts(role string, preference projects.WorkerPreference, workers []s
 			candidate["worker_model"] = model
 		}
 		if inspect && cli.supportsDevelopment() {
-			path, err := exec.LookPath(cli.command())
-			candidate["on_path"] = err == nil && filepath.IsAbs(path)
+			_, _, err := findWorkerAgent(id, "", route.AntigravityLauncher)
+			candidate["on_path"] = err == nil
+			if id == "antigravity" && route.AntigravityLauncher != "" {
+				candidate["launcher"] = route.AntigravityLauncher
+			}
 		}
 		candidates = append(candidates, candidate)
 	}
@@ -216,8 +219,8 @@ func (r *run) prepareProjectDelivery(ctx context.Context, binding projects.Threa
 		return nil, ErrDeliveryWorker
 	}
 	preview := ProjectDeliveryPreview{ProjectDeliveryRequest: ProjectDeliveryRequest{PolicyRevision: workspace.Execution.Revision, RequestID: uuid.NewString(), ModelID: r.currentModelID, SourceThread: binding.ThreadID, RoleID: role.ID, Version: role.Version, Delivery: projects.Delivery{Goal: input.Goal, Criteria: input.Criteria, Repository: input.Repository}}, project: binding.ProjectID, owner: owner, until: time.Now().Add(15 * time.Minute), pin: input.Worker}
-	preference := workspace.Execution.ForRole(role.ID)
-	if preference.Mode == "instruction" {
+	route := workspace.Execution.Route(role.ID, role.WorkerAgents)
+	if route.Preference.Mode == "instruction" {
 		if input.Worker == "" {
 			return nil, errWorkerChoiceRequired
 		}
@@ -226,7 +229,7 @@ func (r *run) prepareProjectDelivery(ctx context.Context, binding projects.Threa
 		if err != nil || idx < 0 {
 			return nil, ErrDeliveryRepository
 		}
-		selected, _, err := manager.routeDevelopment(ctx, role.WorkerAgents, repos[idx].Path, r.stateDir, input.Worker, preference)
+		selected, _, err := manager.routeDevelopment(ctx, route, repos[idx].Path, r.stateDir, input.Worker)
 		if err != nil {
 			return nil, err
 		}
@@ -326,7 +329,7 @@ func (s *Service) ProjectDeliveryPreview(ctx context.Context, meta *session.Meta
 	if err := checkDeliveryVerifier(ctx, s.stateDir); err != nil {
 		return &preview, err
 	}
-	selected, reason, err := manager.routeDevelopment(ctx, workspace.Roles[index].WorkerAgents, path, s.stateDir, preview.pin, workspace.Execution.ForRole(preview.RoleID))
+	selected, reason, err := manager.routeDevelopment(ctx, workspace.Execution.Route(preview.RoleID, workspace.Roles[index].WorkerAgents), path, s.stateDir, preview.pin)
 	if err != nil {
 		return &preview, err
 	}

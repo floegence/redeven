@@ -136,7 +136,11 @@ func (s *Service) ProjectHandoff(ctx context.Context, meta *session.Meta, projec
 		if err != nil || position < 0 {
 			return result, ErrDeliveryRepository
 		}
-		cli, _, err := resolveWorkerAgent(item.Scope.Worker, repos[position].Path, s.stateDir)
+		route, err := store.WorkerRoute(ctx, owner, project, item.RoleID, []string{item.Scope.Worker})
+		if err != nil || len(route.Workers) == 0 {
+			return result, ErrDeliveryWorker
+		}
+		cli, _, err := resolveProjectWorker(item.Scope.Worker, repos[position].Path, s.stateDir, route.AntigravityLauncher)
 		if err != nil || cli.version != item.Scope.Version || cli.taskMode() != "development" || !active() {
 			return result, ErrDeliveryWorker
 		}
