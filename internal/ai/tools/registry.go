@@ -210,6 +210,14 @@ var builtinDefinitions = map[string]Definition{
 			resultPayloadFields("display_name", "mime_type", "width", "height", "size_bytes", "first_frame"),
 		),
 	},
+	"parent_file_copy": {
+		Name: "parent_file_copy", Mutating: true, RequiresApproval: true,
+		Presentation: withPresentationOptions(
+			presentation(ToolPresentationContext, "write", "file", "context", "args", "result"),
+			operation("write"), labelFields("display_name", "file_path"), callPayloadFields("file_path"),
+			resultPayloadFields("file_path", "display_name", "size_bytes"),
+		),
+	},
 	"attachment_materialize": {
 		Name: "attachment_materialize", Mutating: true, RequiresApproval: true,
 		Presentation: withPresentationOptions(

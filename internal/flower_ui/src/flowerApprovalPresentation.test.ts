@@ -36,6 +36,13 @@ describe('presentFlowerApproval', () => {
     } }), copy).operationLabel).toBe('Load skill · notes@abc/organize');
   });
 
+  it('identifies the parent file and the creation of a separate copy', () => {
+    const result = presentFlowerApproval(action({ tool_name: 'parent_file_copy', summary: {
+      label: 'parent_file_copy', targets: [{ kind: 'file', label: 'report.csv' }], effects: ['write'],
+    } }), copy);
+    expect(result).toMatchObject({ operationKind: 'file', operationLabel: 'Copy from parent conversation', targets: ['report.csv'] });
+  });
+
   it('identifies workflow edits that have no human label', () => {
     expect(presentFlowerApproval(action({ tool_name: 'automation_edit_definition', summary: { label: 'automation_edit_definition' } }), copy).operationLabel).toBe('Edit canvas');
   });

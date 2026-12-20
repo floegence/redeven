@@ -151,6 +151,8 @@ func TestSideCopyRejectsBusyParentWithoutWaiting(t *testing.T) {
 func TestSideContextDuringTerminalRead(t *testing.T) {
 	var calls atomic.Int32
 	childInputs := make(chan string, 3)
+	copied := make(chan string, 1)
+	var requested atomic.Bool
 	processID := make(chan string, 1)
 	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var body map[string]any
@@ -164,7 +166,25 @@ func TestSideContextDuringTerminalRead(t *testing.T) {
 			input := string(raw)
 			switch {
 			case strings.Contains(input, "private-question-938") || strings.Contains(input, "private-followup-572"):
-				childInputs <- input
+				tools, _ := json.Marshal(defs)
+				if !strings.Contains(string(tools), `"name":"parent_file_copy"`) {
+					t.Error("side conversation cannot fetch an individual parent file")
+				}
+				if strings.Contains(input, "private-followup-572") {
+					childInputs <- input
+				} else if !requested.Swap(true) {
+					childInputs <- input
+					writeEncodingIntegrationCall(w, "parent_file_copy", "fetch-one", `{"file_path":"report.txt"}`)
+					return
+				} else {
+					result := localFeedbackWireResult(t, body, "fetch-one")
+					data, _ := result["data"].(map[string]any)
+					path, _ := data["file_path"].(string)
+					if path == "" {
+						t.Errorf("missing work copy in provider result: %v", result)
+					}
+					copied <- path
+				}
 			case calls.Add(1) == 1:
 				writeEncodingIntegrationCall(w, "terminal_exec", "interactive", `{"command":"printf 'captured-%s' 4321; read response","description":"Wait for input","yield_ms":300}`)
 				return
@@ -204,6 +224,10 @@ func TestSideContextDuringTerminalRead(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(filepath.Join(parentSpace.Scratch, "private.txt"), []byte("parent"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	source := filepath.Join(parentSpace.Scratch, "report.txt")
+	if err := os.WriteFile(source, []byte("parent report"), 0600); err != nil {
 		t.Fatal(err)
 	}
 	_, err = s.SendUserTurn(ctx, meta, SendUserTurnRequest{ThreadID: parent.ThreadID, ClientRequestID: "parent-request", Input: RunInput{Text: "parent-question-731"}, Options: RunOptions{ToolAllowlist: []string{"terminal_exec", "terminal_read"}, PermissionType: "full_access"}})
@@ -254,13 +278,33 @@ func TestSideContextDuringTerminalRead(t *testing.T) {
 	}
 	select {
 	case input := <-childInputs:
-		for _, marker := range []string{"parent-question-731", "private-question-938", "fresh scratch directory", "captured-4321", "Working directory: " + space.Scratch} {
+		for _, marker := range []string{"parent-question-731", "private-question-938", "fresh scratch directory", "parent_file_copy", "captured-4321", "Working directory: " + space.Scratch} {
 			if !strings.Contains(input, marker) {
 				t.Errorf("missing %q in child provider input", marker)
 			}
 		}
 	case <-ctx.Done():
 		t.Fatal("missing child provider request")
+	}
+	select {
+	case path := <-copied:
+		if !taskPathWithin(path, space.Scratch) || filepath.Base(path) != "report.txt" {
+			t.Fatalf("expected an independent child work file, got %q", path)
+		}
+		if body, err := os.ReadFile(path); err != nil || string(body) != "parent report" {
+			t.Fatalf("incorrect child copy: %q %v", body, err)
+		}
+		if err := os.WriteFile(path, []byte("child edit"), 0600); err != nil {
+			t.Fatal(err)
+		}
+		if body, err := os.ReadFile(source); err != nil || string(body) != "parent report" {
+			t.Fatalf("parent changed: %q %v", body, err)
+		}
+	case <-ctx.Done():
+		t.Fatal("parent terminal blocked the child file request")
+	}
+	if entries, err := os.ReadDir(space.Scratch); err != nil || len(entries) != 1 {
+		t.Fatalf("unexpected side workspace: %v %v", entries, err)
 	}
 	if !s.taskFilesProcessesBusy(meta.EndpointID, parent.ThreadID) || s.taskFilesProcessesBusy(meta.EndpointID, ack.ThreadID) {
 		t.Fatal("terminal ownership changed")

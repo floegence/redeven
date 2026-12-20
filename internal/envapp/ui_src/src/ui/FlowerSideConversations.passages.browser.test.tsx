@@ -166,16 +166,15 @@ it('preserves the frozen first turn until a definitive rejection allows revision
   expect(field.readOnly).toBe(false);
 });
 
-it('restores a busy copy draft and sends only the explicitly selected workspace mode', async () => {
-  await page.viewport(1280, 800);
+it.each([1280, 740])('opens a side conversation without a workspace decision while the parent is running at %ipx', async width => {
+  await page.viewport(width, 800);
   await motion.emulateMediaPreferences({reducedMotion:'reduce'});
   const locale = 'zh-CN';
   const helpers = createI18nHelpers(locale, await loadEnvAppDictionary(locale));
   const copy = createLocalizedFlowerSurfaceCopy({locale, t: (key, params) => helpers.t(key as EnvAppTranslationKey, params),
     tn: (key, count, params) => helpers.tn(key as EnvAppTranslationKey, count, params)});
   const parent = thread({thread_id:'parent', persistent_side_threads:'create', side_context_only:true, messages:[], status:'running', active_run_id:'run'});
-  const busy = Object.assign(new Error('Parent workspace busy'), {status:409, code:'SIDE_PARENT_WORKSPACE_BUSY'});
-  const start = vi.fn<SideConversationAdapter['start']>().mockRejectedValue(busy);
+  const start = vi.fn<SideConversationAdapter['start']>().mockRejectedValue(new Error('Connection interrupted'));
   const side = {start, reading:reader, list:async()=>({threads:[]}), open:vi.fn(), send:vi.fn(), stop:vi.fn(), remove:vi.fn(), deleteFamily:vi.fn(), reviewDeletion:vi.fn()};
   const host = {...adapter(),listThreads:async()=>[parent],loadThread:async()=>liveBootstrap(parent),sideConversations:side};
   const root = document.createElement('div'); document.body.append(root);
@@ -186,51 +185,34 @@ it('restores a busy copy draft and sends only the explicitly selected workspace 
   await userEvent.click(root.querySelector('.flower-status-card button[aria-label="'+copy.threadList.newSideChat+'"]')!);
   const field = root.querySelector<HTMLTextAreaElement>('.flower-side-compose textarea')!;
   const submit = () => root.querySelector<HTMLButtonElement>('.flower-side-compose-actions .flower-composer-submit')!;
-  const check = page.getByRole('checkbox', {name:copy.threadList.sideCopyFiles});
-  await expect.element(check).not.toBeChecked();
-  await userEvent.click(root.querySelector('.flower-side-copy-files label')!);
-  await expect.element(check).toBeChecked();
+  const draft = root.querySelector('.flower-side-detail[data-first-entry]')!;
+  expect(draft.querySelector('input[type=checkbox], [role=checkbox]')).toBeNull();
+  expect(draft.querySelector('.flower-side-context')?.textContent?.trim()).toBe(copy.threadList.newSideChat);
+  expect(draft.scrollWidth).toBeLessThanOrEqual(draft.clientWidth + 1);
+  await page.screenshot({element:root.querySelector('.flower-side-conversation')!});
   await userEvent.fill(field, '终端现在输出了什么？');
   await userEvent.click(submit());
-  const notice = () => root.querySelector<HTMLElement>('.flower-side-workspace-busy');
-  await waitFor(() => !!notice() && !submit().disabled);
-  await expect.element(check).toBeChecked();
-  expect(start.mock.calls[0]![1].context_only).toBeUndefined();
-  expect(start.mock.calls[0]![1].client_request_id).toMatch(/^side1-/);
-  expect(field.value).toBe('终端现在输出了什么？');
-  expect(notice()?.textContent).toContain(copy.threadList.sideWorkspaceBusy);
-  expect(root.textContent).not.toContain(copy.chat.sendUnknownDescription);
-  expect(submit().getAttribute('aria-label')).toBe(copy.chat.send);
-  expect(notice()!.scrollWidth).toBeLessThanOrEqual(notice()!.clientWidth + 1);
-  await page.screenshot({path:'__screenshots__/side-workspace-busy-zh.png'});
-  await page.getByRole('button',{name:copy.threadList.sideViewTasks}).click();
-  await waitFor(() => root.querySelector('.flower-thread-status-toggle')?.getAttribute('aria-expanded') === 'true');
-  await userEvent.fill(field,'请解释刚才的输出。');
-  await userEvent.click(notice()!.querySelector('.flower-failure-retry')!);
-  await waitFor(() => start.mock.calls.length === 2 && !!notice() && !submit().disabled);
-  expect(start.mock.calls[1]![1].question).toBe('请解释刚才的输出。');
-  expect(start.mock.calls[1]![1].client_request_id).not.toBe(start.mock.calls[0]![1].client_request_id);
-  await page.viewport(740, 840);
-  const toggle = root.querySelector<HTMLButtonElement>('.flower-thread-status-toggle')!;
-  await waitFor(() => !toggle.getClientRects().length);
-  await page.getByRole('button',{name:copy.threadList.sideViewTasks}).click();
-  await waitFor(() => !!toggle.getClientRects().length && toggle.getAttribute('aria-expanded') === 'true');
-  await userEvent.click(root.querySelector('.flower-status-card button[aria-label="'+copy.threadList.newSideChat+'"]')!);
-  await expect.element(check).toBeChecked();
-  expect(root.querySelector<HTMLTextAreaElement>('.flower-side-compose textarea')!.value).toBe('请解释刚才的输出。');
-  await userEvent.click(root.querySelector('.flower-side-copy-files label')!);
-  expect(notice()).toBeNull();
-  expect(start).toHaveBeenCalledTimes(2);
-  await userEvent.click(submit());
-  await waitFor(() => start.mock.calls.length === 3);
-  expect(start.mock.calls[2]![1].context_only).toBe(true);
-  expect(start.mock.calls[2]![1].question).toBe('请解释刚才的输出。');
-  // A busy response cannot release a context-only command, which never copies files.
-  await waitFor(() => !!root.querySelector('.flower-side-failure'));
-  expect(root.textContent).toContain(copy.chat.sendUnknownDescription);
+  await waitFor(() => start.mock.calls.length === 1);
+  expect(start.mock.calls[0]![1].context_only).toBe(true);
+  expect(start.mock.calls[0]![1].client_request_id).toMatch(/^side2-/);
+  expect(side.stop).not.toHaveBeenCalled();
 });
 
-it('retains a rejected copy with its passage and attachment while the next draft is being edited', async () => {
+it('keeps existing side conversations accessible without starting a legacy full copy', async () => {
+  const parent = thread({persistent_side_threads:'create', side_context_only:undefined});
+  const child = thread({thread_id:'previous', title:'Earlier chat'});
+  const side: SideConversationAdapter = {list:async()=>({threads:[child]}), reading:reader, open:vi.fn(), start:vi.fn(), send:vi.fn(), stop:vi.fn(),
+    remove:vi.fn(), reviewDeletion:vi.fn(), deleteFamily:vi.fn()};
+  const root = renderSurfaceWithAdapterProps({...adapter(), listThreads:async()=>[parent], loadThread:async()=>liveBootstrap(parent), sideConversations:side},
+    {copy:labels, focusThreadRequest:{request_id:'legacy',thread_id:parent.thread_id}});
+  root.style.height = '100vh';
+  await openThreadStatus(root);
+  await waitFor(() => root.querySelector('.flower-status-side-row')?.textContent?.includes(child.title) === true);
+  expect(root.querySelector('.flower-status-card button[aria-label="'+labels.threadList.newSideChat+'"]')).toBeNull();
+  expect(side.start).not.toHaveBeenCalled();
+});
+
+it('retains a rejected first send with its passage and attachment while the next draft is being edited', async () => {
   const first = deferred<Awaited<ReturnType<SideConversationAdapter['start']>>>();
   const start = vi.fn<SideConversationAdapter['start']>().mockImplementationOnce(() => first.promise)
     .mockRejectedValue(new Error('Connection interrupted'));
@@ -253,7 +235,7 @@ it('retains a rejected copy with its passage and attachment while the next draft
   const root = document.createElement('div'); document.body.append(root);
   const dispose = render(() => {
     const panel = createFlowerSideConversations({parent:()=>'parent', parentModel:()=>'model', canCreate:()=>true,
-      contextOnlyAvailable:()=>true, adapter:()=>host, copy:()=>labels});
+      adapter:()=>host, copy:()=>labels});
     panel.openDraft({itemID:'original',sourceSHA256:'a'.repeat(64),text:'Quoted output',label:'Excerpt'});
     return panel.body();
   },root);
@@ -265,14 +247,13 @@ it('retains a rejected copy with its passage and attachment while the next draft
   transfer.items.add(new File(['Saved note'], 'note.txt', {type:'text/plain'}));
   input.files = transfer.files;
   input.dispatchEvent(new Event('change',{bubbles:true}));
-  await userEvent.click(root.querySelector('.flower-side-copy-files label')!);
   await userEvent.fill(field,'First message');
   await userEvent.click(submit());
   await waitFor(() => start.mock.calls.length === 1);
   await userEvent.fill(field,'Later draft');
-  first.reject(Object.assign(new Error('Busy'),{status:409, code:'SIDE_PARENT_WORKSPACE_BUSY'}));
+  first.reject(Object.assign(new Error('Unavailable'),{status:409, code:'SIDE_WORKING_FILES_NOT_PREPARED'}));
   const restore = () => root.querySelector<HTMLButtonElement>('.flower-queued-turn-action');
-  await waitFor(() => !!restore() && !!root.querySelector('.flower-side-workspace-busy'));
+  await waitFor(() => !!restore() && !!root.textContent?.includes(labels.threadList.sideFilesRejected));
   expect(field.value).toBe('Later draft');
   expect(restore()!.disabled).toBe(true);
   expect(release).toHaveBeenCalledExactlyOnceWith(start.mock.calls[0]![2]);
@@ -282,13 +263,11 @@ it('retains a rejected copy with its passage and attachment while the next draft
   expect(field.value).toBe('First message');
   expect(root.querySelector('.flower-side-compose blockquote')?.textContent).toContain('Quoted output');
   expect(root.querySelector('.flower-side-files')?.textContent).toContain('note.txt');
-  await userEvent.click(root.querySelector('.flower-side-copy-files label')!);
   await userEvent.click(submit());
   await waitFor(() => start.mock.calls.length === 2 && !!root.querySelector('.flower-side-failure'));
   const fresh = start.mock.calls[1]![1];
   expect(fresh).toMatchObject({context_only:true, question:'First message', passages:[{text:'Quoted output'}], attachment_ids:['staged-note']});
   expect(fresh.staging_scope_id).not.toBe(start.mock.calls[0]![1].staging_scope_id);
-  expect(root.querySelector('.flower-side-copy-files')).toBeNull();
   await userEvent.click(root.querySelector('.flower-side-failure .flower-failure-retry')!);
   await waitFor(() => start.mock.calls.length === 3);
   expect(start.mock.calls[2]![1]).toBe(fresh);
@@ -452,8 +431,7 @@ it('recovers an unknown first-send result with the shared failure card and the s
   await waitFor(() => start.mock.calls.length === 1 && Boolean(root.querySelector('.flower-side-failure.flower-inline-failure')));
   expect(root.querySelector('.flower-side-failure')?.textContent).toContain(labels.chat.sendUnknownDescription);
   expect(root.querySelector('.flower-side-compose button[aria-label="' + labels.chat.pendingSending + '"]')).toBeNull();
-  expect(root.querySelector('.flower-side-copy-files')).toBeNull();
-  expect(start.mock.calls[0]![1].context_only).toBeUndefined();
+  expect(start.mock.calls[0]![1].context_only).toBe(true);
   const retry = root.querySelector<HTMLButtonElement>('.flower-side-failure .flower-failure-retry');
   expect(retry?.textContent).toContain(labels.chat.retrySend);
   await userEvent.click(retry!);

@@ -3,7 +3,7 @@ type: UI Contract
 title: Redi conversation sidebar
 tags: [flower, sidebar, navigation, pins, interaction]
 lifecycle: contract
-reviewed_at: "2026-12-15"
+reviewed_at: "2026-12-20"
 ---
 # Summary
 
@@ -33,7 +33,7 @@ Commands, side chats and tasks scroll together under muted counted headings. Fix
 
 Align chat icons to heading start. Fade long chat/task titles on one line. Each row opens its child directly in the [private pane](adaptive-desktop-layout.md) and retains parent selection. Share pages/ThreadIDs and command-row motion. Heading opens full list, plus starts an authorized draft.
 
-If the parent [supports a fresh workspace](../ai/flower-thread-fork-coordination.md#parent-scoped-membership), default to context only. Offer first-draft file copy. Busy copy retains choice and offers Retry or parent tasks. On narrow screens reveal parent and keep draft. Unchecking dismisses until Send. Preserve newer input and indicate sending only during requests.
+Show the new side conversation title and composer without a setup step. First send always uses [parent context and fresh scratch](../ai/flower-thread-fork-coordination.md#parent-scoped-membership), even while parent tools run. Keep existing conversations available on older hosts that cannot create this way. Preserve newer input during draft recovery. Only an active request shows the sending indicator.
 
 Focus composer on confirmed empty list if creation allowed. Distinguish loading, error and pending sync. Send starts child. Explicit retry of unknown outcome reuses frozen request. Move list/composer together. Key by ThreadID and restore row focus on Back if present. Show status icon/text, recency and ≤3 title lines. Show Delete on hover/focus and always on touch.
 

@@ -5527,6 +5527,7 @@
       "terminalTimedOut": "Le délai d’exécution de la commande est dépassé.",
       "terminalNoNewOutput": "Aucune nouvelle sortie.",
       "toolActivity": {
+        "parentFileCopy": "Copier depuis la conversation principale",
         "parentReportSubmit": "Envoyer un rapport à la tâche parente",
         "parentReportAccepted": "Accepté",
         "parentReportRecorded": "Le rapport a été enregistré dans la tâche parente.",
@@ -6306,10 +6307,6 @@
       "sideChats": "Conversations annexes",
       "askInSide": "Poser la question dans une conversation annexe",
       "newSideChat": "Nouvelle conversation annexe",
-      "sideContext": "Le contexte de la conversation principale est fixé au premier envoi.",
-      "sideCopyFiles": "Copier aussi les fichiers de travail de la conversation principale",
-      "sideWorkspaceBusy": "Les fichiers de travail sont en cours d’utilisation. Le message n’a pas été envoyé. Décochez la copie des fichiers ou réessayez plus tard.",
-      "sideViewTasks": "Voir les tâches en cours",
       "sideContextSaved": "Issue de la conversation principale",
       "sideSourceChanged": "Le message d’origine a changé.",
       "sideKeep": "Conserver le passage enregistré",

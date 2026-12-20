@@ -120,10 +120,6 @@ export type FlowerThreadListCopy = Readonly<{
   sideChats: string;
   askInSide: string;
   newSideChat: string;
-  sideContext: string;
-  sideCopyFiles: string;
-  sideWorkspaceBusy: string;
-  sideViewTasks: string;
   sideContextSaved: string;
   sideSourceChanged: string;
   sideKeep: string;
@@ -1758,10 +1754,6 @@ export const DEFAULT_FLOWER_SURFACE_COPY: FlowerSurfaceCopy = {
     sideChats: 'Side conversations',
     askInSide: 'Ask in a side conversation',
     newSideChat: 'New side conversation',
-    sideContext: 'Parent context is captured on first send.',
-    sideCopyFiles: 'Copy working files from the parent conversation',
-    sideWorkspaceBusy: 'The parent’s working files are in use. Your message wasn’t sent. Try again later or turn off file copying.',
-    sideViewTasks: 'View tasks',
     sideContextSaved: 'Branched from the parent conversation',
     sideSourceChanged: 'The source message has changed.',
     sideKeep: 'Keep the saved passage',

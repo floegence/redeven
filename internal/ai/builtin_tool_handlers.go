@@ -34,7 +34,7 @@ func toolSuccessSummary(toolName string) string {
 		return "terminal_write"
 	case "terminal_terminate":
 		return "terminal_terminate"
-	case "attachment_read", "attachment_materialize", "image_read":
+	case "attachment_read", "attachment_materialize", "parent_file_copy", "image_read":
 		return toolName
 	case "file_write":
 		return "file.updated"
@@ -284,7 +284,7 @@ func normalizeTruncatedToolPayload(toolName string, payload any) (any, bool, err
 	case "terminal_exec", "terminal_read", "terminal_write", "terminal_terminate":
 		// Pagination owns output and cursor together; never truncate this page again.
 		return payload, false, nil
-	case "attachment_read", "attachment_materialize", "image_read":
+	case "attachment_read", "attachment_materialize", "parent_file_copy", "image_read":
 		return payload, false, nil
 	case "file_write":
 		return normalizeFileMutationPayload(payload)
@@ -563,6 +563,14 @@ func builtInToolDefinitionsForWorkspace(managedOutputs bool) []ToolDef {
 		return out
 	}
 	defs := []ToolDef{
+		{
+			Name:        "parent_file_copy",
+			Description: "Fetch one current parent scratch file into this side conversation when needed. Use its exact parent scratch path or a path relative to parent scratch. Returns a new independent file_path. No project files, directories, links or live processes.",
+			InputSchema: toSchema(map[string]any{"type": "object", "properties": map[string]any{"file_path": map[string]any{"type": "string", "minLength": 1, "maxLength": 4096}}, "required": []string{"file_path"}, "additionalProperties": false}),
+			Mutating:    true, RequiresApproval: true, Visibility: ToolVisibilityStandard,
+			Capabilities: []ToolCapabilityClass{ToolCapabilityMutation},
+			Source:       "builtin", Namespace: "builtin.file", Priority: 100,
+		},
 		{
 			Name:        "attachment_materialize",
 			Description: "Copy an admitted attachment or media:v1 image into this thread's scratch directory for local processing. Returns a new independent work file; never changes the original. Supply only its locator.",
@@ -923,6 +931,9 @@ func registerBuiltInTools(reg *InMemoryToolRegistry, r *run, webBindings ...map[
 			continue
 		}
 		if isComputerUseToolName(def.Name) && !computerEnabled {
+			continue
+		}
+		if def.Name == "parent_file_copy" && (r == nil || r.host.copyParentFile == nil) {
 			continue
 		}
 		if def.Name == "attachment_materialize" && (r == nil || r.host.openLiveAttachment == nil || r.stateDir == "" || r.threadID == "") {

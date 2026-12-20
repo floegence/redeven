@@ -485,6 +485,7 @@ export function thread(overrides: Partial<FlowerThreadSnapshot> = {}): FlowerThr
         created_at_ms: 1,
       },
     ],
+    ...(overrides.persistent_side_threads === 'create' ? {side_context_only: true} : {}),
     ...overrides,
     title_status: overrides.title_status ?? 'ready',
     title_generation: overrides.title_generation ?? (overrides.title_status === 'unset' ? 0 : 1),

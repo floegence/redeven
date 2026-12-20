@@ -6,7 +6,7 @@ import { flowerRunProgress } from './flowerLiveProgress';
 import { flowerLiveProgressLabel } from './flowerLiveProgressLabel';
 import { For, Show, batch, createEffect, createMemo, createSignal, onCleanup, untrack, type Accessor, type JSX } from 'solid-js';
 import { Dynamic } from 'solid-js/web';
-import { Button, Checkbox, ConfirmDialog } from '@floegence/floe-webapp-core/ui';
+import { Button, ConfirmDialog } from '@floegence/floe-webapp-core/ui';
 import { Check, ChevronDown, ChevronLeft, Copy, ExternalLink, Pencil, Plus, Refresh, Trash, Workflow, X } from '@floegence/floe-webapp-core/icons';
 import { CircleAlert, CircleCheck, CircleStop, Eye, LoaderCircle, MessageCircle, MessageCircleReply, ShieldQuestionMark } from 'lucide-solid';
 import { FlowerThreadWave } from './FlowerThreadWave';
@@ -59,8 +59,6 @@ type SideDraft = {
   passages: readonly DraftPassage[];
   quotes: readonly SideQuote[];
   files: readonly File[];
-  copyFiles?: boolean;
-  workspaceBusy?: boolean;
   scope?: FlowerAttachmentStagingScope;
   first?: FrozenSideTurn;
   next?: SideFollowUp;
@@ -102,8 +100,6 @@ function SideRowContent(props: {
 
 export function createFlowerSideConversations(options: {
   parent: Accessor<string>; parentModel: Accessor<string>; canCreate: Accessor<boolean>; adapter: Accessor<FlowerSurfaceAdapter>; copy: Accessor<FlowerSurfaceCopy>;
-  contextOnlyAvailable?: Accessor<boolean>;
-  showParentStatus?: () => void;
   presentRunError?: (error: FlowerThreadSnapshot['error']) => string;
   editScope?: () => UserMessageEditScope;
   renderTool?: (row: import('./privateActivityScope').PrivateActivityRow) => import('solid-js').JSX.Element;
@@ -540,7 +536,6 @@ export function createFlowerSideConversations(options: {
     if (submissions.get(key) !== sent || !emptyEditor(editor)) return;
     editor.question = sent.question; editor.quotes = sent.quotes; editor.files = sent.files;
     editor.passages = sent.passages; editor.changed = sent.changed;
-    editor.copyFiles = sent.copyFiles; editor.workspaceBusy = sent.workspaceBusy;
     submissions.delete(key); changed();
   };
   const submit = async (retry = false, submissionMode: 'steer' | 'queue' = 'steer') => {
@@ -551,8 +546,6 @@ export function createFlowerSideConversations(options: {
     const d = previous ?? {...authoring, sentAt: Date.now(), nonce: crypto.randomUUID()};
     if (!hasQuestion(d) || d.busy || d.changed || resuming() || stopPending() || incoming() || editor() || (p.child && !d.next && quoteLocked())) return;
     if (!previous) {
-      authoring.workspaceBusy = false;
-      d.workspaceBusy = false;
       const session = coordinator.open(key), snapshot = session.snapshot();
       session.mutate(value => ({ ...value, ...consumeFlowerComposerInput(session, {text:d.question, revision:snapshot.text_revision, references:d.quotes}) }));
       authoring.passages = []; authoring.files = [];
@@ -565,7 +558,6 @@ export function createFlowerSideConversations(options: {
     const recovering = !!(d.first || d.next);
     const model = () => p.child ? detail()?.thread.model_id : options.parentModel();
     const modelID = model();
-    const contextOnly = options.contextOnlyAvailable?.() && !d.copyFiles;
     const valid = () => current(p) && !loading() && host === options.adapter() && host.canMutate !== false && modelID === model();
     try {
       const nonce = d.nonce;
@@ -596,7 +588,7 @@ export function createFlowerSideConversations(options: {
           const passages: SidePassage[] = selections.map(s => ({ item_id:s.itemID, label:s.label, text:s.text, source_sha256:s.sourceSHA256, reuse_snapshot:s.reuse === true }));
           d.first = await freezeSideTurn(p.parent, {
             question, passages, nonce, attachment_ids: ids,
-            ...(contextOnly ? {context_only: true} : {}),
+            context_only: true,
             storage_generation: await host.resolveStorageGeneration?.() ?? '', staging_scope_id: d.scope?.staging_scope_id ?? '',
           });
         }
@@ -612,7 +604,6 @@ export function createFlowerSideConversations(options: {
           {parent:p.parent, child:ack.child_id, title:first.question.trim() || copy().threadList.untitled, host}]);
         const dest = {parent:p.parent, child:ack.child_id};
         if (destinations.get(p.parent) === p) destinations.set(p.parent, dest);
-        authoring.copyFiles = false;
         const destDraft = draftFor(dest);
         if (emptyEditor(destDraft)) {
           destDraft.question = authoring.question; destDraft.quotes = authoring.quotes;
@@ -643,11 +634,6 @@ export function createFlowerSideConversations(options: {
     } catch (e) {
       if (submissions.get(key) !== d) return;
       if (dispatched && d.first && e && typeof e === 'object' && 'code' in e && 'status' in e) {
-        if (e.status === 409 && e.code === 'SIDE_PARENT_WORKSPACE_BUSY' && !d.first.context_only) {
-          d.first = undefined;
-          d.workspaceBusy = true;
-          return;
-        }
         if (e.status === 409 && e.code === 'SIDE_WORKING_FILES_NOT_PREPARED') {
           d.first = undefined;
           if (current(p)) setProblem([copy().threadList.sideFilesRejected, e instanceof Error ? e.message : ''].filter(Boolean).join('\n'));
@@ -971,23 +957,14 @@ export function createFlowerSideConversations(options: {
       </div>
       <div class="flower-side-transcript" data-flower-transcript-menu="" ref={el => { scroll.bind(el); scroll.startFollowing(); onCleanup(() => scroll.bind(undefined)); }} tabIndex={composingFirst() ? -1 : 0} aria-busy={loading()} onScroll={scroll.onScroll} onWheel={scroll.onWheel} onPointerDown={scroll.onPointerDown} onTouchMove={scroll.onTouchMove} onContextMenu={openMenu} onKeyDown={e => {if(e.key==='ContextMenu' || e.key==='F10' && e.shiftKey) openMenu(e); else scroll.onKeyDown(e);}}>
         <div>
-          <div class="flower-side-context">
-            <Workflow aria-hidden="true" class="h-4 w-4"/>
-            <Show when={composingFirst()}><h3>{copy().threadList.newSideChat}</h3></Show>
-            <span>{place()?.child ? copy().threadList.sideContextSaved : copy().threadList.sideContext}</span>
-            <Show when={composingFirst() && options.contextOnlyAvailable?.()}>
-              <div class="flower-side-copy-files">
-                <Checkbox size="sm" label={copy().threadList.sideCopyFiles} checked={draft()?.copyFiles === true}
-                  disabled={editLocked() || !options.canCreate()} onChange={checked => {
-                    const d = draft();
-                    if (!d || editLocked()) return;
-                    d.copyFiles = checked;
-                    d.workspaceBusy = false;
-                    changed();
-                  }}/>
-              </div>
-            </Show>
-          </div>
+          <Show when={composingFirst() || place()?.child}>
+            <div class="flower-side-context">
+              <Workflow aria-hidden="true" class="h-4 w-4"/>
+              <Show when={composingFirst()} fallback={<span>{copy().threadList.sideContextSaved}</span>}>
+                <h3>{copy().threadList.newSideChat}</h3>
+              </Show>
+            </div>
+          </Show>
           <HistoryLoadingContext.Provider value={historyLoading}>
           <Show when={detail()}>{view => <FlowerSideReading sendMotion={sendMotion} activityReads={activityReads} visible={visibleReader} exportFile={options.adapter().exportFile} editScope={options.editScope?.()} onError={fail} child={view().thread.thread_id} view={view()} receipt={timeline.receipt()} scroll={scroll} copy={copy()} api={readingAPI()!} session={reading} execution={execution} tail={setReadMarker}
             renderTool={options.renderTool} renderImage={(src, name, messageID) => {
@@ -1023,13 +1000,6 @@ export function createFlowerSideConversations(options: {
         blocked={scroll.latestPointerBlocked()} onPointerDown={scroll.onPointerDown} onKeyDown={scroll.onKeyDown}
         activate={() => void reading.latest({ smooth: true })} />
       </div>
-      <Show when={draft()?.workspaceBusy || submission()?.workspaceBusy}>
-        <FlowerInlineFailure class="flower-side-failure flower-side-workspace-busy" label={copy().threadList.sideWorkspaceBusy}
-          detailsLabel={copy().chat.runErrorDetails} hasDetails={false} action={<>
-            <Show when={options.showParentStatus}><Button size="sm" variant="ghost" onClick={() => options.showParentStatus?.()}>{copy().threadList.sideViewTasks}</Button></Show>
-            <Show when={!submission()}><FlowerFailureRetry disabled={sendDisabled()} onClick={() => void submit()}>{copy().chat.retrySend}</FlowerFailureRetry></Show>
-          </>}>{null}</FlowerInlineFailure>
-      </Show>
       <div class="flower-model-status-lane">
         <Show when={progress() || delivery()}>
           <FlowerProgressIndicator progress={progress()} scene={rediProgressScene(progress(), detail()?.thread.messages.at(-1))} delivery={delivery()} outputCopy={copy().chat.outputProgress}

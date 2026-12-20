@@ -2005,6 +2005,12 @@ func (r *run) execTool(ctx context.Context, meta *session.Meta, toolID string, t
 		return r.execTargetTool(ctx, toolID, toolName, args)
 	}
 	switch toolName {
+	case "parent_file_copy":
+		runID, threadID, _ := r.floretCanonicalIdentity()
+		if runID == "" || threadID != r.threadID || r.host.copyParentFile == nil {
+			return nil, errReadPermissionDenied
+		}
+		return r.host.copyParentFile(ctx, meta, threadID, anyToString(args["file_path"]))
 	case "attachment_materialize":
 		return r.toolAttachmentMaterialize(ctx, meta, anyToString(args["locator"]))
 	case "attachment_read":

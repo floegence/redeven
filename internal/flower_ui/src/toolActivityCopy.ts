@@ -20,6 +20,7 @@ export const toolActivityEnUS = {
   "contentRedacted": "Credentials redacted in this display.",
   "contentEncodingReplaced": "Invalid text bytes replaced for display.",
 
+  "parentFileCopy": "Copy from parent conversation",
   "parentReportSubmit": "Report to parent task",
   "parentReportAccepted": "Accepted",
   "parentReportRecorded": "The report was recorded in the parent task.",

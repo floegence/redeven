@@ -33,7 +33,7 @@ func capabilitiesForToolName(toolName string) []ToolCapabilityClass {
 		return []ToolCapabilityClass{ToolCapabilityInteraction}
 	case "terminal_exec":
 		return []ToolCapabilityClass{ToolCapabilityShell, ToolCapabilityOpenWorld}
-	case "file_write", "file_apply_patch", "attachment_materialize":
+	case "file_write", "file_apply_patch", "attachment_materialize", "parent_file_copy":
 		return []ToolCapabilityClass{ToolCapabilityMutation}
 	case "file_read", "file_read_many", "file_search", "path_find", "okf_get_index", "okf_search", "okf_open", "attachment_read", "image_read", "skill_use":
 		return []ToolCapabilityClass{ToolCapabilityReadonlyLocal}

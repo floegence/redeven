@@ -266,7 +266,7 @@ func ownsModelOutputBoundary(name string) bool {
 		// A closed, versioned catalog owns this bounded reference. Keep complete
 		// declarations with their explanation, as with an activated Skill.
 		return true
-	case "automation_edit_definition", "automation_read_schema", "automation_read_definition", "automation_read_context", "file_read", "file_read_many", "file_search", "path_find", "attachment_read", "attachment_materialize", "image_read", "thread_read", "thread_query", "tool_output_search", "subagent_report", "skill_use":
+	case "automation_edit_definition", "automation_read_schema", "automation_read_definition", "automation_read_context", "file_read", "file_read_many", "file_search", "path_find", "attachment_read", "attachment_materialize", "parent_file_copy", "image_read", "thread_read", "thread_query", "tool_output_search", "subagent_report", "skill_use":
 		return true
 	}
 	return false

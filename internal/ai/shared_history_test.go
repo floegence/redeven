@@ -334,7 +334,7 @@ func TestSharedWorkspaceSideConversationFollowsCreatorAndLiveParent(t *testing.T
 	}
 	start := func(who *session.Meta, nonce string) string {
 		t.Helper()
-		req := StartSideTurnRequest{Nonce: nonce, StorageGeneration: svc.storageGeneration, Question: "Private question"}
+		req := StartSideTurnRequest{Nonce: nonce, StorageGeneration: svc.storageGeneration, Question: "Private question", ContextOnly: true}
 		const name = "private.txt"
 		text := "private file: " + nonce
 		owner, err := NewUploadOwner(who.EndpointID, who.UserPublicID, who.ChannelID)
@@ -418,6 +418,29 @@ func TestSharedWorkspaceSideConversationFollowsCreatorAndLiveParent(t *testing.T
 	if err != nil {
 		t.Fatal(err)
 	}
+	workspace, err := svc.workspaceForAdmission(bound, &member, SendUserTurnRequest{ThreadID: firstID, Options: RunOptions{PermissionType: "workspace"}})
+	if err != nil || workspace.host.copyParentFile == nil {
+		t.Fatalf("missing side file access: %v", err)
+	}
+	parentSpace, err := existingTaskFiles(svc.stateDir, parent.ThreadID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(parentSpace.Scratch, "notes.txt"), []byte("shared"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	fetch := workspace.host.copyParentFile
+	if _, err := fetch(ctx, &member, firstID, "notes.txt"); err != nil {
+		t.Fatal(err)
+	}
+	for _, who := range []*session.Meta{&local, &reader, &second} {
+		if _, err := fetch(ctx, who, firstID, "notes.txt"); err == nil {
+			t.Fatal("foreign principal used side file access")
+		}
+	}
+	if _, err := fetch(ctx, &member, secondID, "notes.txt"); err == nil {
+		t.Fatal("copied into a different side conversation")
+	}
 	stream, err := svc.SubscribeFlowerLiveStream(bound, &member, FlowerLiveStreamRequest{})
 	if err != nil {
 		t.Fatal(err)
@@ -433,6 +456,9 @@ func TestSharedWorkspaceSideConversationFollowsCreatorAndLiveParent(t *testing.T
 		}
 	}
 	revoke()
+	if _, err := fetch(ctx, &member, firstID, "notes.txt"); err == nil {
+		t.Fatal("side file access outlived its parent authorization")
+	}
 	select {
 	case <-stream.subscriber.observerContext.Done():
 	case <-time.After(time.Second):

@@ -3,7 +3,7 @@ type: AI Persistence Contract
 title: Redi thread Fork and deletion coordination
 tags: [ai, threads, persistence, floret]
 lifecycle: contract
-reviewed_at: "2026-12-15"
+reviewed_at: "2026-12-20"
 ---
 # Summary
 
@@ -27,7 +27,7 @@ Serialize `StartSideTurn` with family deletion. Prefix UTF-8 fields with uint64 
 
 Under family and parent edit locks look up exact Fork. For new requests verify passages (`SIDE_PASSAGE_CHANGED` needs consent by zero-based index), ordered uploads, owner, capability, `side-draft:{parent}:{nonce}` and limits before Fork. Replay uses staged/published destination, creator, request and mode even during file activity. Claim uploads for child through admission. Receipt releases staging, accepted replay skips it. Continue via parent. Pin Desktop multipart, staging and command to one Runtime incarnation.
 
-Ordinary threads expose `persistent_side_threads: create|existing_only`. Fresh scratch UI needs `create` and `side_context_only: true`. Both modes reference first-send history including committed tools, excluding later parent updates and live processes. `ai.side_thread_creation_enabled` defaults on only in Dev Desktop. Off permits replay, read, continuation and delete. Require both client/server permission for mutations. Only authorized children receive events and query their history. Recovery verifies destination execution. No SubAgent authority.
+Ordinary threads expose `persistent_side_threads: create|existing_only`. Desktop and Env App require `create` and `side_context_only: true` for new conversations. Send `context_only: true` and retrieve [individual files](flower-task-files.md#fork-and-recovery) only on demand. Retain the copy protocol for older clients and exact replay. Both modes reference first-send history including committed tools, excluding later parent updates and live processes. `ai.side_thread_creation_enabled` defaults on only in Dev Desktop. Off permits replay, read, continuation and delete. Require both client/server permission for mutations. Only authorized children receive events and query their history. Recovery verifies destination execution. No SubAgent authority.
 
 RPC: scoped list/bounded open need Read. Start/send/stop/delete need full access. Stop exact turn/run/request. First Send matches HTTP receipts. `601601` identifies changed index, `601602` rejects disabled creation. After exact-key absence and before Fork, a copy immediately rejects a held file gate or unreaped process with `601604` / HTTP 409 `SIDE_PARENT_WORKSPACE_BUSY`. Staging failures use `601603` / HTTP 409 `SIDE_WORKING_FILES_NOT_PREPARED`. Both restore editable text, passages and files. Unknown outcomes retain the exact frozen command for retry. Upload over authenticated HTTP. Omit side URLs/RPCs from debug capture.
 

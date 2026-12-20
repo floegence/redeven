@@ -44,6 +44,7 @@ type runHostCapabilities struct {
 	catalogEndpointID        string
 	requestThreadSummary     func()
 	resolveRunModel          func(context.Context, *config.AIConfig, string, string, *run) (resolvedRunModel, error)
+	copyParentFile           func(context.Context, *session.Meta, string, string) (map[string]any, error)
 	openLiveAttachment       func(context.Context, UploadOwner, string) (openedCanonicalAttachment, error)
 	readImageAttachment      func(context.Context, *session.Meta, string) (canonicalImageSnapshot, error)
 	saveToolMedia            func(context.Context, TargetToolAttachment, []byte) error
@@ -75,6 +76,15 @@ func (s *Service) bindRunHostCapabilities(meta *session.Meta, settings *threadst
 	}
 	host.resolveRunModel = s.resolveRunModel
 	host.openLiveAttachment = s.runAttachmentReader(meta, settings, bind)
+	if settings.SideOfThreadID != "" && bind != nil {
+		source, err := threadForkSource(s.stateDir, threadID)
+		if err != nil {
+			return runHostCapabilities{}, err
+		}
+		if source != nil && source.ContextOnly && source.ThreadID == settings.SideOfThreadID && source.SideUserHash == sideUserHash(settings.SideUserPublicID) {
+			host.copyParentFile = s.sideFileCopier(bind, source.ThreadID, threadID)
+		}
+	}
 	return host, nil
 }
 

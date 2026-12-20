@@ -87,6 +87,7 @@ export const flowerToolMotion: Readonly<Record<string, FlowerToolMotionRecipe>> 
   "file_present": { icon: "file-text", cycle: 2400, tracks: [] },
   "file_write": writingPencilMotion,
   "attachment_materialize": writingPencilMotion,
+  "parent_file_copy": { icon: "file-input", cycle: 2400, tracks: [] },
   "file_apply_patch": writingPencilMotion,
   "file.read": {
     "icon": "file-text",

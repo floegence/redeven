@@ -1783,7 +1783,8 @@ export function presentFlowerActivityItem(item: FlowerActivityItem, copy?: Flowe
     const changeType = renderer === 'patch' && count === 1 ? payloadValue(item.field_summary?.values, '/payload/mutations/0/change_type') || payloadValue(firstMutation, 'change_type') : payloadValue(item.payload, 'change_type');
     const changeStats = item.edit && (item.edit.additions !== undefined || item.edit.deletions !== undefined) ? { additions: item.edit.additions ?? 0, deletions: item.edit.deletions ?? 0 } : result.changeStats;
     const edited = item.status === 'success' && changeType !== 'noop' && (changeStats?.additions || changeStats?.deletions || ['update', 'create', 'rename'].includes(changeType));
-    const verb = words[result.title.verb === 'Read' ? 'read' : result.title.verb === 'Delete' ? 'delete' : edited ? 'edited' : 'edit'];
+    const verb = item.tool_name === 'parent_file_copy' ? words.parentFileCopy
+      : words[result.title.verb === 'Read' ? 'read' : result.title.verb === 'Delete' ? 'delete' : edited ? 'edited' : 'edit'];
     const target = firstName && item.edit?.line ? `${firstName}:${item.edit.line}` : firstName;
     const name = count && count > 1 ? target ? `${target} (+${count - 1})` : words.fileCount.replace('{count}', String(count)) : target || (result.title.display_name === 'files' ? words.files : result.title.display_name);
     return { ...result, changeStats, title: { ...result.title, display_name: name }, fileVerbLabel: verb, label: [verb, name].filter(Boolean).join(' ') };

@@ -20,6 +20,12 @@ function item(overrides: Partial<FlowerActivityItem>): FlowerActivityItem {
   };
 }
 
+it('presents a parent file copy without implying an edit to the source', () => {
+  const result = presentFlowerActivityItem(item({ tool_name: 'parent_file_copy', renderer: 'file',
+    label: 'report.csv', payload: { operation: 'write', display_name: 'report.csv' } }));
+  expect(result.label).toBe('Copy from parent conversation report.csv');
+});
+
 describe('extension operation activity', () => {
   it.each([['extension_query', 'Inspect extensions'], ['extension_change', 'Manage extensions']])('labels %s at the structured boundary', (name, title) => {
     expect(presentFlowerActivityItem(item({ tool_name: name, renderer: 'structured' })).title).toEqual({ kind: 'plain', text: title });

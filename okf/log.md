@@ -2,6 +2,7 @@
 
 ## 2026-12-20
 
+- Start [side conversations](ui/flower-thread-sidebar.md#conversation-header) with parent context and fetch [individual working files](ai/flower-task-files.md#fork-and-recovery) on demand without stopping parent tools.
 - Order [multi-terminal handoffs](ai/terminal-tool-runtime.md#shared-interactive-shells) and identify each [closed shell awaiting a decision](ui/flower-terminal-activity.md#shared-shell-controls).
 - Require fresh [terminal sharing consent on Retry](ui/flower-terminal-activity.md#shared-shell-controls), including replies that previously failed before the model request.
 - Use the user's feedback and intended use of existing results to guide [message suggestions](ui/flower-conversation-preferences.md#message-suggestions) when a goal remains open.

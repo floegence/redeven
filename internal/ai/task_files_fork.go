@@ -285,18 +285,22 @@ func readTaskForkSource(root *os.Root) (*taskForkSource, error) {
 	return &source, nil
 }
 
-func taskForkContext(space taskFileSpace) (string, error) {
-	root, err := openTaskFileRoot(filepath.Dir(filepath.Dir(space.Root)), filepath.Base(space.Root), false)
+func threadForkSource(state, thread string) (*taskForkSource, error) {
+	root, err := openTaskFileRoot(state, thread, false)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
 	defer root.Close()
-	source, err := readTaskForkSource(root)
+	return readTaskForkSource(root)
+}
+
+func taskForkContext(space taskFileSpace) (string, error) {
+	source, err := threadForkSource(filepath.Dir(filepath.Dir(space.Root)), filepath.Base(space.Root))
 	if err != nil || source == nil {
 		return "", err
 	}
 	if source.ContextOnly {
-		return "- This side conversation started with the parent's conversation context and a fresh scratch directory. Parent working files and terminal processes were not inherited. Treat their paths and process IDs as historical references.", nil
+		return "- This side conversation started with the parent's conversation context and a fresh scratch directory. Parent processes and paths are historical references. If needed and available, use parent_file_copy for a current independent copy of a specific parent scratch file. Work only on the returned copy. Do not control parent processes.", nil
 	}
 	// Preserve ancestor task-root-relative paths, including nested forks.
 	return "- Fork working files: independent copies of files available when this fork was created from thread " + source.ThreadID + ". These are current files, not a historical filesystem snapshot. Inherited paths under each ancestor's task-files/<ThreadID>/ root map by relative path to the current task root, including paths from earlier ancestors. Existing scratch and other subdirectories keep their names. Ancestor task directories are outside this task's authority. Files outside the task directories remain at their existing shared locations.", nil
@@ -343,7 +347,12 @@ func copyTaskTree(ctx context.Context, src, dst *os.Root, name string, observed 
 		}
 		return fmt.Errorf("unsupported working file: %s", name)
 	}
-	in, err := src.Open(name)
+	return copyTaskFile(ctx, src, dst, name, info)
+}
+
+// Callers select a regular file and own publication of the private destination.
+func copyTaskFile(ctx context.Context, src, dst *os.Root, name string, info os.FileInfo) error {
+	in, err := src.OpenFile(name, taskFileReadFlags, 0)
 	if err != nil {
 		return err
 	}
@@ -371,6 +380,9 @@ func copyTaskTree(ctx context.Context, src, dst *os.Root, name string, observed 
 		}
 		n, e := in.Read(buf)
 		if n > 0 {
+			if int64(n) > info.Size()-total {
+				return fmt.Errorf("working file grew while copying: %s", name)
+			}
 			w, writeErr := out.Write(buf[:n])
 			total += int64(w)
 			if writeErr != nil {
@@ -391,7 +403,7 @@ func copyTaskTree(ctx context.Context, src, dst *os.Root, name string, observed 
 	if err != nil {
 		return err
 	}
-	if total != info.Size() || !sameTaskFile(info, after) {
+	if total != info.Size() || !sameTaskFile(info, after) || !singleForkFileLink(in, after) {
 		return fmt.Errorf("working file changed while copying: %s", name)
 	}
 	return out.Close()

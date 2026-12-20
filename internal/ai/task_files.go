@@ -282,16 +282,20 @@ func prepareTaskFiles(state, thread string) (taskFileSpace, error) {
 	return taskFiles(realState, thread)
 }
 
-func existingTaskFiles(state, thread string) (taskFileSpace, error) {
+func openOwnedScratch(state, thread string) (*os.Root, error) {
 	root, err := openTaskFileRoot(state, thread, false)
 	if err != nil {
-		return taskFileSpace{}, fmt.Errorf("%w: %w", ErrThreadWorkspaceUnavailable, err)
+		return nil, err
 	}
 	defer root.Close()
 	if err := verifyThreadWorkspaceOwner(root, thread); err != nil {
-		return taskFileSpace{}, fmt.Errorf("%w: %w", ErrThreadWorkspaceUnavailable, err)
+		return nil, err
 	}
-	dir, err := openTaskDirectory(root, "scratch", false)
+	return openTaskDirectory(root, "scratch", false)
+}
+
+func existingTaskFiles(state, thread string) (taskFileSpace, error) {
+	dir, err := openOwnedScratch(state, thread)
 	if err != nil {
 		return taskFileSpace{}, fmt.Errorf("%w: %w", ErrThreadWorkspaceUnavailable, err)
 	}

@@ -20,7 +20,7 @@ import (
 
 func workspaceTool(name string) bool {
 	switch name {
-	case "terminal_exec", "terminal_write", "terminal_read", "terminal_terminate", "file_read", "file_read_many", "file_search", "file_write", "file_apply_patch", "file_present", "path_find", "image_read", "attachment_read", "attachment_materialize":
+	case "terminal_exec", "terminal_write", "terminal_read", "terminal_terminate", "file_read", "file_read_many", "file_search", "file_write", "file_apply_patch", "file_present", "path_find", "image_read", "attachment_read", "attachment_materialize", "parent_file_copy":
 		return true
 	}
 	return false

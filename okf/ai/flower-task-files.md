@@ -3,7 +3,7 @@ type: AI Runtime Contract
 title: Redi working files and deliverables
 tags: [flower, files, tools, storage, permissions]
 lifecycle: contract
-reviewed_at: "2026-12-15"
+reviewed_at: "2026-12-20"
 ---
 # Summary
 
@@ -23,9 +23,11 @@ Resolve StateDir physically for task paths only. Verify `.workspace-owner` and `
 
 ## Fork and recovery
 
-Context-only side threads stage provenance and use fresh scratch as cwd. Keep inherited terminal IDs and paths historical. Never read or bind the parent project.
+Context-only side threads stage provenance and use fresh scratch as cwd. Keep inherited terminal IDs and paths historical. Never read or bind the parent project during setup.
 
-Ordinary Fork and explicit side copies snapshot current scratch even at historical cuts. Share external finals/projects. Replace owner/Fork markers and map relative paths through bounded ancestry. Gate source admission and cleanup. Drain or reject unreaped processes. Verify identity, size, time and tree. Preserve executable bits. After staging files and directories, copy relative symlinks and resolve through staged root. Reject absolute, escaping, dangling or cyclic links, hard links and special files. Publish by complete rename. Exact replay preserves edits.
+For an authorized context-only side thread, [parent_file_copy](../../internal/ai/side_files.go) fetches one current regular file by exact path within parent scratch. Recheck live parent access, creator, child and workspace ownership. Apply tool permissions. Share read access with running tools. Reject links, path escapes and observed changes before publishing an independent child copy. No parent freeze, terminal control or synchronization. [Attachments](flower-attachment-resources.md) retain their own authority.
+
+Ordinary Fork and legacy side copies snapshot current scratch even at historical cuts. Share external finals/projects. Replace owner/Fork markers and map relative paths through bounded ancestry. Gate source admission and cleanup. Drain or reject unreaped processes. Verify identity, size, time and tree. Preserve executable bits. After staging files and directories, copy relative symlinks and resolve through staged root. Reject absolute, escaping, dangling or cyclic links, hard links and special files. Publish by complete rename. Exact replay preserves edits.
 
 Recheck removal ownership. Gated 50-name sweeps reap unadmitted stages and marked Forks lacking settings. Skip active work and staged/renamed [recoverable side forks](flower-thread-fork-coordination.md#parent-scoped-membership). Preserve markers and descendant files.
 

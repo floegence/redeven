@@ -5527,6 +5527,7 @@
       "terminalTimedOut": "コマンドがタイムアウトしました。",
       "terminalNoNewOutput": "新しい出力はありません。",
       "toolActivity": {
+        "parentFileCopy": "親の会話からコピー",
         "parentReportSubmit": "親タスクに報告",
         "parentReportAccepted": "受理済み",
         "parentReportRecorded": "報告を親タスクに記録しました。",
@@ -6306,10 +6307,6 @@
       "sideChats": "サイドチャット",
       "askInSide": "サイドチャットで質問",
       "newSideChat": "新しいサイドチャット",
-      "sideContext": "初回送信時点の元の会話を引き継ぎます。",
-      "sideCopyFiles": "親の会話の作業ファイルもコピーする",
-      "sideWorkspaceBusy": "親の会話の作業ファイルが使用中のため、メッセージを送信できませんでした。コピーのチェックを外すか、後でもう一度お試しください。",
-      "sideViewTasks": "実行中のタスクを表示",
       "sideContextSaved": "元の会話から分岐",
       "sideSourceChanged": "元のメッセージが変更されました。",
       "sideKeep": "選択時の文章を使う",

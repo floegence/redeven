@@ -203,6 +203,7 @@ export function createLocalizedFlowerSurfaceCopy(i18n: FlowerSurfaceTranslator):
       terminalTimedOut: t(i18n, k('chat.terminalTimedOut')),
       terminalNoNewOutput: t(i18n, k('chat.terminalNoNewOutput')),
       toolActivity: {
+        parentFileCopy: t(i18n, k('chat.toolActivity.parentFileCopy')),
         parentReportSubmit: t(i18n, k('chat.toolActivity.parentReportSubmit')),
         parentReportAccepted: t(i18n, k('chat.toolActivity.parentReportAccepted')),
         parentReportRecorded: t(i18n, k('chat.toolActivity.parentReportRecorded')),
@@ -971,10 +972,6 @@ export function createLocalizedFlowerSurfaceCopy(i18n: FlowerSurfaceTranslator):
       sideChats: t(i18n, k('threadList.sideChats')),
       askInSide: t(i18n, k('threadList.askInSide')),
       newSideChat: t(i18n, k('threadList.newSideChat')),
-      sideContext: t(i18n, k('threadList.sideContext')),
-      sideCopyFiles: t(i18n, k('threadList.sideCopyFiles')),
-      sideWorkspaceBusy: t(i18n, k('threadList.sideWorkspaceBusy')),
-      sideViewTasks: t(i18n, k('threadList.sideViewTasks')),
       sideContextSaved: t(i18n, k('threadList.sideContextSaved')),
       sideSourceChanged: t(i18n, k('threadList.sideSourceChanged')),
       sideKeep: t(i18n, k('threadList.sideKeep')),

@@ -668,7 +668,7 @@ func floretToolResourceKinds(toolName string) []string {
 		return []string{"terminal_session"}
 	case "terminal_exec":
 		return []string{"command"}
-	case "image_read", "file_read", "file_read_many", "file_search", "path_find", "file_write", "file_present", "file_apply_patch":
+	case "parent_file_copy", "image_read", "file_read", "file_read_many", "file_search", "path_find", "file_write", "file_present", "file_apply_patch":
 		return []string{"file"}
 	case "attachment_read", "attachment_materialize":
 		return []string{"attachment"}
@@ -754,7 +754,7 @@ func floretToolResources(inv fltools.Invocation[map[string]any]) ([]fltools.Reso
 		if processID := strings.TrimSpace(anyToString(args["process_id"])); processID != "" {
 			return []fltools.ResourceRef{{Kind: "terminal_process", Value: processID}}, nil
 		}
-	case "image_read", "file_read", "file_write", "file_present":
+	case "parent_file_copy", "image_read", "file_read", "file_write", "file_present":
 		if path := strings.TrimSpace(anyToString(args["file_path"])); path != "" {
 			return []fltools.ResourceRef{{Kind: "file", Value: path}}, nil
 		}
@@ -939,7 +939,7 @@ func floretToolEffects(def ToolDef) []fltools.Effect {
 		return []fltools.Effect{fltools.EffectWrite}
 	case "web_search_pages":
 		return []fltools.Effect{fltools.EffectNetwork}
-	case "subagent_report", "file_write", "file_apply_patch", "attachment_materialize":
+	case "subagent_report", "file_write", "file_apply_patch", "attachment_materialize", "parent_file_copy":
 		return []fltools.Effect{fltools.EffectWrite}
 	default:
 		return []fltools.Effect{fltools.EffectRead}
