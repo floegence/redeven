@@ -174,6 +174,12 @@
 .tr-controls[data-terminal-control='redi'] {
   gap: 0;
 }
+@media (pointer: fine) {
+  .tr-controls[data-terminal-control='redi'] button:is(.tr-trigger, .tr-take) {
+    height: 23px;
+    line-height: 16px;
+  }
+}
 .tr-controls[data-terminal-control='redi'] button.tr-trigger {
   border-radius: 0 6px 6px 0;
   padding-inline: 3px 5px;
@@ -202,6 +208,9 @@
       opacity 120ms ease-out,
       translate 140ms ease-out;
   }
+}
+.terminal-work-area [data-floe-split-header] .tr-take:is(:enabled:hover, :focus-visible) {
+  background: var(--accent);
 }
 .tr-take:is(:enabled:hover, :focus-visible) .tr-action {
   opacity: 1;

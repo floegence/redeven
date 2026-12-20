@@ -93,6 +93,8 @@ export function createTerminalSharing(enabled: () => boolean, project: () => str
   const [waits, setWaits] = createSignal<Handoff[]>([]);
   const waitFor = (id: string) => waits().find((w) => w.terminal_ref === id && !w.detached);
   const waitLabel = (id: string) => (waitFor(id)?.pausing ? copy().pausing : copy().paused);
+  const held = (id: string) => waits().some((h) => h.thread_id === grant(id)?.thread_id);
+  const rediState = (id: string) => (held(id) ? copy().held : copy().writing);
   const giveLabel = (id: string) => {
     const h = waitFor(id);
     if (!h) return copy().give;
@@ -328,7 +330,7 @@ export function createTerminalSharing(enabled: () => boolean, project: () => str
       if (!current) return i18n.t('terminal.askFlower');
       if (!known()) return copy().unknown;
       if (current.pending) return copy().waiting;
-      if (current.input) return copy().writing;
+      if (current.input) return rediState(props.id);
       return waitFor(props.id) ? waitLabel(props.id) : copy().reading;
     };
     const trigger = () => (
@@ -409,6 +411,8 @@ export function createTerminalSharing(enabled: () => boolean, project: () => str
     waitFor,
     waitLabel,
     giveLabel,
+    rediState,
+    held,
     screen: (id: string, thread: string, g: Grant | undefined, after: number, signal: AbortSignal) =>
       request<string>(
         g ? 'screen' : 'linked_screen',

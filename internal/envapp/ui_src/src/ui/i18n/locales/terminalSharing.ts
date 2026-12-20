@@ -4,6 +4,7 @@ export const terminalSharingText = {
   "en-US": {
     "share": "Share terminal with Redi",
     "writing": "Redi in control",
+    "held": "Paused",
     "terminals": "Terminals",
     "idle": "Not shared",
     "inUse": "In use",
@@ -48,6 +49,7 @@ export const terminalSharingText = {
   "de-DE": {
     "share": "Terminal mit Redi teilen",
     "writing": "Redi steuert",
+    "held": "Pausiert",
     "terminals": "Terminals",
     "idle": "Nicht geteilt",
     "inUse": "In Benutzung",
@@ -92,6 +94,7 @@ export const terminalSharingText = {
   "es-ES": {
     "share": "Compartir terminal con Redi",
     "writing": "Redi controla",
+    "held": "En pausa",
     "terminals": "Terminales",
     "idle": "Sin compartir",
     "inUse": "En uso",
@@ -136,6 +139,7 @@ export const terminalSharingText = {
   "fr-FR": {
     "share": "Partager le terminal avec Redi",
     "writing": "Redi contrôle",
+    "held": "En pause",
     "terminals": "Terminaux",
     "idle": "Non partagé",
     "inUse": "Occupé",
@@ -180,6 +184,7 @@ export const terminalSharingText = {
   "ja-JP": {
     "share": "Redi とターミナルを共有",
     "writing": "Redi が操作中",
+    "held": "一時停止中",
     "terminals": "ターミナル",
     "idle": "共有なし",
     "inUse": "使用中",
@@ -224,6 +229,7 @@ export const terminalSharingText = {
   "ko-KR": {
     "share": "Redi와 터미널 공유",
     "writing": "Redi 조작 중",
+    "held": "일시 중지",
     "terminals": "터미널",
     "idle": "공유 안 함",
     "inUse": "사용 중",
@@ -268,6 +274,7 @@ export const terminalSharingText = {
   "pt-BR": {
     "share": "Compartilhar terminal com Redi",
     "writing": "Redi no controle",
+    "held": "Em pausa",
     "terminals": "Terminais",
     "idle": "Não compartilhado",
     "inUse": "Em uso",
@@ -312,6 +319,7 @@ export const terminalSharingText = {
   "ru-RU": {
     "share": "Поделиться терминалом с Redi",
     "writing": "Управляет Redi",
+    "held": "Пауза",
     "terminals": "Терминалы",
     "idle": "Нет доступа Redi",
     "inUse": "Занят",
@@ -356,6 +364,7 @@ export const terminalSharingText = {
   "zh-CN": {
     "share": "与 Redi 共享终端",
     "writing": "Redi 操作中",
+    "held": "已暂停",
     "terminals": "终端",
     "idle": "未共享",
     "inUse": "使用中",
@@ -400,6 +409,7 @@ export const terminalSharingText = {
   "zh-TW": {
     "share": "與 Redi 共用終端機",
     "writing": "Redi 操作中",
+    "held": "已暫停",
     "terminals": "終端機",
     "idle": "未共享",
     "inUse": "使用中",
@@ -441,4 +451,4 @@ export const terminalSharingText = {
     "left": "在左側詢問",
     "top": "在上方詢問"
   }
-} satisfies Record<RedevenLocale, Record<'share' | 'terminals' | 'idle' | 'inUse' | 'writing' | 'reading' | 'take' | 'give' | 'stop' | 'chat' | 'failed' | 'ask' | 'example' | 'plain' | 'privacy' | 'unknown' | 'waiting' | 'connect' | 'new' | 'blocked' | 'queue' | 'occupied' | 'end' | 'endNotice' | 'operate' | 'controlling' | 'pausing' | 'paused' | 'resume' | 'keepKeys' | 'without' | 'extend' | 'giveBack' | 'unconfirmed' | 'selection' | 'shared' | 'live' | 'openTerminal' | 'bottom' | 'right' | 'left' | 'top', string>>;
+} satisfies Record<RedevenLocale, Record<'share' | 'held' | 'terminals' | 'idle' | 'inUse' | 'writing' | 'reading' | 'take' | 'give' | 'stop' | 'chat' | 'failed' | 'ask' | 'example' | 'plain' | 'privacy' | 'unknown' | 'waiting' | 'connect' | 'new' | 'blocked' | 'queue' | 'occupied' | 'end' | 'endNotice' | 'operate' | 'controlling' | 'pausing' | 'paused' | 'resume' | 'keepKeys' | 'without' | 'extend' | 'giveBack' | 'unconfirmed' | 'selection' | 'shared' | 'live' | 'openTerminal' | 'bottom' | 'right' | 'left' | 'top', string>>;

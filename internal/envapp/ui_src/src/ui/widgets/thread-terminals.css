@@ -16,13 +16,17 @@
   padding: 3px 4px 7px;
   max-width: 100%;
   container: rt-strip / inline-size;
+  align-items: flex-start;
+}
+.rt-items {
+  display: flex;
+  min-width: 0;
+  gap: 5px;
+  white-space: nowrap;
   scrollbar-width: thin;
   overscroll-behavior: contain;
 }
-.rt-strip > * {
-  white-space: nowrap;
-}
-.rt-strip[data-expanded='true'] {
+.rt-strip[data-expanded='true'] .rt-items {
   flex-wrap: wrap;
   max-height: 110px;
   overflow-y: auto;
@@ -53,6 +57,20 @@
 .rt-item .redeven-redi-icon {
   margin-inline-start: 2px;
 }
+.rt-items:has(.rt-item:nth-child(2)) .rt-item > span {
+  display: none;
+}
+.rt-items:has(.rt-item:nth-child(2)) .rt-item > svg:last-of-type {
+  margin-inline-start: 3px;
+}
+.rt-items .rt-item > span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rt-items .rt-item > .rt-suffix {
+  max-width: 48%;
+}
 .rt-item:disabled,
 .rt-catalog button:disabled {
   opacity: 0.68;
@@ -64,22 +82,26 @@
   max-width: 45%;
 }
 .rt-catalog .flower-status-row > span {
+  display: flex;
+  align-items: baseline;
   font: inherit;
+}
+.rt-catalog .flower-status-row > span bdi:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .rt-catalog .rt-suffix {
   font-size: 0.625rem;
+  white-space: pre;
   color: var(--muted-foreground);
 }
 .rt-catalog button {
   font-size: 0.75rem;
 }
-@container rt-strip (width < 480px) {
-  .rt-item:not(:only-child) > span {
-    display: none;
-  }
-}
 @container rt-strip (width < 320px) {
-  .rt-item:not(:only-child) > svg:first-child {
+  .rt-item:not(:only-child) > svg:first-child,
+  .rt-item > span {
     display: none;
   }
 }

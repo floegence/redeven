@@ -641,6 +641,13 @@ export async function exerciseClientExit(client, report) {
         (await strip.locator('[data-thread-terminal="' + id + '"]').textContent()).includes(id.slice(-6)),
       );
     await app.screenshot({ path: path.join(process.env.FLOEGENCE_TEST_REPORTS, 'three-terminals.png') });
+    assert(
+      await fold.evaluate((el) => {
+        const first = el.previousElementSibling.firstElementChild.getBoundingClientRect();
+        return Math.abs(first.y - el.getBoundingClientRect().y) < 2;
+      }),
+      'fold control stays on first line',
+    );
     const beforeHolds = state.step;
     for (const [i, id] of more.entries()) {
       const win = await pick(id);
@@ -650,6 +657,10 @@ export async function exerciseClientExit(client, report) {
       await closeMirror();
     }
     await until('both holds suspend provider', () => !state.pending);
+    await until('paused sibling identified', async () =>
+      (await strip.locator('[data-thread-terminal="' + second + '"]').getAttribute('aria-label')).includes('Paused'),
+    );
+    await app.screenshot({ path: path.join(process.env.FLOEGENCE_TEST_REPORTS, 'two-holds.png') });
     for (const [i, id] of more.entries()) {
       const win = await pick(id);
       await win.getByRole('button', { name: 'Use here', exact: true }).click();
@@ -758,7 +769,8 @@ async function exerciseSplit(client, report, state, id, call, until, catalog) {
   assert.equal(await chat.count(), 0);
   const canvasNode = await screen.locator('canvas[data-terminal-semantic-canvas]').elementHandle();
   await canvasNode.evaluate((el) => {
-    const sample = { frames: 0, blank: 0, removed: 0 };
+    const sample = { frames: 0, blank: 0, removed: 0, away: 0 };
+    const workspace = el.closest('[data-terminal-panel-variant]');
     const observer = new globalThis.MutationObserver((records) => {
       for (const record of records)
         for (const node of record.removedNodes) if (node === el || node.contains(el)) sample.removed++;
@@ -766,16 +778,22 @@ async function exerciseSplit(client, report, state, id, call, until, catalog) {
     observer.observe(globalThis.document.body, { childList: true, subtree: true });
     let raf;
     const check = () => {
-      sample.frames++;
-      if (
-        !el.isConnected ||
-        !el.clientWidth ||
-        !el.clientHeight ||
-        !el.width ||
-        !el.height ||
-        !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })
-      )
-        sample.blank++;
+      // The user explicitly navigates to Redi to inspect the status menu.
+      // Keep observing removals even while the entire terminal page is hidden.
+      if (el.visitingStatus && !workspace.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
+        sample.away++;
+      else {
+        sample.frames++;
+        if (
+          !el.isConnected ||
+          !el.clientWidth ||
+          !el.clientHeight ||
+          !el.width ||
+          !el.height ||
+          !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })
+        )
+          sample.blank++;
+      }
       raf = globalThis.requestAnimationFrame(check);
     };
     check();
@@ -824,6 +842,9 @@ async function exerciseSplit(client, report, state, id, call, until, catalog) {
     return next[0] < old[0] || next[1] < old[1];
   });
   await divider.press(edge === 'right' ? 'ArrowRight' : 'ArrowDown');
+  await canvasNode.evaluate((el) => {
+    el.visitingStatus = true;
+  });
   await header(panel).getByRole('button', { name: 'Open chat' }).click({ timeout: 6000 });
   const returned = await catalog(app, report.multiple.terminals);
   await app.screenshot({ path: path.join(output, 'status-terminals.png'), animations: 'disabled' });
@@ -831,6 +852,9 @@ async function exerciseSplit(client, report, state, id, call, until, catalog) {
   await app.locator('[data-terminal-preview="' + id + '"] canvas').waitFor({ timeout: 6000 });
   await app.locator('.rt-window').getByRole('button', { name: 'Open in Terminal' }).click({ timeout: 5000 });
   await screen.waitFor({ timeout: 6000 });
+  await canvasNode.evaluate((el) => {
+    el.visitingStatus = false;
+  });
   report.checks.push(
     'all four shell links across two completed turns survive full client exit, status opens exact shell',
   );

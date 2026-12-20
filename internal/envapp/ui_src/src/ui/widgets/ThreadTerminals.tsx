@@ -74,7 +74,7 @@ export function ThreadTerminals(props: {
           : sharing.waitFor(id)
             ? copy().controlling
             : grant(id)?.input
-              ? copy().writing
+              ? sharing.rediState(id)
               : copy().reading;
   const toggle = (id: string) => {
     if (available(id)) select(selected() === id ? '' : id);
@@ -104,7 +104,7 @@ export function ThreadTerminals(props: {
                 <bdi class="rt-suffix">{suffix(id)}</bdi>
               </Show>
             </span>
-            <small>{status(id)}</small>
+            <small classList={{ 'sr-only': !grant(id) && available(id) }}>{status(id)}</small>
             <ChevronRight />
           </button>
         )}
@@ -133,30 +133,38 @@ export function ThreadTerminals(props: {
           data-thread-terminals={props.threadID}
           data-expanded={expanded()}
         >
-          <For each={expanded() ? active() : active().slice(0, 2)}>
-            {(id) => (
-              <button
-                type="button"
-                class="rt-item"
-                data-thread-terminal={id}
-                disabled={!available(id)}
-                aria-pressed={selected() === id}
-                aria-haspopup="dialog"
-                title={description(id)}
-                onClick={() => toggle(id)}
-              >
-                <Terminal size={14} />
-                <bdi>{label(id)}</bdi>
-                <Show when={suffix(id)}>
-                  <bdi class="rt-suffix">{suffix(id)}</bdi>
-                </Show>
-                <Show when={grant(id)?.input} fallback={<Keyboard size={14} />}>
-                  <RediIcon size={15} still />
-                </Show>
-                <span>{status(id)}</span>
-              </button>
-            )}
-          </For>
+          <div class="rt-items">
+            <For each={expanded() ? active() : active().slice(0, 2)}>
+              {(id) => (
+                <button
+                  type="button"
+                  class="rt-item"
+                  data-thread-terminal={id}
+                  disabled={!available(id)}
+                  aria-pressed={selected() === id}
+                  aria-label={description(id)}
+                  aria-haspopup="dialog"
+                  title={description(id)}
+                  onClick={() => toggle(id)}
+                >
+                  <Terminal size={14} />
+                  <bdi>{label(id)}</bdi>
+                  <Show when={suffix(id)}>
+                    <bdi class="rt-suffix">{suffix(id)}</bdi>
+                  </Show>
+                  <Show
+                    when={grant(id)?.input}
+                    fallback={sharing.waitFor(id) ? <Keyboard size={14} /> : <Eye size={14} />}
+                  >
+                    <Show when={sharing.held(id)} fallback={<RediIcon size={16} still />}>
+                      <Pause size={14} />
+                    </Show>
+                  </Show>
+                  <span>{status(id)}</span>
+                </button>
+              )}
+            </For>
+          </div>
           <Show when={active().length > 2}>
             <button
               type="button"
@@ -601,7 +609,7 @@ function TerminalPreview(props: {
                           : copy().controlling + ' · ' + copy().reading
                         : copy().waiting
                       : grant()?.input
-                        ? copy().writing
+                        ? sharing.rediState(id)
                         : sharing.waitFor(id)
                           ? sharing.waitLabel(id)
                           : copy().reading}
