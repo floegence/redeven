@@ -52,15 +52,19 @@ import { highlightEditor } from './search';
 import { richSurface, type TextSurface } from './textSurface';
 import type { RichCommand } from './structure';
 import { bytes } from './documentText';
-import { limit, type EditTarget, type Span, type Label } from './workspace';
+import { maxLiveCards, maxLiveBooks, parseSheetLink, type SheetLink } from './sheetLinks';
+import { limit, type DocsWorkspace, type EditTarget, type Span, type Label } from './workspace';
 
+import LiveSheets from './LiveSheets';
 export function RichEditor(props: {
+  workspace: DocsWorkspace;
+  visible: boolean;
   initial: string;
   markdown: () => string;
   surface: (s?: TextSurface) => void;
   query: string;
   reveal?: object;
-  open: (id: string) => void;
+  open: (id: string, target?: SheetLink) => void;
   mention: (insert: InsertLink) => void;
   editable: boolean;
   label: (key: Label) => string;
@@ -82,6 +86,30 @@ export function RichEditor(props: {
   const [empty, setEmpty] = createSignal(!props.initial);
   let revealed: object | undefined;
   const [stamp, setStamp] = createSignal(0);
+  const [mounts, setMounts] = createSignal<HTMLElement[]>([]);
+  let scheduled = false;
+  function syncCards() {
+    if (scheduled) return;
+    scheduled = true;
+    queueMicrotask(() => {
+      scheduled = false;
+      if (destroyed || !root) return;
+      const books = new Set<string>(),
+        next: HTMLElement[] = [];
+      for (const node of root.querySelectorAll<HTMLElement>('.sheet-live-mount')) {
+        const link = parseSheetLink(node.dataset.target ?? '');
+        if (!link) continue;
+        const limited = next.length >= maxLiveCards || (!books.has(link.id) && books.size >= maxLiveBooks);
+        if (limited) node.dataset.limit = props.label('sheetLiveLimit');
+        else {
+          delete node.dataset.limit;
+          books.add(link.id);
+          next.push(node);
+        }
+      }
+      setMounts(next);
+    });
+  }
   createEffect(() => {
     const v = view(),
       term = props.query,
@@ -161,20 +189,21 @@ export function RichEditor(props: {
           link(mark) {
             const dom = document.createElement('a');
             const href = String(mark.attrs.href);
-            const id = linkID(href);
+            const target = parseSheetLink(href);
+            const id = target?.id ?? linkID(href);
             if (id) {
               dom.className = 'docs-internal-link';
               dom.setAttribute('role', 'link');
               dom.tabIndex = 0;
               dom.onclick = (e) => {
                 e.preventDefault();
-                props.open(id);
+                props.open(id, target);
               };
               dom.onkeydown = (e) => {
                 if (e.key === 'Enter') {
                   e.preventDefault();
                   e.stopPropagation();
-                  props.open(id);
+                  props.open(id, target);
                 }
               };
             } else if (/^#member[/][0-9a-f]{20}$/.test(href)) {
@@ -183,6 +212,23 @@ export function RichEditor(props: {
               dom.href = href;
               dom.rel = 'noreferrer noopener';
               dom.target = '_blank';
+            }
+            if (target) {
+              // Only the link label is editable and serializable. The viewer-specific
+              // projection is a sibling outside ProseMirror's content DOM.
+              const wrapper = document.createElement('span'),
+                mount = document.createElement('span');
+              mount.className = 'sheet-live-mount';
+              mount.contentEditable = 'false';
+              mount.dataset.target = href;
+              wrapper.append(dom, mount);
+              syncCards();
+              return {
+                dom: wrapper,
+                contentDOM: dom,
+                ignoreMutation: (m: { target: Node }) => mount.contains(m.target),
+                destroy: syncCards,
+              };
             }
             return { dom, contentDOM: dom };
           },
@@ -377,6 +423,9 @@ export function RichEditor(props: {
             }}
           />
         </div>
+      </Show>
+      <Show when={props.visible && mounts().length > 0}>
+        <LiveSheets w={props.workspace} t={props.label} nodes={mounts()} />
       </Show>
       <div class="docs-body" data-hint={empty() && props.editable ? props.label('write') : undefined} ref={root} />
     </>

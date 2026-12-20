@@ -379,17 +379,19 @@ func (g *Server) handleDocuments(w http.ResponseWriter, r *http.Request) bool {
 				return true
 			}
 			var in struct {
-				Results   map[string]string       `json:"results,omitempty"`
-				Pivot     bool                    `json:"pivot,omitempty"`
-				Chart     bool                    `json:"chart,omitempty"`
-				Formulas  bool                    `json:"formulas,omitempty"`
-				Grant     string                  `json:"grant,omitempty"`
-				Thread    *documents.WritingScope `json:"thread,omitempty"`
-				Revision  int64                   `json:"revision"`
-				Request   string                  `json:"request"`
-				Selection *string                 `json:"selection"`
-				Ask       bool                    `json:"ask"`
-				History   []ai.DocumentExchange   `json:"history,omitempty"`
+				Results   map[string]string               `json:"results,omitempty"`
+				Signals   map[string]documents.SeriesHint `json:"signals,omitempty"`
+				Clean     bool                            `json:"clean,omitempty"`
+				Pivot     bool                            `json:"pivot,omitempty"`
+				Chart     bool                            `json:"chart,omitempty"`
+				Formulas  bool                            `json:"formulas,omitempty"`
+				Grant     string                          `json:"grant,omitempty"`
+				Thread    *documents.WritingScope         `json:"thread,omitempty"`
+				Revision  int64                           `json:"revision"`
+				Request   string                          `json:"request"`
+				Selection *string                         `json:"selection"`
+				Ask       bool                            `json:"ask"`
+				History   []ai.DocumentExchange           `json:"history,omitempty"`
 			}
 			var joint documents.JointRequest
 			var turn ai.DocumentTurn
@@ -432,13 +434,25 @@ func (g *Server) handleDocuments(w http.ResponseWriter, r *http.Request) bool {
 					if err != nil {
 						break
 					}
+					if in.Signals != nil {
+						if !in.Ask {
+							return fail(400)
+						}
+						if err = turn.Cells.WithSignals(in.Signals); err != nil {
+							break
+						}
+					}
 					turn.Formulas = in.Formulas
 					turn.Pivot = in.Pivot
+					turn.Clean = in.Clean
+					if in.Clean && (in.Ask || in.Formulas || in.Chart || in.Pivot) {
+						return fail(400)
+					}
 					turn.Chart = in.Chart
 					if (in.Chart || in.Pivot) && (in.Chart && in.Pivot || in.Ask || in.Formulas) {
 						return fail(400)
 					}
-				} else if in.Pivot || in.Chart || in.Formulas || in.Results != nil || in.Grant != "" {
+				} else if in.Clean || in.Pivot || in.Chart || in.Formulas || in.Signals != nil || in.Results != nil || in.Grant != "" {
 					return fail(400)
 				}
 				source = doc.Markdown
@@ -527,9 +541,18 @@ func (g *Server) handleDocuments(w http.ResponseWriter, r *http.Request) bool {
 					}
 					suggestion = c.Proposal()
 				} else {
-					changes, e := in.Thread.CellEdits(doc.Workbook, suggestion, in.Formulas)
+					var changes [][2]string
+					if in.Clean {
+						changes, e = in.Thread.CleanEdits(doc.Workbook, suggestion)
+					} else {
+						changes, e = in.Thread.CellEdits(doc.Workbook, suggestion, in.Formulas)
+					}
 					if e != nil {
 						return fail(502)
+					}
+					if in.Clean && len(changes) == 0 {
+						data = map[string]bool{"unchanged": true}
+						break
 					}
 					raw, _ := json.Marshal(changes)
 					suggestion = string(raw)

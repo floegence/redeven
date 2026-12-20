@@ -77,6 +77,13 @@ export function shiftedLayout(tab: Worksheet, op: Extract<GridOperation, { kind:
         row: relocate(spec.row),
         column: relocate(spec.column),
         value: relocate(spec.value),
+        levels: spec.levels?.map(relocate),
+        slicer: spec.slicer ? relocate(spec.slicer) : undefined,
+        measures: spec.measures?.map((m) => ({
+          ...m,
+          field: relocate(m.field),
+          operand: m.operand ? relocate(m.operand) : undefined,
+        })),
       };
     } else tables[id] = { ...spec, range };
   }

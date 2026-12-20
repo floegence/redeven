@@ -3,18 +3,12 @@ import { Button } from '@floegence/floe-webapp-core/ui';
 import { Plus, TableProperties, ScanLine, Trash2, SquarePen, X, CopyPlus } from 'lucide-solid';
 import { useI18n } from '../i18n';
 import { createClientId } from '../utils/clientId';
+import { pivotTask } from './pivotTask';
+import { PivotOptions, PivotSlicer } from './PivotOptions';
+import { ChevronRight } from 'lucide-solid';
 import { ChartView } from './SheetCharts';
 import { parseArea } from './gridRules';
-import {
-  analysisError,
-  aggregates,
-  fields,
-  pivotData,
-  samePivot,
-  type Values,
-  type Pivot,
-  type PivotData,
-} from './sheetAnalysis';
+import { analysisError, aggregates, fields, samePivot, type Values, type Pivot, type PivotData } from './sheetAnalysis';
 import type { Worksheet } from './workbook';
 import type { Label } from './workspace';
 
@@ -23,14 +17,18 @@ export function PivotView(props: { p: Pivot; t: Labels; data: PivotData; locate?
   const { t } = props,
     i18n = useI18n();
   const d = () => props.data;
+  const [collapsed, setCollapsed] = createSignal(new Set<string>());
+  const visible = createMemo(() =>
+    d().rows.filter(
+      (row) => !row.path || !row.path.some((_, i) => i > 0 && collapsed().has(JSON.stringify(row.path!.slice(0, i)))),
+    ),
+  );
   const nf = createMemo(() => new Intl.NumberFormat(i18n.locale(), { maximumFractionDigits: 6 }));
   const amount = (n?: number) => (n === undefined ? '—' : nf().format(n));
   return (
-    <div class="sheets-pivot-view">
+    <div class="sheets-pivot-view" data-multi={!!d().headers}>
       <div class="sheets-pivot-caption">
-        <span>
-          {t(aggregates[props.p.aggregate])} · {d().metric}
-        </span>
+        <span>{d().headers ? d().metric : t(aggregates[props.p.aggregate]) + ' · ' + d().metric}</span>
         <b>{amount(d().totals.at(-1))}</b>
       </div>
       <div class="sheets-matrix" tabindex="0">
@@ -38,15 +36,40 @@ export function PivotView(props: { p: Pivot; t: Labels; data: PivotData; locate?
           <thead>
             <tr>
               <th scope="col">{d().dimension}</th>
-              <For each={d().columns}>{(v) => <th scope="col">{v || '—'}</th>}</For>
-              <th scope="col">{d().columns.length ? t('sheetTotal') : d().metric}</th>
+              <For each={d().headers ?? [...d().columns, d().columns.length ? t('sheetTotal') : d().metric]}>
+                {(v) => (
+                  <th scope="col" title={v}>
+                    {v || '—'}
+                  </th>
+                )}
+              </For>
             </tr>
           </thead>
           <tbody>
-            <For each={d().rows}>
+            <For each={visible()}>
               {(row) => (
-                <tr>
-                  <th scope="row">
+                <tr data-parent={!!row.path && row.path.length <= (props.p.levels?.length ?? 0)}>
+                  <th scope="row" style={{ 'padding-inline-start': 10 + ((row.path?.length ?? 1) - 1) * 16 + 'px' }}>
+                    <Show when={row.path && row.path.length <= (props.p.levels?.length ?? 0)}>
+                      {(_open) => {
+                        const key = JSON.stringify(row.path);
+                        return (
+                          <button
+                            type="button"
+                            class="sheet-drill"
+                            aria-label={row.label || '—'}
+                            aria-expanded={!collapsed().has(key)}
+                            onClick={() => {
+                              const s = new Set(collapsed());
+                              if (!s.delete(key)) s.add(key);
+                              setCollapsed(s);
+                            }}
+                          >
+                            <ChevronRight size={13} />
+                          </button>
+                        );
+                      }}
+                    </Show>
                     <Show when={props.locate} fallback={row.label || '—'}>
                       <button
                         type="button"
@@ -80,6 +103,7 @@ export function PivotView(props: { p: Pivot; t: Labels; data: PivotData; locate?
   );
 }
 export function SheetPivots(props: {
+  preferred?: string;
   tab: Worksheet;
   selection: string;
   values?: Values;
@@ -94,7 +118,7 @@ export function SheetPivots(props: {
     i18n = useI18n(),
     items = () => props.tab.pivots ?? {},
     ids = () => Object.keys(items());
-  const [id, choose] = createSignal(ids()[0] ?? ''),
+  const [id, choose] = createSignal(props.preferred && items()[props.preferred] ? props.preferred : (ids()[0] ?? '')),
     [draft, setDraft] = createSignal<Pivot>();
   let original: Pivot | undefined, atEdit: Worksheet;
   const active = id;
@@ -116,9 +140,20 @@ export function SheetPivots(props: {
     const p = current();
     if (!p) return 'sheetSourceHint';
     if (draft() && stale()) return 'jointStale';
-    return analysisError({ ...props.tab, pivots: { ...items(), [id() || 'new']: p } });
+    return analysisError({ ...props.tab, numbers: undefined, pivots: { ...items(), [id() || 'new']: p } });
   });
-  const data = createMemo(() => (!problem() && props.values ? pivotData(current(), props.values) : undefined));
+  const [slice, setSlice] = createSignal<{ source: Pivot; id: string; value: string }>();
+  const selected = () => {
+    const choice = slice();
+    return !draft() && choice?.id === active() && samePivot(choice.source, current()) ? choice.value : undefined;
+  };
+  const { data, pending, error } = pivotTask(
+    () =>
+      !problem() && props.values
+        ? { p: current(), values: props.values, raw: props.tab.cells, slice: selected() }
+        : undefined,
+    t,
+  );
   function edit(key = '') {
     atEdit = props.tab;
     original = items()[key];
@@ -330,6 +365,7 @@ export function SheetPivots(props: {
                   </select>
                 </label>
               </div>
+              <PivotOptions p={d()} t={t} columns={columns()} update={update} />
               <div class="sheets-segment" role="group" aria-label={t('sheetChart')}>
                 <For each={['none', 'column', 'line'] as const}>
                   {(k) => (
@@ -342,9 +378,24 @@ export function SheetPivots(props: {
             </div>
           )}
         </Show>
+        <Show when={!draft() && !problem() && !!current()?.slicer && props.values}>
+          {(values) => (
+            <PivotSlicer
+              p={current()}
+              t={t}
+              values={values()}
+              value={selected()}
+              set={(v) => setSlice(v === undefined ? undefined : { source: current(), id: active(), value: v })}
+            />
+          )}
+        </Show>
         <Show
           when={data()}
-          fallback={<p role="status">{t(problem() ?? (props.values ? 'sheetPivotHint' : 'sheetBusy'))}</p>}
+          fallback={
+            <p role="status">
+              {t(problem() ?? (error() ? 'sheetError' : props.values && !pending() ? 'sheetPivotHint' : 'sheetBusy'))}
+            </p>
+          }
         >
           {(d) => <PivotView t={t} p={current()} data={d()} locate={props.locate} />}
         </Show>

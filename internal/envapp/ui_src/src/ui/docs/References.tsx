@@ -3,6 +3,7 @@ import { FileText, ArrowDownLeft, ArrowUpRight, AtSign } from 'lucide-solid';
 import { createSignal, createMemo, createEffect, createUniqueId, For, Show, onCleanup } from 'solid-js';
 import { useI18n } from '../i18n';
 import { Dialog } from '../primitives/EnvAppModal';
+import LivePicker from './LivePicker';
 import { MemberPicker } from './MemberPicker';
 import { Match } from './search';
 import type { Summary, Label, DocsWorkspace } from './workspace';
@@ -133,6 +134,7 @@ export function ReferencePicker(
 export function LinkDialog(props: Common & { insert?: InsertLink; choose: (id: string) => void; close: () => void }) {
   const { w, t } = props;
   const i18n = useI18n();
+  const [live, setLive] = createSignal(false);
   const [members, setMembers] = createSignal(false);
   const [data, setData] = createSignal<{ outgoing: Summary[]; incoming: Summary[] }>();
   const [failed, setFailed] = createSignal(false);
@@ -208,11 +210,30 @@ export function LinkDialog(props: Common & { insert?: InsertLink; choose: (id: s
         >
           {(insert) => (
             <>
-              <Show when={w.entry()?.shared}>
+              <Show when={w.entry()?.shared || w.library().some((r) => r.spreadsheet && !r.archived)}>
                 <div class="docs-thread-tabs">
-                  <For each={[false, true]}>
+                  <Show when={w.library().some((r) => r.spreadsheet && !r.archived)}>
+                    <button
+                      type="button"
+                      aria-pressed={live()}
+                      onClick={() => {
+                        setMembers(false);
+                        setLive(true);
+                      }}
+                    >
+                      {t('sheetLive')}
+                    </button>
+                  </Show>
+                  <For each={w.entry()?.shared ? [false, true] : [false]}>
                     {(yes) => (
-                      <button type="button" aria-pressed={members() === yes} onClick={() => setMembers(yes)}>
+                      <button
+                        type="button"
+                        aria-pressed={!live() && members() === yes}
+                        onClick={() => {
+                          setLive(false);
+                          setMembers(yes);
+                        }}
+                      >
                         {t(yes ? 'pickMember' : 'title')}
                       </button>
                     )}
@@ -234,18 +255,33 @@ export function LinkDialog(props: Common & { insert?: InsertLink; choose: (id: s
                   />
                 }
               >
-                <ReferencePicker
-                  w={w}
-                  t={t}
-                  literal
-                  exclude={[w.head()!.id]}
-                  choose={(row) => {
-                    const run = insert();
-                    props.close();
-                    run(row ? row.title || t('blank') : undefined, row?.id);
-                  }}
-                />
-                <p>{t('linkHint')}</p>
+                <Show
+                  when={!live()}
+                  fallback={
+                    <LivePicker
+                      w={w}
+                      t={t}
+                      pick={(label, id) => {
+                        const run = insert();
+                        props.close();
+                        run(label, id);
+                      }}
+                    />
+                  }
+                >
+                  <ReferencePicker
+                    w={w}
+                    t={t}
+                    literal
+                    exclude={[w.head()!.id]}
+                    choose={(row) => {
+                      const run = insert();
+                      props.close();
+                      run(row ? row.title || t('blank') : undefined, row?.id);
+                    }}
+                  />
+                  <p>{t('linkHint')}</p>
+                </Show>
               </Show>
             </>
           )}

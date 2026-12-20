@@ -1,0 +1,445 @@
+.sheet-report,
+.sheet-live-picker,
+.sheet-live-card {
+  --sheet-paper: var(--card, var(--background));
+  --panel-subtle: color-mix(in srgb, var(--foreground) 3%, var(--background));
+  --panel-tint: color-mix(in srgb, var(--floe-accent-ink) 8%, var(--background));
+  --docs-quiet: var(--muted-foreground);
+  font-variant-numeric: tabular-nums;
+}
+.sheet-advanced {
+  border-block: 1px solid var(--floe-line);
+  font-size: 12px;
+  min-width: 0;
+}
+.sheet-advanced > summary,
+.sheet-advanced-row,
+.sheet-slicer,
+.sheet-report-items :is(button, label),
+.sheet-live-byline,
+.sheet-page,
+.sheet-signals > div,
+.sheet-live-stats > div > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.sheet-advanced > summary {
+  padding: 10px 2px;
+  color: var(--docs-quiet);
+  cursor: pointer;
+  font-weight: 580;
+  list-style: none;
+}
+.sheet-advanced > summary::-webkit-details-marker {
+  display: none;
+}
+.sheet-advanced > summary svg:last-child {
+  margin-inline-start: auto;
+}
+.sheet-advanced[open] > summary {
+  color: var(--floe-accent-ink);
+}
+.sheet-advanced[open] > summary svg:last-child {
+  transform: rotate(180deg);
+}
+.sheet-advanced > .sheets-fields {
+  padding-bottom: 12px;
+}
+.sheet-advanced-row {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.sheet-advanced-row select {
+  flex: 1 1 32%;
+}
+.sheet-advanced-row button.sheets-source {
+  white-space: normal;
+  text-align: start;
+}
+.sheet-measure {
+  display: grid;
+  gap: 6px;
+  border: 1px solid var(--floe-line);
+  border-radius: 11px;
+  padding: 8px;
+  min-width: 0;
+}
+.sheet-slicer {
+  flex-wrap: wrap;
+  padding: 6px 0 10px;
+  gap: 5px;
+  font-size: 12px;
+}
+.sheet-slicer strong {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin-right: 6px;
+}
+.sheet-slicer select {
+  width: 100%;
+  min-height: 32px;
+  background: var(--panel-subtle);
+  border-radius: 7px;
+}
+.sheet-slicer button {
+  font-weight: 500;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  border: 1px solid var(--floe-line);
+  border-radius: 14px;
+  padding: 4px 11px;
+}
+.sheet-slicer button:hover,
+.sheet-report-items :is(label, button):hover,
+.sheet-drill:hover,
+.sheet-page button:hover {
+  background: var(--floe-state-hover);
+}
+.sheet-slicer button[aria-pressed='true'],
+.sheet-report-items :is([aria-pressed='true'], [data-active='true']) {
+  background: var(--panel-tint);
+  color: var(--floe-accent-ink);
+  font-weight: 600;
+}
+.sheet-slicer button[aria-pressed='true'] {
+  border-color: color-mix(in srgb, var(--floe-accent-ink) 25%, var(--background));
+}
+.sheets-matrix .sheet-drill {
+  display: inline-grid;
+  place-items: center;
+  vertical-align: middle;
+  border-radius: 4px;
+  width: 18px;
+  height: 18px;
+  margin-inline-end: 3px;
+}
+.sheet-drill[aria-expanded='true'] svg {
+  transform: rotate(90deg);
+}
+.sheets-matrix tbody tr[data-parent='true'] > * {
+  font-weight: 600;
+  background: var(--panel-subtle);
+}
+.sheets-matrix thead th {
+  max-width: 240px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sheets-matrix th:first-child {
+  max-width: 156px;
+}
+.sheets-pivot-view[data-multi='true'] .sheets-legend {
+  display: flex;
+}
+.sheet-report-items {
+  display: grid;
+  gap: 3px;
+  padding: 4px;
+  max-height: 34dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--floe-line);
+  border-radius: 11px;
+}
+.sheet-report-items :is(button, label) {
+  padding: 10px;
+  width: 100%;
+  border-radius: 7px;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+}
+.sheet-report-items :is(svg, input) {
+  flex: none;
+}
+.sheet-report-items b,
+.sheet-live-byline span {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sheet-report-items b {
+  font-size: 12px;
+  color: var(--docs-quiet);
+  font-weight: 500;
+  margin-inline-start: auto;
+  max-width: 53%;
+}
+.sheet-report > p,
+.sheet-live-picker > p,
+.sheet-live-card small {
+  font-size: 12px;
+  color: var(--docs-quiet);
+  line-height: 1.55;
+}
+.sheet-report textarea {
+  resize: vertical;
+  min-height: 94px;
+  max-height: 33dvh;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--foreground);
+  font-weight: 400;
+  background: var(--panel-subtle);
+  border-radius: 9px;
+  border: 1px solid var(--floe-line);
+  padding: 10px 12px;
+}
+.sheet-live-mount {
+  display: block;
+  cursor: default;
+  user-select: none;
+  line-height: 1.5;
+  white-space: normal;
+}
+.sheet-live-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 13px;
+  margin: 6px 0 22px;
+  padding: clamp(12px, 2.4cqw, 20px);
+  background: var(--sheet-paper);
+  border: 1px solid var(--floe-line);
+  border-radius: 14px;
+  font-size: 13px;
+  box-shadow: 0 2px 6px #0e234306;
+}
+.sheet-live-byline {
+  font-size: 12px;
+  color: var(--docs-quiet);
+}
+.sheet-live-byline b {
+  flex: none;
+  color: var(--floe-accent-ink);
+  font-weight: 580;
+  background: var(--panel-tint);
+  padding: 3px 8px;
+  border-radius: 6px;
+}
+.sheet-live-byline small {
+  margin-inline-start: auto;
+}
+.docs-body .sheet-live-card .sheets-matrix table {
+  margin: 0;
+  table-layout: auto;
+  width: max-content;
+  min-width: 100%;
+  border-spacing: 0;
+  border-collapse: separate;
+  line-height: 1.45;
+  font-size: 13px;
+}
+.sheet-live-card .sheets-matrix :is(td, th) {
+  border: 0;
+  border-bottom: 1px solid var(--floe-line);
+  padding: 8px 12px;
+  max-width: 280px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sheet-live-card .sheets-matrix td.is-text {
+  text-align: left;
+}
+.sheet-live-card .sheets-pivot-view {
+  margin: 0;
+}
+.sheet-live-card .sheets-figure {
+  width: 100%;
+  margin-inline: auto;
+  max-width: 460px;
+}
+.sheet-live-card .sheets-figure figcaption {
+  text-align: center;
+}
+.sheet-page {
+  justify-content: flex-end;
+  color: var(--docs-quiet);
+  font-size: 12px;
+}
+.sheet-page button {
+  border: 1px solid var(--floe-line);
+  border-radius: 6px;
+  font-size: 17px;
+  width: 28px;
+  height: 28px;
+}
+.sheet-page button:disabled {
+  opacity: 0.45;
+}
+.sheet-live-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(224px, 100%), 1fr));
+  gap: 10px;
+  max-height: 42dvh;
+  overflow: auto;
+}
+.sheet-live-stats > div {
+  display: grid;
+  gap: 8px;
+  background: var(--panel-subtle);
+  border-radius: 10px;
+  padding: 12px;
+  align-content: start;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.sheet-live-stats > div > div {
+  justify-content: space-between;
+  color: var(--docs-quiet);
+  font-size: 12px;
+}
+.sheet-live-stats > div > div b {
+  display: block;
+  font-size: 17px;
+  font-weight: 610;
+  letter-spacing: -0.03em;
+  color: var(--foreground);
+}
+.sheet-signals {
+  display: grid;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--docs-quiet);
+  margin-top: 8px;
+  min-width: 0;
+}
+.sheet-signals > div {
+  justify-content: space-between;
+  gap: 4px;
+}
+.sheet-signals .sheet-projection b {
+  flex: 1 1 0;
+  min-width: 0;
+  text-align: center;
+  padding: 5px 3px;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--floe-accent-ink) 7%, var(--background));
+  font-weight: 550;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--floe-accent-ink);
+}
+.sheet-signals .sheet-anomalies {
+  justify-content: start;
+  flex-wrap: wrap;
+}
+.sheet-anomalies button,
+.sheet-cell-tag {
+  padding: 3px 7px;
+  border-radius: 6px;
+  background: var(--floe-state-hover);
+  color: var(--foreground);
+}
+.sheet-make-report {
+  justify-self: start;
+}
+.sheets-redi .sheets-analysis-modes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2px;
+}
+.sheets-analysis-modes button {
+  justify-content: center;
+  overflow-wrap: anywhere;
+}
+.sheets-redi .docs-compose textarea {
+  min-height: 54px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sheet-advanced summary svg,
+  .sheet-drill svg,
+  .sheet-slicer button,
+  .sheet-report-items :is(button, label) {
+    transition:
+      transform 0.16s ease,
+      color 0.16s ease,
+      background-color 0.16s ease;
+  }
+  .sheet-live-card,
+  .sheet-advanced[open] > .sheets-fields {
+    animation: sheet-appear 0.16s ease-out;
+  }
+}
+.sheets-pivot-view[data-multi='true'] .sheets-matrix thead th {
+  white-space: normal;
+  max-width: 124px;
+  min-width: 84px;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
+  vertical-align: bottom;
+}
+.sheets-pivot-view[data-multi='true'] .sheets-matrix :is(td, th) {
+  padding: 7px 8px;
+}
+.sheets-pivot-view[data-multi='true'] .sheets-matrix tbody tr[data-parent='true'] th:first-child {
+  background: var(--panel-subtle);
+}
+.sheets-pivots .sheets-pivot-view[data-multi='true'] .sheets-plot {
+  max-width: 288px;
+  margin-inline: auto;
+}
+.sheets-pivots .sheets-pivot-view[data-multi='true'] .sheets-legend span {
+  max-width: 100%;
+  font-size: 11px;
+}
+.docs-body span:has(> .sheet-live-mount) > a.docs-internal-link {
+  background: none;
+  font-size: 0.88rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--foreground);
+  text-decoration: none;
+  padding: 0;
+  cursor: pointer;
+}
+.docs-body span:has(> .sheet-live-mount) > a.docs-internal-link:hover {
+  color: var(--floe-accent-ink);
+  text-decoration: underline;
+}
+.docs-body span:has(> .sheet-live-mount) > a.docs-internal-link::after {
+  content: '↗';
+  font-weight: 400;
+  margin-inline-start: 5px;
+  color: var(--docs-quiet);
+}
+.sheet-live-card .sheets-legend span {
+  max-width: 100%;
+}
+.sheets-redi .docs-ideas > button,
+.sheets-redi .sheets-insight {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.sheets-redi .docs-ideas > button {
+  justify-content: flex-start;
+  width: 100%;
+}
+.sheet-live-mount[data-limit]::after {
+  content: attr(data-limit);
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+.sheet-report-items label:has(input:disabled) {
+  opacity: 0.6;
+  cursor: default;
+}
+.sheet-retry {
+  color: var(--floe-accent-ink);
+  padding: 4px 8px;
+}
+
+.sheet-slicer .sheet-slice-list {
+  width: 100%;
+  gap: 6px;
+}
+.sheet-slicer .sheet-page button {
+  padding: 0;
+}

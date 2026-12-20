@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"maps"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -16,13 +17,26 @@ type DataTable struct {
 	Totals bool   `json:"totals"`
 	Expand bool   `json:"expand"`
 }
-type PivotSpec struct {
-	Title     string `json:"title"`
-	Row       int    `json:"row"`
-	Column    int    `json:"column"`
-	Value     int    `json:"value"`
+
+// Evaluate a binary operation on the input record before aggregating it.
+// A missing operand or division by zero excludes only this measure.
+type Measure struct {
+	Field     int    `json:"field"`
 	Aggregate string `json:"aggregate"`
-	Chart     string `json:"chart"`
+	Op        string `json:"op,omitempty"`
+	Operand   int    `json:"operand,omitempty"`
+}
+type PivotSpec struct {
+	Levels    []int     `json:"levels,omitempty"`
+	Measures  []Measure `json:"measures,omitempty"`
+	Date      string    `json:"date,omitempty"`
+	Slicer    int       `json:"slicer,omitempty"`
+	Title     string    `json:"title"`
+	Row       int       `json:"row"`
+	Column    int       `json:"column"`
+	Value     int       `json:"value"`
+	Aggregate string    `json:"aggregate"`
+	Chart     string    `json:"chart"`
 }
 type Pivot struct {
 	PivotSpec
@@ -31,6 +45,22 @@ type Pivot struct {
 }
 
 const maxPivots = 12
+
+// A document link stores only identities. It neither grants access nor embeds values.
+func validSheetLink(suffix string) bool {
+	parts := strings.Split(suffix, "/")
+	if len(parts) != 3 || !validID(parts[0]) {
+		return false
+	}
+	switch parts[1] {
+	case "table", "pivot", "chart":
+		return validID(parts[2])
+	case "range", "insights":
+		r, ok := sheetRect(parts[0] + "!" + parts[2])
+		return ok && (r.bottom-r.top+1)*(r.right-r.left+1) <= MaxWorkbookCells
+	}
+	return false
+}
 
 var numberPattern = regexp.MustCompile(`^[$€£¥₹]?(#,##)?0(\.0{0,6}#{0,6})?%?$`)
 
@@ -45,7 +75,9 @@ func validPattern(code string) bool {
 	return len(decimals) <= 6
 }
 func sameAnalysis(a, b Worksheet) bool {
-	return maps.Equal(a.Tables, b.Tables) && maps.Equal(a.Pivots, b.Pivots) && maps.Equal(a.Numbers, b.Numbers)
+	return maps.Equal(a.Tables, b.Tables) && maps.EqualFunc(a.Pivots, b.Pivots, func(x, y Pivot) bool {
+		return x.Title == y.Title && x.Range == y.Range && x.TableID == y.TableID && x.Row == y.Row && x.Column == y.Column && x.Value == y.Value && x.Aggregate == y.Aggregate && x.Chart == y.Chart && x.Slicer == y.Slicer && x.Date == y.Date && slices.Equal(x.Levels, y.Levels) && slices.Equal(x.Measures, y.Measures)
+	}) && maps.Equal(a.Numbers, b.Numbers)
 }
 func sourceRect(s Worksheet, area string) (rectangle, bool) {
 	r, ok := sheetRect(s.ID + "!" + area)
@@ -69,10 +101,39 @@ func (p Pivot) valid(s Worksheet) bool {
 	if !ok || w < 2 || p.Row < 1 || p.Row > w || p.Value < 1 || p.Value > w || p.Row == p.Value || p.Column < 0 || p.Column > w || p.Column == p.Row || p.Column == p.Value || !validName(p.Title, 80) || strings.TrimSpace(p.Title) != p.Title {
 		return false
 	}
-	switch p.Aggregate {
-	case "sum", "count", "average", "min", "max":
-	default:
+	if len(p.Levels) > 2 || len(p.Measures) > 3 || p.Slicer < 0 || p.Slicer > w || (p.Date != "" && p.Date != "year" && p.Date != "quarter" && p.Date != "month") {
 		return false
+	}
+	used := map[int]bool{p.Row: true, p.Column: true, p.Value: true}
+	for _, field := range p.Levels {
+		if field < 1 || field > w || used[field] {
+			return false
+		}
+		used[field] = true
+	}
+	seen := map[Measure]bool{}
+	for _, m := range append([]Measure{{Field: p.Value, Aggregate: p.Aggregate}}, p.Measures...) {
+		if m.Field < 1 || m.Field > w || seen[m] {
+			return false
+		}
+		seen[m] = true
+		switch m.Aggregate {
+		case "sum", "count", "average", "min", "max":
+		default:
+			return false
+		}
+		switch m.Op {
+		case "":
+			if m.Operand != 0 {
+				return false
+			}
+		case "+", "-", "*", "/":
+			if m.Operand < 1 || m.Operand > w {
+				return false
+			}
+		default:
+			return false
+		}
 	}
 	return p.Chart == "none" || p.Chart == "column" || p.Chart == "line"
 }
@@ -111,7 +172,7 @@ func (s Worksheet) validAnalysis() bool {
 
 // Require the exact keys once each. In particular neither chart nor pivot
 // responses may specify a source range or supply calculated values.
-func proposalObject(reply string, fields map[string]any) bool {
+func proposalObject(reply string, fields map[string]any, optional ...string) bool {
 	if len(reply) > 2048 || !json.Valid([]byte(reply)) {
 		return false
 	}
@@ -129,6 +190,9 @@ func proposalObject(reply string, fields map[string]any) bool {
 		}
 		delete(fields, name)
 	}
+	for _, k := range optional {
+		delete(fields, k)
+	}
 	return len(fields) == 0
 }
 func (scope WritingScope) PivotProposal(book *Workbook, reply string) (Pivot, error) {
@@ -136,8 +200,16 @@ func (scope WritingScope) PivotProposal(book *Workbook, reply string) (Pivot, er
 	s := r.sheet(book)
 	var p Pivot
 	var kind string
-	if !ok || scope.Kind != "cells" || s == nil || len(s.Pivots) >= maxPivots || !proposalObject(reply, map[string]any{"kind": &kind, "title": &p.Title, "row": &p.Row, "column": &p.Column, "value": &p.Value, "aggregate": &p.Aggregate, "chart": &p.Chart}) || kind != "pivot" {
+	var metrics []json.RawMessage
+	if !ok || scope.Kind != "cells" || s == nil || len(s.Pivots) >= maxPivots || !proposalObject(reply, map[string]any{"kind": &kind, "title": &p.Title, "row": &p.Row, "column": &p.Column, "value": &p.Value, "aggregate": &p.Aggregate, "chart": &p.Chart, "levels": &p.Levels, "measures": &metrics, "date": &p.Date, "slicer": &p.Slicer}, "levels", "measures", "date", "slicer") || kind != "pivot" || len(metrics) > 3 {
 		return Pivot{}, ErrInvalid
+	}
+	for _, raw := range metrics {
+		var m Measure
+		if !proposalObject(string(raw), map[string]any{"field": &m.Field, "aggregate": &m.Aggregate, "op": &m.Op, "operand": &m.Operand}, "op", "operand") {
+			return Pivot{}, ErrInvalid
+		}
+		p.Measures = append(p.Measures, m)
 	}
 	_, p.Range, _ = strings.Cut(scope.Selection, "!")
 	if !p.valid(*s) {

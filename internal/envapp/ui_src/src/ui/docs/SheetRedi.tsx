@@ -1,5 +1,16 @@
 import { batch, createEffect, createMemo, createSignal, For, onCleanup, Show } from 'solid-js';
-import { ArrowRight, ArrowUp, Check, History, MessageSquarePlus, ScanLine, Sparkles, Square, X } from 'lucide-solid';
+import {
+  FileText,
+  ArrowRight,
+  ArrowUp,
+  Check,
+  History,
+  MessageSquarePlus,
+  ScanLine,
+  Sparkles,
+  Square,
+  X,
+} from 'lucide-solid';
 import { Button } from '@floegence/floe-webapp-core/ui';
 import { useI18n } from '../i18n';
 import { bytes } from './documentText';
@@ -8,6 +19,9 @@ import { WritingHistory } from './WritingHistory';
 import { ChartView } from './SheetCharts';
 import { PivotView } from './SheetPivots';
 import { parseArea } from './gridRules';
+import type { ReportDraft } from './SheetReport';
+import { seriesSignals, type SeriesHints } from './sheetSignals';
+import { Signals } from './SignalView';
 import { profile, pivotData, type Pivot } from './sheetAnalysis';
 import { chartData } from './chartData';
 import { maxCharts, type Chart, address, position, type Workbook } from './workbook';
@@ -28,12 +42,20 @@ export function SheetRedi(props: {
   close: () => void;
   restart: () => void;
   commit: (next: Workbook) => void;
+  report: (value: ReportDraft) => void;
   locate: (id: string, key: string) => void;
 }) {
   const { w, t, session } = props;
   const i18n = useI18n();
-  const modes = ['sheetAnalyze', 'sheetGenerate', 'editMode', 'sheetChart', 'sheetPivot'] as const;
-  const ideas = ['sheetAskIdea', 'sheetFormulaIdea', 'sheetEditIdea', 'sheetChartIdea', 'sheetPivotIdea'] as const;
+  const modes = ['sheetAnalyze', 'sheetGenerate', 'editMode', 'sheetCleanAI', 'sheetChart', 'sheetPivot'] as const;
+  const ideas = [
+    'sheetAskIdea',
+    'sheetFormulaIdea',
+    'sheetEditIdea',
+    'sheetCleanIdea',
+    'sheetChartIdea',
+    'sheetPivotIdea',
+  ] as const;
   const [mode, setMode] = createSignal<(typeof modes)[number]>('sheetAnalyze');
   const [prompt, setPrompt] = createSignal(''),
     [pending, setPending] = createSignal(''),
@@ -148,6 +170,14 @@ export function SheetRedi(props: {
         const a = address({ x, y });
         if (sheet.cells[a]?.startsWith('=')) results[a] = props.calc?.values[tab]?.[a]?.value ?? '';
       }
+    const signals: SeriesHints = {};
+    if (mode() === 'sheetAnalyze') {
+      for (const field of insight()) {
+        if (field.numeric < 4) continue;
+        const stats = field.signals;
+        if (stats?.forecast) signals[field.col] = { ...stats.forecast, outliers: stats.outliers.slice(0, 8) };
+      }
+    }
     const message = prompt().trim();
     const controller = new AbortController();
     abort = controller;
@@ -158,12 +188,15 @@ export function SheetRedi(props: {
     });
     reveal();
     try {
-      await chat.send(message, mode() === 'sheetAnalyze', controller.signal, {
+      const status = await chat.send(message, mode() === 'sheetAnalyze', controller.signal, {
         results,
+        signals: Object.keys(signals).length ? signals : undefined,
         pivot: mode() === 'sheetPivot',
         chart: mode() === 'sheetChart',
         formulas: mode() === 'sheetGenerate',
+        clean: mode() === 'sheetCleanAI',
       });
+      if (status === 'unchanged') setError('sheetCleanDone');
     } catch (e) {
       if (abort === controller) {
         setPrompt(message);
@@ -195,7 +228,10 @@ export function SheetRedi(props: {
     const r = parseArea(target().range ?? '');
     const values = props.calc?.values[target().tab];
     if (!r || r.top === r.bottom || !values || stale()) return [];
-    return profile(r, values);
+    return profile(r, values).map((f) => ({
+      ...f,
+      signals: f.numeric >= 4 ? seriesSignals(r, f.col, values) : undefined,
+    }));
   });
   const nf = createMemo(() => new Intl.NumberFormat(i18n.locale(), { maximumFractionDigits: 4 }));
   function pivot(reply: string) {
@@ -305,6 +341,7 @@ export function SheetRedi(props: {
                   {t('sheetProfile')} · {target().range}
                 </summary>
                 <small>{t('sheetHeader')}</small>
+                <small>{t('sheetMethod')}</small>
                 <For each={insight()}>
                   {(f) => (
                     <div>
@@ -328,11 +365,32 @@ export function SheetRedi(props: {
                           </button>
                         </div>
                       </Show>
+                      <Show when={f.numeric >= 4 && props.calc?.values[target().tab]}>
+                        {(values) => (
+                          <Signals
+                            signals={f.signals}
+                            values={values()}
+                            t={t}
+                            locate={(a) => props.locate(target().id, a)}
+                          />
+                        )}
+                      </Show>
                     </div>
                   )}
                 </For>
               </details>
             </Show>
+            <button
+              type="button"
+              onClick={() => {
+                setMode('sheetAnalyze');
+                setPrompt(t('sheetReportIdea'));
+                whenReady();
+              }}
+            >
+              <FileText size={14} />
+              {t('sheetReportIdea')}
+            </button>
             <For each={modes}>
               {(kind, i) => (
                 <button
@@ -354,7 +412,33 @@ export function SheetRedi(props: {
           {(turn, i) => (
             <article>
               <div class="docs-user-turn">{turn.request}</div>
-              <Show when={!turn.ask} fallback={<div class="docs-answer">{turn.reply}</div>}>
+              <Show
+                when={!turn.ask}
+                fallback={
+                  <>
+                    <div class="docs-answer">{turn.reply}</div>
+                    <Show when={!stale()}>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        class="sheet-make-report"
+                        disabled={locked()}
+                        onClick={() =>
+                          props.report({
+                            source: session.base,
+                            tab: target().sheet,
+                            range: target().range,
+                            notes: turn.reply,
+                          })
+                        }
+                      >
+                        <FileText size={14} />
+                        {t('sheetReport')}
+                      </Button>
+                    </Show>
+                  </>
+                }
+              >
                 <Show
                   when={!turn.reply.startsWith('{')}
                   fallback={
@@ -393,7 +477,7 @@ export function SheetRedi(props: {
                       {(p) => {
                         const data = createMemo(() =>
                           !stale() && i() === lastEdit() && !dismissed() && !applied() && props.calc
-                            ? pivotData(p(), props.calc.values[target().tab])
+                            ? pivotData(p(), props.calc.values[target().tab], { t, raw: target().sheet.cells })
                             : undefined,
                         );
                         return (

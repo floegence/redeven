@@ -207,6 +207,7 @@ export function ChartView(props: { chart: Chart; t: Labels; values?: Record<stri
   );
 }
 export function SheetCharts(props: {
+  preferred?: string;
   t: Labels;
   tab: Worksheet;
   selection: string;
@@ -219,7 +220,11 @@ export function SheetCharts(props: {
   const { t } = props,
     i18n = useI18n();
   const charts = () => props.tab.charts ?? {};
-  const ids = () => Object.keys(charts());
+  const ids = () => {
+    const list = Object.keys(charts());
+    const key = props.preferred;
+    return key && charts()[key] ? [key, ...list.filter((id) => id !== key)] : list;
+  };
   const [draft, setDraft] = createSignal<Chart>();
   const [id, setId] = createSignal('');
   let original: Chart | undefined;

@@ -106,7 +106,7 @@ export function createDocsWorkspace(options: {
   const [failure, setFailure] = createSignal<Label>();
   const [epoch, setEpoch] = createSignal(0);
   const [composing, setComposing] = createSignal(false);
-  const dirty = () => !!head() && !same(head()!, draft());
+  const dirty = createMemo(() => !!head() && !same(head()!, draft()));
   const editable = () =>
     (!!head()?.editable || (suggesting() && head()?.role === 'commenter' && !head()?.archived)) &&
     (!remote() || (remote()?.grant === head()?.grant && !!remote()?.editable)) &&

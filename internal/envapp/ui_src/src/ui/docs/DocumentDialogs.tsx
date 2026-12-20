@@ -1,6 +1,6 @@
 import { createMemo, createSignal, For, onCleanup, onMount, Show } from 'solid-js';
 import { Button, Input } from '@floegence/floe-webapp-core/ui';
-import { aggregates } from './sheetAnalysis';
+import { aggregates, dateUnits } from './sheetAnalysis';
 import { freezeRows, ruleLabels } from './gridRules';
 import { colorNames } from './SheetFormats';
 import { position, letter, sameChart, type Workbook, type Worksheet } from './workbook';
@@ -42,7 +42,12 @@ function SheetPreview(props: { book: Workbook; compare?: Workbook; t: (key: Labe
           ...(p.table_id && tab.tables?.[p.table_id] ? [tab.tables[p.table_id].name] : []),
           p.range,
           props.t(aggregates[p.aggregate]),
-          props.t('sheetGroupRows') + ' ' + p.row,
+          props.t('sheetGroupRows') + ' ' + [p.row, ...(p.levels ?? [])].join(' / '),
+          ...(p.date ? [props.t(dateUnits[p.date])] : []),
+          ...(p.slicer ? [props.t('sheetSlicer') + ' ' + p.slicer] : []),
+          ...(p.measures ?? []).map(
+            (m) => props.t(aggregates[m.aggregate]) + ' ' + m.field + (m.op ? m.op + m.operand : ''),
+          ),
           props.t('sheetGroupCols') + ' ' + (p.column || '—'),
           props.t('sheetValue') + ' ' + p.value,
           props.t(p.chart === 'none' ? 'sheetNone' : p.chart === 'column' ? 'sheetColumn' : 'sheetLine'),

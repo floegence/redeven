@@ -81,6 +81,12 @@ func indexHeadBy(ctx context.Context, tx *sql.Tx, id string, revision int64, tit
 				mentions[target] = true
 			}
 			if target, ok := strings.CutPrefix(string(node.Destination), "#docs/"); ok && target != id {
+				if base, suffix, found := strings.Cut(target, "/sheet/"); found && validSheetLink(suffix) {
+					target = base
+				}
+				if target == id {
+					return ast.WalkContinue, nil
+				}
 				if u, e := uuid.Parse(target); e == nil && u.Version() == 4 && u.String() == target {
 					targets[target] = true
 				}

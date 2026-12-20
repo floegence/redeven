@@ -2,13 +2,14 @@ import { inspectFormula, type FormulaRequest } from './formulaHelp';
 import { SheetInUse } from './sheetOperations';
 import init from '@ironcalc/wasm';
 import { evaluate, type SheetOperation } from './sheetEngine';
+import { projectReport, type ReportRequest } from './sheetProjection';
 import type { Workbook } from './workbook';
 
 const ready = init();
 self.onmessage = async ({
   data,
 }: {
-  data: { sequence: number; helper?: FormulaRequest; book: Workbook; op?: SheetOperation };
+  data: { sequence: number; helper?: FormulaRequest; report?: ReportRequest; book: Workbook; op?: SheetOperation };
 }) => {
   const { sequence, book, op } = data;
   try {
@@ -17,7 +18,8 @@ self.onmessage = async ({
       self.postMessage({ sequence, help: inspectFormula(data.helper) });
       return;
     }
-    self.postMessage({ sequence, result: evaluate(book, op) });
+    const calc = evaluate(book, op);
+    self.postMessage({ sequence, result: data.report ? projectReport(book, calc, data.report) : calc });
   } catch (e) {
     self.postMessage({ sequence, blocked: e instanceof SheetInUse });
   }

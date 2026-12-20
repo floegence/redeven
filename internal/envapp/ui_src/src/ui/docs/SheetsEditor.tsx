@@ -75,6 +75,7 @@ import { SheetTools, type Filter, type Panel } from './SheetTools';
 import { calculationWorker } from './sheetPreview';
 import { SheetRedi } from './SheetRedi';
 import type { SheetSession } from './writing';
+import type { SheetLink } from './sheetLinks';
 import { SheetCharts } from './SheetCharts';
 import { SheetFormats, cellStyle, colors } from './SheetFormats';
 import { sheetPresence } from './sheetPresence';
@@ -103,6 +104,7 @@ import { RangeTools, type RangePanel } from './RangeTools';
 import { SheetCommands, type Command } from './SheetCommands';
 import './gridTools.css';
 import { SheetDesign, type DesignPanel } from './SheetDesign';
+import { SheetReport, type ReportDraft } from './SheetReport';
 import { SheetPivots } from './SheetPivots';
 import {
   profile,
@@ -124,6 +126,7 @@ const cellBytes = (s: string) => new TextEncoder().encode(s).length;
 const emptyBook: Workbook = { version: 1, sheets: [{ id: '', name: '', cells: {} }] };
 
 export default function SheetsEditor(props: {
+  linked?: SheetLink;
   w: DocsWorkspace;
   t: (k: Label) => string;
   execute: boolean;
@@ -279,8 +282,8 @@ export default function SheetsEditor(props: {
         if (v !== undefined) cells[letter(j + 2) + i] = typeof v === 'string' ? safeText(v || '—') : String(v);
       });
     };
-    write(1, d.dimension, [...d.columns, d.columns.length ? t('sheetTotal') : d.metric]);
-    d.rows.forEach((row, i) => write(i + 2, row.label, row.cells));
+    write(1, d.dimension, d.headers ?? [...d.columns, d.columns.length ? t('sheetTotal') : d.metric]);
+    d.rows.forEach((row, i) => write(i + 2, row.path?.join(' / ') ?? row.label, row.cells));
     write(d.rows.length + 2, t('sheetTotal'), d.totals);
     nextTab(cells);
     setPivots(false);
@@ -302,6 +305,13 @@ export default function SheetsEditor(props: {
       setCharts(false);
       setPivots(false);
     }
+  }
+  const [report, setReport] = createSignal<ReportDraft>();
+  async function beginReport() {
+    const target = scope(),
+      range = areaName(source());
+    if (!editable() || !(await w.flush()) || closed || !editable() || target !== scope() || w.dirty()) return;
+    setReport({ tab: sheet(), source: w.head()!, range, notes: '' });
   }
   async function startChat() {
     if (!props.execute || !editable()) return;
@@ -338,6 +348,36 @@ export default function SheetsEditor(props: {
       if (grid.closest('.sheets-workspace')!.clientWidth < 760) openChat(false);
     }
   }
+  // Resolve only after opening the source under the reader's current grant.
+  // An absent object must not silently open the first pivot or chart.
+  createEffect(() => {
+    const link = props.linked;
+    if (!link) return;
+    untrack(() => {
+      const at = book().sheets.findIndex((s) => s.id === link.tab);
+      const tab = book().sheets[at];
+      if (!tab || link.id !== w.head()?.id) {
+        fail('sheetSourceMissing');
+        return;
+      }
+      switchTab(at);
+      const range =
+        link.kind === 'table'
+          ? tab.tables?.[link.key]?.range
+          : link.kind === 'pivot'
+            ? tab.pivots?.[link.key]?.range
+            : link.kind === 'chart'
+              ? tab.charts?.[link.key]?.range
+              : link.key;
+      if (!range) {
+        fail('sheetSourceMissing');
+        return;
+      }
+      mark(range);
+      if (link.kind === 'pivot') setPivots(true);
+      if (link.kind === 'chart') setCharts(true);
+    });
+  });
   function duplicate() {
     setPanel();
     if (!editable() || book().sheets.length >= maxSheets) return;
@@ -670,7 +710,9 @@ export default function SheetsEditor(props: {
       count: lines ? lines.filter((y) => y > r.top && y <= r.bottom).length : r.bottom - r.top,
       metrics:
         table.spec.totals && values
-          ? profile(r, values, (y) => !included || included.has(y)).filter((m) => m.numeric && Number.isFinite(m.sum))
+          ? profile(r, values, (y) => !included || included.has(y), true).filter(
+              (m) => m.numeric && Number.isFinite(m.sum),
+            )
           : [],
     };
   });
@@ -1081,6 +1123,9 @@ export default function SheetsEditor(props: {
       case 'sheetFind':
         setPanel(cmd);
         return;
+      case 'sheetReport':
+        void beginReport();
+        break;
       case 'sheetPivot':
         showPivots();
         return;
@@ -1155,6 +1200,9 @@ export default function SheetsEditor(props: {
     <div class="sheets-workspace" data-redi={chatOpen()}>
       <div class="sheets-editor" ref={editor}>
         {assistance.ui()}
+        <Show when={report()} keyed>
+          {(draft) => <SheetReport draft={draft} w={w} t={t} close={() => setReport()} />}
+        </Show>
         <Show when={menu() === 'data'}>
           <SheetCommands
             t={t}
@@ -1866,6 +1914,7 @@ export default function SheetsEditor(props: {
       <Show when={pivots() && sheet().id} keyed>
         {(_id) => (
           <SheetPivots
+            preferred={props.linked?.tab === _id && props.linked.kind === 'pivot' ? props.linked.key : undefined}
             t={t}
             tab={sheet()}
             selection={areaName(source())}
@@ -1881,6 +1930,7 @@ export default function SheetsEditor(props: {
       <Show when={charts() && sheet().id} keyed>
         {(_id) => (
           <SheetCharts
+            preferred={props.linked?.tab === _id && props.linked.kind === 'chart' ? props.linked.key : undefined}
             t={t}
             tab={sheet()}
             selection={scope().split('!')[1]}
@@ -1904,6 +1954,7 @@ export default function SheetsEditor(props: {
             close={() => openChat(false)}
             restart={() => void startChat()}
             commit={accept}
+            report={setReport}
             locate={locate}
           />
         )}

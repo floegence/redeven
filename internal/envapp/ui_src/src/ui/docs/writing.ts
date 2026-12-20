@@ -1,4 +1,5 @@
 import { batch, createEffect, createSignal, on, onCleanup } from 'solid-js';
+import type { SeriesHints } from './sheetSignals';
 import { createClientId } from '../utils/clientId';
 import type { DocsWorkspace, EditTarget, Label, Snapshot, Span } from './workspace';
 import type { Exchange, ReviewPart } from './documentText';
@@ -20,7 +21,11 @@ type Thread = Span & {
 };
 export type ThreadSummary = Pick<Thread, 'id' | 'revision' | 'kind' | 'total'> & { updated: number; preview: string };
 type Page = Thread & { first: number; passage: string; turns: Exchange[]; parts?: ReviewPart[] };
-type Result = { edits: string } | { answer: string } | { markdown: string; parts: ReviewPart[] | null };
+type Result =
+  | { unchanged: true }
+  | { edits: string }
+  | { answer: string }
+  | { markdown: string; parts: ReviewPart[] | null };
 
 // Keep the editor target local. Only the server can append a completed pair,
 // and only against the exact saved revision, range and conversation length.
@@ -167,7 +172,14 @@ export function createWriting(
     message: string,
     ask: boolean,
     signal: AbortSignal,
-    cells?: { results: Record<string, string>; formulas: boolean; chart?: boolean; pivot?: boolean },
+    cells?: {
+      results: Record<string, string>;
+      formulas: boolean;
+      chart?: boolean;
+      pivot?: boolean;
+      clean?: boolean;
+      signals?: SeriesHints;
+    },
   ) {
     const v = thread();
     sending = true;
@@ -181,6 +193,7 @@ export function createWriting(
         signal,
       );
       if (signal.aborted || lifetime.signal.aborted) return;
+      if ('unchanged' in data) return 'unchanged' as const;
       const reply = 'answer' in data ? data.answer : 'edits' in data ? data.edits : data.markdown;
       batch(() => {
         setThread({ ...v, total: v.total + 1 });

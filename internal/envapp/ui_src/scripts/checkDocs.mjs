@@ -248,6 +248,262 @@ async function teamCollaboration() {
 const sheetPrompt = 'Build an editable forecast spreadsheet with line totals.';
 let sheetCall = false,
   sheetResult = false;
+async function liveAnalysis() {
+  const a = await signIn(),
+    modal = dialog(a),
+    side = a.locator('.sheets-redi'),
+    pane = a.locator('.sheets-pivots');
+  const tool = (name) => button(a.locator('.sheets-tools'), name),
+    cell = (key) => a.locator('[data-cell="' + key + '"]');
+  const select = async (key) => {
+    const box = a.locator('.sheets-address');
+    await box.fill(key);
+    await box.press('Enter');
+    await expect(box).toHaveValue(key);
+  };
+  const shot = async (name) => {
+    await a.mouse.move(400, 42);
+    await a.screenshot({ path: path.join(reports, 'sheets-' + name + '.png'), animations: 'disabled' });
+  };
+  const ask = async (mode, text) => {
+    await tool('Edit with Redi').click();
+    await button(side, mode).click();
+    await side.locator('textarea').fill(text);
+    await side.locator('textarea').press('Enter');
+  };
+  await button(a.locator('.docs-page > aside'), 'New spreadsheet').click();
+  await a.locator('.docs-book-title').fill('Revenue operations');
+  const data = [
+    'Date,Revenue,Costs,Market,Lead',
+    '2026-01-01,100,20,North,jo',
+    '2026-01-15,110,30,West,ada',
+    '2026-02-01,120,40,North,Joe',
+    '2026-02-15,130,50,West,Ada',
+    '2026-03-01,140,60,North,Jo',
+    '2026-03-15,150,70,West,Ada',
+    '2026-04-01,160,80,North,Jo',
+    '2026-04-15,950,90,West,Ada',
+  ].join('\n');
+  await a
+    .locator('.sheets-tools input[type=file]')
+    .setInputFiles({ name: 'Ledger.csv', mimeType: 'text/csv', buffer: Buffer.from(data) });
+  await expect(cell('B9')).toHaveText('950');
+  await button(a, 'Rename sheet').click();
+  await a.locator('.sheets-rename input').fill('Ledger');
+  await a.locator('.sheets-rename input').press('Enter');
+  await expect(a.getByRole('tab', { name: 'Ledger' })).toBeVisible();
+  await select('A1:E9');
+  await tool('Data').click();
+  await a.getByRole('menuitem', { name: 'Table', exact: true }).click();
+  await modal.getByLabel('Name', { exact: true }).fill('Ledger');
+  await button(modal, 'Apply').click();
+  await saved(a);
+  await select('E1:E9');
+  await ask('Clean', 'Standardize the ledger names');
+  await expect(side.locator('.sheets-proposal')).toHaveCount(2);
+  assert.equal(result.cleanScope, true);
+  await side.getByRole('checkbox').last().uncheck();
+  await shot('clean-redi');
+  await button(side, 'Apply selected (1)').click();
+  await expect(cell('E2')).toHaveText('Jo');
+  await expect(cell('E3')).toHaveText('ada');
+  await button(side, 'Close').click();
+  await saved(a);
+  await select('A1:E9');
+  await tool('Pivot table').click();
+  await pane.getByLabel('Name', { exact: true }).fill('Quarterly performance');
+  await pane.getByLabel('Value', { exact: true }).selectOption('2');
+  await pane.locator('.sheet-advanced summary').click();
+  await pane.getByLabel('Group ISO dates').selectOption('quarter');
+  await button(pane, 'Add group').click();
+  await pane.getByLabel('Group rows by 2').selectOption('4');
+  await pane.getByLabel('Slicer', { exact: true }).selectOption('4');
+  await button(pane, 'Add measure').click();
+  await pane.getByLabel('Value 2', { exact: true }).selectOption('2');
+  await pane.getByLabel('Calculation 2').selectOption('-');
+  await pane.getByLabel('Second field 2').selectOption('3');
+  await expect(pane.locator('tfoot')).toContainText('1,420');
+  await shot('hierarchy-design');
+  await button(pane, 'Insert pivot table').click();
+  await expect(pane.locator('tbody tr')).toHaveCount(6);
+  await pane.locator('.sheet-drill').first().click();
+  await expect(pane.locator('tbody tr')).toHaveCount(4);
+  await pane.locator('.sheet-drill').first().click();
+  await button(pane.locator('.sheet-slicer'), 'North').click();
+  await expect(pane.locator('tfoot')).toContainText('520');
+  await expect(pane.locator('tfoot')).toContainText('320');
+  await shot('slicer');
+  await button(pane.locator('.sheet-slicer'), 'All').click();
+  await expect(pane.locator('tfoot')).toContainText('1,860');
+  await shot('hierarchy');
+  await button(pane, 'Close').click();
+  await saved(a);
+  await select('A1:C9');
+  await ask('Chart', 'Plot the revenue series');
+  await button(side, 'Insert chart').click();
+  await expect(side.locator('footer')).toContainText(/applied/i);
+  await button(side, 'Close').click();
+  await saved(a);
+  await select('A1:C9');
+  await tool('Edit with Redi').click();
+  await side.locator('.sheets-insight summary').click();
+  await expect(side.locator('.sheet-anomalies')).toContainText('B9');
+  await expect(side.locator('.sheet-projection')).toHaveCount(2);
+  await expect
+    .poll(() => side.locator('.docs-turns').evaluate((e) => e.scrollWidth - e.clientWidth))
+    .toBeLessThanOrEqual(1);
+  await shot('forecast');
+  await side.locator('.sheets-insight summary').click();
+  await side.locator('textarea').fill('Prepare the ledger brief');
+  await side.locator('textarea').press('Enter');
+  await expect(side.locator('.docs-answer')).toContainText('Check the April spike');
+  assert.equal(result.reportScope, true);
+  await button(side, 'Analysis report').click();
+  await modal.getByLabel('Name', { exact: true }).fill('Quarterly brief');
+  await modal.locator('.sheet-report-items label').filter({ hasText: 'Quarterly performance' }).click();
+  await modal.locator('.sheet-report-items label').filter({ hasText: 'Monthly revenue' }).click();
+  await modal.locator('.sheet-report-items label').filter({ hasText: 'Ledger' }).click();
+  await shot('report-design');
+  await button(modal, 'Create private report').click();
+  const cards = editor(a).locator('.sheet-live-card');
+  await expect(cards).toHaveCount(5);
+  await expect(cards.nth(1)).toContainText('950');
+  await expect(cards.nth(2)).toContainText('1,420');
+  await expect(cards.nth(3).locator('.sheets-plot')).toBeVisible();
+  await expect(cards.nth(4)).toContainText('Ledger');
+  await expect(editor(a).locator('a[href^="https"]')).toHaveCount(0);
+  await shot('report');
+  const originalViewport = a.viewportSize();
+  await a.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+  await a.setViewportSize({ width: 390, height: 820 });
+  await shot('report-compact');
+  await a.setViewportSize(originalViewport);
+  await a.emulateMedia({ colorScheme: 'light', reducedMotion: 'no-preference' });
+  await cards.nth(2).scrollIntoViewIfNeeded();
+  await shot('report-pivot');
+  await button(a, 'Markdown').click();
+  const raw = await a.locator('.docs-source').inputValue();
+  assert.equal(raw.match(/\/sheet\//g)?.length, 5);
+  const prose = raw.replace(/\(#docs\/[^)]+\)/g, '');
+  assert.ok(!prose.includes('1,420') && !prose.includes('950'));
+  await button(a, 'Visual editor').click();
+  await expect(cards).toHaveCount(5);
+  const share = async (page) => {
+    await button(page, 'Share').click();
+    await button(dialog(page), 'Create code').click();
+    const code = await dialog(page).getByRole('textbox').inputValue();
+    await page.keyboard.press('Escape');
+    return code;
+  };
+  const join = async (page, code) => {
+    await button(page, 'Join with code').click();
+    await dialog(page).getByRole('textbox').fill(code);
+    await button(dialog(page), 'Join with code').click();
+  };
+  const reader = await signIn();
+  await join(reader, await share(a));
+  await expect(editor(reader).locator('.sheet-live-card').first()).toContainText('Source unavailable');
+  await expect(editor(reader)).not.toContainText('950');
+  const b = await a.context().newPage();
+  await b.goto(a.url());
+  await navigate(b);
+  await b.locator('.docs-row').filter({ hasText: 'Revenue operations' }).click();
+  await b.getByRole('tab', { name: 'Ledger' }).click();
+  await b.locator('[data-cell="B9"]').click();
+  await b.locator('.sheets-formula').fill('1050');
+  await b.locator('.sheets-formula').press('Enter');
+  await saved(b);
+  await expect(cards.nth(2)).toContainText('1,520', { timeout: 10000 });
+  await expect(cards.nth(1)).toContainText('1050');
+  await join(reader, await share(b));
+  await reader.locator('.docs-row').filter({ hasText: 'Quarterly brief' }).click();
+  await expect(editor(reader)).toContainText('1,520');
+  await button(b, 'Share').click();
+  await dialog(b)
+    .getByRole('button', { name: /Remove access · / })
+    .first()
+    .click();
+  await button(dialog(b), 'Remove access').click();
+  await expect(editor(reader).locator('.sheet-live-card').first()).toContainText('Source unavailable');
+  await expect(editor(reader)).not.toContainText('1,520');
+  await reader.context().close();
+  last = a;
+  await b.close();
+  await button(a.locator('.docs-page > aside'), 'New document').click();
+  await editor(a).click();
+  await a.keyboard.press('@');
+  await button(modal, 'Live data').click();
+  await modal.getByLabel('Sheet', { exact: true }).selectOption({ label: 'Ledger' });
+  await modal.locator('.sheet-report-items button').filter({ hasText: 'Quarterly performance' }).click();
+  await button(modal, 'Insert live data').click();
+  await expect(editor(a)).toContainText('1,520');
+  await saved(a);
+  await a.reload();
+  await navigate(a);
+  await expect(editor(a)).toContainText('1,520');
+  await editor(a).locator('.docs-internal-link').click();
+  await expect(a.locator('.sheets-address')).toHaveValue('A1:E9');
+  await expect(a.locator('.sheets-pivots tfoot')).toContainText('1,520');
+  await a.context().close();
+  result.checks.push(
+    'Redi literal cleanup with one chosen change and scoped model input',
+    'Calendar rollups, collapsible subgroups, multiple measures, arithmetic and slicer',
+    'Outliers, row projections and reviewed Redi brief with five live sources',
+    'Independent report and workbook permissions, remote refresh and access revocation',
+    'Milkdown live data picker and persisted pivot after reload',
+  );
+}
+async function largePivot() {
+  const a = await signIn(),
+    bar = a.locator('.sheets-address'),
+    pane = a.locator('.sheets-pivots');
+  const rows = ['Zone,Sales,Cost,Channel,Team'];
+  for (let i = 0; i < 9999; i++) rows.push(['Zone ' + (i % 10), 10, 6, i % 2 ? 'Web' : 'Store', 'Team ' + i].join(','));
+  await button(a.locator('.docs-page > aside'), 'New spreadsheet').click();
+  const start = Date.now();
+  await a
+    .locator('.sheets-tools input[type=file]')
+    .setInputFiles({ name: 'Large.csv', mimeType: 'text/csv', buffer: Buffer.from(rows.join('\n')) });
+  await expect(a.locator('[data-cell="B2"]')).toHaveText('10', { timeout: 15000 });
+  await saved(a);
+  await bar.fill('A1:E10000');
+  await bar.press('Enter');
+  await expect(bar).toHaveValue('A1:E10000');
+  const open = Date.now();
+  await button(a.locator('.sheets-tools'), 'Pivot table').click();
+  await expect(pane.locator('tfoot')).toContainText('99,990');
+  const initial = Date.now();
+  await pane.locator('.sheet-advanced summary').click();
+  await pane.getByLabel('Slicer', { exact: true }).selectOption('4');
+  await button(pane, 'Insert pivot table').click();
+  await expect(pane.locator('tbody tr')).toHaveCount(10);
+  const sliced = Date.now();
+  await button(pane.locator('.sheet-slicer'), 'Web').click();
+  await expect(pane.locator('tfoot')).toContainText('49,990');
+  result.largePivot = {
+    cells: 50000,
+    importSaveMs: open - start,
+    openMs: initial - open,
+    filterMs: Date.now() - sliced,
+    gridNodes: await a.locator('[data-cell]').count(),
+  };
+  assert.ok(result.largePivot.gridNodes < 2000);
+  await button(pane, 'Edit pivot table').click();
+  await pane.getByLabel('Slicer', { exact: true }).selectOption('5');
+  await button(pane, 'Apply').click();
+  const picker = pane.locator('.sheet-slice-list');
+  await expect(picker.locator('option')).toHaveCount(81);
+  await button(picker, 'Next page').click();
+  await expect(picker).toContainText('81–160 / 9999');
+  await picker.getByLabel('Find a value').fill('Team 9998');
+  await picker.getByLabel('Slicer').selectOption({ label: 'Team 9998' });
+  await expect(pane.locator('tbody tr')).toHaveCount(1);
+  await expect(pane.locator('tfoot td').last()).toHaveText('10');
+  result.checks.push('Search and page a 9,999-member slicer with bounded option rendering');
+  await saved(a);
+  await a.context().close();
+  result.checks.push('50,000 input cells, virtual grid and correct worker rollups after slicing');
+}
 async function sheetAnalysis() {
   const a = await signIn(),
     modal = dialog(a),
@@ -1247,7 +1503,25 @@ const provider = createServer(async (req, res) => {
   const send = (value) => res.write('data: ' + JSON.stringify(value) + '\n\n');
   const messages = JSON.stringify(payload.messages ?? payload.input ?? []).replace(/\\+"/g, '"');
   if (!payload.tools?.length) {
-    if (messages.includes('Summarize selected market revenue with a pivot chart')) {
+    if (messages.includes('Prepare the ledger brief')) {
+      result.reportScope =
+        messages.includes('"ask":true') &&
+        !messages.includes('North') &&
+        messages.includes('950') &&
+        messages.includes('"next":[570,645,720]') &&
+        messages.includes('"outliers":["B9"]') &&
+        !messages.includes('"D":{');
+      reply = 'Check the April spike (B9) before planning. [details](https://example.invalid)';
+    } else if (messages.includes('Plot the revenue series')) {
+      reply = JSON.stringify({ kind: 'line', title: 'Monthly revenue', header: true });
+    } else if (messages.includes('Standardize the ledger names')) {
+      result.cleanScope =
+        messages.includes('"clean":true') && messages.includes('"range":"E1:E9"') && !messages.includes('950');
+      reply = JSON.stringify([
+        ['E2', 'Jo'],
+        ['E3', 'Ada'],
+      ]);
+    } else if (messages.includes('Summarize selected market revenue with a pivot chart')) {
       result.pivotScope =
         messages.includes('"pivot":true') &&
         messages.includes('"range":"A1:D13"') &&
@@ -1437,6 +1711,8 @@ try {
   models('apply', '--state-root', state, '--revision', revision);
   browser = await webkit.launch({ headless: true, downloadsPath: path.join(root, 'downloads') });
   result.browser = browser.version();
+  await liveAnalysis();
+  await largePivot();
   await sheetAnalysis();
   await sheetRangeTools();
   await sheetCharts();

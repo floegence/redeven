@@ -12,10 +12,62 @@ import (
 // Only the server projects inputs from that version. Calculated display text
 // is an optional, untrusted hint for formulas inside the same rectangle.
 type SheetContext struct {
-	Sheet   string            `json:"sheet"`
-	Range   string            `json:"range"`
-	Inputs  map[string]string `json:"inputs"`
-	Results map[string]string `json:"results,omitempty"`
+	Signals map[string]SeriesHint `json:"signals,omitempty"`
+	Sheet   string                `json:"sheet"`
+	Range   string                `json:"range"`
+	Inputs  map[string]string     `json:"inputs"`
+	Results map[string]string     `json:"results,omitempty"`
+}
+
+// SeriesHint carries numeric, selection-only client observations. They are
+// advisory in analysis turns and never participate in applying an edit.
+type SeriesHint struct {
+	Next     []float64 `json:"next"`
+	R2       float64   `json:"r2"`
+	Outliers []string  `json:"outliers"`
+}
+
+func (s *SheetContext) WithSignals(signals map[string]SeriesHint) error {
+	if len(signals) == 0 {
+		return nil
+	}
+	first, last, _ := strings.Cut(s.Range, ":")
+	left, top := coordinate(first)
+	right, bottom := coordinate(last)
+	for col, h := range signals {
+		x, _ := coordinate(col + "1")
+		if x < left || x > right || CellAddress(1, x) != col+"1" || len(h.Next) != 3 || h.R2 < 0 || h.R2 > 1 || len(h.Outliers) > 8 {
+			return ErrInvalid
+		}
+		present := 0
+		for row := top + 1; row <= bottom; row++ {
+			if s.Inputs[CellAddress(row, x)] != "" {
+				present++
+			}
+		}
+		if present < 4 {
+			return ErrInvalid
+		}
+		seen := map[string]bool{}
+		for _, a := range h.Outliers {
+			ax, y := coordinate(a)
+			if ax != x || y <= top || y > bottom || s.Inputs[a] == "" || seen[a] {
+				return ErrInvalid
+			}
+			seen[a] = true
+		}
+	}
+	next := *s
+	next.Signals = signals
+	raw, err := json.Marshal(next)
+	if err != nil {
+		return ErrInvalid
+	}
+	if len(raw) > 64<<10 {
+		return ErrContextLimit
+	}
+	s.Signals = signals
+	return nil
 }
 
 type CellReview struct {
@@ -124,6 +176,32 @@ func (scope WritingScope) CellEdits(book *Workbook, reply string, formulas bool)
 	}
 	return out, nil
 }
+
+// Cleaning may correct literal values but cannot remove records, replace a
+// formula or turn untrusted text into an executable spreadsheet expression.
+func (scope WritingScope) CleanEdits(book *Workbook, reply string) ([][2]string, error) {
+	var list []json.RawMessage
+	if json.Unmarshal([]byte(reply), &list) == nil && list != nil && len(list) == 0 {
+		if _, err := scope.SheetContext(book, nil); err != nil {
+			return nil, err
+		}
+		return [][2]string{}, nil
+	}
+	edits, err := scope.CellEdits(book, reply, false)
+	if err != nil {
+		return nil, err
+	}
+	r, _ := selectionRect(scope.Selection)
+	tab := r.sheet(book)
+	for _, pair := range edits {
+		old, value := tab.Cells[pair[0]], strings.TrimSpace(pair[1])
+		if old == "" || value == "" || strings.HasPrefix(old, "=") || strings.HasPrefix(value, "=") {
+			return nil, ErrInvalid
+		}
+	}
+	return edits, nil
+}
+
 func applyCellReview(ctx context.Context, tx *sql.Tx, actor, id string, doc Document, review CellReview) error {
 	if doc.Workbook == nil || len(review.Selected) < 1 || len(review.Selected) > 128 {
 		return ErrInvalid

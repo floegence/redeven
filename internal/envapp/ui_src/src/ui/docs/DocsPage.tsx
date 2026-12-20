@@ -50,6 +50,7 @@ import './collaboration.css';
 import './teams.css';
 
 import { ExcelImport } from './ExcelImport';
+import type { SheetLink } from './sheetLinks';
 const SheetsEditor = lazy(() => import('./SheetsEditor'));
 type Navigation = { request?: DocumentRequest; consumed?: (request: DocumentRequest) => void };
 export default function DocsPage(props: { visible: boolean } & Navigation) {
@@ -151,14 +152,15 @@ export function DocsLibrary(
     const epoch = w.epoch();
     if ((await w.flush()) && epoch === w.epoch() && !w.remote()) setLinks({});
   }
-  function follow(id: string) {
+  const [linked, setLinked] = createSignal<{ target: SheetLink; epoch: number }>();
+  function follow(id: string, target?: SheetLink) {
     if (!w.library().some((r) => r.id === id && !r.archived)) {
       setBroken(true);
       void w.refresh();
       return;
     }
     setQuery('');
-    choose(id);
+    choose(id, target);
   }
   let commands: RichCommand | undefined;
   let jumpHeading: ((node: HTMLElement) => void) | undefined;
@@ -477,10 +479,11 @@ export function DocsLibrary(
       discussion.select(item);
     }
   });
-  function choose(id: string) {
+  function choose(id: string, target?: SheetLink) {
     const term = query().trim();
     const showHit = () => {
       setDetail(true);
+      if (target && w.head()?.id === target.id && w.head()?.spreadsheet) setLinked({ target, epoch: w.epoch() });
       if (!term || query().trim() !== term || w.head()?.id !== id) return;
       if (!source()) {
         setReveal({ id, term });
@@ -864,6 +867,7 @@ export function DocsLibrary(
                   <Show when={w.epoch()} keyed>
                     {(_epoch) => (
                       <SheetsEditor
+                        linked={linked()?.epoch === _epoch ? linked()?.target : undefined}
                         discussion={discussion}
                         visible={props.ready && props.visible && props.write}
                         w={w}
@@ -946,6 +950,8 @@ export function DocsLibrary(
                             }
                           >
                             <RichEditor
+                              workspace={w}
+                              visible={props.visible && props.ready}
                               initial={untrack(w.draft).markdown}
                               markdown={() => w.draft().markdown}
                               surface={bindSurface}
