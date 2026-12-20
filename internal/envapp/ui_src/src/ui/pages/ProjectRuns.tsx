@@ -6,7 +6,7 @@ import { useI18n } from '../i18n';
 import { collaboration } from '../i18n/locales/projectExecution';
 import { runText } from '../i18n/locales/projectRuns';
 import { fetchSessionJSON } from '../services/sessionHTTP';
-import { ProjectWorkerMark } from './ProjectIdentity';
+import { ProjectRunActivity, ProjectWorkerMark } from './ProjectIdentity';
 import { projectWorkerName } from './ProjectRoleExtensions';
 
 type Progress = { phase: 'worker' | 'verification'; since_ms: number; pid?: number; revision?: string };
@@ -123,6 +123,7 @@ export function ProjectRuns(props: {project: string; item: string; goal: string;
         <header>
           <span class="pr-run-mark" role="img" title={agent()} aria-label={agent()}><ProjectWorkerMark agent={run().worker_agent_id}/></span>
           <div class="pr-run-state">
+            <Show when={!ended() && run().status === 'running'}><ProjectRunActivity /></Show>
             <strong role="status" data-state={run().status}>{!ended() && run().progress ? props.phase(run().progress!) : status(run())}</strong>
             <time title={time(run().started_at_ms)}><Clock size={12}/>{elapsed(run())}</time>
             <Show when={ended()}><span>{run().acknowledged ? labels().received : collaboration[i18n.locale()].pending}</span></Show>
@@ -136,10 +137,11 @@ export function ProjectRuns(props: {project: string; item: string; goal: string;
             <Show when={run().worker_model}>{model => <code class="pr-run-model">{model()}</code>}</Show>
             <Show when={!ended() && run().progress?.pid}>{pid => <code>{i18n.t('runtimeMonitor.pid')} {pid()}</code>}</Show>
           </div>
-          <Show when={run().task && run().task !== props.goal}><p dir="auto">{run().task}</p></Show>
+          <p dir="auto">{run().task || props.goal}</p>
+          <Show when={run().status === 'completed' && output() && run().notice && run().notice !== output() && run().notice}>{notice => <p dir="auto">{notice()}</p>}</Show>
         </details>
         <Show when={run().worker_tools?.length}><ol class="pr-run-steps"><For each={run().worker_tools}>{tool => <li><code>{tool}</code></li>}</For></ol></Show>
-        <Show when={run().notice && (run().worker_agent_id !== 'redi' || run().status !== 'completed' || !output()) && run().notice}>{notice => <p class="pr-run-notice" dir="auto">{notice()}</p>}</Show>
+        <Show when={(run().status !== 'completed' || !output()) && run().notice}>{notice => <p class="pr-run-notice" dir="auto">{notice()}</p>}</Show>
         <div class="pr-output-heading"><h3>{i18n.t('shellBlock.output')}</h3>
           <Show when={partial()}><span role="status">{labels().incomplete}</span></Show>
           <button type="button" class="pr-icon" aria-label={i18n.t('common.actions.refresh')} title={i18n.t('common.actions.refresh')} onClick={reload}><Refresh size={13}/></button>

@@ -1204,8 +1204,8 @@ it('keeps long running Codex work and its stop action visible on a narrow rail',
   seedSelection(); mount(360);
   await page.getByRole('button', { name: 'Roles and work' }).click();
   await page.getByRole('button', { name: 'Only show work with running workers' }).click();
-  const worker = page.getByRole('button', { name: 'Codex · Worker running' });
-  await expect.element(worker).toHaveAccessibleDescription('Mobile shell · Elapsed: 17m');
+  const worker = page.getByRole('button', { name: 'Codex · ' + task });
+  await expect.element(worker).toHaveAccessibleDescription('Worker running · Elapsed: 17m');
   const glyph = worker.element().querySelector('.terminal-agent-mask')!;
   expect(getComputedStyle(glyph).maskRepeat).toBe('no-repeat');
   expect(getComputedStyle(glyph).backgroundImage).not.toBe('none');
@@ -1214,7 +1214,7 @@ it('keeps long running Codex work and its stop action visible on a narrow rail',
   await expect.element(title).toBeVisible();
   expect(title.element().getBoundingClientRect().bottom).toBeLessThanOrEqual(worker.element().getBoundingClientRect().top);
   expect(worker.element().getAttribute('title')).toContain('Worker running');
-  const stop = page.getByRole('button', { name: 'Stop: Mobile shell' });
+  const stop = page.getByRole('button', { name: 'Stop: ' + task });
   await expect.element(stop).toBeVisible();
   expect(worker.element().scrollWidth).toBeLessThanOrEqual(worker.element().clientWidth);
   expect(stop.element().getBoundingClientRect().right).toBeLessThanOrEqual(360);

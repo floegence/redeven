@@ -15,6 +15,10 @@ export function useProjectRoleName() {
   return (role?: ProjectRoleIdentity) => role?.manager && role.name === 'Project Manager' ? i18n.t('projectManager.name') : role?.name ?? '';
 }
 
+export function ProjectRunActivity() {
+  return <span class="pr-running pr-equalizer" aria-hidden="true"><i/><i/><i/></span>;
+}
+
 export function ProjectWorkerMark(props: { agent: string }) {
   const identity = (): TerminalAgentCliIdentity | undefined => {
     const agent = props.agent;

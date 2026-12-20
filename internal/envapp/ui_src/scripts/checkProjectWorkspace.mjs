@@ -306,26 +306,58 @@ async function checkManagerReference() {
     await expect(project().getByText(answer,{exact:true})).toBeVisible();
     await expect(project().getByText(clarification,{exact:true})).toHaveCount(0);
     await expect(project().locator('.pr-conversation__head .pr-repository')).toHaveCount(0);
-    const frames = await conversations.first().evaluate(async (target, expected) => {
-      const document = target.ownerDocument;
-      const transcript = document.querySelector('.pr-conversation .flower-chat-transcript');
-      const composer = document.querySelector('.pr-conversation textarea');
-      const frames = [];
-      target.click();
-      for (let frame = 0; frame < 16; frame++) {
-        await new Promise(resolve => document.defaultView.requestAnimationFrame(resolve));
-        frames.push({selected:target.hasAttribute('aria-current'),retained:transcript.isConnected && composer.isConnected,
-          busy:transcript.hasAttribute('aria-busy'),visible:transcript.innerText.includes(expected),height:document.querySelector('.pr-conversation__head').offsetHeight});
-      }
-      return frames;
-    },clarification);
-    assert.ok(frames.every(frame => frame.selected && frame.retained && !frame.busy && frame.visible && frame.height === frames[0].height),JSON.stringify(frames));
-    result.checks.push('Returned to the pinned conversation across 16 frames with its answer visible, no loading mask or composer remount');
+    const checkSwitch = async (targetRow, message, split) => {
+      const frames = await targetRow.evaluate(async (target, {expected, split}) => {
+        const document = target.ownerDocument;
+        const transcript = document.querySelector('.pr-conversation .flower-chat-transcript');
+        const composer = document.querySelector('.pr-conversation textarea');
+        const tree = target.closest('.pr-tree');
+        const branch = target.closest('.pr-branches');
+        const stationary = [tree,branch];
+        if (split) {
+          const panel = document.querySelector('.pr-panel-body:not([hidden])');
+          stationary.push(panel, panel.querySelector('.pr-inventory'));
+        }
+        const geometry = () => [...stationary,target,composer,transcript].flatMap(element => {
+          const rect = element.getBoundingClientRect();
+          return [rect.left,rect.top,rect.width,rect.height];
+        });
+        const workspace = target.closest('.pr-page');
+        let detached = false;
+        const observer = new document.defaultView.MutationObserver(records => {
+          if (records.some(record => Array.from(record.removedNodes).some(node => node.contains(workspace)))) detached = true;
+        });
+        observer.observe(document.documentElement,{subtree:true,childList:true});
+        const before = geometry();
+        const frames = [];
+        target.click();
+        const opacity = () => stationary.map(element => document.defaultView.getComputedStyle(element).opacity);
+        for (let frame = 0; frame < 16; frame++) {
+          await new Promise(resolve => document.defaultView.requestAnimationFrame(resolve));
+          const solid = stationary.every(element => element.isConnected) && opacity().every(value => value === '1');
+          const stable = geometry().every((value,index) => Math.abs(value - before[index]) <= 1);
+          frames.push({solid,stable,...(!solid || !stable ? {opacity:opacity(),delta:geometry().map((value,index) => value-before[index])} : {}),selected:target.hasAttribute('aria-current'),retained:transcript.isConnected && composer.isConnected,
+            busy:transcript.hasAttribute('aria-busy'),visible:transcript.innerText.includes(expected),height:document.querySelector('.pr-conversation__head').offsetHeight});
+        }
+        observer.disconnect();
+        if (detached) throw new Error('Conversation switch detached the entire Project workspace');
+        return frames;
+      },{expected:message,split});
+      assert.ok(frames.every(frame => frame.solid && frame.stable && frame.selected && frame.retained && !frame.busy && frame.visible && frame.height === frames[0].height),JSON.stringify(frames));
+    };
+    await checkSwitch(conversations.first(),clarification,false);
+    result.checks.push('Returned to the pinned conversation across 16 frames with a solid, stationary sidebar and answer visible without remounting');
     await expect(project().getByText(clarification,{exact:true})).toBeVisible();
     await expect(project().getByText(answer,{exact:true})).toHaveCount(0);
     await expect(project().locator('.pr-repository')).toHaveCount(0);
     await page.screenshot({path:path.join(reports,'manager-history.png')});
+    await shortcut('Materials');
+    await project().evaluate(async root => Promise.all(root.getAnimations({subtree:true}).filter(animation => Number.isFinite(animation.effect?.getComputedTiming().endTime)).map(animation => animation.finished.catch(() => {}))));
+    await checkSwitch(conversations.last(),answer,true);
+    await checkSwitch(conversations.first(),clarification,true);
+    await button(project(),'Hide project tabs').click();
     assert.equal(seen.length,2);
+    result.checks.push('Repeated 16-frame switches in both directions with the Materials panel retained and fully visible');
     result.checks.push('Switching between both conversations restores their messages without treating a mention as a conversation repository');
     await composer.fill(followupPrompt);
     await expect(project().locator('[data-flower-primary-action="send"]')).toBeEnabled();
@@ -446,6 +478,15 @@ async function checkManagerReference() {
     await expect(panel.getByRole('img',{name:'Redi Worker',exact:true})).toBeVisible();
     const branches = project().locator('.pr-worker-tree .pr-inspect');
     await expect(branches).toHaveCount(2);
+    const runningMarks = project().locator('.pr-worker-tree .pr-running, .pr-runs .pr-running');
+    await expect(runningMarks).toHaveCount(3);
+    const movement = await runningMarks.evaluateAll(async marks => {
+      const sample = () => marks.map(mark => Array.from(mark.children,child => child.ownerDocument.defaultView.getComputedStyle(child).transform).join(' '));
+      const start = sample();
+      await new Promise(resolve => setTimeout(resolve,160));
+      return sample().map((value,index) => value !== start[index]);
+    });
+    assert.deepEqual(movement,[true,true,true]);
     await expect(conversations).not.toContainText(team[0].goal);
     const originalChat = await conversations.innerText();
     for (const person of [team[1],team[0]]) {
@@ -475,6 +516,12 @@ async function checkManagerReference() {
     releaseWorkers.resolve();
     await expect(panel.locator('pre')).toContainText(team[0].report,{timeout:30000});
     await expect.poll(() => coordination.reports.length,{timeout:30000}).toBe(2);
+    await expect(runningMarks).toHaveCount(0,{timeout:15000});
+    await expect(branches).toHaveCount(2);
+    await expect(project().locator('.pr-worker-tree .pr-stop,.pr-thread .pr-work-title [role=img]')).toHaveCount(0);
+    await expect(project().locator('.pr-worker-row[data-state=review]')).toHaveCount(2);
+    await page.screenshot({path:path.join(reports,'worker-results.png')});
+    result.checks.push('Two live Worker rows and details animate, then settle in place with distinct review and acceptance states');
     await button(panel,'Parent task · '+release).click();
     await button(panel,'Subtasks · 2').click();
     await expect(children.locator('[data-state=review]')).toHaveCount(2,{timeout:30000});

@@ -367,7 +367,8 @@ vi.mock('../services/localApi', () => ({
   },
 }));
 
-vi.mock('@floegence/floe-webapp-protocol', () => ({
+vi.mock('@floegence/floe-webapp-protocol', async original => ({
+  ...await original<object>(),
   useProtocol: () => ({ session: () => null }),
 }));
 

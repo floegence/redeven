@@ -47,9 +47,9 @@ Open [channels](project-channels.md) with write and execute rights even without 
 
 ## Work and focus
 
-Key chats by ID directly under their role. Wrap full titles; keep type, width and action space stable on selection and hover. Remember the last chat or draft per role. New conversation clears filters even when folded. Rename, pin or locally archive without losing history. Refresh titles on settlement without inference.
+Key chats by ID directly under their role. Clip chat and Worker titles to one line without ellipses; keep the full label available. Reserve action space and keep type and geometry stable on selection and hover. Switch chats without detaching the workspace, replaying entrances or interrupting the open panel. Remember the last chat or draft per role. New conversation clears filters even when folded. Rename, pin or locally archive without losing history. Refresh titles on settlement without inference.
 
-Expand active and queued Workers as foldable children, never as chats or inline title controls. Keep the row concise; inspect one Worker without changing chat. Prefer its label and stop action over elapsed time on narrow screens.
+Show the latest attempt per item as a foldable child, never a chat or inline title control. Keep its identity from the last run after completion, including on reload. A queued replacement takes priority over history. Use the same live motion in the row and run details, static under reduced motion. Replace it in place with a distinct outcome, not a dot on the chat. Keep unread results inspectable without changing chats. Prefer the label and stop action over elapsed time on narrow screens.
 
 Aggregate activity and unread results, not an overall task verdict. A single Work count opens the companion panel. Switch linked items there or filter all work by role and state in Features. Keep the chat and draft in place. Show repository, criteria, related work, evidence and scoped execution only in details. Continuing ordinary work starts a linked draft, not a restricted session. Open restricted execution explicitly in the panel.
 
@@ -87,4 +87,4 @@ Navigation, previews, templates and editors neither grant authority nor launch w
 
 - `EnvProjectsPage.browser.test.tsx`: conversation identity, concurrent inspection, drafts, focus, persistent navigation, resize, panel motion and filters.
 - `ProjectPresentation.browser.test.tsx`: delegation, routing descriptions, Project locks, manager greeting, drafts, reduced motion, compact and desktop layouts, column alignment at both resize limits and both themes.
-- `checkProjectWorkspace.mjs`: authenticated Runtime, model setup, first turn and review alignment, sidebar resize, focus, shell identity across tabs, settings, two specialists and combined review.
+- `checkProjectWorkspace.mjs`: authenticated Runtime, model setup, first turn and review alignment, sidebar resize, focus, shell identity across tabs, settings, frame-by-frame sidebar and panel retention, parallel Worker motion, settlement and combined review.

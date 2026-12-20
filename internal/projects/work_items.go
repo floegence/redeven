@@ -62,6 +62,7 @@ type WorkItem struct {
 	Criteria           string           `json:"acceptance_criteria"`
 	ThreadID           string           `json:"latest_thread_id"`
 	LastRun            string           `json:"last_run_id,omitempty"`
+	LastWorker         string           `json:"last_worker_agent_id,omitempty"`
 	Status             string           `json:"status"`
 	Evidence           string           `json:"acceptance_evidence,omitempty"`
 	AcceptedThread     string           `json:"accepted_thread_id,omitempty"`
@@ -75,7 +76,7 @@ func WithWorkItemCreation(ctx context.Context, id string) context.Context {
 
 const itemSelect = `SELECT (SELECT json_group_array(conversation_id) FROM project_conversation_work WHERE item_id=i.id),COALESCE(delivery.origin,assignment.target_thread,''),COALESCE(s.source_thread,assignment.source_thread,''),` + workGroupFields + `COALESCE(delivery.admission,''),COALESCE(assignment.status,''),CASE WHEN w.worker_id='redi' AND assignment.item_id IS NOT NULL THEN CASE WHEN w.status='completed' AND w.ack_thread<>'' AND EXISTS(SELECT 1 FROM project_work_attempts WHERE run_id=w.id AND reviewed_seq>0) THEN w.notice ELSE '' END ELSE COALESCE(assignment.summary,'') END,i.id,i.role_id,i.repository_id,i.goal,i.criteria,
  COALESCE((SELECT thread_id FROM project_work_threads WHERE item_id=i.id ORDER BY rowid DESC LIMIT 1),(SELECT conversation_id FROM project_conversation_work WHERE item_id=i.id ORDER BY rowid DESC LIMIT 1)),
- COALESCE(w.id,''),COALESCE(w.ack_thread<>'',0),CASE WHEN i.accepted_thread IS NOT NULL THEN 'verified' WHEN w.status='completed' THEN 'review' ELSE COALESCE(w.status,'open') END,i.evidence,COALESCE(i.accepted_thread,''),
+ COALESCE(w.id,''),COALESCE(w.worker_id,''),COALESCE(w.ack_thread<>'',0),CASE WHEN i.accepted_thread IS NOT NULL THEN 'verified' WHEN w.status='completed' THEN 'review' ELSE COALESCE(w.status,'open') END,i.evidence,COALESCE(i.accepted_thread,''),
  COALESCE(wm.model,''),COALESCE(s.source_thread,''),COALESCE(s.baseline,''),COALESCE(s.worker,''),COALESCE(s.version,''),COALESCE(s.reason,''),COALESCE(s.expires,0),EXISTS(SELECT 1 FROM project_delivery_evidence WHERE run_id=w.id),
  COALESCE((SELECT dependencies FROM project_work_progress WHERE item_id=i.id),'[]'),COALESCE((SELECT seen FROM project_work_progress WHERE item_id=i.id),''),
  ` + currentCopySQL + `,EXISTS(SELECT 1 FROM project_handoffs WHERE run_id=w.id AND returned=0),COALESCE((SELECT digest FROM project_handoffs WHERE run_id=w.id),'')
@@ -86,7 +87,7 @@ func scanItem(row interface{ Scan(...any) error }) (WorkItem, error) {
 	var item WorkItem
 	var scope DeliveryScope
 	var dependencies, seen, conversations string
-	err := row.Scan(&conversations, &item.ExecutionThread, &item.SourceThread, &item.Parent, &item.Children, &item.VerifiedChildren, &item.ReportThread, &item.Report, &item.WorkerReviewed, &item.DeliveryStatus, &item.AssignmentStatus, &item.AssignmentSummary, &item.ID, &item.RoleID, &item.RepositoryID, &item.Goal, &item.Criteria, &item.ThreadID, &item.LastRun, &item.WorkerAcknowledged, &item.Status, &item.Evidence, &item.AcceptedThread, &item.WorkerModel, &scope.SourceThread, &scope.Baseline, &scope.Worker, &scope.Version, &scope.Reason, &scope.Expires, &item.HasEvidence, &dependencies, &seen, &item.Generation, &item.Editing, &item.ReturnedDigest)
+	err := row.Scan(&conversations, &item.ExecutionThread, &item.SourceThread, &item.Parent, &item.Children, &item.VerifiedChildren, &item.ReportThread, &item.Report, &item.WorkerReviewed, &item.DeliveryStatus, &item.AssignmentStatus, &item.AssignmentSummary, &item.ID, &item.RoleID, &item.RepositoryID, &item.Goal, &item.Criteria, &item.ThreadID, &item.LastRun, &item.LastWorker, &item.WorkerAcknowledged, &item.Status, &item.Evidence, &item.AcceptedThread, &item.WorkerModel, &scope.SourceThread, &scope.Baseline, &scope.Worker, &scope.Version, &scope.Reason, &scope.Expires, &item.HasEvidence, &dependencies, &seen, &item.Generation, &item.Editing, &item.ReturnedDigest)
 	if err == nil {
 		if err = json.Unmarshal([]byte(conversations), &item.Conversations); err != nil {
 			return WorkItem{}, err

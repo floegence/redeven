@@ -136,7 +136,7 @@ func TestConversationParallelWork(t *testing.T) {
 		t.Fatal(err)
 	}
 	items, err := store.WorkItems(ctx, owner, project)
-	if err != nil || len(items) != 2 || items[1].Goal != "design" || items[1].Status != "verified" || items[0].AcceptedThread != "" {
+	if err != nil || len(items) != 2 || items[1].Goal != "design" || items[1].Status != "verified" || items[1].LastWorker != "redi" || items[0].AcceptedThread != "" {
 		t.Fatalf("wrong result: %+v %v", items, err)
 	}
 	bindTestThread(t, ctx, store, owner, project, role, 1, "next")
@@ -153,7 +153,7 @@ func TestConversationParallelWork(t *testing.T) {
 	}
 	for range 2 {
 		linked, err := store.FollowWork(ctx, owner, project, role, "next", items[1].ID)
-		if err != nil || len(linked.Conversations) != 2 || linked.LastRun != "design" {
+		if err != nil || len(linked.Conversations) != 2 || linked.LastRun != "design" || linked.LastWorker != "redi" {
 			t.Fatal("follow", linked, err)
 		}
 	}
