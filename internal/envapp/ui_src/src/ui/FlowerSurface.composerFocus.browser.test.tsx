@@ -84,6 +84,12 @@ it.each([
   editor.dispatchEvent(new Event('input', { bubbles: true }));
   editor.blur();
   await document.fonts.ready;
+  // The initial transcript layout publishes the scrollbar width on its own
+  // frame. Compare focus states only after this one-time alignment.
+  const viewport = runtime.querySelector<HTMLElement>('.flower-chat-transcript')!;
+  const surface = runtime.querySelector<HTMLElement>('#redeven-flower-surface')!;
+  await waitFor(() => surface.style.getPropertyValue('--flower-transcript-gutter')
+    === (viewport.offsetWidth - viewport.clientWidth) + 'px');
   await new Promise(resolve => setTimeout(resolve, 180));
   const appearance = () => {
     const style = getComputedStyle(composer);
