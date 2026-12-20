@@ -306,7 +306,7 @@ export async function exerciseClientExit(client, report) {
       assert.equal(state.step, count);
     };
     await panel.getByRole('button', { name: 'Redi can type', exact: true }).first().click();
-    await app.getByRole('button', { name: 'Open chat', exact: true }).click();
+    await app.getByRole('menuitem', { name: 'Open chat', exact: true }).click();
     {
       const chip = app
         .locator(
@@ -525,7 +525,7 @@ export async function exerciseClientExit(client, report) {
     const humanControl = panel.locator('[data-terminal-control="human"] button').first();
     await humanControl.click({ timeout: 6000 });
     const continuation = (state.auto = { id: terminal_ref, before: beforeQuit, sequence: 2, steps: [], slow: true });
-    await app.getByRole('button', { name: 'Give back and resume', exact: true }).first().click({ timeout: 6000 });
+    await app.getByRole('menuitem', { name: 'Give back and resume', exact: true }).first().click({ timeout: 6000 });
     await until('fresh autonomous request', () => continuation.steps.length === 1);
     await client.quit();
     continuation.disconnected = true;
@@ -540,7 +540,7 @@ export async function exerciseClientExit(client, report) {
     const continued = (await client.api(route)).current;
     assert(continued.turn_id === turn.turn_id && continued.run_id === turn.run_id && !continued.pause_count);
     await panel.locator('[data-terminal-control="redi"] button').first().click();
-    await app.getByRole('button', { name: 'Open chat', exact: true }).click();
+    await app.getByRole('menuitem', { name: 'Open chat', exact: true }).click();
     await app.locator('.flower-composer textarea:visible').waitFor({ timeout: 8000 });
     state.finished = true;
     state.pending.answer();
@@ -627,36 +627,84 @@ async function exerciseSplit(client, report, state, id, call, until) {
   await ask.waitFor({ timeout: 5000 });
   assert.equal(await app.getByRole('menuitem', { name: 'Share terminal with Redi' }).count(), 0);
   await ask.click();
-  const place = panel.locator('.tr-place:visible');
-  await place.waitFor({ timeout: 3000 });
-  const right = place.locator('button[data-edge="right"]');
-  const edge = (await right.count()) ? 'right' : 'bottom';
-  await place.locator('[data-edge="' + edge + '"]').hover();
-  await app.screenshot({ path: path.join(output, 'placement.png'), animations: 'disabled' });
+  const direction = (page, name) => page.getByRole('menuitem', { name: 'Ask ' + name, exact: true });
+  await direction(app, 'right').waitFor({ timeout: 4000 });
+  assert.equal(await panel.locator('.tr-place,.tr-preview').count(), 0);
   assert.deepEqual(await size(), starting);
-  await place.press('Escape');
+  await direction(app, 'right').press('Escape');
+  await app.keyboard.press('Escape');
   assert.equal(await chat.count(), 0);
+  const canvasNode = await screen.locator('canvas[data-terminal-semantic-canvas]').elementHandle();
+  await canvasNode.evaluate((el) => {
+    const sample = { frames: 0, blank: 0, removed: 0 };
+    const observer = new globalThis.MutationObserver((records) => {
+      for (const record of records)
+        for (const node of record.removedNodes) if (node === el || node.contains(el)) sample.removed++;
+    });
+    observer.observe(globalThis.document.body, { childList: true, subtree: true });
+    let raf;
+    const check = () => {
+      sample.frames++;
+      if (
+        !el.isConnected ||
+        !el.clientWidth ||
+        !el.clientHeight ||
+        !el.width ||
+        !el.height ||
+        !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })
+      )
+        sample.blank++;
+      raf = globalThis.requestAnimationFrame(check);
+    };
+    check();
+    el.stopSampling = () => {
+      observer.disconnect();
+      globalThis.cancelAnimationFrame(raf);
+      return sample;
+    };
+  });
   await trigger.click();
-  await place.locator('[data-edge="' + edge + '"]').click({ timeout: 4000 });
+  for (const side of ['below', 'right', 'left', 'above']) await direction(app, side).waitFor({ timeout: 4000 });
+  await direction(app, 'right').hover();
+  const menuBox = await direction(app, 'right').boundingBox(),
+    buttonBox = await trigger.boundingBox();
+  assert(menuBox && buttonBox && Math.abs(menuBox.x + menuBox.width - buttonBox.x - buttonBox.width) < 12);
+  await app.screenshot({ path: path.join(output, 'placement.png'), animations: 'disabled' });
+  const edge = 'right';
+  await direction(app, edge).click({ timeout: 4000 });
+  const header = (host) => host.locator('[data-redi-header="' + id + '"]:visible');
+  const closeChat = (host) => header(host).locator('button').last().click({ timeout: 5000 });
   const editor = chat.locator('.flower-composer textarea:visible');
   await editor.waitFor({ timeout: 10000 });
-  const divider = panel.locator('.tr-divider:visible');
+  const divider = panel.locator('[data-floe-split-divider]:visible').last();
+  assert.equal(await chat.locator('.tr-chip select').count(), 0);
+  assert.equal(await chat.evaluate((el) => el.closest('[data-floe-split-pane]').dataset.floeSplitPane), 'redi:' + id);
   const bounds = await divider.boundingBox();
   assert(bounds);
   const old = await size();
+  report.divider = { bounds, old };
+  assert(
+    await divider.evaluate((el) => {
+      const rect = el.getBoundingClientRect();
+      return globalThis.document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2) === el;
+    }),
+  );
   const x = bounds.x + bounds.width / 2,
     y = bounds.y + bounds.height / 2;
   await app.mouse.move(x, y);
   await app.mouse.down();
   await app.mouse.move(x - (edge === 'right' ? 48 : 0), y - (edge === 'bottom' ? 48 : 0), { steps: 5 });
   await app.mouse.up();
+  report.divider.ratio = await divider.getAttribute('aria-valuenow');
   await until('resize split by dragging', async () => {
     const next = await size();
     return next[0] < old[0] || next[1] < old[1];
   });
   await divider.press(edge === 'right' ? 'ArrowRight' : 'ArrowDown');
-  await chat.locator('.tr-history>button').click();
-  await chat.getByRole('button', { name: 'New chat', exact: true }).click({ timeout: 3000 });
+  await header(panel).locator('.tr-history button').click();
+  await app.getByRole('menuitem', { name: 'New chat', exact: true }).click({ timeout: 3000 });
+  await header(panel).getByRole('button', { name: 'Open chat' }).waitFor({ state: 'hidden', timeout: 5000 });
+  await chat.getByRole('button', { name: 'What is this terminal waiting for?' }).waitFor({ timeout: 5000 });
   await editor.fill('Read the existing terminal from this split.');
   // Use the terminal's actual renderer selection and the same embedded draft.
   const canvas = screen.locator('canvas[data-terminal-semantic-canvas]');
@@ -710,20 +758,43 @@ async function exerciseSplit(client, report, state, id, call, until) {
   report.palette = palette;
   assert.equal(palette.text, palette.foreground);
   assert.equal(palette.fill, palette.expected);
-  await app.screenshot({ path: path.join(output, 'draft.png'), animations: 'disabled' });
-  await chat.getByRole('button', { name: 'Collapse Redi' }).click();
-  await trigger.click();
   assert.equal(await editor.inputValue(), 'Read the existing terminal from this split.');
-  await chat.getByRole('button', { name: 'Move Redi' }).click();
-  await place.locator('[data-edge="overlay"]').click({ timeout: 4000 });
-  await until('overlay restores geometry', async () => JSON.stringify(await size()) === JSON.stringify(starting));
-  await chat.getByRole('button', { name: 'Move Redi' }).click();
-  await place.locator('[data-edge="' + edge + '"]').click();
+  await app.screenshot({ path: path.join(output, 'draft.png'), animations: 'disabled' });
+  const chatHandle = await editor.elementHandle();
+  const shellPane = panel.locator('[data-floe-split-pane="' + id + '"]');
+  await header(panel).dragTo(shellPane, { timeout: 5000 });
+  await until(
+    'swap by dragging the chat header',
+    async () => (await chat.boundingBox()).x < (await screen.boundingBox()).x,
+  );
+  assert(await chatHandle.evaluate((el) => el.isConnected));
+  assert.equal(await editor.inputValue(), 'Read the existing terminal from this split.');
+  await closeChat(panel);
+  await until(
+    'close restores terminal geometry',
+    async () => JSON.stringify(await size()) === JSON.stringify(starting),
+  );
+  await trigger.click();
+  await direction(app, 'below').click();
+  await until(
+    'draft retained after close',
+    async () => (await editor.inputValue()) === 'Read the existing terminal from this split.',
+  );
+  assert((await size())[1] < starting[1]);
+  await trigger.click();
+  await direction(app, edge).click();
+  assert.equal(await chat.count(), 1);
+  await until('move restores horizontal split', async () => (await size())[0] < starting[0]);
+  report.continuity = await canvasNode.evaluate((el) => el.stopSampling());
+  assert(
+    report.continuity.frames > 3 && !report.continuity.removed && !report.continuity.blank,
+    JSON.stringify(report.continuity),
+  );
   state.finished = false;
   state.pending = null;
   await chat.locator('[data-flower-primary-action="send"]').click({ timeout: 5000 });
   const first = await until('first split request', () => state.pending);
-  assert(first.context.includes('terminal_ref=' + id + ' input=false history=false'));
+  assert(first.context.includes('terminal_ref=' + id + ' input=true history=false'));
   assert(first.context.includes('Read the existing terminal from this split.'));
   assert(first.context.includes('FINISHED-5491-'));
   report.checks.push(
@@ -736,20 +807,20 @@ async function exerciseSplit(client, report, state, id, call, until) {
       .panel.locator('[data-terminal-share="' + id + '"]:visible')
       .first();
     return control.evaluate((el) => {
-      const owner = el.parentElement.dataset;
+      const owner = el.closest('.tr-controls').dataset;
       return owner.terminalControl
         ? { input: owner.terminalControl === 'redi', turn_id: owner.turnId, thread_id: owner.threadId }
         : null;
     });
   };
   const initial = await status();
-  assert(initial && !initial.input && initial.turn_id);
+  assert(initial && initial.input && initial.turn_id);
   const read = () => call('floeterm_observe_screen', { terminal_ref: id });
   const frame = await read();
-  assert.equal(frame.input, false);
-  assert(!frame.observation_ref);
+  assert.equal(frame.input, true);
+  assert(frame.observation_ref);
   report.checks.push(
-    'position preview leaves terminal unchanged, cancel, draft collapse, move and first message targets exact existing session',
+    'four-direction menu, cancel, drag and keyboard resize, retained draft, header swap, move, uninterrupted canvas, immediate input on exact shell',
   );
   await app.screenshot({ path: path.join(output, 'split.png') });
   await client.quit();
@@ -771,19 +842,18 @@ async function exerciseSplit(client, report, state, id, call, until) {
   const renewed = await until('resumed split grant', status);
   assert.equal(renewed.thread_id, initial.thread_id);
   assert.equal(renewed.turn_id, initial.turn_id);
-  await icon.click();
-  if (await back.locator('.tr-place:visible').count()) await back.locator('.tr-place [data-edge="overlay"]').click();
+  await header(back).waitFor({ timeout: 6000 });
   const reopened = back.locator('[data-terminal-redi="' + id + '"]:visible');
   await reopened
     .getByText('Read the existing terminal from this split.', { exact: true })
     .first()
     .waitFor({ timeout: 9000 });
   await screenAsk(back, again, id);
-  await reopened.getByRole('button', { name: 'Allow input', exact: true }).click({ timeout: 5000 });
+  assert(renewed.input);
   await until('input granted', async () => (await status())?.input);
   const controlled = await read();
   assert(controlled.observation_ref);
-  await reopened.getByRole('button', { name: 'Collapse Redi' }).click();
+  await closeChat(back);
   await back.getByRole('button', { name: 'Take over' }).first().click();
   await until('take over hidden chat', async () => !(await status()).input);
   await until('split request retired', () => !state.pending);
@@ -791,7 +861,7 @@ async function exerciseSplit(client, report, state, id, call, until) {
   const menu = back.locator('[data-terminal-control="human"] button').first();
   await menu.click();
   state.auto = { id, before: prior, sequence: 1, steps: [] };
-  await again.getByRole('button', { name: 'Give back and resume', exact: true }).first().click({ timeout: 5000 });
+  await again.getByRole('menuitem', { name: 'Give back and resume', exact: true }).first().click({ timeout: 5000 });
   await until('silent handback', () => !state.auto && state.pending);
   assert.equal(state.step, prior + 2);
   report.checks.push('no keystroke or chat message needed for automatic continuation');
@@ -801,6 +871,7 @@ async function exerciseSplit(client, report, state, id, call, until) {
   await until('revoke hidden chat', async () => !(await status()));
   if (!client.watch) {
     await icon.click();
+    await direction(again, edge).click();
     await again
       .getByRole('button', { name: 'Continue without this terminal', exact: true })
       .first()
@@ -809,7 +880,7 @@ async function exerciseSplit(client, report, state, id, call, until) {
     await call('floeterm_observe_screen', { terminal_ref: id }, true);
     state.finished = true;
     state.pending.answer();
-    await reopened.getByRole('button', { name: 'Collapse Redi' }).click();
+    await closeChat(back);
   }
   const ended = await until('settled split', async () => {
     const { current } = await client.api('/_redeven_proxy/api/ai/threads/' + initial.thread_id);
@@ -818,8 +889,8 @@ async function exerciseSplit(client, report, state, id, call, until) {
   report.splitOutcome = ended.last_outcome;
   assert.equal(ended.last_outcome, client.watch ? 'cancelled' : 'completed');
   await icon.click();
-  await reopened.locator('.tr-chip select').waitFor({ timeout: 4000 });
-  assert.equal(await reopened.locator('.tr-chip select').inputValue(), 'off');
+  await direction(again, edge).click();
+  await reopened.locator('.tr-attach').waitFor({ timeout: 6000 });
   await again.screenshot({ path: path.join(output, 'split-ended.png'), animations: 'disabled' });
   report.checks.push(
     'split survives client exit with same thread, turn and geometry; give, collapse, take, stale input and revoke verified',

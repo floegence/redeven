@@ -172,6 +172,12 @@ func (c *viewCatalog) releaseSessionPanes(shouldRelease func(string) bool, remov
 		}
 		changed := false
 		next := mapViewPanes(&root, func(pane *viewLayoutNode) *viewLayoutNode {
+			if pane.RediFor != "" {
+				if shouldRelease(pane.RediFor) {
+					return nil
+				}
+				return pane
+			}
 			if pane.Empty || !shouldRelease(pane.ID) {
 				return pane
 			}
@@ -183,6 +189,9 @@ func (c *viewCatalog) releaseSessionPanes(shouldRelease func(string) bool, remov
 		})
 		if !changed {
 			continue
+		}
+		if next == nil {
+			next = &viewLayoutNode{Type: "pane", ID: "vacant-" + rand.Text(), Empty: true}
 		}
 		raw, err := json.Marshal(next)
 		if err != nil {

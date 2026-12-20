@@ -9,13 +9,14 @@ import (
 
 // This is the persisted layout contract, not an interactive layout engine.
 type viewLayoutNode struct {
-	Empty  bool            `json:"empty,omitempty"`
-	Type   string          `json:"type"`
-	ID     string          `json:"id"`
-	Axis   string          `json:"axis,omitempty"`
-	Ratio  float64         `json:"ratio,omitempty"`
-	First  *viewLayoutNode `json:"first,omitempty"`
-	Second *viewLayoutNode `json:"second,omitempty"`
+	RediFor string          `json:"redi_for,omitempty"`
+	Empty   bool            `json:"empty,omitempty"`
+	Type    string          `json:"type"`
+	ID      string          `json:"id"`
+	Axis    string          `json:"axis,omitempty"`
+	Ratio   float64         `json:"ratio,omitempty"`
+	First   *viewLayoutNode `json:"first,omitempty"`
+	Second  *viewLayoutNode `json:"second,omitempty"`
 }
 
 func mapViewPanes(node *viewLayoutNode, transform func(*viewLayoutNode) *viewLayoutNode) *viewLayoutNode {
@@ -43,7 +44,7 @@ func viewSessionIDs(layout string) []string {
 			return
 		}
 		if node.Type == "pane" {
-			if !node.Empty {
+			if !node.Empty && node.RediFor == "" {
 				ids = append(ids, node.ID)
 			}
 			return

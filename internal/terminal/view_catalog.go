@@ -86,19 +86,22 @@ func validateView(view TerminalView) error {
 	}
 	seen := map[string]bool{}
 	panes := 0
+	shells := make(map[string]bool)
+	companions := make(map[string]bool)
 	var visit func(json.RawMessage, int) error
 	visit = func(raw json.RawMessage, depth int) error {
 		if depth > 16 {
 			return errInvalidView
 		}
 		var node struct {
-			Empty  json.RawMessage `json:"empty"`
-			Type   string          `json:"type"`
-			ID     string          `json:"id"`
-			Axis   string          `json:"axis"`
-			Ratio  *float64        `json:"ratio"`
-			First  json.RawMessage `json:"first"`
-			Second json.RawMessage `json:"second"`
+			RediFor json.RawMessage `json:"redi_for"`
+			Empty   json.RawMessage `json:"empty"`
+			Type    string          `json:"type"`
+			ID      string          `json:"id"`
+			Axis    string          `json:"axis"`
+			Ratio   *float64        `json:"ratio"`
+			First   json.RawMessage `json:"first"`
+			Second  json.RawMessage `json:"second"`
 		}
 		decoder := json.NewDecoder(strings.NewReader(string(raw)))
 		decoder.DisallowUnknownFields()
@@ -109,11 +112,21 @@ func validateView(view TerminalView) error {
 		switch node.Type {
 		case "pane":
 			panes++
-			if (len(node.Empty) > 0 && string(node.Empty) != "true") || panes > 32 || node.Axis != "" || node.Ratio != nil || node.First != nil || node.Second != nil {
+			if (strings.HasPrefix(node.ID, "redi:") && node.RediFor == nil) || (len(node.Empty) > 0 && string(node.Empty) != "true") || panes > 32 || node.Axis != "" || node.Ratio != nil || node.First != nil || node.Second != nil {
 				return errInvalidView
 			}
+			// Layout links contain no conversation identity or authority.
+			if node.RediFor != nil {
+				var source string
+				if node.Empty != nil || json.Unmarshal(node.RediFor, &source) != nil || source == "" || node.ID != "redi:"+source || companions[source] {
+					return errInvalidView
+				}
+				companions[source] = true
+			} else if node.Empty == nil {
+				shells[node.ID] = true
+			}
 		case "split":
-			if len(node.Empty) > 0 || (node.Axis != "x" && node.Axis != "y") || node.Ratio == nil || *node.Ratio <= 0 || *node.Ratio >= 1 {
+			if node.RediFor != nil || len(node.Empty) > 0 || (node.Axis != "x" && node.Axis != "y") || node.Ratio == nil || *node.Ratio <= 0 || *node.Ratio >= 1 {
 				return errInvalidView
 			}
 			if err := visit(node.First, depth+1); err != nil {
@@ -125,7 +138,15 @@ func validateView(view TerminalView) error {
 		}
 		return nil
 	}
-	return visit(json.RawMessage(view.LayoutJSON), 0)
+	if err := visit(json.RawMessage(view.LayoutJSON), 0); err != nil {
+		return err
+	}
+	for source := range companions {
+		if !shells[source] {
+			return errInvalidView
+		}
+	}
+	return nil
 }
 
 func viewCatalogSchemaSpec() sqliteutil.Spec {

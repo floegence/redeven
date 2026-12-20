@@ -1259,12 +1259,15 @@ describe('TerminalPanel loading continuity', () => {
       document.documentElement.className = 'light';
       await preferences.setUserTheme('terracottaDark');
       await userEvent.click(host.querySelector<HTMLButtonElement>('[data-terminal-share="palette-redi"]')!);
-      const place = host.querySelector<HTMLElement>('.tr-place')!;
+      expect(host.querySelector('.tr-place,.tr-preview')).toBeNull();
+      const place = host.querySelector<HTMLElement>('[data-terminal-work-area]')!;
       const colors = () => runtimeState.propsBySession.get('palette-redi').themeColors();
       expect(getComputedStyle(place).getPropertyValue('--foreground').trim()).toBe(colors().foreground);
-      await userEvent.click(place.querySelector<HTMLButtonElement>('[data-edge="overlay"]')!);
+      await userEvent.click(page.getByRole('menuitem', { name: 'Ask below', exact: true }));
       await expect.poll(()=>host.querySelector('.tr-chat')).not.toBeNull();
       const pane = host.querySelector<HTMLElement>('.tr-chat')!;
+      expect(pane.closest('[data-floe-split-pane]')?.getAttribute('data-floe-split-pane')).toBe('redi:palette-redi');
+      expect(host.querySelector('.tr-divider,.tr-chip select')).toBeNull();
       const verify = (mode: string) => {
         const style = getComputedStyle(pane);
         expect(style.colorScheme).toBe(mode);
@@ -1345,6 +1348,7 @@ describe('TerminalPanel loading continuity', () => {
     const host = renderCreateFlow(vi.fn(async () => createdSession()), read => { readPage = read; });
     await vi.waitFor(() => expect(runtimeState.propsBySession.has('created-session')).toBe(true));
     const runtime = runtimeState.propsBySession.get('created-session');
+    runtime.onInteractive?.('created-session');
     let screen = '$ run tests\nvisible failure 🪷';
     let selection = 'selected fragment';
     const readBufferLine = vi.fn(() => 'offscreen live output');
@@ -1378,7 +1382,7 @@ describe('TerminalPanel loading continuity', () => {
       surface.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: 450, clientY: 200 }));
       expect(page.getByRole('menuitem', { name: 'Share terminal with Redi' }).elements()).toHaveLength(0);
       await userEvent.click(page.getByRole('menuitem', { name: 'Ask Redi', exact: true }));
-      await expect.poll(()=>host.querySelector('.tr-place')).not.toBeNull();
+      await expect.poll(()=>page.getByRole('menuitem',{name:'Ask right'}).elements().length).toBe(1);
       expect(flowerLauncher).not.toHaveBeenCalled();
       document.dispatchEvent(new KeyboardEvent('keydown', {key:'Escape', bubbles:true}));
     };

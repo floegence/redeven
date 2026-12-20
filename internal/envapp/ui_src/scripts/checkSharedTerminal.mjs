@@ -159,15 +159,20 @@ async function verifyNewConversation(panel) {
   const id = created.sessionID;
   assert.notEqual(id, terminal);
   const original = await created.runtime.elementHandle();
+  const originalCanvas = await created.runtime.locator('canvas[data-terminal-semantic-canvas]').elementHandle();
+  const beforeOutput = (await runtimeTrace(created.runtime)).sequence;
+  await sendTerminalCommand(page, 'for i in {1..36}; do echo "sample $i"; sleep 0.05; done', created.runtime);
   const trigger = panel.locator('[data-terminal-share="' + id + '"]:visible').first();
-  const picker = panel.locator('.tr-place:visible');
+  const pick = (edge) => page.getByRole('menuitem', { name: 'Ask ' + edge, exact: true }).click({ timeout: 5000 });
   const chat = panel.locator('[data-terminal-redi="' + id + '"]:visible');
   const editor = chat.locator('.flower-composer textarea:visible');
   await trigger.click({ timeout: 5000 });
-  await picker.locator('[data-edge="left"]').click({ timeout: 5000 });
+  await pick('left');
   const text = 'What is this terminal waiting for?';
   await chat.getByRole('button', { name: text, exact: true }).click({ timeout: 8000 });
   await expect(editor).toHaveValue(text);
+  await expect.poll(async () => (await runtimeTrace(created.runtime)).sequence).toBeGreaterThan(beforeOutput);
+  assert(await originalCanvas.evaluate((el) => el.isConnected && el.clientWidth > 0));
   const clientID = await page.evaluate(() => localStorage.getItem('redeven.appearance-client'));
   assert(clientID);
   const route = '/_redeven_proxy/api/personal-ui/client/' + encodeURIComponent(clientID);
@@ -225,9 +230,10 @@ async function verifyNewConversation(panel) {
     await expect(editor).toHaveValue(text);
     palettes.push({ theme, ...colors });
     await page.screenshot({ path: path.join(output, 'terminal-' + theme + '.png'), animations: 'disabled' });
-    await chat.getByRole('button', { name: 'Move Redi' }).click();
-    const edge = theme === 'light' ? 'bottom' : theme === 'terracottaDark' ? 'top' : 'right';
-    await picker.locator('[data-edge="' + edge + '"]').click();
+    await trigger.click();
+    await pick(theme === 'light' ? 'below' : theme === 'terracottaDark' ? 'above' : 'right');
+    await expect(chat).toHaveCount(1);
+    await expect(editor).toHaveValue(text);
   }
   report.palettes = palettes;
   assert.equal(new Set(palettes.map((p) => p.composer)).size, 3);
@@ -239,8 +245,15 @@ async function verifyNewConversation(panel) {
   await chat.locator('[data-flower-primary-action="send"]').click({ timeout: 6000 });
   await until(() => modelState.pending, 'fresh terminal admission');
   const first = await check();
-  assert(first?.turn_id && !first.input);
-  assert(modelState.pending.context.includes('terminal_ref=' + id + ' input=false history=false'));
+  assert(first?.turn_id && first.input);
+  assert(modelState.pending.context.includes('terminal_ref=' + id + ' input=true history=false'));
+  await chat.getByRole('button', { name: 'Take over', exact: true }).click();
+  await until(() => !modelState.pending, 'user pauses first turn');
+  await chat.getByRole('button', { name: 'Keep keyboard · read only', exact: true }).click();
+  await until(
+    () => modelState.pending?.context.includes('control=read_only_continuation'),
+    'keep keyboard for two views',
+  );
   const frame = await next('floeterm_observe_screen', { terminal_ref: id });
   const liveChip = chat.locator('[data-thread-terminal="' + id + '"]');
   await liveChip.click({ timeout: 5000 });
@@ -298,22 +311,23 @@ async function verifyNewConversation(panel) {
   await until(async () => !(await check()), 'release first turn');
   await expect(chat.getByText('SHARED DONE', { exact: true }).first()).toBeVisible();
   // Leaving a draft and returning to it must preserve the text without creating a turn.
-  const history = chat.locator('.tr-history > button');
+  const history = panel.locator('[data-redi-header="' + id + '"] .tr-history button');
   const newChat = async () => {
     await history.click();
-    await chat.getByRole('button', { name: 'New chat', exact: true }).first().click();
+    await page.getByRole('menuitem', { name: 'New chat', exact: true }).first().click();
+    await expect(chat.getByRole('button', { name: text, exact: true })).toBeVisible();
   };
   await newChat();
   await editor.fill('Keep this unsent draft.');
   await history.click();
-  await chat.locator('.tr-list button').nth(1).click();
+  await page.getByRole('menuitem').nth(1).click();
   await expect(chat.getByText('SHARED DONE', { exact: true }).first()).toBeVisible();
   await newChat();
   await expect(editor).toHaveValue('Keep this unsent draft.');
   await history.click();
-  await chat.locator('.tr-list button').nth(1).click();
+  await page.getByRole('menuitem').nth(1).click();
   await expect(chat.getByText('SHARED DONE', { exact: true }).first()).toBeVisible();
-  await chat.locator('.tr-chip select').selectOption('off');
+  await chat.getByRole('button', { name: 'Chat only', exact: true }).click();
   await editor.fill('Continue without the screen.');
   modelState.finished = false;
   modelState.pending = null;
@@ -429,13 +443,15 @@ try {
   const pausedAt = modelState.step;
   await until(async () => {
     const snapshot = (await api(route)).current;
-    return snapshot.turn_id === current.turn_id && snapshot.pause_count === 1 && !snapshot.pausing && !modelState.pending;
+    return (
+      snapshot.turn_id === current.turn_id && snapshot.pause_count === 1 && !snapshot.pausing && !modelState.pending
+    );
   }, 'paused turn');
   await sendTerminalCommand(page, "printf 'HUMAN-%s\\n' $shared", surface);
   await delay(250);
   assert.equal(modelState.step, pausedAt);
   await panel.locator('[data-terminal-control="human"] button').first().click();
-  await page.getByRole('button', { name: 'Give back and resume', exact: true }).first().click();
+  await page.getByRole('menuitem', { name: 'Give back and resume', exact: true }).first().click();
   await until(() => modelState.pending?.context.includes('control=returned'), 'new model request');
   assert.equal(modelState.step, pausedAt + 1);
   const human = await observe();
@@ -465,7 +481,7 @@ try {
   });
   assert.deepEqual(JSON.parse(historical.rows[0].content).data, saved);
   await panel.getByRole('button', { name: 'Redi can type', exact: true }).first().click();
-  await page.getByRole('button', { name: 'Open chat', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Open chat', exact: true }).click();
   {
     const extra = (await next('floeterm_create_session', { title: 'Shared fixture' })).terminal_ref;
     const list = page.locator('[data-thread-terminals="' + thread.thread_id + '"]:visible');
@@ -509,28 +525,24 @@ try {
   await input(rejoined, 'echo REVOKED > revoked', true);
   const share = panel.locator('[data-terminal-share="' + terminal + '"]');
   await share.click();
-  await panel
-    .locator('.tr-tasks')
-    .getByRole('button', { name: 'View only', exact: true })
-    .first()
-    .click({ timeout: 5000 });
-  await expect(panel.locator('[data-terminal-control="human"]')).toBeVisible();
-  const sharedByUser = await observe();
-  assert.equal(sharedByUser.input, false);
-  assert(!sharedByUser.observation_ref && !('history_rows' in sharedByUser));
-  await next('floeterm_observe_screen', { ...ref, history_offset: 0 }, true);
-  await panel.getByRole('button', { name: 'Redi can view', exact: true }).first().click();
-  await page.getByRole('button', { name: 'Allow input' }).click();
+  await page.getByRole('menuitem', { name: 'Ask below', exact: true }).click();
+  await panel.locator('[data-redi-header="' + terminal + '"] .tr-history button').click();
+  await page.getByRole('menuitem', { name: 'Connect to a running task' }).hover({ timeout: 5000 });
+  await page.locator('.floe-floating-submenu:visible').getByRole('menuitem').first().click({ timeout: 5000 });
   await expect(panel.locator('[data-terminal-control="redi"]')).toBeVisible();
+  const sharedByUser = await observe();
+  assert.equal(sharedByUser.input, true);
+  assert(sharedByUser.observation_ref && !('history_rows' in sharedByUser));
+  await next('floeterm_observe_screen', { ...ref, history_offset: 0 }, true);
   const resumed = await observe();
   await input(resumed, "printf 'RESHARED-%s\\n' $shared");
   await delay(200);
   assert((await observe()).screen.join('\n').includes('RESHARED-8372'));
-  report.checks.push('existing session shared view-only, no history, explicit keyboard grant');
+  report.checks.push('join running task with immediate input and no pre-share history');
   await panel.getByRole('button', { name: 'Take over' }).first().click();
   await until(() => !modelState.pending, 'new pause before read-only release');
   await panel.locator('[data-terminal-control="human"] button').first().click();
-  await page.getByRole('button', { name: 'Keep keyboard · read only', exact: true }).first().click();
+  await page.getByRole('menuitem', { name: 'Keep keyboard · read only', exact: true }).first().click();
   await until(() => modelState.pending?.context.includes('control=read_only_continuation'), 'read-only release');
   const readOnly = await observe();
   assert.equal(readOnly.input, false);
@@ -549,6 +561,11 @@ try {
     'user still owns shell',
   );
   report.checks.push('exact history, revocation, terminal survives turn');
+  await panel
+    .locator('[data-redi-header="' + terminal + '"] button')
+    .last()
+    .click();
+  await expect(panel.locator('[data-terminal-redi="' + terminal + '"]')).toBeHidden();
   // Start the next turn through the actual Env App transport and close all
   // views before dispatching its first command. Previous grants must be gone.
   await page.getByRole('button', { name: 'Redi', exact: true }).first().click();

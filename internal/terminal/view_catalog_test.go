@@ -632,3 +632,37 @@ func TestTerminalViewLimitsAndRestartAcrossProjects(t *testing.T) {
 		}
 	}
 }
+
+func TestRediPaneFollowsItsSourceWithoutOwningASession(t *testing.T) {
+	const pair = `{"type":"split","id":"pair","axis":"y","ratio":0.5,"first":{"type":"pane","id":"shell"},"second":{"type":"pane","id":"redi:shell","redi_for":"shell"}}`
+	v := TerminalView{ID: "work", Name: "Work", LayoutJSON: pair}
+	for _, raw := range []string{
+		`{"type":"pane","id":"redi:shell","redi_for":"shell"}`,
+		`{"type":"pane","id":"shell","redi_for":null}`,
+		`{"type":"split","id":"s","axis":"x","ratio":0.5,"first":{"type":"pane","id":"shell","empty":true},"second":{"type":"pane","id":"redi:shell","redi_for":"shell"}}`,
+		`{"type":"split","id":"s","axis":"x","ratio":0.5,"first":` + pair + `,"second":{"type":"pane","id":"duplicate","redi_for":"shell"}}`,
+	} {
+		bad := v
+		bad.LayoutJSON = raw
+		if validateView(bad) == nil {
+			t.Fatalf("accepted %s", raw)
+		}
+	}
+	for _, collapse := range []bool{true, false} {
+		c := newMemoryViewCatalog()
+		if _, err := c.Put(v, 0); err != nil {
+			t.Fatal(err)
+		}
+		if ids := viewSessionIDs(pair); !reflect.DeepEqual(ids, []string{"shell"}) {
+			t.Fatal(ids)
+		}
+		if _, ok, err := c.closeSessionPane("shell", collapse); err != nil || !ok {
+			t.Fatal(ok, err)
+		}
+		updated := c.views[v.ID]
+		var pane viewLayoutNode
+		if validateView(updated) != nil || json.Unmarshal([]byte(updated.LayoutJSON), &pane) != nil || !pane.Empty || pane.Type != "pane" {
+			t.Fatal(updated)
+		}
+	}
+}

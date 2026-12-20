@@ -1,6 +1,7 @@
 import { batch, createEffect, createSignal, For, onCleanup, Show } from 'solid-js';
-import { Button, Dialog } from '@floegence/floe-webapp-core/ui';
-import { Bot, CircleStop, Keyboard } from 'lucide-solid';
+import { Button, Dialog, Dropdown } from '@floegence/floe-webapp-core/ui';
+import { Bot, CircleStop, Keyboard, ChevronDown, ExternalLink } from 'lucide-solid';
+import type { SplitWorkspaceEdge } from '@floegence/floe-webapp-core/layout';
 import { terminalSharingText } from '../i18n/locales/terminalSharing';
 import { useI18n } from '../i18n';
 import { useEnvContext } from '../pages/EnvContext';
@@ -94,14 +95,6 @@ export function createTerminalSharing(enabled: () => boolean, project: () => str
     return waits().some((w) => w.thread_id === h.thread_id && w.id !== h.id) ? copy().giveBack : copy().resume;
   };
   const [known, setKnown] = createSignal(false);
-  const [selected, setSelected] = createSignal('');
-  type Selection = { text: string; truncated: boolean };
-  const [selection, setSelection] = createSignal<Selection>();
-  const select = (id: string, quote?: Selection) =>
-    batch(() => {
-      setSelection(quote);
-      setSelected(id);
-    });
   const [busy, setBusy] = createSignal(false);
   const [failed, setFailed] = createSignal('');
   const [unconfirmed, setUnconfirmed] = createSignal('');
@@ -116,7 +109,6 @@ export function createTerminalSharing(enabled: () => boolean, project: () => str
     setStopped(new Set<string>());
     setSessions({});
     setWaits([]);
-    select('');
     setClosing(undefined);
     setKnown(false);
     setFailed('');
@@ -158,10 +150,6 @@ export function createTerminalSharing(enabled: () => boolean, project: () => str
     });
   });
   const grant = (id: string) => sessions()[id];
-  const show = (id: string, quote?: Selection) => {
-    setFailed('');
-    select(id, quote);
-  };
   const resetStop = (id: string) =>
     setStopped((ids) => {
       if (!ids.has(id)) return ids;
@@ -282,79 +270,135 @@ export function createTerminalSharing(enabled: () => boolean, project: () => str
       </Show>
     </Dialog>
   );
-  const Controls = (props: { id: string }) => (
-    <Show when={props.id}>
-      <div
-        class="tr-controls"
-        data-thread-id={grant(props.id)?.thread_id}
-        data-turn-id={grant(props.id)?.turn_id}
-        data-terminal-control={grant(props.id) ? (grant(props.id).input ? 'redi' : 'human') : undefined}
+  const Controls = (props: {
+    id: string;
+    directions: { id: SplitWorkspaceEdge; label: string; icon: () => import('solid-js').JSX.Element }[];
+    disabled: boolean;
+    ask: (edge: SplitWorkspaceEdge) => void;
+    runtime: () => import('./TerminalSessionRuntime').TerminalSessionRuntimeActions | undefined;
+  }) => {
+    const items = () => {
+      const g = grant(props.id);
+      const commands = !g
+        ? []
+        : [
+            { id: 'chat', label: copy().chat, icon: () => <ExternalLink size={14} /> },
+            ...(!g.input && g.can_input
+              ? [{ id: 'give', label: giveLabel(props.id), disabled: busy() || !known() }]
+              : []),
+            ...(waitFor(props.id) ? [{ id: 'readonly', label: copy().keepKeys, disabled: busy() || !known() }] : []),
+          ];
+      return [
+        ...commands,
+        ...(commands.length && props.directions.length ? [{ id: 'divider', separator: true, label: '' }] : []),
+        ...props.directions.map((item) => ({ ...item, disabled: props.disabled })),
+      ];
+    };
+    const choose = (item: string) => {
+      const g = grant(props.id);
+      setFailed('');
+      if (item === 'chat') {
+        if (g) {
+          if (project()) props.ask('bottom');
+          else env.openFlowerConversation(g.thread_id);
+        }
+        return;
+      }
+      if (item === 'give' || item === 'readonly') {
+        if (g) void change(props.id, item, g, props.runtime());
+        return;
+      }
+      const direction = props.directions.find((d) => d.id === item);
+      if (direction && !props.disabled) props.ask(direction.id);
+    };
+    const trigger = () => (
+      <button
+        type="button"
+        class="tr-trigger"
+        data-terminal-share={props.id}
+        title={i18n.t('terminal.askFlower')}
+        aria-label={grant(props.id) ? undefined : i18n.t('terminal.askFlower')}
+        disabled={!grant(props.id) && props.disabled}
+        onClick={() => {
+          if (project() && !grant(props.id)) props.ask('bottom');
+        }}
       >
-        <button
-          type="button"
-          class="tr-trigger"
-          data-terminal-share={props.id}
-          title={i18n.t('terminal.askFlower')}
-          aria-label={grant(props.id) ? undefined : i18n.t('terminal.askFlower')}
-          onClick={() => (selected() === props.id ? select('') : show(props.id))}
+        <Bot size={15} />
+        <span>
+          {!known() && grant(props.id)
+            ? copy().unknown
+            : grant(props.id)?.pending
+              ? copy().waiting
+              : grant(props.id)?.input
+                ? copy().writing
+                : waitFor(props.id)
+                  ? waitLabel(props.id)
+                  : grant(props.id)
+                    ? copy().reading
+                    : i18n.t('terminal.askFlower')}
+        </span>
+        <Show when={!project() || grant(props.id)}>
+          <ChevronDown size={11} />
+        </Show>
+      </button>
+    );
+    return (
+      <Show when={props.id}>
+        <div
+          class="tr-controls"
+          data-thread-id={grant(props.id)?.thread_id}
+          data-turn-id={grant(props.id)?.turn_id}
+          data-terminal-control={grant(props.id) ? (grant(props.id).input ? 'redi' : 'human') : undefined}
         >
-          <Bot size={15} />
-          <span>
-            {!known() && grant(props.id)
-              ? copy().unknown
-              : grant(props.id)?.pending
-                ? copy().waiting
-                : grant(props.id)?.input
-                  ? copy().writing
-                  : waitFor(props.id)
-                    ? waitLabel(props.id)
-                    : grant(props.id)
-                      ? copy().reading
-                      : i18n.t('terminal.askFlower')}
-          </span>
-        </button>
-        <Show when={grant(props.id)}>
-          {(g) => (
-            <>
-              <Show when={g().input}>
+          <Show when={!project() || grant(props.id)} fallback={trigger()}>
+            <Dropdown
+              align="end"
+              items={items}
+              onSelect={choose}
+              trigger={trigger()}
+              disabled={!grant(props.id) && props.disabled}
+            />
+          </Show>
+          <Show when={grant(props.id)}>
+            {(g) => (
+              <>
+                <Show when={g().input}>
+                  <button
+                    type="button"
+                    class="tr-take"
+                    title={copy().take}
+                    aria-label={copy().take}
+                    disabled={busy() || !known()}
+                    onClick={() => void change(props.id, 'take', g())}
+                  >
+                    <Keyboard size={14} />
+                    <span>{copy().take}</span>
+                  </button>
+                </Show>
                 <button
                   type="button"
-                  class="tr-take"
-                  title={copy().take}
-                  aria-label={copy().take}
+                  title={copy().stop}
+                  aria-label={copy().stop}
                   disabled={busy() || !known()}
-                  onClick={() => void change(props.id, 'take', g())}
+                  onClick={() => void change(props.id, 'stop', g())}
                 >
-                  <Keyboard size={14} />
-                  <span>{copy().take}</span>
+                  <CircleStop size={15} />
                 </button>
-              </Show>
-              <button
-                type="button"
-                title={copy().stop}
-                aria-label={copy().stop}
-                disabled={busy() || !known()}
-                onClick={() => void change(props.id, 'stop', g())}
-              >
-                <CircleStop size={15} />
-              </button>
-            </>
-          )}
-        </Show>
-        <Show when={failed() === props.id}>
-          <button type="button" role="alert" title={copy().failed} onClick={() => show(props.id)}>
-            !
-          </button>
-        </Show>
-      </div>
-    </Show>
-  );
+              </>
+            )}
+          </Show>
+          <Show when={failed() === props.id}>
+            <button type="button" role="alert" title={copy().failed} onClick={() => props.ask('bottom')}>
+              !
+            </button>
+          </Show>
+        </div>
+      </Show>
+    );
+  };
   return {
     Controls,
     DialogView,
-    show,
-    selected,
-    selection,
     sessions,
     waits,
     waitFor,
@@ -366,7 +410,6 @@ export function createTerminalSharing(enabled: () => boolean, project: () => str
         { terminal_ref: id, thread_id: g.thread_id, turn_id: g.turn_id, revision: g.revision, after_sequence: after },
         signal,
       ),
-    select,
     scope,
     known,
     failed,

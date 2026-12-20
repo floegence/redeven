@@ -671,9 +671,9 @@ export type FlowerEmbeddedConversation = Readonly<{
   composerContext?: JSX.Element;
   terminal?: Readonly<{
     sourceID: string;
+    attached: boolean;
     selection?: Readonly<{ label: string; text: string; truncated: boolean; consume: () => void }>;
     render: (permission: FlowerPermissionType | undefined, active: boolean) => JSX.Element;
-    label: (permission: FlowerPermissionType | undefined, active: boolean) => string | undefined;
     capture: (permission: FlowerPermissionType | undefined, active: boolean, queue: boolean, threadID: string) => FlowerTurnLaunchInput['terminal_share'] | string;
   }>;
   /** Opt into an explicit directory-reference picker owned by the canonical draft. */
@@ -2502,7 +2502,10 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   ));
   const newConversationDefaults = () => reactiveDraftSnapshotFor(currentComposerSessionKey()).value.inherited_defaults
     ?? snapshot()?.conversation_preferences;
-  const defaultComposerPermissionType = createMemo<FlowerPermissionType>(() => snapshot()?.defaults.permission_type ?? 'approval_required');
+  // Only new ordinary terminal conversations use this default. Existing
+  // threads, project policy and explicit draft choices retain their settings.
+  const terminalDraftDefault = (): FlowerPermissionType | undefined => props.embeddedConversation?.ordinaryDraft && props.embeddedConversation.terminal?.attached ? 'full_access' : undefined;
+  const defaultComposerPermissionType = createMemo<FlowerPermissionType>(() => terminalDraftDefault() ?? snapshot()?.defaults.permission_type ?? 'approval_required');
   const selectedThreadPermissionType = createMemo<FlowerPermissionType | undefined>(() => {
     const pending = pendingPermissionPatch();
     const threadID = trimString(selectedThreadID());
@@ -7747,7 +7750,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const draftReasoningSelection = !selectedID ? frozenReasoningSelection : undefined;
     const draftModelID = !selectedID ? frozenDraft.model_id ?? '' : '';
     const launchModelID = frozenDraft.model_id ?? frozenModelID;
-    const draftPermissionType = !selectedID ? frozenDraft.permission_type_override : undefined;
+    const draftPermissionType = !selectedID ? frozenDraft.permission_type_override ?? terminalDraftDefault() : undefined;
     const draftWorkingDir = !selectedID ? frozenDraft.working_dir ?? '' : '';
     let cancelRequested = false;
     // Transport ownership is request-scoped. Once the immutable request has
@@ -16928,7 +16931,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                           />
                         )}
                       </Show>
-                      <FlowerComposerActions sendLabel={props.embeddedConversation?.terminal?.label(displayedPermissionType(), selectedThreadHasActiveTurnEvidence())} action={composerPrimaryActionKind()} chat={copy().chat} disabled={composerPrimaryActionDisabled()}
+                      <FlowerComposerActions action={composerPrimaryActionKind()} chat={copy().chat} disabled={composerPrimaryActionDisabled()}
                         sending={!!selectedComposerPendingSend()} preparingSend={composerSendPreparing()} resuming={resumingThreads().has(selectedThreadID())}
                         commandLabel={goalCommand() || composerCommandSuggested() === '/goal' ? copy().chat.goalTitle : composerCommandSuggested() === '/plugin' ? '/plugin' : copy().chat.compactContext}
                         canStop={selectedThreadCanStop()} stopLabel={selectedThreadStopLabel()} stopping={selectedThreadStopPending()}

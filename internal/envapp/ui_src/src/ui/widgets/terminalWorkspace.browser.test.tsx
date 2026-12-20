@@ -2,6 +2,7 @@ import { batch, createSignal } from 'solid-js';
 import { render } from 'solid-js/web';
 import { afterEach, expect, it } from 'vitest';
 import { presetSplitWorkspace, dockSplitWorkspaceItem, measureSplitWorkspace, splitWorkspaceItems, type SplitWorkspaceLayout } from '@floegence/floe-webapp-core/layout';
+import { isTerminalViewLayout, viewSessionIds } from '../services/terminalViewLayout';
 import { createTerminalWorkspace } from './terminalWorkspace';
 let dispose: (() => void) | undefined;
 afterEach(() => {
@@ -294,4 +295,78 @@ it('arranges an inactive view without changing selection and preserves its vacan
   expect(workspace.layout()).toBe(current);
   expect(workspace.activeViewId()).toBe('current');
   expect(active()).toBe('a');
+});
+
+it('docks, swaps, rearranges and retires Redi leaves without giving them terminal ownership', async () => {
+  const { createTerminalViewCatalog } = await import('../services/terminalViewCatalog');
+  const [active, setActive] = createSignal<string | null>('a');
+  let workspace!: ReturnType<typeof createTerminalWorkspace>;
+  let catalog!: ReturnType<typeof createTerminalViewCatalog>;
+  const layout = presetSplitWorkspace('columns', ['a','b'], () => 's')!;
+  const views = [{ id:'view', name:'View', revision:1, createdAtMs:1, updatedAtMs:1, layout }];
+  dispose = render(() => {
+    catalog = createTerminalViewCatalog({ scope: () => 'env', connected: () => true, rpc: {
+      listViews: async () => ({revision:1, views}), updateViews: async () => ({revision:1, views}), onViewsChanged: () => () => undefined,
+    } });
+    workspace = createTerminalWorkspace({ catalog, storageKey: () => 'terminal-workspace-test', sessionIds: () => ['a','b'], hydrated: () => true, activeId: active, select: setActive });
+    return <div />;
+  }, document.body);
+  await expect.poll(catalog.ready).toBe(true);
+  const verify = () => {
+    expect(isTerminalViewLayout(workspace.layout())).toBe(true);
+    expect(viewSessionIds(workspace.layout()).sort()).toEqual(['a','b']);
+    expect(catalog.ownerOf('redi:a')).toBeUndefined();
+    expect(workspace.unavailablePaneIds()).toEqual([]);
+    expect(active()).toBe('a');
+  };
+  for (const edge of ['left','right','top','bottom'] as const) {
+    expect(workspace.dockRedi('a',edge)).toBe(true);
+    const panes = measureSplitWorkspace(workspace.layout()).panes;
+    expect(panes.size).toBe(3);
+    const chat = panes.get('redi:a')!, source = panes.get('a')!;
+    expect({left:chat.x < source.x, right:chat.x > source.x, top:chat.y < source.y, bottom:chat.y > source.y}[edge]).toBe(true);
+    verify();
+  }
+  workspace.dockRedi('b','right');
+  workspace.activatePane('redi:a');
+  workspace.commit(dockSplitWorkspaceItem(workspace.layout(),'redi:a','b','center','swap'));
+  workspace.commit(dockSplitWorkspaceItem(workspace.layout(),'redi:b','a','top','move'));
+  expect(workspace.paneIds().sort()).toEqual(['a','b','redi:a','redi:b']);
+  for (const choice of workspace.availableArrangements()) {
+    workspace.applyArrangement(choice.id);
+    expect(workspace.activePaneId()).toBe('redi:a');
+    verify();
+  }
+  workspace.closeRedi('a');
+  verify();
+  expect(workspace.activePaneId()).toBe('a');
+  workspace.detachSession('b','view');
+  expect(workspace.paneIds()).not.toContain('redi:b');
+  expect(workspace.vacantPaneIds()).toHaveLength(1);
+  expect(viewSessionIds(workspace.layout())).toEqual(['a']);
+  expect(isTerminalViewLayout({type:'pane',id:'redi:a',redi_for:'a'})).toBe(false);
+  expect(isTerminalViewLayout({type:'pane',id:'redi:a'})).toBe(false);
+});
+
+it('keeps the live layout on save echo but replaces it on a remote divider move', async () => {
+  const { createTerminalViewCatalog } = await import('../services/terminalViewCatalog');
+  let catalog!: ReturnType<typeof createTerminalViewCatalog>;
+  let notify!: Parameters<Parameters<typeof createTerminalViewCatalog>[0]['rpc']['onViewsChanged']>[0];
+  dispose = render(() => {
+    catalog = createTerminalViewCatalog({ scope: () => 'env', connected: () => true, rpc: {
+      listViews: async () => ({revision:1, views:[]}),
+      updateViews: async () => ({revision:2, views:[{...view, layout: structuredClone(layout)}]}),
+      onViewsChanged: cb => { notify = cb; return () => undefined; },
+    } });
+    return <div />;
+  }, document.body);
+  const layout = {type:'split', id:'pair', axis:'x', ratio:0.5, first:{type:'pane',id:'a'}, second:{type:'pane',id:'redi:a',redi_for:'a'}} as const;
+  const view = {id:'view', name:'View', layout, revision:2, createdAtMs:1, updatedAtMs:2};
+  await expect.poll(catalog.ready).toBe(true);
+  catalog.put(view);
+  await expect.poll(catalog.pending).toBe(false);
+  expect(catalog.views()[0].layout).toBe(layout);
+  const changed = { ...layout, ratio:0.4 };
+  notify({revision:3,views:[{...view,revision:3,layout:changed}]});
+  expect(catalog.views()[0].layout).toBe(changed);
 });

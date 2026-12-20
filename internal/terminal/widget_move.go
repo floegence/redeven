@@ -68,6 +68,9 @@ func (m *Manager) MoveWidgetSession(req WidgetSessionMove, commit WidgetMoveComm
 			return err
 		}
 		result := mapViewPanes(&root, func(node *viewLayoutNode) *viewLayoutNode {
+			if node.RediFor == req.SessionID {
+				return nil
+			}
 			if !node.Empty && node.ID == req.SessionID {
 				return &viewLayoutNode{Type: "pane", ID: "vacant-" + rand.Text(), Empty: true}
 			}

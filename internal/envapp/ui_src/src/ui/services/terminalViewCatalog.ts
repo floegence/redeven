@@ -1,6 +1,6 @@
 import { batch, createEffect, createMemo, createSignal, onCleanup, untrack, type Accessor } from 'solid-js';
 import { splitWorkspaceItems, type SplitWorkspaceLayout } from '@floegence/floe-webapp-core/layout';
-import { isTerminalViewLayout, viewSessionIds, vacateViewSessions } from './terminalViewLayout';
+import { type TerminalViewLayout, isTerminalViewLayout, viewSessionIds, vacateViewSessions } from './terminalViewLayout';
 import type { RedevenV1Rpc } from '../protocol/redeven_v1/contract';
 import type { TerminalView, TerminalViewSnapshot, TerminalViewsUpdateRequest } from '../protocol/redeven_v1/sdk/terminalViews';
 
@@ -11,6 +11,15 @@ type ViewDraft = Omit<WorkspaceView, 'revision' | 'createdAtMs' | 'updatedAtMs'>
 function samePaneIds(a: SplitWorkspaceLayout, b: SplitWorkspaceLayout) {
   const left = splitWorkspaceItems(a), right = splitWorkspaceItems(b);
   return left.length === right.length && left.every((id, index) => id === right[index]);
+}
+
+// SplitWorkspace commits an in-flight pointer resize only while its starting
+// layout is current. A save acknowledgement or unrelated update can replace
+// every object in the snapshot even when this view is unchanged.
+function sameLayout(a: TerminalViewLayout, b: TerminalViewLayout): boolean {
+  if (a.id !== b.id) return false;
+  if (a.type === 'pane') return b.type === 'pane' && a.empty === b.empty && a.redi_for === b.redi_for;
+  return b.type === 'split' && a.axis === b.axis && a.ratio === b.ratio && sameLayout(a.first, b.first) && sameLayout(a.second, b.second);
 }
 
 /** One Environment or Project projection; per-view revisions prevent lost concurrent edits. */
@@ -50,6 +59,7 @@ export function createTerminalViewCatalog(options: {
   const accept = (next: TerminalViewSnapshot, discardDrafts = false) => {
     if (next.projectId !== options.projectId?.()) throw new Error('Terminal view scope mismatch');
     const owners = new Set<string>();
+    const existing = new Map(project(snapshot(), drafts()).map(view => [view.id, view.layout]));
     const views = next.views.map(view => {
       // Layout validation belongs at the UI adapter, using the published owner.
       if (!isTerminalViewLayout(view.layout)) throw new Error('Invalid terminal view layout');
@@ -57,7 +67,8 @@ export function createTerminalViewCatalog(options: {
         if (owners.has(id)) throw new Error('Duplicate terminal view membership');
         owners.add(id);
       }
-      return { ...view, layout: view.layout };
+      const previous = existing.get(view.id);
+      return { ...view, layout: previous && sameLayout(previous, view.layout) ? previous : view.layout };
     });
     if (next.revision < snapshot().revision) return;
     // A conflicting remote transfer must not publish two local owners while

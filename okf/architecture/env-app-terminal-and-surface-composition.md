@@ -18,11 +18,13 @@ Floeterm owns presets and rendering. `.terminal-theme.json` v1 specifies only `k
 
 `redeven theme terminal list/schema/export/validate/import` manages files independently of preferences and sessions. Design with Redi uses [scoped import](../desktop/desktop-shell-theme-state.md) with terminal validation/storage. Settings stages drafts. Install deliveries from preview.
 
-The [Redi window](../ui/flower-terminal-activity.md#shared-shell-controls) follows the same PTY and has no workspace placement of its own. The focused human controller alone supplies its geometry. A handback checks pending IME composition, immediate keys, queued interactions and the ordered resize acknowledgement without reactivating a former controller.
+The [floating terminal in Redi](../ui/flower-terminal-activity.md#shared-shell-controls) follows the same PTY and has no workspace placement of its own. The focused human controller alone supplies its geometry. A handback checks pending IME composition, immediate keys, queued interactions and the ordered resize acknowledgement without reactivating a former controller.
 
 ## Placement
 
 Split creates a Runtime view, then edits update it. [Groups](../ui/terminal-session-groups.md) own limits, templates, launch and close. Floe SplitWorkspace docks, swaps, balances 2–32 slots and resizes accessibly. Preserve order, selection, vacancies and unavailable sessions when fitting members. Disable single-slot adjustment. Truncate only names. Separate menu and thumbnail targets.
+
+An [Ask Redi](../ui/flower-terminal-activity.md#shared-shell-controls) pane is a leaf in this same tree. A layout may contain one `redi:<source>` per occupied shell. Its `redi_for` must match that shell in the same view. Validate this on both sides, restore occupancy metadata after docking and exclude it from session ownership and transport. Removing or transferring the source retires its chat leaf. Keep the layout object stable on identical save echoes so ongoing pointer resizes can commit. Compact tabs select a chat without sending its pane ID to a session.
 
 Occupied splits launch within group at verified local cwd or group startup directory. Never infer cwd from membership. Vacancies split four ways via upper-right button or menu. Both accept same-view sessions. Keep target selected. Alt+Shift+Left/Right cycles without overlay/maximize. Mobile tabs retain desktop trees. Use pane colors and sidebar shell tokens. Support hover, keys and touch. Fence on Environment/view changes.
 

@@ -2,6 +2,7 @@
 
 ## 2026-12-19
 
+- Dock [Ask Redi](ui/flower-terminal-activity.md#shared-shell-controls) in the [terminal view tree](architecture/env-app-terminal-and-surface-composition.md#placement) with one-step input sharing and stable resize acknowledgements.
 - Keep [tool positions and compaction status](ui/flower-timeline-ordering.md) consistent across readers as live updates and pages arrive.
 - Ask Redi to check whether the user's goal is already met before [suggesting a message](ui/flower-conversation-preferences.md#message-suggestions).
 - Preserve the reading position of [thinking details](ui/flower-activity-interaction.md#thinking-and-motion) and check [native Desktop interaction](desktop/desktop-test-lifecycle.md#evidence).

@@ -1,6 +1,6 @@
 export { resolveSystemTerminalThemeColors } from '../services/systemTerminalTheme';
 import { registerFlowerPageReader } from '../flower/FlowerContextSource';
-import { TerminalRediPane, type ProjectChatDestination } from './TerminalRediPane';
+import { createTerminalRedi, type ProjectChatDestination } from './TerminalRediPane';
 import { createTerminalSharing } from './TerminalSharing';
 import { TerminalLayoutPicker } from './TerminalLayoutPicker';
 import { TerminalViewList } from './TerminalViewList';
@@ -19,11 +19,11 @@ import './adaptive-sidebar.css';
 import './terminal-workspace.css';
 import { SplitWorkspace, dockSplitWorkspaceItem, splitWorkspaceItems, splitWorkspacePane, type SplitWorkspaceEdge, type SplitWorkspaceLayout } from '@floegence/floe-webapp-core/layout';
 import { createTerminalWorkspace } from './terminalWorkspace';
-import { isTerminalViewLayout, terminalSplitTargets, terminalViewLimit } from '../services/terminalViewLayout';
+import { decorateView, rediPaneId, rediSource, isTerminalViewLayout, terminalSplitTargets, terminalViewLimit } from '../services/terminalViewLayout';
 import { terminalViewDestination, type TerminalNavigationTarget, type TerminalWidgetLocation } from './terminalWidgetViews';
 import { useResizeObserver } from '@floegence/floe-webapp-core';
 import { measureSplitWorkspace } from '@floegence/floe-webapp-core/layout';
-import { For, Index, Show, batch, createEffect, createMemo, createSignal, createUniqueId, on, onCleanup, untrack } from 'solid-js';
+import { For, Index, mapArray, Show, batch, createEffect, createMemo, createSignal, createUniqueId, on, onCleanup, untrack } from 'solid-js';
 import { cn, createAdaptiveSidebar, createRetainedContent, createUIFirstSelection, deferAfterPaint, isMacLikePlatform, matchKeybind, useCurrentWidgetId, useLayout, useNotification, useResolvedFloeConfig, useTheme, useViewActivation } from '@floegence/floe-webapp-core';
 import { Activity, BugIcon, ChevronDown, Copy, Download, Folder, FolderPlus, Link, Menu, Pencil, Plus, Refresh, Terminal, Trash, X } from '@floegence/floe-webapp-core/icons';
 import { FolderIcon } from '@floegence/floe-webapp-core/file-browser';
@@ -1737,11 +1737,15 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
     if (paneDrop?.sessionId === id && paneDrop.rejected) return;
     if ((workspaceBusy() || paneDrop?.sessionId === id) && !workspace.paneIds().includes(id)) return;
     if (workspace.unavailablePaneIds().includes(id)) return;
-    workspace.activatePane(id);
-    if (workspace.vacantPaneIds().includes(id)) return;
-    clearPendingTerminalFocusIntent();
-    markSessionMounted(id);
-    setActiveSessionId(id);
+    const source = rediSource(id) || id;
+    if (workspace.unavailablePaneIds().includes(source)) return;
+    batch(() => {
+      workspace.activatePane(id);
+      if (workspace.vacantPaneIds().includes(id)) return;
+      clearPendingTerminalFocusIntent();
+      markSessionMounted(source);
+      setActiveSessionId(source);
+    });
   };
   const splitUnavailable = () => workspaceBusy() || workspace.previewingClose() || !connected() || Boolean(terminalCatalog?.viewCatalog && (!terminalCatalog.viewCatalog.ready() || terminalCatalog.viewCatalog.error()));
   const splittablePanes = createMemo(() => terminalSplitTargets(workspace.displayedLayout()));
@@ -1896,7 +1900,11 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
     else workspace.commit(next);
   };
   const commitWorkspaceLayout = (next: SplitWorkspaceLayout | null) => {
-    if (splitUnavailable() || !terminalCatalog?.viewCatalog.ready() || workspace.unavailablePaneIds().length) return;
+    if (splitUnavailable() || workspace.unavailablePaneIds().length) return;
+    if (next) {
+      next = decorateView(next, workspace.displayedLayout());
+      if (!withinDropLimits(next)) { if (paneDrop) paneDrop.rejected = true; return; }
+    }
     if (paneDrop) {
       const drop = paneDrop;
       if (!optimisticClosingSessionIds().has(drop.slotId)) void placeDroppedSession(drop, next);
@@ -2020,6 +2028,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
       const focusIntent = metadata?.restoreFocus ? metadata.focusIntent ?? null : null;
       if (!metadata?.restoreFocus) clearPendingTerminalFocusIntent();
       batch(() => {
+        workspace.activatePane(sessionId ?? '');
         workspace.browseSession(sessionId);
         setActiveSessionId(sessionId);
       });
@@ -2658,7 +2667,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
   };
 
   const shouldAutoFocus = () => {
-    return ownsTerminalAttachment() && shouldRestoreTerminalFocus()
+    return !workspace.activeChat() && ownsTerminalAttachment() && shouldRestoreTerminalFocus()
       && !untrack(() => editingView() || viewMenuEl() || terminalAskMenu() || terminalSidebarMenu() || vacancyMenu());
   };
 
@@ -2749,7 +2758,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
   };
 
   const restoreActiveTerminalFocus = () => {
-    if (!shouldRestoreTerminalFocus()) return;
+    if (workspace.activeChat() || !shouldRestoreTerminalFocus()) return;
     const sid = activeSessionId();
     if (sid) restoreTerminalSessionFocus(captureTerminalFocusRestoreIntent(sid));
   };
@@ -3332,7 +3341,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
   ) => {
     const sid = String(sessionId ?? '').trim();
     if (!sid || clearingSessionId()) return;
-    if (sharing.reserved(sid)) { sharing.show(sid); return; }
+    if (sharing.reserved(sid)) { askFromTerminal(sid); return; }
     setClearingSessionId(sid);
     setError(null);
 
@@ -3533,7 +3542,25 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
       .filter((session) => !visibleSessionIds.has(session.id));
     return preserveStableTerminalSessionReferences([...list, ...retainedSessions], previous);
   }, []);
-  const sessionPanelIds = createMemo(() => [...new Set([...renderableSessions().map(session => session.id), ...workspace.vacantPaneIds(), ...workspace.unavailablePaneIds(), ...(splitPreview() ? [pendingPane] : [])])]);
+  const chatPanes = createMemo(() => splitWorkspaceItems(renderedLayout()).filter(id => rediSource(id)));
+  const chatControllers = mapArray(() => renderableSessions().map(session => session.id), id => createTerminalRedi({
+    id, sharing, runtime: () => actionsRegistry.get(id),
+    get title() { return sessionListItemById().get(id)?.title || id; },
+    get selected() { return workspace.activeChat() === rediPaneId(id); },
+    get visible() {
+      return chatPanes().includes(rediPaneId(id)) && (!compactPanes() || workspace.activeChat() === rediPaneId(id)) && view.visible() && displayModeSelected();
+    },
+    get useProject() { return props.useProjectChat; },
+    close: () => {
+      if (splitUnavailable()) return;
+      batch(() => { workspace.closeRedi(id); selectWorkspacePane(id); });
+      restoreActiveTerminalFocus();
+    },
+  }));
+  const chatBySource = createMemo(() => new Map(chatControllers().map(controller => [controller.id, controller])));
+  const ChatHeader = (props: { id: string }) => <Show when={chatBySource().get(rediSource(props.id))} keyed>{chat => <chat.Header />}</Show>;
+  const ChatBody = (props: { id: string }) => <Show when={chatBySource().get(rediSource(props.id))} keyed fallback={<div class="grid h-full place-items-center text-xs">{missingPaneLabel()}</div>}>{chat => <chat.Body />}</Show>;
+  const sessionPanelIds = createMemo(() => [...new Set([...chatPanes(), ...renderableSessions().map(session => session.id), ...workspace.vacantPaneIds(), ...workspace.unavailablePaneIds(), ...(splitPreview() ? [pendingPane] : [])])]);
   createEffect(() => {
     for (const id of workspace.paneIds()) {
       if (sessions().some(session => session.id === id)) markSessionMounted(id);
@@ -4457,15 +4484,35 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
   };
 
   // Keep the clicked identity even if the active pane changes while the menu is open.
-  const askFromTerminal = (id: string, selection?: string) => {
+  const askDirections = () => (['bottom', 'right', 'left', 'top'] as const).map(id => ({
+    id, label: sharing.copy()[id], icon: { bottom: ArrowDown, right: ArrowRight, left: ArrowLeft, top: ArrowUp }[id],
+  }));
+  const askFromTerminal = (id: string, edge?: SplitWorkspaceEdge, selection?: string) => {
     setTerminalAskMenu(null);
     setTerminalSidebarMenu(null);
-    if (!sessionListItemById().has(id)) return;
-    if (activeSessionId() !== id || sessionDrawerOpen()) commitSidebarSessionSelection(id);
+    const chat = chatBySource().get(id);
+    if (!chat || splitUnavailable()) return;
+    if (!workspace.displayedPaneIds().includes(id) || sessionDrawerOpen()) sessionSelection.commitNow(id);
+    if (!props.useProjectChat) {
+      const pane = rediPaneId(id);
+      if ((edge || !chatPanes().includes(pane)) && ((!workspace.activeViewId() && !canAddView()) || !workspace.dockRedi(id, edge ?? 'bottom'))) {
+        setError(i18n.t('terminalLayoutLimit'));
+        return;
+      }
+      selectWorkspacePane(pane);
+    }
     const text = selection?.trim();
     const chars = text ? Array.from(text) : [];
-    sharing.show(id, text ? { text: chars.slice(0, MAX_INLINE_TERMINAL_CONTEXT_CHARS).join(''), truncated: chars.length > MAX_INLINE_TERMINAL_CONTEXT_CHARS } : undefined);
+    chat.ask(text ? { text: chars.slice(0, MAX_INLINE_TERMINAL_CONTEXT_CHARS).join(''), truncated: chars.length > MAX_INLINE_TERMINAL_CONTEXT_CHARS } : undefined);
   };
+  const askMenu = (id: string, selection?: string): FloatingContextMenuItem => {
+    const item = { id: 'ask-flower', label: i18n.t('terminal.askFlower'), icon: RediContextMenuIcon, disabled: splitUnavailable() };
+    if (props.useProjectChat || chatPanes().includes(rediPaneId(id))) return { ...item, kind: 'action', onSelect: () => askFromTerminal(id, undefined, selection) };
+    return { ...item, kind: 'submenu', children: askDirections().map(direction => ({ ...direction, onSelect: () => askFromTerminal(id, direction.id, selection) })) };
+  };
+  const AskControls = (target: { id: string }) => <sharing.Controls id={target.id} disabled={splitUnavailable()}
+    runtime={() => actionsRegistry.get(target.id)} ask={edge => askFromTerminal(target.id, edge)}
+    directions={props.useProjectChat ? [] : askDirections().map(({id, label, icon: Icon}) => ({ id, label, icon: () => <Icon size={14} /> }))} />;
 
   const moveTerminal = async (move: import('./terminalWidgetViews').TerminalMove) => {
     if (workspaceBusy() || !props.moveTerminal) return;
@@ -4496,13 +4543,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
   const buildTerminalAskMenuItems = (menu: NonNullable<ReturnType<typeof terminalAskMenu>>): FloatingContextMenuItem[] => {
     const item = sessionListItemById().get(menu.selection.sessionId);
     const primaryItems: FloatingContextMenuItem[] = [
-      {
-        id: 'ask-flower',
-        kind: 'action',
-        label: i18n.t('terminal.askFlower'),
-        icon: RediContextMenuIcon,
-        onSelect: () => askFromTerminal(menu.selection.sessionId, menu.selection.selectionText),
-      },
+      askMenu(menu.selection.sessionId, menu.selection.selectionText),
     ];
     if (item?.canBrowsePath || item?.remote) {
       primaryItems.push({
@@ -4610,14 +4651,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
     const moveTargets = terminalGroups()
       .filter((group) => group.id !== sessions().find((session) => session.id === item.id)?.groupId);
     return [
-      {
-        id: 'sidebar-ask-flower',
-        contextActionId: 'assistant.ask.flower',
-        kind: 'action',
-        label: i18n.t('terminal.askFlower'),
-        icon: RediContextMenuIcon,
-        onSelect: () => askFromTerminal(item.id),
-      },
+      askMenu(item.id),
       {
         id: 'sidebar-copy-path',
         kind: 'action',
@@ -4902,14 +4936,18 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
   const handleRootShortcutKeyDown: (e: KeyboardEvent) => void = (e) => {
     if (e.isComposing) return;
     if (e.altKey && e.shiftKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
-      const ids = workspace.paneIds();
+      const ids = splitWorkspaceItems(workspace.displayedLayout());
       if (ids.length > 1) {
         e.preventDefault(); e.stopPropagation();
-        const index = ids.indexOf(activeSessionId() ?? '');
-        requestSessionSelection(ids[(index + (e.key === 'ArrowRight' ? 1 : ids.length - 1)) % ids.length], true);
+        const index = ids.indexOf(workspace.activePaneId() ?? '');
+        const next = ids[(index + (e.key === 'ArrowRight' ? 1 : ids.length - 1)) % ids.length];
+        selectWorkspacePane(next);
+        if (rediSource(next)) chatBySource().get(rediSource(next))?.focusComposer();
+        else restoreActiveTerminalFocus();
       }
       return;
     }
+    if (e.target instanceof Element && e.target.closest('[data-terminal-redi]')) return;
     if (matchesPlainPrimaryModShortcut(e, 'f')) {
       e.preventDefault();
       e.stopPropagation();
@@ -5103,7 +5141,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
         dragPreviewBoundary={navigationContainer}
         footerActions={<Show when={!navigationOverlay()}>
           <FeedbackIndicator label={i18n.t('terminal.title')} closeLabel={i18n.t('common.actions.close')} restoreFocus={() => rootEl ?? undefined} entries={error() ? [{ id: 'terminal', severity: 'error', summary: error()! }] : []} />
-          <Show when={!showPaneHeaders()}><sharing.Controls id={activeSessionId() ?? ''} /></Show>
+          <Show when={!showPaneHeaders()}><AskControls id={activeSessionId() ?? ''} /></Show>
           <TerminalLayoutPicker layout={workspace.layout()} choices={workspace.availableArrangements()} disabled={workspaceBusy() || !connected()} onSelect={applyWorkspaceArrangement} />
           <Dropdown align="end"
             trigger={<Button size="sm" variant="ghost" class="h-7 w-7 p-0" aria-label={i18n.t('terminal.moreOptions')} title={i18n.t('terminal.moreOptions')}><MoreVerticalIcon class="h-3.5 w-3.5" /></Button>}
@@ -5363,8 +5401,9 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
                 <For each={splitWorkspaceItems(renderedLayout())}>{id => id === pendingPane ? <button type="button" class="shrink-0 px-2 text-xs" disabled aria-busy="true">{i18n.t('terminal.creatingStatus')}</button> : <button type="button" aria-pressed={workspace.activePaneId() === id}
                   class="shrink-0 rounded px-2 text-xs" classList={{ 'bg-accent text-accent-foreground': workspace.activePaneId() === id }}
                   disabled={workspace.unavailablePaneIds().includes(id)}
-                  onClick={() => selectWorkspacePane(id)}>{workspace.vacantPaneIds().includes(id) ? i18n.t('terminal.newSession') : sessionListItemById().get(id)?.title ?? missingPaneLabel()}</button>}</For>
+                  onClick={() => selectWorkspacePane(id)}>{rediSource(id) ? 'Redi · ' + (sessionListItemById().get(rediSource(id))?.title || '') : workspace.vacantPaneIds().includes(id) ? i18n.t('terminal.newSession') : sessionListItemById().get(id)?.title ?? missingPaneLabel()}</button>}</For>
               </nav>
+              <Show when={workspace.activeChat()}>{id => <div class="flex h-10 shrink-0 items-center border-b border-border px-2"><ChatHeader id={id()} /></div>}</Show>
             </Show>
             <div
               ref={setTerminalContextMenuHostEl}
@@ -5391,7 +5430,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
                 />
               </Show>
               <Show when={workspace.activeViewId() || sessions().length > 0 || visiblePendingTerminalSessions().length > 0}>
-                <div class="h-full" ref={element => {
+                <div class="relative h-full" data-floe-dialog-surface-host="true" data-floe-surface-portal-layer="true" ref={element => {
                   element.addEventListener('drop', handleWorkspaceDrop, true);
                   const preventVacancyDrag = (event: DragEvent) => {
                     const id = (event.target as Element).closest<HTMLElement>('[data-floe-split-header]')?.dataset.floeSplitHeader;
@@ -5408,7 +5447,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
                     onLayoutChange={commitWorkspaceLayout} onActivate={selectWorkspacePane}
                     externalDragType={terminalCatalog?.viewCatalog && !terminalCatalog.viewCatalog.ready() ? undefined : "application/x-redeven-terminal-session"}
                     resolveExternalDrag={event => { const id = event.dataTransfer?.getData('application/x-redeven-terminal-session'); return id && sessions().some(session => session.id === id) ? id : null; }}
-                    renderHeader={sessionId => sessionId === pendingPane ? <span class="truncate text-xs text-muted-foreground">{i18n.t('terminal.creatingStatus')}</span> : <Show when={!workspace.vacantPaneIds().includes(sessionId)} fallback={<>
+                    renderHeader={sessionId => rediSource(sessionId) ? <ChatHeader id={sessionId} /> : sessionId === pendingPane ? <span class="truncate text-xs text-muted-foreground">{i18n.t('terminal.creatingStatus')}</span> : <Show when={!workspace.vacantPaneIds().includes(sessionId)} fallback={<>
                       <span class="min-w-0 flex-1 truncate text-xs text-muted-foreground">{i18n.t('terminal.newSession')}</span>
                       {vacancySplitButton(sessionId)}
                       {vacancyRemoveButton(sessionId)}
@@ -5419,7 +5458,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
                         <span class="truncate text-xs font-medium">{sessionListItemById().get(sessionId)?.title}</span>
                         <span class="terminal-pane-path truncate text-[11px] text-muted-foreground">{sessionListItemById().get(sessionId)?.subtitle}</span>
                       </span>
-                      <sharing.Controls id={sessionId} />
+                      <AskControls id={sessionId} />
                       <Show when={paneWorkState(sessionId) !== 'idle'}>
                         <span class="redeven-terminal-work-status inline-flex h-5 w-5 shrink-0 items-center justify-center text-[var(--redeven-status-success-foreground)]"
                           data-terminal-work-state={paneWorkState(sessionId)} role="img"
@@ -5434,6 +5473,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
                       </Show>
                     </Show>}
                     renderItem={(sessionId, visible) => {
+                      if (rediSource(sessionId)) return <ChatBody id={sessionId} />;
                       if (sessionId === pendingPane) return <TerminalLoadingPane />;
                       const sessionForId = createMemo(() => renderableSessions().find((session) => session.id === sessionId) ?? null);
                       const mountedSessionForId = createMemo(() => (
@@ -5463,14 +5503,12 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
                         <Show when={workspace.unavailablePaneIds().includes(sessionId)}><div role="status" class="grid h-full place-items-center text-xs text-muted-foreground">{missingPaneLabel()}</div></Show>
                         <Show when={mountedSessionForId()}>
                           {/* Keep runtime identity tied to sessionId; metadata snapshots may replace session objects. */}
-                          <TerminalRediPane id={sessionId} runtime={() => actionsRegistry.get(sessionId)} sharing={sharing} panel={panelId} title={sessionListItemById().get(sessionId)?.title || sessionId}
-                            visible={visible() && view.visible() && displayModeSelected()} useProject={props.useProjectChat}>
                             <TerminalSessionRuntime
                               inputReserved={() => sharing.reserved(sessionId)}
                               followInput={terminalPrefs.followInput}
                               session={mountedSessionForId() as TerminalSessionInfo}
                               variant={variant}
-                              active={() => activeDisplaySessionId() === sessionId}
+                              active={() => !workspace.activeChat() && activeDisplaySessionId() === sessionId}
                               visible={visible}
                               connected={connected}
                               protocolClient={() => protocol.session?.()}
@@ -5511,7 +5549,6 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
                               onTerminalExternalLinkOpen={openTerminalExternalLink}
                               onNameUpdate={handleNameUpdate}
                             />
-                          </TerminalRediPane>
                         </Show>
                         </Show>
                       );
