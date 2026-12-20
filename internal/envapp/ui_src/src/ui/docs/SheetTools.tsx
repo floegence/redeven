@@ -4,7 +4,8 @@ import { createMemo, createSignal, For, Show } from 'solid-js';
 import { Dialog } from '../primitives/EnvAppModal';
 import { useI18n } from '../i18n';
 import { address, letter, maxCells, maxSheets, extent, type Worksheet, type Cell } from './workbook';
-import { canShift, matches, replaceInputs, type GridOperation, type Rectangle } from './sheetOperations';
+import { areas, overlap } from './gridRules';
+import { shiftedLayout, canShift, matches, replaceInputs, type GridOperation, type Rectangle } from './sheetOperations';
 import type { Label } from './workspace';
 export type Panel = 'sheetStructure' | 'sheetOrder' | 'sheetFind';
 export type Filter = { column: number; start: number; last: number; text: string };
@@ -50,7 +51,13 @@ export function SheetTools(props: {
       count = (axis === 'x' ? sel.right : sel.bottom) - at + 1;
     const op = { kind: 'axis' as const, sheet: idx, axis, at, count, remove };
     if (!canShift(tab, op)) {
-      setError(canShift({ ...tab, charts: undefined }, op) ? 'sheetChartBlocked' : 'sheetLimit');
+      setError(
+        !shiftedLayout(tab, op)
+          ? 'sheetMergedBlocked'
+          : canShift({ ...tab, charts: undefined }, op)
+            ? 'sheetChartBlocked'
+            : 'sheetLimit',
+      );
       return;
     }
     props.run(op);
@@ -59,6 +66,10 @@ export function SheetTools(props: {
     const r = area();
     if ((r.right - r.left + 1) * (r.bottom - r.top + 1) > maxCells) {
       setError('sheetLimit');
+      return;
+    }
+    if (areas(tab.merges).some((m) => overlap(m.rect, r))) {
+      setError('sheetMergedBlocked');
       return;
     }
     props.run({ kind: 'sort', sheet: idx, area: r, column: column(), descending });
@@ -170,7 +181,11 @@ export function SheetTools(props: {
             <Button
               size="sm"
               disabled={stale() || !query() || area().top > data.bottom}
-              onClick={() => props.onFilter({ column: column(), start: area().top, last: data.bottom, text: query() })}
+              onClick={() =>
+                areas(tab.merges).some((m) => m.rect.top !== m.rect.bottom)
+                  ? setError('sheetMergedBlocked')
+                  : props.onFilter({ column: column(), start: area().top, last: data.bottom, text: query() })
+              }
             >
               {t('sheetFilter')}
             </Button>

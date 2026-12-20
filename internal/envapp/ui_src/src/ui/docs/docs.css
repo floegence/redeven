@@ -1339,6 +1339,21 @@
   overflow-wrap: anywhere;
   font-variant-numeric: tabular-nums;
 }
+.docs-range-history {
+  max-height: 22dvh;
+  overflow: auto;
+  margin: 8px 0;
+  font-size: 13px;
+}
+.docs-range-history summary {
+  cursor: pointer;
+  color: var(--floe-accent-ink);
+  font-weight: 550;
+  padding: 4px;
+}
+.docs-range-history .docs-chart-history {
+  margin-bottom: 4px;
+}
 .docs-chart-history {
   display: flex;
   flex-direction: column;

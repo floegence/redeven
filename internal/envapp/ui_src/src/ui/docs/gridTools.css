@@ -1,0 +1,375 @@
+/* Earlier pinned rows paint over later ones so a vertical merge remains interactive. */
+.sheets-grid {
+  isolation: isolate;
+}
+.sheets-head {
+  z-index: 27;
+}
+.sheets-peer[data-pinned='true'] {
+  z-index: 26;
+}
+.sheets-guide {
+  z-index: 28;
+}
+.sheets-row,
+.sheets-head {
+  display: grid;
+  grid-template-columns: var(--pinned);
+  grid-template-rows: 100%;
+}
+.sheets-row-num,
+.sheets-corner {
+  grid-area: 1 / 1;
+  z-index: 5;
+}
+.sheets-row[data-frozen='true'] {
+  box-shadow: none;
+}
+.sheets-row[data-divider='true'] {
+  box-shadow:
+    0 1px color-mix(in srgb, var(--foreground) 22%, var(--background)),
+    0 3px 7px #16214a0a;
+}
+.sheets-cell {
+  background-color: var(--sheet-paper);
+}
+.sheets-cell[data-divider='true'],
+.sheets-col[data-divider='true'] {
+  border-inline-end: 2px solid color-mix(in srgb, var(--foreground) 21%, var(--background));
+}
+.sheets-quick .sheets-data,
+.sheets-paint-hint,
+.sheets-data-menu :is(button, header),
+.sheets-target,
+.sheets-range output,
+.sheets-colors,
+.sheets-pair,
+.sheets-changes > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.sheets-quick .sheets-data {
+  min-height: 32px;
+  border-radius: 8px;
+  padding: 0 9px;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 570;
+}
+.sheets-quick .sheets-data svg:last-child {
+  color: var(--docs-quiet);
+}
+.sheets-editor .sheets-data-menu {
+  inset: auto;
+  max-height: calc(100% - 12px);
+  overscroll-behavior: contain;
+  width: min(252px, calc(100% - 12px));
+  padding: 6px;
+  background: var(--sheet-paper);
+  font-size: 13px;
+  box-shadow:
+    0 12px 36px #0c18301a,
+    0 3px 8px #0c183010;
+}
+.sheets-data-menu header,
+.sheets-target {
+  padding: 6px 10px 8px;
+  color: var(--docs-quiet);
+  font-size: 12px;
+  font-weight: 550;
+}
+.sheets-data-menu header b,
+.sheets-target b {
+  margin-inline-start: auto;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  padding: 3px 7px;
+  background: var(--floe-state-selected);
+  color: var(--floe-accent-ink);
+}
+.sheets-data-menu button {
+  width: 100%;
+  min-height: 33px;
+  text-align: start;
+  line-height: 1.3;
+  padding: 6px 10px;
+  gap: 11px;
+  border-radius: 8px;
+}
+.sheets-data-menu button svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: var(--docs-quiet);
+  stroke-width: 1.75;
+}
+.sheets-data-menu button:is(:hover, :focus-visible):enabled {
+  background: var(--floe-state-selected);
+  color: var(--floe-accent-ink);
+}
+.sheets-data-menu button:is(:hover, :focus-visible):enabled svg {
+  color: inherit;
+}
+.sheets-data-menu button:disabled {
+  opacity: 0.4;
+}
+.sheets-data-menu hr {
+  margin: 5px 8px;
+  border: 0;
+  border-top: 1px solid var(--floe-line);
+}
+.sheets-picker {
+  position: relative;
+}
+.sheets-range.sheets-options .sheets-picker select {
+  appearance: none;
+  min-height: 38px;
+  padding-inline-end: 36px;
+  cursor: pointer;
+}
+.sheets-picker svg,
+.sheets-choice-arrow {
+  position: absolute;
+  inset-inline-end: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+  color: var(--docs-quiet);
+}
+.sheets-cell .sheets-choice {
+  appearance: none;
+  flex: 1;
+  min-width: 0;
+  padding: 2px 22px 2px 9px;
+  text-overflow: ellipsis;
+  height: 21px;
+  min-height: 0;
+  max-height: 22px;
+  font-size: 12px;
+  border: 0;
+  border-radius: 6px;
+  font-weight: 550;
+  color: var(--docs-quiet);
+  background: var(--grid-head);
+  cursor: pointer;
+}
+.sheets-cell .sheets-choice[data-filled='true'] {
+  background: color-mix(in srgb, var(--choice) 13%, var(--background));
+  color: color-mix(in srgb, var(--choice) 51%, var(--foreground));
+}
+.sheets-choice option {
+  background: var(--background);
+  color: var(--foreground);
+}
+.sheets-cell input.sheets-check {
+  appearance: auto;
+  width: 16px;
+  height: 16px;
+  margin: auto;
+  cursor: pointer;
+  accent-color: var(--floe-accent-ink);
+}
+.sheets-cell :is(.sheets-choice, .sheets-check):disabled {
+  pointer-events: none;
+  opacity: 1;
+}
+.sheets-grid[data-paint='true'] .sheets-cell {
+  cursor: crosshair;
+}
+.sheets-grid[data-paint='true'] .sheets-cell > * {
+  pointer-events: none;
+}
+.sheets-fx .sheets-rule-hint {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 23%;
+  border: 1px solid var(--floe-line);
+  border-radius: 7px;
+  padding: 3px 8px;
+  color: var(--docs-quiet);
+  font-size: 12px;
+  margin-inline-end: 7px;
+}
+.sheets-rule-hint b {
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sheets-rule-hint :is(i, svg) {
+  flex: none;
+}
+.sheets-rule-hint i {
+  height: 8px;
+  width: 8px;
+  border-radius: 50%;
+}
+.sheets-fx .sheets-rule-hint:hover:enabled {
+  background: var(--floe-state-selected);
+  color: var(--floe-accent-ink);
+}
+@container sheets (max-width:540px) {
+  .sheets-fx .sheets-rule-hint {
+    min-width: 26px;
+    height: 26px;
+    justify-content: center;
+    padding: 0;
+  }
+  .sheets-rule-hint b {
+    display: none;
+  }
+}
+.sheets-editor .sheets-paint-hint {
+  background: var(--grid-tint);
+  margin-inline-end: 8px;
+  border-radius: 6px;
+  color: var(--grid-focus);
+  padding: 4px 7px;
+  max-width: 56%;
+  font-size: 12px;
+}
+.sheets-paint-hint svg {
+  flex: none;
+}
+.sheets-fx .sheets-paint-hint span {
+  font: inherit;
+  color: inherit;
+  white-space: nowrap;
+  padding: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sheets-target {
+  padding: 0 0 10px;
+  border-bottom: 1px solid var(--floe-line);
+}
+.sheets-target svg {
+  flex: none;
+  color: var(--floe-accent-ink);
+}
+.sheets-target span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sheets-range .sheets-pair {
+  gap: 14px;
+}
+.sheets-range .sheets-pair label,
+.sheets-range .sheets-choices {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 6px;
+  color: var(--docs-quiet);
+  font-size: 12px;
+  font-weight: 550;
+}
+.sheets-range :is(input[type='number'], textarea),
+.sheets-range.sheets-options :is(input[type='text'], select) {
+  display: block;
+  min-width: 0;
+  width: 100%;
+  background: var(--background);
+  border: 1px solid var(--floe-line);
+  font-size: 13px;
+  color: var(--foreground);
+  font-weight: 450;
+  padding: 9px 11px;
+  border-radius: 9px;
+}
+.sheets-range textarea {
+  resize: vertical;
+  line-height: 1.8;
+  max-height: 30vh;
+}
+.sheets-range .sheets-use {
+  align-self: flex-start;
+  color: var(--floe-accent-ink);
+  font-size: 12px;
+}
+.sheets-colors {
+  gap: 10px;
+  padding: 4px;
+}
+.sheets-colors button {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--swatch);
+  color: white;
+}
+.sheets-colors button[aria-pressed='true'] {
+  box-shadow:
+    0 0 0 2px var(--background),
+    0 0 0 3.5px var(--swatch);
+}
+.sheets-range output {
+  padding: 10px 12px;
+  font-size: 13px;
+  justify-content: space-between;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--swatch, var(--foreground)) 12%, var(--background));
+}
+.sheets-changes {
+  overflow: auto;
+  max-height: 30vh;
+}
+.sheets-changes output {
+  background: var(--muted);
+}
+.sheets-changes > div {
+  padding: 7px 10px;
+  font-size: 12px;
+  border-bottom: 1px solid var(--floe-line);
+}
+.sheets-changes b {
+  flex: none;
+  width: 42px;
+  color: var(--floe-accent-ink);
+}
+.sheets-changes :is(del, span) {
+  flex: 1;
+  white-space: pre;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sheets-changes del {
+  color: var(--docs-quiet);
+}
+.sheets-range .docs-controls {
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.sheets-range .docs-controls button:first-child:nth-last-child(3) {
+  margin-inline-end: auto;
+}
+@container sheets (max-width:780px) {
+  .sheets-quick .sheets-data {
+    padding: 0 7px;
+  }
+  .sheets-data :is(span, svg:last-child) {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sheets-colors button,
+  .sheets-range output,
+  .sheets-choice {
+    transition:
+      background-color 0.16s,
+      box-shadow 0.16s,
+      transform 0.16s;
+  }
+  .sheets-colors button:hover {
+    transform: scale(1.08);
+  }
+}

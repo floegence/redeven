@@ -2,6 +2,7 @@ package documents
 
 import (
 	"bytes"
+	"strings"
 	"testing"
 
 	"github.com/google/uuid"
@@ -11,7 +12,7 @@ import (
 func TestWorkbookExcelRoundTrip(t *testing.T) {
 	book := &Workbook{Version: 1, Sheets: []Worksheet{
 		{ID: uuid.NewString(), Name: "Costs", Cells: map[string]string{"A1": "Product", "B2": "12.5", "B3": "23", "C1": "'=2+3", "C2": "'00127", "C3": "TRUE", "D3": "=SUM(B2:B3)"}, Formats: map[string]int{"A1": 7, "B2": 16, "B3": 8, "E4": 2, "F3": 32 | 64 | 128 | 2<<8 | 3<<10 | 6<<13}, Frozen: true, Widths: map[string]int{"C": 130}},
-		{ID: uuid.NewString(), Name: "Total", Cells: map[string]string{"A1": "=Costs!D3"}},
+		{ID: uuid.NewString(), Name: "Total", FreezeRows: 2, FreezeCols: 2, Merges: map[string]bool{"A1:B1": true}, Cells: map[string]string{"A1": "=Costs!D3"}},
 	}}
 	file, err := book.ExportExcel()
 	if err != nil {
@@ -48,6 +49,15 @@ func TestWorkbookExcelRoundTrip(t *testing.T) {
 		t.Fatal("invalid input")
 	}
 }
+func TestExcelMergePreflight(t *testing.T) {
+	for _, refs := range []string{`<mergeCell ref="A1:A3"/><mergeCell ref="A2:C2"/>`, `<mergeCell ref="A1:CZ9999"/>`, `<mergeCell ref="D1:C1"/>`} {
+		var count int
+		if _, err := worksheetCells(strings.NewReader("<worksheet><mergeCells>"+refs+"</mergeCells></worksheet>"), &count); err == nil {
+			t.Errorf("accepted %s", refs)
+		}
+	}
+}
+
 func TestWorkbookHiddenSheet(t *testing.T) {
 	f := excelize.NewFile()
 	defer f.Close()

@@ -1,6 +1,8 @@
 import { createMemo, createSignal, For, onCleanup, onMount, Show } from 'solid-js';
 import { Button, Input } from '@floegence/floe-webapp-core/ui';
-import { position, letter, sameChart, type Workbook } from './workbook';
+import { freezeRows, ruleLabels } from './gridRules';
+import { colorNames } from './SheetFormats';
+import { position, letter, sameChart, type Workbook, type Worksheet } from './workbook';
 import { TeamPlacement } from './TeamSpaces';
 import { Members, roles, personName } from './People';
 import { ChangeReview, Diff } from './ChangeReview';
@@ -17,6 +19,35 @@ function SheetPreview(props: { book: Workbook; compare?: Workbook; t: (key: Labe
   const [page, setPage] = createSignal(0);
   const active = createMemo(() => props.book.sheets[tab()] ?? props.book.sheets[0]);
   const other = createMemo(() => props.compare?.sheets.find((s) => s.id === active().id));
+  function rangeDescriptions(tab?: Worksheet) {
+    const values = new Map<string, string>();
+    if (!tab) return values;
+    if (freezeRows(tab) || tab.freeze_cols)
+      values.set(props.t('sheetPanes'), freezeRows(tab) + ' × ' + (tab.freeze_cols ?? 0));
+    for (const key of Object.keys(tab.merges ?? {})) values.set(props.t('sheetMerge') + ' · ' + key, '');
+    for (const k of ['conditions', 'validation'] as const)
+      for (const [key, rule] of Object.entries(tab[k] ?? {})) {
+        const label = props.t(k === 'conditions' ? 'sheetConditions' : 'sheetValidation') + ' · ' + key;
+        values.set(
+          label,
+          [
+            props.t(ruleLabels[rule.kind]),
+            ...(rule.args ?? []),
+            ...(rule.color ? [props.t(colorNames[rule.color])] : []),
+          ].join(' · '),
+        );
+      }
+    return values;
+  }
+  const ranges = createMemo(() => {
+    const after = rangeDescriptions(active()),
+      before = rangeDescriptions(other());
+    return [...new Set([...after.keys(), ...before.keys()])].map((label) => ({
+      label,
+      after: after.get(label),
+      before: before.get(label),
+    }));
+  });
   const layout = createMemo(() => {
     const rows = new Set<number>(),
       cols = new Set<number>();
@@ -80,6 +111,29 @@ function SheetPreview(props: { book: Workbook; compare?: Workbook; t: (key: Labe
           </select>
         </Show>
       </div>
+      <Show when={ranges().length}>
+        <details class="docs-range-history">
+          <summary>
+            {props.t('sheetData')} · {ranges().length}
+          </summary>
+          <For each={ranges()}>
+            {(row) => (
+              <div class="docs-chart-history">
+                <Show when={row.before !== undefined && row.before !== row.after}>
+                  <del>
+                    {row.label} {row.before}
+                  </del>
+                </Show>
+                <Show when={row.after !== undefined}>
+                  <span>
+                    {row.label} {row.after}
+                  </span>
+                </Show>
+              </div>
+            )}
+          </For>
+        </details>
+      </Show>
       <Show when={layout().pages[page()] ?? layout().pages[0]} keyed fallback={<span>—</span>}>
         {(rows) => (
           <div class="docs-book-table" tabindex="0">

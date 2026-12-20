@@ -248,6 +248,227 @@ async function teamCollaboration() {
 const sheetPrompt = 'Build an editable forecast spreadsheet with line totals.';
 let sheetCall = false,
   sheetResult = false;
+async function sheetRangeTools() {
+  const a = await signIn(),
+    grid = a.locator('.sheets-grid'),
+    bar = a.locator('.sheets-address'),
+    modal = dialog(a);
+  const tool = (name) => button(a.locator('.sheets-tools'), name),
+    cell = (key) => a.locator('[data-cell="' + key + '"]');
+  const select = async (key) => {
+    await bar.fill(key);
+    await bar.press('Enter');
+    await expect(bar).toHaveValue(key);
+  };
+  const menu = async (name) => {
+    await tool('Data').click();
+    await a.getByRole('menuitem', { name, exact: true }).click();
+  };
+  const apply = async () => {
+    await button(modal, 'Apply').click();
+    await expect(modal).toHaveCount(0);
+  };
+  const shot = async (name) => {
+    await a.mouse.move(600, 48);
+    await a.screenshot({ path: path.join(reports, 'sheets-' + name + '.png'), animations: 'disabled' });
+  };
+  await button(a.locator('.docs-page > aside'), 'New spreadsheet').click();
+  await a.locator('.docs-book-title').fill('Launch tracker');
+  const data = [
+    'Studio launch,,,,Q3 delivery,,',
+    'Team,Lead,Stage,Ready,Plan,Actual,Variance',
+    'Strategy,Iris,Done,TRUE,16000,14400,1600',
+    'Design,Ken,Review,FALSE,18500,19200,-700',
+    'Research,Jo,Done,TRUE,12700,11900,800',
+    'Motion,Mira,Active,FALSE,15200,16900,-1700',
+    'Content,Leo,Review,FALSE,11200,11400,-200',
+    'Web,Alex,Active,FALSE,25400,21500,3900',
+    'Analytics,Kim,Done,TRUE,14900,13700,1200',
+    'Growth,Mo,Active,FALSE,9600,11200,-1600',
+    'Support,Lee,Review,FALSE,8100,7200,900',
+    'Events,Tara,Active,FALSE,12800,10900,1900',
+  ].join('\n');
+  await a
+    .locator('.sheets-tools input[type=file]')
+    .setInputFiles({ name: 'Launch.csv', mimeType: 'text/csv', buffer: Buffer.from(data) });
+  await expect(cell('G12')).toHaveText('1900');
+  await button(a, 'Rename sheet').click();
+  await a.locator('.sheets-rename input').fill('Launch');
+  await a.locator('.sheets-rename input').press('Enter');
+  await expect(a.getByRole('tab', { name: 'Launch' })).toBeVisible();
+  await select('A1:B1');
+  await tool('Merge cells').click();
+  await expect(cell('A1')).toHaveAttribute('aria-colspan', '2');
+  await grid.press('ArrowRight');
+  await expect(bar).toHaveValue('C1');
+  await select('E1:G1');
+  await tool('Merge cells').click();
+  await select('A1:G1');
+  await tool('Bold').click();
+  await tool('Cell formatting').click();
+  await button(a, 'Fill color · Indigo').click();
+  await select('A1:B1');
+  await tool('Format painter').click();
+  await cell('A2').click();
+  await expect(cell('A2')).toHaveClass(/is-bold/);
+  await tool('Undo').click();
+  await select('A2:G2');
+  await tool('Bold').click();
+  await tool('Cell formatting').click();
+  await button(a, 'Fill color · Teal').click();
+  await select('C3:C12');
+  await menu('Data validation');
+  await expect(modal.locator('textarea')).toHaveValue('Done\nReview\nActive');
+  await apply();
+  await cell('C4').locator('select').selectOption('Done');
+  await expect(a.locator('.sheets-formula')).toHaveValue('Done');
+  await select('C3');
+  await a.locator('.sheets-rule-hint').click();
+  await button(modal, 'Remove rule').click();
+  await expect(cell('C4')).toHaveText('Done');
+  await tool('Undo').click();
+  await expect(cell('C4').locator('select')).toHaveValue('Done');
+  await select('D3:D12');
+  await menu('Data validation');
+  await modal.locator('select').selectOption('check');
+  await apply();
+  await cell('D4').locator('input').click();
+  await expect(cell('D4').locator('input')).toBeChecked();
+  await select('E3:E12');
+  await menu('Data validation');
+  await modal.locator('select').selectOption('between');
+  await modal.getByLabel('Minimum').fill('0');
+  await modal.getByLabel('Maximum').fill('30000');
+  await apply();
+  await cell('E4').dblclick();
+  await a.locator('.sheets-entry').fill('30001');
+  await a.locator('.sheets-entry').press('Enter');
+  await expect(cell('E4')).toHaveText('18500');
+  await expect(a.locator('.docs-warning')).toContainText('validation');
+  await button(a.locator('.docs-warning'), 'Close').click();
+  await select('G3:G12');
+  await menu('Conditional formatting');
+  await modal.locator('select').selectOption('below');
+  await modal.getByLabel('Value').fill('0');
+  await button(modal, 'Rose').click();
+  await expect(modal.locator('output strong')).toHaveText('4');
+  await shot('condition');
+  await apply();
+  await select('A1:B2');
+  await menu('Freeze rows and columns');
+  await button(modal, 'Use selection · 2 × 2').click();
+  await apply();
+  await select('G4');
+  await a.locator('.sheets-formula').fill('=E4-F4');
+  await a.locator('.sheets-formula').press('Enter');
+  await saved(a);
+  await expect(cell('G4')).toHaveText('-700');
+  await expect.poll(() => cell('G4').evaluate((el) => el.style.backgroundColor)).not.toBe('');
+  await select('G6');
+  await shot('tracker');
+  await select('H1:I2');
+  await tool('Merge cells').click();
+  await expect(cell('H1')).toHaveAttribute('aria-rowspan', '2');
+  await expect
+    .poll(() =>
+      cell('H1').evaluate((el) => {
+        const b = el.getBoundingClientRect();
+        return el.ownerDocument
+          .elementFromPoint(b.left + 12, b.bottom - 6)
+          ?.closest('[data-cell]')
+          ?.getAttribute('data-cell');
+      }),
+    )
+    .toBe('H1');
+  await tool('Unmerge cells').click();
+  await expect(cell('I2')).toBeVisible();
+  await select('G4');
+  await expect(a.locator('.sheets-rule-hint')).toHaveText('Less than · 0');
+  await a.locator('.sheets-rule-hint').click();
+  await expect(modal.locator('select')).toHaveValue('below');
+  await expect(modal.getByLabel('Value')).toHaveValue('0');
+  await button(modal, 'Remove rule').click();
+  await expect.poll(() => cell('G4').evaluate((el) => el.style.backgroundColor)).toBe('');
+  await tool('Undo').click();
+  await saved(a);
+  const frozen = await cell('A1').boundingBox();
+  await grid.evaluate((g) => g.scrollTo(960, 800));
+  await expect(cell('A1')).toBeInViewport();
+  await expect(cell('A2')).toBeInViewport();
+  await expect(cell('E3')).toHaveCount(0);
+  assert.deepEqual(await cell('A1').boundingBox(), frozen);
+  await grid.evaluate((g) => g.scrollTo(0, 0));
+  await select('E3:G12');
+  await cell('F8').click({ button: 'right' });
+  await expect(a.getByRole('menu')).toContainText('E3:G12');
+  await shot('range-menu');
+  await a.keyboard.press('Escape');
+  await grid.press('Shift+F10');
+  await expect(a.getByRole('menu')).toBeVisible();
+  await a.keyboard.press('ArrowDown');
+  await expect(a.getByRole('menuitem', { name: 'Data validation' })).toBeFocused();
+  await a.keyboard.press('Escape');
+  const twin = await a.context().newPage();
+  await twin.goto(a.url());
+  await navigate(twin);
+  await twin.getByRole('tab', { name: 'Launch' }).click();
+  await expect(twin.locator('[data-cell="D4"] input')).toBeChecked();
+  await expect(twin.locator('[data-cell="C4"] select')).toHaveValue('Done');
+  await twin.locator('[data-cell="E4"]').click();
+  await twin.locator('.sheets-formula').fill('22000');
+  await twin.locator('.sheets-formula').press('Enter');
+  await saved(twin);
+  await expect(cell('G4')).toHaveText('2800');
+  await expect.poll(() => cell('G4').evaluate((el) => el.style.backgroundColor)).toBe('');
+  await twin.close();
+  await button(a, 'Version history').click();
+  await modal.getByRole('combobox', { name: 'Sheet', exact: true }).selectOption({ label: 'Launch' });
+  await modal.locator('.docs-range-history summary').click();
+  await expect(modal.locator('.docs-range-history')).toContainText('G3:G12 Less than · 0 · Rose');
+  await a.keyboard.press('Escape');
+  await expect(modal).toHaveCount(0);
+  await a.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+  await a.setViewportSize({ width: 1200, height: 800 });
+  await select('G6');
+  await expect(a.locator('html')).toHaveClass(/dark/);
+  await shot('tracker-dark');
+  await a.emulateMedia({ colorScheme: 'light', reducedMotion: 'no-preference' });
+  await a.setViewportSize({ width: 390, height: 820 });
+  await tool('Data').click();
+  await shot('data-compact');
+  await a.keyboard.press('Escape');
+  await a.setViewportSize({ width: 1440, height: 940 });
+  for (const [key, value] of [
+    ['A15', '  Ocean   | Design  '],
+    ['A16', 'Ocean | Design'],
+    ['A17', 'Sky | Motion'],
+  ]) {
+    await select(key);
+    await a.locator('.sheets-formula').fill(value);
+    await a.locator('.sheets-formula').press('Enter');
+  }
+  await select('A15:A17');
+  await menu('Clean up data');
+  await apply();
+  await expect(cell('A15')).toHaveText('Ocean | Design');
+  await menu('Clean up data');
+  await modal.locator('select').selectOption('sheetUnique');
+  await apply();
+  await expect(cell('A16')).toHaveText('Sky | Motion');
+  await menu('Clean up data');
+  await modal.locator('select').selectOption('sheetSplit');
+  await modal.getByLabel('Separator').fill('|');
+  await shot('clean');
+  await apply();
+  await expect(cell('B16')).toHaveText('Motion');
+  await tool('Undo').click();
+  await expect(cell('A16')).toHaveText('Sky | Motion');
+  await saved(a);
+  await a.context().close();
+  result.checks.push(
+    'Validated cells, conditions, frozen merges, keyboard and pointer menus, format painter, cross-page updates and reversible cleanup',
+  );
+}
 async function sheetCharts() {
   const a = await signIn();
   const tool = (name) => button(a.locator('.sheets-tools'), name);
@@ -992,6 +1213,7 @@ try {
   models('apply', '--state-root', state, '--revision', revision);
   browser = await webkit.launch({ headless: true, downloadsPath: path.join(root, 'downloads') });
   result.browser = browser.version();
+  await sheetRangeTools();
   await sheetCharts();
   await sheetEditing();
   await spreadsheets();

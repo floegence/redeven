@@ -1,3 +1,4 @@
+import { areas, areaName, overlap, parseArea, freezeRows } from './gridRules';
 import type { Model } from '@ironcalc/wasm';
 import {
   validChart,
@@ -37,8 +38,38 @@ function shiftCharts(s: Worksheet, op: Extract<GridOperation, { kind: 'axis' }>)
   }
   return charts;
 }
+// Deleting through a rule or merge would leave an ambiguous target. Moves
+// before a range shift it, and inserting within it expands its coverage.
+export function shiftedLayout(tab: Worksheet, op: Extract<GridOperation, { kind: 'axis' }>) {
+  const { at, count, remove, axis } = op;
+  function move<T>(map: Record<string, T> = {}) {
+    const out: Record<string, T> = {};
+    for (const { rect, value } of areas(map)) {
+      const [lo, hi] = axis === 'x' ? (['left', 'right'] as const) : (['top', 'bottom'] as const);
+      if (remove && at <= rect[hi] && at + count > rect[lo]) return;
+      rect[lo] = shifted(rect[lo], at, count, remove);
+      rect[hi] = shifted(rect[hi], at, count, remove);
+      const key = areaName(rect);
+      if (!parseArea(key)) return;
+      out[key] = value;
+    }
+    return out;
+  }
+  const merges = move(tab.merges),
+    validation = move(tab.validation),
+    conditions = move(tab.conditions);
+  if (!merges || !conditions || !validation) return;
+  const fx = tab.freeze_cols ?? 0,
+    fy = freezeRows(tab);
+  if (areas(merges).some(({ rect: r }) => (r.left <= fx && fx < r.right) || (r.top <= fy && fy < r.bottom))) return;
+  return {
+    ...(tab.merges ? { merges } : {}),
+    ...(tab.conditions ? { conditions } : {}),
+    ...(tab.validation ? { validation } : {}),
+  };
+}
 export function canShift(s: Worksheet, op: Extract<GridOperation, { kind: 'axis' }>) {
-  if (!shiftCharts(s, op)) return false;
+  if (!shiftedLayout(s, op) || !shiftCharts(s, op)) return false;
   if (op.remove) return true;
   const { axis, at, count } = op;
   const limit = axis === 'x' ? columns : rows;
@@ -59,6 +90,7 @@ function shiftTab(s: Worksheet, op: Extract<GridOperation, { kind: 'axis' }>) {
     }
     return result;
   }
+  Object.assign(s, shiftedLayout(s, op));
   if (s.charts) s.charts = shiftCharts(s, op)!;
   s.cells = move(s.cells);
   if (s.formats) s.formats = move(s.formats);
@@ -74,6 +106,7 @@ function sortRows(model: Model, book: Workbook, op: Extract<GridOperation, { kin
     area: { left, right, top, bottom },
   } = op;
   const s = book.sheets[sheet];
+  if (areas(s.merges).some((m) => overlap(m.rect, op.area))) throw new RangeError();
   const order = Array.from({ length: bottom - top + 1 }, (_, i) => {
     const y = top + i;
     return { y, value: model.getFormattedCellValue(sheet, y, column) };

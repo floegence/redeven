@@ -110,7 +110,7 @@ func (scope WritingScope) CellEdits(book *Workbook, reply string, formulas bool)
 			return nil, ErrInvalid
 		}
 		a, v := *p[0], *p[1]
-		if !portableFormula(v) || !r.contains(a) || seen[a] || len(v) > 8192 || strings.ContainsRune(v, 0) || formulas && (!strings.HasPrefix(v, "=") || len(strings.TrimSpace(v[1:])) == 0) {
+		if !portableFormula(v) || !r.contains(a) || !tab.accepts(a, v) || seen[a] || len(v) > 8192 || strings.ContainsRune(v, 0) || formulas && (!strings.HasPrefix(v, "=") || len(strings.TrimSpace(v[1:])) == 0) {
 			return nil, ErrInvalid
 		}
 		seen[a] = true

@@ -14,7 +14,7 @@ import type { Label } from './workspace';
 
 // Bits 0..4 are the original emphasis, tint and number settings. Underline,
 // strike and borders occupy 5..7, alignment 8..9 and two palette slots 10..15.
-const colorNames = [
+export const colorNames = [
   'sheetAuto',
   'sheetIndigo',
   'sheetBlue',
@@ -24,7 +24,7 @@ const colorNames = [
   'sheetRose',
   'sheetPurple',
 ] as const;
-const colors = ['transparent', '#5364d8', '#087eab', '#008578', '#509036', '#c67a11', '#d54459', '#9441ca'];
+export const colors = ['transparent', '#5364d8', '#087eab', '#008578', '#509036', '#c67a11', '#d54459', '#9441ca'];
 const paint = (index: number, amount: number, base: string) =>
   'color-mix(in srgb, ' + colors[index] + ' ' + amount + '%, var(--' + base + '))';
 export function cellStyle(flags: number): JSX.CSSProperties {

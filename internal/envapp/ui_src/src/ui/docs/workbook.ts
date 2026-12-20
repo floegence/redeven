@@ -1,12 +1,15 @@
-export const columns = 104,
-  rows = 10000,
-  maxCells = 50000,
-  maxSheets = 16,
-  maxBytes = 2 * 1024 * 1024;
+import { address, position, bounds, columns, rows, type Cell, maxCells, maxBytes } from './gridGeometry';
+export * from './gridGeometry';
+import { type GridRule, sameRule, layoutError, freezeRows } from './gridRules';
 export type ChartSpec = { kind: 'column' | 'line' | 'donut'; header: boolean; title: string };
 export type Chart = ChartSpec & { range: string };
 export const maxCharts = 12;
 export type Worksheet = {
+  validation?: Record<string, GridRule>;
+  conditions?: Record<string, GridRule>;
+  merges?: Record<string, boolean>;
+  freeze_cols?: number;
+  freeze_rows?: number;
   charts?: Record<string, Chart>;
   id: string;
   name: string;
@@ -16,18 +19,6 @@ export type Worksheet = {
   frozen?: boolean;
 };
 export type Workbook = { version: 1; sheets: Worksheet[] };
-export type Cell = { x: number; y: number };
-export const letter = (n: number) =>
-  (n > 26 ? String.fromCharCode(64 + Math.floor((n - 1) / 26)) : '') + String.fromCharCode(65 + ((n - 1) % 26));
-export const address = ({ x, y }: Cell) => letter(x) + y;
-export function position(a: string): Cell | undefined {
-  const m = /^([A-Z]{1,2})([1-9]\d{0,4})$/.exec(a.toUpperCase());
-  if (!m) return;
-  const x = Array.from(m[1]).reduce((n, c) => n * 26 + c.charCodeAt(0) - 64, 0),
-    y = Number(m[2]);
-  if (x <= columns && y <= rows) return { x, y };
-}
-
 export function validSheet(name: string, others: Worksheet[]) {
   return (
     !!name &&
@@ -42,6 +33,7 @@ export function validSize(book: Workbook) {
     formats = 0;
   for (const s of book.sheets) {
     if (
+      layoutError(s) ||
       Object.keys(s.charts ?? {}).length > maxCharts ||
       Object.values(s.charts ?? {}).some((c) => !validChart(c)) ||
       Object.values(s.cells).some(
@@ -99,7 +91,11 @@ export function sameBook(a?: Workbook, b?: Workbook) {
           s === t ||
           (s.id === t.id &&
             s.name === t.name &&
-            !!s.frozen === !!t.frozen &&
+            freezeRows(s) === freezeRows(t) &&
+            (s.freeze_cols ?? 0) === (t.freeze_cols ?? 0) &&
+            identical(s.merges, t.merges) &&
+            identical(s.conditions, t.conditions, sameRule) &&
+            identical(s.validation, t.validation, sameRule) &&
             identical(s.charts, t.charts, sameChart) &&
             identical(s.cells, t.cells) &&
             identical(s.formats, t.formats) &&
@@ -144,26 +140,41 @@ export function mergeBooks(base: Workbook, mine: Workbook, remote: Workbook): Wo
       formats = mergeMap(b.formats, l.formats, r.formats),
       widths = mergeMap(b.widths, l.widths, r.widths);
     const charts = mergeMap(b.charts, l.charts, r.charts, sameChart);
-    if (!cells || !formats || !widths || !charts) return;
+    const merges = mergeMap(b.merges, l.merges, r.merges),
+      validation = mergeMap(b.validation, l.validation, r.validation, sameRule),
+      conditions = mergeMap(b.conditions, l.conditions, r.conditions, sameRule);
+    const combine = (before = 0, mine = 0, theirs = 0) =>
+      mine === before ? theirs : theirs === before || mine === theirs ? mine : undefined;
+    const fy = combine(freezeRows(b), freezeRows(l), freezeRows(r)),
+      fx = combine(b.freeze_cols, l.freeze_cols, r.freeze_cols);
+    if (
+      !cells ||
+      !formats ||
+      !widths ||
+      !charts ||
+      !merges ||
+      !validation ||
+      !conditions ||
+      fy === undefined ||
+      fx === undefined
+    )
+      return;
     sheets.push({
       ...r,
       cells,
       formats,
       widths,
       ...(Object.keys(charts).length || r.charts ? { charts } : {}),
-      frozen: !!l.frozen === !!b.frozen ? r.frozen : l.frozen,
+      frozen: undefined,
+      freeze_rows: fy || undefined,
+      freeze_cols: fx || undefined,
+      merges,
+      validation,
+      conditions,
     });
   }
   const book: Workbook = { version: 1, sheets };
   if (validSize(book)) return book;
-}
-export function bounds(start: Cell, end: Cell) {
-  return {
-    left: Math.min(start.x, end.x),
-    top: Math.min(start.y, end.y),
-    right: Math.max(start.x, end.x),
-    bottom: Math.max(start.y, end.y),
-  };
 }
 export function extent(s: Worksheet) {
   let x = 1,

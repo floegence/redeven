@@ -11,6 +11,11 @@ import {
   type JSX,
 } from 'solid-js';
 import {
+  ChevronDown,
+  PaintRoller,
+  TableCellsMerge,
+  TableCellsSplit,
+  ListFilter,
   ChevronRight,
   ChevronLeft,
   ChartColumn,
@@ -68,19 +73,37 @@ import { calculationWorker } from './sheetPreview';
 import { SheetRedi } from './SheetRedi';
 import type { SheetSession } from './writing';
 import { SheetCharts } from './SheetCharts';
-import { SheetFormats, cellStyle } from './SheetFormats';
+import { SheetFormats, cellStyle, colors } from './SheetFormats';
 import { sheetPresence } from './sheetPresence';
 import { hue, personName } from './People';
 import type { State as DiscussionState } from './Discussions';
 import './sheets.css';
 import './sheetDetails.css';
+import {
+  areas,
+  areaName,
+  areaSize,
+  overlap,
+  includesCell,
+  expandedRange,
+  mergePatch,
+  freezeRows,
+  layoutError,
+  matchesRule,
+  accepts,
+  sameRule,
+  ruleLabels,
+  type GridRule,
+} from './gridRules';
+import { paintRange } from './gridActions';
+import { RangeTools, type RangePanel } from './RangeTools';
+import { SheetCommands, type Command } from './SheetCommands';
+import './gridTools.css';
 
-const origin = { x: 1, y: 1 },
-  rowHeight = 30,
-  top = 28,
-  gutter = 48;
+import { gridViewport, top, rowHeight } from './gridViewport';
+import { SheetControl } from './SheetControl';
+const origin = { x: 1, y: 1 };
 const cellBytes = (s: string) => new TextEncoder().encode(s).length;
-const columnIds = Array.from({ length: columns }, (_, i) => i + 1);
 const emptyBook: Workbook = { version: 1, sheets: [{ id: '', name: '', cells: {} }] };
 
 export default function SheetsEditor(props: {
@@ -98,17 +121,41 @@ export default function SheetsEditor(props: {
     [anchor, setAnchor] = createSignal(origin),
     [end, setEnd] = createSignal(origin);
   const sheet = createMemo(() => book().sheets[index()] ?? book().sheets[0]);
-  const range = createMemo(() => bounds(anchor(), end()));
+  const merges = createMemo(() => areas(sheet().merges));
+  const validation = createMemo(() => areas(sheet().validation));
+  const conditions = createMemo(() => areas(sheet().conditions));
+  const merged = (p: Cell) => merges().find((m) => includesCell(m.rect, p))?.rect;
+  const ruleAt = (p: Cell) => validation().find((m) => includesCell(m.rect, p))?.value;
+  const range = createMemo(() => expandedRange(bounds(anchor(), end()), merges()));
+  const unmerge = createMemo(() => merges().some((m) => overlap(m.rect, range())));
+  const [rangePanel, setRangePanel] = createSignal<RangePanel>();
+  const [painter, setPainter] = createSignal<number>();
+  const [menuPoint, setMenuPoint] = createSignal({ x: 0, y: 0, keyboard: false });
+  let editor!: HTMLDivElement;
   const ref = () => address(anchor());
+  // Disclose existing constraints at the point of entry, including read-only grids.
+  const selectedRules = createMemo(() => {
+    if (painter() !== undefined || areaSize(range()) > 1) return [];
+    return [...validation(), ...conditions()]
+      .filter((m) => includesCell(m.rect, anchor()))
+      .map(({ value, key }) => {
+        const label =
+          t(ruleLabels[value.kind]) + (value.kind === 'list' || !value.args ? '' : ' · ' + value.args.join(' – '));
+        const panel = value.color ? ('sheetConditions' as const) : ('sheetValidation' as const);
+        return {
+          panel,
+          label,
+          hint: t(panel) + ' · ' + key + ' · ' + label,
+          swatch: value.color ? colors[value.color] : undefined,
+        };
+      });
+  });
   const [error, fail] = createSignal<Label>(),
     [failed, setFailed] = createSignal(false),
     [pending, setPending] = createSignal(true);
   const [calc, setCalc] = createSignal<Calculation>(),
     [rename, setRename] = createSignal(false),
     [editing, setEditing] = createSignal(false);
-  const [height, setHeight] = createSignal(460),
-    [width, setWidth] = createSignal(900),
-    [scroll, setScroll] = createSignal({ x: 0, y: 0 });
   const [undoDepth, setUndo] = createSignal(0),
     [redoDepth, setRedo] = createSignal(0);
   const [panel, setPanel] = createSignal<Panel>(),
@@ -121,7 +168,7 @@ export default function SheetsEditor(props: {
   };
   const discussion = props.discussion;
   const [charts, setCharts] = createSignal(false);
-  const [menu, setMenu] = createSignal<'format' | 'files'>();
+  const [menu, setMenu] = createSignal<'format' | 'files' | 'data'>();
   const peers = sheetPresence(w, () => props.visible, scope);
   const tabPeers = createMemo(() => peers().filter((p) => p.tab === sheet().id));
   const notes = createMemo(() => {
@@ -154,7 +201,8 @@ export default function SheetsEditor(props: {
       if (!(e.target as Element).closest('.sheets-menu,.sheets-menu-toggle')) setMenu();
     };
     const escape = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && menu()) {
+      if (e.key === 'Escape' && (menu() || painter() !== undefined)) {
+        setPainter();
         setMenu();
         grid.focus();
       }
@@ -294,7 +342,19 @@ export default function SheetsEditor(props: {
     // An unrelated peer transaction must not tear down the focused input.
     const old = own.sheets[index()],
       current = sheet();
-    if (!editable() || old?.id !== current.id || old.cells[ref()] !== current.cells[ref()]) setEditing(false);
+    if (
+      !editable() ||
+      old?.id !== current.id ||
+      old.cells[ref()] !== current.cells[ref()] ||
+      (draft && !sameRule(draft.rule, ruleAt(anchor())))
+    ) {
+      if (draft) {
+        draft.node.value = current.cells[ref()] ?? '';
+        draft = undefined;
+        fail('jointStale');
+      }
+      setEditing(false);
+    }
   }
   function install(next: Workbook, structural = false) {
     own = next;
@@ -303,7 +363,7 @@ export default function SheetsEditor(props: {
   function publish(next: Workbook, typing = false, structural = false) {
     if (!editable()) return false;
     if (!validSize(next)) {
-      fail('sheetLimit');
+      fail(next.sheets.map(layoutError).find(Boolean) ?? 'sheetLimit');
       return false;
     }
     if (!typing || !session) {
@@ -332,10 +392,11 @@ export default function SheetsEditor(props: {
     install(next, true);
     grid.focus({ preventScroll: true });
   }
-  function updateTab(patch: Partial<Worksheet>, typing = false) {
+  function updateTab(patch: Partial<Worksheet>, typing = false, structural = false) {
     return publish(
       { ...book(), sheets: book().sheets.map((s, i) => (index() === i ? { ...s, ...patch } : s)) },
       typing,
+      structural,
     );
   }
   function stopWorker() {
@@ -406,6 +467,8 @@ export default function SheetsEditor(props: {
     untrack(() => {
       if (input !== own) {
         clearUndo();
+        setMenu();
+        setPainter();
         setFilter();
         own = input;
         change(false);
@@ -448,22 +511,45 @@ export default function SheetsEditor(props: {
     const raw = sheet().cells[a] ?? '';
     return p?.value ?? (raw.startsWith('=') && pending() ? '…' : raw);
   }
+  function setValue(a: string, value: string, typing = false) {
+    if (!editable() || (sheet().cells[a] ?? '') === value) return;
+    const cells = { ...sheet().cells };
+    if (value) cells[a] = value;
+    else delete cells[a];
+    updateTab({ cells }, typing);
+  }
+  // Validated inputs may pass through incomplete values during typing or IME.
+  let draft: { node: HTMLInputElement; key: string; id: string; rule: GridRule; before: string } | undefined;
   function cellInput(value: string, node: HTMLInputElement) {
     const key = ref(),
       existing = sheet().cells[key] ?? '';
-    if (!editable() || value === existing) return;
+    if (!editable()) return;
+    const rule = ruleAt(anchor());
+    if (rule) {
+      draft ??= { node, key, id: sheet().id, rule, before: existing };
+      node.value = value;
+      return;
+    }
+    if (value === existing) return;
     if (cellBytes(value) > 8192 || value.includes('\0')) {
       node.value = existing;
       fail('sheetLimit');
       return;
     }
-    const cells = { ...sheet().cells };
-    if (value) cells[key] = value;
-    else delete cells[key];
-    updateTab({ cells }, true);
+    setValue(key, value, true);
     if ((sheet().cells[key] ?? '') !== value) node.value = existing;
   }
   function finish(cancel = false) {
+    if (draft) {
+      const { node, key, id, rule, before } = draft;
+      draft = undefined;
+      if (!cancel && editable() && sheet().id === id && ref() === key) {
+        if ((sheet().cells[key] ?? '') !== before || !sameRule(ruleAt(anchor()), rule)) fail('jointStale');
+        else if (!accepts(rule, node.value)) fail('sheetRejected');
+        else setValue(key, node.value);
+      }
+      node.value = sheet().cells[ref()] ?? '';
+    }
     if (cancel && session && undo.at(-1) === session && editable()) {
       undo.pop();
       setUndo(undo.length);
@@ -473,14 +559,6 @@ export default function SheetsEditor(props: {
     setEditing(false);
     if (w.composing()) w.compose(false);
   }
-  const offsets = createMemo(() => {
-    const pos = [gutter];
-    for (const x of columnIds) pos.push(pos.at(-1)! + (sheet().widths?.[letter(x)] ?? 114));
-    return pos;
-  });
-  const visibleX = createMemo(() =>
-    columnIds.filter((x) => offsets()[x] >= scroll().x - 150 && offsets()[x - 1] <= scroll().x + width() + 150),
-  );
   // Filtering is a view over physical coordinates. Never renumber cells or
   // silently apply a rectangular command across hidden rows.
   const filtered = createMemo<number[] | undefined>((previous) => {
@@ -501,43 +579,33 @@ export default function SheetsEditor(props: {
         out.push(y);
     return out;
   });
-  const rowIndex = (n: number) => (filtered() ? filtered()!.indexOf(n) : n - 1);
-  const visibleY = createMemo(() => {
-    const list = filtered();
-    if (list) {
-      const first = Math.max(0, Math.floor(scroll().y / rowHeight) - 3);
-      const shown = list.slice(first, first + Math.ceil(height() / rowHeight) + 8);
-      if (first && list[0] === 1 && sheet().frozen) shown.unshift(1);
-      return shown;
-    }
-    const first = Math.max(sheet().frozen ? 2 : 1, Math.floor(scroll().y / rowHeight) - 4),
-      count = Math.min(rows - first + 1, Math.ceil(height() / rowHeight) + 10);
-    const lines = Array.from({ length: Math.max(0, count) }, (_, i) => first + i);
-    return sheet().frozen ? [1, ...lines] : lines;
-  });
-  const scrollEvent = () => setScroll({ x: grid.scrollLeft, y: grid.scrollTop });
-  onMount(() => {
-    const resize = new ResizeObserver(() => {
-      setHeight(grid.clientHeight);
-      setWidth(grid.clientWidth);
-    });
-    resize.observe(grid);
-    onCleanup(() => resize.disconnect());
-  });
-  function reveal(c: Cell) {
-    const left = offsets()[c.x - 1],
-      right = offsets()[c.x],
-      y = top + rowIndex(c.y) * rowHeight;
-    if (left < grid.scrollLeft + gutter) grid.scrollLeft = left - gutter;
-    else if (right > grid.scrollLeft + grid.clientWidth) grid.scrollLeft = right - grid.clientWidth;
-    const margin = top + (sheet().frozen && c.y > 1 ? rowHeight : 0);
-    if (y < grid.scrollTop + margin) grid.scrollTop = y - margin;
-    else if (y + rowHeight > grid.scrollTop + grid.clientHeight) grid.scrollTop = y + rowHeight - grid.clientHeight;
+  const { scroll, scrollEvent, offsets, panes, template, visibleX, visibleY, rowIndex, reveal, colStyle } =
+    gridViewport(() => grid, sheet, merges, filtered);
+  function advance(p: Cell, x: number, y: number) {
+    const r = merged(p);
+    return { x: (r && x > 0 ? r.right : p.x) + x, y: (r && y > 0 ? r.bottom : p.y) + y };
   }
+  // A peer can merge over the active coordinate. Keep subsequent edits on
+  // the visible anchor without taking focus away from another surface.
+  createEffect(() => {
+    const r = merged(anchor());
+    if (!r || (r.left === anchor().x && r.top === anchor().y)) return;
+    untrack(() => {
+      finish(true);
+      const p = { x: r.left, y: r.top };
+      setAnchor(p);
+      setEnd(p);
+    });
+  });
   function select(c: Cell, extend = false, move = true) {
     if (filter() && extend) return;
     if (filtered() && !filtered()!.includes(c.y)) return;
     const next = { x: Math.min(columns, Math.max(1, c.x)), y: Math.min(rows, Math.max(1, c.y)) };
+    const rect = merged(next);
+    if (rect) {
+      next.x = rect.left;
+      next.y = rect.top;
+    }
     finish();
     batch(() => {
       if (!extend) setAnchor(next);
@@ -549,6 +617,8 @@ export default function SheetsEditor(props: {
   function switchTab(i: number) {
     finish();
     setFilter();
+    setPainter();
+    setMenu();
     fail();
     setRename(false);
     setIndex(i);
@@ -579,7 +649,7 @@ export default function SheetsEditor(props: {
         e.stopPropagation();
         const delta = e.shiftKey ? -1 : 1;
         finish(e.key === 'Escape');
-        select({ x: anchor().x + (e.key === 'Tab' ? delta : 0), y: anchor().y + (e.key === 'Enter' ? delta : 0) });
+        select(advance(anchor(), e.key === 'Tab' ? delta : 0, e.key === 'Enter' ? delta : 0));
       }
     };
   }
@@ -680,7 +750,7 @@ export default function SheetsEditor(props: {
       }
     if (importing) nextTab(cells);
     else {
-      updateTab({ cells });
+      if (!updateTab({ cells })) return;
       setEnd({ x: last, y: start.y + data.length - 1 });
     }
   }
@@ -718,7 +788,8 @@ export default function SheetsEditor(props: {
   function copy(e: ClipboardEvent) {
     if (e.target !== grid) return;
     e.preventDefault();
-    const data = matrix(anchor(), end(), display);
+    const r = range();
+    const data = matrix({ x: r.left, y: r.top }, { x: r.right, y: r.bottom }, display);
     if (!data) {
       fail('sheetLimit');
       return;
@@ -743,11 +814,34 @@ export default function SheetsEditor(props: {
   }
   function key(e: KeyboardEvent) {
     if (e.target !== grid || e.isComposing) return;
+    if (menu() === 'data') {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        editor.querySelector<HTMLButtonElement>('.sheets-data-menu button:enabled')?.focus();
+      }
+      return;
+    }
     const mod = e.ctrlKey || e.metaKey,
       k = e.key.toLowerCase();
     if (mod && e.altKey && k === 'm' && discussion.canPost()) {
       e.preventDefault();
       comment();
+      return;
+    }
+    if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) {
+      e.preventDefault();
+      const box = grid.querySelector('.is-active')?.getBoundingClientRect() ?? grid.getBoundingClientRect();
+      openCommands(box.left + 12, box.bottom, true);
+      return;
+    }
+    if (e.key === ' ' && ruleAt(anchor())?.kind === 'check') {
+      e.preventDefault();
+      setValue(ref(), sheet().cells[ref()] === 'TRUE' ? 'FALSE' : 'TRUE');
+      return;
+    }
+    if (e.key === 'Enter' && painter() !== undefined) {
+      e.preventDefault();
+      paint();
       return;
     }
     const from = e.shiftKey ? end() : anchor();
@@ -785,11 +879,12 @@ export default function SheetsEditor(props: {
     if (e.key === 'Home') dest = { x: 1, y: mod ? 1 : from.y };
     else if (e.key === 'End') dest = { x: extent(sheet()).x, y: mod ? extent(sheet()).y : from.y };
     else if (e.key.startsWith('Arrow'))
-      dest = {
-        x: from.x + (k === 'arrowleft' ? -1 : k === 'arrowright' ? 1 : 0),
-        y: from.y + (k === 'arrowup' ? -1 : k === 'arrowdown' ? 1 : 0),
-      };
-    else if (e.key === 'Tab') dest = { x: anchor().x + (e.shiftKey ? -1 : 1), y: anchor().y };
+      dest = advance(
+        from,
+        k === 'arrowleft' ? -1 : k === 'arrowright' ? 1 : 0,
+        k === 'arrowup' ? -1 : k === 'arrowdown' ? 1 : 0,
+      );
+    else if (e.key === 'Tab') dest = advance(anchor(), e.shiftKey ? -1 : 1, 0);
     else if (e.key === 'Enter' || e.key === 'F2') {
       e.preventDefault();
       start();
@@ -827,6 +922,7 @@ export default function SheetsEditor(props: {
       filling = undefined;
       if (e.type === 'pointerup' && from.sheet === sheet().id && from.source === book() && end().y > from.y) fill();
     }
+    if (drag && e.type === 'pointerup' && painter() !== undefined) paint();
     drag = false;
     resizing = undefined;
     const s = size();
@@ -841,6 +937,50 @@ export default function SheetsEditor(props: {
     window.removeEventListener('pointermove', pointer);
     window.removeEventListener('pointercancel', release);
   });
+  function paint() {
+    const source = painter();
+    setPainter();
+    if (source === undefined || !editable()) return;
+    const formats = paintRange(sheet(), range(), source);
+    if (!formats) fail('sheetLimit');
+    else updateTab({ formats });
+  }
+  function openCommands(x: number, y: number, keyboard = false) {
+    const box = editor.getBoundingClientRect();
+    setMenuPoint({ x: x - box.left, y: y - box.top, keyboard });
+    setMenu('data');
+  }
+  function command(cmd: Command) {
+    setMenu();
+    grid.focus({ preventScroll: true });
+    switch (cmd) {
+      case 'sheetComment':
+        comment();
+        return;
+      case 'sheetCharts':
+        showCharts();
+        return;
+      case 'sheetOrder':
+      case 'sheetStructure':
+      case 'sheetFind':
+        setPanel(cmd);
+        return;
+      case 'sheetPainter':
+        setPainter(painter() === undefined ? (sheet().formats?.[ref()] ?? 0) : undefined);
+        return;
+      case 'sheetMerge':
+      case 'sheetUnmerge': {
+        const r = range();
+        if (updateTab(mergePatch(sheet(), r)) && cmd === 'sheetMerge') select({ x: r.left, y: r.top });
+        return;
+      }
+      case 'sheetClearValues':
+        transform(0);
+        return;
+      default:
+        setRangePanel(cmd);
+    }
+  }
   const actions = (key: Label, icon: JSX.Element, act: () => void, disabled = false, pressed?: boolean) => (
     <button
       class="docs-icon"
@@ -856,7 +996,18 @@ export default function SheetsEditor(props: {
   );
   const format = (bit: number, label: Label, icon: JSX.Element) =>
     actions(label, icon, () => transform(bit), !editable(), !!((sheet().formats?.[ref()] ?? 0) & bit));
-  const colStyle = (x: number) => ({ left: offsets()[x - 1] + 'px', width: offsets()[x] - offsets()[x - 1] + 'px' });
+  function cellLayout(p: Cell, a: string): JSX.CSSProperties {
+    const m = merged(p);
+    if (m && (m.left !== p.x || m.top !== p.y)) return { display: 'none' };
+    const cond = conditions().find((c) => includesCell(c.rect, p))?.value;
+    let flag = sheet().formats?.[a] ?? 0;
+    if (cond && matchesRule(cond, point(a))) flag = (flag & ~57348) | (cond.color! << 13);
+    return {
+      ...colStyle(p.x, m?.right),
+      ...cellStyle(flag),
+      height: m ? (m.bottom - m.top + 1) * rowHeight + 'px' : undefined,
+    };
+  }
   function style(x: number, y: number) {
     const r = range(),
       a = address({ x, y }),
@@ -873,7 +1024,38 @@ export default function SheetsEditor(props: {
   }
   return (
     <div class="sheets-workspace" data-redi={chatOpen()}>
-      <div class="sheets-editor">
+      <div class="sheets-editor" ref={editor}>
+        <Show when={menu() === 'data'}>
+          <SheetCommands
+            t={t}
+            area={areaName(range())}
+            position={menuPoint()}
+            editable={editable()}
+            comment={discussion.canPost() && !discussion.busy() && !w.gridTask()}
+            single={areaSize(range()) === 1}
+            unmerge={unmerge()}
+            pending={pending()}
+            run={command}
+            close={() => setMenu()}
+          />
+        </Show>
+        <Show when={rangePanel()} keyed>
+          {(mode) => (
+            <RangeTools
+              t={t}
+              panel={mode}
+              sheet={sheet()}
+              area={range()}
+              editable={editable()}
+              point={point}
+              close={() => {
+                setRangePanel();
+                queueMicrotask(() => grid.focus({ preventScroll: true }));
+              }}
+              apply={(patch, structural) => updateTab(patch, false, structural)}
+            />
+          )}
+        </Show>
         <div class="sheets-tools" role="toolbar" aria-label={t('sheetBook')}>
           <Show when={overflow().left}>
             <button type="button" class="sheets-slide" aria-label={t('sheetPrevTools')} onClick={() => slide(-1)}>
@@ -884,6 +1066,13 @@ export default function SheetsEditor(props: {
             {actions('sheetUndo', <Undo2 />, () => travel(), !editable() || !undoDepth())}
             {actions('sheetRedo', <Redo2 />, () => travel(false), !editable() || !redoDepth())}
             <i />
+            {actions(
+              'sheetPainter',
+              <PaintRoller />,
+              () => command('sheetPainter'),
+              !editable(),
+              painter() !== undefined,
+            )}
             {format(1, 'sheetBold', <Bold />)}
             {format(2, 'sheetItalic', <Italic />)}
             {format(4, 'sheetFill', <Highlighter />)}
@@ -899,15 +1088,24 @@ export default function SheetsEditor(props: {
               <Palette />
             </button>
             <i />
+            {actions(
+              unmerge() ? 'sheetUnmerge' : 'sheetMerge',
+              unmerge() ? <TableCellsSplit /> : <TableCellsMerge />,
+              () => command(unmerge() ? 'sheetUnmerge' : 'sheetMerge'),
+              !editable() || areaSize(range()) < 2,
+            )}
             {format(8, 'sheetPercent', <Percent />)}
             {format(16, 'sheetDecimal', <span>{decimal().format(0)}</span>)}
             <i />
             {actions(
-              'sheetFreeze',
+              freezeRows(sheet()) > 1 || sheet().freeze_cols ? 'sheetPanes' : 'sheetFreeze',
               <PanelTop />,
-              () => updateTab({ frozen: !sheet().frozen }),
+              () =>
+                freezeRows(sheet()) > 1 || sheet().freeze_cols
+                  ? command('sheetPanes')
+                  : updateTab({ frozen: false, freeze_rows: freezeRows(sheet()) ? 0 : 1 }),
               !editable(),
-              !!sheet().frozen,
+              !!freezeRows(sheet()) || !!sheet().freeze_cols,
             )}
             {actions('sheetDown', <ArrowDownToLine />, fill, !editable() || range().top === range().bottom)}
             <i />
@@ -921,6 +1119,23 @@ export default function SheetsEditor(props: {
             </button>
           </Show>
           <div class="sheets-quick">
+            <button
+              type="button"
+              class="sheets-menu-toggle sheets-data"
+              aria-label={t('sheetData')}
+              title={t('sheetData')}
+              aria-expanded={menu() === 'data'}
+              aria-haspopup="menu"
+              onClick={(e) => {
+                const b = e.currentTarget.getBoundingClientRect();
+                if (menu() === 'data') setMenu();
+                else openCommands(b.left, b.bottom + 6, e.detail === 0);
+              }}
+            >
+              <ListFilter size={16} />
+              <span>{t('sheetData')}</span>
+              <ChevronDown size={12} />
+            </button>
             <Show when={discussion.canPost()}>
               {actions('sheetComment', <MessageSquarePlus />, comment, discussion.busy() || w.gridTask())}
             </Show>
@@ -1047,14 +1262,17 @@ export default function SheetsEditor(props: {
           <input
             class="sheets-address"
             aria-label={t('sheetCell')}
-            value={ref() + (ref() !== address(end()) ? ' : ' + address(end()) : '')}
+            value={areaSize(range()) === 1 ? ref() : areaName(range())}
             onFocus={(e) => e.currentTarget.select()}
-            onBlur={(e) => (e.currentTarget.value = ref())}
+            onBlur={(e) => (e.currentTarget.value = areaSize(range()) === 1 ? ref() : areaName(range()))}
             onKeyDown={(e) => {
               if (e.key === 'Enter') {
-                const a = position(e.currentTarget.value.trim());
-                if (a) select(a);
-                else e.currentTarget.select();
+                const parts = e.currentTarget.value.replaceAll(' ', '').split(':');
+                const [a, b] = parts.map(position);
+                if (a && (parts.length === 1 || (parts.length === 2 && b && !filter()))) {
+                  select(a);
+                  if (b) select(b, true);
+                } else e.currentTarget.select();
               } else if (e.key === 'Escape') grid.focus();
             }}
           />
@@ -1066,6 +1284,36 @@ export default function SheetsEditor(props: {
             readOnly={!editable()}
             value={sheet().cells[ref()] ?? ''}
           />
+          <For each={selectedRules()}>
+            {(r) => (
+              <button
+                type="button"
+                class="sheets-rule-hint"
+                disabled={!editable()}
+                aria-label={r.hint}
+                title={r.hint}
+                onClick={() => command(r.panel)}
+              >
+                <Show when={r.swatch} fallback={<Check size={13} />}>
+                  <i style={{ background: r.swatch }} />
+                </Show>
+                <b>{r.label}</b>
+              </button>
+            )}
+          </For>
+          <Show when={painter() !== undefined}>
+            <button
+              type="button"
+              class="sheets-paint-hint"
+              title={t('sheetPaintHint')}
+              aria-label={i18n.t('common.actions.cancel')}
+              onClick={() => setPainter()}
+            >
+              <PaintRoller size={13} />
+              <span>{t('sheetPaintHint')}</span>
+              <X size={13} />
+            </button>
+          </Show>
           <Show when={pending()}>
             <small role="status">{t('sheetBusy')}</small>
           </Show>
@@ -1092,6 +1340,7 @@ export default function SheetsEditor(props: {
           aria-colcount={columns}
           aria-readonly={!editable()}
           tabIndex={0}
+          data-paint={painter() !== undefined}
           ref={grid}
           onScroll={scrollEvent}
           onKeyDown={key}
@@ -1100,7 +1349,11 @@ export default function SheetsEditor(props: {
         >
           <div
             class="sheets-canvas"
-            style={{ width: offsets().at(-1) + 'px', height: top + (filtered()?.length ?? rows) * rowHeight + 'px' }}
+            style={{
+              '--pinned': template(),
+              width: offsets().at(-1) + 'px',
+              height: top + (filtered()?.length ?? rows) * rowHeight + 'px',
+            }}
           >
             <div role="row" class="sheets-head">
               <div class="sheets-corner" />
@@ -1110,6 +1363,7 @@ export default function SheetsEditor(props: {
                     role="columnheader"
                     class="sheets-col"
                     style={colStyle(x)}
+                    data-divider={x === panes().x}
                     data-chosen={x >= range().left && x <= range().right}
                   >
                     {letter(x)}
@@ -1133,31 +1387,48 @@ export default function SheetsEditor(props: {
                   role="row"
                   class="sheets-row"
                   aria-rowindex={y}
-                  data-frozen={y === 1 && sheet().frozen}
-                  style={{ top: (y === 1 && sheet().frozen ? top : top + rowIndex(y) * rowHeight) + 'px' }}
+                  data-frozen={y <= panes().y}
+                  data-divider={y === panes().y}
+                  style={{
+                    top: top + rowIndex(y) * rowHeight + 'px',
+                    'z-index': y <= panes().y ? 6 + panes().y - y : undefined,
+                  }}
                 >
                   <div class="sheets-row-num" role="rowheader" data-chosen={y >= range().top && y <= range().bottom}>
                     {y}
                   </div>
                   <For each={visibleX()}>
                     {(x) => {
-                      const a = address({ x, y });
+                      const p = { x, y },
+                        a = address(p),
+                        merge = createMemo(() => merged(p)),
+                        rule = createMemo(() => ruleAt(p));
                       return (
                         <div
                           class="sheets-cell"
                           role="gridcell"
                           aria-colindex={x}
                           data-cell={a}
+                          aria-colspan={merge() ? merge()!.right - merge()!.left + 1 : undefined}
+                          aria-rowspan={merge() ? merge()!.bottom - merge()!.top + 1 : undefined}
+                          data-divider={(merge()?.right ?? x) === panes().x}
+                          data-rule={rule()?.kind}
+                          onContextMenu={(e) => {
+                            if ((e.target as Element).closest('.sheets-entry')) return;
+                            e.preventDefault();
+                            if (!includesCell(range(), p)) select(p, false, false);
+                            openCommands(e.clientX, e.clientY);
+                          }}
                           aria-selected={
                             x >= range().left && x <= range().right && y >= range().top && y <= range().bottom
                           }
                           classList={style(x, y)}
-                          style={{ ...colStyle(x), ...cellStyle(sheet().formats?.[a] ?? 0) }}
+                          style={cellLayout(p, a)}
                           onPointerDown={(e) => {
                             if (e.target !== e.currentTarget || e.button !== 0) return;
                             if (e.pointerType === 'mouse') e.preventDefault();
                             select({ x, y }, e.shiftKey, false);
-                            drag = !filter() && e.pointerType === 'mouse';
+                            drag = !filter() && (e.pointerType === 'mouse' || painter() !== undefined);
                           }}
                           onPointerEnter={(e) => {
                             if (filling && e.buttons === 1) setEnd({ x: filling.x, y: Math.max(filling.y, y) });
@@ -1185,6 +1456,8 @@ export default function SheetsEditor(props: {
                               ref() === a &&
                               end().x === x &&
                               end().y === y &&
+                              !merge() &&
+                              !rule() &&
                               y < rows &&
                               !!sheet().cells[a]
                             }
@@ -1200,7 +1473,32 @@ export default function SheetsEditor(props: {
                               }}
                             />
                           </Show>
-                          <Show when={editing() && ref() === a} fallback={display(a)}>
+                          <Show
+                            when={editing() && ref() === a}
+                            fallback={
+                              <Show when={rule()?.kind === 'check' || rule()?.kind === 'list'} fallback={display(a)}>
+                                <SheetControl
+                                  rule={rule()!}
+                                  t={t}
+                                  address={a}
+                                  active={ref() === a}
+                                  value={sheet().cells[a] ?? ''}
+                                  editable={editable()}
+                                  activate={() => {
+                                    if (ref() !== a) {
+                                      finish();
+                                      setAnchor(p);
+                                      setEnd(p);
+                                    }
+                                  }}
+                                  commit={(value) => {
+                                    select(p, false, false);
+                                    setValue(a, value);
+                                  }}
+                                />
+                              </Show>
+                            }
+                          >
                             <input aria-label={a} ref={inputs} class="sheets-entry" value={sheet().cells[a] ?? ''} />
                           </Show>
                         </div>
@@ -1215,12 +1513,13 @@ export default function SheetsEditor(props: {
                 {(p) => (
                   <div
                     class="sheets-peer"
+                    data-pinned={p.a.y <= panes().y}
                     data-edge={p.a.y === 1 || top + (p.a.y - 1) * rowHeight - scroll().y < top + 20}
                     data-range={p.area}
                     style={{
                       '--peer': hue(p.peer.id),
-                      left: offsets()[p.a.x - 1] + 'px',
-                      top: top + (p.a.y - 1) * rowHeight + (p.a.y === 1 && sheet().frozen ? scroll().y : 0) + 'px',
+                      left: offsets()[p.a.x - 1] + (p.a.x <= panes().x ? scroll().x : 0) + 'px',
+                      top: top + (p.a.y - 1) * rowHeight + (p.a.y <= panes().y ? scroll().y : 0) + 'px',
                       width: offsets()[p.b.x] - offsets()[p.a.x - 1] + 'px',
                       height: (p.b.y - p.a.y + 1) * rowHeight + 'px',
                     }}

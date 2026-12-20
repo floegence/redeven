@@ -109,6 +109,8 @@ func excelIndex(data []byte) (map[string][]string, error) {
 func worksheetCells(r io.Reader, count *int) ([]string, error) {
 	d := xml.NewDecoder(r)
 	keys := []string{}
+	var merges []rectangle
+	covered := 0
 	seen := map[string]bool{}
 	for {
 		token, err := d.Token()
@@ -141,11 +143,21 @@ func worksheetCells(r io.Reader, count *int) ([]string, error) {
 			continue
 		}
 		if tag.Name.Local == "mergeCell" {
-			for _, v := range strings.Split(a, ":") {
-				if !validAddress(v) {
-					return nil, ErrContextLimit
+			start, end, _ := strings.Cut(a, ":")
+			x, y := coordinate(start)
+			right, bottom := coordinate(end)
+			covered += (right - x + 1) * (bottom - y + 1)
+			if !validAddress(start) || !validAddress(end) || right < x || bottom < y || len(merges) >= maxSheetMerges || covered > MaxWorkbookCells {
+				return nil, ErrContextLimit
+			}
+			// Reject overlaps before the codec can coalesce the ranges.
+			area := rectangle{left: x, top: y, right: right, bottom: bottom}
+			for _, prev := range merges {
+				if area.overlaps(prev) {
+					return nil, ErrInvalid
 				}
 			}
+			merges = append(merges, area)
 			continue
 		}
 		(*count)++
@@ -196,7 +208,26 @@ func ImportExcel(data []byte) (*Workbook, error) {
 		if e != nil {
 			return nil, ErrInvalid
 		}
-		s.Frozen = panes.Freeze && panes.YSplit == 1
+		if panes.Freeze {
+			s.FreezeRows = panes.YSplit
+			s.FreezeCols = panes.XSplit
+		}
+		ranges, e := f.GetMergeCells(name, true)
+		if e != nil || len(ranges) > maxSheetMerges {
+			return nil, ErrInvalid
+		}
+		if len(ranges) > 0 {
+			s.Merges = map[string]bool{}
+		}
+		for _, m := range ranges {
+			first, last := m.GetStartAxis(), m.GetEndAxis()
+			s.Merges[first+":"+last] = true
+			// Read each physical cell once, without Excelize redirecting covered
+			// coordinates to the anchor. The encoder rejects hidden nonempty inputs.
+			if err := f.UnmergeCell(name, first, last); err != nil {
+				return nil, ErrInvalid
+			}
+		}
 		for i := 1; i <= MaxColumns; i++ {
 			col := strings.TrimSuffix(CellAddress(1, i), "1")
 			w, e := f.GetColWidth(name, col)
@@ -366,8 +397,14 @@ func (book *Workbook) ExportExcel() ([]byte, error) {
 		}
 	}
 	for _, s := range book.Sheets {
-		if s.Frozen {
-			if err := f.SetPanes(s.Name, &excelize.Panes{Freeze: true, YSplit: 1, TopLeftCell: "A2", ActivePane: "bottomLeft"}); err != nil {
+		if y, x := s.frozenRows(), s.FreezeCols; y > 0 || x > 0 {
+			pane := "bottomRight"
+			if x == 0 {
+				pane = "bottomLeft"
+			} else if y == 0 {
+				pane = "topRight"
+			}
+			if err := f.SetPanes(s.Name, &excelize.Panes{Freeze: true, YSplit: y, XSplit: x, TopLeftCell: CellAddress(y+1, x+1), ActivePane: pane}); err != nil {
 				return nil, err
 			}
 		}
@@ -378,6 +415,12 @@ func (book *Workbook) ExportExcel() ([]byte, error) {
 		}
 		for a, v := range s.Cells {
 			if err := excelValue(f, s.Name, a, v); err != nil {
+				return nil, err
+			}
+		}
+		for area := range s.Merges {
+			first, last, _ := strings.Cut(area, ":")
+			if err := f.MergeCell(s.Name, first, last); err != nil {
 				return nil, err
 			}
 		}

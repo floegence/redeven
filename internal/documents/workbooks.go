@@ -29,10 +29,15 @@ type Worksheet struct {
 	Name  string            `json:"name"`
 	Cells map[string]string `json:"cells"`
 	// Bit flags for emphasis, fill and presentation of numeric values.
-	Formats map[string]int   `json:"formats,omitempty"`
-	Widths  map[string]int   `json:"widths,omitempty"`
-	Charts  map[string]Chart `json:"charts,omitempty"`
-	Frozen  bool             `json:"frozen,omitempty"`
+	Formats    map[string]int      `json:"formats,omitempty"`
+	Widths     map[string]int      `json:"widths,omitempty"`
+	Charts     map[string]Chart    `json:"charts,omitempty"`
+	Frozen     bool                `json:"frozen,omitempty"` // Legacy one-row freeze.
+	FreezeRows int                 `json:"freeze_rows,omitempty"`
+	FreezeCols int                 `json:"freeze_cols,omitempty"`
+	Merges     map[string]bool     `json:"merges,omitempty"`
+	Validation map[string]GridRule `json:"validation,omitempty"`
+	Conditions map[string]GridRule `json:"conditions,omitempty"`
 }
 
 // Optional maps can round-trip through JSON as either nil or empty.
@@ -45,7 +50,7 @@ func sameWorkbook(a, b *Workbook) bool {
 	}
 	for i, x := range a.Sheets {
 		y := b.Sheets[i]
-		if x.ID != y.ID || x.Name != y.Name || x.Frozen != y.Frozen || !maps.Equal(x.Charts, y.Charts) || !maps.Equal(x.Cells, y.Cells) || !maps.Equal(x.Formats, y.Formats) || !maps.Equal(x.Widths, y.Widths) {
+		if x.ID != y.ID || x.Name != y.Name || !sameLayout(x, y) || !maps.Equal(x.Charts, y.Charts) || !maps.Equal(x.Cells, y.Cells) || !maps.Equal(x.Formats, y.Formats) || !maps.Equal(x.Widths, y.Widths) {
 			return false
 		}
 	}
@@ -93,7 +98,7 @@ func (w *Workbook) encode() ([]byte, error) {
 				return nil, ErrInvalid
 			}
 		}
-		if len(s.Charts) > MaxCharts {
+		if !s.validLayout() || len(s.Charts) > MaxCharts {
 			return nil, ErrInvalid
 		}
 		for id, c := range s.Charts {
