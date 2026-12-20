@@ -595,6 +595,11 @@ func (s *Service) TerminalSharing(ctx context.Context, meta *session.Meta, req T
 			case "stop":
 				b.removeLocked(req.Terminal)
 			case "take":
+				// A user may claim a real view even on a view-only Redi turn.
+				// Rotating the revision also retires any previous floating editor.
+				if !writable || !g.keyboard {
+					return nil, ErrTerminalShareUnavailable
+				}
 				g.input.Release()
 				g.input = nil
 			case "give":
@@ -646,7 +651,7 @@ func (b *terminalSharing) snapshotLocked(owner session.PersonalDataOwner, projec
 			continue
 		}
 		b.takeOnApplicationChangeLocked(g)
-		sessions[id] = map[string]any{"title": g.shell.GetName(), "thread_id": g.task.thread, "turn_id": g.task.turn, "input": g.input != nil, "can_input": g.task.input && g.keyboard, "revision": g.revision, "history": g.history}
+		sessions[id] = map[string]any{"title": g.shell.GetName(), "thread_id": g.task.thread, "turn_id": g.task.turn, "input": g.input != nil, "can_operate": g.keyboard, "can_input": g.task.input && g.keyboard, "revision": g.revision, "history": g.history}
 	}
 	return map[string]any{"revision": b.version, "sessions": sessions}
 }

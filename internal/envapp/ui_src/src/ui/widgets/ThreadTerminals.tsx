@@ -10,6 +10,8 @@ import { CircleStop, ExternalLink, Eye, Keyboard, RefreshCw, Terminal } from 'lu
 import { useI18n } from '../i18n';
 import { ensureTerminalPreferencesInitialized, useTerminalPreferences } from '../services/terminalPreferences';
 import { createResolvedTerminalFont } from '../services/terminalFonts';
+import { StandaloneTerminal } from './StandaloneTerminal';
+import type { TerminalSessionRuntimeActions } from './TerminalSessionRuntime';
 import { PersistentFloatingWindow } from './PersistentFloatingWindow';
 import { terminalPalette } from './semanticTerminalViewport';
 import { createTerminalSharing, type TerminalSharing } from './TerminalSharing';
@@ -85,8 +87,8 @@ export function ThreadTerminals(props: {
   );
 }
 
-// This window never attaches a Floeterm view or sends input. Its canvas uses
-// the existing grid and a local CSS scale, independent of PTY geometry.
+// A passive window fits the existing grid. Only an explicit user takeover
+// mounts a live Floeterm view, pinned to this grant and this client.
 export function TerminalPreview(props: {
   id: string;
   suffix?: string;
@@ -123,8 +125,19 @@ export function TerminalPreview(props: {
   const height = () => Math.ceil((frame()?.geometry.rows ?? 24) * metrics().cellHeightCssPx);
   const scale = () => Math.min(1, (size()?.width || width()) / width(), (size()?.height || height()) / height());
   const owner = untrack(grant);
+  const [editing, edit] = createSignal('');
+  const [handingBack, handing] = createSignal(false);
+  const [unconfirmed, warn] = createSignal(false);
+  const [ready, setReady] = createSignal(false);
+  const interactive = createMemo(
+    () => !!editing() && sharing.known() && !grant()?.input && grant()?.revision === editing(),
+  );
+  const busy = () => sharing.busy() || handingBack();
+  let actions: TerminalSessionRuntimeActions | null = null;
+  let disposed = false;
   const trigger = document.activeElement;
   onCleanup(() => {
+    disposed = true;
     renderer.dispose();
     if (trigger instanceof HTMLElement && trigger.isConnected && document.activeElement === document.body)
       trigger.focus({ preventScroll: true });
@@ -138,6 +151,11 @@ export function TerminalPreview(props: {
       props.close();
       return;
     }
+    if (interactive()) {
+      renderer.setVisible(false);
+      return;
+    }
+    if (editing()) edit('');
     if (!sharing.known()) {
       setFrame(undefined);
       return;
@@ -186,7 +204,7 @@ export function TerminalPreview(props: {
   });
   createEffect(() => {
     const p = frame();
-    if (!host() || !p) return;
+    if (!host() || !p || interactive()) return;
     grid.style.width = width() + 'px';
     grid.style.height = height() + 'px';
     grid.style.transform = 'scale(' + scale() + ')';
@@ -194,10 +212,100 @@ export function TerminalPreview(props: {
     renderer.resize();
     renderer.apply(p);
   });
-  const action = async (kind: 'take' | 'stop') => {
-    const g = grant();
-    if (g) await sharing.change(id, kind, g);
+  const release = () => {
+    setReady(false);
+    edit('');
   };
+  const take = async () => {
+    const g = grant();
+    if (!g?.can_operate || busy() || !sharing.known()) return;
+    const scope = host()?.closest('[data-floe-floating-window-surface]');
+    const ok = await sharing.change(id, 'take', g);
+    // The operator may have moved on to another pane while access was changing.
+    if (document.activeElement !== document.body && !scope?.contains(document.activeElement)) return;
+    const next = grant();
+    if (
+      !ok ||
+      disposed ||
+      !next ||
+      !sharing.known() ||
+      next.input ||
+      next.thread_id !== g.thread_id ||
+      next.turn_id !== g.turn_id
+    )
+      return;
+    warn(false);
+    setReady(false);
+    edit(next.revision);
+  };
+  const give = async () => {
+    const g = grant();
+    if (!g?.can_input || busy() || !interactive() || !ready() || !actions) return;
+    handing(true);
+    warn(false);
+    let deadline: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const confirmed = await Promise.race([
+        actions.flushInput(),
+        new Promise<boolean>((resolve) => {
+          deadline = setTimeout(() => resolve(false), 5000);
+        }),
+      ]);
+      if (disposed || !interactive() || grant()?.revision !== g.revision) return;
+      if (!confirmed) {
+        warn(true);
+        return;
+      }
+      if (await sharing.change(id, 'give', g)) {
+        release();
+        if (!disposed && document.activeElement === document.body)
+          host()?.parentElement?.querySelector<HTMLButtonElement>('.rt-primary')?.focus({ preventScroll: true });
+      }
+    } catch {
+      if (!disposed && interactive()) warn(true);
+    } finally {
+      clearTimeout(deadline);
+      handing(false);
+    }
+  };
+  // Floe's titlebar and drag handles can focus themselves. Restore only
+  // the editor that had focus before this pointer gesture, never on output.
+  createEffect(() => {
+    const root = host()?.closest<HTMLElement>('[data-floe-floating-window-surface]')?.parentElement;
+    if (!root || !interactive()) return;
+    const controller = new AbortController();
+    const options = { capture: true, signal: controller.signal };
+    const input = () => root.querySelector<HTMLTextAreaElement>('[data-terminal-input-bridge]');
+    let gesture: number | undefined;
+    const begin = (e: PointerEvent) => {
+      const target = e.target;
+      if (
+        !(target instanceof Element) ||
+        document.activeElement !== input() ||
+        !target.closest('[data-floe-floating-window-resize-handle], [data-floe-floating-window-titlebar]') ||
+        target.closest('.rt-action, [data-floe-floating-window-control=close]')
+      )
+        return;
+      gesture = e.pointerId;
+    };
+    const end = (e: PointerEvent) => {
+      if (gesture !== e.pointerId) return;
+      gesture = undefined;
+      requestAnimationFrame(() => {
+        if (
+          !controller.signal.aborted &&
+          interactive() &&
+          !busy() &&
+          (document.activeElement === document.body || root.contains(document.activeElement))
+        )
+          input()?.focus({ preventScroll: true });
+      });
+    };
+    root.addEventListener('pointerdown', begin, options);
+    window.addEventListener('pointerup', end, options);
+    window.addEventListener('pointercancel', end, options);
+    onCleanup(() => controller.abort());
+  });
   const open = async () => {
     try {
       await props.open?.(id);
@@ -269,46 +377,85 @@ export function TerminalPreview(props: {
           <div
             class="rt-body"
             data-terminal-preview={id}
+            data-interactive={interactive() ? 'true' : 'false'}
             data-sequence={frame()?.sequence}
             data-cols={dims()?.cols}
             data-rows={dims()?.rows}
           >
             <div class="rt-grid" ref={setHost}>
-              <Show
-                when={frame() && !failed()}
-                fallback={
-                  <Show when={failed()} fallback={<span role="status">{copy().waiting}</span>}>
-                    <button class="rt-action" type="button" onClick={() => reload((v) => v + 1)}>
-                      <RefreshCw size={15} />
-                      {i18n.t('common.actions.retry')}
-                    </button>
-                  </Show>
-                }
-              >
-                {grid}
+              <Show when={interactive()}>
+                <div class="rt-editor" inert={handingBack()}>
+                  <StandaloneTerminal
+                    class="rt-terminal"
+                    sessionID={id}
+                    name={title()}
+                    active={interactive}
+                    registerActions={(value) => {
+                      actions = value;
+                    }}
+                    onFrame={(value) => setFrame(value)}
+                    onControllerReady={() => setReady(true)}
+                    onControlLost={release}
+                    onSessionGone={props.close}
+                  />
+                </div>
+              </Show>
+              <Show when={!interactive()}>
+                <Show
+                  when={frame() && !failed()}
+                  fallback={
+                    <Show when={failed()} fallback={<span role="status">{copy().waiting}</span>}>
+                      <button class="rt-action" type="button" onClick={() => reload((v) => v + 1)}>
+                        <RefreshCw size={15} />
+                        {i18n.t('common.actions.retry')}
+                      </button>
+                    </Show>
+                  }
+                >
+                  {grid}
+                </Show>
               </Show>
             </div>
-            <div class="rt-footer">
-              <span role="status">
-                <Show when={grant()?.input} fallback={<Eye size={14} />}>
+            <Show when={unconfirmed()}>
+              <div role="alert" class="rt-warning">
+                {copy().unconfirmed}
+              </div>
+            </Show>
+            <div class="rt-footer" aria-busy={busy()}>
+              <span role="status" title={interactive() ? copy().privacy : undefined}>
+                <Show when={interactive() || grant()?.input} fallback={<Eye size={14} />}>
                   <Keyboard size={14} />
                 </Show>
                 {sharing.failed() === id
                   ? copy().failed
                   : !sharing.known()
                     ? copy().unknown
-                    : grant()?.input
-                      ? copy().writing
-                      : copy().reading}
+                    : interactive()
+                      ? ready()
+                        ? copy().controlling + ' · ' + copy().reading
+                        : copy().waiting
+                      : grant()?.input
+                        ? copy().writing
+                        : copy().reading}
               </span>
-              <Show when={grant()?.input}>
+              <Show when={grant()?.can_operate && !interactive()}>
                 <button
-                  class="rt-action"
+                  class="rt-action rt-primary"
                   type="button"
-                  disabled={!sharing.known() || sharing.busy()}
-                  onClick={() => void action('take')}
+                  disabled={!sharing.known() || busy()}
+                  onClick={() => void take()}
                 >
-                  {copy().take}
+                  {grant()?.input ? copy().take : copy().operate}
+                </button>
+              </Show>
+              <Show when={interactive() && grant()?.can_input}>
+                <button
+                  class="rt-action rt-primary"
+                  type="button"
+                  disabled={busy() || !ready()}
+                  onClick={() => void give()}
+                >
+                  {copy().giveBack}
                 </button>
               </Show>
               <button
@@ -317,7 +464,7 @@ export function TerminalPreview(props: {
                 aria-label={copy().stop}
                 title={copy().stop}
                 disabled={!sharing.known() || sharing.busy()}
-                onClick={() => void action('stop')}
+                onClick={() => void sharing.change(id, 'stop', grant())}
               >
                 <CircleStop size={15} />
               </button>

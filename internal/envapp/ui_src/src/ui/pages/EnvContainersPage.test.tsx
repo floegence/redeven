@@ -153,8 +153,8 @@ vi.mock('@floegence/floe-webapp-core/ui', async importOriginal => ({
   Textarea: (props: any) => <textarea rows={props.rows} value={props.value} placeholder={props.placeholder} disabled={props.disabled} onInput={props.onInput} />,
 }));
 
-vi.mock('../widgets/ContainerExecTerminal', () => ({
-  ContainerExecTerminal: (props: any) => {
+vi.mock('../widgets/StandaloneTerminal', () => ({
+  StandaloneTerminal: (props: any) => {
     harness.execTerminalProps.set(props.sessionID, props);
     return <div data-container-exec-terminal data-session-id={props.sessionID} />;
   },

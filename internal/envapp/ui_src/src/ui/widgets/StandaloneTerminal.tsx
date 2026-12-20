@@ -2,62 +2,82 @@ import { createEffect, createMemo, onCleanup } from 'solid-js';
 import { useResolvedFloeConfig, useTheme } from '@floegence/floe-webapp-core';
 import { useProtocol } from '@floegence/floe-webapp-protocol';
 
-import type { TerminalSessionInfo } from '../protocol/redeven_v1/sdk/terminal';
 import { useRedevenRpc } from '../protocol/redeven_v1';
 import { createRedevenTerminalLiveBundle, createTerminalConnId } from '../services/terminalTransport';
 import { ensureTerminalPreferencesInitialized, useTerminalPreferences } from '../services/terminalPreferences';
 import { createResolvedTerminalFont } from '../services/terminalFonts';
 import { trackTerminalSettingsControllers, useTerminalSettingsAttachments } from '../services/terminalSettingsTargets';
 import { TerminalFontStatus } from './TerminalFontStatus';
-import { TerminalSessionRuntime } from './TerminalSessionRuntime';
+import type { SemanticPresentation } from '@floegence/floeterm-terminal-web/semantic';
+import { TerminalSessionRuntime, type TerminalSessionRuntimeActions } from './TerminalSessionRuntime';
 
-export type ContainerExecTerminalProps = Readonly<{
+export type StandaloneTerminalProps = Readonly<{
   sessionID: string;
   name: string;
   active: () => boolean;
+  class?: string;
+  onFrame?: (frame: SemanticPresentation) => void;
+  onControlLost?: () => void;
+  onControllerReady?: () => void;
+  registerActions?: (actions: TerminalSessionRuntimeActions | null) => void;
   onSessionReady?: (sessionID: string) => void;
   onSessionGone?: (sessionID: string) => void;
 }>;
 
-export function ContainerExecTerminal(props: ContainerExecTerminalProps) {
+export function StandaloneTerminal(props: StandaloneTerminalProps) {
   const protocol = useProtocol();
   const rpc = useRedevenRpc();
   const theme = useTheme();
   const floe = useResolvedFloeConfig();
   const connID = createTerminalConnId();
-  const live = createRedevenTerminalLiveBundle(rpc, () => protocol.session?.(), connID, () => terminalTheme());
+  const live = createRedevenTerminalLiveBundle(
+    rpc,
+    () => protocol.session?.(),
+    connID,
+    () => terminalTheme(),
+  );
   const tracked = trackTerminalSettingsControllers(live);
   const attachments = useTerminalSettingsAttachments();
-  const unregister = attachments?.register({ widgetID: null, sessions: () => [{ id: props.sessionID, name: props.name }], controllers: tracked.controllers, ready: () => connected(), transport: tracked.transport });
+  const unregister = attachments?.register({
+    widgetID: null,
+    sessions: () => [{ id: props.sessionID, name: props.name }],
+    controllers: tracked.controllers,
+    ready: () => connected(),
+    transport: tracked.transport,
+  });
   ensureTerminalPreferencesInitialized(floe.persist);
   const preferences = useTerminalPreferences();
   const resolvedFont = createResolvedTerminalFont(preferences.fontFamilyId);
-  const createdAt = Date.now();
 
   createEffect(() => {
     live.transport.syncConnectionEpoch(protocol.session?.() ?? null);
   });
 
-  onCleanup(() => { unregister?.(); tracked.transport.dispose(); });
+  onCleanup(() => {
+    unregister?.();
+    tracked.transport.dispose();
+  });
 
   const connected = () => protocol.status() === 'connected' && Boolean(protocol.session?.());
-  const session = createMemo<TerminalSessionInfo>(() => ({
-    id: props.sessionID,
-    name: props.name,
-    workingDir: '/',
-    createdAtMs: createdAt,
-    lastActiveAtMs: createdAt,
-    isActive: true,
-    groupId: '',
-  }));
+  // Once another view takes the controller, leave a transient editor. A
+  // reconnect or a ResizeObserver callback must never reclaim it implicitly.
+  let held = false;
+  const client = protocol.session?.();
+  createEffect(() => {
+    if (!props.onControlLost) return;
+    const owns = tracked.controllers().has(props.sessionID);
+    if (!connected() || client !== protocol.session?.() || (held && !owns)) props.onControlLost();
+    if (!held && owns) props.onControllerReady?.();
+    held = owns;
+  });
   const terminalTheme = createMemo(() => preferences.themeColors(theme));
 
   return (
-    <div class="container-exec-terminal-surface">
+    <div class={props.class}>
       <TerminalFontStatus font={resolvedFont()} />
       <TerminalSessionRuntime
         followInput={preferences.followInput}
-        session={session()}
+        session={{ id: props.sessionID, workingDir: '/' }}
         variant="panel"
         active={props.active}
         connected={connected}
@@ -76,8 +96,14 @@ export function ContainerExecTerminal(props: ContainerExecTerminalProps) {
         eventSource={live.eventSource}
         registerViewport={() => undefined}
         registerSurfaceElement={() => undefined}
-        registerActions={() => undefined}
-        onInteractive={props.onSessionReady}
+        registerActions={(_, actions) => props.registerActions?.(actions)}
+        onRuntimeStatus={(_, status) => {
+          if (status.state === 'blocking' || status.state === 'reconnecting') props.onControlLost?.();
+        }}
+        onInteractive={(id, frame) => {
+          props.onSessionReady?.(id);
+          props.onFrame?.(frame);
+        }}
         onSessionGone={props.onSessionGone}
       />
     </div>

@@ -126,6 +126,7 @@ function copyResult(
 export type TerminalSessionRuntimeActions = Readonly<{
   reload: () => Promise<void>;
   retryOutputRecovery: () => Promise<void>;
+  flushInput: () => Promise<boolean>;
   focusIfInteractive: () => 'focused' | 'not_interactive' | 'selection_active';
 }>;
 
@@ -137,7 +138,7 @@ export type TerminalSessionRuntimeStatus = Readonly<{
 }>;
 
 export type TerminalSessionRuntimeProps = Readonly<{
-  session: TerminalSessionInfo;
+  session: Pick<TerminalSessionInfo, 'id' | 'workingDir'>;
   variant: 'panel' | 'workbench';
   active: () => boolean;
   /** Visible split panes paint independently of exclusive keyboard ownership. */
@@ -169,7 +170,7 @@ export type TerminalSessionRuntimeProps = Readonly<{
     presentation: TerminalSharedGeometryPresentation | null,
   ) => void;
   onSessionGone?: (sessionId: string) => void;
-  onInteractive?: (sessionId: string) => void;
+  onInteractive?: (sessionId: string, presentation: SemanticPresentation) => void;
   onLiveOutputObserved?: (sessionId: string, byteLength: number, sequence: number | undefined) => void;
   onOutputCommitted?: (sessionId: string, source: 'history' | 'live', sequence: number | undefined) => void;
   onOutputCoverage?: (
@@ -1039,6 +1040,22 @@ export function TerminalSessionRuntime(props: TerminalSessionRuntimeProps) {
   };
 
   const actions: TerminalSessionRuntimeActions = {
+    // The host stops accepting new input first. A resize acknowledgement on
+    // this same ordered stream follows all earlier keys and paste chunks.
+    // Never use Activate as a fence: it could take another view's controller.
+    flushInput: async () => {
+      const generation = runtimeAttachGeneration;
+      const epoch = controllerEpoch;
+      const owns = () => !disposed && attached && isController && generation === runtimeAttachGeneration
+        && epoch === controllerEpoch && props.connected() && !runtimeError();
+      await interactionTail;
+      await activationWork;
+      await resizeWork;
+      if (!owns()) return false;
+      const { cols, rows } = measure();
+      const result = await props.transport.resizeWithEffectiveGeometry(sessionId, cols, rows);
+      return owns() && result.runtimeAttachGeneration === generation && sameGrid(result.effective, { cols, rows });
+    },
     reload: async () => {
       reconnectAttempt = 0;
       clearReconnectTimer();
@@ -1107,7 +1124,7 @@ export function TerminalSessionRuntime(props: TerminalSessionRuntimeProps) {
     props.onHistorySummary?.(sessionId, presentation.frame.history, Boolean(presentation.frame.wheelGeneration));
     if ((presentation.state.bell ?? 0) > lastBell) props.onBell?.(sessionId);
     lastBell = presentation.state.bell ?? lastBell;
-    props.onInteractive?.(sessionId);
+    props.onInteractive?.(sessionId, presentation);
   };
 
   onMount(() => {

@@ -1,5 +1,9 @@
 # Redeven OKF Update Log
 
+## 2026-12-19
+
+- Document [floating terminal takeover, resize and handback](ui/flower-terminal-activity.md#shared-shell-controls).
+
 ## 2026-12-18
 
 - Keep [thinking records](ui/flower-live-timeline.md) beside visible tools while preserving private content and tool counts.

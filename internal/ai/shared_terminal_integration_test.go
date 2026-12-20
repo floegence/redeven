@@ -288,6 +288,9 @@ func TestSharedTerminalExplicitSharing(t *testing.T) {
 	deny()
 	delete(args, "history_offset")
 	req.Revision = b.grants[shell.ID].revision
+	change("take", true)
+	change("give", false) // old window cannot give away the current user's keyboard
+	req.Revision = b.grants[shell.ID].revision
 	change("give", true)
 	change("take", false)
 	if e := shell.WriteData("human"); e == nil {

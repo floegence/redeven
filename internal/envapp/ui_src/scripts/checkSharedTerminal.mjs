@@ -247,7 +247,44 @@ async function verifyNewConversation(panel) {
   const monitor = page.locator('[data-terminal-preview="' + id + '"]');
   await expect(monitor.locator('canvas')).toBeVisible();
   await expect(monitor).toHaveAttribute('data-sequence', String(frame.sequence));
+  const here = monitor.getByRole('button', { name: 'Use here', exact: true });
+  const activeWindow = monitor.locator('[data-terminal-runtime-session="' + id + '"]');
+  const keyboard = activeWindow.locator('[data-terminal-input-bridge]');
+  await here.click({ timeout: 5000 });
+  await expect(keyboard).toBeFocused();
+  await expect(activeWindow).toHaveAttribute('data-terminal-is-controller', 'true');
+  await expect(created.runtime).toHaveAttribute('data-terminal-is-controller', 'false');
+  await page.keyboard.insertText("shared_window=419; printf 'FLOAT-%s\\n' $shared_window");
+  await page.keyboard.press('Enter');
+  const fromWindow = await until(async () => {
+    const f = await next('floeterm_observe_screen', { terminal_ref: id });
+    return f.screen.includes('FLOAT-419') && f;
+  }, 'floating input');
+  await expect(created.runtime).toHaveAttribute('data-terminal-presentation-sequence', String(fromWindow.sequence));
+  await expect(created.runtime).toHaveAttribute('data-terminal-frame-cols', String(fromWindow.cols));
+  await expect(created.runtime).toHaveAttribute('data-terminal-frame-rows', String(fromWindow.rows));
+  assert.notDeepEqual([fromWindow.cols, fromWindow.rows], [frame.cols, frame.rows]);
+  // Use the original terminal while the floating editor is open. It wins
+  // the next user interaction and the former editor becomes a mirror.
+  await sendTerminalCommand(page, "printf 'ORIGINAL-%s\\n' $shared_window", created.runtime);
+  await expect(keyboard).toHaveCount(0);
+  await expect(here).toBeVisible();
+  await expect(created.runtime).toHaveAttribute('data-terminal-is-controller', 'true');
+  const restored = await until(async () => {
+    const f = await next('floeterm_observe_screen', { terminal_ref: id });
+    return f.screen.includes('ORIGINAL-419') && f;
+  }, 'original view reactivated');
+  assert.deepEqual([restored.cols, restored.rows], [frame.cols, frame.rows]);
+  await expect(monitor).toHaveAttribute('data-sequence', String(restored.sequence));
+  await page.screenshot({ path: path.join(output, 'two-views.png'), animations: 'disabled' });
+  await here.click({ timeout: 5000 });
+  await expect(keyboard).toBeFocused();
   await page.locator('.rt-window [data-floe-floating-window-control="close"]').click();
+  assert.equal((await check()).input, false, 'closing must not hand the keyboard back automatically');
+  assert(await original.evaluate((el) => el.isConnected));
+  report.checks.push(
+    'two live views: user transfers geometry with keyboard focus, old editor follows, original shell stays mounted, closing never grants Redi input',
+  );
   await expect(monitor).toBeHidden();
   const close = panel.locator('[data-terminal-session-close="' + id + '"]').first();
   await close.click({ timeout: 5000 });

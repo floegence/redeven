@@ -116,7 +116,7 @@ import { useEnvFilesystemPicker } from '../services/filesystemPicker';
 import { useEnvContext } from './EnvContext';
 import { RediIcon } from '../../../../../flower_ui/src/icons/RediIcon';
 import { buildContainerServiceFlowerIntent, containerServiceDiagnosticKey, containerServiceNeedsAssistance } from '../utils/containerServiceAskFlower';
-import { ContainerExecTerminal } from '../widgets/ContainerExecTerminal';
+import { StandaloneTerminal } from '../widgets/StandaloneTerminal';
 import { DEFAULT_STATE, sanitizePersistedState, type PersistedContainersState } from './containerPageState';
 import { ContainerInventoryTableHeader, ContainerInventorySkeleton, ContainerInventoryToolbarSkeleton, ContainersHeader } from './ContainersPresentation';
 
@@ -3380,7 +3380,7 @@ export function EnvContainersPage(props: { registerPageContext?: FlowerPageConte
       </Show>
       <Show when={execError()}><div class="container-exec-error" role="alert"><AlertTriangle class="h-4 w-4" /><span>{execError()}</span><Button size="sm" variant="outline" onClick={retryExecSession}>{i18n.t('containers.actions.retry')}</Button></div></Show>
       <Show when={execBusy()}><div class="container-exec-waiting"><Refresh class="h-4 w-4 animate-spin motion-reduce:animate-none" />{i18n.t('containers.exec.connecting')}</div></Show>
-      <Show when={execSessionID()} keyed>{(sessionID) => <ContainerExecTerminal sessionID={sessionID} name={`${resourceName('containers', selected()!)} · Exec`} active={() => detailTab() === 'exec'} onSessionReady={handleExecSessionReady} onSessionGone={handleExecSessionGone} />}</Show>
+      <Show when={execSessionID()} keyed>{(sessionID) => <StandaloneTerminal class="container-exec-terminal-surface" sessionID={sessionID} name={`${resourceName('containers', selected()!)} · Exec`} active={() => detailTab() === 'exec'} onSessionReady={handleExecSessionReady} onSessionGone={handleExecSessionGone} />}</Show>
       <Show when={!execSessionID() && !execBusy() && !execError()}><div class="container-exec-empty"><Terminal class="h-6 w-6" /><strong>{i18n.t('containers.exec.ready')}</strong><span>{i18n.t('containers.exec.readyHint')}</span></div></Show>
     </section>
   );

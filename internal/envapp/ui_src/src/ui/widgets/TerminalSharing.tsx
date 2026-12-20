@@ -8,7 +8,7 @@ import { prepareLocalApiRequestInit, readApiJSONResponse } from '../services/loc
 import { fetchSessionHTTP } from '../services/sessionHTTP';
 
 type Task = { thread_id: string; turn_id: string; can_input: boolean; title?: string };
-type Grant = Task & { input: boolean; revision: string; pending?: boolean };
+type Grant = Task & { can_operate: boolean; input: boolean; revision: string; pending?: boolean };
 type State = { revision: string; sessions: Record<string, Grant> };
 export type TerminalEligibility = { can_input: boolean; thread_id: string; title?: string; occupied: boolean };
 export type TerminalSharing = ReturnType<typeof createTerminalSharing>;
@@ -150,6 +150,8 @@ export function createTerminalSharing(enabled: () => boolean, project: () => str
   const change = async (id: string, action: string, task: Task) => {
     if (busy()) return false;
     const key = scope();
+    const source = environments.get(env)?.get(key);
+    const before = source?.current;
     setBusy(true);
     setFailed('');
     try {
@@ -159,11 +161,13 @@ export function createTerminalSharing(enabled: () => boolean, project: () => str
         turn_id: task.turn_id,
         revision: 'revision' in task ? task.revision : undefined,
       });
-      if (key !== scope()) return false;
-      environments
-        .get(env)
-        ?.get(key)
-        ?.refresh(next, action === 'stop' ? id : undefined);
+      if (key !== scope() || !source || source !== environments.get(env)?.get(key)) return false;
+      // A watch may have advanced while this HTTP reply was in flight. Never
+      // resurrect an older keyboard owner or overwrite unrelated grants.
+      if (source.current !== before && source.current?.revision !== next.revision) {
+        return !!source.current && source.current.sessions[id]?.revision === next.sessions[id]?.revision;
+      }
+      source.refresh(next, action === 'stop' ? id : undefined);
       return true;
     } catch {
       if (key === scope()) {

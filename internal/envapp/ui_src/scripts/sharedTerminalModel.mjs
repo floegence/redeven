@@ -330,6 +330,87 @@ export async function exerciseClientExit(client, report) {
         [inWindow.cols, inWindow.rows, inWindow.geometry_generation],
       );
       await until('live window received output', () => matches(changed));
+      await floating.getByRole('button', { name: 'Take over', exact: true }).click({ timeout: 4000 });
+      const runtime = preview.locator('[data-terminal-runtime-session="' + terminal_ref + '"]');
+      const keys = runtime.locator('textarea[data-terminal-input-bridge]');
+      await keys.waitFor({ state: 'attached', timeout: 5000 });
+      const owns = () =>
+        runtime.evaluate(
+          (el) =>
+            el.dataset.terminalIsController === 'true' &&
+            el.querySelector('textarea') === globalThis.document.activeElement,
+        );
+      await until('direct keyboard focus in the terminal window', owns);
+      const own = await observe();
+      assert(!own.input && !own.observation_ref);
+      await call(
+        'floeterm_send_input',
+        { terminal_ref, observation_ref: changed.observation_ref, text: 'echo WRONGLY-ACCEPTED', submit: true },
+        true,
+      );
+      await app.keyboard.press('Escape');
+      await app.keyboard.press('Control+u');
+      await floating.locator('[data-floe-floating-window-control="maximize"]').click({ timeout: 4000 });
+      const grip = floating.locator('..').locator('[data-floe-floating-window-resize-handle="se"]');
+      await grip.waitFor({ timeout: 4000 });
+      const origin = await grip.boundingBox();
+      assert(origin);
+      const x = origin.x + origin.width / 2,
+        y = origin.y + origin.height / 2;
+      await app.mouse.move(x, y);
+      await app.mouse.down();
+      await app.mouse.move(x - 132, y - 104, { steps: 10 });
+      await app.mouse.up();
+      await until('resize keeps keyboard focus', owns);
+      const resized = await until('resized live frame after dragging', async () => {
+        const f = await observe();
+        return (
+          f.cols < own.cols &&
+          f.rows < own.rows &&
+          f.geometry_generation > own.geometry_generation &&
+          (await matches(f)) &&
+          f
+        );
+      });
+      await app.keyboard.insertText("printf 'WINDOW-%s-%s\\n' $shared $$; stty size");
+      await app.keyboard.press('Enter');
+      const userFrame = await until('real PTY size and original shell in the window', async () => {
+        const f = await observe();
+        return (
+          f.screen.includes('WINDOW-' + marker) && f.screen.includes(f.rows + ' ' + f.cols) && (await matches(f)) && f
+        );
+      });
+      assert.deepEqual([userFrame.cols, userFrame.rows], [resized.cols, resized.rows]);
+      await app.screenshot({
+        path: path.join(process.env.FLOEGENCE_TEST_REPORTS, 'window-control.png'),
+        animations: 'disabled',
+      });
+      await app.keyboard.insertText('export fromwindow=7319');
+      await app.keyboard.press('Enter');
+      await floating.getByRole('button', { name: 'Give back to Redi', exact: true }).click({ timeout: 4000 });
+      await keys.waitFor({ state: 'detached', timeout: 5000 });
+      await call(
+        'floeterm_send_input',
+        { terminal_ref, observation_ref: changed.observation_ref, text: 'echo WRONGLY-ACCEPTED', submit: true },
+        true,
+      );
+      const resumed = await observe();
+      assert(resumed.input && resumed.observation_ref && !resumed.screen.join('').includes('WRONGLY-ACCEPTED'));
+      assert.deepEqual([resumed.cols, resumed.rows], [userFrame.cols, userFrame.rows]);
+      await send(resumed, "printf 'RETURN-%s-%s\\n' $fromwindow $$");
+      const returned = await until('Redi resumes with window state', async () => {
+        const f = await observe();
+        return f.screen.includes('RETURN-7319-' + report.shellPID) && (await matches(f)) && f;
+      });
+      report.handoff = {
+        original: [changed.cols, changed.rows],
+        maximized: [own.cols, own.rows],
+        resized: [resized.cols, resized.rows],
+        returned: [returned.cols, returned.rows],
+      };
+      report.checks.push(
+        'take over in place, focused keyboard, Escape, drag both axes, stty size, stale input denied twice, hand back with the last input flushed and same shell',
+      );
       await floating.locator('[data-floe-floating-window-control="close"]').click({ timeout: 4000 });
       await preview.waitFor({ state: 'hidden', timeout: 4000 });
       report.checks.push(

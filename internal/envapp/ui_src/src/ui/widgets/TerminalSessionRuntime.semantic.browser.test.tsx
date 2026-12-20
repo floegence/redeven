@@ -21,6 +21,7 @@ import type { SemanticTerminalViewportHandle } from './semanticTerminalViewport'
 import {
   TerminalSessionRuntime,
   type TerminalSessionRuntimeStatus,
+  type TerminalSessionRuntimeActions,
 } from './TerminalSessionRuntime';
 
 const SESSION = {
@@ -142,6 +143,7 @@ function harness(options: Readonly<{
   let geometryHandler: ((event: Parameters<Parameters<RedevenTerminalEventSource['onTerminalGeometry']>[1]>[0]) => void) | null = null;
   let controllerHandler: ((event: Parameters<Parameters<RedevenTerminalEventSource['onTerminalController']>[1]>[0]) => void) | null = null;
   let viewport: SemanticTerminalViewportHandle | null = null;
+  let actions: TerminalSessionRuntimeActions | null = null;
   const statuses: TerminalSessionRuntimeStatus[] = [];
   const [fontSize, setFontSize] = createSignal(14);
   const [fontFamily, setFontFamily] = createSignal('monospace');
@@ -315,7 +317,7 @@ function harness(options: Readonly<{
         eventSource={eventSource}
         registerViewport={(_sessionId, next) => { viewport = next; }}
         registerSurfaceElement={() => undefined}
-        registerActions={() => undefined}
+        registerActions={(_, value) => { actions = value; }}
         onRuntimeStatus={(_sessionId, status) => statuses.push(status)}
       />
     );
@@ -362,6 +364,7 @@ function harness(options: Readonly<{
     root,
     updateColors,
     getViewport: () => viewport,
+    flushInput: () => actions!.flushInput(),
     emitPresentation: (value: SemanticPresentation) => {
       latestWidth = value.geometry.cols;
       presentationHandler?.(value);
@@ -595,6 +598,29 @@ describe('TerminalSessionRuntime semantic-only surface', () => {
     expect(runtime.activate).not.toHaveBeenCalled();
     expect(runtime.getViewport()?.getVisibleScreenText()).toContain('observer-output');
     expect(runtime.statuses.some((status) => status.state === 'blocking')).toBe(false);
+  });
+
+  it('confirms the final input in stream order and never reacquires control to hand it back', async () => {
+    const runtime = harness();
+    mounted.push(runtime);
+    runtime.emitPresentation(presentation(1, 'handoff'));
+    await waitForHistoryAttachment(runtime);
+    await waitForPaint();
+    expect(await runtime.flushInput()).toBe(true);
+    runtime.resizeWithEffectiveGeometry.mockClear();
+    let settle!: () => void;
+    runtime.resizeWithEffectiveGeometry.mockImplementationOnce((_, cols, rows) => new Promise(resolve => {
+      settle = () => resolve({ runtimeAttachGeneration: 1, requested: { cols, rows },
+        effective: { generation: 4, presentationSequence: 4, cols, rows } });
+    }));
+    const pending = runtime.flushInput();
+    await vi.waitFor(() => expect(settle).toBeTypeOf('function'));
+    runtime.emitController({ sessionId: SESSION.id, epoch: 2, isController: false });
+    settle();
+    expect(await pending).toBe(false);
+    expect(await runtime.flushInput()).toBe(false);
+    expect(runtime.resizeWithEffectiveGeometry).toHaveBeenCalledTimes(1);
+    expect(runtime.activate).not.toHaveBeenCalled();
   });
 
   it('keeps observer typography and viewport changes local until explicit activation', async () => {

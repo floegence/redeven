@@ -128,6 +128,38 @@
   margin: 10px 12px;
   font-size: 12px;
 }
+.rt-editor {
+  position: absolute;
+  inset: 0;
+}
+.rt-terminal {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-width: 0;
+}
+.rt-terminal > [data-terminal-runtime-session] {
+  flex: 1;
+}
+.rt-terminal .redeven-terminal-surface {
+  top: 0;
+  left: 0;
+}
+.rt-primary {
+  background: color-mix(in srgb, currentColor 10%, transparent);
+  font-weight: 600;
+}
+.rt-primary:hover {
+  background: color-mix(in srgb, currentColor 17%, transparent);
+}
+.rt-action:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+.rt-warning {
+  padding: 4px 12px;
+  font-size: 12px;
+}
 .rt-frame {
   position: absolute;
   transform-origin: center;
@@ -149,7 +181,8 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   .rt-strip,
-  .rt-grid canvas {
+  .rt-frame canvas,
+  .rt-editor {
     animation: rt-in 160ms ease-out;
   }
 }

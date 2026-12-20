@@ -40,8 +40,8 @@ vi.mock('@floegence/floe-webapp-core', async (importOriginal) => ({
   useNotification: () => browserHarness.notify,
 }));
 
-vi.mock('../widgets/ContainerExecTerminal', () => ({
-  ContainerExecTerminal: (props: any) => {
+vi.mock('../widgets/StandaloneTerminal', () => ({
+  StandaloneTerminal: (props: any) => {
     browserHarness.execTerminalProps.set(props.sessionID, props);
     return <div class="container-exec-terminal-surface" data-container-exec-terminal data-session-id={props.sessionID} />;
   },
