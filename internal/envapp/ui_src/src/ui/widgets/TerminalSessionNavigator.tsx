@@ -16,6 +16,7 @@ import {
 } from './terminalAgentSessionPresentation';
 import type { TerminalAgentCliIdentity } from '@floegence/floeterm-terminal-web/sessions';
 import type { TerminalSessionChromeAvatar } from '../services/terminalSessionChrome';
+import { RediIcon } from '../icons/RediIcon';
 import { TerminalAgentGlyph } from './TerminalAgentGlyph';
 import { TerminalSidebarRows } from './TerminalSidebarRows';
 
@@ -110,7 +111,8 @@ export type TerminalSessionNavigatorProps = Readonly<{
   onFilterQueryChange: (value: string) => void;
   onPreviewSession: (event: PointerEvent, sessionId: string) => void;
   onResetSessionPreview: () => void;
-  sharingLabel?: (id:string)=>string | undefined;
+  sharingLabel?: (id: string) => string | undefined;
+  sharingActive?: (id: string) => boolean;
   onSelectSession: (sessionId: string) => void;
   onOpenKeyboardMenu: (event: KeyboardEvent, item: TerminalSessionNavigationItem) => void;
   onOpenContextMenu: (event: MouseEvent, item: TerminalSessionNavigationItem) => void;
@@ -1263,7 +1265,11 @@ ${navigationGroup().defaultWorkingDir}`}
                               >
                                 {item().title}
                               </span>
-                              <Show when={props.sharingLabel?.(item().id)}>{label=><span data-terminal-sharing-state={item().id} class="shrink-0 rounded-md bg-primary/10 px-1 text-[10px] font-medium text-primary" title={label()}>Redi</span>}</Show>
+                              <Show when={props.sharingLabel?.(item().id)}>{label => (
+                                <span data-terminal-sharing-state={item().id} class="inline-flex shrink-0 items-center" title={label()}>
+                                  <RediIcon size={18} scene={props.sharingActive?.(item().id) ? 'working' : 'listen'} />
+                                </span>
+                              )}</Show>
                               <Show when={item().outputState !== 'none' || item().attentionState !== 'none'}>
                                 <span class="terminal-session-activity-slot pointer-events-auto flex h-6 w-6 shrink-0 items-center justify-center" data-terminal-output-slot={item().id} data-terminal-attention-slot={item().id}>
                                   <Show

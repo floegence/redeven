@@ -375,7 +375,7 @@ export function createTerminalRedi(props: Props) {
           </button>
         }
         items={() => [
-          { id: 'new', label: copy().new, disabled: sending() || !!grant(), icon: () => <SquarePen size={14} /> },
+          { id: 'new', label: copy().new, disabled: sending() || !!grant(), icon: () => <SquarePen data-redi-command="" size={14} /> },
           ...recent().map((id) => ({
             id: 'history:' + id,
             label: titleOf(id),
@@ -388,9 +388,11 @@ export function createTerminalRedi(props: Props) {
                 {
                   id: 'join',
                   label: copy().connect,
+                  icon: () => <Plus size={14} />,
                   children: tasks().map((task) => ({
                     id: 'task:' + task.turn_id,
                     label: task.title || task.thread_id,
+                    icon: () => <RediIcon size={14} still />,
                     disabled:
                       sending() ||
                       sharing.busy() ||

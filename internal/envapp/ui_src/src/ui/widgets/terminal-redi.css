@@ -83,9 +83,18 @@
 }
 .terminal-work-area [data-floe-dropdown][role='menu'] {
   border-color: var(--border);
-  box-shadow:
-    0 8px 26px rgb(0 0 0 / 18%),
-    0 1px 4px rgb(0 0 0 / 8%);
+  box-shadow: var(--floe-elevation-float);
+}
+/* The dropdown is portalled to the terminal surface. Keep other menus'
+   contrast rules, including the empty-pane palette, independent. */
+.terminal-work-area [data-floe-dropdown][role='menu']:has([data-redi-command])
+  [role='menuitem']:not(:disabled, [aria-disabled='true']):is(:hover, :focus-visible) {
+  --tr-highlight: color-mix(in srgb, var(--popover-foreground) 17%, var(--popover));
+  background: var(--tr-highlight);
+  color: var(--popover-foreground);
+  @supports (color: contrast-color(red)) {
+    color: color-mix(in srgb, var(--popover-foreground) 68%, contrast-color(var(--tr-highlight)));
+  }
 }
 .tr-header,
 .tr-controls,
@@ -220,15 +229,6 @@
   opacity: 0;
   translate: 0 -2px;
 }
-@media (hover: none) {
-  .tr-take .tr-action {
-    opacity: 1;
-    translate: none;
-  }
-  .tr-take .tr-state {
-    opacity: 0;
-  }
-}
 .tr-chat {
   display: flex;
   flex-direction: column;
@@ -345,7 +345,6 @@
   container: terminal-pane / inline-size;
 }
 @container terminal-pane (width < 440px) {
-  .tr-take > span > span,
   .tr-trigger span,
   .terminal-pane-path {
     display: none;

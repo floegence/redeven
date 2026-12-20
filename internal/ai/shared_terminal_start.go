@@ -155,6 +155,12 @@ func (p *terminalStart) grantLocked(task terminalTask, shell *termgo.Session, ke
 }
 
 func (b *terminalSharing) forgetClosedLocked() {
+	for _, h := range b.holds {
+		if h.stopped != nil && !h.stopped.IsActive() {
+			h.stopped = nil
+			b.signalLocked()
+		}
+	}
 	for link, g := range b.recent {
 		if !g.shell.IsActive() {
 			delete(b.recent, link)

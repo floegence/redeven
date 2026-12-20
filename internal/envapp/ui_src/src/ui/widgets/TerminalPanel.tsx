@@ -1138,6 +1138,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
   const settingsAttachments = useTerminalSettingsAttachments();
   const unregisterSettingsAttachment = settingsAttachments?.register({
     widgetID: widgetId, controllers: settingsControllers.controllers,
+    flushInput: id => actionsRegistry.get(id)?.flushInput() ?? Promise.resolve(false),
     ready: () => connected() && permissionReady() && Boolean(env.env()?.permissions?.can_read && env.env()?.permissions?.can_execute),
     transport,
   });
@@ -4558,7 +4559,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
   };
   const AskControls = (target: { id: string }) => <sharing.Controls id={target.id} disabled={splitUnavailable()}
     runtime={() => actionsRegistry.get(target.id)} ask={edge => askFromTerminal(target.id, edge)}
-    directions={props.useProjectChat ? [] : askDirections().map(({id, label, icon: Icon}) => ({ id, label, icon: () => <Icon size={14} /> }))} />;
+    directions={props.useProjectChat ? [] : askDirections().map(({id, label, icon: Icon}) => ({ id, label, icon: () => <Icon data-redi-command="" size={14} /> }))} />;
 
   const moveTerminal = async (move: import('./terminalWidgetViews').TerminalMove) => {
     if (workspaceBusy() || !props.moveTerminal) return;
@@ -5200,7 +5201,8 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
         </Show>}
         onPreviewSession={previewSidebarSessionSelection}
         onResetSessionPreview={sessionSelection.resetPreview}
-        sharingLabel={id=>sharing.grant(id)?(!sharing.known()?sharing.copy().unknown:sharing.grant(id).input?sharing.copy().writing:sharing.copy().reading):undefined}
+        sharingLabel={id => sharing.grant(id) ? sharing.label(id) : undefined}
+        sharingActive={id => sharing.known() && sharing.reserved(id) && !sharing.held(id)}
         onSelectSession={commitSidebarSessionSelection}
         onOpenKeyboardMenu={openTerminalSidebarKeyboardMenu}
         onOpenContextMenu={openTerminalSidebarMenu}

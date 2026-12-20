@@ -295,6 +295,12 @@ func (b *terminalSharing) grantLocked(task terminalTask, shell *termgo.Session, 
 			return nil, err
 		}
 	}
+	b.publishGrantLocked(g)
+	return g, nil
+}
+
+func (b *terminalSharing) publishGrantLocked(g *terminalGrant) {
+	task := g.task
 	g.ctx, g.cancel = context.WithCancel(context.Background())
 	g.resetReadLocked()
 	if task.cloud != nil && task.continued == nil && task.cloud.RetainTerminal != nil {
@@ -312,10 +318,9 @@ func (b *terminalSharing) grantLocked(task terminalTask, shell *termgo.Session, 
 			})
 		}
 	}
-	b.grants[shell.ID] = g
+	b.grants[g.shell.ID] = g
 	b.rememberLocked(g)
 	b.signalLocked()
-	return g, nil
 }
 
 func (r *run) currentTerminalInput(thread, turn string, args map[string]any) bool {
@@ -539,7 +544,7 @@ func (s *Service) TerminalSharing(ctx context.Context, meta *session.Meta, req T
 	// Order Pause and Resume for one thread across the intervals where Floret
 	// must run outside b.mu. Stop, session exit and cancellation never queue.
 	switch req.Action {
-	case "take", "give", "readonly", "continue":
+	case "take", "give", "readonly", "continue", "reshare":
 		unlock, err := s.lockThreadAdmission(ctx, threadSettingsLockKey{terminalHandoff: true, threadID: req.Thread})
 		if err != nil {
 			return nil, err
@@ -639,7 +644,18 @@ func (s *Service) TerminalSharing(ctx context.Context, meta *session.Meta, req T
 		if !ok || !t.current() || t.owner != owner || t.project != req.ProjectID || (t.turn != req.Turn && !(req.Action == "stop" && req.Turn == "")) || ctx.Err() != nil {
 			return nil, ErrTerminalShareUnavailable
 		}
-		if req.Action == "observe" || req.Action == "control" {
+		if req.Action == "reshare" {
+			// Explicit consent is scoped to the stopped handoff, never to a
+			// similarly named shell or a new turn. Do not restore scrollback.
+			h := b.holds[req.Wait]
+			if !writable || req.Revision != "" || h == nil || h.thread != t.thread || h.turn != t.turn || h.terminal != req.Terminal || h.stopped != shell || !b.canReshareLocked(t, h) {
+				return nil, ErrTerminalShareUnavailable
+			}
+			g := &terminalGrant{task: t, shell: shell, keyboard: true, handoff: h, changes: h.changes}
+			if err := b.giveLocked(g, req, false); err != nil {
+				return nil, err
+			}
+		} else if req.Action == "observe" || req.Action == "control" {
 			if req.Revision != "" || t.cloud != nil && t.cloud.Lifetime.Err() != nil {
 				return nil, ErrTerminalShareUnavailable
 			}
@@ -654,6 +670,9 @@ func (s *Service) TerminalSharing(ctx context.Context, meta *session.Meta, req T
 			}
 			switch req.Action {
 			case "stop":
+				if g.handoff != nil {
+					g.handoff.stopped = shell
+				}
 				b.removeLocked(req.Terminal)
 			case "take":
 				if !writable || !g.keyboard || g.handoff != nil && g.handoff.hold == nil {

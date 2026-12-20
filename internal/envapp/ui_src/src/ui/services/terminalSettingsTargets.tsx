@@ -13,7 +13,14 @@ export function parseTerminalSettingsResource(raw?: string): TerminalSettingsTar
     return target;
   } catch { return null; }
 }
-export type TerminalSettingsAttachment = { widgetID: string | null; sessions?: () => readonly { id: string; name: string }[]; controllers: () => ReadonlyMap<string, string>; ready: () => boolean; transport: RedevenTerminalTransport };
+export type TerminalSettingsAttachment = {
+  widgetID: string | null;
+  sessions?: () => readonly { id: string; name: string }[];
+  controllers: () => ReadonlyMap<string, string>;
+  ready: () => boolean;
+  transport: RedevenTerminalTransport;
+  flushInput?: (id: string) => Promise<false | { controller_epoch: number; generation: number }>;
+};
 function createAttachments() {
   const [entries, setEntries] = createSignal<readonly TerminalSettingsAttachment[]>([]);
   return { entries, register(entry: TerminalSettingsAttachment) { setEntries(old => [...old, entry]); return () => setEntries(old => old.filter(item => item !== entry)); } };

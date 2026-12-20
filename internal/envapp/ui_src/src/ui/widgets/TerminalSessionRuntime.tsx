@@ -1063,8 +1063,10 @@ export function TerminalSessionRuntime(props: TerminalSessionRuntimeProps) {
       await tail;
       await activationWork;
       await resizeWork;
-      if (!owns()) return false;
-      const { cols, rows } = measure();
+      // Handback can originate in chat while the controller is hidden.
+      // Acknowledge the last applied grid without measuring the hidden host.
+      if (!owns() || !appliedSize) return false;
+      const { cols, rows } = appliedSize;
       const result = await props.transport.resizeWithEffectiveGeometry(sessionId, cols, rows);
       return owns() && !composing && !inputFailure && tail === interactionTail && result.runtimeAttachGeneration === generation && sameGrid(result.effective, { cols, rows })
         ? { controller_epoch: epoch, generation } : false;

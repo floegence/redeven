@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	termgo "github.com/floegence/floeterm/terminal-go"
 	"github.com/floegence/floret/v7/identity"
 	flruntime "github.com/floegence/floret/v7/runtime"
 	"github.com/floegence/redeven/internal/session"
@@ -17,6 +18,8 @@ const terminalWaitLimit = 30 * time.Minute
 // lets the user revoke screen access without silently advancing the task.
 type terminalHandoff struct {
 	id, thread, turn, terminal, title string
+	stopped                           *termgo.Session
+	changes                           uint64
 	hold                              *flruntime.ThreadPause
 	deadline                          time.Time
 	timer                             *time.Timer
@@ -167,7 +170,7 @@ func (s *Service) takeLocked(g *terminalGrant) error {
 			sibling.resetReadLocked()
 		}
 	}
-	h := &terminalHandoff{id: uuid.NewString(), thread: t.thread, turn: t.turn, terminal: g.shell.ID, title: g.shell.GetName(), deadline: time.Now().Add(terminalWaitLimit)}
+	h := &terminalHandoff{id: uuid.NewString(), thread: t.thread, turn: t.turn, terminal: g.shell.ID, title: g.shell.GetName(), changes: g.changes, deadline: time.Now().Add(terminalWaitLimit)}
 	b.holds[h.id] = h
 	g.handoff = h
 	b.pausing[t.thread] = true
@@ -206,12 +209,16 @@ func (b *terminalSharing) giveLocked(g *terminalGrant, req TerminalSharingReques
 		return ErrTerminalShareUnavailable
 	}
 	h := g.handoff
-	if h != nil && (h.hold == nil || !time.Now().Before(h.deadline)) {
+	if (req.Wait != "" && (h == nil || req.Wait != h.id)) || (h != nil && (h.hold == nil || !time.Now().Before(h.deadline))) {
 		return ErrTerminalShareUnavailable
 	}
 	if !readOnly {
 		controller := g.shell.Controller()
-		if controller.Epoch != req.ControllerEpoch || controller.TransportGeneration != req.Generation {
+		// A closed preview can leave the shell without an attached keyboard.
+		// Only an explicit decision on this exact wait can use that path.
+		// ReserveInputFrom still compares the full state under the PTY lock.
+		unattended := h != nil && req.Wait == h.id && req.Generation == 0 && req.ControllerEpoch == 0 && controller.AttachmentID == ""
+		if !unattended && (controller.Epoch != req.ControllerEpoch || controller.TransportGeneration != req.Generation) {
 			return ErrTerminalShareUnavailable
 		}
 		g.app = g.shell.ToSessionInfo().ExecutionContext.Application
@@ -232,7 +239,12 @@ func (b *terminalSharing) giveLocked(g *terminalGrant, req TerminalSharingReques
 		g.handoff = nil
 		b.retireLocked(h)
 	}
-	b.rotateLocked(g)
+	if req.Action == "reshare" {
+		g.revision = uuid.NewString()
+		b.publishGrantLocked(g)
+	} else {
+		b.rotateLocked(g)
+	}
 	if h != nil {
 		b.mu.Unlock()
 		ok := h.hold.Resume()
@@ -277,6 +289,12 @@ func (b *terminalSharing) resolveWait(owner session.PersonalDataOwner, req Termi
 	return b.snapshotLocked(owner, t.project), nil
 }
 
+func (b *terminalSharing) canReshareLocked(t terminalTask, h *terminalHandoff) bool {
+	return h.stopped != nil && h.stopped.IsActive() && h.hold != nil && time.Now().Before(h.deadline) &&
+		t.input && t.current() && (t.cloud == nil || t.cloud.Lifetime.Err() == nil) &&
+		b.grants[h.terminal] == nil && b.pending[h.terminal] == nil
+}
+
 func (b *terminalSharing) waitsLocked(owner session.PersonalDataOwner, project string) []map[string]any {
 	waits := []map[string]any{}
 	for _, h := range b.holds {
@@ -285,7 +303,11 @@ func (b *terminalSharing) waitsLocked(owner session.PersonalDataOwner, project s
 			continue
 		}
 		g := b.grants[h.terminal]
-		waits = append(waits, map[string]any{"id": h.id, "thread_id": h.thread, "turn_id": h.turn, "terminal_ref": h.terminal, "title": h.title, "detached": g == nil || g.handoff != h, "deadline": h.deadline.UnixMilli(), "pausing": b.pausing[h.thread] || h.hold == nil})
+		waits = append(waits, map[string]any{
+			"id": h.id, "thread_id": h.thread, "turn_id": h.turn, "terminal_ref": h.terminal, "title": h.title,
+			"detached": g == nil || g.handoff != h, "stopped": h.stopped != nil, "can_reshare": b.canReshareLocked(t, h),
+			"deadline": h.deadline.UnixMilli(), "pausing": b.pausing[h.thread] || h.hold == nil,
+		})
 	}
 	return waits
 }

@@ -297,6 +297,27 @@
   flex-wrap: wrap;
   gap: 6px;
 }
+.rt-hold-row {
+  justify-content: flex-end;
+}
+.rt-hold-row + .rt-hold-row {
+  border-top: 1px solid var(--border);
+  padding-top: 4px;
+}
+.rt-hold-summary {
+  margin-inline-end: auto;
+  min-width: 0;
+}
+.rt-hold-error {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-basis: 100%;
+  color: var(--muted-foreground);
+}
+.rt-hold button svg {
+  flex: none;
+}
 .rt-hold-summary strong {
   font-weight: 550;
 }

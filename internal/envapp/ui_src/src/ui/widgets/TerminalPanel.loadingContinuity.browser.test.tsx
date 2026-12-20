@@ -1,6 +1,6 @@
 import '../../index.css';
 
-import { createSignal } from 'solid-js';
+import { createSignal, ErrorBoundary } from 'solid-js';
 import { removeSplitWorkspaceItem, splitWorkspaceItems, type SplitWorkspaceLayout } from '@floegence/floe-webapp-core/layout';
 import { commands, page, userEvent } from 'vitest/browser';
 import { render } from 'solid-js/web';
@@ -234,6 +234,24 @@ function renderCreateFlow(createSession: TerminalPanelSessionOperations['createS
   return host;
 }
 
+function menuContrast() {
+  const canvas = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
+  const luminance = (paint: string) => {
+    canvas.fillStyle = paint; canvas.fillRect(0, 0, 1, 1);
+    const [red, green, blue] = Array.from(canvas.getImageData(0, 0, 1, 1).data, byte => {
+      const channel = byte / 255;
+      return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+  };
+  const contrast = (option: Element) => {
+    const style = getComputedStyle(option);
+    const ink = luminance(style.color), surface = luminance(style.backgroundColor);
+    return (Math.max(ink, surface) + 0.05) / (Math.min(ink, surface) + 0.05);
+  };
+  return contrast;
+}
+
 describe('TerminalPanel loading continuity', () => {
   it('retains an externally opened drawer through the initial inactive mount', async () => {
     await page.viewport(393, 740);
@@ -331,6 +349,46 @@ describe('TerminalPanel loading continuity', () => {
     await expect.element(dialog).not.toBeInTheDocument();
     expect(host.querySelector('[data-terminal-session-id="existing-session"]')).toBe(session);
     expect(rpcState.sessions).toHaveLength(1);
+  });
+
+  it.each(['menu', 'remote', 'chat', 'vacancy', 'inactive'])('deletes a populated view via %s without losing its live sessions', async (source) => {
+    await page.viewport(1280, 800);
+    rpcState.sessions = ['view-a', 'view-b'].map(id => ({ ...createdSession(id), isActive: id === 'view-a' }));
+    const layout = { type: 'split', id: 'pair', axis: 'x', ratio: .5, first: { type: 'pane', id: 'view-a' }, second: { type: 'pane', id: 'view-b' } };
+    const one = source === 'chat' || source === 'vacancy';
+    if (one) Object.assign(layout.second, source === 'chat' ? { id: 'redi:view-a', redi_for: 'view-a' } : { empty: true });
+    const view = { id: 'pair-view', name: 'Pair', layout, revision: 1, createdAtMs: 1, updatedAtMs: 1 };
+    const other = { ...view, id: 'empty', name: 'Empty', layout: { type: 'pane', id: 'slot', empty: true } };
+    rpcState.views = source === 'inactive' ? [view, other] : [view];
+    const host = document.createElement('div');
+    Object.assign(host.style, { width: '1100px', height: '700px' });
+    document.body.append(host);
+    disposeRendered = render(() => <ErrorBoundary fallback={(e) => <pre role="alert">{e.stack}</pre>}>
+      <TerminalSessionCatalogProvider accessReady><TerminalPanel variant="panel" /></TerminalSessionCatalogProvider>
+    </ErrorBoundary>, host);
+    await expect.poll(() => visibleElements(host, '[data-floe-split-pane]').length).toBe(2);
+    if (source === 'inactive') await userEvent.click(page.getByRole('button', { name: 'Empty', exact: true }));
+    const sessions = [...host.querySelectorAll('[data-terminal-runtime-session]')];
+    // Exercise deletion after live divider changes and remote catalog updates.
+    for (let i = 2; i < 9; i++) {
+      rpcState.viewRevision = i;
+      rpcState.views = rpcState.views.map(v => v.id === 'pair-view' ? { ...v, layout: { ...layout, ratio: .3 + .03 * i }, revision: i } : v);
+      for (const notify of rpcState.viewListeners) notify({ revision: i, views: rpcState.views });
+    }
+    if (source !== 'remote') {
+      await userEvent.click(page.getByRole('button', { name: 'Actions for Pair' }));
+      await userEvent.click(page.getByRole('menuitem', { name: 'Delete view' }));
+    } else {
+      rpcState.views = [];
+      for (const notify of rpcState.viewListeners) notify({ revision: 9, views: rpcState.views });
+    }
+    await expect.poll(() => host.querySelector('[data-terminal-view-id=pair-view]')).toBeNull();
+    expect(host.querySelector('pre')?.textContent).toBeUndefined();
+    await expect.poll(() => rpcState.views.some(v => v.id === 'pair-view')).toBe(false);
+    expect(sessions.length).toBeGreaterThan(0);
+    expect(sessions.every(node => node.isConnected)).toBe(true);
+    await userEvent.click(host.querySelector<HTMLButtonElement>('[data-terminal-session-id="view-b"]')!);
+    await expect.poll(() => runtimeState.propsBySession.get('view-b').active()).toBe(true);
   });
 
   it('rearranges only current view members without adding or removing sessions', async () => {
@@ -729,20 +787,7 @@ describe('TerminalPanel loading continuity', () => {
     const preferences = useTerminalPreferences();
     const originalTheme = preferences.userTheme();
     const appearance = await personalUIFixture('terminal-vacancy-contrast');
-    const canvas = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
-    const luminance = (paint: string) => {
-      canvas.fillStyle = paint; canvas.fillRect(0, 0, 1, 1);
-      const [red, green, blue] = Array.from(canvas.getImageData(0, 0, 1, 1).data, byte => {
-        const channel = byte / 255;
-        return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
-      });
-      return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
-    };
-    const contrast = (option: Element) => {
-      const style = getComputedStyle(option);
-      const ink = luminance(style.color), surface = luminance(style.backgroundColor);
-      return (Math.max(ink, surface) + 0.05) / (Math.min(ink, surface) + 0.05);
-    };
+    const contrast = menuContrast();
     try {
       await userEvent.keyboard('{ArrowDown}');
       await expect.element(second).toHaveFocus();
@@ -1312,7 +1357,20 @@ describe('TerminalPanel loading continuity', () => {
       const place = host.querySelector<HTMLElement>('[data-terminal-work-area]')!;
       const colors = () => runtimeState.propsBySession.get('palette-redi').themeColors();
       expect(getComputedStyle(place).getPropertyValue('--foreground').trim()).toBe(colors().foreground);
-      await userEvent.click(page.getByRole('menuitem', { name: 'Ask below', exact: true }));
+      const below = page.getByRole('menuitem', { name: 'Ask below', exact: true });
+      const menu = below.element().closest<HTMLElement>('[role="menu"]')!;
+      expect(menu.querySelector('[data-redi-command]')).not.toBeNull();
+      const contrast = menuContrast();
+      await below.hover();
+      for (const preset of redevenTerminalPresets) {
+        await preferences.setUserTheme(preset.id);
+        await expect.poll(() => place.style.getPropertyValue('--background')).toBe(preset.colors.background);
+        await Promise.all(menu.getAnimations({ subtree: true }).map(animation => animation.finished));
+        expect.soft(getComputedStyle(below.element()).getPropertyValue('--tr-highlight'), preset.id).toBeTruthy();
+        expect.soft(contrast(below.element()), preset.id + ' Redi hover').toBeGreaterThanOrEqual(4.5);
+      }
+      await preferences.setUserTheme('terracottaDark');
+      await userEvent.click(below);
       await expect.poll(()=>host.querySelector('.tr-chat')).not.toBeNull();
       const pane = host.querySelector<HTMLElement>('.tr-chat')!;
       expect(pane.closest('[data-floe-split-pane]')?.getAttribute('data-floe-split-pane')).toBe('redi:palette-redi');

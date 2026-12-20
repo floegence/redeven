@@ -90,7 +90,11 @@ export function TerminalViewList(props: {
     <div class="terminal-view-list-items">
       <TerminalSidebarRows ids={props.catalog.ready() && !localViews().length ? [''] : visible()}>{id => {
         if (!id) return <p class="terminal-view-empty">{i18n.t('terminalWorkspace.viewsEmpty')}</p>;
-        const view = () => props.catalog.views().find(item => item.id === id)!;
+        // Layout computations can run after removal but before the list disposes
+        // this row. Keep its last visual snapshot. Actions look up the live ID.
+        const initial = localViews().find(item => item.id === id);
+        if (!initial) return null;
+        const view = createMemo<typeof initial>(previous => localViews().find(item => item.id === id) ?? previous, initial);
         return <div class="terminal-view-row" classList={{ 'terminal-view-selected': props.activeId === id }} data-terminal-view-row={id}
         data-drag-source={dragged() === id || undefined} data-drop-edge={target()?.id === id ? target()?.edge : undefined}
         onDragOver={event => {

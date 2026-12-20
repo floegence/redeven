@@ -38,10 +38,12 @@ export function StandaloneTerminal(props: StandaloneTerminalProps) {
   );
   const tracked = trackTerminalSettingsControllers(live);
   const attachments = useTerminalSettingsAttachments();
+  let editor: TerminalSessionRuntimeActions | null = null;
   const unregister = attachments?.register({
     widgetID: null,
     sessions: () => [{ id: props.sessionID, name: props.name }],
     controllers: tracked.controllers,
+    flushInput: id => id === props.sessionID && editor ? editor.flushInput() : Promise.resolve(false),
     ready: () => connected(),
     transport: tracked.transport,
   });
@@ -96,7 +98,7 @@ export function StandaloneTerminal(props: StandaloneTerminalProps) {
         eventSource={live.eventSource}
         registerViewport={() => undefined}
         registerSurfaceElement={() => undefined}
-        registerActions={(_, actions) => props.registerActions?.(actions)}
+        registerActions={(_, actions) => { editor = actions; props.registerActions?.(actions); }}
         onRuntimeStatus={(_, status) => {
           if (status.state === 'blocking' || status.state === 'reconnecting') props.onControlLost?.();
         }}
