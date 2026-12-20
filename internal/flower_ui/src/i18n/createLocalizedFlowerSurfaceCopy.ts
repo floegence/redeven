@@ -1,4 +1,5 @@
 import { localizedDiagramLabels } from '../chat/markdown/diagramCopy';
+import { terminalRetryCopy } from './terminalRetryCopy';
 import { threadStatusCopy } from './threadStatusCopy';
 import { globalRulesCopy } from '../settings/globalRulesCopy';
 import { networkCopy } from '../settings/networkCopy';
@@ -32,6 +33,7 @@ export function createLocalizedFlowerSurfaceCopy(i18n: FlowerSurfaceTranslator):
   return {
     taskFiles: Object.fromEntries(Object.keys(taskFilesEnUS).map(key => [key, i18n.t(k('taskFiles.' + key))])) as TaskFilesCopy,
     extensions: extensionI18n(i18n.locale),
+    terminalRetry: terminalRetryCopy(i18n.locale),
     threadStatus: threadStatusCopy(i18n.locale),
     computer: localizedComputerCopy(key => i18n.t(key)),
     reasoningControl: createLocalizedReasoningControlCopy(i18n),

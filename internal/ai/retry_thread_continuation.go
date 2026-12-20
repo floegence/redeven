@@ -16,7 +16,7 @@ import (
 var ErrThreadContinuationRetryUnavailable = errors.New("thread continuation retry unavailable")
 
 func (s *Service) RetryThreadContinuation(ctx context.Context, meta *session.Meta, threadID string) (RetryThreadContinuationResponse, error) {
-	return s.continueConversation(ctx, meta, threadID, nil, nil)
+	return s.RetryThread(ctx, meta, threadID, RetryThreadRequest{})
 }
 
 // RetryThreadExecution pins an interactive retry to the failed reply the reader saw.
@@ -24,7 +24,14 @@ func (s *Service) RetryThreadExecution(ctx context.Context, meta *session.Meta, 
 	if expected.TurnID == "" || expected.RunID == "" {
 		return RetryThreadContinuationResponse{}, ErrRunChanged
 	}
-	return s.continueConversation(ctx, meta, threadID, nil, &expected)
+	return s.RetryThread(ctx, meta, threadID, RetryThreadRequest{TurnID: expected.TurnID, RunID: expected.RunID})
+}
+
+func (s *Service) RetryThread(ctx context.Context, meta *session.Meta, threadID string, req RetryThreadRequest) (RetryThreadContinuationResponse, error) {
+	if !req.Valid() {
+		return RetryThreadContinuationResponse{}, ErrRunChanged
+	}
+	return s.continueConversation(ctx, meta, threadID, nil, req)
 }
 
 type ResumeThreadRequest struct {
@@ -37,10 +44,10 @@ func (s *Service) ResumeThread(ctx context.Context, meta *session.Meta, threadID
 	if target.TurnID == "" || target.RunID == "" {
 		return RetryThreadContinuationResponse{}, ErrRunChanged
 	}
-	return s.continueConversation(ctx, meta, threadID, &target, nil)
+	return s.continueConversation(ctx, meta, threadID, &target, RetryThreadRequest{})
 }
 
-func (s *Service) continueConversation(ctx context.Context, meta *session.Meta, threadID string, resume, expected *ResumeThreadRequest) (RetryThreadContinuationResponse, error) {
+func (s *Service) continueConversation(ctx context.Context, meta *session.Meta, threadID string, resume *ResumeThreadRequest, retry RetryThreadRequest) (RetryThreadContinuationResponse, error) {
 	if s == nil {
 		return RetryThreadContinuationResponse{}, errors.New("nil service")
 	}
@@ -75,6 +82,11 @@ func (s *Service) continueConversation(ctx context.Context, meta *session.Meta, 
 	if err != nil {
 		return RetryThreadContinuationResponse{}, err
 	}
+	unlock, err := s.lockThreadSettings(ctx, endpointID, threadID)
+	if err != nil {
+		return RetryThreadContinuationResponse{}, err
+	}
+	defer unlock()
 	var sourceTurn identity.TurnID
 	var requestID string
 	var target flruntime.ResumeThreadInput
@@ -90,10 +102,11 @@ func (s *Service) continueConversation(ctx context.Context, meta *session.Meta, 
 		if summary.Activity != flruntime.ThreadActivityIdle || summary.LastOutcome == nil || *summary.LastOutcome != flruntime.TurnOutcomeFailed || summary.TurnID == "" {
 			return RetryThreadContinuationResponse{}, ErrThreadContinuationRetryUnavailable
 		}
-		if expected != nil && (summary.TurnID != expected.TurnID || summary.RunID != expected.RunID) {
+		if retry.TurnID != "" && (summary.TurnID != retry.TurnID || summary.RunID != retry.RunID) {
 			return RetryThreadContinuationResponse{}, ErrRunChanged
 		}
 		sourceTurn = summary.TurnID
+		retry.TurnID, retry.RunID = summary.TurnID, summary.RunID
 		requestID, err = newProductRequestID("retry_")
 		if err != nil {
 			return RetryThreadContinuationResponse{}, err
@@ -124,11 +137,6 @@ func (s *Service) continueConversation(ctx context.Context, meta *session.Meta, 
 		if !ok {
 			return RetryThreadContinuationResponse{}, flruntime.ErrUnsupportedStoreCapability
 		}
-		unlock, err := s.lockThreadSettings(ctx, endpointID, threadID)
-		if err != nil {
-			return RetryThreadContinuationResponse{}, err
-		}
-		defer unlock()
 		if err := s.prepareResumeAuthority(ctx, meta, db, typed, target, resume.ExpectedSettingsRevision, currentAuthority); err != nil {
 			return RetryThreadContinuationResponse{}, err
 		}
@@ -142,14 +150,19 @@ func (s *Service) continueConversation(ctx context.Context, meta *session.Meta, 
 	if !ok {
 		return RetryThreadContinuationResponse{}, errors.New("published Floret command acknowledgment is unavailable")
 	}
-	if err := s.persistExecutionAuthorityRecord(ctx, authority, requestID, sourceTurn.String()); err != nil {
-		return RetryThreadContinuationResponse{}, err
-	}
-	ack, err := commands.RetryAck(ctx, flruntime.RetryInput{ThreadID: identity.ThreadID(threadID), SourceTurnID: sourceTurn, RequestKey: requestKey})
+	pending, err := s.stageRetry(ctx, meta, db, authority, retry)
 	if err != nil {
 		return RetryThreadContinuationResponse{}, err
 	}
-	if ack.TurnID == "" || ack.ThreadID != identity.ThreadID(threadID) || ack.RequestKey != requestKey {
+	ack, err := commands.RetryAck(ctx, flruntime.RetryInput{ThreadID: identity.ThreadID(threadID), SourceTurnID: sourceTurn, RequestKey: requestKey})
+	if err != nil || ack.TurnID == "" || ack.ThreadID != identity.ThreadID(threadID) || ack.RequestKey != requestKey {
+		if pending != nil {
+			s.floretEffects.drop(identity.ThreadID(threadID), requestID)
+			pending.abort()
+		}
+		if err != nil {
+			return RetryThreadContinuationResponse{}, err
+		}
 		return RetryThreadContinuationResponse{}, errors.New("retry turn authority is unavailable")
 	}
 	s.recordSidebarInteraction(ctx, endpointID, threadID, requestID, 0)

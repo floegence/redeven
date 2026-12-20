@@ -1,4 +1,5 @@
 import type { DiagramLabels } from '@floegence/floe-webapp-core/diagrams';
+import { terminalRetryCopy } from './i18n/terminalRetryCopy';
 import { threadStatusCopy } from './i18n/threadStatusCopy';
 import { globalRulesCopy } from './settings/globalRulesCopy';
 import { networkCopy } from './settings/networkCopy';
@@ -502,6 +503,7 @@ export type FlowerSubagentsCopy = Readonly<{
 }>;
 
 export type FlowerSurfaceCopy = Readonly<{
+  terminalRetry: ReturnType<typeof terminalRetryCopy>;
   threadStatus: ReturnType<typeof threadStatusCopy>;
   taskFiles: TaskFilesCopy;
   extensions: ExtensionI18n;
@@ -1078,6 +1080,7 @@ export type FlowerSurfaceCopy = Readonly<{
 
 export const DEFAULT_FLOWER_SURFACE_COPY: FlowerSurfaceCopy = {
   taskFiles: taskFilesEnUS,
+  terminalRetry: terminalRetryCopy('en-US'),
   threadStatus: threadStatusCopy('en-US'),
   extensions: extensionI18n(),
   computer: computerUseEnUS,

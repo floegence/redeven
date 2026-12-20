@@ -1894,6 +1894,12 @@ export type FlowerThreadDeletionReview = Readonly<{
   commit: () => Promise<void>;
 }>;
 
+export type FlowerRetryTarget = Readonly<{
+  turn_id: string;
+  run_id: string;
+  terminal?: { mode: 'without' } | { mode: 'share'; terminal_ref: string; input: boolean };
+}>;
+
 export type FlowerSurfaceAdapter = Readonly<{
   sideConversations?: import('../sideConversation').SideConversationAdapter;
   extensions?: import('../extensions/types').FlowerExtensionsAdapter;
@@ -2004,7 +2010,7 @@ export type FlowerSurfaceAdapter = Readonly<{
   canonicalTurnRequestID?: (threadID: string, clientRequestID: string) => string;
   manageGoal?: (input: FlowerGoalInput) => Promise<FlowerGoalResult>;
   compactThreadContext?: (threadID: string, input: FlowerCompactContextInput) => Promise<FlowerRuntimeCurrentView>;
-  retryThread: (threadID: string) => Promise<void>;
+  retryThread: (threadID: string, target?: FlowerRetryTarget) => Promise<void>;
   confirmTurnFinish?: (threadID: string, input: { turn_id: string; run_id: string }) => Promise<void>;
   resumeThread?: (threadID: string, input: { turn_id: string; run_id: string; expected_settings_revision: number }) => Promise<void>;
   stopThread: (threadID: string, input: FlowerStopThreadInput) => Promise<FlowerStopReceipt | void>;

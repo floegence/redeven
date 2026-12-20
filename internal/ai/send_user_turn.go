@@ -139,27 +139,8 @@ func (s *Service) admitScopedUserTurn(ctx context.Context, meta *session.Meta, r
 	if endpointID == "" {
 		return SendUserTurnResponse{}, errors.New("invalid request")
 	}
-	if share := req.TerminalShare; share != nil {
-		project, _ := ProjectScope(ctx)
-		_, plugin := pluginScope(ctx)
-		_, side := sideSessionFromContext(ctx)
-		if share.Project != project || share.Terminal == "" || side || plugin || req.AppDraftID != "" || len(req.Input.SecretAnswers) > 0 || developmentRequest(meta) != "" || s.ToolTargetPolicy().requiresExplicitTarget() {
-			return SendUserTurnResponse{}, ErrTerminalShareUnavailable
-		}
-	}
-	if threadID != "" && s.projectThreads != nil {
-		if scope, scoped := projectThreadScope(ctx); scoped {
-			binding, found, err := s.projectThreads.Thread(ctx, meta.PersonalOwner(), threadID)
-			if err != nil {
-				return SendUserTurnResponse{}, err
-			}
-			if req.TerminalShare != nil && !found {
-				return SendUserTurnResponse{}, ErrProjectThreadScope
-			}
-			if found && (scope.Owner != meta.PersonalOwner() || scope.ProjectID != binding.ProjectID || binding.Disabled || binding.Archived) {
-				return SendUserTurnResponse{}, ErrProjectThreadScope
-			}
-		}
+	if err := s.validateTerminalScope(ctx, meta, threadID, req); err != nil {
+		return SendUserTurnResponse{}, err
 	}
 	if threadID != "" && s.automation != nil {
 		owner, b, e := s.automation.AnyThread(ctx, threadID)
@@ -445,23 +426,12 @@ func (s *Service) sendTypedExistingThread(ctx context.Context, meta *session.Met
 	if err := turnInput.Validate(); err != nil {
 		return finish(SendUserTurnResponse{}, err)
 	}
-	var pending *terminalStart
-	if req.TerminalShare != nil {
-		pending, err = s.sharing.prepare(ctx, meta, req, permission)
-		if err != nil {
-			return finish(SendUserTurnResponse{}, err)
-		}
-	}
+	id := identity.ThreadID(req.ThreadID)
 	authorityStarted := time.Now()
-	if err := s.persistExecutionAuthority(ctx, meta, req.ThreadID, executionKey, "", req.Options.PermissionType, req); err != nil {
-		pending.abort()
+	pending, err := s.stageThreadRequest(ctx, meta, req, effect, permission)
+	if err != nil {
 		return finish(SendUserTurnResponse{}, err)
 	}
-	// An idle Steer starts an ordinary turn. Bind the live admission before
-	// Floret can request the Agent, exactly as for Send. In-flight steering
-	// never replaces the running turn's principal.
-	id := identity.ThreadID(req.ThreadID)
-	s.floretEffects.put(id, executionKey, floretEffectRequest{meta: *meta, req: req, effect: effect, terminal: pending})
 	authorityReady := time.Now()
 	result, err := s.admitTypedUserInput(ctx, req, turnInput)
 	if err != nil {

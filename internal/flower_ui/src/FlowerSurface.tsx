@@ -164,6 +164,8 @@ import { compactionDividerDetail, showCompaction } from './chat/flowerContextPre
 import { SubagentAvatar } from './SubagentAvatar';
 import { FlowerSequenceHeadingPart, FlowerToolSequenceNode, useStaticFlowerToolRow } from './FlowerToolSequenceNode';
 import { FlowerThinkingDisclosure } from './FlowerThinkingDisclosure';
+import { FlowerTerminalRetry, terminalRetryPrompt, type TerminalRetryPrompt } from './FlowerTerminalRetry';
+import type { FlowerRetryTarget } from './contracts/flowerSurfaceContracts';
 import { FlowerReplyOutcome, FlowerTerminalExit, FlowerTurnError } from './FlowerTurnError';
 import { createFlowerStatusLayout, FlowerThreadStatusCard, StatusDisclosure } from './FlowerThreadStatus';
 import { FlowerFailureRetry, FlowerInlineFailure } from './FlowerInlineFailure';
@@ -3549,6 +3551,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       case 'floret_authorization_failed': return copy().chat.runErrors.authorizationFailed;
       case 'floret_context_prefix_drift':
         return copy().chat.runErrors.floretContextPrefixDrift;
+      case 'terminal_share_unavailable': return copy().terminalRetry.available;
       case 'floret_engine_failed':
         return copy().chat.runErrors.floretEngineFailed;
       case 'floret_control_contract_failed':
@@ -10158,10 +10161,19 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const latest = latestExecutionCompaction(thread);
     return latest && (latest.status === 'failed' || latest.status === 'cancelled') ? latest : undefined;
   };
-  const retryThreadContinuation = async (targetThread: Accessor<FlowerThreadSnapshot | null | undefined>, expectedCompactionRunID?: string) => {
+  const [terminalRetry, setTerminalRetry] = createSignal<TerminalRetryPrompt>();
+  createEffect(() => {
+    const prompt = terminalRetry();
+    if (!prompt) return;
+    const current = selectedThread();
+    if (selectedThreadID() !== prompt.threadID || current?.status !== 'failed'
+      || current.current_execution?.turn_id !== prompt.turn_id || current.current_execution?.run_id !== prompt.run_id) setTerminalRetry(undefined);
+  });
+  const retryThreadContinuation = async (targetThread: Accessor<FlowerThreadSnapshot | null | undefined>, expectedCompactionRunID?: string, decision?: FlowerRetryTarget) => {
     const threadID = trimString(targetThread()?.thread_id);
     const execution = targetThread()?.current_execution;
     if (!threadID || threadRecoveryBlocked(targetThread())) return;
+    if (decision && (execution?.turn_id !== decision.turn_id || execution.run_id !== decision.run_id)) return;
     setRetryingThreads(previous => new Map(previous).set(threadID, expectedCompactionRunID === undefined ? 'reply' : 'compaction'));
     const requestEpoch = liveTransport.connectionEpoch();
     const selectionSequence = threadLoadSequence;
@@ -10197,8 +10209,20 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         return;
       }
       releaseTailExtent = (child ? subagentDetailScroll : transcriptScroll).retainTailExtent();
-      await withFlowerRequestDeadline(() => props.adapter.retryThread(threadID), copy().settings.dialog.catalog.retryTimedOut, selectionSignal);
+      const target = decision ?? (!child && execution?.turn_id && execution.run_id
+        ? { turn_id: execution.turn_id, run_id: execution.run_id } : undefined);
+      try {
+        await withFlowerRequestDeadline(() => target ? props.adapter.retryThread(threadID, target) : props.adapter.retryThread(threadID),
+          copy().settings.dialog.catalog.retryTimedOut, selectionSignal);
+      } catch (error) {
+        const prompt = !child && terminalRetryPrompt(error, threadID, target);
+        if (!prompt) throw error;
+        releaseTailExtent?.();
+        if (stillTargeted()) setTerminalRetry(prompt);
+        return;
+      }
       if (!stillTargeted()) return;
+      if (decision) setTerminalRetry(undefined);
       if (child) {
         await refreshActiveSubagentDetail();
       } else await requestThreadDetail(threadID, 'user_action', true, true);
@@ -10301,6 +10325,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       finally { setRetryingThreads(previous => { const next = new Map(previous); next.delete(threadID); return next; }); }
     };
     const runtimeFailure = code.startsWith('floret_') && code !== 'floret_effect_outcome_unknown';
+    const sharedTerminalFailure = code === 'terminal_share_unavailable';
     const retryableRuntimeFailure = ['floret_engine_failed', 'floret_context_prefix_drift', 'floret_control_contract_failed', 'floret_repeated_tool_calls', 'floret_no_progress', 'floret_duplicate_tool_call_id', 'floret_stop_hook_loop', 'floret_tool_dispatch_failed', 'floret_storage_failed', 'floret_authorization_failed'].includes(code);
     const providerFailure = code.startsWith('provider_') || code.startsWith('chatgpt_');
     const hasDiagnostics = (contextFailure || providerFailure || runtimeFailure || code === 'model_context_unavailable') && Boolean(trimString(error?.detail));
@@ -10321,7 +10346,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       <FlowerFailureRetry loading={retryPending()} disabled={retryBlocked()}
         onClick={() => void retryContinuation()}>{isCompactionRecovery(targetThread())
           ? compactionRecoveryPending(targetThread()) ? copy().chat.compactionDivider.retrying : copy().chat.compactionDivider.retry
-          : copy().chat.retryReply}</FlowerFailureRetry>
+          : sharedTerminalFailure ? copy().terminalRetry.choose : copy().chat.retryReply}</FlowerFailureRetry>
     </Show>;
     const configureProvider = (close?: () => void) => <Button size="sm" variant="ghost" disabled={configureBlocked()} onClick={() => { close?.(); void configureThreadProvider(targetThread()); }}>{code === 'chatgpt_authorization_required' ? copy().settings.dialog.chatGPT.signInAgain : copy().settings.dialog.catalog.searchConfigure}</Button>;
     const historyStage = historyFailureStage(error);
@@ -10342,7 +10367,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         <Show when={code !== 'provider_request_too_large' || capacitySettingsChanged()}>{retryAction()}</Show>
         <Show when={code === 'chatgpt_usage_unavailable'}><a href="https://chatgpt.com/settings/usage" target="_blank" rel="noopener noreferrer">{copy().settings.dialog.chatGPT.manageUsage}</a></Show>
       </>
-    ) : code === 'model_context_unavailable' || retryableRuntimeFailure ? (
+    ) : sharedTerminalFailure || code === 'model_context_unavailable' || retryableRuntimeFailure ? (
       retryAction()
     ) : contextFailure ? (
       <>
@@ -10358,7 +10383,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         </Button>
       )
       : undefined;
-    const label = () => continuationFailure() ? copy().chat.runContinuationErrorTitle
+    const label = () => sharedTerminalFailure ? copy().terminalRetry.ended
+      : continuationFailure() ? copy().chat.runContinuationErrorTitle
       : stoppedUnknown() ? copy().chat.stopOutcomeUnknownTitle
       : code === 'floret_effect_outcome_unknown' ? copy().chat.toolActivity.effectUncertain
       : hostedConflict ? copy().chat.runErrors.compactionHostedToolsConflict
@@ -17284,6 +17310,9 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         onOpenFolder={!props.adapter.openLinkedDirectoryBrowser && props.adapter.listWorkingDirectoryEntries ? path => openQueuedPathPreview(
           { kind: 'directory', label: path, path }, { thread_id: selectedThreadID(), message_id: '' }) : undefined} />
  <Show when={subagentDetailMounted()}><Suspense>{subagentDetailDialog()}</Suspense></Show>
+      <Show when={terminalRetry()} keyed>{prompt => <FlowerTerminalRetry copy={copy()} prompt={prompt}
+        disabled={threadRecoveryBlocked(selectedThread())} close={() => setTerminalRetry(undefined)}
+        submit={target => void retryThreadContinuation(selectedThread, undefined, target)} />}</Show>
       <FlowerComputerConnections open={connectionsOpen()} onOpenChange={open => { if (!open) setComputerDialog(null); }}
         continuationKey={`${activeThreadID()}:${selectedInputRequest()?.prompt_id ?? ''}`}
         desktopSetup={computerDialog() === 'desktop_setup'}

@@ -3,9 +3,11 @@ package ai
 import (
 	"context"
 	"slices"
+	"strings"
 	"time"
 
 	termgo "github.com/floegence/floeterm/terminal-go"
+	"github.com/floegence/floret/v7/identity"
 	"github.com/floegence/redeven/internal/session"
 	"github.com/google/uuid"
 )
@@ -30,6 +32,7 @@ type terminalStart struct {
 	thread, turn, revision string
 	timer                  *time.Timer
 	consumed               bool
+	retry                  bool
 }
 
 // A live shell can appear in several conversations. Keep only navigation
@@ -172,4 +175,53 @@ func (b *terminalSharing) forgetClosedLocked() {
 			p.removeLocked()
 		}
 	}
+}
+
+func (s *Service) validateTerminalScope(ctx context.Context, meta *session.Meta, threadID string, req SendUserTurnRequest) error {
+	if share := req.TerminalShare; share != nil {
+		project, _ := ProjectScope(ctx)
+		_, plugin := pluginScope(ctx)
+		_, side := sideSessionFromContext(ctx)
+		if share.Project != project || share.Terminal == "" || side || plugin || req.AppDraftID != "" || len(req.Input.SecretAnswers) > 0 || developmentRequest(meta) != "" || s.ToolTargetPolicy().requiresExplicitTarget() {
+			return ErrTerminalShareUnavailable
+		}
+	}
+	if threadID != "" && s.projectThreads != nil {
+		if scope, scoped := projectThreadScope(ctx); scoped {
+			binding, found, err := s.projectThreads.Thread(ctx, meta.PersonalOwner(), threadID)
+			if err != nil {
+				return err
+			}
+			if req.TerminalShare != nil && !found {
+				return ErrProjectThreadScope
+			}
+			if found && (scope.Owner != meta.PersonalOwner() || scope.ProjectID != binding.ProjectID || binding.Disabled || binding.Archived) {
+				return ErrProjectThreadScope
+			}
+		}
+	}
+	return nil
+}
+
+// Stage live authority before Floret can request the Agent. The request key
+// binds a single reservation to one Send, idle Steer or explicit Retry.
+func (s *Service) stageThreadRequest(ctx context.Context, meta *session.Meta, req SendUserTurnRequest, effect *threadEffect, mode FlowerPermissionType) (*terminalStart, error) {
+	var pending *terminalStart
+	if req.TerminalShare != nil {
+		if s.sharing == nil {
+			return nil, ErrTerminalShareUnavailable
+		}
+		var err error
+		pending, err = s.sharing.prepare(ctx, meta, req, mode)
+		if err != nil {
+			return nil, err
+		}
+	}
+	key := strings.TrimSpace(req.ClientRequestID)
+	if err := s.persistExecutionAuthority(ctx, meta, req.ThreadID, key, "", req.Options.PermissionType, req); err != nil {
+		pending.abort()
+		return nil, err
+	}
+	s.floretEffects.put(identity.ThreadID(req.ThreadID), key, floretEffectRequest{meta: *meta, req: req, effect: effect, terminal: pending})
+	return pending, nil
 }

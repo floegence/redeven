@@ -1027,12 +1027,12 @@ export function createEnvLocalFlowerSurfaceAdapter(options: EnvLocalFlowerSurfac
     resumeThread: async (threadID, input) => {
       await fetchFlowerJSON(`/_redeven_proxy/api/ai/threads/${encodeURIComponent(threadID)}/resume`, { method: 'POST', body: JSON.stringify(input) });
     },
-    retryThread: async (threadID) => {
+    retryThread: async (threadID, target) => {
       const tid = trim(threadID);
       if (!tid) throw new Error(adapterCopy(options).missingThreadID);
       await fetchFlowerJSON(`/_redeven_proxy/api/ai/threads/${encodeURIComponent(tid)}/retry`, {
         method: 'POST',
-        body: JSON.stringify({}),
+        body: JSON.stringify(target ?? {}),
       });
     },
     stopThread: async (threadID, input) => {

@@ -14,6 +14,7 @@ import type {
   FlowerPermissionType,
   FlowerReasoningSelection,
   FlowerResolveHandlerInput,
+  FlowerRetryTarget,
   FlowerRouterDecision,
   FlowerTurnLaunchInput,
   FlowerTurnLaunchReceipt,
@@ -224,7 +225,7 @@ export type RuntimeFlowerSurfaceAdapterOptions = Readonly<{
   launchTurn: (input: FlowerTurnLaunchInput) => Promise<FlowerTurnLaunchReceipt>;
   compactThreadContext?: FlowerSurfaceAdapter['compactThreadContext'];
   manageGoal?: FlowerSurfaceAdapter['manageGoal'];
-  retryThread: (threadID: string) => Promise<unknown>;
+  retryThread: (threadID: string, target?: FlowerRetryTarget) => Promise<unknown>;
   confirmTurnFinish?: FlowerSurfaceAdapter['confirmTurnFinish'];
   resumeThread?: FlowerSurfaceAdapter['resumeThread'];
   stopThread: (threadID: string, input: FlowerStopThreadInput) => Promise<unknown>;
@@ -871,10 +872,10 @@ export function createRuntimeFlowerSurfaceAdapter(options: RuntimeFlowerSurfaceA
         return current;
       },
     } : {}),
-    retryThread: async (threadID) => {
+    retryThread: async (threadID, target) => {
       const tid = trim(threadID);
       if (!tid) throw new Error(missingThreadIDMessage(options));
-      await options.retryThread(tid);
+      await options.retryThread(tid, target);
       return;
     },
     ...(options.confirmTurnFinish ? { confirmTurnFinish: options.confirmTurnFinish } : {}),

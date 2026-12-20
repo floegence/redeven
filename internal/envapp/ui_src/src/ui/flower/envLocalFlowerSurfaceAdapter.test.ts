@@ -1347,6 +1347,18 @@ describe('Env local Redi surface adapter', () => {
     expect(bootstrap).toBeUndefined();
   });
 
+  it('preserves the terminal prompt and sends only the confirmed retry target', async () => {
+    const pinned = { turn_id: 'failed', run_id: 'run' };
+    const data = { ...pinned, reason: 'available', targets: [{ terminal_ref: 'one', input: true, original: true, title: 'Shell' }] };
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ ok: false, error_code: 'TERMINAL_RETRY_REQUIRED', data }), { status: 409 }));
+    const adapter = createEnvLocalFlowerSurfaceAdapter({ envPublicID: 'env_a', envLabel: 'Demo Env', rpc: { ai: {} } as any });
+    await expect(adapter.retryThread('thread', pinned)).rejects.toMatchObject({ code: 'TERMINAL_RETRY_REQUIRED', data });
+    const choice = { ...pinned, terminal: { mode: 'share' as const, terminal_ref: 'one', input: true } };
+    fetchMock.mockResolvedValueOnce(jsonResponse({ ok: true }));
+    await adapter.retryThread('thread', choice);
+    expect(fetchMock).toHaveBeenLastCalledWith('/_redeven_proxy/api/ai/threads/thread/retry', expect.objectContaining({ method: 'POST', body: JSON.stringify(choice) }));
+  });
+
   it('deletes a thread with force through the synchronous contract', async () => {
     fetchMock.mockResolvedValue(jsonResponse({ ok: true }));
     const adapter = createEnvLocalFlowerSurfaceAdapter({

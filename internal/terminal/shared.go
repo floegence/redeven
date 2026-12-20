@@ -76,3 +76,27 @@ func (m *Manager) CreateSharedShell(ctx context.Context, meta *session.Meta, pro
 	}
 	return s, nil
 }
+
+// SharedTerminalCandidate is display metadata, never an access handle.
+type SharedTerminalCandidate struct {
+	ID, Title string
+	Keyboard  bool
+}
+
+// SharedTerminalCandidates lists only live, visible sessions in the caller's scope.
+// Each selection still goes through SharedTerminal at reservation and grant.
+func (m *Manager) SharedTerminalCandidates(ctx context.Context, meta *session.Meta, project string) []SharedTerminalCandidate {
+	var targets []SharedTerminalCandidate
+	for _, candidate := range m.term.ListSessions() {
+		if ctx.Err() != nil {
+			return nil
+		}
+		if candidate == nil || m.sessionHidden(candidate.ID) {
+			continue
+		}
+		if shell, keyboard, err := m.SharedTerminal(ctx, meta, project, candidate.ID); err == nil && shell == candidate {
+			targets = append(targets, SharedTerminalCandidate{ID: shell.ID, Title: shell.GetName(), Keyboard: keyboard})
+		}
+	}
+	return targets
+}

@@ -13694,6 +13694,17 @@ button.flower-attachment-preview-trigger:disabled {
   .flower-inline-failure .flower-error-actions > .flower-failure-label,
   .flower-turn-ended .flower-failure-label { min-height: max(44px, 2.75rem); }
 }
+.flower-terminal-retry { width: min(30rem, calc(100vw - 2rem)); }
+.flower-terminal-retry-targets { display: grid; gap: 0.25rem; margin-top: 0.75rem; max-height: min(38dvh, 20rem); overflow-y: auto; }
+.flower-terminal-retry-targets label { display: flex; align-items: center; gap: 0.625rem; padding: 0.625rem; border-radius: 0.5rem; cursor: pointer; font-size: 0.875rem; }
+.flower-terminal-retry-targets label:hover { background: var(--muted); }
+.flower-terminal-retry-targets label:has(:checked) { background: color-mix(in srgb, var(--primary) 10%, transparent); font-weight: 600; }
+.flower-terminal-retry-targets label:has(:focus-visible) { outline: 2px solid var(--primary); outline-offset: -2px; }
+.flower-terminal-retry-targets input { accent-color: var(--primary); }
+.flower-terminal-retry-targets span { min-width: 0; overflow-wrap: anywhere; }
+.flower-terminal-retry-targets small { display: block; color: var(--muted-foreground); font-weight: 400; }
+.flower-terminal-retry-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; justify-content: flex-end; }
+.flower-terminal-retry-actions button { white-space: normal; height: auto; min-height: 2.25rem; }
 .flower-turn-error-dialog { width: min(40rem, calc(100vw - 2rem)); max-width: none; }
 .flower-turn-error-content { display: flex; min-width: 0; min-height: 0; flex-direction: column; gap: 0.75rem; overflow: auto; overscroll-behavior: contain; }
 .flower-turn-error-summary { overflow-wrap: anywhere; font-size: 0.8125rem; line-height: 1.25rem; }

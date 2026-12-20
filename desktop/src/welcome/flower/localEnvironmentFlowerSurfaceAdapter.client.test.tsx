@@ -1511,6 +1511,19 @@ describe('Local Environment Redi surface adapter', () => {
     expect(calls[0].body).toEqual({});
   });
 
+  it('preserves the terminal challenge and pins the explicit retry decision over Desktop IPC', async () => {
+    const bridge = bridgeFor(() => ({ ok: true }));
+    const pinned = { turn_id: 'failed', run_id: 'run' };
+    const error = { code: 'TERMINAL_RETRY_REQUIRED', status: 409, message: 'Choose a terminal', data: { ...pinned, reason: 'busy', targets: [] } };
+    const request = vi.mocked(bridge.requestRuntimeFlower);
+    request.mockResolvedValueOnce({ ok: false, failureKind: 'response', error });
+    const adapter = createLocalEnvironmentFlowerSurfaceAdapter(bridge);
+    await expect(adapter.retryThread('thread', pinned)).rejects.toMatchObject(error);
+    const choice = { ...pinned, terminal: { mode: 'without' as const } };
+    await adapter.retryThread('thread', choice);
+    expect(request.mock.calls.map(([r]) => r.body)).toEqual([pinned, choice]);
+  });
+
   it('manages queued inputs through Desktop IPC and reloads canonical detail', async () => {
     const calls: RuntimeFlowerRequest[] = [];
     const bridge = bridgeFor((request) => {

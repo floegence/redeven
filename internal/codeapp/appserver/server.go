@@ -6568,7 +6568,7 @@ func (g *Server) handleAPI(w http.ResponseWriter, r *http.Request) {
 			g.appendAudit(meta, "ai_thread_resume", "success", map[string]any{"thread_id": threadID, "turn_id": body.TurnID, "run_id": body.RunID}, nil)
 			writeJSON(w, http.StatusOK, apiResp{OK: true, Data: resp})
 			return
-		case action == "retry" && r.Method == http.MethodPost:
+		case action == "retry" && r.Method == http.MethodPost && len(parts) == 2:
 			meta, ok := g.requirePermission(w, r, requiredPermissionFull)
 			if !ok {
 				return
@@ -6576,18 +6576,20 @@ func (g *Server) handleAPI(w http.ResponseWriter, r *http.Request) {
 			if !g.requireAIService(w, aiSvc) {
 				return
 			}
-			dec := json.NewDecoder(r.Body)
+			var body *ai.RetryThreadRequest
+			dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096))
 			dec.DisallowUnknownFields()
-			if err := dec.Decode(&struct{}{}); err != nil {
-				writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: "invalid json"})
+			if err := dec.Decode(&body); r.URL.RawQuery != "" || err != nil || dec.Decode(&struct{}{}) != io.EOF || body == nil || !body.Valid() {
+				writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: "invalid retry target"})
 				return
 			}
-			if err := dec.Decode(&struct{}{}); err != io.EOF {
-				writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: "invalid json"})
-				return
-			}
-			resp, err := aiSvc.RetryThreadContinuation(r.Context(), meta, threadID)
+			resp, err := aiSvc.RetryThread(r.Context(), meta, threadID, *body)
 			if err != nil {
+				var required *ai.TerminalRetryRequired
+				if errors.As(err, &required) {
+					writeJSON(w, http.StatusConflict, apiResp{OK: false, ErrorCode: "TERMINAL_RETRY_REQUIRED", Error: required.Error(), Data: required})
+					return
+				}
 				g.appendAudit(meta, "ai_thread_continuation_retry", "failure", map[string]any{"thread_id": threadID}, err)
 				writeJSON(w, aiThreadActionHTTPStatus(err), apiResp{OK: false, Error: err.Error()})
 				return

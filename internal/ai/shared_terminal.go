@@ -16,10 +16,12 @@ import (
 	"github.com/floegence/floret/v7/identity"
 	flruntime "github.com/floegence/floret/v7/runtime"
 	"github.com/floegence/redeven/internal/session"
+	"github.com/floegence/redeven/internal/terminal"
 	"github.com/google/uuid"
 )
 
 type SharedShellHost interface {
+	SharedTerminalCandidates(context.Context, *session.Meta, string) []terminal.SharedTerminalCandidate
 	SharedTerminal(context.Context, *session.Meta, string, string) (*termgo.Session, bool, error)
 	CreateSharedShell(context.Context, *session.Meta, string, string, string) (*termgo.Session, error)
 }
@@ -255,6 +257,8 @@ func (r *run) shareContext(ctx context.Context, request flruntime.ToolSurfaceReq
 			line := fmt.Sprintf("terminal_ref=%s input=%t history=%t control=%s handoff_sequence=%d", id, g.input != nil, g.history, g.control, g.changes)
 			if g.changes > 0 {
 				line += " User intervened. Inspect the current screen before acting. Do not assume completion or replay previous input."
+			} else if start != nil && start.retry && start.target == g.shell {
+				line += " Shared again for this retry. Observe the current screen before acting. Do not replay previous input."
 			}
 			lines = append(lines, line)
 		}

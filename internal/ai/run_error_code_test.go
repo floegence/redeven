@@ -216,6 +216,18 @@ func TestProjectFloretTurnFailureUsesTypedCanonicalCode(t *testing.T) {
 		hiddenText string
 	}{
 		{
+			name: "expired terminal share from a released writer",
+			failure: &flruntime.ThreadTurnFailure{Code: flruntime.ThreadTurnFailureEngineContract,
+				Message: "shared terminal unavailable for this turn or permission; do not substitute another terminal"},
+			wantCode: runErrorCodeTerminalShare, hiddenText: "do not substitute",
+		},
+		{
+			name: "unrelated contract failure mentioning a terminal",
+			failure: &flruntime.ThreadTurnFailure{Code: flruntime.ThreadTurnFailureEngineContract,
+				Message: "other failure: " + ErrTerminalShareUnavailable.Error()},
+			wantCode: runErrorCodeFloretEngineFailed, hiddenText: "do not substitute",
+		},
+		{
 			name: "engine contract",
 			failure: &flruntime.ThreadTurnFailure{
 				Code:    flruntime.ThreadTurnFailureEngineContract,

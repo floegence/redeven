@@ -42,6 +42,7 @@ const (
 	runErrorCodeContextFixedOverhead        = "context_fixed_overhead"
 	runErrorCodeHostedToolsConflict         = "compaction_hosted_tools_conflict"
 	runErrorCodeContextCompactionLimit      = "context_compaction_limit"
+	runErrorCodeTerminalShare               = "terminal_share_unavailable"
 	runErrorCodeFloretEngineFailed          = "floret_engine_failed"
 	runErrorCodeFloretContextPrefixDrift    = "floret_context_prefix_drift"
 	runErrorCodeRepeatedTools               = "floret_repeated_tool_calls"
@@ -127,6 +128,8 @@ func userFacingRunError(code string, fallback string) string {
 		return "Conversation storage failed. Check available disk space and storage access before retrying."
 	case runErrorCodeAuthorization:
 		return "Tool authorization could not be verified. Check permissions and retry."
+	case runErrorCodeTerminalShare:
+		return "Terminal sharing ended. Choose a terminal to share again or retry without sharing."
 	case runErrorCodeFloretEngineFailed:
 		return "Redi could not finish this turn because the orchestration engine failed."
 	case runErrorCodeFloretContextPrefixDrift:
@@ -302,6 +305,10 @@ func projectFloretTurnFailure(failure *flruntime.ThreadTurnFailure, fallbackCode
 	}
 	switch failure.Code {
 	case flruntime.ThreadTurnFailureModelContextUnavailable:
+		// A live reservation can be revoked before the first provider snapshot.
+		if message == flruntime.ErrModelContextUnavailable.Error()+": "+ErrTerminalShareUnavailable.Error() {
+			return runErrorCodeTerminalShare, userFacingRunError(runErrorCodeTerminalShare, "")
+		}
 		return runErrorCodeModelContextUnavailable, userFacingRunError(runErrorCodeModelContextUnavailable, message)
 	case flruntime.ThreadTurnFailureProvider:
 		if failure.ProviderTimeout != nil {
@@ -332,6 +339,11 @@ func projectFloretTurnFailure(failure *flruntime.ThreadTurnFailure, fallbackCode
 	case flruntime.ThreadTurnFailureAuthorizationUnavailable, flruntime.ThreadTurnFailureAuthorizationContract:
 		return runErrorCodeAuthorization, userFacingRunError(runErrorCodeAuthorization, "")
 	case flruntime.ThreadTurnFailureEngineContract:
+		// Released writers stored the exact host preparation error under engine_contract.
+		// This display mapping never authorizes a retry or selects a terminal.
+		if message == ErrTerminalShareUnavailable.Error() {
+			return runErrorCodeTerminalShare, userFacingRunError(runErrorCodeTerminalShare, "")
+		}
 		return runErrorCodeFloretEngineFailed, userFacingRunError(runErrorCodeFloretEngineFailed, "")
 	case flruntime.ThreadTurnFailureContextPrefixDrift:
 		return runErrorCodeFloretContextPrefixDrift, userFacingRunError(runErrorCodeFloretContextPrefixDrift, "")

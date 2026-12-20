@@ -101,6 +101,12 @@ func (adapter *floretEffectAdapter) Agent(ctx context.Context, request flruntime
 		if err != nil {
 			return nil, err
 		}
+	} else if request.RetrySource != "" && request.TurnKind == "" {
+		// A live retry supplies consent only. Floret owns the original input.
+		pending.req.Input, err = canonicalRunInputFromFloret(request)
+		if err != nil {
+			return nil, err
+		}
 	}
 	ctx, err = service.pluginExecutionContext(ctx, pending.meta.UserPublicID, pending.meta.EndpointID, request.ThreadID.String())
 	if err != nil {
@@ -149,6 +155,9 @@ func (adapter *floretEffectAdapter) Agent(ctx context.Context, request flruntime
 		effect.builder.threadID = request.ThreadID.String()
 		if err := pending.terminal.bind(request.TurnID.String()); err != nil {
 			return nil, err
+		}
+		if pending.terminal != nil {
+			pending.terminal.retry = request.RetrySource != ""
 		}
 		effect.builder.terminalStart = pending.terminal
 		if effect.builder.pluginFlower == nil {
