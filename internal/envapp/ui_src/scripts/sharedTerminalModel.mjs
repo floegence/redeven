@@ -52,14 +52,19 @@ export function sharedModelServer(report, state) {
         });
         res.end();
       };
+      let text = '';
+      const append = (delta) => {
+        text += delta;
+        event({ type: 'response.output_text.delta', delta });
+      };
       const answer = () => {
-        event({ type: 'response.output_text.delta', delta: 'SHARED DONE' });
+        if (!text) append('SHARED DONE');
         complete({
           type: 'message',
           id: 'msg-' + step,
           role: 'assistant',
           status: 'completed',
-          content: [{ type: 'output_text', text: 'SHARED DONE', annotations: [] }],
+          content: [{ type: 'output_text', text, annotations: [] }],
         });
       };
       if (!input.tools?.length || state.finished) {
@@ -88,6 +93,7 @@ export function sharedModelServer(report, state) {
       };
       const pending = {
         call,
+        append,
         answer,
         output,
         context: JSON.stringify(input.input),
@@ -609,6 +615,12 @@ export async function exerciseClientExit(client, report) {
       'composer starts fresh turn, no inherited grants, offline final answer, saved observation and original keyboard after completion',
     );
     await exerciseSplit(client, report, state, second, call, until);
+    if (process.env.REDEVEN_TERMINAL_STREAM_STRESS === '1') {
+      const { exerciseTerminalStream } = await import('./terminalStreamStability.mjs');
+      state.finished = false;
+      state.pending = null;
+      await exerciseTerminalStream(client.view(), report, state, second, until);
+    }
   } finally {
     server.closeAllConnections();
     await new Promise((resolve) => server.close(resolve));

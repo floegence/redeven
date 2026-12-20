@@ -170,7 +170,9 @@ export type TerminalSessionRuntimeProps = Readonly<{
     presentation: TerminalSharedGeometryPresentation | null,
   ) => void;
   onSessionGone?: (sessionId: string) => void;
-  onInteractive?: (sessionId: string, presentation: SemanticPresentation) => void;
+  /** First accepted frame on initial load or recovery, never a live-output tick. */
+  onInteractive?: (sessionId: string) => void;
+  onFrame?: (presentation: SemanticPresentation) => void;
   onLiveOutputObserved?: (sessionId: string, byteLength: number, sequence: number | undefined) => void;
   onOutputCommitted?: (sessionId: string, source: 'history' | 'live', sequence: number | undefined) => void;
   onOutputCoverage?: (
@@ -1120,6 +1122,7 @@ export function TerminalSessionRuntime(props: TerminalSessionRuntimeProps) {
     }
     inputBridge?.syncGeometry();
     setPresentationRevision((value) => value + 1);
+    const becameInteractive = untrack(loading) !== 'idle';
     setReady(true);
     setLoading('idle');
     setRuntimeError('');
@@ -1132,7 +1135,8 @@ export function TerminalSessionRuntime(props: TerminalSessionRuntimeProps) {
     props.onHistorySummary?.(sessionId, presentation.frame.history, Boolean(presentation.frame.wheelGeneration));
     if ((presentation.state.bell ?? 0) > lastBell) props.onBell?.(sessionId);
     lastBell = presentation.state.bell ?? lastBell;
-    props.onInteractive?.(sessionId, presentation);
+    if (becameInteractive) props.onInteractive?.(sessionId);
+    props.onFrame?.(presentation);
   };
 
   onMount(() => {
@@ -1358,6 +1362,10 @@ export function TerminalSessionRuntime(props: TerminalSessionRuntimeProps) {
     if (!connected || !currentClient) {
       if (lastProtocolClient !== undefined) {
         attachmentOperation += 1;
+        // A quick reconnect can reuse the same protocol client before its old
+        // attach settles. Retire that stream without clearing the painted frame.
+        attachWork = null;
+        untrack(() => props.transport.forgetSession(sessionId));
         showLatestPresentation();
         attached = false;
         runtimeAttachGeneration = 0;
@@ -1366,7 +1374,7 @@ export function TerminalSessionRuntime(props: TerminalSessionRuntimeProps) {
         resetController();
         clearReconnectTimer();
       }
-      lastProtocolClient = currentClient;
+      lastProtocolClient = undefined;
       setLoading('reconnecting');
       setStatus({ state: 'reconnecting', retryable: true });
       return;

@@ -100,10 +100,8 @@ export function StandaloneTerminal(props: StandaloneTerminalProps) {
         onRuntimeStatus={(_, status) => {
           if (status.state === 'blocking' || status.state === 'reconnecting') props.onControlLost?.();
         }}
-        onInteractive={(id, frame) => {
-          props.onSessionReady?.(id);
-          props.onFrame?.(frame);
-        }}
+        onInteractive={props.onSessionReady}
+        onFrame={props.onFrame}
         onSessionGone={props.onSessionGone}
       />
     </div>

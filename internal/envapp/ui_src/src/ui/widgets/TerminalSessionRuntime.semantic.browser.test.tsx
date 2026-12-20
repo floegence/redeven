@@ -144,6 +144,8 @@ function harness(options: Readonly<{
   let controllerHandler: ((event: Parameters<Parameters<RedevenTerminalEventSource['onTerminalController']>[1]>[0]) => void) | null = null;
   let viewport: SemanticTerminalViewportHandle | null = null;
   let actions: TerminalSessionRuntimeActions | null = null;
+  const interactive = vi.fn();
+  const frames = vi.fn<(frame: SemanticPresentation) => void>();
   const statuses: TerminalSessionRuntimeStatus[] = [];
   const [fontSize, setFontSize] = createSignal(14);
   const [fontFamily, setFontFamily] = createSignal('monospace');
@@ -318,6 +320,8 @@ function harness(options: Readonly<{
         registerViewport={(_sessionId, next) => { viewport = next; }}
         registerSurfaceElement={() => undefined}
         registerActions={(_, value) => { actions = value; }}
+        onInteractive={interactive}
+        onFrame={frames}
         onRuntimeStatus={(_sessionId, status) => statuses.push(status)}
       />
     );
@@ -379,6 +383,8 @@ function harness(options: Readonly<{
     resizeWithEffectiveGeometry,
     activate,
     statuses,
+    interactive,
+    frames,
     sendInput,
     sendWheel,
     sendPointer,
@@ -1332,6 +1338,42 @@ describe('TerminalSessionRuntime semantic-only surface', () => {
     await Promise.resolve();
 
     expect(runtime.activate).not.toHaveBeenCalled();
+  });
+
+  it('starts a fresh attachment when a split reconnects before the previous attach settles', async () => {
+    let settle!: () => void;
+    const runtime = harness({ splitVisible: true, attachSettlement: new Promise<void>(resolve => { settle = resolve; }) });
+    mounted.push(runtime);
+    await vi.waitFor(() => expect(runtime.attachWithPresentation).toHaveBeenCalledOnce());
+    runtime.setConnected(false);
+    runtime.setConnected(true);
+    try {
+      await vi.waitFor(() => expect(runtime.attachWithPresentation).toHaveBeenCalledTimes(2));
+    } finally {
+      settle();
+    }
+    await waitForPaint();
+    expect(runtime.root.querySelector('[data-terminal-is-controller="true"]')).not.toBeNull();
+    expect(runtime.sendInput).not.toHaveBeenCalled();
+  });
+
+  it('announces readiness once per load while forwarding every advancing frame to a live preview', async () => {
+    const runtime = harness({ splitVisible: true });
+    mounted.push(runtime);
+    await vi.waitFor(() => expect(runtime.attachWithPresentation).toHaveBeenCalledOnce());
+    for (let i = 1; i <= 32; i++) runtime.emitPresentation(presentation(i, 'live ' + i));
+    runtime.emitPresentation(presentation(31, 'stale'));
+    expect(runtime.interactive).toHaveBeenCalledExactlyOnceWith(SESSION.id);
+    expect(runtime.frames).toHaveBeenCalledTimes(32);
+    runtime.setConnected(false);
+    runtime.emitDisconnected();
+    await waitForPaint();
+    runtime.setConnected(true);
+    await vi.waitFor(() => expect(runtime.attachWithPresentation).toHaveBeenCalledTimes(2));
+    runtime.emitPresentation(presentation(33, 'reconnected'));
+    runtime.emitPresentation(presentation(34, 'current'));
+    expect(runtime.interactive).toHaveBeenCalledTimes(2);
+    expect(runtime.frames.mock.calls.map(([frame]) => frame.sequence)).toEqual(Array.from({ length: 34 }, (_, i) => i + 1));
   });
 
   it('paints an unfocused visible split while rejecting its keyboard input', async () => {

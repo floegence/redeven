@@ -3,6 +3,7 @@
 ## 2026-12-20
 
 - Use the user's feedback and intended use of existing results to guide [message suggestions](ui/flower-conversation-preferences.md#message-suggestions) when a goal remains open.
+- Separate terminal readiness from live frame updates and add [multi-pane streaming verification](ai/terminal-tool-runtime.md#evidence) for Desktop and Cloud.
 
 ## 2026-12-19
 

@@ -212,7 +212,8 @@ export async function stopTarget({ executable, root }, observe = () => {}, execu
           '--grace-period',
           '5s',
         ],
-        timeoutMs: 5000,
+        // Allow the full grace period plus inventory verification and process exit.
+        timeoutMs: defaults.actionMs,
       }),
     );
   } catch (error) {

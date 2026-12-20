@@ -190,6 +190,7 @@ for (const restarted of [false, true])
           instances: instance ? [{ pid: instance }] : [],
         });
       }
+      if (!stops.length) assert.ok(command.timeoutMs > 5000, 'stop deadline must outlast the runtime grace period');
       stops.push(command.args);
       if (stops.length === 1 && !restarted) throw new Error('inventory digest changed');
       return JSON.stringify({ after: { instances: [] } });
