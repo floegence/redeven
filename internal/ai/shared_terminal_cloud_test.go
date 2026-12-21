@@ -12,6 +12,14 @@ import (
 	"github.com/floegence/redeven/internal/testutil/cloudfixture"
 )
 
+func sharedTerminalMeta() *session.Meta {
+	meta := testSendTurnMeta()
+	meta.ChannelID = "local-ui"
+	meta.FloeApp = "com.floegence.redeven.agent"
+	meta.LocalEntry = &session.LocalEntryLease{Current: func() bool { return true }}
+	return meta
+}
+
 func TestInteractiveTurnPreservesOnlyTheAdmittedLogin(t *testing.T) {
 	s := &Service{}
 	m := sharedTerminalMeta()

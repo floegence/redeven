@@ -22,14 +22,6 @@ import (
 	"github.com/floegence/redeven/internal/terminal"
 )
 
-func sharedTerminalMeta() *session.Meta {
-	meta := testSendTurnMeta()
-	meta.ChannelID = "local-ui"
-	meta.FloeApp = "com.floegence.redeven.agent"
-	meta.LocalEntry = &session.LocalEntryLease{Current: func() bool { return true }}
-	return meta
-}
-
 func TestSharedTerminalTurn(t *testing.T) {
 	for _, tc := range []struct{ mode, action string }{
 		{config.AIPermissionFullAccess, "approve"}, {config.AIPermissionApprovalRequired, "approve"},
