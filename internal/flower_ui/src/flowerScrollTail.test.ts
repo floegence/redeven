@@ -1255,6 +1255,33 @@ it.each(['scroll-first', 'layout-first'])('consumes native reading movement once
 });
 
 
+it.each(['scroll-first', 'layout-first', 'growth-first'])('keeps a native jump to the start when a reader selects text (%s)', order => {
+  const { controller, raf } = createController();
+  const metrics = createViewport(2000);
+  metrics.setScrollTop(23);
+  let contentTop = 23;
+  const title = { isConnected: true, closest: () => null,
+    getBoundingClientRect: () => ({ top: contentTop - metrics.scrollTop(), height: 20 }) } as unknown as HTMLElement;
+  const selected = { isCollapsed: false, rangeCount: 1, anchorNode: title, focusNode: title };
+  Object.assign(metrics.viewport, { contains: () => true });
+  try {
+    controller.bind(metrics.viewport); controller.stopFollowing(); controller.flushLayout();
+    controller.preserveLayoutAnchor(title);
+    // Native jumps and selection autoscroll need no wheel or keydown.
+    metrics.setScrollTop(0);
+    Object.assign(metrics.viewport, { querySelectorAll: () => [], ownerDocument: { getSelection: () => selected, elementFromPoint: () => null } });
+    if (order === 'growth-first') metrics.setScrollHeight(2075);
+    if (order === 'scroll-first') controller.onScroll();
+    controller.flushLayout(false);
+    expect(metrics.scrollTop()).toBe(0);
+    if (order !== 'scroll-first') controller.onScroll();
+    contentTop += 30; metrics.setScrollHeight(2105); controller.measureAfterLayout(); raf.flushAll();
+    expect(metrics.scrollTop()).toBe(30);
+    expect(title.getBoundingClientRect().top).toBe(23);
+    expect(controller.followingLatest()).toBe(false);
+  } finally { controller.dispose(); }
+});
+
 it('accepts a return before a contracting row above can reapply the reading anchor', () => {
   const { controller, raf } = createController();
   const metrics = createViewport(2000);

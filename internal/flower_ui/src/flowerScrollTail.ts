@@ -457,6 +457,16 @@ export function createFlowerScrollTailController(
       userScroll.moved = true;
     }
   };
+  // Scrollbar jumps, focus and selection autoscroll need no preceding input
+  // event. A pre-paint layout may see the new offset before scroll does. A
+  // non-contracting range rules out clamping, and our writes update the sample.
+  const acceptNativeJump = (top: number, height: number, viewport: number) => {
+    if (userScroll || !anchor?.reading || top === knownScrollTop
+      || height < knownScrollHeight || viewport !== knownViewportHeight) return false;
+    advanceReadingAnchor(top - knownScrollTop);
+    knownScrollTop = top;
+    return true;
+  };
   const setReadingTailSpace = (height: number) => {
     if (height === readingTailSpace) return;
     readingTailSpace = height;
@@ -575,6 +585,7 @@ export function createFlowerScrollTailController(
     }
     let scrollHeight = target.scrollHeight;
     const viewportHeight = target.clientHeight;
+    const jumped = acceptNativeJump(scrollTop, scrollHeight, viewportHeight);
     // An offscreen fold can move the anchor before the scroll event arrives.
     // Check the native destination before correcting the anchor's position.
     if (anchor && userScroll && reachesContractedTail(userScroll, scrollTop, scrollHeight, viewportHeight)) resumeAtTail();
@@ -717,6 +728,10 @@ export function createFlowerScrollTailController(
       historyWheelTimestamp = timestamp;
     }
     if (nextTop !== scrollTop) setScrollTop(target, nextTop);
+    // Record a native clamp even when the fold already placed us at the
+    // compensated offset. The next expansion must not consume it as travel.
+    else if (!userScroll) knownScrollTop = scrollTop;
+    if (jumped && !pendingHistoryWheel) captureReadingAnchor();
     if (automaticFold && !automaticFold()) clearAutomaticFold();
     if (viewportHeight !== knownViewportHeight || viewportWidth !== knownViewportWidth || scrollHeight < knownScrollHeight
       || !live || canTrackTail() || streamingTailSpace || readingTailSpace) forgetEdge();
@@ -1049,10 +1064,11 @@ export function createFlowerScrollTailController(
     }
     growthScrollEvent = false;
     acceptNativeReadingScroll(scrollTop);
-    knownScrollTop = scrollTop;
-    measuredViewport = true;
     const height = node.scrollHeight;
     const viewportHeight = node.clientHeight;
+    const jumped = acceptNativeJump(scrollTop, height, viewportHeight);
+    knownScrollTop = scrollTop;
+    measuredViewport = true;
     const remaining = Math.max(0, height - readingTailSpace - viewportHeight) - scrollTop;
     let direction: 'before' | 'after' | undefined;
     const input = userScroll;
@@ -1088,14 +1104,7 @@ export function createFlowerScrollTailController(
         }
       }
     }
-    if (direction && !followingLatest() && !pendingHistoryWheel) captureReadingAnchor();
-    else if (!input && externalDelta && anchor?.reading
-      && height === knownScrollHeight && viewportHeight === knownViewportHeight) {
-      // Native focus/scrollIntoView and scrollbar movement can occur without a
-      // wheel event. They establish a new reading position, unlike our writes.
-      advanceReadingAnchor(externalDelta);
-      if (!pendingHistoryWheel) captureReadingAnchor();
-    }
+    if ((jumped || direction && !followingLatest()) && !pendingHistoryWheel) captureReadingAnchor();
     if (readingTailSpace || height !== knownScrollHeight || viewportHeight !== knownViewportHeight) scheduleLayout();
     // Scroll events report geometry; only a verified user scroll may resume.
     updateTailDistance(remaining);
