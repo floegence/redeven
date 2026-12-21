@@ -726,7 +726,9 @@ describe('expanded detail continuity', () => {
     return { rows, publish, find, trigger, panel, content, viewport, structure, value, body };
   }
 
-  it.each([...readingPanes, 'terminal', 'thinking', 'goal'])('holds an inspected detail through streaming and page refresh in %s', async mode => {
+  const inspections = [...readingPanes, 'terminal', 'thinking', 'goal'].flatMap(mode =>
+    (['following', 'reading'] as const).map(intent => ({ mode, intent })));
+  it.each(inspections)('retains inspected details through streaming and refresh in $mode while $intent', async ({ mode, intent }) => {
     const type = mode === 'thinking' || mode === 'goal' ? mode : 'terminal';
     const { rows, publish, find, trigger, panel, content, viewport, structure, value, body } = await inspect(type === 'terminal' ? mode : 'main', type);
     const result = content();
@@ -735,10 +737,25 @@ describe('expanded detail continuity', () => {
     const focused = document.activeElement;
     inspected.scrollTop = 43;
     await paint();
+    const start = viewport.scrollTop;
+    if (intent === 'reading') {
+      // The inner field owns its scroll. Establish separate, actual upward
+      // travel in the transcript before expecting a stationary screen anchor.
+      const settled = new Promise<void>(resolve => viewport.addEventListener('scrollend', () => resolve(), { once: true }));
+      await userEvent.keyboard('{ArrowUp}');
+      await settled;
+      expect(viewport.scrollTop).toBeLessThan(start - 10);
+    }
     const visible = () => inspected.isConnected && result.isConnected && trigger.getAttribute('aria-expanded') === 'true'
       && panel.dataset.state === 'open' && document.activeElement === focused && content() === result;
-    const geometry = () => [panel.getBoundingClientRect().height, trigger.getBoundingClientRect().top,
-      inspected.getBoundingClientRect().top, inspected.scrollTop, following.getBoundingClientRect().top, viewport.scrollTop];
+    const geometry = () => {
+      // While following, only the viewport moves. During history reading both
+      // the on-screen positions and the viewport offset must remain fixed.
+      const offset = intent === 'following' ? viewport.scrollTop : 0;
+      return [panel.getBoundingClientRect().height, trigger.getBoundingClientRect().top + offset,
+        inspected.getBoundingClientRect().top + offset, inspected.scrollTop, following.getBoundingClientRect().top + offset,
+        viewport.scrollTop - offset];
+    };
     const initial = geometry();
     expect(visible()).toBe(true);
     if (type !== 'goal') expect(inspected.scrollTop).toBe(43);
@@ -759,6 +776,11 @@ describe('expanded detail continuity', () => {
         await expect.poll(() => viewport.innerText).toContain('Published progress ' + index);
       }
       await paint();
+      const gap = () => viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop;
+      if (intent === 'following') {
+        await expect.poll(gap).toBeLessThanOrEqual(1);
+        expect(viewport.scrollTop).toBeGreaterThan(start + 10);
+      } else expect(gap()).toBeGreaterThan(10);
     } finally { cancelAnimationFrame(frame); }
     expect(structure).toHaveBeenCalledTimes(1);
     expect(value).toHaveBeenCalledTimes(1);
