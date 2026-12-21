@@ -3,7 +3,7 @@ type: UI Contract
 title: Redi turn submission, outbox and input recall
 tags: [ui, flower, composer, commands]
 lifecycle: contract
-reviewed_at: "2026-12-16"
+reviewed_at: "2026-12-21"
 ---
 # Summary
 
@@ -35,7 +35,9 @@ Align chat, question and approval insets. Omit composer prompts from timeline. R
 
 `flowerScrollTail` reveals answer on first paint, pacing remaining distance through composer shrink or next question. Preserve position across native clamping. Release temporary space at tail. Manual scroll interrupts.
 
-`bindFlowerComposerMotion` anchors footer and retargets from current height (220 ms mode, 160 ms edits) including private chat. Skip for reduced motion, forced colors, drag/resize and collapsed companion.
+`bindFlowerComposerMotion` anchors the footer for live changes within one visible conversation (220 ms mode, 160 ms edits), including private chat. Skip for reduced motion, forced colors, drag/resize and collapsed companion.
+
+On navigation, cancel the outgoing motion and measure the destination editor afresh. Restore a question, approval or draft without replaying its arrival. Keep unknown or stale decisions inert until confirmed. Position the transcript against actual choices, not the lazy placeholder, including on cached returns. Restore a saved reading position before defaulting to the tail. Superseded reads cannot move the current conversation.
 
 Send now uses the same transcript and outbox for the original thread/item without creating a message. Hide dock duplicate while pending and preserve references/files. Dismissing failed row reveals surviving canonical item. Rejection/uncertainty retains input and exact Retry (explicit queue in dock). 5xx proves no rejection and grants no new ID. Copy/restore/remove never send. Localize unavailable workspace without paths. Prepare authority once. Full model history gates execution alone.
 
@@ -64,5 +66,7 @@ Outbox owns unconfirmed non-secret browser input/identity. Confirmation or termi
 # Evidence
 
 pagedInputResponse, pagedSend and composerStability sample per-frame answer visibility, spacing, focus and motion in short/long chats.
+
+threadPresentation covers cold, cached, stale and superseded destinations. `TestServerFlowerWaitingThreadInBrowser` checks live motion, static return and retained input over HTTP/SSE.
 
 FlowerContextPreviewWindow, flowerInputHistory, sendLatest and built check-flower-send-latest.mjs cover adapters, wire, first paint, order, reading, recovery, English/Chinese and reduced motion.
