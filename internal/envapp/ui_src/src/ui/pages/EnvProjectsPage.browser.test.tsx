@@ -1388,7 +1388,11 @@ it.each([1280,360])('inspects paged live and interrupted attempts without sendin
   expect(runRequests.filter(request => request)).toEqual(['/worker-1/0','/worker-1/1']);
   await page.screenshot({element:host});
   await expect.element(panel.getByRole('button',{name:'Stop',exact:true})).toBeVisible();
-  await panel.getByRole('button',{name:/Failed/}).click();
+  const history = panel.getByRole('combobox',{name:'Run history'});
+  await history.click();
+  await page.getByRole('option',{name:/Run 1.*Failed/}).click();
+  await expect.element(history).toHaveTextContent('Run 1');
+  await expect.element(history).toHaveFocus();
   await expect.element(panel.getByRole('button',{name:'Stop',exact:true})).not.toBeInTheDocument();
   await expect.element(panel.getByText('previous error')).toBeVisible();
   await expect.element(panel.getByText('Partial output')).toBeVisible();

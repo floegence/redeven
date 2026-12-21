@@ -1,6 +1,7 @@
 import { isClosedMarkdownFence } from '@floegence/floe-webapp-core/markdown';
 import { Renderer, type RendererObject, type Token, type Tokens } from 'marked';
 import type { FlowerSurfaceAdapter } from '../../contracts/flowerSurfaceContracts';
+import { parseFlowerWebsiteURL } from './flowerWebsiteURL';
 import { markdownMediaKind, markdownMediaPlaceholder } from '@floegence/floe-webapp-core/chat-media';
 
 type MarkdownInlineToken = Token & {
@@ -97,6 +98,11 @@ function renderLink(token: MarkdownLinkToken, decoration?: LinkDecoration): stri
   return `<a href="${escapeFlowerMarkdownHtml(safeHref)}" class="flower-chat-md-link"${externalAttrs}${titleAttr}${decoration?.linkIconAttributes?.(safeHref) ?? ''}>${icon ? fileIconSlot(icon) : ''}${label}</a>`;
 }
 
+function reportLink(token: MarkdownLinkToken) {
+  if (!parseFlowerWebsiteURL(token.href)) return renderInlineTokens(token.tokens, token.text);
+  return renderLink({ ...token, text: token.text || token.href });
+}
+
 function safeMediaReference(href: string): boolean {
   return ![...href].some(char => char.charCodeAt(0) < 32 || char.charCodeAt(0) === 127 || char === '\\') && !href.startsWith('//')
     && (!/^[a-z][a-z0-9+.-]*:/i.test(href) || /^(https?:\/\/|computer:\/\/)/i.test(href));
@@ -125,7 +131,7 @@ export function readFlowerSVGCodePreviewSource(element: Element): string | undef
   }
 }
 
-export function createFlowerMarkdownRenderer(options: LinkDecoration & { diagrams?: boolean; media?: boolean; codePreviews?: boolean; htmlPreviews?: boolean; messageLink?: FlowerSurfaceAdapter['messageLink']; sourceFence?: (token: Tokens.Code) => string | null } = {}): RendererObject<string, string> {
+export function createFlowerMarkdownRenderer(options: LinkDecoration & { webLinksOnly?: boolean; diagrams?: boolean; media?: boolean; codePreviews?: boolean; htmlPreviews?: boolean; messageLink?: FlowerSurfaceAdapter['messageLink']; sourceFence?: (token: Tokens.Code) => string | null } = {}): RendererObject<string, string> {
   // Tables retain navigable file references; their rich previews use the full
   // Markdown region below the table rather than inheriting a cell's width.
   let tableMedia: Map<string, string> | undefined;
@@ -167,6 +173,7 @@ export function createFlowerMarkdownRenderer(options: LinkDecoration & { diagram
       return escapeFlowerMarkdownHtml(String(token.text ?? token.raw ?? ''));
     },
     link(token: MarkdownLinkToken) {
+      if (options.webLinksOnly) return reportLink(token);
       const action = options.messageLink;
       if (action?.matches(token.href)) {
         return `<button type="button" role="link" class="flower-chat-md-link" data-flower-message-link="${escapeFlowerMarkdownHtml(token.href)}" title="${escapeFlowerMarkdownHtml(action.openLabel)}">${renderInlineTokens(token.tokens, token.text)}</button>`;
@@ -206,6 +213,7 @@ export function createFlowerMarkdownRenderer(options: LinkDecoration & { diagram
       return `<blockquote class="flower-chat-md-blockquote">${this.parser.parse(token.tokens)}</blockquote>`;
     },
     image(token: { href: string; title?: string | null; text: string }) {
+      if (options.webLinksOnly) return reportLink(token);
       if (options.media && (isExternalHTMLPage(token.href) || options.htmlPreviews === false && markdownMediaKind(token.href) === 'html')) return renderLink(token, options);
       if (!options.media) {
         const href = safeFlowerMarkdownHref(token.href);

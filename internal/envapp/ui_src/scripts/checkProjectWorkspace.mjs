@@ -520,7 +520,7 @@ async function checkManagerReference() {
     assert.equal(coordination.requests,idleRequests);
     await page.screenshot({path:path.join(reports,'native-workers.png'),animations:'disabled'});
     releaseWorkers.resolve();
-    await expect(panel.locator('pre')).toContainText(team[0].report,{timeout:30000});
+    await expect(panel.locator('.pr-output')).toContainText(team[0].report,{timeout:30000});
     await expect.poll(() => coordination.reports.length,{timeout:30000}).toBe(2);
     await expect(runningMarks).toHaveCount(0,{timeout:15000});
     await expect(branches).toHaveCount(2);

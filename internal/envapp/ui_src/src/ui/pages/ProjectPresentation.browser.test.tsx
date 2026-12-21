@@ -48,10 +48,11 @@ function example(chinese: boolean) {
   const conversation: Partial<FlowerSurfaceAdapter> = {};
   const branches: {thread_id:string; title:string; project_role_id:string; run_status:string}[] = [];
   const attempts: {work_id:string;work_item_id:string;worker_agent_id:string;task:string;role_id:string;thread_id:string;status:string;started_at_ms:number;progress:{pid:number;phase:string}}[] = [];
+  const records = new Map<string, { runs: object[]; output: Record<string, string[]> }>();
   const launches: Parameters<FlowerSurfaceAdapter['launchTurn']>[0][] = [];
   const preparations: Record<string,unknown>[] = [];
   const deliveries: Record<string,unknown>[] = [];
-  return {project,roles,works,task,summaries,branches,attempts,question,followup,conversation,launches,preparations,deliveries,modelQueries:[] as string[],execution:undefined as ExecutionPolicy | undefined,unavailable:false,waitForWorkers:undefined as Promise<void> | undefined,sandboxBlocked:false,dropReceipt:false,platform:'',replies:0,proposal:false,staleEvidence:false,seen:0,applied:0,interrupted:false,editID:'',returned:'',
+  return {project,roles,works,task,summaries,branches,attempts,records,question,followup,conversation,launches,preparations,deliveries,modelQueries:[] as string[],execution:undefined as ExecutionPolicy | undefined,unavailable:false,waitForWorkers:undefined as Promise<void> | undefined,sandboxBlocked:false,dropReceipt:false,platform:'',replies:0,proposal:false,staleEvidence:false,seen:0,applied:0,interrupted:false,editID:'',returned:'',
     channelDevelopment: undefined as DevelopmentGrant | undefined,
   };
 }
@@ -104,6 +105,16 @@ function mount(withManager = false, managerWorkers = ['codex','pi'], dark = fals
   const release = bindSessionHTTP({fetch: async (input,init) => {
     const url = String(input).split('?')[0]; let data: unknown;
     if (url.startsWith(api + '/atlas/delivery-preview/')) return Response.json({ok:true,data:{preview:null}});
+    const route = url.match(/\/atlas\/work-items\/([^/]+)\/runs(?:\/([^/]+)\/(\d+))?$/);
+    const record = route && fixture.records.get(route[1]);
+    if (route && record) {
+      if (!route[2]) return Response.json({ok:true,data:record.runs});
+      const pages = record.output[route[2]];
+      const cursor = Number(route[3]);
+      const next = Math.min(cursor + 1, pages.length);
+      return Response.json({ok:true,data:{sealed:true,complete:true,last_seq:next,has_more:next < pages.length,
+        chunks:cursor < next ? [{seq:next,text:pages[cursor]}] : []}});
+    }
     const attempt = fixture.attempts.find(run => url.startsWith(api + '/atlas/work-items/' + run.work_item_id + '/runs'));
     if (attempt) return Response.json({ok:true,data:url.endsWith('/runs') ? [{...attempt,project_id:'atlas'}] : {last_seq:0,chunks:[],sealed:false,complete:false}});
     switch(url) {
@@ -358,7 +369,7 @@ function mount(withManager = false, managerWorkers = ['codex','pi'], dark = fals
         data=true;
         break;
       case `${api}/atlas/work-items`: data = works; break;
-      case `${api}/atlas/workers`: data = fixture.attempts.length ? fixture.attempts : [{work_id:'worker',role_id:'role-1',thread_id:'thread-2',work_item_id:'work-2',repository_id:'mobile',worker_agent_id:'codex',task,status:'running'}]; break;
+      case `${api}/atlas/workers`: data = fixture.records.size ? [] : fixture.attempts.length ? fixture.attempts : [{work_id:'worker',role_id:'role-1',thread_id:'thread-2',work_item_id:'work-2',repository_id:'mobile',worker_agent_id:'codex',task,status:'running'}]; break;
       case `${api}/atlas/flower/threads`: data = {threads:[...fixture.branches, ...summaries.map((row,index) => ({thread_id:row.thread_id,title:row.title,project_role_id:works[index].role_id,run_status:'idle'}))]}; break;
       default: throw new Error(`Unexpected project presentation request: ${url}`);
     } return Response.json({ok:true,data});
@@ -816,6 +827,91 @@ it('keeps each Worker in place when parallel runs finish, fail or are interrupte
   expect(list.querySelector('.pr-running,.pr-stop,.pr-unread')).toBeNull();
   expect(list.querySelectorAll('.pr-inspect')).toHaveLength(4);
   await capture(host);
+});
+
+it.each([[1440, 'light'], [1120, 'dark'], [360, 'drawer']] as const)('reads a historical Worker report separately from its commands at %ipx (%s)', async (width, appearance) => {
+  await page.viewport(width, 900);
+  await (commands as unknown as {installTerminalAgentIconRoutes: () => Promise<void>}).installTerminalAgentIconRoutes();
+  localStorage.setItem('redeven_ui_language_preference', 'zh-CN');
+  fixture = example(true);
+  const work = fixture.works[2];
+  Object.assign(work, {status:'failed',last_run_id:'latest',last_worker_agent_id:'pi'});
+  const start = new Date(2026,11,18,2,18,57).getTime();
+  const run = {project_id:'atlas', work_item_id:work.work_item_id, worker_agent_id:'pi', worker_model:'studio/reader',
+    task:'检查 **导航历史**，保留 `activeTab` 的选择。\n![示例](https://example.invalid/track.png) [本地](/internal) <img src=x>', started_at_ms:start, ended_at_ms:start + 411000, acknowledged:true};
+  const command = 'cat README.md && npm run check';
+  const output = '# Atlas\n\nRun **navigation** tests before publishing.\n\n12 checks passed.';
+  const step = (command: string, exit_code: number, output: string) => 'Running in selected repository: ' + command + '\n'
+    + JSON.stringify({command,exit_code,output}).replaceAll('&', '\\u0026') + '\n';
+  const log = step(command,0,output) + step('npm test -- navigation',1,'failure\n'.repeat(100))
+    + step('npm test -- navigation',0,'12 passed');
+  const report = ['## 导航检查', '', '已保留 **当前标签**。返回时会恢复先前选择。', '', '- 修复 `activeTab` 被重置的问题', '- 补充 [测试说明](https://example.org/docs)', '',
+    '| 手势 | 结果 |', '| --- | --- |', '| 侧滑返回 | 通过 |', '', '```js', 'const tab = navigation.history.currentEntry.getState().activeTab ?? defaultTab;', '```'].join('\n');
+  fixture.records.set(work.work_item_id, {runs:[
+    {...run,work_id:'latest',status:'failed',started_at_ms:start+600000,ended_at_ms:start+612000,acknowledged:false,notice:'测试未通过。'},
+    {...run,work_id:'previous',status:'completed'},
+  ],output:{latest:['未通过 **离线检查**。'],previous:[log.slice(0,100),log.slice(100) + report.slice(0,17),report.slice(17)]}});
+  if (appearance === 'dark') {
+    const media = commands as unknown as {emulateMediaPreferences: (value: {reducedMotion: 'reduce' | 'no-preference'}) => Promise<void>};
+    await media.emulateMediaPreferences({reducedMotion:'reduce'});
+    onTestFinished(async () => { await media.emulateMediaPreferences({reducedMotion:'no-preference'}); });
+  }
+  const write = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue(undefined);
+  onTestFinished(() => { write.mockRestore(); });
+  const host = mount(false, undefined, appearance === 'dark');
+  if (width < 720) await page.getByRole('button',{name:'角色与工作'}).click();
+  await page.getByRole('button',{name:'Pi · ' + work.goal}).click();
+  const panel = page.getByRole('tabpanel');
+  const runs = panel.getByRole('region',{name:'执行记录'});
+  await expect.element(runs.getByText('测试未通过。')).toBeVisible();
+  await expect.poll(() => runs.element().querySelector('.pr-output strong')?.textContent).toBe('离线检查');
+  const picker = runs.getByRole('combobox',{name:'执行历史'});
+  await expect.element(picker).toHaveTextContent('第 2 次执行 · 最新');
+  await picker.click();
+  await capture(document.body);
+  const first = page.getByRole('option',{name:/第 1 次执行.*已完成/});
+  await expect.element(first).toHaveTextContent('02:18:57');
+  await first.click();
+  await expect.element(runs.getByRole('heading',{name:'导航检查'})).toBeVisible();
+  await expect.element(runs.getByText('当前标签',{exact:true})).toBeVisible();
+  expect(runs.element().querySelectorAll('li')).toHaveLength(2);
+  expect(runs.element().querySelector('table td')?.textContent).toBe('侧滑返回');
+  expect(runs.element().querySelector('pre code')?.textContent).toContain('const tab');
+  expect(runs.element().querySelector('img[src*=track], img[src=x], a[href="/internal"]')).toBeNull();
+  expect(runs.element().querySelector('a[href="https://example.org/docs"]')?.getAttribute('rel')).toContain('noopener');
+  await expect.element(runs.getByText('测试未通过。')).not.toBeInTheDocument();
+  expect(runs.element().textContent).not.toContain('exit_code');
+  expect(runs.element().querySelectorAll('.pr-command')).toHaveLength(3);
+  expect(runs.element().querySelector('.pr-command [data-error=true]')?.textContent).toContain('1');
+  expect(runs.element().querySelector('.pr-command[open]')).toBeNull();
+  const code = runs.element().querySelector('pre')!;
+  expect(code.scrollWidth).toBeLessThanOrEqual(code.clientWidth + 1);
+  if (appearance === 'dark') expect(runs.element().getAnimations({subtree:true})).toHaveLength(0);
+  expect(panel.element().scrollWidth).toBeLessThanOrEqual(panel.element().clientWidth + 1);
+  await capture(host);
+  await runs.getByRole('button',{name:'复制 输出'}).click();
+  expect(write).toHaveBeenLastCalledWith(report);
+  await runs.getByText('运行详情').click();
+  expect(runs.element().querySelector('.pr-run-brief strong')?.textContent).toBe('导航历史');
+  await runs.getByText('运行详情').click();
+  await runs.getByRole('code').filter({hasText:command}).click();
+  expect(runs.element().querySelector('.pr-command[open] > .pr-command-body > pre')?.textContent).toBe(output);
+  expect(runs.element().querySelector('script')).toBeNull();
+  await capture(host);
+  await runs.getByRole('button',{name:'原文'}).click();
+  expect(runs.element().querySelector('.pr-output-raw')?.textContent).toBe(log + report);
+  await runs.getByRole('button',{name:'复制 原文'}).click();
+  expect(write).toHaveBeenLastCalledWith(log + report);
+  panel.element().scrollTop = panel.element().scrollHeight;
+  expect(panel.element().scrollTop).toBeGreaterThan(0);
+  await expect.poll(() => picker.element().getBoundingClientRect().top).toBeGreaterThanOrEqual(panel.element().getBoundingClientRect().top - 1);
+  await picker.click();
+  await userEvent.keyboard('{Home}{Enter}');
+  await expect.element(picker).toHaveTextContent('第 2 次执行');
+  expect(panel.element().scrollTop).toBe(0);
+  await expect.element(runs.getByText('离线检查',{exact:true})).toBeVisible();
+  expect(runs.element().textContent).not.toContain('导航检查');
+  expect(fixture.launches).toHaveLength(0);
 });
 
 it('keeps a long delegation in run details when its goal matches the chat title', async () => {

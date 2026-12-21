@@ -235,7 +235,9 @@ function ProjectWorkFacts(props: {
   const showState = () => props.item.user_editing || workState(props.item) !== props.displayedRunStatus;
   return <section class="pr-work-facts">
     <div class="pr-meta">
-      <Show when={showState()}><span class="pr-status" data-state={workState(props.item)}>{workLabel(i18n, props.item)}</span></Show>
+      <Show when={showState()}><span class="pr-status" data-state={workState(props.item)}>
+        <Show when={props.item.last_run_id}>{runText[i18n.locale()].item} · </Show>{workLabel(i18n, props.item)}
+      </span></Show>
       <Show when={!parent() && props.source}>{thread => <button type="button" class="pr-criteria-toggle" onClick={() => props.openSource(thread())}><ChevronRight size={14} class="rotate-180"/>{i18n.t('projectWork.source')}</button>}</Show>
       <Show when={parent()}>{root => <button type="button" class="pr-criteria-toggle" onClick={() => props.openWork(root())} title={root().goal}>
         <Layers size={14}/><span class="pr-parent-goal">{collaboration[i18n.locale()].parent} · {root().goal}</span>

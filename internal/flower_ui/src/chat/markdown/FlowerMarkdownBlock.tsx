@@ -34,6 +34,8 @@ import { markdownMediaEnUS } from './mediaCopy';
 export interface FlowerMarkdownBlockProps {
   content: string;
   userLineBreaks?: boolean;
+  /** In read-only reports, keep file paths inert and turn images into links. */
+  webLinksOnly?: boolean;
   diagramLabels?: DiagramLabels;
   textSource?: FlowerMessageTextSource;
   footer?: JSX.Element;
@@ -102,6 +104,7 @@ export const FlowerMarkdownBlock: Component<FlowerMarkdownBlockProps> = (props) 
     pedantic: false,
   });
   marked.use({ renderer: createFlowerMarkdownRenderer({
+    webLinksOnly: props.webLinksOnly,
     media: props.mediaEnabled === true,
     codePreviews: props.codePreviews,
     linkIconAttributes: flowerLinkIconAttributes,
