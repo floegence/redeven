@@ -11,7 +11,14 @@ import { chartAxis, chartData, type ChartData } from './chartData';
 type Labels = (key: Label) => string;
 const palette = ['#5464df', '#10a68e', '#ed9945', '#a26cdb', '#e16a87', '#3f9acd'];
 const color = (i: number) => palette[i % palette.length];
-export function Plot(props: { data: ChartData; kind: Chart['kind']; selected?: number; pick?: (i: number) => void }) {
+export function Plot(props: {
+  data: ChartData;
+  kind: Chart['kind'];
+  selected?: number;
+  unit?: string;
+  center?: string;
+  pick?: (i: number) => void;
+}) {
   const d = props.data;
   const i18n = useI18n();
   const compact = new Intl.NumberFormat(i18n.locale(), { notation: 'compact', maximumSignificantDigits: 3 });
@@ -40,10 +47,14 @@ export function Plot(props: { data: ChartData; kind: Chart['kind']; selected?: n
       d.points[i].label,
       ...d.series.map((name, j) => {
         const n = d.points[i].numbers[j];
-        return name + ' ' + (n === undefined ? '–' : full.format(n));
+        return name + ' ' + (n === undefined ? '–' : full.format(n) + (props.unit ?? ''));
       }),
     ].join(' · ');
   const slices = d.points.map((p) => ((p.numbers[0] ?? 0) / d.total) * 100);
+  // Keep the day visible for ISO date axes while the tooltip retains the full date.
+  const dates = d.points.every((p) => /^\d{4}-\d{2}-\d{2}$/.test(p.label));
+  const sameYear = dates && d.points.every((p) => p.label.slice(0, 4) === d.points[0]?.label.slice(0, 4));
+  const axisLabel = (s: string) => (dates ? s.slice(sameYear ? 5 : 2) : s.length > 8 ? s.slice(0, 7) + '…' : s);
   const tick = Math.ceil(count / (d.points.every((p) => p.label.length <= 4) ? 7 : 4));
   return (
     <div
@@ -85,6 +96,7 @@ export function Plot(props: { data: ChartData; kind: Chart['kind']; selected?: n
                       />
                       <text x="41" y={y(v) + 4} text-anchor="end">
                         {compact.format(v)}
+                        {props.unit}
                       </text>
                     </>
                   );
@@ -143,7 +155,7 @@ export function Plot(props: { data: ChartData; kind: Chart['kind']; selected?: n
                   <>
                     <Show when={i() % tick === 0}>
                       <text text-anchor="middle" x={Math.max(61, Math.min(span() + 30, x(i())))} y="194">
-                        {p.label.length > 8 ? p.label.slice(0, 7) + '…' : p.label}
+                        {axisLabel(p.label)}
                       </text>
                     </Show>
                     <rect
@@ -180,7 +192,7 @@ export function Plot(props: { data: ChartData; kind: Chart['kind']; selected?: n
             )}
           </For>
           <text class="sheets-total" x="165" y="109" text-anchor="middle">
-            {compact.format(d.total)}
+            {props.center ?? compact.format(d.total)}
           </text>
         </Show>
       </svg>

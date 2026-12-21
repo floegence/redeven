@@ -12,10 +12,16 @@ export type WritingSession = {
   capture: (whole: boolean, range?: Span) => EditTarget | undefined;
 };
 export type SheetSession = { base: Snapshot; selection: string; resume: boolean; editor: 'cells' };
+export type BoardSession = {
+  base: Snapshot;
+  editor: 'dashboard';
+  resume: boolean;
+  sources: { id: string; grant?: string; revision: number }[];
+};
 type Thread = Span & {
   id: string;
   revision: number;
-  kind: 'body' | 'source' | 'rich' | 'cells';
+  kind: 'body' | 'source' | 'rich' | 'cells' | 'dashboard';
   selection?: string;
   total: number;
 };
@@ -31,19 +37,19 @@ type Result =
 // and only against the exact saved revision, range and conversation length.
 export function createWriting(
   w: DocsWorkspace,
-  session: WritingSession | SheetSession,
+  session: WritingSession | SheetSession | BoardSession,
   open: () => boolean,
   removed: () => void,
   hasDraft: () => boolean,
 ) {
   const { base } = session;
-  const target = session.editor === 'cells' ? undefined : session.target;
+  const target = 'target' in session ? session.target : undefined;
   const path = '/' + base.id + '/writing';
   const lifetime = new AbortController();
   const [thread, setThread] = createSignal<Thread>({
     id: createClientId(),
     revision: base.revision,
-    kind: session.editor === 'cells' || target?.range ? session.editor : 'body',
+    kind: session.editor === 'cells' || session.editor === 'dashboard' || target?.range ? session.editor : 'body',
     start: target?.range?.start ?? 0,
     end: target?.range?.end ?? 0,
     selection: session.editor === 'cells' ? session.selection : target?.selection,
@@ -63,7 +69,7 @@ export function createWriting(
   let sending = false;
   const current = (token: number) => token === serial && !lifetime.signal.aborted;
   function capture(page: Page) {
-    if (session.editor === 'cells' || page.revision !== base.revision || w.head() !== base || w.dirty()) return;
+    if (!('capture' in session) || page.revision !== base.revision || w.head() !== base || w.dirty()) return;
     if (page.kind === 'body') return session.capture(true);
     if (page.kind !== session.editor) return;
     try {
@@ -186,12 +192,26 @@ export function createWriting(
     resume = false;
     serial++;
     try {
-      const data = await w.request<Result>(
-        '/' + base.id + '/suggest',
-        'POST',
-        { revision: v.revision, request: message, ask, thread: v, ...(cells ? { ...cells, grant: base.grant } : {}) },
-        signal,
-      );
+      const data: Result =
+        session.editor === 'dashboard'
+          ? await w.request<{ edits: string }>(
+              '/' + base.id + '/dashboard',
+              'POST',
+              { revision: v.revision, request: message, thread: v, grant: base.grant, sources: session.sources },
+              signal,
+            )
+          : await w.request<Result>(
+              '/' + base.id + '/suggest',
+              'POST',
+              {
+                revision: v.revision,
+                request: message,
+                ask,
+                thread: v,
+                ...(cells ? { ...cells, grant: base.grant } : {}),
+              },
+              signal,
+            );
       if (signal.aborted || lifetime.signal.aborted) return;
       if ('unchanged' in data) return 'unchanged' as const;
       const reply = 'answer' in data ? data.answer : 'edits' in data ? data.edits : data.markdown;

@@ -3,7 +3,11 @@ import type { Board } from './board';
 import type { Workbook } from './workbook';
 import type { BoardRequest, BoardError, Result, Selection } from './boardEngine';
 // One immutable source per worker. Layout-only edits do not restart aggregation.
-export function boardTask(book: () => Workbook | undefined, design: () => Board, selection: () => Selection) {
+export function boardTask(
+  books: () => Record<string, Workbook> | undefined,
+  design: () => Board,
+  selection: () => Selection,
+) {
   const [result, show] = createSignal<Result>(),
     [failure, fail] = createSignal<BoardError>(),
     [attempt, retry] = createSignal(0),
@@ -14,12 +18,13 @@ export function boardTask(book: () => Workbook | undefined, design: () => Board,
       !!a &&
       a.source === b.source &&
       a.metrics === b.metrics &&
+      a.date === b.date &&
       a.slicers === b.slicers &&
       a.cards.length === b.cards.length &&
       a.cards.every((v, i) => v.by === b.cards[i].by && v.metric === b.cards[i].metric),
   });
   createEffect(() => {
-    const input = book();
+    const input = books();
     source();
     attempt();
     show();
@@ -69,7 +74,7 @@ export function boardTask(book: () => Workbook | undefined, design: () => Board,
       const delay = window.setTimeout(
         () => {
           try {
-            if (first) message.book = input;
+            if (first) message.books = input;
             worker.postMessage(message);
             first = false;
           } catch {

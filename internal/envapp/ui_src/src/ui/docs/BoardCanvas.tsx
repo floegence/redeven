@@ -1,5 +1,10 @@
 import { createMemo, createSignal, For, Index, Show, createEffect, on, onCleanup } from 'solid-js';
 import {
+  CalendarDays,
+  ListFilter,
+  ArrowUpLeft,
+  ChevronLeft,
+  ChevronRight,
   ArrowDownRight,
   GripHorizontal,
   Grip,
@@ -14,7 +19,7 @@ import { useI18n } from '../i18n';
 import { Plot } from './SheetCharts';
 import { labels, moved, reductions, type Board, type Tile } from './board';
 import { boardTask } from './boardTask';
-import type { Slice, Filters } from './boardEngine';
+import { detailSize, previous, type Slice, type Filters, type Period } from './boardEngine';
 import type { Label } from './workspace';
 import type { Workbook } from './workbook';
 import './sheetDetails.css';
@@ -119,12 +124,14 @@ function Diagram(props: {
   data: Slice;
   tile: Tile;
   name: string;
+  unit?: string;
   t: Translate;
   selected?: string;
   pick: (label: string) => void;
   number: (n: number) => string;
 }) {
   const { t } = props;
+  const locale = useI18n();
   const series = createMemo(() => {
     const values = props.data.points.map((p) => p.value),
       min = Math.min(0, ...values),
@@ -167,6 +174,14 @@ function Diagram(props: {
           fallback={
             <Plot
               data={d}
+              unit={props.unit}
+              center={
+                props.data.total === undefined
+                  ? '—'
+                  : new Intl.NumberFormat(locale.locale(), { notation: 'compact', maximumSignificantDigits: 3 }).format(
+                      props.data.total,
+                    ) + (props.unit ?? '')
+              }
               kind={props.tile.kind === 'bar' || props.tile.kind === 'kpi' ? 'column' : props.tile.kind}
               pick={(i) => props.pick(props.data.points[i].label)}
               selected={
@@ -202,7 +217,8 @@ function Diagram(props: {
 }
 export function BoardCanvas(props: {
   board: Board;
-  book: Workbook;
+  books: Record<string, Workbook>;
+  followRow?: (y: number) => void;
   t: Translate;
   edit?: (i: number) => void;
   layout?: (tiles: Tile[]) => void;
@@ -214,20 +230,81 @@ export function BoardCanvas(props: {
   const [origin, highlight] = createSignal<number>();
   const [filters, set] = createSignal<Filters>({}),
     [query, search] = createSignal('');
+  const [period, setPeriod] = createSignal<Period | null>();
+  const [page, paginate] = createSignal<number>();
+  type Step = { index: number; from: number; by: number; value: string; filters: Filters };
+  const [path, route] = createSignal<Step[]>([]);
+  const drill = () => path().at(-1);
+  const by = (i: number) => (drill()?.index === i ? drill()!.by : (props.board.cards[i]?.by ?? 0));
+  function down(field: number) {
+    const i = origin();
+    if (i === undefined || !field || filters()[field] !== undefined) return;
+    const from = by(i);
+    route([...path(), { index: i, from, by: field, value: filters()[from], filters: filters() }]);
+    highlight();
+  }
+  function up() {
+    const last = drill();
+    if (!last) return;
+    route(path().slice(0, -1));
+    highlight(last.index);
+    set(last.filters);
+  }
   const reset = () => {
+    route([]);
     highlight();
     set({});
     search('');
   };
-  createEffect(on(() => props.board.source, reset, { defer: true }));
+  createEffect(
+    on(
+      [() => props.board.source, () => props.board.date, () => props.board.cards.map((c) => c.by).join(',')],
+      () => {
+        reset();
+        setPeriod(undefined);
+      },
+      {
+        defer: true,
+      },
+    ),
+  );
+  createEffect(on([period, filters, query], () => paginate((n) => (n === undefined ? undefined : 0)), { defer: true }));
   const headings = createMemo(() => labels(props.board.source));
   const task = boardTask(
-    () => props.book,
+    () => props.books,
     () => props.board,
-    () => ({ filters: filters(), query: query(), origin: origin() }),
+    () => ({ filters: filters(), query: query(), origin: origin(), period: period(), page: page(), drill: drill() }),
   );
+  const activePeriod = () => (period() === null ? undefined : (period() ?? task.result()?.period));
+  function changeDate(field: keyof Period, value: string) {
+    const p = activePeriod();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || !p) return;
+    const next = { ...p, [field]: value };
+    if (next.start > next.end) next[field === 'start' ? 'end' : 'start'] = value;
+    setPeriod(next);
+  }
+  const percent = createMemo(
+    () =>
+      new Intl.NumberFormat(i18n.locale(), { style: 'percent', maximumFractionDigits: 1, signDisplay: 'exceptZero' }),
+  );
+  const comparison = (now: number | undefined, then: number | undefined, months: number, name: Label, unit: string) => {
+    const growth = now !== undefined && then !== undefined && then !== 0 ? (now - then) / Math.abs(then) : undefined;
+    const p = task.result()?.comparison;
+    const prior = p && previous(p, months);
+    return (
+      <span
+        title={
+          prior ? prior.start + ' – ' + prior.end + ' · ' + (then === undefined ? '—' : nf().format(then) + unit) : ''
+        }
+      >
+        {t(name)}{' '}
+        <b data-direction={Math.sign(growth ?? 0)}>{Number.isFinite(growth) ? percent().format(growth!) : '—'}</b>
+      </span>
+    );
+  };
   createEffect(() => props.ready?.(!!task.result() && !task.failure() && !task.pending()));
   function pick(f: number, v?: string, index?: number) {
+    if (path().some((s) => s.from === f)) route([]);
     const copy = { ...filters() };
     if (v === undefined || copy[f] === v) delete copy[f];
     else copy[f] = v;
@@ -286,7 +363,7 @@ export function BoardCanvas(props: {
     );
   }
   return (
-    <div class="board-canvas" aria-busy={task.pending()}>
+    <div class="board-canvas" data-period={!!activePeriod()} aria-busy={task.pending()}>
       <Show
         when={!task.failure()}
         fallback={
@@ -298,6 +375,45 @@ export function BoardCanvas(props: {
           </div>
         }
       >
+        <Show when={props.board.date}>
+          <div class="bi-calendar">
+            <CalendarDays size={15} />
+            <strong>{headings()[props.board.date! - 1]}</strong>
+            <button
+              type="button"
+              class="bi-mode"
+              aria-pressed={period() === undefined}
+              onClick={() => setPeriod(undefined)}
+            >
+              {t('sheetLatest')}
+            </button>
+            <button type="button" class="bi-mode" aria-pressed={period() === null} onClick={() => setPeriod(null)}>
+              {t('sheetShowAll')}
+            </button>
+            <Show when={activePeriod()}>
+              <div class="bi-range">
+                <input
+                  aria-label={t('sheetStartDate')}
+                  type="date"
+                  value={activePeriod()!.start}
+                  onChange={(e) => changeDate('start', e.currentTarget.value)}
+                />
+                <span>–</span>
+                <input
+                  aria-label={t('sheetEndDate')}
+                  type="date"
+                  value={activePeriod()!.end}
+                  onChange={(e) => changeDate('end', e.currentTarget.value)}
+                />
+              </div>
+            </Show>
+            <Show when={task.result()?.invalid}>
+              <small>
+                {t('sheetInvalidDates')} · {task.result()?.invalid}
+              </small>
+            </Show>
+          </div>
+        </Show>
         <div class="board-toolbar">
           <label class="board-search">
             <Search size={15} />
@@ -340,7 +456,132 @@ export function BoardCanvas(props: {
           <small role="status">
             {task.pending() ? t('sheetBusy') : t('sheetRecords') + ' · ' + nf().format(task.result()?.count ?? 0)}
           </small>
+          <button
+            type="button"
+            class="board-chip bi-inspect"
+            aria-expanded={page() !== undefined}
+            onClick={() => paginate(page() === undefined ? 0 : undefined)}
+          >
+            <ListFilter size={15} />
+            {t('sheetDetails')}
+          </button>
         </div>
+        <Show when={origin() !== undefined || path().length}>
+          <div class="bi-drill">
+            <Show when={path().length}>
+              <button type="button" class="board-chip" onClick={up}>
+                <ArrowUpLeft size={14} />
+                {t('sheetDrillUp')}
+              </button>
+            </Show>
+            <For each={path()}>
+              {(step) => (
+                <span>
+                  {headings()[step.from - 1]} · {step.value || '—'} <ChevronRight size={13} />
+                </span>
+              )}
+            </For>
+            <Show when={origin() !== undefined}>
+              <strong>
+                {headings()[by(origin()!) - 1]} · {filters()[by(origin()!)] || '—'}
+              </strong>
+              <select
+                aria-label={t('sheetDrill')}
+                value=""
+                onChange={(e) => {
+                  const target = +e.currentTarget.value;
+                  e.currentTarget.value = '';
+                  down(target);
+                }}
+              >
+                <option value="">{t('sheetDrill')}</option>
+                <For each={headings()}>
+                  {(name, i) => (
+                    <option value={i() + 1} disabled={filters()[i() + 1] !== undefined}>
+                      {i() + 1} · {name}
+                    </option>
+                  )}
+                </For>
+              </select>
+            </Show>
+          </div>
+        </Show>
+        <Show when={page() !== undefined}>
+          <div class="bi-detail">
+            <div class="docs-controls">
+              <strong>{t('sheetDetails')}</strong>
+              <span class="docs-space" />
+              <button
+                type="button"
+                class="docs-icon"
+                aria-label={t('sheetPrev')}
+                disabled={task.pending() || page() === 0}
+                onClick={() => paginate(page()! - 1)}
+              >
+                <ChevronLeft size={15} />
+              </button>
+              <span>
+                {page()! + 1} / {Math.max(1, Math.ceil((task.result()?.count ?? 0) / detailSize))}
+              </span>
+              <button
+                type="button"
+                class="docs-icon"
+                aria-label={t('sheetNext')}
+                disabled={task.pending() || (page()! + 1) * detailSize >= (task.result()?.count ?? 0)}
+                onClick={() => paginate(page()! + 1)}
+              >
+                <ChevronRight size={15} />
+              </button>
+              <button
+                type="button"
+                class="docs-icon"
+                aria-label={i18n.t('common.actions.close')}
+                onClick={() => paginate()}
+              >
+                <X size={15} />
+              </button>
+            </div>
+            <div class="bi-table">
+              <table>
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <For each={headings()}>
+                      {(name, i) => (
+                        <th title={name}>
+                          {i() + 1} · {name}
+                        </th>
+                      )}
+                    </For>
+                  </tr>
+                </thead>
+                <tbody>
+                  <For each={task.pending() ? [] : task.result()?.detail}>
+                    {(record) => (
+                      <tr>
+                        <th>
+                          <Show when={props.followRow} fallback={record.row}>
+                            <button
+                              type="button"
+                              title={t('sheetBoardSource')}
+                              onClick={() => props.followRow?.(record.row)}
+                            >
+                              {record.row} ↗
+                            </button>
+                          </Show>
+                        </th>
+                        <For each={record.values}>{(v) => <td title={v}>{v || '—'}</td>}</For>
+                      </tr>
+                    )}
+                  </For>
+                </tbody>
+              </table>
+              <Show when={!task.pending() && !task.result()?.count}>
+                <p>{t('sheetNoRows')}</p>
+              </Show>
+            </div>
+          </div>
+        </Show>
         <Show when={task.result()?.unmatched}>
           <div class="board-warn">
             {t('sheetUnmatched')} · {task.result()?.unmatched}
@@ -371,7 +612,7 @@ export function BoardCanvas(props: {
                     <Show when={props.edit}>{handle(i, false)}</Show>
                     <strong title={metric()?.name}>{metric()?.name}</strong>
                     <Show when={card().by}>
-                      <span title={headings()[card().by - 1]}>{headings()[card().by - 1]}</span>
+                      <span title={headings()[by(i) - 1]}>{headings()[by(i) - 1]}</span>
                     </Show>
                     <Show when={props.edit}>
                       <button type="button" aria-label={t('sheetCard') + ' ' + (i + 1)} onClick={() => props.edit?.(i)}>
@@ -388,19 +629,30 @@ export function BoardCanvas(props: {
                             data={v()}
                             tile={card()}
                             name={metric()?.name}
-                            selected={filters()[card().by]}
-                            pick={(s) => pick(card().by, s, i)}
+                            unit={metric()?.op === '%' ? '%' : undefined}
+                            selected={filters()[by(i)]}
+                            pick={(s) => pick(by(i), s, i)}
                             t={t}
-                            number={(n) => nf().format(n)}
+                            number={(n) => nf().format(n) + (metric()?.op === '%' ? '%' : '')}
                           />
                         }
                       >
                         <div class="board-kpi">
-                          <b title={v().total?.toString()}>{v().total === undefined ? '—' : nf().format(v().total!)}</b>
+                          <b title={v().total?.toString()}>
+                            {v().total === undefined
+                              ? '—'
+                              : nf().format(v().total!) + (metric()?.op === '%' ? '%' : '')}
+                          </b>
                           <span title={metric() && t(reductions[metric().aggregate])}>
                             {metric() && t(reductions[metric().aggregate])}
                           </span>
                         </div>
+                        <Show when={activePeriod()}>
+                          <div class="bi-comparisons">
+                            {comparison(v().total, v().year, 12, 'sheetYoY', metric()?.op === '%' ? '%' : '')}
+                            {comparison(v().total, v().month, 1, 'sheetMoM', metric()?.op === '%' ? '%' : '')}
+                          </div>
+                        </Show>
                       </Show>
                     )}
                   </Show>

@@ -54,7 +54,7 @@ func (s WritingScope) Valid() bool {
 		_, ok := selectionRect(s.Selection)
 		return ok && s.Start == 0 && s.End == 0
 	}
-	if s.Kind == "body" {
+	if s.Kind == "body" || s.Kind == "dashboard" {
 		return s.Start == 0 && s.End == 0 && s.Selection == ""
 	}
 	return (s.Kind == "rich" || s.Kind == "source") && s.Start >= 0 && s.Start < s.End && s.End <= MaxBytes*3 && len(s.Selection) > 0 && len(s.Selection) <= 64<<10
@@ -159,7 +159,7 @@ func (s *Store) Writing(ctx context.Context, o Owner, id, thread string, before 
 		}
 		out.Passage = base.Markdown
 	}
-	if !doc.Spreadsheet && doc.Revision == scope.Revision {
+	if !doc.Spreadsheet && !doc.Dashboard && doc.Revision == scope.Revision {
 		// The last editable reply may precede the latest page of questions.
 		var draft string
 		err = tx.QueryRowContext(ctx, "SELECT reply FROM writing_turns WHERE actor=? AND doc=? AND thread=? AND ask=0 ORDER BY seq DESC LIMIT 1", actor, id, thread).Scan(&draft)
@@ -181,7 +181,7 @@ func checkWriting(ctx context.Context, tx *sql.Tx, actor, id string, scope Writi
 	if err != nil {
 		return Document{}, err
 	}
-	if doc.Dashboard || doc.Spreadsheet != (scope.Kind == "cells") {
+	if doc.Dashboard != (scope.Kind == "dashboard") || doc.Spreadsheet != (scope.Kind == "cells") {
 		return Document{}, ErrInvalid
 	}
 	if doc.Spreadsheet {
@@ -239,6 +239,12 @@ func (s *Store) WritingContext(ctx context.Context, o Owner, id string, scope Wr
 }
 
 func (s *Store) AppendWriting(ctx context.Context, o Owner, id string, v WritingScope, e Exchange) error {
+	if v.Kind == "dashboard" {
+		return ErrInvalid
+	}
+	return s.appendWriting(ctx, o, id, v, e, nil)
+}
+func (s *Store) appendWriting(ctx context.Context, o Owner, id string, v WritingScope, e Exchange, sources []DashboardStamp) error {
 	if len(e.Request) > 4096 || len(e.Reply) > 64<<10 || strings.TrimSpace(e.Request) == "" || strings.TrimSpace(e.Reply) == "" {
 		return ErrInvalid
 	}
@@ -251,6 +257,14 @@ func (s *Store) AppendWriting(ctx context.Context, o Owner, id string, v Writing
 	doc, err := checkWriting(ctx, tx, actor, id, v)
 	if err != nil {
 		return err
+	}
+	if doc.Dashboard {
+		if doc.Grant != e.Grant || sources == nil {
+			return ErrConflict
+		}
+		if err = doc.Board.Source.check(ctx, tx, actor, sources); err != nil {
+			return err
+		}
 	}
 	if v.Kind == "cells" && doc.Grant != e.Grant {
 		return ErrConflict

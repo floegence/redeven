@@ -44,7 +44,8 @@ export function WritingHistory(props: {
                       <span>{item.preview}</span>
                       <small>
                         {i18n.formatDateTime(item.updated, { dateStyle: 'short', timeStyle: 'short' })} ·{' '}
-                        {t(item.kind === 'body' ? 'whole' : 'selection')} #{item.revision}
+                        {t(item.kind === 'dashboard' ? 'sheetBoard' : item.kind === 'body' ? 'whole' : 'selection')} #
+                        {item.revision}
                       </small>
                     </button>
                     <button

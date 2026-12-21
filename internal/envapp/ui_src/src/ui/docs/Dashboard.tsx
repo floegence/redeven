@@ -17,10 +17,22 @@ import {
 } from 'lucide-solid';
 import { useI18n } from '../i18n';
 import { Dialog } from '../primitives/EnvAppModal';
-import { type Board, kinds, labels, reductions, place, type Tile, type Indicator, validMetrics } from './board';
+import {
+  type Board,
+  kinds,
+  labels,
+  reductions,
+  operations,
+  place,
+  type Tile,
+  type Indicator,
+  validMetrics,
+} from './board';
 import { type DocsWorkspace, type Label } from './workspace';
 import { BoardCanvas, type Translate } from './BoardCanvas';
 import BoardSetup from './BoardSetup';
+import { boardSources } from './boardSources';
+import BoardRedi from './BoardRedi';
 import { liveSource } from './liveSource';
 import type { SheetLink } from './sheetLinks';
 import { referenceMarkdown } from './References';
@@ -36,11 +48,23 @@ function Configure(props: { board: Board; mode: Editor; t: Translate; apply: (b:
   const [kind, type] = createSignal<Tile['kind']>(card?.kind ?? 'column'),
     [metric, choose] = createSignal(card?.metric ?? 1),
     [by, dimension] = createSignal(card?.by || 1);
+  const [date, setDate] = createSignal(b.date ?? 0);
   const [cards, setCards] = createSignal(b.cards);
   const [metrics, change] = createSignal(b.metrics),
     [filters, select] = createSignal(b.slicers);
   const update = (i: number, patch: Partial<Indicator>) =>
     change(metrics().map((v, n) => (i === n ? { ...v, ...patch } : v)));
+  const operand = (i: number, n: number, choose: (n: number) => void) => (
+    <select aria-label={t('sheetBoardMetric')} value={n} onChange={(e) => choose(Number(e.currentTarget.value))}>
+      <For each={metrics().slice(0, i)}>
+        {(m, k) => (
+          <option value={k() + 1} selected={k() + 1 === n}>
+            {m.name}
+          </option>
+        )}
+      </For>
+    </select>
+  );
   const tile = () => place(b.cards, kind(), metric(), kind() === 'kpi' ? 0 : by(), index);
   const column = (value: number, fn: (n: number) => void, name: Label) => (
     <label>
@@ -59,7 +83,7 @@ function Configure(props: { board: Board; mode: Editor; t: Translate; apply: (b:
   function save() {
     if (b !== props.board) return;
     if (mode === 'metrics') props.apply({ ...b, cards: cards(), metrics: metrics() });
-    else if (mode === 'slicers') props.apply({ ...b, slicers: filters() });
+    else if (mode === 'slicers') props.apply({ ...b, date: date() || undefined, slicers: filters() });
     else {
       const next = tile();
       if (!next) return;
@@ -82,7 +106,7 @@ function Configure(props: { board: Board; mode: Editor; t: Translate; apply: (b:
               ? 'sheetCard'
               : 'sheetAddCard',
       )}
-      class="max-w-lg"
+      class={mode === 'metrics' ? 'max-w-3xl' : 'max-w-lg'}
       closeLabel={i18n.t('common.actions.close')}
       onOpenChange={(v) => {
         if (!v) props.close();
@@ -93,7 +117,7 @@ function Configure(props: { board: Board; mode: Editor; t: Translate; apply: (b:
           <div class="board-metrics">
             <Index each={metrics()}>
               {(m, i) => (
-                <div class="board-metric">
+                <div class="board-metric" data-derived={m().aggregate === 'calculated'}>
                   <label>
                     {t('sheetName')}
                     <input
@@ -102,16 +126,53 @@ function Configure(props: { board: Board; mode: Editor; t: Translate; apply: (b:
                       onInput={(e) => update(i, { name: e.currentTarget.value })}
                     />
                   </label>
-                  {column(m().field, (field) => update(i, { field }), 'sheetValue')}
+                  <Show
+                    when={m().aggregate === 'calculated'}
+                    fallback={column(m().field, (field) => update(i, { field }), 'sheetValue')}
+                  >
+                    <div class="board-expression">
+                      <span>{t('sheetDerived')}</span>
+                      <div>
+                        {operand(i, m().field, (field) => update(i, { field }))}
+                        <select
+                          aria-label={t('sheetOperator')}
+                          value={m().op}
+                          onChange={(e) => update(i, { op: e.currentTarget.value as Indicator['op'] })}
+                        >
+                          <For each={operations}>
+                            {(op) => (
+                              <option value={op} selected={op === m().op}>
+                                {op}
+                              </option>
+                            )}
+                          </For>
+                        </select>
+                        {operand(i, m().operand!, (operand) => update(i, { operand }))}
+                      </div>
+                    </div>
+                  </Show>
                   <label>
                     {t('sheetAggregate')}
                     <select
                       value={m().aggregate}
-                      onChange={(e) => update(i, { aggregate: e.currentTarget.value as Indicator['aggregate'] })}
+                      onChange={(e) => {
+                        const aggregate = e.currentTarget.value as Indicator['aggregate'];
+                        update(
+                          i,
+                          aggregate === 'calculated'
+                            ? { aggregate, field: 1, op: '/', operand: Math.min(i, 2) }
+                            : {
+                                aggregate,
+                                field: m().aggregate === 'calculated' ? 1 : m().field,
+                                op: undefined,
+                                operand: undefined,
+                              },
+                        );
+                      }}
                     >
                       <For each={Object.keys(reductions) as Indicator['aggregate'][]}>
                         {(a) => (
-                          <option value={a} selected={a === m().aggregate}>
+                          <option disabled={a === 'calculated' && i === 0} value={a} selected={a === m().aggregate}>
                             {t(reductions[a])}
                           </option>
                         )}
@@ -121,10 +182,28 @@ function Configure(props: { board: Board; mode: Editor; t: Translate; apply: (b:
                   <button
                     class="docs-icon"
                     type="button"
-                    disabled={metrics().length <= 1 || cards().some((c) => c.metric === i + 1)}
+                    disabled={
+                      metrics().length <= 1 ||
+                      metrics().some(
+                        (v) => v.aggregate === 'calculated' && (v.field === i + 1 || v.operand === i + 1),
+                      ) ||
+                      cards().some((c) => c.metric === i + 1)
+                    }
                     aria-label={t('sheetRemoveRule')}
                     onClick={() => {
-                      change(metrics().filter((_, n) => n !== i));
+                      change(
+                        metrics()
+                          .filter((_, n) => n !== i)
+                          .map((v) =>
+                            v.aggregate === 'calculated'
+                              ? {
+                                  ...v,
+                                  field: v.field > i + 1 ? v.field - 1 : v.field,
+                                  operand: v.operand! > i + 1 ? v.operand! - 1 : v.operand,
+                                }
+                              : v,
+                          ),
+                      );
                       setCards(cards().map((c) => (c.metric > i + 1 ? { ...c, metric: c.metric - 1 } : c)));
                     }}
                   >
@@ -137,6 +216,9 @@ function Configure(props: { board: Board; mode: Editor; t: Translate; apply: (b:
           <Show when={!validMetrics(metrics())}>
             <p role="alert">{t('sheetBoardFields')}</p>
           </Show>
+          <Show when={metrics().some((v) => v.aggregate === 'calculated')}>
+            <small>{t('sheetDerivedHint')}</small>
+          </Show>
           <Button
             size="sm"
             variant="outline"
@@ -148,6 +230,19 @@ function Configure(props: { board: Board; mode: Editor; t: Translate; apply: (b:
           </Button>
         </Show>
         <Show when={mode === 'slicers'}>
+          <label>
+            {t('sheetDateField')}
+            <select aria-label={t('sheetDateField')} value={date()} onChange={(e) => setDate(+e.currentTarget.value)}>
+              <option value={0}>{t('sheetNone')}</option>
+              <For each={fields}>
+                {(s, i) => (
+                  <option selected={i() + 1 === date()} value={i() + 1}>
+                    {i() + 1} · {s}
+                  </option>
+                )}
+              </For>
+            </select>
+          </label>
           <div class="board-choices">
             <For each={fields}>
               {(f, i) => (
@@ -239,7 +334,7 @@ export function EmbeddedBoard(props: { w: DocsWorkspace; id: string; t: Translat
       fallback={<small>{t(design.failed() ? 'sheetSourceMissing' : 'sheetBusy')}</small>}
     >
       {(board) => {
-        const source = liveSource(w, () => board.source.book);
+        const source = boardSources(w, () => board.source);
         return (
           <Show
             when={source.snapshot()}
@@ -255,7 +350,7 @@ export function EmbeddedBoard(props: { w: DocsWorkspace; id: string; t: Translat
                     {doc.title} · #{doc.revision}
                   </small>
                 </div>
-                <BoardCanvas board={board} book={doc.workbook!} t={t} />
+                <BoardCanvas board={board} books={source.books()} t={t} />
               </div>
             )}
           </Show>
@@ -273,7 +368,7 @@ export default function Dashboard(props: {
 }) {
   const { w, t } = props;
   const board = () => w.draft().board!;
-  const source = liveSource(w, () => board().source.book);
+  const source = boardSources(w, () => board().source);
   const [generating, generate] = createSignal(false);
   const [editing, edit] = createSignal(false),
     [mode, open] = createSignal<Editor>(),
@@ -353,6 +448,16 @@ export default function Dashboard(props: {
                 {v().workbook?.sheets.find((s) => s.id === board().source.from.tab)?.name}
               </span>
               <small>#{v().revision}</small>
+              <Show when={source.ready()!.length > 1}>
+                <small
+                  title={source
+                    .ready()!
+                    .map((d) => d.title + ' #' + d.revision)
+                    .join(' · ')}
+                >
+                  +{source.ready()!.length - 1}
+                </small>
+              </Show>
               <ArrowUpRight size={14} />
             </button>
           )}
@@ -367,16 +472,15 @@ export default function Dashboard(props: {
                   <FileText size={15} />
                   {t('sheetReport')}
                 </Button>
-                <Show when={props.execute && source.snapshot()?.editable}>
+                <Show when={props.execute && source.ready()?.every((v) => v.editable)}>
                   <Button
                     size="sm"
                     class="board-redi"
                     variant="ghost"
                     aria-label={t('sheetBoardGenerate')}
                     title={t('sheetBoardGenerate')}
-                    onClick={() => {
-                      generate(true);
-                      open('source');
+                    onClick={async () => {
+                      if ((await w.flush()) && enabled()) generate(true);
                     }}
                   >
                     <Sparkles size={15} />
@@ -465,15 +569,34 @@ export default function Dashboard(props: {
           </div>
         }
       >
-        {(v) => (
+        {(_snapshot) => (
           <BoardCanvas
             board={board()}
-            book={v().workbook!}
+            books={source.books()}
+            followRow={(y) => {
+              const s = board().source;
+              const key = s.from.range.replace(/[0-9]+/g, String(y));
+              props.follow(s.book, { id: s.book, tab: s.from.tab, kind: 'range', key });
+            }}
             t={t}
             edit={active() ? open : undefined}
             layout={(cards) => apply({ ...board(), cards })}
           />
         )}
+      </Show>
+      <Show when={generating() && props.execute && enabled() && source.ready()?.every((v) => v.editable)}>
+        <BoardRedi
+          w={w}
+          t={t}
+          docs={source.ready()!}
+          books={source.books()}
+          close={() => generate(false)}
+          apply={(next) => {
+            apply(next);
+            generate(false);
+            edit(true);
+          }}
+        />
       </Show>
       <Show when={mode() !== undefined && (active() || (mode() === 'source' && authorized()))}>
         <Show
@@ -488,7 +611,6 @@ export default function Dashboard(props: {
               tab: board().source.from.tab,
               range: board().source.from.range,
               existing: board(),
-              prompt: generating(),
             }}
             execute={props.execute}
             replace={(next) => {

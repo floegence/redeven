@@ -1,6 +1,6 @@
 import { createMemo, createSignal, For, onCleanup, onMount, Show } from 'solid-js';
 import { Button, Input } from '@floegence/floe-webapp-core/ui';
-import { kinds, labels, reductions, type Board } from './board';
+import { kinds, labels, reductions, relations, type Board } from './board';
 import { aggregates, dateUnits } from './sheetAnalysis';
 import { freezeRows, ruleLabels } from './gridRules';
 import { colorNames } from './SheetFormats';
@@ -20,20 +20,24 @@ function designPreview(b: Board | undefined, t: (l: Label) => string) {
   if (!b) return;
   const columns = labels(b.source);
   const field = (i: number) => i + ' · ' + columns[i - 1];
+  let offset = b.source.from.headers.length;
   return [
-    t('sheetBoardSource') +
-      ' · ' +
-      b.source.from.range +
-      (b.source.lookup
-        ? ' ↔ ' +
-          b.source.lookup.range +
-          ' (' +
-          field(b.source.left!) +
-          ' ↔ ' +
-          field(b.source.from.headers.length + b.source.right!) +
-          ')'
-        : ''),
-    ...b.metrics.map((m) => [m.name, t(reductions[m.aggregate]), field(m.field)].join(' · ')),
+    t('sheetBoardSource') + ' · ' + b.source.from.range + ' · ' + b.source.book.slice(0, 8),
+    ...relations(b.source).map((r) => {
+      const key = field(offset + r.right);
+      offset += r.table.headers.length;
+      return r.book.slice(0, 8) + ' · ' + r.table.range + ' · ' + field(r.left) + ' ↔ ' + key;
+    }),
+    ...(b.date ? [t('sheetDateField') + ' · ' + field(b.date)] : []),
+    ...b.metrics.map((m) =>
+      [
+        m.name,
+        t(reductions[m.aggregate]),
+        m.aggregate === 'calculated'
+          ? b.metrics[m.field - 1].name + ' ' + m.op + ' ' + b.metrics[m.operand! - 1].name
+          : field(m.field),
+      ].join(' · '),
+    ),
     ...(b.slicers.length ? [t('sheetSlicer') + ' · ' + b.slicers.map(field).join(', ')] : []),
     ...b.cards.map((c) =>
       [t(kinds[c.kind]), b.metrics[c.metric - 1].name, c.by ? field(c.by) : '', c.x + ',' + c.y, c.w + '×' + c.h]

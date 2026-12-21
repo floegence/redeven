@@ -171,8 +171,20 @@ func verifyDocs(tx *sql.Tx, version int) error {
 	if invalid {
 		return errors.New("inconsistent document suggestions")
 	}
+	// Check each thread against the immutable resource at its base revision.
+	kind := "t.kind NOT IN ('body','rich','source','cells','dashboard')"
+	if version >= 7 {
+		kind += " OR (t.kind='cells')!=EXISTS(SELECT 1 FROM workbook_versions w WHERE w.doc=t.doc AND w.revision=t.base)"
+	} else {
+		kind += " OR t.kind='cells'"
+	}
+	if version >= 8 {
+		kind += " OR (t.kind='dashboard')!=EXISTS(SELECT 1 FROM dashboard_versions b WHERE b.doc=t.doc AND b.revision=t.base)"
+	} else {
+		kind += " OR t.kind='dashboard'"
+	}
 	if err := tx.QueryRow(`SELECT EXISTS(SELECT 1 FROM placements p JOIN documents d ON d.id=p.doc LEFT JOIN members m ON m.doc=p.doc AND m.actor=p.actor WHERE p.actor!=d.owner AND m.actor IS NULL)
- OR EXISTS(SELECT 1 FROM writing_threads t JOIN documents d ON d.id=t.doc LEFT JOIN members m ON m.doc=t.doc AND m.actor=t.actor WHERE t.base>d.revision OR (t.actor!=d.owner AND (coalesce(m.editable,0)=0 OR t.base<m.since)) OR t.kind NOT IN ('body','rich','source') OR t.total!=(SELECT count(*) FROM writing_turns r WHERE (r.actor,r.doc,r.thread)=(t.actor,t.doc,t.id)) OR t.total!=(SELECT max(seq) FROM writing_turns r WHERE (r.actor,r.doc,r.thread)=(t.actor,t.doc,t.id)))`).Scan(&invalid); err != nil {
+ OR EXISTS(SELECT 1 FROM writing_threads t JOIN documents d ON d.id=t.doc LEFT JOIN members m ON m.doc=t.doc AND m.actor=t.actor WHERE t.base>d.revision OR (t.actor!=d.owner AND (coalesce(m.editable,0)=0 OR t.base<m.since)) OR (` + kind + `) OR t.total!=(SELECT count(*) FROM writing_turns r WHERE (r.actor,r.doc,r.thread)=(t.actor,t.doc,t.id)) OR t.total!=(SELECT max(seq) FROM writing_turns r WHERE (r.actor,r.doc,r.thread)=(t.actor,t.doc,t.id)))`).Scan(&invalid); err != nil {
 		return err
 	}
 	if invalid {
@@ -579,15 +591,8 @@ func (s *Store) save(ctx context.Context, o Owner, id string, c Change, origin O
 		doc.Title, doc.Markdown, doc.Workbook = c.Content.Title, c.Content.Markdown, c.Workbook
 	}
 	if doc.Board != nil && (c.Content != nil || c.Restore > 0) {
-		src, e := read(ctx, tx, actor, doc.Board.Source.Book, 0)
-		if e != nil {
-			return empty, e
-		}
-		if src.Archived || src.Workbook == nil {
-			return empty, ErrMissing
-		}
-		if !doc.Board.Source.Matches(src.Workbook) {
-			return empty, ErrConflict
+		if err := doc.Board.Source.check(ctx, tx, actor, nil); err != nil {
+			return empty, err
 		}
 	}
 	if c.Archived != nil {

@@ -393,29 +393,23 @@ func (g *Server) handleDocuments(w http.ResponseWriter, r *http.Request) bool {
 				Ask       bool                            `json:"ask"`
 				History   []ai.DocumentExchange           `json:"history,omitempty"`
 			}
-			var spec struct {
-				Revision int64                     `json:"revision"`
-				Grant    string                    `json:"grant"`
-				Request  string                    `json:"request"`
-				Source   documents.DashboardSource `json:"source"`
-			}
+			var spec documents.DashboardRequest
+			var analysis documents.DashboardContext
 			var joint documents.JointRequest
 			var turn ai.DocumentTurn
 			var source string
 			if action == "dashboard" {
-				if !decode(&spec) || spec.Source.Book != id {
+				if !decode(&spec) {
 					return fail(400)
 				}
-				doc, e := g.documents.Read(ctx, owner, id, 0)
-				if e != nil || !doc.Editable || doc.Workbook == nil {
-					return fail(404)
+				analysis, err = g.documents.DashboardContext(ctx, owner, id, spec)
+				if err != nil {
+					break
 				}
-				if spec.Revision != doc.Revision || spec.Grant != doc.Grant || !spec.Source.Matches(doc.Workbook) {
-					return fail(409)
-				}
-				turn.Dashboard = spec.Source.Headers()
+				turn.Dashboard = analysis.Source.Headers()
+				turn.Design = analysis.Design
+				turn.History = analysis.History
 				turn.Request = spec.Request
-				in.Revision, in.Grant = spec.Revision, spec.Grant
 			} else if action == "joint" {
 				if !decode(&joint) {
 					return fail(400)
@@ -518,12 +512,16 @@ func (g *Server) handleDocuments(w http.ResponseWriter, r *http.Request) bool {
 				if !live() {
 					return false
 				}
+				if action == "dashboard" {
+					_, e := g.documents.DashboardContext(lease, owner, id, spec)
+					return e == nil
+				}
 				if action == "joint" {
 					_, e := g.documents.JointContext(lease, owner, id, joint)
 					return e == nil
 				}
 				snapshot, e := g.documents.Read(lease, owner, id, 0)
-				return e == nil && snapshot.Editable && snapshot.Revision == in.Revision && ((turn.Cells == nil && turn.Dashboard == nil) || snapshot.Grant == in.Grant)
+				return e == nil && snapshot.Editable && snapshot.Revision == in.Revision && (turn.Cells == nil || snapshot.Grant == in.Grant)
 			}
 			suggestion, e := service.SuggestDocument(lease, meta, turn, current)
 			if !current() {
@@ -536,9 +534,18 @@ func (g *Server) handleDocuments(w http.ResponseWriter, r *http.Request) bool {
 				return fail(502)
 			}
 			if action == "dashboard" {
-				plan, e := spec.Source.Propose(suggestion)
+				plan, e := analysis.Source.Propose(suggestion)
 				if e != nil {
 					return fail(502)
+				}
+				if spec.Thread != nil {
+					if analysis.Design != nil && len(plan.Board.Cards) == len(analysis.Design.Cards) {
+						plan.Board.PreserveLayout(analysis.Design.Cards)
+					}
+					err = g.documents.AppendDashboard(lease, owner, id, spec, plan)
+					raw, _ := json.Marshal(plan.Board.Design())
+					data = map[string]string{"edits": string(raw)}
+					break
 				}
 				data = plan
 				break

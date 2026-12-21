@@ -248,6 +248,192 @@ async function teamCollaboration() {
 const sheetPrompt = 'Build an editable forecast spreadsheet with line totals.';
 let sheetCall = false,
   sheetResult = false;
+async function businessAnalysis() {
+  const a = await signIn(),
+    modal = dialog(a),
+    side = a.locator('.docs-page > aside'),
+    space = a.locator('.board-workspace');
+  const shot = async (n) => {
+    await a.mouse.move(400, 32);
+    await a.screenshot({ path: path.join(reports, 'bi-' + n + '.png'), animations: 'disabled' });
+  };
+  async function book(name, rows, cell, value) {
+    await button(side, 'New spreadsheet').click();
+    await a.locator('.docs-book-title').fill(name);
+    await a
+      .locator('.sheets-tools input[type=file]')
+      .setInputFiles({ name: name + '.csv', mimeType: 'text/csv', buffer: Buffer.from(rows.join('\n')) });
+    await expect(a.locator('[data-cell="' + cell + '"]')).toHaveText(value);
+    await button(a, 'Rename sheet').click();
+    await a.locator('.sheets-rename input').fill(name);
+    await a.locator('.sheets-rename input').press('Enter');
+    await saved(a);
+  }
+  await book('Territories', ['Zone,Market', 'N,North', 'S,South'], 'B3', 'South');
+  await book('Directory', ['Customer,Area,Client', 'a,N,Indigo', 'b,S,Lumen', 'c,N,Iris'], 'C4', 'Iris');
+  await book(
+    'Bookings',
+    [
+      'Date,Account,Revenue,Profit',
+      '2024-02-02,a,10000,1500',
+      '2025-01-08,a,12000,3000',
+      '2025-02-03,a,9000,1800',
+      '2025-02-18,b,4000,1600',
+      '2025-02-22,c,2000,1100',
+    ],
+    'D6',
+    '1100',
+  );
+  await button(a.locator('.sheets-tools'), 'Data').click();
+  await a.getByRole('menuitem', { name: 'New dashboard', exact: true }).click();
+  const joins = modal.locator('.board-join');
+  const bind = async (n, id, key) => {
+    const entry = joins.nth(n);
+    await entry.getByLabel('Linked workbook').selectOption({ label: id });
+    await entry.getByLabel('Link another sheet').selectOption({ label: id });
+    await entry.getByLabel('Match field').first().selectOption({ label: key });
+  };
+  await bind(0, 'Directory', 'Account');
+  await button(modal, 'Add relationship').click();
+  await bind(1, 'Territories', 'Area');
+  await button(modal, 'Ranking').click();
+  await modal.getByLabel('Date field').selectOption('1');
+  await shot('relations');
+  await button(modal, 'Preview').click();
+  await expect(modal.locator('.board-kpi').first()).toContainText('15,000');
+  await modal.locator('.board-name').fill('Monthly performance');
+  await button(modal, 'Create dashboard').click();
+  const total = space.locator('.board-kpi').first();
+  await expect(total).toContainText('15,000');
+  await expect(space.locator('.bi-comparisons').first()).toContainText('+50%');
+  await expect(space.locator('.bi-comparisons').first()).toContainText('+25%');
+  await button(space, 'All').first().click();
+  await expect(total).toContainText('37,000');
+  await button(space, 'Latest month').click();
+  await expect(total).toContainText('15,000');
+  await space.getByLabel('End date').fill('2025-02-17');
+  await expect(total).toContainText('9,000');
+  await button(space, 'Latest month').click();
+  await expect(total).toContainText('15,000');
+  await shot('periods');
+  await space.locator('.board-rank button').filter({ hasText: 'North' }).click();
+  await expect(total).toContainText('11,000');
+  await space.getByLabel('Drill down by').selectOption('7');
+  await expect(space.locator('.board-rank')).toContainText('Indigo');
+  await space.locator('.board-rank button').filter({ hasText: 'Indigo' }).click();
+  await expect(total).toContainText('9,000');
+  await button(space, 'View records').click();
+  await expect(space.locator('.bi-table tbody tr')).toHaveCount(1);
+  await expect(space.locator('.bi-table tbody')).toContainText('Indigo');
+  await shot('drill');
+  await button(space, 'Drill up').click();
+  await expect(total).toContainText('11,000');
+  await button(space, 'View records').click();
+  await button(space, 'Clear filter').click();
+  await button(space, 'Edit dashboard').click();
+  await button(space, 'Metrics').click();
+  await button(modal, 'Add measure').click();
+  const field = modal.locator('.board-metric').last();
+  await field.locator('input').fill('Margin');
+  await field.locator('select').last().selectOption('calculated');
+  await field.locator('.board-expression select').first().selectOption('2');
+  await field.locator('.board-expression select').last().selectOption('1');
+  await field.getByLabel('Operator').selectOption('%');
+  await shot('derived');
+  await button(modal, 'Apply').click();
+  await button(space, 'Add card').click();
+  await button(modal, 'KPI').click();
+  await modal.getByLabel('Metric', { exact: true }).selectOption('3');
+  await button(modal, 'Apply').click();
+  await button(space, 'Done').click();
+  await saved(a);
+  await expect(space.locator('.board-kpi').last()).toContainText('30%');
+  await button(space, 'Generate with Redi').click();
+  const prompt = modal.locator('textarea');
+  await expect(prompt).toBeEditable();
+  await prompt.fill('Replace the donut with a trend for bookings');
+  await prompt.press('Enter');
+  await expect(modal.locator('.bi-response')).toHaveCount(1);
+  await expect(modal.locator('[data-kind="line"]')).toHaveCount(1);
+  await prompt.fill('Keep that trend and add a client slicer');
+  await prompt.press('Enter');
+  await expect(modal.locator('.bi-response')).toHaveCount(2);
+  await expect(modal.locator('.board-select')).toHaveCount(2);
+  await expect(modal.locator('.board-kpi').last()).toContainText('30%');
+  await shot('redi');
+  await button(modal, 'View original').click();
+  await expect(modal.locator('[data-kind="donut"]')).toHaveCount(1);
+  await a.keyboard.press('Escape');
+  await expect(space.locator('[data-kind="donut"]')).toHaveCount(1);
+  await a.reload();
+  await navigate(a);
+  await button(space, 'Generate with Redi').click();
+  await expect(modal.locator('.bi-response')).toHaveCount(2);
+  await button(modal, 'Apply').click();
+  await button(space, 'Done').click();
+  await saved(a);
+  await expect(space.locator('[data-kind="line"]')).toHaveCount(1);
+  await expect(space.locator('.board-select')).toHaveCount(2);
+  await expect(space.locator('.board-kpi').last()).toContainText('30%');
+  assert.equal(result.biContext, true);
+  await expect(space.locator('.board-tile[data-kind="line"] text').filter({ hasText: '02-03' })).toHaveCount(1);
+  await shot('analysis');
+  await a.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+  await a.setViewportSize({ width: 390, height: 820 });
+  await expect(total).toBeVisible();
+  assert.ok(await space.evaluate((el) => el.clientWidth + 1 >= el.scrollWidth));
+  await shot('compact');
+  await a.setViewportSize({ width: 1440, height: 940 });
+  await shot('dark');
+  await button(space, 'View records').click();
+  await space.locator('.bi-table tbody button').first().click();
+  await expect(a.locator('.sheets-address')).toHaveValue('A4:D4');
+  const reader = await signIn();
+  const shared = reader.locator('.board-workspace');
+  const openBoard = () => reader.locator('.docs-row').filter({ hasText: 'Monthly performance' }).click();
+  async function share(title) {
+    await side.locator('.docs-row').filter({ hasText: title }).click();
+    await button(a, 'Share').click();
+    await button(modal, 'Create code').click();
+    const code = await modal.getByRole('textbox').inputValue();
+    await a.keyboard.press('Escape');
+    await button(reader, 'Join with code').click();
+    await dialog(reader).getByRole('textbox').fill(code);
+    await button(dialog(reader), 'Join with code').click();
+    await expect(dialog(reader)).toHaveCount(0);
+  }
+  await share('Monthly performance');
+  await expect(shared).toContainText('Source unavailable');
+  await share('Bookings');
+  await share('Directory');
+  await openBoard();
+  await expect(shared).toContainText('Source unavailable');
+  await expect(shared.locator('.board-kpi')).toHaveCount(0);
+  await share('Territories');
+  await openBoard();
+  await expect(shared.locator('.board-kpi').first()).toContainText('15,000');
+  await button(shared, 'View records').click();
+  await expect(shared.locator('.bi-table')).toContainText('Indigo');
+  await button(a, 'Share').click();
+  await modal
+    .getByRole('button', { name: /Remove access · / })
+    .first()
+    .click();
+  await button(modal, 'Remove access').click();
+  await expect(shared).toContainText('Source unavailable');
+  await expect(shared.locator('.board-kpi,.bi-table')).toHaveCount(0);
+  await reader.context().close();
+  last = a;
+  await a.context().close();
+  result.checks.push(
+    'Three workbooks and a chained join with named dimensions',
+    'All source grants required, revoking the third source removes totals and detail rows',
+    'Ranking template, custom dates, latest month, YoY and MoM',
+    'Drill down and up, inspect records and jump to a source row',
+    'Derived margin on aggregate measures, manual editing and persistence',
+    'Two private Redi turns, restored draft, explicit review and application',
+  );
+}
 async function dashboards() {
   const a = await signIn(),
     modal = dialog(a),
@@ -430,7 +616,7 @@ async function dashboards() {
   await shot('studio');
   await button(studio, 'Generate with Redi').click();
   await expect(modal.locator('textarea')).toBeFocused();
-  await expect(modal.getByLabel('Match field').first()).toHaveValue('2');
+  await expect(modal.locator('.board-kpi').first()).toContainText('132,000');
   await a.keyboard.press('Escape');
   await button(studio, 'Dashboards').click();
   await expect(home).toBeVisible();
@@ -1725,7 +1911,35 @@ const provider = createServer(async (req, res) => {
   const send = (value) => res.write('data: ' + JSON.stringify(value) + '\n\n');
   const messages = JSON.stringify(payload.messages ?? payload.input ?? []).replace(/\\+"/g, '"');
   if (!payload.tools?.length) {
-    if (messages.includes('Create a sales overview by month')) {
+    if (messages.includes('Replace the donut with a trend for bookings')) {
+      const next = messages.includes('Keep that trend and add a client slicer');
+      result.biContext =
+        next &&
+        messages.includes('"design"') &&
+        messages.includes('"history"') &&
+        messages.includes('"kind":"line"') &&
+        messages.includes('"operand":1') &&
+        !messages.includes('Indigo') &&
+        !messages.includes('Territories') &&
+        !messages.includes('2025-02-18');
+      reply = JSON.stringify({
+        title: 'Sales',
+        date: 1,
+        metrics: [
+          { name: 'Revenue', field: 3, aggregate: 'sum' },
+          { name: 'Profit', field: 4, aggregate: 'sum' },
+          { name: 'Margin', field: 2, aggregate: 'calculated', op: '%', operand: 1 },
+        ],
+        slicers: next ? [9, 7] : [9],
+        cards: [
+          { kind: 'kpi', metric: 1, by: 0 },
+          { kind: 'kpi', metric: 2, by: 0 },
+          { kind: 'kpi', metric: 3, by: 0 },
+          { kind: 'line', metric: 1, by: 1 },
+          { kind: 'bar', metric: 1, by: 9 },
+        ],
+      });
+    } else if (messages.includes('Create a sales overview by month')) {
       result.boardScope =
         messages.includes('"dashboard":["Month","Code","Revenue","Units","Code","Market"]') &&
         !messages.includes('North') &&
@@ -1957,6 +2171,7 @@ try {
   models('apply', '--state-root', state, '--revision', revision);
   browser = await webkit.launch({ headless: true, downloadsPath: path.join(root, 'downloads') });
   result.browser = browser.version();
+  await businessAnalysis();
   await dashboards();
   await liveAnalysis();
   await largePivot();

@@ -15,7 +15,15 @@ type DashboardRange struct {
 	Range   string   `json:"range"`
 	Headers []string `json:"headers"`
 }
+type Relation struct {
+	Book  string         `json:"book"`
+	Table DashboardRange `json:"table"`
+	Left  int            `json:"left"`
+	Right int            `json:"right"`
+}
+
 type DashboardSource struct {
+	Links  []Relation      `json:"links,omitempty"`
 	Book   string          `json:"book"`
 	From   DashboardRange  `json:"from"`
 	Lookup *DashboardRange `json:"lookup,omitempty"`
@@ -23,6 +31,8 @@ type DashboardSource struct {
 	Right  int             `json:"right,omitempty"`
 }
 type Indicator struct {
+	Op        string `json:"op,omitempty"`
+	Operand   int    `json:"operand,omitempty"`
 	Name      string `json:"name"`
 	Field     int    `json:"field"`
 	Aggregate string `json:"aggregate"`
@@ -37,6 +47,7 @@ type Tile struct {
 	H      int    `json:"h"`
 }
 type Dashboard struct {
+	Date    int             `json:"date,omitempty"`
 	Version int             `json:"version"`
 	Source  DashboardSource `json:"source"`
 	Metrics []Indicator     `json:"metrics"`
@@ -57,36 +68,65 @@ func (d DashboardRange) matches(book *Workbook) bool {
 	}
 	return true
 }
+
+// Interpret the original two-tab shape at the edge, never merge two relationship lists.
+func (s DashboardSource) relations() []Relation {
+	if s.Lookup != nil {
+		return []Relation{{Book: s.Book, Table: *s.Lookup, Left: s.Left, Right: s.Right}}
+	}
+	return s.Links
+}
 func (s DashboardSource) Matches(book *Workbook) bool {
-	if !validID(s.Book) || !s.From.matches(book) {
+	return s.matches(map[string]*Workbook{s.Book: book})
+}
+func (s DashboardSource) matches(books map[string]*Workbook) bool {
+	if !validID(s.Book) || !s.From.matches(books[s.Book]) || len(s.Links) > 3 || s.Lookup != nil && len(s.Links) != 0 || s.Lookup == nil && (s.Left != 0 || s.Right != 0) {
 		return false
 	}
-	if s.Lookup == nil {
-		return s.Left == 0 && s.Right == 0
+	seen := map[[2]string]bool{{s.Book, s.From.Tab}: true}
+	fields := len(s.From.Headers)
+	for _, link := range s.relations() {
+		key := [2]string{link.Book, link.Table.Tab}
+		if !validID(link.Book) || seen[key] || !link.Table.matches(books[link.Book]) || link.Left < 1 || link.Left > fields || link.Right < 1 || link.Right > len(link.Table.Headers) {
+			return false
+		}
+		seen[key] = true
+		fields += len(link.Table.Headers)
 	}
-	return s.Lookup.Tab != s.From.Tab && s.Lookup.matches(book) && s.Left > 0 && s.Left <= len(s.From.Headers) && s.Right > 0 && s.Right <= len(s.Lookup.Headers)
+	return true
 }
 func (s DashboardSource) Headers() []string {
 	out := slices.Clone(s.From.Headers)
-	if s.Lookup != nil {
-		out = append(out, s.Lookup.Headers...)
+	for _, link := range s.relations() {
+		out = append(out, link.Table.Headers...)
 	}
 	return out
 }
+
 func (d *Dashboard) valid() bool {
 	if d.Version != 1 || len(d.Metrics) < 1 || len(d.Metrics) > 12 || d.Slicers == nil || len(d.Slicers) > 4 || len(d.Cards) < 1 || len(d.Cards) > 16 {
 		return false
 	}
 	fields := len(d.Source.Headers())
+	if d.Date < 0 || d.Date > fields {
+		return false
+	}
 	seen := map[string]bool{}
-	for _, m := range d.Metrics {
+	for i, m := range d.Metrics {
 		key := strings.ToLower(m.Name)
-		if !validName(m.Name, 80) || strings.TrimSpace(m.Name) != m.Name || seen[key] || m.Field < 1 || m.Field > fields {
+		if !validName(m.Name, 80) || strings.TrimSpace(m.Name) != m.Name || seen[key] || m.Field < 1 {
 			return false
 		}
 		seen[key] = true
 		switch m.Aggregate {
 		case "sum", "count", "average", "max", "min", "distinct":
+			if m.Field > fields || m.Op != "" || m.Operand != 0 {
+				return false
+			}
+		case "calculated":
+			if m.Field > i || m.Operand < 1 || m.Operand > i || !slices.Contains([]string{"+", "-", "*", "/", "%"}, m.Op) {
+				return false
+			}
 		default:
 			return false
 		}
@@ -168,13 +208,14 @@ func (s DashboardSource) Propose(reply string) (DashboardProposal, error) {
 	var out DashboardProposal
 	var cards, metrics []json.RawMessage
 	var slicers []int
-	if !proposalObject(reply, map[string]any{"title": &out.Title, "cards": &cards, "metrics": &metrics, "slicers": &slicers}) || !validName(out.Title, 120) || strings.TrimSpace(out.Title) != out.Title {
+	var date int
+	if !proposalObject(reply, map[string]any{"title": &out.Title, "cards": &cards, "metrics": &metrics, "slicers": &slicers, "date": &date}, "date") || !validName(out.Title, 120) || strings.TrimSpace(out.Title) != out.Title {
 		return out, ErrInvalid
 	}
-	d := Dashboard{Version: 1, Source: s, Slicers: slicers}
+	d := Dashboard{Version: 1, Source: s, Slicers: slicers, Date: date}
 	for _, raw := range metrics {
 		var m Indicator
-		if !proposalObject(string(raw), map[string]any{"name": &m.Name, "field": &m.Field, "aggregate": &m.Aggregate}) {
+		if !proposalObject(string(raw), map[string]any{"name": &m.Name, "field": &m.Field, "aggregate": &m.Aggregate, "op": &m.Op, "operand": &m.Operand}, "op", "operand") {
 			return out, ErrInvalid
 		}
 		d.Metrics = append(d.Metrics, m)
@@ -203,4 +244,21 @@ func (s DashboardSource) Propose(reply string) (DashboardProposal, error) {
 	}
 	out.Board = d
 	return out, nil
+}
+
+// Keep custom positions when the replacement still fits the existing grid.
+func (d *Dashboard) PreserveLayout(previous []Tile) {
+	if len(d.Cards) != len(previous) {
+		return
+	}
+	for i, c := range d.Cards {
+		if c.Kind != "kpi" && (previous[i].W < 4 || previous[i].H < 4) {
+			return
+		}
+	}
+	for i := range d.Cards {
+		p := previous[i]
+		c := &d.Cards[i]
+		c.X, c.Y, c.W, c.H = p.X, p.Y, p.W, p.H
+	}
 }
