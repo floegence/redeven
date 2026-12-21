@@ -3,7 +3,7 @@ type: UI Contract
 title: Workbench composition, input and surface lifetime
 tags: [ui, workbench, composition, editing, persistence]
 lifecycle: contract
-reviewed_at: "2026-12-18"
+reviewed_at: "2026-12-21"
 ---
 # Summary
 
@@ -48,7 +48,8 @@ Keep access, restoration, input and recovery through lazy loading. Only shell re
 
 `scripts/check_ui_tests.sh --workbench` installs Desktop dependencies before building Env App. UI/toolchain/gate changes trigger local production checks from Env App UI. CI checks registration only.
 
-- `test:workbench-frames` runs three rounds on 19 widgets at 40% (nine Files, four Markdown, offscreen monitor). Require ≥50 frames per rolling second through 1.25s post-input, ≥50 camera changes/s in motion, P95 ≤20 ms and max ≤50 ms (0.1 ms tolerance). Activity content ≤200 ms, Activity/Workbench ready ≤500 ms. Verify draft retention. Record browser, fixture and timestamps.
+- `test:workbench-frames` uses Chromium with 19 widgets at 40% (nine Files, four Markdown, offscreen monitor). Require ≥50 frames per rolling second through 1.25s after input, P95 ≤20 ms and max ≤50 ms (0.1 ms tolerance). Three pan rounds require ≥50 camera changes/s, Activity content ≤200 ms, Activity/Workbench ready ≤500 ms and draft retention. Record browser, fixture and timestamps.
+- On first entry and return, zoom both ways with 12 wheel ticks 32 ms apart. Also click both zoom buttons on return. Require ≥8 trusted wheel events and ≥8 scale changes per burst, or one trusted click. Each gesture must change scale monotonically by a factor ≥1.15. Check visible widget width within 1 CSS pixel and final percentage within 200 ms of last input. Limit first and last response and gaps between changes to 66.8 ms. Measure from event timestamps through the animation callback after each scale change to include rendering work. This approximates presentation.
 - `test:workbench-webkit-pressure` / `test:workbench-chromium-pressure` use 12s macOS drags across 23 overlapping windows and 5,200 rows. Score first/final displacement and first accessible paint on initial/repeat Activity visits including More/plugins. Check Web Services address and Center search focus each time. Same frame budgets, workspace ready ≤2.5s. Require one input session, continuous capture and left-button motion through release. Record interrupted buttons/coordinates. Keep unscorable raw input in `incompleteSample` and fail. WebKit cannot certify Safari.
 - `test:workbench-flower-pan` / `test:workbench-webkit-flower-pan` use two widgets, simulated local model, 145 paragraphs and 20 ms deltas. Score idle, running, three 12s streaming drags and mid-drag completion. Require visible updates, capture, exact paragraphs and original draft. `scripts/checkWorkbenchFrames.mjs --chromium-flower-markdown` / `--webkit-flower-markdown` adds growing tables and split links under identical budgets and source/render checks. Require valid timestamps and all phases.
 - `redeven:internal/envapp/ui_src/src/ui/workbench/surface/RedevenWorkbenchSurface.composition.browser.test.tsx` - 35%/100% colors, themes, locales and accessibility.

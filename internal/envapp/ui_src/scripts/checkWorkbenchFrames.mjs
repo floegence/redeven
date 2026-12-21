@@ -145,6 +145,75 @@ async function sample(page, name, action, landmark, visit) {
   console.log(name, result.minimumFps, result.p95Ms.toFixed(1), result.maxMs.toFixed(1), actionMs);
 }
 
+async function measureZoom(page, input, visit, source) {
+  const frame = page.locator('[data-floe-workbench-canvas-frame]');
+  for (const direction of ['in', 'out']) {
+    const point = await frame.evaluate((element, { source, direction }) => {
+      const viewport = element.querySelector('.floe-infinite-canvas__viewport');
+      const hud = globalThis.document.querySelector('.workbench-hud__scale');
+      const bounds = element.getBoundingClientRect();
+      const x = Math.round(bounds.left + bounds.width / 2);
+      const y = Math.round(bounds.top + 26);
+      const widget = globalThis.document.elementFromPoint(x, y)?.closest('.workbench-widget');
+      if (!element.contains(widget)) throw Error('zoom target is not a visible widget');
+      const scale = () => new globalThis.DOMMatrixReadOnly(viewport.style.transform).a;
+      const trace = { source, direction, times: [], inputs: [], changes: [], initialScale: scale(),
+        initialWidth: widget.getBoundingClientRect().width, label: hud.textContent };
+      const target = source === 'wheel' ? element : hud.closest('.workbench-hud').querySelector('[aria-label="Zoom ' + direction + '"]');
+      const eventType = source === 'wheel' ? 'wheel' : 'click';
+      const record = event => {
+        if (event.isTrusted) trace.inputs.push({ time: event.timeStamp, delta: event.deltaY });
+      };
+      target.addEventListener(eventType, record, { capture: true, passive: true });
+      let raf;
+      const sample = stamp => {
+        trace.times.push(stamp);
+        // A style write is still before layout and paint. Use the following
+        // frame as a proxy for presentation without forcing layout per tick.
+        const last = trace.changes.at(-1);
+        if (last && last.afterFrame === undefined) last.afterFrame = performance.now();
+        const current = scale();
+        if (current !== (last?.scale ?? trace.initialScale)) trace.changes.push({ scale: current });
+        if (trace.label !== hud.textContent) {
+          trace.label = hud.textContent;
+          trace.labelAt = performance.now();
+        }
+        raf = globalThis.requestAnimationFrame(sample);
+      };
+      globalThis.finishZoom = () => {
+        globalThis.cancelAnimationFrame(raf);
+        target.removeEventListener(eventType, record, true);
+        delete globalThis.finishZoom;
+        return { ...trace, finalWidth: widget.getBoundingClientRect().width };
+      };
+      return new Promise(resolve => globalThis.requestAnimationFrame(stamp => {
+        sample(stamp);
+        if (source === 'wheel') return resolve({ x, y });
+        const box = target.getBoundingClientRect();
+        resolve({ x: box.left + box.width / 2, y: box.top + box.height / 2 });
+      }));
+    }, { source, direction });
+    if (source === 'wheel') {
+      // Dispatch independently of renderer acknowledgements to expose input backlog.
+      const pending = [];
+      for (let tick = 0; tick < 12; tick++) {
+        if (tick) await delay(32);
+        pending.push(input.send('Input.dispatchMouseEvent', {
+          type: 'mouseWheel', ...point, deltaX: 0, deltaY: direction === 'in' ? -22 : 22,
+        }));
+      }
+      await Promise.all(pending);
+    } else {
+      await page.mouse.click(point.x, point.y);
+    }
+    await page.waitForTimeout(1250);
+    const trace = await page.evaluate(() => globalThis.finishZoom());
+    const result = recordWorkbenchSample(report, { name: 'zoom', visit }, trace);
+    console.log('zoom', visit, source, direction, { passed: result.passed, minimumFps: result.minimumFps,
+      p95Ms: result.p95Ms, maxMs: result.maxMs, inputs: trace.inputs.length, changes: trace.changes.length, zoom: result.zoom });
+  }
+}
+
 async function qualify() {
   const state = path.join(dir, 'state');
   if (process.env.FLOEGENCE_TEST_PROJECT_ROOT) {
@@ -301,6 +370,7 @@ async function qualify() {
   await flower.fill('Retained qualification draft');
   await show(rail('terminal'), terminal);
   await show(tab('Workbench'), file);
+  if (!pressure) await measureZoom(page, input, 'first', 'wheel');
   const zoom = page.locator('.workbench-hud__scale');
   for (let index = 0; index < 16 && (await zoom.innerText()) !== '40%'; index++) await page.getByRole('button', { name:'Zoom out', exact:true }).first().click();
   report.scale = await zoom.innerText();
@@ -373,6 +443,13 @@ async function qualify() {
       }
       await measureSwitch(name, control, content);
       if (name === 'Redi') assert.equal(await flower.inputValue(), 'Retained qualification draft');
+    }
+  }
+  if (!pressure) {
+    for (const source of ['wheel', 'button']) {
+      await show(tab('Activity'), terminal);
+      await show(tab('Workbench'), file);
+      await measureZoom(page, input, 'repeat', source);
     }
   }
   const preview = widget.filter({has: page.locator('table td strong')}).last();

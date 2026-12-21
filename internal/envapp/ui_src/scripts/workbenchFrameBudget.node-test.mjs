@@ -68,3 +68,52 @@ test('a scored frame-budget failure remains a completed sample', () => {
   assert.equal(result.passed, false);
   assert.deepEqual(report, {samples: [result]});
 });
+
+function zoomTrace() {
+  return {
+    source: 'wheel', direction: 'in', initialScale: 0.4, initialWidth: 400, finalWidth: 520,
+    times: Array.from({ length: 111 }, (_, i) => i * 16),
+    inputs: Array.from({ length: 12 }, (_, i) => ({ time: 16 + i * 32, delta: -11 })),
+    changes: Array.from({ length: 12 }, (_, i) => ({ scale: 0.41 + i * 0.01, afterFrame: 64 + i * 32 })),
+    label: '52%', labelAt: 496,
+  };
+}
+
+test('zoom scores wheel bursts and a trusted reverse button click against widget size and the HUD', () => {
+  const report = { samples: [] };
+  const wheel = recordWorkbenchSample(report, { name: 'zoom', visit: 'first' }, zoomTrace());
+  assert(wheel.passed);
+  assert.equal(wheel.zoom.firstMs, 48);
+  assert.equal(wheel.zoom.lastMs, 48);
+  assert.equal(wheel.zoom.labelMs, 128);
+  assert.equal(wheel.zoomTrace.inputs.length, 12);
+  const button = { ...zoomTrace(), source: 'button', direction: 'out', inputs: [{ time: 16 }],
+    changes: [{ scale: 0.34, afterFrame: 64 }], finalWidth: 340, label: '34%', labelAt: 48 };
+  assert(recordWorkbenchSample(report, { name: 'zoom', visit: 'repeat' }, button).passed);
+  assert.equal(report.samples.length, 2);
+});
+
+test('smooth animation callbacks cannot hide delayed, stalled, reversed or incomplete zoom', () => {
+  const trace = zoomTrace();
+  const score = overrides => recordWorkbenchSample({ samples: [] }, { name: 'zoom' }, { ...trace, ...overrides }).passed;
+  assert(!score({ changes: trace.changes.slice(1) }));
+  assert(!score({ changes: trace.changes.slice(0, -1).concat({ scale: 0.52, afterFrame: 440 }) }));
+  assert(!score({ changes: trace.changes.filter((_, i) => i < 3 || i > 5) }));
+  assert(!score({ changes: [trace.changes.at(-1)] }));
+  assert(!score({ changes: trace.changes.with(4, { scale: 0.4, afterFrame: 192 }) }));
+  assert(!score({ finalWidth: 400 }));
+  assert(!score({ label: '40%' }));
+  assert(!score({ labelAt: 569 }));
+  assert(!score({ times: trace.times.filter(t => t < 160 || t > 256) }));
+});
+
+test('missing zoom evidence fails closed with the original trace', () => {
+  for (const overrides of [{ inputs: [] }, { inputs: [{ time: 16, delta: 1 }] }, { changes: [] },
+    { changes: [{ scale: 0.5 }] }]) {
+    const report = { samples: [] };
+    const trace = { ...zoomTrace(), ...overrides };
+    assert.throws(() => recordWorkbenchSample(report, { name: 'zoom' }, trace), /trusted zoom input|incomplete zoom frames/);
+    assert.deepEqual(report.samples, []);
+    assert.equal(report.incompleteSample.trace, trace);
+  }
+});
