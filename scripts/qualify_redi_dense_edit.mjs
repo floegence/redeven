@@ -446,10 +446,13 @@ await session.run(async () => {
       console.log('checkpoint', stage, published, dom);
       await save();
     };
-    const segment = async (name, seconds) => {
+    const segment = async (name, seconds, minimumEntries = 0) => {
       await counters(name + '-begin');
       await page.evaluate((n) => (window.stage = n), name);
       await wait(seconds * 1000);
+      // Timer delivery varies under load. Keep measuring follow until the
+      // provider has actually emitted the required number of paragraphs.
+      if (minimumEntries) await waitUntil(() => published >= minimumEntries, 'minimum streamed paragraph count');
       await page.evaluate(() => (window.stage = 'between'));
       await counters(name + '-end');
     };
@@ -658,7 +661,7 @@ await session.run(async () => {
     await wait(700);
     await page.locator('[data-flower-scroll-to-latest]:visible').first().click();
     await wait(700);
-    await segment('latest', 5);
+    await segment('latest', 5, 1000);
     await mark('clicked-latest');
     const target = textFirst && (await selectParagraph());
     if (target) {
