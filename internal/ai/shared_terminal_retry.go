@@ -17,6 +17,12 @@ type RetryThreadRequest struct {
 	TurnID   identity.TurnID      `json:"turn_id,omitempty"`
 	RunID    identity.RunID       `json:"run_id,omitempty"`
 	Terminal *TerminalRetryChoice `json:"terminal,omitempty"`
+	Report   *WorkerReportRetry   `json:"worker_report,omitempty"`
+}
+
+type WorkerReportRetry struct {
+	ModelID          string `json:"model_id"`
+	SettingsRevision int64  `json:"settings_revision"`
 }
 
 type TerminalRetryChoice struct {
@@ -27,7 +33,10 @@ type TerminalRetryChoice struct {
 
 func (r RetryThreadRequest) Valid() bool {
 	if r.TurnID == "" || r.RunID == "" {
-		return r.TurnID == "" && r.RunID == "" && r.Terminal == nil
+		return r.TurnID == "" && r.RunID == "" && r.Terminal == nil && r.Report == nil
+	}
+	if r.Report != nil {
+		return r.Terminal == nil && strings.TrimSpace(r.Report.ModelID) != "" && r.Report.SettingsRevision > 0
 	}
 	c := r.Terminal
 	return c == nil || c.Mode == "without" && c.Terminal == "" && !c.Input || c.Mode == "share" && strings.TrimSpace(c.Terminal) != ""
@@ -100,6 +109,12 @@ func (s *Service) stageRetry(ctx context.Context, meta *session.Meta, db *thread
 		if err := json.Unmarshal([]byte(authority.ExecutionConfigJSON), &frozen); err != nil {
 			return nil, err
 		}
+	}
+	if target.Report != nil {
+		if err := s.prepareWorkerReportRetry(ctx, meta, db, authority, frozen, *target.Report); err != nil {
+			return nil, err
+		}
+		return nil, s.persistExecutionAuthorityRecord(ctx, authority, authority.RequestKey, "")
 	}
 	original := frozen.TerminalShare
 	if original == nil {

@@ -344,6 +344,9 @@ func projectFloretTurnFailure(failure *flruntime.ThreadTurnFailure, fallbackCode
 		if message == ErrTerminalShareUnavailable.Error() {
 			return runErrorCodeTerminalShare, userFacingRunError(runErrorCodeTerminalShare, "")
 		}
+		if message == errReturnModelUnavailable.Error() {
+			return runErrorCodeProviderModelUnavailable, userFacingRunError(runErrorCodeProviderModelUnavailable, "")
+		}
 		return runErrorCodeFloretEngineFailed, userFacingRunError(runErrorCodeFloretEngineFailed, "")
 	case flruntime.ThreadTurnFailureContextPrefixDrift:
 		return runErrorCodeFloretContextPrefixDrift, userFacingRunError(runErrorCodeFloretContextPrefixDrift, "")

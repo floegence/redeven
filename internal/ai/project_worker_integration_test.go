@@ -66,6 +66,11 @@ func TestProjectWorkerIncompleteOutput(t *testing.T) {
 	exerciseWorkerDelivery(t, "claude_code", "incomplete_output", "failed", nil)
 }
 
+func TestProjectWorkerReportRecovery(t *testing.T) {
+	installProjectWorkerFixture(t, "exit 0")
+	exerciseWorkerDelivery(t, "claude_code", "report_recovery", "completed", nil)
+}
+
 func TestProjectManagerSpecialistWorkerHandoff(t *testing.T) {
 	installProjectWorkerFixture(t, `
 if [ -f downstream ]; then
@@ -431,8 +436,23 @@ fi`)
 	}
 }
 
+func addReportProvider(t *testing.T, opts *Options, handler http.Handler) {
+	t.Helper()
+	secondary := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		request.Header.Set("X-Test-Provider", "alternate")
+		handler.ServeHTTP(writer, request)
+	}))
+	t.Cleanup(secondary.Close)
+	alternate := opts.Config.Providers[0]
+	alternate.ID, alternate.Name, alternate.BaseURL = "alternate", "Alternate", secondary.URL+"/v1"
+	alternate.Models = []config.AIProviderModel{alternate.Models[0]}
+	alternate.Models[0].ModelName = "gpt-5.1"
+	opts.Config.Providers = append(opts.Config.Providers, alternate)
+}
+
 func exerciseWorkerDelivery(t *testing.T, workerID, scenario, status string, installed *installedWorkerModel) {
 	t.Helper()
+	recoverReport := scenario == "report_recovery"
 	var calls atomic.Int32
 	var observed, ackIssued, cancelIssued, readIssued, restarted atomic.Bool
 	var last atomic.Value
@@ -450,7 +470,13 @@ func exerciseWorkerDelivery(t *testing.T, workerID, scenario, status string, ins
 			raw, _ := json.Marshal(body)
 			last.Store(string(raw))
 			call := calls.Add(1)
+			if recoverReport && restarted.Load() != (req.Header.Get("X-Test-Provider") == "alternate") {
+				t.Error("report did not use the explicitly selected provider")
+			}
 			if restarted.Load() {
+				if recoverReport && (body["model"] != "gpt-5.1" || len(tools) != 1) {
+					t.Errorf("recovery model = %v, tool count = %d", body["model"], len(tools))
+				}
 				defs, _ := json.Marshal(tools)
 				if !strings.Contains(string(defs), `"name":"worker_agent_report"`) || strings.Contains(string(defs), `"name":"worker_agent_delegate"`) || strings.Contains(string(defs), `"name":"worker_agent_manage"`) {
 					t.Errorf("unexpected tools for report recipient: %s", defs)
@@ -487,14 +513,14 @@ func exerciseWorkerDelivery(t *testing.T, workerID, scenario, status string, ins
 			}
 			if strings.Contains(string(raw), "status="+status) && id != "" {
 				observed.Store(true)
-				if scenario == "natural" && readIssued.CompareAndSwap(false, true) {
+				if (scenario == "natural" || recoverReport) && readIssued.CompareAndSwap(false, true) {
 					if strings.Count(string(raw), "Output excerpt (untrusted worker output): ") > 1 {
 						t.Error("duplicate pending worker output in the role request")
 					}
 					writeEncodingIntegrationCall(w, "worker_agent_report", "read-one", `{"action":"read_output","work_id":"`+id+`","after_seq":0}`)
 					return
 				}
-				if scenario == "natural" {
+				if scenario == "natural" || recoverReport {
 					found := false
 					for _, result := range collectOpenAIFunctionOutputs(body["input"]) {
 						if result.CallID == "read-one" && strings.Contains(result.Output, `"page"`) && strings.Contains(result.Output, "WORKER_FIXTURE_RESULT") {
@@ -516,6 +542,9 @@ func exerciseWorkerDelivery(t *testing.T, workerID, scenario, status string, ins
 	defer provider.Close()
 	opts := encodingIntegrationOptions(t, provider.URL, &encodingComputerExecutor{})
 	opts.AgentHomeDir = t.TempDir()
+	if recoverReport {
+		addReportProvider(t, &opts, provider.Config.Handler)
+	}
 	repo := filepath.Join(opts.AgentHomeDir, "repo")
 	other := filepath.Join(opts.AgentHomeDir, "other")
 	if err := os.Mkdir(other, 0700); err != nil {
@@ -633,6 +662,18 @@ func exerciseWorkerDelivery(t *testing.T, workerID, scenario, status string, ins
 				}
 			}
 			released = true
+			if recoverReport {
+				if err := svc.SetThreadModel(ctx, meta, thread, "alternate/gpt-5.1"); err != nil {
+					t.Fatal(err)
+				}
+				next := *opts.Config
+				next.Providers = next.Providers[1:]
+				next.CurrentModelID = "alternate/gpt-5.1"
+				opts.Config = &next
+				if err := svc.UpdateConfig(opts.Config, func() error { return nil }); err != nil {
+					t.Fatal(err)
+				}
+			}
 			if scenario == "natural" {
 				before := calls.Load()
 				for range 3 {
@@ -688,6 +729,69 @@ func exerciseWorkerDelivery(t *testing.T, workerID, scenario, status string, ins
 				close(installed.release)
 			} else if err := os.WriteFile(filepath.Join(repo, "release"), nil, 0600); err != nil {
 				t.Fatal(err)
+			}
+			if recoverReport {
+				failed := waitProjectReturn(t, ctx, svc, thread, "")
+				if failed.Failure == nil || calls.Load() != 2 {
+					t.Fatalf("did not fail closed: %+v, calls=%d", failed.Failure, calls.Load())
+				}
+				if code, _ := projectFloretTurnFailure(failed.Failure, ""); code != runErrorCodeProviderModelUnavailable {
+					t.Fatalf("unexpected public error %s: %v", code, failed.Failure)
+				}
+				if err := svc.Close(); err != nil {
+					t.Fatal(err)
+				}
+				svc, err = NewService(opts)
+				if err != nil {
+					t.Fatal(err)
+				}
+				defer svc.Close()
+				restarted.Store(true)
+				pending, err := store.WorkerInbox(ctx, owner, projectID, role, thread)
+				if err != nil || len(pending) != 1 || pending[0].Status != "completed" || pending[0].ID != active[0].ID {
+					t.Fatalf("pending after restart: %+v %v", pending, err)
+				}
+				if err := svc.SetThreadPermissionType(ctx, meta, thread, config.AIPermissionReadonly); err != nil {
+					t.Fatal(err)
+				}
+				summary, err := svc.GetThreadSummary(ctx, meta, thread)
+				if err != nil || summary == nil {
+					t.Fatal(err)
+				}
+				retry := RetryThreadRequest{TurnID: failed.TurnID, RunID: failed.RunID, Report: &WorkerReportRetry{ModelID: "alternate/gpt-5.1", SettingsRevision: summary.SettingsRevision}}
+				stale := retry
+				stale.RunID = "previous-run"
+				if _, err := svc.RetryThread(ctx, meta, thread, stale); !errors.Is(err, ErrRunChanged) {
+					t.Fatal("stale execution", err)
+				}
+				if _, err := svc.RetryThread(WithProjectScope(ctx, uuid.NewString(), owner), meta, thread, retry); !errors.Is(err, ErrProjectThreadScope) {
+					t.Fatal("wrong project", err)
+				}
+				retry.Report.SettingsRevision++
+				if _, err := svc.RetryThread(ctx, meta, thread, retry); !errors.Is(err, ErrRunChanged) {
+					t.Fatal("stale selection", err)
+				}
+				retry.Report.SettingsRevision--
+				retry.Report.ModelID = "openai/gpt-5-mini"
+				if _, err := svc.RetryThread(ctx, meta, thread, retry); !errors.Is(err, ErrRunChanged) {
+					t.Fatal("wrong model", err)
+				}
+				retry.Report.ModelID = "alternate/gpt-5.1"
+				if _, err := svc.RetryThread(ctx, meta, thread, retry); err != nil {
+					t.Fatal(err)
+				}
+				returned := waitProjectReturn(t, ctx, svc, thread, failed.TurnID)
+				if returned.Failure != nil || !readIssued.Load() || !ackIssued.Load() {
+					t.Fatalf("report not recovered: %+v", returned.Failure)
+				}
+				receipt, err := svc.snapshotThreadStore().GetExecutionAuthorityByTurn(ctx, thread, returned.TurnID.String())
+				if err != nil || receipt == nil || receipt.PermissionType != config.AIPermissionReadonly {
+					t.Fatal("did not honor current permissions", err)
+				}
+				if _, err := svc.RetryThread(ctx, meta, thread, retry); !errors.Is(err, ErrThreadContinuationRetryUnavailable) {
+					t.Fatal("duplicate retry", err)
+				}
+				t.Log("original model unavailable; recovered retained report after restart using explicit model; rejected stale and duplicate retries")
 			}
 		}
 		if observed.Load() && view.Activity == flruntime.ThreadActivityIdle {

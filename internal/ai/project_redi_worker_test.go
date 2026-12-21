@@ -6,6 +6,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -24,14 +25,37 @@ import (
 	"github.com/google/uuid"
 )
 
-func TestRediWorkerRepository(t *testing.T) { exerciseRediRepository(t, false) }
+func TestRediWorkerRepository(t *testing.T)     { exerciseRediRepository(t, false, false) }
+func TestProjectWorkerReturnModel(t *testing.T) { exerciseRediRepository(t, false, true) }
+
+func TestHostWorkMissingSelection(t *testing.T) {
+	service := newSendTurnTestService(t)
+	ctx, meta := t.Context(), testSendTurnMeta()
+	created, err := service.CreateThread(ctx, meta, "Legacy work", "openai/gpt-5-mini", "readonly", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	thread := created.ThreadID
+	if err := service.persistExecutionAuthority(ctx, meta, thread, "dispatch", "dispatch-turn", "readonly"); err != nil {
+		t.Fatal(err)
+	}
+	request := flruntime.AgentRequest{ThreadID: identity.ThreadID(thread), RequestKey: "return", TurnID: "return-turn", TurnKind: flruntime.TurnKindHostWorkContinuation, HostWorkSourceTurnID: "dispatch-turn"}
+	if _, err := service.floretEffects.Agent(ctx, request); !errors.Is(err, errReturnModelUnavailable) {
+		t.Fatalf("unexpected fallback: %v", err)
+	}
+	receipt, err := service.snapshotThreadStore().GetExecutionAuthorityByTurn(ctx, thread, request.TurnID.String())
+	if err != nil || receipt == nil || receipt.RequestKey != request.RequestKey {
+		t.Fatalf("missing authority for explicit recovery: %v", err)
+	}
+}
+
 func TestRediWorkerSandboxCommand(t *testing.T) {
 	if os.Getenv("REDEVEN_TEST_REDI_SANDBOX") != "1" {
 		t.Skip("requires native command sandbox")
 	}
-	exerciseRediRepository(t, true)
+	exerciseRediRepository(t, true, false)
 }
-func exerciseRediRepository(t *testing.T, command bool) {
+func exerciseRediRepository(t *testing.T, command, switchModel bool) {
 	var item, repoID string
 	extra := ""
 	if command {
@@ -106,6 +130,15 @@ func exerciseRediRepository(t *testing.T, command bool) {
 		}
 		if tools, ok := body["tools"].([]any); ok && len(tools) > 0 {
 			last.Store(text)
+			if switchModel && previous.Load() == "" && body["model"] != "gpt-5-mini" {
+				t.Errorf("unexpected coordinator model %v", body["model"])
+			}
+			if switchModel && previous.Load() == "" {
+				reasoning, _ := body["reasoning"].(map[string]any)
+				if reasoning["effort"] != "high" {
+					t.Errorf("dispatch reasoning not preserved: %v", reasoning)
+				}
+			}
 			if calls.Add(1) == 1 {
 				writeEncodingIntegrationCall(w, "worker_agent_delegate", "dispatch-"+uuid.NewString(), fmt.Sprintf(`{"work_item_id":%q,"repository_id":%q,"worker_agent_id":"redi","previous_run_id":%q,"task":"Bounded fixture assignment"%s}`, item, repoID, previous.Load(), extra))
 				return
@@ -115,6 +148,9 @@ func exerciseRediRepository(t *testing.T, command bool) {
 	}))
 	defer provider.Close()
 	opts := encodingIntegrationOptions(t, provider.URL, &encodingComputerExecutor{})
+	if switchModel {
+		opts.Config.Providers[0].Models[0].ReasoningCapability = config.AIReasoningCapability{Kind: "effort", WireShape: "openai_responses_reasoning_effort", SupportedLevels: []string{"low", "high"}}
+	}
 	model := opts.Config.Providers[0].Models[0]
 	model.ModelName = "gpt-5.1"
 	opts.Config.Providers[0].Models = append(opts.Config.Providers[0].Models, model)
@@ -189,6 +225,11 @@ func exerciseRediRepository(t *testing.T, command bool) {
 		t.Fatal(err)
 	}
 	source := thread.ThreadID
+	if switchModel {
+		if err := svc.SetThreadReasoningSelection(ctx, meta, source, config.AIReasoningSelection{Level: config.AIReasoningLevelHigh}); err != nil {
+			t.Fatal(err)
+		}
+	}
 	if command {
 		key := uuid.NewString()
 		hash := sha256.Sum256([]byte(key))
@@ -247,6 +288,14 @@ func exerciseRediRepository(t *testing.T, command bool) {
 		}
 	}
 	send()
+	if switchModel {
+		waitForFloretThreadIdle(t, svc.threadRuntime, identity.ThreadID(source))
+		view, err := svc.threadRuntime.View(ctx, identity.ThreadID(source))
+		if err != nil || view.Failure != nil {
+			close(release)
+			t.Fatalf("dispatch: %v %+v", err, view.Failure)
+		}
+	}
 	select {
 	case <-live:
 	case <-ctx.Done():
@@ -266,6 +315,17 @@ func exerciseRediRepository(t *testing.T, command bool) {
 		t.Fatal("missing private task workspace")
 	}
 	isolated(liveID)
+	if switchModel {
+		if err := svc.SetThreadModel(ctx, meta, source, "openai/gpt-5.1"); err != nil {
+			close(release)
+			t.Fatal(err)
+		}
+		if err := svc.SetThreadReasoningSelection(ctx, meta, source, config.AIReasoningSelection{Level: config.AIReasoningLevelLow}); err != nil {
+			close(release)
+			t.Fatal(err)
+		}
+	}
+	beforeReturn := calls.Load()
 	close(release)
 	var attempt projects.WorkerRun
 	for {
@@ -281,6 +341,12 @@ func exerciseRediRepository(t *testing.T, command bool) {
 	}
 	if attempt.Status != "completed" || attempt.WorkerModel != "openai/gpt-5.1" || !slices.Contains(attempt.Tools, "file_write") {
 		t.Fatalf("receipt %+v calls %d %s", attempt, workerCalls.Load(), boundedWorkerTestBody(last.Load()))
+	}
+	if switchModel {
+		returned := waitProjectReturn(t, ctx, svc, source, "")
+		if returned.Failure != nil || calls.Load() != beforeReturn+1 {
+			t.Fatalf("return calls=%d failure=%+v", calls.Load()-beforeReturn, returned.Failure)
+		}
 	}
 	if command {
 		if _, err := os.Stat(filepath.Join(repo, "result.txt")); !os.IsNotExist(err) {
@@ -354,4 +420,20 @@ func exerciseRediRepository(t *testing.T, command bool) {
 		time.Sleep(15 * time.Millisecond)
 	}
 	isolated(private)
+}
+
+func waitProjectReturn(t *testing.T, ctx context.Context, svc *Service, thread string, prior identity.TurnID) flruntime.ThreadView {
+	t.Helper()
+	for ctx.Err() == nil {
+		view, err := svc.threadRuntime.View(ctx, identity.ThreadID(thread))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if view.TurnKind == flruntime.TurnKindHostWorkContinuation && view.TurnID != prior && view.LastOutcome != nil && view.Activity == flruntime.ThreadActivityIdle {
+			return view
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatal(ctx.Err())
+	return flruntime.ThreadView{}
 }

@@ -42,12 +42,14 @@ import (
 )
 
 var (
-	ErrNotConfigured         = errors.New("ai not configured")
-	ErrRunActive             = errors.New("run already active")
-	ErrThreadBusy            = errors.New("thread already active")
-	ErrThreadForkUnavailable = errors.New("thread cannot be forked while active or waiting")
-	ErrPluginDraftFork       = errors.New("app creation conversations cannot be forked")
-	ErrUserTurnNotAdmitted   = errors.New("user turn was not admitted by Floret")
+	errModelNotAllowed        = errors.New("model not allowed")
+	errReturnModelUnavailable = errors.New("background result model unavailable")
+	ErrNotConfigured          = errors.New("ai not configured")
+	ErrRunActive              = errors.New("run already active")
+	ErrThreadBusy             = errors.New("thread already active")
+	ErrThreadForkUnavailable  = errors.New("thread cannot be forked while active or waiting")
+	ErrPluginDraftFork        = errors.New("app creation conversations cannot be forked")
+	ErrUserTurnNotAdmitted    = errors.New("user turn was not admitted by Floret")
 )
 
 const (
@@ -1850,7 +1852,7 @@ func (s *Service) buildThreadEffectAgent(ctx context.Context, effect *threadEffe
 	if err := r.checkSharedExecution(ctx); err != nil {
 		return nil, err
 	}
-	if effect.turnKind == flruntime.TurnKindResume || r.pluginFlower != nil && r.pluginFlower.authority.Selection != nil {
+	if effect.turnKind == flruntime.TurnKindResume || effect.turnKind == flruntime.TurnKindHostWorkContinuation || r.pluginFlower != nil && r.pluginFlower.authority.Selection != nil {
 		// Admission already froze both options; a queued turn must not adopt
 		// another model's reasoning defaults when it eventually starts.
 		effect.threadModelID = effect.req.Model
@@ -1858,6 +1860,9 @@ func (s *Service) buildThreadEffectAgent(ctx context.Context, effect *threadEffe
 	}
 	resolvedModel, err := s.resolveRunModel(ctx, effect.cfg, effect.req.Model, effect.threadModelID, r)
 	if err != nil {
+		if effect.turnKind == flruntime.TurnKindHostWorkContinuation && (errors.Is(err, errModelNotAllowed) || errors.Is(err, ErrNotConfigured)) {
+			return nil, errReturnModelUnavailable
+		}
 		return nil, err
 	}
 	model := resolvedModel.ID
@@ -1961,7 +1966,7 @@ func (s *Service) resolveRunModel(ctx context.Context, cfg *config.AIConfig, req
 			return resolvedRunModel{}, err
 		}
 		if !allowed {
-			return resolvedRunModel{}, fmt.Errorf("model not allowed: %s", model)
+			return resolvedRunModel{}, fmt.Errorf("%w: %s", errModelNotAllowed, model)
 		}
 		providerID = DesktopModelSourceProviderType
 		modelName = model
@@ -1984,7 +1989,7 @@ func (s *Service) resolveRunModel(ctx context.Context, cfg *config.AIConfig, req
 			return resolvedRunModel{}, ErrNotConfigured
 		}
 		if !cfg.IsAllowedModelID(model) {
-			return resolvedRunModel{}, fmt.Errorf("model not allowed: %s", model)
+			return resolvedRunModel{}, fmt.Errorf("%w: %s", errModelNotAllowed, model)
 		}
 		for i := range cfg.Providers {
 			if strings.TrimSpace(cfg.Providers[i].ID) != providerID {

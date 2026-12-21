@@ -599,6 +599,7 @@ export function createEnvLocalFlowerSurfaceAdapter(options: EnvLocalFlowerSurfac
       get subtitle() { return copy.environmentLocalSubtitle; },
     },
     get canMutate() { return options.canMutate !== false; },
+    supportsWorkerReportRetry: Boolean(options.projectID),
     prepareThreadDeletion: async threadID => {
       try {
         const draft = await appDraftForThread(threadID);

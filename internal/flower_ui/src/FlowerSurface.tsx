@@ -10194,6 +10194,9 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         || current.current_execution?.turn_id !== execution?.turn_id || current.current_execution?.run_id !== execution?.run_id
         || (expectedCompactionRunID !== undefined && (!isCompactionRecovery(current) || current.current_execution?.run_id !== expectedCompactionRunID))
         || threadRecoveryBlocked(current, true)) return;
+      const report = decision?.worker_report;
+      if (report && (current.current_execution?.turn_kind !== 'host_work_continuation'
+        || current.model_id !== report.model_id || threadSettingsRevision(current) !== report.settings_revision)) return;
       if (current.current_execution?.turn_kind === 'context_compaction') {
         if (!isCompactionRecovery(current)) return;
         await executeCompactContextCommand(current, () => stillTargeted()
@@ -10267,6 +10270,16 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       || code === 'provider_stream_interrupted'
       || code === 'model_gateway_contract_failed';
     const retryContinuation = () => retryThreadContinuation(targetThread, isCompactionRecovery(targetThread()) ? targetThread()?.current_execution?.run_id : undefined);
+    const reportFailure = () => props.adapter.supportsWorkerReportRetry && !targetThread()?.parent_thread_id
+      && targetThread()?.current_execution?.turn_kind === 'host_work_continuation'
+      && code !== 'floret_effect_outcome_unknown' && !sharedTerminalFailure;
+    const reportTarget = (): FlowerRetryTarget | undefined => {
+      const thread = targetThread();
+      const execution = thread?.current_execution;
+      if (!thread || !execution || !thread.model_id || !thread.settings_revision || !reportFailure()) return;
+      return { turn_id: execution.turn_id, run_id: execution.run_id,
+        worker_report: { model_id: thread.model_id, settings_revision: thread.settings_revision } };
+    };
     const inspectPending = () => retryPending() || transportOutbox().forThread(trimString(targetThread()?.thread_id)).some(entry => entry.delivery !== 'accepted');
     const inspectBlocked = () => !settingsReady() || props.adapter.canMutate === false || inspectPending()
       || (Boolean(targetThread()?.parent_thread_id) && !subagentDetailSummary()?.can_send_input)
@@ -10376,7 +10389,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         </Button>
       )
       : undefined;
-    const label = () => sharedTerminalFailure ? copy().terminalRetry.ended
+    const label = () => reportFailure() ? copy().workerReport.pending
+      : sharedTerminalFailure ? copy().terminalRetry.ended
       : continuationFailure() ? copy().chat.runContinuationErrorTitle
       : stoppedUnknown() ? copy().chat.stopOutcomeUnknownTitle
       : code === 'floret_effect_outcome_unknown' ? copy().chat.toolActivity.effectUncertain
@@ -10388,10 +10402,18 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const message = createMemo(() => hostedConflict ? '' : stoppedUnknown() ? copy().chat.stopOutcomeUnknownDescription : presentRunError(error));
     const execution = () => code === 'floret_effect_outcome_unknown' && props.adapter.loadTurnError && targetThread()?.current_execution;
     return <FlowerReplyOutcome current class={`flower-error-card flower-run-error${continuationFailure() ? ' flower-continuation-error' : ''}`}
-      label={label()} detailsLabel={execution() ? copy().chat.viewExecutionResult : copy().chat.runErrorDetails} closeLabel={copy().computer.close} action={<>{recovery()}
+      label={label()} detailsLabel={execution() ? copy().chat.viewExecutionResult : copy().chat.runErrorDetails} closeLabel={copy().computer.close} action={<>
+        <Show when={reportFailure()} fallback={recovery()}>
+          <FlowerFailureRetry loading={retryPending()} disabled={retryBlocked() || !reportTarget() || !resumeSelectionReady()}
+            onClick={() => {
+              const target = reportTarget();
+              if (target) void retryThreadContinuation(targetThread, undefined, target);
+            }}>{copy().workerReport.summarize}</FlowerFailureRetry>
+        </Show>
         <Show when={targetThread()?.parent_thread_id && replyRetryPending(targetThread()?.thread_id)}>{retryProgressLabel()}</Show></>}
       children={message() || hasDiagnostics || execution() || configInDetails && !historyStage ? close => <>
-        <div class="flower-error-message">{message()}</div>
+        <Show when={reportFailure()}><div class="flower-error-message">{copy().workerReport.detail}</div></Show>
+        <Show when={!reportFailure() || code !== 'floret_engine_failed'}><div class="flower-error-message">{message()}</div></Show>
         {diagnostics()}
         <Show when={execution()}>{value => retainedRunError(targetThread()!.thread_id, value().turn_id, value().run_id)}</Show>
         <Show when={configInDetails && !historyStage}>{configureProvider(close)}</Show>

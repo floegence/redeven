@@ -90,6 +90,44 @@ it.each([390, 1100])('shows immediate retry feedback through preflight and dispa
   expect(state.retryThread).toHaveBeenCalledTimes(2);
 });
 
+it.each([320, 1100])('recovers only the retained project report with the selected model at width %s', async width => {
+  await page.viewport(width, 900);
+  const locale = 'zh-CN';
+  const i18n = createI18nHelpers(locale, await loadEnvAppDictionary(locale));
+  const localized = createLocalizedFlowerSurfaceCopy({ locale, t: (key, params) => i18n.t(key as EnvAppTranslationKey, params),
+    tn: (key, count, params) => i18n.tn(key as EnvAppTranslationKey, count, params) });
+  const state = await mount({ code: 'floret_engine_failed', report: true, detail: '', copy: localized });
+  const card = state.surface.querySelector<HTMLElement>('.flower-run-error')!;
+  expect(card.textContent).toContain(localized.workerReport.pending);
+  expect(card.textContent).not.toContain(localized.chat.retryReply);
+  expect(card.scrollWidth).toBeLessThanOrEqual(card.clientWidth + 1);
+  await page.screenshot();
+  await openReplyDetails(card);
+  expect(document.body.textContent).toContain(localized.workerReport.detail);
+  await closeReplyDetails();
+  const action = page.getByRole('button', { name: localized.workerReport.summarize, exact: true });
+  await action.click();
+  await waitFor(() => state.retryThread.mock.calls.length === 1);
+  expect(state.retryThread).toHaveBeenCalledWith('thread-1', { turn_id: 'turn-fixture', run_id: 'run-fixture',
+    worker_report: { model_id: 'openai/gpt-5.2', settings_revision: 1 } });
+});
+
+it('does not offer a Worker retry when an effect is uncertain', async () => {
+  const state = await mount({ code: 'floret_effect_outcome_unknown', report: true });
+  expect(state.surface.textContent).not.toContain(copy.workerReport.summarize);
+  expect(state.surface.textContent).toContain(copy.chat.inspectAndContinue);
+});
+
+it('does not send a retained report if the selection changed during preflight', async () => {
+  const state = await mount({ code: 'provider_model_unavailable', report: true });
+  const previous = await state.loadThread('thread-1');
+  state.loadThread.mockResolvedValueOnce({ ...previous, thread: { ...previous.thread, settings_revision: 2 } });
+  const action = page.getByRole('button', { name: copy.workerReport.summarize, exact: true });
+  await action.click();
+  await waitFor(() => !(action.element() as HTMLButtonElement).disabled);
+  expect(state.retryThread).not.toHaveBeenCalled();
+});
+
 it('aligns localized recovery labels and keeps the disclosure in place when details open', async () => {
   const locale = 'zh-CN';
   const i18n = createI18nHelpers(locale, await loadEnvAppDictionary(locale));
@@ -255,7 +293,7 @@ it('ignores a late child settings read after returning to the parent', async () 
   expect(state.surface.textContent).toContain(state.parent.title);
 });
 
-async function mount(options: { missingProvider?: boolean; code?: string; deepseek?: boolean; disconnectable?: boolean; detail?: string; copy?: typeof copy } = {}) {
+async function mount(options: { report?: boolean; missingProvider?: boolean; code?: string; deepseek?: boolean; disconnectable?: boolean; detail?: string; copy?: typeof copy } = {}) {
   const failed = thread({ messages: [
     { id: 'accepted-user', role: 'user', content: 'continue', status: 'error', created_at_ms: 1 },
     { id: 'accepted-assistant', role: 'assistant', content: 'I will inspect the runtime.', status: 'error', created_at_ms: 2 },
@@ -269,6 +307,10 @@ async function mount(options: { missingProvider?: boolean; code?: string; deepse
   } };
   const saveModelProfile = vi.fn(async (draft: FlowerSettingsDraft): Promise<FlowerSettingsSnapshot> => ({ ...snapshot, model_profile: draft.model_profile }));
   let current = liveBootstrap(failed);
+  if (options.report) {
+    const execution = { turn_id: 'turn-fixture', run_id: 'run-fixture', turn_kind: 'host_work_continuation' as const };
+    current = { ...current, current: { ...current.current!, ...execution }, thread: { ...failed, current_execution: { ...execution, status: 'failed' } } };
+  }
   const retryThread = vi.fn(async () => { current = liveBootstrap(thread({ status: 'idle', error: undefined }), 2); });
   const [focusThreadRequest, setFocusThreadRequest] = createSignal({ request_id: 'provider-recovery', thread_id: failed.thread_id });
   const other = thread({ thread_id: 'thread-2', title: 'Other chat' });
@@ -282,6 +324,7 @@ async function mount(options: { missingProvider?: boolean; code?: string; deepse
   const loadThread = vi.fn(async (id: string) => id === other.thread_id ? liveBootstrap(other) : current);
   const [canMutate, setCanMutate] = createSignal(true);
   const surface = renderSurfaceWithAdapterProps({ ...adapter(), ...(connectLiveStream ? { connectLiveStream } : {}), loadSettings, loadModelDirectory: vi.fn(async () => snapshot.model_directory!),
+    supportsWorkerReportRetry: options.report,
     get canMutate() { return canMutate(); },
     saveModelProfile, retryThread, listThreads: vi.fn(async () => [failed, other]), loadThread },
   { copy: options.copy, get focusThreadRequest() { return focusThreadRequest(); } });

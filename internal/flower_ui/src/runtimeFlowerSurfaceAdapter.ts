@@ -175,6 +175,7 @@ export type FlowerRuntimeTransport = Readonly<{
 }>;
 
 export type RuntimeFlowerSurfaceAdapterOptions = Readonly<{
+  supportsWorkerReportRetry?: boolean;
   sandboxNetwork?: FlowerSurfaceAdapter['sandboxNetwork'];
   globalRules?: FlowerSurfaceAdapter['globalRules'];
   prepareThreadDeletion?: FlowerSurfaceAdapter['prepareThreadDeletion'];
@@ -587,6 +588,7 @@ export function createRuntimeFlowerSurfaceAdapter(options: RuntimeFlowerSurfaceA
       } : undefined, options.transport.sideAttachments) : undefined,
     runtime: options.runtime,
     get canMutate() { return !options.signal?.aborted && options.canMutate !== false; },
+    supportsWorkerReportRetry: options.supportsWorkerReportRetry,
     keepLiveWhenHidden: Boolean(options.transport.connectLiveStream),
     loadSettings: options.loadSettings,
     globalRules: options.globalRules,

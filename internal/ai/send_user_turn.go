@@ -507,11 +507,14 @@ func freezeExistingThreadModel(requestedModel string, persistedModel string) (st
 // plugin send instead chooses a model for this request and freezes its effort.
 func (s *Service) freezeSendSelection(ctx context.Context, meta *session.Meta, req *SendUserTurnRequest, settings *threadstore.ThreadSettings) (string, error) {
 	a, _ := ctx.Value(pluginFlowerInvocationKey{}).(pluginFlowerAuthority)
-	if a.Selection == nil {
-		return freezeExistingThreadModel(req.Model, settings.ModelID)
-	}
 	model := settings.ModelID
-	if a.Selection.Model != "" {
+	if a.Selection == nil {
+		selected, err := freezeExistingThreadModel(req.Model, settings.ModelID)
+		if _, project := ProjectScope(ctx); err != nil || !project {
+			return selected, err
+		}
+		model = selected
+	} else if a.Selection.Model != "" {
 		model = a.Selection.Model
 	}
 	reasoning, err := s.freezeThreadReasoning(ctx, meta, settings, model, req.Options.ReasoningSelection)

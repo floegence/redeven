@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"strings"
 
 	"github.com/floegence/floret/v7/identity"
@@ -105,6 +106,9 @@ func (s *Service) continueConversation(ctx context.Context, meta *session.Meta, 
 		if retry.TurnID != "" && (summary.TurnID != retry.TurnID || summary.RunID != retry.RunID) {
 			return RetryThreadContinuationResponse{}, ErrRunChanged
 		}
+		if retry.Report != nil && (summary.TurnKind != flruntime.TurnKindHostWorkContinuation || summary.Failure == nil || summary.Failure.Code == flruntime.ThreadTurnFailureEffectOutcomeUnknown) {
+			return RetryThreadContinuationResponse{}, ErrThreadContinuationRetryUnavailable
+		}
 		sourceTurn = summary.TurnID
 		retry.TurnID, retry.RunID = summary.TurnID, summary.RunID
 		requestID, err = newProductRequestID("retry_")
@@ -174,6 +178,38 @@ func (s *Service) continueConversation(ctx context.Context, meta *session.Meta, 
 	return RetryThreadContinuationResponse{OK: true}, nil
 }
 
+func (s *Service) prepareWorkerReportRetry(ctx context.Context, meta *session.Meta, db *threadstore.Store, authority *threadstore.ExecutionAuthority, frozen frozenExecutionConfig, target WorkerReportRetry) error {
+	scope, scoped := projectThreadScope(ctx)
+	if !scoped || s.projectThreads == nil || scope.Owner != meta.PersonalOwner() || frozen.PersonalOwner != nil && *frozen.PersonalOwner != scope.Owner {
+		return ErrProjectThreadScope
+	}
+	if frozen.Plugin != nil || frozen.Workspace != nil || frozen.TerminalShare != nil || len(frozen.Options.ToolAllowlist) > 0 && !slices.Contains(frozen.Options.ToolAllowlist, "worker_agent_report") {
+		return ErrThreadContinuationRetryUnavailable
+	}
+	binding, found, err := s.projectThreads.Thread(ctx, scope.Owner, authority.ThreadID)
+	if err != nil {
+		return err
+	}
+	if !found || binding.ThreadID != authority.ThreadID || binding.ProjectID != scope.ProjectID || binding.Disabled || binding.Archived {
+		return ErrProjectThreadScope
+	}
+	settings, err := db.GetThreadSettings(ctx, authority.EndpointID, authority.ThreadID)
+	if err != nil {
+		return err
+	}
+	if settings == nil || settings.ModelID != target.ModelID || settings.SettingsUpdatedAtUnixMs != target.SettingsRevision {
+		return ErrRunChanged
+	}
+	permission, err := threadPermissionType(settings)
+	if err != nil {
+		return err
+	}
+	authority.PermissionType = permissionTypeString(permission)
+	frozen.Options.PermissionType = authority.PermissionType
+	frozen.Options.ToolAllowlist = []string{"worker_agent_report"}
+	return s.bindContinuationModel(ctx, meta, settings, authority, frozen)
+}
+
 func (s *Service) prepareResumeAuthority(ctx context.Context, meta *session.Meta, db *threadstore.Store, runtime flruntime.ThreadService, target flruntime.ResumeThreadInput, expectedRevision *int64, authority threadstore.ExecutionAuthority) error {
 	existing, err := db.GetExecutionAuthority(ctx, authority.RequestKey)
 	if err != nil || existing != nil && existing.TurnID != "" {
@@ -206,15 +242,23 @@ func (s *Service) prepareResumeAuthority(ctx context.Context, meta *session.Meta
 			return err
 		}
 	}
+	if err := s.bindContinuationModel(ctx, meta, settings, &authority, frozen); err != nil {
+		return err
+	}
+	return db.PutExecutionAuthority(ctx, authority)
+}
+
+func (s *Service) bindContinuationModel(ctx context.Context, meta *session.Meta, settings *threadstore.ThreadSettings, authority *threadstore.ExecutionAuthority, frozen frozenExecutionConfig) error {
 	frozen.Model = settings.ModelID
-	frozen.Options.ReasoningSelection, err = s.freezeThreadReasoning(ctx, meta, settings, frozen.Model, config.AIReasoningSelection{})
+	reasoning, err := s.freezeThreadReasoning(ctx, meta, settings, frozen.Model, config.AIReasoningSelection{})
 	if err != nil {
 		return err
 	}
+	frozen.Options.ReasoningSelection = reasoning
 	raw, err := json.Marshal(frozen)
 	if err != nil {
 		return err
 	}
 	authority.ExecutionConfigJSON = string(raw)
-	return db.PutExecutionAuthority(ctx, authority)
+	return nil
 }

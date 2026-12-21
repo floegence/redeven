@@ -19,6 +19,8 @@ Floret verifies both released v12 retained-output projections on continuation. O
 
 v7.109.1 permits validated late host-work receipts between other turns' entries under original execution identity. Reject other foreign entries, missing members and invalid ancestry. Memory, SQLite and restart tests cover overlap without schema or history edits.
 
+Automatic host-work returns use the dispatch execution receipt rather than mutable conversation defaults. Normal user sends still assert the persisted model. Project coordinators do not replay computer primitives; [report recovery](../architecture/project-worker-routing.md#return-and-recovery) reauthorizes the selected model without replaying the user input.
+
 ## Automatic display preparation
 Observe public per-thread readiness. Reuse canonical anchors on restart. Index hidden Activity only at detail read. Avoid global startup sweeps and keep other threads available on failure.
 

@@ -213,6 +213,9 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 		text := string(raw)
 		mu.Lock()
 		defer mu.Unlock()
+		if shared && (body["model"] == "gpt-5.1") != (req.Header.Get("X-Test-Provider") == "alternate") {
+			t.Errorf("unexpected provider for model %v", body["model"])
+		}
 		done := func() { writeAskUserIntegrationTextResponse(w, w.(http.Flusher), "done", "Fixture response.") }
 		checkDecision := func() {
 			for _, want := range []string{instruction, "active_runs", "development", "worker_agent_id", agent} {
@@ -258,6 +261,14 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 					t.Errorf("unreviewed tool: %v", tool["name"])
 				}
 			}
+		}
+		if shared && strings.Contains(text, "INTERLEAVED_CHAT") && stage["chat"] == 0 {
+			if body["model"] != "gpt-5.1" {
+				t.Errorf("interleaved message model = %v", body["model"])
+			}
+			stage["chat"]++
+			done()
+			return
 		}
 		if shared && strings.Contains(text, "FRESH_RECIPIENT") && followedItem == "" {
 			switch stage["follow"] {
@@ -310,6 +321,9 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 			}
 		}
 		if shared && strings.Contains(text, "INDEPENDENT_QUERY") {
+			if body["model"] != "gpt-5.1" {
+				t.Errorf("new request ignored conversation selection: %v", body["model"])
+			}
 			switch stage["independent"] {
 			case 0:
 				stage["independent"]++
@@ -346,6 +360,9 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 		}
 		resume := strings.Contains(text, "FRESH_RECIPIENT")
 		if shared && !resume && strings.Contains(text, "status=completed") {
+			if body["model"] != "gpt-5-mini" {
+				t.Errorf("return ignored dispatch selection: %v", body["model"])
+			}
 			key = markers[0]
 		}
 		repo := repoIDs[key]
@@ -480,6 +497,9 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 	}))
 	defer provider.Close()
 	opts := encodingIntegrationOptions(t, provider.URL, &encodingComputerExecutor{})
+	if shared {
+		addReportProvider(t, &opts, provider.Config.Handler)
+	}
 	opts.AgentHomeDir = t.TempDir()
 	storePath := filepath.Join(t.TempDir(), "projects.sqlite")
 	store, err := projects.Open(storePath)
@@ -750,6 +770,23 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 		t.Fatalf("overlap: %+v %v", active, err)
 	}
 	t.Logf("overlap: role=%s; running=%s,%s", role, active[0].ID, active[1].ID)
+	if shared {
+		waitForFloretThreadIdle(t, svc.threadRuntime, identity.ThreadID(first))
+		for _, model := range []string{"alternate/gpt-5.1", "openai/gpt-5-mini", "alternate/gpt-5.1"} {
+			if err := svc.SetThreadModel(ctx, meta, first, model); err != nil {
+				t.Fatal(err)
+			}
+		}
+		send(first, "INTERLEAVED_CHAT: continue our discussion without delegating.")
+		waitForFloretThreadIdle(t, svc.threadRuntime, identity.ThreadID(first))
+		mu.Lock()
+		chat := stage["chat"]
+		mu.Unlock()
+		if current, err := store.ActiveWorkers(ctx, owner, project); err != nil || len(current) != 2 || chat != 1 {
+			t.Fatalf("interleaved chat: active=%d, responses=%d, err=%v", len(current), chat, err)
+		}
+		t.Log("switched coordinator model three times and sent a new message while both processes were active")
+	}
 	// Stop the second live runtime after the edit, while its CLI awaits the
 	// provider. No simulated repository command can signal a Worker.
 	svc.workerAgents.mu.Lock()

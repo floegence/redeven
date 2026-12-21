@@ -121,6 +121,9 @@ func (adapter *floretEffectAdapter) Agent(ctx context.Context, request flruntime
 			return nil, err
 		}
 	}
+	if request.TurnKind == flruntime.TurnKindHostWorkContinuation && strings.TrimSpace(pending.req.Model) == "" {
+		return nil, errReturnModelUnavailable
+	}
 	if pending.agent != nil {
 		return pending.agent, nil
 	}
@@ -142,11 +145,17 @@ func (adapter *floretEffectAdapter) Agent(ctx context.Context, request flruntime
 		// Canonical Retry may replay a released primitive call before the new
 		// Turn has a checkpoint. Preserve discovery without restoring authority.
 		if request.RetrySource != "" && service.computerUseEnabled() {
-			names, err := service.retryComputerToolNames(ctx, &pending.meta, request)
+			coordinator, err := effect.builder.projectCoordinator(ctx)
 			if err != nil {
 				return nil, err
 			}
-			effect.builder.retainedComputerTools = names
+			if !coordinator {
+				names, err := service.retryComputerToolNames(ctx, &pending.meta, request)
+				if err != nil {
+					return nil, err
+				}
+				effect.builder.retainedComputerTools = names
+			}
 		}
 		effect.builder.pluginFlower, err = service.preparePluginFlowerRun(ctx, &pending.meta, request.ThreadID.String(), request.RequestKey)
 		if err != nil {
@@ -263,14 +272,14 @@ func (s *Service) restoreFloretEffectRequest(ctx context.Context, request flrunt
 		}
 	}
 	options := RunOptions{NoUserInteraction: strings.TrimSpace(settings.ParentThreadID) != "", PermissionType: authority.PermissionType}
-	modelID := settings.ModelID
+	modelID := execution.Model
+	if modelID == "" && request.TurnKind != flruntime.TurnKindHostWorkContinuation {
+		modelID = settings.ModelID
+	}
 	submissionMode := ""
 	if authority.ExecutionConfigJSON != "" {
 		options = execution.Options
 		submissionMode = execution.SubmissionMode
-		if execution.Model != "" {
-			modelID = execution.Model
-		}
 	}
 	var canonicalInput RunInput
 	if request.TurnKind == "" {

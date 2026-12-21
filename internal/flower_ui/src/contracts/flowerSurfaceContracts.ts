@@ -1897,10 +1897,12 @@ export type FlowerThreadDeletionReview = Readonly<{
 export type FlowerRetryTarget = Readonly<{
   turn_id: string;
   run_id: string;
+  worker_report?: Readonly<{ model_id: string; settings_revision: number }>;
   terminal?: { mode: 'without' } | { mode: 'share'; terminal_ref: string; input: boolean };
 }>;
 
 export type FlowerSurfaceAdapter = Readonly<{
+  supportsWorkerReportRetry?: boolean;
   sideConversations?: import('../sideConversation').SideConversationAdapter;
   extensions?: import('../extensions/types').FlowerExtensionsAdapter;
   runtime: FlowerSurfaceRuntimeDescriptor;

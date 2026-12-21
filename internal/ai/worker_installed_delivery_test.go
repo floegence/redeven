@@ -170,6 +170,13 @@ func TestInstalledPiPersistentDialogue(t *testing.T) {
 	}
 }
 
+func TestInstalledPiReportRecovery(t *testing.T) {
+	if os.Getenv("REDEVEN_WORKER_TEST_AGENTS") != "pi" {
+		t.Skip("requires installed Pi")
+	}
+	exerciseWorkerDelivery(t, "pi", "report_recovery", "completed", qualifyInstalledWorker(t, "pi", "report_recovery"))
+}
+
 func TestProjectWorkerInstalledFlowerDelivery(t *testing.T) {
 	ids := os.Getenv("REDEVEN_WORKER_TEST_AGENTS")
 	if ids == "" {

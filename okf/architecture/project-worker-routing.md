@@ -44,6 +44,12 @@ An interactive owner with read, write and execute access requests `POST /_redeve
 
 Store explicit choices in `worker_models`. Review the exact `worker_model` separately from Redi’s `model_id`. Schema 21 adds one optional model record per item, bound transactionally at approval or the first direct reservation. A missing record on previously admitted work preserves the CLI default. An unattended grant derives the selected Worker model from the same checked policy revision. A continuation or renewal keeps the original choice. Validate the identifier and dispatch it directly to the selected CLI. The catalog is for discovery only. Let the CLI determine availability. No local allowlist, automatic substitution or retry on rejection.
 
+## Return and recovery
+
+Freeze the coordinating model and reasoning selection at admission. Floret identifies the original turn for an automatic host-work continuation. Use that selection even if the user changes the conversation model or sends another message. Validate current access and provider availability. Never silently substitute the new model for a missing or revoked selection. A failed summary does not invalidate the retained attempt or acknowledge its output.
+
+For a failed Project return, offer to summarize saved results with the current model. Send the displayed turn and run IDs plus `worker_report` containing `model_id` and `settings_revision` to the existing retry operation. Recheck ownership, role, settings and the failed continuation under the admission lock. Give this retry only the report reader and acknowledgment actions; never reopen, delegate or accept work. Keep uncertain effects on the inspection path. Reading output and acknowledging it remain distinct from acceptance.
+
 # Boundaries
 
 A routing description guides selection only. It grants no permissions and triggers no separate model request.
@@ -51,6 +57,8 @@ A routing description guides selection only. It grants no permissions and trigge
 Never expose credentials, provider metadata or raw CLI errors. Listing models makes no inference request and cannot prove entitlement, remaining quota or the actual model behind a default.
 
 # Evidence
+
+TestProjectWorkerReturnModel checks retained reasoning. TestHostWorkMissingSelection checks that a missing dispatch model blocks substitution without losing the retry receipt. TestProjectWorkerReportRecovery and TestInstalledPiReportRecovery cover unavailable models, restart, narrower permissions, stale consent and one-attempt recovery. TestInstalledSharedConversation covers switching providers and chatting during concurrent edits and cross-conversation follow-up after interruption.
 
 TestRediWorkerDefaultUpgrade, TestRediWorkerAccess, TestRediWorkerRepository, TestProjectNativeWorkerWithoutRepository, TestProjectRoleExtensionsAtFlowerProvider and TestProjectManagerDispatchAtFlowerProvider cover routing, scoped inputs, cancellation and reporting.
 
