@@ -86,6 +86,9 @@ func MarshalFlowerWindowCurrent(current flruntime.ThreadView, sampledAt time.Tim
 	if err != nil {
 		return nil, err
 	}
+	if window != nil {
+		public.CanRetry = window.canRetry
+	}
 	if window != nil && window.QueuedCount != nil {
 		public.QueueCount = *window.QueuedCount
 	}
@@ -249,13 +252,13 @@ func marshalFlowerLiveEnvelopeAt(e FlowerLiveStreamEnvelope, sampledAt time.Time
 		}
 	}
 	if e.Update != nil {
-		update, err = flowerUpdateJSONAt(*e.Update, sampledAt, e.updateEvidence)
+		update, err = flowerUpdateJSONAt(*e.Update, sampledAt, e.updateEvidence, e.canRetry)
 		if err != nil {
 			return nil, err
 		}
 	}
 	if e.SubagentUpdate != nil {
-		subagentUpdate, err = flowerUpdateJSONAt(*e.SubagentUpdate, sampledAt, e.updateEvidence)
+		subagentUpdate, err = flowerUpdateJSONAt(*e.SubagentUpdate, sampledAt, e.updateEvidence, e.canRetry)
 		if err != nil {
 			return nil, err
 		}

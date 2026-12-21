@@ -10163,7 +10163,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const retryThreadContinuation = async (targetThread: Accessor<FlowerThreadSnapshot | null | undefined>, expectedCompactionRunID?: string, decision?: FlowerRetryTarget) => {
     const threadID = trimString(targetThread()?.thread_id);
     const execution = targetThread()?.current_execution;
-    if (!threadID || threadRecoveryBlocked(targetThread())) return;
+    if (!threadID || execution?.can_retry === false || threadRecoveryBlocked(targetThread())) return;
     if (decision && (execution?.turn_id !== decision.turn_id || execution.run_id !== decision.run_id)) return;
     setRetryingThreads(previous => new Map(previous).set(threadID, expectedCompactionRunID === undefined ? 'reply' : 'compaction'));
     const requestEpoch = liveTransport.connectionEpoch();
@@ -10191,7 +10191,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       if (!current || !stillTargeted() || (current.status !== 'failed' && !isCompactionRecovery(current)) || current.error?.code === 'floret_effect_outcome_unknown'
         || current.current_execution?.turn_id !== execution?.turn_id || current.current_execution?.run_id !== execution?.run_id
         || (expectedCompactionRunID !== undefined && (!isCompactionRecovery(current) || current.current_execution?.run_id !== expectedCompactionRunID))
-        || threadRecoveryBlocked(current, true)) return;
+        || current.current_execution?.can_retry === false || threadRecoveryBlocked(current, true)) return;
       const report = decision?.worker_report;
       if (report && (current.current_execution?.turn_kind !== 'host_work_continuation'
         || current.model_id !== report.model_id || threadSettingsRevision(current) !== report.settings_revision)) return;
@@ -10203,12 +10203,21 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         return;
       }
       releaseTailExtent = (child ? subagentDetailScroll : transcriptScroll).retainTailExtent();
-      const target = decision ?? (!child && execution?.turn_id && execution.run_id
+      const target = decision ?? (execution?.turn_id && execution.run_id
         ? { turn_id: execution.turn_id, run_id: execution.run_id } : undefined);
       try {
         await withFlowerRequestDeadline(() => target ? props.adapter.retryThread(threadID, target) : props.adapter.retryThread(threadID),
           copy().settings.dialog.catalog.retryTimedOut, selectionSignal);
       } catch (error) {
+        if ((error as { code?: string } | null)?.code === 'THREAD_RETRY_UNAVAILABLE') {
+          releaseTailExtent?.();
+          if (!stillTargeted()) return;
+          setTerminalRetry(undefined);
+          notifyThreadActionError(copy().chat.retryUnavailable);
+          if (child) await refreshActiveSubagentDetail();
+          else await requestThreadDetail(threadID, 'user_action', true, true);
+          return;
+        }
         const prompt = !child && terminalRetryPrompt(error, threadID, target);
         if (!prompt) throw error;
         releaseTailExtent?.();
@@ -10345,12 +10354,19 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       const operation = latestCompactionRecovery(targetThread());
       return operation && targetThread()?.timeline_decorations?.some(item => item.compaction.operation_id === operation.operation_id);
     };
+    const unavailable = () => code !== 'floret_effect_outcome_unknown' && targetThread()?.current_execution?.can_retry === false;
     const retryAction = () => <Show when={!hasCompactionRecoveryDivider()
       && (targetThread()?.current_execution?.turn_kind !== 'context_compaction' || isCompactionRecovery(targetThread()))}>
-      <FlowerFailureRetry loading={retryPending()} disabled={retryBlocked()}
-        onClick={() => void retryContinuation()}>{isCompactionRecovery(targetThread())
-          ? compactionRecoveryPending(targetThread()) ? copy().chat.compactionDivider.retrying : copy().chat.compactionDivider.retry
-          : sharedTerminalFailure ? copy().terminalRetry.choose : copy().chat.retryReply}</FlowerFailureRetry>
+      <Show when={!unavailable()} fallback={
+        <Show when={targetThread()?.thread_id === selectedThreadID() && !targetThread()?.read_only_reason && props.adapter.canMutate !== false}>
+          <Button size="sm" variant="ghost" disabled={retryBlocked()} onClick={() => focusComposerIfConnected()}>{copy().chat.writeMessage}</Button>
+        </Show>
+      }>
+        <FlowerFailureRetry loading={retryPending()} disabled={retryBlocked()}
+          onClick={() => void retryContinuation()}>{isCompactionRecovery(targetThread())
+            ? compactionRecoveryPending(targetThread()) ? copy().chat.compactionDivider.retrying : copy().chat.compactionDivider.retry
+            : sharedTerminalFailure ? copy().terminalRetry.choose : copy().chat.retryReply}</FlowerFailureRetry>
+      </Show>
     </Show>;
     const configureProvider = (close?: () => void) => <Button size="sm" variant="ghost" disabled={configureBlocked()} onClick={() => { close?.(); void configureThreadProvider(targetThread()); }}>{code === 'chatgpt_authorization_required' ? copy().settings.dialog.chatGPT.signInAgain : copy().settings.dialog.catalog.searchConfigure}</Button>;
     const historyStage = historyFailureStage(error);
@@ -10387,7 +10403,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         </Button>
       )
       : undefined;
-    const label = () => reportFailure() ? copy().workerReport.pending
+    const label = () => unavailable() ? copy().chat.retryUnavailable
+      : reportFailure() ? copy().workerReport.pending
       : sharedTerminalFailure ? copy().terminalRetry.ended
       : continuationFailure() ? copy().chat.runContinuationErrorTitle
       : stoppedUnknown() ? copy().chat.stopOutcomeUnknownTitle
@@ -10402,7 +10419,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     return <FlowerReplyOutcome current class={`flower-error-card flower-run-error${continuationFailure() ? ' flower-continuation-error' : ''}`}
       label={label()} detailsLabel={execution() ? copy().chat.viewExecutionResult : copy().chat.runErrorDetails} closeLabel={copy().computer.close} action={<>
         <Show when={reportFailure()} fallback={recovery()}>
-          <FlowerFailureRetry loading={retryPending()} disabled={retryBlocked() || !reportTarget() || !resumeSelectionReady()}
+          <FlowerFailureRetry loading={retryPending()} disabled={unavailable() || retryBlocked() || !reportTarget() || !resumeSelectionReady()}
             onClick={() => {
               const target = reportTarget();
               if (target) void retryThreadContinuation(targetThread, undefined, target);

@@ -107,3 +107,46 @@ func TestExecutionConfigurationSurvivesRestartAndRejectsConflict(t *testing.T) {
 		t.Fatalf("lost execution config: %+v %v", got, err)
 	}
 }
+
+func TestBindExecutionTurnOnlyConfirmsExactReceipt(t *testing.T) {
+	ctx := t.Context()
+	db, err := Open(filepath.Join(t.TempDir(), "threads.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	a := ExecutionAuthority{RequestKey: "resume:one", ThreadID: "thread", EndpointID: "env", NamespacePublicID: "ns", UserPublicID: "user", PermissionType: "full_access", ExecutionConfigJSON: `{"Model":"saved"}`}
+	if err := db.PutExecutionAuthority(ctx, a); err != nil {
+		t.Fatal(err)
+	}
+	for _, field := range []string{"request", "thread", "endpoint", "namespace", "user"} {
+		copy := a
+		switch field {
+		case "request":
+			copy.RequestKey = "other"
+		case "thread":
+			copy.ThreadID = "other"
+		case "endpoint":
+			copy.EndpointID = "other"
+		case "namespace":
+			copy.NamespacePublicID = "other"
+		case "user":
+			copy.UserPublicID = "other"
+		}
+		if err := db.BindExecutionTurn(ctx, copy, "wrong"); !errors.Is(err, ErrExecutionAuthorityConflict) {
+			t.Fatalf("%s: %v", field, err)
+		}
+	}
+	for range 2 {
+		if err := db.BindExecutionTurn(ctx, a, "admitted"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := db.BindExecutionTurn(ctx, a, "different"); !errors.Is(err, ErrExecutionAuthorityConflict) {
+		t.Fatalf("rebound: %v", err)
+	}
+	r, err := db.GetExecutionAuthority(ctx, a.RequestKey)
+	if err != nil || r == nil || r.TurnID != "admitted" || r.ExecutionConfigJSON != a.ExecutionConfigJSON {
+		t.Fatal("lost frozen configuration or admission")
+	}
+}

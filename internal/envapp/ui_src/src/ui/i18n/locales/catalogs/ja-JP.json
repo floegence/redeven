@@ -5793,6 +5793,8 @@
       "runErrorTitle": "返信は未完了です",
       "runContinuationErrorTitle": "返信を続行できませんでした。",
       "retryReply": "返信を再試行",
+      "retryUnavailable": "再試行できません",
+      "writeMessage": "メッセージを書く",
       "preparingRetry": "再試行を準備しています…",
       "resumeTask": "前回のタスクを再開",
       "resumingTask": "再開中…",

@@ -4,13 +4,18 @@ title: Floret thread runtime integration
 tags: [ai, floret, threads, runtime]
 quality_exception: Typed Floret ThreadService lifecycle and restart contract covering canonical journal ownership, idempotent effects, and migration safety.
 lifecycle: contract
-reviewed_at: "2026-11-09"
+reviewed_at: "2026-12-21"
 ---
 # Summary
 
 Floret v7 ThreadService alone owns active/canonical lifecycle. It prepares historical sources once on upgrade. Redeven authorizes endpoints, resources and provider/tool effects. Canonical records deduplicate; drafts and execution tokens stay transient. Send/Respond/Cancel/Retry/CompactContext return typed state before continuation.
 
 # Contract
+
+## Resume and Retry
+Bind the frozen Resume receipt on acknowledgment even if Agent creation fails. For unbound failed Resumes, use the scoped Floret `ThreadTurnRequestReader` with exact thread, turn and run. Verify request, endpoint, user, namespace and configuration. Expose `can_retry` in history and live updates. Missing proof or uncertain effects disable Retry.
+
+Only explicit Retry can bind a verified orphan after rechecking caller and execution. Preserve configuration and renew effect and terminal consent.
 
 ## Typed runtime
 Use optional ThreadGoalController/WithAgentGoals for [Goals](flower-goals.md). See [adapter](floret-redeven-adapter-and-projection.md).
@@ -35,6 +40,7 @@ Use published Floret only. Exclude internals, private reads, sibling wiring and 
 
 # Evidence
 
+- [Resume after restart](../../internal/ai/flower_resume_retry_test.go)
 - `redeven:go.mod` - Source.
 - `redeven:internal/session/floret_v7_dependency_contract_test.go` - Published v7 only.
 - v7.107.5 schema 36 restricts pending Activity to tools even with shared thinking IDs. Rebuild schema-35 manifests from canonical source. Disable corrupt threads without product repair. Git `072007763` lists released-writer and overlap tests.

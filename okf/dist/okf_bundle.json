@@ -7681,7 +7681,7 @@
       "frontmatter": {
         "lifecycle": "contract",
         "quality_exception": "Typed Floret ThreadService lifecycle and restart contract covering canonical journal ownership, idempotent effects, and migration safety.",
-        "reviewed_at": "2026-11-09",
+        "reviewed_at": "2026-12-21",
         "tags": [
           "ai",
           "floret",
@@ -7691,15 +7691,15 @@
         "title": "Floret thread runtime integration",
         "type": "AI Runtime Contract"
       },
-      "body_length": 2503,
+      "body_length": 3092,
       "summary": "Floret v7 ThreadService alone owns active/canonical lifecycle. It prepares historical sources once on upgrade. Redeven authorizes endpoints, resources and provider/tool effects. Canonical records deduplicate; drafts and execution tokens stay transient. Send/Respond/Cancel/Retry/CompactContext return typed state before continuation.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "## Typed runtime\nUse optional ThreadGoalController/WithAgentGoals for [Goals](flower-goals.md). See [adapter](floret-redeven-adapter-and-projection.md).\n\nVerify both v12 retained-output projections on continuation. Only verified range-render changes reset native state. Reject other prefix drift predispatch without rewrite or replay.\n\nv7.109.1 accepts interleaved late host-work receipts under verified original execution identity. Reject other foreign entries, missing members and invalid ancestry.\n\nAutomatic returns use dispatch receipts. User sends assert persisted model. Coordinators never replay computer primitives. [Report recovery](../architecture/project-worker-routing.md#return-and-recovery) reauthorizes selected model without resending input.\n\n## Automatic display preparation\nTrack public readiness per thread. Reuse anchors on restart. Index hidden Activity at detail read only. Isolate failures and avoid global sweeps.\n\n## Identical consecutive tool calls\nv7.98.0 counts all calls, including provider-hosted. Match tool and arguments including description, numeric precision, types, strings and array order. Ignore JSON formatting, object order, IDs, fragments and transport retries. Different calls break streaks within batches. Exempt completed bounded waits and changed polling tokens.\n\nAt limit persist paired rejection before authorization. Allow one model adjustment or summary. Stop on repetition. Admitted child events reset at next request. Preserve sibling results and reports across failure, restart and explicit Retry. No polling heuristics, replay or child restart.",
-          "char_count": 1598
+          "body": "## Resume and Retry\nBind the frozen Resume receipt on acknowledgment even if Agent creation fails. For unbound failed Resumes, use the scoped Floret `ThreadTurnRequestReader` with exact thread, turn and run. Verify request, endpoint, user, namespace and configuration. Expose `can_retry` in history and live updates. Missing proof or uncertain effects disable Retry.\n\nOnly explicit Retry can bind a verified orphan after rechecking caller and execution. Preserve configuration and renew effect and terminal consent.\n\n## Typed runtime\nUse optional ThreadGoalController/WithAgentGoals for [Goals](flower-goals.md). See [adapter](floret-redeven-adapter-and-projection.md).\n\nVerify both v12 retained-output projections on continuation. Only verified range-render changes reset native state. Reject other prefix drift predispatch without rewrite or replay.\n\nv7.109.1 accepts interleaved late host-work receipts under verified original execution identity. Reject other foreign entries, missing members and invalid ancestry.\n\nAutomatic returns use dispatch receipts. User sends assert persisted model. Coordinators never replay computer primitives. [Report recovery](../architecture/project-worker-routing.md#return-and-recovery) reauthorizes selected model without resending input.\n\n## Automatic display preparation\nTrack public readiness per thread. Reuse anchors on restart. Index hidden Activity at detail read only. Isolate failures and avoid global sweeps.\n\n## Identical consecutive tool calls\nv7.98.0 counts all calls, including provider-hosted. Match tool and arguments including description, numeric precision, types, strings and array order. Ignore JSON formatting, object order, IDs, fragments and transport retries. Different calls break streaks within batches. Exempt completed bounded waits and changed polling tokens.\n\nAt limit persist paired rejection before authorization. Allow one model adjustment or summary. Stop on repetition. Admitted child events reset at next request. Preserve sibling results and reports across failure, restart and explicit Retry. No polling heuristics, replay or child restart.",
+          "char_count": 2115
         },
         {
           "id": "boundaries",
@@ -7712,8 +7712,8 @@
           "id": "evidence",
           "title": "Evidence",
           "level": 1,
-          "body": "- `redeven:go.mod` - Source.\n- `redeven:internal/session/floret_v7_dependency_contract_test.go` - Published v7 only.\n- v7.107.5 schema 36 restricts pending Activity to tools even with shared thinking IDs. Rebuild schema-35 manifests from canonical source. Disable corrupt threads without product repair. Git `072007763` lists released-writer and overlap tests.",
-          "char_count": 360
+          "body": "- [Resume after restart](../../internal/ai/flower_resume_retry_test.go)\n- `redeven:go.mod` - Source.\n- `redeven:internal/session/floret_v7_dependency_contract_test.go` - Published v7 only.\n- v7.107.5 schema 36 restricts pending Activity to tools even with shared thinking IDs. Rebuild schema-35 manifests from canonical source. Disable corrupt threads without product repair. Git `072007763` lists released-writer and overlap tests.",
+          "char_count": 432
         }
       ],
       "evidence": [
@@ -29266,5 +29266,5 @@
       ]
     }
   ],
-  "source_sha256": "c77fca0cd646c52c1e5d6d90650a36d7f31a883fe1a53f0a8bb674214f0e354d"
+  "source_sha256": "0786ad02f0deea3947d3e79864d6067980158c4a5eaffb48346c912089736e22"
 }

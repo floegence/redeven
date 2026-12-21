@@ -891,7 +891,7 @@ export type FlowerThreadSnapshot = Readonly<{
   status: FlowerThreadStatus;
   active_run_id?: string;
   // Detail-only projection of the accepted canonical current, including terminal identity.
-  current_execution?: Readonly<{ turn_id: string; run_id: string; status: FlowerThreadStatus; turn_kind?: FlowerTurnKind; can_resume?: boolean }>;
+  current_execution?: Readonly<{ turn_id: string; run_id: string; status: FlowerThreadStatus; turn_kind?: FlowerTurnKind; can_resume?: boolean; can_retry?: boolean }>;
   run_progress?: FlowerRunProgress | null;
   approval_pending?: boolean;
   approval_pending_count?: number;
@@ -1213,6 +1213,7 @@ export type FlowerRuntimeCurrentView = Readonly<{
   turns?: readonly FlowerRuntimeTurn[] | null;
   turn_kind?: FlowerTurnKind;
   can_resume?: boolean;
+  can_retry?: boolean;
   cancellation?: FlowerThreadCancellation;
   restored_inputs?: readonly FlowerRestoredInput[];
   thread_id: string;
@@ -1266,7 +1267,7 @@ export type FlowerRuntimeUpdate = Readonly<{
   run_id?: string;
   base_version: number;
   view_version: number;
-  facts: Pick<FlowerRuntimeCurrentView, 'pause_count' | 'pausing' | 'computer_view' | 'activity' | 'attention' | 'turn_kind' | 'can_resume' | 'last_outcome' | 'cancellation' | 'run_progress' | 'sampled_at_ms' | 'error' | 'run_error_code' | 'run_error_detail'> & { queue_count: number };
+  facts: Pick<FlowerRuntimeCurrentView, 'pause_count' | 'pausing' | 'computer_view' | 'activity' | 'attention' | 'turn_kind' | 'can_resume' | 'can_retry' | 'last_outcome' | 'cancellation' | 'run_progress' | 'sampled_at_ms' | 'error' | 'run_error_code' | 'run_error_detail'> & { queue_count: number };
   items?: readonly Readonly<{
     kind: 'add' | 'replace' | 'remove' | 'append' | 'body';
     draft_disposition?: FlowerDraftDisposition;

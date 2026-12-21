@@ -5793,6 +5793,8 @@
       "runErrorTitle": "Antwort unvollständig",
       "runContinuationErrorTitle": "Die Antwort konnte nicht fortgesetzt werden.",
       "retryReply": "Antwort erneut versuchen",
+      "retryUnavailable": "Kein erneuter Versuch möglich",
+      "writeMessage": "Nachricht schreiben",
       "preparingRetry": "Neuer Versuch wird vorbereitet…",
       "resumeTask": "Letzte Aufgabe fortsetzen",
       "resumingTask": "Wird fortgesetzt…",

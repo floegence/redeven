@@ -1511,6 +1511,17 @@ describe('Local Environment Redi surface adapter', () => {
     expect(calls[0].body).toEqual({});
   });
 
+  it('preserves a retry conflict with the exact failed execution over Desktop IPC', async () => {
+    const bridge = bridgeFor(() => ({ ok: true }));
+    const request = vi.mocked(bridge.requestRuntimeFlower);
+    const error = { code: 'THREAD_RETRY_UNAVAILABLE', status: 409, message: 'This reply can no longer be retried.' };
+    request.mockResolvedValueOnce({ ok: false, failureKind: 'response', error });
+    const adapter = createLocalEnvironmentFlowerSurfaceAdapter(bridge);
+    const target = { turn_id: 'resume', run_id: 'failed-run' };
+    await expect(adapter.retryThread('thread', target)).rejects.toMatchObject(error);
+    expect(request.mock.calls.map(([r]) => r.body)).toEqual([target]);
+  });
+
   it('preserves the terminal challenge and pins the explicit retry decision over Desktop IPC', async () => {
     const bridge = bridgeFor(() => ({ ok: true }));
     const pinned = { turn_id: 'failed', run_id: 'run' };

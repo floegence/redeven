@@ -12,6 +12,53 @@ import { adapter, liveBootstrap, renderSurfaceWithAdapterProps, thread, waitFor 
 
 afterEach(() => document.documentElement.classList.remove('dark'));
 
+function failedResume(canRetry: boolean, version = 1) {
+  const execution = { turn_id: 'resume-turn', run_id: 'resume-run', turn_kind: 'resume' as const, can_retry: canRetry };
+  const failed = thread({ status: 'failed', current_execution: { ...execution, status: 'failed' }, error: { code: 'floret_engine_failed', message: 'Failed before the first reply.' } });
+  const view = liveBootstrap(failed, version);
+  return { ...view, current: { ...view.current, ...execution } };
+}
+
+it('offers a draft-preserving composer action when the failed Resume has no matching receipt', async () => {
+  await page.viewport(390, 844);
+  const view = failedResume(false);
+  const base = { ...adapter(true), listThreads: vi.fn(async () => [view.thread]), loadThread: vi.fn(async () => view) };
+  const root = renderSurfaceWithAdapterProps(base, { focusThreadRequest: { request_id: 'unavailable', thread_id: view.thread.thread_id } });
+  await waitFor(() => Boolean(root.querySelector('.flower-run-error') && root.querySelector('.flower-composer textarea:not(:disabled)')));
+  const notice = root.querySelector<HTMLElement>('.flower-run-error')!;
+  expect(notice.textContent).toContain('Retry unavailable');
+  expect(notice.textContent).not.toContain('Retry reply');
+  const composer = root.querySelector<HTMLTextAreaElement>('.flower-composer textarea')!;
+  await userEvent.fill(composer, 'unsent draft');
+  const action = [...notice.querySelectorAll('button')].find(button => button.textContent === 'Write a message')!;
+  action.focus();
+  await userEvent.keyboard('{Enter}');
+  await waitFor(() => document.activeElement === composer);
+  expect(composer.value).toBe('unsent draft');
+  expect(notice.scrollWidth).toBeLessThanOrEqual(notice.clientWidth + 1);
+  expect(base.retryThread).not.toHaveBeenCalled();
+});
+
+it.each(['preflight', 'conflict'] as const)('refreshes a failed Resume on %s without replay or a raw error', async stage => {
+  let view = failedResume(true);
+  const retryThread = vi.fn(async () => {
+    view = failedResume(false, 2);
+    throw Object.assign(new Error('thread continuation retry unavailable'), { code: 'THREAD_RETRY_UNAVAILABLE' });
+  });
+  const base = { ...adapter(true), listThreads: vi.fn(async () => [view.thread]), loadThread: vi.fn(async () => view), retryThread };
+  const root = renderSurfaceWithAdapterProps(base, { focusThreadRequest: { request_id: 'retry', thread_id: view.thread.thread_id } });
+  const notice = () => root.querySelector<HTMLElement>('.flower-run-error');
+  await waitFor(() => Boolean(notice()?.textContent?.includes('Retry reply')));
+  if (stage === 'preflight') view = failedResume(false, 2);
+  const retry = [...notice()!.querySelectorAll('button')].find(button => button.textContent === 'Retry reply')!;
+  retry.click();
+  retry.click();
+  await waitFor(() => Boolean(notice()?.textContent?.includes('Retry unavailable')));
+  expect(retryThread).toHaveBeenCalledTimes(stage === 'preflight' ? 0 : 1);
+  if (stage === 'conflict') expect(retryThread).toHaveBeenCalledWith(view.thread.thread_id, { turn_id: 'resume-turn', run_id: 'resume-run' });
+  expect(document.body.textContent).not.toContain('thread continuation retry unavailable');
+});
+
 it.each(['provider_request_failed', 'floret_future_failure', 'unknown_future_code'])('uses the same reply details dialog for %s without inventing retry authority', async code => {
   const failed = thread({ status: 'failed', error: { code, message: 'Failure detail.' } });
   const base = { ...adapter(true), listThreads: vi.fn(async () => [failed]), loadThread: vi.fn(async () => liveBootstrap(failed)) };

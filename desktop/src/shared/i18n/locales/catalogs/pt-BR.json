@@ -710,6 +710,8 @@
       "runErrorTitle": "Resposta incompleta",
       "runContinuationErrorTitle": "Não foi possível continuar a resposta.",
       "retryReply": "Tentar resposta novamente",
+      "retryUnavailable": "Não é possível tentar de novo",
+      "writeMessage": "Escrever mensagem",
       "preparingRetry": "Preparando nova tentativa…",
       "resumeTask": "Retomar a última tarefa",
       "resumingTask": "Retomando…",

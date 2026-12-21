@@ -5793,6 +5793,8 @@
       "runErrorTitle": "Respuesta incompleta",
       "runContinuationErrorTitle": "No se pudo continuar la respuesta.",
       "retryReply": "Reintentar respuesta",
+      "retryUnavailable": "No se puede reintentar",
+      "writeMessage": "Escribir mensaje",
       "preparingRetry": "Preparando el reintento…",
       "resumeTask": "Reanudar la última tarea",
       "resumingTask": "Reanudando…",

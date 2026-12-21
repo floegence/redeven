@@ -89,6 +89,7 @@ func (s *Service) continueConversation(ctx context.Context, meta *session.Meta, 
 	}
 	defer unlock()
 	var sourceTurn identity.TurnID
+	var sourceKind flruntime.TurnKind
 	var requestID string
 	var target flruntime.ResumeThreadInput
 	if resume != nil {
@@ -106,10 +107,11 @@ func (s *Service) continueConversation(ctx context.Context, meta *session.Meta, 
 		if retry.TurnID != "" && (summary.TurnID != retry.TurnID || summary.RunID != retry.RunID) {
 			return RetryThreadContinuationResponse{}, ErrRunChanged
 		}
-		if retry.Report != nil && (summary.TurnKind != flruntime.TurnKindHostWorkContinuation || summary.Failure == nil || summary.Failure.Code == flruntime.ThreadTurnFailureEffectOutcomeUnknown) {
+		if summary.Failure != nil && summary.Failure.Code == flruntime.ThreadTurnFailureEffectOutcomeUnknown ||
+			retry.Report != nil && (summary.TurnKind != flruntime.TurnKindHostWorkContinuation || summary.Failure == nil) {
 			return RetryThreadContinuationResponse{}, ErrThreadContinuationRetryUnavailable
 		}
-		sourceTurn = summary.TurnID
+		sourceTurn, sourceKind = summary.TurnID, summary.TurnKind
 		retry.TurnID, retry.RunID = summary.TurnID, summary.RunID
 		requestID, err = newProductRequestID("retry_")
 		if err != nil {
@@ -117,18 +119,23 @@ func (s *Service) continueConversation(ctx context.Context, meta *session.Meta, 
 		}
 	}
 	requestKey := flruntime.RequestKey(requestID)
-	s.mu.Lock()
-	db := s.threadsDB
-	s.mu.Unlock()
+	db := s.snapshotThreadStore()
 	if db == nil {
 		return RetryThreadContinuationResponse{}, errors.New("threads store not ready")
 	}
-	authority, err := db.GetExecutionAuthorityByTurn(ctx, threadID, sourceTurn.String())
+	source := flruntime.ThreadExecutionTarget{ThreadID: identity.ThreadID(threadID), TurnID: sourceTurn, RunID: retry.RunID}
+	if resume != nil {
+		source.RunID = resume.RunID
+	}
+	authority, err := s.continuationAuthority(ctx, meta, db, source, sourceKind)
 	if err != nil {
 		return RetryThreadContinuationResponse{}, err
 	}
-	if authority == nil || authority.EndpointID != meta.EndpointID || authority.UserPublicID != meta.UserPublicID || authority.NamespacePublicID != meta.NamespacePublicID {
-		return RetryThreadContinuationResponse{}, ErrThreadContinuationRetryUnavailable
+	if authority.TurnID == "" {
+		// Repair only a proven orphan on an explicit, freshly authorized retry.
+		if err := db.BindExecutionTurn(ctx, *authority, sourceTurn.String()); err != nil {
+			return RetryThreadContinuationResponse{}, err
+		}
 	}
 	currentAuthority, err := executionAuthorityFromMeta(meta, threadID, requestID, "", authority.PermissionType)
 	if err != nil {
@@ -144,11 +151,30 @@ func (s *Service) continueConversation(ctx context.Context, meta *session.Meta, 
 		if err := s.prepareResumeAuthority(ctx, meta, db, typed, target, resume.ExpectedSettingsRevision, currentAuthority); err != nil {
 			return RetryThreadContinuationResponse{}, err
 		}
-		_, err = resumer.Resume(ctx, target)
-		if err == nil {
-			s.recordSidebarInteraction(ctx, endpointID, threadID, requestID, 0)
+		ack, err := resumer.Resume(ctx, target)
+		if err != nil {
+			return RetryThreadContinuationResponse{}, err
 		}
-		return RetryThreadContinuationResponse{OK: err == nil}, err
+		if ack.ThreadID != target.ThreadID || ack.RequestKey != target.RequestKey() {
+			return RetryThreadContinuationResponse{}, ErrRunChanged
+		}
+		persistCtx, cancel := context.WithTimeout(context.Background(), s.persistTimeout())
+		defer cancel()
+		if ack.TurnID == "" || ack.RunID == "" {
+			// A previously completed command may return only its request key on
+			// Floret v7.172.2. Never attach it to the current execution.
+			prior, err := db.GetExecutionAuthority(persistCtx, requestID)
+			if err != nil {
+				return RetryThreadContinuationResponse{}, err
+			}
+			if ack.TurnID != "" || ack.RunID != "" || !matchesExecutionOwner(prior, meta, threadID) || prior.TurnID == "" {
+				return RetryThreadContinuationResponse{}, ErrRunChanged
+			}
+		} else if err := db.BindExecutionTurn(persistCtx, currentAuthority, ack.TurnID.String()); err != nil {
+			return RetryThreadContinuationResponse{}, err
+		}
+		s.recordSidebarInteraction(persistCtx, endpointID, threadID, requestID, 0)
+		return RetryThreadContinuationResponse{OK: true}, nil
 	}
 	commands, ok := typed.(flruntime.ThreadCommandService)
 	if !ok {
@@ -159,7 +185,7 @@ func (s *Service) continueConversation(ctx context.Context, meta *session.Meta, 
 		return RetryThreadContinuationResponse{}, err
 	}
 	ack, err := commands.RetryAck(ctx, flruntime.RetryInput{ThreadID: identity.ThreadID(threadID), SourceTurnID: sourceTurn, RequestKey: requestKey})
-	if err != nil || ack.TurnID == "" || ack.ThreadID != identity.ThreadID(threadID) || ack.RequestKey != requestKey {
+	if err != nil || ack.TurnID == "" || ack.RunID == "" || ack.ThreadID != identity.ThreadID(threadID) || ack.RequestKey != requestKey {
 		if pending != nil {
 			s.floretEffects.drop(identity.ThreadID(threadID), requestID)
 			pending.abort()
@@ -172,7 +198,7 @@ func (s *Service) continueConversation(ctx context.Context, meta *session.Meta, 
 	s.recordSidebarInteraction(ctx, endpointID, threadID, requestID, 0)
 	persistCtx, cancelPersist := context.WithTimeout(context.Background(), s.persistTimeout())
 	defer cancelPersist()
-	if err := s.persistExecutionAuthorityRecord(persistCtx, authority, requestID, ack.TurnID.String()); err != nil {
+	if err := db.BindExecutionTurn(persistCtx, *authority, ack.TurnID.String()); err != nil {
 		return RetryThreadContinuationResponse{}, err
 	}
 	return RetryThreadContinuationResponse{OK: true}, nil
@@ -212,8 +238,16 @@ func (s *Service) prepareWorkerReportRetry(ctx context.Context, meta *session.Me
 
 func (s *Service) prepareResumeAuthority(ctx context.Context, meta *session.Meta, db *threadstore.Store, runtime flruntime.ThreadService, target flruntime.ResumeThreadInput, expectedRevision *int64, authority threadstore.ExecutionAuthority) error {
 	existing, err := db.GetExecutionAuthority(ctx, authority.RequestKey)
-	if err != nil || existing != nil && existing.TurnID != "" {
+	if err != nil {
 		return err
+	}
+	if existing != nil {
+		if !matchesExecutionOwner(existing, meta, authority.ThreadID) {
+			return ErrThreadContinuationRetryUnavailable
+		}
+		if existing.TurnID != "" {
+			return nil
+		}
 	}
 	summary, err := threadSummaryFromRuntime(ctx, runtime, target.ThreadID)
 	if err != nil {

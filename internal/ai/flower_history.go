@@ -62,6 +62,7 @@ type FlowerHistoryWindow struct {
 	QueuedCount          *int    `json:"queued_count,omitempty"`
 	hasStopCandidate     bool
 	computerEvidence     *FlowerComputerEvidence
+	canRetry             *bool
 	OutlineSupported     bool `json:"outline_supported,omitempty"`
 	precedingCompaction  uint64
 	compactionAnchors    []flruntime.ThreadContextCompaction
@@ -365,6 +366,9 @@ func (s *Service) GetFlowerThreadHistory(ctx context.Context, meta *session.Meta
 	}
 	if window == nil || window.Summary == nil || window.Summary.ID != current.ThreadID {
 		return nil, errors.New("canonical history baseline has no matching summary")
+	}
+	if window.canRetry == nil {
+		window.canRetry = s.flowerViewRetry(ctx, meta, current)
 	}
 	shared := settings.EndpointID != meta.EndpointID
 	if shared {

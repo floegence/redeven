@@ -156,8 +156,14 @@ func TestRetryThreadContinuationBindsAuthorityToEveryRetryTurn(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if persisted == nil || persisted.TurnID != input.SourceTurnID.String() || persisted.UserPublicID != meta.UserPublicID || persisted.ChannelID != meta.ChannelID || persisted.PermissionType != "approval_required" {
+		if persisted == nil || persisted.TurnID != "" || persisted.UserPublicID != meta.UserPublicID || persisted.ChannelID != meta.ChannelID || persisted.PermissionType != "approval_required" {
 			t.Fatalf("authority before retry=%#v, source_turn=%q", persisted, input.SourceTurnID)
+		}
+		// A staged retry must already identify its owner and configuration,
+		// while a lookup by source turn must still resolve the original request.
+		prior, err := store.GetExecutionAuthorityByTurn(ctx, threadID, input.SourceTurnID.String())
+		if err != nil || prior == nil || prior.RequestKey == persisted.RequestKey || prior.ExecutionConfigJSON != persisted.ExecutionConfigJSON {
+			t.Fatalf("pending retry displaced its source: %v", err)
 		}
 		turnID := retryTurns[retryCount]
 		retryCount++
@@ -168,7 +174,7 @@ func TestRetryThreadContinuationBindsAuthorityToEveryRetryTurn(t *testing.T) {
 		if cancelAcceptedRetry != nil {
 			cancelAcceptedRetry()
 		}
-		return flruntime.ThreadCommandAck{ThreadID: current.ThreadID, TurnID: current.TurnID, RequestKey: input.RequestKey}, nil
+		return flruntime.ThreadCommandAck{ThreadID: current.ThreadID, TurnID: current.TurnID, RunID: identity.RunID("run-" + turnID.String()), RequestKey: input.RequestKey}, nil
 	}
 	svc := &Service{stateDir: t.TempDir(), threadsDB: store, threadRuntime: runtime, floretEffects: newFloretEffectAdapter()}
 

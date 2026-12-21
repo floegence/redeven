@@ -1,6 +1,6 @@
 import { openReplyDetails } from './flowerReplyOutcome.testHarness';
 import { expect, it, vi } from 'vitest';
-import { activityItem, activityTimeline, adapter, deferred, inputRequest, liveBootstrap, renderSurfaceWithAdapterProps, runtimeCurrentView, subagentDetail, subagentSummary, thread, waitFor } from './FlowerSurface.navigation.testHarness';
+import { activityItem, activityTimeline, adapter, deferred, inputRequest, liveBootstrap, openThreadStatus, renderSurfaceWithAdapterProps, runtimeCurrentView, subagentDetail, subagentSummary, thread, waitFor } from './FlowerSurface.navigation.testHarness';
 import { flowerTurnAdmissionError } from '../../../../flower_ui/src/flowerTurnAdmission';
 import type { FlowerLiveStreamEnvelope, FlowerRuntimeCurrentView } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
 
@@ -44,6 +44,7 @@ async function mountChild(kind?: 'context_compaction' | 'goal_continuation') {
 }
 
 async function openChildDetail(surface: HTMLElement) {
+  await openThreadStatus(surface);
   await waitFor(() => surface.querySelector('[data-flower-subagent-row]') !== null);
   await waitFor(() => document.querySelector('[data-flower-subagent-row]') !== null);
   document.querySelector<HTMLButtonElement>('[data-flower-subagent-row]')!.click();
@@ -60,7 +61,7 @@ it('retries only the failed child while its parent runs and releases controls af
   expect(state.retry().disabled).toBe(true);
   expect(document.querySelector('.flower-subagent-detail-window .flower-run-error .text-xs[role="status"]')?.textContent).toBe('Preparing to retry…');
   expect(state.surface.querySelector('.flower-model-status-lane')?.textContent).not.toContain('Preparing to retry…');
-  expect(state.retryThread).toHaveBeenCalledWith(state.child.thread_id);
+  expect(state.retryThread).toHaveBeenCalledWith(state.child.thread_id, { turn_id: 'turn-1', run_id: 'child-run' });
   pending.reject(new Error('connection unavailable'));
   await waitFor(() => !state.retry().disabled);
   state.retry().click();
@@ -74,7 +75,7 @@ it('uses upstream Retry for a failed child goal continuation without a second co
   const state = await mountChild('goal_continuation');
   state.retry().click();
   await waitFor(() => state.retryThread.mock.calls.length === 1);
-  expect(state.retryThread).toHaveBeenCalledWith(state.child.thread_id);
+  expect(state.retryThread).toHaveBeenCalledWith(state.child.thread_id, { turn_id: 'turn-1', run_id: 'child-run' });
   expect(state.compactThreadContext).not.toHaveBeenCalled();
   await waitFor(() => document.querySelector('.flower-subagent-detail-window .flower-run-error') === null);
 });

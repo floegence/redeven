@@ -717,6 +717,8 @@
       "runErrorTitle": "Ответ не завершён",
       "runContinuationErrorTitle": "Не удалось продолжить ответ.",
       "retryReply": "Повторить ответ",
+      "retryUnavailable": "Повтор недоступен",
+      "writeMessage": "Написать сообщение",
       "preparingRetry": "Подготовка к повторной попытке…",
       "resumeTask": "Продолжить последнюю задачу",
       "resumingTask": "Возобновление…",

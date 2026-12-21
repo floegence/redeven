@@ -5793,6 +5793,8 @@
       "runErrorTitle": "回覆未完成",
       "runContinuationErrorTitle": "回覆未能繼續。",
       "retryReply": "重試回覆",
+      "retryUnavailable": "無法重試此回覆",
+      "writeMessage": "撰寫新訊息",
       "preparingRetry": "正在準備重試…",
       "resumeTask": "繼續上次的任務",
       "resumingTask": "正在繼續…",

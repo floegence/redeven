@@ -129,6 +129,32 @@ func scanExecutionAuthority(row rowScanner, authority *ExecutionAuthority) error
 	return nil
 }
 
+// BindExecutionTurn attaches a confirmed admission to its staged request. A
+// repeated acknowledgement may confirm the same turn, never move the binding
+// or replace the frozen configuration with that of the preceding turn.
+func (s *Store) BindExecutionTurn(ctx context.Context, a ExecutionAuthority, turnID string) error {
+	if s == nil || s.db == nil {
+		return errors.New("store not initialized")
+	}
+	if strings.TrimSpace(turnID) == "" || a.RequestKey == "" || a.ThreadID == "" || a.UserPublicID == "" || a.EndpointID == "" {
+		return ErrExecutionAuthorityConflict
+	}
+	result, err := s.db.ExecContext(ctxOrBackground(ctx), `UPDATE ai_flower_execution_authority SET turn_id = ?
+ WHERE request_key = ? AND thread_id = ? AND endpoint_id = ? AND namespace_public_id = ? AND user_public_id = ?
+ AND (turn_id = '' OR turn_id = ?)`, turnID, a.RequestKey, a.ThreadID, a.EndpointID, a.NamespacePublicID, a.UserPublicID, turnID)
+	if err != nil {
+		return err
+	}
+	n, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if n != 1 {
+		return ErrExecutionAuthorityConflict
+	}
+	return nil
+}
+
 func (s *Store) GetExecutionAuthority(ctx context.Context, requestKey string) (*ExecutionAuthority, error) {
 	if s == nil || s.db == nil {
 		return nil, errors.New("store not initialized")

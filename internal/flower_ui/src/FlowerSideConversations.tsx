@@ -798,7 +798,7 @@ export function createFlowerSideConversations(options: {
     const child = p.child, turn = execution.turn_id, run = execution.run_id;
     const mayRetry = () => {
       const view = detail();
-      return current(p) && !loading() && view?.current.turn_id === turn && view.current.run_id === run && view.thread.status === 'failed'
+      return current(p) && !loading() && view?.current.turn_id === turn && view.current.run_id === run && view.current.can_retry !== false && view.thread.status === 'failed'
         && !view.thread.active_run_id && !view.thread.approval_pending && !view.thread.input_request && !view.thread.queued_turn_count
         && !view.thread.read_only_reason && options.adapter().canMutate !== false && !submission() && retrying() !== p;
     };
@@ -806,12 +806,17 @@ export function createFlowerSideConversations(options: {
       if (!api.retryReply || !mayRetry()) return;
       setRetrying(p);
       try { await api.retryReply(p.parent, child, turn, run); if (current(p)) refreshAll(); }
-      catch (cause) { if (current(p)) fail(cause); }
-      finally { if (retrying() === p) setRetrying(undefined); }
+      catch (cause) {
+        if (!current(p)) return;
+        if ((cause as { code?: string } | null)?.code === 'THREAD_RETRY_UNAVAILABLE') {
+          fail(new Error(copy().chat.retryUnavailable));
+          refreshAll();
+        } else fail(cause);
+      } finally { if (retrying() === p) setRetrying(undefined); }
     };
-    return <FlowerReplyOutcome current class="flower-error-card flower-run-error" label={copy().chat.runErrorTitle}
+    return <FlowerReplyOutcome current class="flower-error-card flower-run-error" label={detail()?.current.can_retry === false && error.code !== 'floret_effect_outcome_unknown' ? copy().chat.retryUnavailable : copy().chat.runErrorTitle}
       detailsLabel={copy().chat.runErrorDetails} closeLabel={copy().computer.close}
-      action={<Show when={api.retryReply && /^(provider_|chatgpt_)/.test(error.code ?? '')}><FlowerFailureRetry disabled={!mayRetry()} loading={retrying() === p} onClick={() => void retry()}>{copy().chat.retryReply}</FlowerFailureRetry></Show>}>
+      action={<Show when={api.retryReply && detail()?.current.can_retry !== false && (/^(provider_|chatgpt_)/.test(error.code ?? '') || (error.code === 'floret_engine_failed' && detail()?.current.can_retry === true))}><FlowerFailureRetry disabled={!mayRetry()} loading={retrying() === p} onClick={() => void retry()}>{copy().chat.retryReply}</FlowerFailureRetry></Show>}>
       {() => <FlowerTurnError load={async signal => api.turnError ? await api.turnError(p.parent, child, turn, run, signal) ?? error : error}
         summary={value => options.presentRunError?.(value) || value.message} loadingLabel={copy().chat.history.loading}
         failedLabel={copy().chat.toolActivity.detailUnavailable} retryLabel={copy().chat.toolActivity.reloadDetails}

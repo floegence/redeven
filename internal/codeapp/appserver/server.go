@@ -1777,6 +1777,14 @@ func (g *Server) writeAIStopReceipt(w http.ResponseWriter, meta *session.Meta, t
 	writeJSON(w, http.StatusOK, apiResp{OK: true, Data: resp})
 }
 
+func writeFlowerRetryError(w http.ResponseWriter, err error) {
+	if errors.Is(err, ai.ErrThreadContinuationRetryUnavailable) {
+		writeJSON(w, http.StatusConflict, apiResp{OK: false, ErrorCode: "THREAD_RETRY_UNAVAILABLE", Error: "This reply can no longer be retried."})
+		return
+	}
+	writeJSON(w, aiThreadActionHTTPStatus(err), apiResp{OK: false, Error: err.Error()})
+}
+
 func writeFlowerHistoryError(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, ai.ErrFlowerHistoryObserverUnavailable):
@@ -5671,7 +5679,7 @@ func (g *Server) handleAPI(w http.ResponseWriter, r *http.Request) {
 				}
 				result, err := aiSvc.RetryThreadExecution(bound, meta, child, expected)
 				if err != nil {
-					writeJSON(w, aiThreadActionHTTPStatus(err), apiResp{OK: false, Error: err.Error()})
+					writeFlowerRetryError(w, err)
 					return
 				}
 				writeJSON(w, http.StatusOK, apiResp{OK: true, Data: result})
@@ -6599,7 +6607,7 @@ func (g *Server) handleAPI(w http.ResponseWriter, r *http.Request) {
 					return
 				}
 				g.appendAudit(meta, "ai_thread_continuation_retry", "failure", map[string]any{"thread_id": threadID}, err)
-				writeJSON(w, aiThreadActionHTTPStatus(err), apiResp{OK: false, Error: err.Error()})
+				writeFlowerRetryError(w, err)
 				return
 			}
 			g.appendAudit(meta, "ai_thread_continuation_retry", "success", map[string]any{"thread_id": threadID}, nil)

@@ -138,6 +138,7 @@ type flowerPublicFacts struct {
 	PauseCount     int                           `json:"pause_count,omitempty"`
 	Pausing        bool                          `json:"pausing,omitempty"`
 	ComputerView   *computerView                 `json:"computer_view,omitempty"`
+	CanRetry       *bool                         `json:"can_retry,omitempty"`
 	CanResume      bool                          `json:"can_resume,omitempty"`
 	Activity       flruntime.ThreadActivity      `json:"activity"`
 	Attention      flruntime.AttentionSummary    `json:"attention"`
@@ -399,7 +400,7 @@ type flowerPublicUpdate struct {
 	RestoredInputs   *flruntime.ThreadComponent[[]flowerPublicRestoredInput]       `json:"restored_inputs,omitempty"`
 }
 
-func flowerUpdateJSONAt(update flruntime.ThreadUpdate, sampledAt time.Time, evidence *FlowerComputerEvidence) (json.RawMessage, error) {
+func flowerUpdateJSONAt(update flruntime.ThreadUpdate, sampledAt time.Time, evidence *FlowerComputerEvidence, canRetry *bool) (json.RawMessage, error) {
 	if update.ThreadID == "" || update.ViewVersion <= update.BaseVersion {
 		return nil, errors.New("Redi update requires exact identity and increasing versions")
 	}
@@ -407,6 +408,7 @@ func flowerUpdateJSONAt(update flruntime.ThreadUpdate, sampledAt time.Time, evid
 		return nil, errors.New("Redi update evidence requires the same thread and a current runtime version")
 	}
 	out := flowerPublicUpdate{ThreadID: update.ThreadID, TurnID: update.TurnID, RunID: update.RunID, BaseVersion: update.BaseVersion, ViewVersion: update.ViewVersion, Facts: projectFlowerFacts(update.Facts, update.ThreadID.String(), update.TurnID.String(), update.RunID.String(), sampledAt), ItemOrder: update.ItemOrder, Goal: update.Goal, ParentEvents: update.ParentEvents, Turns: update.Turns, ToolCallPreviews: update.ToolCallPreviews}
+	out.Facts.CanRetry = canRetry
 	if evidence != nil {
 		out.Facts.ComputerView = evidence.view
 	}

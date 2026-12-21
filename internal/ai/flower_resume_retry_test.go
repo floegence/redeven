@@ -2,6 +2,7 @@ package ai
 
 import (
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -13,6 +14,11 @@ import (
 )
 
 func TestFlowerRetryFailedResumeCompactsOnceAfterRestart(t *testing.T) {
+	t.Run("bound", func(t *testing.T) { testRetryFailedResume(t, false) })
+	t.Run("unbound", func(t *testing.T) { testRetryFailedResume(t, true) })
+}
+
+func testRetryFailedResume(t *testing.T, historical bool) {
 	var requests, summaries atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var req struct {
@@ -114,6 +120,22 @@ func TestFlowerRetryFailedResumeCompactsOnceAfterRestart(t *testing.T) {
 	if failed.TurnKind != flruntime.TurnKindResume || failed.Failure == nil || failed.Failure.Code != flruntime.ThreadTurnFailureProvider || summaries.Load() != 1 {
 		t.Fatalf("resume failure=%+v requests=%d summaries=%d", failed.Failure, requests.Load(), summaries.Load())
 	}
+	key := string((flruntime.ResumeThreadInput{ThreadID: failed.ThreadID, ExpectedTurnID: stopped.TurnID, ExpectedRunID: stopped.RunID}).RequestKey())
+	receipt, err := svc.threadsDB.GetExecutionAuthority(ctx, key)
+	if err != nil || receipt == nil || receipt.TurnID != failed.TurnID.String() {
+		t.Fatalf("resume was not bound: %v", err)
+	}
+	if historical {
+		// Reproduce a legacy host that stopped after admitting Resume and before
+		// its Agent factory could bind the staged receipt. Leave Floret untouched.
+		if n, err := svc.threadsDB.DeleteExecutionAuthorities(ctx, []string{key}); err != nil || n != 1 {
+			t.Fatalf("delete synthetic receipt: %v", err)
+		}
+		receipt.TurnID = ""
+		if err := svc.threadsDB.PutExecutionAuthority(ctx, *receipt); err != nil {
+			t.Fatal(err)
+		}
+	}
 	// Reopening the same store with a fresh agent home appends a managed
 	// context update after Resume. It must not displace the instruction.
 	previousHome := svc.agentHomeDir
@@ -124,10 +146,54 @@ func TestFlowerRetryFailedResumeCompactsOnceAfterRestart(t *testing.T) {
 	if svc.agentHomeDir == previousHome {
 		t.Fatal("expected a changed environment after restart")
 	}
-	if _, err := svc.RetryThreadExecution(ctx, meta, id, ResumeThreadRequest{TurnID: failed.TurnID, RunID: failed.RunID}); err != nil {
+	target := ResumeThreadRequest{TurnID: failed.TurnID, RunID: failed.RunID}
+	if historical {
+		_, supportsLookup := svc.threadRuntime.(turnRequestReader)
+		detail, err := svc.GetFlowerThreadHistory(ctx, meta, id, FlowerHistoryRequest{ReadingTail: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		raw, err := json.Marshal(detail)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var wire struct {
+			Current struct {
+				CanRetry *bool `json:"can_retry"`
+			} `json:"current"`
+		}
+		if err := json.Unmarshal(raw, &wire); err != nil || wire.Current.CanRetry == nil || *wire.Current.CanRetry != supportsLookup || strings.Contains(string(raw), `"request_key":"`+key+`"`) {
+			t.Fatalf("wrong retry presentation for request reader=%t: %v", supportsLookup, err)
+		}
+		foreign := *meta
+		foreign.UserPublicID = "foreign"
+		if _, err = svc.RetryThreadExecution(ctx, &foreign, id, target); !errors.Is(err, ErrThreadContinuationRetryUnavailable) {
+			t.Fatalf("foreign: %v", err)
+		}
+		if _, err = svc.RetryThreadExecution(ctx, meta, id, ResumeThreadRequest{TurnID: failed.TurnID, RunID: "stale"}); !errors.Is(err, ErrRunChanged) {
+			t.Fatalf("stale: %v", err)
+		}
+		if a, err := svc.threadsDB.GetExecutionAuthority(ctx, key); err != nil || a == nil || *a != *receipt {
+			t.Fatal("reading or rejecting a retry modified the receipt")
+		}
+		if !supportsLookup {
+			if _, err = svc.RetryThreadExecution(ctx, meta, id, target); !errors.Is(err, ErrThreadContinuationRetryUnavailable) {
+				t.Fatalf("unverified history: %v", err)
+			}
+			return
+		}
+	}
+	if _, err := svc.RetryThreadExecution(ctx, meta, id, target); err != nil {
 		t.Fatal(err)
 	}
 	recovered := settledAfter(failed.TurnID)
+	receipt.TurnID = failed.TurnID.String()
+	if a, err := svc.threadsDB.GetExecutionAuthority(ctx, key); err != nil || a == nil || *a != *receipt {
+		t.Fatal("retry lost the original frozen receipt")
+	}
+	if _, err = svc.RetryThreadExecution(ctx, meta, id, target); err == nil {
+		t.Fatal("repeated retry was admitted")
+	}
 	if *recovered.LastOutcome != flruntime.TurnOutcomeCompleted || recovered.Failure != nil || requests.Load() != 5 || summaries.Load() != 2 {
 		t.Fatalf("retry failure=%+v requests=%d summaries=%d", recovered.Failure, requests.Load(), summaries.Load())
 	}

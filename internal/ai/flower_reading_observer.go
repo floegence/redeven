@@ -113,6 +113,7 @@ func (s *Service) openFlowerReading(ctx, lifetime context.Context, meta *session
 			return empty, nil, nil, err
 		}
 	}
+	window.canRetry = s.flowerViewRetry(ctx, meta, view)
 	accepted = true
 	return view, window, sub, nil
 }

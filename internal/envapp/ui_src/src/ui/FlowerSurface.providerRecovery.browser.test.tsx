@@ -245,7 +245,7 @@ async function mountChildProviderRecovery(code = 'provider_missing_key') {
   ] } };
   const base = adapter();
   const loadThread = vi.fn(async (id: string) => liveBootstrap(id === parent.thread_id ? parent : failed));
-  const loadSubagentDetail = vi.fn(async () => subagentDetail({ summary: child, current: runtimeCurrentView(failed, 7) }));
+  const loadSubagentDetail = vi.fn(async () => subagentDetail({ summary: child, current: { ...runtimeCurrentView(failed, 7), run_id: 'failed-child-run' } }));
   const surface = renderSurfaceWithAdapterProps({ ...base, loadSettings: async () => snapshot, loadThread, listThreads: async () => [parent],
     loadSubagentDetail },
   { focusThreadRequest: { request_id: 'child-provider', thread_id: parent.thread_id } });
@@ -625,7 +625,7 @@ it('retries a failed child explicitly without resuming its parent or admitting c
   const reads = state.loadSubagentDetail.mock.calls.length;
   await userEvent.click(retry);
   await waitFor(() => vi.mocked(state.base.retryThread).mock.calls.length === 1 && !retry.disabled);
-  expect(state.base.retryThread).toHaveBeenCalledWith(state.child.thread_id);
+  expect(state.base.retryThread).toHaveBeenCalledWith(state.child.thread_id, { turn_id: 'turn-1', run_id: 'failed-child-run' });
   expect(state.loadSubagentDetail.mock.calls.length).toBeGreaterThan(reads);
   expect(state.base.launchTurn).not.toHaveBeenCalled();
   expect(state.surface.textContent).toContain(state.parent.title);

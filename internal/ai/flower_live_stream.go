@@ -97,6 +97,7 @@ type FlowerLiveStreamEnvelope struct {
 	Update                 *flruntime.ThreadUpdate    `json:"update,omitempty"`
 	SubagentUpdate         *flruntime.ThreadUpdate    `json:"subagent_update,omitempty"`
 	updateEvidence         *FlowerComputerEvidence
+	canRetry               *bool
 	Current                *flruntime.ThreadView         `json:"current,omitempty"`
 	SubagentCurrent        *flruntime.ThreadView         `json:"subagent_current,omitempty"`
 	ChildChange            *FlowerChildChange            `json:"child_change,omitempty"`
@@ -907,6 +908,7 @@ func newFlowerLiveEncodedBatch(envelope FlowerLiveStreamEnvelope) *flowerLiveEnc
 			if flowerLiveGrowthOnlyUpdate(update) {
 				change := update.Items[0]
 				projection := projectFlowerFacts(update.Facts, update.ThreadID.String(), update.TurnID.String(), update.RunID.String(), sampledAt)
+				projection.CanRetry = envelope.canRetry
 				if envelope.updateEvidence != nil {
 					projection.ComputerView = envelope.updateEvidence.view
 				}

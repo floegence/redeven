@@ -18,6 +18,15 @@ import (
 	"github.com/floegence/redeven/internal/session"
 )
 
+func TestRetryUnavailableReturnsStructuredConflict(t *testing.T) {
+	recorder := httptest.NewRecorder()
+	writeFlowerRetryError(recorder, fmt.Errorf("%w: private authority detail", ai.ErrThreadContinuationRetryUnavailable))
+	var response apiResp
+	if err := json.Unmarshal(recorder.Body.Bytes(), &response); err != nil || recorder.Code != http.StatusConflict || response.OK || response.ErrorCode != "THREAD_RETRY_UNAVAILABLE" || response.Error != "This reply can no longer be retried." {
+		t.Fatalf("status=%d response=%s", recorder.Code, recorder.Body)
+	}
+}
+
 func TestAIStopPartialReceiptSurvivesHTTPAndAudit(t *testing.T) {
 	audit, err := auditlog.New(auditlog.Options{StateDir: t.TempDir()})
 	if err != nil {

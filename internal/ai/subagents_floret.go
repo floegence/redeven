@@ -1089,6 +1089,9 @@ func (service *Service) GetFlowerSubagentHistory(ctx context.Context, meta *sess
 		return nil, err
 	}
 	projection.omitDecoratedCompactions(window)
+	if window != nil && window.canRetry == nil {
+		window.canRetry = service.flowerViewRetry(ctx, meta, view)
+	}
 	return &FlowerSubagentDetailResponse{Window: window, ComputerEvidence: evidence,
 		ModelContext: projection.ModelContext, ContextUsage: projection.Usage,
 		ContextCompactions: projection.Compactions, TimelineDecorations: projection.Decorations,

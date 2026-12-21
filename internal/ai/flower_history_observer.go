@@ -249,10 +249,12 @@ func (s *Service) observeFlowerHistoryInterest(observerCtx context.Context, meta
 			if settings.EndpointID != metaCopy.EndpointID {
 				limitSharedHistoryUpdate(&update)
 			}
+			canRetry := s.flowerCanRetry(observerCtx, &metaCopy, flruntime.ThreadExecutionTarget{ThreadID: update.ThreadID, TurnID: update.TurnID, RunID: update.RunID}, update.Facts)
 			var baseline flruntime.ThreadView
 			var bounds *FlowerHistoryWindow
 			if update.Window != nil && update.Window.Value != nil {
 				baseline, bounds = flowerHistoryCurrent(update)
+				bounds.canRetry = canRetry
 				if parentID != "" && (bounds.Summary == nil || bounds.Summary.ParentThreadID.String() != parentID || bounds.Summary.ID.String() != threadID) {
 					invalidate()
 					return
@@ -335,6 +337,7 @@ func (s *Service) observeFlowerHistoryInterest(observerCtx context.Context, meta
 				evidence = s.withComputerView(evidence, owner)
 			}
 			envelope.updateEvidence = evidence
+			envelope.canRetry = canRetry
 			batch := newFlowerLiveEncodedBatch(envelope)
 			if batch.err != nil {
 				invalidate()

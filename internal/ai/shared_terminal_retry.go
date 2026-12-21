@@ -121,7 +121,9 @@ func (s *Service) stageRetry(ctx context.Context, meta *session.Meta, db *thread
 		if target.Terminal != nil {
 			return nil, ErrRunChanged
 		}
-		return nil, s.persistExecutionAuthorityRecord(ctx, authority, authority.RequestKey, target.TurnID.String())
+		// A rejected retry has no turn. It must never shadow the failed
+		// turn's original receipt while admission is still pending.
+		return nil, s.persistExecutionAuthorityRecord(ctx, authority, authority.RequestKey, "")
 	}
 	if frozen.Plugin != nil || frozen.Options.NoUserInteraction || frozen.SubmissionMode != "steer" || frozen.PersonalOwner != nil && *frozen.PersonalOwner != meta.PersonalOwner() {
 		return nil, ErrThreadContinuationRetryUnavailable

@@ -5801,6 +5801,8 @@
       "runErrorTitle": "回复未完成",
       "runContinuationErrorTitle": "回复未能继续。",
       "retryReply": "重试回复",
+      "retryUnavailable": "此回复无法重试",
+      "writeMessage": "写新消息",
       "preparingRetry": "正在准备重试…",
       "resumeTask": "继续上次任务",
       "resumingTask": "正在继续…",

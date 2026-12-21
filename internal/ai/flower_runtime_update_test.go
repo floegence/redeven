@@ -21,7 +21,7 @@ func TestFlowerUpdatePreservesDraftDisposition(t *testing.T) {
 		{Kind: flruntime.ThreadItemRemoved, ItemID: "discarded", DraftDisposition: flruntime.ThreadDraftWithdrawn},
 		{Kind: flruntime.ThreadItemRemoved, ItemID: "other"},
 	}
-	data, err := flowerUpdateJSONAt(flruntime.ThreadUpdate{ThreadID: "thread", BaseVersion: 1, ViewVersion: 2, Items: changes}, time.Time{}, nil)
+	data, err := flowerUpdateJSONAt(flruntime.ThreadUpdate{ThreadID: "thread", BaseVersion: 1, ViewVersion: 2, Items: changes}, time.Time{}, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -46,7 +46,7 @@ func TestFlowerUpdateUsesSnapshotPublicItemProjection(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	update, err := flowerUpdateJSONAt(flruntime.ThreadUpdate{ThreadID: current.ThreadID, BaseVersion: 1, ViewVersion: 2, Items: []flruntime.ThreadItemChange{{Kind: flruntime.ThreadItemAdded, ItemID: item.ID, Item: &item}}}, time.Time{}, nil)
+	update, err := flowerUpdateJSONAt(flruntime.ThreadUpdate{ThreadID: current.ThreadID, BaseVersion: 1, ViewVersion: 2, Items: []flruntime.ThreadItemChange{{Kind: flruntime.ThreadItemAdded, ItemID: item.ID, Item: &item}}}, time.Time{}, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -76,7 +76,7 @@ func TestFlowerUpdateUsesSnapshotPublicItemProjection(t *testing.T) {
 
 func TestFlowerAppendProjectionHasNoHistoricalDependency(t *testing.T) {
 	update := flruntime.ThreadUpdate{ThreadID: "thread", BaseVersion: 1, ViewVersion: 2, Items: []flruntime.ThreadItemChange{{Kind: flruntime.ThreadItemAppended, ItemID: "answer", Append: &flruntime.ThreadTextAppend{OffsetBytes: 6, Text: "新增"}}}}
-	data, err := flowerUpdateJSONAt(update, time.Time{}, nil)
+	data, err := flowerUpdateJSONAt(update, time.Time{}, nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -103,7 +103,7 @@ func TestFlowerUpdateEvidenceUsesCurrentSameThreadFacts(t *testing.T) {
 				next.ID = "later-observation"
 				evidence.Items = append(append([]flruntime.ThreadItem(nil), evidence.Items...), next)
 			}
-			raw, err := flowerUpdateJSONAt(update, time.Time{}, &FlowerComputerEvidence{ThreadView: evidence})
+			raw, err := flowerUpdateJSONAt(update, time.Time{}, &FlowerComputerEvidence{ThreadView: evidence}, nil)
 			if variant == "wrong-thread" || variant == "older" {
 				if err == nil {
 					t.Fatal("invalid evidence admitted")

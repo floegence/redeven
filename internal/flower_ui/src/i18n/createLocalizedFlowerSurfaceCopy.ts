@@ -557,6 +557,8 @@ export function createLocalizedFlowerSurfaceCopy(i18n: FlowerSurfaceTranslator):
       modelServiceUnavailable: t(i18n, k('chat.modelServiceUnavailable')),
       runContinuationErrorTitle: t(i18n, k('chat.runContinuationErrorTitle')),
       retryReply: t(i18n, k('chat.retryReply')),
+      retryUnavailable: t(i18n, k('chat.retryUnavailable')),
+      writeMessage: t(i18n, k('chat.writeMessage')),
       preparingRetry: t(i18n, k('chat.preparingRetry')),
       resumeTask: t(i18n, k('chat.resumeTask')),
       resumingTask: t(i18n, k('chat.resumingTask')),
