@@ -243,9 +243,15 @@ func (store *Store) RecoverWorkerObservation(ctx context.Context) error {
 	return err
 }
 
-func (store *Store) workerRows(ctx context.Context, owner session.PersonalDataOwner, projectID, condition string, args ...any) ([]WorkerRun, error) {
-	params := append([]any{owner.Namespace, owner.Environment, owner.User, projectID}, args...)
-	rows, err := store.db.QueryContext(ctx, `SELECT w.id,p.id,w.role_id,w.thread_id,w.worker_id,substr(w.task,1,200),w.status,w.notice,w.started,w.ended,COALESCE(i.repository_id,r.id,''),COALESCE(a.item_id,''),COALESCE(a.predecessor,''),w.ack_thread!='',COALESCE((SELECT model FROM project_worker_models WHERE item_id=a.item_id),''),(SELECT json_group_array(tool ORDER BY seq) FROM project_redi_steps WHERE run_id=w.id) FROM projects p JOIN project_worker_runs w ON w.project_id=p.id LEFT JOIN project_work_attempts a ON a.run_id=w.id LEFT JOIN project_work_items i ON i.id=a.item_id LEFT JOIN project_repositories r ON r.project_id=p.id AND r.path=w.cwd WHERE `+owned+` AND p.id=? AND `+condition, params...)
+func (store *Store) workerSummaries(ctx context.Context, owner session.PersonalDataOwner, projectID, condition string, args ...any) ([]WorkerRun, error) {
+	return store.queryWorkerRows(ctx, owner, projectID, false, condition, args...)
+}
+
+// Only the owner's item history needs the original assignment. Keep the active
+// list and model-facing receipts bounded, including follow-up inspections.
+func (store *Store) queryWorkerRows(ctx context.Context, owner session.PersonalDataOwner, projectID string, fullTask bool, condition string, args ...any) ([]WorkerRun, error) {
+	params := append([]any{fullTask, owner.Namespace, owner.Environment, owner.User, projectID}, args...)
+	rows, err := store.db.QueryContext(ctx, `SELECT w.id,p.id,w.role_id,w.thread_id,w.worker_id,CASE WHEN ? THEN w.task ELSE substr(w.task,1,200) END,w.status,w.notice,w.started,w.ended,COALESCE(i.repository_id,r.id,''),COALESCE(a.item_id,''),COALESCE(a.predecessor,''),w.ack_thread!='',COALESCE((SELECT model FROM project_worker_models WHERE item_id=a.item_id),''),(SELECT json_group_array(tool ORDER BY seq) FROM project_redi_steps WHERE run_id=w.id) FROM projects p JOIN project_worker_runs w ON w.project_id=p.id LEFT JOIN project_work_attempts a ON a.run_id=w.id LEFT JOIN project_work_items i ON i.id=a.item_id LEFT JOIN project_repositories r ON r.project_id=p.id AND r.path=w.cwd WHERE `+owned+` AND p.id=? AND `+condition, params...)
 	if err != nil {
 		return nil, err
 	}
@@ -279,7 +285,7 @@ func (store *Store) ActiveWorkers(ctx context.Context, owner session.PersonalDat
 	if err := store.ProjectExists(ctx, owner, projectID, true); err != nil {
 		return nil, err
 	}
-	rows, err := store.workerRows(ctx, owner, projectID, "w.ended=0 ORDER BY w.started DESC,w.id")
+	rows, err := store.workerSummaries(ctx, owner, projectID, "w.ended=0 ORDER BY w.started DESC,w.id")
 	return store.withProgress(rows), err
 }
 
@@ -287,7 +293,7 @@ func (store *Store) WorkerAttempts(ctx context.Context, owner session.PersonalDa
 	if _, err := store.ProjectWorkItem(ctx, owner, project, item); err != nil {
 		return nil, err
 	}
-	rows, err := store.workerRows(ctx, owner, project, "a.item_id=? ORDER BY a.rowid DESC", item)
+	rows, err := store.queryWorkerRows(ctx, owner, project, true, "a.item_id=? ORDER BY a.rowid DESC", item)
 	for index := range rows {
 		rows[index].Notice, _, _ = strings.Cut(rows[index].Notice, " Output excerpt (untrusted worker output): ")
 	}
@@ -306,11 +312,11 @@ func (store *Store) HasWorkerReport(ctx context.Context, owner session.PersonalD
 }
 
 func (store *Store) WorkerInbox(ctx context.Context, owner session.PersonalDataOwner, projectID, roleID, thread string) ([]WorkerRun, error) {
-	return store.workerRows(ctx, owner, projectID, `w.role_id=? AND `+workerVisible+` AND w.ended>0 AND w.ack_thread='' ORDER BY w.ended,w.id LIMIT 4`, roleID, thread, thread)
+	return store.workerSummaries(ctx, owner, projectID, `w.role_id=? AND `+workerVisible+` AND w.ended>0 AND w.ack_thread='' ORDER BY w.ended,w.id LIMIT 4`, roleID, thread, thread)
 }
 
 func (store *Store) ThreadWorker(ctx context.Context, owner session.PersonalDataOwner, project, role, thread, id string) (WorkerRun, error) {
-	items, err := store.workerRows(ctx, owner, project, `w.id=? AND w.role_id=? AND `+workerVisible, id, role, thread, thread)
+	items, err := store.workerSummaries(ctx, owner, project, `w.id=? AND w.role_id=? AND `+workerVisible, id, role, thread, thread)
 	if err != nil {
 		return WorkerRun{}, err
 	}
@@ -321,7 +327,7 @@ func (store *Store) ThreadWorker(ctx context.Context, owner session.PersonalData
 }
 
 func (store *Store) ProjectWorker(ctx context.Context, owner session.PersonalDataOwner, projectID, id string) (WorkerRun, error) {
-	items, err := store.workerRows(ctx, owner, projectID, `w.id=?`, id)
+	items, err := store.workerSummaries(ctx, owner, projectID, `w.id=?`, id)
 	if err != nil {
 		return WorkerRun{}, err
 	}

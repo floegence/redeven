@@ -66,6 +66,7 @@ async function checkManagerReference() {
     {name:'Planner',goal:'Check the API contract',report:'One reservation per request',profile:'BOOKING_PLANNER'},
     {name:'Editor',goal:'Check release notes',report:'Notes describe deduplication',profile:'BOOKING_EDITOR'},
   ];
+  const workerTask = person => 'WORKER_TASK_' + person.name + '\n\n' + 'Check each reservation for duplicate entries. '.repeat(5) + '\n\n**Confirm the result**';
   const provider = createServer(async (request, response) => {
     if (request.method !== 'POST') return response.writeHead(404).end();
     let body = '';
@@ -139,7 +140,7 @@ async function checkManagerReference() {
         const state = coordination.roles[person.name] ??= {};
         if (!state.item) {
           state.item = decoded.match(/"work_item_id"\s*:\s*"([0-9a-f-]{36})"/)?.[1];
-          if (state.item) return emitTool('continue_work',{work_item_id:state.item,task:'WORKER_TASK_'+person.name});
+          if (state.item) return emitTool('continue_work',{work_item_id:state.item,task:workerTask(person)});
         }
         if (tools.includes('review_result')) {
           state.run ??= decoded.match(/worker_[0-9a-f-]{36}/)?.[0];
@@ -507,6 +508,7 @@ async function checkManagerReference() {
     }
     await panel.getByText('Run details',{exact:true}).click();
     await expect(panel.locator('.pr-run-model')).toHaveText('local/studio');
+    await expect(panel.locator('.pr-run-input strong')).toHaveText('Confirm the result');
     await panel.getByText('Run details',{exact:true}).click();
     result.checks.push('Inspected two parallel Redi Workers from their own child rows without changing the selected conversation');
     const transcript = project().locator('.pr-conversation .pr-transcript');

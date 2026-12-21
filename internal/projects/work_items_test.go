@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"errors"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/floegence/redeven/internal/session"
@@ -265,12 +266,13 @@ func TestProjectWorkItemConcurrentContinuation(t *testing.T) {
 	alpha := item("alpha", first)
 	bravo := item("bravo", second)
 	bindTestThread(t, WithWorkItemCreation(ctx, alpha), store, owner, project, role, 1, "new-alpha")
+	assignment := strings.Repeat("Check the API contract. ", 10) + "\n\n**Verify** the result."
 	reserve := func(thread, item, id, previous string, repo Repository) error {
 		model := ""
 		if id == "bravo-run" {
 			model = "new-model"
 		}
-		return store.ReserveWorker(ctx, owner, WorkerRun{ID: id, WorkerModel: model, Predecessor: previous, WorkItemID: item, RepositoryID: repo.ID, RoleID: role, ProjectID: project, ThreadID: thread, WorkerID: "codex", Task: "Check"}, "turn-"+id, "run-"+id, "call-"+id, "fixture", repo.Path)
+		return store.ReserveWorker(ctx, owner, WorkerRun{ID: id, WorkerModel: model, Predecessor: previous, WorkItemID: item, RepositoryID: repo.ID, RoleID: role, ProjectID: project, ThreadID: thread, WorkerID: "codex", Task: assignment}, "turn-"+id, "run-"+id, "call-"+id, "fixture", repo.Path)
 	}
 	if reserve("alpha", bravo, "foreign-item", "", second) == nil || reserve("alpha", alpha, "foreign-repo", "", second) == nil {
 		t.Fatal("wrong scope launched")
@@ -281,12 +283,23 @@ func TestProjectWorkItemConcurrentContinuation(t *testing.T) {
 	if _, err := store.Apply(ctx, owner, project, "roles", role, Change{Name: "Developer", Soul: "Build", Revision: 4, RequestID: uuid.NewString(), Disabled: new(true)}); !errors.Is(err, ErrConflict) {
 		t.Fatal("disabled active worker owner", err)
 	}
+	preview, err := store.ActiveWorkers(ctx, owner, project)
+	if err != nil || len(preview) != 1 || preview[0].Task != assignment[:200] {
+		t.Fatal("expected a bounded task preview in the worker list", err)
+	}
 	if err := store.SettleWorker(ctx, "first", "interrupted", "Partial edits"); err != nil {
 		t.Fatal(err)
 	}
 	history, err := store.WorkerAttempts(ctx, owner, project, alpha)
 	if err != nil || len(history) != 1 || history[0].Ended == 0 || history[0].Acknowledged || history[0].Notice != "Partial edits" || history[0].Progress != nil {
 		t.Fatalf("interrupted attempt not retained: %+v %v", history, err)
+	}
+	if history[0].Task != assignment {
+		t.Fatalf("expected the full assignment in run details, got %q", history[0].Task)
+	}
+	summary, err := store.ThreadWorker(ctx, owner, project, role, "alpha", "first")
+	if err != nil || summary.Task != preview[0].Task {
+		t.Fatal("role inspection must retain the bounded task preview", err)
 	}
 	stranger := owner
 	stranger.User = "stranger"

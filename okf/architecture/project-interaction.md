@@ -55,7 +55,7 @@ Count activity and unread results without implying an overall verdict. A single 
 
 Group Worker, status, duration, receipt and stop above output. Disclose start time, model, PID, tools and assignment. Separate work status from numbered attempts. Default to latest and list each Worker, start time and result in history. Switching cancels stale reads. Inspect without sending, mark only the opened update seen and stop only the selected live run. Retain selection on refresh failure but suppress live indicators and stop.
 
-Render assignments and reports as Markdown with explicit web links and no automatic media loads. Show reports before collapsible command records. Decode only matching legacy command and JSON pairs. Keep command output literal, flag incomplete capture and preserve the exact raw text.
+Show the full assignment in item history. Limit the sidebar and model summaries to 200 characters. Render assignments and reports as Markdown with explicit web links and no automatic media loads. Show reports before collapsible command records. Decode only matching legacy command and JSON pairs. Keep command output literal, flag incomplete capture and preserve the exact raw text.
 
 Search loaded roles, chats, work, Worker names/tasks and authored workflows. Temporarily expand matches. Filter live conversations by running Workers. Reset on Project change. Show non-archived workflows under authenticated authors with revision publication, not trigger state. Open only that workflow, retaining scope through history, previews and downloads.
 
