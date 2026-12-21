@@ -421,16 +421,16 @@ it.each(readingPanes.flatMap(pane => [false, true, 'mixed'].map(intermediate => 
   }
   const viewport = last()!.closest<HTMLElement>('.flower-chat-transcript, .flower-side-transcript, .flower-subagent-detail-transcript')!;
   const atTail = () => viewport.scrollTop > 0 && viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight <= 1;
-  await expect.poll(atTail).toBe(true);
-  expect(viewport.querySelector('.flower-answer-actions')).toBeNull();
   const bottom = () => last()?.getBoundingClientRect().bottom ?? -Infinity;
-  let prior = bottom();
+  // Opening a long live draft can still be scrolling when its last paragraph mounts.
+  // Start the publication trace only at a stationary, fully followed tail.
   await expect.poll(async () => {
+    if (!atTail()) return false;
+    const prior = bottom();
     await paint();
-    const change = Math.abs(prior - bottom());
-    prior = bottom();
-    return change;
-  }).toBeLessThan(0.1);
+    return atTail() && Math.abs(prior - bottom()) < 0.1;
+  }, { timeout: 5000 }).toBe(true);
+  expect(viewport.querySelector('.flower-answer-actions')).toBeNull();
   const positions = [bottom()];
   const final = text(draft.id, draft.text, draft.ordinal);
   let unexpectedHeaders = 0;
