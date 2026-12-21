@@ -1415,6 +1415,20 @@ describe('TerminalSessionRuntime semantic-only surface', () => {
     expect(runtime.frames.mock.calls.map(([frame]) => frame.sequence)).toEqual(Array.from({ length: 34 }, (_, i) => i + 1));
   });
 
+  it('commits the first visible frame even when an embedded browser defers animation frames', () => {
+    const runtime = harness({ splitVisible: true, controller: false });
+    mounted.push(runtime);
+    const canvas = runtime.root.querySelector<HTMLCanvasElement>('[data-terminal-semantic-canvas]')!;
+    const raf = vi.spyOn(window, 'requestAnimationFrame').mockImplementation(() => 123456);
+    try {
+      runtime.emitPresentation(presentation(1, 'quiet workbench'));
+      expect(canvas.style.visibility).toBe('visible');
+      expect(runtime.root.querySelector('.redeven-terminal-loading-curtain')).toBeNull();
+    } finally {
+      raf.mockRestore();
+    }
+  });
+
   it('covers a cold pane through the gap between presentation and first paint', async () => {
     const runtime = harness();
     mounted.push(runtime);

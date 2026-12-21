@@ -525,7 +525,7 @@ export function TerminalSessionRuntime(props: TerminalSessionRuntimeProps) {
   const reconcileBacking = () => {
     if (disposed || !canvas || !host || !host.clientWidth || !host.clientHeight || !untrack(surfaceVisible)) return;
     const dpr = Math.max(1, globalThis.devicePixelRatio || 1);
-    if (canvas.width === Math.round(host.clientWidth * dpr) && canvas.height === Math.round(host.clientHeight * dpr)) return;
+    if (untrack(painted) && canvas.width === Math.round(host.clientWidth * dpr) && canvas.height === Math.round(host.clientHeight * dpr)) return;
     // Commit the retained frame before paint even on a silent PTY or mirror.
     // This local correction never activates a controller or resizes the PTY.
     renderer?.setVisible(true);
@@ -1102,6 +1102,9 @@ export function TerminalSessionRuntime(props: TerminalSessionRuntimeProps) {
     latestPresentation = presentation;
     historyController?.apply(presentation);
     historySearchController?.apply(presentation);
+    // An embedded browser may defer animation frames indefinitely on a quiet shell.
+    // Commit the first visible frame now. Only render metrics can clear the curtain.
+    if (!untrack(painted)) reconcileBacking();
     if (!historyProjected() && searchMatches.length > 0) {
       projectSearchDecorations(
         presentation.frame,

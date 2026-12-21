@@ -1237,6 +1237,9 @@ async function exerciseSplit(client, report, state, id, call, until, catalog, ro
   assert((await menuItems.count()) >= 4);
   assert(await menuItems.evaluateAll((items) => items.every((el) => !!el.querySelector('svg'))));
   const bg = () => stopItem.evaluate((el) => globalThis.getComputedStyle(el).backgroundColor);
+  // The desktop cursor can already be over the item when the menu opens.
+  await again.mouse.move(20, 100);
+  await until('unhovered stop item', () => stopItem.evaluate((el) => !el.matches(':hover, :focus-visible')));
   const normal = await bg();
   await stopItem.hover();
   await until('distinct menu hover', async () => (await bg()) !== normal);
