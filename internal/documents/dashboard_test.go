@@ -18,6 +18,82 @@ func fixtureBoard() (*Workbook, DashboardSource) {
 
 const boardReply = `{"title":"Quarter","metrics":[{"name":"Sales","aggregate":"sum","field":2}],"slicers":[4],"cards":[{"metric":1,"by":0,"kind":"kpi"},{"metric":1,"by":4,"kind":"bar"}]}`
 
+func TestDashboardTeamLibrary(t *testing.T) {
+	ctx := t.Context()
+	store, err := Open(filepath.Join(t.TempDir(), "docs.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	owner := Owner{User: "owner", Namespace: "ns", Environment: "env"}
+	editor := owner
+	editor.User = "editor"
+	space := uuid.NewString()
+	library := func() Library {
+		t.Helper()
+		l, e := store.Library(ctx, owner)
+		if e != nil {
+			t.Fatal(e)
+		}
+		return l
+	}
+	act := func(user Owner, c SpaceChange) SpaceResult {
+		t.Helper()
+		c.ID = space
+		if c.Action != "create" && c.Action != "join" {
+			c.Version = library().Spaces[0].Version
+		}
+		res, e := store.ChangeSpace(ctx, user, c)
+		if e != nil {
+			t.Fatal(e)
+		}
+		return res
+	}
+	act(owner, SpaceChange{Action: "create", Name: "Sales"})
+	act(owner, SpaceChange{Action: "folder", Name: "Team"})
+	folder := library().Spaces[0].Folders[0].ID
+	inv := act(owner, SpaceChange{Action: "invite", Role: "editor"}).Invitation
+	act(editor, SpaceChange{Action: "join", Name: "Editor", Code: inv.Code})
+	book, source := fixtureBoard()
+	plan, err := source.Propose(boardReply)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = store.Save(ctx, editor, source.Book, Change{Content: &Content{Title: "Quarter"}, Workbook: book})
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc := uuid.NewString()
+	act(owner, SpaceChange{Action: "new", Document: doc, Folder: folder, Name: "Quarter"})
+	id := uuid.NewString()
+	change := SpaceChange{Action: "new", ID: space, Document: id, Folder: folder, Name: "Quarter", Board: &plan.Board, Version: library().Spaces[0].Version}
+	if _, err = store.ChangeSpace(ctx, owner, change); !errors.Is(err, ErrMissing) {
+		t.Fatalf("non-reader created dashboard: %v", err)
+	}
+	invalid := change
+	invalid.Workbook = book
+	if _, err = store.ChangeSpace(ctx, editor, invalid); !errors.Is(err, ErrInvalid) {
+		t.Fatal(err)
+	}
+	act(editor, change)
+	row, err := store.Read(ctx, owner, id, 0)
+	if err != nil || row.Board == nil || !row.Owner || row.TeamFolder != folder || row.Title != "Quarter" {
+		t.Fatal(row, err)
+	}
+	if _, err = store.Read(ctx, owner, source.Book, 0); !errors.Is(err, ErrMissing) {
+		t.Fatalf("implicit workbook access: %v", err)
+	}
+	for kind, want := range map[string]string{"dashboard": id, "document": doc, "workbook": ""} {
+		hits, e := store.Search(ctx, editor, SearchQuery{Filter: "f:" + folder, Kind: kind, Query: "quarter"}, 1)
+		if e != nil || hits.More || (want == "" && len(hits.Items) != 0) || (want != "" && (len(hits.Items) != 1 || hits.Items[0].ID != want)) {
+			t.Fatal(kind, hits, e)
+		}
+	}
+	if _, err = store.Search(ctx, owner, SearchQuery{Kind: "unknown"}, 1); !errors.Is(err, ErrInvalid) {
+		t.Fatal(err)
+	}
+}
+
 func TestDashboardProposalScope(t *testing.T) {
 	book, s := fixtureBoard()
 	if !s.Matches(book) {

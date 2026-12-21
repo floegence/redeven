@@ -13,7 +13,7 @@ afterEach(() => window.localStorage.clear());
 it('migrates existing secondary pins and keeps placements and environments independent', () => {
   saveActivityBuiltinPins(activityBuiltinPinsStorageKey('one'), ['codespaces']);
   const current = loadNavigationPlacements('one');
-  expect(current.activity.hidden).toEqual(['tessiven', 'containers']);
+  expect(current.activity.hidden).toEqual(['tessiven', 'containers', 'dashboard']);
   expect(current.workbench.hidden).toEqual([]);
   const next = {
     ...current,
@@ -21,8 +21,24 @@ it('migrates existing secondary pins and keeps placements and environments indep
   };
   saveNavigationPlacements('one', next);
   expect(loadNavigationPlacements('one')).toEqual(next);
-  expect(loadNavigationPlacements('two').activity.hidden).toEqual(['codespaces', 'tessiven', 'containers']);
+  expect(loadNavigationPlacements('two').activity.hidden).toEqual([
+    'codespaces',
+    'tessiven',
+    'containers',
+    'dashboard',
+  ]);
   expect(loadNavigationPlacements('one').workbench.hidden).toEqual([]);
+});
+it('keeps Dashboard optional in new layouts and restores pinned or explicit layouts', () => {
+  expect(loadNavigationPlacements(null).activity.hidden).toContain('dashboard');
+  const layout = loadNavigationPlacements('fresh');
+  expect(layout.activity.hidden).toContain('dashboard');
+  expect(layout.activity.hidden).not.toContain('docs');
+  const pinned = { ...layout, activity: setBarPinned(layout.activity, 'dashboard', true) };
+  saveNavigationPlacements('fresh', pinned);
+  expect(loadNavigationPlacements('fresh')).toEqual(pinned);
+  saveActivityBuiltinPins(activityBuiltinPinsStorageKey('legacy'), ['dashboard']);
+  expect(loadNavigationPlacements('legacy').activity.hidden).not.toContain('dashboard');
 });
 it('retains unavailable entries and mixed plugin positions across reorder, unpin and repin', () => {
   const original = {

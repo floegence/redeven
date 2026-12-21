@@ -1,16 +1,22 @@
 import { createEffect, createMemo, createSignal, For, onCleanup, untrack } from 'solid-js';
+import type { ResourceKind } from './ResourceIcon';
 import type { DocsWorkspace, Summary } from './workspace';
 
 type Hit = Summary & { snippet?: string };
 type Results = { items: Hit[]; more: boolean };
 
 // Search requests share the session transport and never put user text in URLs.
-export function createSearch(w: DocsWorkspace, term: () => string, filter: () => string) {
+export function createSearch(
+  w: DocsWorkspace,
+  term: () => string,
+  filter: () => string,
+  kind: () => ResourceKind | '',
+) {
   const [page, setPage] = createSignal<Results>({ items: [], more: false });
   const [busy, setBusy] = createSignal(false);
   const [failed, setFailed] = createSignal(false);
   const [retry, setRetry] = createSignal(0);
-  const key = createMemo(() => JSON.stringify([term(), filter()]));
+  const key = createMemo(() => JSON.stringify([term(), filter(), kind()]));
   let load: ((more: boolean) => Promise<void>) | undefined;
   // Opening a hit updates personal visit metadata. Keep paged results unless
   // the change affects the selected filter, membership or a saved revision.
@@ -34,7 +40,8 @@ export function createSearch(w: DocsWorkspace, term: () => string, filter: () =>
   createEffect(() => {
     const current = key(),
       query = term(),
-      scope = filter();
+      scope = filter(),
+      type = kind();
     versions();
     retry();
     const changed = current !== last;
@@ -52,7 +59,7 @@ export function createSearch(w: DocsWorkspace, term: () => string, filter: () =>
         const result = await w.request<Results>(
           '/search',
           'POST',
-          { query, filter: scope, offset: prior.length },
+          { query, filter: scope, kind: type || undefined, offset: prior.length },
           controller.signal,
         );
         if (!controller.signal.aborted) setPage({ items: [...prior, ...result.items], more: result.more });

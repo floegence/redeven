@@ -2,6 +2,9 @@ import type { RedevenLocale } from '../localeMeta';
 export type SheetLabel = keyof (typeof sheets)['en-US'];
 export const sheets = {
   'en-US': {
+    sheetFileType: 'File type',
+    sheetAllTypes: 'All types',
+    sheetTextDocs: 'Text documents',
     sheetFileActions: 'File actions',
     sheetCreateItem: 'Create',
     sheetMoreValues: 'Show more values',
@@ -286,6 +289,9 @@ export const sheets = {
     sheetExcelBlocked: 'Export failed. Check the saved version and external formulas.',
   },
   'zh-CN': {
+    sheetFileType: '文件类型',
+    sheetAllTypes: '全部类型',
+    sheetTextDocs: '文本文档',
     sheetFileActions: '文件操作',
     sheetCreateItem: '新建',
     sheetMoreValues: '显示更多选项',
@@ -567,6 +573,9 @@ export const sheets = {
     sheetExcelBlocked: '导出失败，请检查保存状态以及引用外部资源的公式。',
   },
   'zh-TW': {
+    sheetFileType: '檔案類型',
+    sheetAllTypes: '所有類型',
+    sheetTextDocs: '文字文件',
     sheetFileActions: '檔案操作',
     sheetCreateItem: '新增',
     sheetMoreValues: '顯示更多選項',
@@ -848,6 +857,9 @@ export const sheets = {
     sheetExcelBlocked: '匯出失敗，請檢查儲存狀態與外部參照公式。',
   },
   'ja-JP': {
+    sheetFileType: 'ファイルの種類',
+    sheetAllTypes: 'すべての種類',
+    sheetTextDocs: '文書',
     sheetFileActions: 'ファイル操作',
     sheetCreateItem: '新規作成',
     sheetMoreValues: 'さらに表示',
@@ -1131,6 +1143,9 @@ export const sheets = {
     sheetExcelBlocked: '出力できません。保存状態と外部参照を確認してください。',
   },
   'ko-KR': {
+    sheetFileType: '파일 형식',
+    sheetAllTypes: '모든 형식',
+    sheetTextDocs: '텍스트 문서',
     sheetFileActions: '파일 작업',
     sheetCreateItem: '만들기',
     sheetMoreValues: '값 더 보기',
@@ -1414,6 +1429,9 @@ export const sheets = {
     sheetExcelBlocked: '내보내기 실패. 저장 상태와 외부 수식을 확인하세요.',
   },
   'de-DE': {
+    sheetFileType: 'Dateityp',
+    sheetAllTypes: 'Alle Typen',
+    sheetTextDocs: 'Textdokumente',
     sheetFileActions: 'Dateiaktionen',
     sheetCreateItem: 'Erstellen',
     sheetMoreValues: 'Weitere Werte anzeigen',
@@ -1699,6 +1717,9 @@ export const sheets = {
     sheetExcelBlocked: 'Export fehlgeschlagen. Gespeicherte Version und externe Formeln prüfen.',
   },
   'fr-FR': {
+    sheetFileType: 'Type de fichier',
+    sheetAllTypes: 'Tous les types',
+    sheetTextDocs: 'Documents texte',
     sheetFileActions: 'Actions du fichier',
     sheetCreateItem: 'Créer',
     sheetMoreValues: 'Afficher plus de valeurs',
@@ -1985,6 +2006,9 @@ export const sheets = {
     sheetExcelBlocked: 'Échec de l’export. Vérifiez la version enregistrée et les formules externes.',
   },
   'es-ES': {
+    sheetFileType: 'Tipo de archivo',
+    sheetAllTypes: 'Todos los tipos',
+    sheetTextDocs: 'Documentos de texto',
     sheetFileActions: 'Acciones del archivo',
     sheetCreateItem: 'Crear',
     sheetMoreValues: 'Mostrar más valores',
@@ -2268,6 +2292,9 @@ export const sheets = {
     sheetExcelBlocked: 'Error al exportar. Revisa la versión guardada y las fórmulas externas.',
   },
   'pt-BR': {
+    sheetFileType: 'Tipo de arquivo',
+    sheetAllTypes: 'Todos os tipos',
+    sheetTextDocs: 'Documentos de texto',
     sheetFileActions: 'Ações do arquivo',
     sheetCreateItem: 'Criar',
     sheetMoreValues: 'Mostrar mais valores',
@@ -2551,6 +2578,9 @@ export const sheets = {
     sheetExcelBlocked: 'Falha ao exportar. Verifique a versão salva e as fórmulas externas.',
   },
   'ru-RU': {
+    sheetFileType: 'Тип файла',
+    sheetAllTypes: 'Все типы',
+    sheetTextDocs: 'Текстовые документы',
     sheetFileActions: 'Действия с файлом',
     sheetCreateItem: 'Создать',
     sheetMoreValues: 'Показать ещё значения',

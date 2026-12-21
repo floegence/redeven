@@ -45,7 +45,8 @@ export function ActivityBarAutomationIcon(props: ActivityRailIconProps) {
 
 export function ActivityBarDashboardIcon(props: ActivityRailIconProps) {
   return <ActivityRailGlyph {...props} identity="dashboard"
-    shape={() => <path d="M3 3h7v10H3zM14 3h7v6h-7zM3 17h7v4H3zM14 13h7v8h-7z" />} />;
+    shape={() => <path d="M6 3h8l5 5v11q0 2-2 2H6q-2 0-2-2V5q0-2 2-2Z" />}
+    detail={() => <path d="M14 3v5h5M7 16a4.5 4.5 0 0 1 9 0m-4.5 1 2-3" fill="none" stroke-width="1.8" />} />;
 }
 
 export function ActivityBarDocsIcon(props: ActivityRailIconProps) {

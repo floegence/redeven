@@ -7,8 +7,6 @@ import {
   Clock3,
   Ellipsis,
   Search,
-  Table2,
-  LayoutDashboard,
   Files,
   FolderClosed,
   FolderPlus,
@@ -19,7 +17,8 @@ import {
   Users,
 } from 'lucide-solid';
 import { createMemo, createSignal, For, Show } from 'solid-js';
-import { ResourceIcon, resourceKind } from './ResourceIcon';
+import { WorkspacePanel } from './WorkspacePanel';
+import { ResourceIcon, resourceKind, type ResourceKind } from './ResourceIcon';
 import { TeamNavigation } from './TeamSpaces';
 import { createSearch, Match } from './search';
 import { useI18n } from '../i18n';
@@ -29,25 +28,27 @@ import type { DocsWorkspace, Folder, Label, Summary } from './workspace';
 
 const filters = [
   ['all', Files],
-  ['sheetView', Table2],
-  ['sheetBoards', LayoutDashboard],
   ['recent', Clock3],
   ['favorites', Star],
   ['shared', Users],
   ['archived', Archive],
 ] as const;
-function libraryRows(rows: Summary[], filter: string) {
+const types = {
+  '': 'sheetAllTypes',
+  document: 'sheetTextDocs',
+  workbook: 'sheetView',
+  dashboard: 'sheetBoards',
+} as const;
+const kinds = Object.keys(types) as (ResourceKind | '')[];
+function libraryRows(rows: Summary[], filter: string, kind: ResourceKind | '') {
   return rows
     .filter((row) => {
+      if (kind && resourceKind(row) !== kind) return false;
       if (row.archived !== (filter === 'archived')) return false;
       switch (filter) {
         case 'all':
         case 'archived':
           return true;
-        case 'sheetBoards':
-          return !!row.dashboard;
-        case 'sheetView':
-          return !!row.spreadsheet;
         case 'shared':
           return !row.owner;
         case 'recent':
@@ -75,6 +76,8 @@ export function LibraryNav(props: {
   t: (l: Label) => string;
   write: boolean;
   filter: string;
+  kind: ResourceKind | '';
+  setKind: (value: ResourceKind | '') => void;
   query: string;
   setQuery: (s: string) => void;
   select: (s: string) => void;
@@ -89,9 +92,14 @@ export function LibraryNav(props: {
   const [failed, setFailed] = createSignal(false);
   const currentFolder = () => w.folders().find((f) => f.id === props.filter);
   const term = () => props.query.trim();
-  const search = createSearch(w, term, () => props.filter);
+  const search = createSearch(
+    w,
+    term,
+    () => props.filter,
+    () => props.kind,
+  );
   const rows = createMemo(() => {
-    const visible = libraryRows(w.library(), props.filter);
+    const visible = libraryRows(w.library(), props.filter, props.kind);
     if (!term()) return visible;
     const allowed = new Map(visible.map((r) => [r.id, r.revision]));
     return [...search.hits().values()].filter((r) => allowed.get(r.id) === r.revision);
@@ -209,6 +217,44 @@ export function LibraryNav(props: {
           {rows().length}
           {term() && search.more() ? '+' : ''}
         </small>
+        <div class="docs-type-slot">
+          <WorkspacePanel
+            end
+            class="docs-type"
+            label={t('sheetFileType') + ' · ' + t(types[props.kind])}
+            trigger={
+              <>
+                <Show when={props.kind || undefined}>{(kind) => <ResourceIcon kind={kind()} size={17} />}</Show>
+                <span>{t(types[props.kind])}</span>
+                <ChevronDown size={12} />
+              </>
+            }
+          >
+            {(close) => (
+              <For each={kinds}>
+                {(kind) => (
+                  <button
+                    type="button"
+                    aria-pressed={kind === props.kind}
+                    onClick={() => {
+                      props.setKind(kind);
+                      close();
+                    }}
+                  >
+                    <Show when={kind || undefined} fallback={<Files />}>
+                      {(k) => <ResourceIcon kind={k()} size={21} />}
+                    </Show>
+                    {t(types[kind])}
+                    <span class="docs-space" />
+                    <Show when={props.kind === kind}>
+                      <Check />
+                    </Show>
+                  </button>
+                )}
+              </For>
+            )}
+          </WorkspacePanel>
+        </div>
       </div>
       <div class="docs-rows" aria-busy={!w.loaded() || search.busy()}>
         <For

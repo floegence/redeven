@@ -1,6 +1,7 @@
 import { createMemo, createSignal, For, Index, Show, onCleanup } from 'solid-js';
 import { Button } from '@floegence/floe-webapp-core/ui';
-import { ArrowLeft, ArrowRight, LayoutDashboard, Sparkles, Table2, Link2, Plus, X } from 'lucide-solid';
+import { ResourceIcon } from './ResourceIcon';
+import { ArrowLeft, ArrowRight, FolderClosed, Sparkles, Link2, Plus, X } from 'lucide-solid';
 import { Dialog } from '../primitives/EnvAppModal';
 import { useI18n } from '../i18n';
 import { extent, address, type Worksheet } from './workbook';
@@ -19,7 +20,13 @@ import {
 import { BoardCanvas, type Translate } from './BoardCanvas';
 import { boardBooks, stamps } from './boardSources';
 import './sheetAnalysis.css';
-export type Launch = { book?: string; tab?: string; range?: string; existing?: Board };
+export type Launch = {
+  place?: { id: string; name: string; team: boolean };
+  book?: string;
+  tab?: string;
+  range?: string;
+  existing?: Board;
+};
 export default function BoardSetup(props: {
   w: DocsWorkspace;
   t: Translate;
@@ -27,11 +34,14 @@ export default function BoardSetup(props: {
   execute: boolean;
   close: () => void;
   created: () => void;
+  newBook?: () => void;
+  importBook?: () => void;
   replace?: (board: Board) => void;
 }) {
   const { w, t, launch } = props,
     i18n = useI18n();
   const books = createMemo(() => w.library().filter((v) => v.spreadsheet && !v.archived));
+  const needsBook = () => !books().length && !!props.newBook;
   const full = (tab?: Worksheet) => (tab ? 'A1:' + address(extent(tab)) : '');
   type Entry = { book: string; tab: string; area: string; left: number; right: number };
   const empty = (book: string): Entry => ({ book, tab: '', area: '', left: 1, right: 1 });
@@ -232,7 +242,12 @@ export default function BoardSetup(props: {
       close();
       return;
     }
-    if (await w.create(false, undefined, undefined, undefined, title().trim(), value.plan.board)) props.created();
+    const place = launch.place;
+    const created = place?.team
+      ? await w.createInSpace(place.id, undefined, value.plan.board, title().trim())
+      : await w.create(false, undefined, place?.id, undefined, title().trim(), value.plan.board);
+    if (created) props.created();
+    else if (!w.failure()) fail('failed');
   }
   return (
     <Dialog
@@ -245,8 +260,16 @@ export default function BoardSetup(props: {
       }}
     >
       <div class="docs-modal board-setup">
+        <Show when={launch.place}>
+          {(place) => (
+            <div class="docs-board-place" title={place().name}>
+              <FolderClosed size={15} />
+              <span>{place().name}</span>
+            </div>
+          )}
+        </Show>
         <Show
-          when={!preview()}
+          when={!preview() && !needsBook()}
           fallback={
             <Show when={preview()} keyed>
               {(v) => (
@@ -266,6 +289,7 @@ export default function BoardSetup(props: {
                     </div>
                   </Show>
                   <p>{t('sheetBoardAccess')}</p>
+                  <Show when={failure()}>{(reason) => <p role="alert">{t(reason())}</p>}</Show>
                   <Show when={old && !compatible(v.plan.board.source)}>
                     <p role="alert">{t('sheetResetLayout')}</p>
                   </Show>
@@ -297,7 +321,7 @@ export default function BoardSetup(props: {
                       }
                       onClick={() => void commit()}
                     >
-                      <LayoutDashboard size={15} />
+                      <ResourceIcon kind="dashboard" size={19} />
                       {t(props.replace ? 'sheetApply' : 'sheetBuildBoard')}
                     </Button>
                   </div>
@@ -311,7 +335,7 @@ export default function BoardSetup(props: {
               <div class="board-binding-source">
                 <label>
                   <span>
-                    <Table2 size={14} />
+                    <ResourceIcon kind="workbook" size={18} />
                     {t('sheetBook')}
                   </span>
                   <select
@@ -593,6 +617,21 @@ export default function BoardSetup(props: {
         </Show>
         <Show when={w.failure()}>
           <div role="alert">{t(w.failure()!)}</div>
+        </Show>
+        <Show when={needsBook() && !preview()}>
+          <div class="docs-board-start">
+            <ResourceIcon kind="workbook" size={40} />
+            <p>{t('sheetBoardStart')}</p>
+            <div class="docs-controls">
+              <Button variant="outline" size="sm" disabled={w.busy()} onClick={() => props.importBook?.()}>
+                {t('sheetExcelImport')}
+              </Button>
+              <Button size="sm" disabled={w.busy()} onClick={() => props.newBook?.()}>
+                <Plus size={15} />
+                {t('sheetNew')}
+              </Button>
+            </div>
+          </div>
         </Show>
       </div>
     </Dialog>

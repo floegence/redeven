@@ -49,6 +49,7 @@ describe('Document search', () => {
     vi.useFakeTimers();
     const [term, setTerm] = createSignal('old');
     const [filter, setFilter] = createSignal('all');
+    const [kind, setKind] = createSignal<'' | 'dashboard'>('');
     const requests: Array<{ resolve: (p: unknown) => void; signal: AbortSignal }> = [];
     const request = vi.fn(
       (_url: string, _method: string, _body: unknown, signal: AbortSignal) =>
@@ -57,7 +58,7 @@ describe('Document search', () => {
     let stop!: () => void;
     const search = createRoot((dispose) => {
       stop = dispose;
-      return createSearch({ request, library: () => [] } as unknown as DocsWorkspace, term, filter);
+      return createSearch({ request, library: () => [] } as unknown as DocsWorkspace, term, filter, kind);
     });
     await vi.advanceTimersByTimeAsync(200);
     setTerm('current');
@@ -77,7 +78,12 @@ describe('Document search', () => {
     expect(Array.from(search.hits().keys())).toEqual(['one']);
     search.next();
     expect(request.mock.calls[2][2]).toMatchObject({ offset: 1 });
-    stop();
+    setKind('dashboard');
     expect(requests[2].signal.aborted).toBe(true);
+    expect(search.hits().size).toBe(0);
+    await vi.advanceTimersByTimeAsync(200);
+    expect(request.mock.calls[3][2]).toEqual({ query: 'current', filter: 'favorites', kind: 'dashboard', offset: 0 });
+    stop();
+    expect(requests[3].signal.aborted).toBe(true);
   });
 });

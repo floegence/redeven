@@ -1,5 +1,5 @@
 import { readRendererScopedUIStorageJSON, writeRendererScopedUIStorageJSON } from './uiStorage';
-import { activityBuiltinPinsStorageKey, loadActivityBuiltinPins } from './activityBuiltinPins';
+import { ACTIVITY_MORE_PAGES, activityBuiltinPinsStorageKey, loadActivityBuiltinPins } from './activityBuiltinPins';
 
 export const ACTIVITY_BUILTINS = [
   'ai',
@@ -26,7 +26,7 @@ export type NavigationPlacements = Readonly<{
   activity: BarPlacement;
   workbench: BarPlacement;
 }>;
-const defaultActivityHidden = ['codespaces', 'tessiven', 'containers'];
+const defaultActivityHidden = ACTIVITY_MORE_PAGES;
 const normalize = (value: unknown): string[] =>
   Array.isArray(value)
     ? [...new Set(value.filter((entry): entry is string => typeof entry === 'string' && entry.trim() !== ''))]
@@ -52,7 +52,7 @@ export function loadNavigationPlacements(environmentID: string | null): Navigati
   const legacyPins = loadActivityBuiltinPins(activityBuiltinPinsStorageKey(environmentID));
   return {
     activity: {
-      hidden: defaultActivityHidden.filter((id) => !legacyPins.includes(id as (typeof legacyPins)[number])),
+      hidden: defaultActivityHidden.filter((id) => !legacyPins.includes(id)),
       order: [],
     },
     workbench: { hidden: [], order: [] },

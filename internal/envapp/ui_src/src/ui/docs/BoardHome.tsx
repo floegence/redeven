@@ -1,15 +1,5 @@
 import { Button } from '@floegence/floe-webapp-core/ui';
-import {
-  FileSpreadsheet,
-  KeyRound,
-  LayoutDashboard,
-  LineChart,
-  Pin,
-  Plus,
-  Search,
-  Star,
-  ArrowUpRight,
-} from 'lucide-solid';
+import { FileSpreadsheet, KeyRound, LineChart, Pin, Plus, Search, Star, ArrowUpRight } from 'lucide-solid';
 import { For, Show, createMemo, createSignal } from 'solid-js';
 import { useI18n } from '../i18n';
 import type { DocsWorkspace } from './workspace';
@@ -47,7 +37,7 @@ export default function BoardHome(props: {
       <div class="board-library">
         <div class="board-top">
           <h1>
-            <LayoutDashboard size={25} />
+            <ResourceIcon kind="dashboard" size={29} />
             {t('sheetBoards')}
           </h1>
           <Button size="sm" variant="ghost" disabled={w.busy()} onClick={props.join}>

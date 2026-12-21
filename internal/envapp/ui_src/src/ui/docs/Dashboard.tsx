@@ -8,7 +8,6 @@ import {
   Undo2,
   Redo2,
   Trash2,
-  FileText,
   Ellipsis,
   History,
   Archive,
@@ -17,8 +16,8 @@ import {
   ChartNoAxesCombined,
   Check,
   Database,
-  LayoutDashboard,
 } from 'lucide-solid';
+import { ResourceIcon } from './ResourceIcon';
 import { useI18n } from '../i18n';
 import { Dialog } from '../primitives/EnvAppModal';
 import {
@@ -348,8 +347,8 @@ export function EmbeddedBoard(props: { w: DocsWorkspace; id: string; t: Translat
             {(doc) => (
               <div class="board-embed">
                 <div class="sheet-live-byline">
-                  <b>{t('sheetBoard')}</b>
-                  {design.snapshot()?.title}
+                  <ResourceIcon kind="dashboard" size={18} />
+                  <span title={design.snapshot()?.title}>{design.snapshot()?.title || t('sheetBoard')}</span>
                   <small>
                     {doc.title} · #{doc.revision}
                   </small>
@@ -536,7 +535,7 @@ export default function Dashboard(props: {
                       void report();
                     }}
                   >
-                    <FileText />
+                    <ResourceIcon kind="document" size={18} />
                     {t('sheetReport')}
                   </button>
                 </Show>
@@ -622,7 +621,7 @@ export default function Dashboard(props: {
           when={source.snapshot()}
           fallback={
             <div class="board-notice" role="status">
-              <LayoutDashboard size={30} />
+              <ResourceIcon kind="dashboard" size={32} />
               <Show when={!w.rejectedBoard()}>{t(source.failed() ? 'sheetSourceMissing' : 'sheetBusy')}</Show>
               <Show when={source.failed() && authorized()}>
                 <Button size="sm" onClick={() => open('source')}>

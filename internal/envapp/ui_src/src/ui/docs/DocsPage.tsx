@@ -63,7 +63,7 @@ import { Outline } from './Outline';
 import { CommandMenu } from './CommandMenu';
 import { canMention, type RichCommand } from './structure';
 import { WorkspacePanel } from './WorkspacePanel';
-import { ResourceIcon, resourceKind } from './ResourceIcon';
+import { ResourceIcon, resourceKind, type ResourceKind } from './ResourceIcon';
 import { LibraryNav } from './LibraryNav';
 import { RichEditor } from './RichEditor';
 import {
@@ -159,12 +159,20 @@ export function DocsLibrary(
   const [importing, setImporting] = createSignal(false);
   const [launch, setup] = createSignal<Launch>();
   function created() {
+    const place = launch()?.place;
     setup();
-    setFilter('all');
+    setFilter(place?.id ?? 'all');
+    if (kind() && resourceKind(w.head() ?? {}) !== kind()) setKind('');
     setQuery('');
     setDetail(true);
   }
+  const [kind, setKind] = createSignal<ResourceKind | ''>('');
   const [filter, setFilter] = createSignal('all');
+  function showLibrary(scope = 'all') {
+    setFilter(scope);
+    setKind('');
+    setQuery('');
+  }
   const [query, setQuery] = createSignal('');
   const [source, setSource] = createSignal(false);
   const [collapsed, setCollapsed] = createSignal(false);
@@ -199,7 +207,7 @@ export function DocsLibrary(
       void w.refresh();
       return;
     }
-    setQuery('');
+    showLibrary();
     choose(id, target);
   }
   let commands: RichCommand | undefined;
@@ -263,7 +271,7 @@ export function DocsLibrary(
   createEffect(() => {
     if (
       w.loaded() &&
-      !['all', 'recent', 'favorites', 'shared', 'archived', 'sheetBoards', 'sheetView'].includes(filter()) &&
+      !['all', 'recent', 'favorites', 'shared', 'archived'].includes(filter()) &&
       !folder() &&
       !destination()
     )
@@ -307,8 +315,7 @@ export function DocsLibrary(
       setReveal();
       if (panel() === 'join' || panel() === 'compare') {
         setDetail(true);
-        setFilter('all');
-        setQuery('');
+        showLibrary();
       }
       close();
       const doc = w.head();
@@ -342,8 +349,7 @@ export function DocsLibrary(
       void w.open(req.id).then((ok) => {
         if (!ok || w.head()?.id !== req.id || props.request || !props.visible) return;
         setDetail(true);
-        setQuery('');
-        setFilter(w.head()?.archived ? 'archived' : 'all');
+        showLibrary(w.head()?.archived ? 'archived' : 'all');
         if (req.proposalID) void show('review', req.proposalID);
       });
     });
@@ -431,7 +437,8 @@ export function DocsLibrary(
     newTitle = false;
     if (ok) {
       setQuery('');
-      setFilter(team ?? group ?? (spreadsheet && filter() === 'sheetView' ? 'sheetView' : 'all'));
+      setFilter(team ?? group ?? 'all');
+      if (kind() && kind() !== (spreadsheet ? 'workbook' : 'document')) setKind('');
       setDetail(true);
     }
   }
@@ -517,8 +524,7 @@ export function DocsLibrary(
       w.head()?.id !== n.doc
     )
       return false;
-    setQuery('');
-    setFilter('all');
+    showLibrary();
     setDetail(true);
     setExpanded(false);
     discussion.close();
@@ -718,7 +724,7 @@ export function DocsLibrary(
                 title={t('restore')}
                 onClick={() =>
                   void w.mutate({ archived: false }).then((ok) => {
-                    if (ok) setFilter('all');
+                    if (ok) showLibrary();
                   })
                 }
               >
@@ -956,10 +962,14 @@ export function DocsLibrary(
                     </button>
                     <button
                       type="button"
-                      disabled={w.busy() || !props.ready || w.suggesting()}
+                      disabled={w.busy() || !props.ready || !canCreate()}
                       onClick={() => {
                         close();
-                        setup({});
+                        const dest = destination();
+                        const name = dest
+                          ? [dest.space.name, dest.folder?.name].filter(Boolean).join(' / ')
+                          : w.folders().find((f) => f.id === filter())?.name;
+                        setup({ place: name ? { id: filter(), name, team: !!dest } : undefined });
                       }}
                     >
                       <ResourceIcon kind="dashboard" size={21} />
@@ -989,6 +999,8 @@ export function DocsLibrary(
             filter={filter()}
             query={query()}
             setQuery={setQuery}
+            kind={kind()}
+            setKind={setKind}
             select={setFilter}
             choose={choose}
           />
@@ -1012,7 +1024,8 @@ export function DocsLibrary(
           created={() => {
             setImporting(false);
             setQuery('');
-            setFilter('sheetView');
+            setFilter('all');
+            setKind('workbook');
             setDetail(true);
           }}
         />
@@ -1024,6 +1037,14 @@ export function DocsLibrary(
             t={t}
             execute={props.execute && props.ready && props.write}
             launch={args}
+            newBook={() => {
+              setup();
+              void create(true);
+            }}
+            importBook={() => {
+              setup();
+              setImporting(true);
+            }}
             created={created}
             close={() => setup()}
           />

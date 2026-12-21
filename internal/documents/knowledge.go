@@ -137,6 +137,7 @@ func indexHeadBy(ctx context.Context, tx *sql.Tx, id string, revision int64, tit
 }
 
 type SearchQuery struct {
+	Kind   string `json:"kind,omitempty"`
 	Query  string `json:"query"`
 	Filter string `json:"filter"`
 	Offset int    `json:"offset"`
@@ -165,9 +166,9 @@ func (s *Store) Search(ctx context.Context, o Owner, q SearchQuery, limit int) (
 	switch q.Filter {
 	case "", "all", "archived":
 	case "sheetBoards":
-		filter = " AND EXISTS(SELECT 1 FROM dashboard_versions dv WHERE dv.doc=d.id AND dv.revision=d.revision)"
+		filter = " AND " + hasDashboard
 	case "sheetView":
-		filter = " AND EXISTS(SELECT 1 FROM workbook_versions wb WHERE wb.doc=d.id AND wb.revision=d.revision)"
+		filter = " AND " + hasWorkbook
 	case "shared":
 		filter = " AND d.owner!=?1"
 	case "recent":
@@ -183,6 +184,18 @@ func (s *Store) Search(ctx context.Context, o Owner, q SearchQuery, limit int) (
 			filter = " AND team.folder=substr(?6,3)"
 		}
 		args = append(args, q.Filter)
+	}
+	// Apply the file type inside the selected location before pagination.
+	switch q.Kind {
+	case "":
+	case "dashboard":
+		filter += " AND " + hasDashboard
+	case "workbook":
+		filter += " AND " + hasWorkbook
+	case "document":
+		filter += " AND NOT " + hasWorkbook + " AND NOT " + hasDashboard
+	default:
+		return out, ErrInvalid
 	}
 	// Join the current projection only. Never fetch full bodies for a result page.
 	rows, err := s.db.QueryContext(ctx, "SELECT "+fields+`,CASE WHEN ?2!='' AND instr(h.folded,?2)>0 THEN substr(h.body,max(1,instr(h.folded,?2)-24),length(?2)+72) ELSE '' END`+documentJoins+` JOIN search_heads h ON h.doc=d.id AND h.revision=v.revision`+membership+` AND v.revision=d.revision AND d.archived=?3 AND (?2='' OR instr(h.title,?2)>0 OR instr(h.folded,?2)>0)`+filter+` ORDER BY (instr(h.title,?2)>0) DESC,`+order+` LIMIT ?4 OFFSET ?5`, args...)

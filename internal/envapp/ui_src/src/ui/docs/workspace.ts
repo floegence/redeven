@@ -487,7 +487,7 @@ export function createDocsWorkspace(options: {
     await refresh();
     return result;
   }
-  function createInSpace(filter: string, workbook?: Workbook) {
+  function createInSpace(filter: string, workbook?: Workbook, board?: Board, name?: string) {
     const target = destination(filter);
     if (!target || !['owner', 'editor'].includes(target.role) || !options.writable()) return Promise.resolve(false);
     const id = createClientId();
@@ -497,7 +497,7 @@ export function createDocsWorkspace(options: {
         'POST',
         {
           action: 'new',
-          workbook,
+          ...(board ? { board, name } : { workbook }),
           id: target.space.id,
           version: target.space.version,
           folder: target.folder?.id,

@@ -6,7 +6,7 @@ export type ResourceKind = 'document' | 'workbook' | 'dashboard';
 const palette = {
   document: ['#62adff', '#2764db'],
   workbook: ['#36c995', '#098560'],
-  dashboard: ['#af91ff', '#7042d7'],
+  dashboard: ['#a78aff', '#5644d7'],
 };
 export const resourceKind = (item: { dashboard?: unknown; spreadsheet?: unknown }): ResourceKind =>
   item.dashboard ? 'dashboard' : item.spreadsheet ? 'workbook' : 'document';
@@ -50,10 +50,8 @@ export function ResourceIcon(props: { kind: ResourceKind; size?: number }) {
             />
           </Match>
           <Match when={props.kind === 'dashboard'}>
-            <rect x="9" y="9" width="7" height="2.5" rx="1" opacity=".8" />
-            <rect x="9" y="18" width="3.5" height="7" rx="1" />
-            <rect x="14.25" y="13" width="3.5" height="12" rx="1" />
-            <rect x="19.5" y="16" width="3.5" height="9" rx="1" />
+            <path d="M7 22a9 9 0 0 1 18 0v.5h-3V22a6 6 0 0 0-12 0v.5H7z" />
+            <path d="M14.4 21.1 20 17l-2.4 6a2 2 0 1 1-3.2-1.9Z" />
           </Match>
         </Switch>
       </g>

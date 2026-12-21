@@ -121,13 +121,12 @@
   width: 16px;
   height: 16px;
 }
-.docs-page :is(.docs-icon, .docs-ask, .docs-row, .docs-format button, .docs-views button):enabled:hover,
+.docs-page :is(.docs-icon, .docs-ask, .docs-format button, .docs-views button):enabled:hover,
 .docs-history button:hover {
   background: var(--floe-state-hover);
   color: var(--foreground);
 }
 .docs-page :is(.docs-icon, .docs-format button, .docs-views button)[aria-pressed='true'],
-.docs-page .docs-row[aria-current='page'],
 .docs-history button[aria-pressed='true'] {
   background: var(--floe-state-selected);
   color: var(--foreground);
@@ -879,10 +878,89 @@
   flex: none;
 }
 .docs-group-label {
-  min-height: 28px;
-  padding: 4px 15px;
+  min-height: 32px;
+  padding: 2px 9px 2px 14px;
+  justify-content: flex-start;
+  gap: 6px;
 }
-.docs-group-label span,
+.docs-group-label small {
+  font-variant-numeric: tabular-nums;
+  font-size: 0.73rem;
+}
+.docs-type-slot {
+  flex: none;
+  margin-inline-start: auto;
+  max-width: 57%;
+}
+.docs-type-slot > * {
+  max-width: 100%;
+}
+.docs-type {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  max-width: 100%;
+  gap: 4px;
+  padding: 0 6px;
+  border-radius: 7px;
+  color: var(--docs-quiet);
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+.docs-type svg,
+.docs-board-place svg {
+  flex: none;
+}
+.docs-type:has(.docs-file-art),
+.docs-type[aria-expanded='true'] {
+  color: var(--foreground);
+  background: var(--floe-state-selected);
+}
+.docs-type:hover {
+  background: var(--floe-state-hover);
+  color: var(--foreground);
+}
+.docs-type:focus-visible {
+  outline: 2px solid var(--floe-accent-ink);
+  outline-offset: 1px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .docs-type {
+    transition:
+      background-color 0.15s,
+      color 0.15s;
+  }
+  .docs-type > svg:last-child {
+    transition: transform 0.16s ease;
+  }
+  .docs-type[aria-expanded='true'] > svg:last-child {
+    transform: rotate(180deg);
+  }
+}
+.docs-board-place,
+.docs-board-start {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.84rem;
+}
+.docs-board-place span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.docs-board-start {
+  flex-direction: column;
+  padding: 32px 12px;
+  gap: 14px;
+  text-align: center;
+}
+.docs-board-start .docs-controls {
+  justify-content: center;
+  flex-wrap: wrap;
+}
+.docs-group-label > span,
+.docs-type > span,
 .docs-folder-row span,
 .docs-chats span {
   text-overflow: ellipsis;
@@ -928,8 +1006,13 @@
   background: var(--floe-state-selected);
   font-weight: 600;
 }
-.docs-page .docs-entry .docs-row:is(:hover, [aria-current='page']) {
-  background: transparent;
+.docs-entry .docs-row[aria-current='page'] {
+  font-weight: 600;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .docs-entry {
+    transition: background-color 140ms ease;
+  }
 }
 .docs-place-buttons {
   flex-wrap: wrap;

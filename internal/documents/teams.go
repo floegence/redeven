@@ -188,18 +188,19 @@ func syncTeam(ctx context.Context, tx *sql.Tx, space, member, document string, u
 }
 
 type SpaceChange struct {
-	Workbook *Workbook `json:"workbook,omitempty"`
-	Action   string    `json:"action"`
-	ID       string    `json:"id"`
-	Version  int64     `json:"version"`
-	Name     string    `json:"name"`
-	Folder   string    `json:"folder"`
-	Role     string    `json:"role"`
-	Grant    string    `json:"grant"`
-	Code     string    `json:"code"`
-	Document string    `json:"document"`
-	Scope    string    `json:"scope"`
-	Base     int64     `json:"base"`
+	Board    *Dashboard `json:"board,omitempty"`
+	Workbook *Workbook  `json:"workbook,omitempty"`
+	Action   string     `json:"action"`
+	ID       string     `json:"id"`
+	Version  int64      `json:"version"`
+	Name     string     `json:"name"`
+	Folder   string     `json:"folder"`
+	Role     string     `json:"role"`
+	Grant    string     `json:"grant"`
+	Code     string     `json:"code"`
+	Document string     `json:"document"`
+	Scope    string     `json:"scope"`
+	Base     int64      `json:"base"`
 }
 type SpaceResult struct {
 	ID         string      `json:"id"`
@@ -213,7 +214,7 @@ func validName(name string, limit int) bool {
 func (s *Store) ChangeSpace(ctx context.Context, o Owner, c SpaceChange) (SpaceResult, error) {
 	var out SpaceResult
 	actor := key(o)
-	if c.Workbook != nil && c.Action != "new" {
+	if (c.Workbook != nil || c.Board != nil) && c.Action != "new" {
 		return out, ErrInvalid
 	}
 	c.Name = strings.TrimSpace(c.Name)
@@ -353,10 +354,21 @@ func (s *Store) ChangeSpace(ctx context.Context, o Owner, c SpaceChange) (SpaceR
 				return out, ErrInvalid
 			}
 			if c.Action == "new" {
+				if !(Content{Title: c.Name}).valid() {
+					return out, ErrInvalid
+				}
+				if c.Board != nil {
+					if c.Workbook != nil || !c.Board.valid() {
+						return out, ErrInvalid
+					}
+					if err := c.Board.Source.check(ctx, tx, actor, nil); err != nil {
+						return out, err
+					}
+				}
 				if err := exec("INSERT INTO documents VALUES(?,?,1,0) ON CONFLICT DO NOTHING", c.Document, owner); err != nil {
 					return out, err
 				}
-				if err := appendSnapshot(ctx, tx, c.Document, 1, Document{Workbook: c.Workbook}, false, actor, "createdDoc"); err != nil {
+				if err := appendSnapshot(ctx, tx, c.Document, 1, Document{Summary: Summary{Title: c.Name}, Workbook: c.Workbook, Board: c.Board}, false, actor, "createdDoc"); err != nil {
 					return out, err
 				}
 			} else {

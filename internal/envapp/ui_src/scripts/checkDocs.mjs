@@ -35,6 +35,155 @@ async function createResource(page, name) {
   if (name === 'New document') await expect(page.locator('.docs-title')).toHaveValue('');
   if (name === 'New spreadsheet') await expect(page.locator('.docs-book-title')).toHaveValue('');
 }
+async function typeFilter(page, name) {
+  const aside = page.locator('.docs-page > aside');
+  await aside.locator('.docs-type').click();
+  await button(page.locator('.docs-command-panel'), name).click();
+  await expect(aside.locator('.docs-type')).toBeFocused();
+  await expect(aside.locator('.docs-type')).toHaveAccessibleName('File type · ' + name);
+}
+// Render each actual library SVG independently at dock, menu and list sizes.
+async function iconReview(page, rows) {
+  const icons = await rows.locator('svg.docs-file-art').evaluateAll((nodes) =>
+    nodes.map((node) => {
+      const copy = node.cloneNode(true);
+      copy.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+      return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(copy.outerHTML);
+    }),
+  );
+  assert.equal(icons.length, 3);
+  const strip = await page.context().newPage();
+  try {
+    await strip.setViewportSize({ width: 540, height: 256 });
+    const samples = [16, 20, 24]
+      .map((size) => icons.map((src) => `<img width="${size}" height="${size}" src="${src}">`).join(''))
+      .join('');
+    await strip.setContent(
+      `<style>body{margin:0}section{display:grid;grid-template-columns:repeat(9,1fr);height:64px;place-items:center}section:nth-child(even){filter:grayscale(1)}section:nth-child(n+3){background:#171a25}</style>` +
+        `<section>${samples}</section>`.repeat(4),
+    );
+    await strip.evaluate(() => Promise.all(Array.from(globalThis.document.images, (image) => image.decode())));
+    await strip.screenshot({ path: path.join(reports, 'library-icons.png') });
+  } finally {
+    await strip.close();
+  }
+}
+async function libraryReview(page) {
+  const side = page.locator('.docs-page > aside'),
+    rows = side.locator('.docs-row'),
+    modal = dialog(page);
+  const shot = async (name) => {
+    await page.evaluate(async () => {
+      await globalThis.document.fonts.ready;
+      await new Promise((resolve) => globalThis.requestAnimationFrame(() => globalThis.requestAnimationFrame(resolve)));
+    });
+    await page.screenshot({ path: path.join(reports, 'library-' + name + '.png'), animations: 'disabled' });
+  };
+  const report = 'Quarterly revenue by market and sales channel — operating review';
+  await page.locator('.docs-title').fill(report);
+  await saved(page);
+  await button(side, 'New folder').click();
+  await modal.getByRole('textbox').fill('Reporting');
+  await button(modal, 'Save').click();
+  await expect(button(side, 'Reporting')).toHaveAttribute('aria-pressed', 'true');
+  await typeFilter(page, 'Sheets');
+  await createResource(page, 'New dashboard');
+  await expect(modal.locator('.docs-board-place')).toHaveText('Reporting');
+  await modal.getByLabel('Sheet', { exact: true }).selectOption({ label: 'Sheet2' });
+  await button(modal, 'Preview').click();
+  await expect(modal.locator('.board-kpi').first()).toBeVisible();
+  await modal.locator('.board-name').fill('Bookings overview');
+  await button(modal, 'Create dashboard').click();
+  await expect(page.locator('.board-workspace .board-kpi').first()).toBeVisible();
+  const active = rows.filter({ hasText: 'Bookings overview' });
+  await expect(active).toHaveAttribute('aria-current', 'page');
+  await expect(button(side, 'Reporting')).toHaveAttribute('aria-pressed', 'true');
+  await expect(rows).toHaveCount(1);
+  await button(side, 'All documents').click();
+  for (const [kind, label] of [
+    ['document', 'Docs'],
+    ['workbook', 'Spreadsheet'],
+    ['dashboard', 'Dashboard'],
+  ]) {
+    await expect(rows.locator('.docs-file-art[data-kind="' + kind + '"]')).toHaveCount(1);
+    await expect(rows.filter({ has: page.locator('[data-kind="' + kind + '"]') })).toHaveAttribute(
+      'aria-description',
+      label,
+    );
+  }
+  await expect(rows.filter({ hasText: report })).toHaveAttribute('title', report);
+  await expect(page.locator('.docs-page header[data-dashboard="true"] > .docs-file-art')).toHaveAttribute(
+    'data-kind',
+    'dashboard',
+  );
+  await expect(side.locator('.docs-type > span')).toHaveText('All types');
+  assert.ok(await side.locator('.docs-type > span').evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
+  await iconReview(page, rows);
+  await page.emulateMedia({ colorScheme: 'light' });
+  await rows.filter({ hasText: report }).hover();
+  await expect(rows.filter({ hasText: report })).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+  await shot('light');
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await button(side, 'Create').click();
+  await page.keyboard.press('End');
+  await page.keyboard.press('ArrowUp');
+  await expect(button(page.locator('.docs-command-panel'), 'New dashboard')).toBeFocused();
+  await shot('new');
+  await page.keyboard.press('Escape');
+  const organize = button(side, 'Organize document · Bookings overview');
+  for (const name of ['Add to favorites', 'Pin']) {
+    await organize.click();
+    await button(modal, name).click();
+    await expect(modal).toHaveCount(0);
+  }
+  await page.mouse.move(280, 70);
+  await side.locator('.docs-type').press('Enter');
+  await page.keyboard.press('End');
+  await expect(button(page.locator('.docs-command-panel'), 'Dashboards')).toBeFocused();
+  await shot('types');
+  await page.keyboard.press('Enter');
+  await expect(rows).toHaveCount(1);
+  await button(side, 'Favorites').click();
+  await expect(active).toBeVisible();
+  await expect(active.locator('[aria-label=Pinned]')).toBeVisible();
+  await button(side, 'Recently opened').click();
+  await expect(active).toBeVisible();
+  await button(side, 'All documents').click();
+  const search = side.getByRole('searchbox');
+  await search.fill('book');
+  await expect(active.locator('mark')).toHaveCount(1);
+  await typeFilter(page, 'Sheets');
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toContainText('Studio bookings');
+  await expect(rows.locator('mark')).toHaveCount(1);
+  await typeFilter(page, 'All types');
+  await expect(rows).toHaveCount(3);
+  await expect(rows.filter({ hasText: report }).locator('mark').first()).toHaveText(/book/i);
+  await search.fill('');
+  await typeFilter(page, 'Text documents');
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toContainText(report);
+  await typeFilter(page, 'All types');
+  await expect(rows).toHaveCount(3);
+  await expect(rows.first()).toContainText('Bookings overview');
+  await page.mouse.move(440, 30);
+  await shot('dark');
+  await page.setViewportSize({ width: 390, height: 820 });
+  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+  await button(page.locator('.docs-page header[data-dashboard="true"]'), 'Document library').click();
+  await expect(side).toBeVisible();
+  await expect(rows).toHaveCount(3);
+  assert.ok(await side.evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
+  await shot('compact');
+  await rows.filter({ hasText: report }).click();
+  await expect(editor(page)).toBeVisible();
+  await page.setViewportSize({ width: 1440, height: 940 });
+  await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'no-preference' });
+  result.checks.push(
+    'Three file types, keyboard filter and creation in a folder, pinned dashboards in recent, favorites and typed search, long titles at compact width',
+  );
+}
+
 async function documentAction(page, name) {
   await button(page.locator('.docs-page main > header'), 'File actions').click();
   await button(page.locator('.docs-command-panel'), name).click();
@@ -342,7 +491,9 @@ async function workspacePolish() {
     }
     await page.setViewportSize({ width: 1440, height: 940 });
   };
-  await createResource(page, 'New spreadsheet');
+  await createResource(page, 'New dashboard');
+  await expect(dialog(page).locator('.docs-board-start')).toBeVisible();
+  await button(dialog(page), 'New spreadsheet').click();
   await page.locator('.docs-book-title').fill('Studio bookings');
   await page.locator('.sheets-tools input[type=file]').setInputFiles({
     name: 'Bookings.csv',
@@ -387,6 +538,7 @@ async function workspacePolish() {
   await expect(button(page.locator('.docs-command-panel'), 'New document')).toBeFocused();
   await page.screenshot({ path: path.join(reports, 'create-menu.png'), animations: 'disabled' });
   await page.keyboard.press('Escape');
+  await libraryReview(page);
   await page.evaluate(() => globalThis.localStorage.setItem('redeven_ui_language_preference', 'zh-CN'));
   await page.reload();
   await navigate(page, '文档');
@@ -805,6 +957,7 @@ async function dashboards() {
   await button(modal, 'Analysis report').click();
   const live = editor(a).locator('.board-embed');
   await expect(live).toContainText('130,000');
+  await expect(live.locator('.sheet-live-byline .docs-file-art')).toHaveAttribute('data-kind', 'dashboard');
   await shot('report');
   const peer = await a.context().newPage();
   await peer.goto(a.url());
@@ -859,11 +1012,14 @@ async function dashboards() {
   await reader.context().close();
   last = a;
   await a.keyboard.press('Escape');
-  await button(aside, 'Dashboards').click();
+  await typeFilter(a, 'Dashboards');
   await expect(aside.locator('.docs-row')).toHaveCount(1);
   await aside.locator('.docs-row').click();
   await expect(kpi).toContainText('132,000');
-  await button(a.locator('nav[data-floe-shell-slot="activity-bar"]'), 'Dashboard').click();
+  const rail = a.locator('nav[data-floe-shell-slot="activity-bar"]');
+  await expect(button(rail, 'Dashboard')).toHaveCount(0);
+  await rail.locator('[aria-controls="redeven-activity-more"]').click();
+  await a.locator('#redeven-activity-more [data-activity-more-open="dashboard"]').click();
   const home = a.locator('.board-home');
   await expect(home.locator('.board-resource')).toHaveCount(2);
   await shot('home');
@@ -1046,6 +1202,7 @@ async function liveAnalysis() {
   await expect(cards.nth(2)).toContainText('1,420');
   await expect(cards.nth(3).locator('.sheets-plot')).toBeVisible();
   await expect(cards.nth(4)).toContainText('Ledger');
+  await expect(cards.locator('.sheet-live-byline .docs-file-art[data-kind="workbook"]')).toHaveCount(5);
   await expect(editor(a).locator('a[href^="https"]')).toHaveCount(0);
   await shot('report');
   const originalViewport = a.viewportSize();
@@ -1839,7 +1996,7 @@ async function spreadsheets() {
   await a.setViewportSize({ width: 1440, height: 940 });
   await createResource(a, 'New document');
   await expect(editor(a)).toBeVisible();
-  await button(a.locator('.docs-page > aside'), 'Sheets').click();
+  await typeFilter(a, 'Sheets');
   await expect(a.locator('.docs-row')).toHaveCount(2);
   await a.locator('.docs-row').filter({ hasText: 'Product plan' }).click();
   await expect(cell(a, 'B2')).toHaveText('51');

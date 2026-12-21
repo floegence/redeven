@@ -7,6 +7,7 @@ import { fetchSessionHTTP } from './sessionHTTP';
 import { readApiJSONResponse } from './localApi';
 import { localStorageBridge, looksLikeElectronRenderer, readUIStorageJSON, writeUIStorageJSON } from './uiStorage';
 import { desktopThemeBridge } from './desktopTheme';
+import { ACTIVITY_MORE_PAGES } from './activityBuiltinPins';
 import { createClientId } from '../utils/clientId';
 
 type Bar = { hidden: readonly string[]; order: readonly string[] };
@@ -20,7 +21,7 @@ type Section = keyof Values;
 type Snapshot = { [Key in Section]?: {revision:number; value:Values[Key]} };
 const defaults: Values = {
   shell:{source:'system', ...BUILT_IN_SHELL_THEME_DEFAULTS, library:[]}, terminal:{selected:'dark', library:[]},
-  activity:{hidden:['codespaces','tessiven','containers'], order:[]}, workbench:{hidden:[],order:[]},
+  activity:{hidden:ACTIVITY_MORE_PAGES, order:[]}, workbench:{hidden:[],order:[]},
   plugin_pins:{activity:[],workbench:[]},
 };
 function appearanceClient() {

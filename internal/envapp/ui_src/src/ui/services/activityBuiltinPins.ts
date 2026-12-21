@@ -1,6 +1,6 @@
 import { readRendererScopedUIStorageJSON, writeRendererScopedUIStorageJSON } from './uiStorage';
 
-export const ACTIVITY_MORE_PAGES = ['codespaces', 'tessiven', 'containers'] as const;
+export const ACTIVITY_MORE_PAGES = ['codespaces', 'tessiven', 'containers', 'dashboard'] as const;
 export type ActivityMorePage = typeof ACTIVITY_MORE_PAGES[number];
 
 export function activityBuiltinPinsStorageKey(environmentID: string): string {

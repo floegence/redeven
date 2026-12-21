@@ -1428,7 +1428,7 @@ describe('EnvAppShell Activity Redi browser integration', () => {
     await mountShell();
     const rail = () => document.querySelector<HTMLElement>('[data-floe-shell-slot=activity-bar]')!;
     const more = () => rail().querySelector<HTMLButtonElement>('[aria-controls=redeven-activity-more]')!;
-    for (const name of ['Codespaces', 'Containers', 'Tessiven service canvas']) expect(rail().querySelector(`[aria-label="${name}"]`)).toBeNull();
+    for (const name of ['Codespaces', 'Containers', 'Dashboard', 'Tessiven service canvas']) expect(rail().querySelector(`[aria-label="${name}"]`)).toBeNull();
     await userEvent.click(more());
     await expect.element(page.getByRole('dialog', { name: 'More', exact: true })).toBeVisible();
     const panel = document.getElementById('redeven-activity-more')!;
@@ -1436,7 +1436,7 @@ describe('EnvAppShell Activity Redi browser integration', () => {
     await pin.click();
     await expect.poll(() => rail().querySelector('[aria-label=Codespaces]')).not.toBeNull();
     expect(document.getElementById('redeven-activity-more')).toBe(panel);
-    expect(document.activeElement?.getAttribute('data-activity-more-open')).toBe('tessiven');
+    expect(document.activeElement?.getAttribute('data-activity-more-open')).toBe('containers');
     await expect.poll(() => panel.querySelector('[data-activity-more-open=codespaces]')).toBeNull();
     expect(more().getAttribute('aria-expanded')).toBe('true');
     await userEvent.click(rail().querySelector('[aria-label=Codespaces]')!);
@@ -1472,11 +1472,13 @@ describe('EnvAppShell Activity Redi browser integration', () => {
     const more = () => document.querySelector<HTMLButtonElement>('[data-floe-shell-slot=activity-bar] [aria-controls=redeven-activity-more]')!;
     more().focus(); await userEvent.keyboard('{ArrowDown}');
     await expect.poll(() => document.activeElement?.getAttribute('data-activity-more-open')).toBe('codespaces');
-    await userEvent.keyboard('{End}'); expect(document.activeElement?.getAttribute('data-activity-more-open')).toBe('containers');
-    await userEvent.keyboard('{ArrowUp}'); expect(document.activeElement?.getAttribute('data-activity-more-open')).toBe('tessiven');
+    await userEvent.keyboard('{End}'); expect(document.activeElement?.getAttribute('data-activity-more-open')).toBe('tessiven');
+    await userEvent.keyboard('{ArrowUp}'); expect(document.activeElement?.getAttribute('data-activity-more-open')).toBe('dashboard');
+    await userEvent.keyboard('{ArrowUp}'); expect(document.activeElement?.getAttribute('data-activity-more-open')).toBe('containers');
+    await userEvent.keyboard('{End}'); expect(document.activeElement?.getAttribute('data-activity-more-open')).toBe('tessiven');
     await userEvent.keyboard('{Tab}'); expect(document.activeElement?.getAttribute('aria-label')).toBe('Tessiven service canvas: Pin to Activity Bar');
     await userEvent.keyboard('{Enter}');
-    await expect.poll(() => document.activeElement?.getAttribute('data-activity-more-open')).toBe('containers');
+    await expect.poll(() => document.activeElement?.getAttribute('data-activity-more-open')).toBe('dashboard');
     await userEvent.keyboard('{Escape}');
     await expect.poll(() => more().getAttribute('aria-expanded')).toBe('false');
     expect(document.activeElement).toBe(more());
@@ -1556,7 +1558,7 @@ describe('EnvAppShell Activity Redi browser integration', () => {
     expect(motionFrames.every(frame => !frame.overflow && frame.opacity === '1')).toBe(true);
     expect(motionFrames.every(frame => Math.abs(frame.x - motionFrames[0].x) < .5 && Math.abs(frame.width - motionFrames[0].width) < .5)).toBe(true);
     await userEvent.click(more()!);
-    for (const id of ['ai', 'files', 'terminal', 'monitor', 'codespaces', 'ports', 'applications', 'containers', 'tessiven', 'automation']) {
+    for (const id of ['ai', 'files', 'terminal', 'monitor', 'codespaces', 'ports', 'applications', 'containers', 'tessiven', 'dashboard', 'automation']) {
       const row = document.querySelector(`[data-activity-more-open="${id}"]`)!.parentElement!;
       await userEvent.click(row.querySelectorAll('button')[1]);
       await expect.poll(() => document.querySelector(`[data-activity-more-open="${id}"]`)).toBeNull();

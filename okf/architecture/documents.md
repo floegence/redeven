@@ -7,7 +7,7 @@ reviewed_at: "2026-12-20"
 ---
 # Summary
 
-Desktop and web share Docs and Dashboard Activities. Environment Runtime owns Markdown, [Sheets](sheets.md), dashboards, grants and versions. Clients keep drafts in memory and check revisions before applying edits. No project, directory or model required.
+Desktop and web share one Docs library for text, [Sheets](sheets.md) and dashboards. Keep the Dashboard shortcut in More and honor saved layouts. Environment Runtime owns content, grants and versions. Clients keep drafts in memory and check revisions. No project, directory or model required.
 
 # Contract
 
@@ -17,7 +17,7 @@ Migrate and verify `apps/documents/documents.sqlite` before readiness. Include i
 
 ## Personal library
 
-Private by default. GET `/library` returns visible items, folders, roles and unread count. Check folder names on rename or removal. Removal only unfiles. POST `/:id/organize` privately sets folder, favorite, pin or visit. Sort by visit in Recent, otherwise pin then change time. Keep type icons even when shared or pinned. Group creation and import. Label overflow tools. Show save status beside the title.
+Private by default. GET `/library` returns visible items, folders, roles and unread count. Check folder names on rename or removal. Removal only unfiles. POST `/:id/organize` privately sets folder, favorite, pin or visit. Sort by visit in Recent, otherwise pin then change time. Use distinct file icons even when shared or pinned. Combine location and file type before paginating search. Create in the selected personal or team folder. Import workbooks privately. Label overflow tools. Show save status beside the title.
 
 ## Editing and synchronization
 
@@ -27,7 +27,7 @@ PUT checks base revision (zero creates), deduplicates latest retries and atomica
 
 ## Dashboards
 
-Schema v8 stores `dashboard_versions` with empty Markdown. PUT and restore require readable books, tabs, ranges and ordered headers. Readers see design and field names. Reauthorize all sources including Docs embeds (`#docs/<id>/dashboard`). Drop results on access loss.
+Schema v8 stores `dashboard_versions` with empty Markdown. Creation (including in team spaces), PUT and restore require readable books, tabs, ranges and ordered headers. No implicit access to sources. Readers see design and field names. Reauthorize all sources including Docs embeds (`#docs/<id>/dashboard`). Drop results on access loss.
 
 Left join up to three more tabs across books from any preceding field to unique nonblank keys. Flag misses. Intersect local search, four slicers, picks and drill paths, retaining alternatives on the initiating chart. Page 20 source rows. Limit charts to 200 groups, 12 metrics and 16 nonoverlapping cards on 12 columns. Derive metrics from prior aggregates. Default to latest ISO month. Compare inclusive ranges a year and month earlier, preserving whole months. Omit rates for missing or zero denominators.
 

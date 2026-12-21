@@ -192,7 +192,7 @@ it.each(['light', 'dark'] as const)('customizes Dock placement without closing w
   expect(loadNavigationPlacements('dock-test').workbench.order).toEqual(draggedOrder);
   expect(state().widgets.map(widget => widget.id)).toEqual(widgets);
   expect(plugins).not.toHaveBeenCalled();
-  expect(loadNavigationPlacements('dock-test').activity.hidden).toEqual(['codespaces', 'tessiven', 'containers']);
+  expect(loadNavigationPlacements('dock-test').activity.hidden).toEqual(['codespaces', 'tessiven', 'containers', 'dashboard']);
   // Reduced motion uses the same preference and focus paths without travel.
   await (
     commands as unknown as {

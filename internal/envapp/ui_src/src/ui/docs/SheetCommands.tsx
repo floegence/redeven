@@ -1,7 +1,6 @@
+import { ResourceIcon } from './ResourceIcon';
 import { onMount, type JSX } from 'solid-js';
 import {
-  FileText,
-  LayoutDashboard,
   Table2,
   Hash,
   PanelsTopLeft,
@@ -101,8 +100,8 @@ export function SheetCommands(props: {
       <hr />
       {item('sheetTable', <Table2 />)}
       {item('sheetPivot', <PanelsTopLeft />, !props.canPivot)}
-      {item('sheetNewBoard', <LayoutDashboard />)}
-      {item('sheetReport', <FileText />)}
+      {item('sheetNewBoard', <ResourceIcon kind="dashboard" size={18} />)}
+      {item('sheetReport', <ResourceIcon kind="document" size={18} />)}
       {item('sheetClean', <BrushCleaning />)}
       {item('sheetOrder', <ArrowDownWideNarrow />, props.pending)}
       <hr />

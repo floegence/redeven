@@ -3,6 +3,7 @@ import { Portal } from 'solid-js/web';
 import { useI18n } from '../i18n';
 import type { DocsWorkspace, Label, Snapshot } from './workspace';
 import { liveSource } from './liveSource';
+import { ResourceIcon } from './ResourceIcon';
 import { EmbeddedBoard } from './Dashboard';
 import { boardID, refID, parseSheetLink, type SheetLink } from './sheetLinks';
 import { calculationWorker } from './sheetPreview';
@@ -200,6 +201,7 @@ function Source(props: { w: DocsWorkspace; t: Labels; id: string; nodes: HTMLEle
                   return (
                     <>
                       <div class="sheet-live-byline">
+                        <ResourceIcon kind="workbook" size={18} />
                         <b>{t('sheetLive')}</b>
                         <span>
                           {snapshot.title} · {tab.name}
