@@ -581,6 +581,7 @@ it('keeps role submission stationary while the Worker catalog arrives', async ()
   await dialog.getByRole('textbox', {name:'SOUL.md'}).fill('Plan the release.');
   const submit = dialog.getByRole('button', {name:'Add role', exact:true});
   await expect.element(submit).toBeEnabled();
+  await expect.element(dialog).toHaveAttribute('data-floating-presence', 'open');
   await Promise.allSettled(dialog.element().getAnimations().map(animation => animation.finished));
   await expect.element(dialog.getByRole('checkbox', {name:/Codex/})).not.toBeInTheDocument();
   const before = submit.element().getBoundingClientRect();
