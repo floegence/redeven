@@ -10,7 +10,7 @@ import { cdp, commands, page, userEvent } from 'vitest/browser';
 import { createFlowerReadingDocument, readingRoot, type FlowerReadingTransport, type ReadingNode } from '../../../../flower_ui/src/flowerReadingDocument';
 import { projectReadingProcess, readingActivityGroups } from '../../../../flower_ui/src/flowerReadingActivityGroups';
 import type { FlowerRuntimeCurrentItem, FlowerRuntimeUpdate, FlowerSurfaceAdapter } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
-import { adapter, deferred, openThreadStatus, renderSurfaceWithAdapterProps, renderSurfaceWithFocusController, subagentDetail, subagentSummary, thread } from './FlowerSurface.navigation.testHarness';
+import { adapter, deferred, firstVisibleSideRow, openThreadStatus, renderSurfaceWithAdapterProps, renderSurfaceWithFocusController, subagentDetail, subagentSummary, thread } from './FlowerSurface.navigation.testHarness';
 import { fixtureChunk, liveStream, publishedTranscript } from './FlowerSurface.publishedTranscript.testFixture';
 
 const process: ReadingNode = { key: { kind: 'process', id: 'turn' }, turn_id: 'turn', run_id: 'run', revision: 1, created_at: '2026-12-06T09:00:00Z' };
@@ -33,10 +33,7 @@ async function openPrivateThread(root: HTMLElement) {
   await openThreadStatus(root);
   await expect.poll(() => root.querySelector('.flower-side-trigger')).toBeTruthy();
   await userEvent.click(root.querySelector('.flower-side-trigger')!);
-  await expect.poll(() => root.querySelector('.flower-side-row')).toBeTruthy();
-  const panel = root.querySelector('.flower-side-conversation')!;
-  await Promise.all(panel.getAnimations().map(animation => animation.finished));
-  await userEvent.click(panel.querySelector('.flower-side-row')!);
+  await userEvent.click(await firstVisibleSideRow(root));
 }
 
 async function openTurn(children: Map<string, ReadingNode[]>, turn: () => ReadingNode = () => process, waitForSequence = true, initialItems: FlowerRuntimeCurrentItem[] = [], firstPage?: Promise<void>, pane = 'main', fields?: DetailTransport) {
@@ -119,7 +116,7 @@ async function openTurn(children: Map<string, ReadingNode[]>, turn: () => Readin
     } else if (pane === 'private') {
       await click('.flower-side-back');
       ready();
-      await click('.flower-side-row');
+      await userEvent.click(await firstVisibleSideRow(mount));
     } else {
       await userEvent.click(page.getByRole('button', { name: 'Close', exact: true }));
       await expect.poll(surface).toBeNull();
@@ -1964,7 +1961,7 @@ it.each([
     await expect.poll(() => root.innerText).toContain('Other conversation.');
     setFocusThreadRequest({ request_id: 'back', thread_id: seed.thread_id });
   } else {
-    await click('.flower-side-back'); ready(); await click('.flower-side-row');
+    await click('.flower-side-back'); ready(); await userEvent.click(await firstVisibleSideRow(root));
   }
   await expect.poll(() => answer()?.textContent).toBe(draft.text);
   expect(summary()).toBe(before);

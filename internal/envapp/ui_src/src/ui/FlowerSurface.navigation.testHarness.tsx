@@ -404,6 +404,22 @@ export async function waitFor(condition: () => boolean, timeoutMs = 1000): Promi
   throw new Error('Timed out waiting for FlowerSurface condition.');
 }
 
+// A private list row can be mounted while the whole panel is sliding in.
+// Direct a real pointer to its stable hit target before starting an edit.
+export async function firstVisibleSideRow(surface: HTMLElement): Promise<HTMLButtonElement> {
+  const first = () => surface.querySelector<HTMLButtonElement>('.flower-side-conversation:not([inert]) .flower-side-row');
+  await waitFor(() => !!first());
+  const panel = first()!.closest('.flower-side-conversation')!;
+  await Promise.all(panel.getAnimations().map(animation => animation.finished));
+  await waitFor(() => {
+    const row = first();
+    if (!row || row.disabled) return false;
+    const rect = row.getBoundingClientRect();
+    return row.contains(document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2));
+  });
+  return first()!;
+}
+
 export async function openThreadStatus(surface: HTMLElement): Promise<void> {
   await waitFor(() => !!surface.querySelector('.flower-thread-status-toggle'));
   const toggle = surface.querySelector<HTMLButtonElement>('.flower-thread-status-toggle')!;

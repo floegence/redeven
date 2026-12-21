@@ -10,7 +10,7 @@ import { applyFlowerRuntimeCurrentView } from '../../../../flower_ui/src/runtime
 import { flowerTurnAdmissionError } from '../../../../flower_ui/src/flowerTurnAdmission';
 import { adapter, thread, liveBootstrap, renderSurfaceWithAdapter, waitFor } from './FlowerSurface.media.test-support';
 import { withModelDirectoryFixture } from '../../../../flower_ui/testing/modelDirectoryFixture';
-import { deferred, openThreadStatus, renderSurfaceWithAdapterProps } from './FlowerSurface.navigation.testHarness';
+import { deferred, firstVisibleSideRow, openThreadStatus, renderSurfaceWithAdapterProps } from './FlowerSurface.navigation.testHarness';
 import { liveStream, publishedItem, publishedTranscript } from './FlowerSurface.publishedTranscript.testFixture';
 
 beforeEach(async () => {
@@ -45,8 +45,7 @@ async function mount(extra: Partial<FlowerSurfaceAdapter> = {}, active = false, 
  if (pane === 'private') {
   await openThreadStatus(surface);
   await userEvent.click(surface.querySelector('.flower-side-trigger')!);
-  await waitFor(() => !!surface.querySelector('.flower-side-row'));
-  await userEvent.click(surface.querySelector('.flower-side-row')!);
+  await userEvent.click(await firstVisibleSideRow(surface));
  } else if (pane === 'main') {
   await waitFor(() => !!surface.querySelector('[data-thread-id="edit-message"] button'));
   (surface.querySelector('[data-thread-id="edit-message"] button') as HTMLButtonElement).click();
