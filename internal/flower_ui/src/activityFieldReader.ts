@@ -9,6 +9,10 @@ export const ACTIVITY_FIELD_CACHE_BYTES = 16 << 20;
 export const ACTIVITY_STRUCTURE_CACHE_BYTES = 2 << 20;
 type Transport = Pick<FlowerSurfaceAdapter, 'loadActivityStructure' | 'loadActivityField' | 'loadActivityValue'>;
 
+export class ActivityIdentityError extends Error {
+  readonly code = 'flower_activity_identity_error';
+}
+
 function readingScope(reading?: ReadingVersion) {
   return reading && [reading.parent.kind, reading.parent.id, reading.generation, reading.revision];
 }
@@ -58,6 +62,7 @@ export function createActivityFieldReader(transport: Transport, budgets = { fiel
   let scope = new AbortController();
   const lifetime = new AbortController();
   const reader = {
+    reading: undefined as ReadingVersion | undefined,
     async snapshot(threadID: string, itemID: string, path: string, signal: AbortSignal, maximumBytes = 96 << 10, maximumNodes = 96, selectedFields?: readonly string[], textFields?: readonly string[], recovery: 'automatic' | 'manual' = 'automatic', reading?: ReadingVersion): Promise<FlowerActivityValue> {
       signal.throwIfAborted(); lifetime.signal.throwIfAborted();
       if (!transport.loadActivityValue) invalid('atomic value transport is unavailable');
@@ -75,8 +80,10 @@ export function createActivityFieldReader(transport: Transport, budgets = { fiel
       const result = await (recovery === 'manual' ? read(owned) : recoverHistoryRequest(read, 'Activity read timed out.', owned));
       owned.throwIfAborted();
       if (epoch !== generation) throw new DOMException('Read scope changed.', 'AbortError');
-      if (result.thread_id !== threadID || result.item_id !== itemID || result.path !== path || !result.turn_id || !result.run_id
-        || result.value === undefined || encoder.encode(JSON.stringify(result.value)).length > maximumBytes) invalid('invalid atomic value');
+      if (result.thread_id !== threadID || result.item_id !== itemID || result.path !== path || !result.turn_id || !result.run_id) {
+        throw new ActivityIdentityError('Activity value owner changed.');
+      }
+      if (result.value === undefined || encoder.encode(JSON.stringify(result.value)).length > maximumBytes) invalid('invalid atomic value');
       let nodes = maximumNodes;
       const visit = (value: unknown) => {
         if (--nodes < 0) invalid('atomic value exceeds structure budget');
@@ -123,7 +130,10 @@ export function createActivityFieldReader(transport: Transport, budgets = { fiel
         validateField(child);
         if (!child.path.startsWith(path + '/') || child.path.slice(path.length + 1).includes('/')) invalid('invalid child ownership');
       }
-      if (page.thread_id !== threadID || page.item_id !== itemID || !page.turn_id || !page.run_id || page.field.path !== path || !page.version || version && page.version !== version
+      if (page.thread_id !== threadID || page.item_id !== itemID || !page.turn_id || !page.run_id || page.field.path !== path) {
+        throw new ActivityIdentityError('Activity structure owner changed.');
+      }
+      if (!page.version || version && page.version !== version
         || !integer(page.next) || page.next < offset || page.children.length > limit || page.has_more && (page.next <= offset || !page.children.length)
         || page.next !== offset + page.children.length || page.next > (page.field.count ?? 0)
         || page.has_more !== (page.next < (page.field.count ?? 0))
@@ -191,6 +201,7 @@ export function createActivityFieldReader(transport: Transport, budgets = { fiel
 export function pinnedActivityReader(source: ReturnType<typeof createActivityFieldReader>, reading: ReadingVersion): ReturnType<typeof createActivityFieldReader> {
   return {
     ...source,
+    reading,
     snapshot: (thread, item, path, signal, bytes, nodes, fields, text, recovery) => source.snapshot(thread, item, path, signal, bytes, nodes, fields, text, recovery, reading),
     value: (thread, item, path, signal, bytes, nodes, fields) => source.value(thread, item, path, signal, bytes, nodes, fields, reading),
     structure: (thread, item, path, signal, offset, version, limit) => source.structure(thread, item, path, signal, offset, version, limit, reading),

@@ -32,7 +32,7 @@ import type { FlowerTaskFilePreviewContentProps } from './FlowerTaskFilePreview'
 import { FlowerTaskFiles } from './FlowerTaskFiles';
 import { createActivityReadQueue } from './activityReadQueue';
 import { createActivityFieldReader, pinnedActivityReader } from './activityFieldReader';
-import { readingToolBlock, readToolFields, readingToolTargetSelection, readToolTargets } from './flowerReadingTool';
+import { readingToolBlock, readingToolTargetSelection, readToolTargets } from './flowerReadingTool';
 import type { ReadingNode, ReadingKey } from './flowerReadingDocument';
 import { createHistoryHandoffQueue } from './historyHandoffQueue';
 import { clampThreadRailWidth, createThreadRailResize, loadThreadRailWidth, saveThreadRailWidth, THREAD_RAIL_WIDTH_MIN, THREAD_RAIL_WIDTH_MAX, THREAD_CONTENT_MIN } from './threadRailResize';
@@ -292,6 +292,7 @@ import {
   createFlowerActivityDisclosureController,
   createFlowerActivityDisclosureMotion,
   createFlowerTerminalResize,
+  trackActivityInspection,
 } from './activityDisclosure';
 import {
   createTerminalOutputViewportController,
@@ -13720,38 +13721,28 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         setOpenActivityRuns((current) => ({ ...current, [key]: open }));
       },
     });
-    const [selectedTool, setSelectedTool] = createSignal<FlowerActivityItem>();
-    const [toolReadError, setToolReadError] = createSignal(false);
+    const detailThread = createMemo(() => timeline().thread_id ?? '');
     const [toolRetry, setToolRetry] = createSignal(0);
-    createEffect(() => {
-      if (!committed) return;
-      const node = committed.node();
-      const thread = timeline().thread_id;
-      toolRetry(); setSelectedTool(undefined); setToolReadError(false);
-      if (!disclosureControl.open() || !thread) return;
-      const controller = new AbortController();
-      onCleanup(() => controller.abort());
-      void readToolFields(activityFields(), thread, node, controller.signal).then(value => {
-        if (!controller.signal.aborted) setSelectedTool(value);
-      }, () => { if (!controller.signal.aborted) setToolReadError(true); });
-    });
     const [targetHover, setTargetHover] = createSignal(false);
     const [targetFocus, setTargetFocus] = createSignal(false);
     const [toolTargets, setToolTargets] = createSignal<FlowerActivityItem['target_refs']>();
     const [targetsFailed, setTargetsFailed] = createSignal(false);
-    const revision = createMemo(() => committed?.node().revision);
-    if (committed) createEffect(on(revision, () => { setToolTargets(undefined); setTargetsFailed(false); }, { defer: true }));
+    const targetScope = createMemo(() => {
+      const node = committed?.node();
+      return node && JSON.stringify([detailThread(), node.key.id, node.turn_id, node.run_id, activityFields().reading, connection(), readingAuthorized()]);
+    });
+    if (committed) createEffect(on(targetScope, () => { setToolTargets(undefined); setTargetsFailed(false); }, { defer: true }));
     const targetRequested = createMemo(() => targetFocus() || disclosureControl.open() ? 'now' : targetHover() ? 'hover' : undefined);
     createEffect(() => {
-      if (!committed || !targetRequested() || toolTargets()) return;
-      const node = committed.node();
+      if (!committed || !targetScope() || !readingAuthorized() || !targetRequested() || toolTargets()) return;
+      const node = untrack(committed.node);
       const selection = node.tool && readingToolTargetSelection(node.tool);
-      const thread = timeline().thread_id;
+      const thread = detailThread();
       if (!thread || !selection) return;
       toolRetry();
       setTargetsFailed(false);
       const controller = new AbortController();
-      const reader = activityFields();
+      const reader = untrack(activityFields);
       const load = () => void readToolTargets(reader, thread, node, selection, controller.signal).then(targets => {
         if (!controller.signal.aborted) setToolTargets(targets);
       }, () => { if (!controller.signal.aborted) setTargetsFailed(true); });
@@ -13759,11 +13750,17 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       if (!timer) load();
       onCleanup(() => { clearTimeout(timer); controller.abort(); });
     });
-    item = createMemo(() => {
-      const source = selectedTool() ?? title();
+    const titledItem = createMemo(() => {
+      const source = title();
       const targets = toolTargets();
       return targets?.length ? { ...source, target_refs: targets } : source;
     });
+    const fieldPresentation = createActivityFieldPresentation({
+      get reader() { return activityFields(); }, item: titledItem, itemID: messageID, committed: committed?.node,
+      threadID: detailThread, execution: () => [timeline().run_id ?? '', timeline().turn_id ?? ''],
+      active: () => visible() && (!committed || disclosureControl.open()), connection, authorized: readingAuthorized,
+    });
+    item = fieldPresentation.source;
     const subagentOperation = () => item().renderer === 'subagent' || item().renderer === 'subagent_operation';
     const compactReports = () => historicalToolName(item().tool_name ?? '') === 'subagent_read_events';
     const needsVisibility = createMemo(() => disclosureControl.open() || !committed && Boolean(item().field_summary && (subagentOperation() || compactReports())));
@@ -13779,12 +13776,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       observer.observe(activityNode);
       onCleanup(() => { active = false; observer.disconnect(); setVisible(false); });
     }));
-    const fieldPresentation = createActivityFieldPresentation({ get reader() { return activityFields(); }, item, itemID: messageID, revision,
-      threadID: () => timeline().thread_id ?? '',
-      execution: () => [timeline().run_id ?? '', timeline().turn_id ?? ''],
-      active: visible,
-      connection: () => connection(),
-    });
     const presentation = createMemo<FlowerActivityPresentation>((previous) => retainEqualValue(previous, presentTool(fieldPresentation.item(), summaries())));
     const pendingApprovalCommand = createMemo(() => privateRow ? undefined : pendingApprovalCommandForActivityItem(item(), selectedApprovalActions()));
     const displayTitle = createMemo<FlowerActivityTitle>(() => {
@@ -13795,8 +13786,9 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     });
     const terminalDisclosure = createMemo(() => presentation().detailBlocks.some((block) => block.kind === 'terminal_output'));
     const awaitingImageTarget = createMemo(() => committed && historicalToolName(title().tool_name ?? '') === 'image_read' && !toolTargets());
-    const awaitingStructure = createMemo(() => Boolean(committed && !selectedTool()));
-    const detailsConfirmed = createMemo(() => !awaitingStructure() && !item().body_pending && (!item().field_summary || fieldPresentation.hasCurrentSnapshot()));
+    const awaitingStructure = createMemo(() => Boolean(committed && !item().field_summary));
+    const detailsConfirmed = createMemo(() => !awaitingStructure() && !item().body_pending && (Boolean(committed) || !item().field_summary || fieldPresentation.hasCurrentSnapshot()));
+    const detailOwner = createMemo(() => JSON.stringify([fieldPresentation.owner(), item().tool_id]));
     const detailKeys = createMemo(() => presentation().detailBlocks.filter(block => {
       if (awaitingStructure()) return false;
       if (block.kind !== 'structured_rows' || block.rows.length) return true;
@@ -13821,7 +13813,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const renderFieldCollections = (inline = false) => <For each={otherFieldCollections()
       .filter(field => (field.path === inlineSubagentField()?.path) === inline).map(field => field.path)}>{path => {
       const field = createMemo(() => otherFieldCollections().find(value => value.path === path)!);
-      return <ActivityFieldRows reader={activityFields()} threadID={timeline().thread_id ?? ''} itemID={messageID()}
+      return <ActivityFieldRows reader={fieldPresentation.reader()} threadID={detailThread()} itemID={messageID()}
         item={fieldPresentation.item()} field={field()} section="results" copy={copy().chat} revision={item().field_summary?.version} inline={inline}
         active={visible() && (open() || subagentOperation() || compactReports())} connection={connection()}
         renderValue={value => <FieldCollectionValue value={value} path={path} item={fieldPresentation.item()} media={media?.()}
@@ -13891,7 +13883,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const disclosure = createFlowerActivityDisclosureMotion(open, {
       reducedMotion: () => viewportScope.isPreparing() || reducedMotionPreferred(),
       adaptive: true, closeDurationMs: 170, closeMaxFrameMs: 1000 / 30,
-      resizeKey: () => [awaitingStructure(), awaitingImageTarget(), toolReadError(), targetsFailed(), fieldPresentation.failed(),
+      resizeKey: () => [awaitingStructure(), awaitingImageTarget(), targetsFailed(), fieldPresentation.failed(),
         !fieldPresentation.sourcePayload() && !detailsConfirmed(), toolPreview.state, detailKeys().join(',')].join(':'),
       onLayoutFrame: viewportScope.measureAfterLayout,
       onMotionEnd: () => { if (toggleButtonRef) viewportScope.finishDisclosure(toggleButtonRef); },
@@ -13899,6 +13891,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         if (detailPanelRef?.contains(deepActiveElement(document))) toggleButtonRef?.focus({ preventScroll: true });
       },
     });
+    trackActivityInspection(() => disclosure.state() === 'closing' || open() && openActivityRuns()[disclosureKey()] === true);
     const documentTarget = createMemo(() => !privateRow && props.adapter.openDocument && documentActivityTarget(item()));
     const rowFileAction = createMemo(() => presentation().primaryAction ?? null);
     const rowAttachmentPreviewTarget = createMemo(() => {
@@ -14087,13 +14080,13 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                 <Show when={reviewLabel()}>
                   <div class="flower-workspace-approved"><ShieldCheck aria-hidden="true" />{reviewLabel()}</div>
                 </Show>
-                <Show when={activityFields()} keyed>{reader => <>
-                <Show when={awaitingStructure() && !toolReadError()}><HistoryReadPending /></Show>
+                <Show when={detailOwner()} keyed>{_owner => <>
+                <Show when={awaitingStructure() && !fieldPresentation.failed()}><HistoryReadPending /></Show>
                 <Show when={item().body_pending}>{historyBodyControl(() => timeline().thread_id ?? '', messageID)}</Show>
-                <Show when={open() && (awaitingStructure() && toolReadError() || targetsFailed())}>
+                <Show when={open() && targetsFailed()}>
                   <HistoryReadFailure retry={() => setToolRetry(value => value + 1)} />
                 </Show>
-                <Show when={selectedTool() && awaitingImageTarget() && !targetsFailed()}><HistoryReadPending /></Show>
+                <Show when={!awaitingStructure() && awaitingImageTarget() && !targetsFailed()}><HistoryReadPending /></Show>
                 <Show when={open() && fieldPresentation.failed() && !fieldPresentation.loading()}>
                   <HistoryReadFailure retry={fieldPresentation.failed() === 'retryable' ? fieldPresentation.retry : undefined}
                     label={item().renderer === 'file' ? copy().chat.toolActivity.detailUnavailable : undefined}
@@ -14129,7 +14122,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                   <Show when={fieldGoal()}>
                     <div class="flower-goal-review-body">
                       <For each={['text', 'evidence']}>{name => <Show when={fieldPresentation.field('/payload/goal/' + name)}>{field =>
-                        <ActivityFieldText reader={reader} threadID={timeline().thread_id ?? ''} itemID={messageID()}
+                        <ActivityFieldText reader={fieldPresentation.reader()} threadID={detailThread()} itemID={messageID()}
                           field={field()} label={copy().chat.goalTitle} loadingLabel={copy().chat.history.loading}
                           failedLabel={copy().chat.history.failed} active={visible() && open()}
                           connection={connection()} viewportClass={'flower-goal-review-' + name} />
@@ -14140,8 +14133,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                     const field = createMemo(() => section === 'inputs' && historicalToolName(item().tool_name ?? '') === 'file_read_many'
                       && fieldCollections().some(value => value.path === '/payload/rows') ? undefined
                       : fieldCollections().find(value => value.path === (section === 'inputs' ? '/payload/inputs' : '/payload/rows')));
-                    return <Show when={field()}>{selected => <ActivityFieldRows reader={reader}
-                      threadID={timeline().thread_id ?? ''} itemID={messageID()} item={item()} field={selected()}
+                    return <Show when={field()}>{selected => <ActivityFieldRows reader={fieldPresentation.reader()}
+                      threadID={detailThread()} itemID={messageID()} item={item()} field={selected()}
                       section={section} copy={copy().chat} revision={item().field_summary?.version}
                       active={visible() && open()} connection={connection()}
                       renderTargetActions={target => fileActionButtons(() => ({ path: target.path ?? '', target_kind: target.kind,
@@ -14165,7 +14158,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                             {(value) => (
                               <TerminalOutputBlock
                                 scroll={viewportScope}
-                                reader={reader}
+                                reader={fieldPresentation.reader()}
                                 context={() => ({
                                   ownerThreadID: privateRow?.threadID ?? trimString(selectedThreadID()),
                                   renderThreadID: privateRow?.threadID ?? (trimString(timeline().thread_id) || trimString(selectedThreadID())),
@@ -14748,8 +14741,14 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     };
     return (
       <Show when={visible()}>
-        <Show when={!message().goal} fallback={<details class="flower-goal-history" data-flower-goal-change={message().goal?.operation} onToggle={() => viewportScope.measureAfterLayout()}>
-          <summary>
+        <Show when={!message().goal} fallback={<details class="flower-goal-history" data-flower-goal-change={message().goal?.operation}
+          onToggle={event => {
+            const summary = event.currentTarget.querySelector('summary');
+            if (summary) viewportScope.finishDisclosure(summary);
+            viewportScope.measureAfterLayout();
+          }}>
+          <summary data-flower-disclosure-trigger onClick={event => viewportScope.activateDisclosure(event.currentTarget)}
+            ref={summary => onCleanup(() => viewportScope.releaseDisclosure(summary))}>
             <FlowerGoalIcon class="flower-goal-history-icon" size={16} strokeWidth={1.65} aria-hidden="true" />
             <span class="flower-goal-history-label">{message().goal?.operation === 'completed' ? copy().chat.goalCompleted : message().goal?.operation === 'delete' ? copy().chat.goalDeleted : message().goal?.actor === 'model' ? copy().chat.goalSetByAgent : copy().chat.goalSet}</span>
             <span class="flower-goal-history-preview">{message().goal?.goal.text || message().goal?.reason}</span>

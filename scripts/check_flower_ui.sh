@@ -52,7 +52,7 @@ main() {
       internal/flower_ui/src/flowerToolSequences.test.ts
     if [ "$skip_browser" = false ]; then
       ui_pkg_run_pnpm run test:browser -- src/ui/FlowerSurface.readingSequence.browser.test.tsx src/ui/FlowerSurface.assistantPublication.browser.test.tsx \
-        -t "groups cold opening calls|keeps the folded tool visible|retains the pressed disclosure|does not turn a direct member read|keeps a confirmed no-op goal review inside adjacent published tool groups|keeps each live tool sequence after intermediate prose|settles an observed leaf|recovers published tool status|keeps nine invocations before the answer|paces a hydrated reply|keeps the reply visible when|keeps the last paragraph visible|paces successive streamed paragraphs|tool disclosure scroll continuity|direct reply and the preceding|last line steady when answer|long prose visible when the final|starts disclosing provisional prose|even when all loaded members are prose"
+        -t "expanded detail continuity|keeps the focused tool control|groups cold opening calls|keeps the folded tool visible|retains the pressed disclosure|does not turn a direct member read|keeps a confirmed no-op goal review inside adjacent published tool groups|keeps each live tool sequence after intermediate prose|settles an observed leaf|recovers published tool status|keeps nine invocations before the answer|paces a hydrated reply|keeps the reply visible when|keeps the last paragraph visible|paces successive streamed paragraphs|tool disclosure scroll continuity|direct reply and the preceding|last line steady when answer|long prose visible when the final|starts disclosing provisional prose|even when all loaded members are prose"
     fi
 
     ui_pkg_log ""

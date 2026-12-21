@@ -81,17 +81,21 @@ func TestServerFlowerFoldedToolsInBrowser(t *testing.T) {
 			t.Errorf("unexpected provider request or missing file result at step %d", index)
 			return
 		}
-		if index > 0 {
+		advanceOutput := func() bool {
 			select {
 			case <-request.Context().Done():
-				return
+				return false
 			case <-ctx.Done():
-				return
+				return false
 			case <-advance:
+				return true
 			}
 		}
+		if index > 0 && !advanceOutput() {
+			return
+		}
 		if index == len(files) {
-			streamDraftResponse(t, writer, "resolved", []string{"Finished both reads."}, func() bool { return true })
+			streamDraftResponse(t, writer, "resolved", []string{"Finished", " both", " reads."}, advanceOutput)
 			return
 		}
 		emit := draftEventWriter(t, writer)

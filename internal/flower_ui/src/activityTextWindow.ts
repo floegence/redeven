@@ -52,7 +52,7 @@ export function createActivityTextWindow(reader: Reader, threadID: string, itemI
     get hasBefore() { return interval().first > 0; },
     get hasAfter() { return interval().last < extent; },
     focus(offset: number) { if (Number.isSafeInteger(offset) && offset >= 0 && offset <= extent) readingOffset = offset; },
-    async replace(nextField: FlowerActivityField, signal: AbortSignal): Promise<void> {
+    async replace(nextField: FlowerActivityField, signal: AbortSignal, nextReader = reader): Promise<void> {
       signal.throwIfAborted();
       if (nextField.kind !== 'string' || nextField.path !== field.path || !Number.isSafeInteger(nextField.bytes ?? 0) || (nextField.bytes ?? 0) < 0) throw new Error('Invalid replacement field.');
       const epoch = ++generation;
@@ -69,7 +69,7 @@ export function createActivityTextWindow(reader: Reader, threadID: string, itemI
         while (offset < through) {
           // Source replacement may move code-point boundaries. Align only the
           // first read, then retain a contiguous UTF-8 range in the new source.
-          const part = await reader.chunk(threadID, itemID, nextField, offset, signal, parts.length === 0);
+          const part = await nextReader.chunk(threadID, itemID, nextField, offset, signal, parts.length === 0);
           signal.throwIfAborted();
           if (epoch !== generation) throw new DOMException('Field replacement superseded.', 'AbortError');
           const raw = encoder.encode(part.text);
@@ -92,7 +92,7 @@ export function createActivityTextWindow(reader: Reader, threadID: string, itemI
       }
       signal.throwIfAborted();
       if (epoch !== generation) throw new DOMException('Field replacement superseded.', 'AbortError');
-      field = nextField; extent = nextExtent; chunks = nextChunks;
+      reader = nextReader; field = nextField; extent = nextExtent; chunks = nextChunks;
       readingOffset = Math.min(readingOffset, extent);
       retainedBytes = nextChunks.reduce((total, chunk) => total + chunk.next - chunk.offset, 0);
     },

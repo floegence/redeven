@@ -15,7 +15,7 @@ import { readingThinkingRecords } from './flowerThinkingRecords';
 import { bindFlowerFoldSpace } from './flowerFoldMotion';
 import { bindFlowerHeading } from './flowerHeadingFocus';
 import { FlowerFoldStats, flowerFoldText } from './FlowerFoldStats';
-import { createFlowerActivityDisclosureMotion, flowerVisibleDisclosureCloseDuration } from './activityDisclosure';
+import { ActivityInspectionScope, createActivityInspectionScope, createFlowerActivityDisclosureMotion, flowerVisibleDisclosureCloseDuration } from './activityDisclosure';
 
 type Document = ReturnType<typeof createFlowerReadingDocument>;
 type Props = Readonly<{
@@ -228,12 +228,19 @@ function SiblingList(props: Props & { parent: ReadingKey; directSequence?: strin
         return approved.size;
       });
       const soleSequence = () => !mixed() && members()?.length === 1 && members()![0].key.kind === 'sequence' ? members()![0] : undefined;
-      const directSequence = createMemo(() => sequence && (props.directSequence === key.id
-        || row().tool_count === 1 && !row().incomplete && !row().drafts?.length && !row().parts));
+      const inspection = createActivityInspectionScope();
+      const directSequence = createMemo<boolean>(previous => {
+        if (!sequence) return false;
+        if (inspection.inspected()) return previous;
+        return props.directSequence === key.id || row().tool_count === 1 && !row().incomplete && !row().drafts?.length && !row().parts;
+      }, false);
       const expanded = () => {
         props.revision();
         if (closing()) return false;
-        if (!sequence && props.document.automatic(key) && (activityOnly() || props.document.manuallyClosed(key) || !props.document.initialized(key) && !failed())) return false;
+        if (!sequence && props.document.automatic(key)) {
+          if (props.document.manuallyClosed(key)) return false;
+          if (!inspection.inspected() && (activityOnly() || !props.document.initialized(key) && !failed())) return false;
+        }
         return directSequence() || props.document.expanded(key);
       };
       const turn = createMemo(() => {
@@ -439,7 +446,7 @@ function SiblingList(props: Props & { parent: ReadingKey; directSequence?: strin
           <Show when={motion.mounted()}><div ref={node => { body = node; motion.bindContent(node); }} class={sequence ? 'flower-reading-sequence-content' : 'flower-reading-process-body'}
             data-flower-direct-answer={!sequence && presentation() === 'direct' ? '' : undefined}
             data-flower-answer-tail={!sequence && presentation() === 'direct' && !mixed() ? '' : undefined}>
-            <Show when={displayedPreview()} fallback={renderMembers()}>{heading =>
+            <Show when={displayedPreview()} fallback={<ActivityInspectionScope.Provider value={inspection.hold}>{renderMembers()}</ActivityInspectionScope.Provider>}>{heading =>
               <div class="flower-turn-activity-preview"><span class="flower-tool-sequence-preview" ref={node => {
                 const fresh = props.document.claimTitle(heading().id) || Boolean(mounted && members()?.at(-1)?.drafts?.length);
                 bindFlowerHeading(() => node, { change: heading, enabled: statsEnabled, expanded,

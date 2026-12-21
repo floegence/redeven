@@ -27,7 +27,9 @@ const occurrence = (call: string, ordinal: number, status: 'running' | 'success'
     started_at_unix_ms: 1000, ...(status === 'success' && { ended_at_unix_ms: 6000 }) } };
 };
 
-async function openTurn(children: Map<string, ReadingNode[]>, turn: () => ReadingNode = () => process, waitForSequence = true, initialItems: FlowerRuntimeCurrentItem[] = [], firstPage?: Promise<void>, pane = 'main', fields?: Pick<FlowerSurfaceAdapter, 'loadActivityStructure' | 'loadActivityValue'>) {
+type DetailTransport = Pick<FlowerSurfaceAdapter, 'loadActivityStructure' | 'loadActivityValue' | 'loadHistoryBody' | 'loadActivityField'>;
+
+async function openTurn(children: Map<string, ReadingNode[]>, turn: () => ReadingNode = () => process, waitForSequence = true, initialItems: FlowerRuntimeCurrentItem[] = [], firstPage?: Promise<void>, pane = 'main', fields?: DetailTransport) {
   const embedded = !['main', 'private', 'subagent'].includes(pane);
   const canvas = pane === 'tessiven' ? 'canvas' : undefined;
   const seed = thread({ thread_id: 'reading-sequence', messages: [], updated_at_ms: Date.parse(process.created_at), tessiven_canvas_id: canvas });
@@ -60,11 +62,11 @@ async function openTurn(children: Map<string, ReadingNode[]>, turn: () => Readin
   const reading = { ...history().reading, page: read };
   const [focus, setFocus] = createSignal({ request_id: 'select', thread_id: pane === 'main' ? seed.thread_id : parent.thread_id });
   const mount = renderSurfaceWithAdapterProps(pane === 'main' || embedded ? { ...adapter(true), ...fields, canMutate: pane !== 'automation-run', listThreads: async () => pane === 'main' ? [seed, parent] : [seed], connectLiveStream: stream.connect, loadHistory, reading }
-    : pane === 'subagent' ? { ...adapter(true), listThreads: async () => [parent], connectLiveStream: stream.connect, loadHistory: emptyParent.loadHistory, reading,
+    : pane === 'subagent' ? { ...adapter(true), ...fields, listThreads: async () => [parent], connectLiveStream: stream.connect, loadHistory: emptyParent.loadHistory, reading,
       async loadSubagentDetail(_parent, id, request, signal) { return subagentDetail({ summary, current: (await loadHistory(id, request!, signal!)).current }); } }
     : { ...adapter(), ...emptyParent, listThreads: async () => [parent], sideConversations: {
       list: async () => ({ threads: [seed] }), open: (_parent, id, req, signal) => loadHistory(id, req, signal), connect: (_parent, _id, signal) => stream.connect({ signal }),
-      reading: () => ({ ...reading, loadHistoryBody: async () => { throw new Error('All fixture bodies are inline'); } }),
+      reading: () => ({ ...reading, loadHistoryBody: async () => { throw new Error('All fixture bodies are inline'); }, ...fields }),
       start: vi.fn(), stop: vi.fn(), send: vi.fn(), remove: vi.fn(), reviewDeletion: vi.fn(), deleteFamily: vi.fn(),
     } }, embedded ? {
       presentation: 'companion', engaged: true, transcriptVisible: true,
@@ -639,6 +641,283 @@ it('follows continuous text and tool batches without input through publication',
   }
   await expect.poll(() => viewport.innerText).toContain('Progress update 15');
   await expect.poll(atLatest, { timeout: 5000 }).toBe(true);
+});
+
+describe('expanded detail continuity', () => {
+  const lines = (count: number) => Array.from({ length: count }, (_, index) => 'Reading line ' + index + '.').join('\n\n');
+  const lead = text('lead', lines(30), 1);
+  const note = text('note', lines(7), 4);
+  const id = 'tool:turn:inspect';
+  const identity = { thread_id: 'reading-sequence', item_id: id, turn_id: 'turn', run_id: 'run' };
+  const reasoning = 'Previously recorded reasoning.\n'.repeat(60);
+  const goal = { operation: 'review', applied: false, version: 3, outcome: 'continue' } as const;
+  const output = (revision: number) => 'Result ' + revision + '\n' + lines(16);
+
+  async function inspect(pane: string, type: 'terminal' | 'thinking' | 'goal' = 'terminal') {
+    await page.viewport(1180, 900);
+    const activity: ReadingNode = type === 'goal' ? { ...tool(id), tool: { name: 'goal_manage', status: 'success', renderer: 'structured', goal, facts: 8 } } : tool(id);
+    const record: ReadingNode = { ...process, key: { kind: 'item', id: 'record' }, item: {
+      kind: 'thinking', canonical_ordinal: 3, thinking_detail_bytes: reasoning.length,
+    } };
+    const rows = [lead, activity, ...(type === 'thinking' ? [record] : []), note];
+    const children = new Map([['turn', rows]]);
+    const structure = vi.fn<NonNullable<DetailTransport['loadActivityStructure']>>(async (_thread, request) => ({
+      ...identity, tool_call_id: 'inspect', version: 'same-shape', field: { path: '/payload', kind: 'object', count: 1 },
+      children: type === 'goal' ? [{ path: '/payload/goal', kind: 'object', count: 4 }]
+        : [{ path: '/payload/output', kind: 'string', bytes: output(request.reading!.revision).length }], next: 1, has_more: false,
+    }));
+    const value = vi.fn<NonNullable<DetailTransport['loadActivityValue']>>(async (_thread, request) => ({
+      ...identity, path: request.path, ...(type === 'goal' ? { value: goal, text_fields: [
+        { path: '/payload/goal/text', kind: 'string' as const, bytes: lines(4).length, inline_text: lines(4) },
+      ] } : { value: { output: output(request.reading!.revision) } }),
+    }));
+    const body = vi.fn<NonNullable<DetailTransport['loadHistoryBody']>>(async (threadID, request) => fixtureChunk(threadID, request, reasoning));
+    const { root, publish } = await openTurn(children, () => process, false, [], undefined, pane, {
+      loadActivityStructure: structure, loadActivityValue: value, loadHistoryBody: body,
+    });
+    const find = (selector: string) => root.querySelector<HTMLElement>(selector)!;
+    const selector = '[data-flower-activity-item-id="' + id + '"] button.flower-activity-inline-button';
+    await expect.poll(() => !!find(selector)).toBe(true);
+    const trigger = find(selector);
+    const viewport = trigger.closest<HTMLElement>('.flower-chat-transcript, .flower-subagent-detail-transcript, .flower-side-transcript')!;
+    await expect.poll(() => viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop).toBeLessThanOrEqual(1);
+    const open = async (button: HTMLElement) => {
+      await userEvent.click(button);
+      const panel = root.ownerDocument.getElementById(button.getAttribute('aria-controls')!)!;
+      await expect.poll(() => panel.dataset.state, { timeout: 3500 }).toBe('open');
+      return panel;
+    };
+    const panel = await open(trigger);
+    const content = () => panel.querySelector<HTMLElement>(type === 'goal' ? '.flower-goal-review-text' : '.flower-activity-terminal-output')!;
+    await expect.poll(() => content()?.textContent).toContain(type === 'goal' ? 'Reading line 3' : 'Result 1');
+    if (type === 'thinking') {
+      await open(find('.flower-thinking-record button'));
+      await expect.poll(() => find('.flower-thinking-content')?.textContent).toBe(reasoning);
+    }
+    await paint();
+    return { rows, publish, find, trigger, panel, content, viewport, structure, value, body };
+  }
+
+  it.each([...readingPanes, 'terminal', 'thinking', 'goal'])('holds an inspected detail through streaming and page refresh in %s', async mode => {
+    const type = mode === 'thinking' || mode === 'goal' ? mode : 'terminal';
+    const { rows, publish, find, trigger, panel, content, viewport, structure, value, body } = await inspect(type === 'terminal' ? mode : 'main', type);
+    const result = content();
+    const inspected = type === 'thinking' ? find('.flower-thinking-content') : result;
+    const following = find('[data-flower-reading-item="note"]');
+    const focused = document.activeElement;
+    inspected.scrollTop = 43;
+    await paint();
+    const visible = () => inspected.isConnected && result.isConnected && trigger.getAttribute('aria-expanded') === 'true'
+      && panel.dataset.state === 'open' && document.activeElement === focused && content() === result;
+    const geometry = () => [panel.getBoundingClientRect().height, trigger.getBoundingClientRect().top,
+      inspected.getBoundingClientRect().top, inspected.scrollTop, following.getBoundingClientRect().top, viewport.scrollTop];
+    const initial = geometry();
+    expect(visible()).toBe(true);
+    if (type !== 'goal') expect(inspected.scrollTop).toBe(43);
+    const frames: number[][] = [];
+    let frame = requestAnimationFrame(function sample() {
+      frames.push(visible() ? geometry() : []);
+      frame = requestAnimationFrame(sample);
+    });
+    try {
+      const drafts: FlowerRuntimeCurrentItem[] = [];
+      for (let index = 0; index < 8; index++) {
+        drafts.push(occurrence('other-' + index, 5 + index, 'success'));
+        await publish([...drafts], 'initial', true);
+      }
+      for (let index = 0; index < 3; index++) {
+        rows.push(text('progress-' + index, 'Published progress ' + index, 14 + index));
+        await publish([], 'published-' + index, true);
+        await expect.poll(() => viewport.innerText).toContain('Published progress ' + index);
+      }
+      await paint();
+    } finally { cancelAnimationFrame(frame); }
+    expect(structure).toHaveBeenCalledTimes(1);
+    expect(value).toHaveBeenCalledTimes(1);
+    expect(body).toHaveBeenCalledTimes(type === 'thinking' ? 1 : 0);
+    expect(frames.length).toBeGreaterThan(15);
+    expect(frames.every(values => values.length === initial.length)).toBe(true);
+    expect(Math.max(...frames.flatMap(values => values.map((entry, index) => Math.abs(entry - initial[index]))))).toBeLessThanOrEqual(1);
+  });
+
+  it('keeps accepted output mounted while the same call changes revision in two steps', async () => {
+    const { rows, publish, panel, content, structure, value } = await inspect('main');
+    const shape = deferred<void>(), fields = deferred<void>();
+    const readShape = structure.getMockImplementation()!, readValue = value.getMockImplementation()!;
+    structure.mockImplementationOnce(async (...args) => { await shape.promise; return readShape(...args); });
+    value.mockImplementationOnce(async (...args) => { await fields.promise; return readValue(...args); });
+    const original = content();
+    original.scrollTop = 43;
+    const height = panel.getBoundingClientRect().height;
+    const stable = () => {
+      expect(content()).toBe(original);
+      expect(original.textContent).toContain('Result 1');
+      expect(original.scrollTop).toBe(43);
+      expect(panel.getBoundingClientRect().height).toBeCloseTo(height, 0);
+    };
+    try {
+      rows[1] = { ...rows[1], revision: 2 };
+      await publish([], 'new-version', true);
+      await expect.poll(() => structure.mock.calls.length).toBe(2);
+      await paint(); stable();
+      shape.resolve();
+      await expect.poll(() => value.mock.calls.length).toBe(2);
+      await paint(); stable();
+    } finally { shape.resolve(); fields.resolve(); }
+    await expect.poll(() => content()?.textContent).toContain('Result 2');
+    expect(content()).toBe(original);
+    expect(value.mock.calls.map(([, request]) => request.reading!.revision)).toEqual([1, 2]);
+  });
+
+  it.each(['tool', 'thinking'])('retains a manually inspected %s in a direct group until the last inspection closes', async type => {
+    const record: ReadingNode = { ...process, key: { kind: 'item', id: 'thought-record' }, item: {
+      kind: 'thinking', canonical_ordinal: 2, thinking_detail_bytes: reasoning.length,
+    } };
+    const group = sequence(id, 2);
+    const members = [tool(id), record, tool('second')];
+    const children = new Map([['turn', [group]], [id, members]]);
+    const { root, buttons, publish, turnButton } = await openTurn(children, () => ({ ...process, tool_count: 2 }), false, [], undefined, 'main', {
+      loadHistoryBody: async (threadID, request) => fixtureChunk(threadID, request, reasoning),
+      loadActivityStructure: async () => ({ ...identity, version: 'shape', field: { path: '/payload', kind: 'object', count: 1 },
+        children: [{ path: '/payload/output', kind: 'string', bytes: 8 }], next: 1, has_more: false }),
+      loadActivityValue: async (_thread, request) => ({ ...identity, path: request.path, value: { output: 'terminal' } }),
+    });
+    await userEvent.click(turnButton());
+    const toolButton = () => root.querySelector<HTMLButtonElement>('[data-flower-activity-item-id="' + id + '"] .flower-activity-inline-button')!;
+    await expect.poll(() => !!toolButton()).toBe(true);
+    const inspected = type === 'tool' ? toolButton() : root.querySelector<HTMLButtonElement>('.flower-thinking-record button')!;
+    await userEvent.click(inspected);
+    const content = () => root.querySelector<HTMLElement>(type === 'tool' ? '.flower-activity-terminal-output' : '.flower-thinking-content');
+    await expect.poll(() => content()?.textContent).toContain(type === 'tool' ? 'terminal' : reasoning);
+    const original = content();
+    const top = inspected.getBoundingClientRect().top;
+    children.set('turn', [group, text('prose', 'New mixed prose.', 4)]);
+    await publish([], 'mixed', true);
+    await expect.poll(() => root.innerText).toContain('New mixed prose.');
+    expect(content()).toBe(original);
+    expect(inspected.getBoundingClientRect().top).toBeCloseTo(top, 0);
+    expect(buttons()).toHaveLength(0);
+    expect(document.activeElement).toBe(inspected);
+    await userEvent.click(inspected);
+    await expect.poll(() => buttons()[0]?.getAttribute('aria-expanded')).toBe('false');
+    expect(content()).toBeNull();
+  });
+
+  it('keeps accepted content and retries a failed refresh only on request', async () => {
+    const { rows, publish, find, panel, content, value } = await inspect('main');
+    const original = content();
+    value.mockRejectedValueOnce(new Error('Invalid output range.'));
+    rows[1] = { ...rows[1], revision: 2 };
+    await publish([], 'refresh', true);
+    const retry = () => find('.flower-chat-notices .flower-history-navigation button');
+    await expect.poll(() => retry()?.textContent).toContain('Retry');
+    await publish([occurrence('other', 5)], 'refresh', true);
+    expect(value).toHaveBeenCalledTimes(2);
+    expect(content()).toBe(original);
+    expect(panel.textContent).toContain('Result 1');
+    await userEvent.click(retry());
+    await expect.poll(() => content()?.textContent).toContain('Result 2');
+    expect(content()).toBe(original);
+    expect(value).toHaveBeenCalledTimes(3);
+  });
+
+  it.each(['forbidden', 'retired', 'other call', 'other run', 'other item'])('drops the accepted view on %s and never publishes another owner', async mode => {
+    const { rows, publish, panel, structure, value } = await inspect('main');
+    const readShape = structure.getMockImplementation()!;
+    if (mode === 'other call') structure.mockImplementationOnce(async (...args) => ({ ...await readShape(...args), tool_call_id: 'different' }));
+    else if (mode === 'other run') value.mockResolvedValueOnce({ ...identity, run_id: 'different', path: '/payload', value: { output: 'foreign output' } });
+    else if (mode === 'other item') value.mockResolvedValueOnce({ ...identity, item_id: 'other', path: '/payload', value: { output: 'foreign output' } });
+    else value.mockRejectedValueOnce({ status: mode === 'forbidden' ? 403 : 410 });
+    rows[1] = { ...rows[1], revision: 2 };
+    await publish([], 'invalid', true);
+    await expect.poll(() => panel.textContent).not.toContain('Result 1');
+    await publish([occurrence('other', 5)], 'invalid', true);
+    expect(panel.textContent).not.toContain('foreign output');
+    expect(panel.textContent).not.toContain('Result 2');
+    expect(value).toHaveBeenCalledTimes(mode === 'other call' ? 1 : 2);
+  });
+
+  it('cancels a pending revision on close and reads only the latest when reopened', async () => {
+    const { rows, publish, trigger, panel, value } = await inspect('main');
+    const held = deferred<void>();
+    const readValue = value.getMockImplementation()!;
+    value.mockImplementationOnce(async (...args) => { await held.promise; return readValue(...args); });
+    try {
+      rows[1] = { ...rows[1], revision: 2 };
+      await publish([], 'second', true);
+      await expect.poll(() => value.mock.calls.length).toBe(2);
+      await userEvent.click(trigger);
+      await expect.poll(() => value.mock.calls[1][2]?.aborted).toBe(true);
+      await expect.poll(() => panel.isConnected).toBe(false);
+      expect(trigger.getAttribute('aria-expanded')).toBe('false');
+      rows[1] = { ...rows[1], revision: 3 };
+      await publish([], 'third', true);
+      expect(value).toHaveBeenCalledTimes(2);
+      await userEvent.click(trigger);
+      await expect.poll(() => trigger.ownerDocument.getElementById(panel.id)?.textContent).toContain('Result 3');
+    } finally { held.resolve(); }
+    await paint();
+    expect(trigger.ownerDocument.getElementById(panel.id)?.textContent).toContain('Result 3');
+    expect(value.mock.calls.map(([, request]) => request.reading!.revision)).toEqual([1, 2, 3]);
+  });
+
+  it('preserves selected Goal text when an identical field is republished under reduced motion', async () => {
+    const media = commands as unknown as { emulateMediaPreferences(preference: { reducedMotion: 'reduce' | 'no-preference' }): Promise<void> };
+    const selection = document.getSelection()!;
+    await media.emulateMediaPreferences({ reducedMotion: 'reduce' });
+    try {
+      const { rows, publish, content, value } = await inspect('main', 'goal');
+      const field = content();
+      const chunk = field.querySelector('[data-field-offset]')!;
+      selection.selectAllChildren(chunk);
+      expect(selection.toString()).toContain('Reading line 3');
+      rows[1] = { ...rows[1], revision: 2 };
+      await publish([], 'refreshed', true);
+      await expect.poll(() => value.mock.calls.length).toBe(2);
+      await paint();
+      expect(content()).toBe(field);
+      expect(chunk.isConnected).toBe(true);
+      expect(selection.toString()).toContain('Reading line 3');
+    } finally {
+      selection.removeAllRanges();
+      await media.emulateMediaPreferences({ reducedMotion: 'no-preference' });
+    }
+  });
+
+  it.each([false, true])('pauses following on native goal disclosure and respects manual reading (%s) after close', async interrupted => {
+    const record: ReadingNode = { ...process, key: { kind: 'item', id: 'user-goal' }, item: { kind: 'goal', canonical_ordinal: 2,
+      goal: { operation: 'set', actor: 'user', at: process.created_at, goal: { version: 2, status: 'active', actor: 'user', text: lines(8) } } } };
+    const { root, publish } = await openTurn(new Map([['turn', [lead, record, note]]]), () => process, false);
+    const summary = () => root.querySelector<HTMLElement>('.flower-goal-history summary')!;
+    await expect.poll(() => !!summary()).toBe(true);
+    const button = summary();
+    const viewport = button.closest<HTMLElement>('.flower-chat-transcript')!;
+    const gap = () => viewport.scrollHeight - viewport.clientHeight - viewport.scrollTop;
+    await expect.poll(gap).toBeLessThanOrEqual(1);
+    const top = button.getBoundingClientRect().top;
+    await userEvent.click(button);
+    await paint();
+    expect(button.closest('details')?.open).toBe(true);
+    await publish([{ ...thought, kind: 'assistant', id: 'reply', ordinal: 5, text: 'Streaming goal update.\n\n' + lines(12) }], 'initial', true);
+    await expect.poll(() => viewport.innerText).toContain('Streaming goal update.');
+    expect(button.getBoundingClientRect().top).toBeCloseTo(top, 0);
+    expect(gap()).toBeGreaterThan(200);
+    if (interrupted) {
+      const input = commands as unknown as { wheelScrollRegion: (request: { regionSelector: string; deltaY: number; preserveScroll: boolean }) => Promise<unknown> };
+      await input.wheelScrollRegion({ regionSelector: '.flower-chat-transcript', deltaY: -60, preserveScroll: true });
+      await expect.poll(() => button.getBoundingClientRect().top).toBeGreaterThan(top + 10);
+    }
+    const readingTop = viewport.scrollTop;
+    button.focus({ preventScroll: true });
+    await userEvent.keyboard('{Enter}');
+    await expect.poll(() => button.closest('details')?.open).toBe(false);
+    if (!interrupted) await expect.poll(gap).toBeLessThanOrEqual(1);
+    else {
+      await paint();
+      expect(viewport.scrollTop).toBeCloseTo(readingTop, 0);
+      expect(gap()).toBeGreaterThan(200);
+    }
+  });
 });
 
 describe('tool disclosure scroll continuity', () => {

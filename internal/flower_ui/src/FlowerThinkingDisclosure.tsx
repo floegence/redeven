@@ -6,7 +6,7 @@ import { FlowerSequenceHeadingPart } from './FlowerToolSequenceNode';
 import { useFlowerActivityTitleReveal } from './flowerActivityTitleReveal';
 import { FLOWER_TRANSCRIPT_SCROLL_TO_LATEST_MS } from './flowerScrollTail';
 import type { FlowerScrollTailController } from './flowerScrollTail';
-import { createFlowerActivityDisclosureMotion } from './activityDisclosure';
+import { createFlowerActivityDisclosureMotion, trackActivityInspection } from './activityDisclosure';
 
 export type FlowerThinkingDisclosureView = 'expanded' | 'collapsed';
 
@@ -83,6 +83,7 @@ export const FlowerThinkingDisclosure: Component<FlowerThinkingDisclosureProps> 
     onLayoutFrame: () => props.scroll?.measureAfterLayout(),
     onMotionEnd: () => { if (toggleButton) props.scroll?.finishDisclosure(toggleButton); },
   });
+  trackActivityInspection(() => view() === 'expanded' || motion.state() === 'closing');
   onCleanup(() => { if (toggleButton) props.scroll?.releaseDisclosure(toggleButton); });
   createEffect(() => {
     if (reducedMotion() && followStart) {

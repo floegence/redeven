@@ -1,8 +1,28 @@
-import { createEffect, createMemo, createSignal, on, onCleanup, untrack, type Accessor } from 'solid-js';
+import { createContext, createEffect, createMemo, createSignal, on, onCleanup, untrack, useContext, type Accessor } from 'solid-js';
 import type { FlowerScrollTailController } from './flowerScrollTail';
 
 export const FLOWER_ACTIVITY_OPEN_DURATION_MS = 180;
 export const FLOWER_ACTIVITY_CLOSE_DURATION_MS = 140;
+
+export const ActivityInspectionScope = createContext<() => () => void>();
+
+export function trackActivityInspection(inspected: Accessor<boolean>) {
+  const hold = useContext(ActivityInspectionScope);
+  if (hold) createEffect(on(createMemo(inspected), active => {
+    if (active) onCleanup(hold());
+  }));
+}
+
+export function createActivityInspectionScope() {
+  const [count, setCount] = createSignal(0);
+  const inspected = createMemo(() => count() > 0);
+  trackActivityInspection(inspected);
+  const hold = () => {
+    setCount(value => value + 1);
+    return () => setCount(value => value - 1);
+  };
+  return { inspected, hold };
+}
 
 export type FlowerActivityDisclosureController = Readonly<{
   open: Accessor<boolean>;

@@ -1,6 +1,6 @@
 import { Show, createContext, createEffect, createMemo, createSignal, createUniqueId, onCleanup, untrack, useContext, type Accessor } from 'solid-js';
 import { ChevronRight } from '@floegence/floe-webapp-core/icons';
-import { createFlowerActivityDisclosureMotion } from './activityDisclosure';
+import { createFlowerActivityDisclosureMotion, trackActivityInspection } from './activityDisclosure';
 import { FlowerFailureRetry } from './FlowerInlineFailure';
 import type { FlowerSurfaceCopy } from './copy';
 import type { createFlowerHistoryBodies } from './flowerHistoryBodies';
@@ -59,6 +59,7 @@ function Detail(props: { record: ThinkingRecord; copy: Copy; owner: Owner; targe
     onLayoutFrame: owner.scroll.measureAfterLayout,
     onMotionEnd: () => owner.scroll.finishDisclosure(button),
   });
+  trackActivityInspection(() => open() || motion.state() === 'closing');
   onCleanup(() => owner.scroll.releaseDisclosure(button));
   const toggle = () => {
     owner.scroll.activateDisclosure(button);

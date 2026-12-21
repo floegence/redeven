@@ -29,7 +29,7 @@ export function ActivityFieldText(props: {
   let ownerKey = '';
   let acceptedSource = '';
   let sourcePrepared = false;
-  let pendingField: FlowerActivityField | undefined;
+  let pendingField: { field: FlowerActivityField; reader: typeof props.reader; identity: string } | undefined;
   let lastOperation: 'read' | 'replace' = 'read';
   let frame = 0;
   let tailFrame = 0;
@@ -75,7 +75,7 @@ export function ActivityFieldText(props: {
     props.onEndVisible?.(!window.hasAfter && viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight < 320);
     const after = window.hasAfter && (viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight < 320 || Boolean(afterGap));
     const edge = seek !== undefined ? 'after' : before && direction === 'before' ? 'before' : after ? 'after' : undefined;
-    const replacement = pendingField && (!edge || lastOperation === 'read') ? pendingField : undefined;
+    const replacement = pendingField && (pendingField.reader.reading || !edge || lastOperation === 'read') ? pendingField : undefined;
     if (!edge && !replacement && sourcePrepared) return;
     const owned = window;
     const signal = scope.signal;
@@ -92,13 +92,13 @@ export function ActivityFieldText(props: {
     let releaseSource: (() => void) | undefined;
     try {
       const preparedSource = (replacement || !sourcePrepared) && props.prepareSource
-        ? await props.prepareSource(replacement ?? props.field, signal) : undefined;
+        ? await props.prepareSource(replacement?.field ?? props.field, signal) : undefined;
       releaseSource = preparedSource?.release;
       signal.throwIfAborted();
       if (replacement) {
-        await owned.replace(replacement, signal);
-        acceptedSource = activityFieldIdentity(replacement);
-        if (pendingField === replacement) pendingField = undefined;
+        await owned.replace(replacement.field, signal, replacement.reader);
+        acceptedSource = replacement.identity;
+        if (pendingField?.identity === replacement.identity) pendingField = undefined;
         lastOperation = 'replace';
       } else if (edge) {
         await owned.read(edge, signal, pin, seek);
@@ -144,21 +144,23 @@ export function ActivityFieldText(props: {
   };
   createEffect(() => {
     const field = props.field;
-    const identity = activityFieldIdentity(field);
+    const reader = props.reader;
+    const identity = JSON.stringify([activityFieldIdentity(field), reader.reading?.revision]);
     const key = JSON.stringify([props.threadID, props.itemID, field.path, props.maximumBytes]);
-    const nextLifetime = JSON.stringify([key, active(), props.connection]);
+    const nextLifetime = JSON.stringify([key, active(), props.connection, reader.reading?.revision]);
     if (lifetime !== nextLifetime) {
       scope.abort(); scope = new AbortController(); lifetime = nextLifetime;
       busy = false; recoverable = false; setLoading(false); setFailed(false);
       schedule();
     }
     if (window && ownerKey === key) {
-      if (identity !== acceptedSource) { pendingField = field; schedule(); }
+      if (identity !== acceptedSource) { pendingField = { field, reader, identity }; schedule(); }
+      else pendingField = undefined;
       return;
     }
     scope.abort(); scope = new AbortController();
     ownerKey = key; acceptedSource = identity; pendingField = undefined; sourcePrepared = false;
-    window = createActivityTextWindow(props.reader, props.threadID, props.itemID, field, props.maximumBytes);
+    window = createActivityTextWindow(reader, props.threadID, props.itemID, field, props.maximumBytes);
     busy = false; recoverable = false; direction = 'after'; lastTop = 0; followingTail = false;
     setGaps([]); setChunks([]); setAtEnd(false); setFailed(false); setLoading(false);
     if (viewport) viewport.scrollTop = 0;

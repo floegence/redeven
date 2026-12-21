@@ -4,7 +4,7 @@ import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { render } from 'solid-js/web';
 import { createSignal } from 'solid-js';
 import { ActivityFieldRows } from '../../../../flower_ui/src/ActivityFieldRows';
-import { createActivityFieldReader } from '../../../../flower_ui/src/activityFieldReader';
+import { createActivityFieldReader, pinnedActivityReader } from '../../../../flower_ui/src/activityFieldReader';
 import { DEFAULT_FLOWER_SURFACE_COPY } from '../../../../flower_ui/src/copy';
 import type { FlowerActivityField, FlowerActivityItem, FlowerActivityStructurePage, FlowerSurfaceAdapter } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
 
@@ -58,6 +58,39 @@ function mount(toolName = 'inspect') {
   return { root, api, refresh: () => setRevision(value => value + 1) };
 }
 describe('visible structured result rows', () => {
+  it('refreshes a pinned row with the same structure version without clearing its content or focus', async () => {
+    const calls: number[] = [];
+    let release!: () => void;
+    const hold = new Promise<void>(resolve => { release = resolve; });
+    const reader = createActivityFieldReader({ loadActivityValue: async (thread, request) => {
+      const revision = request.reading!.revision;
+      calls.push(revision);
+      if (revision === 2) await hold;
+      return { thread_id: thread, item_id: request.item_id, turn_id: 'turn', run_id: 'run', path: request.path,
+        value: { format: 'text' }, text_fields: [{ path: request.path + '/title', kind: 'string', bytes: 6, inline_text: 'Item ' + revision }] };
+    } });
+    const pin = (revision: number) => pinnedActivityReader(reader, { parent: { kind: 'process', id: 'turn' }, generation: 1, revision });
+    const [current, setCurrent] = createSignal(pin(1));
+    const item: FlowerActivityItem = { item_id: 'tool', tool_name: 'inspect', kind: 'tool', status: 'success', severity: 'normal', needs_attention: false, requires_approval: false };
+    const root = document.createElement('div');
+    document.body.append(root);
+    const dispose = render(() => <ActivityFieldRows reader={current()} threadID="thread" itemID="tool" item={item}
+      field={{ path: '/payload/rows', kind: 'array', count: 1 }} section="results" copy={DEFAULT_FLOWER_SURFACE_COPY.chat} revision="same" />, root);
+    cleanup.push(() => { release(); dispose(); root.remove(); reader.dispose(); });
+    await until(() => root.innerText.includes('Item 1'));
+    const row = root.querySelector('[data-activity-row-index]')!;
+    const viewport = root.querySelector<HTMLElement>('.flower-activity-field-rows-viewport')!;
+    viewport.focus();
+    setCurrent(pin(2));
+    await until(() => calls.length === 2);
+    expect(row.textContent).toContain('Item 1');
+    release();
+    await until(() => root.innerText.includes('Item 2'));
+    expect(row.isConnected).toBe(true);
+    expect(document.activeElement).toBe(viewport);
+    expect(calls).toEqual([1, 2]);
+  });
+
   it.each(['file_read_many', 'read_files'])('keeps deferred %s details to file metadata without content reads', async toolName => {
     const reader = createActivityFieldReader({});
     vi.spyOn(reader, 'snapshot').mockImplementation(async (threadID, itemID, path) => ({

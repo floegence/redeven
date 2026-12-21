@@ -183,6 +183,13 @@ test('runner requires installed suites and propagates missing tools, signals and
   for (const file of fastTests) assert.ok(existsSync(new URL('../internal/flower_ui/src/' + file, import.meta.url)), file);
   for (const file of browserTests) assert.ok(existsSync(new URL('../internal/envapp/ui_src/src/ui/' + file, import.meta.url)), file);
 });
+test('keeps inspected details in the fast and browser regressions', () => {
+  for (const file of ['activityFieldReader.test.ts', 'activityTextWindow.test.ts', 'flowerScrollTail.test.ts']) assert.ok(fastTests.includes(file), file);
+  for (const suite of ['activityFieldPresentation', 'ActivityFieldText', 'ActivityFieldRows', 'FlowerSurface.readingSequence',
+    'FlowerSurface.thinkingDisclosure', 'FlowerSurface.goal', 'FlowerSurface.activityFields']) {
+    assert.ok(browserTests.includes(suite + '.browser.test.tsx'), suite);
+  }
+});
 test('requires the actual publication qualification, not a green package with a skipped browser', () => {
   assertPublicationPassed('--- PASS: TestServerFlowerDraftPublicationInBrowser (1.23s)\nPASS');
   assert.throws(() => assertPublicationPassed('--- PASS: TestServerFlowerDraftPublicationInBrowser (1.23s)\nPASS', 'TestServerFlowerFoldedToolsInBrowser'));

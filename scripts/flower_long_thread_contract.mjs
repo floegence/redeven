@@ -17,6 +17,7 @@ export async function offerDragInput(start, duration, offer, now, sleep) {
   }
 }
 export const fastTests = Object.freeze([
+  'activityFieldReader.test.ts', 'activityTextWindow.test.ts',
   'flowerReadingSession.client.test.ts', 'historyReadRecovery.test.ts',
   'flowerReadingMessage.test.ts', 'runtimeFlowerSurfaceAdapter.test.ts',
   'flowerSyncDiagnostics.client.test.ts', 'readingObservationRecovery.test.ts', 'liveTransport.test.ts', 'runtimeThreadRecord.test.ts', 'runtimeThreadRecord.client.test.ts', 'composer/flowerInputHistory.client.test.ts', 'runtimeCurrentView.stability.test.ts', 'flowerTimelineProjection.test.ts', 'flowerLiveFrameQueue.test.ts', 'threadCache.test.ts',
@@ -27,6 +28,8 @@ export const browserTests = Object.freeze([
   'FlowerSurface.pagedSend.browser.test.tsx', 'FlowerSurface.pagedInputResponse.browser.test.tsx',
   'FlowerSurface.composerStability.browser.test.tsx',
   'FlowerReadingTimeline.layout.browser.test.tsx', 'FlowerSurface.activityFields.browser.test.tsx',
+  'activityFieldPresentation.browser.test.tsx', 'ActivityFieldText.browser.test.tsx', 'ActivityFieldRows.browser.test.tsx',
+  'FlowerSurface.thinkingDisclosure.browser.test.tsx', 'FlowerSurface.goal.browser.test.tsx',
   'FlowerSurface.messageEdit.browser.test.tsx',
   'FlowerSurface.unavailableHistory.browser.test.tsx', 'FlowerSurface.historySyncRecovery.browser.test.tsx',
   'FlowerSurface.continuousHistory.browser.test.tsx', 'FlowerSurface.coldHistory.browser.test.tsx',

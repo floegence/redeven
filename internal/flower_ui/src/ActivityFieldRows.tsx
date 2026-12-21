@@ -12,7 +12,7 @@ import { FlowerActivityRows } from './FlowerActivityRows';
 import { retainEqualValue } from './presentationIdentity';
 import { recoverableHistoryRead } from './historyReadRecovery';
 
-type Row = { index: number; value?: FlowerActivityStructuredRow; raw?: unknown; content?: FlowerActivityField; revision: unknown };
+type Row = { index: number; value?: FlowerActivityStructuredRow; raw?: unknown; content?: FlowerActivityField; revision: unknown; reader: ReturnType<typeof createActivityFieldReader> };
 const MAX_ROWS = 12;
 
 // A collection owns a bounded reading interval plus exact protected islands. Row identity
@@ -61,12 +61,14 @@ export function ActivityFieldRows(props: {
   };
   const load = async (index: number, signal: AbortSignal, revision: unknown): Promise<Row> => {
     const path = props.field.path + '/' + index;
-    const snapshot = props.renderValue ? undefined : await readActivityRowSnapshot(props.reader, props.threadID, props.itemID, path, signal,
+    const reader = props.reader;
+    const snapshot = props.renderValue ? undefined : await readActivityRowSnapshot(reader, props.threadID, props.itemID, path, signal,
       { omitCodeContent: props.section === 'results' && historicalToolName(props.item.tool_name ?? '') === 'file_read_many' });
     const raw = props.renderValue
-      ? await readActivityValue(props.reader, props.threadID, props.itemID, path, signal, { maximumBytes: 192 << 10, maximumNodes: 256 })
+      ? await readActivityValue(reader, props.threadID, props.itemID, path, signal, { maximumBytes: 192 << 10, maximumNodes: 256 })
       : snapshot!.value;
-    if (props.renderValue) return { index, raw, revision };
+    signal.throwIfAborted();
+    if (props.renderValue) return { index, raw, revision, reader };
     const field = props.section === 'inputs' ? 'inputs' : 'rows';
     // Reuse the public row validator and product normalization, including
     // language, safe resource targets, formatting and localized field labels.
@@ -80,7 +82,7 @@ export function ActivityFieldRows(props: {
     // row and must not disappear because it is not a structured_rows block.
     if (historicalToolName(item.tool_name ?? '') === 'subagent_report' && props.section === 'inputs') {
       const report = presentation.detailBlocks.find(block => block.kind === 'parent_report');
-      return { index, revision, content: snapshot?.content, value: report?.kind === 'parent_report' && report.message
+      return { index, revision, reader, content: snapshot?.content, value: report?.kind === 'parent_report' && report.message
         ? { title: props.copy.toolActivity.parentReportContent, meta: '', content: report.message, format: 'text' } : undefined };
     }
     const block = presentation.detailBlocks.find(block => block.kind === 'structured_rows' && block.section === props.section);
@@ -88,7 +90,7 @@ export function ActivityFieldRows(props: {
     // Some legal rows are intentionally omitted by the existing presenter. Keep
     // their ordinal so scrolling advances without inventing display content.
     return { index, value: block?.kind === 'structured_rows' ? block.rows[0] : undefined,
-      content: block?.kind === 'structured_rows' && block.rows.length ? snapshot?.content : undefined, revision };
+      content: block?.kind === 'structured_rows' && block.rows.length ? snapshot?.content : undefined, revision, reader };
   };
   const commit = (next: Row[]) => {
     const bounds = viewport.getBoundingClientRect();
@@ -197,7 +199,7 @@ export function ActivityFieldRows(props: {
   };
   createEffect(() => {
     const key = JSON.stringify([props.threadID, props.itemID, props.field.path]);
-    const nextLifetime = JSON.stringify([key, active(), props.connection]);
+    const nextLifetime = JSON.stringify([key, active(), props.connection, props.reader.reading?.revision]);
     if (nextLifetime !== lifetime) {
       scope.abort(); scope = new AbortController(); lifetime = nextLifetime;
       busy = false; setLoading(false); recoverable = false;
@@ -207,7 +209,7 @@ export function ActivityFieldRows(props: {
       busy = false; setRows([]); setGaps([]); setLoading(false); direction = 'after'; previousTop = 0; readingIndex = 0;
       if (viewport) viewport.scrollTop = 0;
     }
-    requestedRevision = JSON.stringify([props.revision ?? props.field, props.connection]);
+    requestedRevision = JSON.stringify([props.revision ?? props.field, props.connection, props.reader.reading?.revision]);
     setFailed(false);
     schedule();
   });
@@ -245,7 +247,7 @@ export function ActivityFieldRows(props: {
         }</Show><div data-activity-row-index={index}><Show when={props.renderValue} fallback={<FlowerActivityRows continuous
           block={{ kind: 'structured_rows', section: props.section, rows: row().value ? [row().value!] : [] }}
           copy={props.copy} renderTargetActions={props.renderTargetActions}
-          renderContent={row().content ? () => <ActivityFieldText reader={props.reader} threadID={props.threadID} itemID={props.itemID}
+          renderContent={row().content ? () => <ActivityFieldText reader={row().reader} threadID={props.threadID} itemID={props.itemID}
             field={row().content!} label={row().value?.title || props.copy.toolActivity.results} loadingLabel={props.copy.history.loading}
             failedLabel={props.copy.history.failed} active={active()} connection={props.connection} /> : undefined} />}>{render => render()(row().raw, index)}</Show></div></>;
       }}</For>

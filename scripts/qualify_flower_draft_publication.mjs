@@ -40,9 +40,56 @@ async function qualifyFoldedTools(page, url, thread, files) {
   const members = page.locator('.flower-reading-process-viewport [data-flower-reading-node]');
   for (const file of files) await members.filter({ hasText: file }).last().waitFor();
   assert.equal(await button.getAttribute('aria-expanded'), 'true');
+  const tool = page.locator('[data-flower-activity-item-id]').filter({ hasText: files[0] }).first();
+  const reads = [];
+  page.on('request', request => {
+    const operation = new URL(request.url()).searchParams.get('op');
+    if (operation === 'activity_structure' || operation === 'activity_value' || operation === 'activity_field') reads.push(operation);
+  });
+  await tool.locator('button.flower-activity-inline-button').click();
+  const detail = tool.locator('.flower-activity-inline-details[data-state="open"]');
+  await detail.filter({ hasText: 'sample-' + files[0] }).waitFor();
+  await detail.evaluate(async panel => {
+    await new Promise(requestAnimationFrame);
+    const header = panel.closest('[data-flower-activity-item-id]').querySelector('button.flower-activity-inline-button');
+    const viewport = panel.closest('.flower-chat-transcript');
+    const title = header.getBoundingClientRect().top;
+    const height = panel.getBoundingClientRect().height;
+    const text = panel.innerText;
+    window.detailFrames = [];
+    const sample = () => {
+      const bounds = viewport.getBoundingClientRect(), rect = panel.getBoundingClientRect();
+      window.detailFrames.push({ retained: panel.isConnected && panel.dataset.state === 'open' && panel.innerText === text
+        && panel.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && header.getAttribute('aria-expanded') === 'true'
+        && rect.top < bounds.bottom && rect.bottom > bounds.top, focused: document.activeElement === header,
+        drift: Math.max(Math.abs(header.getBoundingClientRect().top - title), Math.abs(rect.height - height)) });
+      window.detailFrame = requestAnimationFrame(sample);
+    };
+    sample();
+  });
+  assert.ok(reads.includes('activity_structure') && reads.includes('activity_value'));
+  const initialReads = reads.length;
+  for (const progress of ['Finished', 'Finished both', 'Finished both reads.']) {
+    assert.equal((await page.request.post(url + '/advance')).status(), 204);
+    await page.locator('[data-flower-message-id] p').filter({ hasText: progress }).waitFor();
+    await page.evaluate(async () => { for (let frame = 0; frame < 5; frame++) await new Promise(requestAnimationFrame); });
+  }
   assert.equal((await page.request.post(url + '/advance')).status(), 204);
-  await page.locator('[data-flower-message-id] p').filter({ hasText: 'Finished both reads.' }).waitFor();
-  return { foldedFrames: frames.length, height: frames[0].height };
+  await page.locator('[data-flower-reading-item] p').filter({ hasText: 'Finished both reads.' }).waitFor();
+  await page.locator('.flower-answer-actions').last().waitFor({ state: 'attached' });
+  const history = await page.request.post(url + '/fixture?op=history&id=' + thread, { data: { reading_tail: true } });
+  assert.equal(history.status(), 200);
+  assert.equal((await history.json()).current.last_outcome, 'completed');
+  const samples = await page.evaluate(async () => {
+    for (let frame = 0; frame < 5; frame++) await new Promise(requestAnimationFrame);
+    cancelAnimationFrame(window.detailFrame);
+    return window.detailFrames;
+  });
+  assert.equal(reads.length, initialReads, JSON.stringify(reads));
+  const firstFailure = samples.find(sample => !sample.retained || !sample.focused || sample.drift > 1);
+  assert.ok(samples.length >= 20 && !firstFailure, JSON.stringify([samples[0], firstFailure, samples.at(-1)]));
+  return { foldedFrames: frames.length, height: frames[0].height, detailFrames: samples.length,
+    drift: Math.max(...samples.map(sample => sample.drift)), reads: initialReads };
 }
 
 export async function qualifyDraftPublication(page, { url, thread, parts: segments, test }) {

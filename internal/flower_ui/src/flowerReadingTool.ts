@@ -1,5 +1,5 @@
 import type { FlowerActivityField, FlowerActivityItem, FlowerActivityTimelineBlock } from './contracts/flowerSurfaceContracts';
-import type { createActivityFieldReader } from './activityFieldReader';
+import { ActivityIdentityError, type createActivityFieldReader } from './activityFieldReader';
 import { mapActivityChip, mapActivityTargetRefs, mapFlowerActivityItem } from './flowerLiveMapper';
 import { historicalToolName } from './historicalToolName';
 import type { ReadingNode, ReadingTool } from './flowerReadingDocument';
@@ -35,7 +35,7 @@ export function readingToolTargetSelection(tool: ReadingTool) {
 export async function readToolTargets(reader: ReturnType<typeof createActivityFieldReader>, thread: string, node: ReadingNode,
   selection: { path: string; field: string }, signal: AbortSignal) {
   const result = await reader.snapshot(thread, node.key.id, selection.path, signal, 32 << 10, 256, [selection.field], undefined, 'manual');
-  if (result.turn_id !== node.turn_id || result.run_id !== node.run_id) throw new Error('Tool execution changed.');
+  if (result.turn_id !== node.turn_id || result.run_id !== node.run_id) throw new ActivityIdentityError('Tool execution changed.');
   const value = (result.value as Record<string, unknown>)[selection.field];
   return mapActivityTargetRefs(selection.field === 'target' ? [value] : value) ?? [];
 }
@@ -47,7 +47,9 @@ export async function readToolFields(reader: ReturnType<typeof createActivityFie
   for (;;) {
     const page = await reader.structure(threadID, node.key.id, '/payload', signal, offset, version, 64);
     signal.throwIfAborted();
-    if (page.run_id !== node.run_id || page.turn_id !== node.turn_id) throw new Error('Tool execution changed.');
+    if (page.run_id !== node.run_id || page.turn_id !== node.turn_id || offset > 0 && page.tool_call_id !== callID) {
+      throw new ActivityIdentityError('Tool execution changed.');
+    }
     if (!offset) callID = page.tool_call_id;
     fields.push(...page.children);
     version = page.version;
@@ -58,7 +60,7 @@ export async function readToolFields(reader: ReturnType<typeof createActivityFie
   let chips = item.chips;
   if (item.status === 'success' && ['docs_read', 'docs_create', 'sheets_create', 'docs_propose'].includes(item.tool_name ?? '')) {
     const result = await reader.snapshot(threadID, node.key.id, '', signal, 16 << 10, 32, ['chips'], undefined, 'manual');
-    if (result.run_id !== node.run_id || result.turn_id !== node.turn_id) throw new Error('Tool execution changed.');
+    if (result.run_id !== node.run_id || result.turn_id !== node.turn_id) throw new ActivityIdentityError('Tool execution changed.');
     const raw = (result.value as Record<string, unknown>).chips;
     if (Array.isArray(raw)) chips = raw.map(mapActivityChip).filter(chip => chip !== null);
   }

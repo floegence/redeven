@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render } from 'solid-js/web';
 import { createSignal } from 'solid-js';
 import type { FlowerActivityField } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
-import { createActivityFieldReader } from '../../../../flower_ui/src/activityFieldReader';
+import { createActivityFieldReader, pinnedActivityReader } from '../../../../flower_ui/src/activityFieldReader';
 import { ActivityFieldText } from '../../../../flower_ui/src/ActivityFieldText';
 import type { FlowerActivityFieldRequest } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
 
@@ -31,6 +31,30 @@ function mount(growing = false) {
   return { root, reader, api, bytes, dispose, grow: (index: number) => setField({ ...field(), bytes: bytes.length, entry_id: 'complete-' + index, source_sha256: 'source-' + index, sha256: 'text-' + index }) };
 }
 describe('continuous activity field', () => {
+  it('switches the pinned reader without discarding identical visible chunks', async () => {
+    const field = { path: '/payload/output', kind: 'string' as const, bytes: 6, run_id: 'run', source_id: 'same' };
+    const calls: number[] = [];
+    const reader = createActivityFieldReader({ loadActivityField: async (thread, input) => {
+      calls.push(input.reading!.revision);
+      return { thread_id: thread, path: field.path, run_id: 'run', source_id: 'same', offset_bytes: 0, bytes: 6, text: 'sample' };
+    } });
+    const pin = (revision: number) => pinnedActivityReader(reader, { parent: { kind: 'process', id: 'turn' }, generation: 1, revision });
+    const [current, setCurrent] = createSignal(pin(1));
+    const root = document.createElement('div');
+    document.body.append(root);
+    const dispose = render(() => <ActivityFieldText reader={current()} threadID="thread" itemID="tool" label="Output"
+      field={field} loadingLabel="Loading" failedLabel="Failed" />, root);
+    cleanups.push(() => { dispose(); root.remove(); reader.dispose(); });
+    const visible = () => root.querySelector('[data-field-offset]');
+    await until(() => visible()?.textContent === 'sample');
+    const original = visible();
+    setCurrent(pin(2));
+    await until(() => calls.length > 1);
+    await new Promise(requestAnimationFrame);
+    expect(calls).toEqual([1, 2]);
+    expect(visible()).toBe(original);
+  });
+
   it('publishes an empty source before presenting live output without a body read', async () => {
     const reader = createActivityFieldReader({});
     const chunk = vi.spyOn(reader, 'chunk');

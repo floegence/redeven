@@ -905,7 +905,7 @@ export function createFlowerScrollTailController(
   const trackInteraction = scheduleLayout;
   const beginAnchor = (title: HTMLElement, activated: boolean) => {
     if (!node || !node.contains(title)) return;
-    const closing = activated && title.getAttribute('aria-expanded') === 'true';
+    const closing = activated && (title.tagName === 'SUMMARY' ? title.parentElement?.hasAttribute('open') === true : title.getAttribute('aria-expanded') === 'true');
     if (activated) trace(closing ? 'close details' : 'open details');
     title = outerReadingTarget(title);
     const top = activated && anchor?.title === title && !anchor.reading ? anchor.top : anchorOffset(title);
