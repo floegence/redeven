@@ -10,10 +10,6 @@ import (
 	"github.com/floegence/redeven/internal/session"
 )
 
-func matchesExecutionOwner(a *threadstore.ExecutionAuthority, meta *session.Meta, id string) bool {
-	return a != nil && meta != nil && a.ThreadID == id && a.EndpointID == meta.EndpointID && a.UserPublicID == meta.UserPublicID && a.NamespacePublicID == meta.NamespacePublicID
-}
-
 func (s *Service) continuationAuthority(ctx context.Context, meta *session.Meta, db *threadstore.Store, target flruntime.ThreadExecutionTarget, kind flruntime.TurnKind) (*threadstore.ExecutionAuthority, error) {
 	id, turn := target.ThreadID.String(), target.TurnID.String()
 	a, err := db.GetExecutionAuthorityByTurn(ctx, id, turn)
@@ -47,7 +43,7 @@ func (s *Service) continuationAuthority(ctx context.Context, meta *session.Meta,
 			return nil, ErrThreadContinuationRetryUnavailable
 		}
 	}
-	if !matchesExecutionOwner(a, meta, id) {
+	if a == nil || a.ThreadID != id || checkExecutionOwner(meta, a) != nil {
 		return nil, ErrThreadContinuationRetryUnavailable
 	}
 	return a, nil

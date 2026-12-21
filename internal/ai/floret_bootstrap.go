@@ -41,6 +41,8 @@ type floretEffectAdapter struct {
 
 type floretEffectRequest struct {
 	interactive *interactiveTurn
+	sessionOnly *session.Meta
+	receipt     *threadstore.ExecutionAuthority
 	terminal    *terminalStart
 	meta        session.Meta
 	req         SendUserTurnRequest
@@ -76,7 +78,7 @@ func (adapter *floretEffectAdapter) releasePendingTurns() {
 	adapter.mu.Lock()
 	defer adapter.mu.Unlock()
 	for key, pending := range adapter.pending {
-		if pending.interactive != nil {
+		if pending.interactive != nil || pending.sessionOnly != nil {
 			pending.interactive.release()
 			delete(adapter.pending, key)
 		}
@@ -84,10 +86,54 @@ func (adapter *floretEffectAdapter) releasePendingTurns() {
 }
 
 func (adapter *floretEffectAdapter) drop(threadID identity.ThreadID, requestKey string) {
+	if adapter == nil {
+		return
+	}
 	adapter.mu.Lock()
 	adapter.pending[floretEffectRequestKey(threadID, requestKey)].interactive.release()
 	delete(adapter.pending, floretEffectRequestKey(threadID, requestKey))
 	adapter.mu.Unlock()
+}
+
+// stageSession pairs one live command with its saved execution configuration.
+// A duplicate command must neither overwrite nor discard the first submission.
+func (adapter *floretEffectAdapter) stageSession(thread identity.ThreadID, key string, meta *session.Meta) func() {
+	if adapter == nil || !liveInteractivePrincipal(meta) {
+		return func() {}
+	}
+	adapter.mu.Lock()
+	defer adapter.mu.Unlock()
+	id := floretEffectRequestKey(thread, key)
+	if _, exists := adapter.pending[id]; exists {
+		return func() {}
+	}
+	live := *meta
+	adapter.pending[id] = floretEffectRequest{sessionOnly: &live}
+	return func() {
+		adapter.mu.Lock()
+		defer adapter.mu.Unlock()
+		if adapter.pending[id].sessionOnly == &live {
+			delete(adapter.pending, id)
+		}
+	}
+}
+
+func (adapter *floretEffectAdapter) dropThread(thread identity.ThreadID) {
+	if adapter == nil {
+		return
+	}
+	adapter.mu.Lock()
+	defer adapter.mu.Unlock()
+	for key, pending := range adapter.pending {
+		if strings.HasPrefix(key, floretEffectRequestKey(thread, "")) {
+			pending.interactive.release()
+			delete(adapter.pending, key)
+		}
+	}
+}
+
+func interactiveTurnKind(kind flruntime.TurnKind) bool {
+	return kind == "" || kind == flruntime.TurnKindResume || kind == flruntime.TurnKindGoalContinuation
 }
 
 func (adapter *floretEffectAdapter) Agent(ctx context.Context, request flruntime.AgentRequest) (agent *flruntime.Agent, failure error) {
@@ -110,6 +156,16 @@ func (adapter *floretEffectAdapter) Agent(ctx context.Context, request flruntime
 	}
 	thread, turn := request.ThreadID.String(), request.TurnID.String()
 	interactive := pending.interactive
+	if pending.sessionOnly != nil && interactiveTurnKind(request.TurnKind) {
+		if !liveInteractivePrincipal(pending.sessionOnly) {
+			return nil, errRWXPermissionDenied
+		}
+		var err error
+		interactive, err = service.reserveInteractiveTurn(ctx, pending.sessionOnly, thread)
+		if err != nil {
+			return nil, err
+		}
+	}
 	if interactive != nil {
 		if err := service.bindInteractiveTurn(interactive, thread, turn); err != nil {
 			return nil, err
@@ -131,9 +187,8 @@ func (adapter *floretEffectAdapter) Agent(ctx context.Context, request flruntime
 		return nil, err
 	}
 	defer unlockCanvas()
-	if !ok {
-		var err error
-		pending, err = service.restoreFloretEffectRequest(ctx, request)
+	if !ok || pending.sessionOnly != nil {
+		pending, err = service.resolveFloretEffectRequest(ctx, request, pending.sessionOnly)
 		if err != nil {
 			return nil, err
 		}
@@ -153,7 +208,14 @@ func (adapter *floretEffectAdapter) Agent(ctx context.Context, request flruntime
 		return nil, err
 	}
 	if request.RequestKey != "" && request.TurnID != "" {
-		if err := service.persistExecutionAuthority(ctx, &pending.meta, request.ThreadID.String(), request.RequestKey, request.TurnID.String(), pending.req.Options.PermissionType, pending.req); err != nil {
+		if pending.receipt != nil {
+			// Promotion runs under the original queue key. Bind its Turn without
+			// rewriting the original submitter's channel on local reconnect.
+			err = service.snapshotThreadStore().BindExecutionTurn(ctx, *pending.receipt, turn)
+		} else {
+			err = service.persistExecutionAuthority(ctx, &pending.meta, request.ThreadID.String(), request.RequestKey, request.TurnID.String(), pending.req.Options.PermissionType, pending.req)
+		}
+		if err != nil {
 			return nil, err
 		}
 	}
@@ -205,6 +267,9 @@ func (adapter *floretEffectAdapter) Agent(ctx context.Context, request flruntime
 			pending.terminal.retry = request.RetrySource != ""
 		}
 		effect.builder.terminalStart = pending.terminal
+		if pending.req.withoutTerminal {
+			effect.builder.host.sharing = nil
+		}
 		if effect.builder.pluginFlower == nil {
 			effect.builder.ruleScope = newActiveRuleScope(request.CanonicalTurnInput.Context)
 		}
@@ -235,6 +300,10 @@ func (adapter *floretEffectAdapter) Agent(ctx context.Context, request flruntime
 }
 
 func (s *Service) restoreFloretEffectRequest(ctx context.Context, request flruntime.AgentRequest) (floretEffectRequest, error) {
+	return s.resolveFloretEffectRequest(ctx, request, nil)
+}
+
+func (s *Service) resolveFloretEffectRequest(ctx context.Context, request flruntime.AgentRequest, live *session.Meta) (floretEffectRequest, error) {
 	db := s.snapshotThreadStore()
 	if db == nil {
 		return floretEffectRequest{}, errors.New("Redi thread catalog is unavailable")
@@ -268,9 +337,10 @@ func (s *Service) restoreFloretEffectRequest(ctx context.Context, request flrunt
 			return floretEffectRequest{}, err
 		}
 	}
-	// A durable receipt cannot supply a missing live grant after restart.
+	// A receipt cannot restore a shell. Only an existing task of this Turn
+	// can continue its still-authorized terminal after a question.
 	interactive, _ := ctx.Value(turnPreparationKey{}).(*interactiveTurn)
-	if execution.TerminalShare != nil && interactive == nil {
+	if execution.TerminalShare != nil && (interactive == nil || !s.sharing.ownsTerminalTask(request, &interactive.meta)) {
 		return floretEffectRequest{}, ErrTerminalShareUnavailable
 	}
 	if workspace := execution.Workspace; workspace != nil {
@@ -303,14 +373,25 @@ func (s *Service) restoreFloretEffectRequest(ctx context.Context, request flrunt
 	} else if authority.EndpointID != settings.EndpointID || authority.NamespacePublicID != settings.NamespacePublicID {
 		return floretEffectRequest{}, threadstore.ErrExecutionAuthorityConflict
 	} else if interactive != nil {
-		if !interactive.meta.LocalAppSession || !interactive.grant.Current() || interactive.thread != settings.ThreadID || interactive.turn != request.TurnID.String() || interactive.meta.ChannelID != meta.ChannelID || execution.PersonalOwner == nil {
+		if !interactive.meta.LocalAppSession || !interactive.grant.Current() || interactive.thread != settings.ThreadID || interactive.turn != request.TurnID.String() || execution.PersonalOwner == nil {
 			return floretEffectRequest{}, errRWXPermissionDenied
 		}
 		meta.FloeApp, meta.CodeSpaceID = interactive.meta.FloeApp, interactive.meta.CodeSpaceID
 		if !interactive.matches(&meta) {
 			return floretEffectRequest{}, errRWXPermissionDenied
 		}
-		meta = interactive.meta
+		live = &interactive.meta
+	}
+	var receipt *threadstore.ExecutionAuthority
+	if execution.Workspace == nil && execution.Plugin == nil && settings.ParentThreadID == "" &&
+		!execution.Options.NoUserInteraction && interactiveTurnKind(request.TurnKind) && liveInteractivePrincipal(live) {
+		if !matchesExecutionOwner(live, authority, execution) || (authority.ChannelID != live.ChannelID && !live.LocalAppSession) {
+			return floretEffectRequest{}, threadstore.ErrExecutionAuthorityConflict
+		}
+		if authority.RequestKey == request.RequestKey && authority.ChannelID != live.ChannelID {
+			receipt = authority
+		}
+		meta = *live
 	}
 	if s.automation != nil {
 		owner, b, lookupErr := s.automation.AnyThread(ctx, request.ThreadID.String())
@@ -345,9 +426,9 @@ func (s *Service) restoreFloretEffectRequest(ctx context.Context, request flrunt
 			return floretEffectRequest{}, err
 		}
 	}
-	return floretEffectRequest{meta: meta, req: SendUserTurnRequest{
+	return floretEffectRequest{meta: meta, receipt: receipt, req: SendUserTurnRequest{
 		ClientRequestID: request.RequestKey, ThreadID: request.ThreadID.String(), Model: modelID,
-		Input: canonicalInput, Options: options, SubmissionMode: submissionMode,
+		Input: canonicalInput, Options: options, SubmissionMode: submissionMode, TerminalShare: execution.TerminalShare, withoutTerminal: execution.WithoutTerminal,
 	}}, nil
 }
 

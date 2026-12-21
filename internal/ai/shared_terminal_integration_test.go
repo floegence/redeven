@@ -715,3 +715,102 @@ func TestSharedTerminalCooperativeInput(t *testing.T) {
 		t.Fatal("sharing did not survive interleaved writes")
 	}
 }
+
+// A fresh HTTP response has a different LocalEntry pointer even in the same
+// login. Continuing the Turn must keep the original grant and shell instance.
+func TestSharedTerminalAnswerRetainsLiveGrant(t *testing.T) {
+	exerciseSharedTerminalContinuation(t, false)
+}
+
+func TestSharedTerminalResumeDoesNotInheritGrant(t *testing.T) {
+	exerciseSharedTerminalContinuation(t, true)
+}
+
+func exerciseSharedTerminalContinuation(t *testing.T, resume bool) {
+	ctx, meta := t.Context(), sharedTerminalMeta()
+	meta.LocalAppSession, meta.LocalLoginID = true, "shell-owner"
+	meta.EndpointID, meta.NamespacePublicID = session.LocalEnvironmentEndpoint, session.LocalEnvironmentNamespace
+	var calls atomic.Int32
+	var target atomic.Value
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var req map[string]any
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			t.Error(err)
+			return
+		}
+		w.Header().Set("Content-Type", "text/event-stream")
+		if tools, _ := req["tools"].([]any); len(tools) > 0 {
+			switch calls.Add(1) {
+			case 1:
+				writeEncodingIntegrationCall(w, "user_ask", "which", `{"evidence_refs":[],"questions":[{"id":"target","header":"Target","question":"Which terminal?","response_mode":"write","is_secret":false,"write_label":"Target","write_placeholder":"Enter a target"}]}`)
+				return
+			case 2:
+				if !strings.Contains(fmt.Sprint(tools), floetermCreateSession) || !strings.Contains(fmt.Sprint(tools), floetermSendInput) {
+					t.Error("missing live terminal tools")
+				}
+				writeEncodingIntegrationCall(w, floetermObserveScreen, "read-current", fmt.Sprintf(`{"terminal_ref":%q,"description":"Read the shared shell"}`, target.Load()))
+				return
+			case 3:
+				feedback := localFeedbackWireResult(t, req, "read-current")
+				data, _ := feedback["data"].(map[string]any)
+				if resume {
+					if data["observation_ref"] != nil || data["input"] == true || feedback["status"] != "error" {
+						t.Errorf("resumed turn inherited old terminal: %v", feedback)
+					}
+				} else if data["terminal_ref"] != target.Load() || data["input"] != true || data["observation_ref"] == nil {
+					t.Errorf("shared shell inaccessible after answer: %v", data)
+				}
+			}
+		}
+		writeAskUserIntegrationTextResponse(w, w.(http.Flusher), "done", "Checked the shell.")
+	}))
+	defer server.Close()
+	opts := encodingIntegrationOptions(t, server.URL, &encodingComputerExecutor{})
+	host := terminal.NewManager("/bin/sh", opts.AgentHomeDir, t.TempDir(), opts.Logger)
+	defer host.Cleanup()
+	opts.SharedShells = host
+	svc, err := NewService(opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer svc.Close()
+	shell, err := host.CreateSharedShell(ctx, meta, "", "Original", opts.AgentHomeDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	target.Store(shell.ID)
+	sent, err := svc.SendUserTurn(ctx, meta, SendUserTurnRequest{SubmissionMode: "steer", Create: &CreateThreadRequest{ClientRequestID: "shared-answer", ModelID: "openai/gpt-5-mini", PermissionType: config.AIPermissionFullAccess}, Input: RunInput{Text: "Check the shared terminal"}, TerminalShare: &TerminalShareIntent{Terminal: shell.ID, Input: true}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	waiting := waitPreciseStopView(t, svc, sent.ThreadID, func(v flruntime.ThreadView) bool { return v.Attention.InputCount > 0 })
+	answer := sharedTerminalMeta()
+	answer.LocalAppSession, answer.LocalLoginID = true, meta.LocalLoginID
+	answer.EndpointID, answer.NamespacePublicID = meta.EndpointID, meta.NamespacePublicID
+	if resume {
+		_, err = svc.StopThread(ctx, meta, sent.ThreadID, StopThreadRequest{ClientRequestID: "stop", ExpectedTurnID: waiting.TurnID.String(), ExpectedRunID: waiting.RunID.String()})
+		if err != nil {
+			t.Fatal(err)
+		}
+		stopped := waitPreciseStopView(t, svc, sent.ThreadID, func(v flruntime.ThreadView) bool { return v.Activity == flruntime.ThreadActivityIdle })
+		_, err = svc.ResumeThread(ctx, answer, sent.ThreadID, ResumeThreadRequest{TurnID: stopped.TurnID, RunID: stopped.RunID})
+		if err != nil {
+			t.Fatal(err)
+		}
+		current := waitPreciseStopView(t, svc, sent.ThreadID, func(v flruntime.ThreadView) bool {
+			return v.TurnID != stopped.TurnID && v.Activity == flruntime.ThreadActivityIdle
+		})
+		if current.Failure != nil {
+			t.Fatalf("resume failed: %+v", current.Failure)
+		}
+	} else {
+		_, err = svc.SubmitRequestUserInputResponse(ctx, answer, SubmitRequestUserInputResponseRequest{ThreadID: sent.ThreadID, Response: RequestUserInputResponse{PromptID: "which", Answers: map[string]RequestUserInputAnswer{"target": {Text: "Original"}}}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		awaitMessageEditTurn(t, svc, sent.ThreadID, identity.TurnID(sent.TurnID))
+	}
+	if calls.Load() != 3 {
+		t.Fatalf("expected a question, observation and answer, got %d calls", calls.Load())
+	}
+}

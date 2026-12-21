@@ -43,6 +43,7 @@ type SendUserTurnRequest struct {
 	TerminalShare      *TerminalShareIntent `json:"terminal_share,omitempty"`
 	SubmissionMode     string               `json:"submission_mode,omitempty"`
 	automationInternal bool
+	withoutTerminal    bool // Explicit Retry without sharing, never a client-supplied option.
 	sharedStart        bool // Route idle workspace Steer through Send without changing the submitted intent.
 	// Set only by the authenticated product draft route.
 	AppDraftID        string               `json:"-"`
@@ -428,30 +429,38 @@ func (s *Service) sendTypedExistingThread(ctx context.Context, meta *session.Met
 	}
 	id := identity.ThreadID(req.ThreadID)
 	authorityStarted := time.Now()
+	var discardWaiting func()
+	if req.SubmissionMode == "steer" && !req.sharedStart {
+		discardWaiting, err = s.stageWaitingSteer(ctx, id, meta)
+		if err != nil {
+			return finish(SendUserTurnResponse{}, err)
+		}
+	}
 	pending, err := s.stageThreadRequest(ctx, meta, req, effect, permission)
 	if err != nil {
+		if discardWaiting != nil {
+			discardWaiting()
+		}
 		return finish(SendUserTurnResponse{}, err)
 	}
 	authorityReady := time.Now()
 	result, err := s.admitTypedUserInput(ctx, req, turnInput)
 	if err != nil {
 		pending.abort()
+		if discardWaiting != nil {
+			discardWaiting()
+		}
 		s.floretEffects.drop(identity.ThreadID(req.ThreadID), executionKey)
 		return finish(SendUserTurnResponse{}, err)
 	}
-	if (pending != nil || meta.CloudSession != nil || meta.LocalAppSession) && result.TurnID == "" {
+	if result.TurnID == "" && (pending != nil || meta.CloudSession != nil || meta.LocalAppSession || liveInteractivePrincipal(meta)) {
 		// A command racing with another admission may already be queued by
 		// Floret. Keep its actual receipt but never queue the live capability.
 		pending.abort()
 		s.floretEffects.drop(id, executionKey)
 	}
 	if req.SubmissionMode == "steer" && !req.sharedStart {
-		var started bool
-		if reader, ok := s.threadRuntime.(flruntime.ThreadSendStateReader); ok {
-			state, found, readErr := reader.LookupSendState(context.WithoutCancel(ctx), flruntime.LookupSendInput{ThreadID: id, RequestKey: flruntime.RequestKey(executionKey)})
-			started = readErr == nil && found && state.State == flruntime.SendStarted && state.TurnID == result.TurnID && state.RunID == result.RunID
-		}
-		if !started {
+		if !s.steeringStartedTurn(ctx, id, executionKey, result.TurnID, result.RunID) {
 			s.floretEffects.drop(id, executionKey)
 		}
 	}
@@ -471,6 +480,15 @@ func (s *Service) sendTypedExistingThread(ctx context.Context, meta *session.Met
 		"authority_ms", authorityReady.Sub(authorityStarted).Milliseconds(), "prepare_ms", authorityReady.Sub(started).Milliseconds(),
 		"admission_ms", ackAt.Sub(authorityReady).Milliseconds(), "receipt_ms", time.Since(ackAt).Milliseconds())
 	return response, handled, err
+}
+
+func (s *Service) steeringStartedTurn(ctx context.Context, id identity.ThreadID, key string, turn identity.TurnID, run identity.RunID) bool {
+	reader, ok := s.threadRuntime.(flruntime.ThreadSendStateReader)
+	if !ok {
+		return false
+	}
+	state, found, err := reader.LookupSendState(context.WithoutCancel(ctx), flruntime.LookupSendInput{ThreadID: id, RequestKey: flruntime.RequestKey(key)})
+	return err == nil && found && state.State == flruntime.SendStarted && state.TurnID == turn && state.RunID == run
 }
 
 func (s *Service) requireDesktopModelSourceForSend(ctx context.Context, meta *session.Meta, req SendUserTurnRequest) error {
@@ -848,6 +866,7 @@ func (s *Service) admitInputResponse(ctx context.Context, meta *session.Meta, re
 	if storage != endpointID && (inputInteraction.Resolved || inputInteraction.TurnID != view.TurnID || !s.ownsCloudTurn(ctx, meta, threadID, view.TurnID.String())) {
 		return SubmitRequestUserInputResponseResponse{}, errRWXPermissionDenied
 	}
+	var discard func()
 	if !inputInteraction.Resolved {
 		if !s.computerUseEnabled() && resolveComputerInputEvidence(view, inputInteraction) != nil {
 			return SubmitRequestUserInputResponseResponse{}, errComputerUseDisabled
@@ -859,7 +878,20 @@ func (s *Service) admitInputResponse(ctx context.Context, meta *session.Meta, re
 		if authority == nil {
 			return SubmitRequestUserInputResponseResponse{}, errors.New("input continuation execution authority is unavailable")
 		}
-		if err := s.persistExecutionAuthorityRecord(ctx, authority, "continue-input:"+interactionID, inputInteraction.TurnID.String()); err != nil {
+		if storage == endpointID {
+			if err := checkInteractionOwner(meta, authority); err != nil {
+				return SubmitRequestUserInputResponseResponse{}, err
+			}
+		}
+		// A local reconnect gets its own receipt when Floret starts the Run.
+		// A Cloud response continues under the existing turn grant.
+		if storage != endpointID || authority.ChannelID == meta.ChannelID {
+			if err := s.persistExecutionAuthorityRecord(ctx, authority, "continue-input:"+interactionID, inputInteraction.TurnID.String()); err != nil {
+				return SubmitRequestUserInputResponseResponse{}, err
+			}
+		}
+		discard, err = s.stageInteraction(ctx, view.ThreadID, inputInteraction.TurnID, meta)
+		if err != nil {
 			return SubmitRequestUserInputResponseResponse{}, err
 		}
 	}
@@ -884,6 +916,9 @@ func (s *Service) admitInputResponse(ctx context.Context, meta *session.Meta, re
 	}
 	result, err := respond()
 	if err != nil {
+		if discard != nil {
+			discard()
+		}
 		return SubmitRequestUserInputResponseResponse{}, err
 	}
 	s.recordSidebarAnswers(ctx, storage, result, []string{interactionID})

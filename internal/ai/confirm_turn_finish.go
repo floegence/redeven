@@ -43,7 +43,7 @@ func (s *Service) ConfirmTurnFinish(ctx context.Context, meta *session.Meta, thr
 	if err != nil {
 		return err
 	}
-	if authority == nil || authority.EndpointID != meta.EndpointID || authority.UserPublicID != meta.UserPublicID || authority.NamespacePublicID != meta.NamespacePublicID {
+	if checkExecutionOwner(meta, authority) != nil {
 		return flruntime.ErrStaleAuthority
 	}
 	service, err := s.typedFloretRuntime()

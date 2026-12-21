@@ -112,6 +112,18 @@ func (b *terminalSharing) removeLocked(id string) {
 	}
 }
 
+// An input response can continue a task, but cannot recreate a terminal
+// grant from the original share intent. A revoked shell stays revoked.
+func (b *terminalSharing) ownsTerminalTask(request flruntime.AgentRequest, meta *session.Meta) bool {
+	if b == nil || request.InteractionID == "" || !liveInteractivePrincipal(meta) {
+		return false
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	task, ok := b.tasks[request.ThreadID.String()]
+	return ok && task.turn == request.TurnID.String() && task.owner == meta.PersonalOwner() && task.entry == meta.LocalEntry && task.cloud == meta.CloudSession && task.current()
+}
+
 func (b *terminalSharing) release(thread, turn string) {
 	if b == nil {
 		return

@@ -148,14 +148,17 @@ func (s *Service) continueConversation(ctx context.Context, meta *session.Meta, 
 		if !ok {
 			return RetryThreadContinuationResponse{}, flruntime.ErrUnsupportedStoreCapability
 		}
-		if err := s.prepareResumeAuthority(ctx, meta, db, typed, target, resume.ExpectedSettingsRevision, currentAuthority); err != nil {
+		discard, err := s.prepareResumeAuthority(ctx, meta, db, typed, target, resume.ExpectedSettingsRevision, currentAuthority)
+		if err != nil {
 			return RetryThreadContinuationResponse{}, err
 		}
 		ack, err := resumer.Resume(ctx, target)
 		if err != nil {
+			discard()
 			return RetryThreadContinuationResponse{}, err
 		}
 		if ack.TurnID == "" || ack.RunID == "" || ack.ThreadID != target.ThreadID || ack.RequestKey != target.RequestKey() {
+			discard()
 			return RetryThreadContinuationResponse{}, ErrRunChanged
 		}
 		persistCtx, cancel := context.WithTimeout(context.Background(), s.persistTimeout())
@@ -174,12 +177,13 @@ func (s *Service) continueConversation(ctx context.Context, meta *session.Meta, 
 	if err != nil {
 		return RetryThreadContinuationResponse{}, err
 	}
+	if pending == nil && retry.Report == nil {
+		s.floretEffects.stageSession(identity.ThreadID(threadID), requestID, meta)
+	}
 	ack, err := commands.RetryAck(ctx, flruntime.RetryInput{ThreadID: identity.ThreadID(threadID), SourceTurnID: sourceTurn, RequestKey: requestKey})
 	if err != nil || ack.TurnID == "" || ack.RunID == "" || ack.ThreadID != identity.ThreadID(threadID) || ack.RequestKey != requestKey {
-		if pending != nil {
-			s.floretEffects.drop(identity.ThreadID(threadID), requestID)
-			pending.abort()
-		}
+		s.floretEffects.drop(identity.ThreadID(threadID), requestID)
+		pending.abort()
 		if err != nil {
 			return RetryThreadContinuationResponse{}, err
 		}
@@ -226,50 +230,56 @@ func (s *Service) prepareWorkerReportRetry(ctx context.Context, meta *session.Me
 	return s.bindContinuationModel(ctx, meta, settings, authority, frozen)
 }
 
-func (s *Service) prepareResumeAuthority(ctx context.Context, meta *session.Meta, db *threadstore.Store, runtime flruntime.ThreadService, target flruntime.ResumeThreadInput, expectedRevision *int64, authority threadstore.ExecutionAuthority) error {
+func (s *Service) prepareResumeAuthority(ctx context.Context, meta *session.Meta, db *threadstore.Store, runtime flruntime.ThreadService, target flruntime.ResumeThreadInput, expectedRevision *int64, authority threadstore.ExecutionAuthority) (func(), error) {
 	existing, err := db.GetExecutionAuthority(ctx, authority.RequestKey)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if existing != nil {
-		if !matchesExecutionOwner(existing, meta, authority.ThreadID) {
-			return ErrThreadContinuationRetryUnavailable
+		if existing.ThreadID != authority.ThreadID || checkExecutionOwner(meta, existing) != nil {
+			return nil, ErrThreadContinuationRetryUnavailable
 		}
 		if existing.TurnID != "" {
-			return nil
+			return func() {}, nil
 		}
 	}
 	summary, err := threadSummaryFromRuntime(ctx, runtime, target.ThreadID)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if summary.TurnID != target.ExpectedTurnID || summary.RunID != target.ExpectedRunID {
 		if existing != nil {
-			return nil
+			return func() {}, nil
 		}
-		return flruntime.ErrRequestConflict
+		return nil, flruntime.ErrRequestConflict
 	}
 	facts := flruntime.ThreadRuntimeFacts{Activity: summary.Activity, Attention: summary.Attention, TurnKind: summary.TurnKind, LastOutcome: summary.LastOutcome, Failure: summary.Failure, QueueCount: summary.QueueCount, Cancellation: summary.Cancellation}
 	if !facts.CanResume(target.ThreadID, summary.TurnID, summary.RunID) {
-		return flruntime.ErrRequestConflict
+		return nil, flruntime.ErrRequestConflict
 	}
 	settings, err := db.GetThreadSettings(ctx, authority.EndpointID, authority.ThreadID)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if settings == nil || expectedRevision != nil && *expectedRevision != settings.SettingsUpdatedAtUnixMs {
-		return ErrRunChanged
+		return nil, ErrRunChanged
 	}
 	frozen := frozenExecutionConfig{Options: RunOptions{PermissionType: authority.PermissionType, NoUserInteraction: settings.ParentThreadID != ""}}
 	if authority.ExecutionConfigJSON != "" {
 		if err := json.Unmarshal([]byte(authority.ExecutionConfigJSON), &frozen); err != nil {
-			return err
+			return nil, err
 		}
 	}
+	// Resume starts a new Turn. The old attachment was scoped to the stopped
+	// Turn and must neither be replayed nor block a new interactive session.
+	frozen.TerminalShare = nil
 	if err := s.bindContinuationModel(ctx, meta, settings, &authority, frozen); err != nil {
-		return err
+		return nil, err
 	}
-	return db.PutExecutionAuthority(ctx, authority)
+	if err := db.PutExecutionAuthority(ctx, authority); err != nil {
+		return nil, err
+	}
+	return s.floretEffects.stageSession(target.ThreadID, authority.RequestKey, meta), nil
 }
 
 func (s *Service) bindContinuationModel(ctx context.Context, meta *session.Meta, settings *threadstore.ThreadSettings, authority *threadstore.ExecutionAuthority, frozen frozenExecutionConfig) error {

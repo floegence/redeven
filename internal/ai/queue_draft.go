@@ -143,7 +143,7 @@ func (s *Service) TakeBackQueuedInput(ctx context.Context, meta *session.Meta, t
 	if err := s.requireInteractiveThreadAuthority(ctx, meta.EndpointID, threadID); err != nil {
 		return flruntime.ThreadView{}, err
 	}
-	return s.threadRuntime.DeleteQueued(ctx, flruntime.DeleteQueuedInput{ThreadID: identity.ThreadID(threadID), QueueItemID: queueID, ExpectedInputSHA256: fingerprint, RequestKey: flruntime.RequestKey("take-back:" + queueID + ":" + fingerprint)})
+	return s.deleteQueuedInput(ctx, flruntime.DeleteQueuedInput{ThreadID: identity.ThreadID(threadID), QueueItemID: queueID, ExpectedInputSHA256: fingerprint, RequestKey: flruntime.RequestKey("take-back:" + queueID + ":" + fingerprint)})
 }
 
 func (s *Service) editedDraftReferences(meta *session.Meta, original flruntime.UserInput) ([]ContextActionContextItem, error) {

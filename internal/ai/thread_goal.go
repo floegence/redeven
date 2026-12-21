@@ -100,8 +100,12 @@ func (s *Service) ManageThreadGoal(ctx context.Context, meta *session.Meta, req 
 		if err != nil {
 			return result, flruntime.ThreadView{}, err
 		}
+		discard := s.floretEffects.stageSession(identity.ThreadID(req.ThreadID), string(flruntime.GoalSubmissionRequestKey(flruntime.RequestKey(req.ClientRequestID))), meta)
 		submitted, submitErr := submitter.SubmitGoal(ctx, flruntime.SetGoalInput{ThreadID: identity.ThreadID(req.ThreadID), RequestKey: flruntime.RequestKey(req.ClientRequestID), ExpectedVersion: req.ExpectedVersion, Text: req.Text})
 		result, err, execution = submitted.GoalMutationResult, submitErr, submitted.Execution
+		if err != nil || result.Replayed || execution != flruntime.GoalExecutionStarted {
+			discard()
+		}
 	} else if req.Operation == "set" {
 		result, err = controller.SetGoal(ctx, flruntime.SetGoalInput{ThreadID: identity.ThreadID(req.ThreadID), RequestKey: flruntime.RequestKey(req.ClientRequestID), ExpectedVersion: req.ExpectedVersion, Text: req.Text})
 	} else {
@@ -128,7 +132,7 @@ func (s *Service) ManageThreadGoal(ctx context.Context, meta *session.Meta, req 
 }
 
 // Reuse the ordinary durable authorization contract. Floret alone decides whether
-// this submission starts work; no pending execution inbox is needed for text.
+// this submission starts work and supplies its canonical input.
 func (s *Service) authorizeGoalSubmission(ctx context.Context, meta *session.Meta, req ThreadGoalRequest) error {
 	_, settings, unlock, err := s.lockCanonicalThreadSettingsMutation(ctx, meta.EndpointID, req.ThreadID)
 	if err != nil {
@@ -145,7 +149,7 @@ func (s *Service) authorizeGoalSubmission(ctx context.Context, meta *session.Met
 		return err
 	}
 	if existing != nil {
-		if existing.ThreadID != req.ThreadID || existing.EndpointID != meta.EndpointID || existing.UserPublicID != meta.UserPublicID {
+		if existing.ThreadID != req.ThreadID || checkExecutionOwner(meta, existing) != nil {
 			return flruntime.ErrRequestConflict
 		}
 		return nil
@@ -154,9 +158,9 @@ func (s *Service) authorizeGoalSubmission(ctx context.Context, meta *session.Met
 	if err != nil {
 		return err
 	}
-	frozen := SendUserTurnRequest{ThreadID: req.ThreadID, Model: settings.ModelID}
+	frozen := SendUserTurnRequest{ThreadID: req.ThreadID, Model: settings.ModelID, Options: RunOptions{PermissionType: permissionTypeString(permission)}}
 	if err := s.requireDesktopModelSourceForSend(ctx, meta, frozen); err != nil {
 		return err
 	}
-	return s.persistExecutionAuthority(ctx, meta, req.ThreadID, key, "", permissionTypeString(permission))
+	return s.persistExecutionAuthority(ctx, meta, req.ThreadID, key, "", frozen.Options.PermissionType, frozen)
 }

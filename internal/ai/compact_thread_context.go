@@ -57,7 +57,7 @@ func (s *Service) CompactThreadContext(ctx context.Context, meta *session.Meta, 
 	if !ok {
 		return flruntime.ThreadView{}, errors.New("published Floret runtime does not expose context compaction")
 	}
-	if err := s.persistExecutionAuthority(ctx, meta, threadID, req.ClientRequestID, "", frozen.Options.PermissionType); err != nil {
+	if err := s.persistExecutionAuthority(ctx, meta, threadID, req.ClientRequestID, "", frozen.Options.PermissionType, frozen); err != nil {
 		return flruntime.ThreadView{}, err
 	}
 	s.floretEffects.put(identity.ThreadID(threadID), req.ClientRequestID, floretEffectRequest{meta: *meta, req: frozen})

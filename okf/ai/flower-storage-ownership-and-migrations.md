@@ -3,7 +3,7 @@ type: Storage Contract
 title: Redi storage ownership and migrations
 tags: [ai, storage, sqlite, migrations, floret]
 lifecycle: contract
-reviewed_at: "2026-12-18"
+reviewed_at: "2026-12-21"
 ---
 # Summary
 
@@ -30,6 +30,10 @@ Freeze Stop (`turn_id`, `run_id`, `client_request_id`) over HTTP/RPC. Reject sta
 ## Execution configuration
 
 11→12 retains bounded provider/model/RunOptions for continuation. 21→22 admits `workspace`, 24→25 `auto_approval`. Preserve historical authority and frozen config. Floret owns host work, results, notices and unknowns. Command PTY groups follow their workspace lifetime. For admitted Cloud turns this ends with turn access, independently of viewers. Runtime owns [shared shells](terminal-tool-runtime.md).
+
+[Execution authority](../../internal/ai/execution_authority.go) records identity and configuration. Bind the authenticated Env App session in memory to the exact command for interactive sends, edits, queue actions, goal submission, compaction, Retry and Resume. [Floret](../../internal/ai/floret_bootstrap.go) supplies canonical input. Within a turn, answers and steering retain the original live lease. After restart, an explicit answer or steering command requires matching ownership to supply a fresh session. A shared local channel alone cannot identify a browser login. Preserve Cloud binding checks and delegated execution boundaries.
+
+Discard live state on settlement, cancellation, deletion and shutdown. Recheck current permission at every tool boundary. Preserve only existing same-turn shell grants across input waits. Resume never transfers the stopped turn’s terminal. Retry without sharing excludes FloeTerm while retaining independently authorized tools. [Provider regressions](../../internal/ai/interactive_execution_test.go) inspect actual declarations.
 
 ## Readonly checks and owner transactions
 

@@ -40,9 +40,17 @@ func (s *Service) DeleteQueuedInput(ctx context.Context, meta *session.Meta, thr
 	if err := s.requireInteractiveThreadAuthority(ctx, meta.EndpointID, threadID); err != nil {
 		return err
 	}
-	_, err := s.threadRuntime.DeleteQueued(ctxOrBackground(ctx), flruntime.DeleteQueuedInput{ThreadID: identity.ThreadID(threadID), QueueItemID: queueID,
+	_, err := s.deleteQueuedInput(ctxOrBackground(ctx), flruntime.DeleteQueuedInput{ThreadID: identity.ThreadID(threadID), QueueItemID: queueID,
 		RequestKey: flruntime.RequestKey("delete-queue:" + queueID)})
 	return err
+}
+
+func (s *Service) deleteQueuedInput(ctx context.Context, in flruntime.DeleteQueuedInput) (flruntime.ThreadView, error) {
+	view, err := s.threadRuntime.DeleteQueued(ctx, in)
+	if key, ok := strings.CutPrefix(in.QueueItemID, "queue:"); err == nil && ok {
+		s.floretEffects.drop(in.ThreadID, key)
+	}
+	return view, err
 }
 
 func (s *Service) PromoteQueuedInput(ctx context.Context, meta *session.Meta, threadID string, queueID string) (flruntime.ThreadView, error) {
@@ -69,10 +77,34 @@ func (s *Service) PromoteQueuedInput(ctx context.Context, meta *session.Meta, th
 		return flruntime.ThreadView{}, err
 	}
 	defer unlockCanvas()
+	var discard func()
+	if liveInteractivePrincipal(meta) {
+		view, err := s.readCanonicalThreadState(ctx, threadID)
+		if err != nil {
+			return flruntime.ThreadView{}, err
+		}
+		for _, q := range view.Queue {
+			if q.ID != queueID {
+				continue
+			}
+			authority, err := s.threadsDB.GetExecutionAuthority(ctx, string(q.RequestKey))
+			if err != nil {
+				return flruntime.ThreadView{}, err
+			}
+			if err := checkInteractionOwner(meta, authority); err != nil {
+				return flruntime.ThreadView{}, err
+			}
+			discard = s.floretEffects.stageSession(identity.ThreadID(threadID), string(q.RequestKey), meta)
+			break
+		}
+	}
 	result, err := s.threadRuntime.PromoteQueued(ctxOrBackground(ctx), flruntime.PromoteQueuedInput{
 		ThreadID: identity.ThreadID(threadID), QueueItemID: queueID,
 		RequestKey: flruntime.RequestKey("promote-queue:" + queueID),
 	})
+	if err != nil && discard != nil {
+		discard()
+	}
 	return result, err
 }
 
@@ -116,6 +148,7 @@ func (s *Service) SendQueuedInputNow(ctx context.Context, meta *session.Meta, th
 		return flruntime.ThreadView{}, err
 	}
 	var originalKey string
+	var discard, discardWaiting func()
 	if !found {
 		view, err := s.threadRuntime.View(ctxOrBackground(ctx), id)
 		if err != nil {
@@ -136,15 +169,34 @@ func (s *Service) SendQueuedInputNow(ctx context.Context, meta *session.Meta, th
 		if err != nil {
 			return flruntime.ThreadView{}, err
 		}
+		if err := checkInteractionOwner(meta, authority); err != nil {
+			return flruntime.ThreadView{}, err
+		}
+		if liveInteractivePrincipal(meta) && meta.LocalAppSession {
+			authority.ChannelID, authority.UserEmail = meta.ChannelID, meta.UserEmail
+		}
 		if err := s.persistExecutionAuthorityRecord(ctx, authority, string(key), ""); err != nil {
 			return flruntime.ThreadView{}, err
 		}
+		discardWaiting, err = s.stageWaitingSteer(ctx, id, meta)
+		if err != nil {
+			return flruntime.ThreadView{}, err
+		}
+		discard = s.floretEffects.stageSession(id, string(key), meta)
 	}
 	result, err := controller.SteerQueued(ctxOrBackground(ctx), flruntime.SteerQueuedInput{
 		ThreadID: id, QueueItemID: queueID, ExpectedInput: input, RequestKey: key,
 	})
-	if err == nil && originalKey != "" && s.floretEffects != nil {
-		s.floretEffects.drop(id, originalKey)
+	if originalKey != "" {
+		if err != nil {
+			discard()
+			discardWaiting()
+		} else {
+			s.floretEffects.drop(id, originalKey)
+			if !s.steeringStartedTurn(ctx, id, string(key), result.TurnID, result.RunID) {
+				discard()
+			}
+		}
 	}
 	return result, err
 }

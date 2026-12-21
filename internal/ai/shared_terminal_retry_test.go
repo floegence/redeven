@@ -66,6 +66,9 @@ func exerciseTerminalRetry(t *testing.T, scenario string) {
 				t.Errorf("unexpected retry request %d", n)
 			}
 			if scenario == "without" {
+				if !strings.Contains(fmt.Sprint(tools), "extension_query") {
+					t.Error("retry without terminal lost unrelated live tools")
+				}
 				if strings.Contains(fmt.Sprint(tools), "floeterm_send_input") {
 					t.Error("without sharing retained keyboard tools")
 				}
@@ -95,6 +98,7 @@ func exerciseTerminalRetry(t *testing.T, scenario string) {
 	defer host.Cleanup()
 	live := &retryShellHost{Manager: host}
 	opts.SharedShells = live
+	opts.ResolveExtensionSession = func(channel string) (*session.Meta, bool) { return meta, channel == meta.ChannelID }
 	svc, err := NewService(opts)
 	if err != nil {
 		t.Fatal(err)

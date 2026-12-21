@@ -152,6 +152,7 @@ func (s *Service) stageRetry(ctx context.Context, meta *session.Meta, db *thread
 	if choice != nil && choice.Mode == "without" {
 		// Only the new request loses its attachment. Never mutate its source.
 		frozen.TerminalShare = nil
+		frozen.WithoutTerminal = true
 		frozen.Options.PermissionType = authority.PermissionType
 		raw, err := json.Marshal(frozen)
 		if err != nil {

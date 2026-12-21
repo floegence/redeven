@@ -6,6 +6,8 @@ import (
 	"errors"
 	"strings"
 
+	"github.com/floegence/floret/v7/identity"
+	flruntime "github.com/floegence/floret/v7/runtime"
 	"github.com/floegence/redeven/internal/ai/threadstore"
 	"github.com/floegence/redeven/internal/session"
 )
@@ -66,6 +68,7 @@ func (s *Service) persistExecutionAuthority(ctx context.Context, meta *session.M
 			frozen.Options = requests[0].Options
 			frozen.SubmissionMode = requests[0].SubmissionMode
 			frozen.TerminalShare = requests[0].TerminalShare
+			frozen.WithoutTerminal = requests[0].withoutTerminal
 		}
 		if plugin, ok := ctx.Value(pluginFlowerInvocationKey{}).(pluginFlowerAuthority); ok {
 			frozen.Plugin = &plugin
@@ -105,6 +108,98 @@ func (s *Service) persistExecutionAuthorityRecord(ctx context.Context, authority
 		return errors.New("threads store not ready")
 	}
 	return db.PutExecutionAuthority(ctxOrBackground(ctx), copy)
+}
+
+// Local browser logins can share endpoint, channel and public user IDs.
+// Only the same personal owner can bring a live session to a continuation.
+func matchesExecutionOwner(meta *session.Meta, a *threadstore.ExecutionAuthority, frozen frozenExecutionConfig) bool {
+	if a == nil || meta == nil || meta.EndpointID != a.EndpointID || meta.NamespacePublicID != a.NamespacePublicID || meta.UserPublicID != a.UserPublicID {
+		return false
+	}
+	if frozen.PersonalOwner != nil {
+		return *frozen.PersonalOwner == meta.PersonalOwner()
+	}
+	return !meta.LocalAppSession && meta.CloudSession == nil
+}
+
+func checkExecutionOwner(meta *session.Meta, a *threadstore.ExecutionAuthority) error {
+	if a == nil {
+		return threadstore.ErrExecutionAuthorityConflict
+	}
+	var frozen frozenExecutionConfig
+	if a.ExecutionConfigJSON != "" {
+		if err := json.Unmarshal([]byte(a.ExecutionConfigJSON), &frozen); err != nil {
+			return err
+		}
+	}
+	if !matchesExecutionOwner(meta, a, frozen) {
+		return threadstore.ErrExecutionAuthorityConflict
+	}
+	return nil
+}
+
+// A new local channel may present the same authenticated personal owner.
+// Remote channels remain bound to the original workspace grant.
+func checkInteractionOwner(meta *session.Meta, a *threadstore.ExecutionAuthority) error {
+	if err := checkExecutionOwner(meta, a); err != nil {
+		return err
+	}
+	if meta.ChannelID != a.ChannelID && !(meta.LocalAppSession && liveInteractivePrincipal(meta)) {
+		return threadstore.ErrExecutionAuthorityConflict
+	}
+	return nil
+}
+
+// A restarted service no longer has the original in-memory turn. Only a
+// freshly authenticated local response may bind it again. Cloud responses
+// must already have a live grant and pass ownsCloudTurn.
+func (s *Service) stageInteraction(ctx context.Context, id identity.ThreadID, turn identity.TurnID, meta *session.Meta) (func(), error) {
+	if !meta.LocalAppSession || turn == "" || s.liveInteractiveTurn(id.String(), turn.String()) != nil {
+		return func() {}, nil
+	}
+	if !liveInteractivePrincipal(meta) {
+		return nil, errRWXPermissionDenied
+	}
+	t, err := s.reserveInteractiveTurn(ctx, meta, id.String())
+	if err != nil {
+		return nil, err
+	}
+	if t == nil {
+		return func() {}, nil
+	}
+	if err := s.bindInteractiveTurn(t, id.String(), turn.String()); err != nil {
+		return nil, err
+	}
+	return func() { s.releaseInteractiveTurn(id.String(), turn.String(), t) }, nil
+}
+
+// Active steering retains the running Agent. A suspended question can
+// start another Run of that same Turn after a service restart.
+func (s *Service) stageWaitingSteer(ctx context.Context, id identity.ThreadID, meta *session.Meta) (func(), error) {
+	if !meta.LocalAppSession || s.floretEffects == nil {
+		return func() {}, nil
+	}
+	summary, err := threadSummaryFromRuntime(ctx, s.threadRuntime, id)
+	if err != nil {
+		return nil, err
+	}
+	if summary.Activity != flruntime.ThreadActivityActive || summary.TurnID == "" {
+		return func() {}, nil
+	}
+	if !s.localTurnOwner(meta, id.String()) {
+		return nil, errRWXPermissionDenied
+	}
+	if summary.Attention.InputCount == 0 || s.liveInteractiveTurn(id.String(), summary.TurnID.String()) != nil {
+		return func() {}, nil
+	}
+	original, err := s.executionAuthorityForRequest(ctx, flruntime.AgentRequest{ThreadID: id, TurnID: summary.TurnID})
+	if err != nil {
+		return nil, err
+	}
+	if err := checkInteractionOwner(meta, original); err != nil {
+		return nil, err
+	}
+	return s.stageInteraction(ctx, id, summary.TurnID, meta)
 }
 
 func sessionMetaFromExecutionAuthority(authority *threadstore.ExecutionAuthority) session.Meta {

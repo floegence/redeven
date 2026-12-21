@@ -202,7 +202,11 @@ func (s *Service) EditLastUserMessage(ctx context.Context, meta *session.Meta, t
 	if err := s.persistExecutionAuthority(ctx, meta, threadID, string(key), "", send.Options.PermissionType, send); err != nil {
 		return flruntime.ThreadCommandAck{}, err
 	}
+	discard := s.floretEffects.stageSession(identity.ThreadID(threadID), string(key), meta)
 	ack, err := editor.EditLastUserMessage(ctx, flruntime.EditLastUserMessageInput{ThreadID: identity.ThreadID(threadID), ItemID: req.ItemID, ExpectedInput: target.Input, Input: replacement, RequestKey: key, StopActive: req.StopActive})
+	if err != nil {
+		discard()
+	}
 	if err != nil && !errors.Is(err, flruntime.ErrRequestConflict) {
 		return flruntime.ThreadCommandAck{}, errors.Join(ErrMessageEditUnconfirmed, err)
 	}
