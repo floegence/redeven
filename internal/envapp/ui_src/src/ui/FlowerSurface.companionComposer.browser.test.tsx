@@ -23,10 +23,10 @@ const frame = () => new Promise<void>(resolve => requestAnimationFrame(() => res
 it('keeps terminal Redi actions aligned as the split narrows and expands', async () => {
   await page.viewport(1280, 900);
   const runtime = renderSurfaceWithAdapterProps(adapter(true), {
-    presentation: 'companion', engaged: true, transcriptVisible: true,
+    presentation: 'full', engaged: true, transcriptVisible: true,
     embeddedConversation: {
       scope: 'ordinary:terminal:["local","term"]', ordinaryDraft: true, controlledThread: true, locateTerminal: vi.fn(),
-      render: parts => <div class="tr-chat">
+      render: parts => <div class="tr-chat" data-floe-dialog-surface-host="true" data-floe-surface-portal-layer="true">
         <div class="flower-surface flower-surface-companion relative flex h-full min-h-0 flex-col">
           <FlowerConversationLayout parts={parts} transcriptClass="tr-transcript" composerClass="tr-composer" />
           {parts.actionOverlays}
@@ -44,15 +44,16 @@ it('keeps terminal Redi actions aligned as the split narrows and expands', async
   const footer = runtime.querySelector<HTMLElement>('.flower-composer-footer')!;
   const bounds = (selector: string) => footer.querySelector(selector)!.getBoundingClientRect();
   const centerY = (rect: DOMRect) => rect.top + rect.height / 2;
-  for (const width of [400, 399, 320, 284, 160, 140, 240, 720]) {
+  for (const width of [400, 399, 320, 284, 160, 140, 120, 240, 720]) {
     runtime.style.width = width + 'px';
     await frame(); await frame(); await frame();
     const row = footer.getBoundingClientRect();
     const attach = bounds('.flower-composer-attachment-button');
     const send = bounds('[data-flower-primary-action="send"]');
+    expect(footer.scrollWidth, 'no clipped actions at ' + width).toBeLessThanOrEqual(footer.clientWidth + 1);
     expect(attach.left).toBeCloseTo(row.left, 0);
     expect(send.right, 'send position at ' + width).toBeCloseTo(row.right, 0);
-    if (width >= 160) expect(centerY(attach), 'action alignment at ' + width).toBeCloseTo(centerY(send), 0);
+    if (width >= 140) expect(centerY(attach), 'action alignment at ' + width).toBeCloseTo(centerY(send), 0);
     expect(editor.value).toBe('Keep this draft');
     expect(document.activeElement).toBe(editor);
     if (width > 240) continue;
@@ -61,10 +62,28 @@ it('keeps terminal Redi actions aligned as the split narrows and expands', async
     expect(rect.left >= attach.right || rect.top >= attach.bottom, 'no overlap at ' + width).toBe(true);
     expect(rect.right).toBeLessThanOrEqual(send.left);
     expect(centerY(rect)).toBeCloseTo(centerY(send), 0);
-    if (width === 240) {
+    if (width === 160) {
+      // Escape during the opening frame must still dismiss the menu.
+      more.focus();
+      more.click();
+      expect(more.getAttribute('aria-expanded')).toBe('true');
+      more.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+      expect(more.getAttribute('aria-expanded')).toBe('false');
+      await userEvent.click(editor);
+    }
+    if (width === 140 || width === 240) {
       await userEvent.click(more);
-      await waitFor(() => Boolean(document.querySelector('[data-flower-composer-more-item="model_reasoning"]')));
+      await waitFor(() => Boolean(runtime.querySelector('[data-flower-composer-more-panel][data-floating-presence="open"]')));
+      const panel = runtime.querySelector<HTMLElement>('[data-flower-composer-more-panel]')!;
+      const model = panel.querySelector<HTMLElement>('.flower-model-reasoning-model-label')!;
+      expect(model.clientWidth).toBeGreaterThan(28);
+      expect(panel.scrollWidth).toBeLessThanOrEqual(panel.clientWidth + 1);
+      for (const control of panel.querySelectorAll('button')) {
+        expect(control.getBoundingClientRect().right).toBeLessThanOrEqual(panel.getBoundingClientRect().right + 1);
+      }
       await userEvent.keyboard('{Escape}');
+      await expect.poll(() => more.getAttribute('aria-expanded')).toBe('false');
+      await expect.element(page.elementLocator(more)).toHaveFocus();
       await userEvent.click(editor);
     }
   }

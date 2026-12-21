@@ -152,6 +152,114 @@ async function next(name, args, rejected = false) {
   assert(payload.data && !payload.error, name + ' ' + modelState.pending.output.slice(0, 400));
   return payload.data;
 }
+async function setPaneWidth(panel, value) {
+  await panel.locator('[data-terminal-work-area]').evaluate((el, width) => {
+    el.style.width = width;
+    el.style.flex = width ? 'none' : '';
+  }, value);
+}
+
+async function verifyPaneBounds({ panel, sourcePane, shell, chat, editor, header, text }) {
+  const originalId = await shell.getAttribute('data-floe-split-pane');
+  const original = panel.locator('[data-floe-split-pane="' + originalId + '"]');
+  const count = await panel.locator('[data-terminal-runtime-session]').count();
+  await header.getByRole('button', { name: 'Split pane', exact: true }).click();
+  for (const direction of ['left', 'right']) {
+    const item = page.getByRole('menuitem', { name: 'Split ' + direction, exact: true });
+    await expect(item).toBeDisabled();
+    await expect(item).toHaveAttribute('aria-description', /Not enough space/);
+  }
+  await page.getByRole('menuitem', { name: 'Split below', exact: true }).click();
+  await expect(shell).toHaveCount(2);
+  const extra = shell.and(panel.locator('[data-floe-split-pane]:not([data-floe-split-pane="' + originalId + '"])'));
+  await expect(extra.locator('textarea[data-terminal-input-bridge]')).toBeFocused({ timeout: 10000 });
+  await expect(panel.locator('[data-terminal-runtime-session]')).toHaveCount(count + 1);
+  await page.keyboard.insertText('printf ok > nested-ready');
+  await page.keyboard.press('Enter');
+  await until(async () => (await readFile(path.join(workspace, 'nested-ready'), 'utf8').catch(() => '')) === 'ok', 'nested shell');
+
+  const vertical = panel.locator('[data-floe-split-divider][aria-orientation="vertical"]');
+  const divider = vertical.nth(await vertical.evaluateAll(nodes => {
+    const lefts = nodes.map(node => node.getBoundingClientRect().left);
+    return lefts.indexOf(Math.min(...lefts));
+  }));
+  const drag = async (offset) => {
+    const box = await divider.boundingBox();
+    const x = box.x + box.width / 2, y = box.y + box.height / 4;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + offset, y, { steps: 12 });
+    await page.mouse.up();
+  };
+  const width = async locator => (await locator.boundingBox()).width;
+  const initial = await width(sourcePane);
+  for (const offset of [-480, 570, -220, 500]) {
+    const before = await width(sourcePane);
+    await drag(offset);
+    await expect.poll(async () => Math.abs(await width(sourcePane) - before)).toBeGreaterThan(10);
+    assert(await width(sourcePane) >= 239.5);
+    assert(await width(original) >= 239.5);
+    assert(await width(chat) >= 279.5);
+    await expect(panel.locator('[data-terminal-semantic-error]')).toHaveCount(0);
+  }
+  await divider.dblclick({ position: { x: 2, y: 60 } });
+  await expect.poll(async () => Math.abs(await width(sourcePane) - initial)).toBeLessThan(1);
+  await page.screenshot({ path: path.join(output, 'redi-nested.png'), animations: 'disabled' });
+  await extra.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(shell).toHaveCount(1);
+  const area = panel.locator('[data-terminal-work-area]');
+  const tabs = area.getByRole('navigation', { name: 'Terminal panes' });
+  await setPaneWidth(panel, '140px');
+  await expect(tabs).toBeVisible();
+  await tabs.getByRole('button').last().click();
+  const tiny = original.locator('[data-terminal-runtime-session]');
+  await expect(tiny).toBeVisible();
+  await tiny.click();
+  await expect.poll(async () => (await runtimeTrace(tiny)).geometry_cols).toBe(20);
+  await sendTerminalCommand(page, 'printf ok > tiny-ready', tiny);
+  await until(async () => (await readFile(path.join(workspace, 'tiny-ready'), 'utf8').catch(() => '')) === 'ok', 'tiny shell input');
+  await expect(panel.locator('[data-terminal-semantic-error]')).toHaveCount(0);
+  await tabs.getByRole('button', { name: /Redi/ }).click();
+  await expect(editor).toHaveValue(text);
+  await editor.fill(text + ' draft');
+  const more = chat.locator('.flower-composer-more-button');
+  const send = chat.locator('[data-flower-primary-action="send"]');
+  const sendBox = await send.boundingBox();
+  for (const action of [more, send, chat.locator('.flower-composer-attachment-button')]) {
+    await expect(action).toBeVisible();
+    const rect = await action.boundingBox(), pane = await chat.boundingBox();
+    assert(rect.x >= pane.x && rect.x + rect.width <= pane.x + pane.width + 0.5);
+    assert(Math.abs(rect.y - sendBox.y) < 1);
+    await action.click({ trial: true });
+  }
+  await more.click();
+  const menu = chat.locator('[data-flower-composer-more-panel][data-floating-presence="open"]');
+  await expect(menu).toBeVisible();
+  await expect(menu.locator('.flower-permission-trigger')).toBeFocused();
+  await area.screenshot({ path: path.join(output, 'redi-more-140.png'), animations: 'disabled' });
+  await menu.locator('.flower-permission-trigger').click({ timeout: 5000 });
+  await expect(chat.locator('.flower-permission-menu [role="option"]').first()).toBeVisible();
+  await page.keyboard.press('Escape');
+  const modelTrigger = menu.locator('.flower-model-reasoning-model-trigger');
+  await expect(modelTrigger).toBeVisible();
+  await modelTrigger.click({ timeout: 5000 });
+  await expect(chat.locator('.flower-model-menu-search')).toBeFocused();
+  await chat.locator('.flower-model-menu-close').click({ timeout: 5000 });
+  await expect(modelTrigger).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('[data-flower-composer-more-item="model_reasoning"]:visible')).toHaveCount(0);
+  await expect(more).toBeFocused();
+  await editor.fill(text);
+  await area.screenshot({ path: path.join(output, 'redi-140.png'), animations: 'disabled' });
+  await setPaneWidth(panel, '');
+  await expect(tabs).toHaveCount(0);
+  await expect.poll(async () => (await runtimeTrace(tiny)).geometry_cols).toBeGreaterThan(20);
+  await expect(editor).toHaveValue(text);
+  await expect.poll(async () => Math.abs(await width(sourcePane) - initial)).toBeLessThan(1);
+  await expect(panel.locator('[data-terminal-semantic-error]')).toHaveCount(0);
+  report.checks.push('nested splits, blocked directions, divider limits and reset, 140px Redi controls, draft and layout restoration');
+}
+
 // Use a previously unshared shell, a real preference write, and the real
 // composer. Changing the terminal palette must not change the shell or draft.
 async function verifyNewConversation(panel) {
@@ -265,6 +373,8 @@ async function verifyNewConversation(panel) {
   await page.keyboard.press('Enter');
   await until(async () => (await readFile(path.join(workspace, 'split-ready'), 'utf8').catch(() => '')) === 'ready', 'split input');
   await page.screenshot({ path: path.join(output, 'redi-split-right.png'), animations: 'disabled' });
+  await verifyPaneBounds({ panel, sourcePane, shell, chat, editor, header, text });
+  assert(await editorNode.evaluate((el) => el.isConnected));
   await closeSplit();
   await expect(editor).toHaveValue(text);
   assert(await originalCanvas.evaluate((el) => el.isConnected));
@@ -274,8 +384,14 @@ async function verifyNewConversation(panel) {
   assert(!(await check()));
   modelState.finished = false;
   modelState.pending = null;
+  await editor.click();
+  await setPaneWidth(panel, '140px');
+  await expect(panel.getByRole('navigation', { name: 'Terminal panes' })).toBeVisible();
   await chat.locator('[data-flower-primary-action="send"]').click({ timeout: 6000 });
   await until(() => modelState.pending, 'fresh terminal admission');
+  await setPaneWidth(panel, '');
+  await expect(sourcePane).toBeVisible();
+  report.checks.push('real send at 140px starts exactly one turn on the requested source');
   const first = await check();
   assert(first?.turn_id && first.input);
   assert(modelState.pending.context.includes('terminal_ref=' + id + ' input=true history=false'));

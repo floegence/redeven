@@ -151,10 +151,14 @@ try {
   // Wait for the pending row to retire before dragging the confirmed session.
   await expect(thirdHandle).toHaveCount(1);
   await thirdHandle.dragTo(targetPane, { targetPosition: { x: 5, y: 80 } });
+  await expect(right.getByText('Not enough space. Enlarge the pane or split in another direction.', { exact: true })).toBeVisible();
+  await expect(right.locator('[data-floe-split-pane]')).toHaveCount(2);
+  await expect(thirdHandle).toBeVisible();
+  await thirdHandle.dragTo(targetPane, { targetPosition: { x: 80, y: 5 } });
   await expect(right.locator(`[data-terminal-session-id="${thirdID}"]`)).toBeVisible();
   await expect(left.locator('[data-terminal-vacant-slot]:visible')).toHaveCount(2);
   await expect(right.locator('[data-floe-split-pane]')).toHaveCount(3);
-  checks.push('dropping on an occupied pane edge preserves the existing panes');
+  checks.push('a narrow edge rejects the move, then dropping above preserves both existing panes');
 
   await right.locator(`[data-terminal-session-id="${first.session}"]`).click({ button: 'right' });
   await page.getByRole('menuitem', { name: 'Move to terminal window', exact: true }).click();

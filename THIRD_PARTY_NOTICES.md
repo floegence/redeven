@@ -2959,7 +2959,7 @@ SOFTWARE.
 | github.com/dustin/go-humanize | v1.1.0 | MIT | Runtime | https://pkg.go.dev/github.com/dustin/go-humanize@v1.1.0 | Detected from LICENSE. |
 | github.com/ebitengine/purego | v0.9.1 | Apache-2.0 | Runtime | https://pkg.go.dev/github.com/ebitengine/purego@v0.9.1 | Detected from LICENSE. |
 | github.com/floegence/floe-native-apps | v0.27.1 | MIT | Runtime | https://pkg.go.dev/github.com/floegence/floe-native-apps@v0.27.1 | Detected from LICENSE. |
-| github.com/floegence/floeterm/terminal-go | v0.30.0 | MIT | Runtime | https://pkg.go.dev/github.com/floegence/floeterm/terminal-go@v0.30.0 | Floegence first-party dependency. |
+| github.com/floegence/floeterm/terminal-go | v0.31.0 | MIT | Runtime | https://pkg.go.dev/github.com/floegence/floeterm/terminal-go@v0.31.0 | Floegence first-party dependency. |
 | github.com/floegence/floret/v7 | v7.172.2 | MIT | Runtime | https://pkg.go.dev/github.com/floegence/floret/v7@v7.172.2 | Detected from LICENSE. |
 | github.com/floegence/flowersec/flowersec-go/v8 | v8.3.6 | MIT | Runtime | https://pkg.go.dev/github.com/floegence/flowersec/flowersec-go/v8@v8.3.6 | Floegence first-party dependency. |
 | github.com/floegence/redeven-service-templates | v0.8.2 | MIT | Runtime | https://pkg.go.dev/github.com/floegence/redeven-service-templates@v0.8.2 | Floegence first-party versioned Managed Service template catalog. |
@@ -3272,11 +3272,11 @@ SOFTWARE.
 | @floating-ui/core | 1.8.1 | MIT | Env App UI | https://www.npmjs.com/package/%40floating-ui%2Fcore/v/1.8.1 |  |
 | @floating-ui/dom | 1.8.1 | MIT | Env App UI | https://www.npmjs.com/package/%40floating-ui%2Fdom/v/1.8.1 |  |
 | @floating-ui/utils | 0.2.13 | MIT | Env App UI | https://www.npmjs.com/package/%40floating-ui%2Futils/v/0.2.13 |  |
-| @floegence/floe-webapp-boot | 0.109.0 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/%40floegence%2Ffloe-webapp-boot/v/0.109.0 |  |
-| @floegence/floe-webapp-core | 0.109.0 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/%40floegence%2Ffloe-webapp-core/v/0.109.0 |  |
-| @floegence/floe-webapp-protocol | 0.109.0 | MIT | Env App UI | https://www.npmjs.com/package/%40floegence%2Ffloe-webapp-protocol/v/0.109.0 |  |
+| @floegence/floe-webapp-boot | 0.110.0 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/%40floegence%2Ffloe-webapp-boot/v/0.110.0 |  |
+| @floegence/floe-webapp-core | 0.110.0 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/%40floegence%2Ffloe-webapp-core/v/0.110.0 |  |
+| @floegence/floe-webapp-protocol | 0.110.0 | MIT | Env App UI | https://www.npmjs.com/package/%40floegence%2Ffloe-webapp-protocol/v/0.110.0 |  |
 | @floegence/floebrowser | 0.1.28 | MIT | Env App UI | https://www.npmjs.com/package/%40floegence%2Ffloebrowser/v/0.1.28 |  |
-| @floegence/floeterm-terminal-web | 0.30.0 | MIT | Env App UI | https://www.npmjs.com/package/%40floegence%2Ffloeterm-terminal-web/v/0.30.0 | Built-in theme attribution and license texts are reproduced below from the verified 0.30.0 package. |
+| @floegence/floeterm-terminal-web | 0.31.0 | MIT | Env App UI | https://www.npmjs.com/package/%40floegence%2Ffloeterm-terminal-web/v/0.31.0 | Built-in theme attribution and license texts are reproduced below from the verified 0.31.0 package. |
 | @floegence/flowersec-core | 8.3.6 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/%40floegence%2Fflowersec-core/v/8.3.6 |  |
 | @floegence/flowersec-node-native-darwin-arm64 | 8.3.6 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/%40floegence%2Fflowersec-node-native-darwin-arm64/v/8.3.6 |  |
 | @floegence/flowersec-node-native-darwin-x64 | 8.3.6 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/%40floegence%2Fflowersec-node-native-darwin-x64/v/8.3.6 |  |
@@ -4330,7 +4330,7 @@ SOFTWARE.
 
 ## Floeterm Built-in Theme Notices
 
-Redeven embeds the built-in terminal theme catalog from `@floegence/floeterm-terminal-web@0.30.0`. The following attribution and license texts are reproduced in Redeven's distributed root notice from the installed registry package. Notice generation verifies the upstream provenance, quality evidence, notice, and license artifacts against these fixed SHA-256 values before emitting this section:
+Redeven embeds the built-in terminal theme catalog from `@floegence/floeterm-terminal-web@0.31.0`. The following attribution and license texts are reproduced in Redeven's distributed root notice from the installed registry package. Notice generation verifies the upstream provenance, quality evidence, notice, and license artifacts against these fixed SHA-256 values before emitting this section:
 
 - `2b6b2d07297ace181564890b79e2c488e67f4747512b8adad08b4bd3ea8dfc06`
 - `e9fdd068550001f555f1bb52ca475b68bc56a12c00da25f9ec28fe03dbdb9005`
@@ -7839,7 +7839,7 @@ libavoid-js is maintained by Vladyslav Hnatiuk.
 
 Corresponding source, build scripts, and license are included at
 `dist/licenses/libavoid-sources.tar.gz` in the exact published Floe package:
-https://registry.npmjs.org/@floegence/floe-webapp-core/-/floe-webapp-core-0.109.0.tgz
+https://registry.npmjs.org/@floegence/floe-webapp-core/-/floe-webapp-core-0.110.0.tgz
 The source revisions are
 https://github.com/Aksem/libavoid-js/tree/5062a42fbd82fff562afeebcbb7b1ed45eed8e75
 and https://github.com/Aksem/adaptagrams/tree/0ab3467b4ed3523bb3e404a0dd7da7647d9eb13d.
@@ -8360,7 +8360,7 @@ That's all there is to it!
 Floe supplies the standalone browser artifact of @aiden0z/pptx-renderer 1.3.0 under Apache-2.0. Its embedded mtx-decompressor 1.4.2 remains MPL-2.0; that license applies to the covered files and does not replace Redeven's license. The renderer is used without source changes. System fonts are not redistributed.
 
 The exact unmodified MPL source and original notices are included under dist/licenses/pptx/ in the published Floe package:
-https://registry.npmjs.org/@floegence/floe-webapp-core/-/floe-webapp-core-0.109.0.tgz
+https://registry.npmjs.org/@floegence/floe-webapp-core/-/floe-webapp-core-0.110.0.tgz
 Corresponding source: https://github.com/ChristopherVR/mtx-decompressor/archive/refs/tags/v1.4.2.tar.gz
 Source archive SHA-256: e4edf429b1614a8f7366a55cffe58b35c58e784f0d4719d209cc3aa28ef3d970
 

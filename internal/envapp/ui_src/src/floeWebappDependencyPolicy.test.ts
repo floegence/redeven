@@ -11,9 +11,9 @@ const FLOE_WEBAPP_DEPENDENCIES = [
 ] as const;
 
 const FLOE_WEBAPP_RELEASE_SET = {
-  '@floegence/floe-webapp-boot': '0.109.0',
-  '@floegence/floe-webapp-core': '0.109.0',
-  '@floegence/floe-webapp-protocol': '0.109.0',
+  '@floegence/floe-webapp-boot': '0.110.0',
+  '@floegence/floe-webapp-core': '0.110.0',
+  '@floegence/floe-webapp-protocol': '0.110.0',
 } as const;
 
 const PUBLISHED_NPM_DEPENDENCIES = [...FLOE_WEBAPP_DEPENDENCIES, '@floegence/floeterm-terminal-web'] as const;
@@ -158,9 +158,9 @@ describe('published npm dependency policy', () => {
       '@floegence/floeterm-terminal-web',
     ));
 
-    expect(version).toBe('0.30.0');
+    expect(version).toBe('0.31.0');
     expect(expectedTarballUrl('@floegence/floeterm-terminal-web', version)).toBe(
-      'https://registry.npmjs.org/@floegence/floeterm-terminal-web/-/floeterm-terminal-web-0.30.0.tgz',
+      'https://registry.npmjs.org/@floegence/floeterm-terminal-web/-/floeterm-terminal-web-0.31.0.tgz',
     );
 
     const previousReleaseMarkers = new Map([
@@ -178,7 +178,7 @@ describe('published npm dependency policy', () => {
       'node_modules/@floegence/floeterm-terminal-web/package.json',
     );
 
-    expect(packageManifest.version).toBe('0.30.0');
+    expect(packageManifest.version).toBe('0.31.0');
     expect(readInstalledFloetermDeclaration('dist/semantic/presentation.d.ts'))
       .toMatch(/faint\?: boolean/);
     expect(readInstalledFloetermDeclaration('dist/semantic/presentation.d.ts'))
@@ -190,8 +190,10 @@ describe('published npm dependency policy', () => {
   });
 
   it('consumes the published adaptive split arrangement contract', () => {
-    expect(readInstalledFloeWebappCoreDeclaration('dist/components/layout/splitWorkspaceModel.d.ts'))
-      .toMatch(/export declare function createSplitWorkspaceArrangements/);
+    const model = readInstalledFloeWebappCoreDeclaration('dist/components/layout/splitWorkspaceModel.d.ts');
+    expect(model).toContain('export declare function createSplitWorkspaceArrangements');
+    expect(model).toContain('export declare function constrainSplitWorkspace');
+    expect(readInstalledFloetermDeclaration('dist/live/size.d.ts')).toContain('clampTerminalSize');
   });
 
   it('consumes retained document presentation from the published UI owner', () => {

@@ -569,9 +569,9 @@ describe('TerminalPanel loading continuity', () => {
     runtimeState.propsBySession.get('split-session-1').onInteractive?.('split-session-1');
     const original = host.querySelector('[data-terminal-runtime-session="split-session-1"]');
     expect((host.querySelector('[data-testid="terminal-workspace-layout"]') as HTMLButtonElement).disabled).toBe(true);
-    for (let count = 2; count <= 4; count++) {
-      await userEvent.click(host.querySelector<HTMLElement>('[data-floe-split-pane="split-session-1"] [aria-label="Split pane"]')!);
-      await userEvent.click(page.getByRole('menuitem', { name: 'Split right', exact: true }));
+    for (const [count, pane, direction] of [[2, 1, 'right'], [3, 1, 'below'], [4, 2, 'below']] as const) {
+      await userEvent.click(host.querySelector<HTMLElement>('[data-floe-split-pane="split-session-' + pane + '"] [aria-label="Split pane"]')!);
+      await userEvent.click(page.getByRole('menuitem', { name: 'Split ' + direction, exact: true }));
       await expect.poll(() => visibleElements(host, '[data-floe-split-pane]').length).toBe(count);
     }
     await userEvent.click(page.getByTestId('terminal-workspace-layout'));
@@ -1223,7 +1223,8 @@ describe('TerminalPanel loading continuity', () => {
       layout: index === 0 ? balanced(ids) : { type: 'pane', id: `vacant-${index}`, empty: true },
     }));
     const host = document.createElement('div');
-    Object.assign(host.style, { width: '1100px', height: '700px' }); document.body.append(host);
+    // Keep all 32 headers visible to isolate catalog capacity from space limits.
+    Object.assign(host.style, { width: '9600px', height: '700px' }); document.body.append(host);
     disposeRendered = render(() => <TerminalSessionCatalogProvider accessReady><TerminalPanel variant="panel" /></TerminalSessionCatalogProvider>, host);
     await userEvent.click(page.getByRole('button', { name: 'View 0', exact: true }));
     expect(host.querySelector<HTMLButtonElement>('.terminal-new-view-trigger')?.disabled).toBe(true);
@@ -1370,6 +1371,32 @@ describe('TerminalPanel loading continuity', () => {
     return { host, split, mount };
   }
 
+  it('disables only undersized directions before requesting a shell and restores the saved tree after passive resize', async () => {
+    const create = vi.fn(async () => createdSession('unused'));
+    const { host, split } = await renderRediRows(create);
+    const area = host.querySelector<HTMLElement>('[data-terminal-work-area]')!;
+    const editor = host.querySelector('[data-terminal-redi="a"]');
+    const original = rpcState.views[0].layout;
+    area.style.flex = 'none';
+    area.style.width = '900px';
+    await userEvent.click(split('a'));
+    const right = page.getByRole('menuitem', { name: 'Split right', exact: true });
+    await expect.element(right).toBeDisabled();
+    await expect.element(right).toHaveAttribute('aria-description', 'Not enough space. Enlarge the pane or split in another direction.');
+    await expect.element(page.getByRole('menuitem', { name: 'Split below', exact: true })).toBeEnabled();
+    await userEvent.keyboard('{Escape}');
+    area.style.width = '550px';
+    await expect.poll(() => host.querySelectorAll('nav[aria-label="Terminal panes"] button').length).toBe(4);
+    area.style.width = '1140px';
+    await expect.poll(() => visibleElements(host, '[data-redi-header]').length).toBe(2);
+    await userEvent.click(split('a'));
+    await expect.element(right).toBeEnabled();
+    await userEvent.keyboard('{Escape}');
+    expect(host.querySelector('[data-terminal-redi="a"]')).toBe(editor);
+    expect(create).not.toHaveBeenCalled();
+    expect(rpcState.views[0].layout).toEqual(original);
+  });
+
   it.each(['right', 'left', 'above', 'below'])('splits %s of the clicked Redi using its source shell', async direction => {
     const create = vi.fn(async () => ({ ...createdSession('new'), groupId: 'repo' }));
     const { host, split } = await renderRediRows(create);
@@ -1464,6 +1491,34 @@ describe('TerminalPanel loading continuity', () => {
     await expect.poll(() => split('b').ariaDisabled).toBeNull();
     expect(visibleElements(host, '[data-floe-split-pane]').map(el => el.getAttribute('data-floe-split-pane')).sort()).toEqual(['a', 'b', 'redi:b']);
     expect(rpcState.views[0].layout).toEqual(layout);
+  });
+
+  it('checks the destination type, measured terminal font and both axes while the menu stays open', async () => {
+    const create = vi.fn(async () => createdSession('bounds'));
+    const host = renderCreateFlow(create);
+    await vi.waitFor(() => expect(runtimeState.propsBySession.has('bounds')).toBe(true));
+    const runtime = runtimeState.propsBySession.get('bounds');
+    runtime.onInteractive?.('bounds');
+    const area = host.querySelector<HTMLElement>('[data-terminal-work-area]')!;
+    Object.assign(area.style, { flex: 'none', width: '520px' });
+    await userEvent.click(host.querySelector<HTMLElement>('[data-terminal-share="bounds"]')!);
+    const ask = page.getByRole('menuitem', { name: 'Ask right', exact: true });
+    await expect.element(ask).toBeDisabled();
+    await expect.element(page.getByRole('menuitem', { name: 'Ask below', exact: true })).toBeEnabled();
+    area.style.width = '560px';
+    await expect.element(ask).toBeEnabled();
+    await userEvent.keyboard('{Escape}');
+    await userEvent.click(host.querySelector<HTMLElement>('[data-floe-split-pane="bounds"] [aria-label="Split pane"]')!);
+    const right = page.getByRole('menuitem', { name: 'Split right', exact: true });
+    await expect.element(right).toBeEnabled();
+    runtime.onCellMetrics({ cellWidthCssPx: 15, cellHeightCssPx: 30 });
+    await expect.element(right).toBeDisabled();
+    area.style.width = '650px';
+    host.style.height = '300px';
+    await expect.element(right).toBeEnabled();
+    await expect.element(page.getByRole('menuitem', { name: 'Split below', exact: true })).toBeDisabled();
+    await userEvent.keyboard('{Escape}');
+    expect(create).toHaveBeenCalledOnce();
   });
 
   it('keeps Redi on the terminal palette when the shell theme differs or changes', async () => {

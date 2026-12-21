@@ -11,7 +11,7 @@ export interface FloatingSubmenuItem {
   icon: Component<{ class?: string }>;
   disabled?: boolean;
   disabledReason?: string;
-  children: readonly { id: string; label: string; icon: Component<{ class?: string }>; onSelect: () => void }[];
+  children: readonly { id: string; label: string; icon: Component<{ class?: string }>; disabled?: boolean; disabledReason?: string; onSelect: () => void }[];
 }
 
 const rowClass = 'w-full flex items-center gap-2 rounded-sm px-2 py-1.5 text-left text-xs text-inherit hover:bg-[var(--floe-state-hover)] focus-visible:bg-[var(--floe-state-hover)] focus:outline-none disabled:opacity-40';
@@ -74,7 +74,8 @@ export function FloatingContextSubmenu(props: { item: FloatingSubmenuItem; onDis
         <For each={props.item.children.map(child => child.id)}>{childId => {
           const child = () => props.item.children.find(candidate => candidate.id === childId)!;
           const Icon = child().icon;
-          return <button type="button" role="menuitem" class={rowClass} title={child().label}
+          return <button type="button" role="menuitem" class={rowClass} title={child().disabledReason ?? child().label}
+            disabled={child().disabled} aria-description={child().disabledReason}
             onMouseDown={event => {
               if (event.button !== 0) return;
               event.preventDefault();

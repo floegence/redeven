@@ -121,6 +121,7 @@ export const enUS = defineDictionary({
     statusWaiting: 'Waiting for input', statusRunning: 'Working', statusUnknown: 'Status unavailable', showArchived: 'Show archived', hideArchived: 'Hide archived', noRepositories: 'No repositories or directories yet.',
   },
   terminalLayoutLimit: 'Terminal layout limit reached. Use an existing pane.',
+  terminalSplitSpace: 'Not enough space. Enlarge the pane or split in another direction.',
   terminalPlacement: { unavailable: 'Terminal unavailable', move: 'Move to terminal window', detach: 'Remove from view', find: 'Find an existing terminal', remove: 'Remove {title}?', end: 'End sessions and remove', consequence: 'Sessions that will end: {count}' },
   flowerIsland: { unreadResults: 'Unread results', viewAll: 'View all conversations', all: 'All', active: 'In progress', waiting: 'Needs input', resume: 'Continue conversation' },
   marketStatistics: {

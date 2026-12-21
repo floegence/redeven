@@ -22,7 +22,8 @@ import { createTerminalWorkspace } from './terminalWorkspace';
 import { decorateView, rediPaneId, rediSource, isTerminalViewLayout, terminalSplitTargets, terminalViewLimit } from '../services/terminalViewLayout';
 import { terminalViewDestination, type TerminalNavigationTarget, type TerminalWidgetLocation } from './terminalWidgetViews';
 import { useResizeObserver } from '@floegence/floe-webapp-core';
-import { measureSplitWorkspace } from '@floegence/floe-webapp-core/layout';
+import { constrainSplitWorkspace } from '@floegence/floe-webapp-core/layout';
+import { TERMINAL_SIZE_LIMITS } from '@floegence/floeterm-terminal-web/live';
 import { For, Index, mapArray, Show, batch, createEffect, createMemo, createSignal, createUniqueId, on, onCleanup, untrack } from 'solid-js';
 import { cn, createAdaptiveSidebar, createRetainedContent, createUIFirstSelection, deferAfterPaint, isMacLikePlatform, matchKeybind, useCurrentWidgetId, useLayout, useNotification, useResolvedFloeConfig, useTheme, useViewActivation } from '@floegence/floe-webapp-core';
 import { Activity, BugIcon, ChevronDown, Copy, Download, Folder, FolderPlus, Link, Menu, Pencil, Plus, Refresh, Terminal, Trash, X } from '@floegence/floe-webapp-core/icons';
@@ -1710,7 +1711,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
 
   const [workspaceBusy, setWorkspaceBusy] = createSignal(false);
   const [slotCreation, setSlotCreation] = createSignal<{ viewId: string; slotId: string; error: string | null } | null>(null);
-  type PaneDrop = { slotId: string; sessionId: string; rejected?: boolean };
+  type PaneDrop = { slotId: string; sessionId: string; vacant: boolean; rejected?: boolean };
   let paneDrop: PaneDrop | null = null;
   const workspace = createTerminalWorkspace({
     home: props.widgetId ? `widget:${props.widgetId}` : 'activity',
@@ -1752,8 +1753,42 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
   const splitUnavailable = () => workspaceBusy() || layoutUnavailable();
   const splittablePanes = createMemo(() => terminalSplitTargets(workspace.displayedLayout()));
   const canAddView = () => (terminalCatalog?.viewCatalog.views().length ?? 0) < terminalViewLimit;
+  // Measure the space shared by the tabs and panes. Showing tabs must not
+  // change the threshold for restoring the original tree.
+  const [paneArea, setPaneArea] = createSignal<HTMLDivElement>();
+  const paneAreaSize = useResizeObserver(paneArea, { preserveWhenHidden: true });
+  const [shellMinimum, setShellMinimum] = createSignal({ width: 240, height: 140 }, {
+    equals: (a, b) => a.width === b.width && a.height === b.height,
+  });
+  // All shells in the panel use the same typography. Include pane chrome
+  // and terminal padding when the chosen font needs a larger live grid.
+  const updateShellMinimum = (cell: { cellWidthCssPx: number; cellHeightCssPx: number }) => setShellMinimum({
+    width: Math.max(240, Math.ceil(cell.cellWidthCssPx * TERMINAL_SIZE_LIMITS.minCols) + 8),
+    height: Math.max(140, Math.ceil(cell.cellHeightCssPx * TERMINAL_SIZE_LIMITS.minRows) + 36),
+  });
+  const vacancyMinimum = { width: 180, height: 120 };
+  const rediMinimum = { width: 280, height: 180 };
+  const paneMinimum = (id: string) => rediSource(id) ? rediMinimum : workspace.vacantPaneIds().includes(id) ? vacancyMinimum : shellMinimum();
+  const fitsPanes = (tree: SplitWorkspaceLayout, minimum = paneMinimum) => {
+    const size = paneAreaSize();
+    return !size || constrainSplitWorkspace(tree, size, minimum).fits;
+  };
+  const splitAvailability = (target: string, edge: SplitWorkspaceEdge, incoming = pendingPane) => {
+    // Mobile is explicitly tab-first. Desktop splits must fit before any
+    // session request or saved view mutation, including moves of an open Redi.
+    if (isMobileLayout()) return {};
+    const base = splitWorkspaceItems(workspace.displayedLayout()).includes(target) ? workspace.displayedLayout() : splitWorkspacePane(target);
+    const next = dockSplitWorkspaceItem(base, incoming, target, edge, 'preview');
+    const vacancy = workspace.vacantPaneIds().includes(target);
+    if (next && fitsPanes(next, id => vacancy && id === pendingPane ? vacancyMinimum : paneMinimum(id))) return {};
+    return { disabled: true, disabledReason: i18n.t('terminalSplitSpace') };
+  };
   const withinDropLimits = (layout: SplitWorkspaceLayout) => {
-    if (isTerminalViewLayout(layout) && (layout.type === 'pane' || workspace.activeViewId() || canAddView())) return true;
+    if (isTerminalViewLayout(layout) && (layout.type === 'pane' || workspace.activeViewId() || canAddView())) {
+      if (layout.type === 'pane' || isMobileLayout() || fitsPanes(layout)) return true;
+      setError(i18n.t('terminalSplitSpace'));
+      return false;
+    }
     setError(i18n.t('terminalLayoutLimit'));
     return false;
   };
@@ -1807,11 +1842,11 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
     <Dropdown align="end" class="shrink-0" disabled={sessionSplitDisabled(target.paneId)}
       triggerClass="terminal-split-trigger" triggerAriaLabel={i18n.t('terminalWorkspace.split')}
       trigger={<span class="grid h-6 w-6 place-items-center" title={i18n.t('terminalWorkspace.split')}><Plus class="h-3 w-3" /></span>}
-      items={splitDirections().map(({ id, label, icon: Icon }) => ({ id, label, icon: () => <Icon class="h-3.5 w-3.5" /> }))}
+      items={() => splitDirections().map(({ id, label, icon: Icon }) => ({ id, label, ...splitAvailability(target.paneId, id), icon: () => <Icon class="h-3.5 w-3.5" /> }))}
       onSelect={edge => void splitWorkspaceSession(target.paneId, edge as SplitWorkspaceEdge)} />
   );
   const splitWorkspaceSession = async (targetId: string, edge: SplitWorkspaceEdge) => {
-    if (workspaceBusy()) return;
+    if (workspaceBusy() || splitAvailability(targetId, edge).disabled) return;
     const sourceId = splitSourceId(targetId);
     const source = sessions().find(session => session.id === sourceId);
     if (!source) return;
@@ -1894,15 +1929,20 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
       }
       return;
     }
-    paneDrop = { slotId, sessionId: source };
+    paneDrop = { slotId, sessionId: source, vacant: workspace.vacantPaneIds().includes(slotId) };
     setTimeout(() => { paneDrop = null; }, 0);
+    // Filling a slot preserves its bounds. An edge drop must not require
+    // space for another split. Let SplitWorkspace clear its drag preview.
+    if (paneDrop.vacant) {
+      event.preventDefault();
+      if (splitUnavailable() || workspace.unavailablePaneIds().length || optimisticClosingSessionIds().has(slotId)) return;
+      void placeDroppedSession(paneDrop, workspace.displayedLayout());
+    }
   };
   const placeDroppedSession = async (drop: PaneDrop, next: SplitWorkspaceLayout | null) => {
-    const { slotId, sessionId } = drop;
+    const { slotId, sessionId, vacant } = drop;
     const catalog = terminalCatalog?.viewCatalog;
     const target = workspace.localViews().find(view => view.id === workspace.activeViewId());
-    const vacant = workspace.vacantPaneIds().includes(slotId);
-    if (!vacant && next && !withinDropLimits(next)) { drop.rejected = true; return; }
     if (target && target.home !== 'activity' && props.placeWindowSession && !workspace.paneIds().includes(sessionId)) {
       if (!next || !catalog || catalog.error() || catalog.pending()) { setError(i18n.t('terminalWorkspace.viewSaveError')); return; }
       const fence = captureSessionMutationFence();
@@ -1919,11 +1959,11 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
         return;
       } finally { setWorkspaceBusy(false); }
     }
-    if (vacant) workspace.fillVacancy(slotId, sessionId);
+    if (vacant) batch(() => { if (workspace.fillVacancy(slotId, sessionId)) selectWorkspacePane(sessionId); });
     else workspace.commit(next);
   };
   const commitWorkspaceLayout = (next: SplitWorkspaceLayout | null) => {
-    if (splitUnavailable() || workspace.unavailablePaneIds().length) return;
+    if (paneDrop?.vacant || splitUnavailable() || workspace.unavailablePaneIds().length) return;
     if (next) {
       next = decorateView(next, workspace.displayedLayout());
       if (!withinDropLimits(next)) { if (paneDrop) paneDrop.rejected = true; return; }
@@ -2802,14 +2842,23 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
     requestSessionSelection(sessionId, true);
   };
 
-  const [workArea, setWorkArea] = createSignal<HTMLDivElement>();
-  const workAreaSize = useResizeObserver(workArea, { preserveWhenHidden: true });
   const compactPanes = createMemo(() => {
     if (isMobileLayout()) return true;
-    const size = workAreaSize();
     const tree = renderedLayout();
-    if (!props.widgetId || !size || tree?.type !== 'split') return false;
-    return [...measureSplitWorkspace(tree).panes.values()].some(pane => size.width * pane.width / 100 < 240 || size.height * pane.height / 100 < 100);
+    return tree?.type === 'split' && !fitsPanes(tree);
+  });
+  const followActivePane = (tabs: HTMLElement) => createEffect(() => {
+    if (!workspace.activePaneId() || !paneAreaSize()) return;
+    // Keep the selected tab reachable without scrolling the outer Workbench
+    // or moving focus out of a terminal or Redi editor.
+    const frame = requestAnimationFrame(() => {
+      const button = tabs.querySelector<HTMLElement>('button[aria-pressed="true"]');
+      if (!button) return;
+      const start = button.offsetLeft, end = start + button.offsetWidth;
+      if (start < tabs.scrollLeft) tabs.scrollLeft = start;
+      else if (end > tabs.scrollLeft + tabs.clientWidth) tabs.scrollLeft = end - tabs.clientWidth;
+    });
+    onCleanup(() => cancelAnimationFrame(frame));
   });
   const showPaneHeaders = () => !compactPanes() && !(workspace.displayedLayout()?.type === 'pane' && workspace.vacantPaneIds().length > 0);
   // Locating a visible shell must leave the chat, controller and grid untouched.
@@ -2819,7 +2868,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
   createEffect(() => {
     const id = reveal();
     if (!id) return;
-    const area = workArea();
+    const area = paneArea();
     const visible = revealVisible();
     const timeout = window.setTimeout(() => setReveal(''), visible ? 1200 : 3000);
     let target: HTMLElement | null = null;
@@ -4555,7 +4604,8 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
   };
 
   // Keep the clicked identity even if the active pane changes while the menu is open.
-  const askDirections = () => (['bottom', 'right', 'left', 'top'] as const).map(id => ({
+  const askDirections = (source: string) => (['bottom', 'right', 'left', 'top'] as const).map(id => ({
+    ...splitAvailability(source, id, rediPaneId(source)),
     id, label: sharing.copy()[id], icon: { bottom: ArrowDown, right: ArrowRight, left: ArrowLeft, top: ArrowUp }[id],
   }));
   const askFromTerminal = (id: string, edge?: SplitWorkspaceEdge, selection?: string) => {
@@ -4566,6 +4616,10 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
     if (!workspace.displayedPaneIds().includes(id) || sessionDrawerOpen()) sessionSelection.commitNow(id);
     if (!props.useProjectChat) {
       const pane = rediPaneId(id);
+      if ((edge || !chatPanes().includes(pane)) && splitAvailability(id, edge ?? 'bottom', pane).disabled) {
+        setError(i18n.t('terminalSplitSpace'));
+        return;
+      }
       if ((edge || !chatPanes().includes(pane)) && ((!workspace.activeViewId() && !canAddView()) || !workspace.dockRedi(id, edge ?? 'bottom'))) {
         setError(i18n.t('terminalLayoutLimit'));
         return;
@@ -4579,14 +4633,15 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
   const askMenu = (id: string, selection?: string): FloatingContextMenuItem => {
     const item = { id: 'ask-flower', label: i18n.t('terminal.askFlower'), icon: RediContextMenuIcon, disabled: splitUnavailable() };
     if (props.useProjectChat || chatPanes().includes(rediPaneId(id))) return { ...item, kind: 'action', onSelect: () => askFromTerminal(id, undefined, selection) };
-    return { ...item, kind: 'submenu', children: askDirections().map(direction => ({ ...direction, onSelect: () => askFromTerminal(id, direction.id, selection) })) };
+    return { ...item, kind: 'submenu', children: askDirections(id).map(direction => ({ ...direction, onSelect: () => askFromTerminal(id, direction.id, selection) })) };
   };
   const AskControls = (target: { id: string }) => <sharing.Controls id={target.id} disabled={splitUnavailable()}
     runtime={() => actionsRegistry.get(target.id)} ask={edge => askFromTerminal(target.id, edge)}
-    directions={props.useProjectChat ? [] : askDirections().map(({id, label, icon: Icon}) => ({ id, label, icon: () => <Icon data-redi-command="" size={14} /> }))} />;
+    directions={props.useProjectChat ? [] : askDirections(target.id).map(({ icon: Icon, ...item }) => ({ ...item, icon: () => <Icon data-redi-command="" size={14} /> }))} />;
 
   const moveTerminal = async (move: import('./terminalWidgetViews').TerminalMove) => {
     if (workspaceBusy() || !props.moveTerminal) return;
+    setError(null);
     setWorkspaceBusy(true);
     try { await props.moveTerminal(move); }
     catch (error) { setError(error instanceof Error ? error.message : String(error)); }
@@ -4644,7 +4699,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
     items.push({
       id: 'split-pane', kind: 'submenu', label: i18n.t('terminalWorkspace.split'), icon: Columns2,
       disabled: !item || sessionSplitDisabled(menu.selection.sessionId),
-      children: splitDirections().map(direction => ({ ...direction, onSelect: () => {
+      children: splitDirections().map(direction => ({ ...direction, ...splitAvailability(menu.selection.sessionId, direction.id), onSelect: () => {
         setTerminalAskMenu(null);
         void splitWorkspaceSession(menu.selection.sessionId, direction.id);
       } })),
@@ -5300,7 +5355,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
           class="relative flex min-h-0 flex-1 overflow-hidden bg-background">
           <SessionNavigation />
           <sharing.DialogView />
-          <div ref={setWorkArea} inert={desktopNavigationOverlay() && sessionDrawerPresent()} data-terminal-work-area="" class="terminal-work-area min-w-0 min-h-0 flex flex-1 flex-col" style={terminalWorkspaceVars()}>
+          <div inert={desktopNavigationOverlay() && sessionDrawerPresent()} data-terminal-work-area="" class="terminal-work-area min-w-0 min-h-0 flex flex-1 flex-col" style={terminalWorkspaceVars()}>
             <Show when={navigationOverlay()}>
               <div
                 ref={(element) => {
@@ -5468,14 +5523,15 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
               </div>
 
             </Show>
+            <div ref={setPaneArea} class="terminal-pane-area flex min-h-0 min-w-0 flex-1 flex-col">
             <Show when={compactPanes() && splitWorkspaceItems(renderedLayout()).length > 1}>
-              <nav aria-label={i18n.t('terminalWorkspace.panes')} class="flex h-9 shrink-0 gap-1 overflow-x-auto border-b border-border px-1">
+              <nav ref={followActivePane} aria-label={i18n.t('terminalWorkspace.panes')} class="relative flex h-9 shrink-0 gap-1 overflow-x-auto border-b border-border px-1">
                 <For each={splitWorkspaceItems(renderedLayout())}>{id => id === pendingPane ? <button type="button" class="shrink-0 px-2 text-xs" disabled aria-busy="true">{i18n.t('terminal.creatingStatus')}</button> : <button type="button" aria-pressed={workspace.activePaneId() === id}
-                  class="shrink-0 rounded px-2 text-xs" classList={{ 'bg-accent text-accent-foreground': workspace.activePaneId() === id }}
+                  class="max-w-full shrink-0 truncate rounded px-2 text-xs focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring" classList={{ 'bg-accent text-accent-foreground font-medium': workspace.activePaneId() === id }}
                   disabled={workspace.unavailablePaneIds().includes(id)}
-                  onClick={() => selectWorkspacePane(id)}>{rediSource(id) ? 'Redi · ' + (sessionListItemById().get(rediSource(id))?.title || '') : workspace.vacantPaneIds().includes(id) ? i18n.t('terminal.newSession') : sessionListItemById().get(id)?.title ?? missingPaneLabel()}</button>}</For>
+                  onClick={() => selectWorkspacePane(id)}>{rediSource(id) ? i18n.t('aiChrome.flowerTitle') + ' · ' + (sessionListItemById().get(rediSource(id))?.title || '') : workspace.vacantPaneIds().includes(id) ? i18n.t('terminal.newSession') : sessionListItemById().get(id)?.title ?? missingPaneLabel()}</button>}</For>
               </nav>
-              <Show when={workspace.activeChat()}>{id => <div class="flex h-10 shrink-0 items-center border-b border-border px-2"><ChatHeader id={id()} /></div>}</Show>
+              <Show when={workspace.activeChat()}>{id => <div class="tr-compact-header flex h-10 shrink-0 items-center overflow-x-auto border-b border-border px-2"><ChatHeader id={id()} /></div>}</Show>
             </Show>
             <div
               ref={setTerminalContextMenuHostEl}
@@ -5514,9 +5570,10 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
                   <SplitWorkspace
                     itemIds={sessionPanelIds()} layout={renderedLayout()} activeId={workspace.activePaneId() ?? activeDisplaySessionId()}
                     compact={compactPanes()}
+                    minimumSize={paneMinimum}
                     showHeaders={showPaneHeaders()}
                     resizeLabel={i18n.t('terminalWorkspace.resize')}
-                    onLayoutChange={commitWorkspaceLayout} onActivate={selectWorkspacePane}
+                    onLayoutChange={commitWorkspaceLayout} onActivate={id => { if (!paneDrop?.vacant) selectWorkspacePane(id); }}
                     externalDragType={terminalCatalog?.viewCatalog && !terminalCatalog.viewCatalog.ready() ? undefined : "application/x-redeven-terminal-session"}
                     resolveExternalDrag={event => { const id = event.dataTransfer?.getData('application/x-redeven-terminal-session'); return id && sessions().some(session => session.id === id) ? id : null; }}
                     renderHeader={sessionId => rediSource(sessionId) ? <ChatHeader id={sessionId} /> : sessionId === pendingPane ? <span class="truncate text-xs text-muted-foreground">{i18n.t('terminal.creatingStatus')}</span> : <Show when={!workspace.vacantPaneIds().includes(sessionId)} fallback={<>
@@ -5574,6 +5631,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
                         <Show when={mountedSessionForId()}>
                           {/* Keep runtime identity tied to sessionId; metadata snapshots may replace session objects. */}
                             <TerminalSessionRuntime
+                              onCellMetrics={updateShellMinimum}
                               inputReserved={() => sharing.reserved(sessionId)}
                               followInput={terminalPrefs.followInput}
                               session={mountedSessionForId() as TerminalSessionInfo}
@@ -5768,6 +5826,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
                 </div>
               </Show>
             </div>
+            </div>
 
             <TerminalGroupEditorDialog
               open={groupEditorTarget() !== null}
@@ -5906,9 +5965,9 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
       <Show when={vacancyMenu()} keyed>{menu => <FloatingContextMenu
         x={menu.x} y={menu.y} ariaLabel={i18n.t('terminalWorkspace.split')}
         focusAnchor={menu.anchor} toggleAnchor={menu.anchor} restoreFocusOnEscape onDismiss={() => setVacancyMenu(null)}
-        items={splitDirections().map(direction => ({ ...direction, kind: 'action', disabled: vacancySplitDisabled(menu.slotId), onSelect: () => {
+        items={splitDirections().map(direction => ({ ...direction, kind: 'action', disabled: vacancySplitDisabled(menu.slotId), ...splitAvailability(menu.slotId, direction.id), onSelect: () => {
           setVacancyMenu(null);
-          if (vacancySplitDisabled(menu.slotId)) return;
+          if (vacancySplitDisabled(menu.slotId) || splitAvailability(menu.slotId, direction.id).disabled) return;
           workspace.splitVacancy(menu.slotId, direction.id);
           terminalContextMenuHostEl()?.querySelector<HTMLButtonElement>(`[data-terminal-vacancy-split="${CSS.escape(menu.slotId)}"]`)?.focus({ preventScroll: true });
         } }))} />}</Show>

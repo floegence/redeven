@@ -78,6 +78,10 @@ export function createTerminalWorkspace(options: {
       setLayout(selected.layout);
       return;
     }
+    // A widget transfer can publish session ownership before its view
+    // vacancies. Keep the selection while the catalog still names this
+    // widget as home. Only localViews can supply an editable layout.
+    if (options.home?.startsWith('widget:') && catalog.views().some(view => view.id === activeViewId() && view.home === options.home)) return;
     if (activeViewId()) { selectViewId(null); setLayout(options.activeId() ? splitWorkspacePane(options.activeId()!) : null); }
     if (legacyImportConsidered) {
       const owner = options.activeId() ? owningView(options.activeId()!) : undefined;

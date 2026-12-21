@@ -1018,6 +1018,21 @@ describe('TerminalSessionRuntime semantic-only surface', () => {
     expect(runtimeElement.dataset.terminalIsController).toBe('true');
   });
 
+  it('keeps a live controller at the minimum grid through a tiny viewport and restores its size', async () => {
+    const runtime = harness({ controller: false });
+    mounted.push(runtime);
+    await vi.waitFor(() => expect(runtime.getViewport()).not.toBeNull());
+    const surface = runtime.root.querySelector<HTMLElement>('[data-terminal-semantic-surface]')!;
+    const original = surface.style.cssText;
+    Object.assign(surface.style, { width: '100px', height: '48px' });
+    await runtime.getViewport()!.activate();
+    expect(runtime.activate).toHaveBeenCalledWith(SESSION.id, 20, 5);
+    surface.style.cssText = original;
+    runtime.getViewport()!.forceResize();
+    await vi.waitFor(() => expect(runtime.resizeWithEffectiveGeometry.mock.calls.at(-1)?.[1]).toBeGreaterThan(20));
+    expect(runtime.attachWithPresentation).toHaveBeenCalledOnce();
+  });
+
   it('measures controller geometry from the host content box instead of a workbench transform', async () => {
     const runtime = harness({ controller: false });
     mounted.push(runtime);
@@ -1131,6 +1146,18 @@ describe('TerminalSessionRuntime semantic-only surface', () => {
     expect(runtime.sendInput).not.toHaveBeenCalled();
   });
 
+  it('does not take controller ownership after focus leaves a pending attachment', async () => {
+    let settle!: () => void;
+    const runtime = harness({ controller: false, attachSettlement: new Promise<void>(resolve => { settle = resolve; }) });
+    mounted.push(runtime);
+    await vi.waitFor(() => expect(runtime.getViewport()).not.toBeNull());
+    const activation = runtime.getViewport()!.activate();
+    runtime.setActive(false);
+    settle();
+    await activation;
+    expect(runtime.activate).not.toHaveBeenCalled();
+  });
+
   it('keeps unclassified attachment failures blocking instead of silently retrying', async () => {
     const runtime = harness(); mounted.push(runtime);
     await vi.waitFor(() => expect(runtime.attachWithPresentation).toHaveBeenCalledOnce());
@@ -1143,6 +1170,11 @@ describe('TerminalSessionRuntime semantic-only surface', () => {
     await vi.waitFor(() => expect(runtime.statuses.at(-1)).toMatchObject({ state: 'blocking', failureCode: 'terminal_attach_failed', retryable: false }));
     expect(runtime.attachWithPresentation).toHaveBeenCalledTimes(2);
     expect(runtime.sendInput).not.toHaveBeenCalled();
+    runtime.getViewport()!.forceResize();
+    await expect(runtime.getViewport()!.activate()).rejects.toThrow('invalid terminal frame');
+    expect(runtime.attachWithPresentation).toHaveBeenCalledTimes(2);
+    expect(runtime.statuses.at(-1)?.failureCode).toBe('terminal_attach_failed');
+    expect(runtime.root.querySelector('[data-terminal-semantic-error]')?.textContent).toContain('invalid terminal frame');
   });
 
   it('fails closed when a geometry-bound interaction is rejected', async () => {

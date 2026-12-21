@@ -7,7 +7,7 @@ reviewed_at: "2026-12-20"
 ---
 # Summary
 
-Runtime catalogs own groups, session assignments and named views. Activity and Workbench share the Environment projection but keep their own active view and expansion. A name activates a view; its thumbnail can change layout without activating it. Layout changes preserve members, vacancies and selection.
+Runtime catalogs own terminal groups, session membership and named views. Activity and Workbench share Environment data with local selection and expansion. Names activate views. Thumbnails edit layouts without activation or losing members, vacancies or selection.
 
 # Contract
 
@@ -43,11 +43,13 @@ More/context rename and delete without activation. Move offers other groups. Spl
 
 ## Redi beside a terminal
 
-[Redi placement](../../internal/envapp/ui_src/src/ui/widgets/TerminalRediPane.tsx) is local to the exact session and panel. Preview, Escape and moving Redi leave the terminal node mounted. A floating placement preserves the full terminal size. Use the resolved terminal palette for the conversation, controls, composer, picker and local overlays. Changing appearance must preserve focus, draft and runtime. A project destination reuses the role conversation in its own surface.
+[Redi](../../internal/envapp/ui_src/src/ui/widgets/TerminalRediPane.tsx) belongs to one session and panel. Preview, Escape and moves keep the terminal mounted. Floating preserves size. Apply its palette throughout chat, composer, picker and overlays without losing focus or draft. Projects reuse their role conversation.
 
-Terminal and Redi headers share the four-way split menu. Splitting Redi divides only its pane. Keep its draft, thread and grants on the source. Focus the new shell if the user still has the split control selected.
+Both headers split four ways. Split only the clicked leaf. Keep Redi drafts, threads and grants with the source. Focus the new shell only if the user stayed on the split control.
 
-When Redi narrows, move optional composer controls into More before wrapping. Keep the primary action at the trailing edge and preserve the draft and focus during resize.
+Check desktop splits before launch or save. Explain disabled directions. Stop drags at descendant minima, preserving nested ratios. Switch to tabs on shrink and restore the same tree when it fits. Mobile always uses tabs.
+
+When Redi narrows, move optional controls into More before wrapping. Stack menu labels above controls in tight spaces. Keep Send inside at the trailing edge. Preserve focus and draft on resize.
 
 # Boundaries
 

@@ -342,8 +342,8 @@ export function createTerminalRedi(props: Props) {
         <div class="tr-welcome">
           <RediIcon size={24} scene="hello" still={!props.visible} />
           <strong>{copy().ask}</strong>
-          <button type="button" onClick={() => parts()?.replaceDraftText?.('', copy().example)}>
-            {copy().example}
+          <button type="button" title={copy().example} onClick={() => parts()?.replaceDraftText?.('', copy().example)}>
+            <span>{copy().example}</span>
           </button>
         </div>
       );
@@ -369,8 +369,8 @@ export function createTerminalRedi(props: Props) {
         onOpenChange={setMenu}
         class="tr-history"
         trigger={
-          <button type="button" title={thread() ? titleOf(thread()) : 'Redi'}>
-            <bdi>{thread() ? titleOf(thread()) : 'Redi'}</bdi>
+          <button type="button" title={thread() ? titleOf(thread()) : i18n.t('aiChrome.flowerTitle')}>
+            <bdi>{thread() ? titleOf(thread()) : i18n.t('aiChrome.flowerTitle')}</bdi>
             <ChevronDown size={12} />
           </button>
         }
@@ -454,7 +454,7 @@ export function createTerminalRedi(props: Props) {
           fallback={
             <div class="tr-loading" role="status">
               <RediIcon size={20} scene="sync" still={!props.visible} />
-              Redi
+              {i18n.t('aiChrome.flowerTitle')}
             </div>
           }
         >

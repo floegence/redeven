@@ -108,6 +108,37 @@ it('defers selection placement during creation and isolates environment storage'
   expect(localStorage.getItem('terminal-workspace-test')).toBe(previous);
 });
 
+it('keeps the selected source view when a widget move precedes its vacancy notification', async () => {
+  const { createTerminalViewCatalog } = await import('../services/terminalViewCatalog');
+  const view = { id: 'source', name: 'Source', home: 'widget:left', layout: { type: 'pane', id: 'moved' } as const,
+    revision: 1, createdAtMs: 1, updatedAtMs: 1 };
+  const [active, setActive] = createSignal<string | null>('moved');
+  const [ids, setIds] = createSignal(['moved', 'standalone']);
+  let workspace!: ReturnType<typeof createTerminalWorkspace>;
+  let catalog!: ReturnType<typeof createTerminalViewCatalog>;
+  let notify!: (snapshot: import('../protocol/redeven_v1/sdk/terminalViews').TerminalViewSnapshot) => void;
+  dispose = render(() => {
+    catalog = createTerminalViewCatalog({ scope: () => 'env', connected: () => true, rpc: {
+      listViews: async () => ({ revision: 1, views: [view] }), updateViews: async () => { throw Error('unexpected save'); },
+      onViewsChanged: listener => { notify = listener; return () => undefined; },
+    } });
+    workspace = createTerminalWorkspace({ catalog, home: view.home, storageKey: () => 'terminal-workspace-test',
+      includesView: candidate => viewSessionIds(candidate.layout).every(id => ids().includes(id)),
+      sessionIds: ids, hydrated: () => true, activeId: active, select: setActive });
+    return <div />;
+  }, document.body);
+  await expect.poll(catalog.ready).toBe(true);
+  expect(workspace.activeViewId()).toBe(view.id);
+  setIds(['standalone']);
+  expect(workspace.displayedPaneIds()).toEqual([]);
+  notify({ revision: 2, views: [{ ...view, revision: 2, layout: { type: 'pane', id: 'slot', empty: true } }] });
+  expect(workspace.activeViewId()).toBe(view.id);
+  expect(workspace.vacantPaneIds()).toEqual(['slot']);
+  expect(active()).toBeNull();
+  notify({ revision: 3, views: [] });
+  expect(workspace.activeViewId()).toBeNull();
+});
+
 it('selects the owning view when browsing a member from another view', async () => {
   const { createTerminalViewCatalog } = await import('../services/terminalViewCatalog');
   const views = [

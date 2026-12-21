@@ -119,9 +119,9 @@ try {
   await page.mouse.up();
   await expect.poll(() => sidebar.evaluate(node => node.offsetWidth)).toBe(328);
   report.checks.push('sidebar width follows native resizing and Quick switch is absent');
-  for (let count = 3; count <= 4; count++) {
-    await panel.locator('[data-floe-split-pane]:visible').first().getByRole('button', { name: 'Split pane', exact: true }).click();
-    await page.getByRole('menuitem', { name: 'Split right', exact: true }).click();
+  for (const [count, id] of [[3, firstId], [4, secondId]]) {
+    await panel.locator('[data-floe-split-pane="' + id + '"]').getByRole('button', { name: 'Split pane', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Split below', exact: true }).click();
     await expect(panel.locator('[data-floe-split-pane]:visible')).toHaveCount(count);
   }
   const membersBeforeGrid = await panel.locator('[data-floe-split-pane]:visible').evaluateAll(nodes => nodes.map(node => node.getAttribute('data-floe-split-pane')).sort());
@@ -302,6 +302,11 @@ try {
   assert.deepEqual(await restored.locator('[data-floe-split-pane]:visible').evaluateAll(nodes => nodes.map(node => [node.style.left, node.style.top, node.style.width, node.style.height])), activeGeometryBeforeOtherLayout);
   report.checks.push('view-row graphical picker adjusts only its target without activating it or changing the visible PTYs');
   await restored.locator('[data-terminal-view-id="' + savedViewId + '"]').click();
+  const tabs = restored.getByRole('navigation', { name: 'Terminal panes' });
+  await expect(tabs.getByRole('button')).toHaveCount(5);
+  await expect(restored.locator('[data-floe-split-pane]:visible')).toHaveCount(1);
+  await page.setViewportSize({ width: 1800, height: 940 });
+  await expect(tabs).toHaveCount(0);
   await expect(restored.locator('[data-floe-split-pane]:visible')).toHaveCount(5);
   assert.deepEqual(await restored.locator('[data-floe-split-pane]:visible').evaluateAll(nodes => nodes.map(node => node.getAttribute('data-floe-split-pane')).sort()), [...splitIds].sort());
   report.checks.push('layout choices preserve both view memberships and rename opens ready for keyboard replacement');

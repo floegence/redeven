@@ -1,4 +1,5 @@
 import { writeTextToClipboard } from '../utils/clipboard';
+import { clampTerminalSize } from '@floegence/floeterm-terminal-web/live';
 import {
   createUniqueId,
   createEffect,
@@ -65,10 +66,6 @@ type EffectiveGeometry = GridSize & Readonly<{
   presentationSequence: number;
 }>;
 
-const MIN_TERMINAL_COLS = 2;
-const MIN_TERMINAL_ROWS = 1;
-const MAX_TERMINAL_COLS = 500;
-const MAX_TERMINAL_ROWS = 200;
 const RECONNECT_DELAYS_MS = [100, 300, 900] as const;
 
 function emitTerminalDebugTrace(event: Readonly<Record<string, unknown>>): void {
@@ -138,6 +135,7 @@ export type TerminalSessionRuntimeStatus = Readonly<{
 }>;
 
 export type TerminalSessionRuntimeProps = Readonly<{
+  onCellMetrics?: (metrics: SemanticTerminalCellMetrics) => void;
   session: Pick<TerminalSessionInfo, 'id' | 'workingDir'>;
   variant: 'panel' | 'workbench';
   active: () => boolean;
@@ -334,21 +332,13 @@ export function TerminalSessionRuntime(props: TerminalSessionRuntimeProps) {
       return appliedSize ?? desiredSize ?? { cols: 80, rows: 24 };
     }
     const metrics = cellMetrics();
-    return {
-      cols: Math.max(
-        MIN_TERMINAL_COLS,
-        Math.min(MAX_TERMINAL_COLS, Math.floor(width / metrics.cellWidthCssPx)),
-      ),
-      rows: Math.max(
-        MIN_TERMINAL_ROWS,
-        Math.min(MAX_TERMINAL_ROWS, Math.floor(height / metrics.cellHeightCssPx)),
-      ),
-    };
+    return clampTerminalSize(width / metrics.cellWidthCssPx, height / metrics.cellHeightCssPx);
   };
 
   const syncInputGeometry = () => {
     if (!canvas || !inputElement) return;
     const metrics = cellMetrics();
+    props.onCellMetrics?.(metrics);
     canvas.dataset.terminalCellWidth = String(metrics.cellWidthCssPx);
     canvas.dataset.terminalCellHeight = String(metrics.cellHeightCssPx);
     const rect = renderer?.getCursorLayoutRect() ?? {
@@ -549,7 +539,7 @@ export function TerminalSessionRuntime(props: TerminalSessionRuntimeProps) {
     const next = refreshLocalGeometry();
     if (!attached) {
       desiredSize = next;
-      if (props.connected()) await attach();
+      if (props.connected() && !untrack(runtimeError)) await attach().catch(() => scheduleReconnect());
       return;
     }
     if (!isController) {
@@ -567,13 +557,18 @@ export function TerminalSessionRuntime(props: TerminalSessionRuntimeProps) {
       const requested = desiredActivationSize;
       desiredActivationSize = null;
       if (!attached) {
+        if (lastReconnectError && untrack(runtimeError)) throw lastReconnectError;
         desiredSize = requested;
-        await attach();
+        const work = attach();
+        const operation = attachmentOperation;
+        await work;
+        if (operation !== attachmentOperation) return;
+        if (!attached && lastReconnectError) throw lastReconnectError;
       }
-      if (disposed) return;
-      if (!attached || runtimeAttachGeneration <= 0) {
-        throw new Error('terminal view activation requires a live attachment');
-      }
+      // Attach owns failure reporting and session removal. An activation
+      // waiting on it must not replace that result or take a newer view's focus.
+      if (disposed || !attached || !props.connected() || !props.active() || !props.viewActive()) return;
+      if (runtimeAttachGeneration <= 0) throw new Error('invalid terminal attachment generation');
       if (isController && sameGrid(appliedSize, requested)) continue;
 
       const result = await props.transport.activate(
@@ -606,12 +601,13 @@ export function TerminalSessionRuntime(props: TerminalSessionRuntimeProps) {
     if (!activationWork) {
       activationWork = runActivationWork()
         .catch((error) => {
-          if (!disposed) failClosed(error, 'terminal_activation_failed');
+          if (!disposed && attached) failClosed(error, 'terminal_activation_failed');
+          else if (!disposed && classifyTerminalAttachLifecycleExit(error) === 'disconnected') scheduleReconnect();
           throw error;
         })
         .finally(() => {
           activationWork = null;
-          if (!disposed && desiredActivationSize) void activateCurrentView();
+          if (!disposed && desiredActivationSize) void activateCurrentView().catch(() => undefined);
         });
     }
     return activationWork;

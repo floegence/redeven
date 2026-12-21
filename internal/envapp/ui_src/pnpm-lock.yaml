@@ -49,20 +49,20 @@ importers:
         specifier: 3.3.6
         version: 3.3.6
       '@floegence/floe-webapp-boot':
-        specifier: 0.109.0
-        version: 0.109.0
+        specifier: 0.110.0
+        version: 0.110.0
       '@floegence/floe-webapp-core':
-        specifier: 0.109.0
-        version: 0.109.0(katex@0.18.10)(pele@1.13.0)(solid-js@1.9.17)
+        specifier: 0.110.0
+        version: 0.110.0(katex@0.18.10)(pele@1.13.0)(solid-js@1.9.17)
       '@floegence/floe-webapp-protocol':
-        specifier: 0.109.0
-        version: 0.109.0(solid-js@1.9.17)
+        specifier: 0.110.0
+        version: 0.110.0(solid-js@1.9.17)
       '@floegence/floebrowser':
         specifier: 0.1.28
         version: 0.1.28
       '@floegence/floeterm-terminal-web':
-        specifier: 0.30.0
-        version: 0.30.0
+        specifier: 0.31.0
+        version: 0.31.0
       '@floegence/flowersec-core':
         specifier: 8.3.6
         version: 8.3.6
@@ -704,12 +704,12 @@ packages:
   '@floating-ui/utils@0.2.13':
     resolution: {integrity: sha512-5dSoJ3TQsGLtUbvINWs/cpQv8VIzMF7s3axJYsYdhE7D8CFVwT60c3RTEuXZVCmwlIp36dqaeBQ5mvy4c0A2jg==}
 
-  '@floegence/floe-webapp-boot@0.109.0':
-    resolution: {integrity: sha512-9Dpyk+w0bucj7sOlLJ6goCKfdEjCbOHLjvx1mCwrgyFsbm0cQlTDaCUQiOVJTTYMdmPdnBk65WrImhjgEukpVw==}
+  '@floegence/floe-webapp-boot@0.110.0':
+    resolution: {integrity: sha512-MRjUBW9VzE4fK9dKhYi43xy0lsZVqoIK9ToN/cYhO/e++ivOXlcXZsZ/7g+3sJRckKugBmou1hS8xQ17YF5wxw==}
     engines: {node: '>=24.20.0'}
 
-  '@floegence/floe-webapp-core@0.109.0':
-    resolution: {integrity: sha512-HN3ylpF9Q3Ao1OpZW/mBkOuABVbIczNwMa1Xe/fh7iz151n5hqplA+Fypj25WAsMgievsB1bWFJbPwuPSLlxZQ==}
+  '@floegence/floe-webapp-core@0.110.0':
+    resolution: {integrity: sha512-kmmQXBI6dtlbpErR76RsXXA3FqdXDjoJIjpVXmTf37NN9JKvydtB955oqL4S75kzuRlN/p8btoav9LvlLDe2dA==}
     engines: {node: '>=24.20.0'}
     peerDependencies:
       katex: 0.18.10
@@ -721,8 +721,8 @@ packages:
       pele:
         optional: true
 
-  '@floegence/floe-webapp-protocol@0.109.0':
-    resolution: {integrity: sha512-+vvqLQaUI3N7EZF8NVKXYGwe2TGex8guqsWdCkKhQElmX9CIh7dxdmtPQi7Qxh0QF3bAMgi7uh0bhPPVlh5ARA==}
+  '@floegence/floe-webapp-protocol@0.110.0':
+    resolution: {integrity: sha512-dyB3uloa4LAmu50UUQkzQOxS6Y6oQW4G0FtoBaTCiLWe6NQAfE/Yx/0EtX8MVZCdJ3AW7QPnj9Fzj56PlLWgqw==}
     engines: {node: '>=24.20.0'}
     peerDependencies:
       solid-js: ^1.9.17
@@ -732,8 +732,8 @@ packages:
     engines: {node: '>=26'}
     hasBin: true
 
-  '@floegence/floeterm-terminal-web@0.30.0':
-    resolution: {integrity: sha512-Upa8zPl6xDdfixOYwS/tp5F/r8g5nyIlPIgQEqdMjqaHGflghc61LP2QSw6w9diY87nUFCzMTJ3tSt4lgoAytQ==}
+  '@floegence/floeterm-terminal-web@0.31.0':
+    resolution: {integrity: sha512-gKZdUKmJhJiwGwRqfvFv0iJYv5lXO/rVP4aUoA6ciWugrr83PuTgCXt/W7SiXcAoykNwkBcS6E2c4CmVZSVPwg==}
 
   '@floegence/flowersec-core@8.3.6':
     resolution: {integrity: sha512-Juvw2aMuhiHcMhuG9PVuioCCyrz9JXlPqS1vgcfwyqymzeQQxtNDU9FN7x3bSdhNe2GdQuYiiaQQl13kQP060g==}
@@ -3709,7 +3709,7 @@ snapshots:
 
   '@floating-ui/utils@0.2.13': {}
 
-  '@floegence/floe-webapp-boot@0.109.0':
+  '@floegence/floe-webapp-boot@0.110.0':
     dependencies:
       '@floegence/flowersec-core': 8.3.6
       '@noble/hashes': 2.4.0
@@ -3717,7 +3717,7 @@ snapshots:
       - bufferutil
       - utf-8-validate
 
-  '@floegence/floe-webapp-core@0.109.0(katex@0.18.10)(pele@1.13.0)(solid-js@1.9.17)':
+  '@floegence/floe-webapp-core@0.110.0(katex@0.18.10)(pele@1.13.0)(solid-js@1.9.17)':
     dependencies:
       clsx: 2.1.1
       diff: 8.0.4
@@ -3736,7 +3736,7 @@ snapshots:
       katex: 0.18.10
       pele: 1.13.0
 
-  '@floegence/floe-webapp-protocol@0.109.0(solid-js@1.9.17)':
+  '@floegence/floe-webapp-protocol@0.110.0(solid-js@1.9.17)':
     dependencies:
       '@floegence/flowersec-core': 8.3.6
       solid-js: 1.9.17
@@ -3760,7 +3760,7 @@ snapshots:
       - bufferutil
       - utf-8-validate
 
-  '@floegence/floeterm-terminal-web@0.30.0':
+  '@floegence/floeterm-terminal-web@0.31.0':
     dependencies:
       '@noble/hashes': 2.4.0
 

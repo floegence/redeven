@@ -332,7 +332,7 @@ export function createTerminalSharing(enabled: () => boolean, project: () => str
   };
   const Controls = (props: {
     id: string;
-    directions: { id: SplitWorkspaceEdge; label: string; icon: () => import('solid-js').JSX.Element }[];
+    directions: { id: SplitWorkspaceEdge; label: string; disabled?: boolean; disabledReason?: string; icon: () => import('solid-js').JSX.Element }[];
     disabled: boolean;
     ask: (edge: SplitWorkspaceEdge) => void;
     runtime: () => import('./TerminalSessionRuntime').TerminalSessionRuntimeActions | undefined;
@@ -361,7 +361,7 @@ export function createTerminalSharing(enabled: () => boolean, project: () => str
       return [
         ...commands,
         ...(commands.length && props.directions.length ? [{ id: 'divider', separator: true, label: '' }] : []),
-        ...props.directions.map((item) => ({ ...item, disabled: props.disabled })),
+        ...props.directions.map((item) => ({ ...item, disabled: props.disabled || item.disabled })),
       ];
     };
     const choose = (item: string) => {
@@ -380,7 +380,7 @@ export function createTerminalSharing(enabled: () => boolean, project: () => str
         return;
       }
       const direction = props.directions.find((d) => d.id === item);
-      if (direction && !props.disabled) props.ask(direction.id);
+      if (direction && !direction.disabled && !props.disabled) props.ask(direction.id);
     };
     const triggerLabel = () => label(props.id);
     const trigger = () => (

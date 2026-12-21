@@ -4202,6 +4202,11 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       ) ?? panel;
       target.focus({ preventScroll: true });
     });
+    onCleanup(() => cancelAnimationFrame(focusFrame));
+  });
+  // Dismissal is available during entry, before the panel can accept focus.
+  createEffect(() => {
+    if (!composerMoreOpen()) return;
     const onPointerDown = (event: PointerEvent) => {
       const target = composedEventTarget(event) as Node | null;
       if (composerMoreTrigger()?.contains(target) || composerMorePanelRef?.contains(target) || modelMenuRef?.contains(target) || permissionMenuRef?.contains(target) || permissionHint.contains(target) || reasoningMenuRef?.contains(target)) return;
@@ -4222,7 +4227,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     document.addEventListener('keydown', onKeyDown, true);
     document.addEventListener('focusin', onFocusIn, true);
     onCleanup(() => {
-      cancelAnimationFrame(focusFrame);
       document.removeEventListener('pointerdown', onPointerDown, true);
       document.removeEventListener('keydown', onKeyDown, true);
       document.removeEventListener('focusin', onFocusIn, true);
