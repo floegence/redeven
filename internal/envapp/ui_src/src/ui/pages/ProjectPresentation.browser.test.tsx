@@ -10,6 +10,7 @@ import { commands, page, userEvent } from 'vitest/browser';
 import { I18nProvider } from '../i18n';
 import { EnvContext, type EnvContextValue } from './EnvContext';
 import EnvProjectsPage from './EnvProjectsPage';
+import type { DevelopmentGrant } from './ProjectDevelopmentPanel';
 import type { ExecutionPolicy } from './ProjectExecution';
 import { adapter, liveBootstrap, thread } from '../FlowerSurface.media.test-support';
 import { liveStream, publishedTranscript } from '../FlowerSurface.publishedTranscript.testFixture';
@@ -50,7 +51,9 @@ function example(chinese: boolean) {
   const launches: Parameters<FlowerSurfaceAdapter['launchTurn']>[0][] = [];
   const preparations: Record<string,unknown>[] = [];
   const deliveries: Record<string,unknown>[] = [];
-  return {project,roles,works,task,summaries,branches,attempts,question,followup,conversation,launches,preparations,deliveries,modelQueries:[] as string[],execution:undefined as ExecutionPolicy | undefined,unavailable:false,waitForWorkers:undefined as Promise<void> | undefined,sandboxBlocked:false,dropReceipt:false,platform:'',replies:0,proposal:false,staleEvidence:false,seen:0,applied:0,interrupted:false,editID:'',returned:''};
+  return {project,roles,works,task,summaries,branches,attempts,question,followup,conversation,launches,preparations,deliveries,modelQueries:[] as string[],execution:undefined as ExecutionPolicy | undefined,unavailable:false,waitForWorkers:undefined as Promise<void> | undefined,sandboxBlocked:false,dropReceipt:false,platform:'',replies:0,proposal:false,staleEvidence:false,seen:0,applied:0,interrupted:false,editID:'',returned:'',
+    channelDevelopment: undefined as DevelopmentGrant | undefined,
+  };
 }
 
 let fixture: ReturnType<typeof example>;
@@ -91,12 +94,12 @@ function mount(withManager = false, managerWorkers = ['codex','pi'], dark = fals
   ] : [];
   const delivered: unknown[] = [];
   let recipient = '';
-  let connectionState = 'draft';
+  let development = fixture.channelDevelopment;
+  let connectionState = development ? 'active' : 'draft';
   let received = false;
   let receiptUntil: number | undefined;
   let answerScope: Record<string, unknown> | undefined;
   let verifiedReply=false;
-  let development:Record<string,unknown>|undefined;
   const approved={repository_id:'mobile',baseline:'b'.repeat(40),worker:'codex',worker_version:'codex-cli 0.172.0',model:'studio/reader',profile:'fixture',role_version:1,policy_revision:0};
   const release = bindSessionHTTP({fetch: async (input,init) => {
     const url = String(input).split('?')[0]; let data: unknown;
@@ -1679,6 +1682,27 @@ it('offers channel setup in the manager composer without sending or replacing a 
   expect(fixture.launches).toHaveLength(0);
 });
 
+it('shows the Redi Worker name and model in an active channel grant', async () => {
+  await page.viewport(390, 844);
+  localStorage.setItem('redeven_ui_language_preference', 'zh-CN');
+  fixture = example(true);
+  fixture.platform = 'setup';
+  fixture.channelDevelopment = {
+    id: 'development', name: 'atlas-mobile', repository_id: 'mobile', baseline: 'b'.repeat(40),
+    worker: 'redi', worker_version: 'internal-redi-version', worker_model: 'studio/writer',
+    model: 'studio/reader', profile: 'fixture', role_version: 1, policy_revision: 0, used: 2, expires: Date.now() + 604800000,
+  };
+  mount(true, ['redi']);
+  await openProjectCreation();
+  const creation = page.getByRole('dialog', { name: '新建项目' });
+  await creation.getByRole('textbox', { name: '名称', exact: true }).fill('小岛书店');
+  await creation.getByRole('button', { name: '新建项目' }).click();
+  await page.getByRole('button', { name: '消息渠道' }).click();
+  const inbox = page.getByRole('dialog', { name: '消息渠道' });
+  await expect.element(inbox.getByText(/^Redi Worker · studio\/writer ·/)).toBeVisible();
+  expect(inbox.element().textContent).not.toContain('internal-redi-version');
+});
+
 it('reviews a Redi channel draft, preserves rejected fields and reuses an account without sending the previous secret',async()=>{
   await page.viewport(390,844);
   localStorage.setItem('redeven_ui_language_preference','zh-CN');
@@ -1730,6 +1754,7 @@ it('reviews a Redi channel draft, preserves rejected fields and reuses an accoun
   const stop=inbox.getByRole('button',{name:'停止无人值守开发'});
   await expect.element(stop).toBeVisible();
   await expect.element(inbox.getByText(/无人值守开发 · atlas-mobile/)).toBeVisible();
+  await expect.element(inbox.getByText(/^codex-cli 0\.172\.0 ·/)).toBeVisible();
   await stop.click();
   await expect.element(unattended).toBeVisible();
   const grant=inbox.getByRole('button',{name:'允许自动回执 7 天'});

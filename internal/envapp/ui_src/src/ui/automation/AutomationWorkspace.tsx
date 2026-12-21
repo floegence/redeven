@@ -1880,7 +1880,7 @@ export function AutomationWorkspace(props: AutomationWorkspaceProps) {
                     <AutomationRunCanvas locate={locate()} projectID={props.projectID} run={current()} active={props.visible !== false && tab() === "runs" && runPage() === "execution"} storageKey={props.storageKey} t={t} busy={busy()} canWrite={props.canWrite} renderFlower={props.renderRunFlower}
                       ready={ready()} onPreview={(path, location) => setFilePreview({ runID: current().id, path, location, projectID: props.projectID })} onOpenDirectory={path => { setRunFilesPath(path); setRunPage("files"); }} onFiles={() => { setRunFilesPath(""); setRunPage("files"); }} onRecover={() => setRecoveryOpen(true)} onRefresh={() => void updateRun("refresh").catch(fail)} onResume={attemptID => void action(() => updateRun(current().definition.format === 2 ? "resume" : "approve", { attempt_id: attemptID }))} />
                   </div>
-                  <AutomationRunUsage projectID={props.projectID} run={current()} active={usageActive()} ready={ready()} locale={i18n.locale()} t={t} refresh={usageRefresh()}
+                  <AutomationRunUsage projectID={props.projectID} run={current()} active={usageActive()} ready={ready()} t={t} refresh={usageRefresh()}
                     runs={globalRun() ? [] : runs} drafting={drafting()} onDraft={() => setRunPage("context")} opening={!!openingRun() || busy()} onRun={id => void selectRun(id,true)} onDenied={() => setRuns([])}
                     onLocate={(node,attempt) => { setLocate({node,attempt,run:runID}); setRunPage("execution"); }}/>
                   <Show when={keepContext()}>

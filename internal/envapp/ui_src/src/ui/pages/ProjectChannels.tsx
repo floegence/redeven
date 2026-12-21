@@ -9,6 +9,7 @@ import { channelChecks, channelGuides } from '../i18n/locales/channelGuides';
 import { ENV_APP_FLOATING_LAYER } from '../utils/envAppLayers';
 import { fetchSessionJSON } from '../services/sessionHTTP';
 import { ProjectSelect } from './ProjectChrome';
+import { projectWorkerName } from './ProjectRoleExtensions';
 import { useProjectRoleName, type ProjectRoleIdentity } from './ProjectIdentity';
 import type { WorkItem } from './ProjectDeliveryDialog';
 import { ChannelSetup, type ChannelSettings } from './ProjectChannelSetup';
@@ -184,7 +185,7 @@ export function ProjectChannels(props: DevelopmentSetup & {
             <Show when={channel.managed && active() && channel.role_id===current()}>
               <Show when={channel.development}>{scope=><div class="pr-answer-active">
                 <div><strong>{development().title} · {scope().name}</strong>
-                  <small>{scope().worker === 'redi' ? 'Redi Worker' : scope().worker_version} · {scope().worker_model || projectExecution[i18n.locale()].agentDefault} · {scope().baseline.slice(0,10)} · {i18n.t('shell.nav.flower')} · {scope().model}</small>
+                  <small>{scope().worker === 'redi' ? projectWorkerName('redi') : scope().worker_version} · {scope().worker_model || labels().agentDefault} · {scope().baseline.slice(0,10)} · {i18n.t('shell.nav.flower')} · {scope().model}</small>
                   <small>{copy().usage} {scope().used}/5 · {proof().expires} {new Date(scope().expires).toLocaleString(i18n.locale())}</small>
                   <code class="pr-channel-example">{channel.managed?.mention && '@'+channel.managed.mention+' '}/develop {development().example}</code>
                 </div>

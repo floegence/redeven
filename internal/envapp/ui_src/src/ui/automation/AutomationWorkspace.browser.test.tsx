@@ -4138,6 +4138,27 @@ it('automation invariant fences a stale scoped requirement preview and retains i
   await expect.poll(() => state.contribution).toMatchObject({text:'Include totals', target:'report', basis:3, revision:4});
 });
 
+it('shows the localized token unit in the automation usage heading', async () => {
+  await page.viewport(1200, 900);
+  const locale = 'ja-JP';
+  localStorage.setItem('redeven_ui_language_preference', locale);
+  const run = { ...runCanvasFixture(), id: 'large' };
+  state.run = run;
+  state.usage = () => ({
+    run_id: run.id, at: run.scheduled_at, recorded: false, total: 0, steps: [], max: '0', retries: 0,
+    input: '0', read: '0', ordinary: '0', write: '0', output: '0', execution: '0', covered: '0', hits: '0',
+  });
+  host = document.createElement('div');
+  host.style.cssText = 'height:800px;width:1200px';
+  document.body.append(host);
+  dispose = render(() => <I18nProvider><AutomationWorkspace ready canWrite storageKey="acceptance" renderFlower={renderTestFlower} /></I18nProvider>, host);
+  await page.getByRole('button', { name: /^Morning research/ }).click();
+  await page.getByRole('button', { name: automationText(locale, 'runs'), exact: true }).click();
+  await page.getByRole('button', { name: /large/ }).click();
+  await page.getByRole('button', { name: automationText(locale, 'usage.title'), exact: true }).click();
+  await expect.element(page.getByRole('heading', { name: '使用量 トークン' })).toBeVisible();
+});
+
 it('shows automation usage on demand, sorts and locates a nested attempt, and clears revoked totals', async () => {
   state.run = { ...runCanvasFixture(), id:'large' };
   const step = (id:string, input:string, read:string) => {

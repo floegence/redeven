@@ -1,6 +1,7 @@
 import { For, Show, createEffect, createMemo, createSignal, createUniqueId, on, onCleanup, untrack } from 'solid-js';
 import { createStore, reconcile } from 'solid-js/store';
 import { ArrowUpRight, ChevronDown, ChartNoAxesColumn, RefreshCw } from 'lucide-solid';
+import { useI18n } from '../i18n';
 import { LocalApiError } from '../services/localApi';
 import { AutomationChoice } from './AutomationChoice';
 import { request, type Run, type RunSummary } from './api';
@@ -8,13 +9,14 @@ import { metric, numbers, unavailable, width, type Counts, type Order, type RunU
 import './automation-usage.css';
 
 export function AutomationRunUsage(props: {
-  active: boolean; ready: boolean; run: Run; runs: RunSummary[]; projectID?: string; locale: string;
+  active: boolean; ready: boolean; run: Run; runs: RunSummary[]; projectID?: string;
   drafting: boolean; onDraft: () => void; opening: boolean; refresh: number; t: (key: string) => string;
   onRun: (id: string) => void; onLocate: (node: string, attempt: string) => void; onDenied: () => void;
 }) {
+  const i18n = useI18n();
   const t = (key: string) => props.t('usage.' + key);
-  const fmt = createMemo(() => numbers(props.locale));
-  const date = (at: string) => new Date(at).toLocaleString(props.locale, {year:'numeric',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit'});
+  const fmt = createMemo(() => numbers(i18n.locale()));
+  const date = (at: string) => new Date(at).toLocaleString(i18n.locale(), {year:'numeric',month:'short',day:'numeric',hour:'2-digit',minute:'2-digit',second:'2-digit'});
   const source = (id?: string) => id && ['manual','schedule','event','call','completion'].includes(id) ? props.t('flow.'+id) : id;
   const options = createMemo(() => !props.active ? [] : [props.run, ...props.runs.filter(r => r.id !== props.run.id)].map(r => ({ id:r.id, label: [date(r.scheduled_at), source(r.source), 'v'+r.definition_version, r.id.slice(-5)].filter(Boolean).join(' · ') })));
   const [visible, setVisible] = createSignal(!document.hidden);
@@ -150,7 +152,7 @@ export function AutomationRunUsage(props: {
   };
   return <section ref={body} hidden={!props.active} inert={!props.active} class="automation-usage" aria-label={t('title')} onScroll={e => {if (props.active) scroll=e.currentTarget.scrollTop;}}>
     <div class="au-page">
-      <header class="au-heading"><h2><ChartNoAxesColumn size={17}/>{t('title')} <small>tokens</small></h2>
+      <header class="au-heading"><h2><ChartNoAxesColumn size={17}/>{t('title')} <small>{i18n.t('flowerSurface.reasoningControl.tokenUnit')}</small></h2>
         <Show when={options().length > 1}><AutomationChoice label={props.t('history.instance')} items={options()} value={props.run.id} disabled={!props.ready || props.opening || props.drafting} onChange={id => {if (id!==props.run.id) props.onRun(id);}}/></Show>
       </header>
       <Show when={props.drafting && options().length > 1}><div class="au-alert"><button type="button" onClick={props.onDraft}>{props.t('context')} · {props.t('yourDraft')} <ArrowUpRight size={14}/></button></div></Show>
