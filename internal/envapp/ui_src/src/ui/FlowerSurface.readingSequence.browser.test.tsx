@@ -29,6 +29,16 @@ const occurrence = (call: string, ordinal: number, status: 'running' | 'success'
 
 type DetailTransport = Pick<FlowerSurfaceAdapter, 'loadActivityStructure' | 'loadActivityValue' | 'loadHistoryBody' | 'loadActivityField'>;
 
+async function openPrivateThread(root: HTMLElement) {
+  await openThreadStatus(root);
+  await expect.poll(() => root.querySelector('.flower-side-trigger')).toBeTruthy();
+  await userEvent.click(root.querySelector('.flower-side-trigger')!);
+  await expect.poll(() => root.querySelector('.flower-side-row')).toBeTruthy();
+  const panel = root.querySelector('.flower-side-conversation')!;
+  await Promise.all(panel.getAnimations().map(animation => animation.finished));
+  await userEvent.click(panel.querySelector('.flower-side-row')!);
+}
+
 async function openTurn(children: Map<string, ReadingNode[]>, turn: () => ReadingNode = () => process, waitForSequence = true, initialItems: FlowerRuntimeCurrentItem[] = [], firstPage?: Promise<void>, pane = 'main', fields?: DetailTransport) {
   const embedded = !['main', 'private', 'subagent'].includes(pane);
   const canvas = pane === 'tessiven' ? 'canvas' : undefined;
@@ -92,9 +102,7 @@ async function openTurn(children: Map<string, ReadingNode[]>, turn: () => Readin
     await userEvent.click(mount.querySelector(selector)!);
   };
   if (pane === 'private') {
-    await openThreadStatus(mount);
-    await click('.flower-side-trigger');
-    await click('.flower-side-row');
+    await openPrivateThread(mount);
   } else if (pane === 'subagent') {
     stream.envelope({ schema_version: 3, kind: 'thread.batch', thread_id: parentID, child_change: { thread_id: seed.thread_id, summary, count: 1 } });
     await openThreadStatus(mount);
@@ -398,12 +406,15 @@ it.each(readingPanes)('keeps a paused answer stable across the automatic tool fo
   } finally { record.disconnect(); }
 });
 
-it.each(readingPanes.flatMap(pane => [false, true].map(intermediate => ({ pane, intermediate }))))(
+it.each(readingPanes.flatMap(pane => [false, true, 'mixed'].map(intermediate => ({ pane, intermediate }))))(
   'holds the last line steady when answer actions appear in $pane (intermediate: $intermediate)', async ({ pane, intermediate }) => {
   await page.viewport(1180, 900);
-  const children = new Map<string, ReadingNode[]>([['turn', []]]);
-  const draft = { ...thought, id: 'answer', kind: 'assistant' as const, text: 'Streamed paragraph.\n\n'.repeat(48) + 'Last line' };
-  const { root, seed, show, publish } = await openTurn(children, () => process, false, [draft], undefined, pane);
+  const mixed = intermediate === 'mixed';
+  const prefix = mixed ? [text('intro', 'Checking.', 1), tool('check')] : [];
+  const group = mixed ? { ...process, tool_count: 1 } : process;
+  const children = new Map<string, ReadingNode[]>([['turn', prefix]]);
+  const draft = { ...thought, id: 'answer', kind: 'assistant' as const, ordinal: mixed ? 3 : 2, text: 'Streamed paragraph.\n\n'.repeat(48) + 'Last line' };
+  const { root, seed, show, publish } = await openTurn(children, () => group, false, [draft], undefined, pane);
   const last = () => [...root.querySelectorAll('[data-flower-message-id="answer"] p')].find(row => row.textContent === 'Last line');
   await expect.poll(last).toBeTruthy();
   if (pane === 'subagent') {
@@ -425,21 +436,22 @@ it.each(readingPanes.flatMap(pane => [false, true].map(intermediate => ({ pane, 
   }).toBeLessThan(0.1);
   const positions = [bottom()];
   const final = text(draft.id, draft.text, draft.ordinal);
-  let headerFrames = 0;
+  let unexpectedHeaders = 0;
   let frame = requestAnimationFrame(function measure() {
     positions.push(bottom());
-    if (viewport.querySelector('[data-flower-turn-header]')) headerFrames++;
+    if (Boolean(viewport.querySelector('[data-flower-turn-header]')) !== mixed) unexpectedHeaders++;
     frame = requestAnimationFrame(measure);
   });
   try {
     if (intermediate) {
-      children.set('turn', [final]);
+      children.set('turn', [...prefix, final]);
       await publish([], 'publishing', true, false, 'published');
       await expect.poll(() => viewport.querySelector('.flower-reading-process-body [data-flower-message-id="answer"] p')).toBeTruthy();
       await paint(); await paint();
-      children.set('turn', []);
+      expect(getComputedStyle(viewport, '::after').height).toBe('0px');
+      children.set('turn', prefix);
     }
-    await show(publishedTranscript(seed, [{ ...final, item: { ...final.item!, final: true } }], 0, {
+    await show(publishedTranscript(seed, [...(mixed ? [group] : []), { ...final, item: { ...final.item!, final: true } }], 0, {
       leaf: 'done', children, current: { view_version: intermediate ? 3 : 2, turn_id: 'turn', run_id: 'run', items: [], activity: 'idle', last_outcome: 'completed' },
       turns: { turn: { run_id: 'run', started_at: process.created_at, elapsed_ms: 0, waiting_ms: 0, work_duration_ms: 0,
         outcome: 'completed', ended_at: process.created_at, final_boundary_complete: true } },
@@ -448,7 +460,7 @@ it.each(readingPanes.flatMap(pane => [false, true].map(intermediate => ({ pane, 
     await expect.poll(atTail).toBe(true);
     await paint();
     positions.push(bottom());
-    expect.soft(headerFrames).toBe(0);
+    expect.soft(unexpectedHeaders).toBe(0);
     expect(Math.max(...positions) - Math.min(...positions), positions.join(',')).toBeLessThanOrEqual(1);
   } finally { cancelAnimationFrame(frame); }
 });
@@ -461,9 +473,15 @@ it.each(readingPanes)('starts disclosing provisional prose only when real work a
   await expect.poll(first).toBeTruthy();
   const paragraph = first();
   expect.soft(turnButton()).toBeNull();
+  expect(paragraph?.closest('[data-flower-answer-tail]')).toBeTruthy();
+  await publish([{ ...thought, id: 'later', kind: 'assistant', ordinal: 4, text: 'More prose.' }], 'initial', true);
+  await expect.poll(() => root.querySelector('[data-flower-answer-tail] [data-flower-message-id="later"]')).toBeTruthy();
+  expect(paragraph?.closest('[data-flower-answer-tail]')).toBeNull();
+  expect(turnButton()).toBeNull();
   await publish([occurrence('inspect', 4)], 'initial', true);
   await expect.poll(() => turnButton()?.getAttribute('aria-expanded')).toBe('true');
   expect(first()).toBe(paragraph);
+  expect(paragraph?.closest('[data-flower-answer-tail]')).toBeNull();
   await userEvent.click(turnButton());
   await expect.poll(() => turnButton()?.getAttribute('aria-expanded')).toBe('false');
   await publish([], 'initial', true, false, 'withdrawn');
@@ -486,6 +504,7 @@ it.each(['approval', 'failed'] as const)('keeps the disclosure for %s even when 
   }));
   await expect.poll(() => turnButton()?.checkVisibility()).toBe(true);
   expect(root.querySelector('[data-flower-reading-item="note"] p')?.textContent).toBe('Checking the result.');
+  expect(root.querySelector('[data-flower-answer-tail]')).toBeNull();
 });
 
 it.each(livePanes)('keeps the common prefix clear and reveals the disclosure last in %s', async pane => {
@@ -1853,7 +1872,7 @@ it.each([
     } }, { request_id: 'open', thread_id: pane === 'main' ? seed.thread_id : other.thread_id });
   root.style.height = '720px';
   const click = async (selector: string) => { await expect.poll(() => root.querySelector(selector)).toBeTruthy(); await userEvent.click(root.querySelector(selector)!); };
-  if (pane === 'private') { await openThreadStatus(root); await click('.flower-side-trigger'); await click('.flower-side-row'); }
+  if (pane === 'private') await openPrivateThread(root);
   const delta = (items: NonNullable<FlowerRuntimeUpdate['items']>) => {
     live.envelope({ schema_version: 3, kind: 'thread.batch', reading_revision: revision, thread_id: seed.thread_id, update: { thread_id: seed.thread_id, turn_id: 'turn', run_id: 'run', base_version: version, view_version: ++version,
       reading_leaf: leaf, facts: { activity: done ? 'idle' : 'active', queue_count: 0, ...(done ? { last_outcome: 'completed' } : { run_progress: { phase: 'streaming' } }) }, items } });

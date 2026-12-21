@@ -10,11 +10,18 @@ cd internal/envapp/ui_src
 ui_pkg_ensure_dependencies "$PWD"
 ui_pkg_run_pnpm exec vitest run --config vitest.flower-isolation.config.ts
 ui_pkg_run_pnpm exec playwright install chromium
-ui_pkg_run_pnpm run test:browser -- \
-  src/ui/FlowerSurface.liveProcessSpacing.browser.test.tsx \
-  src/ui/FlowerSurface.assistantPublication.browser.test.tsx \
-  src/ui/FlowerSurface.streamingLinkScroll.browser.test.tsx \
-  src/ui/FlowerSurface.readingSequence.browser.test.tsx \
-  src/ui/FlowerSurface.pagedSend.browser.test.tsx \
-  src/ui/FlowerSurface.pagedRetry.browser.test.tsx \
+browser_tests=(
+  src/ui/FlowerSurface.liveProcessSpacing.browser.test.tsx
+  src/ui/FlowerSurface.assistantPublication.browser.test.tsx
+  src/ui/FlowerSurface.replyContinuity.browser.test.tsx
+  src/ui/FlowerSurface.streamingLinkScroll.browser.test.tsx
+  src/ui/FlowerSurface.readingSequence.browser.test.tsx
+  src/ui/FlowerSurface.pagedSend.browser.test.tsx
+  src/ui/FlowerSurface.pagedRetry.browser.test.tsx
   src/ui/FlowerSurface.pagedInputResponse.browser.test.tsx
+)
+# Vitest can silently ignore a missing filter when other suites still match.
+for suite in "${browser_tests[@]}"; do
+  [[ -s "$suite" ]] || ui_pkg_die "Missing required Redi browser suite: $suite"
+done
+ui_pkg_run_pnpm run test:browser -- "${browser_tests[@]}"

@@ -3,7 +3,7 @@ type: UI Contract
 title: Redi message appearance
 tags: [flower, themes, accessibility, selection]
 lifecycle: contract
-reviewed_at: "2026-12-17"
+reviewed_at: "2026-12-21"
 ---
 # Summary
 
@@ -37,7 +37,9 @@ Reveal user/final actions and times on fine-pointer message/toolbar hover or vis
 
 ## Completed assistant answers
 
-Main, private and SubAgent readers reserve final action size, gap and touch targets under the last live assistant text, excluding thinking. Enable only on confirmed final. With follow and unchanged text, hold the last line within 1 CSS px through publication.
+Main, private and SubAgent readers reserve one action row and gap under the current reply, sized for the pointer. The last assistant text keeps this space through publication inside a process, even after tools or user input. Disclosure and completion notifications do not change ownership. Release it when later work takes the tail or the turn settles in the document. Only confirmed final text gets controls.
+
+While following unchanged prose, keep the last line and preceding visible message within 1 CSS px across publication, ordinary clicks and popup dismissal without relying on scroll compensation.
 
 Place root/private actions under last confirmed final text. Copy Markdown, View original and HTML export preserve final segment order. Copy joins with blank lines, retaining whitespace and fences. Overlay selectable original text. Escape refocuses trigger. Scope deferred bodies and citations to displayed conversation. Show end time at right or message time. Require Fork authorization. Exclude private sides from ordinary forks.
 
@@ -61,6 +63,7 @@ Forced colors use `Highlight` / `HighlightText` for sent bubbles, native reading
 
 - [Progress, resizing and retained drafts](../../internal/envapp/ui_src/src/ui/FlowerSurface.sendFeedback.browser.test.tsx)
 - [Answer actions, focus and fidelity](../../internal/envapp/ui_src/src/ui/FlowerSurface.answerActions.browser.test.tsx)
+- [Frame-by-frame reply continuity](../../internal/envapp/ui_src/src/ui/FlowerSurface.replyContinuity.browser.test.tsx)
 - [Queue layout, themes, keys and scrolling](../../internal/envapp/ui_src/src/ui/FlowerSurface.queueLayout.browser.test.tsx)
 - [Contrast, selection and forced colors](../../internal/envapp/ui_src/src/styles/flowerMessageContrast.browser.test.tsx)
 - [Cross-message selection and copy](../../internal/envapp/ui_src/src/ui/FlowerSurface.messageCopy.browser.test.tsx)

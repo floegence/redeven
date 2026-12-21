@@ -42,14 +42,17 @@ export function blankAssistant(node: ReadingNode) {
     && !item.context?.length && !item.rule_sources?.length && !item.interaction && !item.goal && !item.steering;
 }
 
+export function provisionalReadingAnswer(process: ReadingNode, member: ReadingNode) {
+  const item = member.item;
+  return Boolean(process.turn_id && process.run_id && member.key.kind === 'item'
+    && member.turn_id === process.turn_id && member.run_id === process.run_id
+    && item?.kind === 'assistant' && !item.final && (item.text || item.body || member.textRange)
+    && !member.approval_state && !item.interaction && !item.goal && !item.steering
+    && !item.deferred?.interaction && !item.deferred?.goal && !item.deferred?.steering);
+}
+
 export function directReadingAnswer(process: ReadingNode, members: readonly ReadingDisplayNode[]) {
-  return Boolean(process.turn_id && process.run_id && members.length && members.every(member => {
-    const item = member.item;
-    return member.key.kind === 'item' && member.turn_id === process.turn_id && member.run_id === process.run_id
-      && item?.kind === 'assistant' && !item.final && (item.text || item.body || member.textRange)
-      && !member.approval_state && !item.interaction && !item.goal && !item.steering
-      && !item.deferred?.interaction && !item.deferred?.goal && !item.deferred?.steering;
-  }));
+  return members.length > 0 && members.every(member => provisionalReadingAnswer(process, member));
 }
 
 type DraftMessage = Extract<FlowerTimelineEntry, { type: 'message' }>;

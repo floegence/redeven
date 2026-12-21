@@ -247,6 +247,7 @@ main() {
         src/ui/FlowerSurface.subagentSteering.browser.test.tsx
         src/ui/FlowerSurface.pagedRetry.browser.test.tsx
         src/ui/FlowerSurface.assistantPublication.browser.test.tsx
+        src/ui/FlowerSurface.replyContinuity.browser.test.tsx
         src/ui/FlowerSurface.streamingLinkScroll.browser.test.tsx
         src/ui/FlowerSurface.pagedInputResponse.browser.test.tsx
         src/ui/FlowerReadingTimeline.layout.browser.test.tsx

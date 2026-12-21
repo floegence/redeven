@@ -31,10 +31,9 @@ type Props = Readonly<{
   renderHeading?: (heading: Accessor<ReadingHeading>) => JSX.Element;
   observedHeadings?: ReadonlyMap<string, ReadingHeading>;
   turnHeading?: ReadingHeading;
-  processOwner?: ReadingNode;
+  activeProcess?: Readonly<{ id: string; rows: readonly ReadingDisplayNode[]; answerTail: boolean }>;
   pendingAnswers?: ReadonlyMap<string, NonNullable<ReadingDisplayNode['drafts']>>;
   renderDraft?: (entry: Accessor<NonNullable<ReadingDisplayNode['drafts']>[number]>) => JSX.Element;
-  activeRows?: readonly ReadingDisplayNode[];
   mixedDraft?: boolean;
   hasDraftWork?: boolean;
   draftApprovalIDs?: readonly string[];
@@ -105,8 +104,8 @@ function SiblingList(props: Props & { parent: ReadingKey; directSequence?: strin
   const rows = createMemo<readonly ReadingDisplayNode[]>((previous = []) => {
     if (props.folding) return previous;
     props.revision();
-    if (props.parent.kind === 'process' && props.processOwner?.key.id === props.parent.id && props.activeRows) {
-      return props.activeRows;
+    if (props.parent.kind === 'process' && props.activeProcess?.id === props.parent.id) {
+      return props.activeProcess.rows;
     }
     if (props.parent.kind === 'process') return projectReadingProcess(props.document, props.parent).rows;
     return loaded().filter(node => (!node.compaction || showCompaction(node.compaction))
@@ -216,7 +215,7 @@ function SiblingList(props: Props & { parent: ReadingKey; directSequence?: strin
         if (sequence) return;
         props.revision();
         if (!props.document.initialized(key) || props.document.hasMore(key, 'before') || props.document.hasMore(key, 'after')) return;
-        return activeTurn() && props.activeRows ? props.activeRows : projectReadingProcess(props.document, key).rows;
+        return activeTurn() && props.activeProcess?.id === key.id ? props.activeProcess.rows : projectReadingProcess(props.document, key).rows;
       });
       const mixed = () => Boolean(activeTurn() && props.mixedDraft);
       const activityOnly = () => !mixed() && members()?.every(foldableTurnActivity);
@@ -445,7 +444,7 @@ function SiblingList(props: Props & { parent: ReadingKey; directSequence?: strin
           style={{ height: motion.height(), overflow: motion.state() === 'open' ? undefined : 'clip' }}>
           <Show when={motion.mounted()}><div ref={node => { body = node; motion.bindContent(node); }} class={sequence ? 'flower-reading-sequence-content' : 'flower-reading-process-body'}
             data-flower-direct-answer={!sequence && presentation() === 'direct' ? '' : undefined}
-            data-flower-answer-tail={!sequence && presentation() === 'direct' && !mixed() ? '' : undefined}>
+            data-flower-answer-tail={!sequence && props.activeProcess?.id === key.id && props.activeProcess.answerTail ? '' : undefined}>
             <Show when={displayedPreview()} fallback={<ActivityInspectionScope.Provider value={inspection.hold}>{renderMembers()}</ActivityInspectionScope.Provider>}>{heading =>
               <div class="flower-turn-activity-preview"><span class="flower-tool-sequence-preview" ref={node => {
                 const fresh = props.document.claimTitle(heading().id) || Boolean(mounted && members()?.at(-1)?.drafts?.length);

@@ -4,7 +4,7 @@ import { readingToolTitle } from './flowerReadingTool';
 import { readingRoot, type ReadingNode } from './flowerReadingDocument';
 import type { createFlowerReadingSession } from './flowerReadingSession';
 import { canRetainReadingDrafts, createFlowerReadingTail } from './flowerReadingTail';
-import { projectReadingProcess, readingCallTotals, readingDraftCalls, reconcileReadingCalls, type ReadingDisplayNode } from './flowerReadingActivityGroups';
+import { projectReadingProcess, provisionalReadingAnswer, readingCallTotals, readingDraftCalls, reconcileReadingCalls, type ReadingDisplayNode } from './flowerReadingActivityGroups';
 import type { FlowerActivityItem, FlowerThreadSnapshot, FlowerToolCallPreviewBlock } from './contracts/flowerSurfaceContracts';
 import type { FlowerTimelineEntry } from './flowerTimelineProjection';
 
@@ -98,7 +98,17 @@ export function createFlowerReadingProcess(session: ReturnType<typeof createFlow
   const projection = createMemo(() => {
     session.revision();
     const owner = session.current(), process = activeProcess();
-    if (owner && process) return projectReadingProcess(owner.document, process.key, { process, threadID: owner.threadID, entries: placement().owned });
+    if (!owner || !process) return;
+    const { owned, rest, pendingAnswers } = placement();
+    const { rows } = projectReadingProcess(owner.document, process.key, { process, threadID: owner.threadID, entries: owned });
+    // The last visible answer owns the action space even in a mixed process.
+    // Completion can precede the page that replaces it with the real footer.
+    const last = rows.at(-1), execution = thread()?.current_execution;
+    const answerTail = Boolean(last && execution && (execution.status === 'running' || execution.status === 'success')
+      && rootRows()?.at(-1) === process && !rest.length && !pendingAnswers?.has(process.key.id)
+      && !owner.document.hasMore(process.key, 'after') && !owner.document.turn(readingRoot, execution.turn_id)?.outcome
+      && provisionalReadingAnswer(process, last));
+    return { id: process.key.id, rows, answerTail };
   });
   const draftCalls = createMemo(() => readingDraftCalls(projection()?.rows ?? []));
   const draftApprovalIDs = createMemo(() => Array.from(draftCalls()).filter(([, call]) => call.approval).map(([id]) => id));
@@ -130,9 +140,8 @@ export function createFlowerReadingProcess(session: ReturnType<typeof createFlow
   function timelineProps(render: ProcessRenderers) {
     const renderHeading = (heading: Accessor<ReadingHeading>) => <Switch><Match when={heading().argument}>{render.preview}</Match><Match when={heading().tool}>{render.tool}</Match></Switch>;
     return {
-      get processOwner() { return activeProcess(); },
+      get activeProcess() { return projection(); },
       get pendingAnswers() { return pendingAnswers(); },
-      get activeRows() { return projection()?.rows; },
       renderHeading,
       get observedHeadings() { return calls()?.headings; },
       get turnHeading() { return calls()?.turnHeading; },
