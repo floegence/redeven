@@ -98,7 +98,10 @@ export function createFlowerScrollTailController(
   let readingTailSpace = 0;
   let streamingTailSpace = 0;
   let settle: { extent: number; progress: ReturnType<typeof createFlowerLayoutMotion> } | undefined;
-  let replyPosition: { top: number; width: number; originalBottom: number } | undefined;
+  let replyPosition: {
+    top: number; width: number; originalBottom: number;
+    visible?: { element: HTMLElement; offset: number };
+  } | undefined;
   let retainedTail: { content: HTMLElement; viewportWidth: number; scrollHeight: number } | undefined;
   const releaseTailExtent = () => {
     retainedTail?.content.style.removeProperty('min-block-size');
@@ -633,6 +636,15 @@ export function createFlowerScrollTailController(
       nextTop = position;
     } else if (replyPosition && canTrackTail()) {
       const naturalBottom = scrollHeight - readingTailSpace - viewportHeight;
+      // Publishing a mixed turn can remove space above the visible answer.
+      // Preserve its screen coordinate, not the pre-publication scrollTop.
+      // Native range clamping may have happened before this layout pass.
+      const visible = replyPosition.visible;
+      if (visible && !target.contains(visible.element)) replyPosition.visible = undefined;
+      else if (visible && naturalBottom < replyPosition.top) {
+        const top = scrollTop + anchorOffset(visible.element) - visible.offset;
+        replyPosition.top = Math.min(replyPosition.top, Math.max(naturalBottom, top));
+      }
       const needed = Math.max(0, replyPosition.top - naturalBottom);
       if (target.clientWidth !== replyPosition.width || automaticFold || options.preparing?.() || needed > nearBottomThreshold || naturalBottom > replyPosition.originalBottom) replyPosition = undefined;
       setReadingTailSpace(replyPosition ? needed : 0);
@@ -1403,7 +1415,11 @@ export function createFlowerScrollTailController(
     preserveLayoutAnchor,
     preserveReplyPosition: () => {
       if (node && canTrackTail() && node.scrollTop > 0) {
-        const position = { top: node.scrollTop, width: node.clientWidth, originalBottom: node.scrollHeight - node.clientHeight };
+        const element = visibleReadingTarget('center');
+        const position = {
+          top: node.scrollTop, width: node.clientWidth, originalBottom: node.scrollHeight - node.clientHeight,
+          visible: element && { element, offset: anchorOffset(element) },
+        };
         replyPosition = position;
         // Publishing a settled answer can remove the live row's trailing gap.
         // Correct native range clamping after the batch, before the next rAF.

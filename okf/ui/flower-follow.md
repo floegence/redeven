@@ -27,7 +27,7 @@ For one frame during live growth, accept actual downward travel clipped at the l
 
 Refresh paused [documents](../../internal/flower_ui/src/flowerReadingDocument.ts) from the first mounted row. At a root page boundary sample one same-leaf continuation before publication to retain a moving answer at row 41. Preserve earlier paging. Limit siblings to 160 even during tool autopaging. Evict and restore member readers with their edge. Protect visible, focused, selected and manually expanded rows. Staging cannot evict published readers.
 
-Ease residual live contraction space to zero on completion without another resize. Keep short replies stationary until growth consumes question compensation. Scope styles to viewport and end pseudo-element.
+Ease residual live contraction space to zero on completion without another resize. At settlement, measure the surviving visible paragraph relative to the scrollport. Subtract contraction above it before compensating a short reply for lost space below it. Further growth consumes that compensation. Scope styles to viewport and end pseudo-element.
 
 # Boundaries
 

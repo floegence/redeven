@@ -1429,6 +1429,35 @@ it('keeps an ordinary short reply steady when no streaming spacer was present', 
   controller.dispose();
 });
 
+it.each([0, 20, 44])('compensates only the part of a settled reply removed below the visible paragraph (%i px above)', above => {
+  const raf = createRafHarness();
+  let running = true;
+  const c = createFlowerScrollTailController({ ...raf, smoothContentGrowth: true, liveContentGrowing: () => running, reducedMotionPreferred: () => false });
+  const metrics = createViewport(1000);
+  let y = 950;
+  const paragraph = {
+    matches: () => false, closest: () => paragraph, querySelector: () => null,
+    getBoundingClientRect: () => ({ top: y - metrics.scrollTop(), bottom: y + 20 - metrics.scrollTop(), height: 20 }),
+  };
+  c.bind(metrics.viewport); c.flushLayout();
+  Object.assign(metrics.viewport, { contains: (element: unknown) => element === paragraph,
+    ownerDocument: { elementFromPoint: () => paragraph, getSelection: () => null } });
+  c.preserveReplyPosition();
+  running = false;
+  c.flushLayout(); raf.flushAll();
+  // The canonical page replaces the mixed process after the run is already idle.
+  y -= above;
+  metrics.setScrollHeight(956); metrics.setScrollTop(856);
+  c.measureAfterLayout(); raf.flushAll();
+  expect(metrics.tailSpace()).toBe(44 - above);
+  expect(paragraph.getBoundingClientRect().top).toBe(50);
+  expect(c.followingLatest()).toBe(true);
+  metrics.setScrollHeight(1090); c.measureAfterLayout(); raf.flushAll();
+  expect(metrics.tailSpace()).toBe(0);
+  expect(metrics.scrollTop()).toBe(990);
+  c.dispose();
+});
+
 it('releases the final retained gap without another resize or user input', () => {
   const raf = createRafHarness();
   let running = true;
