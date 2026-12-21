@@ -58,6 +58,11 @@ await session.run(async () => {
       sandboxDisabled: app.commandLine.hasSwitch('no-sandbox'),
     }));
     assert.equal(report.native.sandboxDisabled, false);
+    // Match the browser fixture. A retained welcome canvas can initialize
+    // preview state while the fixture is still installing the layout.
+    await app.context().addInitScript(() => {
+      if (location.pathname.startsWith('/_redeven_proxy/env/')) localStorage.setItem('redeven_envapp_desktop_view_mode', 'activity');
+    });
     await page.waitForFunction(() => Boolean(window.redevenDesktopLanguage));
     await page.evaluate(() => window.redevenDesktopLanguage.setPreference('en-US'));
     await page.getByRole('button', { name: /^(Open|Show) window$/ }).first().click({ timeout: 45000 });
@@ -78,7 +83,8 @@ await session.run(async () => {
     });
     assert(report.window.visible);
     const tab = name => page.getByRole('tab', { name, exact: true }).first();
-    await tab('Activity').click();
+    await tab('Activity').waitFor();
+    assert.equal(await page.locator('.workbench-widget').count(), 0, 'expected a cold Activity start');
     const { previewRows } = await prepareWorkbenchFrameFixture(page, home);
     const input = await page.context().newCDPSession(page);
     const file = page.locator('[data-floe-keep-alive-view="workbench"] [data-file-browser-item-id]:visible').filter({ hasText: 'project-000' }).first();
