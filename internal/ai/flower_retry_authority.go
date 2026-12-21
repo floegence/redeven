@@ -10,12 +10,6 @@ import (
 	"github.com/floegence/redeven/internal/session"
 )
 
-// The scoped reader is optional on older Floret releases. Without it only
-// already bound requests can be retried. No transcript or audit inference.
-type turnRequestReader interface {
-	ReadTurnRequest(context.Context, threadquery.Scope, flruntime.ThreadExecutionTarget) (flruntime.RequestKey, error)
-}
-
 func matchesExecutionOwner(a *threadstore.ExecutionAuthority, meta *session.Meta, id string) bool {
 	return a != nil && meta != nil && a.ThreadID == id && a.EndpointID == meta.EndpointID && a.UserPublicID == meta.UserPublicID && a.NamespacePublicID == meta.NamespacePublicID
 }
@@ -27,7 +21,7 @@ func (s *Service) continuationAuthority(ctx context.Context, meta *session.Meta,
 		return nil, err
 	}
 	if a == nil && kind == flruntime.TurnKindResume && target.RunID != "" {
-		reader, ok := s.threadRuntime.(turnRequestReader)
+		reader, ok := s.threadRuntime.(flruntime.ThreadTurnRequestReader)
 		if !ok {
 			return nil, ErrThreadContinuationRetryUnavailable
 		}

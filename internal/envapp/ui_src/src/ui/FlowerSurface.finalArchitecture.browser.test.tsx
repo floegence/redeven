@@ -464,9 +464,10 @@ describe('Redi final thread cache and workspace transport', () => {
     await waitFor(() => Boolean(document.querySelector('[data-flower-subagent-detail="open"]')));
 
     const detail = document.querySelector('[data-flower-subagent-detail="open"]') as HTMLElement;
-    const detailAvatar = detail.closest('.flower-subagent-detail-window')!.querySelector('[data-flower-subagent-avatar]') as HTMLElement;
-    const statusText = detail.querySelector('.flower-subagent-status-text') as HTMLElement;
-    const detailWindow = document.querySelector<HTMLElement>('[data-floe-geometry-surface="floating-window"]');
+    const panel = detail.closest<HTMLElement>('.flower-subagent-detail-window')!;
+    const detailAvatar = panel.querySelector<HTMLElement>('[data-flower-subagent-avatar]')!;
+    const statusText = panel.querySelector<HTMLElement>('.flower-subagent-detail-overview .flower-subagent-status-text')!;
+    const detailWindow = detail.closest<HTMLElement>('[data-floe-geometry-surface="floating-window"]');
     expect(detailWindow).not.toBeNull();
     await waitFor(() => detailWindow?.dataset.floatingPresence === 'open');
     await waitFor(() => getComputedStyle(detailWindow!).opacity === '1');
@@ -583,7 +584,9 @@ describe('Redi final thread cache and workspace transport', () => {
     expect(parentViewport.scrollTop).toBe(800);
     expect(terminalViewport?.textContent).toContain('stream chunk 301');
 
+    // A mocked scrollHeight alone does not notify the viewport's ResizeObserver.
     Object.defineProperty(parentViewport, 'scrollHeight', { configurable: true, value: 1_600 });
+    parentViewport.querySelector<HTMLElement>('.flower-transcript-stack')!.style.minHeight = '1600px';
     parentDetailVersion = 2;
     stream.push({
       schema_version: 3,
@@ -603,7 +606,8 @@ describe('Redi final thread cache and workspace transport', () => {
       },
     });
     await stream.drained();
-    await waitFor(() => parentViewport.scrollTop === 1_200);
+    // Wait for the paced follow animation after processing the child burst.
+    await waitFor(() => parentViewport.scrollTop === 1_200, 3000);
 
     await waitFor(() => Boolean(detail.querySelector('[data-flower-scroll-to-latest]')));
     const childScrollToLatest = detail.querySelector('[data-flower-scroll-to-latest]') as HTMLButtonElement;

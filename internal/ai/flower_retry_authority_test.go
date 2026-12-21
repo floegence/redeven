@@ -3,6 +3,7 @@ package ai
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"testing"
 	"time"
 
@@ -15,7 +16,8 @@ import (
 // to associate this request with its new turn.
 type resumeAdmissionOnly struct {
 	flruntime.ThreadService
-	cancel context.CancelFunc
+	cancel       context.CancelFunc
+	omitIdentity bool
 }
 
 func (r resumeAdmissionOnly) Summary(context.Context, identity.ThreadID) (flruntime.ThreadSummary, error) {
@@ -24,6 +26,9 @@ func (r resumeAdmissionOnly) Summary(context.Context, identity.ThreadID) (flrunt
 
 func (r resumeAdmissionOnly) Resume(_ context.Context, in flruntime.ResumeThreadInput) (flruntime.ThreadCommandAck, error) {
 	r.cancel()
+	if r.omitIdentity {
+		return flruntime.ThreadCommandAck{ThreadID: in.ThreadID, RequestKey: in.RequestKey()}, nil
+	}
 	return flruntime.ThreadCommandAck{ThreadID: in.ThreadID, TurnID: "admitted", RunID: "new-run", RequestKey: in.RequestKey()}, nil
 }
 
@@ -51,13 +56,22 @@ func TestResumeBindsAdmissionWithoutAgentDespiteClientCancellation(t *testing.T)
 	}
 	clientCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	s := &Service{threadsDB: svc.threadsDB, floretEffects: newFloretEffectAdapter(), threadRuntime: resumeAdmissionOnly{svc.threadRuntime, cancel}}
+	s := &Service{threadsDB: svc.threadsDB, floretEffects: newFloretEffectAdapter(), threadRuntime: resumeAdmissionOnly{ThreadService: svc.threadRuntime, cancel: cancel}}
 	if _, err := s.ResumeThread(clientCtx, meta, id, target); err != nil {
 		t.Fatal(err)
 	}
 	got, err := s.threadsDB.GetExecutionAuthority(ctx, string(k))
 	if err != nil || got == nil || got.TurnID != "admitted" || got.ExecutionConfigJSON != a.ExecutionConfigJSON {
 		t.Fatal("unbound admission or changed model")
+	}
+	// A matching request key alone cannot acknowledge a repeated command,
+	// even when the original turn is already bound.
+	s.threadRuntime = resumeAdmissionOnly{ThreadService: svc.threadRuntime, cancel: cancel, omitIdentity: true}
+	if _, err := s.ResumeThread(ctx, meta, id, target); !errors.Is(err, ErrRunChanged) {
+		t.Fatalf("accepted an incomplete acknowledgment: %v", err)
+	}
+	if after, err := svc.threadsDB.GetExecutionAuthority(ctx, string(k)); err != nil || after == nil || *after != *got {
+		t.Fatal("incomplete acknowledgment changed the original receipt")
 	}
 }
 

@@ -155,22 +155,12 @@ func (s *Service) continueConversation(ctx context.Context, meta *session.Meta, 
 		if err != nil {
 			return RetryThreadContinuationResponse{}, err
 		}
-		if ack.ThreadID != target.ThreadID || ack.RequestKey != target.RequestKey() {
+		if ack.TurnID == "" || ack.RunID == "" || ack.ThreadID != target.ThreadID || ack.RequestKey != target.RequestKey() {
 			return RetryThreadContinuationResponse{}, ErrRunChanged
 		}
 		persistCtx, cancel := context.WithTimeout(context.Background(), s.persistTimeout())
 		defer cancel()
-		if ack.TurnID == "" || ack.RunID == "" {
-			// A previously completed command may return only its request key on
-			// Floret v7.172.2. Never attach it to the current execution.
-			prior, err := db.GetExecutionAuthority(persistCtx, requestID)
-			if err != nil {
-				return RetryThreadContinuationResponse{}, err
-			}
-			if ack.TurnID != "" || ack.RunID != "" || !matchesExecutionOwner(prior, meta, threadID) || prior.TurnID == "" {
-				return RetryThreadContinuationResponse{}, ErrRunChanged
-			}
-		} else if err := db.BindExecutionTurn(persistCtx, currentAuthority, ack.TurnID.String()); err != nil {
+		if err := db.BindExecutionTurn(persistCtx, currentAuthority, ack.TurnID.String()); err != nil {
 			return RetryThreadContinuationResponse{}, err
 		}
 		s.recordSidebarInteraction(persistCtx, endpointID, threadID, requestID, 0)

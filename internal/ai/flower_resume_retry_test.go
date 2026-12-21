@@ -148,7 +148,9 @@ func testRetryFailedResume(t *testing.T, historical bool) {
 	}
 	target := ResumeThreadRequest{TurnID: failed.TurnID, RunID: failed.RunID}
 	if historical {
-		_, supportsLookup := svc.threadRuntime.(turnRequestReader)
+		if _, ok := svc.threadRuntime.(flruntime.ThreadTurnRequestReader); !ok {
+			t.Fatal("the published runtime must support historical command lookup")
+		}
 		detail, err := svc.GetFlowerThreadHistory(ctx, meta, id, FlowerHistoryRequest{ReadingTail: true})
 		if err != nil {
 			t.Fatal(err)
@@ -162,8 +164,8 @@ func testRetryFailedResume(t *testing.T, historical bool) {
 				CanRetry *bool `json:"can_retry"`
 			} `json:"current"`
 		}
-		if err := json.Unmarshal(raw, &wire); err != nil || wire.Current.CanRetry == nil || *wire.Current.CanRetry != supportsLookup || strings.Contains(string(raw), `"request_key":"`+key+`"`) {
-			t.Fatalf("wrong retry presentation for request reader=%t: %v", supportsLookup, err)
+		if err := json.Unmarshal(raw, &wire); err != nil || wire.Current.CanRetry == nil || !*wire.Current.CanRetry || strings.Contains(string(raw), `"request_key":"`+key+`"`) {
+			t.Fatalf("expected retry without exposing the original request key: %v", err)
 		}
 		foreign := *meta
 		foreign.UserPublicID = "foreign"
@@ -175,12 +177,6 @@ func testRetryFailedResume(t *testing.T, historical bool) {
 		}
 		if a, err := svc.threadsDB.GetExecutionAuthority(ctx, key); err != nil || a == nil || *a != *receipt {
 			t.Fatal("reading or rejecting a retry modified the receipt")
-		}
-		if !supportsLookup {
-			if _, err = svc.RetryThreadExecution(ctx, meta, id, target); !errors.Is(err, ErrThreadContinuationRetryUnavailable) {
-				t.Fatalf("unverified history: %v", err)
-			}
-			return
 		}
 	}
 	if _, err := svc.RetryThreadExecution(ctx, meta, id, target); err != nil {
