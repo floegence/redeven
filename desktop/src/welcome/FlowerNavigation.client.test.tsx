@@ -199,6 +199,14 @@ it('releases the previous Redi when the selected runtime identity changes', asyn
 it('keeps filesystem and model reads stable through health snapshots and refreshes after runtime or session replacement', async () => {
   const h = await mount('flower');
   const mounted = flower();
+  // Directory roots load on demand when opening a picker, never during warmup.
+  const scopeReads = [
+    '/_redeven_proxy/api/fs/directory_favorites',
+    '/_redeven_proxy/api/ai/conversation_preferences',
+    '/_redeven_proxy/api/settings',
+    '/_redeven_proxy/api/ai/models?mode=baseline',
+  ];
+  expect(h.requestRuntimeFlower.mock.calls.map(([request]) => request.path).sort()).toEqual([...scopeReads].sort());
   const initialCalls = h.requestRuntimeFlower.mock.calls.length;
   for (let revision = 1; revision <= 3; revision++) {
     h.publish({ environments: h.snapshot.environments.map(entry => ({
@@ -212,17 +220,21 @@ it('keeps filesystem and model reads stable through health snapshots and refresh
   expect(h.cancelRuntimeFlowerStream).not.toHaveBeenCalled();
   h.publish({ environments: h.snapshot.environments.map(entry => ({ ...entry, runtime_started_at_unix_ms: 42 })) });
   await settle();
-  expect(flower()).toBe(mounted);
-  const replacementReads = [
-    '/_redeven_proxy/api/fs/directory_favorites',
-    '/_redeven_proxy/api/ai/conversation_preferences',
-    '/_redeven_proxy/api/fs/path_context',
-    '/_redeven_proxy/api/settings',
-    '/_redeven_proxy/api/ai/models?mode=baseline',
-  ];
-  expect(h.requestRuntimeFlower.mock.calls.slice(initialCalls).map(([request]) => request.path).sort()).toEqual([...replacementReads].sort());
+  // Side-conversation requests bind to the runtime incarnation. A replacement
+  // must release the old reader, even when the environment ID did not change.
+  const restarted = flower();
+  expect(restarted).not.toBeNull();
+  expect(restarted).not.toBe(mounted);
+  expect(mounted?.isConnected).toBe(false);
+  expect(h.startRuntimeFlowerStream).toHaveBeenCalledTimes(2);
+  const firstStream = h.startRuntimeFlowerStream.mock.calls[0]![0].stream_id;
+  expect(h.cancelRuntimeFlowerStream).toHaveBeenCalledWith(firstStream);
+  expect(h.startRuntimeFlowerStream.mock.calls[1]![0].stream_id).not.toBe(firstStream);
+  expect(h.requestRuntimeFlower.mock.calls.slice(initialCalls).map(([request]) => request.path).sort()).toEqual([...scopeReads].sort());
   h.publish({ environments: h.snapshot.environments.map(entry => ({ ...entry, runtime_started_at_unix_ms: 42, open_session_key: 'replacement' })) });
   await settle();
-  expect(flower()).toBe(mounted);
-  expect(h.requestRuntimeFlower.mock.calls.slice(initialCalls + replacementReads.length).map(([request]) => request.path).sort()).toEqual([...replacementReads].sort());
+  expect(flower()).toBe(restarted);
+  expect(h.startRuntimeFlowerStream).toHaveBeenCalledTimes(2);
+  expect(h.cancelRuntimeFlowerStream).not.toHaveBeenCalledWith(h.startRuntimeFlowerStream.mock.calls[1]![0].stream_id);
+  expect(h.requestRuntimeFlower.mock.calls.slice(initialCalls + scopeReads.length).map(([request]) => request.path).sort()).toEqual([...scopeReads].sort());
 });
