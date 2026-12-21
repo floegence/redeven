@@ -29,7 +29,7 @@ Freeze Stop (`turn_id`, `run_id`, `client_request_id`) over HTTP/RPC. Reject sta
 
 ## Execution configuration
 
-11→12 retains bounded provider/model/RunOptions for continuation. 21→22 admits `workspace`, 24→25 `auto_approval`. Preserve historical authority and frozen config. Floret owns host work, results, notices and unknowns. Cloud channel closure stops command PTY groups. Runtime owns [shared shells](terminal-tool-runtime.md).
+11→12 retains bounded provider/model/RunOptions for continuation. 21→22 admits `workspace`, 24→25 `auto_approval`. Preserve historical authority and frozen config. Floret owns host work, results, notices and unknowns. Command PTY groups follow their workspace lifetime. For admitted Cloud turns this ends with turn access, independently of viewers. Runtime owns [shared shells](terminal-tool-runtime.md).
 
 ## Readonly checks and owner transactions
 
@@ -37,7 +37,7 @@ Stop Runtime. `redeven env redi-scopes --state-root PATH` locks and verifies v17
 
 Runtime owns ordinary roots on direct, Gateway and approved Cloud routes. Verify channel, generation, issuer, identity key and read grant. Require RWX to create/continue. Preserve historical Cloud, automation, plugin and canvas scopes without linking identities. Writable lists/details/live summaries show stored/effective directories. Hide paths, pending inputs, approvals and live tool previews from read-only users.
 
-Keep settings/files local. Record submitter, endpoint and channel per turn. Restore only under that live channel and current grants. Recheck every model/tool admission. Disconnect ends ordinary workspace access. Live shares retain only model/terminal access for their submitting turn. Honor caller/host cancellation. Never persist/transfer leases. Scope cursors/observers by viewer channel. Require canonical membership and thread refs for committed attachments. Fork retains authorized refs before settings. Keep staging/capabilities private.
+Keep settings/files in the local partition. Record submitting user, endpoint and channel per turn. Recheck model and tool admission under current grants. A [Cloud turn](terminal-tool-runtime.md#shared-interactive-shells) may outlive its data channel. No viewer, PTY count or durable receipt grants execution. Preserve caller and host cancellation. Never transfer grants to a successor. Scope cursors/observers to viewer channel. Committed attachments need canonical membership and retained thread ref. Fork retains authorized refs before settings. Keep staging and capabilities private.
 
 `sqliteutil` owns WAL-aware readonly preflight, integrity and complete product/read-state snapshots. Inspection never creates/migrates. Ordinary migration skips full snapshots. [Recovery](flower-backup-and-recovery.md) owns replacement/retired backups.
 
