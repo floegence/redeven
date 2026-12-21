@@ -10,6 +10,7 @@ const inputs = new Set([
   generator,
   `${packageRoot}/package.json`,
   `${packageRoot}/pnpm-lock.yaml`,
+  `${packageRoot}/src/styles/interaction-palette.css`,
   `${packageRoot}/src/ui/services/hostApplicationPresentation.ts`,
   'scripts/standalone_appearance.mjs',
   'desktop/src/shared/floeThemeMetadata.ts',

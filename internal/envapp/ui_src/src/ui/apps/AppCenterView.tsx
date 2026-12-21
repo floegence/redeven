@@ -2103,7 +2103,7 @@ function DataRetentionChoice(props: {
         props.checked
           ? props.destructive
             ? 'border-destructive bg-destructive/10 ring-1 ring-destructive/40'
-            : 'border-primary bg-primary/10 ring-1 ring-primary/35'
+            : 'border-[var(--redeven-selection-source)] bg-[var(--floe-state-selected)] ring-1 ring-[var(--redeven-selection-source)]/35'
           : 'border-border hover:bg-muted/50',
       )}
       data-selected={props.checked ? 'true' : 'false'}

@@ -688,7 +688,7 @@ function CategoryButton(props: {
       type="button"
       data-app-launcher-category={props.id}
       aria-pressed={props.id === props.active}
-      class={cn('min-h-[44px] min-w-[44px] h-8 shrink-0 cursor-pointer rounded-full px-3 text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-0 sm:min-w-0 motion-reduce:transition-none', props.id === props.active ? 'bg-foreground text-background' : 'bg-transparent text-muted-foreground hover:bg-muted hover:text-foreground')}
+      class={cn('min-h-[44px] min-w-[44px] h-8 shrink-0 cursor-pointer rounded-full px-3 text-xs font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-0 sm:min-w-0 motion-reduce:transition-none', props.id === props.active ? 'bg-[var(--floe-state-selected)] text-[var(--redeven-selection-ink)]' : 'bg-transparent text-muted-foreground hover:bg-muted hover:text-foreground')}
       onClick={() => props.onSelect(props.id)}
     >
       {props.label}

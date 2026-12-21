@@ -473,7 +473,7 @@
 @container git-workbench (width < 768px) { .git-workspace-resize { display: none; } }
 .git-workspace-view-tab { font-size: 13px; }
 .git-workspace-views .git-workspace-view-tab.git-workspace-view-active[aria-selected='true'] {
-  color: var(--primary);
+  color: var(--redeven-selection-ink);
   font-weight: 600;
   background: transparent;
   box-shadow: none;
@@ -497,9 +497,9 @@
 }
 
 .git-diff-panel__modes button[aria-pressed='true'] {
-  background: var(--redeven-surface-panel);
-  color: var(--foreground);
-  border-color: var(--border);
+  background: var(--redeven-choice-bg);
+  color: var(--redeven-choice-fg);
+  border-color: var(--redeven-choice-bg);
   box-shadow: 0 1px 3px color-mix(in srgb, var(--foreground) 9%, transparent);
   font-weight: 600;
 }
@@ -537,7 +537,7 @@ html:not(.dark) .git-diff-panel, html:not(.dark) .git-patch-viewer__viewport { c
   white-space: nowrap;
 }
 .git-review-context { padding-inline: 5px; min-height: 32px; cursor: pointer; }
-.git-review-context input { accent-color: var(--primary); }
+.git-review-context input { accent-color: var(--redeven-choice-bg); }
 .git-review-patch-tools { margin-left: auto; display: flex; }
 .git-review-patch-tools > div { display: flex; }
 .git-patch-tools { gap: 2px; }
@@ -547,7 +547,7 @@ html:not(.dark) .git-diff-panel, html:not(.dark) .git-patch-viewer__viewport { c
 .git-patch-viewer--embedded [data-change-line] > :last-child { font-size: 13px; line-height: 22px; color: var(--foreground); }
 .git-patch-viewer--embedded [data-change-line='meta'] > :last-child { color: var(--muted-foreground); font-size: 12px; }
 .git-patch-viewer--embedded [data-git-hunk] { padding-block: 2px; transition: background-color 140ms ease-out; }
-.git-patch-viewer--embedded [data-current-hunk='true'] { background: color-mix(in srgb, var(--primary) 8%, var(--background)); }
+.git-patch-viewer--embedded [data-current-hunk='true'] { background: color-mix(in srgb, var(--redeven-selection-source) 8%, var(--background)); }
 .git-patch-viewer--embedded [data-current-hunk='true'] > :last-child { color: var(--git-browser-selection-fg); }
 .git-patch-viewer--embedded [data-change-line='add'] { --git-line-tone: var(--redeven-status-success); }
 .git-patch-viewer--embedded [data-change-line='del'] { --git-line-tone: var(--redeven-status-error); }

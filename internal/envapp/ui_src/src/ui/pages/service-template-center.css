@@ -257,8 +257,8 @@
   }
 
   .service-template-scheme-picker__option[aria-checked='true'] {
-    color: var(--primary-foreground);
-    background: var(--primary);
+    color: var(--redeven-choice-fg);
+    background: var(--redeven-choice-bg);
     box-shadow: none;
     transition: none;
   }

@@ -65,7 +65,7 @@ export const FlowerCapabilityTag: Component<{ children: JSX.Element; active?: bo
   <span
     class={cn(
       'inline-flex min-w-0 items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] font-medium',
-      props.active ? 'bg-primary/10 text-primary' : 'bg-muted text-muted-foreground',
+      props.active ? 'bg-[var(--floe-state-selected)] text-[var(--redeven-selection-ink)]' : 'bg-muted text-muted-foreground',
     )}
   >
     <span class={cn('h-1.5 w-1.5 rounded-full', props.active ? 'bg-primary' : 'bg-muted-foreground/40')} />

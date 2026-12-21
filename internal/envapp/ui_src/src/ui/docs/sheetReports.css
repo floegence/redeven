@@ -104,11 +104,11 @@
 .sheet-slicer button[aria-pressed='true'],
 .sheet-report-items :is([aria-pressed='true'], [data-active='true']) {
   background: var(--panel-tint);
-  color: var(--floe-accent-ink);
+  color: var(--redeven-selection-ink);
   font-weight: 600;
 }
 .sheet-slicer button[aria-pressed='true'] {
-  border-color: color-mix(in srgb, var(--floe-accent-ink) 25%, var(--background));
+  border-color: color-mix(in srgb, var(--redeven-selection-ink) 25%, var(--background));
 }
 .sheets-matrix .sheet-drill {
   display: inline-grid;

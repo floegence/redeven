@@ -64,14 +64,15 @@
   .file-navigation-roots > :nth-child(even) { border-inline-start: 1px solid var(--sidebar-border); }
 }
 
+[data-file-shortcut-active="true"] { background-color: var(--floe-state-selected); }
 [data-file-shortcut-active="true"] .file-shortcut-glyph {
-  color: var(--sidebar-primary);
+  color: var(--redeven-selection-ink);
   fill: currentColor;
 }
 [data-file-shortcut-active="true"][data-filesystem-root-id] .file-shortcut-glyph { fill-opacity: .32; }
 
 .file-tree-row[data-current]:not([data-drop-target]) {
-  background-color: color-mix(in srgb, var(--sidebar-primary) 18%, var(--sidebar));
+  background-color: var(--floe-state-selected);
 }
 .file-tree-row[data-current] [data-tree-row-path] { color: color-mix(in srgb, var(--sidebar-foreground) 75%, CanvasText); }
 @media (prefers-reduced-motion: no-preference) {

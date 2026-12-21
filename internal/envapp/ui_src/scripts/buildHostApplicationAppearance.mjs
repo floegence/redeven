@@ -48,7 +48,8 @@ const catalog = {
 };
 // The two isolated viewers need only roles referenced by their own styles or
 // Floe's recipes. Include indirect references and keep non-palette CSS intact.
-const viewerStyles = [css, inputStyle, pointerStyle,
+const palette = readFileSync(path.join(root, 'src/styles/interaction-palette.css'), 'utf8');
+const viewerStyles = [css, palette, inputStyle, pointerStyle,
   readFileSync(path.join(output, 'viewer.css'), 'utf8'),
   readFileSync(path.join(output, '../remote_desktop_viewer/viewer.css'), 'utf8'),
 ].join('\n');
@@ -63,7 +64,7 @@ const artifacts = {
   'remote-pointer.generated.js': `// Generated from published Floe remote-pointer; run buildHostApplicationAppearance.mjs.\n${pointer.outputFiles[0].text}`,
   'remote-pointer.generated.css': `/* Generated from published Floe remote-pointer.css; run buildHostApplicationAppearance.mjs. */\n${pointerStyle}`,
   'viewport.generated.js': `// Generated from published Floe viewport; run buildHostApplicationAppearance.mjs.\n${viewport.outputFiles[0].text}`,
-  'appearance.generated.css': `/* Generated from published Floe standalone.css and Redeven themes; run buildHostApplicationAppearance.mjs. */\n${viewerCSS}`,
+  'appearance.generated.css': `/* Generated from published Floe standalone.css and Redeven themes; run buildHostApplicationAppearance.mjs. */\n${viewerCSS}\n${palette}`,
   'catalog.generated.js': `// Generated from explicit Env App catalogs and built-in shell presets.\nconst hostApplicationCatalog = ${JSON.stringify(catalog).replaceAll('<', '\\u003c')};\n`,
 };
 for (const [file, content] of Object.entries(artifacts)) {

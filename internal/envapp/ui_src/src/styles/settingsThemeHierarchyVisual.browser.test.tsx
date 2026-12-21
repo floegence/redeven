@@ -217,7 +217,7 @@ describe('Settings theme hierarchy', () => {
   it.each(['standard', 'soft-neumorphic'])('keeps structure quiet and selection clear in every built-in shell theme with %s material', async (material) => {
     await page.viewport(1280, 960);
     document.documentElement.dataset.floeSurfaceStyle = material;
-    expect(builtInShellThemePresets).toHaveLength(29);
+    expect(builtInShellThemePresets).toHaveLength(31);
 
     for (const preset of builtInShellThemePresets) {
       document.body.replaceChildren();

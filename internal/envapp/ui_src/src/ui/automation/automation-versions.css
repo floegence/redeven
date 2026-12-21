@@ -4,7 +4,7 @@
 .automation-version-list > p, .automation-version-list > div { padding: 12px; font-size: 11px; color: var(--muted-foreground); overflow-wrap: anywhere; }
 .automation-version-item { width: 100%; border: 0; background: transparent; text-align: left; padding: 13px 12px; border-radius: 8px; color: var(--muted-foreground); cursor: pointer; transition: background-color 160ms ease, color 160ms ease; }
 .automation-version-item:hover { background: var(--muted); }
-.automation-version-item[aria-current] { background: var(--card); color: var(--foreground); box-shadow: 0 1px 4px color-mix(in srgb, var(--redeven-surface-shadow-source) 6%, transparent); }
+.automation-version-item[aria-current] { background: var(--floe-state-selected); color: var(--redeven-selection-ink); box-shadow: 0 1px 4px color-mix(in srgb, var(--redeven-surface-shadow-source) 6%, transparent); }
 .automation-version-item > span { display: flex; align-items: center; gap: 8px; }
 .automation-version-item strong { font-size: 13px; font-weight: 600; }
 .automation-version-item time { display: block; font-size: 10px; line-height: 1.7; margin-top: 4px; font-variant-numeric: tabular-nums; }
@@ -17,7 +17,7 @@
 .automation-version-heading h3 { font-size: 18px; font-weight: 560; letter-spacing: -.025em; margin: 6px 0 4px; overflow-wrap: anywhere; }
 .automation-version-heading time { color: var(--muted-foreground); font-size: 11px; }
 .automation-version-tabs { display: flex; gap: 4px; padding: 0 18px 10px; border-bottom: 1px solid var(--automation-version-line); }
-.automation-version-tabs button[aria-pressed=true] { background: var(--muted); color: var(--foreground); }
+.automation-version-tabs button[aria-pressed=true] { background: var(--floe-state-selected); color: var(--redeven-selection-ink); }
 .automation-version-canvas { flex: 1; min-height: 120px; position: relative; overflow: hidden; }
 .automation-version-canvas .automation-canvas { height: 100%; }
 .automation-version-canvas .automation-node > footer { display: none; }

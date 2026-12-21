@@ -259,9 +259,9 @@
 .board-types button[aria-pressed='true'],
 .board-choices label[data-active='true'],
 .board-flyout button[aria-pressed='true'] {
-  color: var(--board-ink);
+  color: var(--redeven-selection-ink);
   font-weight: 550;
-  background: var(--board-fill);
+  background: var(--floe-state-selected);
 }
 .board-slicer b[data-active='true'] {
   color: inherit;
@@ -649,8 +649,8 @@
   font-weight: 570;
 }
 .board-rank button[aria-pressed='true'] {
-  color: var(--board-ink);
-  background: var(--board-fill);
+  color: var(--redeven-selection-ink);
+  background: var(--floe-state-selected);
   font-weight: 600;
 }
 .board-rank i {
@@ -732,7 +732,7 @@
 .board-choices input {
   width: 16px;
   height: 16px;
-  accent-color: var(--primary);
+  accent-color: var(--redeven-choice-bg);
 }
 .board-types {
   flex-wrap: wrap;
@@ -1045,10 +1045,10 @@
   color: var(--foreground);
 }
 .bi-templates button[aria-pressed='true'] {
-  background: var(--board-fill);
-  color: var(--board-ink);
+  background: var(--floe-state-selected);
+  color: var(--redeven-selection-ink);
   font-weight: 600;
-  border-color: color-mix(in srgb, var(--board-ink) 44%, transparent);
+  border-color: color-mix(in srgb, var(--redeven-selection-ink) 44%, transparent);
 }
 .bi-templates button:focus-visible {
   outline: 2px solid var(--board-ink);

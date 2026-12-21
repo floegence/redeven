@@ -214,7 +214,7 @@ export function DownloadTaskPanel(props: { manager: DownloadManager; inline?: bo
                           ? 'bg-success/10 text-success'
                           : task.status === 'canceled'
                             ? 'bg-muted text-muted-foreground'
-                            : 'bg-primary/10 text-primary'
+                            : 'bg-[var(--redeven-running)]/10 text-[var(--redeven-running)]'
                     }`}>
                       <Show when={task.status === 'queued' || task.status === 'choosing_destination'}>
                         <span class="animate-pulse"><Clock class="size-3" /></span>

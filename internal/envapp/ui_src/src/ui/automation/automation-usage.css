@@ -40,11 +40,11 @@
 .au-list {margin-top:32px;border-top:1px solid var(--border);padding-top:16px}
 .au-list h3 {margin-inline-end:auto}
 .au-switch {display:grid;position:relative;grid-template-columns:repeat(2,minmax(0,1fr));isolation:isolate;padding:0 3px;font-size:12px;max-width:100%;background:var(--au-soft);border-radius:10px}
-.au-switch::before {content:'';position:absolute;inset-block:4px;inset-inline-start:4px;width:calc(50% - 4px);border-radius:7px;box-shadow:0 1px 4px var(--border);background:var(--background);z-index:-1;transition:transform 180ms ease-out}
+.au-switch::before {content:'';position:absolute;inset-block:4px;inset-inline-start:4px;width:calc(50% - 4px);border-radius:7px;box-shadow:0 1px 4px var(--border);background:var(--floe-state-selected);z-index:-1;transition:transform 180ms ease-out}
 .au-switch[data-order=miss]::before {transform:translateX(100%)}
 .au-switch[data-order=miss]:dir(rtl)::before {transform:translateX(-100%)}
 .au-page .au-switch button:not(.automation-choice) {padding:0 12px;color:var(--muted-foreground)}
-.au-page .au-switch button[aria-pressed=true] {color:var(--foreground);font-weight:560}
+.au-page .au-switch button[aria-pressed=true] {color:var(--redeven-selection-ink);font-weight:560}
 .au-columns,.au-page button.au-row {display:grid;grid-template-columns:var(--au-grid);gap:20px;align-items:center;text-align:end;width:100%;padding:14px 12px}
 .au-columns {margin-top:6px;font-size:11px}
 .au-page .au-row {min-height:54px}

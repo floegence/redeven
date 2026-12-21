@@ -111,7 +111,7 @@ export function FileBrowserQuickAccess(props: FileBrowserQuickAccessProps) {
       data-filesystem-root-id={root()?.id} data-filesystem-root-path={root() ? path : undefined}
       data-directory-favorite-path={favoritePaths().has(path) ? path : undefined}
       onContextMenu={event => props.onContextMenu(event, path)}
-      class="group relative flex min-h-8 min-w-0 items-stretch rounded-md text-xs font-normal text-foreground hover:bg-sidebar-accent/60">
+      class="group relative flex min-h-8 min-w-0 items-stretch rounded-md text-xs font-normal text-foreground hover:bg-[var(--floe-state-hover)]">
       <Tooltip content={path} placement="right" anchorClass="flex min-w-0 flex-1 items-stretch">
         <button ref={element => { rows.set(path, element); onCleanup(() => { rows.delete(path); }); }} type="button" title={path} aria-label={root()?.label ?? path}
           aria-current={active() && props.currentPath === path ? 'page' : undefined} aria-busy={pending() || undefined}
@@ -128,7 +128,7 @@ export function FileBrowserQuickAccess(props: FileBrowserQuickAccessProps) {
             title={i18n.t('files.rootAccessTitle', { label: entry().label, mode: entry().permissions.write ? i18n.t('files.readWriteAccess') : i18n.t('files.readOnlyAccess') })}>
             {entry().permissions.write ? i18n.t('files.readWriteBadge') : i18n.t('files.readOnlyBadge')}
           </span>}</Show>
-          <span class="flex w-3 shrink-0 justify-center text-sidebar-primary" aria-hidden="true"><Show when={active()}><Check data-shortcut-check class="size-3" /></Show></span>
+          <span class="flex w-3 shrink-0 justify-center text-[var(--redeven-selection-ink)]" aria-hidden="true"><Show when={active()}><Check data-shortcut-check class="size-3" /></Show></span>
         </button>
       </Tooltip>
       <Show when={props.favorites}><button type="button" data-directory-favorite-menu aria-label={i18n.t('common.actions.more') + ': ' + path}

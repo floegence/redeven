@@ -271,10 +271,10 @@ export function AppRetainedDataDialog(props: AppRetainedDataDialogProps): JSX.El
             <fieldset class="space-y-2" disabled={busy()}>
               <legend class="sr-only">{i18n.t('uiCopy.app.dataRecovery.choose')}</legend>
               <For each={sources()}>{(source) => (
-                <label class="relative flex min-h-16 cursor-pointer items-center gap-3 rounded-lg border border-border px-3 py-3 transition-colors hover:bg-muted/40 has-[:checked]:border-primary/60 has-[:checked]:bg-primary/5 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring">
+                <label class="relative flex min-h-16 cursor-pointer items-center gap-3 rounded-lg border border-border px-3 py-3 transition-colors hover:bg-muted/40 has-[:checked]:border-[var(--redeven-selection-source)]/60 has-[:checked]:bg-[var(--floe-state-selected)] has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring">
                   <input class="sr-only" type="radio" name={groupName} value={source.plugin_instance_id} checked={sourceID() === source.plugin_instance_id} onChange={() => setSourceID(source.plugin_instance_id)} />
                   <span class="min-w-0 flex-1"><span class="block text-sm font-medium">{date(source)}</span><span class="mt-1 block truncate font-mono text-xs text-muted-foreground" title={source.plugin_instance_id}>{source.plugin_instance_id.slice(-12)}</span></span>
-                  <Show when={sourceID() === source.plugin_instance_id}><Check class="size-4 shrink-0 text-primary" aria-hidden="true" /></Show>
+                  <Show when={sourceID() === source.plugin_instance_id}><Check class="size-4 shrink-0 text-[var(--redeven-selection-ink)]" aria-hidden="true" /></Show>
                 </label>
               )}</For>
             </fieldset>
@@ -283,7 +283,7 @@ export function AppRetainedDataDialog(props: AppRetainedDataDialogProps): JSX.El
         <Show when={stage() === 'review' || stage() === 'committing' || stage() === 'unresolved' || stage() === 'not_applied' || stage() === 'reconciling'}>
           <Show when={inspection()}>{(plan) => <div class="rounded-lg border border-border bg-muted/20 p-4"><p class="text-sm font-medium">{date(plan().plan.source)}</p><p class="mt-2 text-sm leading-6 text-muted-foreground">{i18n.t('uiCopy.app.dataRecovery.preserveCurrent')}</p></div>}</Show>
         </Show>
-        <Show when={stage() === 'complete'}><div class="flex items-center gap-3 py-6" role="status"><CheckCircle class="size-7 shrink-0 text-primary" /><div><p class="text-sm font-medium">{i18n.t('uiCopy.app.dataRecovery.complete')}</p><p class="mt-1 text-sm text-muted-foreground">{i18n.t('uiCopy.app.dataRecovery.enableLater')}</p></div></div></Show>
+        <Show when={stage() === 'complete'}><div class="flex items-center gap-3 py-6" role="status"><CheckCircle class="size-7 shrink-0 text-success" /><div><p class="text-sm font-medium">{i18n.t('uiCopy.app.dataRecovery.complete')}</p><p class="mt-1 text-sm text-muted-foreground">{i18n.t('uiCopy.app.dataRecovery.enableLater')}</p></div></div></Show>
         <Show when={error()}><p class="text-sm leading-6 text-destructive" role="alert">{error()}</p></Show>
         <Show when={refreshFailed()}><p class="text-sm text-muted-foreground" role="status">{i18n.t('uiCopy.app.dataRecovery.refreshFailed')}</p></Show>
       </div>

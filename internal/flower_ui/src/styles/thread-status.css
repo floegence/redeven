@@ -128,8 +128,8 @@
 .flower-status-shortcut > svg, .flower-status-row > svg { flex: none; width: .8125rem; height: .8125rem; color: var(--muted-foreground); }
 .flower-status-shortcut > span:first-of-type, .flower-status-row > span { flex: 1; min-width: 0; }
 .flower-status-card .flower-status-side-more { color: var(--muted-foreground); }
-.flower-status-card .flower-status-side-row[aria-current] { background: color-mix(in srgb, var(--primary) 12%, transparent); }
-.flower-status-side-row:is(:hover, :focus-visible, [aria-current]) > svg { color: var(--primary); }
+.flower-status-card .flower-status-side-row[aria-current] { background: var(--floe-state-selected); }
+.flower-status-side-row:is(:hover, :focus-visible, [aria-current]) > svg { color: var(--redeven-selection-ink); }
 .flower-status-side-row:disabled { opacity: .55; cursor: default; }
 @media (prefers-reduced-motion: no-preference) {
   .flower-status-footer .flower-status-shortcut > svg:last-child { transition: translate 160ms cubic-bezier(.22,.8,.24,1); }

@@ -96,11 +96,11 @@
 }
 .automation-port.available::after,
 .automation-port.active::after {
-  border-color: var(--primary);
+  border-color: var(--redeven-selection-source);
 }
 .automation-port.snapped::after,
 .automation-port.active::after {
-  background: var(--primary);
+  background: var(--redeven-selection-source);
   transform: scale(1.35);
 }
 .automation-edges .automation-edge-hit {
@@ -352,7 +352,7 @@
   outline: none;
 }
 .automation-edges g:is(.is-selected, :focus-visible) .automation-edge-line {
-  stroke: var(--primary);
+  stroke: var(--redeven-selection-source);
   stroke-width: 2.5px;
 }
 .automation-file-row {

@@ -361,8 +361,8 @@
 .environment-connection-form > .redeven-access-settings, .ssh-settings-form > .redeven-access-settings { margin-bottom: 0; }
 .redeven-access-settings__routes { display: grid; gap: 0.5rem; margin-bottom: 0.75rem; }
 .redeven-access-choice { display: flex; align-items: start; gap: var(--floe-gap-control); padding: var(--floe-pad-control) var(--floe-pad-group); border: 1px solid var(--border); border-radius: var(--floe-radius-control); cursor: pointer; transition: border-color 120ms, background-color 120ms; }
-.redeven-access-choice[data-selected="true"] { border-color: color-mix(in srgb, var(--primary) 45%, var(--border)); background: color-mix(in srgb, var(--primary) 4%, var(--background)); }
-.redeven-access-choice input { margin-top: 0.2rem; flex-shrink: 0; accent-color: var(--primary); cursor: pointer; }
+.redeven-access-choice[data-selected="true"] { border-color: color-mix(in srgb, var(--redeven-selection-source) 45%, var(--border)); background: color-mix(in srgb, var(--redeven-selection-source) 4%, var(--background)); }
+.redeven-access-choice input { margin-top: 0.2rem; flex-shrink: 0; accent-color: var(--redeven-choice-bg); cursor: pointer; }
 .redeven-access-choice span { min-width: 0; display: grid; gap: 0.25rem; }
 .redeven-access-choice strong { font-size: var(--floe-type-control); font-weight: 500; overflow-wrap: anywhere; }
 .redeven-access-choice small { color: var(--muted-foreground); font-size: var(--floe-type-caption); line-height: var(--floe-line-caption); }

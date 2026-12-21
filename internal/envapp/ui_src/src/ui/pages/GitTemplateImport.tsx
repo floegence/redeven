@@ -387,7 +387,7 @@ export function GitTemplateImport(props: {
                 aria-current={currentStep() === index() ? 'step' : undefined}
               >
                 <span
-                  class={`flex size-5 shrink-0 items-center justify-center rounded-full text-[10px] font-semibold ${currentStep() >= index() ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground'}`}
+                  class={`flex size-5 shrink-0 items-center justify-center rounded-full text-[10px] font-semibold ${currentStep() >= index() ? 'bg-[var(--redeven-choice-bg)] text-[var(--redeven-choice-fg)]' : 'bg-muted text-muted-foreground'}`}
                 >
                   <Show when={currentStep() > index()} fallback={index() + 1}>
                     <Check class="size-3" />
@@ -600,7 +600,7 @@ export function GitTemplateImport(props: {
                         disabled={busy()}
                         onChange={() => setSelectedPath(entry.path)}
                       />
-                      <span class="flex items-center gap-3 rounded-lg border border-border p-3 transition-colors hover:bg-muted/40 peer-checked:border-primary/50 peer-checked:bg-primary/5 peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-disabled:opacity-60">
+                      <span class="flex items-center gap-3 rounded-lg border border-border p-3 transition-colors hover:bg-muted/40 peer-checked:border-[var(--redeven-selection-source)]/50 peer-checked:bg-[var(--floe-state-selected)] peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-disabled:opacity-60">
                         <span class="flex size-9 shrink-0 items-center justify-center rounded-lg border bg-background">
                           <Folder class="size-4 text-muted-foreground" />
                         </span>
@@ -615,7 +615,7 @@ export function GitTemplateImport(props: {
                           </span>
                         </span>
                         <span
-                          class={`flex size-4 shrink-0 items-center justify-center rounded-full border ${selectedPath() === entry.path ? 'border-primary bg-primary text-primary-foreground' : 'border-muted-foreground/40'}`}
+                          class={`flex size-4 shrink-0 items-center justify-center rounded-full border ${selectedPath() === entry.path ? 'border-[var(--redeven-choice-bg)] bg-[var(--redeven-choice-bg)] text-[var(--redeven-choice-fg)]' : 'border-muted-foreground/40'}`}
                         >
                           <Show when={selectedPath() === entry.path}>
                             <Check class="size-2.5" />

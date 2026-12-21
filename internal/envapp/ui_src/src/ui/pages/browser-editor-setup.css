@@ -268,7 +268,7 @@
 }
 
 .browser-editor-setup__method-option:hover:not(:disabled):not([data-selected='true']) {
-  border-color: color-mix(in srgb, var(--primary) 38%, var(--border));
+  border-color: color-mix(in srgb, var(--redeven-selection-source) 38%, var(--border));
   color: var(--foreground);
 }
 
@@ -278,8 +278,8 @@
 }
 
 .browser-editor-setup__method-option[data-selected='true'] {
-  border-color: var(--primary);
-  background: color-mix(in srgb, var(--primary) 4%, var(--background));
+  border-color: var(--redeven-selection-source);
+  background: color-mix(in srgb, var(--redeven-selection-source) 4%, var(--background));
   color: var(--foreground);
   transition: none;
 }
@@ -416,8 +416,8 @@
 }
 
 .browser-editor-setup__step-dot[data-state='active'] {
-  border-color: color-mix(in srgb, var(--primary) 58%, transparent);
-  background: color-mix(in srgb, var(--primary) 72%, var(--redeven-surface-highlight-source) 28%);
+  border-color: color-mix(in srgb, var(--redeven-running) 58%, transparent);
+  background: color-mix(in srgb, var(--redeven-running) 72%, var(--redeven-surface-highlight-source) 28%);
   box-shadow: 0 0 0 0.18rem color-mix(in srgb, var(--primary) 11%, transparent);
 }
 
@@ -514,7 +514,7 @@
   inset: 0 auto 0 0;
   min-width: 0;
   border-radius: inherit;
-  background: color-mix(in srgb, var(--primary) 76%, var(--foreground) 24%);
+  background: color-mix(in srgb, var(--redeven-running) 76%, var(--foreground) 24%);
   transition: width var(--floe-duration-float) var(--floe-ease-out);
 }
 

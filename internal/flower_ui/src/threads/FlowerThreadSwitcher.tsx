@@ -212,10 +212,10 @@ export const FlowerThreadSwitcher: Component<FlowerThreadSwitcherProps> = (props
                             class={cn(
                               'flex h-2 w-2 shrink-0 items-center justify-center rounded-full border',
                               indicator().actionRequired && 'border-warning/50 bg-warning/20',
-                              indicator().visual === 'wave' && 'border-primary/50 bg-primary/20 motion-safe:animate-pulse',
+                              indicator().visual === 'wave' && 'border-[var(--redeven-running)]/50 bg-[var(--redeven-running)]/20 motion-safe:animate-pulse',
                               indicator().attention === 'unread' && item.status === 'failed' && 'border-error/60 bg-error/70',
-                              indicator().attention === 'unread' && item.status !== 'failed' && 'border-primary/60 bg-primary/70',
-                              queued() && indicator().visual === 'none' && 'border-primary/40 bg-primary/30',
+                              indicator().attention === 'unread' && item.status !== 'failed' && 'border-[var(--redeven-selection-source)]/60 bg-[var(--redeven-selection-source)]/70',
+                              queued() && indicator().visual === 'none' && 'border-[var(--redeven-running)]/40 bg-[var(--redeven-running)]/30',
                               !queued() && !indicator().actionRequired && indicator().visual === 'none' && indicator().attention === 'none' && 'border-muted-foreground/25 bg-muted-foreground/15',
                             )}
                             aria-hidden="true"

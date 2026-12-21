@@ -41,7 +41,7 @@
 .plugin-creation-canvas[data-canvas-size='phone'] .plugin-creation-preview-content { max-width: 390px; border-radius: 8px; box-shadow: 0 4px 24px color-mix(in srgb, var(--foreground) 7%, transparent); }
 .plugin-creation-canvas-tools { display: flex; flex: 0 0 auto; align-items: center; gap: 2px; }
 .plugin-creation-canvas-tools button, .plugin-creation-check-button { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 5px; color: var(--muted-foreground); cursor: pointer; }
-.plugin-creation-canvas-tools button[aria-pressed='true'] { background: color-mix(in srgb, var(--foreground) 6%, transparent); color: var(--foreground); }
+.plugin-creation-canvas-tools button[aria-pressed='true'] { background: var(--floe-state-selected); color: var(--redeven-selection-ink); }
 .plugin-creation-canvas-tools button:hover, .plugin-creation-check-button:hover { background: var(--muted); color: var(--foreground); }
 .plugin-creation-canvas-tools button:disabled { opacity: .4; cursor: default; }
 .plugin-creation-check-button[data-build-state='failed'] { color: var(--destructive); }
@@ -144,7 +144,7 @@
 .plugin-comment-toolbar-status { display: flex; align-items: center; gap: 7px; min-width: 0; color: var(--muted-foreground); font-size: 11px; }
 .plugin-comment-toolbar-status > svg { flex: none; }
 .plugin-comment-toolbar-status strong { font-size: 11px; font-weight: 500; color: var(--foreground); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.plugin-comment-toolbar[data-active='true'] .plugin-comment-toolbar-status > svg { color: var(--info); }
+.plugin-comment-toolbar[data-active='true'] .plugin-comment-toolbar-status > svg { color: var(--redeven-selection-ink); }
 .plugin-comment-toolbar-buttons, .plugin-comment-actions { display: flex; align-items: center; gap: 2px; flex: none; }
 .plugin-comment-toolbar button, .plugin-comment-actions button { font-size: 11px; }
 .plugin-comment-action-divider { height: 12px; width: 1px; margin: 0 5px; background: var(--floe-line); }
@@ -198,7 +198,7 @@ body:has(:is(.plugin-comment-frozen-canvas, .plugin-comment-capture-plane)[data-
 .plugin-comment-reference .plugin-comment-region-controls > button { margin-left: 0; max-width: 100%; white-space: normal; }
 .plugin-comment-group-strip { display: flex; gap: 4px; overflow-x: auto; padding: 2px 0 6px; }
 .plugin-comment-group-strip > button { display: grid; place-items: center; flex: none; padding: 0 8px; height: 24px; border-radius: 6px; font-size: 11px; font-weight: 500; background: var(--muted); color: var(--muted-foreground); cursor: pointer; }
-.plugin-comment-group-strip > button[aria-pressed='true'] { background: var(--info); color: var(--info-foreground); }
+.plugin-comment-group-strip > button[aria-pressed='true'] { background: var(--redeven-choice-bg); color: var(--redeven-choice-fg); }
 /* Review controls share the canvas's arrow; text editors retain their caret. */
 .plugin-comment-toolbar button, .plugin-snapshot-comment button, .plugin-comment-detail button { cursor: default; }
 .plugin-snapshot-error { font-size: 12px; color: var(--error); }
@@ -267,7 +267,7 @@ body:has(:is(.plugin-comment-frozen-canvas, .plugin-comment-capture-plane)[data-
 .plugin-comment-region-controls > button { flex: none; margin-left: auto; font-size: 11px; }
 .plugin-comment-region-chips { display: flex; flex-wrap: wrap; gap: 5px; min-width: 0; }
 .plugin-comment-region-chip { display: inline-flex; align-items: center; border: 1px solid var(--floe-line); border-radius: 6px; background: var(--floe-well); color: var(--muted-foreground); transition: color var(--floe-duration-fast), background var(--floe-duration-fast), border-color var(--floe-duration-fast); }
-.plugin-comment-region-chip[data-active='true'] { color: var(--info); border-color: color-mix(in srgb, var(--info) 35%, var(--floe-line)); background: color-mix(in srgb, var(--info) 10%, var(--background)); }
+.plugin-comment-region-chip[data-active='true'] { color: var(--redeven-selection-ink); border-color: color-mix(in srgb, var(--redeven-selection-ink) 35%, var(--floe-line)); background: color-mix(in srgb, var(--redeven-selection-ink) 10%, var(--background)); }
 .plugin-comment-region-chip button { display: grid; place-items: center; height: 25px; min-width: 25px; border-radius: 4px; font-size: 11px; font-variant-numeric: tabular-nums; }
 .plugin-comment-region-chip button:last-child { min-width: 20px; color: var(--muted-foreground); }
 .plugin-comment-region-chip button:hover { background: var(--floe-state-hover); }

@@ -485,7 +485,7 @@ export function GitCommitGraph(props: GitCommitGraphProps) {
                     style={rowContentStyle}
                     class={cn(
                       'relative z-20 grid min-w-0 px-3 transition-colors duration-150',
-                      selected() ? 'bg-sidebar-accent' : 'bg-transparent group-hover:bg-muted/[0.28]',
+                      selected() ? 'bg-[var(--floe-state-selected)]' : 'bg-transparent group-hover:bg-muted/[0.28]',
                       rowIndex() === rowCount() - 1 ? '' : cn('border-b', redevenDividerRoleClass()),
                     )}
                   >
@@ -631,7 +631,7 @@ function CommitRowSegment(props: {
         cx={currentX()}
         cy={NODE_CENTER_Y}
         fill={props.selected ? 'var(--background)' : 'color-mix(in srgb, var(--background) 90%, transparent)'}
-        stroke={props.selected ? 'color-mix(in srgb, var(--primary) 35%, transparent)' : 'var(--background)'}
+        stroke={props.selected ? 'color-mix(in srgb, var(--redeven-selection-source) 35%, transparent)' : 'var(--background)'}
         stroke-width={props.geometry.nodeStrokeWidth}
       />
       <circle

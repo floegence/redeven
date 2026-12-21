@@ -88,7 +88,7 @@ function StaticTextPreviewPane(props: StaticTextPreviewPaneProps) {
           <tbody>
             <For each={lines()}>
               {(line, index) => (
-                <tr class="align-top" classList={{ 'bg-primary/10': index() + 1 >= (selected()?.line ?? Infinity) && index() + 1 <= (selected()?.endLine ?? selected()?.line ?? 0) }}>
+                <tr class="align-top" classList={{ 'bg-[var(--floe-state-selected)]': index() + 1 >= (selected()?.line ?? Infinity) && index() + 1 <= (selected()?.endLine ?? selected()?.line ?? 0) }}>
                   <td
                     data-testid="text-preview-fallback-line-number"
                     data-floe-text-search-exclude

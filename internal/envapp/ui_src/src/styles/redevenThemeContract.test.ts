@@ -83,7 +83,7 @@ describe('Redeven Env App surface theme contract', () => {
     const sharedRootEnd = src.indexOf('\n}\n\n:root.dark {', sharedRootStart);
     const sharedRoot = src.slice(sharedRootStart, sharedRootEnd);
     expect(src).not.toMatch(/:root\[data-floe-shell-theme=['"]classic-(?:light|dark)['"]\][^{}]*\{[^}]*--redeven-settings-/);
-    expect(sharedRoot).toContain('--redeven-settings-selection-source: var(--ring, var(--primary));');
+    expect(sharedRoot).toContain('--redeven-settings-selection-source: var(--redeven-selection-source);');
     expect(sharedRoot).toContain('--redeven-settings-contrast-source: var(--redeven-surface-shadow-source);');
 
     for (const token of [
@@ -380,8 +380,8 @@ describe('Redeven Env App surface theme contract', () => {
     expect(src).toContain(".redeven-surface-segmented__item:disabled,");
     expect(src).toContain("cursor: not-allowed;");
     expect(src).toContain('.redeven-surface-segmented__item--active {');
-    expect(src).toContain('background: var(--primary) !important;');
-    expect(src).toContain('color: var(--primary-foreground) !important;');
+    expect(src).toContain('background: var(--redeven-choice-bg) !important;');
+    expect(src).toContain('color: var(--redeven-choice-fg) !important;');
     expect(src).toContain('.redeven-surface-inset {');
     expect(src).toContain('.redeven-divider {');
     expect(src).toContain('.redeven-divider--strong {');

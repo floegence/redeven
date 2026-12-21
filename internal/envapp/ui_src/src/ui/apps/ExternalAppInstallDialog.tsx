@@ -1002,7 +1002,7 @@ function InspectionConfirmation(props: {
         class={cn(
           PLUGIN_MOBILE_TOUCH_TARGET_CLASS,
           'group flex cursor-pointer items-start gap-2.5 rounded-md px-1 py-1 transition-[background-color] duration-120 hover:bg-muted/30 focus-within:ring-2 focus-within:ring-primary/20 motion-reduce:transition-none sm:max-w-[30rem]',
-          props.checked && 'bg-primary/5',
+          props.checked && 'bg-[var(--floe-state-selected)]',
         )}
       >
         <input
@@ -1079,7 +1079,7 @@ function CommitProgress(): JSX.Element {
   return (
     <div role="status" class="space-y-4 rounded-card bg-[var(--floe-well)] p-5 animate-in fade-in zoom-in-95 duration-200 motion-reduce:animate-none">
       <div class="flex items-center gap-3">
-        <Loader2 class="h-5 w-5 shrink-0 animate-spin text-primary motion-reduce:animate-none" />
+        <Loader2 class="h-5 w-5 shrink-0 animate-spin text-[var(--redeven-running)] motion-reduce:animate-none" />
         <div>
           <div class="font-semibold">{i18n.t('uiCopy.app.external.committing')}</div>
         </div>

@@ -2024,13 +2024,13 @@ function AccessModePicker(props: Readonly<{
               disabled={props.disabled || option.disabled}
               class={cn(
                 'cursor-pointer rounded-lg border px-3 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-55',
-                selected() ? 'border-primary/55 bg-primary/[0.07]' : 'border-border bg-muted/15 hover:border-foreground/25 hover:bg-muted/30',
+                selected() ? 'border-[var(--redeven-selection-source)]/55 bg-[var(--floe-state-selected)]' : 'border-border bg-muted/15 hover:border-foreground/25 hover:bg-muted/30',
               )}
               data-access-mode={option.value}
               onClick={() => props.onChange(option.value)}
             >
               <span class="flex items-center gap-2 text-xs font-medium text-foreground">
-                <span class={cn('h-2 w-2 rounded-full ring-2 ring-offset-2 ring-offset-background', selected() ? 'bg-primary ring-primary/35' : 'bg-muted-foreground/35 ring-transparent')} aria-hidden="true" />
+                <span class={cn('h-2 w-2 rounded-full ring-2 ring-offset-2 ring-offset-background', selected() ? 'bg-[var(--redeven-selection-source)] ring-[var(--redeven-selection-source)]/35' : 'bg-muted-foreground/35 ring-transparent')} aria-hidden="true" />
                 {option.title}
               </span>
               <span class="mt-1 block pl-4 text-[11px] leading-4 text-muted-foreground">{option.description}</span>

@@ -235,7 +235,7 @@
 .settings-permission-option:disabled { cursor: not-allowed; opacity: .6; }
 .settings-permission-option-copy { display: grid; gap: 3px; font-size: 13px; }
 .settings-permission-option-mark { flex-shrink: 0; width: 16px; height: 16px; border: 1px solid var(--muted-foreground); border-radius: 50%; }
-.settings-permission-option[aria-checked='true'] .settings-permission-option-mark { border: 5px solid var(--primary); }
+.settings-permission-option[aria-checked='true'] .settings-permission-option-mark { border: 5px solid var(--redeven-selection-source); }
 .redeven-settings-shell .floe-settings-list > .floe-setting-row + .floe-setting-row { border-top: 0; position: relative; }
 .redeven-settings-shell .floe-settings-list > .floe-setting-row + .floe-setting-row::before { content: ''; position: absolute; top: 0; left: 12px; right: 12px; border-top: 1px solid var(--redeven-settings-divider); }
 @container redeven-settings (max-width: 600px) {

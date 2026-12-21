@@ -27,10 +27,21 @@ export function selectionColors() {
 
 export function expectClearSelection(element: HTMLElement, context: string) {
   const { rgba, mix, background, contrast } = selectionColors();
-  const face = background(element);
+  // Floe moves a clipped ink layer above transparent segment buttons.
+  const rail = element.closest<HTMLElement>('[data-floe-segmented-pill="true"]');
+  const painted = rail ? rail.querySelector<HTMLElement>('.floe-segmented-control__pill')! : element;
+  const ink = rail ? [...painted.querySelectorAll<HTMLElement>('[data-segmented-label]')]
+    .find(label => label.textContent === element.textContent)!
+    : element.matches('.browser-mode-switch button') ? element.querySelector<HTMLElement>(':scope > span')! : element;
+  if (rail) {
+    expect(getComputedStyle(painted).visibility).toBe('visible');
+    expect(Math.abs(painted.getBoundingClientRect().left - element.getBoundingClientRect().left)).toBeLessThan(2);
+    expect(Math.abs(painted.offsetWidth - element.offsetWidth)).toBeLessThan(2);
+  }
+  const face = background(painted);
   const label = `${context}: ${element.textContent}`;
-  expect.soft(contrast(mix(rgba(getComputedStyle(element).color), face), face), `${label} text`).toBeGreaterThanOrEqual(4.5);
-  expect.soft(contrast(face, background(element.parentElement)), `${label} face`).toBeGreaterThanOrEqual(3);
+  expect.soft(contrast(mix(rgba(getComputedStyle(ink).color), face), face), `${label} text`).toBeGreaterThanOrEqual(4.5);
+  expect.soft(contrast(face, background(painted.parentElement)), `${label} face`).toBeGreaterThanOrEqual(3);
 }
 
 export function expectClearTreeSelection(button: HTMLElement, context: string) {

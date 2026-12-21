@@ -34,8 +34,8 @@
     .activity-more-row:has(:focus-visible) { background-color: var(--floe-state-hover); }
     .activity-more-row:has(.activity-more-open:active) { background-color: var(--floe-state-press); }
     .activity-more-row[data-active='true'] {
-      background-color: var(--floe-accent-soft);
-      color: color-mix(in srgb, var(--primary) 55%, var(--popover-foreground));
+      background-color: var(--floe-state-selected);
+      color: var(--redeven-selection-ink);
     }
   }
   .activity-more-open {
@@ -67,8 +67,8 @@
   [data-activity-more-open='automation'], [data-activity-more-open='applications'] { --glyph-ink: var(--chart-4); }
   [data-activity-more-open='terminal'] { --glyph-ink: var(--floe-ink-quiet); }
   .activity-more-open[aria-current='page'] .activity-more-icon {
-    background: var(--primary);
-    color: var(--primary-foreground);
+    background: var(--redeven-choice-bg);
+    color: var(--redeven-choice-fg);
     border-color: transparent;
   }
 

@@ -11,7 +11,7 @@
 }
 
 .redeven-containers {
-  --container-selection: color-mix(in srgb, var(--redeven-status-primary-soft) 72%, transparent);
+  --container-selection: var(--floe-state-selected);
   --container-interactive-accent: color-mix(in srgb, var(--ring) 76%, var(--foreground) 24%);
   container: containers / inline-size;
   background: var(--redeven-surface-main);
@@ -333,7 +333,7 @@
 .container-filter-switch button:not(:disabled):not([aria-pressed="true"]):hover { color: var(--foreground); background: color-mix(in srgb, var(--redeven-surface-control-muted) 60%, transparent); }
 .container-filter-switch button:not(:disabled):not([aria-pressed="true"]):active { background: var(--redeven-surface-control-muted); }
 
-.container-filter-switch button[aria-pressed="true"] { color: var(--foreground); background: var(--redeven-surface-main); box-shadow: 0 1px 3px color-mix(in srgb, var(--foreground) 9%, transparent), 0 0 0 1px color-mix(in srgb, var(--border) 65%, transparent); }
+.container-filter-switch button[aria-pressed="true"] { color: var(--redeven-choice-fg); background: var(--redeven-choice-bg); box-shadow: 0 1px 3px color-mix(in srgb, var(--foreground) 9%, transparent), 0 0 0 1px color-mix(in srgb, var(--border) 65%, transparent); }
 .container-filter-switch .container-managed-filter { margin-left: 6px; }
 .container-filter-switch button:focus-visible,
 .container-search-clear:focus-visible,

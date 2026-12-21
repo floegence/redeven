@@ -21,20 +21,20 @@
 .access-flow-steps li:not(:last-child)::after { content: ''; height: 1px; min-width: .5rem; flex: 1; margin-inline-start: .375rem; background: var(--border); }
 .access-flow-steps li > span { display: grid; place-items: center; flex: 0 0 1.375rem; height: 1.375rem; border-radius: 50%; background: var(--muted); border: 1px solid var(--border); }
 .access-flow-steps li[aria-current=step] { color: var(--foreground); font-weight: 500; }
-.access-flow-steps li[aria-current=step] > span { background: var(--primary); color: var(--primary-foreground); border-color: var(--primary); }
+.access-flow-steps li[aria-current=step] > span { background: var(--redeven-choice-bg); color: var(--redeven-choice-fg); border-color: var(--redeven-choice-bg); }
 .access-flow-block h4 { font-size: var(--floe-type-control); font-weight: 500; margin-bottom: .625rem; }
 .access-flow-options { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .75rem; }
 /* The whole card selects its scope; guidance stays outside the single-line button. */
 .access-flow-option { position: relative; padding: 1rem; border: 1px solid var(--environment-settings-border); border-radius: var(--environment-settings-radius); min-width: 0; background: var(--environment-settings-surface); }
 .access-flow-option:hover { border-color: var(--muted-foreground); }
-.access-flow-option[data-selected=true] { border-color: var(--primary); background: color-mix(in srgb, var(--primary) 4%, var(--card)); }
+.access-flow-option[data-selected=true] { border-color: var(--redeven-selection-source); background: color-mix(in srgb, var(--redeven-selection-source) 4%, var(--card)); }
 .access-flow-option > button { display: flex; align-items: center; gap: .75rem; width: 100%; min-height: 32px; text-align: start; cursor: pointer; }
 .access-flow-block [role=radio], .environment-access-form > button { height: auto; min-height: 32px; white-space: nowrap; }
 .access-flow-option > button::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
 .access-flow-option strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: var(--floe-type-control); font-weight: 500; line-height: 1.5; }
 .access-flow-option > p { margin-top: .375rem; margin-inline-start: 1.75rem; font-size: var(--floe-type-supporting); color: var(--muted-foreground); line-height: 1.7; }
 .access-flow-radio { width: 1rem; height: 1rem; border: 1px solid var(--border); border-radius: 50%; flex: none; margin-top: .2rem; }
-[aria-pressed=true] > .access-flow-radio { border: .3rem solid var(--primary); background: var(--primary-foreground); }
+[aria-pressed=true] > .access-flow-radio { border: .3rem solid var(--redeven-choice-bg); background: var(--redeven-choice-fg); }
 .access-flow-help { color: var(--muted-foreground); font-size: var(--floe-type-supporting); line-height: 1.75; margin-top: .5rem; }
 .access-flow-notice { display: flex; flex-wrap: wrap; align-items: flex-start; gap: .625rem; padding: .875rem 1rem; border: 1px solid var(--environment-settings-border); border-radius: 10px; background: var(--background); color: var(--muted-foreground); font-size: var(--floe-type-supporting); line-height: 1.7; min-width: 0; }
 .access-flow-notice > svg { flex: none; margin-top: .15rem; }

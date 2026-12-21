@@ -292,9 +292,9 @@
 .flower-browser-size-grid span { display: block; margin-top: .25rem; font-size: .75rem; color: var(--muted-foreground); }
 .flower-browser-source-grid { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
 .flower-browser-source-grid label { min-width: 0; position: relative; display: grid; gap: .5rem; padding: 1rem; border: 1px solid var(--border); border-radius: .75rem; cursor: pointer; background: var(--background); }
-.flower-browser-source-grid label[data-selected='true'] { border-color: var(--primary); background: color-mix(in srgb, var(--primary) 5%, var(--background)); }
+.flower-browser-source-grid label[data-selected='true'] { border-color: var(--redeven-selection-source); background: color-mix(in srgb, var(--redeven-selection-source) 5%, var(--background)); }
 .flower-browser-source-grid label[data-disabled='true'] { cursor: not-allowed; opacity: .6; }
-.flower-browser-source-grid input { position: absolute; top: 1rem; right: 1rem; cursor: inherit; accent-color: var(--primary); }
+.flower-browser-source-grid input { position: absolute; top: 1rem; right: 1rem; cursor: inherit; accent-color: var(--redeven-choice-bg); }
 .flower-browser-source-grid svg { width: 1.25rem; height: 1.25rem; margin-bottom: .25rem; color: var(--primary); }
 .flower-browser-source-grid strong { font-size: var(--floe-type-control); font-weight: 600; }
 .flower-browser-source-grid span { font-size: .75rem; line-height: 1.6; color: var(--muted-foreground); }
@@ -302,15 +302,15 @@
 .flower-browser-consent p { flex: 1; min-width: 10rem; font-size: .75rem; color: var(--muted-foreground); line-height: 1.6; }
 .flower-browser-progress { display: grid; gap: .75rem; padding: 1rem; border-radius: .75rem; background: var(--muted); }
 .flower-browser-progress > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem; font-size: .75rem; }
-.flower-browser-progress progress { width: 100%; height: .375rem; accent-color: var(--primary); }
+.flower-browser-progress progress { width: 100%; height: .375rem; accent-color: var(--redeven-running); }
 .flower-browser-progress progress[value] { appearance: none; border: none; border-radius: 999px; overflow: hidden; background: var(--border); }
 .flower-browser-progress progress[value]::-webkit-progress-bar { background: var(--border); }
-.flower-browser-progress progress[value]::-webkit-progress-value { background: var(--primary); border-radius: 999px; }
-.flower-browser-progress progress[value]::-moz-progress-bar { background: var(--primary); border-radius: 999px; }
+.flower-browser-progress progress[value]::-webkit-progress-value { background: var(--redeven-running); border-radius: 999px; }
+.flower-browser-progress progress[value]::-moz-progress-bar { background: var(--redeven-running); border-radius: 999px; }
 .flower-browser-progress p { font-size: .75rem; line-height: 1.6; color: var(--muted-foreground); }
 .flower-browser-progress button { justify-self: start; }
 .flower-browser-ready { display: flex; align-items: center; gap: .75rem; font-size: var(--floe-type-body); }
-.flower-browser-ready svg { width: 1.125rem; height: 1.125rem; color: var(--primary); }
+.flower-browser-ready svg { width: 1.125rem; height: 1.125rem; color: var(--success); }
 .flower-browser-install summary { cursor: pointer; font-size: .75rem; color: var(--muted-foreground); }
 .flower-browser-install code { display: block; margin-top: .75rem; font-size: .6875rem; overflow-wrap: anywhere; color: var(--muted-foreground); }
 @media (max-width: 460px) {
@@ -334,7 +334,7 @@
 .flower-chrome-step { display: flex; min-width: 0; align-items: center; gap: .5rem; padding: .5rem; color: var(--muted-foreground); font-size: var(--floe-type-supporting); border-radius: var(--floe-radius-md); }
 .flower-chrome-step[aria-current='step'] { color: var(--foreground); background: var(--background); font-weight: 500; }
 .flower-chrome-step-number { display: flex; width: 1.25rem; height: 1.25rem; flex: none; align-items: center; justify-content: center; border: 1px solid var(--border); border-radius: 50%; font-size: var(--floe-type-caption); }
-.flower-chrome-step[aria-current='step'] .flower-chrome-step-number { color: var(--primary-foreground); background: var(--primary); border-color: var(--primary); }
+.flower-chrome-step[aria-current='step'] .flower-chrome-step-number { color: var(--redeven-choice-fg); background: var(--redeven-choice-bg); border-color: var(--redeven-choice-bg); }
 
 .flower-chrome-guide-scene { display: grid; grid-template-columns: minmax(0, 1fr); min-width: 0; gap: 1rem; }
 .flower-chrome-guide-scene > h3 { text-align: center; font-size: var(--floe-type-control); font-weight: 500; }

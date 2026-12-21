@@ -67,7 +67,7 @@
 .redeven-theme-preview__rail { display: grid; gap: 4px; align-content: start; justify-items: center; padding-block: 7px; background: var(--sidebar); color: var(--sidebar-foreground); border-inline-end: 1px solid var(--border); }
 .redeven-theme-preview__rail button { width: 32px; height: 32px; display: grid; place-content: center; border-radius: 5px; color: inherit; }
 .redeven-theme-preview__rail button:hover { background: var(--sidebar-accent, var(--accent)); color: var(--sidebar-accent-foreground, var(--accent-foreground)); }
-.redeven-theme-preview__rail button[aria-pressed="true"] { background: var(--primary); color: var(--primary-foreground); }
+.redeven-theme-preview__rail button[aria-pressed="true"] { background: var(--redeven-choice-bg); color: var(--redeven-choice-fg); }
 .redeven-theme-preview__scene { display: grid; align-items: stretch; min-width: 0; }
 .redeven-theme-preview__scene > * { min-width: 0; padding: 18px; }
 .redeven-theme-preview__scene > .redeven-theme-preview__reading { display: flex; flex-direction: column; justify-content: space-between; padding: 0; background: var(--redeven-reading-background); }

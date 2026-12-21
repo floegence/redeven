@@ -208,7 +208,7 @@ export function ConnectionRecoveryView(props: ConnectionRecoveryViewProps) {
             <ol class="space-y-3" aria-label={i18n.t('connectionRecovery.timelineLabel')}>
               <For each={presentation().steps}>{(step) => (
                 <li class="flex items-center gap-2.5">
-                  <span class={`h-1.5 w-1.5 shrink-0 rounded-full ${step.status === 'complete' ? 'bg-success' : step.status === 'active' ? 'bg-primary' : step.status === 'failed' ? 'bg-error' : 'bg-muted-foreground/30'}`} aria-hidden="true" />
+                  <span class={`h-1.5 w-1.5 shrink-0 rounded-full ${step.status === 'complete' ? 'bg-success' : step.status === 'active' ? 'bg-[var(--redeven-running)]' : step.status === 'failed' ? 'bg-error' : 'bg-muted-foreground/30'}`} aria-hidden="true" />
                   <span class="min-w-0 flex-1">{i18n.t(STEP_TRANSLATION_KEYS[step.id])}</span>
                   <Show when={step.attempt_count > 0}><span>{i18n.tn('connectionRecovery.attempts', step.attempt_count)}</span></Show>
                 </li>

@@ -160,8 +160,8 @@
   height: 23px;
 }
 .docs-comment-pin[aria-pressed='true'] {
-  color: var(--primary-foreground);
-  background: var(--primary);
+  color: var(--redeven-choice-fg);
+  background: var(--redeven-choice-bg);
 }
 .docs-body ::highlight(docs-discussion) {
   background-color: color-mix(in srgb, #fbbf24 26%, transparent);
@@ -225,7 +225,7 @@
   align-items: start;
 }
 .docs-thread[data-active='true'] {
-  border-color: color-mix(in srgb, var(--primary) 42%, var(--floe-line));
+  border-color: color-mix(in srgb, var(--redeven-selection-source) 42%, var(--floe-line));
   box-shadow: 0 2px 7px color-mix(in srgb, var(--foreground) 5%, transparent);
 }
 .docs-anchor {

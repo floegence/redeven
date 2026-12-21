@@ -89,7 +89,7 @@ body[data-state="active"] #application[aria-busy="true"] { pointer-events:none; 
 .mac-app-picture-modes button { flex:1 1 max-content; min-width:max-content; justify-content:space-between; gap:var(--floe-gap-inline); padding:var(--floe-space-2); min-height:var(--floe-control-height-md); font-size:var(--floe-type-supporting); border:1px solid transparent; border-radius:var(--floe-radius-control); background:transparent; text-align:left; }
 .mac-app-picture-modes button svg { width:13px; height:13px; flex:none; visibility:hidden; }
 .mac-app-picture-modes button:hover { background:var(--card); }
-.mac-app-picture-modes button[aria-pressed="true"] { background:var(--primary); color:var(--primary-foreground); border-color:transparent; box-shadow:none; }
+.mac-app-picture-modes button[aria-pressed="true"] { background:var(--redeven-choice-bg); color:var(--redeven-choice-fg); border-color:transparent; box-shadow:none; }
 .mac-app-picture-modes button[aria-pressed="true"] svg { visibility:visible; color:inherit; }
 .mac-app-picture p { color:var(--muted-foreground); font-size:var(--floe-type-supporting); line-height:1.6; margin:var(--floe-space-3) 0; }
 .mac-app-picture details { border-top:1px solid var(--border); }
@@ -115,7 +115,7 @@ body[data-state="active"] #application[aria-busy="true"] { pointer-events:none; 
 .mac-app-window-list button span, .mac-app-menu button>span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
 .mac-app-menu button>svg { flex:none; }
 .mac-app-window-list button svg { flex:none; opacity:0; color:var(--ring); }
-.mac-app-window-list button[aria-pressed="true"] { background:var(--accent); }
+.mac-app-window-list button[aria-pressed="true"]:not(:disabled) { background:var(--redeven-filter-bg); color:var(--redeven-filter-fg); }
 .mac-app-window-list button[aria-pressed="true"] svg { opacity:1; }
 .mac-app-window-list button[aria-busy="true"] svg { opacity:.35; }
 .mac-app-window-list button:hover { background:var(--accent); }

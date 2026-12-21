@@ -154,7 +154,7 @@
   color: var(--grid-focus);
 }
 .sheets-grid .sheets-cell.is-selected:not(.is-active) {
-  background-image: linear-gradient(color-mix(in srgb, var(--floe-accent-ink) 9%, transparent) 0 0);
+  background-image: linear-gradient(color-mix(in srgb, var(--redeven-selection-ink) 9%, transparent) 0 0);
 }
 .sheets-grid .sheets-cell.is-error {
   color: var(--destructive) !important;
@@ -360,7 +360,7 @@
 }
 .sheets-kinds button[aria-pressed='true'] {
   background: var(--floe-state-selected-strong);
-  color: var(--floe-accent-ink);
+  color: var(--redeven-selection-ink);
   font-weight: 600;
 }
 .sheets-plot:focus-visible {

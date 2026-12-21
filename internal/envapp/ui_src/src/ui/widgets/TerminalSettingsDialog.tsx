@@ -230,7 +230,7 @@ function TerminalThemeOptionCard(props: {
           'redeven-terminal-theme-option block min-h-[7.25rem] rounded-md border p-2.5 transition-colors',
           'peer-focus-visible:ring-2 peer-focus-visible:ring-ring peer-focus-visible:ring-offset-2',
           props.selected
-            ? 'border-primary bg-primary/[0.08] shadow-sm'
+            ? 'border-[var(--redeven-selection-source)] bg-[var(--floe-state-selected)] shadow-sm'
             : 'border-border/70 bg-muted/[0.08] hover:border-primary/50 hover:bg-muted/[0.18]',
         )}
       >

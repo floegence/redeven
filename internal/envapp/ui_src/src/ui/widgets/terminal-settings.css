@@ -27,7 +27,7 @@
 }
 
 .terminal-input-choice { position: relative; min-width: 0; border: 1px solid var(--floe-line); border-radius: var(--floe-radius-group); padding: var(--floe-pad-group); transition: background-color var(--floe-duration-fast) var(--floe-ease-out), border-color var(--floe-duration-fast) var(--floe-ease-out); }
-.terminal-input-choice[data-selected=true] { background: var(--floe-state-selected); border-color: var(--primary); }
+.terminal-input-choice[data-selected=true] { background: var(--floe-state-selected); border-color: var(--redeven-selection-source); }
 .terminal-input-choice > button { color: inherit; }
 .terminal-input-choice > button::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
 @media (prefers-reduced-motion: reduce) { .terminal-input-choice, .terminal-settings-choice-value::after { transition: none; } }

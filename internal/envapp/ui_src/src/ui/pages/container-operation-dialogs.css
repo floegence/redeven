@@ -86,7 +86,7 @@
 .container-run-check,
 .container-run-checks label { display: inline-flex; min-height: 36px; align-items: center; gap: 7px; color: var(--muted-foreground); font-size: 11px; }
 .container-run-check input,
-.container-run-checks input { width: 15px; height: 15px; accent-color: var(--primary); }
+.container-run-checks input { width: 15px; height: 15px; accent-color: var(--redeven-choice-bg); }
 .container-run-checks { display: flex; flex-wrap: wrap; gap: 14px; }
 .container-run-key-value { display: grid; grid-template-columns: minmax(150px, .8fr) minmax(180px, 1.2fr) 36px; align-items: center; gap: 7px; }
 .container-run-key-value small { grid-column: 1 / -1; }
@@ -163,7 +163,7 @@
 .container-operation-progress strong { font-size: 13px; }
 .container-operation-progress > div:first-child span { color: var(--muted-foreground); font-size: 11px; font-variant-numeric: tabular-nums; }
 .container-operation-progress__track { height: 6px; overflow: hidden; border-radius: 999px; background: color-mix(in srgb, var(--muted) 76%, transparent); }
-.container-operation-progress__track > span { display: block; height: 100%; border-radius: inherit; background: var(--primary); transition: width 180ms ease-out; }
+.container-operation-progress__track > span { display: block; height: 100%; border-radius: inherit; background: var(--redeven-running); transition: width 180ms ease-out; }
 .container-operation-progress[data-indeterminate="true"] .container-operation-progress__track > span { width: 34%; animation: container-operation-indeterminate 1.25s ease-in-out infinite; }
 .container-operation-detail[data-state="succeeded"] .container-operation-progress__track > span { background: var(--redeven-status-success); }
 .container-operation-detail[data-state="failed"] .container-operation-progress__track > span,

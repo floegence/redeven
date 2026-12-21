@@ -1,0 +1,25 @@
+@import './interaction-palette.css';
+
+@media (forced-colors: none) {
+  /* The travelling face, stationary face and clipped label share a pair.
+     Scope the primary aliases to compact choices, never to a whole panel. */
+  .floe-segmented-control,
+  .floe-theme-picker__modes,
+  [data-floe-choice-variant='button'][data-floe-selected='true'] {
+    --primary: var(--redeven-choice-bg);
+    --primary-foreground: var(--redeven-choice-fg);
+  }
+}
+
+@media (forced-colors: active) {
+  :root .floe-theme-picker__modes > [aria-checked='true'],
+  :root .browser-mode-switch button[aria-checked='true'],
+  :root .git-diff-panel__modes button[aria-pressed='true'],
+  :root .container-filter-switch button[aria-pressed='true'] {
+    forced-color-adjust: none;
+    --redeven-choice-fg: HighlightText;
+    color: HighlightText;
+    background-color: Highlight;
+    border-color: Highlight;
+  }
+}

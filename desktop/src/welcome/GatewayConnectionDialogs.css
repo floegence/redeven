@@ -80,9 +80,9 @@
 .redeven-gateway-fixed-transport { align-self: flex-start; color: var(--foreground); background: var(--muted); }
 .redeven-gateway-fixed-transport svg { color: var(--primary); }
 .redeven-gateway-transport-options > button[aria-pressed='true'] {
-  background: var(--card);
+  background: var(--redeven-choice-bg);
   opacity: 1;
-  color: var(--primary);
+  color: var(--redeven-choice-fg);
   box-shadow: 0 1px 4px rgb(12 24 48 / .12), 0 0 0 1px color-mix(in srgb, var(--border) 55%, transparent);
 }
 .redeven-gateway-edit-dialog [data-floe-dialog-footer] { padding: 1rem 1.5rem; }
@@ -506,7 +506,7 @@ code.redeven-gateway-delivery-value { font-size: .9375rem; font-weight: 550; let
   .redeven-gateway-issue-footer:has(.redeven-gateway-expiry) button { padding-inline: .25rem; margin-inline-end: -.25rem; }
   code.redeven-gateway-delivery-value { letter-spacing: 0; font-size: .875rem; }
 }
-.redeven-gateway-client-access button[aria-pressed='true'] { border-color: var(--primary); color: var(--primary); }
+.redeven-gateway-client-access button[aria-pressed='true'] { border-color: var(--redeven-selection-ink); color: var(--redeven-selection-ink); }
 
 .redeven-gateway-join-invitation {
   display: flex;
@@ -797,7 +797,7 @@ code.redeven-gateway-delivery-value { font-size: .9375rem; font-weight: 550; let
   width: .5rem;
   height: .5rem;
   border-radius: 50%;
-  background: var(--primary);
+  background: var(--redeven-running);
 }
 
 .redeven-gateway-join-section > h3,
@@ -851,8 +851,8 @@ code.redeven-gateway-delivery-value { font-size: .9375rem; font-weight: 550; let
 }
 
 .redeven-gateway-join-choice:has(input:checked) {
-  border-color: color-mix(in srgb, var(--primary) 45%, var(--border));
-  background: color-mix(in srgb, var(--primary) 5%, var(--background));
+  border-color: color-mix(in srgb, var(--redeven-selection-source) 45%, var(--border));
+  background: color-mix(in srgb, var(--redeven-selection-source) 5%, var(--background));
 }
 
 .redeven-gateway-cloud-state {
@@ -1221,7 +1221,7 @@ code.redeven-gateway-delivery-value { font-size: .9375rem; font-weight: 550; let
 }
 .redeven-gateway-workspace-nav button svg { width: 1.0625rem; height: 1.0625rem; flex: none; }
 .redeven-gateway-workspace-nav button:hover { color: var(--foreground); background: var(--floe-state-hover); }
-.redeven-gateway-workspace-nav button[aria-current='page'] { color: var(--primary); background: var(--gateway-wash); font-weight: 600; }
+.redeven-gateway-workspace-nav button[aria-current='page'] { color: var(--redeven-selection-ink); background: var(--floe-state-selected); font-weight: 600; }
 .redeven-gateway-workspace-nav button:focus-visible, .redeven-gateway-members-link:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
 .redeven-gateway-workspace-content { min-width: 0; padding-bottom: 1rem; }
 .redeven-gateway-workspace-content [data-floe-control='button'] { min-height: var(--gateway-control-height); }
@@ -1237,7 +1237,7 @@ code.redeven-gateway-delivery-value { font-size: .9375rem; font-weight: 550; let
 .redeven-gateway-transport-legend { padding-inline: .25rem; font-size: var(--floe-type-control); font-weight: 500; color: var(--foreground); }
 .redeven-gateway-transport-choice { display: flex; align-items: center; gap: .5rem; min-height: 65px; padding-block: 14px; color: var(--floe-ink-soft); font-size: var(--floe-type-control); cursor: pointer; }
 .redeven-gateway-transport-choice + .redeven-gateway-transport-choice { border-top: 1px solid var(--environment-settings-border); }
-.redeven-gateway-transport-choice input { flex: 0 0 auto; margin: 0; accent-color: var(--primary); }
+.redeven-gateway-transport-choice input { flex: 0 0 auto; margin: 0; accent-color: var(--redeven-choice-bg); }
 .redeven-gateway-transport-help { margin: 0 0 14px; color: var(--muted-foreground); font-size: var(--floe-type-supporting); line-height: 1.65; }
 .redeven-gateway-workspace [hidden], .redeven-center-content [hidden] { display: none !important; }
 .redeven-gateway-workspace-notice { display: flex; flex-wrap: wrap; gap: .75rem; margin-bottom: 1rem; font-size: var(--floe-type-control); }

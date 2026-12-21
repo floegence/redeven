@@ -256,8 +256,8 @@ export function AppInstallSteps(props: {
         <span>{i18n.t('uiCopy.app.installOperation.progressLabel')}</span>
         <span>{position()} / {INSTALL_STAGES.length}</span>
       </div>
-      <div role="progressbar" data-app-install-progress class="relative h-1.5 overflow-hidden rounded-full bg-primary/15" aria-valuemin="0" aria-valuemax={INSTALL_STAGES.length} aria-valuenow={position()}>
-        <span class="absolute inset-y-0 left-0 rounded-full bg-primary transition-[width] duration-200" style={{ width: `${position() / INSTALL_STAGES.length * 100}%` }} />
+      <div role="progressbar" data-app-install-progress class="relative h-1.5 overflow-hidden rounded-full bg-[var(--redeven-running)]/15" aria-valuemin="0" aria-valuemax={INSTALL_STAGES.length} aria-valuenow={position()}>
+        <span class="absolute inset-y-0 left-0 rounded-full bg-[var(--redeven-running)] transition-[width] duration-200" style={{ width: `${position() / INSTALL_STAGES.length * 100}%` }} />
       </div>
       <ol class="space-y-2">
         <For each={states()}>{(stage) => (
@@ -265,12 +265,12 @@ export function AppInstallSteps(props: {
             <Show when={stage.status === 'completed'} fallback={(
               <Show when={stage.status === 'failed'} fallback={(
                 <Show when={stage.status === 'running'} fallback={<span class="w-4 text-center text-muted-foreground" aria-hidden="true">○</span>}>
-                  <RefreshIcon class="h-4 w-4 animate-spin text-primary motion-reduce:animate-none" />
+                  <RefreshIcon class="h-4 w-4 animate-spin text-[var(--redeven-running)] motion-reduce:animate-none" />
                 </Show>
               )}>
                 <AlertTriangle class="h-4 w-4 text-destructive" />
               </Show>
-            )}><CheckCircle class="h-4 w-4 text-primary" /></Show>
+            )}><CheckCircle class="h-4 w-4 text-success" /></Show>
             <span class={cn('min-w-0 break-words', stage.status === 'pending' && 'text-muted-foreground', stage.status === 'completed' && 'text-foreground', stage.status === 'running' && 'font-semibold text-foreground', stage.status === 'failed' && 'font-semibold text-destructive')}>
               {i18n.t(`uiCopy.app.installOperation.stage.${stage.stage}`)}
             </span>
@@ -414,7 +414,7 @@ export function DownloadStatus(props: { progress: AppDownloadProgress }): JSX.El
         if (value === undefined) meter.removeAttribute('value');
         else meter.value = value;
       })}
-        class="block h-1 w-full overflow-hidden rounded-full accent-primary [&::-webkit-progress-bar]:rounded-full [&::-webkit-progress-bar]:bg-muted [&::-webkit-progress-value]:rounded-full [&::-webkit-progress-value]:bg-primary motion-safe:[&::-webkit-progress-value]:transition-[width] motion-safe:[&::-webkit-progress-value]:duration-300 motion-safe:[&::-webkit-progress-value]:ease-out" />
+        class="block h-1 w-full overflow-hidden rounded-full accent-[var(--redeven-running)] [&::-webkit-progress-bar]:rounded-full [&::-webkit-progress-bar]:bg-muted [&::-webkit-progress-value]:rounded-full [&::-webkit-progress-value]:bg-[var(--redeven-running)] motion-safe:[&::-webkit-progress-value]:transition-[width] motion-safe:[&::-webkit-progress-value]:duration-300 motion-safe:[&::-webkit-progress-value]:ease-out" />
     </Show>
   </div>;
 }

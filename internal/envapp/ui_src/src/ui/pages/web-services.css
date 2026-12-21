@@ -30,7 +30,7 @@
 .web-service-list > :last-child { border-end-start-radius: 10px; border-end-end-radius: 10px; }
 .web-service-list > .web-service-row, .web-service-managed { transition: background-color var(--web-service-feedback, 120ms) var(--web-service-ease, ease-out); }
 .web-service-list > .web-service-row:hover, .web-service-managed:hover { background: color-mix(in srgb, var(--foreground) 3%, transparent); }
-.web-service-managed[data-selected] { background: color-mix(in srgb, var(--primary) 6%, var(--redeven-surface-panel)); }
+.web-service-managed[data-selected] { background: color-mix(in srgb, var(--redeven-selection-source) 6%, var(--redeven-surface-panel)); }
 .web-service-identity { grid-column: 1; min-width: 0; display: flex; gap: 12px; align-items: center; }
 .web-service-identity .service-template-identity { align-items: center; width: 100%; gap: 12px; }
 .web-service-identity .service-template-identity__icon { width: 32px; height: 32px; }

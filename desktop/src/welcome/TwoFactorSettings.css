@@ -87,7 +87,7 @@
 }
 .two-factor-progress li[aria-current='step'],
 .two-factor-progress li[data-complete='true'] {
-  border-color: var(--primary);
+  border-color: var(--redeven-choice-bg);
   color: var(--foreground);
 }
 .two-factor-step-number {
@@ -101,8 +101,8 @@
 }
 [aria-current='step'] .two-factor-step-number,
 [data-complete='true'] .two-factor-step-number {
-  color: var(--primary-foreground);
-  background: var(--primary);
+  color: var(--redeven-choice-fg);
+  background: var(--redeven-choice-bg);
 }
 .two-factor-heading {
   text-align: center;

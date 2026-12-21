@@ -126,8 +126,8 @@ function FileBrowserSidebarTreeRow(props: FileBrowserSidebarTreeRowProps) {
         data-drop-target={isDropTarget() || undefined}
         class={cn(
           FILE_TREE_ROW_CLASS,
-          !isCurrent() && 'hover:bg-sidebar-accent/60',
-          isDropTarget() && canAcceptDrop() && 'bg-primary/15 outline outline-2 outline-primary/60 shadow-sm shadow-primary/10',
+          !isCurrent() && 'hover:bg-[var(--floe-state-hover)]',
+          isDropTarget() && canAcceptDrop() && 'bg-[var(--floe-state-selected-strong)] outline outline-2 outline-[var(--redeven-selection-source)]/60 shadow-sm shadow-primary/10',
           isDropTarget() && !canAcceptDrop() && 'bg-error/10 outline outline-2 outline-dashed outline-error/50',
         )}
         style={{ 'padding-left': rowPaddingLeft() }}

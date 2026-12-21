@@ -390,7 +390,7 @@
   .ai-readiness-surface__inner,
   .flower-readiness-art__mark,
   .ai-readiness-progress__track > span { animation: none; }
-  .ai-readiness-progress__track > span { transform: translateX(80%); background: var(--primary); opacity: 0.5; }
+  .ai-readiness-progress__track > span { transform: translateX(80%); background: var(--redeven-running); opacity: 0.5; }
   .ai-readiness-action,
   .ai-readiness-details-toggle,
   .ai-readiness-copy {

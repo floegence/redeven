@@ -149,8 +149,8 @@
   color: var(--muted-foreground);
 }
 .automation-library-controls nav button[aria-pressed="true"] {
-  color: var(--foreground);
-  background: var(--muted);
+  color: var(--redeven-selection-ink);
+  background: var(--floe-state-selected);
 }
 .automation-count {
   font-variant-numeric: tabular-nums;
@@ -361,8 +361,8 @@
   color: var(--muted-foreground);
 }
 .automation-tabs button[aria-current="page"] {
-  background: var(--muted);
-  color: var(--foreground);
+  background: var(--floe-state-selected);
+  color: var(--redeven-selection-ink);
 }
 .automation-tabs button > span {
   font-variant-numeric: tabular-nums;
@@ -416,7 +416,7 @@
   stroke-width: 1.5;
 }
 .automation-edges path.is-selected {
-  stroke: var(--muted-foreground);
+  stroke: var(--redeven-selection-source);
 }
 .automation-node-wrap {
   position: absolute;
@@ -446,7 +446,7 @@
   cursor: grabbing;
 }
 .automation-node.selected {
-  border-color: color-mix(in srgb, var(--primary) 65%, var(--border));
+  border-color: color-mix(in srgb, var(--redeven-selection-source) 65%, var(--border));
   box-shadow: none;
 }
 .automation-node header {
@@ -537,9 +537,9 @@
 }
 .automation-port.available,
 .automation-port.active {
-  background: var(--primary);
-  color: var(--primary-foreground);
-  border-color: var(--primary);
+  background: var(--redeven-choice-bg);
+  color: var(--redeven-choice-fg);
+  border-color: var(--redeven-choice-bg);
   box-shadow: none;
 }
 .automation-canvas-top-tools {
@@ -924,7 +924,7 @@
   font-size: 12px;
 }
 .automation-check input {
-  accent-color: var(--primary);
+  accent-color: var(--redeven-choice-bg);
 }
 .automation-disclosure {
   border-top: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
@@ -1061,8 +1061,8 @@
 }
 .automation-status[data-state="running"],
 .automation-status[data-state="submitted"] {
-  color: var(--info);
-  background: color-mix(in srgb, var(--info) 8%, var(--background));
+  color: var(--redeven-running);
+  background: color-mix(in srgb, var(--redeven-running) 8%, var(--background));
 }
 .automation-status[data-state="partial"],
 .automation-status[data-state="review"] {
@@ -1393,8 +1393,8 @@
   color: var(--muted-foreground);
 }
 .automation-cadence button[aria-pressed="true"] {
-  background: var(--card);
-  color: var(--foreground);
+  background: var(--redeven-choice-bg);
+  color: var(--redeven-choice-fg);
   box-shadow: 0 1px 4px color-mix(in srgb, var(--redeven-surface-shadow-source) 6%, transparent);
 }
 .automation-interval {

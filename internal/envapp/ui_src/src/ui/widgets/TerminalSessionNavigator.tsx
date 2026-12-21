@@ -1171,8 +1171,8 @@ ${navigationGroup().defaultWorkingDir}`}
                           class={`group relative grid cursor-pointer items-center overflow-hidden rounded-md border border-transparent text-xs transition-[background-color,border-color,color,transform,opacity] duration-150 ${props.mobile
                             ? 'min-h-[64px] grid-cols-[36px_minmax(0,1fr)_44px_44px] gap-x-2 px-2.5 py-1'
                             : 'h-8 grid-cols-[24px_minmax(0,1fr)_24px_24px] gap-x-0.5 pl-4 pr-0.5 py-0'} ${sidebarActive()
-                            ? 'bg-[var(--floe-state-selected)] text-sidebar-accent-foreground'
-                            : 'bg-transparent text-sidebar-foreground/78 hover:bg-sidebar-accent/45 hover:text-sidebar-accent-foreground'}`}
+                            ? 'bg-[var(--floe-state-selected)] text-[var(--redeven-selection-ink)]'
+                            : 'bg-transparent text-sidebar-foreground/78 hover:bg-[var(--floe-state-hover)] hover:text-sidebar-foreground'}`}
                           onContextMenu={(event) => props.onOpenContextMenu(event, item())}
                         >
                           <Tooltip

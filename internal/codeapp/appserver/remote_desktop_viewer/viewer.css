@@ -7,7 +7,7 @@ button { display:inline-flex; align-items:center; justify-content:center; gap:va
 button:hover:not(:disabled) { background:var(--muted); }
 button:active:not(:disabled) { background:var(--accent); }
 button:disabled,select:disabled,input:disabled { cursor:default; opacity:.45; }
-button[aria-pressed=true] { background:var(--accent); color:var(--accent-foreground); border-color:var(--primary); }
+button[aria-pressed=true]:not(:disabled) { background:var(--redeven-filter-bg); color:var(--redeven-filter-fg); border-color:var(--redeven-filter-edge); }
 button:focus-visible { outline:2px solid var(--ring); outline-offset:2px; }
 select { max-width:240px; min-width:0; text-overflow:ellipsis; }
 label { display:flex; align-items:center; justify-content:space-between; gap:var(--floe-gap-group); }

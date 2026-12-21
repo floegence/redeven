@@ -18,7 +18,7 @@
 .plugin-history-status { display: inline-flex; align-items: center; gap: 6px; min-width: 0; flex-shrink: 0; }
 .plugin-history-status > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .plugin-history-status i { width: 5px; height: 5px; flex: none; border-radius: 50%; background: currentColor; opacity: .65; }
-.plugin-history-status[data-status='running'] { color: var(--info); }
+.plugin-history-status[data-status='running'] { color: var(--redeven-running); }
 .plugin-history-status[data-status='running'] i { opacity: 1; }
 .plugin-history-status:is([data-status='waiting_user'], [data-status='waiting_approval'], [data-status='queued']) { color: var(--warning); }
 .plugin-history-status[data-status='failed'] { color: var(--error); }

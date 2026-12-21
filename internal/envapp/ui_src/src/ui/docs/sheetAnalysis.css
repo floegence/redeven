@@ -363,7 +363,7 @@
 }
 .sheets-presets button:is(:hover, [aria-pressed='true']) {
   background: var(--panel-tint);
-  color: var(--floe-accent-ink);
+  color: var(--redeven-selection-ink);
 }
 .sheets-design output {
   padding: 16px;
@@ -526,7 +526,7 @@
   margin-inline-end: auto;
 }
 .sheets-functions button:is(:hover, [aria-selected='true']) {
-  color: var(--floe-accent-ink);
+  color: var(--redeven-selection-ink);
   background: var(--grid-tint);
 }
 .sheets-functions button[aria-selected='true'] strong {

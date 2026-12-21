@@ -212,8 +212,8 @@
 .sheets-editor {
   --grid-line: color-mix(in srgb, var(--foreground) 13%, var(--background));
   --grid-head: color-mix(in srgb, var(--foreground) 4%, var(--background));
-  --grid-tint: color-mix(in srgb, var(--primary) 9%, var(--background));
-  --grid-focus: var(--floe-accent-ink);
+  --grid-tint: color-mix(in srgb, var(--redeven-selection-source) 9%, var(--background));
+  --grid-focus: var(--redeven-selection-source);
   position: relative;
   display: flex;
   flex-direction: column;

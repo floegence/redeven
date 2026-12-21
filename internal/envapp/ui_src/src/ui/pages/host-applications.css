@@ -58,7 +58,7 @@
 @container(max-width:380px) { .host-apps-filters,.host-apps-search,.host-apps-category{width:100%} }
 @media(prefers-reduced-motion:reduce) { .host-app-tile,.host-app-open-icon,.host-app-tile-affordance .host-app-status-dot{transition:none} }
 .host-apps .host-app-tile[aria-busy=true] { position:relative; overflow:hidden; opacity:1; cursor:progress; }
-.host-app-tile[aria-busy=true]::after { content:""; position:absolute; bottom:0; left:0; width:40%; height:2px; background:var(--primary); opacity:.45; animation:host-app-progress 1.8s ease-in-out infinite; }
+.host-app-tile[aria-busy=true]::after { content:""; position:absolute; bottom:0; left:0; width:40%; height:2px; background:var(--redeven-running); opacity:.45; animation:host-app-progress 1.8s ease-in-out infinite; }
 .host-app-launch-indicator { width:12px; height:12px; border:1.5px solid var(--border); border-top-color:var(--muted-foreground); border-radius:50%; flex-shrink:0; animation:host-app-spin .9s linear infinite; }
 @keyframes host-app-progress { from{transform:translateX(-110%)}to{transform:translateX(360%)} }
 @keyframes host-app-spin { to{transform:rotate(360deg)} }

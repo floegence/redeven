@@ -1510,7 +1510,7 @@
 }
 .tessiven-memberships button:hover,
 .tessiven-memberships button[aria-current='location'] {
-  background: color-mix(in oklab, var(--primary) 8%, var(--card));
+  background: color-mix(in oklab, var(--redeven-selection-source, var(--ring)) 8%, var(--card));
 }
 .tessiven-popup .tessiven-ask-flower {
   display: flex;
@@ -1732,7 +1732,7 @@
   width: 12px;
   height: 12px;
   border: 1.5px solid var(--border);
-  border-top-color: var(--primary);
+  border-top-color: var(--redeven-running, var(--ring));
   border-radius: 50%;
   animation: tessiven-layout-spin 800ms linear infinite;
 }
@@ -1998,7 +1998,7 @@
 .tessiven-runtimes-controls input { min-width: 0; flex: 1; }
 .tessiven-runtime-list { height: min(58dvh, 600px); overflow: auto; display: grid; gap: 12px; }
 .tessiven-runtime-card { border: 1px solid var(--border); border-radius: 12px; padding: 16px; display: grid; gap: 8px; }
-.tessiven-runtime-card[data-selected="true"] { border-color: var(--primary); }
+.tessiven-runtime-card[data-selected="true"] { border-color: var(--redeven-selection-source, var(--ring)); }
 .tessiven-runtime-card-title { display: grid; gap: 4px; text-align: left; cursor: pointer; }
 .tessiven-runtime-card small, .tessiven-runtime-card p { color: var(--muted-foreground); }
 .tessiven-runtime-card code { overflow-wrap: anywhere; font-size: 11px; }

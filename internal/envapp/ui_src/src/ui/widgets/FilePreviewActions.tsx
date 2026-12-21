@@ -250,7 +250,7 @@ export function FilePreviewActions(props: FilePreviewActionsProps) {
             {(action) => (
               <button
                 type="button"
-                class={cn(buttonClass(), action.id === 'copy' && pathCopied() && 'bg-primary/10 text-primary')}
+                class={cn(buttonClass(), action.id === 'copy' && pathCopied() && 'bg-success/10 text-success')}
                 disabled={action.disabled?.()}
                 aria-label={action.label()}
                 title={action.label()}
@@ -274,7 +274,7 @@ export function FilePreviewActions(props: FilePreviewActionsProps) {
         <button
           ref={trigger}
           type="button"
-          class={cn(buttonClass(), pathCopied() && 'bg-primary/10 text-primary')}
+          class={cn(buttonClass(), pathCopied() && 'bg-success/10 text-success')}
           aria-label={i18n.t('filePreview.moreActions')}
           title={i18n.t(pathCopied() ? 'filePreview.pathCopied' : 'filePreview.moreActions')}
           aria-haspopup="menu"

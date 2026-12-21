@@ -101,7 +101,7 @@ html:not(.dark) .redeven-welcome-surface {
 .redeven-center-actions button[aria-busy='true'],
 .redeven-console-icon-button[aria-busy='true']:disabled {
   opacity: 1;
-  color: var(--primary);
+  color: var(--redeven-running);
   cursor: progress;
 }
 
@@ -145,7 +145,7 @@ html:not(.dark) .redeven-welcome-surface {
 }
 
 .redeven-flower-topbar-button[aria-current='page'] {
-  color: var(--primary);
+  color: var(--redeven-selection-ink);
 }
 
 /* The Tessiven mark sets its own pixel box outside Tailwind's layers, so a size
@@ -348,23 +348,12 @@ html:not(.dark) .redeven-welcome-surface {
   }
 }
 
-/* Keep one opaque carrying plane through connection changes and hover. A
- * background shorthand would remove the old gradient instantly, exposing the
- * page while background-color interpolates from transparent. The gentle ink
- * wash retains the status tint and reverses from the current painted color.
- * Cards group independent controls, so their contour and geometry stay still. */
+/* Keep a single opaque plane through connection changes and hover. Status
+ * belongs to the dot and label, independent of the selected access route. */
 @media (hover: hover) and (pointer: fine) and (forced-colors: none) {
   .redeven-environment-card:hover {
     background-color: color-mix(in srgb, var(--foreground) 2%, var(--redeven-environment-card-plane));
   }
-}
-
-.redeven-environment-card--featured {
-  --redeven-environment-card-plane: color-mix(in srgb, var(--primary) 3%, var(--redeven-welcome-card));
-}
-
-.redeven-environment-card--open {
-  --redeven-environment-card-plane: color-mix(in srgb, var(--success) 3%, var(--redeven-welcome-card));
 }
 
 .redeven-environment-card__flower-button {
@@ -794,7 +783,7 @@ html:not(.dark) .redeven-welcome-surface {
 }
 
 .redeven-card-endpoint-row[data-selected] .redeven-card-endpoint-value {
-  color: var(--primary);
+  color: var(--redeven-selection-ink);
 }
 
 .redeven-endpoint-actions {
@@ -1185,7 +1174,7 @@ html:not(.dark) .redeven-endpoint-qr-panel {
   bottom: -2px;
   height: 3px;
   border-radius: 3px;
-  background-color: var(--primary);
+  background-color: var(--redeven-selection-source);
 }
 
 .redeven-console-tab:focus-visible {
@@ -1243,8 +1232,9 @@ html:not(.dark) .redeven-center-navigation {
 }
 
 .redeven-provider-pill[data-active='true'] {
-  background: var(--foreground);
-  color: var(--background);
+  background: var(--redeven-filter-bg);
+  border-color: var(--redeven-filter-edge);
+  color: var(--redeven-filter-fg);
   transition: none;
 }
 
@@ -1264,15 +1254,15 @@ html:not(.dark) .redeven-center-navigation {
   align-items: center;
   gap: var(--floe-gap-inline);
   height: var(--floe-control-height-xs);
-  border: 1px solid var(--primary);
+  border: 1px solid var(--redeven-filter-edge);
   border-radius: var(--floe-radius-sm);
-  background: var(--primary);
+  background: var(--redeven-filter-bg);
   padding: 0 var(--floe-control-padding-sm);
   font-size: var(--floe-type-supporting);
   line-height: var(--floe-line-control);
   font-weight: 500;
   letter-spacing: var(--floe-tracking-normal, normal);
-  color: var(--primary-foreground);
+  color: var(--redeven-filter-fg);
   transition: none;
 }
 
@@ -1520,8 +1510,9 @@ html:not(.dark) .redeven-center-navigation {
   box-shadow: 0 0 0 .15rem color-mix(in srgb, currentColor 13%, transparent);
 }
 
-.redeven-status-indicator[data-tone='success'] { color: var(--success); }
-.redeven-status-indicator[data-tone='primary'] { color: var(--primary); }
+.redeven-status-indicator[data-tone='success'] { color: var(--foreground); }
+.redeven-status-indicator[data-tone='success'] .redeven-status-indicator__dot { color: var(--success); }
+.redeven-status-indicator[data-tone='primary'] { color: var(--redeven-running); }
 .redeven-status-indicator[data-tone='warning'] { color: var(--warning); }
 .redeven-status-indicator[data-tone='neutral'] { color: var(--muted-foreground); }
 
@@ -1553,8 +1544,8 @@ html:not(.dark) .redeven-center-navigation {
 }
 
 .redeven-console-icon-button[data-active='true'] {
-  background: color-mix(in srgb, var(--primary) 12%, transparent);
-  color: var(--primary);
+  background: color-mix(in srgb, var(--redeven-selection-source) 12%, transparent);
+  color: var(--redeven-selection-ink);
 }
 
 .redeven-console-icon-button:hover {
@@ -1706,7 +1697,7 @@ html:not(.dark) .redeven-center-navigation {
 
 .redeven-split-action-trigger--progress {
   cursor: pointer;
-  border-left: 2px solid color-mix(in srgb, var(--primary) 58%, transparent);
+  border-left: 2px solid color-mix(in srgb, var(--redeven-running) 58%, transparent);
 }
 
 .redeven-split-action-trigger--attention {
@@ -2387,15 +2378,15 @@ html:not(.dark) .redeven-center-navigation {
 
 .redeven-environment-progress__status {
   flex: 0 0 auto;
-  border: 1px solid color-mix(in srgb, var(--primary) 22%, transparent);
+  border: 1px solid color-mix(in srgb, var(--redeven-running) 22%, transparent);
   border-radius: 9999px;
-  background: color-mix(in srgb, var(--primary) 6%, transparent);
+  background: color-mix(in srgb, var(--redeven-running) 6%, transparent);
   padding: 0.12rem 0.45rem;
   font-size: var(--floe-type-caption);
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: color-mix(in srgb, var(--primary) 62%, var(--foreground) 38%);
+  color: color-mix(in srgb, var(--redeven-running) 62%, var(--foreground) 38%);
   transition:
     border-color 120ms ease, background-color 120ms ease, color 120ms ease;
 }
@@ -2468,8 +2459,8 @@ html:not(.dark) .redeven-center-navigation {
 }
 
 .redeven-environment-progress__step-dot[data-state='active'] {
-  background: color-mix(in srgb, var(--primary) 72%, var(--redeven-surface-highlight-source) 28%);
-  border: 1.5px solid color-mix(in srgb, var(--primary) 56%, transparent);
+  background: color-mix(in srgb, var(--redeven-running) 72%, var(--redeven-surface-highlight-source) 28%);
+  border: 1.5px solid color-mix(in srgb, var(--redeven-running) 56%, transparent);
   box-shadow: none;
   animation: none;
 }
@@ -2583,7 +2574,7 @@ html:not(.dark) .redeven-center-navigation {
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: var(--primary);
+  background: var(--redeven-running);
   transition: width 100ms linear;
 }
 
@@ -2642,16 +2633,16 @@ html:not(.dark) .redeven-center-navigation {
   height: 100%;
   min-width: 0.28rem;
   border-radius: inherit;
-  background: linear-gradient(90deg, color-mix(in srgb, var(--primary) 76%, var(--redeven-surface-highlight-source) 24%), color-mix(in srgb, var(--success) 58%, var(--primary)));
+  background: linear-gradient(90deg, color-mix(in srgb, var(--redeven-running) 76%, var(--redeven-surface-highlight-source) 24%), color-mix(in srgb, var(--success) 58%, var(--redeven-running)));
   transition: width 250ms ease;
 }
 
 .redeven-environment-progress__meter[data-plan-state='planning'] span {
   background: linear-gradient(
     90deg,
-    color-mix(in srgb, var(--primary) 28%, transparent),
-    color-mix(in srgb, var(--primary) 76%, var(--redeven-surface-highlight-source) 24%),
-    color-mix(in srgb, var(--primary) 28%, transparent)
+    color-mix(in srgb, var(--redeven-running) 28%, transparent),
+    color-mix(in srgb, var(--redeven-running) 76%, var(--redeven-surface-highlight-source) 24%),
+    color-mix(in srgb, var(--redeven-running) 28%, transparent)
   );
   background-size: 180% 100%;
   animation: redeven-runtime-planning-meter 1.2s ease-in-out infinite;
@@ -2828,11 +2819,11 @@ html:not(.dark) .redeven-empty-panel {
 
 .redeven-visibility-card[aria-checked='true'] {
   background-image:
-    linear-gradient(135deg, color-mix(in srgb, var(--primary) 8%, transparent), transparent 48%);
+    linear-gradient(135deg, color-mix(in srgb, var(--redeven-selection-source) 8%, transparent), transparent 48%);
 }
 
 .redeven-visibility-card:focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--primary) 60%, transparent);
+  outline: 2px solid color-mix(in srgb, var(--ring) 60%, transparent);
   outline-offset: 2px;
 }
 
@@ -2857,7 +2848,7 @@ html:not(.dark) .redeven-empty-panel {
 }
 
 .redeven-settings-state-card--current[data-status-tone='primary'] .redeven-settings-runtime-status {
-  color: var(--primary);
+  color: var(--redeven-running);
 }
 
 .redeven-settings-state-card--current[data-status-tone='warning'] .redeven-settings-runtime-status {
@@ -4023,7 +4014,7 @@ html.dark .redeven-gateway-mark {
 .redeven-cloud-account-status[data-tone="neutral"] { color: var(--muted-foreground); }
 .redeven-cloud-account-status[data-tone="success"] { color: var(--success); }
 .redeven-cloud-account-status[data-tone="warning"] { color: var(--warning); }
-.redeven-cloud-account-status[data-tone="primary"] { color: var(--primary); }
+.redeven-cloud-account-status[data-tone="primary"] { color: var(--redeven-running); }
 .redeven-cloud-account-stale, .redeven-cloud-account-sync-time { color: var(--muted-foreground); }
 .redeven-cloud-account-details-trigger { cursor: pointer; color: var(--muted-foreground); text-decoration: underline; text-underline-offset: .2em; }
 .redeven-cloud-account-details-trigger:hover { color: var(--foreground); }

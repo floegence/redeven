@@ -515,7 +515,7 @@ export function RuntimeMonitorPanel(props: RuntimeMonitorPanelProps) {
 
   const RetryReadings = () => <Button size="sm" variant="outline" loading={loading()} disabled={loading()} onClick={() => void fetchOnce()}>{i18n.t('common.actions.retry')}</Button>;
 
-  const activeSortClass = 'bg-primary/10 text-primary';
+  const activeSortClass = 'bg-[var(--floe-state-selected)] text-[var(--redeven-selection-ink)]';
   const inactiveSortClass = 'text-muted-foreground hover:text-foreground hover:bg-muted/50';
 
   return (
@@ -651,7 +651,7 @@ export function RuntimeMonitorPanel(props: RuntimeMonitorPanelProps) {
                           };
                           return (
                             <tr
-                              class={`h-[var(--floe-row-height)] border-b border-border/40 cursor-pointer transition-colors ${selected() ? 'bg-primary/10 hover:bg-primary/10' : 'hover:bg-muted/30'}`}
+                              class={`h-[var(--floe-row-height)] border-b border-border/40 cursor-pointer transition-colors ${selected() ? 'bg-[var(--floe-state-selected)] hover:bg-[var(--floe-state-selected)]' : 'hover:bg-muted/30'}`}
                               data-monitor-process-selected={selected() ? 'true' : 'false'}
                               onClick={() => setSelectedProcessPid(pid)}
                               onContextMenu={(event) => openProcessContextMenu(event, proc)}

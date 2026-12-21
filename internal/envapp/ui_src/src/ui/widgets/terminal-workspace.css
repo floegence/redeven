@@ -106,7 +106,7 @@
 .terminal-view-row[data-drop-edge]::after { content: ''; position: absolute; inset-inline: 4px; height: 2px; border-radius: 1px; background: var(--primary); pointer-events: none; }
 .terminal-view-row[data-drop-edge='before']::after { top: 0; }
 .terminal-view-row[data-drop-edge='after']::after { bottom: 0; }
-.terminal-view-selected { background: var(--floe-state-selected); }
+.terminal-view-selected, .terminal-view-selected:hover { background: var(--floe-state-selected); }
 .terminal-view-select { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 0; height: 34px; padding: 0 8px; font-size: 12px; text-align: left; cursor: pointer; border-radius: 6px; }
 .terminal-view-select:focus-visible { outline: 1px solid var(--sidebar-ring); outline-offset: -1px; }
 [data-terminal-layout-preview] { display: block; width: 100%; height: 100%; fill: currentColor; }

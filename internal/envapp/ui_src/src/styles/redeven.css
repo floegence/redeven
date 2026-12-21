@@ -1,3 +1,4 @@
+@import './interaction-colors.css';
 @import './loadingCurtain.css';
 @import './settings-controls.css';
 @import './native-controls.css';
@@ -63,8 +64,8 @@
   width: 20px;
   height: 20px;
   border: 2px solid var(--border);
-  border-top-color: var(--primary);
-  border-right-color: var(--primary);
+  border-top-color: var(--redeven-running);
+  border-right-color: var(--redeven-running);
   border-radius: 50%;
   animation: managed-release-loading-spin 800ms linear infinite;
 }
@@ -277,7 +278,7 @@
   --redeven-stroke-control-strong: var(--ring);
   --redeven-stroke-divider: var(--theme-part-redeven-stroke-divider, color-mix(in srgb, var(--foreground) 8.5%, var(--redeven-surface-panel)));
   /* Settings own one semantic hierarchy across every Floe shell preset. */
-  --redeven-settings-selection-source: var(--ring, var(--primary));
+  --redeven-settings-selection-source: var(--redeven-selection-source);
   --redeven-settings-contrast-source: var(--redeven-surface-shadow-source);
   --redeven-settings-header-bg: var(--theme-part-redeven-settings-header-bg, var(--redeven-surface-panel));
   --redeven-settings-sidebar-bg: var(--theme-part-redeven-settings-sidebar-bg, color-mix(in srgb, var(--sidebar) 82%, var(--redeven-surface-main) 18%));
@@ -299,17 +300,17 @@
   --redeven-settings-note-fg: var(--theme-part-redeven-settings-note-fg, var(--muted-foreground));
   --redeven-settings-selection-bg: var(--theme-part-redeven-settings-selection-bg, color-mix(in srgb, var(--redeven-settings-selection-source) 18%, var(--redeven-settings-panel-bg)));
   --redeven-settings-selection-fg: var(--theme-part-redeven-settings-selection-fg, color-mix(in srgb, var(--foreground) 78%, var(--redeven-settings-contrast-source) 22%));
-  --redeven-settings-selection-indicator: var(--theme-part-redeven-settings-selection-indicator, color-mix(in srgb, var(--ring) 82%, var(--foreground) 18%));
+  --redeven-settings-selection-indicator: var(--theme-part-redeven-settings-selection-indicator, color-mix(in srgb, var(--redeven-selection-source) 82%, var(--foreground) 18%));
   --redeven-settings-choice-selected-bg: var(--theme-part-redeven-settings-choice-selected-bg, color-mix(in srgb, var(--redeven-settings-selection-source) 8%, var(--redeven-settings-inset-bg)));
   --redeven-settings-choice-selected-border: var(--theme-part-redeven-settings-choice-selected-border, var(--redeven-settings-selection-indicator));
   --redeven-settings-control-border: var(--theme-part-redeven-settings-control-border, color-mix(in srgb, var(--foreground) 24%, var(--redeven-settings-inset-bg)));
   --git-table-gridline: var(--redeven-stroke-divider);
-  --git-browser-selection-source: var(--ring);
-  --git-browser-selection-accent: var(--ring);
+  --git-browser-selection-source: var(--redeven-selection-source);
+  --git-browser-selection-accent: var(--redeven-selection-ink);
   --git-browser-hover-bg: color-mix(in srgb, var(--foreground) 5%, var(--redeven-surface-panel));
   --git-browser-selection-bg: var(--theme-part-git-browser-selection-bg, color-mix(in srgb, var(--git-browser-selection-source) 10%, var(--redeven-surface-panel)));
   --git-browser-selection-border: var(--theme-part-git-browser-selection-border, color-mix(in srgb, var(--git-browser-selection-source) 32%, var(--redeven-stroke-divider)));
-  --git-browser-focus-ring: var(--git-browser-selection-accent);
+  --git-browser-focus-ring: var(--ring);
   --git-browser-selection-fg: var(--theme-part-git-browser-selection-fg, var(--foreground));
   --git-browser-selection-secondary-fg: color-mix(in srgb, var(--muted-foreground) 72%, var(--foreground) 28%);
   --git-browser-selection-chip-bg: color-mix(in srgb, var(--git-browser-selection-source) 12%, var(--redeven-surface-panel));
@@ -322,7 +323,7 @@
   --redeven-shadow-color: color-mix(in srgb, var(--redeven-surface-shadow-source) 18%, transparent);
   --redeven-shadow-soft: 0 1px 2px color-mix(in srgb, var(--redeven-surface-shadow-source) 10%, transparent), 0 10px 24px -20px color-mix(in srgb, var(--redeven-surface-shadow-source) 22%, transparent);
   --redeven-overlay-scrim: color-mix(in srgb, var(--redeven-surface-shadow-source) 46%, transparent);
-  --redeven-status-primary: var(--primary);
+  --redeven-status-primary: var(--redeven-running);
   --redeven-status-info: var(--info, var(--primary));
   --redeven-status-success: var(--success, var(--primary));
   --redeven-status-warning: var(--warning, var(--primary));
@@ -395,9 +396,8 @@
 :root.dark {
   --redeven-settings-contrast-source: var(--redeven-surface-highlight-source);
   --redeven-overlay-scrim: color-mix(in srgb, var(--redeven-surface-shadow-source) 68%, transparent);
-  --git-browser-selection-accent: color-mix(in srgb, var(--ring) 92%, var(--foreground) 8%);
   --git-browser-hover-bg: color-mix(in srgb, var(--foreground) 1%, var(--redeven-surface-panel));
-  --git-browser-selection-bg: var(--theme-part-git-browser-selection-bg, color-mix(in srgb, var(--git-browser-selection-source) 28%, var(--redeven-surface-panel)));
+  --git-browser-selection-bg: var(--theme-part-git-browser-selection-bg, color-mix(in srgb, var(--git-browser-selection-source) 17%, var(--redeven-surface-panel)));
   --git-browser-selection-border: var(--theme-part-git-browser-selection-border, color-mix(in srgb, var(--git-browser-selection-source) 36%, var(--redeven-stroke-divider)));
   --git-browser-selection-secondary-fg: color-mix(in srgb, var(--muted-foreground) 50%, var(--git-browser-selection-fg));
   --git-browser-selection-chip-bg: color-mix(in srgb, var(--git-browser-selection-source) 15%, var(--redeven-surface-panel));
@@ -670,14 +670,16 @@
 }
 
 .browser-mode-switch button[aria-checked='true'] {
-  background: var(--redeven-surface-panel);
-  color: var(--foreground);
-  border-color: var(--border);
+  background: var(--redeven-choice-bg);
+  color: var(--redeven-choice-fg);
+  border-color: var(--redeven-choice-bg);
   box-shadow: 0 1px 3px color-mix(in srgb, var(--foreground) 9%, transparent);
   font-weight: 600;
 }
 
-.browser-mode-switch button[aria-checked='true'] svg { color: var(--primary); }
+/* Paint the visible label and glyph against the new face even while the
+   button's inherited color is transitioning. */
+.browser-mode-switch button[aria-checked='true'] > :is(svg, span) { color: var(--redeven-choice-fg); }
 
 .browser-mode-transition-stack {
   contain: layout paint;
@@ -1482,8 +1484,8 @@ html.dark .git-changes-table-pending {
 
 .redeven-surface-segmented__item--active {
   border-color: transparent !important;
-  background: var(--primary) !important;
-  color: var(--primary-foreground) !important;
+  background: var(--redeven-choice-bg) !important;
+  color: var(--redeven-choice-fg) !important;
   box-shadow: none;
 }
 
@@ -2569,7 +2571,7 @@ html.dark .git-changes-table-pending {
 }
 
 .chat-shell-output-toggle:focus-visible {
-  outline: 1px solid color-mix(in srgb, var(--primary) 52%, transparent);
+  outline: 1px solid color-mix(in srgb, var(--ring) 52%, transparent);
   outline-offset: 1px;
   border-radius: var(--floe-radius-xs);
 }
@@ -2861,7 +2863,7 @@ a.chat-sources-cell-url:visited {
 }
 
 a.chat-sources-cell-url:focus-visible {
-  outline: 2px solid color-mix(in srgb, var(--primary) 62%, transparent);
+  outline: 2px solid color-mix(in srgb, var(--ring) 62%, transparent);
   outline-offset: 2px;
   border-radius: 0.25rem;
 }
@@ -3004,12 +3006,12 @@ a.chat-sources-cell-url:focus-visible {
   justify-content: center;
   min-width: 4.25rem;
   border-radius: 9999px;
-  border: 1px solid color-mix(in srgb, var(--primary) 28%, transparent);
+  border: 1px solid color-mix(in srgb, var(--redeven-running) 28%, transparent);
   padding: 0.125rem 0.5rem;
   font-size: 0.625rem;
   font-weight: 600;
-  color: var(--primary);
-  background-color: color-mix(in srgb, var(--primary) 12%, transparent);
+  color: var(--redeven-running);
+  background-color: color-mix(in srgb, var(--redeven-running) 12%, transparent);
 }
 
 .chat-todos-meta {
@@ -3087,9 +3089,9 @@ a.chat-sources-cell-url:focus-visible {
 }
 
 .chat-todos-check-in_progress {
-  border-color: color-mix(in srgb, var(--primary) 45%, var(--border));
-  background-color: color-mix(in srgb, var(--primary) 8%, transparent);
-  color: var(--primary);
+  border-color: color-mix(in srgb, var(--redeven-running) 45%, var(--border));
+  background-color: color-mix(in srgb, var(--redeven-running) 8%, transparent);
+  color: var(--redeven-running);
 }
 
 .chat-todos-check-completed {
@@ -3130,9 +3132,9 @@ a.chat-sources-cell-url:focus-visible {
 }
 
 .chat-todos-status-progress {
-  background-color: color-mix(in srgb, var(--primary) 10%, transparent);
-  color: var(--primary);
-  border-color: color-mix(in srgb, var(--primary) 22%, transparent);
+  background-color: color-mix(in srgb, var(--redeven-running) 10%, transparent);
+  color: var(--redeven-running);
+  border-color: color-mix(in srgb, var(--redeven-running) 22%, transparent);
 }
 
 .chat-todos-status-completed {

@@ -1,0 +1,37 @@
+/* Selection follows the theme's navigation hue. Floe owns the translucent
+   row, rail and hover fills. Actions keep the original primary pair. Resolve
+   locally for embedded palettes and unsaved Theme Studio previews. */
+:root,
+.redeven-theme-preview__stage,
+.terminal-work-area,
+.tr-chat {
+  --redeven-selection-source: var(--activity-bar-foreground-active, var(--ring));
+  --redeven-selection-ink: color-mix(in srgb, var(--redeven-selection-source) 52%, var(--foreground));
+  --redeven-selection-secondary: color-mix(in srgb, var(--muted-foreground) 60%, var(--redeven-selection-ink));
+  --redeven-choice-bg: color-mix(in srgb, var(--redeven-selection-source) 50%, var(--muted-foreground));
+  --redeven-choice-fg: var(--background);
+  --redeven-filter-bg: color-mix(in srgb, var(--redeven-choice-bg) 12%, var(--background));
+  --redeven-filter-edge: color-mix(in srgb, var(--redeven-choice-bg) 80%, var(--foreground));
+  --redeven-filter-fg: var(--redeven-selection-ink);
+  --redeven-running: color-mix(in srgb, color-mix(in srgb, var(--info) 50%, var(--success)) 65%, var(--foreground));
+}
+
+/* Some paper palettes use a deliberately narrow foreground range. Keep
+   secondary labels legible when the row underneath is tinted. */
+:root:not(.dark) {
+  --redeven-selection-secondary: oklch(from color-mix(in srgb, var(--muted-foreground) 60%, var(--foreground)) min(l, 0.46) c h);
+}
+
+/* A terminal palette can have the opposite polarity to the shell. */
+.terminal-work-area,
+.tr-chat { --redeven-selection-source: var(--info); }
+
+:root:is([data-floe-theme-features~='high-contrast'], :is([data-floe-shell-theme='hc-light'], [data-floe-shell-theme='hc-dark']):not([data-floe-theme-features])) {
+  --redeven-choice-bg: var(--primary);
+  --redeven-choice-fg: var(--primary-foreground);
+  --redeven-filter-bg: var(--primary);
+  --redeven-filter-edge: var(--primary);
+  --redeven-filter-fg: var(--primary-foreground);
+  --redeven-selection-ink: var(--sidebar-accent-foreground);
+  --redeven-selection-secondary: var(--sidebar-accent-foreground);
+}

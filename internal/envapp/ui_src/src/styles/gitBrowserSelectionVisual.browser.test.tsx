@@ -116,7 +116,7 @@ afterEach(() => {
 
 describe('Git browser rendered selection contract', () => {
   it.each(['standard', 'soft-neumorphic'])('keeps selected, hovered, focused, and current states distinct in every built-in theme with %s', async (material) => {
-    expect.soft(builtInShellThemePresets).toHaveLength(29);
+    expect.soft(builtInShellThemePresets).toHaveLength(31);
     document.documentElement.dataset.floeSurfaceStyle = material;
 
     for (const preset of builtInShellThemePresets) {
@@ -163,7 +163,8 @@ describe('Git browser rendered selection contract', () => {
       const currentOnSelectedStyle = getComputedStyle(currentOnSelected);
       const panelBackground = panelStyle.backgroundColor;
       const selectionSource = resolvedThemeColor('--git-browser-selection-source');
-      const selectionAccent = resolvedThemeColor('--git-browser-selection-accent');
+      const selectionHue = resolvedThemeColor('--redeven-selection-source');
+      const focusRing = resolvedThemeColor('--git-browser-focus-ring');
       const themeRing = resolvedThemeColor('--ring');
 
       const treeStyle = getComputedStyle(treeRow);
@@ -194,8 +195,8 @@ describe('Git browser rendered selection contract', () => {
       expect.soft(currentOnSelectedStyle.color, `${preset.name} current selected color`).toBe(currentStyle.color);
       expect.soft(currentOnSelectedStyle.backgroundColor, `${preset.name} current selected background`).toBe(currentStyle.backgroundColor);
       expect.soft(currentOnSelectedStyle.borderColor, `${preset.name} current selected border`).toBe(currentStyle.borderColor);
-      expect.soft(deltaEOK(selectionSource, themeRing), `${preset.name} theme interaction source`).toBeLessThanOrEqual(0.004);
-      expect.soft(deltaEOK(selectionAccent, themeRing), `${preset.name} native focus accent`).toBeLessThanOrEqual(0.04);
+      expect.soft(deltaEOK(selectionSource, selectionHue), `${preset.name} theme interaction source`).toBeLessThanOrEqual(0.004);
+      expect.soft(deltaEOK(focusRing, themeRing), `${preset.name} native focus accent`).toBeLessThanOrEqual(0.04);
       disposeControls();
     }
   });

@@ -694,7 +694,7 @@
 .docs-compose-controls button[aria-pressed='true'] {
   font-weight: 600;
   background: var(--floe-state-selected);
-  color: var(--floe-accent-ink);
+  color: var(--redeven-selection-ink);
 }
 .docs-ideas button:hover,
 .docs-selection button:hover,
@@ -766,7 +766,7 @@
 .docs-change input {
   width: 16px;
   height: 16px;
-  accent-color: var(--primary);
+  accent-color: var(--redeven-choice-bg);
 }
 .docs-change .docs-diff {
   padding: 10px 12px;
@@ -921,7 +921,7 @@
   color: var(--foreground);
 }
 .docs-type:focus-visible {
-  outline: 2px solid var(--floe-accent-ink);
+  outline: 2px solid var(--ring);
   outline-offset: 1px;
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -1086,7 +1086,7 @@
   width: 100%;
 }
 .docs-outline > div button[aria-current] {
-  color: var(--floe-accent-ink);
+  color: var(--redeven-selection-ink);
 }
 .docs-command {
   position: absolute;
@@ -1245,7 +1245,7 @@
 .docs-references button[aria-selected='true'],
 .docs-joint-source button[aria-pressed='true'] {
   background: var(--floe-state-selected);
-  color: var(--floe-accent-ink);
+  color: var(--redeven-selection-ink);
   font-weight: 600;
 }
 .docs-references button > span,
