@@ -345,7 +345,7 @@ describe('Redi final thread cache and workspace transport', () => {
     expect(markThreadRead.mock.calls.map((call) => call[1].activity_revision)).toEqual([7, 9]);
   });
 
-  it('keeps a running Subagent window open and orders HTTP, live, and reconnect current views', async () => {
+  it.each(['following', 'reading'])('keeps a running Subagent window open and orders HTTP, live, and reconnect current views while %s', async mode => {
     const parent = thread({
       thread_id: 'thread-parent-live-subagent',
       title: 'Parent research task',
@@ -560,6 +560,13 @@ describe('Redi final thread cache and workspace transport', () => {
     await waitFor(() => runningToolButton.getAttribute('aria-expanded') === 'true');
     await waitFor(() => Boolean(detail.querySelector('.flower-activity-terminal-output')));
     const terminalViewport = detail.querySelector('.flower-activity-terminal-output');
+    if (mode === 'reading') {
+      // Opening details alone keeps following. Only actual travel should
+      // keep the child at this position through all 300 incoming updates.
+      childViewport.dispatchEvent(new WheelEvent('wheel', { deltaY: -60, bubbles: true }));
+      childScrollTop = 740;
+      childViewport.dispatchEvent(new Event('scroll'));
+    }
 
     Object.defineProperty(childViewport, 'scrollHeight', { configurable: true, value: 1_600 });
     for (let viewVersion = 10; viewVersion <= 309; viewVersion += 1) {
@@ -580,7 +587,8 @@ describe('Redi final thread cache and workspace transport', () => {
     expect(detail.querySelector('[data-flower-activity-item-id="child-tool-live"]')).toBe(runningToolRow);
     expect([...detail.querySelectorAll<HTMLElement>('[data-flower-activity-item-id]')].map(row => row.dataset.flowerActivityItemId))
       .toEqual(['inspection-child-tool-live', 'child-tool-live', 'child-tool-peer']);
-    expect(childViewport.scrollTop).toBeLessThan(1_180);
+    if (mode === 'reading') expect(Math.abs(childViewport.scrollTop - 740)).toBeLessThanOrEqual(1);
+    else await waitFor(() => childViewport.scrollTop === 1_200);
     expect(parentViewport.scrollTop).toBe(800);
     expect(terminalViewport?.textContent).toContain('stream chunk 301');
 
@@ -609,9 +617,12 @@ describe('Redi final thread cache and workspace transport', () => {
     // Wait for the paced follow animation after processing the child burst.
     await waitFor(() => parentViewport.scrollTop === 1_200, 3000);
 
-    await waitFor(() => Boolean(detail.querySelector('[data-flower-scroll-to-latest]')));
-    const childScrollToLatest = detail.querySelector('[data-flower-scroll-to-latest]') as HTMLButtonElement;
-    childScrollToLatest.click();
+    if (mode === 'reading') {
+      expect(Math.abs(childViewport.scrollTop - 740)).toBeLessThanOrEqual(1);
+      await waitFor(() => Boolean(detail.querySelector('[data-flower-scroll-to-latest]')));
+      const childScrollToLatest = detail.querySelector('[data-flower-scroll-to-latest]') as HTMLButtonElement;
+      childScrollToLatest.click();
+    } else expect(detail.querySelector('[data-flower-scroll-to-latest]')).toBeNull();
     await waitFor(() => childViewport.scrollTop === 1_200);
     expect(parentViewport.scrollTop).toBe(1_200);
 
