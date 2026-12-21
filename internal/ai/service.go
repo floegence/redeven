@@ -728,7 +728,7 @@ func NewServiceContext(ctx context.Context, opts Options) (*Service, error) {
 			return nil, errors.Join(err, svc.Close())
 		}
 	}
-	svc.installHandoff()
+	svc.installTerminalSharing()
 	if !opts.DeferExecution {
 		if err := svc.Activate(ctx); err != nil {
 			return nil, errors.Join(err, svc.Close())

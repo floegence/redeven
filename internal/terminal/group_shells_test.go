@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	termgo "github.com/floegence/floeterm/terminal-go"
 	"github.com/floegence/redeven/internal/session"
 	"github.com/floegence/redeven/internal/sessionrpc"
 )
@@ -123,14 +124,29 @@ func TestGroupAgentsHandOffDefaultShellPTY(t *testing.T) {
 				t.Fatalf("%s: missing expected %s", agent, name)
 			}
 			awaitFile("started", fmt.Sprint(pid))
-			if got, writable, err := manager.SharedTerminal(t.Context(), viewer, "", session.ID); err != nil || got != session || writable {
-				t.Fatalf("registered agent observation: writable=%v err=%v", writable, err)
+			if got, writable, err := manager.SharedTerminal(t.Context(), viewer, "", session.ID); err != nil || got != session || !writable {
+				t.Fatalf("registered agent sharing: writable=%v err=%v", writable, err)
 			}
 			if _, err := manager.SharedShell(t.Context(), viewer, "", session.ID); err == nil {
 				t.Fatal("agent accepted as a writable shell")
 			}
 			awaitFile("handoff", fmt.Sprintln(pid))
-			if _, err := session.PTY.Write([]byte("still interactive\n")); err != nil {
+			writer, err := session.ShareInput()
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer writer.Release()
+			if err = session.AttachSemanticView("user", "local", 1); err != nil {
+				t.Fatal(err)
+			}
+			if err = session.Interact("user", "local", 1, 0, []byte("still ")); err != nil {
+				t.Fatal(err)
+			}
+			frame, ok := session.LatestPresentation()
+			if !ok {
+				t.Fatal("missing screen")
+			}
+			if err = writer.Send(t.Context(), frame.Sequence, termgo.SemanticInput{Kind: "text", Text: "interactive"}, true); err != nil {
 				t.Fatal(err)
 			}
 			awaitFile("reply", "still interactive")

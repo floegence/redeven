@@ -3,7 +3,7 @@ type: Frontend Contract
 title: Env App terminal and surface composition
 tags: [architecture, env-app, terminal, ui]
 lifecycle: contract
-reviewed_at: "2026-12-20"
+reviewed_at: "2026-12-21"
 ---
 # Summary
 
@@ -19,7 +19,7 @@ Floeterm owns presets/rendering. `.terminal-theme.json` v1 allows only `kind: te
 
 `redeven theme terminal list/schema/export/validate/import` manages files apart from preferences and sessions. Design with Redi uses [scoped import](../desktop/desktop-shell-theme-state.md) with terminal checks/storage. Stage drafts in Settings. Install deliveries from preview.
 
-The [floating terminal](../ui/flower-terminal-activity.md#shared-shell-controls) shares a PTY without a slot. Only its focused human controller sets geometry. Check IME, immediate and queued input and ordered resize ACK before handback. Never reactivate earlier controllers.
+The [floating terminal](../ui/flower-terminal-activity.md#shared-shell-controls) shares a PTY without a slot. Only its focused human controller sets geometry. Human focus changes preserve sharing. Keep IME preedit local.
 
 ## Placement
 

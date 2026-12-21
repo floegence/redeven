@@ -251,7 +251,7 @@ export async function exerciseTerminalStream({ app, panel }, report, state, firs
     // five marks in this layout against its own visible split pane.
     for (const [host, selector] of [
       [pane(first), '.tr-trigger'],
-      [pane(second), '.tr-controls[data-terminal-control] .tr-state'],
+      [pane(second), '.tr-controls[data-terminal-shared] .tr-trigger'],
       [pane(third), '.tr-trigger'],
       [chat, '.tr-header'],
       [chat, '.flower-model-status-redi'],
@@ -328,7 +328,7 @@ export async function exerciseTerminalStream({ app, panel }, report, state, firs
         .isVisible(),
     );
     report.streamChunks = counter;
-    await until('turn settled', async () => !(await panel.locator('[data-terminal-control]:visible').count()));
+    await until('turn settled', async () => !(await panel.locator('[data-terminal-shared]:visible').count()));
     await delay(750);
     await app.keyboard.type('after-completion');
     await app.keyboard.press('Enter');

@@ -33,14 +33,14 @@ func sharedTerminalMeta() *session.Meta {
 func TestSharedTerminalTurn(t *testing.T) {
 	for _, tc := range []struct{ mode, action string }{
 		{config.AIPermissionFullAccess, "approve"}, {config.AIPermissionApprovalRequired, "approve"},
-		{config.AIPermissionApprovalRequired, "take"}, {config.AIPermissionApprovalRequired, "stop"}, {config.AIPermissionApprovalRequired, "close"},
+		{config.AIPermissionApprovalRequired, "stop"}, {config.AIPermissionApprovalRequired, "close"},
 	} {
 		t.Run(tc.mode+"/"+tc.action, func(t *testing.T) { exerciseSharedTurn(t, tc.mode, tc.action) })
 	}
 }
 
 func exerciseSharedTurn(t *testing.T, mode, action string) {
-	take := action != "approve"
+	withdraw := action != "approve"
 	var calls atomic.Int32
 	var ref atomic.Value
 	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
@@ -66,10 +66,10 @@ func exerciseSharedTurn(t *testing.T, mode, action string) {
 			send("floeterm_create_session", map[string]any{"title": "Shared fixture"})
 			return
 		}
-		if take && n == 4 {
-			expected := map[string]string{"take": "control=returned", "stop": "status=sharing_stopped", "close": "status=closed"}[action]
+		if withdraw && n == 4 {
+			expected := map[string]string{"stop": "status=sharing_stopped", "close": "status=closed"}[action]
 			if !strings.Contains(fmt.Sprint(body["input"]), expected) {
-				t.Error("model advanced before handback")
+				t.Error("model missed terminal withdrawal")
 			}
 			if !strings.Contains(fmt.Sprint(body["input"]), "Tool call did not complete because the turn was interrupted.") {
 				t.Error("missing paired withdrawal confirmation")
@@ -177,65 +177,26 @@ func exerciseSharedTurn(t *testing.T, mode, action string) {
 					t.Fatal(e)
 				}
 				checkNoSharedWrite(t, shell)
-				if take {
+				if withdraw {
 					svc.sharing.mu.Lock()
 					rev := svc.sharing.grants[id].revision
 					svc.sharing.mu.Unlock()
-					if action != "take" {
-						if action == "stop" {
-							_, e = svc.TerminalSharing(ctx, meta, TerminalSharingRequest{Action: "stop", Thread: th.ThreadID, Turn: i.TurnID.String(), Terminal: id, Revision: rev})
-						} else {
-							e = host.DeleteSession(id)
-						}
-						if e != nil {
-							t.Fatal(e)
-						}
-						for calls.Load() == 3 && ctx.Err() == nil {
-							time.Sleep(5 * time.Millisecond)
-						}
-						if ctx.Err() != nil {
-							t.Fatalf("approval blocked after %s, targets %s", action, targets)
-						}
-						if _, e = svc.SubmitFlowerApproval(meta, req); e == nil {
-							t.Fatal("stale approval was accepted")
-						}
-						continue
+					if action == "stop" {
+						_, e = svc.TerminalSharing(ctx, meta, TerminalSharingRequest{Action: "stop", Thread: th.ThreadID, Turn: i.TurnID.String(), Terminal: id, Revision: rev})
+					} else {
+						e = host.DeleteSession(id)
 					}
-					if _, e = svc.TerminalSharing(ctx, meta, TerminalSharingRequest{Action: "take", Thread: th.ThreadID, Turn: i.TurnID.String(), Terminal: id, Revision: rev}); e != nil {
+					if e != nil {
 						t.Fatal(e)
 					}
-					for {
-						paused, e := svc.threadRuntime.View(ctx, v.ThreadID)
-						if e != nil {
-							t.Fatal(e)
-						}
-						if paused.PauseCount == 1 && !paused.Pausing && paused.Attention.ApprovalCount == 0 {
-							break
-						}
-						if paused.Activity == flruntime.ThreadActivityIdle || ctx.Err() != nil {
-							t.Fatal("task did not pause")
-						}
+					for calls.Load() == 3 && ctx.Err() == nil {
 						time.Sleep(5 * time.Millisecond)
+					}
+					if ctx.Err() != nil {
+						t.Fatalf("approval blocked after %s, targets %s", action, targets)
 					}
 					if _, e = svc.SubmitFlowerApproval(meta, req); e == nil {
 						t.Fatal("stale approval was accepted")
-					}
-					if calls.Load() != 3 {
-						t.Fatal("provider advanced while paused")
-					}
-					svc.sharing.mu.Lock()
-					rev = svc.sharing.grants[id].revision
-					svc.sharing.mu.Unlock()
-					give := TerminalSharingRequest{Action: "give", Thread: th.ThreadID, Turn: i.TurnID.String(), Terminal: id, Revision: rev, ControllerEpoch: 99}
-					if _, e = svc.TerminalSharing(ctx, meta, give); e == nil {
-						t.Fatal("stale controller admitted")
-					}
-					give.ControllerEpoch = 0
-					if _, e = svc.TerminalSharing(ctx, meta, give); e != nil {
-						t.Fatal(e)
-					}
-					if _, e = svc.TerminalSharing(ctx, meta, give); e == nil {
-						t.Fatal("second resume accepted")
 					}
 					continue
 				}
@@ -250,7 +211,7 @@ func exerciseSharedTurn(t *testing.T, mode, action string) {
 			if mode == config.AIPermissionApprovalRequired && approvals != 2 {
 				t.Fatalf("got %d approvals", approvals)
 			}
-			if (!take && calls.Load() != 5) || (take && calls.Load() != 4) {
+			if (!withdraw && calls.Load() != 5) || (withdraw && calls.Load() != 4) {
 				t.Fatalf("finished after %d requests", calls.Load())
 			}
 			break
@@ -276,7 +237,7 @@ func exerciseSharedTurn(t *testing.T, mode, action string) {
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
-	if take {
+	if withdraw {
 		checkNoSharedWrite(t, shell)
 	}
 	if err = shell.WriteData("echo human\n"); err != nil {
@@ -348,13 +309,14 @@ func TestSharedTerminalExplicitSharing(t *testing.T) {
 	deny()
 	delete(args, "history_offset")
 	req.Revision = b.grants[shell.ID].revision
-	change("take", true)
-	change("give", false) // old window cannot give away the current user's keyboard
-	req.Revision = b.grants[shell.ID].revision
-	change("give", true)
-	change("take", false)
+	for _, action := range []string{"take", "give", "extend", "readonly", "continue_input"} {
+		change(action, false)
+	}
+	change("stop", true)
+	req.Revision = ""
+	change("control", true)
 	if e := shell.WriteData("human"); e == nil {
-		t.Fatal("parallel input allowed")
+		t.Fatal("unattached raw write allowed")
 	}
 	r.floretEventIdentity.turnID = "other"
 	deny()
@@ -415,21 +377,13 @@ func TestSharedTerminalExplicitSharing(t *testing.T) {
 	}
 	args["wait_ms"] = 5000
 	result := make(chan error, 1)
-	// Bind the pending read to the revision admitted before takeover, even
-	// if the goroutine is scheduled after the user takes the keyboard.
+	// Stopping a share cancels outstanding reads and revokes even an unused observation.
 	g := b.grants[shell.ID]
-	waitCtx, rev := g.readCtx, g.revision
-	go func() { _, err := r.observeShared(ctx, g, waitCtx, rev, args); result <- err }()
-	// The live-turn integration covers explicit handback. A foreground change
-	// also withdraws references, without introducing a user pause.
-	b.mu.Lock()
-	g.app.Identity = "previous application"
-	if !b.takeOnApplicationChangeLocked(g) || len(b.holds) > 0 {
-		t.Fatal("automatic keyboard release")
-	}
-	b.mu.Unlock()
+	go func() { _, err := r.observeShared(ctx, g, g.ctx, g.revision, args); result <- err }()
+	req.Revision = g.revision
+	change("stop", true)
 	if _, err := svc.TerminalSharing(ctx, meta, preview); err == nil {
-		t.Fatal("preview survived grant rotation")
+		t.Fatal("preview survived stop")
 	}
 	select {
 	case err := <-result:
@@ -437,12 +391,12 @@ func TestSharedTerminalExplicitSharing(t *testing.T) {
 			t.Fatal("revoked wait returned content")
 		}
 	case <-time.After(time.Second):
-		t.Fatal("takeover did not cancel wait")
+		t.Fatal("stop did not cancel wait")
 	}
-	req.Revision = b.grants[shell.ID].revision
-	change("give", true)
+	req.Revision = ""
+	change("control", true)
 	if _, err := r.execSharedTerminal(ctx, "floeterm_send_input", map[string]any{"terminal_ref": shell.ID, "text": "stale", "observation_ref": old}); err == nil {
-		t.Fatal("observation survived takeover")
+		t.Fatal("observation survived re-sharing")
 	}
 	req.Revision = b.grants[shell.ID].revision
 	change("stop", true)
@@ -622,437 +576,6 @@ func TestSharedTerminalStopDuringFirstMessage(t *testing.T) {
 	}
 }
 
-// Widen the interval between committing a takeover locally and registering it
-// with the real Floret actor. Other requests still use the ordinary Service.
-type delayedTerminalPause struct {
-	flruntime.ThreadService
-	flruntime.ThreadSummaryReader
-	controller       flruntime.ThreadPauseController
-	entered, proceed chan struct{}
-}
-
-func (p *delayedTerminalPause) Pause(ctx context.Context, target flruntime.ThreadExecutionTarget) (*flruntime.ThreadPause, error) {
-	close(p.entered)
-	select {
-	case <-p.proceed:
-		return p.controller.Pause(ctx, target)
-	case <-ctx.Done():
-		return nil, ctx.Err()
-	}
-}
-
-// Start with a real in-flight Responses stream. The test never unblocks it.
-// Only a fresh model request after the last release can complete the turn.
-func TestSharedTerminalPauseLifecycle(t *testing.T) {
-	for _, scenario := range []string{"two holds", "overlap give", "overlap close", "overlap stop", "stop during sibling take", "sibling observation", "stop", "stop while running", "close while running", "no viewer", "stopped exit", "multiple closes", "parallel releases", "shell closes", "expiry", "authority lost", "cancel"} {
-		t.Run(scenario, func(t *testing.T) {
-			ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
-			defer cancel()
-			var calls atomic.Int32
-			var revoked atomic.Bool
-			started := make(chan struct{})
-			resumed := make(chan string, 4)
-			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				var body map[string]any
-				if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-					t.Error(err)
-					return
-				}
-				w.Header().Set("Content-Type", "text/event-stream")
-				if tools, _ := body["tools"].([]any); len(tools) > 0 {
-					if calls.Add(1) == 1 {
-						close(started)
-						select {
-						case <-r.Context().Done():
-						case <-ctx.Done():
-						}
-						return
-					}
-					resumed <- fmt.Sprint(body["input"])
-				}
-				writeAskUserIntegrationTextResponse(w, w.(http.Flusher), "done", "Finished.")
-			}))
-			defer server.Close()
-			opts := encodingIntegrationOptions(t, server.URL, &encodingComputerExecutor{})
-			host := terminal.NewManager("/bin/sh", opts.AgentHomeDir, t.TempDir(), opts.Logger)
-			defer host.Cleanup()
-			opts.SharedShells = host
-			svc, err := NewService(opts)
-			if err != nil {
-				t.Fatal(err)
-			}
-			defer svc.Close()
-			meta := sharedTerminalMeta()
-			meta.LocalEntry.Current = func() bool { return !revoked.Load() }
-			shell := func() string {
-				s, e := host.CreateSharedShell(ctx, meta, "", "Live", opts.AgentHomeDir)
-				if e != nil {
-					t.Fatal(e)
-				}
-				return s.ID
-			}
-			first := shell()
-			ack, err := svc.SendUserTurn(ctx, meta, SendUserTurnRequest{SubmissionMode: "steer", Create: &CreateThreadRequest{ClientRequestID: "pause", ModelID: "openai/gpt-5-mini", PermissionType: config.AIPermissionFullAccess}, Input: RunInput{Text: "Use the live shell"}, TerminalShare: &TerminalShareIntent{Terminal: first, Input: true}})
-			if err != nil {
-				t.Fatal(err)
-			}
-			select {
-			case <-started:
-			case <-ctx.Done():
-				t.Fatal(ctx.Err())
-			}
-			b := svc.sharing
-			request := func(id, action string) TerminalSharingRequest {
-				b.mu.Lock()
-				defer b.mu.Unlock()
-				req := TerminalSharingRequest{Terminal: id, Thread: ack.ThreadID, Turn: ack.TurnID, Action: action}
-				if g := b.grants[id]; g != nil {
-					req.Revision = g.revision
-				}
-				for _, h := range b.holds {
-					if h.terminal == id {
-						req.Wait = h.id
-					}
-				}
-				return req
-			}
-			do := func(req TerminalSharingRequest) {
-				t.Helper()
-				if _, e := svc.TerminalSharing(ctx, meta, req); e != nil {
-					t.Fatal(req.Action, e)
-				}
-			}
-			view := func() flruntime.ThreadView {
-				v, e := svc.threadRuntime.View(ctx, identity.ThreadID(ack.ThreadID))
-				if e != nil {
-					t.Fatal(e)
-				}
-				return v
-			}
-			var sibling *terminalGrant
-			var readBeforeTake context.Context
-			if scenario == "sibling observation" {
-				second := shell()
-				do(request(second, "control"))
-				b.mu.Lock()
-				sibling = b.grants[second]
-				readBeforeTake = sibling.readCtx
-				b.mu.Unlock()
-				r := &run{
-					sessionMeta: meta, endpointID: meta.EndpointID, threadID: ack.ThreadID,
-					host:                runHostCapabilities{sharing: b, authorityThreadID: ack.ThreadID},
-					permissionType:      FlowerPermissionFullAccess,
-					floretEventIdentity: floretRuntimeEventIdentity{threadID: ack.ThreadID, turnID: ack.TurnID},
-				}
-				screen, err := r.execSharedTerminal(ctx, floetermObserveScreen, map[string]any{"terminal_ref": second})
-				if err != nil || screen.(map[string]any)["observation_ref"] == nil {
-					t.Fatalf("missing sibling observation: %v", err)
-				}
-			}
-			var extend TerminalSharingRequest
-			if !strings.HasSuffix(scenario, "while running") {
-				do(request(first, "take"))
-				extend = request(first, "extend")
-				do(extend)
-				// Moving a human keyboard must not create another pause.
-				do(request(first, "take"))
-				if view().PauseCount != 1 {
-					t.Fatal("wrong hold count")
-				}
-			}
-			awaitHolds := func(n int) {
-				t.Helper()
-				for view().PauseCount != n {
-					if ctx.Err() != nil {
-						t.Fatalf("waiting for %d holders", n)
-					}
-					time.Sleep(5 * time.Millisecond)
-				}
-			}
-			var expected []string
-			want := flruntime.TurnOutcomeCancelled
-			switch scenario {
-			case "two holds":
-				second := shell()
-				do(request(second, "control"))
-				do(request(second, "take"))
-				if view().PauseCount != 2 {
-					t.Fatal("independent holds not registered")
-				}
-				give := request(second, "give")
-				race := make(chan error, 2)
-				for range 2 {
-					go func() { _, e := svc.TerminalSharing(ctx, meta, give); race <- e }()
-				}
-				if (<-race == nil) == (<-race == nil) {
-					t.Fatal("expected one accepted give")
-				}
-				if view().PauseCount != 1 || calls.Load() != 1 {
-					t.Fatal("first release woke model")
-				}
-				do(request(first, "readonly"))
-				want = flruntime.TurnOutcomeCompleted
-			case "overlap give", "overlap close", "overlap stop", "stop during sibling take":
-				second := shell()
-				do(request(second, "control"))
-				release := request(first, "give")
-				gate := &delayedTerminalPause{
-					ThreadService:       svc.threadRuntime,
-					ThreadSummaryReader: svc.threadRuntime.(flruntime.ThreadSummaryReader),
-					controller:          svc.threadRuntime.(flruntime.ThreadPauseController),
-					entered:             make(chan struct{}), proceed: make(chan struct{}),
-				}
-				client := &Service{sharing: b, threadRuntime: gate}
-				if scenario == "stop during sibling take" {
-					b.mu.Lock()
-					b.refresh = client.refreshTerminalChange
-					b.mu.Unlock()
-				}
-				result := make(chan error, 1)
-				go func() { _, e := client.TerminalSharing(ctx, meta, request(second, "take")); result <- e }()
-				select {
-				case <-gate.entered:
-				case <-ctx.Done():
-					t.Fatal(ctx.Err())
-				}
-				if scenario == "stop during sibling take" {
-					do(request(first, "stop"))
-					expected = append(expected, "terminal_ref="+first+" status=sharing_stopped")
-					// The first holder cannot wake the run before the second Pause
-					// registers, even though revocation already removed its grant.
-					select {
-					case <-resumed:
-						t.Fatal("revocation overtook sibling takeover")
-					case <-time.After(150 * time.Millisecond):
-					}
-					close(gate.proceed)
-					if err := <-result; err != nil {
-						t.Fatal(err)
-					}
-					awaitHolds(1)
-					do(request(second, "give"))
-					want = flruntime.TurnOutcomeCompleted
-					break
-				}
-				if scenario != "overlap give" {
-					if scenario == "overlap close" {
-						if err := host.DeleteSession(second); err != nil {
-							t.Fatal(err)
-						}
-						expected = append(expected, "terminal_ref="+second+" status=closed")
-					} else {
-						do(request(second, "stop"))
-						expected = append(expected, "terminal_ref="+second+" status=sharing_stopped")
-					}
-					close(gate.proceed)
-					<-result
-					awaitHolds(1)
-					if calls.Load() != 1 {
-						t.Fatal("resumed past live hold")
-					}
-					do(release)
-					want = flruntime.TurnOutcomeCompleted
-					break
-				}
-				// A client that times out behind the new takeover must not release the old hold.
-				short, stop := context.WithTimeout(ctx, 150*time.Millisecond)
-				_, e := client.TerminalSharing(short, meta, release)
-				stop()
-				if e == nil {
-					// Leave the second Pause blocked until the first release actually
-					// reaches the provider, so a regression includes wire evidence.
-					select {
-					case <-resumed:
-					case <-time.After(time.Second):
-					}
-				}
-				close(gate.proceed)
-				if takeErr := <-result; takeErr != nil {
-					t.Fatal(takeErr)
-				}
-				if !errors.Is(e, context.DeadlineExceeded) || view().PauseCount != 2 || calls.Load() != 1 {
-					t.Fatalf("release crossed pending takeover: error=%v pauses=%d requests=%d", e, view().PauseCount, calls.Load())
-				}
-				do(release)
-				if view().PauseCount != 1 || calls.Load() != 1 {
-					t.Fatal("early release")
-				}
-				do(request(second, "give"))
-				want = flruntime.TurnOutcomeCompleted
-			case "sibling observation":
-				b.mu.Lock()
-				stale := sibling.observation != "" || sibling.ctx.Err() != nil
-				b.mu.Unlock()
-				if stale {
-					t.Fatal("sibling input reference survived pause")
-				}
-				if readBeforeTake.Err() == nil {
-					t.Fatal("sibling model read could outlive handoff")
-				}
-				do(request(first, "give"))
-				want = flruntime.TurnOutcomeCompleted
-			case "no viewer":
-				b.mu.Lock()
-				target := b.grants[first].shell
-				b.mu.Unlock()
-				if err := target.AttachSemanticView("window", "owner", 42); err != nil {
-					t.Fatal(err)
-				}
-				controller := target.EnsureSemanticController("window", "owner", 42)
-				give := request(first, "give")
-				if _, e := svc.TerminalSharing(ctx, meta, give); e == nil {
-					t.Fatal("handback bypassed an attached keyboard")
-				}
-				stale := give
-				stale.Wait = "previous-wait"
-				stale.Generation, stale.ControllerEpoch = 42, controller.Epoch
-				if _, e := svc.TerminalSharing(ctx, meta, stale); e == nil {
-					t.Fatal("stale decision released a new wait")
-				}
-				if !target.LogicalDetachSemanticView("window", 42) {
-					t.Fatal("detach")
-				}
-				if calls.Load() != 1 || view().PauseCount != 1 {
-					t.Fatal("failed return released the hold")
-				}
-				do(give)
-				if _, e := svc.TerminalSharing(ctx, meta, give); e == nil {
-					t.Fatal("double handback")
-				}
-				want = flruntime.TurnOutcomeCompleted
-			case "parallel releases":
-				second, third := shell(), shell()
-				do(request(second, "control"))
-				do(request(third, "control"))
-				do(request(second, "take"))
-				// Closing an unheld sibling must neither add nor release a hold.
-				if err := host.DeleteSession(third); err != nil {
-					t.Fatal(err)
-				}
-				if view().PauseCount != 2 || calls.Load() != 1 {
-					t.Fatal("unrelated close affected waits")
-				}
-				done := make(chan error, 2)
-				for _, req := range []TerminalSharingRequest{request(first, "stop"), request(second, "give")} {
-					go func() { _, e := svc.TerminalSharing(ctx, meta, req); done <- e }()
-				}
-				for range 2 {
-					if err := <-done; err != nil {
-						t.Fatal(err)
-					}
-				}
-				want = flruntime.TurnOutcomeCompleted
-			case "multiple closes":
-				second, third := shell(), shell()
-				for _, id := range []string{second, third} {
-					do(request(id, "control"))
-					do(request(id, "take"))
-				}
-				for _, id := range []string{first, second} {
-					if err := host.DeleteSession(id); err != nil {
-						t.Fatal(err)
-					}
-				}
-				awaitHolds(1)
-				if calls.Load() != 1 {
-					t.Fatal("external close crossed a live keyboard")
-				}
-				if err := host.DeleteSession(third); err != nil {
-					t.Fatal(err)
-				}
-				for _, id := range []string{first, second, third} {
-					expected = append(expected, "terminal_ref="+id+" status=closed")
-				}
-				want = flruntime.TurnOutcomeCompleted
-			case "stop", "stop while running", "stopped exit", "shell closes", "close while running":
-				if strings.HasPrefix(scenario, "stop") {
-					stale := request(first, "give")
-					do(request(first, "stop"))
-					if _, e := svc.TerminalSharing(ctx, meta, stale); e == nil {
-						t.Fatal("retired grant returned")
-					}
-					expected = append(expected, "terminal_ref="+first+" status=sharing_stopped")
-				} else {
-					expected = append(expected, "terminal_ref="+first+" status=closed")
-				}
-				if scenario == "stopped exit" || !strings.HasPrefix(scenario, "stop") {
-					if err := host.DeleteSession(first); err != nil {
-						t.Fatal(err)
-					}
-				}
-				want = flruntime.TurnOutcomeCompleted
-			case "authority lost":
-				revoked.Store(true) // No watch or user request can help settle this turn.
-			case "expiry":
-				second := shell()
-				do(request(second, "control"))
-				do(request(second, "take"))
-				do(request(second, "extend"))
-				b.mu.Lock()
-				h := b.holds[extend.Wait]
-				h.deadline = time.Now()
-				b.armLocked(h)
-				b.mu.Unlock()
-			case "cancel":
-				second := shell()
-				do(request(second, "control"))
-				do(request(second, "take"))
-				do(request(first, "stop"))
-				svc.cancelHandoffTurn(ack.ThreadID, ack.TurnID)
-			}
-			for {
-				v := view()
-				if v.Activity == flruntime.ThreadActivityIdle {
-					if v.PauseCount != 0 || v.LastOutcome == nil || *v.LastOutcome != want || v.TurnID.String() != ack.TurnID {
-						t.Fatalf("unexpected settlement %v %v %v", v.PauseCount, v.LastOutcome, v.Failure)
-					}
-					break
-				}
-				time.Sleep(10 * time.Millisecond)
-			}
-			if want == flruntime.TurnOutcomeCompleted {
-				if calls.Load() != 2 {
-					t.Fatalf("requests %v", calls.Load())
-				}
-				input := <-resumed
-				for _, fact := range expected {
-					if !strings.Contains(input, fact) {
-						t.Fatalf("model missing %s", fact)
-					}
-				}
-				if scenario == "stopped exit" && strings.Contains(input, "terminal_ref="+first+" status=closed") {
-					t.Fatal("observed private exit after stop")
-				}
-				if scenario == "no viewer" && (!strings.Contains(input, "terminal_ref="+first+" input=true history=false control=returned") || !strings.Contains(input, "User intervened")) {
-					t.Fatal("missing current screen authorization on return")
-				}
-				if scenario == "two holds" && (!strings.Contains(input, "control=read_only_continuation") || !strings.Contains(input, "control=returned")) {
-					t.Fatal("missing model handoff facts")
-				}
-			} else if calls.Load() != 1 {
-				t.Fatal("cancel woke the model")
-			}
-			// Verify cleanup from the service, even if the client lost authority.
-			for {
-				b.mu.Lock()
-				waits, grants, changed := len(b.holds), len(b.grants), b.changed
-				b.mu.Unlock()
-				if waits == 0 && grants == 0 {
-					break
-				}
-				select {
-				case <-changed:
-				case <-ctx.Done():
-					t.Fatalf("leftover waits=%d grants=%d", waits, grants)
-				}
-			}
-			if _, err := svc.TerminalSharing(ctx, meta, extend); err == nil {
-				t.Fatal("retired wait extended")
-			}
-		})
-	}
-}
-
 func TestSharedTerminalLiveConversationCatalog(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
@@ -1061,7 +584,7 @@ func TestSharedTerminalLiveConversationCatalog(t *testing.T) {
 	defer host.Cleanup()
 	b := newTerminalSharing(host)
 	svc := &Service{sharing: b}
-	svc.installHandoff()
+	svc.installTerminalSharing()
 	defer b.unsubscribe()
 	create := func() *termgo.Session {
 		s, err := host.CreateSharedShell(ctx, meta, "", "same title", dir)
@@ -1183,53 +706,20 @@ func TestSharedTerminalCooperativeInput(t *testing.T) {
 	if err := a.Interact("view", "local", 1, ctrl.Epoch, []byte("echo human")); err != nil {
 		t.Fatal(err)
 	}
-	stale := map[string]any{"terminal_ref": a.ID, "observation_ref": before["observation_ref"], "text": "bad", "submit": true}
-	if r.currentTerminalInput(task.thread, task.turn, stale) {
-		t.Fatal("stale approval")
+	args := map[string]any{"terminal_ref": a.ID, "observation_ref": before["observation_ref"], "text": "agent", "submit": true}
+	if !r.currentTerminalInput(task.thread, task.turn, args) {
+		t.Fatal("human edit blocked a current observation")
 	}
-	if _, err := r.execSharedTerminal(ctx, floetermSendInput, stale); err == nil {
-		t.Fatal("stale model input reached a human edit")
+	if _, err := r.execSharedTerminal(ctx, floetermSendInput, args); err != nil {
+		t.Fatal(err)
 	}
-	if v := observe(a); v["observation_ref"] != nil || v["input"] != false || v["control"] != "user_input" {
-		t.Fatal("protected screen supplied input authority")
+	if _, err := r.execSharedTerminal(ctx, floetermSendInput, args); err == nil {
+		t.Fatal("accepted replay")
 	}
 	if v := observe(c); v["observation_ref"] == nil || v["input"] != true {
 		t.Fatal("independent shell lost authority")
 	}
-	b.mu.Lock()
-	grant := b.grants[a.ID]
-	state, _, _ := grant.inputState()
-	release := TerminalSharingRequest{Thread: task.thread, Turn: task.turn, Terminal: a.ID, Revision: grant.revision, InputRevision: state.Revision, Action: "continue_input", Generation: 1, ControllerEpoch: ctrl.Epoch}
-	b.mu.Unlock()
-	other := *meta
-	other.UserPublicID = "not-owner"
-	if _, err := svc.TerminalSharing(ctx, &other, release); err == nil {
-		t.Fatal("foreign user released an edit")
-	}
-	if err := a.Interact("view", "local", 1, ctrl.Epoch, []byte("!")); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := svc.TerminalSharing(ctx, meta, release); err == nil {
-		t.Fatal("delayed release cleared a newer edit")
-	}
-	b.mu.Lock()
-	state, _, _ = grant.inputState()
-	b.mu.Unlock()
-	release.InputRevision = state.Revision
-	wrong := release
-	wrong.ControllerEpoch++
-	if _, err := svc.TerminalSharing(ctx, meta, wrong); err == nil {
-		t.Fatal("former controller released an edit")
-	}
-	if _, err := svc.TerminalSharing(ctx, meta, release); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := svc.TerminalSharing(ctx, meta, release); err == nil || observe(a)["observation_ref"] == nil {
-		t.Fatal("release must be single use and require a fresh observation")
-	}
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	if len(b.holds) != 0 || b.grants[a.ID].handoff != nil {
-		t.Fatal("human edit paused the turn")
+	if v := observe(a); v["observation_ref"] == nil || v["input"] != true {
+		t.Fatal("sharing did not survive interleaved writes")
 	}
 }

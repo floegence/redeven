@@ -15,11 +15,14 @@ func (m *Manager) SharedShell(ctx context.Context, meta *session.Meta, project, 
 	if err != nil || !writable {
 		return nil, ErrSessionNotFound
 	}
+	if pid, _ := s.ProgramObservation(); pid != 0 {
+		return nil, ErrSessionNotFound
+	}
 	return s, nil
 }
 
-// SharedTerminal also permits observation of a registered group agent. Only a
-// shell created by the terminal manager can grant keyboard access.
+// SharedTerminal accepts ordinary shells and registered group launchers only.
+// Terminal titles and screen contents never establish this authority.
 func (m *Manager) SharedTerminal(ctx context.Context, meta *session.Meta, project, id string) (*termgo.Session, bool, error) {
 	if meta == nil || !meta.CanRead || !session.AllowsProcessLaunch(meta) {
 		return nil, false, ErrSessionNotFound
@@ -41,7 +44,7 @@ func (m *Manager) SharedTerminal(ctx context.Context, meta *session.Meta, projec
 	registered := m.agentSessions[id] != nil && m.agentSessions[id].launched
 	m.mu.Unlock()
 	if registered {
-		return s, false, nil
+		return s, true, nil
 	}
 	if pid, _ := s.ProgramObservation(); pid != 0 {
 		return nil, false, ErrSessionNotFound

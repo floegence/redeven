@@ -21,7 +21,6 @@ import type { SemanticTerminalViewportHandle } from './semanticTerminalViewport'
 import {
   TerminalSessionRuntime,
   type TerminalSessionRuntimeStatus,
-  type TerminalSessionRuntimeActions,
 } from './TerminalSessionRuntime';
 
 const SESSION = {
@@ -143,7 +142,6 @@ function harness(options: Readonly<{
   let geometryHandler: ((event: Parameters<Parameters<RedevenTerminalEventSource['onTerminalGeometry']>[1]>[0]) => void) | null = null;
   let controllerHandler: ((event: Parameters<Parameters<RedevenTerminalEventSource['onTerminalController']>[1]>[0]) => void) | null = null;
   let viewport: SemanticTerminalViewportHandle | null = null;
-  let actions: TerminalSessionRuntimeActions | null = null;
   const interactive = vi.fn();
   const frames = vi.fn<(frame: SemanticPresentation) => void>();
   const statuses: TerminalSessionRuntimeStatus[] = [];
@@ -167,7 +165,6 @@ function harness(options: Readonly<{
   const updateColors = vi.fn<NonNullable<RedevenTerminalTransport['updateColors']>>(async () => undefined);
   const sendPointer = vi.fn<NonNullable<RedevenTerminalTransport['sendPointer']>>(async () => undefined);
   const sendInputIntent = vi.fn(async (_sessionId: string, _intent: TerminalKeyInputIntent) => undefined);
-  const beginComposition = vi.fn(async (_sessionId: string) => undefined);
   const sendPaste = vi.fn(async (_sessionId: string, _data: string) => undefined);
   const interactInput = vi.fn(async (_sessionId: string, _cols: number, _rows: number, _data: string) => undefined);
   const interactInputIntent = vi.fn(async (
@@ -262,7 +259,6 @@ function harness(options: Readonly<{
     sendWheel,
     sendPointer,
     sendInputIntent,
-    beginComposition,
     sendPaste,
     interactInput,
     interactInputIntent,
@@ -321,7 +317,7 @@ function harness(options: Readonly<{
         eventSource={eventSource}
         registerViewport={(_sessionId, next) => { viewport = next; }}
         registerSurfaceElement={() => undefined}
-        registerActions={(_, value) => { actions = value; }}
+        registerActions={() => {}}
         onInteractive={interactive}
         onFrame={frames}
         onRuntimeStatus={(_sessionId, status) => statuses.push(status)}
@@ -370,7 +366,6 @@ function harness(options: Readonly<{
     root,
     updateColors,
     getViewport: () => viewport,
-    flushInput: () => actions!.flushInput(),
     emitPresentation: (value: SemanticPresentation) => {
       latestWidth = value.geometry.cols;
       presentationHandler?.(value);
@@ -391,7 +386,6 @@ function harness(options: Readonly<{
     sendWheel,
     sendPointer,
     sendInputIntent,
-    beginComposition,
     sendPaste,
     interactInput,
     interactInputIntent,
@@ -609,56 +603,6 @@ describe('TerminalSessionRuntime semantic-only surface', () => {
     expect(runtime.statuses.some((status) => status.state === 'blocking')).toBe(false);
   });
 
-  it('defers handback through paste delivery and rejects composition or a newer key during confirmation', async () => {
-    const runtime = harness();
-    mounted.push(runtime);
-    runtime.emitPresentation(presentation(1, 'handoff'));
-    await waitForHistoryAttachment(runtime);
-    await waitForPaint();
-    const input = runtime.root.querySelector<HTMLTextAreaElement>('[data-terminal-input-bridge="semantic"]')!;
-    input.dispatchEvent(new CompositionEvent('compositionstart', { bubbles: true }));
-    expect(await runtime.flushInput()).toBe(false);
-    input.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true }));
-    const paste = () => {
-      input.value = 'more';
-      input.dispatchEvent(new InputEvent('input', { inputType: 'insertFromPaste', bubbles: true }));
-    };
-    runtime.resizeWithEffectiveGeometry.mockClear();
-    let delivered!: () => void;
-    runtime.sendInput.mockImplementationOnce(() => new Promise<undefined>(resolve => { delivered = () => resolve(undefined); }));
-    paste();
-    const first = runtime.flushInput();
-    await waitForPaint();
-    expect(runtime.resizeWithEffectiveGeometry).not.toHaveBeenCalled();
-    paste();
-    delivered();
-    expect(await first).toBe(false);
-    expect(await runtime.flushInput()).toEqual({ controller_epoch: 1, generation: 1 });
-  });
-
-  it('confirms the final input in stream order and never reacquires control to hand it back', async () => {
-    const runtime = harness();
-    mounted.push(runtime);
-    runtime.emitPresentation(presentation(1, 'handoff'));
-    await waitForHistoryAttachment(runtime);
-    await waitForPaint();
-    expect(await runtime.flushInput()).toEqual({ controller_epoch: 1, generation: 1 });
-    runtime.resizeWithEffectiveGeometry.mockClear();
-    let settle!: () => void;
-    runtime.resizeWithEffectiveGeometry.mockImplementationOnce((_, cols, rows) => new Promise(resolve => {
-      settle = () => resolve({ runtimeAttachGeneration: 1, requested: { cols, rows },
-        effective: { generation: 4, presentationSequence: 4, cols, rows } });
-    }));
-    const pending = runtime.flushInput();
-    await vi.waitFor(() => expect(settle).toBeTypeOf('function'));
-    runtime.emitController({ sessionId: SESSION.id, epoch: 2, isController: false });
-    settle();
-    expect(await pending).toBe(false);
-    expect(await runtime.flushInput()).toBe(false);
-    expect(runtime.resizeWithEffectiveGeometry).toHaveBeenCalledTimes(1);
-    expect(runtime.activate).not.toHaveBeenCalled();
-  });
-
   it('keeps observer typography and viewport changes local until explicit activation', async () => {
     const runtime = harness({ autoFocus: true });
     mounted.push(runtime);
@@ -730,7 +674,6 @@ describe('TerminalSessionRuntime semantic-only surface', () => {
     input.dispatchEvent(new CompositionEvent('compositionupdate', { data: 'zhong', bubbles: true }));
     const preview = runtime.root.querySelector<HTMLElement>('[data-floeterm-preedit]');
     expect(preview?.textContent).toBe('zhong');
-    expect(runtime.beginComposition).toHaveBeenCalledExactlyOnceWith(SESSION.id);
     expect(preview!.getBoundingClientRect().width).toBeGreaterThan(input.getBoundingClientRect().width);
     expect(runtime.sendInput).not.toHaveBeenCalled();
     expect(runtime.interactInput).not.toHaveBeenCalled();

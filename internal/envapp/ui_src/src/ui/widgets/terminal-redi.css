@@ -192,59 +192,9 @@
   opacity: 0.55;
   cursor: default;
 }
-.terminal-work-area [data-floe-split-header] .tr-controls[data-terminal-control] .tr-trigger,
-.terminal-work-area [data-floe-split-header] .tr-take {
+.terminal-work-area [data-floe-split-header] .tr-controls[data-terminal-shared] .tr-trigger {
   color: var(--foreground);
   background: var(--tr-tint);
-}
-.tr-controls[data-terminal-control='redi'] {
-  gap: 0;
-}
-@media (pointer: fine) {
-  .tr-controls[data-terminal-control='redi'] button:is(.tr-trigger, .tr-take) {
-    height: 23px;
-    line-height: 16px;
-  }
-}
-.tr-controls[data-terminal-control='redi'] button.tr-trigger {
-  border-radius: 0 6px 6px 0;
-  padding-inline: 3px 5px;
-}
-.tr-controls button.tr-take {
-  display: grid;
-  border-radius: 6px 0 0 6px;
-  padding-inline: 6px 3px;
-  font-weight: 500;
-  white-space: nowrap;
-}
-.tr-take > span {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  grid-area: 1/1;
-}
-.tr-take .tr-action {
-  opacity: 0;
-  translate: 0 2px;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .tr-take > span {
-    transition:
-      opacity 120ms ease-out,
-      translate 140ms ease-out;
-  }
-}
-.terminal-work-area [data-floe-split-header] .tr-take:is(:enabled:hover, :focus-visible) {
-  background: var(--accent);
-}
-.tr-take:is(:enabled:hover, :focus-visible) .tr-action {
-  opacity: 1;
-  translate: none;
-}
-.tr-take:is(:enabled:hover, :focus-visible) .tr-state {
-  opacity: 0;
-  translate: 0 -2px;
 }
 .tr-chat {
   display: flex;
@@ -494,32 +444,4 @@
     white-space: nowrap;
     font-size: 0.75rem;
   }
-}
-
-.tr-context .tr-share-modes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px;
-  margin: 2px 4px 6px;
-  padding: 2px;
-  border-radius: 8px;
-  background: var(--muted);
-}
-.tr-context .tr-share-modes button {
-  flex: 1 1 auto;
-  padding-inline: 6px;
-  min-width: 0;
-  min-height: 26px;
-  height: auto;
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-.tr-context .tr-share-modes button[aria-pressed='true'] {
-  background: var(--popover);
-  color: var(--popover-foreground);
-  font-weight: 500;
-  box-shadow: 0 1px 3px rgb(0 0 0 / 10%);
-}
-.terminal-work-area [data-floe-split-header] .tr-controls[data-user-input] .tr-trigger {
-  color: var(--tr-accent);
 }

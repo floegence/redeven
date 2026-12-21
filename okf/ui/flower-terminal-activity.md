@@ -15,27 +15,21 @@ Render canonical Floret Activity with host labels and safe details even for writ
 
 Key lazy status by thread. Switching preserves Activity and composer without replaying workspace animations.
 
-[Shared shells](../ai/terminal-tool-runtime.md#shared-interactive-shells) retain typing and resizing. Show collaboration or protected user input. Offer explicit release, view only, pause and Stop. Stop before private input. Prior observations remain. Confirm shell termination. Closing a pane preserves sharing. Existing shells exclude scrollback.
+[Shared terminals](../ai/terminal-tool-runtime.md#shared-interactive-shells) accept interleaved user and Redi input. Show one sharing switch. Respect thread and Project permissions. Stop before private input. Earlier observations remain. Confirm shell termination. Closing a pane preserves sharing. Existing terminals exclude scrollback.
 
 Header, sidebar and menu Ask Redi resume the linked draft/thread in place. Freeze [quote](flower-composer-references.md#terminal-snapshots) before docking one pane in four directions. History may attach running work. Selection quotes into open chat independently of sharing.
 
 The [pane](../../internal/envapp/ui_src/src/ui/widgets/TerminalRediPane.tsx) shares drafts, composer, transport, transcript and approvals. Isolate loading, use terminal palette and animate only content. Project drafts retain source through assignment until deliberate navigation. Reconnect exact session and confirmed thread only. Layout grants nothing.
 
-Offer shared input or view only within thread and Project permissions. New ordinary drafts use Full Access with a shell, normal defaults otherwise. Detach for chat only.
+New ordinary drafts use Full Access with a shell, normal defaults otherwise. Detach for chat only.
 
 [Retry](../../internal/ai/shared_terminal_retry.go) requires fresh consent even after preparation failure. HTTP 409 `TERMINAL_RETRY_REQUIRED` carries failed turn/run IDs and eligible project terminals. [Show](../../internal/flower_ui/src/FlowerTerminalRetry.tsx) access and restrictions. Preselect only live original. Confirm, omit once or dismiss. Recheck execution, caller, project, permissions and instance. Reserve anew. Input requires original intent and fresh observation. Preserve results without replay.
 
-[List](../../internal/envapp/ui_src/src/ui/widgets/ThreadTerminals.tsx) in floating status. Show source switch between turns in splits. Activity and splits reveal exact pane without changing grid, keyboard or grant. Only full conversations open mirrors. Project/thread links confer no access and outlive grants until shell closure, thread deletion or shutdown. Authorize idle previews separately. Open busy shells via active thread.
+[List](../../internal/envapp/ui_src/src/ui/widgets/ThreadTerminals.tsx) in floating status. Activity and splits reveal exact pane without changing grid, keyboard or grant. Only full conversations open mirrors. Project/thread links confer no access and outlive grants until shell closure, thread deletion or shutdown. Authorize idle previews separately. Open busy shells via active thread.
 
-Fit read-only mirror without changing geometry or references. After waiting recheck owner, turn, instance and revision. Use here opens independent [view](../../internal/envapp/ui_src/src/ui/widgets/StandaloneTerminal.tsx) without pausing. Take over pauses writers. Mirrors follow controller PTY size. Loss of control, grant or connection retires input without reacquisition. Closing preserves keyboard ownership. Revocation, turn end or thread switch closes window.
+Fit the existing grid in a mirror. Recheck owner, turn, instance and revision after waiting. Click or keyboard-activate the grid to open a live [view](../../internal/envapp/ui_src/src/ui/widgets/StandaloneTerminal.tsx). Only its focused controller resizes the PTY. Mirrors follow. Losing control, access or connection retires input without reacquisition. Revocation, turn end or thread switch closes the window.
 
-Show an animated Redi mark for control. Deleting a layout removes its view alone. Retiring rows retain the last layout until disposal. Actions check the live catalog.
-
-Track pauses/waits across reconnects. Show count and return above composer, individual returns beside distinct status names. Return all verifies each original wait, revision and keyboard, stopping on failure. Resume after final release. Offer extension in last five minutes.
-
-Stop or confirmed exit retires hidden waits too. Keep stopped shells navigable with optional regrant to the connected turn. Runtime reports closure. Views, previews and foreground programs may close without ending the PTY.
-
-Drain the controller at its applied size and confirm epoch and generation. Never claim focus, replay input or assume completion. Returning a vacant keyboard requires verified vacancy and exact wait. Observe anew.
+Mark shared terminals in the header and sidebar. Stop revokes access immediately. Keep stopped sessions navigable with optional re-sharing to the connected turn. Deleting a layout removes its view alone. Retiring rows retain the last layout until disposal. Actions check the live catalog.
 
 On disclosure load confirmed frame or exact Redi input by thread/turn/run/call. Preserve physical rows and structured results. Link only that catalog session. Human keys stay on terminal stream. Echoed output may be shared. The following rules govern command tools.
 
@@ -67,7 +61,7 @@ Present safe details only. Preserve Floret status, order, persistence, acknowled
 
 - [Retry tests](../../internal/ai/shared_terminal_retry_test.go) cover history, restart, access changes and upstream outage after confirmed PTY write. [HTTP](../../internal/codeapp/appserver/terminal_retry_test.go) and [browser](../../internal/envapp/ui_src/src/ui/FlowerSurface.terminalRetry.browser.test.tsx) cover confirmation/cancellation.
 
-- [Shared terminal acceptance](../../internal/envapp/ui_src/scripts/checkSharedTerminal.mjs) checks model/browser parity, ownership, offline work, cancellation and cold restart.
+- [Shared terminal acceptance](../../internal/envapp/ui_src/scripts/checkSharedTerminal.mjs) checks model/browser parity, interleaved input, revocation, offline work, cancellation and cold restart.
 
 - `redeven:internal/envapp/ui_src/src/ui/flower/envLocalFlowerSurfaceAdapter.ts` - Source.
 - `redeven:internal/ai/terminal_activity_test.go` - Tests.

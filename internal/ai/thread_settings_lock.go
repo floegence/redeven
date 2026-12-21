@@ -4,7 +4,7 @@ import "context"
 
 type threadSettingsLockKey struct {
 	sideFamily      bool
-	terminalHandoff bool
+	terminalRefresh bool
 	canvasID        string
 	endpointID      string
 	threadID        string

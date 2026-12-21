@@ -55,7 +55,6 @@ export function createTerminalRedi(props: Props) {
     mode: preferences.referenceMode, save: preferences.setReferenceMode,
   });
   const [attached, attach] = createSignal(true);
-  const [viewOnly, setViewOnly] = createSignal(false);
   const [mounted, setMounted] = createSignal(false);
   const [opened, setOpened] = createSignal(false);
   const [details, setDetails] = createSignal<TerminalEligibility | null>();
@@ -82,7 +81,6 @@ export function createTerminalRedi(props: Props) {
         setOpened(false);
         setDetails(undefined);
         references.reset();
-        setViewOnly(false);
         setRecent([]);
         setTitles({});
         setThread('');
@@ -205,14 +203,23 @@ export function createTerminalRedi(props: Props) {
     ),
   );
   const join = async (task: ReturnType<typeof tasks>[number]) => {
-    if (await sharing.change(props.id, !viewOnly() && task.can_input && details()?.can_input ? 'control' : 'observe', task))
+    if (await sharing.change(props.id, task.can_input && details()?.can_input ? 'control' : 'observe', task))
       selectThread(task.thread_id);
   };
   const unavailable = (permission?: string) => permission === 'workspace' || permission === 'auto_approval';
   const enableSharing = () => {
+    if (sharing.stoppedTurn(props.id, thread())) {
+      sharing.reconnect(props.id, thread());
+      return;
+    }
     sharing.resetStop(props.id);
     attach(true);
     check((n) => n + 1);
+  };
+  const stopSharing = () => {
+    const current = grant();
+    if (current) void sharing.change(props.id, 'stop', current);
+    else attach(false);
   };
   const composer: TerminalComposer = {
     get attached() {
@@ -236,82 +243,80 @@ export function createTerminalRedi(props: Props) {
       if (!details() || unavailable(permission)) return copy().blocked;
       return {
         terminal_ref: props.id,
-        input: Boolean(!viewOnly() && details()?.can_input && permission !== 'readonly'),
+        input: Boolean(details()?.can_input && permission !== 'readonly'),
         project_id: sharing.project(),
       };
     },
     render: (permission, running) => (
-      <Show when={!grant()}>
-        <div class="tr-context" data-terminal-context={props.id}>
-          <Show
-            when={!props.useProject}
-            fallback={
-              <Show
-                when={attached()}
-                fallback={
-                  <button class="tr-attach" type="button" onClick={enableSharing}>
-                    <Plus size={13} />
-                    {copy().share}
-                  </button>
-                }
-              >
-                <div class="tr-chip">
-                  <Terminal size={14} />
-                  <bdi>{props.title}</bdi>
-                  <button type="button" aria-label={copy().plain} title={copy().plain} onClick={() => attach(false)}>
-                    <X size={13} />
-                  </button>
-                </div>
-              </Show>
-            }
-          >
-            <Show when={!thread()}>
-              <button
-                type="button"
-                class="flower-status-row"
-                data-status-dismiss
-                title={props.title}
-                onClick={() => props.locate(props.id)}
-              >
-                <Terminal />
-                <span class="truncate">
-                  <bdi>{props.title}</bdi>
-                </span>
-              </button>
-            </Show>
-            <Switch
-              size="sm"
-              class="tr-share-option"
-              labelPosition="left"
-              checked={attached()}
-              label={copy().share}
-              description={thread() ? props.title : undefined}
-              aria-label={copy().share + ' · ' + props.title}
-              disabled={sending()}
-              onChange={(value) => (value ? enableSharing() : attach(false))}
-            />
-          </Show>
-          <Show when={attached()}>
-            <Show when={details()?.can_input && !unavailable(permission) && permission !== 'readonly' && !running && !details()?.occupied}>
-              <div class="tr-share-modes" role="group" aria-label={copy().share}>
-                <button type="button" aria-pressed={!viewOnly()} disabled={sending()} onClick={() => setViewOnly(false)}>{copy().cooperate}</button>
-                <button type="button" aria-pressed={viewOnly()} disabled={sending()} onClick={() => setViewOnly(true)}>{copy().viewOnly}</button>
+      <div class="tr-context" data-terminal-context={props.id}>
+        <Show
+          when={!props.useProject}
+          fallback={
+            <Show
+              when={attached()}
+              fallback={
+                <button class="tr-attach" type="button" disabled={sharing.busy()} onClick={enableSharing}>
+                  <Plus size={13} />
+                  {copy().share}
+                </button>
+              }
+            >
+              <div class="tr-chip">
+                <Terminal size={14} />
+                <bdi>{props.title}</bdi>
+                <button
+                  type="button"
+                  aria-label={grant() ? copy().stop : copy().plain}
+                  title={grant() ? copy().stop : copy().plain}
+                  disabled={sharing.busy()}
+                  onClick={stopSharing}
+                >
+                  <X size={13} />
+                </button>
               </div>
             </Show>
-            <Show when={details() === null || unavailable(permission) || details()?.occupied || running}>
-              <small>{details()?.occupied || running ? copy().occupied : copy().blocked}</small>
-              <Show when={details() === null || details()?.occupied}>
-                <button type="button" onClick={() => check((n) => n + 1)}>
-                  {i18n.t('common.actions.retry')}
-                </button>
-              </Show>
+          }
+        >
+          <Show when={!thread()}>
+            <button
+              type="button"
+              class="flower-status-row"
+              data-status-dismiss
+              title={props.title}
+              onClick={() => props.locate(props.id)}
+            >
+              <Terminal />
+              <span class="truncate">
+                <bdi>{props.title}</bdi>
+              </span>
+            </button>
+          </Show>
+          <Switch
+            size="sm"
+            class="tr-share-option"
+            labelPosition="left"
+            checked={attached()}
+            label={copy().share}
+            description={thread() ? props.title : undefined}
+            aria-label={copy().share + ' · ' + props.title}
+            disabled={sharing.busy() || (!grant() && sending() && !sharing.stoppedTurn(props.id, thread()))}
+            onChange={(value) => (value ? enableSharing() : stopSharing())}
+          />
+        </Show>
+        <Show when={attached() && !grant()}>
+          <Show when={details() === null || unavailable(permission) || details()?.occupied || running}>
+            <small>{details()?.occupied || running ? copy().occupied : copy().blocked}</small>
+            <Show when={details() === null || details()?.occupied}>
+              <button type="button" onClick={() => check((n) => n + 1)}>
+                {i18n.t('common.actions.retry')}
+              </button>
             </Show>
           </Show>
-          <Show when={sharing.failed() === props.id}>
-            <small role="alert">{sharing.failure(props.id)}</small>
-          </Show>
-        </div>
-      </Show>
+        </Show>
+        <Show when={sharing.failed() === props.id}>
+          <small role="alert">{copy().failed}</small>
+        </Show>
+      </div>
     ),
   };
   const openProject = (id: string) => {
@@ -408,12 +413,7 @@ export function createTerminalRedi(props: Props) {
                     id: 'task:' + task.turn_id,
                     label: task.title || task.thread_id,
                     icon: () => <RediIcon size={14} still />,
-                    disabled:
-                      sending() ||
-                      sharing.busy() ||
-                      sharing.waits().some(
-                        (h) => h.terminal_ref === props.id && h.turn_id === task.turn_id && h.thread_id === task.thread_id,
-                      ),
+                    disabled: sending() || sharing.busy(),
                   })),
                 },
               ]

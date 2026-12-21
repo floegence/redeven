@@ -122,7 +122,7 @@ func TestCloudSharedTerminalClientExit(t *testing.T) {
 		notifications [][]byte
 	}
 	var clients []connection
-	for _, client := range []string{"first", "reopened", "paused", "resumed", "two-exits", "completed", "split"} {
+	for _, client := range []string{"first", "reopened", "after-input", "two-exits", "completed", "split"} {
 		c := connection{artifacts: map[string]string{"appOrigin": origin, "controllerOrigin": controllerOrigin, "namespace": cfg.CloudAssociation.NamespacePublicID, "env": cfg.EnvironmentID, "spki": base64.StdEncoding.EncodeToString(spki[:]), "scope": scopeJSON}}
 		for _, kind := range []string{"envapp_proxy", "envapp_rpc"} {
 			id := client + "-" + kind

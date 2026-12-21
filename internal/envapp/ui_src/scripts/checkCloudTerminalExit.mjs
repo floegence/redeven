@@ -134,9 +134,9 @@ const client = {
     assert(response.status < 300, route + ' ' + response.status + ' ' + response.body.slice(0, 320));
     return JSON.parse(response.body).data;
   },
-  async attach(id, owner = 'redi') {
+  async attach(id) {
     surface = await activateSession(panel, id);
-    await expect(panel.locator(`[data-terminal-control="${owner}"] [data-terminal-share="${id}"]:visible`).first()).toBeVisible();
+    await expect(panel.locator(`[data-terminal-shared] [data-terminal-share="${id}"]:visible`).first()).toBeVisible();
   },
   async compare(f) {
     await expect
@@ -167,7 +167,7 @@ const client = {
   view: () => ({ app, panel }),
   async useAfterTask(id, command) {
     surface = await activateSession(panel, id);
-    assert.equal(await panel.locator('[data-terminal-control]').count(), 0);
+    assert.equal(await panel.locator('[data-terminal-shared]').count(), 0);
     await app.screenshot({ path: path.join(output, 'after-task.png') });
     await sendTerminalCommand(app, command, surface);
   },
@@ -176,11 +176,9 @@ const client = {
     browser = undefined;
     await expect.poll(async () => (await fetch(issuer + '/detached')).json(), { timeout: 10000 }).toBe(true);
   },
-  async take(terminal_ref, thread_id, turn_id) {
+  async typeCommand(terminal_ref, thread_id, turn_id) {
     const active = (await client.watch())[terminal_ref];
     assert(active.input && active.thread_id === thread_id && active.turn_id === turn_id);
-    await panel.getByRole('button', { name: 'Take over' }).first().click();
-    await expect(panel.locator('[data-terminal-control="human"]').first()).toBeVisible();
     await sendTerminalCommand(app, "printf 'USER-%s-%s\\n' $shared $$", surface);
   },
 };

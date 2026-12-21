@@ -1,24 +1,16 @@
 import { batch, createEffect, createSignal, For, onCleanup, Show, untrack } from 'solid-js';
 import { Button, Dialog, Dropdown } from '@floegence/floe-webapp-core/ui';
-import { CircleStop, Keyboard, Pause, ChevronDown, ExternalLink, Eye, CornerDownLeft } from 'lucide-solid';
+import { CircleStop, ChevronDown, ExternalLink } from 'lucide-solid';
 import type { SplitWorkspaceEdge } from '@floegence/floe-webapp-core/layout';
 import { terminalSharingText } from '../i18n/locales/terminalSharing';
 import { RediIcon } from '../icons/RediIcon';
 import { useI18n } from '../i18n';
-import { useTerminalSettingsAttachments } from '../services/terminalSettingsTargets';
 import { useEnvContext } from '../pages/EnvContext';
 import { prepareLocalApiRequestInit, readApiJSONResponse } from '../services/localApi';
 import { fetchSessionHTTP } from '../services/sessionHTTP';
 
 type Task = { thread_id: string; turn_id: string; can_input: boolean; title?: string };
-type Grant = Task & { can_operate: boolean; input: boolean; protected?: boolean; input_revision?: number; revision: string; pending?: boolean };
-type Handoff = Pick<Task, 'thread_id' | 'turn_id'> & {
-  id: string;
-  title: string;
-  terminal_ref: string;
-  pausing: boolean;
-  deadline: number;
-};
+type Grant = Task & { can_operate: boolean; input: boolean; revision: string; pending?: boolean };
 type Link = {
   threads: string[];
   title: string;
@@ -28,7 +20,6 @@ type Link = {
 };
 type State = {
   linked?: Record<string, Link>;
-  waits?: Handoff[];
   revision: string;
   sessions: Record<string, Grant>;
 };
@@ -102,26 +93,13 @@ function createFeed(project: string | undefined) {
 
 export function createTerminalSharing(enabled: () => boolean, project: () => string | undefined) {
   const env = useEnvContext();
-  const attachments = useTerminalSettingsAttachments();
   const i18n = useI18n();
   const copy = () => terminalSharingText[i18n.locale()];
   const [sessions, setSessions] = createSignal<Record<string, Grant>>({});
   const [linked, setLinked] = createSignal<Record<string, Link>>({});
-  const [waits, setWaits] = createSignal<Handoff[]>([]);
-  const waitFor = (id: string) => waits().find((w) => w.terminal_ref === id);
-  const waitLabel = (id: string) => (waitFor(id)?.pausing ? copy().pausing : copy().paused);
-  const held = (id: string) => waits().some((h) => h.thread_id === grant(id)?.thread_id);
-  const rediState = (id: string) => (held(id) ? copy().held : grant(id)?.protected ? copy().userInput : copy().writing);
-  const giveLabel = (id: string) => {
-    const h = waitFor(id);
-    if (!h) return copy().give;
-    return waits().some((w) => w.thread_id === h.thread_id && w.id !== h.id) ? copy().giveBack : copy().resume;
-  };
   const [known, setKnown] = createSignal(false);
   const [busy, setBusy] = createSignal(false);
   const [failed, setFailed] = createSignal('');
-  const [unconfirmed, setUnconfirmed] = createSignal('');
-  const failure = (id: string) => (unconfirmed() === id ? copy().unconfirmed : copy().failed);
   const [stopped, setStopped] = createSignal(new Set<string>());
   const [closing, setClosing] = createSignal<{ id: string; revision: string; close: () => void }>();
   const scope = () => JSON.stringify([env.flowerScopeKey?.() ?? env.env_id(), project()]);
@@ -132,7 +110,6 @@ export function createTerminalSharing(enabled: () => boolean, project: () => str
     setStopped(new Set<string>());
     setSessions({});
     setLinked({});
-    setWaits([]);
     setClosing(undefined);
     setKnown(false);
     setFailed('');
@@ -162,7 +139,6 @@ export function createTerminalSharing(enabled: () => boolean, project: () => str
               if (link.stopped && !untrack(linked)[id]?.stopped) setStopped((ids) => new Set(ids).add(id));
             }
             setLinked(state.linked ?? {});
-            setWaits(state.waits ?? []);
           }
           setKnown(!!state);
           if (stoppedID) setStopped((ids) => new Set(ids).add(stoppedID));
@@ -188,9 +164,8 @@ export function createTerminalSharing(enabled: () => boolean, project: () => str
     });
   const change = async (
     id: string,
-    action: string,
-    task: Task | Handoff,
-    runtime?: import('./TerminalSessionRuntime').TerminalSessionRuntimeActions | null,
+    action: 'control' | 'observe' | 'stop',
+    task: Pick<Task, 'thread_id' | 'turn_id'> | Grant,
   ) => {
     if (busy()) return false;
     const key = scope();
@@ -198,49 +173,8 @@ export function createTerminalSharing(enabled: () => boolean, project: () => str
     const before = source?.current;
     setBusy(true);
     setFailed('');
-    setUnconfirmed('');
-    let confirming = action === 'give' || action === 'continue_input';
-    const wait = 'id' in task ? task : waitFor(id);
     try {
-      let fence: false | { controller_epoch: number; generation: number } = false;
-      if (confirming) {
-        // Flush the actual keyboard (pane or floating editor). Never activate a
-        // different view to return it. With no local controller the server can
-        // accept only an exact wait on an unoccupied keyboard.
-        const owners = attachments?.entries().filter((entry) => entry.controllers().has(id)) ?? [];
-        if (!runtime && owners.length > 1) throw new Error('Controller is changing');
-        const owner = owners[0];
-        if (!runtime && !owner && !wait) throw new Error('Missing input controller');
-        if (runtime || owner) {
-          const receipt = runtime ? runtime.flushInput() : owner?.flushInput?.(id);
-          if (!receipt) throw new Error('Controller is not ready');
-          let timeout: ReturnType<typeof setTimeout> | undefined;
-          try {
-            fence = await Promise.race([
-              receipt,
-              new Promise<false>((resolve) => {
-                timeout = setTimeout(() => resolve(false), 5000);
-              }),
-            ]);
-          } finally {
-            clearTimeout(timeout);
-          }
-          if (!fence) throw new Error('Input not acknowledged');
-        }
-        if (
-          key !== scope() ||
-          !known() ||
-          source !== environments.get(env)?.get(key) ||
-          (wait && waitFor(id)?.id !== wait.id) ||
-          ('revision' in task && grant(id)?.revision !== task.revision)
-        )
-          throw new Error('Handoff changed');
-      }
-      confirming = false;
       const next = await request<State>(action, {
-        ...(fence || {}),
-        input_revision: action === 'continue_input' && 'input_revision' in task ? task.input_revision : undefined,
-        wait_id: 'id' in task ? task.id : action === 'give' ? wait?.id : undefined,
         terminal_ref: id,
         thread_id: task.thread_id,
         turn_id: task.turn_id,
@@ -248,7 +182,7 @@ export function createTerminalSharing(enabled: () => boolean, project: () => str
       });
       if (key !== scope() || !source || source !== environments.get(env)?.get(key)) return false;
       // A watch may have advanced while this HTTP reply was in flight. Never
-      // resurrect an older keyboard owner or overwrite unrelated grants.
+      // resurrect an older grant or overwrite unrelated grants.
       if (source.current !== before && source.current?.revision !== next.revision) {
         const current = source.current;
         if (!current || current.sessions[id]?.revision !== next.sessions[id]?.revision) return false;
@@ -262,13 +196,17 @@ export function createTerminalSharing(enabled: () => boolean, project: () => str
     } catch {
       if (key === scope()) {
         setFailed(id);
-        if (confirming) setUnconfirmed(id);
-        else environments.get(env)?.get(key)?.refresh();
+        environments.get(env)?.get(key)?.refresh();
       }
       return false;
     } finally {
       setBusy(false);
     }
+  };
+  const stoppedTurn = (id: string, thread: string) => linked()[id]?.stopped?.[thread];
+  const reconnect = (id: string, thread: string) => {
+    const turn = stoppedTurn(id, thread);
+    if (known() && turn) void change(id, 'control', { thread_id: thread, turn_id: turn });
   };
   const confirmClose = (id: string, close: () => void) => {
     if (grant(id)) setClosing({ id, close, revision: grant(id).revision });
@@ -328,15 +266,13 @@ export function createTerminalSharing(enabled: () => boolean, project: () => str
     if (!current) return i18n.t('terminal.askFlower');
     if (!known()) return copy().unknown;
     if (current.pending) return copy().waiting;
-    if (current.input) return rediState(id);
-    return waitFor(id) ? waitLabel(id) : copy().reading;
+    return copy().shared;
   };
   const Controls = (props: {
     id: string;
     directions: { id: SplitWorkspaceEdge; label: string; disabled?: boolean; disabledReason?: string; icon: () => import('solid-js').JSX.Element }[];
     disabled: boolean;
     ask: (edge: SplitWorkspaceEdge) => void;
-    runtime: () => import('./TerminalSessionRuntime').TerminalSessionRuntimeActions | undefined;
   }) => {
     const target = () => grant(props.id);
     const items = () => {
@@ -350,16 +286,6 @@ export function createTerminalSharing(enabled: () => boolean, project: () => str
       const commands = g
         ? [
             chat,
-            ...(!g.input && g.can_input
-              ? [{ id: 'give', label: giveLabel(props.id), icon: () => <CornerDownLeft size={14} />, disabled }]
-              : []),
-            ...(g.input && g.protected
-              ? [{ id: 'continue_input', label: copy().allowTyping, icon: () => <Keyboard size={14} />, disabled }]
-              : []),
-            ...(g.input ? [{ id: 'readonly', label: copy().viewOnly, icon: () => <Eye size={14} />, disabled }] : []),
-            ...(waitFor(props.id)
-              ? [{ id: 'readonly', label: copy().keepKeys, icon: () => <Eye size={14} />, disabled }]
-              : []),
             { id: 'stop', label: copy().stop, icon: () => <CircleStop size={14} />, disabled },
           ]
         : [];
@@ -380,8 +306,8 @@ export function createTerminalSharing(enabled: () => boolean, project: () => str
         }
         return;
       }
-      if (item === 'give' || item === 'continue_input' || item === 'readonly' || item === 'stop') {
-        if (g) void change(props.id, item, g, props.runtime());
+      if (item === 'stop') {
+        if (g) void change(props.id, item, g);
         return;
       }
       const direction = props.directions.find((d) => d.id === item);
@@ -400,9 +326,7 @@ export function createTerminalSharing(enabled: () => boolean, project: () => str
           if (project() && !target()) props.ask('bottom');
         }}
       >
-        <Show when={!grant(props.id)?.input}>
-          <RediIcon size={16} still />
-        </Show>
+        <RediIcon size={16} still />
         <span>{triggerLabel()}</span>
         <Show when={!project() || target()}>
           <ChevronDown size={11} />
@@ -415,29 +339,8 @@ export function createTerminalSharing(enabled: () => boolean, project: () => str
           class="tr-controls"
           data-thread-id={grant(props.id)?.thread_id}
           data-turn-id={grant(props.id)?.turn_id}
-          data-user-input={grant(props.id)?.protected ? 'true' : undefined}
-          data-terminal-control={grant(props.id) ? (grant(props.id).input ? 'redi' : 'human') : undefined}
+          data-terminal-shared={target() ? '' : undefined}
         >
-          <Show when={grant(props.id)?.input}>
-            <button
-              type="button"
-              class="tr-take"
-              title={triggerLabel() + ' · ' + copy().pause}
-              aria-label={copy().pause}
-              disabled={busy() || !known()}
-              onClick={() => {
-                const current = grant(props.id);
-                if (current?.input) void change(props.id, 'take', current);
-              }}
-            >
-              <span class="tr-state">
-                <RediIcon size={18} scene={held(props.id) || grant(props.id)?.protected ? 'listen' : 'working'} />
-              </span>
-              <span class="tr-action">
-                <Pause size={15} />
-              </span>
-            </button>
-          </Show>
           <Show when={!project() || target()} fallback={trigger()}>
             <Dropdown
               align="end"
@@ -461,13 +364,7 @@ export function createTerminalSharing(enabled: () => boolean, project: () => str
     DialogView,
     sessions,
     linked,
-    waits,
-    waitFor,
-    waitLabel,
     label,
-    giveLabel,
-    rediState,
-    held,
     screen: (id: string, thread: string, g: Grant | undefined, after: number, signal: AbortSignal) =>
       request<string>(
         g ? 'screen' : 'linked_screen',
@@ -477,17 +374,17 @@ export function createTerminalSharing(enabled: () => boolean, project: () => str
     scope,
     known,
     failed,
-    failure,
     project,
     grant,
     change,
     busy,
     copy,
     confirmClose,
+    stoppedTurn,
+    reconnect,
     resetStop,
     stopped: (id: string) => stopped().has(id),
     inspect: (id: string, signal: AbortSignal) => request<TerminalEligibility>('inspect', { terminal_ref: id }, signal),
     choices: (signal: AbortSignal) => request<Task[]>('choices', {}, signal),
-    collaborating: (id: string) => Boolean(grant(id)?.input && !grant(id)?.protected),
   };
 }

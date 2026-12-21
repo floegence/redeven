@@ -9,7 +9,7 @@ import { createResolvedTerminalFont } from '../services/terminalFonts';
 import { trackTerminalSettingsControllers, useTerminalSettingsAttachments } from '../services/terminalSettingsTargets';
 import { TerminalFontStatus } from './TerminalFontStatus';
 import type { SemanticPresentation } from '@floegence/floeterm-terminal-web/semantic';
-import { TerminalSessionRuntime, type TerminalSessionRuntimeActions } from './TerminalSessionRuntime';
+import { TerminalSessionRuntime } from './TerminalSessionRuntime';
 
 export type StandaloneTerminalProps = Readonly<{
   sessionID: string;
@@ -18,8 +18,6 @@ export type StandaloneTerminalProps = Readonly<{
   class?: string;
   onFrame?: (frame: SemanticPresentation) => void;
   onControlLost?: () => void;
-  onControllerReady?: () => void;
-  registerActions?: (actions: TerminalSessionRuntimeActions | null) => void;
   onSessionReady?: (sessionID: string) => void;
   onSessionGone?: (sessionID: string) => void;
 }>;
@@ -38,12 +36,10 @@ export function StandaloneTerminal(props: StandaloneTerminalProps) {
   );
   const tracked = trackTerminalSettingsControllers(live);
   const attachments = useTerminalSettingsAttachments();
-  let editor: TerminalSessionRuntimeActions | null = null;
   const unregister = attachments?.register({
     widgetID: null,
     sessions: () => [{ id: props.sessionID, name: props.name }],
     controllers: tracked.controllers,
-    flushInput: id => id === props.sessionID && editor ? editor.flushInput() : Promise.resolve(false),
     ready: () => connected(),
     transport: tracked.transport,
   });
@@ -69,7 +65,6 @@ export function StandaloneTerminal(props: StandaloneTerminalProps) {
     if (!props.onControlLost) return;
     const owns = tracked.controllers().has(props.sessionID);
     if (!connected() || client !== protocol.session?.() || (held && !owns)) props.onControlLost();
-    if (!held && owns) props.onControllerReady?.();
     held = owns;
   });
   const terminalTheme = createMemo(() => preferences.themeColors(theme));
@@ -98,7 +93,7 @@ export function StandaloneTerminal(props: StandaloneTerminalProps) {
         eventSource={live.eventSource}
         registerViewport={() => undefined}
         registerSurfaceElement={() => undefined}
-        registerActions={(_, actions) => { editor = actions; props.registerActions?.(actions); }}
+        registerActions={() => {}}
         onRuntimeStatus={(_, status) => {
           if (status.state === 'blocking' || status.state === 'reconnecting') props.onControlLost?.();
         }}

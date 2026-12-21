@@ -1139,7 +1139,6 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
   const settingsAttachments = useTerminalSettingsAttachments();
   const unregisterSettingsAttachment = settingsAttachments?.register({
     widgetID: widgetId, controllers: settingsControllers.controllers,
-    flushInput: id => actionsRegistry.get(id)?.flushInput() ?? Promise.resolve(false),
     ready: () => connected() && permissionReady() && Boolean(env.env()?.permissions?.can_read && env.env()?.permissions?.can_execute),
     transport,
   });
@@ -4640,7 +4639,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
     return { ...item, kind: 'submenu', children: askDirections(id).map(direction => ({ ...direction, onSelect: () => askFromTerminal(id, direction.id, selection) })) };
   };
   const AskControls = (target: { id: string }) => <sharing.Controls id={target.id} disabled={splitUnavailable()}
-    runtime={() => actionsRegistry.get(target.id)} ask={edge => askFromTerminal(target.id, edge)}
+    ask={edge => askFromTerminal(target.id, edge)}
     directions={props.useProjectChat ? [] : askDirections(target.id).map(({ icon: Icon, ...item }) => ({ ...item, icon: () => <Icon data-redi-command="" size={14} /> }))} />;
 
   const moveTerminal = async (move: import('./terminalWidgetViews').TerminalMove) => {
@@ -5285,7 +5284,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
         onPreviewSession={previewSidebarSessionSelection}
         onResetSessionPreview={sessionSelection.resetPreview}
         sharingLabel={id => sharing.grant(id) ? sharing.label(id) : undefined}
-        sharingActive={id => sharing.known() && sharing.collaborating(id) && !sharing.held(id)}
+        sharingActive={id => sharing.known() && !!sharing.grant(id)}
         onSelectSession={commitSidebarSessionSelection}
         onOpenKeyboardMenu={openTerminalSidebarKeyboardMenu}
         onOpenContextMenu={openTerminalSidebarMenu}

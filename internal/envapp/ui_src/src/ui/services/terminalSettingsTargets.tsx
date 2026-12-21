@@ -19,7 +19,6 @@ export type TerminalSettingsAttachment = {
   controllers: () => ReadonlyMap<string, string>;
   ready: () => boolean;
   transport: RedevenTerminalTransport;
-  flushInput?: (id: string) => Promise<false | { controller_epoch: number; generation: number }>;
 };
 function createAttachments() {
   const [entries, setEntries] = createSignal<readonly TerminalSettingsAttachment[]>([]);

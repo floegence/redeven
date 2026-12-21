@@ -127,9 +127,9 @@ await session.run(async () => {
       assert(result.ok, route + ' ' + JSON.stringify(result).slice(0, 300));
       return result.data;
     },
-    async attach(id, owner = 'redi') {
+    async attach(id) {
       surface = await activateSession(panel, id);
-      await panel.locator(`[data-terminal-control="${owner}"] [data-terminal-share="${id}"]:visible`).first().waitFor({ timeout: 10000 });
+      await panel.locator(`[data-terminal-shared] [data-terminal-share="${id}"]:visible`).first().waitFor({ timeout: 10000 });
     },
     async compare(frame) {
       const trace = await runtimeTrace(surface);
@@ -139,7 +139,7 @@ await session.run(async () => {
     view: () => ({ app: page, panel }),
     async useAfterTask(id, command) {
       surface = await activateSession(panel, id);
-      assert.equal(await panel.locator('[data-terminal-control]').count(), 0);
+      assert.equal(await panel.locator('[data-terminal-shared]').count(), 0);
       await page.screenshot({ path: path.join(output, 'after-task.png') });
       await sendTerminalCommand(page, command, surface);
     },
@@ -152,9 +152,7 @@ await session.run(async () => {
       assert(sameProcess(original, runtime()));
       app = undefined;
     },
-    async take() {
-      await panel.getByRole('button', { name: 'Take over' }).first().click();
-      await panel.locator('[data-terminal-control="human"]').first().waitFor();
+    async typeCommand() {
       await sendTerminalCommand(page, "printf 'USER-%s-%s\\n' $shared $$", surface);
     },
   };
