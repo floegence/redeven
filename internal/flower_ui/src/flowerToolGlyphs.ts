@@ -48,7 +48,9 @@ import {
   TextCursorInput,
   TextSearch,
   Timer,
+  UserRoundCheck,
   WandSparkles,
+  Workflow,
   Wrench
 } from 'lucide-solid';
 import { FlowerWritingPencil } from './FlowerWritingPencil';
@@ -105,7 +107,9 @@ export const flowerToolGlyphs = {
   'text-cursor-input': TextCursorInput,
   'text-search': TextSearch,
   'timer': Timer,
+  'user-round-check': UserRoundCheck,
   'wand-sparkles': WandSparkles,
+  'workflow': Workflow,
   'wrench': Wrench,
   'writing-pencil': FlowerWritingPencil,
 } as const;
