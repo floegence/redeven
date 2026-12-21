@@ -37,6 +37,7 @@ Release requests, allow 5 s for exit and verify identity before TERM and bounded
 
 Use built Desktop, matching development bundle and offline model.
 
+- [Workbench zoom](../../desktop/scripts/check-workbench-zoom.mjs) uses `REDEVEN_DESKTOP_BUNDLED_RUNTIME_ROOT` and `FLOEGENCE_TEST_REPORTS`. It runs the [zoom budget](../ui/workbench-composition.md) on a visible Environment window, captures settled text and verifies selection and local scrolling.
 - [Redi thinking](../../desktop/scripts/check-redi-thinking.mjs) checks native Environment disclosure, nested scroll, adjacent tools, focus and reduced motion with isolated profile and `REDEVEN_DESKTOP_BUNDLED_RUNTIME_ROOT`.
 - [Terminal Quit](../../desktop/scripts/check-shared-terminal-quit.mjs) verifies Electron exit, unchanged Runtime/Bash IDs, model input, Activity replay and control after relaunch with independent HTTP fixture.
 - `scripts/desktop_test_processes.py`, `scripts/desktop_test_session.test.mjs` and `scripts/desktop_test_session_policy.test.mjs` cover processes, failures, identity and launch policy.

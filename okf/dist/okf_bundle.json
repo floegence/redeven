@@ -19382,7 +19382,7 @@
         "title": "Desktop qualification lifecycle",
         "type": "Development Contract"
       },
-      "body_length": 2915,
+      "body_length": 3213,
       "summary": "Desktop supervises deadlines and cleanup without changing Quit or independent Runtime. Timeout, interruption, forced cleanup or residue fails qualification. Retain the manifest. Names and ports grant no stop authority. Leave no owned processes, bridges or fixtures.",
       "sections": [
         {
@@ -19403,11 +19403,19 @@
           "id": "evidence",
           "title": "Evidence",
           "level": 1,
-          "body": "Use built Desktop, matching development bundle and offline model.\n\n- [Redi thinking](../../desktop/scripts/check-redi-thinking.mjs) checks native Environment disclosure, nested scroll, adjacent tools, focus and reduced motion with isolated profile and `REDEVEN_DESKTOP_BUNDLED_RUNTIME_ROOT`.\n- [Terminal Quit](../../desktop/scripts/check-shared-terminal-quit.mjs) verifies Electron exit, unchanged Runtime/Bash IDs, model input, Activity replay and control after relaunch with independent HTTP fixture.\n- `scripts/desktop_test_processes.py`, `scripts/desktop_test_session.test.mjs` and `scripts/desktop_test_session_policy.test.mjs` cover processes, failures, identity and launch policy.",
-          "char_count": 687
+          "body": "Use built Desktop, matching development bundle and offline model.\n\n- [Workbench zoom](../../desktop/scripts/check-workbench-zoom.mjs) uses `REDEVEN_DESKTOP_BUNDLED_RUNTIME_ROOT` and `FLOEGENCE_TEST_REPORTS`. It runs the [zoom budget](../ui/workbench-composition.md) on a visible Environment window, captures settled text and verifies selection and local scrolling.\n- [Redi thinking](../../desktop/scripts/check-redi-thinking.mjs) checks native Environment disclosure, nested scroll, adjacent tools, focus and reduced motion with isolated profile and `REDEVEN_DESKTOP_BUNDLED_RUNTIME_ROOT`.\n- [Terminal Quit](../../desktop/scripts/check-shared-terminal-quit.mjs) verifies Electron exit, unchanged Runtime/Bash IDs, model input, Activity replay and control after relaunch with independent HTTP fixture.\n- `scripts/desktop_test_processes.py`, `scripts/desktop_test_session.test.mjs` and `scripts/desktop_test_session_policy.test.mjs` cover processes, failures, identity and launch policy.",
+          "char_count": 985
         }
       ],
       "snippet": "Desktop supervises deadlines and cleanup without changing Quit or independent Runtime. Timeout, interruption, forced cleanup or residue fails qualification. Retain the manifest. Names and ports grant no stop authority. Leave no owned proces",
+      "links": [
+        {
+          "label": "zoom budget",
+          "path": "ui/workbench-composition.md",
+          "concept_id": "ui.workbench-composition",
+          "title": "Workbench composition, input and surface lifetime"
+        }
+      ],
       "backlinks": [
         {
           "label": "Redeven OKF Bundle",
@@ -29227,6 +29235,12 @@
       ],
       "backlinks": [
         {
+          "label": "Desktop qualification lifecycle",
+          "path": "desktop/desktop-test-lifecycle.md",
+          "concept_id": "desktop.desktop-test-lifecycle",
+          "title": "Desktop qualification lifecycle"
+        },
+        {
           "label": "Redeven OKF Bundle",
           "path": "index.md",
           "title": "Redeven OKF Bundle"
@@ -29337,5 +29351,5 @@
       ]
     }
   ],
-  "source_sha256": "818b4f49759906682e912a4a7916300995c4c3d27987812394bfeee118b8f9d4"
+  "source_sha256": "57e71c2279680dd1f7838679109d943674bb4cc7ac20e9ad54ad2c4cc2e90ed9"
 }
