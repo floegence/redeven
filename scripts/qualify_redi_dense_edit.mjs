@@ -33,13 +33,29 @@ await session.run(async () => {
   const writer = JSON.parse(await readFile(path.join(seed, 'writer.json'), 'utf8'));
   assert.ok(!mod.Replace && mod.Version && mod.Sum);
   assert.deepEqual([writer.module, writer.version, writer.sum], [mod.Path, mod.Version, mod.Sum]);
+  // A local adoption run may supply a candidate manifest for the server only.
+  // Always verify the historical writer against the published dependency above.
+  const candidate = env.REDEVEN_DENSE_EDIT_CANDIDATE_MODFILE;
+  const buildFlags = ['-mod=readonly'];
+  let engine = mod;
+  if (candidate) {
+    assert(path.isAbsolute(candidate) && path.dirname(candidate) === path.resolve(tmpdir()));
+    assert.match(path.basename(candidate), /^[a-zA-Z0-9_-]+\.mod$/);
+    buildFlags.push('-modfile=' + candidate);
+    engine = JSON.parse(execFileSync('go', ['list', ...buildFlags, '-m', '-json', mod.Path], { cwd: root, env, encoding: 'utf8' }));
+    assert.equal(engine.Path, mod.Path);
+    assert.match(engine.Version, /^v7\.\d+\.\d+-candidate\.[0-9a-f]{16}$/);
+    assert.ok(engine.Sum && !engine.Replace);
+    const manifest = await readFile(path.join(root, 'go.mod'), 'utf8');
+    assert.equal(await readFile(candidate, 'utf8'), manifest.replace(mod.Path + ' ' + mod.Version, mod.Path + ' ' + engine.Version));
+  }
   await mkdir(state);
   await cp(path.join(seed, 'ai'), path.join(state, 'ai'), { recursive: true, errorOnExist: true, force: false });
   await verifySwitchFixture(path.join(state, 'ai'));
   await writeFile(path.join(state, 'qualification-owner.json'), JSON.stringify({ purpose: 'thread-open-qualification' }));
   for (const [command, args] of [
     [process.execPath, ['scripts/qualify_flower_cpu.mjs', '--build', '--dist=' + dist]],
-    ['go', ['test', '-c', '-o', path.join(tmp, 'server'), './internal/codeapp/appserver']],
+    ['go', ['test', ...buildFlags, '-c', '-o', path.join(tmp, 'server'), './internal/codeapp/appserver']],
   ]) {
     const build = await session.spawn(
       command,
@@ -62,6 +78,7 @@ await session.run(async () => {
     fixture: JSON.parse(await readFile(state + '/ai/manifest.json')),
     electron: require('electron/package.json').version,
     writer,
+    engine: { module: engine.Path, version: engine.Version, sum: engine.Sum },
     requests: [],
     http: {},
     counts: {},
@@ -292,7 +309,7 @@ await session.run(async () => {
     }
   };
   collect();
-  const timer = setInterval(collect, 2000);
+  const timer = setInterval(collect, 500);
   await session.defer('stop sampling', () => {
     clearInterval(timer);
   });
@@ -712,6 +729,13 @@ await session.run(async () => {
     assert.deepEqual(report.errors, []);
     assert(report.rss.length > 10);
     assert(report.counts.settled.rows < 150, 'unbounded mounted history');
+    if (process.platform === 'darwin' || process.platform === 'linux') {
+      const peak = await fetch(url + '/dense-peak');
+      assert(peak.ok);
+      report.peakServerRssBytes = await peak.json();
+      assert(Number.isSafeInteger(report.peakServerRssBytes) && report.peakServerRssBytes >= 1024 ** 2);
+      assert(report.peakServerRssBytes < 1024 ** 3, 'dense edit server exceeded 1 GiB peak RSS');
+    }
     report.passed = true;
   } catch (e) {
     await snap('diagnostic').catch(() => {});

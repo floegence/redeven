@@ -101,8 +101,10 @@ func TestDeepSeekResponsesReplaysHistoricalSearchWithoutEnablingIt(t *testing.T)
 			t.Fatalf("unexpected summary error or continuation: %v", event.Err)
 		}
 	}
-	if len(bodies) != 3 || !bytes.Equal(bodies[1]["tools"], bodies[2]["tools"]) || string(bodies[2]["tool_choice"]) != `"none"` {
-		t.Fatal("summary changed tools or allowed execution")
+	// Floret preserves local-only selection and rejects tool events in the
+	// writer. Only an active hosted declaration needs wire isolation.
+	if len(bodies) != 3 || !bytes.Equal(bodies[1]["tools"], bodies[2]["tools"]) || string(bodies[1]["tool_choice"]) != `"auto"` || !bytes.Equal(bodies[1]["tool_choice"], bodies[2]["tool_choice"]) {
+		t.Fatal("summary changed the local-only tool surface")
 	}
 	head := bytes.TrimSuffix(bodies[1]["input"], []byte("]"))
 	if len(head) == 0 || !bytes.HasPrefix(bodies[2]["input"], append(bytes.Clone(head), ',')) {
@@ -140,6 +142,46 @@ func TestDeepSeekResponsesReplaysHistoricalSearchWithoutEnablingIt(t *testing.T)
 
 func deepSeekTestTools() []fltools.ToolDefinition {
 	return []fltools.ToolDefinition{{Name: "okf_get_index", InputSchema: map[string]any{"type": "object", "properties": map[string]any{}, "additionalProperties": false}}}
+}
+
+func TestDeepSeekSummaryDisablesActiveHostedSearch(t *testing.T) {
+	var body struct {
+		Tools  json.RawMessage
+		Choice string `json:"tool_choice"`
+	}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Error(err)
+		}
+		fmt.Fprintln(w, `data: {"type":"response.completed","response":{"id":"resp","status":"completed","output":[{"type":"message","role":"assistant","content":[{"type":"output_text","text":"summary"}]}]}}`)
+		fmt.Fprintln(w)
+	}))
+	defer server.Close()
+	base, err := newProviderAdapter("deepseek", server.URL, "fixture", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	model := "deepseek-v4-pro"
+	cap, _ := flprovider.DeepSeekModelCapabilities(model)
+	adapter := newFloretProviderAdapter(base, "deepseek", model, ProviderControls{}, TurnBudgets{}, cap.HostedWebSearchWireShape)
+	req := flprovider.Request{RunID: "run", PromptScopeID: "scope", ReusePolicy: &flprovider.RequestReusePolicy{}, Messages: []flprovider.Message{{Role: flprovider.RoleUser, Text: "docs?"}, {Role: flprovider.RoleUser, Text: "summarize"}}, Tools: deepSeekTestTools(), HostedTools: []flprovider.HostedToolDefinition{{Name: "web_search", Type: "web_search"}}}
+	summary, err := adapter.PrepareCompaction(t.Context(), req, nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer summary.Close()
+	stream, err := summary.Stream(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for event := range stream {
+		if event.Err != nil || event.ResponseState != nil {
+			t.Fatalf("unexpected summary: %+v", event)
+		}
+	}
+	if body.Choice != "none" || !bytes.Contains(body.Tools, []byte("web_search")) || !bytes.Contains(body.Tools, []byte("okf_get_index")) {
+		t.Fatalf("summary choice %q, tools %s", body.Choice, body.Tools)
+	}
 }
 
 func TestDeepSeekShortRequestDoesNotEnableSearch(t *testing.T) {

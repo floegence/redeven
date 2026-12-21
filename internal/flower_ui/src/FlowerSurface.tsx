@@ -10985,7 +10985,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     if (bottomActionMode() !== 'chat') {
       const question = activeInputQuestion();
       const publicQuestion = bottomActionMode() === 'input_request' && question && !question.is_secret
-        && !hasComputerContinuation(selectedInputRequest());
+        && !selectedInputRequest()?.computer_assistance;
       return { kind: 'pending', targetThreadID, text: publicQuestion
         ? trimString(selectedInputRequest()?.public_summary) || trimString(question.question) || actionLabel
         : actionLabel };

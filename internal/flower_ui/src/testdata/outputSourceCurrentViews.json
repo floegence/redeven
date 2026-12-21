@@ -71,7 +71,6 @@
         "canonical_ordinal": 2,
         "ordinal": 2,
         "kind": "thinking",
-        "text": "Correction one reasoning.",
         "created_at": "0001-01-01T00:00:00Z"
       },
       {
@@ -121,7 +120,6 @@
         "canonical_ordinal": 2,
         "ordinal": 2,
         "kind": "thinking",
-        "text": "Correction one reasoning.",
         "created_at": "0001-01-01T00:00:00Z"
       },
       {
@@ -133,7 +131,6 @@
         "canonical_ordinal": 3,
         "ordinal": 3,
         "kind": "thinking",
-        "text": "Correction two reasoning.",
         "created_at": "0001-01-01T00:00:00Z"
       },
       {
@@ -183,7 +180,6 @@
         "canonical_ordinal": 2,
         "ordinal": 2,
         "kind": "thinking",
-        "text": "Correction one reasoning.",
         "created_at": "0001-01-01T00:00:00Z"
       },
       {
@@ -195,7 +191,6 @@
         "canonical_ordinal": 3,
         "ordinal": 3,
         "kind": "thinking",
-        "text": "Correction two reasoning.",
         "created_at": "0001-01-01T00:00:00Z"
       },
       {
@@ -207,7 +202,6 @@
         "canonical_ordinal": 4,
         "ordinal": 4,
         "kind": "thinking",
-        "text": "Inspect first reasoning.",
         "created_at": "0001-01-01T00:00:00Z"
       },
       {
@@ -295,7 +289,6 @@
         "canonical_ordinal": 2,
         "ordinal": 2,
         "kind": "thinking",
-        "text": "Correction one reasoning.",
         "created_at": "0001-01-01T00:00:00Z"
       },
       {
@@ -307,7 +300,6 @@
         "canonical_ordinal": 3,
         "ordinal": 3,
         "kind": "thinking",
-        "text": "Correction two reasoning.",
         "created_at": "0001-01-01T00:00:00Z"
       },
       {
@@ -319,7 +311,6 @@
         "canonical_ordinal": 4,
         "ordinal": 4,
         "kind": "thinking",
-        "text": "Inspect first reasoning.",
         "created_at": "0001-01-01T00:00:00Z"
       },
       {
@@ -371,7 +362,6 @@
         "canonical_ordinal": 6,
         "ordinal": 6,
         "kind": "thinking",
-        "text": "Inspect second reasoning.",
         "created_at": "0001-01-01T00:00:00Z"
       },
       {

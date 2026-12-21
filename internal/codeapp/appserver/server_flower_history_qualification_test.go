@@ -193,6 +193,9 @@ func flowerReadingQualificationMux(t *testing.T, server *Server, origin, id, dis
 	return mux
 }
 
+// Installed only on platforms with a known process high-water mark unit.
+var denseServerPeakBytes func() (int64, error)
+
 // TestServerFlowerDenseEditQualification runs only with a disposable copy of
 // the published synthetic history. Tools can read fixture files in that copy.
 func TestServerFlowerDenseEditQualification(t *testing.T) {
@@ -248,7 +251,18 @@ func TestServerFlowerDenseEditQualification(t *testing.T) {
 	server, origin := newAIReadinessTestServer(t, newStaticAIServiceProvider(service), meta)
 	defer server.Close()
 	done := make(chan struct{})
-	httpServer := httptest.NewServer(flowerReadingQualificationMux(t, server, origin, id, dist, sync.OnceFunc(func() { close(done) })))
+	mux := flowerReadingQualificationMux(t, server, origin, id, dist, sync.OnceFunc(func() { close(done) }))
+	if denseServerPeakBytes != nil {
+		mux.HandleFunc("GET /dense-peak", func(w http.ResponseWriter, _ *http.Request) {
+			peak, err := denseServerPeakBytes()
+			if err != nil {
+				http.Error(w, err.Error(), 500)
+				return
+			}
+			_ = json.NewEncoder(w).Encode(peak)
+		})
+	}
+	httpServer := httptest.NewServer(mux)
 	defer httpServer.Close()
 	info, err := json.Marshal(map[string]any{"url": httpServer.URL, "pid": os.Getpid(), "thread": id})
 	if err != nil {

@@ -143,21 +143,28 @@ func detectedImageFormat(body []byte) string {
 // Prepared inputs are validated without a second lossy encoding.
 func prepareModelGatewayImages(ctx context.Context, req ModelGatewayRequest) (ModelGatewayRequest, error) {
 	var err error
-	req.Messages, err = prepareMessageImages(ctx, req.Messages)
+	req.Messages, err = prepareMessageImages(ctx, req.Messages, req.ownedMessages)
 	if err == nil && req.Compaction && req.PreviousState != nil {
-		req.CompactionConsumed, err = prepareMessageImages(ctx, req.CompactionConsumed)
+		req.CompactionConsumed, err = prepareMessageImages(ctx, req.CompactionConsumed, req.ownedMessages)
 		if err == nil {
-			req.CompactionFragmented, err = prepareMessageImages(ctx, req.CompactionFragmented)
+			req.CompactionFragmented, err = prepareMessageImages(ctx, req.CompactionFragmented, req.ownedMessages)
 		}
 	}
 	return req, err
 }
 
-func prepareMessageImages(ctx context.Context, source []Message) ([]Message, error) {
-	messages := append([]Message(nil), source...)
+func prepareMessageImages(ctx context.Context, source []Message, owned bool) ([]Message, error) {
+	// Caller-owned input must remain detached through dispatch and retry.
+	messages := source
+	if !owned {
+		messages = append([]Message(nil), source...)
+	}
 	for i, msg := range messages {
-		parts := append([]ContentPart(nil), msg.Content...)
-		for j, part := range parts {
+		parts := msg.Content
+		if !owned {
+			parts = append([]ContentPart(nil), msg.Content...)
+		}
+		for j, part := range msg.Content {
 			if !isModelImagePart(part) {
 				continue
 			}

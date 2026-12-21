@@ -47,6 +47,8 @@ Run [desktop edit](../../scripts/qualify_redi_dense_edit.mjs) with Node and veri
 
 Follow frame P95 ≤25 ms, gap <220 px, anchor drift ≤1 px. Keep paragraph through completion. Terminal frames <100 ms, height range <half viewport. Retain metrics/RSS, frames, gestures, screenshots and cleanup proof. Only explicitly recovering pre-stream rebuilds are transient.
 
+On macOS and Linux the isolated HTTP service must stay below 1 GiB peak RSS. Its kernel high-water mark includes preparation, compression and stream publication. Keep periodic process samples for attribution. For local adoption only, `REDEVEN_DENSE_EDIT_CANDIDATE_MODFILE` can name a temporary Go manifest with only the Floret requirement changed to the verified candidate. The fixture writer must still match the published module. Record both identities and repeat with the published engine before release.
+
 ## Responsiveness
 
 Use two production PersistentFloatingWindows. Measure idle/early/late/repeat ≥12 monotonic seconds each, both late samples spanning a multi-page process. Check both drafts and advancing acknowledgments through all presented prose. Reject cancel/release/blur/hide. For nonfocusable Electron position pointer at primary work-area origin before show. Check composition, CDP/DOM focus and interruption without native keys.

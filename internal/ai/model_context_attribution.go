@@ -1,6 +1,7 @@
 package ai
 
 import (
+	"encoding/json"
 	"fmt"
 	"strings"
 	"unicode"
@@ -24,10 +25,22 @@ func cloneMessageAttribution(a *flprovider.MessageAttribution) *flprovider.Messa
 // Match by ordered canonical roles, validating the rendered value before using a
 // source. A mismatch suppresses optional distribution without changing the budget.
 func renderedContextAttribution(format flprovider.RequestFormat, raw []byte, req ModelGatewayRequest, aliases providerToolContract) []flprovider.RenderedContentAttribution {
-	var body map[string]any
-	rest, err := wirejson.Parse(raw, &body, wirejson.ZeroCopy)
-	if err != nil || len(rest) != 0 {
+	fields, err := readFrozenWireFields(raw)
+	if err != nil {
 		return nil
+	}
+	// Match the two relevant roles in order. Keep only raw slices for history,
+	// never an entire graph of tool argument and result maps.
+	body := map[string]any{}
+	for _, k := range []string{"instructions", "system", "tools"} {
+		if v, ok := fields[k]; ok {
+			var parsed any
+			rest, err := wirejson.Parse(v, &parsed, wirejson.ZeroCopy)
+			if err != nil || len(rest) != 0 {
+				return nil
+			}
+			body[k] = parsed
+		}
 	}
 	out := []flprovider.RenderedContentAttribution{}
 	invalid := func() { out = append(out, flprovider.RenderedContentAttribution{Path: "/attribution_mismatch"}) }
@@ -35,7 +48,12 @@ func renderedContextAttribution(format flprovider.RequestFormat, raw []byte, req
 	if format == flprovider.RequestFormatOpenAIResponses {
 		key = "input"
 	}
-	list, _ := body[key].([]any)
+	var list []json.RawMessage
+	if value := fields[key]; len(value) > 0 && value[0] == '[' {
+		if rest, err := wirejson.Parse(value, &list, wirejson.DontCopyRawMessage); err != nil || len(rest) != 0 {
+			return nil
+		}
+	}
 	for _, role := range []string{"system", "user"} {
 		originals := []Message{}
 		pendingToolImages := false
@@ -117,9 +135,19 @@ func renderedContextAttribution(format flprovider.RequestFormat, raw []byte, req
 			continue
 		}
 		u := 0
+		need := false
+		for _, m := range originals {
+			if m.Attribution != nil {
+				need = true
+				break
+			}
+		}
+		if !need {
+			continue
+		}
 		for i, v := range list {
-			item, _ := v.(map[string]any)
-			if item["role"] != role {
+			item := make(map[string]any, 6)
+			if rest, err := wirejson.Parse(v, &item, wirejson.ZeroCopy); err != nil || len(rest) != 0 || item["role"] != role {
 				continue
 			}
 			if format == flprovider.RequestFormatAnthropic {

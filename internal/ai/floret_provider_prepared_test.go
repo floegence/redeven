@@ -286,3 +286,37 @@ func TestPreparedEstimateExcludesHostMetadata(t *testing.T) {
 		t.Fatalf("text estimate still inflated: %d", short)
 	}
 }
+
+func TestLargePreparedRequestRehydratesOriginalInput(t *testing.T) {
+	adapter := newFloretProviderAdapter(&recordingPreparedGateway{}, "openai", "gpt-test", ProviderControls{}, TurnBudgets{}, "")
+	req := flprovider.Request{RunID: "large", PromptScopeID: "scope", AttemptID: "first", AttemptEpoch: 1, ReusePolicy: &flprovider.RequestReusePolicy{}, Messages: make([]flprovider.Message, 4097)}
+	for i := range req.Messages {
+		req.Messages[i] = flprovider.Message{Role: flprovider.RoleUser, Text: fmt.Sprintf("段落 %d", i)}
+	}
+	prepared, err := adapter.Prepare(t.Context(), req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer prepared.Close()
+	p := prepared.(*preparedFloretModelRequest)
+	if p.providerRequest.Messages != nil {
+		t.Fatal("retained decoded prefix")
+	}
+	req.Messages[100].Text = "changed after preparation"
+	original, err := p.admissionRequest()
+	if err != nil || len(original.Messages) != 4097 || original.Messages[100].Text != "段落 100" || original.AttemptID != "first" {
+		t.Fatalf("original was not frozen: %v", err)
+	}
+	if _, err := p.PrepareRetry(t.Context(), req); err == nil {
+		t.Fatal("accepted changed messages")
+	}
+	fitted, err := p.WithMaxOutputTokens(t.Context(), 1234)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer fitted.Close()
+	after, err := fitted.(*preparedFloretModelRequest).admissionRequest()
+	if err != nil || !reflect.DeepEqual(original.Messages, after.Messages) || after.MaxOutputTokens != 1234 {
+		t.Fatalf("output refit lost input: %v", err)
+	}
+}

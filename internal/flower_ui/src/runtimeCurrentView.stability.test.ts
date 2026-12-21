@@ -141,9 +141,15 @@ it('preserves published correction sources through tools and canonical completio
       const message = previous.messages.find(message => message.id === item.id)!;
       expect(message).toBeDefined();
       if (item.kind === 'thinking') {
-        const key = item.text!.split(' reasoning.')[0];
-        expect(ids.get(key) ?? item.id).toBe(item.id);
-        ids.set(key, item.id);
+        const key = String(item.ordinal);
+        if (item.canonical_ordinal) {
+          expect(item.text).toBeUndefined();
+          expect(ids.get(key)).toBe(item.id);
+        } else {
+          expect(item.text).toBeTruthy();
+          expect(ids.get(key) ?? item.id).toBe(item.id);
+          ids.set(key, item.id);
+        }
       }
     }
   }

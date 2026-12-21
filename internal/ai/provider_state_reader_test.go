@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	flprovider "github.com/floegence/floret/v7/provider"
-	oresponses "github.com/openai/openai-go/v3/responses"
 )
 
 func TestChatGPTNativeStateReaderSupportsPublishedWriters(t *testing.T) {
@@ -26,7 +25,7 @@ func TestChatGPTNativeStateReaderSupportsPublishedWriters(t *testing.T) {
 				t.Fatal(err)
 			}
 			req := ModelGatewayRequest{Model: state.ID, PreviousState: &restored}
-			if _, err = (&openAIProvider{chatGPT: true}).prepareResponsesHistory(req, oresponses.ResponseInputParam{}, providerToolContract{}); err != nil {
+			if _, err = (&openAIProvider{chatGPT: true}).prepareResponsesHistory(req, []json.RawMessage{}, providerToolContract{}); err != nil {
 				t.Fatalf("policy=%q response=%q: %v", policy, responseID, err)
 			}
 		}
@@ -39,12 +38,12 @@ func TestChatGPTNativeStateReaderSupportsPublishedWriters(t *testing.T) {
 		{"response_id": "resp_without_history"},
 	} {
 		req := ModelGatewayRequest{Model: "gpt-6.1-sol", PreviousState: &ModelGatewayState{Kind: chatGPTStateKind, ID: "gpt-6.1-sol", Attributes: attributes}}
-		if _, err := (&openAIProvider{chatGPT: true}).prepareResponsesHistory(req, oresponses.ResponseInputParam{}, providerToolContract{}); err == nil {
+		if _, err := (&openAIProvider{chatGPT: true}).prepareResponsesHistory(req, []json.RawMessage{}, providerToolContract{}); err == nil {
 			t.Fatal("accepted malformed native state")
 		}
 	}
 	req := ModelGatewayRequest{Model: "gpt-6.1-sol", PreviousState: &ModelGatewayState{Kind: chatGPTStateKind, ID: "gpt-6.1-sol", ReusePolicy: "unknown", Attributes: map[string]string{"native_output": "[]"}}}
-	if _, err := (&openAIProvider{chatGPT: true}).prepareResponsesHistory(req, oresponses.ResponseInputParam{}, providerToolContract{}); err == nil {
+	if _, err := (&openAIProvider{chatGPT: true}).prepareResponsesHistory(req, []json.RawMessage{}, providerToolContract{}); err == nil {
 		t.Fatal("accepted unknown reuse policy")
 	}
 }

@@ -3,6 +3,8 @@ package ai
 import (
 	"encoding/json"
 	"errors"
+	"slices"
+	"strings"
 
 	flprovider "github.com/floegence/floret/v7/provider"
 	"github.com/floegence/redeven/internal/chatgpt"
@@ -132,14 +134,37 @@ func encodeResponsesHistoryItem(item oresponses.ResponseInputItemUnionParam) ([]
 }
 
 // Native history and its published envelope are owned by Floret.
-func (p *openAIProvider) prepareResponsesHistory(req ModelGatewayRequest, items oresponses.ResponseInputParam, aliases providerToolContract) (*flprovider.ResponsesHistory, error) {
+// SDK union values are much larger than their wire items. Convert bounded
+// batches of whole messages, preserving order, namespaces and system text.
+// Floret still validates the complete native sequence before any dispatch.
+func (p *openAIProvider) canonicalResponseMessages(messages []Message, aliases providerToolContract) ([]json.RawMessage, string, error) {
+	namespace := ""
+	if p.chatGPT {
+		namespace = chatGPTToolNamespace
+	}
+	out := make([]json.RawMessage, 0, len(messages)+1)
+	var prompts []string
+	for batch := range slices.Chunk(messages, 512) {
+		items, system, err := buildOpenAIResponsesInput(batch, aliases, false)
+		if err != nil {
+			return nil, "", err
+		}
+		encoded, err := canonicalResponsesInput(items, namespace)
+		if err != nil {
+			return nil, "", err
+		}
+		out = append(out, encoded...)
+		if system != "" {
+			prompts = append(prompts, system)
+		}
+	}
+	return out, strings.Join(prompts, "\n\n"), nil
+}
+
+func (p *openAIProvider) prepareResponsesHistory(req ModelGatewayRequest, canonical []json.RawMessage, aliases providerToolContract) (*flprovider.ResponsesHistory, error) {
 	options := flprovider.ResponsesHistoryOptions{Kind: responsesNativeStateKind, ID: req.Model}
 	if p.chatGPT {
 		options.Kind, options.FunctionNamespace = chatGPTStateKind, chatGPTToolNamespace
-	}
-	canonical, err := canonicalResponsesInput(items, options.FunctionNamespace)
-	if err != nil {
-		return nil, err
 	}
 	var previous *flprovider.State
 	if state := req.PreviousState; state != nil {
@@ -158,11 +183,8 @@ func (p *openAIProvider) prepareResponsesHistory(req ModelGatewayRequest, items 
 		// Only Floret can verify the original binding. The candidate and directive
 		// are new messages, never part of the provider's prior visible output.
 		render := func(messages []Message) ([]json.RawMessage, error) {
-			input, _, err := buildOpenAIResponsesInput(messages, aliases, false)
-			if err != nil {
-				return nil, err
-			}
-			return canonicalResponsesInput(input, options.FunctionNamespace)
+			raw, _, err := p.canonicalResponseMessages(messages, aliases)
+			return raw, err
 		}
 		consumed, err := render(req.CompactionConsumed)
 		if err != nil {
@@ -195,7 +217,12 @@ func responsesWireFields(params oresponses.ResponseNewParams, history *flprovide
 		return nil, err
 	}
 	// Floret has already validated and normalized these SDK and native replay items.
-	fields["input"], err = wirejson.Append(nil, history.Input(), wirejson.TrustRawMessage)
+	input := history.Input()
+	size := 2
+	for _, item := range input {
+		size += len(item) + 1
+	}
+	fields["input"], err = wirejson.Append(make([]byte, 0, size), input, wirejson.TrustRawMessage)
 	return fields, err
 }
 

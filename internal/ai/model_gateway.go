@@ -270,17 +270,35 @@ func (p *openAIProvider) prepareTurn(ctx context.Context, req ModelGatewayReques
 		directive = last.Content[0].Text
 		messages = messages[:len(messages)-1]
 	}
-	inputItems, instructions, err := buildOpenAIResponsesInput(messages, aliases, p.providerType == "kimi_code")
-	if err != nil {
-		return nil, err
+	var canonical []json.RawMessage
+	var instructions string
+	if p.providerType == "kimi_code" {
+		items, system, err := buildOpenAIResponsesInput(messages, aliases, true)
+		if err != nil {
+			return nil, err
+		}
+		if len(items) == 0 {
+			items = append(items, oresponses.ResponseInputItemParamOfMessage("Continue.", oresponses.EasyInputMessageRoleUser))
+		}
+		instructions = system
+		params.Input = oresponses.ResponseNewParamsInputUnion{OfInputItemList: items}
+	} else {
+		canonical, instructions, err = p.canonicalResponseMessages(messages, aliases)
+		if err != nil {
+			return nil, err
+		}
+		if directive != "" || len(canonical) == 0 {
+			text, role := directive, oresponses.EasyInputMessageRoleDeveloper
+			if text == "" {
+				text, role = "Continue.", oresponses.EasyInputMessageRoleUser
+			}
+			raw, err := encodeResponsesHistoryItem(oresponses.ResponseInputItemParamOfMessage(text, role))
+			if err != nil {
+				return nil, err
+			}
+			canonical = append(canonical, raw)
+		}
 	}
-	if directive != "" {
-		inputItems = append(inputItems, oresponses.ResponseInputItemParamOfMessage(directive, oresponses.EasyInputMessageRoleDeveloper))
-	}
-	if len(inputItems) == 0 {
-		inputItems = append(inputItems, oresponses.ResponseInputItemParamOfMessage("Continue.", oresponses.EasyInputMessageRoleUser))
-	}
-	params.Input = oresponses.ResponseNewParamsInputUnion{OfInputItemList: inputItems}
 	if strings.TrimSpace(instructions) != "" {
 		params.Instructions = openai.String(strings.TrimSpace(instructions))
 	}
@@ -315,7 +333,7 @@ func (p *openAIProvider) prepareTurn(ctx context.Context, req ModelGatewayReques
 		}
 	}
 	if p.providerType != "kimi_code" {
-		history, err = p.prepareResponsesHistory(req, inputItems, aliases)
+		history, err = p.prepareResponsesHistory(req, canonical, aliases)
 		if err != nil {
 			return nil, err
 		}

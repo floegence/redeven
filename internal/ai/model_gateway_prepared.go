@@ -28,7 +28,11 @@ func readFrozenWireFields(raw []byte) (frozenWireFields, error) {
 }
 
 func (fields frozenWireFields) encode() ([]byte, error) {
-	return wirejson.Append(nil, map[string]json.RawMessage(fields), wirejson.SortMapKeys|wirejson.EscapeHTML|wirejson.TrustRawMessage)
+	size := 2
+	for key, raw := range fields {
+		size += len(key) + len(raw) + 4
+	}
+	return wirejson.Append(make([]byte, 0, size), map[string]json.RawMessage(fields), wirejson.SortMapKeys|wirejson.EscapeHTML|wirejson.TrustRawMessage)
 }
 
 type preparedModelWire struct {

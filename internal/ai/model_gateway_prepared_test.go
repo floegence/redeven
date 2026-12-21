@@ -187,3 +187,50 @@ func TestPreparedOpaqueReasoningKeepsWireWithoutInflatingBudget(t *testing.T) {
 		}
 	}
 }
+
+func TestBatchedResponsesHistoryMatchesCompleteSDKInput(t *testing.T) {
+	text := func(role, body string) Message {
+		return Message{Role: role, Content: []ContentPart{{Type: "text", Text: body}}}
+	}
+	history := []Message{text("system", "First instruction")}
+	for i := 1; i < 511; i++ {
+		history = append(history, text("user", fmt.Sprintf("历史 <%d> 👩‍💻", i)))
+	}
+	history = append(history, Message{Role: "assistant", Content: []ContentPart{{Type: "tool_call", ToolName: "read_file", ToolCallID: "call_1", ArgsJSON: `{"p":"a"}`}}}, Message{Role: "tool", Content: []ContentPart{{Type: "tool_result", ToolCallID: "call_1", Text: "résultat"}}}, text("system", "Second instruction"), text("assistant", "ok"))
+	aliases, err := newProviderToolContract([]ToolDef{{Name: "read_file"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	items, prompt, err := buildOpenAIResponsesInput(history, aliases, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, ns := range []string{"", chatGPTToolNamespace} {
+		p := openAIProvider{chatGPT: ns != ""}
+		want, err := canonicalResponsesInput(items, ns)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, instructions, err := p.canonicalResponseMessages(history, aliases)
+		if err != nil || instructions != prompt || len(got) != len(want) {
+			t.Fatalf("batched request changed: %v, %q, %d", err, instructions, len(got))
+		}
+		for i := range want {
+			if !bytes.Equal(got[i], want[i]) {
+				t.Fatalf("namespace %q changed item %d", ns, i)
+			}
+		}
+	}
+}
+func TestDetachedMessagePreparation(t *testing.T) {
+	req := ModelGatewayRequest{Messages: []Message{{Role: "user", Content: []ContentPart{{Type: "text", Text: "initial"}}}}}
+	prepared, err := prepareModelGatewayImages(t.Context(), req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Messages[0].Content[0].Text = "replacement"
+	req.Messages[0].Role = "system"
+	if prepared.Messages[0].Role != "user" || prepared.Messages[0].Content[0].Text != "initial" {
+		t.Fatal("prepared request retained caller storage")
+	}
+}

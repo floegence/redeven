@@ -61,6 +61,7 @@ type preparedFloretModelRequest struct {
 	adapter             *floretProviderAdapter
 	providerRequest     flprovider.Request
 	frozenProviderInput []byte
+	deferredMessages    int
 	request             ModelGatewayRequest
 	transport           preparedModelGatewayTurn
 	estimate            flprovider.TokenEstimate
@@ -222,21 +223,20 @@ func (p *floretProviderAdapter) prepare(ctx context.Context, req flprovider.Requ
 	if p == nil || p.base == nil {
 		return nil, errors.New("nil floret provider adapter")
 	}
-	// Detach caller-owned slices and retain the exact provider input for replay validation.
-	raw, err := json.Marshal(req)
+	// Attempt identity changes on replay. Freeze the other fields exactly
+	// once, then decode into a zero value so no caller-owned backing array
+	// or map can be reused by the decoder.
+	attemptID, epoch := req.AttemptID, req.AttemptEpoch
+	req.AttemptID, req.AttemptEpoch = "", 0
+	frozenProviderInput, err := req.MarshalJSON()
 	if err != nil {
 		return nil, err
 	}
-	if err = json.Unmarshal(raw, &req); err != nil {
+	req = flprovider.Request{Messages: make([]flprovider.Message, 0, len(req.Messages))}
+	if err := json.Unmarshal(frozenProviderInput, &req); err != nil {
 		return nil, err
 	}
-	frozenInput := req
-	frozenInput.AttemptID = ""
-	frozenInput.AttemptEpoch = 0
-	frozenProviderInput, err := json.Marshal(frozenInput)
-	if err != nil {
-		return nil, err
-	}
+	req.AttemptID, req.AttemptEpoch = attemptID, epoch
 	// Keep the ordinary declarations, aliases, and native state together.
 	original := req
 	if compaction && req.PreviousState == nil {
@@ -252,6 +252,7 @@ func (p *floretProviderAdapter) prepare(ctx context.Context, req flprovider.Requ
 		return nil, err
 	}
 	turnReq.Compaction = compaction
+	turnReq.ownedMessages = true
 	if compaction && req.PreviousState != nil {
 		// These inputs are bound to the historical native state. Only the protocol
 		// owner can map them to wire item boundaries. Keep them outside Messages.
@@ -265,6 +266,14 @@ func (p *floretProviderAdapter) prepare(ctx context.Context, req flprovider.Requ
 		}
 	}
 	req = original
+	// The frozen replay bytes own every message. Release the decoded copy
+	// before sizing a large wire payload. Only admission or output refitting
+	// needs those messages again, and oversized requests never reach admission.
+	deferred := 0
+	if len(req.Messages) >= 4096 {
+		deferred = len(req.Messages)
+		req.Messages = nil
+	}
 	if preparer, ok := p.base.(modelGatewayRequestPreparer); ok {
 		transport, err := preparer.prepareTurn(ctx, turnReq)
 		if err != nil && !errors.Is(err, errModelGatewayPreparationUnsupported) {
@@ -272,7 +281,7 @@ func (p *floretProviderAdapter) prepare(ctx context.Context, req flprovider.Requ
 		}
 		if err == nil {
 			return &preparedFloretModelRequest{
-				adapter: p, compaction: compaction, providerRequest: req, frozenProviderInput: frozenProviderInput, transport: transport,
+				adapter: p, compaction: compaction, providerRequest: req, frozenProviderInput: frozenProviderInput, deferredMessages: deferred, transport: transport,
 				estimate: transport.TokenEstimate(), fingerprint: transport.RenderedPayloadFingerprint(),
 			}, nil
 		}
@@ -297,7 +306,7 @@ func (p *floretProviderAdapter) prepare(ctx context.Context, req flprovider.Requ
 	}
 	digest := sha256.Sum256(payload)
 	return &preparedFloretModelRequest{
-		adapter: p, compaction: compaction, providerRequest: req, frozenProviderInput: frozenProviderInput, request: frozen, estimate: estimate, fingerprint: fmt.Sprintf("sha256:%x", digest[:]),
+		adapter: p, compaction: compaction, providerRequest: req, frozenProviderInput: frozenProviderInput, deferredMessages: deferred, request: frozen, estimate: estimate, fingerprint: fmt.Sprintf("sha256:%x", digest[:]),
 	}, nil
 }
 
@@ -667,6 +676,24 @@ func (p *floretProviderAdapter) streamPreparedTurn(ctx context.Context, provider
 	return out
 }
 
+func (p *preparedFloretModelRequest) admissionRequest() (flprovider.Request, error) {
+	req := p.providerRequest
+	if p.deferredMessages != 0 {
+		var input struct {
+			Messages []flprovider.Message `json:"messages"`
+		}
+		input.Messages = make([]flprovider.Message, 0, p.deferredMessages)
+		if err := json.Unmarshal(p.frozenProviderInput, &input); err != nil {
+			return flprovider.Request{}, err
+		}
+		if len(input.Messages) != p.deferredMessages {
+			return flprovider.Request{}, errors.New("frozen provider message count changed")
+		}
+		req.Messages = input.Messages
+	}
+	return req, nil
+}
+
 func (p *preparedFloretModelRequest) Stream(ctx context.Context) (<-chan flprovider.Event, error) {
 	if p == nil {
 		return nil, errors.New("nil prepared model request")
@@ -682,12 +709,16 @@ func (p *preparedFloretModelRequest) Stream(ctx context.Context) (<-chan flprovi
 	if p.adapter == nil {
 		return nil, errors.New("prepared model request adapter is unavailable")
 	}
+	req, err := p.admissionRequest()
+	if err != nil {
+		return nil, err
+	}
 	p.streamed = true
 	if p.transport != nil {
-		return p.adapter.streamPreparedTurn(ctx, p.providerRequest, p.compaction, p.transport.StreamTurn), nil
+		return p.adapter.streamPreparedTurn(ctx, req, p.compaction, p.transport.StreamTurn), nil
 	}
 	base, request := p.adapter.base, p.request
-	return p.adapter.streamPreparedTurn(ctx, p.providerRequest, p.compaction, func(ctx context.Context, onEvent func(StreamEvent)) (ModelGatewayResult, error) {
+	return p.adapter.streamPreparedTurn(ctx, req, p.compaction, func(ctx context.Context, onEvent func(StreamEvent)) (ModelGatewayResult, error) {
 		return base.StreamTurn(ctx, request, onEvent)
 	}), nil
 }
@@ -747,7 +778,7 @@ func (p *preparedFloretModelRequest) PrepareRetry(ctx context.Context, next flpr
 	input := next
 	input.AttemptID = ""
 	input.AttemptEpoch = 0
-	raw, err := json.Marshal(input)
+	raw, err := input.MarshalJSON()
 	if err != nil {
 		return nil, err
 	}
@@ -950,7 +981,17 @@ func (p *floretProviderAdapter) floretMessagesToFlowerWithResolver(ctx context.C
 		if err := msg.Validate(); err != nil {
 			return nil, fmt.Errorf("invalid Floret model message %d: %w", i, err)
 		}
-		parts := make([]ContentPart, 0, 2)
+		n := len(msg.ToolCalls) + len(msg.Attachments)
+		if msg.ToolResult != nil {
+			n += 1 + len(msg.ToolResult.Attachments)
+		}
+		if msg.Text != "" {
+			n++
+		}
+		if msg.Reasoning != "" {
+			n++
+		}
+		parts := make([]ContentPart, 0, n)
 		if msg.Text != "" {
 			parts = append(parts, ContentPart{Type: "text", Text: msg.Text})
 		}
@@ -1200,12 +1241,15 @@ func (p *preparedFloretModelRequest) WithMaxOutputTokens(ctx context.Context, li
 	if p.adapter.Capabilities().OutputControl != flprovider.OutputControlClient {
 		return nil, errors.New("provider cannot enforce client output limit")
 	}
-	req := p.providerRequest
+	req, err := p.admissionRequest()
+	if err != nil {
+		return nil, err
+	}
 	req.MaxOutputTokens = limit
 	input := req
 	input.AttemptID = ""
 	input.AttemptEpoch = 0
-	raw, err := json.Marshal(input)
+	raw, err := input.MarshalJSON()
 	if err != nil {
 		return nil, err
 	}

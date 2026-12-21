@@ -202,6 +202,11 @@
   box-shadow: none;
 }
 
+.flower-activity-companion-terminal[data-companion-phase='collapsed'] .redeven-redi-icon {
+  --redi-ink: var(--redeven-terminal-foreground);
+  --redi-screen: var(--redeven-terminal-background);
+}
+
 .flower-activity-companion-terminal[data-companion-phase='collapsed']:hover {
   border-color: color-mix(in srgb, var(--background) 58%, var(--foreground));
 }
