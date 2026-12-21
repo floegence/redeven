@@ -546,12 +546,9 @@ describe('Redi final thread cache and workspace transport', () => {
         set: (value: number) => { childScrollTop = value; },
       },
     });
-    vi.spyOn(childViewport, 'getBoundingClientRect').mockReturnValue(DOMRect.fromRect({
-      x: 0, y: 0, width: 800, height: 400,
-    }));
-    vi.spyOn(runningToolButton, 'getBoundingClientRect').mockReturnValue(DOMRect.fromRect({
-      x: 20, y: 100, width: 700, height: 32,
-    }));
+    // Only simulate the scroll range. A fabricated viewport origin mixes
+    // real pointer hits in the floating window with unrelated screen offsets.
+    const childOffset = () => runningToolButton.getBoundingClientRect().top - childViewport.getBoundingClientRect().top;
     parentViewport.dispatchEvent(new Event('scroll'));
     childViewport.dispatchEvent(new Event('scroll'));
 
@@ -568,6 +565,7 @@ describe('Redi final thread cache and workspace transport', () => {
       childViewport.dispatchEvent(new Event('scroll'));
     }
 
+    const readingOffset = childOffset();
     Object.defineProperty(childViewport, 'scrollHeight', { configurable: true, value: 1_600 });
     for (let viewVersion = 10; viewVersion <= 309; viewVersion += 1) {
       stream.push({
@@ -587,8 +585,10 @@ describe('Redi final thread cache and workspace transport', () => {
     expect(detail.querySelector('[data-flower-activity-item-id="child-tool-live"]')).toBe(runningToolRow);
     expect([...detail.querySelectorAll<HTMLElement>('[data-flower-activity-item-id]')].map(row => row.dataset.flowerActivityItemId))
       .toEqual(['inspection-child-tool-live', 'child-tool-live', 'child-tool-peer']);
-    if (mode === 'reading') expect(Math.abs(childViewport.scrollTop - 740)).toBeLessThanOrEqual(1);
-    else await waitFor(() => childViewport.scrollTop === 1_200);
+    if (mode === 'reading') {
+      expect(Math.abs(childViewport.scrollTop - 740)).toBeLessThanOrEqual(1);
+      expect(Math.abs(childOffset() - readingOffset)).toBeLessThanOrEqual(1);
+    } else await waitFor(() => childViewport.scrollTop === 1_200);
     expect(parentViewport.scrollTop).toBe(800);
     expect(terminalViewport?.textContent).toContain('stream chunk 301');
 

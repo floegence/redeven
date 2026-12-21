@@ -425,7 +425,7 @@ describe('Redi scroll tail controller', () => {
     controller.dispose();
   });
 
-  it('paces a return from a shortened transcript across a delayed frame', () => {
+  it.each([0, 55])('paces a return from a shortened transcript with %i px of independent overflow', overflow => {
     const raf = createRafHarness();
     const metrics = createViewport();
     const controller = createFlowerScrollTailController({ ...raf, reducedMotionPreferred: () => false });
@@ -437,8 +437,12 @@ describe('Redi scroll tail controller', () => {
       controller.bind(metrics.viewport);
       raf.flushAll();
       controller.stopFollowing();
-      metrics.setScrollHeight(300);
-      metrics.setScrollTop(200);
+      // An expanded descendant can outlive the height of the flow box. Its
+      // scroll extent overlaps the retained space rather than summing with it.
+      Object.defineProperty(metrics.viewport, 'scrollHeight', {
+        get: () => 300 + Math.max(overflow, metrics.tailSpace()),
+      });
+      metrics.setScrollTop(200 + overflow);
       controller.restoreReadingAnchor(title, 40);
       controller.scrollToBottom({ smooth: true });
       raf.flushFrame(); raf.flushFrame();
@@ -447,8 +451,14 @@ describe('Redi scroll tail controller', () => {
       expect(before - metrics.scrollTop()).toBeGreaterThan(0);
       expect(before - metrics.scrollTop()).toBeLessThan(40);
       expect(metrics.tailSpace()).toBeGreaterThan(0);
-      raf.flushAll();
-      expect(metrics.scrollTop()).toBe(200);
+      for (let frame = 0; frame < 20 && raf.pending(); frame++) {
+        const previous = metrics.scrollTop();
+        raf.flushFrame();
+        expect(metrics.scrollTop()).toBeLessThanOrEqual(previous);
+        expect(metrics.scrollTop()).toBeGreaterThanOrEqual(200 + overflow);
+      }
+      expect(raf.pending()).toBe(0);
+      expect(metrics.scrollTop()).toBe(200 + overflow);
       expect(metrics.tailSpace()).toBe(0);
     } finally { controller.dispose(); vi.unstubAllGlobals(); }
   });

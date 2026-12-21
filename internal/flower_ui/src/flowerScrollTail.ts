@@ -134,7 +134,7 @@ export function createFlowerScrollTailController(
   let growthScrollEvent = false;
   let pendingScroll: Readonly<{ smooth?: boolean; force?: boolean; arrival?: boolean; send?: boolean }> | undefined;
   let lastLayoutLive = false;
-  let smoothScroll: { progress: ReturnType<typeof createFlowerLayoutMotion>; startTop: number; send?: boolean } | undefined;
+  let smoothScroll: { progress: ReturnType<typeof createFlowerLayoutMotion>; startTop: number; send?: boolean; overlap?: number } | undefined;
   const intent = createFlowerReadingIntent(() => Boolean(hasTranscriptSelection()));
   const { waiting: awaitingReturn, wantsLatest: followingLatest } = intent;
   // Only the current press needs a geometry anchor. It cannot own or restore
@@ -639,8 +639,24 @@ export function createFlowerScrollTailController(
       else settle = undefined;
     } else settle = undefined;
     if (canTrackTail() && (options.canFollowLatest?.() ?? true)) {
+      // The temporary spacer can overlap a descendant's overflow. Measure
+      // the unpadded edge once, before choosing a direction, then retain only
+      // the room needed to keep the original position through this paint.
+      if (smoothScroll && readingTailSpace && request) {
+        const extent = readingTailSpace;
+        setReadingTailSpace(0);
+        scrollHeight = target.scrollHeight;
+        if (scrollHeight - viewportHeight < scrollTop) {
+          setReadingTailSpace(extent);
+          const padded = target.scrollHeight;
+          smoothScroll.overlap = Math.max(0, extent - (padded - scrollHeight));
+          scrollHeight = padded;
+          if (target.scrollTop !== scrollTop) setScrollTop(target, scrollTop);
+        } else if (smoothScroll.send) smoothScroll = undefined;
+      }
       const returningWithSpace = Boolean(smoothScroll && readingTailSpace);
-      const bottom = Math.max(0, scrollHeight - (returningWithSpace ? readingTailSpace : 0) - viewportHeight);
+      const space = returningWithSpace ? Math.max(0, readingTailSpace - (smoothScroll?.overlap ?? 0)) : 0;
+      const bottom = Math.max(0, scrollHeight - space - viewportHeight);
       if (returningWithSpace && smoothScroll?.send && bottom >= scrollTop) smoothScroll = undefined;
       if (smoothScroll && !options.reducedMotionPreferred()) {
         const progress = smoothScroll.progress(advanceInput ? timestamp : undefined);
@@ -668,6 +684,8 @@ export function createFlowerScrollTailController(
       if (returningWithSpace && !smoothScroll) {
         setReadingTailSpace(0);
         scrollHeight = target.scrollHeight;
+        if (growthScroll) growthScroll.bottom = Math.max(0, scrollHeight - viewportHeight);
+        else nextTop = Math.max(0, scrollHeight - viewportHeight);
       }
     }
     expireWaitingWheel();
