@@ -337,6 +337,8 @@ func (store *Store) ProjectWorker(ctx context.Context, owner session.PersonalDat
 	return items[0], nil
 }
 
+const acknowledgeWorkerSQL = `UPDATE project_worker_runs AS w SET ack_thread=CASE WHEN ack_thread='' THEN ? ELSE ack_thread END WHERE id=? AND project_id=? AND role_id=? AND ended>0 AND EXISTS(SELECT 1 FROM projects p JOIN project_threads t ON t.project_id=p.id LEFT JOIN project_work_attempts a ON a.run_id=w.id WHERE ` + owned + ` AND p.id=? AND t.thread_id=? AND t.role_id=? AND ` + workerVisible + `)`
+
 func (store *Store) AcknowledgeWorker(ctx context.Context, owner session.PersonalDataOwner, projectID, roleID, threadID, id string) error {
-	return workerChanged(store.db.ExecContext(ctx, `UPDATE project_worker_runs AS w SET ack_thread=CASE WHEN ack_thread='' THEN ? ELSE ack_thread END WHERE id=? AND project_id=? AND role_id=? AND ended>0 AND EXISTS(SELECT 1 FROM projects p JOIN project_threads t ON t.project_id=p.id LEFT JOIN project_work_attempts a ON a.run_id=w.id WHERE `+owned+` AND p.id=? AND t.thread_id=? AND t.role_id=? AND `+workerVisible+`)`, threadID, id, projectID, roleID, owner.Namespace, owner.Environment, owner.User, projectID, threadID, roleID, threadID, threadID))
+	return workerChanged(store.db.ExecContext(ctx, acknowledgeWorkerSQL, threadID, id, projectID, roleID, owner.Namespace, owner.Environment, owner.User, projectID, threadID, roleID, threadID, threadID))
 }

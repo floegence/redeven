@@ -38,7 +38,7 @@ func exerciseProjectRoleAutomation(t *testing.T, cadence string) {
 		}
 		w.Header().Set("Content-Type", "text/event-stream")
 		tools, _ := json.Marshal(body["tools"])
-		if strings.Contains(string(tools), `"draft_automation":{`) {
+		if strings.Contains(string(tools), `"name":"project_automation_create"`) {
 			if calls.Add(1) == 1 {
 				timing := `"daily":{"hour":9,"minute":15,"timezone":"America/Los_Angeles"}`
 				if cadence == "weekly" {
@@ -47,7 +47,7 @@ func exerciseProjectRoleAutomation(t *testing.T, cadence string) {
 				if !strings.Contains(string(tools), `"weekday"`) {
 					t.Error("missing weekday contract")
 				}
-				writeProjectIntent(w, "draft_automation", "draft", `{"request_id":"quality-check","title":"Quality gate","goal":"Check release readiness","steps":[{"title":"Review","instruction":"Summarize release evidence."},{"title":"Decide","instruction":"List blockers."}],`+timing+`}`)
+				writeEncodingIntegrationCall(w, "project_automation_create", "draft", `{"request_id":"quality-check","title":"Quality gate","goal":"Check release readiness","steps":[{"title":"Review","instruction":"Summarize release evidence."},{"title":"Decide","instruction":"List blockers."}],`+timing+`}`)
 				return
 			}
 			outputs := collectOpenAIFunctionOutputs(body["input"])
@@ -226,14 +226,26 @@ func exerciseProjectExtensions(t *testing.T, shared bool) {
 				}
 				outputs := collectOpenAIFunctionOutputs(body["input"])
 				if shared && len(outputs) == 0 {
-					writeProjectIntent(w, "sources", "guides", `{"offset":0}`)
+					writeEncodingIntegrationCall(w, "capability_lookup", "guides", `{"offset":0,"view":"infrastructure"}`)
 					return
 				}
 				if shared && len(outputs) == 1 {
 					if !strings.Contains(outputs[0].Output, resource.Load().(string)) {
 						t.Error("missing infrastructure metadata")
 					}
-					writeProjectIntent(w, "sources", "list", `{"offset":0,"view":"materials"}`)
+					writeEncodingIntegrationCall(w, "capability_lookup", "list", `{"offset":0,"view":"materials"}`)
+					return
+				}
+				if !dispatched.Load() && !strings.Contains(text, "mcp:") {
+					if strings.Contains(text, "skill:") || strings.Contains(text, "Unrelated") {
+						t.Error("catalog expanded before lookup")
+					}
+					if len(outputs) > 2 {
+						t.Errorf("extension lookup unavailable: %v", outputs)
+						writeAskUserIntegrationTextResponse(w, w.(http.Flusher), "failed", "Lookup unavailable.")
+						return
+					}
+					writeEncodingIntegrationCall(w, "capability_lookup", "extensions", `{"view":"extensions"}`)
 					return
 				}
 				if dispatched.CompareAndSwap(false, true) {
@@ -257,20 +269,21 @@ func exerciseProjectExtensions(t *testing.T, shared bool) {
 						args["resource_ids"] = []string{resource.Load().(string)}
 					}
 					encoded, _ := json.Marshal(args)
-					writeProjectIntent(w, "continue_work", "dispatch", string(encoded))
+					writeEncodingIntegrationCall(w, "worker_continue", "dispatch", string(encoded))
 					return
 				}
-				if id := pattern.FindString(text); id != "" && strings.Contains(string(tools), `"review_result":{`) {
+				if id := pattern.FindString(text); id != "" && strings.Contains(string(tools), `"name":"worker_result"`) {
 					if read.CompareAndSwap(false, true) {
-						writeProjectIntent(w, "review_result", "fetch", fmt.Sprintf(`{"action":"read_output","work_id":%q}`, id))
+						writeEncodingIntegrationCall(w, "worker_result", "fetch", fmt.Sprintf(`{"work_id":%q}`, id))
 						return
 					}
 					if acked.CompareAndSwap(false, true) {
 						if !strings.Contains(text, "WORKER_RECEIPT") {
 							t.Errorf("missing Worker receipt: %v", outputs)
 						}
-						writeProjectIntent(w, "review_result", "ack", fmt.Sprintf(`{"action":"acknowledge","work_id":%q}`, id))
-						return
+						if !strings.Contains(text, "acknowledged") {
+							t.Error("missing automatic receipt")
+						}
 					}
 					select {
 					case reviewed <- struct{}{}:

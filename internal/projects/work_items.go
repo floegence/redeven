@@ -226,7 +226,18 @@ func (store *Store) RecordWorkOutputRead(ctx context.Context, owner session.Pers
 	if seq < 1 {
 		return ErrInvalid
 	}
-	return workerChanged(store.db.ExecContext(ctx, `UPDATE project_work_attempts AS a SET reviewed_seq=MAX(reviewed_seq,?) WHERE run_id=? AND EXISTS(SELECT 1 FROM project_work_links b JOIN project_work_items i ON i.id=b.item_id JOIN projects p ON p.id=i.project_id WHERE `+owned+` AND p.id=? AND i.role_id=? AND b.thread_id=? AND b.item_id=a.item_id)`, seq, run, owner.Namespace, owner.Environment, owner.User, project, role, thread))
+	tx, err := store.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if err := workerChanged(tx.ExecContext(ctx, acknowledgeWorkerSQL+` AND w.status='completed'`, thread, run, project, role, owner.Namespace, owner.Environment, owner.User, project, thread, role, thread, thread)); err != nil {
+		return err
+	}
+	if err := workerChanged(tx.ExecContext(ctx, `UPDATE project_work_attempts SET reviewed_seq=MAX(reviewed_seq,?) WHERE run_id=? AND EXISTS(SELECT 1 FROM project_work_links WHERE item_id=project_work_attempts.item_id AND thread_id=?)`, seq, run, thread)); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 const acceptLatestAttempt = requireCompleteGroup + ` AND (NOT EXISTS(SELECT 1 FROM project_deliveries WHERE item_id=i.id) OR EXISTS(SELECT 1 FROM project_work_attempts WHERE item_id=i.id)) AND ?=COALESCE((SELECT run_id FROM project_work_attempts WHERE item_id=i.id ORDER BY rowid DESC LIMIT 1),'')

@@ -85,14 +85,15 @@ async function checkManagerReference() {
         prompt:submission.includes(prompt), question:submission.includes(question),
         reference:submission.includes('Submitted references') && submission.includes(checkout),
         selected:snapshot.includes(`Working directory: ${checkout}`),
-        inventory:snapshot.includes('Project worker repositories') && snapshot.includes(checkout) && snapshot.includes(docs),
+        inventory:snapshot.includes('Project worker repositories') && snapshot.includes('Studio checkout') && snapshot.includes('Docs') && !snapshot.includes(docs),
       });
     }
     response.writeHead(200,{'Content-Type':'text/event-stream'});
     const send = value => response.write(`data: ${JSON.stringify(value)}\n\n`);
     const id = randomUUID();
     const emitTool = (name,args) => {
-      const call = name === 'user_ask' ? {name,arguments:JSON.stringify(args)} : {name:'project_route',arguments:JSON.stringify({[name]:args})};
+      assert.ok(payload.tools.some(tool => (tool.function ?? tool).name === name));
+      const call = {name,arguments:JSON.stringify(args)};
       if (payload.messages) {
         const chunk = {id,model:'studio',object:'chat.completion.chunk',created:Math.floor(Date.now()/1000)};
         send({...chunk,choices:[{index:0,delta:{role:'assistant',tool_calls:[{index:0,id,type:'function',function:call}]}}]});
@@ -125,43 +126,42 @@ async function checkManagerReference() {
     }
     if (!isTitle && (messages.includes(release) || messages.includes(approve) || team.some(person => messages.includes(person.profile)))) {
       const surface = (payload.tools ?? []).map(tool=>tool.function ?? tool);
-      assert.ok(surface.every(tool=>['user_ask','project_route'].includes(tool.name)));
-      const tools = Object.keys(surface.find(tool=>tool.name==='project_route')?.parameters.properties ?? {});
+      const tools = surface.map(tool=>tool.name);
+      assert.ok(tools.every(tool=>['user_ask','worker_control','worker_start','worker_continue','worker_result','work_lookup','capability_lookup','role_delegate','project_manage','project_inspect','project_prepare_delivery','project_automation_create'].includes(tool)));
       const decoded = messages.replace(/\\+"/g,'"').replaceAll('\n',' ');
       const person = team.find(member => messages.includes(member.profile));
       coordination.requests++;
-      if (tools.some(tool => !['work','start_work','continue_work','review_result','assign_role','update_project','inspect','propose_change','sources','draft_automation'].includes(tool))) coordination.mixed = true;
       const call = (name, args) => {
         coordination.calls.push(args.request_id ?? args.action ?? args.view);
         return emitTool(name,args);
       };
       if (person) {
-        if (messages.includes(release) || team.some(other => other!==person && messages.includes(other.profile)) || tools.includes('assign_role')) coordination.mixed = true;
+        if (messages.includes(release) || team.some(other => other!==person && messages.includes(other.profile)) || tools.includes('role_delegate')) coordination.mixed = true;
         const state = coordination.roles[person.name] ??= {};
         if (!state.item) {
           state.item = decoded.match(/"work_item_id"\s*:\s*"([0-9a-f-]{36})"/)?.[1];
-          if (state.item) return emitTool('continue_work',{work_item_id:state.item,task:workerTask(person)});
+          if (state.item) return emitTool('worker_continue',{work_item_id:state.item,task:workerTask(person)});
         }
-        if (tools.includes('review_result')) {
+        if (tools.includes('worker_result')) {
           state.run ??= decoded.match(/worker_[0-9a-f-]{36}/)?.[0];
           if (!state.read) {
             state.read = true;
-            return emitTool('review_result',{action:'read_output',work_id:state.run});
+            return emitTool('worker_result',{work_id:state.run});
           }
           if (!state.received && messages.includes(person.report)) {
             state.received = true;
             coordination.reports.push(person.name);
-            return emitTool('review_result',{action:'acknowledge',work_id:state.run});
+            assert.ok(decoded.includes('"acknowledged":true'));
           }
         }
         reply = state.received ? person.report : 'Dispatched.';
-      } else if (tools.includes('assign_role')) {
+      } else if (tools.includes('role_delegate')) {
         const itemIDs = [...decoded.matchAll(/"work_item_id"\s*:\s*"([0-9a-f-]{36})"/g)];
         coordination.parent ??= itemIDs[0]?.[1];
         const parent = coordination.parent;
         if (messages.includes(approve)) {
           if (messages.includes('PRIVATE_MANAGER_INPUT')) coordination.mixed = true;
-          if (!coordination.calls.includes('work') && parent) return call('inspect',{view:'work',parent_work_item_id:parent});
+          if (!coordination.calls.includes('work') && parent) return call('project_inspect',{view:'work',parent_work_item_id:parent});
           for (const member of team) {
             const marker = decoded.indexOf('"assignment_summary":"'+member.report+'"');
             if (marker<0) continue;
@@ -169,18 +169,18 @@ async function checkManagerReference() {
             const request = 'verify-'+member.name;
             if (work && !coordination.calls.includes(request)) {
               coordination.items[member.name] = work;
-              return call('update_project',{action:'accept_work',request_id:request,work_item_id:work,work_id:coordination.roles[member.name].run,evidence:member.report});
+              return call('project_manage',{action:'accept_work',request_id:request,work_item_id:work,work_id:coordination.roles[member.name].run,evidence:member.report});
             }
           }
           if (Object.keys(coordination.items).length===2 && !coordination.calls.includes('verify-release')) {
-            return call('update_project',{action:'accept_work',request_id:'verify-release',work_item_id:parent,evidence:'API and notes agree on deduplication'});
+            return call('project_manage',{action:'accept_work',request_id:'verify-release',work_item_id:parent,evidence:'API and notes agree on deduplication'});
           }
           reply = 'Review finished.';
         } else {
-          if (!coordination.calls.length) return call('work',{action:'open',goal:release,acceptance_criteria:'API and release notes agree'});
+          if (!coordination.calls.length) return call('worker_control',{action:'open',goal:release,acceptance_criteria:'API and release notes agree'});
           for (const member of team) {
             const role = [...decoded.matchAll(/"id":"([0-9a-f-]{36})","manager":false,"name":"([^"]+)"/g)].find(match=>match[2]===member.name)?.[1];
-            if (role && parent && !coordination.calls.includes(member.name)) return call('assign_role',{role_id:role,role_version:1,request_id:member.name,goal:member.goal,acceptance_criteria:'Document reservation behavior',parent_work_item_id:parent});
+            if (role && parent && !coordination.calls.includes(member.name)) return call('role_delegate',{role_id:role,role_version:1,request_id:member.name,goal:member.goal,acceptance_criteria:'Document reservation behavior',parent_work_item_id:parent});
           }
           reply = 'Waiting for review.';
         }
@@ -189,15 +189,15 @@ async function checkManagerReference() {
     if (!isTitle && messages.includes(development)) {
       reviewed ||= messages.includes('awaiting_user_review');
       const surface = (payload.tools ?? []).map(tool=>tool.function ?? tool);
-      assert.ok(surface.every(tool=>['user_ask','project_route'].includes(tool.name)));
-      const tools = Object.keys(surface.find(tool=>tool.name==='project_route')?.parameters.properties ?? {});
+      const tools = surface.map(tool=>tool.name);
+      assert.ok(tools.every(tool=>['user_ask','worker_control','worker_start','worker_continue','worker_result','work_lookup','capability_lookup','role_delegate','project_manage','project_inspect','project_prepare_delivery','project_automation_create'].includes(tool)));
       const decoded = messages.replace(/\\+"/g,'"').replaceAll('\\n',' ');
-      const repo = decoded.match(/"name"\s*:\s*"Docs"\s*,\s*"path"\s*:\s*"[^"]*"\s*,\s*"repository_id"\s*:\s*"([0-9a-f-]+)"/);
+      const repo = decoded.match(/"name"\s*:\s*"Docs"\s*,\s*"repository_id"\s*:\s*"([0-9a-f-]+)"/);
       result.proposal = {tools:tools,inventory:messages.includes('Project worker repositories'),matched:!!repo,prepared,reviewed};
-      if (!prepared && tools.includes('propose_change')) {
+      if (!prepared && tools.includes('project_prepare_delivery')) {
         if (repo) {
           prepared++;
-          return emitTool('propose_change',{repository_id:repo[1],goal:development,acceptance_criteria:'One reservation per request.'});
+          return emitTool('project_prepare_delivery',{repository_id:repo[1],goal:development,acceptance_criteria:'One reservation per request.'});
         }
       }
     }

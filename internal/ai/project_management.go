@@ -190,7 +190,39 @@ func (r *run) executeProjectTool(ctx context.Context, toolID, name string, args 
 		if decodeAutomationArgs(args, &req) != nil || req.Offset < 0 {
 			return nil, projects.ErrInvalid
 		}
-		if req.View == "materials" {
+		switch req.View {
+		case "repositories":
+			if binding.WorkItemID != "" || !session.AllowsProcessLaunch(meta) {
+				return nil, ErrProjectThreadScope
+			}
+			repos, err := r.workerRepositories(ctx, owner, binding.ProjectID)
+			if err != nil {
+				return nil, err
+			}
+			entries := make([]map[string]string, 0, len(repos))
+			for _, repo := range repos {
+				entries = append(entries, map[string]string{"repository_id": repo.ID, "name": repo.Name, "path": repo.Path})
+			}
+			return projectPage(entries, req.Offset), nil
+		case "extensions":
+			snapshot, ok := toolAuthorizationSnapshotFromContext(ctx)
+			if !ok || snapshot.PermissionType != FlowerPermissionFullAccess || !slices.Contains(binding.RoleWorkers, projects.NativeWorker) || !slices.Contains(snapshot.FloretToolNames, "worker_continue") || !r.projectMutationAllowed() {
+				return nil, ErrProjectThreadScope
+			}
+			route, err := store.WorkerRoute(ctx, owner, binding.ProjectID, binding.RoleID, binding.RoleWorkers)
+			if err != nil || !slices.Contains(route.Workers, projects.NativeWorker) || route.Preference.Mode == "fixed" && route.Preference.Worker != projects.NativeWorker {
+				return nil, ErrProjectThreadScope
+			}
+			current, found, err := r.projectRoleBinding(ctx)
+			if err != nil || !found || current.ProjectID != binding.ProjectID || current.RoleID != binding.RoleID || current.RoleVersion != binding.RoleVersion || current.ThreadID != r.threadID {
+				return nil, ErrProjectThreadScope
+			}
+			capabilities, err := r.workerCapabilities(ctx, current)
+			if err != nil {
+				return nil, err
+			}
+			return projectPage(capabilities, req.Offset), nil
+		case "materials":
 			return store.MaterialPage(ctx, owner, binding.ProjectID, "", "", req.Offset)
 		}
 		if req.View != "" && req.View != "infrastructure" {
@@ -289,8 +321,10 @@ func (r *run) managerBrief(ctx context.Context, owner session.PersonalDataOwner,
 	}
 	slices.SortStableFunc(items, func(left, right projects.WorkItem) int { return priority(left) - priority(right) })
 	recent := []map[string]any{}
-	for _, item := range items[:min(12, len(items))] {
-		recent = append(recent, map[string]any{"work_item_id": item.ID, "goal": workerBoundedText(item.Goal, 180), "role_id": item.RoleID, "status": item.Status, "last_run_id": item.LastRun, "assignment": item.AssignmentStatus, "has_follow_up_report": item.ReportThread != "", "parent_work_item_id": item.Parent, "child_count": item.Children, "verified_children": item.VerifiedChildren, "reviewed_and_acknowledged": item.WorkerReviewed})
+	for _, item := range items[:min(4, len(items))] {
+		if item.AssignmentStatus != "" || item.Children > 0 || item.Update != "" {
+			recent = append(recent, coordinatorWorkIndex(item))
+		}
 	}
 	body, err := json.Marshal(map[string]any{"project": workspace.Project.Name, "description": workerBoundedText(workspace.Project.Description, 600), "revision": workspace.Project.Revision, "team": roles, "work": recent, "decisions": decisions, "role_count": len(workspace.Roles), "work_count": len(items)})
 	return string(body), err

@@ -131,11 +131,31 @@ func TestConversationParallelWork(t *testing.T) {
 	if ok, err := store.HasWorkerReport(ctx, owner, project, role, "origin"); err != nil || !ok {
 		t.Fatal("newer active work hid completion", err)
 	}
-	if err := store.RecordWorkOutputRead(ctx, owner, project, role, "origin", "design", 1); err != nil {
+	if store.RecordWorkOutputRead(ctx, owner, project, role, "origin", "review", 1) == nil {
+		t.Fatal("acknowledged a running attempt")
+	}
+	if _, err := store.db.ExecContext(ctx, `CREATE TEMP TRIGGER reject_review BEFORE UPDATE OF reviewed_seq ON project_work_attempts BEGIN SELECT RAISE(ABORT, 'interrupted read'); END`); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.AcknowledgeWorker(ctx, owner, project, role, "origin", "design"); err != nil {
+	if store.RecordWorkOutputRead(ctx, owner, project, role, "origin", "design", 1) == nil {
+		t.Fatal("review did not fail")
+	}
+	if pending, err := store.WorkerInbox(ctx, owner, project, role, "origin"); err != nil || len(pending) != 1 || pending[0].ID != "design" {
+		t.Fatal("lost pending report on rollback", pending, err)
+	}
+	if _, err := store.db.ExecContext(ctx, "DROP TRIGGER reject_review"); err != nil {
 		t.Fatal(err)
+	}
+	for range 2 {
+		if err := store.RecordWorkOutputRead(ctx, owner, project, role, "origin", "design", 1); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if pending, err := store.WorkerInbox(ctx, owner, project, role, "origin"); err != nil || len(pending) != 0 {
+		t.Fatal("final page did not acknowledge", pending, err)
+	}
+	if runs, err := store.WorkItems(ctx, owner, project); err != nil || len(runs) != 2 || runs[1].Status == "verified" || !runs[1].WorkerReviewed {
+		t.Fatal("receipt must review output without accepting work", runs, err)
 	}
 	if err := store.AcceptWorkItem(ctx, owner, project, role, "origin", "design", "checked"); err != nil {
 		t.Fatal(err)

@@ -211,7 +211,7 @@ func (r *run) manageProjectWorker(ctx context.Context, meta *session.Meta, toolI
 			return nil, errors.New("work item management requires a full-access role with Environment write and execute permissions")
 		}
 	case "worker_agent_report":
-		if action != "read_output" && action != "acknowledge" {
+		if action != "read_output" {
 			return nil, errors.New("unsupported Worker report action")
 		}
 	default:
@@ -224,13 +224,24 @@ func (r *run) manageProjectWorker(ctx context.Context, meta *session.Meta, toolI
 		return nil, projects.ErrMissing
 	}
 	itemID := strings.TrimSpace(anyToString(args["work_item_id"]))
-	if action == "list" || action == "follow" || action == "note" {
+	if action == "list" || action == "follow" || action == "note" || action == "open" {
 		binding, found, err := r.host.projectThreads.Thread(ctx, meta.PersonalOwner(), r.threadID)
 		if err != nil || !found || binding.ThreadID != r.threadID || binding.ProjectID != work.Binding.Scope || binding.RoleID != work.Binding.ID || binding.WorkItemID != "" || binding.Disabled || binding.Archived || developmentRequest(meta) != "" {
 			return nil, ErrProjectThreadScope
 		}
 	}
 	if action == "list" {
+		if itemID != "" {
+			if _, paged := args["offset"]; paged {
+				return nil, projects.ErrInvalid
+			}
+			item, err := r.host.workerAgents.store.ConversationItem(ctx, meta.PersonalOwner(), work.Binding.Scope, work.Binding.ID, r.threadID, itemID)
+			if err != nil {
+				return nil, err
+			}
+			item.Conversations = nil
+			return map[string]any{"item": item}, nil
+		}
 		return r.host.workerAgents.store.RoleWorkPage(ctx, meta.PersonalOwner(), work.Binding.Scope, work.Binding.ID, r.threadID, readInt64Field(args, "offset"))
 	}
 	if action == "follow" {
@@ -306,13 +317,7 @@ func (r *run) manageProjectWorker(ctx context.Context, meta *session.Meta, toolI
 		if err != nil {
 			return nil, err
 		}
-		if record.WorkItemID != "" && record.Status == "completed" && page.Complete && !page.HasMore && len(page.Chunks) > 0 && page.LastSeq == page.LatestSeq {
-			if err := r.host.workerAgents.store.RecordWorkOutputRead(ctx, meta.PersonalOwner(), work.Binding.Scope, work.Binding.ID, r.threadID, workID, page.LastSeq); err != nil {
-				return nil, err
-			}
-			r.host.workerAgents.signalWorkerReview(workID)
-		}
-		result := map[string]any{"work_id": workID, "report": record, "page": page}
+		result := map[string]any{"work_id": workID, "page": page}
 		if notes, err := r.host.workerAgents.store.WorkerReviewNotes(ctx, meta.PersonalOwner(), work.Binding.Scope, work.Binding.ID, r.threadID, workID); err != nil {
 			return nil, err
 		} else if len(notes) > 0 {
@@ -332,13 +337,22 @@ func (r *run) manageProjectWorker(ctx context.Context, meta *session.Meta, toolI
 				result["independent_check"] = map[string]any{"command": proof.Command, "exit_code": proof.ExitCode, "patch_sha256": proof.Digest, "patch_bytes": len(proof.Patch), "patch_preview": workerBoundedText(proof.Patch, 4096)}
 			}
 		}
-		return result, nil
-	case "acknowledge":
-		if err := r.host.workerAgents.store.AcknowledgeWorker(ctx, meta.PersonalOwner(), work.Binding.Scope, work.Binding.ID, r.threadID, workID); err != nil {
-			return nil, err
+		finalPage := !page.HasMore && page.LastSeq == page.LatestSeq && (len(page.Chunks) > 0 || page.LatestSeq == 0) && (page.Complete || record.Status != "completed")
+		if finalPage {
+			store := r.host.workerAgents.store
+			owner := meta.PersonalOwner()
+			if record.WorkItemID != "" && record.Status == "completed" && len(page.Chunks) > 0 {
+				if err := store.RecordWorkOutputRead(ctx, owner, work.Binding.Scope, work.Binding.ID, r.threadID, workID, page.LastSeq); err != nil {
+					return nil, err
+				}
+			} else if err := store.AcknowledgeWorker(ctx, owner, work.Binding.Scope, work.Binding.ID, r.threadID, workID); err != nil {
+				return nil, err
+			}
+			record.Acknowledged = true
+			r.host.workerAgents.signalWorkerReview(workID)
 		}
-		r.host.workerAgents.signalWorkerReview(workID)
-		return map[string]any{"work_id": workID, "acknowledged": true}, nil
+		result["report"] = record
+		return result, nil
 	case "cancel":
 	default:
 		return nil, errors.New("unsupported Worker Agent action")

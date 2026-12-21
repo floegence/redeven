@@ -132,9 +132,9 @@ fi`)
 	manager, role, repository := workspace.Roles[0].ID, workspace.Roles[1].ID, workspace.Repositories[0].ID
 	clientRepo := workspace.Repositories[1].ID
 	writerRole := workspace.Roles[2].ID
-	var opened, assigned, drafted, notified, delegated, read, acknowledged, inspected, accepted, confirmed atomic.Bool
-	var listed, writerAccepted, groupAccepted, notesStarted, notesRead, notesAck atomic.Bool
-	var linked, checked, launched, loaded, received, readFinal atomic.Bool
+	var opened, lookedUp, located, assigned, drafted, notified, delegated, read, acknowledged, inspected, accepted, confirmed atomic.Bool
+	var listed, writerAccepted, groupAccepted, notesStarted, notesRead atomic.Bool
+	var linked, checked, launched, loaded, readFinal atomic.Bool
 	split := func(items []projects.WorkItem) (root, item, draft, dependent projects.WorkItem) {
 		for _, entry := range items {
 			switch entry.RoleID {
@@ -163,7 +163,7 @@ fi`)
 		input, _ := json.Marshal(body["input"])
 		text := string(input)
 		has := func(name string) bool {
-			return strings.Contains(string(tools), "\""+name+"\":{") || strings.Contains(string(tools), "\"name\":\""+name+"\"")
+			return strings.Contains(string(tools), "\"name\":\""+name+"\"")
 		}
 		items, err := store.WorkItems(ctx, owner, project)
 		if err != nil || len(items) > 4 {
@@ -172,32 +172,59 @@ fi`)
 		}
 		root, item, draft, dependent := split(items)
 		switch {
-		case strings.Contains(text, "WRITE_CHECKOUT_NOTES") && !has("work"):
+		case strings.Contains(text, "WRITE_CHECKOUT_NOTES") && !has("worker_control"):
 			if strings.Contains(text, "PRIVATE_WRITER_PROFILE") || strings.Contains(text, "ORIGINAL_MANAGER_INPUT") {
 				t.Error("writer Worker inherited chat")
 			}
 			writeAskUserIntegrationTextResponse(writer, writer.(http.Flusher), "worker-notes", "Checkout notes prepared")
 			return
-		case has("assign_role"):
+		case has("role_delegate"):
 			if strings.Contains(text, "PRIVATE_REVIEWER_PROFILE") || strings.Contains(text, "PRIVATE_WRITER_PROFILE") {
 				t.Error("manager received the specialist profile")
 			}
 			if opened.CompareAndSwap(false, true) {
-				writeProjectIntent(writer, "work", "open", `{"action":"open","goal":"Release review","acceptance_criteria":"Verify both audit and release notes"}`)
+				writeEncodingIntegrationCall(writer, "worker_control", "open", `{"action":"open","goal":"Release review","acceptance_criteria":"Verify both audit and release notes"}`)
 				return
 			}
 			if root.ID == "" || !strings.Contains(text, root.ID) {
 				t.Error("missing coordination item")
 			}
-			if assigned.CompareAndSwap(false, true) {
-				if !strings.Contains(text, repository) || !strings.Contains(text, repo) || !strings.Contains(text, "directory reference") {
-					t.Error("manager did not receive the eligible checkout ID, path and reference guidance before assignment")
+			if lookedUp.CompareAndSwap(false, true) {
+				if !has("work_lookup") {
+					t.Error("manager missing linked work reader")
 				}
-				writeProjectIntent(writer, "assign_role", "assign", fmt.Sprintf(`{"role_id":%q,"role_version":1,"repository_id":%q,"request_id":"core-audit","goal":"Review core","acceptance_criteria":"Verify fixture output","parent_work_item_id":%q}`, role, repository, root.ID))
+				writeEncodingIntegrationCall(writer, "work_lookup", "index", fmt.Sprintf(`{"work_item_id":%q}`, root.ID))
+				return
+			}
+			if located.CompareAndSwap(false, true) {
+				var criteria bool
+				for _, output := range collectOpenAIFunctionOutputs(body["input"]) {
+					if output.CallID == "index" && strings.Contains(output.Output, root.Criteria) && strings.Contains(output.Output, root.ID) {
+						criteria = true
+					}
+				}
+				if !criteria {
+					t.Error("linked lookup did not return the requested criteria")
+				}
+				if strings.Contains(text, client) || strings.Contains(text, repo) || !has("capability_lookup") {
+					t.Error("checkout paths must require a scoped lookup")
+				}
+				writeEncodingIntegrationCall(writer, "capability_lookup", "locate", `{"view":"repositories"}`)
+				return
+			}
+			if assigned.CompareAndSwap(false, true) {
+				requestBody, _ := json.Marshal(body)
+				if !strings.Contains(text, repository) || !strings.Contains(text, repo) {
+					t.Error("missing scoped checkout metadata after lookup")
+				}
+				if !strings.Contains(string(requestBody), "Match exact linked checkouts") || strings.Count(string(requestBody), "the routing layer for one project role") != 1 {
+					t.Error("missing or duplicate routing prompt at provider boundary")
+				}
+				writeEncodingIntegrationCall(writer, "role_delegate", "assign", fmt.Sprintf(`{"role_id":%q,"role_version":1,"repository_id":%q,"request_id":"core-audit","goal":"Review core","acceptance_criteria":"Verify fixture output","parent_work_item_id":%q}`, role, repository, root.ID))
 				return
 			}
 			if drafted.CompareAndSwap(false, true) {
-				writeProjectIntent(writer, "assign_role", "writer", fmt.Sprintf(`{"role_id":%q,"role_version":1,"request_id":"notes","goal":"Draft notes","acceptance_criteria":"Include checkout","parent_work_item_id":%q}`, writerRole, root.ID))
+				writeEncodingIntegrationCall(writer, "role_delegate", "writer", fmt.Sprintf(`{"role_id":%q,"role_version":1,"request_id":"notes","goal":"Draft notes","acceptance_criteria":"Include checkout","parent_work_item_id":%q}`, writerRole, root.ID))
 				return
 			}
 			if strings.Contains(text, "Specialist "+role+" assignment turn: completed") {
@@ -217,25 +244,25 @@ fi`)
 					if !strings.Contains(text, draft.ID) || !strings.Contains(text, "verified_children") {
 						t.Error("manager did not recover both children")
 					}
-					writeProjectIntent(writer, "inspect", "group", fmt.Sprintf(`{"view":"work","parent_work_item_id":%q}`, root.ID))
+					writeEncodingIntegrationCall(writer, "project_inspect", "group", fmt.Sprintf(`{"view":"work","parent_work_item_id":%q}`, root.ID))
 					return
 				}
 				if writerAccepted.CompareAndSwap(false, true) {
 					if !strings.Contains(text, "Checkout notes prepared") {
 						t.Error("missing assigned report after inspection")
 					}
-					writeProjectIntent(writer, "update_project", "notes", fmt.Sprintf(`{"action":"accept_work","request_id":"verify-notes","work_item_id":%q,"work_id":%q,"evidence":"Checked checkout notes"}`, draft.ID, draft.LastRun))
+					writeEncodingIntegrationCall(writer, "project_manage", "notes", fmt.Sprintf(`{"action":"accept_work","request_id":"verify-notes","work_item_id":%q,"work_id":%q,"evidence":"Checked checkout notes"}`, draft.ID, draft.LastRun))
 					return
 				}
 				if inspected.CompareAndSwap(false, true) {
-					writeProjectIntent(writer, "inspect", "receipt", fmt.Sprintf(`{"view":"worker","work_id":%q}`, item.LastRun))
+					writeEncodingIntegrationCall(writer, "project_inspect", "receipt", fmt.Sprintf(`{"view":"worker","work_id":%q}`, item.LastRun))
 					return
 				}
 				if accepted.CompareAndSwap(false, true) {
 					if !strings.Contains(text, "WORKER_FIXTURE_RESULT") || !strings.Contains(text, "acknowledged") {
 						t.Error("manager did not receive a reviewed worker receipt")
 					}
-					writeProjectIntent(writer, "update_project", "accept", fmt.Sprintf(`{"action":"accept_work","request_id":"verify-core","work_item_id":%q,"work_id":%q,"evidence":"Verified WORKER_FIXTURE_RESULT"}`, item.ID, item.LastRun))
+					writeEncodingIntegrationCall(writer, "project_manage", "accept", fmt.Sprintf(`{"action":"accept_work","request_id":"verify-core","work_item_id":%q,"work_id":%q,"evidence":"Verified WORKER_FIXTURE_RESULT"}`, item.ID, item.LastRun))
 					return
 				}
 				for _, output := range collectOpenAIFunctionOutputs(body["input"]) {
@@ -247,7 +274,7 @@ fi`)
 					if root.VerifiedChildren != 2 || item.LastRun == "" {
 						t.Error("attempted downstream work before verification")
 					}
-					writeProjectIntent(writer, "assign_role", "client", fmt.Sprintf(`{"role_id":%q,"role_version":1,"repository_id":%q,"request_id":"client","goal":"Update client","acceptance_criteria":"Pass client test","parent_work_item_id":%q,"depends_on":[{"work_item_id":%q,"last_run_id":%q}]}`, writerRole, clientRepo, root.ID, item.ID, item.LastRun))
+					writeEncodingIntegrationCall(writer, "role_delegate", "client", fmt.Sprintf(`{"role_id":%q,"role_version":1,"repository_id":%q,"request_id":"client","goal":"Update client","acceptance_criteria":"Pass client test","parent_work_item_id":%q,"depends_on":[{"work_item_id":%q,"last_run_id":%q}]}`, writerRole, clientRepo, root.ID, item.ID, item.LastRun))
 					return
 				}
 				if dependent.LastRun == "" || !strings.Contains(text, "Worker "+dependent.LastRun+" status=completed reviewed_and_acknowledged=true") {
@@ -257,14 +284,14 @@ fi`)
 					if !dependent.WorkerReviewed || dependent.Status != "review" || root.VerifiedChildren != 2 || root.Children != 3 {
 						t.Error("premature client acceptance")
 					}
-					writeProjectIntent(writer, "update_project", "client-check", fmt.Sprintf(`{"action":"accept_work","request_id":"verify-client","work_item_id":%q,"work_id":%q,"evidence":"Checked client test output"}`, dependent.ID, dependent.LastRun))
+					writeEncodingIntegrationCall(writer, "project_manage", "client-check", fmt.Sprintf(`{"action":"accept_work","request_id":"verify-client","work_item_id":%q,"work_id":%q,"evidence":"Checked client test output"}`, dependent.ID, dependent.LastRun))
 					return
 				}
 				if groupAccepted.CompareAndSwap(false, true) {
 					if root.VerifiedChildren != 3 || root.Status != "open" {
 						t.Error("group did not wait for explicit acceptance")
 					}
-					writeProjectIntent(writer, "update_project", "finish", fmt.Sprintf(`{"action":"accept_work","request_id":"verify-release","work_item_id":%q,"evidence":"Reviewed notes and checked audit output"}`, root.ID))
+					writeEncodingIntegrationCall(writer, "project_manage", "finish", fmt.Sprintf(`{"action":"accept_work","request_id":"verify-release","work_item_id":%q,"evidence":"Reviewed notes and checked audit output"}`, root.ID))
 					return
 				}
 			}
@@ -273,21 +300,17 @@ fi`)
 				t.Error("downstream work inherited unrelated context")
 			}
 			if launched.CompareAndSwap(false, true) {
-				writeProjectIntent(writer, "continue_work", "client-launch", fmt.Sprintf(`{"work_item_id":%q,"repository_id":%q,"worker_agent_id":"claude_code","task":"Bounded fixture assignment: update UI"}`, dependent.ID, clientRepo))
+				writeEncodingIntegrationCall(writer, "worker_continue", "client-launch", fmt.Sprintf(`{"work_item_id":%q,"repository_id":%q,"worker_agent_id":"claude_code","task":"Bounded fixture assignment: update UI"}`, dependent.ID, clientRepo))
 				return
 			}
 			if dependent.LastRun != "" && strings.Contains(text, "status=completed") && strings.Contains(text, dependent.LastRun) {
 				if loaded.CompareAndSwap(false, true) {
-					writeProjectIntent(writer, "review_result", "client-read", fmt.Sprintf(`{"action":"read_output","work_id":%q,"after_seq":0}`, dependent.LastRun))
-					return
-				}
-				if received.CompareAndSwap(false, true) {
-					writeProjectIntent(writer, "review_result", "client-ack", fmt.Sprintf(`{"action":"acknowledge","work_id":%q}`, dependent.LastRun))
+					writeEncodingIntegrationCall(writer, "worker_result", "client-read", fmt.Sprintf(`{"work_id":%q,"after_seq":0}`, dependent.LastRun))
 					return
 				}
 				if readFinal.CompareAndSwap(false, true) {
-					if dependent.WorkerReviewed {
-						t.Error("reading only the first page and acknowledging marked the Worker reviewed")
+					if dependent.WorkerReviewed || dependent.WorkerAcknowledged {
+						t.Error("reading only the first page marked the Worker reviewed")
 					}
 					for _, result := range collectOpenAIFunctionOutputs(body["input"]) {
 						if result.CallID != "client-read" {
@@ -300,7 +323,7 @@ fi`)
 							} `json:"data"`
 						}
 						if json.Unmarshal([]byte(result.Output), &response) == nil && response.Data.Page.HasMore && response.Data.Final == response.Data.Page.LatestSeq-1 {
-							writeProjectIntent(writer, "review_result", "client-tail", fmt.Sprintf(`{"action":"read_output","work_id":%q,"after_seq":%d}`, dependent.LastRun, response.Data.Final))
+							writeEncodingIntegrationCall(writer, "worker_result", "client-tail", fmt.Sprintf(`{"work_id":%q,"after_seq":%d}`, dependent.LastRun, response.Data.Final))
 							return
 						}
 					}
@@ -315,40 +338,37 @@ fi`)
 				t.Error("writer received unrelated context")
 			}
 			if notesStarted.CompareAndSwap(false, true) {
-				writeProjectIntent(writer, "continue_work", "write-notes", fmt.Sprintf(`{"work_item_id":%q,"task":"WRITE_CHECKOUT_NOTES"}`, draft.ID))
+				writeEncodingIntegrationCall(writer, "worker_continue", "write-notes", fmt.Sprintf(`{"work_item_id":%q,"task":"WRITE_CHECKOUT_NOTES"}`, draft.ID))
 				return
 			}
-			if has("review_result") {
+			if has("worker_result") {
 				if notesRead.CompareAndSwap(false, true) {
-					writeProjectIntent(writer, "review_result", "notes-read", fmt.Sprintf(`{"work_id":%q,"action":"read_output"}`, draft.LastRun))
-					return
-				}
-				if notesAck.CompareAndSwap(false, true) {
-					writeProjectIntent(writer, "review_result", "notes-ack", fmt.Sprintf(`{"work_id":%q,"action":"acknowledge"}`, draft.LastRun))
+					writeEncodingIntegrationCall(writer, "worker_result", "notes-read", fmt.Sprintf(`{"work_id":%q}`, draft.LastRun))
 					return
 				}
 			}
 			writeAskUserIntegrationTextResponse(writer, writer.(http.Flusher), "notes", "Delegated.")
 			return
-		case has("work") && strings.Contains(text, "PRIVATE_REVIEWER_PROFILE"):
+		case has("worker_control") && strings.Contains(text, "PRIVATE_REVIEWER_PROFILE"):
 			if item.ID == "" || !strings.Contains(text, item.ID) || !strings.Contains(text, repository) || strings.Contains(text, "ORIGINAL_MANAGER_INPUT") {
 				t.Error("specialist did not receive only the assigned work and repository")
 			}
 			if delegated.CompareAndSwap(false, true) {
-				writeProjectIntent(writer, "continue_work", "delegate", fmt.Sprintf(`{"work_item_id":%q,"repository_id":%q,"worker_agent_id":"claude_code","task":"Bounded fixture assignment"}`, item.ID, repository))
+				writeEncodingIntegrationCall(writer, "worker_continue", "delegate", fmt.Sprintf(`{"work_item_id":%q,"repository_id":%q,"worker_agent_id":"claude_code","task":"Bounded fixture assignment"}`, item.ID, repository))
 				return
 			}
 			if strings.Contains(text, "status=completed") && strings.Contains(text, item.LastRun) {
 				if read.CompareAndSwap(false, true) {
-					writeProjectIntent(writer, "review_result", "read", fmt.Sprintf(`{"action":"read_output","work_id":%q,"after_seq":0}`, item.LastRun))
+					writeEncodingIntegrationCall(writer, "worker_result", "read", fmt.Sprintf(`{"work_id":%q,"after_seq":0}`, item.LastRun))
 					return
 				}
 				if acknowledged.CompareAndSwap(false, true) {
 					if !strings.Contains(text, "WORKER_FIXTURE_RESULT") {
 						t.Error("specialist did not receive retained output")
 					}
-					writeProjectIntent(writer, "review_result", "ack", fmt.Sprintf(`{"action":"acknowledge","work_id":%q}`, item.LastRun))
-					return
+					if !item.WorkerReviewed {
+						t.Error("missing durable terminal receipt")
+					}
 				}
 			}
 		}
@@ -456,7 +476,7 @@ func exerciseWorkerDelivery(t *testing.T, workerID, scenario, status string, ins
 	t.Helper()
 	recoverReport := scenario == "report_recovery"
 	var calls atomic.Int32
-	var observed, ackIssued, cancelIssued, readIssued, restarted atomic.Bool
+	var observed, receiptVisible, cancelIssued, readIssued, restarted atomic.Bool
 	var last atomic.Value
 	var repositoryID string
 	var itemID string
@@ -480,22 +500,22 @@ func exerciseWorkerDelivery(t *testing.T, workerID, scenario, status string, ins
 					t.Errorf("recovery model = %v, tool count = %d", body["model"], len(tools))
 				}
 				defs, _ := json.Marshal(tools)
-				if !strings.Contains(string(defs), `"review_result":{`) || strings.Contains(string(defs), `"continue_work":{`) || strings.Contains(string(defs), `"work":{`) {
+				if !strings.Contains(string(defs), `"name":"worker_result"`) || strings.Contains(string(defs), `"name":"worker_continue"`) || strings.Contains(string(defs), `"name":"worker_control"`) {
 					t.Errorf("unexpected tools for report recipient: %s", defs)
 				}
 			}
 			if call == 1 {
 				defs, _ := json.Marshal(tools)
-				if strings.Contains(string(defs), `"review_result":{`) {
+				if strings.Contains(string(defs), `"name":"worker_result"`) {
 					t.Error("exposed report polling before a terminal attempt")
 				}
-				if !strings.Contains(string(defs), "continue_work") {
+				if !strings.Contains(string(defs), "worker_continue") {
 					t.Errorf("delegation tool missing: %s", defs)
 				}
 				if !strings.Contains(string(raw), repositoryID) {
 					t.Error("selected repository ID missing from role context")
 				}
-				writeProjectIntent(w, "continue_work", "dispatch-one", fmt.Sprintf(`{"work_item_id":%q,"repository_id":%q,"worker_agent_id":%q,"task":"Bounded fixture assignment"}`, itemID, repositoryID, workerID))
+				writeEncodingIntegrationCall(w, "worker_continue", "dispatch-one", fmt.Sprintf(`{"work_item_id":%q,"repository_id":%q,"worker_agent_id":%q,"task":"Bounded fixture assignment"}`, itemID, repositoryID, workerID))
 				return
 			}
 			id := idPattern.FindString(string(raw))
@@ -510,16 +530,17 @@ func exerciseWorkerDelivery(t *testing.T, workerID, scenario, status string, ins
 						return
 					}
 				}
-				writeProjectIntent(w, "work", "cancel-one", `{"action":"cancel","work_id":"`+id+`"}`)
+				writeEncodingIntegrationCall(w, "worker_control", "cancel-one", `{"action":"cancel","work_id":"`+id+`"}`)
 				return
 			}
-			if strings.Contains(string(raw), "status="+status) && id != "" {
+
+			if id != "" && (strings.Contains(string(raw), "status="+status) || restarted.Load() && strings.Contains(strings.ReplaceAll(string(raw), `\`, ""), `"status":"`+status+`"`) && (strings.Contains(string(raw), "Pending terminal reports") || readIssued.Load())) {
 				observed.Store(true)
-				if (scenario == "natural" || recoverReport) && readIssued.CompareAndSwap(false, true) {
+				if readIssued.CompareAndSwap(false, true) {
 					if strings.Count(string(raw), "Output excerpt (untrusted worker output): ") > 1 {
 						t.Error("duplicate pending worker output in the role request")
 					}
-					writeProjectIntent(w, "review_result", "read-one", `{"action":"read_output","work_id":"`+id+`","after_seq":0}`)
+					writeEncodingIntegrationCall(w, "worker_result", "read-one", `{"work_id":"`+id+`","after_seq":0}`)
 					return
 				}
 				if scenario == "natural" || recoverReport {
@@ -533,9 +554,10 @@ func exerciseWorkerDelivery(t *testing.T, workerID, scenario, status string, ins
 						t.Error("paged Worker result missing from the provider tool response")
 					}
 				}
-				if ackIssued.CompareAndSwap(false, true) {
-					writeProjectIntent(w, "review_result", "ack-one", `{"action":"acknowledge","work_id":"`+id+`"}`)
-					return
+				for _, result := range collectOpenAIFunctionOutputs(body["input"]) {
+					if result.CallID == "read-one" && strings.Contains(result.Output, `"acknowledged":true`) {
+						receiptVisible.Store(true)
+					}
 				}
 			}
 		}
@@ -783,7 +805,7 @@ func exerciseWorkerDelivery(t *testing.T, workerID, scenario, status string, ins
 					t.Fatal(err)
 				}
 				returned := waitProjectReturn(t, ctx, svc, thread, failed.TurnID)
-				if returned.Failure != nil || !readIssued.Load() || !ackIssued.Load() {
+				if returned.Failure != nil || !readIssued.Load() || !receiptVisible.Load() {
 					t.Fatalf("report not recovered: %+v", returned.Failure)
 				}
 				receipt, err := svc.snapshotThreadStore().GetExecutionAuthorityByTurn(ctx, thread, returned.TurnID.String())
@@ -809,8 +831,8 @@ func exerciseWorkerDelivery(t *testing.T, workerID, scenario, status string, ins
 		case <-time.After(15 * time.Millisecond):
 		}
 	}
-	if !ackIssued.Load() {
-		t.Fatal("role did not explicitly acknowledge its report")
+	if !receiptVisible.Load() {
+		t.Fatal("role did not receive automatic receipt")
 	}
 	history, err := store.WorkerAttempts(ctx, owner, projectID, itemID)
 	if err != nil || len(history) != 1 || history[0].Status != status || history[0].Ended == 0 || history[0].Progress != nil || !history[0].Acknowledged {

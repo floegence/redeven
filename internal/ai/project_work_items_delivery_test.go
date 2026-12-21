@@ -231,7 +231,7 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 			done()
 			return
 		} else if isolated && strings.Contains(text, "PREVIEW_ONLY") {
-			if !strings.Contains(text, `"propose_change":{`) || strings.Contains(text, `"continue_work":{`) {
+			if !strings.Contains(text, `"name":"project_prepare_delivery"`) || strings.Contains(text, `"name":"worker_continue"`) {
 				t.Error("ordinary chat must offer a preview, not a launch")
 			}
 			if !strings.Contains(text, "awaiting_user_review") {
@@ -245,7 +245,7 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 					args["worker_agent_id"] = agent
 				}
 				payload, _ := json.Marshal(args)
-				writeProjectIntent(w, "propose_change", "preview", string(payload))
+				writeEncodingIntegrationCall(w, "project_prepare_delivery", "preview", string(payload))
 			} else {
 				done()
 			}
@@ -268,7 +268,7 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 			}
 			stage["chat"]++
 			if stage["chat"] == 1 {
-				writeProjectIntent(w, "work", "add-note", fmt.Sprintf(`{"action":"note","work_id":%q,"note":"VERIFY_ADDITIONAL_CONSTRAINT"}`, annotatedRun))
+				writeEncodingIntegrationCall(w, "worker_control", "add-note", fmt.Sprintf(`{"action":"note","work_id":%q,"note":"VERIFY_ADDITIONAL_CONSTRAINT"}`, annotatedRun))
 				return
 			}
 			if !strings.Contains(text, "recorded_for_review") {
@@ -284,7 +284,7 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 					t.Error("new conversation received another chat's messages")
 				}
 				stage["follow"]++
-				writeProjectIntent(w, "work", "find-work", `{"action":"list"}`)
+				writeEncodingIntegrationCall(w, "work_lookup", "find-work", `{}`)
 				return
 			case 1:
 				for _, result := range collectOpenAIFunctionOutputs(body["input"]) {
@@ -302,7 +302,7 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 					for _, entry := range catalog.Data.Items {
 						if entry.Goal == markers[1] && entry.Status == "interrupted" {
 							stage["follow"]++
-							writeProjectIntent(w, "work", "link-work", fmt.Sprintf(`{"action":"follow","work_item_id":%q}`, entry.ID))
+							writeEncodingIntegrationCall(w, "worker_control", "link-work", fmt.Sprintf(`{"action":"follow","work_item_id":%q}`, entry.ID))
 							return
 						}
 					}
@@ -334,7 +334,7 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 			switch stage["independent"] {
 			case 0:
 				stage["independent"]++
-				writeProjectIntent(w, "start_work", "separate-run", fmt.Sprintf(`{"goal":"INDEPENDENT_QUERY","acceptance_criteria":"Return the independent answer","worker_agent_id":%q,"task":"Bounded fixture assignment INDEPENDENT_QUERY"}`, agent))
+				writeEncodingIntegrationCall(w, "worker_start", "separate-run", fmt.Sprintf(`{"goal":"INDEPENDENT_QUERY","acceptance_criteria":"Return the independent answer","worker_agent_id":%q,"task":"Bounded fixture assignment INDEPENDENT_QUERY"}`, agent))
 			default:
 				done()
 			}
@@ -383,7 +383,7 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 			return ""
 		}
 		call := func(tool string, args map[string]string) {
-			if tool == "continue_work" && (isolated || directRouting && resume) {
+			if tool == "worker_continue" && (isolated || directRouting && resume) {
 				delete(args, "worker_agent_id")
 				if isolated {
 					args["verification_command"] = `/bin/sh test.sh "$PWD"`
@@ -391,7 +391,7 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 			}
 			stage[key]++
 			payload, _ := json.Marshal(args)
-			writeProjectIntent(w, tool, fmt.Sprintf("%s%d", prefix, step), string(payload))
+			writeEncodingIntegrationCall(w, tool, fmt.Sprintf("%s%d", prefix, step), string(payload))
 		}
 		match := itemRef.FindStringSubmatch(text)
 		if shared && resume {
@@ -405,7 +405,7 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 			if !strings.Contains(text, repo) {
 				t.Error("role cannot see selected repository")
 			}
-			call("work", map[string]string{"action": "open", "goal": key, "repository_id": repo, "acceptance_criteria": "The repository test prints CHECK_PASSED; neighboring repository stays unchanged."})
+			call("worker_control", map[string]string{"action": "open", "goal": key, "repository_id": repo, "acceptance_criteria": "The repository test prints CHECK_PASSED; neighboring repository stays unchanged."})
 			return
 		}
 		if len(match) != 2 {
@@ -418,11 +418,11 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 			if directRouting {
 				checkDecision()
 			}
-			call("continue_work", map[string]string{"work_item_id": item, "repository_id": repo, "worker_agent_id": agent, "task": "Bounded fixture assignment " + key})
+			call("worker_continue", map[string]string{"work_item_id": item, "repository_id": repo, "worker_agent_id": agent, "task": "Bounded fixture assignment " + key})
 			return
 		}
 		if resume && step == 0 {
-			if shared && interruptedID == "" || !shared && (len(runs) == 0 || !strings.Contains(text, "status=interrupted")) || strings.Contains(text, "ORIGINAL_TURN_ONLY") {
+			if shared && interruptedID == "" || !shared && (len(runs) == 0 || !strings.Contains(text, "status=interrupted") && !(strings.Contains(text, "Pending terminal reports") && strings.Contains(strings.ReplaceAll(text, `\`, ""), `"status":"interrupted"`))) || strings.Contains(text, "ORIGINAL_TURN_ONLY") {
 				t.Error("new conversation did not receive isolated interruption evidence")
 				done()
 				return
@@ -430,21 +430,19 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 			if !shared {
 				interruptedID = runs[0]
 			}
-			call("review_result", map[string]string{"action": "read_output", "work_id": interruptedID})
+			call("worker_result", map[string]string{"work_id": interruptedID})
 			return
 		}
 		if resume && step == 1 {
 			if output := toolOutput(0); !strings.Contains(output, `"page"`) || !strings.Contains(output, interruptedID) || !strings.Contains(output, "interrupted") || isolated && !strings.Contains(output, "+echo partial") {
 				t.Error("interrupted attempt evidence missing")
 			}
-			call("review_result", map[string]string{"action": "acknowledge", "work_id": interruptedID})
-			return
 		}
-		if resume && (step == 2 || step == 3) {
-			if receipt := toolOutput(1); !strings.Contains(receipt, `"acknowledged"`) || !strings.Contains(receipt, interruptedID) {
+		if resume && (step == 1 || step == 2) {
+			if receipt := toolOutput(0); !strings.Contains(receipt, `"acknowledged"`) || !strings.Contains(receipt, interruptedID) {
 				t.Error("no interruption receipt")
 			}
-			call("continue_work", map[string]string{"work_item_id": item, "repository_id": repo, "previous_run_id": interruptedID, "worker_agent_id": agent, "task": "Bounded fixture assignment BRAVO_PRIVATE REMAINING_ONLY"})
+			call("worker_continue", map[string]string{"work_item_id": item, "repository_id": repo, "previous_run_id": interruptedID, "worker_agent_id": agent, "task": "Bounded fixture assignment BRAVO_PRIVATE REMAINING_ONLY"})
 			return
 		}
 		if key == markers[1] || !strings.Contains(text, "status=completed") {
@@ -462,7 +460,7 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 			latest = activeReceipt.FindString(toolOutput(1))
 		}
 		if resume {
-			latest = activeReceipt.FindString(toolOutput(2))
+			latest = activeReceipt.FindString(toolOutput(1))
 		}
 		if latest == "" {
 			done()
@@ -470,14 +468,14 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 		}
 		base := 2
 		if resume {
-			base = 4
-			if step == base && !strings.Contains(toolOutput(3), "not newly admitted") {
+			base = 3
+			if step == base && !strings.Contains(toolOutput(2), "not newly admitted") {
 				t.Error("duplicate dispatch was not rejected at the role boundary")
 			}
 		}
 		switch step - base {
 		case 0:
-			call("review_result", map[string]string{"action": "read_output", "work_id": latest})
+			call("worker_result", map[string]string{"work_id": latest})
 		case 1:
 			if shared && !resume && !strings.Contains(toolOutput(base), "VERIFY_ADDITIONAL_CONSTRAINT") {
 				t.Error("missing run-specific review note")
@@ -488,9 +486,10 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 			if output := toolOutput(base); !strings.Contains(output, `"page"`) || !strings.Contains(output, latest) || !strings.Contains(output, "EDIT_COMPLETE "+key) {
 				t.Error("missing acceptance evidence")
 			}
-			call("review_result", map[string]string{"action": "acknowledge", "work_id": latest})
-		case 2:
-			call("work", map[string]string{"action": "accept", "work_id": latest, "evidence": "Reviewed the Worker report for " + latest})
+			if !strings.Contains(toolOutput(base), `"acknowledged":true`) {
+				t.Error("missing terminal receipt")
+			}
+			call("worker_control", map[string]string{"action": "accept", "work_id": latest, "evidence": "Reviewed the Worker report for " + latest})
 		default:
 			done()
 		}

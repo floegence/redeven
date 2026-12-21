@@ -117,7 +117,7 @@ func (r *run) buildRunToolSurface(cfg runToolSurfaceConfig, permissionType Flowe
 		})
 	}
 	if coordinator {
-		activeTools, err = coordinatorSurface(activeTools, roleBinding.WorkItemID == "" && !roleBinding.Delivery && !r.toolTargetPolicy.requiresExplicitTarget() && developmentRequest(r.sessionMeta) == "")
+		activeTools, err = coordinatorSurface(activeTools, roleBinding)
 		if err != nil {
 			return runToolSurface{}, err
 		}
@@ -180,7 +180,7 @@ func (r *run) buildRunToolSurface(cfg runToolSurfaceConfig, permissionType Flowe
 	hostContext[floretToolHostContextAuthorityThreadIDKey] = strings.TrimSpace(r.threadID)
 	prompt := buildFlowerSystemPrompt() + r.pluginFlower.prompt()
 	if coordinator {
-		prompt = coordinatorPolicy
+		prompt = coordinatorPrompt(roleBinding, activeTools, developmentRequest(r.sessionMeta) != "", len(r.toolAllowlist) == 1 && r.allowsBuiltinCapability("worker_agent_report"))
 	} else if sandboxedPermission(permissionType) {
 		prompt += "\nWorkspace mode: use only the listed roots. Commands run with private HOME and temporary storage, offline except for approved HTTPS CONNECT destinations. Do not repeat a command with unconfirmed effects."
 		if slices.Contains(permissionSnapshot.FloretToolNames, "file_search") {

@@ -132,7 +132,8 @@ func (r *run) withAuthorizedFloretEffect(ctx context.Context, req flruntime.Effe
 		return err
 	} else if coordinator {
 		work, err := r.resolveFlowerWork(ctx)
-		if err != nil || work == nil || work.Binding.Kind != "project.role" || req.ToolName != projectRoute && req.ToolName != "user_ask" {
+		operation, known := coordinatorOperations[req.ToolName]
+		if err != nil || work == nil || work.Binding.Kind != "project.role" || req.ToolName != "user_ask" && (!known || !flowerWorkToolAllowed(work, operation) || !r.allowsBuiltinCapability(operation)) {
 			return ErrProjectThreadScope
 		}
 	}

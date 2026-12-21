@@ -107,7 +107,7 @@ func encodeModelToolResult(result ToolResult) (encodedModelToolResult, error) {
 			}
 		}
 		payload, _ := prepared.Data.(map[string]any)
-		if ownsModelOutputBoundary(result.ToolName) || result.ToolName == projectRoute && payload["page"] != nil {
+		if ownsModelOutputBoundary(result.ToolName) || result.ToolName == "project_route" && payload["page"] != nil {
 			return encodedModelToolResult{result: prepared, text: raw, structured: snapshot}, nil
 		}
 		source, sourceErr := toolResultPayload(prepared, false)
@@ -259,7 +259,7 @@ func ownsModelOutputBoundary(name string) bool {
 		return true
 	}
 	switch name {
-	case "worker_agent_report":
+	case "worker_agent_report", "worker_result":
 		// The Worker journal already bounds each page. A second preview would
 		// discard its structured continuation and final-chunk coordinates.
 		return true

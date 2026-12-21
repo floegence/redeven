@@ -46,7 +46,7 @@ func IsFirstParty(name string) bool {
 		return true
 	case "project_route", "environment_projects", "project_inspect", "project_resources", "project_manage", "project_assign", "project_automation_create", "project_prepare_delivery":
 		return true
-	case "worker_agent_delegate", "worker_agent_manage", "worker_agent_report":
+	case "worker_agent_delegate", "worker_agent_manage", "worker_agent_report", "worker_start", "worker_continue", "worker_control", "worker_result", "work_lookup", "capability_lookup", "role_delegate":
 		return true
 	case "app_author_read_guide", "content_read", "tool_output_search", "web_fetch", "automation_read_schema", "automation_read_definition", "automation_save_definition", "automation_edit_definition", "automation_read_context", "automation_contribute", "automation_submit_result":
 		return true

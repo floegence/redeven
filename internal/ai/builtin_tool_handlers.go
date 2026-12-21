@@ -52,11 +52,11 @@ func toolSuccessSummary(toolName string) string {
 		return "okf.concept.opened"
 	case "skill_use":
 		return "skill.activated"
-	case "worker_agent_delegate":
+	case "worker_agent_delegate", "worker_start", "worker_continue":
 		return "worker_agent.started"
-	case "worker_agent_manage":
+	case "worker_agent_manage", "worker_control":
 		return "worker_agent.managed"
-	case "worker_agent_report":
+	case "worker_agent_report", "worker_result":
 		return "worker_agent.report"
 	case "subagent_manage":
 		return "delegation.managed"
@@ -777,7 +777,7 @@ func builtInToolDefinitionsForWorkspace(managedOutputs bool) []ToolDef {
 		},
 		{
 			Name:        "worker_agent_delegate",
-			Description: "Delegate one bounded assignment. An authorized Redi Worker can use the assigned workspace and sandboxed commands when repository_id is supplied. It can also use explicitly selected sources (UTF-8 documents or uploads, 96 KiB combined), web and selected extensions. Approved copies exclude additional inputs. Without a repository, name an authorized CLI explicitly for a standalone task in a new temporary directory; otherwise use an authorized Redi Worker. A CLI owns its tools, settings, approvals and access beyond that directory. For approved copies specify an independent offline check. CLIs do not inherit role extensions. End this turn after admitting all requested independent assignments. Review the asynchronous result and acknowledge it; never automatically replay an interrupted assignment.",
+			Description: "Delegate one bounded assignment. An authorized Redi Worker can use the assigned workspace and sandboxed commands when repository_id is supplied. It can also use explicitly selected sources (UTF-8 documents or uploads, 96 KiB combined), web and selected extensions. Approved copies exclude additional inputs. Without a repository, name an authorized CLI explicitly for a standalone task in a new temporary directory; otherwise use an authorized Redi Worker. A CLI owns its tools, settings, approvals and access beyond that directory. For approved copies specify an independent offline check. CLIs do not inherit role extensions. End this turn after admitting all requested independent assignments. Review the asynchronous result; never automatically replay an interrupted assignment.",
 			InputSchema: toSchema(map[string]any{"type": "object", "properties": map[string]any{
 				"worker_agent_id": workerSelectionSchema(),
 				"materials":       map[string]any{"type": "array", "maxItems": 8, "items": map[string]any{"type": "object", "properties": map[string]any{"id": map[string]any{"type": "string"}, "sha256": map[string]any{"type": "string"}}, "required": []string{"id", "sha256"}, "additionalProperties": false}},
@@ -816,9 +816,9 @@ func builtInToolDefinitionsForWorkspace(managedOutputs bool) []ToolDef {
 		},
 		{
 			Name:        "worker_agent_report",
-			Description: "Only after a terminal notice, read retained Worker output (after_seq defaults to zero) or acknowledge a report for this role. Never poll. For acceptance inspect the completed output through its final chunk. If has_more, pass next_after_seq as after_seq for the next page, or final_chunk_after_seq for the final chunk. Acknowledgment alone is not review. Neither action starts, stops or verifies a Worker.",
+			Description: "Only after a terminal notice, read retained Worker output (after_seq defaults to zero). Never poll. For acceptance inspect the completed output through its final chunk. If has_more, pass next_after_seq as after_seq for the next page, or final_chunk_after_seq for the final chunk. Acknowledgment alone is not review. Neither action starts, stops or verifies a Worker.",
 			InputSchema: toSchema(map[string]any{"type": "object", "properties": map[string]any{
-				"action":    map[string]any{"type": "string", "enum": []string{"read_output", "acknowledge"}},
+				"action":    map[string]any{"type": "string", "enum": []string{"read_output"}},
 				"after_seq": map[string]any{"type": "integer", "minimum": 0},
 				"work_id":   map[string]any{"type": "string", "minLength": 1, "maxLength": 128},
 			}, "required": []string{"action", "work_id"}, "additionalProperties": false}),

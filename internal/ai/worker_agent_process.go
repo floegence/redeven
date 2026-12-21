@@ -515,7 +515,7 @@ func (m *workerAgentManager) finishWorker(ctx context.Context, cancel context.Ca
 	settled := m.settle(process.workID, status, notice)
 	threadNotice := notice
 	if settled {
-		threadNotice = fmt.Sprintf("Worker %s finished: status=%s. Review the work item's report and acknowledge work_id %s. Use project_route with review_result action read_output for retained output. Receipt does not verify the result.", process.workID, status, process.workID)
+		threadNotice = fmt.Sprintf("Worker %s finished: status=%s. Read worker_result for this work_id. Receipt does not verify the result.", process.workID, status)
 	}
 	work, ok := request.Runtime.(flruntime.ThreadHostWorkService)
 	if ok {
