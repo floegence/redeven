@@ -15,17 +15,58 @@ function fixture(t, manager) {
   writeFileSync(path.join(dir, 'package-lock.json'), '{}');
   writeFileSync(path.join(dir, 'pnpm-lock.yaml'), 'lockfileVersion: 9');
   for (const executable of ['npm', 'corepack', 'pnpm']) {
-    writeFileSync(path.join(root, 'bin', executable), '#!/bin/sh\nset -eu\ncase \"$*\" in *--version*) echo 10.32.1; exit 0;; esac\necho install >> "$TEST_ROOT/calls"\nmkdir -p node_modules\nprintf "{}" > node_modules/.package-lock.json\nprintf "installed" > node_modules/.modules.yaml\n', { mode: 0o755 });
+    writeFileSync(path.join(root, 'bin', executable), `#!/bin/sh
+set -eu
+echo "\${CI:-}|\${COREPACK_ENABLE_DOWNLOAD_PROMPT:-}|$*" >> "$TEST_ROOT/commands"
+case "$*" in *--version*) echo 10.32.1; exit 0;; *build*) exit 0;; esac
+echo install >> "$TEST_ROOT/calls"
+mkdir -p node_modules
+printf "{}" > node_modules/.package-lock.json
+printf "installed" > node_modules/.modules.yaml
+`, { mode: 0o755 });
   }
-  function run(script) {
+  function run(script, expectedStatus = 0) {
     const result = spawnSync('/bin/bash', ['-c', 'set -euo pipefail; export PATH="$TEST_BIN:$PATH"; source "$TEST_COMMON"; cd "$TEST_PACKAGE"; ' + script], {
       env: { ...process.env, TEST_BIN: path.join(root, 'bin'), TEST_ROOT: root, TEST_COMMON: common, TEST_PACKAGE: dir, ROOT_DIR: path.resolve(import.meta.dirname, '..'), REDEVEN_AGENT_FORCE_INSTALL: '' }, encoding: 'utf8',
     });
-    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.status, expectedStatus, result.stderr);
     return result.stdout;
   }
   return { root, dir, run, calls: () => readFileSync(path.join(root, 'calls'), 'utf8').trim().split('\n').length };
 }
+
+test('locked pnpm preparation skips prompts without setting CI or changing build arguments', t => {
+  const f = fixture(t, 'pnpm');
+  f.run(`
+    export CI=false COREPACK_ENABLE_DOWNLOAD_PROMPT=1
+    ui_pkg_ensure_dependencies "$PWD"
+    ui_pkg_run_pnpm build
+    test "$COREPACK_ENABLE_DOWNLOAD_PROMPT" = 1
+  `);
+  const commands = readFileSync(path.join(f.root, 'commands'), 'utf8').trim().split('\n');
+  assert.ok(commands.includes('false|0|pnpm --version'));
+  assert.ok(commands.includes('false|0|pnpm install --frozen-lockfile --config.confirm-modules-purge=false --config.update-notifier=false'));
+  assert.equal(commands.at(-1), 'false|0|pnpm build');
+});
+
+test('locked npm preparation suppresses the package manager update notice', t => {
+  const f = fixture(t, 'npm');
+  f.run('ui_pkg_ensure_dependencies "$PWD"');
+  assert.match(readFileSync(path.join(f.root, 'commands'), 'utf8'), /\|ci --no-audit --no-fund --no-update-notifier$/m);
+});
+
+test('automatic dependency repair leaves a linked node_modules and its receipt untouched', t => {
+  const f = fixture(t, 'pnpm');
+  const other = path.join(f.root, 'other');
+  mkdirSync(other);
+  const receipt = path.join(other, '.redeven-install-v1');
+  writeFileSync(receipt, 'unrelated');
+  symlinkSync(other, path.join(f.dir, 'node_modules'), 'dir');
+  f.run('ui_pkg_ensure_dependencies "$PWD"', 1);
+  f.run('ui_pkg_run_pnpm install --frozen-lockfile', 1);
+  assert.equal(readFileSync(receipt, 'utf8'), 'unrelated');
+});
+
 for (const manager of ['npm', 'pnpm']) test(manager + ': unchanged dependencies install once even with both lockfiles', t => {
   const f = fixture(t, manager);
   f.run('ui_pkg_ensure_dependencies "$PWD"; ui_pkg_ensure_dependencies "$PWD"');
@@ -43,8 +84,7 @@ for (const manager of ['npm', 'pnpm']) test(manager + ': unchanged dependencies 
 for (const manager of ['npm', 'pnpm']) test(manager + ': a failed install preserves its status without a reusable receipt', t => {
   const f = fixture(t, manager);
   writeFileSync(path.join(f.root, 'bin', manager === 'pnpm' ? 'corepack' : 'npm'), '#!/bin/sh\ncase \"$*\" in *--version*) echo 10.32.1; exit 0;; esac\nexit 23\n');
-  const result = spawnSync('/bin/bash', ['-c', 'set -e; export PATH="$TEST_BIN:$PATH"; source "$TEST_COMMON"; ui_pkg_ensure_dependencies "$TEST_PACKAGE"'], { env: { ...process.env, TEST_BIN: path.join(f.root, 'bin'), TEST_COMMON: common, TEST_PACKAGE: f.dir, ROOT_DIR: path.resolve(import.meta.dirname, '..') } });
-  assert.equal(result.status, 23);
+  f.run('ui_pkg_ensure_dependencies "$PWD"', 23);
   assert.throws(() => readFileSync(path.join(f.dir, "node_modules/.redeven-install-v1")), /ENOENT/);
 });
 

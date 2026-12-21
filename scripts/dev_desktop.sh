@@ -61,6 +61,7 @@ Development credentials use a private profile-local encryption key instead of
 the system secret store. Profiles with existing Keychain credentials open a
 recovery screen; only its explicit migration action requests authorization.
 Keep the encryption key with this profile.
+Dependencies sync automatically to the repository lockfiles without prompts.
 Unchanged source, dependencies and toolchains reuse a verified build.
 Changed or damaged inputs rebuild automatically; --rebuild forces preparation.
 The profile follows the checkout across branches. Older source may reject newer
@@ -809,6 +810,7 @@ prepare_instance_bundle_snapshot() {
 		tasks=(--task Desktop sh -ec 'rm -rf -- dist && exec npm run build' "${tasks[@]}")
 	fi
 	REDEVEN_DESKTOP_BUNDLE_OUTPUT_DIR="$working_bundle" \
+		npm_config_update_notifier=false \
 		REDEVEN_DESKTOP_BUNDLE_PROVENANCE=development_bundle \
 		REDEVEN_DEV_RENDERER_KEY="$renderer_key" REDEVEN_DEV_FORCE_BUILD="$REBUILD" \
 		REDEVEN_DEV_EMBED_RECEIPT="$build_root/embeds.sha256" \

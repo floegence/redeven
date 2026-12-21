@@ -92,6 +92,7 @@ printf '%s\n' \
   '#!/usr/bin/env bash' \
   'set -euo pipefail' \
   'if [ "$FAKE_SESSION_CASE" = system-proxy ]; then [ -z "${https_proxy+x}${HTTPS_PROXY+x}${no_proxy+x}${NO_PROXY+x}" ] || exit 91; fi' \
+  'if [ "$FAKE_SESSION_CASE" = normal ]; then [ "${npm_config_update_notifier:-}" = true ] || exit 95; fi' \
   'if [ "$FAKE_SESSION_CASE" = storage-relocate ]; then [ -f "$FAKE_RUNTIME_STOPPED" ] && [ ! -e "$REDEVEN_STATE_ROOT/local-environment/control.sqlite" ] && [ -f "$REDEVEN_STATE_ROOT/local-environment/apps/plugins/platform/control.sqlite" ] || exit 94; fi' \
   'rm -f "$FAKE_RUNTIME_STOPPED"' \
   'printf "%s\\n" "$$" > "$FAKE_ELECTRON_STARTED"' \
@@ -109,6 +110,7 @@ printf '%s\n' \
   'set -euo pipefail' \
   'case "${1:-}:${2:-}" in' \
   '  run:build)' \
+  '    [ "${npm_config_update_notifier:-}" = false ] || exit 96' \
   '    if [ "$FAKE_SESSION_CASE" = system-proxy ]; then [ "${https_proxy:-}" = http://127.0.0.1:1082 ] && [ "${NO_PROXY:-}" = localhost,127.0.0.1,::1 ] || exit 92; fi' \
   '    if [ "$FAKE_SESSION_CASE" = build-interrupt ]; then echo "$$" > "$FAKE_BUILD_PID"; while :; do sleep 0.05; done; fi' \
   '    if [ "$FAKE_SESSION_CASE" = cache-hit ] || [ "$FAKE_SESSION_CASE" = build-failure ]; then echo "unexpected or failed build" >&2; exit 23; fi' \
@@ -193,6 +195,7 @@ export REDEVEN_DESKTOP_BUNDLE_COMMIT="$(git -C "$FAKE_CHECKOUT" rev-parse --shor
 export REDEVEN_DESKTOP_LOCAL_UI_BIND="localhost:32140"
 export REDEVEN_DESKTOP_REMOTE_DEBUGGING_PORT=0
 export REDEVEN_DESKTOP_INSPECT_PORT=0
+export npm_config_update_notifier=true
 if [ "$FAKE_SESSION_CASE" = system-proxy ]; then
   unset http_proxy HTTP_PROXY https_proxy HTTPS_PROXY all_proxy ALL_PROXY no_proxy NO_PROXY
 fi

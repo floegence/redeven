@@ -38,26 +38,27 @@ ui_pkg_require_node_26() {
   fi
 }
 
+ui_pkg_check_modules_dir() {
+  [ ! -L "$1/node_modules" ] || ui_pkg_die "Cannot prepare dependencies through a symlink: $1/node_modules"
+}
+
 ui_pkg_run_pnpm() {
   ui_pkg_require_node_26 "${ROOT_DIR:?ROOT_DIR is required}"
+  # Corepack may need the pinned release even for the first version probe.
+  local -x COREPACK_ENABLE_DOWNLOAD_PROMPT=0
+  if [ "${1:-}" = install ]; then
+    ui_pkg_check_modules_dir "$PWD"
+    # Let pnpm repair an incompatible store layout in a terminal too, without
+    # changing CI behavior for lifecycle scripts or forcing a reinstall.
+    set -- "$@" --config.confirm-modules-purge=false --config.update-notifier=false
+  fi
   if command -v corepack >/dev/null 2>&1; then
-    # pnpm refuses to recreate node_modules without a TTY unless CI is set.
-    if [ "${1:-}" = "install" ] && { [ ! -t 0 ] || [ ! -t 1 ]; } && [ -z "${CI:-}" ]; then
-      CI=true corepack pnpm "$@" || return $?
-    else
-      corepack pnpm "$@" || return $?
-    fi
-    return 0
+    corepack pnpm "$@"
+  elif command -v pnpm >/dev/null 2>&1; then
+    pnpm "$@"
+  else
+    ui_pkg_die "pnpm not found (install pnpm, or install Node.js and use corepack)"
   fi
-  if command -v pnpm >/dev/null 2>&1; then
-    if [ "${1:-}" = "install" ] && { [ ! -t 0 ] || [ ! -t 1 ]; } && [ -z "${CI:-}" ]; then
-      CI=true pnpm "$@" || return $?
-    else
-      pnpm "$@" || return $?
-    fi
-    return 0
-  fi
-  ui_pkg_die "pnpm not found (install pnpm, or install Node.js and use corepack)"
 }
 
 ui_pkg_first_broken_symlink_in_dir() {
@@ -159,6 +160,7 @@ ui_pkg_need_install() {
 
 ui_pkg_ensure_dependencies() (
   local dir="$1" manager identity receipt
+  ui_pkg_check_modules_dir "$dir"
   ui_pkg_need_install "$dir" || exit 0
   manager=$(ui_pkg_manager "$dir")
   identity=$(ui_pkg_install_identity "$dir" "$manager")
@@ -169,7 +171,7 @@ ui_pkg_ensure_dependencies() (
   if [ "$manager" = pnpm ]; then
     ui_pkg_run_pnpm install --frozen-lockfile || return $?
   else
-    npm ci --no-audit --no-fund || return $?
+    npm ci --no-audit --no-fund --no-update-notifier || return $?
   fi
   [ "$(ui_pkg_install_identity "$dir" "$manager")" = "$identity" ] || ui_pkg_die "Dependency inputs changed during installation; rerun from a stable checkout."
   printf '%s\n' "$identity" > "$receipt.tmp.$$"

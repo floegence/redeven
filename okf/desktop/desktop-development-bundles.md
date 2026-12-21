@@ -3,7 +3,7 @@ type: Development Contract
 title: Desktop development sessions and bundles
 tags: [desktop, development, storage, retention]
 lifecycle: contract
-reviewed_at: "2026-11-20"
+reviewed_at: "2026-12-20"
 ---
 # Summary
 
@@ -13,7 +13,9 @@ Development bundles bind source/dependencies/tools/target/settings and intact ou
 
 ## Source and tooling
 
-`scripts/dev_desktop.sh` freezes HEAD and tracked/nonignored inputs, including authored OKF/builders/embeds. Generated OKF/assets are verified outputs. Identify tools before cache lookup; honor manifests, locks and `redevplugin_build_toolchain.json`. Resolve physical aliases; reject sibling/external links. Node CLI uses main-module identity. `--rebuild` forces; `REDEVEN_AGENT_FORCE_INSTALL=1` installs three JS packages once.
+`scripts/dev_desktop.sh` freezes HEAD and tracked/nonignored inputs, including authored OKF/builders/embeds. Generated OKF/assets are verified outputs. Identify tools before cache lookup. Honor manifests, locks and `redevplugin_build_toolchain.json`. Resolve physical aliases and reject sibling/external links. Node CLI uses main-module identity. `--rebuild` forces a rebuild.
+
+Sync the three JS packages to locked versions without prompts or package manager update notices. Allow pnpm to recreate incompatible local `node_modules`. Fail on linked roots or install errors. Reuse matching installs unless `REDEVEN_AGENT_FORCE_INSTALL=1` requests one install per package.
 
 Infer macOS static HTTP(S) proxy only absent explicit variables (even empty/lowercase) and opt-out. Preserve NO_PROXY/loopback and explicit PAC/SOCKS; strip only inferred values before launch. Keep TLS and checksums. Retry official Node transient transport/408/429/500/502/503/504 at 1/2s, never certificate/permanent failures. Diagnose CONNECT/origin/URL/bytes; resume owned partials and discard corrupt bytes. Cargo uses locked public crates and proof; offline requires complete cache.
 
