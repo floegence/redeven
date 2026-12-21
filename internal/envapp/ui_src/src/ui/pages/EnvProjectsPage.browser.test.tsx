@@ -583,6 +583,8 @@ it('keeps role submission stationary while the Worker catalog arrives', async ()
   await expect.element(submit).toBeEnabled();
   await expect.element(dialog).toHaveAttribute('data-floating-presence', 'open');
   await Promise.allSettled(dialog.element().getAnimations().map(animation => animation.finished));
+  // Check that the actual entry transform has settled before measuring catalog layout.
+  expect(new DOMMatrix(getComputedStyle(dialog.element()).transform).isIdentity).toBe(true);
   await expect.element(dialog.getByRole('checkbox', {name:/Codex/})).not.toBeInTheDocument();
   const before = submit.element().getBoundingClientRect();
   finish();
