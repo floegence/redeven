@@ -19,7 +19,7 @@ Fallback never changes preferences.
 ## Preferences and shared terminal geometry
 Keep Activity preferences local. Retain unknown IDs with visible fallback and unchanged protocol/storage.
 
-Clip and navigate oversized canonical grids as usual.
+Clip or pad when the grid does not fit. [The surface](../../internal/envapp/ui_src/src/ui/widgets/TerminalSessionRuntime.tsx) checks the backing store after split reconciliation, even if the box ends at its previous size and no resize notification fires. Commit the first visible frame on receipt. Repaint retained frames locally. Only the controller may resize the PTY. Compare the final grid intent with any in-flight request before the last settled size.
 
 ## Unified settings ownership
 Settings → Terminal discovers sessions, Workbench widgets and live container exec. Gears pass exact session/widget IDs. Separate client defaults from shared widget fonts. Write widgets against fresh snapshot/revision, preserving placement. Never redirect removed targets to defaults. Current-session history requires existing controller. Settings never attaches or takes over. Scope radio groups per retained target. Resize viewport on resolved font change without recreating session.

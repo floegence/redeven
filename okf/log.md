@@ -2,6 +2,7 @@
 
 ## 2026-12-21
 
+- Retain [local turn authority](ai/terminal-tool-runtime.md#shared-interactive-shells) through interaction and preserve [cell geometry](ui/terminal-fonts.md#preferences-and-shared-terminal-geometry) when a sibling closes.
 - Verify [historical Resume retries](ai/floret-thread-runtime.md#resume-and-retry).
 - Allow [interleaved PTY input](ai/terminal-tool-runtime.md#shared-interactive-shells) with a single [sharing switch](ui/flower-terminal-activity.md#shared-shell-controls) on Floeterm v0.33.0.
 - Require a cited failure for [browser settings on model questions](ai/computer-use-takeover.md#recover-a-browser-connection) and preserve direct tool assistance.
