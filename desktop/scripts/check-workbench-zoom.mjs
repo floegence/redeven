@@ -77,7 +77,7 @@ await session.run(async () => {
       return { bounds: w.getBounds(), visible: w.isVisible() };
     });
     assert(report.window.visible);
-    const tab = name => page.getByRole('tab', { name, exact: true }).first();
+    const tab = name => page.getByRole('tab', { name, exact: true }).filter({ visible: true }).first();
     const rail = key => page.locator('nav button[data-floe-bar-key="' + key + '"]:visible').first();
     // Let Desktop persist the preference through its own storage bridge, then
     // drop the retained welcome canvas before installing preview state.
@@ -117,6 +117,7 @@ await session.run(async () => {
     report.viewport = await page.evaluate(() => ({ width: innerWidth, height: innerHeight, dpr: devicePixelRatio, nodes: document.querySelectorAll('*').length }));
     for (const source of ['wheel', 'button']) {
       await tab('Activity').click();
+      await rail('terminal').waitFor();
       await enter();
       await measureZoom(page, input, report, 'repeat', source);
     }
@@ -139,6 +140,8 @@ await session.run(async () => {
     }, await cell.elementHandle());
     await delay(550);
     await shot('preview-settled');
+    await cell.click();
+    await page.locator('.workbench-widget.is-selected').filter({ has: page.locator('table td strong') }).waitFor();
     await cell.dblclick();
     report.selection = await page.evaluate(() => getSelection().toString().trim());
     assert.equal(report.selection, 'Application');
