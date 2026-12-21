@@ -2,6 +2,7 @@
 
 ## 2026-12-21
 
+- Separate [Redi reading intent](ui/flower-follow.md) from disclosure layout and exercise navigation in [desktop qualification](operations/flower-long-thread-gate.md).
 - Keep [reply actions](ui/flower-message-appearance.md#completed-assistant-answers) stable across mixed turns and check every frame in the [local pre-push gate](release/ci-and-release-gates.md#qualificationsecurity).
 - Retain [local turn authority](ai/terminal-tool-runtime.md#shared-interactive-shells) through interaction and preserve [cell geometry](ui/terminal-fonts.md#preferences-and-shared-terminal-geometry) when a sibling closes.
 - Verify [historical Resume retries](ai/floret-thread-runtime.md#resume-and-retry).

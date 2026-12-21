@@ -1193,7 +1193,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const surfaceActivityFields = createActivityFieldReader(props.adapter, undefined, activityReads);
   const bodies = createFlowerHistoryBodies({
     cache: threadCache, lifetime: () => navigationReadController.signal, loadItem: () => props.adapter.loadHistoryItem,
-    itemHydrated: id => recordTimelineReceipt(id, false), layoutChanged: () => setTranscriptLayoutRevision(value => value + 1),
+    itemHydrated: id => recordTimelineReceipt(id, false, false), layoutChanged: () => setTranscriptLayoutRevision(value => value + 1),
     copy, queue: activityReads, connection: () => liveSyncState().connectionEpoch, load: () => props.adapter.loadHistoryBody,
   });
   const { historyBodies, historyBodyKey, historyBodyState, historyBodyRevision, historyBodyControl, historyProseBoundary, loadHistoryItem } = bodies;
@@ -1280,11 +1280,11 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const [selectedThreadTailReveal, setSelectedThreadTailReveal] = createSignal<SelectedThreadTailReveal | null>(null);
   // Receipt provenance belongs to the two visible presentations, not durable
   // history. A restore revision survives batched baseline/live handoffs.
-  const selectedTimeline = createFlowerTimelineReceipt();
-  const subagentTimeline = createFlowerTimelineReceipt();
-  const recordTimelineReceipt = (threadID: string, live: boolean) => {
-    if (threadID === selectedThreadID()) selectedTimeline.observe(live);
-    if (threadID === activeSubagentID()) subagentTimeline.observe(live);
+  const selectedTimeline = createFlowerTimelineReceipt(() => transcriptScroll.contentPublished());
+  const subagentTimeline = createFlowerTimelineReceipt(() => subagentDetailScroll.contentPublished());
+  const recordTimelineReceipt = (threadID: string, live: boolean, runtime = true) => {
+    if (threadID === selectedThreadID()) selectedTimeline.observe(live, runtime);
+    if (threadID === activeSubagentID()) subagentTimeline.observe(live, runtime);
   };
   const [threadSwitcherOpen, setThreadSwitcherOpen] = createSignal(false);
   const [threadSwitcherQuery, setThreadSwitcherQuery] = createSignal('');
@@ -5346,7 +5346,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         const accepted = threadCache().acceptHistoryPage(tid(), page, anchor);
         if (accepted) {
           updateGaps?.(threadCache());
-          recordTimelineReceipt(tid(), false);
+          recordTimelineReceipt(tid(), false, false);
           setTranscriptLayoutRevision(value => value + 1);
         }
         return accepted;
@@ -6040,7 +6040,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     }
     if (detailAvailable) {
       queueMicrotask(() => {
-        if (warm && sequence === threadLoadSequence && selectedThreadID() === tid) {
+        if (warm && sequence === threadLoadSequence && selectedThreadID() === tid && transcriptScroll.userInterruptionRevision() === interruptionRevision) {
           if (!mainReading.restorePosition()) transcriptScroll.scrollToBottom({ smooth: false });
         } else if (selectedThreadTailRevealIsCurrent(tid, sequence)) transcriptScroll.flushLayout();
       });

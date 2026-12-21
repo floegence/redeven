@@ -339,6 +339,7 @@ await session.run(async () => {
     await wait(1200);
     await save();
     await region.evaluate((v) => {
+      window.measuredTranscript = v;
       window.framesLog = [];
       window.longtasks = [];
       window.stage = 'idle';
@@ -504,6 +505,40 @@ await session.run(async () => {
       await mark('tools-initial');
       assert(await atTail());
       assert(await has(prompt));
+      // Exercise the real controls while the provider waits, then keep the
+      // last disclosure open through the first and all subsequent deltas.
+      report.interactions = [];
+      const toggle = async (control, name, open) => {
+        await control.waitFor({ state: 'visible', timeout: 5000 });
+        if ((await control.getAttribute('aria-expanded')) === String(open)) return;
+        await control.click();
+        await waitUntil(async () => (await control.getAttribute('aria-expanded')) === String(open), name);
+        await wait(350);
+        report.interactions.push({ name, open, ...await measure() });
+        await save();
+      };
+      const turn = region.locator('.flower-turn-summary-button').last();
+      const group = region.locator('.flower-tool-sequence-toggle:visible').last();
+      const tool = region.locator('button.flower-activity-inline-button[data-flower-disclosure-trigger]:visible').last();
+      await toggle(turn, 'turn', true);
+      await toggle(turn, 'turn', false);
+      await toggle(turn, 'turn', true);
+      if (await group.count()) await toggle(group, 'tool group', true);
+      await toggle(tool, 'tool', true);
+      await toggle(tool, 'tool', false);
+      await toggle(tool, 'tool', true);
+      assert(info.control && info.control !== thread);
+      for (const id of [info.control, thread]) {
+        await page.locator('[data-thread-id=' + JSON.stringify(id) + '] .flower-thread-card-select-button').click();
+        await page.locator('main[data-flower-selected-thread-id=' + JSON.stringify(id) + ']').waitFor();
+        report.interactions.push({ name: 'switch', id });
+      }
+      await waitUntil(() => has(prompt), 'restored edited turn');
+      assert(await region.evaluate((v) => v === window.measuredTranscript), 'sampling detached transcript');
+      await toggle(turn, 'turn', true);
+      if (await group.count()) await toggle(group, 'tool group', true);
+      await toggle(tool, 'tool', true);
+      await mark('restored-open');
     };
     await edit();
     await save();

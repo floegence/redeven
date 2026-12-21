@@ -1409,3 +1409,52 @@ it('releases the final retained gap without another resize or user input', () =>
   expect(controller.followingLatest()).toBe(true);
   controller.dispose();
 });
+
+it('separates nested and retired controls from the reader and a pending edit', () => {
+  const raf = createRafHarness();
+  const c = createFlowerScrollTailController({ ...raf, reducedMotionPreferred: () => false, liveContentGrowing: () => true });
+  const metrics = createViewport(650);
+  const button = () => ({ isConnected: true, getAttribute: () => 'false',
+    getBoundingClientRect: () => ({ top: 580 - metrics.scrollTop(), height: 24 }) }) as unknown as HTMLElement;
+  const outer = button(), inner = button();
+  Object.assign(metrics.viewport, { contains: (n: HTMLElement) => n.isConnected });
+  c.bind(metrics.viewport); raf.flushAll();
+  c.activateDisclosure(outer);
+  c.activateDisclosure(inner);
+  c.releaseDisclosure(outer);
+  expect(c.followingLatest()).toBe(true);
+  expect(c.userInterruptionRevision()).toBe(0);
+  c.contentPublished();
+  metrics.setScrollHeight(900);
+  raf.flushAll();
+  expect(metrics.scrollTop()).toBe(800);
+  c.stopFollowing();
+  const ticket = c.deferReturn();
+  c.activateDisclosure(outer); c.finishDisclosure(outer);
+  c.contentPublished(); raf.flushAll();
+  expect(ticket.current()).toBe(true);
+  expect(c.userInterruptionRevision()).toBe(1);
+  c.stopFollowing();
+  c.releaseDisclosure(outer);
+  c.contentPublished(); metrics.setScrollHeight(1100); c.flushLayout(); raf.flushAll();
+  expect(ticket.current()).toBe(false);
+  expect(c.followingLatest()).toBe(false);
+  expect(metrics.scrollTop()).toBe(800);
+  c.dispose();
+});
+
+it('paces a screen of new tool titles without restarting on subsequent arrivals', () => {
+  const raf = createRafHarness();
+  const c = createFlowerScrollTailController({ ...raf, smoothContentGrowth: true, reducedMotionPreferred: () => false });
+  const metrics = createViewport(500);
+  c.bind(metrics.viewport); raf.flushAll();
+  metrics.setScrollHeight(650);
+  expect(c.prepareArrival()).toBe(220);
+  raf.flushFrame(); raf.flushFrame();
+  expect(metrics.scrollTop()).toBeGreaterThan(400);
+  expect(metrics.scrollTop()).toBeLessThan(550);
+  for (let frame = 0; frame < 14; frame++) { c.prepareArrival(); raf.flushFrame(); }
+  expect(metrics.scrollTop()).toBe(550);
+  expect(c.userInterruptionRevision()).toBe(0);
+  c.dispose();
+});

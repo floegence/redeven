@@ -248,6 +248,10 @@ func TestServerFlowerDenseEditQualification(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer service.Close()
+	control, err := service.CreateThread(t.Context(), &meta, "Short switch control", "", "", state)
+	if err != nil {
+		t.Fatal(err)
+	}
 	server, origin := newAIReadinessTestServer(t, newStaticAIServiceProvider(service), meta)
 	defer server.Close()
 	done := make(chan struct{})
@@ -264,7 +268,7 @@ func TestServerFlowerDenseEditQualification(t *testing.T) {
 	}
 	httpServer := httptest.NewServer(mux)
 	defer httpServer.Close()
-	info, err := json.Marshal(map[string]any{"url": httpServer.URL, "pid": os.Getpid(), "thread": id})
+	info, err := json.Marshal(map[string]any{"url": httpServer.URL, "pid": os.Getpid(), "thread": id, "control": control.ThreadID})
 	if err != nil {
 		t.Fatal(err)
 	}

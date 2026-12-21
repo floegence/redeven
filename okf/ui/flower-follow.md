@@ -3,36 +3,36 @@ type: UI Contract
 title: Redi automatic follow and reading
 tags: [flower, scrolling, streaming, selection]
 lifecycle: contract
-reviewed_at: "2026-12-20"
+reviewed_at: "2026-12-21"
 ---
 # Summary
 
-One [viewport controller](../../internal/flower_ui/src/flowerScrollTail.ts) manages live follow and reading position across edits, first tools and answer publication. [Streaming stability](flower-streaming-stability.md) owns data and rendering order throughout these transitions.
+One [intent](../../internal/flower_ui/src/flowerReadingIntent.ts) per reader drives the [viewport](../../internal/flower_ui/src/flowerScrollTail.ts). Switching threads preserves deliberate reading. Inspecting tools changes layout without cancelling live follow. See [publication order](flower-streaming-stability.md).
 
 # Contract
 
-A disclosure press pauses follow. Transfer contraction space to the anchor without resizing. Hold the button under the pointer through click. Revealed content consumes the space.
+[Sessions](../../internal/flower_ui/src/flowerReadingSession.ts) bookmark latest or a row and offset separately from disclosure state. Reauthorize private data first. Send and Latest choose latest before loading. [Edits](flower-message-editing.md#interaction-and-reading-position) await replacement. Reader input supersedes pending returns. Late results never navigate another reader.
 
-Clipped upward input at the top preserves follow through first overflow unless earlier history exists. Resolve wheel travel before animation or an [edited reply](flower-message-editing.md#interaction-and-reading-position). Actual upward travel pauses immediately. Show Latest when paused >1 CSS px short, past the end in retained space or missing later pages. At physical end including retained space, End or downward input can resume without a scroll event. Ease away slack. Respect selection, inspection and preparation. Layout cannot change intent.
+Resolve wheel travel before moving. Upward travel, earlier page requests and selections pause follow. Ignore clipped input without history. Apply pending upward distance once. Show Latest when paused over 1 CSS px behind, in retained space or missing later pages. Downward input or End at the physical bottom restores follow even without a scroll event. Ease away retained space. Layout alone never resumes.
 
-Downward input advances live animation. Opening tools anchors the title. Closing restores prior follow across blur/plain clicks independently of layout anchors. After partial downward travel require [real closing range](flower-turn-process-disclosure.md#placement-and-motion) to reach live edge. Upward scroll or selection cancels. Contraction alone cannot resume. Accept downward travel to shrinking tail before correction. DevTools `data-redi-scroll-debug` logs input, geometry and follow locally without messages. [Browser coverage](../../internal/envapp/ui_src/src/ui/FlowerSurface.readingSequence.browser.test.tsx)
+Nested controls hold geometry through click. Transfer contraction space unchanged until expansion absorbs it. Release on close, removal or one motion interval after new output. Further receipts never restart it. Local hydration is independent. Partial downward travel can resume on the same [control closing](flower-turn-process-disclosure.md#placement-and-motion) at the real edge. Upward reading and selection win. Enable `data-redi-scroll-debug` for local geometry logs without content.
 
-[FlowerConversationTimeline](../../internal/flower_ui/src/FlowerConversationTimeline.tsx) joins pages and live tail in main, private, SubAgent, Automation design/execution, Tessiven, Apps Build Studio, Projects and terminal. Share Latest even read-only, controller, gutter, tail compensation, interruption and reduced motion. Anchor within each scrollport so panel movement preserves selection without adding space. Apply clipped upward wheel once on arrival.
+[Timeline](../../internal/flower_ui/src/FlowerConversationTimeline.tsx) shares pages, live tail, Latest, gutter, compensation and reduced motion across main, private, SubAgent, Automation design/run, Tessiven, Apps Build Studio, Projects, terminal and read-only views. Scrollport-relative anchors prevent panel movement adding space or losing selection.
 
-For one frame after live append, accept real forward travel clipped at the last painted bottom only for wheel overshoot >1 CSS px, unchanged dimensions and no selection, inspection, preparation or retained space. Proximity alone proves nothing.
+[Inspected details](flower-activity-interaction.md) retain their expanded content and selection across refreshes. Nested native disclosures use the open state of the enclosing details element. A press holds position through the click. Only deliberate reading outlasts the inspection.
+
+For one frame during live growth, accept actual downward travel clipped at the last painted edge only for wheel overshoot >1 CSS px, unchanged viewport and no selection, inspection, preparation or spacer. Mere proximity never qualifies.
 
 [Markdown](../../internal/flower_ui/src/AnswerMarkdown.tsx) transfers the parser and DOM across live, process and final rows within a publication. Match reader, generation, thread, turn, run, item and block. Bound deferred offscreen layout by measured paragraph heights and frames. Finish without further input. Anchor paragraph gaps to their message before the enclosing process. Restore surviving selection endpoints and direction if focus and selection permit. Release unclaimed blocks at the microtask checkpoint. Navigation and revocation end ownership.
 
-Refresh paused [reading document](../../internal/flower_ui/src/flowerReadingDocument.ts) from first mounted row. If its former tail ends at root page boundary, sample one same-leaf continuation before publishing to keep row 41 mounted. Earlier history pages normally.
+Refresh paused [documents](../../internal/flower_ui/src/flowerReadingDocument.ts) from the first mounted row. At a root page boundary sample one same-leaf continuation before publication to retain a moving answer at row 41. Preserve earlier paging. Limit siblings to 160 even during tool autopaging. Evict and restore member readers with their edge. Protect visible, focused, selected and manually expanded rows. Staging cannot evict published readers.
 
-Bound siblings to 160 rows during automatic tool paging. Release evicted readers, restoring on reverse. Protect visible, focused, selected and explicitly expanded rows. Staging cannot evict published readers.
-
-Absorb small live contractions. Ease residual streaming spacer to zero on completion without waiting for resize. For short replies hold the preceding question until growth absorbs position compensation. Scope changes to viewport and end pseudo-element. Respect reduced motion.
+Ease residual live contraction space to zero on completion without another resize. Keep short replies stationary until growth consumes question compensation. Scope styles to viewport and end pseudo-element.
 
 # Boundaries
 
-Only a physical send advances the runtime attempt. Discarded compaction previews cannot. Read current draft through promotion and settlement.
+Only physical sends advance attempts. Compaction can discard previews. Maintain draft visibility through promotion and settlement.
 
 # Evidence
 
-[Controller tests](../../internal/flower_ui/src/flowerScrollTail.test.ts) cover edge timing and space. [Publication tests](../../internal/envapp/ui_src/src/ui/FlowerSurface.assistantPublication.browser.test.tsx) cover order, geometry and backward selection. [Dense edit qualification](../operations/flower-long-thread-gate.md#dense-edit-and-follow) exercises desktop rendering.
+[Navigation](../../internal/envapp/ui_src/src/ui/FlowerSurface.sendLatest.browser.test.tsx), [hosts](../../internal/envapp/ui_src/src/ui/FlowerSurface.readingSequence.browser.test.tsx), [motion](../../internal/flower_ui/src/flowerScrollTail.test.ts), [selection](../../internal/envapp/ui_src/src/ui/FlowerSurface.assistantPublication.browser.test.tsx) and [desktop](../operations/flower-long-thread-gate.md#dense-edit-and-follow).

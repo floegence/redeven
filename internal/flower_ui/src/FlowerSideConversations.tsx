@@ -171,7 +171,7 @@ export function createFlowerSideConversations(options: {
   let focusReturn: HTMLElement | undefined;
   let panel: HTMLElement | undefined;
   let textarea: HTMLTextAreaElement | undefined;
-  const timeline = createFlowerTimelineReceipt();
+  const timeline = createFlowerTimelineReceipt(() => scroll.contentPublished());
   const visibleReader = () => active() && !loading() && (options.visible?.() ?? !document.hidden);
   const historyLoading = createHistoryLoadingScope(loading);
   const sendMotion = createFlowerSendMotion();

@@ -73,7 +73,7 @@ function send(surface: HTMLElement) { composerScope(surface).querySelector<HTMLB
 describe('Redi latest message editing', () => {
  it.each([
   ...['main', 'private', 'project', 'tessiven', 'automation', 'plugin-creation', 'terminal'].flatMap(pane => ['tool first', 'text first'].map(mode => ({ pane, mode }))),
-  ...['selection', 'cleared selection', 'wheel at padded end', 'End at padded end', 'small gap'].map(mode => ({ pane: 'main', mode })),
+  ...['reopen turn', 'selection', 'cleared selection', 'wheel at padded end', 'End at padded end', 'small gap'].map(mode => ({ pane: 'main', mode })),
  ])('keeps the latest reading intent through edit admission, publication and continued output ($pane, $mode)', async ({ pane, mode }) => {
    const selection = mode.includes('selection');
    const padded = mode.includes('padded') || mode === 'small gap';
@@ -161,6 +161,15 @@ describe('Redi latest message editing', () => {
     } else await wheel(3000);
    }
    if (!selection) await expect.poll(atTail).toBe(true);
+   if (mode === 'reopen turn') {
+    const toggle = () => viewport.querySelector<HTMLButtonElement>('.flower-turn-summary-button')!;
+    // A tool-only turn starts with its compact preview. Exercise both directions.
+    for (const expanded of ['true', 'false', 'true']) {
+     await userEvent.click(toggle());
+     await expect.poll(() => toggle()?.getAttribute('aria-expanded')).toBe(expanded);
+     await paint();
+    }
+   }
    const top = viewport.scrollTop;
    for (paragraphs of [4, 10, 22]) {
     const current = await snapshot();

@@ -4,6 +4,7 @@ import type { FlowerScrollTailController, FlowerTailScrollOptions } from './flow
 import type { FlowerRuntimeCurrentView, FlowerThreadSnapshot } from './contracts/flowerSurfaceContracts';
 import type { ThreadReadingPublication } from './threadCache';
 
+type ReadingPosition = { kind: 'latest' } | { kind: 'history'; key: ReadingKey; offset: number };
 type ReadingDemand = Readonly<{ leaf: string; live: boolean; page?: ReadingPage; stillRetired?: () => boolean }>;
 
 function invalidReadingBoundary(error: unknown) {
@@ -46,7 +47,7 @@ function protectedNode(viewport: HTMLElement | undefined, key: ReadingKey) {
 
 export function createFlowerReadingSession(thread: Accessor<string>, transport: Accessor<FlowerReadingTransport | undefined>, scroll: FlowerScrollTailController, authority: Accessor<unknown>, activeExecution: (threadID: string) => ReadingExecution | undefined, privateKey?: (threadID: string) => string) {
   const [revision, notify] = createSignal(0);
-  const bookmarks = new Map<string, { generation: number; window?: ReturnType<ReturnType<typeof createFlowerReadingDocument>['retain']>; choices: ReadingChoices; anchor?: { key: ReadingKey; offset: number } }>();
+  const bookmarks = new Map<string, { generation: number; window?: ReturnType<ReturnType<typeof createFlowerReadingDocument>['retain']>; choices: ReadingChoices; position: ReadingPosition }>();
   let scope: unknown, endpoint: FlowerReadingTransport | undefined;
   const current = createMemo(() => {
     const threadID = thread(), api = transport(), nextScope = authority();
@@ -87,7 +88,7 @@ export function createFlowerReadingSession(thread: Accessor<string>, transport: 
     const owner = current(), viewport = scroll.viewport();
     if (!owner || !owner.prepared) return;
     const choices = owner.document.choices();
-    let anchor: { key: ReadingKey; offset: number } | undefined;
+    let position: ReadingPosition = { kind: 'latest' };
     if (viewport && !scroll.followingLatest()) {
       const bounds = viewport.getBoundingClientRect();
       const row = [...viewport.querySelectorAll<HTMLElement>('[data-flower-reading-node]')].find(element => {
@@ -95,16 +96,19 @@ export function createFlowerReadingSession(thread: Accessor<string>, transport: 
       });
       if (row) {
         const [kind, id] = JSON.parse(row.dataset.flowerReadingNode!) as [ReadingKey['kind'], string];
-        anchor = { key: { kind, id }, offset: row.getBoundingClientRect().top - bounds.top };
+        position = { kind: 'history', key: { kind, id }, offset: row.getBoundingClientRect().top - bounds.top };
       }
     }
     bookmarks.delete(owner.key);
-    bookmarks.set(owner.key, { choices, anchor, generation: owner.document.generation(), window: privateKey ? undefined : owner.document.retain() });
+    bookmarks.set(owner.key, { choices, position, generation: owner.document.generation(), window: privateKey ? undefined : owner.document.retain() });
     if (bookmarks.size > 12) bookmarks.delete(bookmarks.keys().next().value!);
   };
   const restorePosition = () => {
-    const owner = current(), viewport = scroll.viewport(), anchor = owner && (bookmarks.get(owner.key)?.anchor ?? (owner.initialAnchor && { key: owner.initialAnchor, offset: 16 }));
-    if (!owner?.prepared || owner.restored || !viewport || !anchor) return false;
+    const owner = current(), viewport = scroll.viewport();
+    if (!owner?.prepared || owner.restored || !viewport) return false;
+    const position = bookmarks.get(owner.key)?.position;
+    const anchor = position?.kind === 'history' ? position : owner.initialAnchor && { key: owner.initialAnchor, offset: 16 };
+    if (!anchor) return false;
     const row = viewport.querySelector<HTMLElement>(`[data-flower-reading-node="${CSS.escape(readingIdentity(anchor.key))}"]`);
     if (!row || !row.getBoundingClientRect().height) return false;
     owner.restored = true;
@@ -124,14 +128,14 @@ export function createFlowerReadingSession(thread: Accessor<string>, transport: 
       const interrupted = owner.interruptedTurn;
       if (!owner.document.ready() && owner.opening) {
         const process = interrupted && { kind: 'process' as const, id: interrupted.execution.turn_id };
-        if (interrupted && process && !bookmark?.anchor && !bookmark?.choices.collapsed.includes(readingIdentity(process))) {
+        if (interrupted && process && bookmark?.position.kind !== 'history' && !bookmark?.choices.collapsed.includes(readingIdentity(process))) {
           await owner.document.openInterrupted(owner.opening, interrupted.execution, interrupted.assistantID);
           if (current() !== owner) return;
           if (interrupted.assistantID) owner.initialAnchor = { kind: 'item', id: interrupted.assistantID };
         } else owner.document.acceptOpening(owner.opening);
       }
       owner.opening = undefined;
-      const target = bookmark?.anchor?.key;
+      const target = bookmark?.position.kind === 'history' ? bookmark.position.key : undefined;
       if (target && !owner.document.rows(readingRoot).some(row => readingIdentity(row.key) === readingIdentity(target))) {
         await owner.document.reveal(target, owner.api.locate);
       }
@@ -225,22 +229,28 @@ export function createFlowerReadingSession(thread: Accessor<string>, transport: 
     const target = viewport?.querySelector<HTMLElement>(`[data-flower-reading-node="${CSS.escape(readingIdentity(key))}"]`);
     if (!target || !viewport) return false;
     scroll.stopFollowing();
-    viewport.scrollTop += target.getBoundingClientRect().top - viewport.getBoundingClientRect().top;
-    scroll.preserveLayoutAnchor(target);
+    owner.restored = true;
+    scroll.restoreReadingAnchor(target, viewport.getBoundingClientRect().top, 'content');
     return true;
   };
   const latest = async (motion: FlowerTailScrollOptions, requested?: () => boolean) => {
     const owner = current();
+    if (requested && !requested()) return;
     owner?.setLatestRetry(undefined);
+    // Record the destination before loading so a switch cannot bookmark the
+    // outgoing history row. An edit already owns its replacement ticket.
+    if (owner) owner.restored = true;
+    const ticket = !requested && !scroll.followingLatest() ? scroll.deferReturn() : undefined;
+    const active = requested ?? ticket?.current;
     const moved = scroll.userInterruptionRevision();
-    const stillRequested = () => current() === owner && moved === scroll.userInterruptionRevision() && (!requested || requested());
+    const stillRequested = () => current() === owner && moved === scroll.userInterruptionRevision() && (!active || active());
     try {
       if (owner) await owner.document.latest(activeExecution(owner.threadID), stillRequested);
-      if (stillRequested()) scroll.scrollToBottom(motion, requested && stillRequested);
+      if (stillRequested()) scroll.scrollToBottom(motion, active && stillRequested);
     } catch (error) {
       if (!owner || !stillRequested() || error instanceof DOMException && error.name === 'AbortError') return;
       owner.setLatestRetry(() => () => {
-        if (stillRequested()) void latest(motion, requested);
+        if (stillRequested()) void latest(motion, active);
         else owner.setLatestRetry(undefined);
       });
     }

@@ -3,7 +3,7 @@ type: Validation Contract
 title: Redi explicit long-thread qualification
 tags: [flower, performance, correctness, gates]
 lifecycle: contract
-reviewed_at: "2026-12-20"
+reviewed_at: "2026-12-21"
 ---
 # Summary
 
@@ -43,11 +43,11 @@ For root/child [DOM stability](../ui/flower-streaming-stability.md) track travel
 
 ## Dense edit and follow
 
-Run [desktop edit](../../scripts/qualify_redi_dense_edit.mjs) with Node and verified `REDEVEN_SWITCH_PUBLISHED_FIXTURE`. Edit turn 900 in disposable copy. Require automatic compaction, four read-only tools before prose and ≥1,000 ordered paragraphs. Repeat `--text-first` for direct prose and native selection through completion before wheel return. Hold local completion through reading, selection, ten first-wheel returns and Latest.
+Run [desktop edit](../../scripts/qualify_redi_dense_edit.mjs) with Node and `REDEVEN_SWITCH_PUBLISHED_FIXTURE` set to the verified published writer directory. On a copy, edit turn 900, compact, run four real read-only tools, toggle turn/tools, switch away and back, then stream with details open. Repeat with `--text-first` for direct prose and selection through completion before wheel return. Both require ≥1,000 ordered paragraphs, reading, selection, ten first-wheel returns and Latest before local provider completion.
 
-Follow frame P95 ≤25 ms, gap <220 px, anchor drift ≤1 px. Keep paragraph through completion. Terminal frames <100 ms, height range <half viewport. Retain metrics/RSS, frames, gestures, screenshots and cleanup proof. Only explicitly recovering pre-stream rebuilds are transient.
+On macOS and Linux require HTTP service kernel peak RSS <1 GiB through preparation, compression and publication. Keep periodic samples. Local `REDEVEN_DENSE_EDIT_CANDIDATE_MODFILE` may change only Floret to a verified candidate. Record engine and published writer identities. Retest published engine before release.
 
-On macOS and Linux the isolated HTTP service must stay below 1 GiB peak RSS. Its kernel high-water mark includes preparation, compression and stream publication. Keep periodic process samples for attribution. For local adoption only, `REDEVEN_DENSE_EDIT_CANDIDATE_MODFILE` can name a temporary Go manifest with only the Floret requirement changed to the verified candidate. The fixture writer must still match the published module. Record both identities and repeat with the published engine before release.
+Require steady follow frame P95 ≤25 ms, gap <220 px, held anchor drift ≤1 px and the same paragraph through completion. Terminal frames must stay below 100 ms and height range below half a viewport. Retain metrics, RSS, frames, gestures, screenshots and session cleanup evidence. Only a pre-stream history rebuild with explicit recovery is transient.
 
 ## Responsiveness
 

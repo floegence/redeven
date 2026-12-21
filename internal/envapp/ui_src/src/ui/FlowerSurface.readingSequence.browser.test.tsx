@@ -614,6 +614,18 @@ async function openStreamingTools(pane: string) {
   return { viewport, button, atLatest, toggle, wheel, append, appendAndFollow, publish };
 }
 
+it.each(livePanes)('keeps following fresh output with tools expanded in %s', async pane => {
+  const { viewport, button, toggle, publish, atLatest } = await openStreamingTools(pane);
+  await toggle('open');
+  for (const count of [12, 28]) {
+    const text = Array.from({ length: count }, (_, index) => 'Tool update ' + index).join('\n\n');
+    await publish([{ ...thought, kind: 'assistant', id: 'continued', ordinal: 14, text }], 'initial', count === 28);
+    await expect.poll(() => viewport.innerText).toContain('Tool update ' + (count - 1));
+    await expect.poll(atLatest, { timeout: 3000 }).toBe(true);
+    expect(button.getAttribute('aria-expanded')).toBe('true');
+  }
+});
+
 it.each(livePanes)('protects selection, yields to reading and follows again at the native bottom in %s', async pane => {
   const { viewport, atLatest, wheel, publish } = await openStreamingTools(pane);
   const items: FlowerRuntimeCurrentItem[] = [];

@@ -25,6 +25,7 @@ export const fastTests = Object.freeze([
   'flowerTurnPresentation.test.ts', 'flowerToolSequences.test.ts', 'flowerToolSequences.client.test.ts', 'flowerToolSequenceLayout.client.test.ts', 'flowerPresentationSubscriptions.client.test.ts', 'flowerActivityTitleReveal.client.test.ts', 'flowerComputerActivities.client.test.ts', 'flowerMotionPreference.client.test.ts', 'chat/markdown/streamingMarkdownModel.test.ts',
 ]);
 export const browserTests = Object.freeze([
+  'FlowerSurface.sendLatest.browser.test.tsx',
   'FlowerSurface.pagedSend.browser.test.tsx', 'FlowerSurface.pagedInputResponse.browser.test.tsx',
   'FlowerSurface.composerStability.browser.test.tsx',
   'FlowerReadingTimeline.layout.browser.test.tsx', 'FlowerSurface.activityFields.browser.test.tsx',

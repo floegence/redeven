@@ -1,10 +1,10 @@
 import '../index.css';
 import './flower-feature.css';
-import { commands, page } from 'vitest/browser';
+import { commands, page, userEvent } from 'vitest/browser';
 import { expect, it, vi } from 'vitest';
 import type { FlowerHistoryRequest, FlowerLiveStreamEnvelope, FlowerRuntimeCurrentItem, FlowerRuntimeCurrentView, FlowerTurnLaunchReceipt } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
 import { flowerTurnAdmissionError } from '../../../../flower_ui/src/flowerTurnAdmission';
-import type { ReadingRequest } from '../../../../flower_ui/src/flowerReadingDocument';
+import type { ReadingNode, ReadingRequest } from '../../../../flower_ui/src/flowerReadingDocument';
 import { adapter, deferred, renderSurfaceWithAdapterProps, thread, waitFor } from './FlowerSurface.navigation.testHarness';
 import { publishedItem, publishedTranscript } from './FlowerSurface.publishedTranscript.testFixture';
 
@@ -12,7 +12,7 @@ const motionPreferences = commands as unknown as {
   emulateMediaPreferences: (preferences: { forcedColors?: 'active' | 'none'; reducedMotion?: 'reduce' | 'no-preference' }) => Promise<void>;
 };
 
-async function mountSendHistory() {
+async function mountSendHistory(toolsFirst = false) {
   await page.viewport(1280, 900);
   const seed = thread({ thread_id: 'send-history', title: 'Send from history', messages: [] });
   const peer = thread({ thread_id: 'other-thread', title: 'Another conversation' });
@@ -22,6 +22,7 @@ async function mountSendHistory() {
   }));
   let version = 1;
   let active = false;
+  let prose = '';
   let interest: FlowerHistoryRequest = {};
   const events: Array<FlowerLiveStreamEnvelope | Error> = [];
   let connections = 0;
@@ -37,6 +38,21 @@ async function mountSendHistory() {
       queue: [], interactions: [], turns: [], items: [],
     };
     const rows = items.map(item => publishedItem({ ...item, canonical_ordinal: item.ordinal }));
+    if (active && toolsFirst) {
+      const execution = { turn_id: 'new-turn', run_id: 'new-run', revision: 1, created_at: '2026-12-06T09:00:00Z' };
+      const process: ReadingNode = { ...execution, key: { kind: 'process', id: execution.turn_id } };
+      const tool = (id: string): ReadingNode => ({ ...execution, key: { kind: 'item', id },
+        tool: { name: 'terminal_exec', renderer: 'terminal', description: id, status: 'success' } });
+      const children = new Map<string, ReadingNode[]>([
+        ['new-turn', [{ ...execution, key: { kind: 'sequence', id: 'batch' }, tool_count: 5 },
+          { ...execution, key: { kind: 'item', id: 'note' }, item: { kind: 'assistant', text: 'Checking the next file.', canonical_ordinal: 337 } }, tool('last')]],
+        ['batch', Array.from({ length: 5 }, (_, index) => tool('check-' + index))],
+      ]);
+      const drafts: FlowerRuntimeCurrentItem[] = prose ? [{ kind: 'assistant', live: true, turn_id: 'new-turn', run_id: 'new-run',
+        id: 'newest', ordinal: 339, text: prose }] : [];
+      return publishedTranscript(seed, [...rows, process], rows.length - 23, { current: { ...current, items: drafts }, children,
+        leaf: 'leaf-admitted', turns: { 'new-turn': { run_id: 'new-run', started_at: execution.created_at, elapsed_ms: 0, waiting_ms: 0, work_duration_ms: 0 } } });
+    }
     return publishedTranscript(seed, rows, Math.max(0, rows.length - 24), { current, leaf: `leaf-${version}` });
   };
   const pause = async (kind: 'tail' | 'older') => {
@@ -91,6 +107,12 @@ async function mountSendHistory() {
   const acknowledge = () => receipt.resolve({ client_request_id: launch.mock.calls[0][0].client_request_id, thread_id: seed.thread_id });
   return { root, viewport, history, readPage, launch, scroll, publish, acknowledge, interest: () => interest, connections: () => connections,
     disconnect: () => { events.push(Object.assign(new Error('Connection lost'), { code: 'transport' })); wake?.(); },
+    streamParagraphs: async (count: number) => {
+      version++;
+      prose = Array.from({ length: count }, (_, i) => 'Output paragraph ' + i).join('\n\n');
+      await publish();
+      await waitFor(() => !!viewport().textContent?.includes('Output paragraph ' + (count - 1)), 3000);
+    },
     publishTool: () => {
       version++;
       items.push({ id: 'new-tool', ordinal: items.length + 1, kind: 'tool', turn_id: 'new-turn', run_id: 'new-run',
@@ -123,8 +145,8 @@ async function mountSendHistory() {
       const input = launch.mock.calls[0][0];
       active = !completed; version++;
       items.push({ id: `user:${input.client_request_id}`, ordinal: 331,
-        kind: 'user', turn_id: 'new-turn', run_id: 'new-run', text: input.prompt },
-      { id: 'new-answer', ordinal: 332, kind: 'assistant', turn_id: 'new-turn', run_id: 'new-run',
+        kind: 'user', turn_id: 'new-turn', run_id: 'new-run', text: input.prompt });
+      if (!toolsFirst) items.push({ id: 'new-answer', ordinal: 332, kind: 'assistant', turn_id: 'new-turn', run_id: 'new-run',
         text: 'New execution output.\n\n' + 'A new paragraph to follow automatically.\n\n'.repeat(24), live: !completed });
       if (liveFirst) publish();
       if (ack) acknowledge();
@@ -359,3 +381,86 @@ it('restores the latest interest after a transport disconnect without replaying 
   await waitFor(() => fixture.viewport().scrollHeight - fixture.viewport().scrollTop - fixture.viewport().clientHeight <= 2, 3000);
   expect(fixture.launch).toHaveBeenCalledTimes(1);
 });
+
+it.each(['switch with open group', 'nested tools', 'reopen turn', 'leave tools open', 'return while open', 'read then switch'])(
+  'keeps the sending reader in control across %s and subsequent output', async action => {
+    const f = await mountSendHistory(true);
+    const view = f.viewport;
+    let reading: { id: string; top: number } | undefined;
+    const turn = () => view().querySelector<HTMLButtonElement>('.flower-turn-summary-button')!;
+    const tools = () => view().querySelector<HTMLButtonElement>('.flower-tool-sequence-toggle')!;
+    const gap = () => view().scrollHeight - view().clientHeight - view().scrollTop;
+    const follow = () => waitFor(() => Math.abs(gap()) <= 1 && !view().parentElement?.querySelector('[data-flower-scroll-to-latest]'), 3000);
+    const switchTo = async (id: string) => {
+      await userEvent.click(f.root.querySelector<HTMLButtonElement>('[data-thread-id="' + id + '"] button')!);
+      await waitFor(() => f.root.querySelector('main')?.dataset.flowerSelectedThreadId === id, 3000);
+    };
+    const toggle = async (button: HTMLButtonElement) => {
+      const opening = button.getAttribute('aria-expanded') !== 'true';
+      await userEvent.click(button);
+      await waitFor(() => button.getAttribute('aria-expanded') === String(opening), 3000);
+      const body = document.getElementById(button.getAttribute('aria-controls') ?? '');
+      if (body) await waitFor(() => !body.isConnected || !['opening', 'closing'].includes(body.dataset.motion ?? ''), 3000);
+    };
+    await f.send(); f.admit();
+    await waitFor(() => Boolean(tools()), 3000);
+    await follow();
+    if (action === 'reopen turn') {
+      await toggle(turn()); await toggle(turn());
+    } else {
+      await toggle(tools());
+      if (action === 'nested tools') {
+        const inner = view().querySelector<HTMLButtonElement>('.flower-tool-sequence-body [data-flower-disclosure-trigger], .flower-tool-sequence-node [data-flower-activity-item-id] button[data-flower-disclosure-trigger]')!;
+        await toggle(inner); await toggle(inner);
+      }
+      if (action.includes('switch')) {
+        if (action === 'read then switch') {
+          f.scroll(view().scrollTop - 260, -260);
+          const bounds = view().getBoundingClientRect();
+          const message = [...view().querySelectorAll<HTMLElement>('[data-flower-message-id]')].find(row => {
+            const rect = row.getBoundingClientRect();
+            return rect.height > 0 && rect.bottom > bounds.top && rect.top < bounds.bottom;
+          })!;
+          reading = { id: message.dataset.flowerMessageId!, top: message.getBoundingClientRect().top - bounds.top };
+        }
+        await switchTo('other-thread'); await switchTo('send-history');
+        await waitFor(() => tools()?.getAttribute('aria-expanded') === 'true', 3000);
+      }
+      if (action === 'return while open') f.scroll(view().scrollHeight, 1000);
+      if (action === 'nested tools' || action === 'switch with open group') await toggle(tools());
+    }
+    for (const count of [18, 38]) {
+      await f.streamParagraphs(count);
+      if (action === 'read then switch' && count === 18) {
+        await waitFor(() => !!view().parentElement?.querySelector('[data-flower-scroll-to-latest]'), 3000);
+        expect(gap()).toBeGreaterThan(200);
+        const same = view().querySelector<HTMLElement>('[data-flower-message-id="' + CSS.escape(reading!.id) + '"]')!;
+        expect(Math.abs(same.getBoundingClientRect().top - view().getBoundingClientRect().top - reading!.top)).toBeLessThanOrEqual(1);
+        f.scroll(view().scrollHeight, 5000);
+      }
+      await follow();
+    }
+    expect(f.launch).toHaveBeenCalledTimes(1);
+  }, 15000,
+);
+
+it('remembers a send from history while the latest request is pending across navigation', async () => {
+  const f = await mountSendHistory();
+  await f.browse();
+  const hold = f.pauseNextRead('tail');
+  const change = async (id: string) => {
+    await userEvent.click(f.root.querySelector<HTMLButtonElement>('[data-thread-id="' + id + '"] button')!);
+    await waitFor(() => f.root.querySelector('main')?.dataset.flowerSelectedThreadId === id, 3000);
+  };
+  try {
+    await f.send();
+    await change('other-thread');
+    f.admit();
+    await change('send-history');
+  } finally { hold.resolve(); }
+  await waitFor(() => Boolean(f.root.querySelector('[data-flower-message-id="new-answer"]')), 3000);
+  f.grow();
+  await waitFor(() => Boolean(f.root.querySelector('[data-flower-message-id="next-answer"]')), 3000);
+  await waitFor(() => f.viewport().scrollHeight - f.viewport().clientHeight - f.viewport().scrollTop <= 1, 3000);
+  expect(f.launch).toHaveBeenCalledTimes(1);
+}, 15000);

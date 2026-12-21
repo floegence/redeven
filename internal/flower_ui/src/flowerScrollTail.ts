@@ -1,4 +1,5 @@
 import { createSignal, untrack, type Accessor } from 'solid-js';
+import { createFlowerReadingIntent, type PendingReturn } from './flowerReadingIntent';
 import { hasSelectedRange } from './flowerSelection';
 import { createFlowerLayoutMotion } from './flowerLayoutMotion';
 
@@ -12,7 +13,7 @@ const GROWTH_SPEED_PX_PER_MS = 0.96;
 const GROWTH_BACKLOG_MS = 650;
 
 export type FlowerTailScrollOptions = Readonly<{ smooth?: boolean; send?: boolean; reveal?: { element: HTMLElement; from: number } }>;
-type PendingReturn = Readonly<{ current: () => boolean; cancel: () => void }>;
+
 
 export type FlowerScrollTailController = Readonly<{
   reducedMotionPreferred: Accessor<boolean>;
@@ -22,6 +23,7 @@ export type FlowerScrollTailController = Readonly<{
   bind: (node: HTMLDivElement | undefined) => void;
   nearBottom: Accessor<boolean>;
   followingLatest: Accessor<boolean>;
+  contentPublished: () => void;
   viewport: () => HTMLDivElement | undefined;
   preserveLayoutAnchor: (title?: HTMLElement) => void;
   retainTailExtent: () => (() => void) | undefined;
@@ -133,15 +135,16 @@ export function createFlowerScrollTailController(
   let pendingScroll: Readonly<{ smooth?: boolean; force?: boolean; arrival?: boolean; send?: boolean }> | undefined;
   let lastLayoutLive = false;
   let smoothScroll: { progress: ReturnType<typeof createFlowerLayoutMotion>; startTop: number; send?: boolean } | undefined;
-  // A replacement waits for both admission and publication. The viewport
-  // still holds its anchor, but a real reading gesture can revoke the return.
-  const [intent, setIntent] = createSignal<'following' | 'reading' | PendingReturn>('following');
-  const followingLatest = () => intent() === 'following';
-  const awaitingReturn = () => typeof intent() === 'object';
-  let userInterruptionRevision = 0;
-  // Temporary inspection belongs to the disclosure, even when focus changes
-  // or a click releases the geometry anchor before the user closes it.
-  let inspection: { trigger: HTMLElement; closing: boolean; resume?: 'always' | 'at-end' } | undefined;
+  const intent = createFlowerReadingIntent(() => Boolean(hasTranscriptSelection()));
+  const { waiting: awaitingReturn, wantsLatest: followingLatest } = intent;
+  // Only the current press needs a geometry anchor. It cannot own or restore
+  // intent. New output releases it, including when the button was replaced.
+  const [hold, setHold] = createSignal<{ title: HTMLElement; closing: boolean; publication?: ReturnType<typeof createFlowerLayoutMotion> }>();
+  const disclosureHold = () => untrack(hold);
+  // A user moving down inside newly revealed content may reach the natural
+  // edge by closing it. Only confirmed downward travel grants this choice.
+  let downwardInspection: HTMLElement | undefined;
+  const canTrackTail = () => followingLatest() && !awaitingReturn() && !disclosureHold();
   let anchor: {
     title: HTMLElement; top: number; activated: boolean;
     finished?: boolean; reading?: boolean; range?: 'content';
@@ -153,7 +156,6 @@ export function createFlowerScrollTailController(
     target: Element;
     pointerID?: number;
     key?: string;
-    wasFollowing: boolean;
     latest: boolean;
     activated: boolean;
     scrolled: boolean;
@@ -178,8 +180,8 @@ export function createFlowerScrollTailController(
   // Opt in on a single viewport in DevTools. Never log nodes or conversation data.
   const trace = (event: string, delta?: number) => {
     if (!node?.hasAttribute?.('data-redi-scroll-debug')) return;
-    console.debug('[Redi scroll]', { event, delta, following: followingLatest(), revision: userInterruptionRevision,
-      top: node.scrollTop, height: node.scrollHeight, viewport: node.clientHeight, resume: inspection?.resume });
+    console.debug('[Redi scroll]', { event, delta, following: followingLatest(), revision: intent.revision(),
+      top: node.scrollTop, height: node.scrollHeight, viewport: node.clientHeight, held: Boolean(disclosureHold()) });
   };
   const clearFrame = (id: number) => {
     if (id) options.cancelAnimationFrame(id);
@@ -315,12 +317,13 @@ export function createFlowerScrollTailController(
     return false;
   };
   const captureReadingAnchor = () => {
-    if (!node?.ownerDocument || followingLatest() || anchor && !anchor.reading) return;
-    const title = visibleReadingTarget() ?? inspection?.trigger;
+    if (!node?.ownerDocument || canTrackTail() || anchor && !anchor.reading) return;
+    const title = visibleReadingTarget() ?? disclosureHold()?.title;
     if (title) anchor = readingAnchor(title);
   };
   const startFollowing = () => {
-    inspection = undefined;
+    setHold(undefined);
+    downwardInspection = undefined;
     replyPosition = undefined;
     setStreamingTailSpace(0);
     clearAutomaticFold();
@@ -330,7 +333,7 @@ export function createFlowerScrollTailController(
     cancelScheduledScroll();
     cancelSmoothScroll();
     immediateTail = true;
-    setIntent('following');
+    intent.follow();
     trace('follow');
     // Changing intent does not need synchronous geometry. The scheduled
     // tail/layout pass publishes current extents before the next paint.
@@ -338,7 +341,7 @@ export function createFlowerScrollTailController(
   };
   const distanceToLatest = () => node
     ? Math.max(0, node.scrollHeight - readingTailSpace - node.clientHeight) - node.scrollTop : 0;
-  const latestVisible = () => !followingLatest() && (awayFromTail() || !(options.canFollowLatest?.() ?? true));
+  const latestVisible = () => (!followingLatest() || awaitingReturn() || Boolean(hold())) && (awayFromTail() || !(options.canFollowLatest?.() ?? true));
   const cancelScheduledScroll = () => { pendingScroll = undefined; };
   const cancelSmoothScroll = () => {
     smoothScroll = undefined;
@@ -348,7 +351,8 @@ export function createFlowerScrollTailController(
   const stopFollowing = () => {
     replyPosition = undefined;
     clearAutomaticFold();
-    setIntent('reading');
+    downwardInspection = undefined;
+    intent.read();
     setStreamingTailSpace(0);
     if (retainedTail && node) {
       const top = node.scrollTop;
@@ -357,7 +361,6 @@ export function createFlowerScrollTailController(
       preserveReadingRange(top);
       if (node.scrollTop !== top) setScrollTop(node, top);
     }
-    userInterruptionRevision += 1;
     trace('pause');
     cancelScheduledScroll();
     cancelSmoothScroll();
@@ -380,8 +383,8 @@ export function createFlowerScrollTailController(
     anchor.top -= delta;
     for (const fallback of anchor.fallbacks ?? []) fallback.top -= delta;
   };
-  const interruptForReading = (direction: number) => {
-    if (inspection?.resume) inspection.resume = direction > 0 ? 'at-end' : undefined;
+  const interruptForReading = () => {
+    if (!disclosureHold()?.closing) setHold(undefined);
     clearAnchor();
     stopFollowing();
     options.onUserInteraction?.();
@@ -393,31 +396,33 @@ export function createFlowerScrollTailController(
   const canResume = () => !options.preparing?.() && !hasTranscriptSelection() && (options.canFollowLatest?.() ?? true);
   const resumeAtTail = () => {
     if (!canResume()) return;
-    if (readingTailSpace && !inspection) {
+    downwardInspection = undefined;
+    if (readingTailSpace) {
       // The browser can reach its limit beyond the content edge. Reclaim
       // the anchor's space through the same motion as an explicit Latest.
       scrollToBottom({ smooth: true });
       return;
     }
-    inspection = undefined;
+    setHold(undefined);
     clearAnchor();
     clearAutomaticFold();
-    setIntent('following');
+    intent.follow();
     trace('returned to tail');
     scheduleLayout();
   };
   const acceptNativeReadingScroll = (scrollTop: number) => {
     // Check before layout writes too, since ResizeObserver may beat scroll.
     // A range contraction can clamp the offset without any upward travel.
-    if (userScroll?.pending && node && (userScroll.direction < 0
-      ? scrollTop < userScroll.top && scrollTop < node.scrollHeight - node.clientHeight
-      : scrollTop > userScroll.top)) {
+    if (userScroll?.pending && node && (userScroll.direction <= 0 && scrollTop < userScroll.top
+      && scrollTop < node.scrollHeight - node.clientHeight || userScroll.direction >= 0 && scrollTop > userScroll.top)) {
       userScroll.pending = false;
       userScroll.moved = true;
       const current = gesture();
       if (current) current.scrolled = true;
       const snapshot = userScroll.snapshot;
-      interruptForReading(userScroll.direction);
+      const inspectingDown = userScroll.direction > 0 && followingLatest() ? disclosureHold()?.title : undefined;
+      interruptForReading();
+      downwardInspection = inspectingDown;
       if (snapshot) anchor = snapshot;
       else {
         knownScrollTop = scrollTop;
@@ -459,7 +464,7 @@ export function createFlowerScrollTailController(
     }
     const motion = growthScroll;
     if (!motion) return;
-    if (!followingLatest() || !(options.canFollowLatest?.() ?? true) || options.preparing?.()) {
+    if (!canTrackTail() || !(options.canFollowLatest?.() ?? true) || options.preparing?.()) {
       growthScroll = undefined;
       return;
     }
@@ -526,6 +531,15 @@ export function createFlowerScrollTailController(
     if (retainedTail && (target.clientWidth !== retainedTail.viewportWidth || target.scrollHeight > retainedTail.scrollHeight)) releaseTailExtent();
     if (options.preparing?.()) { clearAutomaticFold(); setReadingTailSpace(0); }
     if (gesture() && !gesture()!.target.isConnected) finishGesture();
+    const held = disclosureHold();
+    if (held && (!target.contains(held.title) || !held.title.isConnected)) releaseHold();
+    else if (held?.publication && !gesture()) {
+      // Give a newly inspected target one motion interval of stable hit
+      // testing. More output never resets this interval or owns the reader.
+      if (held.closing || options.reducedMotionPreferred() || held.publication(advanceInput ? timestamp : undefined) >= 1) releaseHold();
+      else scheduleLayout();
+    }
+    if (downwardInspection && !target.contains(downwardInspection)) downwardInspection = undefined;
     const scrollTop = target.scrollTop;
     if (!measuredViewport) { knownScrollTop = scrollTop; measuredViewport = true; }
     acceptNativeReadingScroll(scrollTop);
@@ -543,8 +557,8 @@ export function createFlowerScrollTailController(
     restoreConnectedAnchor();
     const viewportWidth = target.clientWidth;
     const anchorDelta = anchor ? anchorOffset(anchor.title) - anchor.top : 0;
-    const request = pendingScroll;
-    pendingScroll = undefined;
+    const request = canTrackTail() ? pendingScroll : undefined;
+    if (request) pendingScroll = undefined;
     const live = Boolean(options.smoothContentGrowth && (options.liveContentGrowing?.() ?? true));
     // A send can simultaneously add a row and release several composer lines.
     // Use the net distance to the measured bottom, including pre-paint resizes.
@@ -554,13 +568,13 @@ export function createFlowerScrollTailController(
     const previousNaturalHeight = knownNaturalScrollHeight;
     const naturalDelta = scrollHeight - readingTailSpace - streamingTailSpace - previousNaturalHeight;
     if (streamingTailSpace && (options.reducedMotionPreferred() || viewportWidth !== knownViewportWidth || viewportHeight !== knownViewportHeight
-      || !followingLatest() || !(options.canFollowLatest?.() ?? true) || options.preparing?.() || automaticFold || presentationHidden)) {
+      || !canTrackTail() || !(options.canFollowLatest?.() ?? true) || options.preparing?.() || automaticFold || presentationHidden)) {
       setStreamingTailSpace(0);
       scrollHeight = target.scrollHeight;
     } else if (streamingTailSpace && naturalDelta > 0) {
       setStreamingTailSpace(Math.max(0, streamingTailSpace - naturalDelta));
       scrollHeight = target.scrollHeight;
-    } else if (live && !request?.smooth && !smoothScroll && followingLatest() && (options.canFollowLatest?.() ?? true)
+    } else if (live && !immediateTail && !request?.smooth && !smoothScroll && canTrackTail() && (options.canFollowLatest?.() ?? true)
       && !options.preparing?.() && !automaticFold && !presentationHidden && !options.reducedMotionPreferred()
       && viewportWidth === knownViewportWidth && viewportHeight === knownViewportHeight
       && Math.abs(Math.max(0, previousNaturalHeight - viewportHeight - knownScrollTop)) <= nearBottomThreshold
@@ -569,24 +583,27 @@ export function createFlowerScrollTailController(
       scrollHeight = target.scrollHeight;
     }
     lastLayoutLive = live;
+    // A single screen-sized batch of new tool titles can arrive between two
+    // paints. Reveal it like a send, without restarting continuous growth.
+    const revealBatch = request?.send || request?.arrival && !growthScroll && !smoothScroll;
     if (options.preparing?.() || automaticFold || presentationHidden) cancelSmoothScroll();
-    else if ((request?.smooth || request?.send && scrollHeight - viewportHeight - scrollTop > viewportHeight) && !options.reducedMotionPreferred()) {
+    else if ((request?.smooth || revealBatch && scrollHeight - viewportHeight - scrollTop > viewportHeight) && !options.reducedMotionPreferred()) {
       growthScroll = undefined;
       smoothScroll = { progress: createFlowerLayoutMotion(FLOWER_TRANSCRIPT_SCROLL_TO_LATEST_MS), startTop: scrollTop, send: request.send };
     }
     let nextTop = scrollTop + anchorDelta;
-    if (anchor && (anchor.range === 'content' || inspection?.closing)) {
+    if (disclosureHold()?.closing || anchor?.range === 'content') {
       const position = Math.min(Math.max(0, scrollHeight - viewportHeight), Math.max(0, nextTop));
-      anchor.top += nextTop - position;
+      if (anchor) anchor.top += nextTop - position;
       nextTop = position;
-    } else if (replyPosition && followingLatest()) {
+    } else if (replyPosition && canTrackTail()) {
       const naturalBottom = scrollHeight - readingTailSpace - viewportHeight;
       const needed = Math.max(0, replyPosition.top - naturalBottom);
       if (target.clientWidth !== replyPosition.width || automaticFold || options.preparing?.() || needed > nearBottomThreshold || naturalBottom > replyPosition.originalBottom) replyPosition = undefined;
       setReadingTailSpace(replyPosition ? needed : 0);
       scrollHeight = target.scrollHeight;
     } else if (!smoothScroll && (readingTailSpace || anchor && nextTop > Math.max(0, scrollHeight - viewportHeight))) {
-      if (followingLatest()) setReadingTailSpace(0);
+      if (canTrackTail()) setReadingTailSpace(0);
       else preserveReadingRange(nextTop);
       scrollHeight = target.scrollHeight;
     }
@@ -594,7 +611,7 @@ export function createFlowerScrollTailController(
     // margin. Retire a streaming spacer on our own frames even without
     // another resize. A reply anchor on its own keeps a short answer and
     // its preceding question stationary until subsequent content grows.
-    if (!live && followingLatest() && !smoothScroll && !gesture() && !inspection && !options.preparing?.()
+    if (!live && canTrackTail() && !smoothScroll && !gesture() && !options.preparing?.()
       && (options.canFollowLatest?.() ?? true) && streamingTailSpace) {
       const extent = streamingTailSpace + readingTailSpace;
       if (!settle) settle = { extent, progress: createFlowerLayoutMotion(200) };
@@ -608,7 +625,7 @@ export function createFlowerScrollTailController(
       if (streamingTailSpace || readingTailSpace) { layoutDirty = true; requestFrame(); }
       else settle = undefined;
     } else settle = undefined;
-    if (followingLatest() && (options.canFollowLatest?.() ?? true)) {
+    if (canTrackTail() && (options.canFollowLatest?.() ?? true)) {
       const returningWithSpace = Boolean(smoothScroll && readingTailSpace);
       const bottom = Math.max(0, scrollHeight - (returningWithSpace ? readingTailSpace : 0) - viewportHeight);
       if (returningWithSpace && smoothScroll?.send && bottom >= scrollTop) smoothScroll = undefined;
@@ -641,7 +658,7 @@ export function createFlowerScrollTailController(
       }
     }
     expireWaitingWheel();
-    if (pendingHistoryWheel && anchor?.reading && !followingLatest() && nextTop > 0) {
+    if (pendingHistoryWheel && anchor?.reading && !canTrackTail() && nextTop > 0) {
       historyWheelTimestamp ??= timestamp;
     } else historyWheelTimestamp = undefined;
     if (advanceInput && historyWheelTimestamp !== undefined && anchor) {
@@ -660,7 +677,7 @@ export function createFlowerScrollTailController(
     if (nextTop !== scrollTop) setScrollTop(target, nextTop);
     if (automaticFold && !automaticFold()) clearAutomaticFold();
     if (viewportHeight !== knownViewportHeight || viewportWidth !== knownViewportWidth || scrollHeight < knownScrollHeight
-      || !live || followingLatest() || streamingTailSpace || readingTailSpace) forgetEdge();
+      || !live || canTrackTail() || streamingTailSpace || readingTailSpace) forgetEdge();
     else if (scrollHeight > knownScrollHeight && knownScrollHeight > viewportHeight && paintedEdge === undefined) {
       paintedEdge = knownScrollHeight - viewportHeight;
       edgeFrame = options.requestAnimationFrame(forgetEdge);
@@ -774,14 +791,12 @@ export function createFlowerScrollTailController(
     const selection = node?.ownerDocument?.getSelection() ?? null;
     return hasSelectedRange(selection) && (node?.contains(selection.anchorNode) || node?.contains(selection.focusNode));
   };
-  const deferReturn = (): PendingReturn => {
-    const request: PendingReturn = {
-      current: () => intent() === request && !hasTranscriptSelection(),
-      cancel: () => { if (untrack(intent) === request) setIntent('reading'); },
-    };
-    inspection = undefined;
-    setIntent(request);
-    return request;
+  const deferReturn = () => {
+    setHold(undefined);
+    downwardInspection = undefined;
+    cancelScheduledScroll();
+    cancelSmoothScroll();
+    return intent.defer();
   };
   const startUserScroll = (direction: number, wheelPixels?: number) => {
     if (!node) return;
@@ -796,14 +811,14 @@ export function createFlowerScrollTailController(
     const notifyIntent = () => { if (direction) options.onScrollIntent?.(direction < 0 ? 'before' : 'after'); };
     // A downward gesture can overtake paced output. Keep following from
     // the position reached by the native scroll.
-    if (direction > 0 && followingLatest() && (growthScroll || smoothScroll || options.liveContentGrowing?.())
+    if (direction > 0 && canTrackTail() && (growthScroll || smoothScroll || options.liveContentGrowing?.())
       && (options.canFollowLatest?.() ?? true)) {
       notifyIntent();
       return;
     }
     // The first overflowing frame can still be at zero while easing starts.
     // A clipped upward gesture there has nowhere to go unless history exists.
-    if (direction < 0 && followingLatest() && inputTop <= 0 && knownScrollTop <= 0 && !options.canReadBefore?.()) {
+    if (direction < 0 && canTrackTail() && inputTop <= 0 && knownScrollTop <= 0 && !options.canReadBefore?.()) {
       notifyIntent();
       return;
     }
@@ -811,7 +826,7 @@ export function createFlowerScrollTailController(
     const physicalGap = height - viewportHeight - inputTop;
     // Require a downward wheel clipped by the last painted range, plus
     // travel to that edge. An append can exceed the unused wheel distance.
-    const clippedEdge = direction > 0 && wheelPixels !== undefined && intent() === 'reading' && !inspection
+    const clippedEdge = direction > 0 && wheelPixels !== undefined && !followingLatest()
       && !readingTailSpace && !streamingTailSpace && options.liveContentGrowing?.() && canResume()
       && viewportHeight === knownViewportHeight && node.clientWidth === knownViewportWidth
       && height >= knownScrollHeight && height - viewportHeight > lastEdge && lastEdge > priorTop
@@ -823,8 +838,7 @@ export function createFlowerScrollTailController(
     }
     // At the padded end a downward gesture has no native scroll event.
     // Only deliberate input may release this space, never a layout clamp.
-    if (direction > 0 && intent() === 'reading' && !inspection && physicalGap <= 1
-      && (height <= viewportHeight || readingTailSpace > 0) && canResume()) {
+    if (direction > 0 && !followingLatest() && physicalGap <= 1 && canResume()) {
       scrollToBottom({ smooth: readingTailSpace > 0 });
       notifyIntent();
       return;
@@ -842,14 +856,19 @@ export function createFlowerScrollTailController(
     }
     // At an unloaded edge the clipped distance is already a history request.
     // Native input can also have moved the viewport before wheel dispatch.
-    const pending = wheelPixels !== undefined && !pendingHistoryWheel
+    // A pointer down on the viewport may be a scrollbar drag or just a
+    // click on empty space. Wait for travel before changing the destination.
+    const pending = direction === 0 || wheelPixels !== undefined && !pendingHistoryWheel
       && (direction < 0 ? inputTop >= knownScrollTop : inputTop <= knownScrollTop)
-      && (awaitingReturn() || direction < 0 && (measured || distanceToLatest() <= 1)
-        && (followingLatest() || Boolean(inspection?.resume)));
+      && (awaitingReturn() || direction > 0 && !!disclosureHold() && followingLatest() || direction < 0 && (measured || distanceToLatest() <= 1)
+        && followingLatest());
     // Repeated non-scrolling deltas must not extend the same pause forever.
     if (pending && userScroll?.pending && Math.sign(userScroll.direction) === Math.sign(direction)) return;
     if (!pending) {
-      interruptForReading(direction);
+      const inspectingDown = direction > 0
+        ? downwardInspection ?? (followingLatest() && inputTop > priorTop ? disclosureHold()?.title : undefined) : undefined;
+      interruptForReading();
+      downwardInspection = inspectingDown;
       knownScrollTop = inputTop;
       captureReadingAnchor();
     }
@@ -892,13 +911,19 @@ export function createFlowerScrollTailController(
     if (!current) return;
     stabilizeAnchor();
     if (!current.activated) {
+      setHold(undefined);
       clearAnchor();
-      if (current.wasFollowing && !current.scrolled) {
-        startFollowing();
+      if (canTrackTail() && !current.scrolled) {
+        // Catch up to output accumulated during a stationary press without
+        // resetting an active send or creating a new navigation request.
+        if (userScroll?.pending && !growthScroll && !smoothScroll && !pendingScroll && distanceToLatest() > 1) {
+          pendingScroll = { smooth: true };
+        }
         measureAfterLayout();
       }
     }
     setGesture(undefined);
+    if (disclosureHold()?.publication) scheduleLayout();
     if (!userScroll?.moved) endUserScroll();
   };
   const scheduleGestureRelease = () => {
@@ -913,28 +938,28 @@ export function createFlowerScrollTailController(
     if (activated) trace(closing ? 'close details' : 'open details');
     title = outerReadingTarget(title);
     const top = activated && anchor?.title === title && !anchor.reading ? anchor.top : anchorOffset(title);
-    const resume = inspection?.trigger === title ? inspection.resume
-      : followingLatest() && options.liveContentGrowing?.() ? 'always' : undefined;
-    inspection = activated || resume ? { trigger: title, closing, resume } : undefined;
+    const publication = disclosureHold()?.publication;
+    if (title !== downwardInspection) downwardInspection = undefined;
+    setHold({ title, closing, publication });
     anchor = { title, top, activated };
     if (!activated && streamingTailSpace) {
       readingTailSpace += streamingTailSpace;
       streamingTailSpace = 0;
     }
-    stopFollowing();
-    endUserScroll();
+    cancelSmoothScroll();
+    replyPosition = undefined;
+    clearAutomaticFold();
     if (closing) setReadingTailSpace(0);
-    options.onUserInteraction?.();
     trackInteraction();
   };
   const beginGesture = (target: Element, identity: { pointerID?: number; key?: string }) => {
     if (gesture()) finishGesture();
     clearHistoryWheel();
     const latest = Boolean(target.closest('[data-flower-scroll-to-latest]'));
-    setGesture({ target, ...identity, latest, wasFollowing: followingLatest(), activated: false, scrolled: false, latestVisible: latestVisible() });
+    setGesture({ target, ...identity, latest, activated: false, scrolled: false, latestVisible: latestVisible() });
     const title = target.closest<HTMLElement>('[data-flower-disclosure-trigger]');
     if (title && !latest) beginAnchor(title, false);
-    else clearAnchor();
+    else if (!disclosureHold()) clearAnchor();
     trackInteraction();
   };
   const onPointerDown = (event: PointerEvent) => {
@@ -997,7 +1022,7 @@ export function createFlowerScrollTailController(
         || reachesContractedTail(input, scrollTop, height, viewportHeight));
       const reachedPreviousBottom = scrollTop >= Math.max(0, input.height - input.viewportHeight) - 1
         || input.clippedEdge !== undefined && rangeDidNotShrink && input.viewportHeight === viewportHeight
-          && node.clientWidth === knownViewportWidth && !inspection && options.liveContentGrowing?.()
+          && node.clientWidth === knownViewportWidth && options.liveContentGrowing?.()
           && Math.abs(input.clippedEdge - scrollTop) <= 1;
       input.clippedEdge = undefined;
       input.top = scrollTop;
@@ -1011,7 +1036,7 @@ export function createFlowerScrollTailController(
         const current = gesture();
         if (current) current.scrolled = true;
         if (delta < 0 && followingLatest()) stopFollowing();
-        const atPaddedEnd = readingTailSpace > 0 && !inspection && height - viewportHeight - scrollTop <= 1;
+        const atPaddedEnd = readingTailSpace > 0 && height - viewportHeight - scrollTop <= 1;
         if (delta > 0 && input.direction >= 0 && (atPaddedEnd || Math.abs(remaining) <= 1 || !readingTailSpace && reachedPreviousBottom)) {
           resumeAtTail();
         }
@@ -1064,7 +1089,7 @@ export function createFlowerScrollTailController(
   };
   const preserveLayoutAnchor = (title?: HTMLElement) => {
     if (!node || title && !node.contains(title)) return;
-    if (followingLatest()) {
+    if (canTrackTail()) {
       // A prepend can start between wheel dispatch and the first offset
       // change. Keep its pre-mutation position only for that pending input.
       if (userScroll?.pending && !userScroll.snapshot) {
@@ -1079,30 +1104,44 @@ export function createFlowerScrollTailController(
     const visible = visibleReadingTarget() ?? title;
     if (visible) { anchor = readingAnchor(visible); scheduleLayout(); }
   };
+  const releaseHold = () => {
+    if (!disclosureHold()) return;
+    setHold(undefined);
+    if (canTrackTail()) {
+      clearAnchor();
+      // The final few pixels of an explicit collapse are its own animation.
+      // Do not turn them into a streaming contraction spacer.
+      if (!options.preparing?.()) immediateTail = true;
+      if (!options.reducedMotionPreferred() && Math.abs(distanceToLatest()) > 1) pendingScroll = { ...pendingScroll, smooth: true };
+    } else if (anchor) anchor.finished = true;
+    scheduleLayout();
+  };
+  const contentPublished = () => {
+    downwardInspection = undefined;
+    const held = disclosureHold();
+    if (!held || !untrack(followingLatest)) return;
+    held.publication ??= createFlowerLayoutMotion(FLOWER_TRANSCRIPT_SCROLL_TO_LATEST_MS);
+    scheduleLayout();
+  };
   const finishDisclosure = (title: HTMLElement) => {
-    title = outerReadingTarget(title);
-    if (inspection?.trigger !== title) return;
-    const { closing, resume } = inspection;
-    if (closing) inspection = undefined;
-    if (closing && resume && !hasTranscriptSelection() && (options.canFollowLatest?.() ?? true)) {
-      const atEnd = distanceToLatest() <= 1;
-      if (atEnd || resume === 'always') {
-        scrollToBottom({ smooth: !atEnd });
-        return;
-      }
-    }
+    const held = disclosureHold();
+    if (!held || held.title !== outerReadingTarget(title)) return;
     if (anchor) {
-      if (closing) anchor.range = 'content';
+      if (held.closing) anchor.range = 'content';
       anchor.finished = true;
     }
-    scheduleLayout();
+    // With no output, leave the expanded content under the pointer. The next
+    // publication releases this geometry even if the disclosure stays open.
+    if (held.closing && downwardInspection === held.title && Math.abs(distanceToLatest()) <= 1 && canResume()) {
+      startFollowing();
+      scheduleLayout();
+    } else if (held.closing || !followingLatest()) releaseHold();
+    else scheduleLayout();
   };
   const disclosure: DisclosureOwner = { activateDisclosure, finishDisclosure,
     releaseDisclosure: title => {
-      if (!anchor && !inspection) return;
-      const target = outerReadingTarget(title);
-      if (anchor?.title === target) clearAnchor();
-      if (inspection?.trigger === target) inspection = undefined;
+      const held = disclosureHold();
+      if (held && (held.title === title || held.title === outerReadingTarget(title))) releaseHold();
     } };
   const handleDisclosure = (title: HTMLElement, action: keyof DisclosureOwner) => {
     if (!node?.contains(title)) return;
@@ -1115,12 +1154,13 @@ export function createFlowerScrollTailController(
     disclosure[action](title);
   };
   const bind = (nextNode: HTMLDivElement | undefined) => {
-    if (untrack(awaitingReturn)) setIntent('reading');
+    intent.detach();
+    downwardInspection = undefined;
     replyPosition = undefined;
     releaseTailExtent();
     disconnect?.();
     forgetEdge();
-    inspection = undefined;
+    setHold(undefined);
     clearHistoryWheel();
     finishGesture();
     clearAnchor();
@@ -1168,10 +1208,11 @@ export function createFlowerScrollTailController(
     };
     const onBlur = () => { trace('blur'); finishGesture(); clearHistoryWheel(); clearAnchor(); endUserScroll(); };
     const onSelectionChange = () => {
-      if (!options.smoothContentGrowth || (intent() === 'reading' && !inspection?.resume)) return;
-      if (!hasTranscriptSelection()) return;
+      if (!options.smoothContentGrowth || !hasTranscriptSelection()) return;
+      downwardInspection = undefined;
+      if (!followingLatest()) return;
       trace('selection');
-      if (inspection) inspection.resume = undefined;
+      setHold(undefined);
       clearHistoryWheel();
       stopFollowing();
       const current = gesture();
@@ -1279,11 +1320,12 @@ export function createFlowerScrollTailController(
     bind,
     nearBottom,
     followingLatest,
+    contentPublished,
     viewport: () => node,
     beginAutomaticFold: (moving, preview) => {
       if (!node || options.preparing?.()) return;
-      if (!followingLatest()) {
-        if (!preview || !node.contains(preview) || gesture() || inspection || (anchor && !anchor.reading) || hasTranscriptSelection()) return;
+      if (!canTrackTail()) {
+        if (!preview || !node.contains(preview) || gesture() || disclosureHold() || (anchor && !anchor.reading) || hasTranscriptSelection()) return;
         const target = visibleReadingTarget('center');
         if (!target?.closest('.flower-message-row-assistant') || preview.contains(target)
           || !(preview.compareDocumentPosition(target) & Node.DOCUMENT_POSITION_FOLLOWING)) return;
@@ -1307,7 +1349,7 @@ export function createFlowerScrollTailController(
     },
     preserveLayoutAnchor,
     preserveReplyPosition: () => {
-      if (node && followingLatest() && node.scrollTop > 0) {
+      if (node && canTrackTail() && node.scrollTop > 0) {
         const position = { top: node.scrollTop, width: node.clientWidth, originalBottom: node.scrollHeight - node.clientHeight };
         replyPosition = position;
         // Publishing a settled answer can remove the live row's trailing gap.
@@ -1317,7 +1359,7 @@ export function createFlowerScrollTailController(
     },
     retainTailExtent: () => {
       const content = node?.firstElementChild;
-      if (!node || !followingLatest() || !(content instanceof HTMLElement) || !node.scrollTop) return;
+      if (!node || !canTrackTail() || !(content instanceof HTMLElement) || !node.scrollTop) return;
       releaseTailExtent();
       const retention = { content, viewportWidth: node.clientWidth, scrollHeight: node.scrollHeight };
       retainedTail = retention;
@@ -1329,7 +1371,7 @@ export function createFlowerScrollTailController(
       clearHistoryWheel();
       const current = gesture();
       if (current) current.activated = true;
-      inspection = undefined;
+      setHold(undefined);
       stopFollowing();
       endUserScroll();
       preserveLayoutAnchor(title);
@@ -1339,13 +1381,13 @@ export function createFlowerScrollTailController(
       queueMicrotask(() => { if (anchor) flushLayout(false); });
     },
     restoreReadingAnchor: (title, screenTop, range) => {
-      if (!node?.contains(title) || followingLatest()) return;
+      if (!node?.contains(title) || canTrackTail()) return;
       if (range === 'content') setReadingTailSpace(0);
       anchor = { title, top: screenTop - node.getBoundingClientRect().top, activated: true, finished: true, range };
       flushLayout(false);
     },
     transferReadingAnchor: (previous, next, screenTop) => {
-      if (!node?.contains(next) || followingLatest() || !anchor || anchor.title !== previous) return;
+      if (!node?.contains(next) || canTrackTail() || !anchor || anchor.title !== previous) return;
       // Prepending can move the shared viewport to an earlier canonical row.
       // The former viewport remains connected, but no longer owns scrolling.
       anchor = { title: next, top: screenTop - node.getBoundingClientRect().top, activated: true, finished: true, reading: true };
@@ -1359,16 +1401,16 @@ export function createFlowerScrollTailController(
     activateDisclosure: title => handleDisclosure(title, 'activateDisclosure'),
     finishDisclosure: title => handleDisclosure(title, 'finishDisclosure'),
     releaseDisclosure: title => handleDisclosure(title, 'releaseDisclosure'),
-    userInterruptionRevision: () => userInterruptionRevision,
+    userInterruptionRevision: intent.revision,
     deferReturn,
     startFollowing: () => { releaseTailExtent(); startFollowing(); },
-    stopFollowing: () => { inspection = undefined; stopFollowing(); },
+    stopFollowing: () => { setHold(undefined); stopFollowing(); },
     onScroll,
     onWheel,
     measureAfterLayout,
     flushLayout,
     prepareArrival: () => {
-      if (!node || !followingLatest() || options.preparing?.() || !(options.canFollowLatest?.() ?? true) || options.reducedMotionPreferred()
+      if (!node || !canTrackTail() || options.preparing?.() || !(options.canFollowLatest?.() ?? true) || options.reducedMotionPreferred()
         || node.scrollHeight - node.clientHeight - node.scrollTop <= 1) return 0;
       pendingScroll = { ...pendingScroll, arrival: true };
       scheduleLayout();
@@ -1377,13 +1419,13 @@ export function createFlowerScrollTailController(
     scheduleTailScroll,
     scrollToBottom,
     dispose: () => {
-      if (untrack(awaitingReturn)) setIntent('reading');
+      intent.detach();
       replyPosition = undefined;
       releaseTailExtent();
       clearAutomaticFold();
       disconnect?.();
       forgetEdge();
-      inspection = undefined;
+      setHold(undefined);
       setGesture(undefined);
       clearAnchor();
       endUserScroll();
