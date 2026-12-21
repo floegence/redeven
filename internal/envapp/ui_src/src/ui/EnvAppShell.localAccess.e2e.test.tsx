@@ -1615,6 +1615,11 @@ function installDesktopSessionContext(args: Readonly<{
   };
 }
 
+// Transform the shell graph during collection. A cold Vite transform can
+// otherwise outlive the first test and continue into the next test's DOM.
+// beforeEach still resets the modules and each test imports its own shell.
+await import('./EnvAppShell');
+
 afterEach(() => {
   document.body.innerHTML = '';
   vi.useRealTimers();
@@ -1797,6 +1802,25 @@ beforeEach(async () => {
 function openPluginPanel(trigger: HTMLButtonElement | null | undefined) {
   expect(trigger).toBeTruthy();
   trigger!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
+}
+
+// Inventory loads with the session. The panel itself mounts only on first use.
+async function showPluginPanel(host: ParentNode, placement: 'activity' | 'workbench') {
+  const trigger = () => placement === 'activity'
+    ? findActivityButton(host, 'apps')
+    : host.querySelector<HTMLButtonElement>('[data-workbench-dock-action="apps"]');
+  await flushUntil(() => Boolean(trigger()));
+  openPluginPanel(trigger());
+  await flushUntil(() => pluginPanelState.lastProps?.open === true);
+  expect(pluginPanelState.lastProps.placement).toBe(placement);
+}
+
+async function waitForWorkbenchSurface(projection: AppInventoryProjection) {
+  const target = projection.items[0].defaultLaunchTarget!;
+  await flushUntil(() => Boolean(workbenchPluginSurfaceState.host), 60);
+  await flushUntil(() => workbenchPluginSurfaceState.host.resolveSurface(target).status === 'ready', 60);
+  expect(pluginPanelState.mounts).toBe(0);
+  return target;
 }
 
 describe('EnvAppShell environment entry affordances', () => {
@@ -2015,15 +2039,15 @@ describe('EnvAppShell environment entry affordances', () => {
     const dispose = render(() => <EnvAppShell />, host);
     try {
       const workspace = () => host.querySelector<HTMLElement>('[data-testid="plugin-creation-workspace"]');
-      await flushUntil(() => Boolean(workspace()?.querySelector('textarea')) && pluginPanelState.lastProps?.model?.tiles?.some(
-        (tile: any) => tile.kind === 'app' && tile.action === 'open_surface',
-      ), 80);
+      await flushUntil(() => Boolean(workspace()?.querySelector('textarea')), 80);
       const retainedWorkspace = workspace()!;
       const composer = retainedWorkspace.querySelector<HTMLTextAreaElement>('textarea')!;
       composer.value = 'Keep this unfinished plugin request';
       const launch = async () => {
-        openPluginPanel(host.querySelector<HTMLButtonElement>(mode === 'activity'
-          ? '[data-activity-id="apps"]' : '[data-workbench-dock-action="apps"]'));
+        await showPluginPanel(host, mode);
+        await flushUntil(() => pluginPanelState.lastProps.model.tiles.some(
+          (tile: any) => tile.kind === 'app' && tile.action === 'open_surface',
+        ), 80);
         await flushUntil(() => Boolean(document.querySelector('[data-app-panel-tile="instance:plugin_example_metrics"]')), 80);
         document.querySelector<HTMLButtonElement>('[data-app-panel-tile="instance:plugin_example_metrics"]')!.click();
         await flushAsync();
@@ -2067,6 +2091,7 @@ describe('EnvAppShell environment entry affordances', () => {
       await flushAsync();
     };
     try {
+      await showPluginPanel(host, 'activity');
       await flushUntil(() => pluginPanelState.lastProps?.model?.tiles?.some((tile: any) => tile.action === 'open_surface'), 80);
       const launch = () => pluginPanelState.lastProps.onOpenPluginSurface(projection.items[0].defaultLaunchTarget);
       await launch();
@@ -2457,22 +2482,14 @@ describe('EnvAppShell environment entry affordances', () => {
     const dispose = render(() => <EnvAppShell />, host);
 
     try {
-      await flushUntil(() => (
-        pluginLifecycleMocks.loadInventoryProjection.mock.calls.length === 1
-        && Boolean(pluginPanelState.lastProps)
-      ), 40);
-      expect(pluginPanelState.lastProps.open).toBe(false);
-      expect(pluginPanelState.lastProps.model.tiles).toContainEqual(
-        expect.objectContaining({
-          kind: 'app',
-          item: expect.objectContaining({ appID: examplePluginCatalog.appID }),
-        }),
-      );
+      await flushUntil(() => pluginLifecycleMocks.loadInventoryProjection.mock.calls.length === 1, 40);
+      expect(pluginPanelState.mounts).toBe(0);
+      expect(pluginPanelState.lastProps).toBeNull();
+      expect(findActivityButton(host, 'apps')?.getAttribute('aria-expanded')).toBe('false');
 
-      const trigger = host.querySelector('[data-activity-id="apps"]') as HTMLButtonElement;
       for (let index = 0; index < 5; index += 1) {
-        openPluginPanel(trigger);
-        await flushAsync();
+        await showPluginPanel(host, 'activity');
+        expect(pluginPanelState.mounts).toBe(1);
         expect(pluginPanelState.lastProps.open).toBe(true);
         expect(pluginPanelState.lastProps.model.tiles).toContainEqual(
           expect.objectContaining({
@@ -2528,6 +2545,7 @@ describe('EnvAppShell environment entry affordances', () => {
 
       expect(requestSignals).toHaveLength(2);
       expect(requestSignals[0]?.aborted).toBe(true);
+      await showPluginPanel(host, 'activity');
       await flushUntil(() => pluginPanelState.lastProps?.model?.tiles?.some(
         (tile: any) => tile.kind === 'app' && tile.item?.displayName === 'Metrics in replacement session',
       ), 40);
@@ -2566,6 +2584,7 @@ describe('EnvAppShell environment entry affordances', () => {
     const dispose = render(() => <EnvAppShell />, host);
 
     try {
+      await showPluginPanel(host, 'activity');
       await flushUntil(() => pluginPanelState.lastProps?.model?.tiles?.some(
         (tile: any) => tile.kind === 'app' && tile.item?.appID === examplePluginCatalog.appID,
       ), 40);
@@ -2647,6 +2666,7 @@ describe('EnvAppShell environment entry affordances', () => {
     const dispose = render(() => <EnvAppShell />, host);
 
     try {
+      await showPluginPanel(host, 'activity');
       await flushUntil(() => pluginPanelState.lastProps?.model?.errorMessage === 'inventory unavailable', 40);
       expect(pluginPanelState.lastProps.model.loading).toBe(false);
       expect(pluginPanelState.lastProps.model.tiles.filter((tile: any) => tile.kind === 'app')).toHaveLength(0);
@@ -2672,6 +2692,7 @@ describe('EnvAppShell environment entry affordances', () => {
 
     try {
       await flushUntil(() => pluginLifecycleMocks.loadInventoryProjection.mock.calls.length === 1, 40);
+      await showPluginPanel(host, 'activity');
       await pluginPanelState.lastProps.onOpenCenter();
       await flushUntil(() => Boolean(pluginCenterViewState.lastProps?.onCommand), 40);
       const requestsBeforeMutation = pluginLifecycleMocks.loadInventoryProjection.mock.calls.length;
@@ -2726,6 +2747,7 @@ describe('EnvAppShell environment entry affordances', () => {
     const dispose = render(() => <EnvAppShell />, host);
     try {
       await flushUntil(() => pluginLifecycleMocks.loadInventoryProjection.mock.calls.length === 1, 40);
+      await showPluginPanel(host, 'activity');
       await pluginPanelState.lastProps.onOpenCenter();
       await flushUntil(() => Boolean(pluginCenterViewState.lastProps), 40);
       await pluginCenterViewState.lastProps.onRefreshInstalled();
@@ -2756,6 +2778,7 @@ describe('EnvAppShell environment entry affordances', () => {
     const dispose = render(() => <EnvAppShell />, host);
     try {
       await flushUntil(() => pluginLifecycleMocks.loadInventoryProjection.mock.calls.length === 2, 40);
+      await showPluginPanel(host, 'activity');
       await pluginPanelState.lastProps.onOpenCenter();
       await flushUntil(() => pluginCenterViewState.lastProps?.installOperations[0]?.observation === 'refresh_failed', 40);
       expect(pluginCenterViewState.lastProps.installOperations).toHaveLength(1);
@@ -2792,6 +2815,7 @@ describe('EnvAppShell environment entry affordances', () => {
         checked_at: '2026-09-03T01:00:00Z',
       });
 
+      await showPluginPanel(host, 'workbench');
       await flushUntil(() => pluginPanelState.lastProps?.model?.tiles?.some(
         (tile: any) => tile.kind === 'app' && tile.item?.appID === examplePluginCatalog.appID,
       ), 40);
@@ -2827,6 +2851,7 @@ describe('EnvAppShell environment entry affordances', () => {
         checked_at: '2026-09-03T01:00:00Z',
       });
 
+      await showPluginPanel(host, 'workbench');
       await flushUntil(() => pluginPanelState.lastProps?.model?.tiles?.some(
         (tile: any) => tile.kind === 'app' && tile.item?.appID === examplePluginCatalog.appID,
       ), 40);
@@ -2851,6 +2876,7 @@ describe('EnvAppShell environment entry affordances', () => {
     const dispose = render(() => <EnvAppShell />, host);
     try {
       await flushUntil(() => pluginLifecycleMocks.loadInventoryProjection.mock.calls.length === 1, 40);
+      await showPluginPanel(host, 'workbench');
       await pluginPanelState.lastProps.onOpenCenter();
       await flushUntil(() => Boolean(pluginCenterViewState.lastProps?.onRefresh), 40);
 
@@ -2948,13 +2974,15 @@ describe('EnvAppShell environment entry affordances', () => {
     const { EnvAppShell } = await import('./EnvAppShell');
     const dispose = render(() => <EnvAppShell />, host);
     try {
-      await flushUntil(() => pluginPanelState.lastProps?.model?.tiles?.some(
-        (tile: any) => tile.kind === 'app' && tile.item.lifecycleState === 'enabled',
-      ), 40);
+      await flushUntil(() => pluginLifecycleMocks.loadInventoryProjection.mock.calls.length === 1, 40);
+      expect(pluginPanelState.mounts).toBe(0);
       const trigger = host.querySelector('[data-activity-id="apps"]') as HTMLButtonElement;
       expect(trigger.getAttribute('aria-expanded')).toBe('false');
       openPluginPanel(trigger);
       await flushAsync();
+      await flushUntil(() => pluginPanelState.lastProps?.model?.tiles?.some(
+        (tile: any) => tile.kind === 'app' && tile.item.lifecycleState === 'enabled',
+      ), 40);
       expect(trigger.getAttribute('aria-expanded')).toBe('true');
       expect(pluginPanelState.lastProps.open).toBe(true);
       expect(document.querySelectorAll('[data-app-panel-motion-kind="activity-popover"]')).toHaveLength(1);
@@ -3045,7 +3073,7 @@ describe('EnvAppShell environment entry affordances', () => {
     const { EnvAppShell } = await import('./EnvAppShell');
     const dispose = render(() => <EnvAppShell />, host);
     try {
-      await flushUntil(() => Boolean(pluginPanelState.lastProps), 40);
+      await showPluginPanel(host, 'activity');
       await pluginPanelState.lastProps.onOpenCenter();
       await flushUntil(() => pluginCenterViewState.lastProps?.runtimeRecovery?.state === 'failed', 40);
       expect(pluginCenterViewState.lastProps.canOpenPluginSurfaces).toBe(false);
@@ -3079,7 +3107,7 @@ describe('EnvAppShell environment entry affordances', () => {
     const { EnvAppShell } = await import('./EnvAppShell');
     const dispose = render(() => <EnvAppShell />, host);
     try {
-      await flushUntil(() => Boolean(pluginPanelState.lastProps), 40);
+      await showPluginPanel(host, 'activity');
       await pluginPanelState.lastProps.onOpenCenter();
       await flushUntil(() => centerItem()?.runtimeRecovery?.state === 'failed', 40);
       expect(centerItem()?.runtimeRecovery?.error).toBe('App runtime recovery failed.');
@@ -3110,7 +3138,7 @@ describe('EnvAppShell environment entry affordances', () => {
     const { EnvAppShell } = await import('./EnvAppShell');
     const dispose = render(() => <EnvAppShell />, host);
     try {
-      await flushUntil(() => Boolean(pluginPanelState.lastProps), 40);
+      await showPluginPanel(host, 'activity');
       await pluginPanelState.lastProps.onOpenCenter();
       await flushUntil(() => centerItem()?.runtimeRecovery?.state === 'failed', 40);
       pluginCenterViewState.lastProps.onRetryRuntimeRecovery(examplePluginCatalog.appInstanceID);
@@ -3132,7 +3160,7 @@ describe('EnvAppShell environment entry affordances', () => {
     const { EnvAppShell } = await import('./EnvAppShell');
     const dispose = render(() => <EnvAppShell />, host);
     try {
-      await flushUntil(() => Boolean(pluginPanelState.lastProps), 40);
+      await showPluginPanel(host, 'activity');
       await pluginPanelState.lastProps.onOpenCenter();
       await flushUntil(() => Boolean(pluginCenterViewState.lastProps), 40);
       currentProjection = examplePluginProjection('enabled');
@@ -3159,7 +3187,7 @@ describe('EnvAppShell environment entry affordances', () => {
     const { EnvAppShell } = await import('./EnvAppShell');
     const dispose = render(() => <EnvAppShell />, host);
     try {
-      await flushUntil(() => Boolean(pluginPanelState.lastProps), 40);
+      await showPluginPanel(host, 'activity');
       await pluginPanelState.lastProps.onOpenCenter();
       await flushUntil(() => centerItem()?.runtimeRecovery?.state === 'failed', 40);
       pluginCenterViewState.lastProps.onRetryRuntimeRecovery(examplePluginCatalog.appInstanceID);
@@ -3327,7 +3355,7 @@ describe('EnvAppShell environment entry affordances', () => {
     try {
       await flushAsync();
       await flushUntil(() => pluginLifecycleMocks.recoverEnabled.mock.calls.length === 1, 40);
-      await flushUntil(() => Boolean(pluginPanelState.lastProps), 40);
+      await showPluginPanel(host, 'activity');
       await pluginPanelState.lastProps.onOpenCenter();
       await flushUntil(() => Boolean(centerItem()?.runtimeRecovery), 40);
 
@@ -3386,7 +3414,7 @@ describe('EnvAppShell environment entry affordances', () => {
       await vi.advanceTimersByTimeAsync(250);
       await flushUntil(() => pluginLifecycleMocks.recoverEnabled.mock.calls.length === 1, 40);
 
-      await flushUntil(() => Boolean(pluginPanelState.lastProps), 40);
+      await showPluginPanel(host, 'activity');
       await pluginPanelState.lastProps.onOpenCenter();
       await flushUntil(() => Boolean(pluginCenterViewState.lastProps), 40);
       expect(pluginLifecycleMocks.recoverEnabled).toHaveBeenCalledTimes(1);
@@ -3480,7 +3508,7 @@ describe('EnvAppShell environment entry affordances', () => {
       await flushAsync();
       await flushUntil(() => pluginLifecycleMocks.recoverEnabled.mock.calls.length === 1, 40);
 
-      await flushUntil(() => Boolean(pluginPanelState.lastProps), 40);
+      await showPluginPanel(host, 'activity');
       await pluginPanelState.lastProps.onOpenCenter();
       await flushUntil(() => Boolean(pluginCenterViewState.lastProps), 40);
       await flushUntil(() => Boolean(centerItem()?.runtimeRecovery), 40);
@@ -3538,7 +3566,7 @@ describe('EnvAppShell environment entry affordances', () => {
 
     try {
       await flushUntil(() => pluginLifecycleMocks.recoverEnabled.mock.calls.length === 1, 40);
-      await flushUntil(() => Boolean(pluginPanelState.lastProps), 40);
+      await showPluginPanel(host, 'activity');
       await pluginPanelState.lastProps.onOpenCenter();
       await flushUntil(() => Boolean(pluginCenterViewState.lastProps), 40);
       await flushUntil(() => (
@@ -3639,6 +3667,7 @@ describe('EnvAppShell environment entry affordances', () => {
     const { EnvAppShell } = await import('./EnvAppShell');
     const dispose = render(() => <EnvAppShell />, host);
     try {
+      await showPluginPanel(host, 'workbench');
       await flushUntil(() => pluginPanelState.lastProps?.model?.tiles?.some((tile: any) => tile.kind === 'app'), 60);
       const target = projection.items[0].defaultLaunchTarget!;
       await pluginPanelState.lastProps.onOpenPluginSurface(target);
@@ -3917,6 +3946,7 @@ describe('EnvAppShell environment entry affordances', () => {
       const { EnvAppShell } = await import('./EnvAppShell');
       const dispose = render(() => <EnvAppShell />, host);
       try {
+        await showPluginPanel(host, 'activity');
         await flushUntil(() => pluginPanelState.lastProps?.model?.tiles?.some((tile: any) => tile.kind === 'app'), 60);
         await pluginPanelState.lastProps.onOpenCenter();
         await flushUntil(() => Boolean(pluginCenterViewState.lastProps?.onCommand), 60);
@@ -4055,7 +4085,11 @@ describe('EnvAppShell environment entry affordances', () => {
     }
   }, 10000);
 
-  it.each([{ mode: 'activity', isMobile: false }, { mode: 'activity', isMobile: true }, { mode: 'workbench', isMobile: false }])('retains Plugin Center when opening and closing windows: $mode mobile=$isMobile', async ({ mode, isMobile }) => {
+  it.each([
+    { mode: 'activity', isMobile: false },
+    { mode: 'activity', isMobile: true },
+    { mode: 'workbench', isMobile: false },
+  ] as const)('retains Plugin Center when opening and closing windows: $mode mobile=$isMobile', async ({ mode, isMobile }) => {
     layoutIsMobile = isMobile;
     getLocalAccessStatusMock.mockResolvedValue({ password_required: false, unlocked: true });
     getEnvAppAccessStatusMock.mockResolvedValue({ password_required: false, unlocked: true });
@@ -4066,6 +4100,9 @@ describe('EnvAppShell environment entry affordances', () => {
     const { EnvAppShell } = await import('./EnvAppShell');
     const dispose = render(() => <EnvAppShell />, host);
     try {
+      // The mobile rail renders during access checks, before its drawer can stay open.
+      await flushUntil(() => pluginLifecycleMocks.loadInventoryProjection.mock.calls.length === 1, 60);
+      await showPluginPanel(host, mode);
       await flushUntil(() => pluginPanelState.lastProps?.model?.tiles?.some((tile: any) => tile.kind === 'app'), 60);
       await pluginPanelState.lastProps.onOpenPluginDetails('instance:plugin_example_metrics');
       await flushUntil(() => Boolean(pluginCenterViewState.lastProps?.onCommand));
@@ -4127,6 +4164,7 @@ describe('EnvAppShell environment entry affordances', () => {
     const dispose = render(() => <EnvAppShell />, host);
     const release = deferred<void>();
     try {
+      await showPluginPanel(host, mode);
       await flushUntil(() => pluginPanelState.lastProps?.model?.tiles?.some((tile: any) => tile.action === 'open_surface'), 80);
       const launch = () => pluginPanelState.lastProps.onOpenPluginSurface(projection.items[0].defaultLaunchTarget);
       await launch();
@@ -4178,6 +4216,7 @@ describe('EnvAppShell environment entry affordances', () => {
     const dispose = render(() => <EnvAppShell />, host);
     const release = deferred<void>();
     try {
+      await showPluginPanel(host, 'activity');
       await flushUntil(() => pluginPanelState.lastProps?.model?.tiles?.some((tile: any) => tile.action === 'open_surface'), 80);
       await pluginPanelState.lastProps.onSetPluginPin('activity', 'instance:plugin_example_metrics', true);
       const activityID = 'redeven.app.activity:instance%3Aplugin_example_metrics';
@@ -4211,6 +4250,7 @@ describe('EnvAppShell environment entry affordances', () => {
     const { EnvAppShell } = await import('./EnvAppShell');
     const dispose = render(() => <EnvAppShell />, host);
     try {
+      await showPluginPanel(host, 'activity');
       await flushUntil(() => pluginPanelState.lastProps?.model?.tiles?.some((tile: any) => tile.kind === 'app'), 60);
       await pluginPanelState.lastProps.onSetPluginPin('activity', 'instance:plugin_example_metrics', true);
       const activityID = 'redeven.app.activity:instance%3Aplugin_example_metrics';
@@ -4250,6 +4290,7 @@ describe('EnvAppShell environment entry affordances', () => {
     const dispose = render(() => <EnvAppShell />, host);
     const placement = deferred<undefined>();
     try {
+      await showPluginPanel(host, 'workbench');
       await flushUntil(() => pluginPanelState.lastProps?.model?.tiles?.some((tile: any) => tile.kind === 'app'), 60);
       const target = examplePluginProjection('enabled').items[0].defaultLaunchTarget!;
       const open = () => pluginPanelState.lastProps.onOpenPluginSurface(target);
@@ -4292,6 +4333,7 @@ describe('EnvAppShell environment entry affordances', () => {
     const dispose = render(() => <EnvAppShell />, host);
     const release = deferred<void>();
     try {
+      await showPluginPanel(host, 'activity');
       await flushUntil(() => pluginPanelState.lastProps?.model?.tiles?.some((tile: any) => tile.kind === 'app'), 60);
       await pluginPanelState.lastProps.onOpenCenter();
       await flushUntil(() => Boolean(pluginCenterViewState.lastProps?.onCommand));
@@ -4472,6 +4514,8 @@ describe('EnvAppShell environment entry affordances', () => {
         'applications',
         ...(isMobile ? ['containers', 'tessiven'] : []),
         'automation',
+        'docs',
+        'projects',
         'apps',
         ...(isMobile ? [] : [...pinnedIDs, 'activity-more']),
       ]);
@@ -4494,7 +4538,11 @@ describe('EnvAppShell environment entry affordances', () => {
     try {
       await flushUntil(() => activityItemsState.items.some((item) => item.id === 'tessiven'));
       const items = activityItemsState.items.map((item) => item.id);
-      expect(items.slice(-3)).toEqual(['tessiven', 'automation', 'apps']);
+      // With no hidden entries, Docs owns dashboards without a second rail item.
+      expect(items).toEqual([
+        'ai', 'files', 'terminal', 'monitor', 'codespaces', 'ports', 'applications',
+        'containers', 'tessiven', 'automation', 'docs', 'projects', 'apps',
+      ]);
       expect(host.querySelector('[aria-label="Tessiven"]')).toBeNull();
 
       (host.querySelector('[data-activity-id="tessiven"]') as HTMLButtonElement).click();
@@ -4731,6 +4779,7 @@ describe('EnvAppShell environment entry affordances', () => {
         }
         if (scenario === 'user-navigation') findActivityButton(host, 'files')!.click();
         if (scenario === 'plugin-center') {
+          await showPluginPanel(host, 'activity');
           await pluginPanelState.lastProps.onOpenCenter();
           await flushUntil(() => Boolean(pluginCenterViewState.lastProps));
         }
@@ -4761,6 +4810,7 @@ describe('EnvAppShell environment entry affordances', () => {
       const { EnvAppShell } = await import('./EnvAppShell');
       const dispose = render(() => <EnvAppShell />, host);
       try {
+        await showPluginPanel(host, 'activity');
         await flushUntil(() => pluginPanelState.lastProps?.model?.tiles?.filter((tile: any) => tile.kind === 'app').length === 2, 80);
         if (scenario === 'pin-after-window') {
           await pluginPanelState.lastProps.onOpenPluginSurface(first.defaultLaunchTarget);
@@ -4808,6 +4858,7 @@ describe('EnvAppShell environment entry affordances', () => {
     const dispose = render(() => <EnvAppShell />, host);
     const release = deferred<void>();
     try {
+      await showPluginPanel(host, 'activity');
       await flushUntil(() => pluginPanelState.lastProps?.model?.tiles?.filter((tile: any) => tile.kind === 'app').length === 2, 80);
       await pluginPanelState.lastProps.onSetPluginPin('activity', inventory.items[0].inventoryKey, true);
       await pluginPanelState.lastProps.onOpenPluginSurface(inventory.items[1].defaultLaunchTarget);
@@ -4850,6 +4901,7 @@ describe('EnvAppShell environment entry affordances', () => {
 
     try {
       const activityID = 'redeven.app.activity:instance%3Aplugin_example_metrics';
+      await showPluginPanel(host, 'activity');
       await flushUntil(() => (
         window.sessionStorage.getItem('redeven_env_public_id') === 'env_local'
         && pluginPanelState.lastProps?.model?.tiles?.some((tile: any) => tile.kind === 'app')
@@ -4950,6 +5002,7 @@ describe('EnvAppShell environment entry affordances', () => {
     const { EnvAppShell } = await import('./EnvAppShell');
     const dispose = render(() => <EnvAppShell />, host);
     try {
+      await showPluginPanel(host, 'activity');
       await flushUntil(() => pluginPanelState.lastProps?.model?.tiles?.filter((tile: any) => tile.kind === 'app').length === 2, 60);
       for (const item of projection.items) await pluginPanelState.lastProps.onSetPluginPin('activity', item.inventoryKey, true);
       const id = 'redeven.app.activity:' + encodeURIComponent(projection.items[1].inventoryKey);
@@ -4991,10 +5044,10 @@ describe('EnvAppShell environment entry affordances', () => {
     try {
       const inventoryKey = 'instance:plugin_example_metrics';
       const activityID = 'redeven.app.activity:instance%3Aplugin_example_metrics';
+      await showPluginPanel(host, 'activity');
       await flushUntil(() => window.sessionStorage.getItem('redeven_env_public_id') === 'env_local'
         && pluginPanelState.lastProps?.model?.tiles?.some((tile: any) => tile.kind === 'app'), 60);
       await flushAsync();
-      openPluginPanel((host.querySelector('[data-activity-id="apps"]') as HTMLButtonElement));
       await flushUntil(() => Boolean(document.querySelector('[data-app-panel-tile]')));
       expect(document.querySelector('[data-app-quick-pin]')).toBeNull();
       document.querySelector('[data-app-panel-tile]')!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 120, clientY: 160 }));
@@ -5033,6 +5086,7 @@ describe('EnvAppShell environment entry affordances', () => {
 
     try {
       const activityID = 'redeven.app.activity:instance%3Aplugin_example_metrics';
+      await showPluginPanel(host, 'activity');
       await flushUntil(() => (
         window.sessionStorage.getItem('redeven_env_public_id') === 'env_local'
         && pluginPanelState.lastProps?.model?.tiles?.some((tile: any) => tile.kind === 'app')
@@ -5084,6 +5138,7 @@ describe('EnvAppShell environment entry affordances', () => {
     const dispose = render(() => <EnvAppShell />, host);
 
     try {
+      await showPluginPanel(host, 'workbench');
       await flushUntil(() => (
         window.sessionStorage.getItem('redeven_env_public_id') === 'env_local'
         && pluginPanelState.lastProps?.model?.tiles?.some((tile: any) => tile.kind === 'app')
@@ -5166,6 +5221,7 @@ describe('EnvAppShell environment entry affordances', () => {
     const dispose = render(() => <EnvAppShell />, host);
 
     try {
+      await showPluginPanel(host, 'activity');
       await flushUntil(() => pluginPanelState.lastProps?.model?.tiles?.some((tile: any) => tile.kind === 'app'), 60);
       const inventoryKey = 'instance:plugin_example_metrics';
       const activityID = 'redeven.app.activity:instance%3Aplugin_example_metrics';
@@ -5378,6 +5434,7 @@ describe('EnvAppShell environment entry affordances', () => {
     const { EnvAppShell } = await import('./EnvAppShell');
     const dispose = render(() => <EnvAppShell />, host);
     try {
+      await showPluginPanel(host, 'workbench');
       await flushUntil(() => pluginPanelState.lastProps?.model?.tiles?.some((tile: any) => tile.kind === 'app'), 60);
       const target = before.items[0].defaultLaunchTarget!;
       await pluginPanelState.lastProps.onOpenPluginSurface(target);
@@ -5613,6 +5670,8 @@ describe('EnvAppShell environment entry affordances', () => {
         'containers',
         'tessiven',
         'automation',
+        'docs',
+        'projects',
         'apps',
       ]);
       openPluginPanel((host.querySelector('[data-activity-id="apps"]') as HTMLButtonElement | null));
@@ -5640,7 +5699,14 @@ describe('EnvAppShell environment entry affordances', () => {
   }, 10000);
 
   it('does not replace Plugin Center with a delayed startup Redi restoration', async () => {
+    // The dock is unavailable before runtime identification. Restore an active
+    // Center and a saved Redi surface through their actual navigation stores.
+    const { createActivityNavigation } = await import('./services/activityNavigation');
+    const { createAppPageNavigation } = await import('./apps/appPageNavigation');
     window.localStorage.setItem('redeven_envapp_active_tab', 'ai');
+    const navigation = createActivityNavigation();
+    expect(navigation.initial).toEqual({ kind: 'builtin', page: 'ai' });
+    createAppPageNavigation(navigation.key).visit({ kind: 'center' });
     window.localStorage.setItem('redeven_envapp_desktop_view_mode', 'workbench');
     const runtime = deferred<any>();
     getLocalRuntimeMock.mockReturnValue(runtime.promise);
@@ -5650,10 +5716,12 @@ describe('EnvAppShell environment entry affordances', () => {
     const { EnvAppShell } = await import('./EnvAppShell');
     const dispose = render(() => <EnvAppShell />, host);
     try {
-      await flushUntil(() => Boolean(pluginPanelState.lastProps));
-      await pluginPanelState.lastProps.onOpenCenter();
       await flushUntil(() => Boolean(pluginCenterViewState.lastProps));
       const center = host.querySelector('[data-redeven-app-center-page]');
+      expect(center).not.toBeNull();
+      expect(pluginCenterViewState.lastProps.visible).toBe(true);
+      expect(host.querySelector('[data-workbench-dock-action="apps"]')).toBeNull();
+      expect(connectMock).not.toHaveBeenCalled();
       runtime.resolve({ env_public_id: 'env_local', effective_run_mode: 'local' });
       await flushUntil(() => connectMock.mock.calls.length > 0 && pluginCenterViewState.lastProps.canOpenPluginSurfaces, 80);
       await flushAsync();
@@ -5677,6 +5745,7 @@ describe('EnvAppShell environment entry affordances', () => {
       await flushUntil(() => host.querySelector(`[data-testid="display-mode-view-${label.toLowerCase()}"]`)?.getAttribute('style')?.includes('display: block') ?? false, 60);
     };
     try {
+      await showPluginPanel(host, 'workbench');
       await flushUntil(() => Boolean(pluginPanelState.lastProps?.onOpenCenter), 60);
       await pluginPanelState.lastProps.onOpenCenter();
       await flushUntil(() => Boolean(centerPage()));
@@ -5710,6 +5779,7 @@ describe('EnvAppShell environment entry affordances', () => {
       await flushUntil(() => host.querySelector(`[data-testid="display-mode-view-${label.toLowerCase()}"]`)?.getAttribute('style')?.includes('display: block') ?? false, 60);
     };
     try {
+      await showPluginPanel(host, 'activity');
       await flushUntil(() => pluginPanelState.lastProps?.model?.tiles?.some((tile: any) => tile.kind === 'app'), 60);
       await changeMode('Activity');
       const target = examplePluginProjection('enabled').items[0].defaultLaunchTarget;
@@ -7696,9 +7766,7 @@ describe('EnvAppShell remote access gate', () => {
     const { EnvAppShell } = await import('./EnvAppShell');
     const dispose = render(() => <EnvAppShell />, host);
     try {
-      await flushUntil(() => Boolean(workbenchPluginSurfaceState.host), 60);
-      await flushUntil(() => pluginPanelState.lastProps?.model?.tiles?.some((tile: any) => tile.kind === 'app'), 60);
-      const target = enabled.items[0].defaultLaunchTarget!;
+      const target = await waitForWorkbenchSurface(enabled);
       const disabled = examplePluginProjection('disabled');
       pluginLifecycleMocks.loadInventoryProjection.mockResolvedValue(disabled);
       expect(await workbenchPluginSurfaceState.host.refreshInventory()).toBe(true);
@@ -7727,8 +7795,7 @@ describe('EnvAppShell remote access gate', () => {
     const dispose = render(() => <EnvAppShell />, host);
     const read = deferred<AppInventoryProjection>();
     try {
-      await flushUntil(() => Boolean(workbenchPluginSurfaceState.host), 60);
-      await flushUntil(() => pluginPanelState.lastProps?.model?.tiles?.some((tile: any) => tile.kind === 'app'), 60);
+      await waitForWorkbenchSurface(projection);
       const workbench = host.querySelector('[data-testid="workbench-page"]');
       expect(workbench?.isConnected).toBe(true);
       pluginLifecycleMocks.loadInventoryProjection.mockReturnValueOnce(read.promise);
@@ -7752,8 +7819,7 @@ describe('EnvAppShell remote access gate', () => {
     const { EnvAppShell } = await import('./EnvAppShell');
     const dispose = render(() => <EnvAppShell />, host);
     try {
-      await flushUntil(() => Boolean(workbenchPluginSurfaceState.host), 60);
-      await flushUntil(() => pluginPanelState.lastProps?.model?.tiles?.some((tile: any) => tile.kind === 'app'), 60);
+      await waitForWorkbenchSurface(projection);
       const read = deferred<AppInventoryProjection>();
       pluginLifecycleMocks.loadInventoryProjection.mockReturnValueOnce(read.promise);
       const refresh = workbenchPluginSurfaceState.host.refreshInventory();
@@ -7769,19 +7835,19 @@ describe('EnvAppShell remote access gate', () => {
   it('refuses stale surface retries when authoritative inventory cannot be refreshed', async () => {
     getLocalAccessStatusMock.mockResolvedValue({ password_required: false, unlocked: true });
     getEnvAppAccessStatusMock.mockResolvedValue({ password_required: false, unlocked: true });
-    pluginLifecycleMocks.loadInventoryProjection.mockResolvedValue(examplePluginProjection('enabled'));
+    const projection = examplePluginProjection('enabled');
+    pluginLifecycleMocks.loadInventoryProjection.mockResolvedValue(projection);
     window.localStorage.setItem('redeven_envapp_desktop_view_mode', 'workbench');
     const host = document.createElement('div'); document.body.append(host);
     const { EnvAppShell } = await import('./EnvAppShell');
     const dispose = render(() => <EnvAppShell />, host);
     try {
-      await flushUntil(() => Boolean(workbenchPluginSurfaceState.host), 60);
-      await flushUntil(() => pluginPanelState.lastProps?.model?.tiles?.some((tile: any) => tile.kind === 'app'), 60);
+      const target = await waitForWorkbenchSurface(projection);
       pluginLifecycleMocks.loadInventoryProjection.mockRejectedValue(new Error('offline'));
       expect(await workbenchPluginSurfaceState.host.refreshInventory()).toBe(false);
       expect(pluginLifecycleMocks.execute).not.toHaveBeenCalled();
       // A failed read cannot revoke another container's still-valid lease.
-      expect(workbenchPluginSurfaceState.host.resolveSurface(examplePluginProjection('enabled').items[0].defaultLaunchTarget).status).toBe('ready');
+      expect(workbenchPluginSurfaceState.host.resolveSurface(target).status).toBe('ready');
     } finally { dispose(); }
   }, 10000);
 

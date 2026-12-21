@@ -1183,8 +1183,10 @@ describe('DesktopWelcomeShell', () => {
     expect(appSrc).not.toContain('All Sources');
     expect(appSrc).not.toContain('activeSourceFilterLabel');
     const selection = cssRuleBlock(styles, ".redeven-provider-pill[data-active='true']");
-    expect(selection).toContain('background: var(--foreground)');
-    expect(selection).toContain('color: var(--background)');
+    expect(selection).toContain('background: var(--redeven-filter-bg)');
+    expect(selection).toContain('border-color: var(--redeven-filter-edge)');
+    expect(selection).toContain('color: var(--redeven-filter-fg)');
+    expect(selection).toContain('transition: none');
   });
 
   it('renders facts rows, endpoint copy inputs, and pinned sections in the environment library', () => {
