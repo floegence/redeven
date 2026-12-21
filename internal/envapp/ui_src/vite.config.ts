@@ -108,7 +108,7 @@ export default defineConfig({
     rolldownOptions: {
       input: { index: path.resolve(import.meta.dirname, 'index.html'), access: path.resolve(import.meta.dirname, 'access.html') },
       output: {
-        codeSplitting: { groups: [{ name: 'shell', tags: ['$initial'], entriesAware: true, entriesAwareMergeThreshold: 12 * 1024 }] },
+        codeSplitting: { groups: [{ name: 'shell', tags: ['$initial'], entriesAware: true, entriesAwareMergeThreshold: 16 * 1024 }] },
       },
     },
   },
