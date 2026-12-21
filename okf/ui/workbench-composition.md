@@ -31,7 +31,7 @@ Use page interaction class for transitions, local Redi heading selectors and pos
 
 Within lazy boundary paint once between large Activity stylesheet adoption and first mount. Reuse resolved component. Require accessible content for readiness.
 
-Below 100% zoom use Floe compact Files/Preview frames at display geometry around isolated world-size documents. Round breadcrumbs to CSS pixels. Keep authorized Monitoring samples/history offscreen. Retain Redi transcript, draft and operation during pan. Respect Floe drag motion. Show new text immediately at full contrast until selected, then reveal future text locally.
+Files and Preview use Floe compact zoom. Keep document layout, focus and selection stable. Follow the pointer and update the percentage once per frame. After 160 ms at a stable scale below 100%, settle visible frames at display size one per frame. Defer offscreen frames until visible. Round breadcrumbs to CSS pixels. Keep authorized Monitoring samples/history offscreen. Retain Redi transcript, draft and operation during pan. Respect Floe drag motion. Show new text immediately at full contrast until selected, then reveal future text locally.
 
 [Loading](page-loading-continuity.md#page-continuity) owns widget Suspense, [companion](flower-activity-companion.md#companion) Redi placement. Avoid inactive mounts and eager providers.
 

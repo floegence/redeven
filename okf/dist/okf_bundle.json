@@ -921,7 +921,7 @@
               "protocol",
               "ui"
             ],
-            "summary": "Pin Floe Boot/Core/Protocol v0.110.1, FloeBrowser v0.1.28, Floeterm terminal-web v0.33.0 and Flowersec Core v8.3.6 (shared by Boot and Protocol). Floeterm supplies Presentation/session exports. Floe owns capture, header visibility, fixed accessory and top-anchored companion. Redeven supplies island content and disclosure.",
+            "summary": "Pin Floe Boot/Core/Protocol v0.110.2, FloeBrowser v0.1.28, Floeterm terminal-web v0.33.0 and Flowersec Core v8.3.6 (shared by Boot and Protocol). Floeterm supplies Presentation/session exports. Floe owns capture, header visibility, fixed accessory and top-anchored companion. Redeven supplies island content and disclosure.",
             "section_count": 3
           },
           {
@@ -12366,7 +12366,7 @@
         "type": "Frontend Contract"
       },
       "body_length": 3330,
-      "summary": "Pin Floe Boot/Core/Protocol v0.110.1, FloeBrowser v0.1.28, Floeterm terminal-web v0.33.0 and Flowersec Core v8.3.6 (shared by Boot and Protocol). Floeterm supplies Presentation/session exports. Floe owns capture, header visibility, fixed accessory and top-anchored companion. Redeven supplies island content and disclosure.",
+      "summary": "Pin Floe Boot/Core/Protocol v0.110.2, FloeBrowser v0.1.28, Floeterm terminal-web v0.33.0 and Flowersec Core v8.3.6 (shared by Boot and Protocol). Floeterm supplies Presentation/session exports. Floe owns capture, header visibility, fixed accessory and top-anchored companion. Redeven supplies island content and disclosure.",
       "sections": [
         {
           "id": "contract",
@@ -12402,7 +12402,7 @@
           "description": "Tests."
         }
       ],
-      "snippet": "Pin Floe Boot/Core/Protocol v0.110.1, FloeBrowser v0.1.28, Floeterm terminal-web v0.33.0 and Flowersec Core v8.3.6 (shared by Boot and Protocol). Floeterm supplies Presentation/session exports. Floe owns capture, header visibility, fixed ac",
+      "snippet": "Pin Floe Boot/Core/Protocol v0.110.2, FloeBrowser v0.1.28, Floeterm terminal-web v0.33.0 and Flowersec Core v8.3.6 (shared by Boot and Protocol). Floeterm supplies Presentation/session exports. Floe owns capture, header visibility, fixed ac",
       "links": [
         {
           "label": "citations",
@@ -29169,15 +29169,15 @@
         "title": "Workbench composition, input and surface lifetime",
         "type": "UI Contract"
       },
-      "body_length": 5720,
+      "body_length": 5894,
       "summary": "Published Floe owns canvas composition and generic input mechanics; Redeven supplies permission, persistence and selected-widget adapters. Pristine runtimes receive one English welcome canvas: two editable notes beside Files, Terminal and Monitoring in three unnamed regions.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "## Composition\nUse published matte palette and drag/preview. Keep actions responsive to sibling changes. Dark canvas floor is 0.21 OKLCH lightness. Maintain #181819 around #0C0C0D Porcelain Dark body through overview zoom. Preserve header, border, shadow, grid and light canvas.\n\nNever reseed existing layouts, including intentionally empty advanced revisions. Published controls localize placeholders.\n\n`workbench_layout_runtime` v6 added sticky-note titles. v7 atomically updates App widget types, identity and replay events, preserving IDs, geometry, revisions and order across restart. Roll back identity conflicts. Layout grants no execution.\n\n## Input ownership\nLocal-scroll props expose `data-floe-canvas-wheel-interactive=\"true\"` and role. Selection markers grant no wheel access. Gate zoom by selected widget. Scope deterministic fit/actual size, Ctrl/Cmd-wheel and `+`, `-`, `0`, `1` to image viewport.\n\n## Surface lifetime\n\nRetain pointer-transparent dense canvas cursor layer between pans. Canvas owns capture and grabbing cursor.\n\nPreserve widgets through selection/load/recovery. Floe owns Dock focus/sort, [navigation](activity-navigation-restoration.md) pins/windows. Selected terminals own wheel even unfocused. Others yield to canvas. Overlays disable retained content. Only Activity activation focuses Web Services address. Keep focus local. Separate hover and `:focus-within` to avoid WebKit hidden-tree traversal via ancestor `:is()`/`:not()`.\n\nUse page interaction class for transitions, local Redi heading selectors and positive Floe gesture selectors to suppress decoration. Negating gestures above relational selectors forces WebKit to traverse unrelated content on press/release.\n\nWithin lazy boundary paint once between large Activity stylesheet adoption and first mount. Reuse resolved component. Require accessible content for readiness.\n\nBelow 100% zoom use Floe compact Files/Preview frames at display geometry around isolated world-size documents. Round breadcrumbs to CSS pixels. Keep authorized Monitoring samples/history offscreen. Retain Redi transcript, draft and operation during pan. Respect Floe drag motion. Show new text immediately at full contrast until selected, then reveal future text locally.\n\n[Loading](page-loading-continuity.md#page-continuity) owns widget Suspense, [companion](flower-activity-companion.md#companion) Redi placement. Avoid inactive mounts and eager providers.\n\n## Integration boundary\nShare Floeterm/floe-webapp mechanics and floating layers. Never infer ownership from DOM or manually convert projected coordinates.",
-          "char_count": 2585
+          "body": "## Composition\nUse published matte palette and drag/preview. Keep actions responsive to sibling changes. Dark canvas floor is 0.21 OKLCH lightness. Maintain #181819 around #0C0C0D Porcelain Dark body through overview zoom. Preserve header, border, shadow, grid and light canvas.\n\nNever reseed existing layouts, including intentionally empty advanced revisions. Published controls localize placeholders.\n\n`workbench_layout_runtime` v6 added sticky-note titles. v7 atomically updates App widget types, identity and replay events, preserving IDs, geometry, revisions and order across restart. Roll back identity conflicts. Layout grants no execution.\n\n## Input ownership\nLocal-scroll props expose `data-floe-canvas-wheel-interactive=\"true\"` and role. Selection markers grant no wheel access. Gate zoom by selected widget. Scope deterministic fit/actual size, Ctrl/Cmd-wheel and `+`, `-`, `0`, `1` to image viewport.\n\n## Surface lifetime\n\nRetain pointer-transparent dense canvas cursor layer between pans. Canvas owns capture and grabbing cursor.\n\nPreserve widgets through selection/load/recovery. Floe owns Dock focus/sort, [navigation](activity-navigation-restoration.md) pins/windows. Selected terminals own wheel even unfocused. Others yield to canvas. Overlays disable retained content. Only Activity activation focuses Web Services address. Keep focus local. Separate hover and `:focus-within` to avoid WebKit hidden-tree traversal via ancestor `:is()`/`:not()`.\n\nUse page interaction class for transitions, local Redi heading selectors and positive Floe gesture selectors to suppress decoration. Negating gestures above relational selectors forces WebKit to traverse unrelated content on press/release.\n\nWithin lazy boundary paint once between large Activity stylesheet adoption and first mount. Reuse resolved component. Require accessible content for readiness.\n\nFiles and Preview use Floe compact zoom. Keep document layout, focus and selection stable. Follow the pointer and update the percentage once per frame. After 160 ms at a stable scale below 100%, settle visible frames at display size one per frame. Defer offscreen frames until visible. Round breadcrumbs to CSS pixels. Keep authorized Monitoring samples/history offscreen. Retain Redi transcript, draft and operation during pan. Respect Floe drag motion. Show new text immediately at full contrast until selected, then reveal future text locally.\n\n[Loading](page-loading-continuity.md#page-continuity) owns widget Suspense, [companion](flower-activity-companion.md#companion) Redi placement. Avoid inactive mounts and eager providers.\n\n## Integration boundary\nShare Floeterm/floe-webapp mechanics and floating layers. Never infer ownership from DOM or manually convert projected coordinates.",
+          "char_count": 2759
         },
         {
           "id": "boundaries",
@@ -29351,5 +29351,5 @@
       ]
     }
   ],
-  "source_sha256": "57e71c2279680dd1f7838679109d943674bb4cc7ac20e9ad54ad2c4cc2e90ed9"
+  "source_sha256": "bad1f9b143a9a77cdb80d90884490c01157dd7dd962c68be6aa2b684309eba70"
 }

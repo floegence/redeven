@@ -51,9 +51,9 @@
   "dependencies": {
     "@chenglou/pretext": "^0.0.5",
     "@decimalturn/toml-patch": "3.3.6",
-    "@floegence/floe-webapp-boot": "0.110.1",
-    "@floegence/floe-webapp-core": "0.110.1",
-    "@floegence/floe-webapp-protocol": "0.110.1",
+    "@floegence/floe-webapp-boot": "0.110.2",
+    "@floegence/floe-webapp-core": "0.110.2",
+    "@floegence/floe-webapp-protocol": "0.110.2",
     "@floegence/floebrowser": "0.1.28",
     "@floegence/floeterm-terminal-web": "0.33.0",
     "@floegence/flowersec-core": "8.3.6",
