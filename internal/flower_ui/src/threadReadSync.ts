@@ -66,7 +66,10 @@ export function createThreadReadSync(options: {
   };
   return {
     presentedRevision: (id: string) => threads.get(id)?.presented ?? 0,
-    present(id: string, revision: number, confirmed: number) {
+    present(id: string, contentRevision: number, confirmed: number, activityRevision = contentRevision) {
+      // A freshly rendered row can precede its summary. Neither a local row
+      // timestamp nor an unseen summary can advance the other watermark.
+      const revision = Math.min(contentRevision, activityRevision);
       if (disposed || revision <= 0) return;
       let state = threads.get(id);
       if (!state) {

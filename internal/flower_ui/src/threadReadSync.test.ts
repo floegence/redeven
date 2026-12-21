@@ -19,6 +19,18 @@ function setup(send = vi.fn(async (_id: string, revision: number) => status(revi
 afterEach(() => { vi.clearAllTimers(); vi.useRealTimers(); });
 
 describe('thread read synchronization', () => {
+  it('bounds dense edit receipts by both displayed content and reported activity', async () => {
+    const { sync, send } = setup();
+    sync.present('a', 12, 7, 7);
+    await vi.advanceTimersByTimeAsync(60000);
+    expect(send).not.toHaveBeenCalled();
+    sync.present('a', 12, 7, 10);
+    await vi.advanceTimersByTimeAsync(0);
+    sync.present('a', 12, 10, 14);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(send.mock.calls).toEqual([['a', 10], ['a', 12]]);
+    sync.dispose();
+  });
   it('retries in the background with bounded backoff and retains presented evidence', async () => {
     const send = vi.fn(async (_id: string, _revision: number): Promise<FlowerThreadReadStatus> => { throw new Error('offline transport'); });
     const { sync } = setup(send);

@@ -295,7 +295,8 @@ await session.run(async () => {
         );
       } else {
         report.errors.push([op, r.status()]);
-        console.log('HTTP', op, r.status(), r.request().postData()?.slice(0, 256));
+        responses.push(r.json().then((body) => console.log('HTTP', op, r.status(), body.error_code ?? body.error),
+          () => console.log('HTTP', op, r.status())));
       }
     }
   });
@@ -620,6 +621,12 @@ await session.run(async () => {
       await wait(850);
       assert.equal(await selected(), report.retainedSelection);
     }
+    const trace = env.REDEVEN_DENSE_TRACE_FINISH === '1';
+    const events = [];
+    if (trace) {
+      cd.on('Tracing.dataCollected', ({ value }) => events.push(...value));
+      await cd.send('Tracing.start', { categories: 'devtools.timeline,v8,blink.user_timing,disabled-by-default-devtools.timeline' });
+    }
     await region.evaluate((v) => {
       window.stage = 'finish';
       window.firstParagraph = [...v.querySelectorAll('p')].find((p) => p.textContent.startsWith('prose entry 1 '));
@@ -628,6 +635,12 @@ await session.run(async () => {
     finish = true;
     report.published = published;
     await waitUntil(async () => (await status()) === 'success' && (textFirst || (await atTail())), 'final settlement', 60000);
+    if (trace) {
+      const stopped = new Promise((resolve) => cd.once('Tracing.tracingComplete', resolve));
+      await cd.send('Tracing.end');
+      await stopped;
+      await writeFile(out + '/finish-trace.json', JSON.stringify({ traceEvents: events }));
+    }
     if (target) {
       await wait(1200);
       await mark('final-held');
@@ -726,9 +739,6 @@ await session.run(async () => {
     await Promise.all(responses);
     assert(!report.rebuilds.length || report.rebuilds.every((r) => r.recovered), 'unrecovered history');
     assert.equal(report.missedReturns, 0);
-    assert.deepEqual(report.errors, []);
-    assert(report.rss.length > 10);
-    assert(report.counts.settled.rows < 150, 'unbounded mounted history');
     if (process.platform === 'darwin' || process.platform === 'linux') {
       const peak = await fetch(url + '/dense-peak');
       assert(peak.ok);
@@ -736,6 +746,9 @@ await session.run(async () => {
       assert(Number.isSafeInteger(report.peakServerRssBytes) && report.peakServerRssBytes >= 1024 ** 2);
       assert(report.peakServerRssBytes < 1024 ** 3, 'dense edit server exceeded 1 GiB peak RSS');
     }
+    assert.deepEqual(report.errors, []);
+    assert(report.rss.length > 10);
+    assert(report.counts.settled.rows < 150, 'unbounded mounted history');
     report.passed = true;
   } catch (e) {
     await snap('diagnostic').catch(() => {});

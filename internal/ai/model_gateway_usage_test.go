@@ -180,7 +180,7 @@ data: {"type":"message_start","message":{"id":"msg-usage","type":"message","role
 			if err == nil {
 				t.Fatal("unfinished response accepted")
 			}
-			assertTurnUsage(t, result.Usage, TurnUsage{OutputTokensReported: true, InputTokensReported: true, InputTokenScope: "provider_execution", OutputIncludesReasoning: true, TotalTokens: 102, Available: true, InputTokens: 60, OutputTokens: 2, CacheReadTokens: 40})
+			assertTurnUsage(t, result.Usage, TurnUsage{OutputTokensReported: true, InputTokensReported: true, InputTokenScope: "provider_execution", OutputIncludesReasoning: true, TotalTokens: 102, Available: true, InputTokens: 60, OutputTokens: 2, CacheReadTokensReported: true, CacheReadTokens: 40})
 		})
 	}
 }

@@ -455,7 +455,7 @@ func TestBuiltInFileMutationSurface(t *testing.T) {
 				got[definition.Name] = true
 			}
 		}
-		want := map[string]bool{"file_write": true, "file_apply_patch": true}
+		want := map[string]bool{"file_write": true, "file_apply_patch": true, "parent_file_copy": true}
 		if !reflect.DeepEqual(got, want) {
 			t.Fatalf("permission=%s file mutation tools=%v, want=%v", permission, got, want)
 		}

@@ -5614,7 +5614,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       || threadDetailLoadingIDs().has(thread.thread_id) || presented.threadID !== selectedThreadID()
       || presented.sequence !== threadLoadSequence
       || presented.contentRevision !== selectedContentRevision()) return;
-    readSync.present(thread.thread_id, presented.contentRevision, thread.read_status.read_state.last_seen_activity_revision);
+    readSync.present(thread.thread_id, presented.contentRevision, thread.read_status.read_state.last_seen_activity_revision,
+      thread.read_status.snapshot.activity_revision);
   });
 
   const writeClipboardText = async (value: string, label: string) => {

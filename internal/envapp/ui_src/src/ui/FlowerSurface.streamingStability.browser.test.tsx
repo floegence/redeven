@@ -462,6 +462,11 @@ describe('Redi complete interaction subtree stability', () => {
     fixture.replace({ ...current, items: current.items.map(item => item.id === 'tool-2' ? { ...item, activity: { ...item.activity, status: 'running' } }
       : item.id !== 'tool-0' ? item : { ...item, activity: { ...item.activity, status: 'running', presentation: { ...item.activity?.presentation as object, payload: { operation: 'exec', command: 'git status', process_id: 'fixture-process', output: 'Stable terminal output', first_seq: 1, last_seq: 1 } } } }) });
     const runtime = await mountFixture(fixture);
+    // Visibility drives the live process reader. Keep both the file selection
+    // and the terminal visible while the ten disclosures change height.
+    await page.viewport(1280, 2500);
+    runtime.style.height = '2360px';
+    onTestFinished(() => page.viewport(1280, 900));
     for (const button of runtime.querySelectorAll<HTMLButtonElement>('.flower-tool-sequence-toggle[aria-expanded="false"]')) button.click();
     await waitFor(() => runtime.querySelectorAll('[data-flower-activity-item-id]').length === 11);
     // Open the live terminal last. Expanding its neighbors can move it out of
@@ -477,6 +482,9 @@ describe('Redi complete interaction subtree stability', () => {
     const roots = [...runtime.querySelectorAll('.flower-activity-inline-details')];
     for (const selector of ['.flower-activity-terminal-output', '.flower-activity-file-read', '.flower-activity-structured-rows', '.flower-activity-todo-list', '.flower-activity-web-panel', '.flower-activity-file-diff-file', '.flower-activity-inline-detail-line', '.flower-activity-error-panel', '.flower-activity-question-panel', '.flower-activity-subagents-panel', '.flower-activity-web-fetch-panel']) expect(runtime.querySelector(selector), selector).not.toBeNull();
     const button = runtime.querySelector<HTMLButtonElement>('[data-flower-activity-item-id="tool-1"] .flower-activity-file-actions button')!;
+    const bounds = terminal.getBoundingClientRect();
+    expect(bounds.top).toBeGreaterThan(0);
+    expect(bounds.bottom).toBeLessThanOrEqual(window.innerHeight);
     await waitFor(() => fixture.calls.terminal === 1);
     button.focus({ preventScroll: true });
     const code = runtime.querySelector('.flower-activity-file-read-content code')!.firstChild!;
