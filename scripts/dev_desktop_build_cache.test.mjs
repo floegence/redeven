@@ -8,7 +8,7 @@ import path from 'node:path';
 import test from 'node:test';
 import fs from 'node:fs';
 import { syncBuiltinESMExports } from 'node:module';
-import { treeDigest, lookupBuild, recordBuild, buildInputKey, dependencyDigests, captureRustToolchain, rendererKey, embeddedDigest, reusableComponent } from './dev_desktop_build_cache.mjs';
+import { treeDigest, lookupBuild, recordBuild, buildInputKey, dependencyDigests, captureRustToolchain, componentKeys, embeddedDigests, reusableComponent, restoreNative } from './dev_desktop_build_cache.mjs';
 import { captureSourceBuildIdentity } from './source_build_identity.mjs';
 
 function fixture(t) {
@@ -78,30 +78,40 @@ test('Go scratch directories are not build inputs; compiler flags remain inputs'
   assert.deepEqual(buildGoEnvironment({ GOTMPDIR: '/scratch/one', GOGCCFLAGS: 'temporary', CGO_ENABLED: '1' }), { CGO_ENABLED: '1' });
 });
 
+function addNativeComponents(f) {
+  mkdirSync(path.join(f.bundle, 'computer'));
+  for (const file of ['redevplugin-runtime', '.redevplugin-release-artifacts-verified.json', 'REDEVPLUGIN_RUNTIME.spdx.json',
+    'REDEVPLUGIN_THIRD_PARTY_NOTICES.md', 'redevplugin-runtime.pem', 'redevplugin-runtime.provenance.json', 'redevplugin-runtime.sig', 'computer/node']) {
+    writeFileSync(path.join(f.bundle, file), 'original');
+  }
+}
+
 test('only verified renderer bytes survive a backend-only edit or commit', t => {
   const f = fixture(t);
-  const directories = ['internal/envapp/ui/dist/env', 'internal/plugin_flower_ui/dist', 'internal/codeapp/ui/dist', 'internal/ai/worker_models'];
+  const directories = ['internal/envapp/ui/dist/env', 'internal/plugin_flower_ui/dist', 'internal/codeapp/ui/dist', 'internal/ai/worker_models', 'okf/dist'];
   writeFileSync(path.join(f.root, '.gitignore'), 'desktop/dist/\ninternal/**/dist/\n');
   for (const directory of directories) {
     mkdirSync(path.join(f.root, directory), { recursive: true });
     writeFileSync(path.join(f.root, directory, 'index.js'), 'good');
   }
   const context = () => ({ ...f.context(), source: captureSourceBuildIdentity(f.root, undefined, { renderer: true }), environment: { REDEVEN_DESKTOP_BUNDLE_COMMIT: f.git('rev-parse', 'HEAD').toString().trim() } });
-  const before = context(), key = rendererKey(before);
-  recordBuild(f.root, f.state, before, f.bundle, embeddedDigest(f.root));
+  addNativeComponents(f);
+  const before = context(), key = componentKeys(before);
+  recordBuild(f.root, f.state, before, f.bundle, embeddedDigests(f.root));
   writeFileSync(path.join(f.root, 'internal/backend.go'), 'package backend');
   f.git('add', '.'); f.git('commit', '-qm', 'backend only');
-  assert.equal(rendererKey(context()), key);
+  assert.equal(componentKeys(context()).desktop, key.desktop);
+  assert.notEqual(componentKeys(context()).plugin, key.plugin);
   assert.ok(lookupBuild(f.root, f.state, context()).reason);
-  for (const stage of ['desktop', 'embeds']) assert.equal(reusableComponent(f.root, f.state, key, stage), true);
+  for (const stage of ['desktop', 'env', 'code']) assert.equal(reusableComponent(f.root, f.state, key, stage), true);
   replaceBytesPreservingTimes(path.join(f.root, directories[1], 'index.js'), 'oops');
-  assert.equal(reusableComponent(f.root, f.state, key, 'embeds'), false);
+  assert.equal(reusableComponent(f.root, f.state, key, 'env'), false);
   assert.equal(reusableComponent(f.root, f.state, key, 'desktop'), true);
   writeFileSync(path.join(f.root, 'input.ts'), 'UI changed');
-  assert.notEqual(rendererKey(context()), key);
-  assert.equal(reusableComponent(f.root, f.state, rendererKey(context()), 'desktop'), false);
-  assert.notEqual(rendererKey({ ...before, dependencies: ['changed'] }), key);
-  assert.notEqual(rendererKey({ ...before, environment: { VITE_SETTING: 'value' } }), key);
+  assert.notEqual(componentKeys(context()).desktop, key.desktop);
+  assert.equal(reusableComponent(f.root, f.state, componentKeys(context()), 'desktop'), false);
+  assert.notEqual(componentKeys({ ...before, dependencies: [['desktop', 'changed']] }).desktop, key.desktop);
+  assert.notEqual(componentKeys({ ...before, environment: { VITE_SETTING: 'value' } }).env, key.env);
 });
 
 test('dependency digest checks bytes even when mtimes are restored and rejects external symlinks', t => {
@@ -235,4 +245,124 @@ test('development profiles never follow a branch or treat persisted state as a b
   assert.match(source, /IMPORTANT: Profile identity follows the checkout, not its current branch/);
   assert.match(source, /DEVELOPMENT_OWNER="\$\{checkout_name\}-\$\{checkout_checksum\}"/);
   assert.match(source, /Clearing\nbuild caches does not migrate or repair persisted data/);
+});
+
+function independentInputs(t) {
+  const f = fixture(t);
+  function edit(name, text = 'edited') {
+    const filename = path.join(f.root, name);
+    mkdirSync(path.dirname(filename), { recursive: true });
+    writeFileSync(filename, text);
+  }
+  const context = () => ({ ...f.context(), environment: {}, source: captureSourceBuildIdentity(f.root, undefined, { renderer: true }) });
+  return { ...f, edit, context };
+}
+
+test('README edits keep a verified runtime at the same commit but remain in the source freeze', t => {
+  const f = independentInputs(t), before = f.context();
+  recordBuild(f.root, f.state, before, f.bundle);
+  f.edit('README.md');
+  assert.notEqual(f.context().source.digest, before.source.digest);
+  assert.throws(() => lookupBuild(f.root, f.state, before), /Source changed/);
+  assert.equal(lookupBuild(f.root, f.state, f.context()).bundle, f.bundle);
+  f.git('add', 'README.md'); f.git('commit', '-qm', 'documentation');
+  assert.ok(lookupBuild(f.root, f.state, f.context()).reason);
+});
+
+test('component keys separate OKF, backend, native, renderers and shared inputs', async t => {
+  const f = independentInputs(t);
+  for (const [name, affected] of [
+    ['README.zh-CN.md', []], ['okf/index.md', ['okf']], ['internal/okf/builder.go', ['okf']], ['cmd/redeven/main.go', []],
+    ['desktop/native/computer-host/Package.swift', ['computer']],
+    ['desktop/src/main/main.ts', ['desktop']], ['internal/envapp/ui_src/src/main.tsx', ['env']],
+    ['internal/codeapp/ui_src/src/inject.ts', ['code']],
+    ['desktop/src/shared/theme.ts', ['desktop', 'env', 'computer']],
+    ['internal/flower_ui/src/view.tsx', ['desktop', 'env']],
+    ['scripts/build_assets.sh', ['desktop', 'env', 'code', 'okf', 'computer', 'plugin']],
+  ]) {
+    const before = f.context(), keys = componentKeys(before);
+    f.edit(name);
+    const after = f.context(), changed = componentKeys(after);
+    assert.notEqual(after.source.digest, before.source.digest);
+    assert.deepEqual(Object.keys(keys).filter(k => keys[k] !== changed[k]).sort(), affected.sort(), name);
+    if (name.startsWith('okf/')) assert.notEqual(buildInputKey(before), buildInputKey(after));
+  }
+});
+
+test('development dependency reuse requires an intact snapshot and catches restored times', async t => {
+  const { inspectDependencies } = await import('./dev_desktop_build_cache.mjs');
+  const f = fixture(t);
+  for (const dir of ['desktop', 'internal/envapp/ui_src', 'internal/codeapp/ui_src']) {
+    mkdirSync(path.join(f.root, dir, 'node_modules'), { recursive: true });
+    writeFileSync(path.join(f.root, dir, 'node_modules/module'), 'original');
+  }
+  const first = await inspectDependencies(f.root);
+  const hit = await inspectDependencies(f.root, first);
+  assert.deepEqual(hit.dependencies, first.dependencies);
+  if (process.platform === 'darwin' && fs.statfsSync(f.root).type === 0x1a) assert.equal(hit.reused, 3);
+  const file = path.join(f.root, 'desktop/node_modules/module');
+  replaceBytesPreservingTimes(file, 'replaced');
+  const next = await inspectDependencies(f.root, first);
+  assert.notEqual(first.dependencies[0][1], next.dependencies[0][1]);
+  assert.deepEqual(next.dependencies, await dependencyDigests(f.root));
+  chmodSync(file, 0o755);
+  const mode = await inspectDependencies(f.root, next);
+  assert.notEqual(mode.dependencies[0][1], next.dependencies[0][1]);
+  symlinkSync(path.join(f.root, 'input.ts'), file + '.link');
+  await assert.rejects(inspectDependencies(f.root, mode), /leaves its package/);
+});
+
+
+test('sealed native resources preserve executable modes and refuse stale, damaged or redirected inputs', t => {
+  const f = independentInputs(t);
+  addNativeComponents(f);
+  for (const name of ['internal/envapp/ui/dist/env', 'internal/plugin_flower_ui/dist', 'internal/codeapp/ui/dist', 'internal/ai/worker_models', 'okf/dist']) f.edit(name + '/asset');
+  const dir = path.join(f.bundle, 'computer'), binary = path.join(dir, 'node');
+  const dest = path.join(f.state, 'stage');
+  mkdirSync(dest);
+  chmodSync(binary, 0o555);
+  chmodSync(dir, 0o555);
+  const ctx = f.context(), keys = componentKeys(ctx), embeds = embeddedDigests(f.root);
+  recordBuild(f.root, f.state, ctx, f.bundle, embeds);
+  assert.equal(restoreNative(f.state, {}, 'computer', dest), false);
+  assert.ok(restoreNative(f.state, keys, 'computer', dest));
+  assert.ok(restoreNative(f.state, keys, 'plugin', dest));
+  assert.equal(treeDigest(dir), treeDigest(path.join(dest, 'computer')));
+  assert.throws(() => restoreNative(f.state, keys, 'computer', dest), /EEXIST/);
+  chmodSync(dir, 0o755);
+  chmodSync(binary, 0o644);
+  assert.equal(restoreNative(f.state, keys, 'computer', dest), false);
+  replaceBytesPreservingTimes(path.join(f.bundle, 'redevplugin-runtime'), 'modified');
+  assert.equal(restoreNative(f.state, keys, 'plugin', dest), false);
+  const receipt = path.join(f.state, 'desktop/dev-build-v1.json');
+  const before = readFileSync(receipt, 'utf8');
+  const expected = treeDigest(path.join(f.root, 'desktop/dist'));
+  f.edit('desktop/dist/main.js', 'modified');
+  assert.throws(() => recordBuild(f.root, f.state, ctx, f.bundle, embeds, expected), /Reused Desktop/);
+  f.edit('okf/dist/asset', 'modified');
+  assert.throws(() => embeddedDigests(f.root, embeds), /Reused renderer/);
+  assert.throws(() => recordBuild(f.root, f.state, ctx, f.bundle, embeds), /Embedded assets changed/);
+  assert.equal(readFileSync(receipt, 'utf8'), before);
+});
+
+test('digest ignores only volatile caches and never admits links into them', t => {
+  const f = independentInputs(t), dir = path.join(f.root, 'desktop/dist');
+  f.edit('desktop/dist/.vite/value');
+  symlinkSync('.vite/value', path.join(dir, 'indirect'));
+  assert.throws(() => treeDigest(dir, { dependencies: true }), /ignored cache/);
+});
+
+test('witness-only changes refresh a valid receipt, and unsealed edits invalidate reuse', t => {
+  const f = independentInputs(t), ctx = f.context();
+  ctx.dependencies = ['desktop', 'internal/envapp/ui_src', 'internal/codeapp/ui_src'].map(dir => [dir, 'a'.repeat(64)]);
+  recordBuild(f.root, f.state, ctx, f.bundle);
+  const next = { ...ctx, witnesses: Object.fromEntries(ctx.dependencies.map(([dir, digest]) => [dir, { digest, generation: 'b'.repeat(64) }])) };
+  assert.equal(lookupBuild(f.root, f.state, next).bundle, f.bundle);
+  const file = path.join(f.state, 'desktop/dev-build-v1.json');
+  const saved = JSON.parse(readFileSync(file, 'utf8'));
+  assert.deepEqual(saved.witnesses, next.witnesses);
+  assert.equal(lookupBuild(f.root, f.state, next).bundle, f.bundle);
+  writeFileSync(file, JSON.stringify({ ...saved, witnesses: {} }));
+  assert.ok(lookupBuild(f.root, f.state, next).reason);
+  assert.equal(reusableComponent(f.root, f.state, componentKeys(ctx), 'desktop'), false);
 });

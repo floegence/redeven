@@ -10,6 +10,7 @@ const desktopDir = path.dirname(fileURLToPath(import.meta.url));
 export default defineConfig({
   root: path.resolve(desktopDir, 'src', 'welcome'),
   base: './',
+  define: { 'import.meta.env.REDEVEN_DEV_STARTUP': JSON.stringify(process.env.REDEVEN_ASSET_BUILD_PROFILE === 'development') },
   plugins: [solid({ babel: { compact: true } }), tailwindcss()],
   publicDir: false,
   resolve: {

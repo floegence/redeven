@@ -29,6 +29,11 @@ async function main(): Promise<void> {
   }
 
   render(() => <DesktopWelcomeShell {...props} />, root);
+  if (import.meta.env.REDEVEN_DEV_STARTUP) {
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      if (root.childElementCount) console.debug('[dev-startup] launcher rendered');
+    }));
+  }
 }
 
 void main();

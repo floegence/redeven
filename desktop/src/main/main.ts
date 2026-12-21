@@ -31,6 +31,7 @@ import {
 } from './gatewayRefreshProgress';
 import { gatewayConnectionFromSetup, verifyGatewayConnectionChange } from './gatewayRegistration';
 import { DesktopWelcomeRuntimePoller } from './desktopWelcomeRuntimePoller';
+import { devStartupTiming } from './devStartupTiming';
 import { RuntimeSessionHandoff, runtimeSessionMatchesTarget, runtimeRestartDocumentMatches } from './runtimeSessionHandoff';
 import { sessionRestartDocumentURL, SESSION_RESTART_REOPEN_URL, SESSION_RESTART_CENTER_URL } from './sessionRestartDocument';
 import { SESSION_RESTART_INIT, SESSION_RESTART_REGISTER, SESSION_RESTART_PREPARE, SESSION_RESTART_CANCEL, SESSION_RESTART_SUBMIT, SESSION_RESTART_READ, SESSION_RESTART_RESTORED } from '../shared/sessionRestartIPC';
@@ -8133,6 +8134,8 @@ function windowSurfaceForRole(role: CreateBrowserWindowArgs['role']): DesktopWin
   return role === 'launcher' ? 'utility' : 'session';
 }
 
+let recordDevStartup: ReturnType<typeof devStartupTiming>;
+
 function createBrowserWindow(args: CreateBrowserWindowArgs): DesktopTrackedWindow {
   const spec = resolveDesktopWindowSpec(args.targetURL, Boolean(args.parent));
   const attachToParent = Boolean(args.parent) && spec.attachToParent !== false;
@@ -8242,7 +8245,14 @@ function createBrowserWindow(args: CreateBrowserWindowArgs): DesktopTrackedWindo
       isMainFrame,
     });
   });
+  if (recordDevStartup && args.role === 'launcher') {
+    win.once('show', () => { void recordDevStartup?.('visible'); });
+  }
   win.webContents.on('console-message', (event) => {
+    if (recordDevStartup && args.role === 'launcher' && event.message === '[dev-startup] launcher rendered'
+      && event.frame === win.webContents.mainFrame && win.webContents.getURL() === args.targetURL) {
+      void recordDevStartup('launcherRendered');
+    }
     if (!shouldCaptureElectronBootstrapConsoleMessage(event)) {
       return;
     }
@@ -20665,6 +20675,11 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   app.whenReady().then(async () => {
+    if (!app.isPackaged && process.env.REDEVEN_DESKTOP_DEV_INSTANCE_ID?.trim()) {
+      recordDevStartup = devStartupTiming(path.join(preferencesPaths().stateRoot, 'desktop'),
+        Number(process.env.REDEVEN_DEV_STARTED_MS), Number(process.env.REDEVEN_DEV_HANDOFF_MS));
+      void recordDevStartup?.('electronReady');
+    }
     installDesktopDiagnosticsHooks(session.defaultSession);
     void hostApplicationComponents.maintainCache().catch(error => { console.warn('[redeven:component-cache]', error); });
     registerDesktopProtocolClient();

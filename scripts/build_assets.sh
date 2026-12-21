@@ -122,21 +122,29 @@ if [ "${1:-}" = --locked-embeds ]; then
   emit=$1; shift
   export SCRIPT_DIR ROOT_DIR
   export -f build_codeapp_ui build_okf_bundle
-  reuse=no
-  if [ -n "${REDEVEN_DEV_RENDERER_KEY:-}" ]; then
-    reuse=$(node "$SCRIPT_DIR/dev_desktop_build_cache.mjs" reuse "$ROOT_DIR" "$REDEVEN_STATE_ROOT" "$REDEVEN_DEV_RENDERER_KEY" embeds)
-  fi
-  if [ "$reuse" = yes ]; then
-    ui_pkg_log 'Reusing verified embedded renderer assets.'
-    build_okf_bundle
-  else
-    node "$SCRIPT_DIR/run_parallel_builds.mjs" \
-      --task Env-App sh -ec "$emit" \
-      --task Code-App bash -euc 'source "$SCRIPT_DIR/ui_package_common.sh"; build_codeapp_ui' \
-      --task Knowledge bash -euc 'source "$SCRIPT_DIR/ui_package_common.sh"; build_okf_bundle'
+  tasks=()
+  reused=()
+  for component in env code okf; do
+    reuse=''
+    if [ -n "${REDEVEN_DEV_COMPONENT_KEYS:-}" ]; then
+      reuse=$(node "$SCRIPT_DIR/dev_desktop_build_cache.mjs" reuse "$ROOT_DIR" "$REDEVEN_STATE_ROOT" "$REDEVEN_DEV_COMPONENT_KEYS" "$component")
+    fi
+    reused+=("$reuse")
+    if [ -n "$reuse" ]; then
+      ui_pkg_log "Reusing verified $component assets."
+    elif [ "$component" = env ]; then
+      tasks+=(--task Env-App sh -ec "$emit")
+    elif [ "$component" = okf ]; then
+      tasks+=(--task Knowledge bash -euc 'source "$SCRIPT_DIR/ui_package_common.sh"; build_okf_bundle')
+    else
+      tasks+=(--task Code-App bash -euc 'source "$SCRIPT_DIR/ui_package_common.sh"; build_codeapp_ui')
+    fi
+  done
+  if [ "${#tasks[@]}" -gt 0 ]; then
+    node "$SCRIPT_DIR/run_parallel_builds.mjs" "${tasks[@]}"
   fi
   if [ -n "${REDEVEN_DEV_EMBED_RECEIPT:-}" ]; then
-    node "$SCRIPT_DIR/dev_desktop_build_cache.mjs" embeds "$ROOT_DIR" > "$REDEVEN_DEV_EMBED_RECEIPT"
+    node "$SCRIPT_DIR/dev_desktop_build_cache.mjs" embeds "$ROOT_DIR" "${reused[@]}" > "$REDEVEN_DEV_EMBED_RECEIPT"
   fi
   exec "$@"
 fi

@@ -62,7 +62,10 @@ if (process.env.FAKE_SESSION_CASE === 'system-proxy') {
 }
 JS
 cat > "$FAKE_SCRIPTS/dev_desktop_build_cache.mjs" <<'JS'
-if (process.argv[2] === 'capture') console.log('{}');
+import { captureSourceBuildIdentity } from './source_build_identity.mjs';
+if (process.argv[2] === 'capture') console.log(JSON.stringify({source: captureSourceBuildIdentity(process.argv[3])}));
+if (process.argv[2] === 'source') console.log(JSON.stringify(JSON.parse(process.argv[5]).source));
+if (process.argv[2] === 'compare' && process.argv[5] !== process.argv[6]) throw Error('Source changed during build');
 if (process.argv[2] === 'key') console.log('a'.repeat(64));
 if (process.argv[2] === 'lookup' && process.env.FAKE_SESSION_CASE === 'cache-hit') {
   const fs = await import('node:fs'), path = await import('node:path'), crypto = await import('node:crypto');

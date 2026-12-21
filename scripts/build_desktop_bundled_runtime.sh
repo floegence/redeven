@@ -327,12 +327,40 @@ function fail(message) {
 NODE
 }
 
+restore_development_component() {
+  local component="$1" destination="$2" reused
+  if [[ "${REDEVEN_DESKTOP_BUNDLE_PROVENANCE:-}" != development_bundle || -z "${REDEVEN_DEV_COMPONENT_KEYS:-}" ]]; then
+    return 1
+  fi
+  reused=$(node "$SCRIPT_DIR/dev_desktop_build_cache.mjs" restore "$ROOT_DIR" "$REDEVEN_STATE_ROOT" "$REDEVEN_DEV_COMPONENT_KEYS" "$component" "$destination") || exit 1
+  if [[ "$reused" == yes ]]; then
+    ui_pkg_log "Reusing verified $component resources."
+    return 0
+  fi
+  return 1
+}
+
+stage_development_computer() {
+  if restore_development_component computer "$1"; then
+    if [[ "$2" == darwin ]]; then
+      local app='Redeven Desktop Access Dev.app'
+      if [[ -n "${REDEVEN_DESKTOP_MAC_IDENTITY:-}" ]]; then app='Redeven Desktop Access.app'; fi
+      node "$SCRIPT_DIR/desktop_access_signing.mjs" >/dev/null
+      /usr/bin/codesign --verify --strict "$1/computer/$app"
+      /usr/bin/codesign --verify --strict "$1/computer/redeven-browser-bridge"
+    fi
+    return 0
+  fi
+  node "$SCRIPT_DIR/stage_computer_resources.mjs" "$1/computer" "$2" "$3"
+}
+
 stage_redevplugin_runtime() {
   local bundle_dir="$1"
   local goos="$2"
   local goarch="$3"
   local tmpdir
 
+  restore_development_component plugin "$bundle_dir" && return 0
   tmpdir="$(mktemp -d "$(dirname -- "$bundle_dir")/.plugin.XXXXXX")"
   ui_pkg_log "Building the verified ReDevPlugin runtime from published source crates..."
   if ! "$SCRIPT_DIR/stage_redevplugin_release_artifacts.sh" \
@@ -378,8 +406,10 @@ bundle_from_source() {
   fi
 
   local build_time="${REDEVEN_DESKTOP_BUNDLE_BUILD_TIME:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}"
-  local source_identity
-  source_identity=$(node "$SCRIPT_DIR/source_build_identity.mjs" capture "$ROOT_DIR" "$commit")
+  local source_identity="${6:-}"
+  if [[ -z "$source_identity" ]]; then
+    source_identity=$(node "$SCRIPT_DIR/source_build_identity.mjs" capture "$ROOT_DIR" "$commit")
+  fi
 
   ui_pkg_log "Building desktop bundled runtime from the current repository..."
   ui_pkg_log "TARGET: ${goos}-${goarch}"
@@ -464,16 +494,22 @@ main() {
     mkdir -p "$working_bundle"
     if [ "${REDEVEN_DESKTOP_BUNDLE_PROVENANCE:-}" = development_bundle ]; then
       local source_identity node_arch="$goarch"
-      source_identity=$(node "$SCRIPT_DIR/source_build_identity.mjs" capture "$ROOT_DIR" "$bundle_commit")
+      source_identity="${REDEVEN_DEV_SOURCE_IDENTITY:-}"
+      if [[ -z "$source_identity" ]]; then
+        source_identity=$(node "$SCRIPT_DIR/source_build_identity.mjs" capture "$ROOT_DIR" "$bundle_commit")
+      elif [[ "$(git -C "$ROOT_DIR" rev-parse --verify --end-of-options "${bundle_commit}^{commit}")" != "$(git -C "$ROOT_DIR" rev-parse HEAD)" ]]; then
+        ui_pkg_die 'The checkout no longer matches the requested commit.'
+      fi
       [ "$node_arch" != amd64 ] || node_arch=x64
       # Distinct outputs share read-only source/dependencies. Go still waits for
       # embedded assets inside bundle_from_source; publication waits for all.
       export SCRIPT_DIR ROOT_DIR
-      export -f bundle_from_source compile_runtime build_go_command stage_redevplugin_runtime ui_pkg_log ui_pkg_die
+      export -f bundle_from_source compile_runtime build_go_command stage_redevplugin_runtime stage_development_computer restore_development_component ui_pkg_log ui_pkg_die
       node "$SCRIPT_DIR/run_parallel_builds.mjs" \
-        --task Assets-Go bash -euc 'bundle_from_source "$@"' build "$goos" "$goarch" "$working_bundle_path" "$bundle_version" "$bundle_commit" \
+        --task Go-modules node "$SCRIPT_DIR/dev_desktop_go_modules.mjs" \
+        --task Assets-Go bash -euc 'bundle_from_source "$@"' build "$goos" "$goarch" "$working_bundle_path" "$bundle_version" "$bundle_commit" "$source_identity" \
         --task Plugin bash -euc 'stage_redevplugin_runtime "$@"' build "$working_bundle" "$goos" "$goarch" \
-        --task Computer node "$SCRIPT_DIR/stage_computer_resources.mjs" "$working_bundle/computer" "$goos" "$node_arch"
+        --task Computer bash -euc 'stage_development_computer "$@"' build "$working_bundle" "$goos" "$node_arch"
       node "$SCRIPT_DIR/source_build_identity.mjs" verify "$ROOT_DIR" "$source_identity"
     else
       bundle_from_source "$goos" "$goarch" "$working_bundle_path" "$bundle_version" "$bundle_commit"

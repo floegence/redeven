@@ -12,18 +12,38 @@ const generatedBuildOutputs = new Set([
   'okf/dist/okf_bundle.sha256',
 ]);
 
+// Surfaces share Desktop types, styles and Env App modules. Exclude only
+// independently owned inputs. Unknown paths and build scripts affect all.
+function componentInputs(name) {
+  if (/^README(?:\.[a-z]{2}(?:-[A-Z]{2})?)?\.md$/u.test(name)) return [];
+  const runtime = ['build'];
+  if (/^(?:okf\/|cmd\/okf-bundle\/|internal\/okf\/)/u.test(name)) return [...runtime, 'okf'];
+  if (/^(?:cmd|internal)\/.*\.go$/u.test(name) && !/\/(?:[^/]*_ui|ui|ui_src)\//u.test(name)) {
+    // The native browser bridge is the only Go program in Computer.
+    return /^(?:cmd\/redeven\/|cmd\/redeven-gateway\/)/u.test(name) ? runtime : [...runtime, 'computer'];
+  }
+  if (name.startsWith('internal/codeapp/ui_src/')) return [...runtime, 'code'];
+  if (/^(?:desktop\/native\/computer-host\/|browser-extension\/)/u.test(name)) return [...runtime, 'computer'];
+  if (/^desktop\/src\/(?:main|build|preload|welcome)\//u.test(name)) return [...runtime, 'desktop'];
+  if (/^internal\/envapp\/ui_src\/(?:src\/main\.tsx|vite[^/]*\.ts|index\.html)$/u.test(name)) return [...runtime, 'env'];
+  if (/^internal\/(?:flower_ui|plugin_flower_ui|tessiven_ui)\//u.test(name)) return [...runtime, 'desktop', 'env'];
+  if (/^(?:desktop\/|internal\/envapp\/ui_src\/)/u.test(name)) return [...runtime, 'desktop', 'env', 'computer'];
+  return [...runtime, 'desktop', 'env', 'code', 'okf', 'computer', 'plugin'];
+}
+
 // One in-memory identity covers committed and uncommitted build inputs.
 // Generated outputs and ignored dependencies are owned by their build steps.
 export function captureSourceBuildIdentity(root, expectedCommit, { renderer = false } = {}) {
   const git = (...args) => execFileSync('git', args, { cwd: root, maxBuffer: 32 * 1024 * 1024 });
   const head = git('rev-parse', 'HEAD').toString().trim();
-  if (expectedCommit && git('rev-parse', `${expectedCommit}^{commit}`).toString().trim() !== head) {
+  if (expectedCommit && git('rev-parse', '--verify', '--end-of-options', `${expectedCommit}^{commit}`).toString().trim() !== head) {
     throw new Error('Source changed during build: the checkout no longer matches the requested commit. Restart the build from a stable checkout.');
   }
   const files = [...new Set(git('ls-files', '--cached', '--others', '--exclude-standard', '-z')
     .toString().split('\0').filter(Boolean))].sort();
   const digest = createHash('sha256');
-  const rendererDigest = renderer && createHash('sha256');
+  const components = renderer && Object.fromEntries(['build', 'desktop', 'env', 'code', 'okf', 'computer', 'plugin']
+    .map(name => [name, createHash('sha256')]));
   let hasLink = false;
   for (const name of files) {
     if (generatedBuildOutputs.has(name)) continue;
@@ -33,13 +53,12 @@ export function captureSourceBuildIdentity(root, expectedCommit, { renderer = fa
       if (error.code !== 'ENOENT') throw error;
       continue;
     }
-    const backendGo = /^(?:cmd|internal)\/.*\.go$/u.test(name) && !/\/(?:[^/]*_ui|ui|ui_src)\//u.test(name);
-    const rendererInput = rendererDigest && !backendGo;
-    const update = value => { digest.update(value); if (rendererInput) rendererDigest.update(value); };
+    const leaf = renderer && createHash('sha256');
+    const update = value => { digest.update(value); if (leaf) leaf.update(value); };
     update(JSON.stringify(name) + '\0');
     if (stat.isSymbolicLink()) { hasLink = true; update('link\0' + readlinkSync(file)); }
     else if (stat.isFile()) {
-      const fd = openSync(file, constants.O_RDONLY | constants.O_NOFOLLOW);
+      const fd = openSync(file, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
       try {
         const opened = fstatSync(fd);
         if (!opened.isFile() || opened.dev !== stat.dev || opened.ino !== stat.ino) {
@@ -47,16 +66,27 @@ export function captureSourceBuildIdentity(root, expectedCommit, { renderer = fa
         }
         update(`${opened.mode & 0o111}\0${opened.size}\0`);
         update(readFileSync(fd));
+        const after = fstatSync(fd);
+        if (after.size !== opened.size || after.ctimeMs !== opened.ctimeMs || after.mtimeMs !== opened.mtimeMs) {
+          throw new Error('Source changed during build identity capture: ' + name);
+        }
       } finally {
         closeSync(fd);
       }
     } else throw new Error(`Unsupported source build input: ${name}`);
     update('\0');
+    if (leaf) {
+      const bytes = leaf.digest();
+      for (const component of componentInputs(name)) components[component].update(bytes);
+    }
   }
   if (git('rev-parse', 'HEAD').toString().trim() !== head) {
     throw new Error('Source changed during build identity capture. Restart the build from a stable checkout.');
   }
-  return { head, digest: digest.digest('hex'), ...(renderer && { renderer: hasLink ? null : rendererDigest.digest('hex') }) };
+  const identity = { head, digest: digest.digest('hex') };
+  if (renderer) identity.components = hasLink ? null : Object.fromEntries(
+    Object.entries(components).map(([name, hash]) => [name, hash.digest('hex')]));
+  return identity;
 }
 
 export function verifySourceBuildIdentity(root, expected) {

@@ -793,7 +793,8 @@ ensure_desktop_dependencies() {
 
 prepare_instance_bundle_snapshot() {
 	local source_identity="$1"
-	local renderer_key="$2" desktop_reuse=no
+	local component_keys="$2" before_context="$3" preparation_start="$4" phase_start
+	DEVELOPMENT_DESKTOP_DIGEST=''
 	local snapshots_root build_root working_bundle manifest_digest snapshot_root
 	snapshots_root="$DEVELOPMENT_STATE_ROOT/desktop/bundles"
 	mkdir -p "$snapshots_root"
@@ -801,10 +802,10 @@ prepare_instance_bundle_snapshot() {
 	working_bundle="$build_root/bundle"
 	local build_status=0
 	local tasks=(--task Runtime npm run prepare:bundled-runtime)
-	if [ -n "$renderer_key" ]; then
-		desktop_reuse=$(node "$SCRIPT_DIR/dev_desktop_build_cache.mjs" reuse "$ROOT_DIR" "$DEVELOPMENT_STATE_ROOT" "$renderer_key" desktop)
+	if [ -n "$component_keys" ]; then
+		DEVELOPMENT_DESKTOP_DIGEST=$(node "$SCRIPT_DIR/dev_desktop_build_cache.mjs" reuse "$ROOT_DIR" "$DEVELOPMENT_STATE_ROOT" "$component_keys" desktop)
 	fi
-	if [ "$desktop_reuse" = yes ]; then
+	if [ -n "$DEVELOPMENT_DESKTOP_DIGEST" ]; then
 		ui_pkg_log 'Reusing verified Desktop renderer build.'
 	else
 		tasks=(--task Desktop sh -ec 'rm -rf -- dist && exec npm run build' "${tasks[@]}")
@@ -812,8 +813,8 @@ prepare_instance_bundle_snapshot() {
 	REDEVEN_DESKTOP_BUNDLE_OUTPUT_DIR="$working_bundle" \
 		npm_config_update_notifier=false \
 		REDEVEN_DESKTOP_BUNDLE_PROVENANCE=development_bundle \
-		REDEVEN_DEV_RENDERER_KEY="$renderer_key" REDEVEN_DEV_FORCE_BUILD="$REBUILD" \
-		REDEVEN_DEV_EMBED_RECEIPT="$build_root/embeds.sha256" \
+		REDEVEN_DEV_SOURCE_IDENTITY="$source_identity" REDEVEN_DEV_COMPONENT_KEYS="$component_keys" REDEVEN_DEV_FORCE_BUILD="$REBUILD" \
+		REDEVEN_DEV_EMBED_RECEIPT="$build_root/embeds.json" \
 		node "$SCRIPT_DIR/run_parallel_builds.mjs" "${tasks[@]}" &
 	BUILD_HELPER_PID=$!
 	wait "$BUILD_HELPER_PID" || build_status=$?
@@ -827,19 +828,24 @@ prepare_instance_bundle_snapshot() {
 		rm -rf "$build_root"
 		return "$build_status"
 	fi
-	if ! node "$SCRIPT_DIR/source_build_identity.mjs" verify "$ROOT_DIR" "$source_identity"; then
+	ui_pkg_log "Parallel Desktop and Runtime preparation: $((SECONDS - preparation_start))s"
+	phase_start=$SECONDS
+	ui_pkg_log "Rechecking build inputs before publishing the snapshot..."
+	if ! after_context=$(node "$SCRIPT_DIR/dev_desktop_build_cache.mjs" capture "$ROOT_DIR" "$DEVELOPMENT_STATE_ROOT" "$before_context") ||
+		! node "$SCRIPT_DIR/dev_desktop_build_cache.mjs" compare "$ROOT_DIR" "$DEVELOPMENT_STATE_ROOT" "$before_context" "$after_context"; then
 		rm -rf "$build_root"
 		return 1
 	fi
+	ui_pkg_log "Build input recheck: $((SECONDS - phase_start))s"
 	manifest_digest="$(shasum -a 256 "$working_bundle/desktop-bundle-manifest.json" | awk '{print $1}')"
 	DEVELOPMENT_EMBED_DIGEST=''
-	if [ -f "$build_root/embeds.sha256" ]; then
-		DEVELOPMENT_EMBED_DIGEST=$(cat "$build_root/embeds.sha256")
-		rm "$build_root/embeds.sha256"
+	if [ -f "$build_root/embeds.json" ]; then
+		DEVELOPMENT_EMBED_DIGEST=$(cat "$build_root/embeds.json")
+		rm "$build_root/embeds.json"
 	fi
 	snapshot_root="$snapshots_root/$manifest_digest"
 	if [ -e "$snapshot_root" ]; then
-		if ! diff -qr "$working_bundle" "$snapshot_root" >/dev/null; then
+		if ! node "$SCRIPT_DIR/dev_desktop_build_cache.mjs" same-snapshot "$working_bundle" "$snapshot_root"; then
 			rm -rf "$build_root"
 			ui_pkg_die "development bundle snapshot digest collision at $snapshot_root"
 		fi
@@ -850,8 +856,6 @@ prepare_instance_bundle_snapshot() {
 		rmdir "$build_root"
 	fi
 	DEVELOPMENT_BUNDLE_ROOT="$snapshot_root"
-	printf '%s\n' "$snapshot_root" > "$DEVELOPMENT_STATE_ROOT/desktop/dev-runtime-bundle-v1"
-	export REDEVEN_DESKTOP_BUNDLED_RUNTIME_ROOT="$snapshot_root"
 	ui_pkg_log "Development bundle snapshot: $snapshot_root"
 	ui_pkg_log "Development bundle manifest SHA-256: $manifest_digest"
 }
@@ -911,8 +915,6 @@ start_desktop() {
     export REDEVEN_DESKTOP_BUNDLE_COMMIT="${REDEVEN_DESKTOP_BUNDLE_COMMIT:-$(git -C "$ROOT_DIR" rev-parse --short=12 HEAD)}"
     export REDEVEN_DESKTOP_SSH_RUNTIME_SOURCE_ROOT="${REDEVEN_DESKTOP_SSH_RUNTIME_SOURCE_ROOT:-$ROOT_DIR}"
     local source_identity
-    source_identity=$(node "$SCRIPT_DIR/source_build_identity.mjs" capture "$ROOT_DIR" "$REDEVEN_DESKTOP_BUNDLE_COMMIT")
-    DEVELOPMENT_SOURCE_IDENTITY="$source_identity"
 
     previous_dir="$PWD"
     cd "$DESKTOP_DIR"
@@ -923,35 +925,40 @@ start_desktop() {
     if [ "${REDEVEN_AGENT_FORCE_INSTALL:-}" = 1 ]; then REBUILD=1; fi
     unset REDEVEN_AGENT_FORCE_INSTALL
     phase_start=$SECONDS
-    cache_context=$(node "$SCRIPT_DIR/dev_desktop_build_cache.mjs" capture "$ROOT_DIR")
+    local capture_mode=''
+    if [ "$REBUILD" -eq 1 ]; then capture_mode=force; fi
+    ui_pkg_log "Checking source, dependencies and toolchains..."
+    cache_context=$(node "$SCRIPT_DIR/dev_desktop_build_cache.mjs" capture "$ROOT_DIR" "$DEVELOPMENT_STATE_ROOT" "$capture_mode")
+    source_identity=$(node "$SCRIPT_DIR/dev_desktop_build_cache.mjs" source "$ROOT_DIR" "$DEVELOPMENT_STATE_ROOT" "$cache_context")
+    DEVELOPMENT_SOURCE_IDENTITY="$source_identity"
     ui_pkg_log "Build input verification: $((SECONDS - phase_start))s"
     cached_bundle=""
     if [ "$REBUILD" -eq 0 ]; then
+      phase_start=$SECONDS
       cached_bundle=$(node "$SCRIPT_DIR/dev_desktop_build_cache.mjs" lookup "$ROOT_DIR" "$DEVELOPMENT_STATE_ROOT" "$cache_context")
+      ui_pkg_log "Cached output verification: $((SECONDS - phase_start))s"
     else
       ui_pkg_log "Rebuild requested; preparing current source."
     fi
     if [ -n "$cached_bundle" ]; then
       DEVELOPMENT_BUNDLE_ROOT="$cached_bundle"
-      export REDEVEN_DESKTOP_BUNDLED_RUNTIME_ROOT="$cached_bundle"
-      printf '%s\n' "$cached_bundle" > "$DEVELOPMENT_STATE_ROOT/desktop/dev-runtime-bundle-v1"
       ui_pkg_log "Reusing verified Desktop and Runtime build: $cached_bundle"
     else
       phase_start=$SECONDS
-      local renderer_key=''
+      local component_keys=''
       if [ "$REBUILD" -eq 0 ]; then
-        renderer_key=$(node "$SCRIPT_DIR/dev_desktop_build_cache.mjs" renderer-key "$ROOT_DIR" "$DEVELOPMENT_STATE_ROOT" "$cache_context")
+        component_keys=$(node "$SCRIPT_DIR/dev_desktop_build_cache.mjs" component-keys "$ROOT_DIR" "$DEVELOPMENT_STATE_ROOT" "$cache_context")
       fi
-      prepare_instance_bundle_snapshot "$source_identity" "$renderer_key"
-      ui_pkg_log "Parallel Desktop and Runtime preparation: $((SECONDS - phase_start))s"
-      after_context=$(node "$SCRIPT_DIR/dev_desktop_build_cache.mjs" capture "$ROOT_DIR")
-      node "$SCRIPT_DIR/dev_desktop_build_cache.mjs" compare "$ROOT_DIR" "$DEVELOPMENT_STATE_ROOT" "$cache_context" "$after_context"
-      node "$SCRIPT_DIR/dev_desktop_build_cache.mjs" record "$ROOT_DIR" "$DEVELOPMENT_STATE_ROOT" "$after_context" "$DEVELOPMENT_BUNDLE_ROOT" "$DEVELOPMENT_EMBED_DIGEST"
+      prepare_instance_bundle_snapshot "$source_identity" "$component_keys" "$cache_context" "$phase_start"
+      phase_start=$SECONDS
+      node "$SCRIPT_DIR/dev_desktop_build_cache.mjs" record "$ROOT_DIR" "$DEVELOPMENT_STATE_ROOT" "$after_context" "$DEVELOPMENT_BUNDLE_ROOT" "$DEVELOPMENT_EMBED_DIGEST" "$DEVELOPMENT_DESKTOP_DIGEST"
+      ui_pkg_log "Build output verification and recording: $((SECONDS - phase_start))s"
       cache_context="$after_context"
     fi
+    export REDEVEN_DESKTOP_BUNDLED_RUNTIME_ROOT="$DEVELOPMENT_BUNDLE_ROOT"
+    printf '%s\n' "$DEVELOPMENT_BUNDLE_ROOT" > "$DEVELOPMENT_STATE_ROOT/desktop/dev-runtime-bundle-v1"
     DEVELOPMENT_BUILD_KEY=$(node "$SCRIPT_DIR/dev_desktop_build_cache.mjs" key "$ROOT_DIR" "$DEVELOPMENT_STATE_ROOT" "$cache_context")
     prune_instance_bundles
-    node "$SCRIPT_DIR/source_build_identity.mjs" verify "$ROOT_DIR" "$source_identity"
     cd "$previous_dir"
     [ "$SHUTDOWN_REQUESTED" -eq 0 ] || return "$SHUTDOWN_EXIT_STATUS"
   fi
@@ -999,9 +1006,12 @@ start_desktop() {
   mkdir -p "$(dirname -- "$DEVELOPMENT_DESKTOP_PID_FILE")"
   if [ "$(uname -s)" = Darwin ]; then
     local launch_paths launcher development_app
+    phase_start=$SECONDS
     launch_paths=$(node "$SCRIPT_DIR/dev_desktop_macos.mjs" "$electron_binary" "$DEVELOPMENT_STATE_ROOT" "$DEVELOPMENT_INSTANCE_ID" "$DESKTOP_DIR")
     launcher=$(printf '%s\n' "$launch_paths" | sed -n '1p')
     development_app=$(printf '%s\n' "$launch_paths" | sed -n '2p')
+    ui_pkg_log "macOS application preparation: $((SECONDS - phase_start))s. Launching Electron at ${SECONDS}s."
+    record_development_handoff
     "$launcher" "$development_app" "$DEVELOPMENT_DESKTOP_PID_FILE" "${cmd[@]:1}" &
     DESKTOP_PID=$!
     desktop_status=0
@@ -1009,6 +1019,7 @@ start_desktop() {
     DESKTOP_PID=""
     return "$desktop_status"
   fi
+  record_development_handoff
   (
     cd "$DESKTOP_DIR"
     exec env REDEVEN_DESKTOP_PID_FILE="$DEVELOPMENT_DESKTOP_PID_FILE" sh -c '
@@ -1141,9 +1152,16 @@ prepare_desktop_access_signing() {
   ui_pkg_log "Desktop access signing certificate: $signing_identity"
 }
 
+record_development_handoff() {
+  REDEVEN_DEV_HANDOFF_MS=$(node -p 'Date.now()')
+  export REDEVEN_DEV_STARTED_MS REDEVEN_DEV_HANDOFF_MS
+  ui_pkg_log "Window startup timings: $DEVELOPMENT_STATE_ROOT/desktop/dev-startup.json"
+}
+
 main() {
   parse_args "$@"
   ui_pkg_require_node_26 "$ROOT_DIR"
+  REDEVEN_DEV_STARTED_MS=$(node -p 'Date.now() - Math.round(process.uptime() * 1000)')
 	resolve_development_state_root
 	validate_stop_timeout
   [ "$RELOCATE_STORAGE" -eq 0 ] || [ "$STOP_ONLY" -eq 0 ] || die_usage "--relocate-storage cannot be combined with --stop-only"
