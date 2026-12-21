@@ -521,9 +521,13 @@ describe('runtime Redi surface adapter read state', () => {
 		const adapter = createRuntimeFlowerSurfaceAdapter(adapterOptions({ loadThread }, { retryThread }));
 
 		await expect(adapter.retryThread(' thread_1 ')).resolves.toBeUndefined();
-		expect(retryThread).toHaveBeenCalledWith('thread_1');
+		expect(retryThread).toHaveBeenNthCalledWith(1, 'thread_1', undefined);
+		const target = { turn_id: 'failed', run_id: 'run', terminal: { mode: 'share' as const, terminal_ref: 'shell', input: true } };
+		await expect(adapter.retryThread(' thread_1 ', target)).resolves.toBeUndefined();
+		expect(retryThread).toHaveBeenNthCalledWith(2, 'thread_1', target);
 		expect(loadThread).not.toHaveBeenCalled();
 		await expect(adapter.retryThread('  ')).rejects.toThrow();
+		expect(retryThread).toHaveBeenCalledTimes(2);
 	});
 
 	it('keeps read APIs while removing mutation affordances for read-only viewers', () => {
