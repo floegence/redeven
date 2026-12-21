@@ -2,6 +2,8 @@
 
 ## 2026-12-21
 
+- Require a cited failure for [browser settings on model questions](ai/computer-use-takeover.md#recover-a-browser-connection) and preserve direct tool assistance.
+
 - Keep [inspected details](ui/flower-activity-interaction.md) stable through streamed updates and publication, including [direct groups](ui/flower-tool-sequences.md#disclosure-and-bodies) and native Goal history.
 
 ## 2026-12-20

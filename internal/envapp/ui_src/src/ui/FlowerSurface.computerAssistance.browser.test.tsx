@@ -518,12 +518,33 @@ it('never continues another conversation after an installation completes', async
 
 const modelQuestion = { id: 'tool-input:step', kind: 'input' as const, turn_id: 'turn-control', run_id: 'run-control', tool_call_id: 'ask' };
 
+it.each(['managed', 'system'] as const)('ignores a stale %s shortcut on an independent terminal question', async source => {
+  const s = await setup('connection', 'full_access', undefined, {
+    ...modelQuestion, browser_settings: source,
+    input: { summary: 'Restart the service', evidence_refs: [], questions: [{
+      id: 'restart', prompt: 'Which terminal should I use?', kind: 'select_or_write', options: ['Shared terminal', 'New terminal'],
+    }] },
+  });
+  expect(s.surface.querySelector('[data-browser-recovery], [data-browser-recovery-prompt]')).toBeNull();
+  expect(s.surface.querySelector('.flower-computer-control-heading')).toBeNull();
+  expect(s.listCandidates).not.toHaveBeenCalled();
+  await userEvent.click(s.surface.querySelector('.flower-input-request-choice-custom')!);
+  const field = s.surface.querySelector<HTMLTextAreaElement>('.flower-composer textarea')!;
+  await userEvent.fill(field, 'Keep the original terminal.');
+  await userEvent.click(s.surface.querySelector('.flower-input-request-submit')!);
+  await waitFor(() => s.submitInput.mock.calls.length === 1);
+  expect(s.submitInput).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+    prompt_id: modelQuestion.id, answers: { restart: { text: 'Keep the original terminal.' } },
+  }));
+  expect(s.saveAccess).not.toHaveBeenCalled();
+});
+
 it.each(['system', 'managed', 'cited', 'expired'] as const)('keeps a budget question editable with %s evidence', async source => {
   const cited = source === 'cited';
   const s = await setup('connection', 'full_access', undefined, {
     ...modelQuestion,
     ...(cited ? { computer_assistance: { kind: 'connection', tool_call_id: 'navigate' } } : source === 'expired' ? {} : { browser_settings: source }),
-    input: { summary: 'Review browser', evidence_refs: cited ? ['navigate'] : [], questions: [{ id: 'browser_connection', header: '已连接', prompt: '预算上限是多少？', kind: 'write' }] },
+    input: { summary: 'Review browser', evidence_refs: ['navigate'], questions: [{ id: 'browser_connection', header: '已连接', prompt: '预算上限是多少？', kind: 'write' }] },
   });
   const field = s.surface.querySelector<HTMLTextAreaElement>('.flower-composer textarea')!;
   expect(field).toBeVisible();
@@ -539,7 +560,7 @@ it.each(['system', 'managed', 'cited', 'expired'] as const)('keeps a budget ques
 it.each([false, true])('preserves the explicit choice value across option ordering, reversed=%s', async reverse => {
   const choices = [{ choice_id: 'one', value: 'profile-a', label: '工作浏览器' }, { choice_id: 'two', value: 'profile-b', label: '其他浏览器' }];
   const s = await setup('connection', 'full_access', undefined, {
-    ...modelQuestion, browser_settings: 'system', input: { summary: 'Which profile?', questions: [{ id: 'profile', prompt: '请选择', kind: 'select', choices: reverse ? choices.reverse() : choices }] },
+    ...modelQuestion, browser_settings: 'system', input: { summary: 'Which profile?', evidence_refs: ['navigate'], questions: [{ id: 'profile', prompt: '请选择', kind: 'select', choices: reverse ? choices.reverse() : choices }] },
   });
   await waitFor(() => s.surface.querySelectorAll('.flower-input-request-choice').length === 2);
   expect(s.surface.querySelector('.flower-composer textarea')).toBeNull();
@@ -567,7 +588,7 @@ it('keeps a cited question answerable with Computer Use disabled', async () => {
 
 it('keeps private and multiple answers separate from browser settings', async () => {
   const s = await setup('connection', 'full_access', undefined, {
-    ...modelQuestion, browser_settings: 'managed', input: { summary: 'Review', questions: [
+    ...modelQuestion, browser_settings: 'managed', input: { summary: 'Review', evidence_refs: ['navigate'], questions: [
       { id: 'first', prompt: 'Private value', kind: 'write', secret: true },
       { id: 'second', prompt: 'Browser?', kind: 'select', options: ['A', 'B'] },
     ] },

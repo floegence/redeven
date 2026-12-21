@@ -459,7 +459,7 @@ func TestSampledCaptchaStopsProductionProviderLoop(t *testing.T) {
 
 func TestSystemBrowserConnectionAnswerDoesNotGrantOrRequireConnection(t *testing.T) {
 	t.Run("cited failure", func(t *testing.T) { checkSystemBrowserQuestion(t, "discover-system") })
-	t.Run("settings without cited evidence", func(t *testing.T) { checkSystemBrowserQuestion(t, "") })
+	t.Run("independent question after failure", func(t *testing.T) { checkSystemBrowserQuestion(t, "") })
 }
 
 func checkSystemBrowserQuestion(t *testing.T, evidence string) {
@@ -527,8 +527,8 @@ func checkSystemBrowserQuestion(t *testing.T, evidence string) {
 	}
 	prompt := current.Interactions[0]
 	if evidence == "" {
-		if prompt.BrowserSettings != "system" || prompt.ComputerAssistance != nil {
-			t.Fatalf("display-only link changed assistance: %+v", prompt)
+		if prompt.BrowserSettings != "" || prompt.ComputerAssistance != nil {
+			t.Fatalf("uncited failure leaked into the question: %+v", prompt)
 		}
 	} else if prompt.ComputerAssistance == nil || prompt.ComputerAssistance.Kind != "connection" || prompt.ComputerAssistance.Continuation != nil || prompt.BrowserSettings != "" {
 		t.Fatalf("cited connection lost its assistance: %+v", prompt)

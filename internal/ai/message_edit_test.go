@@ -6,7 +6,12 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -122,6 +127,125 @@ func TestMessageEditPreservesResourcesHistoryAndReplay(t *testing.T) {
 	oldReplay, err := svc.EditLastUserMessage(t.Context(), meta, thread.ThreadID, req)
 	if err != nil || oldReplay != ack {
 		t.Fatalf("old replay after another revision=%+v %v", oldReplay, err)
+	}
+}
+
+func TestMessageEditAnswersAfterBatchedTools(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+	defer cancel()
+	require := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	const answer = "Keep the original terminal."
+	workspace := t.TempDir()
+	for i := range 6 {
+		require(os.WriteFile(filepath.Join(workspace, fmt.Sprintf("%d.txt", i)), []byte(fmt.Sprintf("value-%d", i)), 0600))
+	}
+	var calls atomic.Int32
+	started := make(chan struct{})
+	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body map[string]any
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		flush := w.(http.Flusher)
+		w.Header().Set("Content-Type", "text/event-stream")
+		if tools, _ := body["tools"].([]any); len(tools) == 0 {
+			writeAskUserIntegrationTextResponse(w, flush, "title", "Review files")
+			return
+		}
+		switch n := calls.Add(1); n {
+		case 1:
+			flush.Flush()
+			close(started)
+			<-r.Context().Done()
+		case 2, 3:
+			for i := range 3 {
+				index := (int(n)-2)*3 + i
+				id := fmt.Sprintf("read-%d", index)
+				item := map[string]any{"type": "function_call", "id": "fc_" + id, "call_id": id, "name": "file_read", "arguments": fmt.Sprintf(`{"path":"%d.txt"}`, index)}
+				for _, event := range []string{"response.output_item.added", "response.output_item.done"} {
+					writeOpenAISSEJSON(w, flush, map[string]any{"type": event, "output_index": i, "item": item})
+				}
+			}
+			writeAskUserIntegrationCompletedResponse(w, flush, fmt.Sprintf("batch-%d", n))
+		case 4:
+			writeComputerEvidenceQuestion(w, flush, "", "restart", "How should the service restart?", "Use another terminal")
+		case 5:
+			outputs := collectOpenAIFunctionOutputs(body["input"])
+			if len(outputs) != 7 || !requestContainsPairedToolHistory(body, "user_ask") || !strings.Contains(outputs[6].Output, answer) {
+				t.Errorf("unexpected tool exchanges after answer: %+v", outputs)
+			} else {
+				for i, output := range outputs[:6] {
+					if output.CallID != fmt.Sprintf("read-%d", i) || !strings.Contains(output.Output, fmt.Sprintf("value-%d", i)) {
+						t.Errorf("tool result %d: %+v", i, output)
+					}
+				}
+			}
+			writeAskUserIntegrationTextResponse(w, flush, "done", "Original terminal retained.")
+		default:
+			t.Errorf("unexpected provider call %d", n)
+			writeAskUserIntegrationTextResponse(w, flush, "unexpected", "Unexpected call.")
+		}
+	}))
+	defer provider.Close()
+	svc := openRealtimeTestService(t, t.TempDir(), provider.URL)
+	defer svc.Close()
+	meta := testSendTurnMeta()
+	thread, err := svc.CreateThread(ctx, meta, "Review files", "", string(FlowerPermissionFullAccess), workspace)
+	require(err)
+	id := thread.ThreadID
+	sent, err := svc.SendUserTurn(ctx, meta, SendUserTurnRequest{ThreadID: id, ClientRequestID: "start", Input: RunInput{Text: "Start review"}})
+	require(err)
+	select {
+	case <-started:
+	case <-ctx.Done():
+		t.Fatal(ctx.Err())
+	}
+	require(svc.CancelThread(meta, id))
+	awaitMessageEditTurn(t, svc, id, identity.TurnID(sent.TurnID))
+	draft, err := svc.GetMessageEditDraft(ctx, meta, id)
+	require(err)
+	ack, err := svc.EditLastUserMessage(ctx, meta, id, EditMessageRequest{ClientRequestID: "edit", StorageGeneration: draft.StorageGeneration, ItemID: draft.ItemID,
+		Content: EditQueuedContent{ExpectedInputFingerprint: draft.InputFingerprint, Text: "Check the files before restarting"}})
+	require(err)
+	// Like the reading UI, keep the window bounded until the answer needs a full View.
+	for {
+		summary, err := threadSummaryFromRuntime(ctx, svc.threadRuntime, identity.ThreadID(id))
+		require(err)
+		if summary.TurnID == ack.TurnID && summary.Attention.InputCount == 1 {
+			break
+		}
+		if summary.Activity == flruntime.ThreadActivityIdle {
+			t.Fatalf("edited turn stopped before asking: %+v", summary)
+		}
+		select {
+		case <-ctx.Done():
+			t.Fatal(ctx.Err())
+		case <-time.After(10 * time.Millisecond):
+		}
+	}
+	raw, err := svc.MarshalFlowerHistoryCurrent(ctx, meta, id)
+	require(err)
+	var current flowerPublicCurrent
+	require(json.Unmarshal(raw, &current))
+	if len(current.Interactions) != 1 || current.Interactions[0].Resolved || current.Interactions[0].TurnID != ack.TurnID {
+		t.Fatalf("unexpected pending input: %+v", current.Interactions)
+	}
+	prompt := current.Interactions[0].ID
+	receipt, err := svc.SubmitRequestUserInputResponse(ctx, meta, SubmitRequestUserInputResponseRequest{ThreadID: id,
+		Response: RequestUserInputResponse{PromptID: prompt, Answers: map[string]RequestUserInputAnswer{"restart": {Text: answer}}}})
+	require(err)
+	if receipt.Kind != "accepted" || receipt.ConsumedWaitingPromptID != prompt {
+		t.Fatalf("answer not acknowledged for %s", prompt)
+	}
+	final := awaitMessageEditTurn(t, svc, id, ack.TurnID)
+	if calls.Load() != 5 || len(final.Interactions) != 1 || !final.Interactions[0].Resolved || final.LastOutcome == nil || *final.LastOutcome != flruntime.TurnOutcomeCompleted {
+		t.Fatalf("continuation calls=%d interactions=%+v outcome=%v", calls.Load(), final.Interactions, final.LastOutcome)
 	}
 }
 

@@ -7355,7 +7355,7 @@
       ],
       "frontmatter": {
         "lifecycle": "contract",
-        "reviewed_at": "2026-12-17",
+        "reviewed_at": "2026-12-21",
         "tags": [
           "ai",
           "computer-use",
@@ -7365,15 +7365,15 @@
         "title": "Computer use safety pauses and user control",
         "type": "Interaction Contract"
       },
-      "body_length": 3275,
+      "body_length": 3402,
       "summary": "Floret owns questions, answers and continuation; Redeven owns authorized computer effects and private media. Answers pass unchanged without granting authority or replay. Password controls establish secret_input, not login intent. Existing explicit login consumers remain supported.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "## Operation facts and independent questions\nReturn assistance facts for password/one-time-code controls, secure native fields, missing permissions and explicit takeover. Allow reads within budget. Explain persistent failures without invented inspection steps.\n\nNativeWindow maps foreground/window changes to `target_focus_changed`, disabled monitoring to `input_monitor_unavailable` and private control to `user_control`. Reuse canonical paused assistance. A fresh recovery observation clears the local latch and rechecks privacy/grants under Runtime control. Describe the state check without attributing user intent. Keep tool outcomes and show waiting only on questions.\n\n## One canonical provenance resolver\nUse `resolveComputerInputEvidence` alone. Titles, wording, addresses and refs grant nothing. Keep scoped setup acknowledgements bound to history.\n\n## Answer, observe, continue or stop\nPreserve question IDs, choices and editor. Setup failure allows retry, close, answer, Stop or switching threads. Keep controls process-local.\n\n## Recover a browser connection\nA thread keeps its selected target ID across Runtime restarts. An extension may retry the confirmed transport five times with increasing delays before relying on its periodic alarm. Discovery matches the browser library and native page identity. A match without a live executor requires reselection. Recheck identity, permissions and ownership at selection and observe before further input. Never repeat an uncertain effect or substitute a similar tab.\n\nThe Runtime projects settings links from published browser failures. Prefer the cited failure. Without a citation, use outstanding failures in the same turn. A subsequent browser selection supersedes earlier failures. Neither opening settings nor reconnecting answers a question, grants access or chooses a tab.\n\nKeep model questions and their answer values intact even when they cite a failure. Show the text editor for required writing and reveal optional writing when the user chooses Other. Preserve drafts across settings and choice changes. Installation choices require explicit answers.\n\nOnly an unresolved tool request matching its own computer call in the same turn and run can offer a continuation. Require a single non-secret select response for connection or control. Bind the action to its question ID and value. Check the current request, page identity and permissions again before continuing. Ignore stale results after a prompt or thread change.\n\nBuilt-in Chromium admission verifies the exact target and context. Retry only transient read-only page probes. Release failed directory connections and retain the failure stage, completed actions and cleanup outcome. Keep debugger details private.",
-          "char_count": 2735
+          "body": "## Operation facts and independent questions\nReturn assistance facts for password/one-time-code controls, secure native fields, missing permissions and explicit takeover. Allow reads within budget. Explain persistent failures without invented inspection steps.\n\nNativeWindow maps foreground/window changes to `target_focus_changed`, disabled monitoring to `input_monitor_unavailable` and private control to `user_control`. Reuse canonical paused assistance. A fresh recovery observation clears the local latch and rechecks privacy/grants under Runtime control. Describe the state check without attributing user intent. Keep tool outcomes and show waiting only on questions.\n\n## One canonical provenance resolver\nUse `resolveComputerInputEvidence` alone. Titles, wording, addresses and refs grant nothing. Keep scoped setup acknowledgements bound to history.\n\n## Answer, observe, continue or stop\nPreserve question IDs, choices and editor. Setup failure allows retry, close, answer, Stop or switching threads. Keep controls process-local.\n\n## Recover a browser connection\nA thread keeps its selected target ID across Runtime restarts. An extension may retry the confirmed transport five times with increasing delays before relying on its periodic alarm. Discovery matches the browser library and native page identity. A match without a live executor requires reselection. Recheck identity, permissions and ownership at selection and observe before further input. Never repeat an uncertain effect or substitute a similar tab.\n\nShow a browser settings link on a model question only when it explicitly cites a published browser failure in that turn. A later successful selection supersedes the failure. Keep the settings shortcut on the failed tool itself. An independent question never inherits a browser failure from its turn. Direct tool assistance uses the originating call. Opening settings or reconnecting cannot answer a question, grant access or choose a tab.\n\nKeep model questions and their answer values intact even when they cite a failure. Show the text editor for required writing and reveal optional writing when the user chooses Other. Preserve drafts across settings and choice changes. Installation choices require explicit answers.\n\nOnly an unresolved tool request matching its own computer call in the same turn and run can offer a continuation. Require a single non-secret select response for connection or control. Bind the action to its question ID and value. Check the current request, page identity and permissions again before continuing. Ignore stale results after a prompt or thread change.\n\nBuilt-in Chromium admission verifies the exact target and context. Retry only transient read-only page probes. Release failed directory connections and retain the failure stage, completed actions and cleanup outcome. Keep debugger details private.",
+          "char_count": 2862
         },
         {
           "id": "boundaries",
@@ -29335,5 +29335,5 @@
       ]
     }
   ],
-  "source_sha256": "b7ce5afe1ba16c25cc09fb01556f2f27db1a3c23464395d1e9b6bb5bd065f947"
+  "source_sha256": "cc57b722d1a6b6aed849a269192d34d80532d7214b7f73dd5ccf9c4b0f6fc6a2"
 }

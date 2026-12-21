@@ -8900,13 +8900,13 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     setComputerResponseSubmitting(false); setComputerResponseCommitting(false); setComputerResponseError(''); setComputerViewFailed(false);
   });
   const computerActivities = createFlowerComputerActivities(selectedTimelineEntries);
-  // The optional settings shortcut is not evidence for the pending question.
-  // Never infer a control request or an answer from prose or a prior turn.
+  // Older runtimes can attach a turn-wide settings hint to an unrelated question.
+  // Direct connection requests carry their own tool-bound assistance.
   const pendingBrowserFailure = createMemo(() => {
     const request = selectedInputRequest();
     if (!computerUseEnabled() || !request || (!props.adapter.computerManagement && !props.adapter.openComputerSettings)) return;
     if (isBrowserConnectionInput(request)) return 'system';
-    return request.browser_settings;
+    if (request.evidence_refs?.some(ref => ref.trim())) return request.browser_settings;
   });
   const selectedComputerStage = createMemo<FlowerComputerStageSnapshot | null>(() => {
     if (!computerUseEnabled()) return null;

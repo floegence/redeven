@@ -3,7 +3,7 @@ type: Interaction Contract
 title: Computer use safety pauses and user control
 tags: [ai, computer-use, safety, takeover]
 lifecycle: contract
-reviewed_at: "2026-12-17"
+reviewed_at: "2026-12-21"
 ---
 # Summary
 
@@ -25,7 +25,7 @@ Preserve question IDs, choices and editor. Setup failure allows retry, close, an
 ## Recover a browser connection
 A thread keeps its selected target ID across Runtime restarts. An extension may retry the confirmed transport five times with increasing delays before relying on its periodic alarm. Discovery matches the browser library and native page identity. A match without a live executor requires reselection. Recheck identity, permissions and ownership at selection and observe before further input. Never repeat an uncertain effect or substitute a similar tab.
 
-The Runtime projects settings links from published browser failures. Prefer the cited failure. Without a citation, use outstanding failures in the same turn. A subsequent browser selection supersedes earlier failures. Neither opening settings nor reconnecting answers a question, grants access or chooses a tab.
+Show a browser settings link on a model question only when it explicitly cites a published browser failure in that turn. A later successful selection supersedes the failure. Keep the settings shortcut on the failed tool itself. An independent question never inherits a browser failure from its turn. Direct tool assistance uses the originating call. Opening settings or reconnecting cannot answer a question, grant access or choose a tab.
 
 Keep model questions and their answer values intact even when they cite a failure. Show the text editor for required writing and reveal optional writing when the user chooses Other. Preserve drafts across settings and choice changes. Installation choices require explicit answers.
 
