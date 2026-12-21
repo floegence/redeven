@@ -350,10 +350,19 @@
     display: none;
   }
 }
-@container redi-chat (width < 400px) {
-  .tr-chat .flower-composer-footer {
-    flex-wrap: wrap;
-  }
+/* Reserve just the attachment button when fitting a row. Flower moves
+   optional controls into More as the remaining space shrinks. */
+.tr-chat .flower-composer-footer {
+  flex-wrap: wrap;
+  row-gap: 0.25rem;
+}
+.tr-chat .flower-model-stack {
+  flex-basis: var(--flower-composer-control-size);
+}
+.tr-chat .flower-composer-actions {
+  margin-inline-start: auto;
+  max-width: 100%;
+  flex-wrap: wrap;
 }
 @container redi-chat (height < 360px) {
   .tr-welcome {

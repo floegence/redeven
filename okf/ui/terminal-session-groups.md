@@ -47,6 +47,8 @@ More/context rename and delete without activation. Move offers other groups. Spl
 
 Terminal and Redi headers share the four-way split menu. Splitting Redi divides only its pane. Keep its draft, thread and grants on the source. Focus the new shell if the user still has the split control selected.
 
+When Redi narrows, move optional composer controls into More before wrapping. Keep the primary action at the trailing edge and preserve the draft and focus during resize.
+
 # Boundaries
 
 No duplicate membership maps, path-inferred groups or unknown→Default assignment. [Workspace](../architecture/env-app-terminal-and-surface-composition.md) owns selection/autosave/rendering.

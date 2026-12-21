@@ -1,9 +1,11 @@
 import '../index.css';
 import './flower-feature.css';
+import './widgets/terminal-redi.css';
 
 import { expect, it, onTestFinished, vi } from 'vitest';
 import { page, userEvent } from 'vitest/browser';
 import { DEFAULT_FLOWER_SURFACE_COPY } from '../../../../flower_ui/src/copy';
+import { FlowerConversationLayout } from '../../../../flower_ui/src/FlowerConversationLayout';
 import {
   adapter,
   renderSurfaceWithAdapterProps,
@@ -17,6 +19,57 @@ const companionCopy = {
   threadList: DEFAULT_FLOWER_SURFACE_COPY.threadList,
 };
 const frame = () => new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+
+it('keeps terminal Redi actions aligned as the split narrows and expands', async () => {
+  await page.viewport(1280, 900);
+  const runtime = renderSurfaceWithAdapterProps(adapter(true), {
+    presentation: 'companion', engaged: true, transcriptVisible: true,
+    embeddedConversation: {
+      scope: 'ordinary:terminal:["local","term"]', ordinaryDraft: true, controlledThread: true, locateTerminal: vi.fn(),
+      render: parts => <div class="tr-chat">
+        <div class="flower-surface flower-surface-companion relative flex h-full min-h-0 flex-col">
+          <FlowerConversationLayout parts={parts} transcriptClass="tr-transcript" composerClass="tr-composer" />
+          {parts.actionOverlays}
+        </div>
+      </div>,
+    },
+  });
+  runtime.className = 'terminal-work-area';
+  Object.assign(runtime.style, { width: '720px', height: '480px' });
+  const inlineModel = () => runtime.querySelector('[data-flower-composer-inline-item="model_reasoning"]');
+  await waitFor(() => Boolean(inlineModel()));
+  await document.fonts.ready;
+  const editor = runtime.querySelector<HTMLTextAreaElement>('.flower-composer textarea')!;
+  await userEvent.fill(editor, 'Keep this draft');
+  const footer = runtime.querySelector<HTMLElement>('.flower-composer-footer')!;
+  const bounds = (selector: string) => footer.querySelector(selector)!.getBoundingClientRect();
+  const centerY = (rect: DOMRect) => rect.top + rect.height / 2;
+  for (const width of [400, 399, 320, 284, 160, 140, 240, 720]) {
+    runtime.style.width = width + 'px';
+    await frame(); await frame(); await frame();
+    const row = footer.getBoundingClientRect();
+    const attach = bounds('.flower-composer-attachment-button');
+    const send = bounds('[data-flower-primary-action="send"]');
+    expect(attach.left).toBeCloseTo(row.left, 0);
+    expect(send.right, 'send position at ' + width).toBeCloseTo(row.right, 0);
+    if (width >= 160) expect(centerY(attach), 'action alignment at ' + width).toBeCloseTo(centerY(send), 0);
+    expect(editor.value).toBe('Keep this draft');
+    expect(document.activeElement).toBe(editor);
+    if (width > 240) continue;
+    const more = footer.querySelector<HTMLButtonElement>('.flower-composer-more-button')!;
+    const rect = more.getBoundingClientRect();
+    expect(rect.left >= attach.right || rect.top >= attach.bottom, 'no overlap at ' + width).toBe(true);
+    expect(rect.right).toBeLessThanOrEqual(send.left);
+    expect(centerY(rect)).toBeCloseTo(centerY(send), 0);
+    if (width === 240) {
+      await userEvent.click(more);
+      await waitFor(() => Boolean(document.querySelector('[data-flower-composer-more-item="model_reasoning"]')));
+      await userEvent.keyboard('{Escape}');
+      await userEvent.click(editor);
+    }
+  }
+  expect(inlineModel()).not.toBeNull();
+});
 
 it.each([['light', 544], ['dark', 544], ['dark', 360]] as const)('keeps the companion footer empty and stable during Desktop model failure in %s at %ipx', async (theme, width) => {
   await page.viewport(1280, 900);
