@@ -1,5 +1,6 @@
 import { Button } from '@floegence/floe-webapp-core/ui';
-import { AtSign, Check, FileText, LockKeyhole, PenLine, Sparkles, X } from 'lucide-solid';
+import { ResourceIcon } from './ResourceIcon';
+import { AtSign, Check, LockKeyhole, PenLine, Sparkles, X } from 'lucide-solid';
 import { batch, createEffect, createMemo, createSignal, For, on, onCleanup, Show } from 'solid-js';
 import { useI18n } from '../i18n';
 import { Dialog } from '../primitives/EnvAppModal';
@@ -252,7 +253,7 @@ export function JointDialog(props: {
                 <For each={sources()}>
                   {(source, index) => (
                     <div class="docs-joint-source" data-edit={source.edit}>
-                      <FileText size={16} />
+                      <ResourceIcon kind="document" size={22} />
                       <span>
                         <strong>{source.title || t('blank')}</strong>
                         <small>

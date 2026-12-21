@@ -12,6 +12,7 @@ export function gridViewport(
   sheet: () => Worksheet,
   merges: () => ReturnType<typeof areas<boolean>>,
   filtered: () => number[] | undefined,
+  selection: () => Cell,
 ) {
   const [height, setHeight] = createSignal(460),
     [width, setWidth] = createSignal(900),
@@ -68,8 +69,22 @@ export function gridViewport(
   const scrollEvent = () => setScroll({ x: element().scrollLeft, y: element().scrollTop });
   onMount(() => {
     const resize = new ResizeObserver(() => {
-      setHeight(element().clientHeight);
-      setWidth(element().clientWidth);
+      const grid = element();
+      if (!grid.clientWidth || !grid.clientHeight) return;
+      // A pane or a smaller window can cover the current cell. Respect a user
+      // who has deliberately scrolled away from the selection.
+      const cell = selection(),
+        row = rowIndex(cell.y);
+      const visible =
+        row >= 0 &&
+        (cell.x <= panes().x ||
+          (offsets()[cell.x - 1] >= grid.scrollLeft + offsets()[panes().x] &&
+            offsets()[cell.x] <= grid.scrollLeft + width())) &&
+        (cell.y <= panes().y ||
+          (row * rowHeight >= grid.scrollTop && top + (row + 1) * rowHeight <= grid.scrollTop + height()));
+      setHeight(grid.clientHeight);
+      setWidth(grid.clientWidth);
+      if (visible) reveal(cell);
     });
     resize.observe(element());
     onCleanup(() => resize.disconnect());

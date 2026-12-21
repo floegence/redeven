@@ -118,33 +118,12 @@
   margin-top: 6px;
   flex-wrap: wrap;
 }
-.sheets-tools .sheets-ask {
-  position: sticky;
-  right: 0;
-  flex: none;
-  background: var(--background);
-  padding: 5px 8px;
-  color: var(--floe-accent-ink);
-  font-size: 12px;
-  border-radius: var(--floe-radius-md);
-}
-.sheets-tools .sheets-ask:is([aria-expanded='true'], :hover) {
-  background: var(--floe-state-selected-strong);
-}
 @container workbook (max-width:759px) {
   .sheets-workspace .sheets-redi:not([hidden]) {
     position: absolute;
     inset: 0;
     width: 100%;
     z-index: 10;
-  }
-}
-@container sheets (max-width:780px) {
-  .sheets-tools .sheets-ask span {
-    display: none;
-  }
-  .sheets-tools .sheets-ask {
-    box-shadow: -5px 0 7px var(--background);
   }
 }
 .sheets-options label,
@@ -263,20 +242,6 @@
   display: flex;
   align-items: center;
   gap: 3px;
-  flex: none;
-}
-.sheets-tools {
-  min-height: 42px;
-  padding: 4px 10px;
-  border-bottom: 1px solid var(--floe-line);
-  overflow-x: auto;
-  scrollbar-width: thin;
-}
-.sheets-tools i {
-  height: 16px;
-  width: 1px;
-  background: var(--floe-line);
-  margin: 0 4px;
   flex: none;
 }
 .sheets-tools .docs-icon {
@@ -509,13 +474,6 @@
 @container sheets (max-width:600px) {
   .sheets-tabs small {
     display: none;
-  }
-  .sheets-tools {
-    gap: 1px;
-    padding: 3px;
-  }
-  .sheets-tools i {
-    margin: 0;
   }
   .sheets-fx .sheets-address {
     width: 74px;

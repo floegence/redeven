@@ -1,30 +1,3 @@
-.board-entry {
-  display: flex;
-  align-items: center;
-  margin: 5px 10px 0;
-  gap: 4px;
-  border-radius: 9px;
-}
-.board-entry button:first-child {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  flex: 1;
-  padding: 8px 10px;
-  font-size: 13px;
-  font-weight: 550;
-}
-.board-entry button:first-child svg {
-  color: var(--floe-accent-ink);
-}
-.board-entry:hover {
-  background: var(--floe-state-hover);
-}
-.board-entry[data-active='true'] {
-  background: var(--floe-state-selected);
-  color: var(--floe-accent-ink);
-  font-weight: 600;
-}
 .board-home,
 .board-workspace,
 .board-preview,
@@ -820,8 +793,7 @@
   .board-tile,
   .board-rank button,
   .board-select button,
-  .board-types button,
-  .board-entry {
+  .board-types button {
     transition:
       background-color 150ms ease,
       box-shadow 150ms ease,
@@ -942,20 +914,6 @@
 .board-resource strong {
   font-size: 14px;
   font-weight: 580;
-}
-.board-symbol {
-  color: var(--board-ink);
-  background: var(--board-fill);
-  border-radius: 11px;
-  display: grid;
-  place-items: center;
-  width: 42px;
-  height: 42px;
-  flex: none;
-}
-.board-collection[data-books='true'] .board-symbol {
-  color: var(--docs-quiet);
-  background: var(--board-wash);
 }
 .board-resource:hover {
   border-color: color-mix(in srgb, var(--board-ink) 44%, var(--floe-line));

@@ -2,6 +2,8 @@ import type { RedevenLocale } from '../localeMeta';
 export type SheetLabel = keyof (typeof sheets)['en-US'];
 export const sheets = {
   'en-US': {
+    sheetFileActions: 'File actions',
+    sheetCreateItem: 'Create',
     sheetMoreValues: 'Show more values',
     sheetSaveProblem: 'Save failed',
     sheetSaveConflict: 'Version conflict',
@@ -284,6 +286,8 @@ export const sheets = {
     sheetExcelBlocked: 'Export failed. Check the saved version and external formulas.',
   },
   'zh-CN': {
+    sheetFileActions: '文件操作',
+    sheetCreateItem: '新建',
     sheetMoreValues: '显示更多选项',
     sheetSaveProblem: '保存失败',
     sheetSaveConflict: '版本冲突',
@@ -563,6 +567,8 @@ export const sheets = {
     sheetExcelBlocked: '导出失败，请检查保存状态以及引用外部资源的公式。',
   },
   'zh-TW': {
+    sheetFileActions: '檔案操作',
+    sheetCreateItem: '新增',
     sheetMoreValues: '顯示更多選項',
     sheetSaveProblem: '儲存失敗',
     sheetSaveConflict: '版本衝突',
@@ -842,6 +848,8 @@ export const sheets = {
     sheetExcelBlocked: '匯出失敗，請檢查儲存狀態與外部參照公式。',
   },
   'ja-JP': {
+    sheetFileActions: 'ファイル操作',
+    sheetCreateItem: '新規作成',
     sheetMoreValues: 'さらに表示',
     sheetSaveProblem: '保存できません',
     sheetSaveConflict: 'バージョンの競合',
@@ -1123,6 +1131,8 @@ export const sheets = {
     sheetExcelBlocked: '出力できません。保存状態と外部参照を確認してください。',
   },
   'ko-KR': {
+    sheetFileActions: '파일 작업',
+    sheetCreateItem: '만들기',
     sheetMoreValues: '값 더 보기',
     sheetSaveProblem: '저장 실패',
     sheetSaveConflict: '버전 충돌',
@@ -1404,6 +1414,8 @@ export const sheets = {
     sheetExcelBlocked: '내보내기 실패. 저장 상태와 외부 수식을 확인하세요.',
   },
   'de-DE': {
+    sheetFileActions: 'Dateiaktionen',
+    sheetCreateItem: 'Erstellen',
     sheetMoreValues: 'Weitere Werte anzeigen',
     sheetSaveProblem: 'Speichern fehlgeschlagen',
     sheetSaveConflict: 'Versionskonflikt',
@@ -1687,6 +1699,8 @@ export const sheets = {
     sheetExcelBlocked: 'Export fehlgeschlagen. Gespeicherte Version und externe Formeln prüfen.',
   },
   'fr-FR': {
+    sheetFileActions: 'Actions du fichier',
+    sheetCreateItem: 'Créer',
     sheetMoreValues: 'Afficher plus de valeurs',
     sheetSaveProblem: 'Échec de l’enregistrement',
     sheetSaveConflict: 'Conflit de versions',
@@ -1971,6 +1985,8 @@ export const sheets = {
     sheetExcelBlocked: 'Échec de l’export. Vérifiez la version enregistrée et les formules externes.',
   },
   'es-ES': {
+    sheetFileActions: 'Acciones del archivo',
+    sheetCreateItem: 'Crear',
     sheetMoreValues: 'Mostrar más valores',
     sheetSaveProblem: 'Error al guardar',
     sheetSaveConflict: 'Conflicto de versiones',
@@ -2252,6 +2268,8 @@ export const sheets = {
     sheetExcelBlocked: 'Error al exportar. Revisa la versión guardada y las fórmulas externas.',
   },
   'pt-BR': {
+    sheetFileActions: 'Ações do arquivo',
+    sheetCreateItem: 'Criar',
     sheetMoreValues: 'Mostrar mais valores',
     sheetSaveProblem: 'Falha ao salvar',
     sheetSaveConflict: 'Conflito de versões',
@@ -2533,6 +2551,8 @@ export const sheets = {
     sheetExcelBlocked: 'Falha ao exportar. Verifique a versão salva e as fórmulas externas.',
   },
   'ru-RU': {
+    sheetFileActions: 'Действия с файлом',
+    sheetCreateItem: 'Создать',
     sheetMoreValues: 'Показать ещё значения',
     sheetSaveProblem: 'Ошибка сохранения',
     sheetSaveConflict: 'Конфликт версий',

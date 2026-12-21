@@ -1,3 +1,4 @@
+import { ActionStrip, type ToolAction } from './ActionStrip';
 import {
   Editor,
   defaultValueCtx,
@@ -46,7 +47,7 @@ import {
   Table2,
   Undo2,
 } from 'lucide-solid';
-import { createEffect, createSignal, For, onCleanup, onMount, Show } from 'solid-js';
+import { createEffect, createSignal, onCleanup, onMount, Show } from 'solid-js';
 import { internalLink, linkID, mentionKey, mentionBoundary, type InsertLink } from './References';
 import { highlightEditor } from './search';
 import { richSurface, type TextSurface } from './textSurface';
@@ -396,30 +397,24 @@ export function RichEditor(props: {
     ['mention', AtSign, () => view() && mention(view()!)],
     ['insertImage', ImagePlus, () => image.click()],
   ];
+  const formatActions: ToolAction[] = tools.map(([label, Icon, execute, name]) => ({
+    label,
+    icon: () => <Icon size={16} />,
+    group: ['plain', 'bold', 'list', 'table'].includes(label),
+    pressed: name ? () => active().includes(name) : undefined,
+    disabled: () => !view(),
+    run: () => {
+      const v = view();
+      if (!v || !props.editable) return;
+      v.focus();
+      execute();
+    },
+  }));
   return (
     <>
       <Show when={props.editable}>
         <div class="docs-format" role="group" aria-label={props.label('rich')}>
-          <For each={tools}>
-            {([label, Icon, execute, name]) => (
-              <button
-                type="button"
-                title={props.label(label)}
-                aria-label={props.label(label)}
-                aria-pressed={name ? active().includes(name) : undefined}
-                disabled={!view()}
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => {
-                  if (view() && props.editable) {
-                    view()!.focus();
-                    execute();
-                  }
-                }}
-              >
-                <Icon size={16} />
-              </button>
-            )}
-          </For>
+          <ActionStrip t={props.label} tools={formatActions} preserveSelection />
           <input
             type="file"
             hidden

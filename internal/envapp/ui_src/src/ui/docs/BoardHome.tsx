@@ -8,12 +8,12 @@ import {
   Plus,
   Search,
   Star,
-  Table2,
   ArrowUpRight,
 } from 'lucide-solid';
 import { For, Show, createMemo, createSignal } from 'solid-js';
 import { useI18n } from '../i18n';
 import type { DocsWorkspace } from './workspace';
+import { ResourceIcon } from './ResourceIcon';
 import type { Translate } from './BoardCanvas';
 
 // The catalog reads library metadata only. Evaluating a workbook requires opening it explicitly.
@@ -112,9 +112,7 @@ export default function BoardHome(props: {
                                 title={title}
                                 onClick={() => props.open(row.id)}
                               >
-                                <span class="board-symbol">
-                                  {dashboard ? <LayoutDashboard size={19} /> : <Table2 size={18} />}
-                                </span>
+                                <ResourceIcon kind={dashboard ? 'dashboard' : 'workbook'} size={32} />
                                 <span>
                                   <strong>{title}</strong>
                                   <small>

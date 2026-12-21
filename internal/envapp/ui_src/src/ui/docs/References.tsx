@@ -1,5 +1,6 @@
 import { Input, Button } from '@floegence/floe-webapp-core/ui';
-import { FileText, ArrowDownLeft, ArrowUpRight, AtSign } from 'lucide-solid';
+import { ResourceIcon, resourceKind } from './ResourceIcon';
+import { ArrowDownLeft, ArrowUpRight, AtSign } from 'lucide-solid';
 import { createSignal, createMemo, createEffect, createUniqueId, For, Show, onCleanup } from 'solid-js';
 import { useI18n } from '../i18n';
 import { Dialog } from '../primitives/EnvAppModal';
@@ -116,7 +117,7 @@ export function ReferencePicker(
               aria-selected={i() === active()}
               onClick={() => props.choose(row)}
             >
-              <FileText size={16} />
+              <ResourceIcon kind={resourceKind(row)} size={22} />
               <Caption w={w} t={t} row={row} query={query().trim()} />
             </button>
           )}
@@ -194,7 +195,7 @@ export function LinkDialog(props: Common & { insert?: InsertLink; choose: (id: s
                                   props.choose(row.id);
                                 }}
                               >
-                                <FileText size={16} />
+                                <ResourceIcon kind={resourceKind(row)} size={22} />
                                 <Caption w={w} t={t} row={row} query="" />
                               </button>
                             )}

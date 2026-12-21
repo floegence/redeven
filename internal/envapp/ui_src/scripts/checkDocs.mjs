@@ -29,6 +29,16 @@ const button = (scope, name) => scope.getByRole('button', { name, exact: true })
 const editor = (page) => page.locator('.docs-body .ProseMirror');
 const saved = (page) => expect(page.locator('.docs-status')).toHaveText('Saved', { timeout: 8000 });
 const dialog = (page) => page.getByRole('dialog');
+async function createResource(page, name) {
+  await button(page.locator('.docs-page > aside'), 'Create').click();
+  await button(page.locator('.docs-command-panel'), name).click();
+  if (name === 'New document') await expect(page.locator('.docs-title')).toHaveValue('');
+  if (name === 'New spreadsheet') await expect(page.locator('.docs-book-title')).toHaveValue('');
+}
+async function documentAction(page, name) {
+  await button(page.locator('.docs-page main > header'), 'File actions').click();
+  await button(page.locator('.docs-command-panel'), name).click();
+}
 async function navigate(page, docs = 'Docs') {
   await page.getByRole('tab', { name: 'Activity', exact: true }).click();
   await button(page.locator('nav[data-floe-shell-slot="activity-bar"]'), docs).click();
@@ -97,13 +107,13 @@ async function teamCollaboration() {
   await expect(modal).toContainText('Launch');
   await close(lead);
   await open(lead, 'Launch');
-  await open(lead, 'New document');
+  await createResource(lead, 'New document');
   await lead.locator('.docs-title').fill('Studio brief');
-  await button(lead, 'Markdown').click();
+  await documentAction(lead, 'Markdown');
   const body = lead.locator('.docs-source');
   await body.fill('Release date\n\nCover art');
   await saved(lead);
-  await button(lead, 'Visual editor').click();
+  await button(lead.locator('.docs-page main > header'), 'Visual editor').click();
   await open(lead, 'Manage space · Studio');
   await button(modal, 'Share').click();
   await button(modal, 'Create code').click();
@@ -145,9 +155,9 @@ async function teamCollaboration() {
   await button(dialog(writer), 'Suggest changes').click();
   await expect(editor(writer)).toHaveAttribute('contenteditable', 'true');
   await writer.locator('.docs-title').fill('Revised studio brief');
-  await button(writer, 'Markdown').click();
+  await documentAction(writer, 'Markdown');
   await writer.locator('.docs-source').fill('Release in March\n\nCover art');
-  await button(writer, 'Visual editor').click();
+  await button(writer.locator('.docs-page main > header'), 'Visual editor').click();
   await writer.locator('.docs-title').press('Control+s');
   await expect(lead.locator('.docs-title')).toHaveValue('Studio brief');
   await expect(editor(lead)).toContainText('Release date');
@@ -170,13 +180,13 @@ async function teamCollaboration() {
   await button(modal, 'Apply selected').click();
   await expect(editor(writer)).toContainText('Release in March');
   await expect(writer.locator('.docs-title')).toHaveValue('Studio brief');
-  await button(lead, 'Version history').click();
+  await documentAction(lead, 'Version history');
   await expect(modal).toContainText('Accepted');
   await close(lead);
   result.checks.push(
     'Commenter suggestion never autosaves to the document, selective publication and attributed history',
   );
-  await button(lead, 'Markdown').click();
+  await documentAction(lead, 'Markdown');
   await body.focus();
   await body.evaluate((node) => node.setSelectionRange(node.value.length, node.value.length));
   await lead.keyboard.insertText(' ');
@@ -184,7 +194,7 @@ async function teamCollaboration() {
   await button(modal, 'Mention a member').click();
   await modal.getByRole('option', { name: /Riley/ }).click();
   await saved(lead);
-  await button(lead, 'Visual editor').click();
+  await button(lead.locator('.docs-page main > header'), 'Visual editor').click();
   await expect(editor(writer).locator('.docs-person-ref')).toHaveText('@Riley');
   await editor(lead).focus();
   await editor(lead)
@@ -260,6 +270,138 @@ async function teamCollaboration() {
 const sheetPrompt = 'Build an editable forecast spreadsheet with line totals.';
 let sheetCall = false,
   sheetResult = false;
+async function workspacePolish() {
+  const page = await signIn();
+  const main = page.locator('.docs-page > main');
+  const capture = async (kind) => {
+    for (const [width, height] of [
+      [1440, 940],
+      [1024, 768],
+      [390, 820],
+    ]) {
+      await page.emulateMedia({
+        colorScheme: width === 1024 ? 'light' : 'dark',
+        reducedMotion: width === 390 ? 'reduce' : 'no-preference',
+      });
+      await page.setViewportSize({ width, height });
+      await expect(main).toBeVisible();
+      await page.evaluate(async () => {
+        await globalThis.document.fonts.ready;
+        await new Promise((r) => globalThis.requestAnimationFrame(() => globalThis.requestAnimationFrame(r)));
+      });
+      await page.screenshot({ path: path.join(reports, kind + '-' + width + '.png'), animations: 'disabled' });
+      if (kind === 'grid')
+        await expect(page.locator('[data-cell="E3"]')).toBeInViewport({ ratio: 0.98, timeout: 1800 });
+      const layout = await main.evaluate((root, kind) => {
+        const box = (s) => root.querySelector(s).getBoundingClientRect();
+        const rect = root.getBoundingClientRect();
+        const strip = root.querySelector(kind === 'notes' ? '.docs-format' : '.sheets-tools');
+        const nav = root.parentElement.querySelector('aside');
+        const first = nav.querySelector('.docs-entry');
+        return {
+          header: Math.round(box('header').height),
+          toolbar: Math.round(strip.getBoundingClientRect().height),
+          contentTop: Math.round(box(kind === 'notes' ? '.ProseMirror' : '.sheets-grid').top - rect.top),
+          sidebar: nav.clientWidth,
+          firstFile: first ? Math.round(first.getBoundingClientRect().top - rect.top) : 0,
+          row: first?.clientHeight,
+          overflow: Math.max(strip.scrollWidth - strip.clientWidth, root.scrollWidth - root.clientWidth),
+        };
+      }, kind);
+      (result.workspaceLayout ??= {})[kind + width] = layout;
+      if (width === 390) {
+        const more = button(main, 'More tools');
+        await more.click();
+        const panel = page.locator('.docs-command-panel');
+        await expect(button(panel, kind === 'grid' ? 'Find and replace' : 'Quote')).toBeVisible();
+        await page.keyboard.press('End');
+        await expect(panel.locator('button:enabled').last()).toBeFocused();
+        await page.screenshot({ path: path.join(reports, kind + '-overflow.png'), animations: 'disabled' });
+        await page.keyboard.press('Escape');
+        await expect(more).toBeFocused();
+        if (kind === 'grid') {
+          const files = button(main, 'Import and export');
+          await files.press('Enter');
+          await expect(button(main, 'Import Excel workbook')).toBeFocused();
+          await page.keyboard.press('ArrowDown');
+          await expect(button(main, 'Download Excel workbook')).toBeFocused();
+          await page.keyboard.press('Escape');
+          await expect(files).toBeFocused();
+          await more.click();
+          await button(panel, 'Highlight cells').click();
+          await expect(page.locator('[data-cell="E3"]')).toHaveClass(/is-tinted/);
+          await button(main, 'Undo').click();
+          await expect(page.locator('[data-cell="E3"]')).not.toHaveClass(/is-tinted/);
+        } else {
+          await documentAction(page, 'Outline');
+          await expect(main.locator('.docs-outline')).toBeVisible();
+          await button(main.locator('.docs-outline'), 'Close').click();
+          await expect(main.locator('.docs-outline')).toHaveCount(0);
+        }
+      }
+    }
+    await page.setViewportSize({ width: 1440, height: 940 });
+  };
+  await createResource(page, 'New spreadsheet');
+  await page.locator('.docs-book-title').fill('Studio bookings');
+  await page.locator('.sheets-tools input[type=file]').setInputFiles({
+    name: 'Bookings.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from(
+      'Market,Channel,January,February,March,Target\nNorth,Partner,12450,15800,17200,18000\nSouth,Direct,8800,10400,11600,12500\nEast,Partner,6800,7140,8360,9800\nWest,Direct,7900,8460,9350,11000',
+    ),
+  });
+  await expect(page.locator('[data-cell="F5"]')).toHaveText('11000');
+  await page.locator('[data-cell="E3"]').click();
+  await saved(page);
+  await capture('grid');
+  await createResource(page, 'New document');
+  await page.locator('.docs-title').fill('Quarterly review');
+  await page.locator('.docs-title').press('Enter');
+  await expect(editor(page)).toBeFocused();
+  await documentAction(page, 'Markdown');
+  await page
+    .locator('.docs-source')
+    .fill(
+      '## Studio bookings\n\nMarch closed with **46,510 bookings** across four markets. North led the quarter, with East recording the fastest growth in March.\n\n| Market | February | March | Target |\n| --- | ---: | ---: | ---: |\n| North | 15,800 | 17,200 | 18,000 |\n| South | 10,400 | 11,600 | 12,500 |\n| East | 7,140 | 8,360 | 9,800 |\n| West | 8,460 | 9,350 | 11,000 |\n\n## Next steps\n\n- [x] Reconcile partner bookings\n- [ ] Review the April targets with regional leads',
+    );
+  await button(page.locator('.docs-page main > header'), 'Visual editor').click();
+  await expect(editor(page)).toContainText('April targets');
+  await saved(page);
+  await capture('notes');
+  for (const [kind, metrics] of Object.entries(result.workspaceLayout)) {
+    assert.ok(
+      metrics.contentTop <= 120 && metrics.header <= 48 && metrics.toolbar <= 42 && metrics.overflow <= 1,
+      kind + JSON.stringify(metrics),
+    );
+    if (metrics.sidebar) assert.ok(metrics.firstFile <= 230 && metrics.row <= 56, JSON.stringify(metrics));
+  }
+  const docs = page.locator('.docs-page');
+  await expect(docs.locator('.docs-row .docs-file-art[data-kind="document"]')).toHaveCount(1);
+  await expect(docs.locator('.docs-row .docs-file-art[data-kind="workbook"]')).toHaveCount(1);
+  await button(main, 'Document library').click();
+  await expect(page.locator('.docs-page > aside')).toBeHidden();
+  await button(main, 'Document library').click();
+  await expect(page.locator('.docs-page > aside')).toBeVisible();
+  await button(page.locator('.docs-page > aside'), 'Create').click();
+  await expect(button(page.locator('.docs-command-panel'), 'New document')).toBeFocused();
+  await page.screenshot({ path: path.join(reports, 'create-menu.png'), animations: 'disabled' });
+  await page.keyboard.press('Escape');
+  await page.evaluate(() => globalThis.localStorage.setItem('redeven_ui_language_preference', 'zh-CN'));
+  await page.reload();
+  await navigate(page, '文档');
+  await expect(editor(page)).toContainText('April targets');
+  await page.screenshot({ path: path.join(reports, 'notes-zh.png'), animations: 'disabled' });
+  await page.locator('.docs-row').filter({ hasText: 'Studio bookings' }).click();
+  await page.getByRole('tab', { name: 'Sheet2' }).click();
+  await expect(page.locator('[data-cell="F5"]')).toHaveText('11000');
+  await page.screenshot({ path: path.join(reports, 'grid-zh.png'), animations: 'disabled' });
+  await page.context().close();
+  result.checks.push(
+    'Typed file artwork, overflow actions, Undo, header focus, keyboard return, Chinese titles and panels',
+  );
+  result.checks.push('Document and workbook title, single toolbar, usable library and first content at three widths');
+}
 async function businessAnalysis() {
   const a = await signIn(),
     modal = dialog(a),
@@ -270,7 +412,7 @@ async function businessAnalysis() {
     await a.screenshot({ path: path.join(reports, 'bi-' + n + '.png'), animations: 'disabled' });
   };
   async function book(name, rows, cell, value) {
-    await button(side, 'New spreadsheet').click();
+    await createResource(a, 'New spreadsheet');
     await a.locator('.docs-book-title').fill(name);
     await a
       .locator('.sheets-tools input[type=file]')
@@ -500,6 +642,7 @@ async function businessAnalysis() {
   await navigate(a, '文档');
   await side.locator('.docs-row').filter({ hasText: 'Monthly performance' }).click();
   await expect(total).toContainText('15,000');
+  await expect(side.locator('.docs-row .docs-file-art[data-kind="dashboard"]')).toHaveCount(1);
   await shot('zh');
   await a.evaluate(() => localStorage.setItem('redeven_ui_language_preference', 'en-US'));
   await a.reload();
@@ -575,7 +718,7 @@ async function dashboards() {
     await a.locator('.sheets-rename input').press('Enter');
     await saved(a);
   };
-  await button(aside, 'New spreadsheet').click();
+  await createResource(a, 'New spreadsheet');
   await a.locator('.docs-book-title').fill('Studio sales');
   await load('Markets', ['Code,Market', 'N,North', 'W,West', 'S,South', 'E,East'], 'B5', 'East');
   await load(
@@ -677,10 +820,10 @@ async function dashboards() {
   await live.getByLabel('Filter all cards').fill('West');
   await expect(live.locator('.board-kpi').first()).toContainText('29,000');
   await saved(a);
-  await button(a, 'Markdown').click();
+  await documentAction(a, 'Markdown');
   const md = await a.locator('.docs-source').inputValue();
   assert.ok(md.includes('/dashboard)') && !md.includes('West') && !md.includes('130,000') && !md.includes('132,000'));
-  await button(a, 'Visual editor').click();
+  await button(a.locator('.docs-page main > header'), 'Visual editor').click();
   await editor(a).locator('.docs-internal-link').click();
   await expect(kpi).toContainText('132,000');
   const reader = await signIn();
@@ -798,12 +941,12 @@ async function liveAnalysis() {
     await a.screenshot({ path: path.join(reports, 'sheets-' + name + '.png'), animations: 'disabled' });
   };
   const ask = async (mode, text) => {
-    await tool('Edit with Redi').click();
+    await button(a.locator('.docs-page main > header'), 'Edit with Redi').click();
     await button(side, mode).click();
     await side.locator('textarea').fill(text);
     await side.locator('textarea').press('Enter');
   };
-  await button(a.locator('.docs-page > aside'), 'New spreadsheet').click();
+  await createResource(a, 'New spreadsheet');
   await a.locator('.docs-book-title').fill('Revenue operations');
   const data = [
     'Date,Revenue,Costs,Market,Lead',
@@ -877,7 +1020,7 @@ async function liveAnalysis() {
   await button(side, 'Close').click();
   await saved(a);
   await select('A1:C9');
-  await tool('Edit with Redi').click();
+  await button(a.locator('.docs-page main > header'), 'Edit with Redi').click();
   await side.locator('.sheets-insight summary').click();
   await expect(side.locator('.sheet-anomalies')).toContainText('B9');
   await expect(side.locator('.sheet-projection')).toHaveCount(2);
@@ -913,12 +1056,12 @@ async function liveAnalysis() {
   await a.emulateMedia({ colorScheme: 'light', reducedMotion: 'no-preference' });
   await cards.nth(2).scrollIntoViewIfNeeded();
   await shot('report-pivot');
-  await button(a, 'Markdown').click();
+  await documentAction(a, 'Markdown');
   const raw = await a.locator('.docs-source').inputValue();
   assert.equal(raw.match(/\/sheet\//g)?.length, 5);
   const prose = raw.replace(/\(#docs\/[^)]+\)/g, '');
   assert.ok(!prose.includes('1,420') && !prose.includes('950'));
-  await button(a, 'Visual editor').click();
+  await button(a.locator('.docs-page main > header'), 'Visual editor').click();
   await expect(cards).toHaveCount(5);
   const share = async (page) => {
     await button(page, 'Share').click();
@@ -961,7 +1104,7 @@ async function liveAnalysis() {
   await reader.context().close();
   last = a;
   await b.close();
-  await button(a.locator('.docs-page > aside'), 'New document').click();
+  await createResource(a, 'New document');
   await editor(a).click();
   await a.keyboard.press('@');
   await button(modal, 'Live data').click();
@@ -991,7 +1134,7 @@ async function largePivot() {
     pane = a.locator('.sheets-pivots');
   const rows = ['Zone,Sales,Cost,Channel,Team'];
   for (let i = 0; i < 9999; i++) rows.push(['Zone ' + (i % 10), 10, 6, i % 2 ? 'Web' : 'Store', 'Team ' + i].join(','));
-  await button(a.locator('.docs-page > aside'), 'New spreadsheet').click();
+  await createResource(a, 'New spreadsheet');
   const start = Date.now();
   await a
     .locator('.sheets-tools input[type=file]')
@@ -1060,7 +1203,7 @@ async function sheetAnalysis() {
     await a.mouse.move(458, 48);
     await a.screenshot({ path: path.join(reports, 'sheets-' + name + '.png'), animations: 'disabled' });
   };
-  await button(a.locator('.docs-page > aside'), 'New spreadsheet').click();
+  await createResource(a, 'New spreadsheet');
   await a.locator('.docs-book-title').fill('Revenue by market');
   const raw = [
     'Market,Channel,Revenue,Units,Quarter,Owner',
@@ -1188,7 +1331,7 @@ async function sheetAnalysis() {
   await button(a, 'Clear filter').click();
   await saved(a);
   await select('A1:D13');
-  await tool('Edit with Redi').click();
+  await button(a.locator('.docs-page main > header'), 'Edit with Redi').click();
   const side = a.locator('.sheets-redi');
   await side.locator('.sheets-insight summary').click();
   await expect(side.locator('.sheets-insight')).toContainText('Distinct values 4');
@@ -1265,7 +1408,7 @@ async function sheetRangeTools() {
     await a.mouse.move(600, 48);
     await a.screenshot({ path: path.join(reports, 'sheets-' + name + '.png'), animations: 'disabled' });
   };
-  await button(a.locator('.docs-page > aside'), 'New spreadsheet').click();
+  await createResource(a, 'New spreadsheet');
   await a.locator('.docs-book-title').fill('Launch tracker');
   const data = [
     'Studio launch,,,,Q3 delivery,,',
@@ -1414,7 +1557,7 @@ async function sheetRangeTools() {
   await expect(cell('G4')).toHaveText('2800');
   await expect.poll(() => cell('G4').evaluate((el) => el.style.backgroundColor)).toBe('');
   await twin.close();
-  await button(a, 'Version history').click();
+  await documentAction(a, 'Version history');
   await modal.getByRole('combobox', { name: 'Sheet', exact: true }).selectOption({ label: 'Launch' });
   await modal.locator('.docs-range-history summary').click();
   await expect(modal.locator('.docs-range-history')).toContainText('G3:G12 Less than · 0 · Rose');
@@ -1470,7 +1613,7 @@ async function sheetCharts() {
     await cell(start).click();
     await cell(end).click({ modifiers: ['Shift'] });
   };
-  await button(a.locator('.docs-page > aside'), 'New spreadsheet').click();
+  await createResource(a, 'New spreadsheet');
   await a.locator('.docs-book-title').fill('Studio performance');
   const data = [
     'Month,Revenue,Costs,Profit',
@@ -1503,7 +1646,7 @@ async function sheetCharts() {
   await a.locator('.sheets-formula').press('Enter');
   await saved(a);
   await select('A1', 'C7');
-  await tool('Edit with Redi').click();
+  await button(a.locator('.docs-page main > header'), 'Edit with Redi').click();
   const side = a.locator('.sheets-redi');
   await button(side, 'Chart').click();
   await side.locator('textarea').fill('Chart the selected studio data');
@@ -1640,7 +1783,7 @@ async function spreadsheets() {
   await entry.press('Enter');
   await saved(twin);
   await expect(cell(a, 'D6')).toHaveText('35100');
-  await button(a, 'Version history').click();
+  await documentAction(a, 'Version history');
   const past = dialog(a).getByRole('button', { name: /#1\b/ });
   await past.click();
   await expect(dialog(a).locator('.docs-book-table')).toContainText('=SUM(D2:D5)');
@@ -1657,7 +1800,7 @@ async function spreadsheets() {
   await expect(tab(a, 'Forecast')).toBeVisible();
   await twin.close();
   result.checks.push('Formatting, freeze, rename with migrated references, live two-client recalc and version restore');
-  await button(a.locator('.docs-page > aside'), 'New spreadsheet').click();
+  await createResource(a, 'New spreadsheet');
   await a.locator('.docs-book-title').fill('Product plan');
   await input(a, 'A1', '10');
   await input(a, 'A2', '17');
@@ -1694,7 +1837,7 @@ async function spreadsheets() {
   await a.setViewportSize({ width: 390, height: 802 });
   await a.screenshot({ path: path.join(reports, 'sheets-compact.png') });
   await a.setViewportSize({ width: 1440, height: 940 });
-  await button(a.locator('.docs-page > aside'), 'New document').click();
+  await createResource(a, 'New document');
   await expect(editor(a)).toBeVisible();
   await button(a.locator('.docs-page > aside'), 'Sheets').click();
   await expect(a.locator('.docs-row')).toHaveCount(2);
@@ -1814,7 +1957,7 @@ async function sheetEditing() {
     await cell(first).click();
     await cell(last).click({ modifiers: ['Shift'] });
   };
-  await button(a.locator('.docs-page > aside'), 'New spreadsheet').click();
+  await createResource(a, 'New spreadsheet');
   await a.locator('.docs-book-title').fill('Quarterly margin');
   for (const [key, v] of Object.entries({
     A1: 'Revenue',
@@ -1829,7 +1972,7 @@ async function sheetEditing() {
     await input(key, v);
   await saved(a);
   await select('A1', 'C3');
-  await tool('Edit with Redi').click();
+  await button(a.locator('.docs-page main > header'), 'Edit with Redi').click();
   const side = a.locator('.sheets-redi');
   const prompt = side.locator('textarea');
   await expect(side).toContainText('A1:C3');
@@ -1858,7 +2001,7 @@ async function sheetEditing() {
   await expect(cell('C2')).toHaveText('135');
   await saved(a);
   result.checks.push('Redi scoped analysis, inherited context, formula generation, selective acceptance and undo/redo');
-  await tool('Edit with Redi').click();
+  await button(a.locator('.docs-page main > header'), 'Edit with Redi').click();
   await button(side, 'Conversation history').click();
   await dialog(a)
     .getByRole('button', { name: /Explain the selected margin data/ })
@@ -1939,7 +2082,7 @@ async function sheetEditing() {
   await expect(cell('A1')).toHaveText('Sales');
   await saved(a);
   await select('A1', 'B1');
-  await tool('Edit with Redi').click();
+  await button(a.locator('.docs-page main > header'), 'Edit with Redi').click();
   await button(side, 'Edit').click();
   await prompt.fill('Update these column labels');
   await prompt.press('Enter');
@@ -1955,7 +2098,7 @@ async function sheetEditing() {
   await expect(cell('B1')).toHaveText('Cost');
   result.checks.push('Non-formula edits on a duplicate are reviewed together and undo as one version');
   await a.setViewportSize({ width: 390, height: 820 });
-  await tool('Edit with Redi').click();
+  await button(a.locator('.docs-page main > header'), 'Edit with Redi').click();
   await expect(prompt).toBeVisible();
   await a.screenshot({ path: path.join(reports, 'sheets-redi-compact.png') });
   await button(side, 'Close').click();
@@ -1989,7 +2132,7 @@ assert abs(s.column_dimensions['A'].width-22)<0.2
 assert w['Summary']['A1'].value=="='Unit costs'!D2"
 print(openpyxl.__version__)`;
     await a.setViewportSize({ width: 1440, height: 940 });
-    await button(a.locator('.docs-page > aside'), 'Import Excel workbook').click();
+    await createResource(a, 'Import Excel workbook');
     await dialog(a)
       .locator('input[type=file]')
       .setInputFiles({
@@ -2295,6 +2438,7 @@ try {
   models('apply', '--state-root', state, '--revision', revision);
   browser = await webkit.launch({ headless: true, downloadsPath: path.join(root, 'downloads') });
   result.browser = browser.version();
+  await workspacePolish();
   await businessAnalysis();
   await dashboards();
   await liveAnalysis();
@@ -2307,12 +2451,12 @@ try {
   await teamCollaboration();
   const a = await signIn();
   const aside = a.locator('.docs-page aside');
-  await button(aside, 'New document').click();
+  await createResource(a, 'New document');
   await a.locator('.docs-title').fill('Quarterly planning');
   await editor(a).click();
   await a.keyboard.insertText('Private original passage');
   await saved(a);
-  await button(a, 'Markdown').click();
+  await documentAction(a, 'Markdown');
   await expect(a.locator('.docs-source')).toHaveValue(/Private original passage/);
   await a.reload();
   await navigate(a);
@@ -2518,11 +2662,11 @@ try {
   await selectPassage(guest, 7, 14);
   await button(guest.locator('.docs-selection'), 'Add comment').click();
   await discussion(guest).getByRole('textbox').fill('Still private?');
-  await button(a, 'Markdown').click();
+  await documentAction(a, 'Markdown');
   const sharedSource = a.locator('.docs-source');
   await sharedSource.fill('New ' + (await sharedSource.inputValue()));
   await saved(a);
-  await button(a, 'Visual editor').click();
+  await button(a.locator('.docs-page main > header'), 'Visual editor').click();
   await expect(editor(guest)).toHaveText('New First: Private refined passage last');
   await expect(discussion(guest).getByRole('textbox')).toHaveValue('Still private?');
   await button(discussion(guest), 'Add comment').click();
@@ -2536,7 +2680,7 @@ try {
   await expect(editor(guest)).toHaveAttribute('contenteditable', 'true');
   await a.keyboard.press('Escape');
   const writers = [a, b, guest];
-  await Promise.all(writers.map((page) => button(page, 'Markdown').click()));
+  await Promise.all(writers.map((page) => documentAction(page, 'Markdown')));
   const common = await sharedSource.inputValue();
   const contents = [
     'A ' + common,
@@ -2550,7 +2694,7 @@ try {
         timeout: 9500,
       });
       await saved(page);
-      await button(page, 'Visual editor').click();
+      await button(page.locator('.docs-page main > header'), 'Visual editor').click();
       await expect(editor(page)).toHaveText('A New First: Private refined B passage last C');
     }),
   );
@@ -2578,12 +2722,12 @@ try {
   await expect(a.locator('.docs-title')).toHaveValue('Updated from second device');
   result.checks.push('Isolated sessions and shared live changes');
   last = a;
-  await button(a, 'Version history').click();
+  await documentAction(a, 'Version history');
   await dialog(a).getByRole('button', { name: /#2\b/ }).click();
   await button(dialog(a), 'Restore #2').click();
   await expect(editor(b)).toContainText('Private original passage');
   result.checks.push('Restore published as a new revision');
-  await button(a, 'Markdown').click();
+  await documentAction(a, 'Markdown');
   const source = a.locator('.docs-source');
   await source.fill('First draft.\n\nMiddle stays.\n\nLast draft.');
   await saved(a);
@@ -2615,7 +2759,7 @@ try {
   result.checks.push('Source selection, cancellation, scope reset and selective paragraph acceptance across clients');
   await source.fill('First draft.\n\nMiddle stays.\n\nLast draft.');
   await saved(a);
-  await button(a, 'Visual editor').click();
+  await button(a.locator('.docs-page main > header'), 'Visual editor').click();
   await expect(editor(a).locator('p')).toHaveCount(3);
   await expect(a.locator('.docs-ask')).toBeEnabled();
   await a.locator('.docs-ask').click();
@@ -2626,7 +2770,7 @@ try {
   await expect(editor(a).locator('p')).toHaveText(['First draft.', 'Middle stays.', 'Revised last.']);
   await saved(a);
   await button(side, 'Close').click();
-  await button(a, 'Markdown').click();
+  await documentAction(a, 'Markdown');
   result.checks.push('Milkdown commits only the chosen paragraph');
   await source.fill('draft and draft');
   await source.evaluate((node) => node.setSelectionRange(0, 5));
@@ -2659,7 +2803,7 @@ try {
     .fill(
       '## Agenda\n\n- [x] Confirm scope\n- [ ] Review the roadmap\n\n| Owner | Deliverable |\n| --- | --- |\n| Design | Prototype |\n| Engineering | Beta |\n\n> Next review on Friday.',
     );
-  await button(a, 'Visual editor').click();
+  await button(a.locator('.docs-page main > header'), 'Visual editor').click();
   await saved(a);
   await expect(editor(b).locator('h2')).toHaveText('Agenda');
   await expect(editor(a).locator('table')).toHaveCount(1);
@@ -2744,7 +2888,7 @@ try {
   await expect(editor(a).locator('h2')).toHaveText('Checklist');
   await expect(editor(a)).toContainText('Review the release plan');
   await expect(a.locator('.docs-suggestion')).toHaveCount(0);
-  await button(a, 'Version history').click();
+  await documentAction(a, 'Version history');
   await expect(dialog(a).getByRole('button', { name: /#2\b/ })).toBeVisible();
   await a.keyboard.press('Escape');
   result.checks.push('Chat tools, approved creation, review deep link, reload, apply and version history');
@@ -2787,7 +2931,7 @@ try {
   await button(dialog(a), 'Save').click();
   await expect(button(aside, 'Roadmaps')).toHaveAttribute('aria-pressed', 'true');
   await expect(button(organized, 'Roadmaps')).toBeVisible();
-  await button(aside, 'New document').click();
+  await createResource(a, 'New document');
   await a.locator('.docs-title').fill('North star');
   await editor(a).click();
   await a.keyboard.press('/');
@@ -2801,7 +2945,7 @@ try {
   await a.keyboard.press('Enter');
   await a.keyboard.insertText('A paragraph / keeps its slash.');
   await expect(menu).not.toBeVisible();
-  await button(a, 'Markdown').click();
+  await documentAction(a, 'Markdown');
   await source.fill(
     '## Strategy\n\nA paragraph / keeps its slash.\n\n### Milestones\n\n' +
       'Plan the next release.\n\n'.repeat(22) +
@@ -2818,7 +2962,7 @@ try {
   await button(outline, 'Strategy').last().click();
   assert.equal(await source.evaluate((node) => node.selectionStart === node.value.lastIndexOf('## Strategy')), true);
   await saved(a);
-  await button(a, 'Visual editor').click();
+  await button(a.locator('.docs-page main > header'), 'Visual editor').click();
   await expect(editor(a).locator('h3').last()).toHaveText('Delivery');
   await expect(editor(a).locator('h2')).toHaveCount(2);
   await button(outline, 'Delivery').click();
@@ -2882,12 +3026,12 @@ try {
   result.checks.push('Cross-client conversation deletion leaves the document intact');
   await button(side, 'Close').click();
   await button(organized.locator('.docs-redi'), 'Close').click();
-  await button(aside, 'New document').click();
+  await createResource(a, 'New document');
   await a.locator('.docs-title').fill('Launch data');
   await editor(a).click();
   await a.keyboard.insertText('Beacons shipped in March.');
   await saved(a);
-  await button(aside, 'New document').click();
+  await createResource(a, 'New document');
   await a.locator('.docs-title').fill('Team briefing');
   await editor(a).click();
   await a.keyboard.insertText('关键指标 · See ');
@@ -2914,24 +3058,24 @@ try {
   await expect(a.locator('.docs-title')).toHaveValue('Launch data');
   await a.locator('.docs-title').fill('Launch metrics');
   await saved(a);
-  await button(a, 'Document links').click();
+  await documentAction(a, 'Document links');
   await expect(dialog(a)).toContainText('Backlinks · 1');
   await a.screenshot({ path: path.join(reports, 'backlinks.png') });
   await dialog(a)
     .getByRole('button', { name: /Team briefing/ })
     .click();
   await expect(internal).toHaveText('Launch data');
-  await button(a, 'Document links').click();
+  await documentAction(a, 'Document links');
   await expect(dialog(a)).toContainText('Launch metrics');
   await button(dialog(a), 'Close').click();
-  await button(a, 'Markdown').click();
+  await documentAction(a, 'Markdown');
   await source.evaluate((el) => el.setSelectionRange(el.value.length, el.value.length));
   await source.press('Space');
   await source.press('@');
   await pickDoc('North star');
   await expect(source).toHaveValue(/North star.*#docs/);
   await saved(a);
-  await button(a, 'Visual editor').click();
+  await button(a.locator('.docs-page main > header'), 'Visual editor').click();
   await expect(internal).toHaveCount(2);
   result.checks.push(
     'Literal body and title highlights, rich and source mentions, renamed destination and live backlinks',
@@ -2981,7 +3125,7 @@ try {
   if (await dialog(a).count()) await button(dialog(a), 'Close').click();
   await aside.locator('.docs-row').filter({ hasText: 'Launch metrics' }).click();
   await expect(editor(a)).toHaveText('Updated metrics.');
-  await button(a, 'Document links').click();
+  await documentAction(a, 'Document links');
   await expect(dialog(a)).toContainText('Backlinks · 0');
   result.checks.push(
     'Explicit multi-document model context, private cross-client review, atomic publication and edge removal',

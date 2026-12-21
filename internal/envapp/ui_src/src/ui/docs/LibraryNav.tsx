@@ -6,10 +6,9 @@ import {
   ChevronRight,
   Clock3,
   Ellipsis,
-  FileText,
+  Search,
   Table2,
   LayoutDashboard,
-  Plus,
   Files,
   FolderClosed,
   FolderPlus,
@@ -20,6 +19,7 @@ import {
   Users,
 } from 'lucide-solid';
 import { createMemo, createSignal, For, Show } from 'solid-js';
+import { ResourceIcon, resourceKind } from './ResourceIcon';
 import { TeamNavigation } from './TeamSpaces';
 import { createSearch, Match } from './search';
 import { useI18n } from '../i18n';
@@ -30,6 +30,7 @@ import type { DocsWorkspace, Folder, Label, Summary } from './workspace';
 const filters = [
   ['all', Files],
   ['sheetView', Table2],
+  ['sheetBoards', LayoutDashboard],
   ['recent', Clock3],
   ['favorites', Star],
   ['shared', Users],
@@ -70,7 +71,6 @@ function libraryRows(rows: Summary[], filter: string) {
 
 type Task = { kind: 'folder' | 'remove'; folder: Folder } | { kind: 'organize'; id: string };
 export function LibraryNav(props: {
-  newBoard: () => void;
   w: DocsWorkspace;
   t: (l: Label) => string;
   write: boolean;
@@ -124,6 +124,7 @@ export function LibraryNav(props: {
   return (
     <>
       <div class="docs-search">
+        <Search size={15} aria-hidden="true" />
         <Input
           type="search"
           maxLength={160}
@@ -153,24 +154,6 @@ export function LibraryNav(props: {
             </button>
           )}
         </For>
-      </div>
-      <div class="board-entry" data-active={props.filter === 'sheetBoards'}>
-        <button type="button" aria-pressed={props.filter === 'sheetBoards'} onClick={() => select('sheetBoards')}>
-          <LayoutDashboard size={16} />
-          {t('sheetBoards')}
-        </button>
-        <Show when={props.write}>
-          <button
-            class="docs-icon"
-            type="button"
-            disabled={w.busy() || w.suggesting()}
-            aria-label={t('sheetNewBoard')}
-            title={t('sheetNewBoard')}
-            onClick={props.newBoard}
-          >
-            <Plus />
-          </button>
-        </Show>
       </div>
       <TeamNavigation w={w} t={t} write={props.write} filter={props.filter} select={select} />
       <div class="docs-folders-head">
@@ -220,11 +203,7 @@ export function LibraryNav(props: {
           {w.destination(props.filter)?.folder?.name ??
             w.destination(props.filter)?.space.name ??
             currentFolder()?.name ??
-            t(
-              props.filter === 'sheetBoards'
-                ? 'sheetBoards'
-                : (filters.find(([key]) => key === props.filter)?.[0] ?? 'all'),
-            )}
+            t(filters.find(([key]) => key === props.filter)?.[0] ?? 'all')}
         </span>
         <small aria-live="polite">
           {rows().length}
@@ -251,26 +230,13 @@ export function LibraryNav(props: {
                 <button
                   type="button"
                   class="docs-row"
+                  title={title()}
+                  aria-description={t(row().dashboard ? 'sheetBoard' : row().spreadsheet ? 'sheetBook' : 'title')}
                   aria-current={selected() ? 'page' : undefined}
                   disabled={w.busy()}
                   onClick={() => props.choose(id)}
                 >
-                  <Show
-                    when={row().pinned}
-                    fallback={
-                      row().dashboard ? (
-                        <LayoutDashboard size={16} class="docs-grid-icon" />
-                      ) : row().spreadsheet ? (
-                        <Table2 size={16} class="docs-grid-icon" aria-label={t('sheetBook')} />
-                      ) : row().owner && !row().shared ? (
-                        <FileText size={16} />
-                      ) : (
-                        <Users size={16} aria-label={t(row().owner ? 'members' : 'shared')} />
-                      )
-                    }
-                  >
-                    <Pin size={15} aria-label={t('pinned')} />
-                  </Show>
+                  <ResourceIcon kind={resourceKind(row())} />
                   <span>
                     <span title={title()}>
                       <Match value={title()} query={term()} />
@@ -282,21 +248,29 @@ export function LibraryNav(props: {
                         </small>
                       )}
                     </Show>
-                    <small>
-                      {i18n.formatDateTime(props.filter === 'recent' ? row().visited! : row().updated, {
-                        month: 'short',
-                        day: 'numeric',
-                        hour: '2-digit',
-                        minute: '2-digit',
-                      })}
+                    <small class="docs-file-meta">
+                      <Show when={row().pinned}>
+                        <Pin size={12} aria-label={t('pinned')} />
+                      </Show>
+                      <Show when={row().favorite}>
+                        <Star size={12} class="docs-star" fill="currentColor" aria-label={t('favorites')} />
+                      </Show>
+                      <Show when={!row().owner || row().shared}>
+                        <Users size={12} aria-label={t(row().owner ? 'members' : 'shared')} />
+                      </Show>
+                      <Show when={row().proposal_id}>
+                        <Sparkles size={12} class="docs-spark" aria-label={t('review')} />
+                      </Show>
+                      <time>
+                        {i18n.formatDateTime(props.filter === 'recent' ? row().visited! : row().updated, {
+                          month: 'short',
+                          day: 'numeric',
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        })}
+                      </time>
                     </small>
                   </span>
-                  <Show when={row().favorite}>
-                    <Star size={14} class="docs-star" fill="currentColor" aria-label={t('favorites')} />
-                  </Show>
-                  <Show when={row().proposal_id}>
-                    <Sparkles size={15} class="docs-spark" aria-label={t('review')} />
-                  </Show>
                 </button>
                 <Show when={props.write && !row().archived}>
                   <button

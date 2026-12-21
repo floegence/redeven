@@ -105,6 +105,11 @@ await session.run(async () => {
   );
   page.setDefaultTimeout(20000);
   const button = (scope, name) => scope.getByRole('button', { name, exact: true });
+  const createResource = async (name) => {
+    await button(page.locator('.docs-page > aside'), 'Create').click();
+    await button(page.locator('.docs-command-panel'), name).click();
+    await page.locator('.docs-name input:placeholder-shown').waitFor();
+  };
   async function openDocs() {
     await page.getByRole('tab', { name: 'Activity', exact: true }).click();
     await button(page.locator('nav[data-floe-shell-slot="activity-bar"]'), 'Docs').click();
@@ -113,7 +118,7 @@ await session.run(async () => {
   const creation = page.waitForResponse(
     (response) => response.request().method() === 'PUT' && response.url().includes('/api/docs/'),
   );
-  await button(page.locator('.docs-page aside'), 'New document').click();
+  await createResource('New document');
   const documentID = (await (await creation).json()).data.id;
   await page.locator('.docs-title').fill('Desktop notes');
   const body = page.locator('.docs-body .ProseMirror');
@@ -193,7 +198,7 @@ await session.run(async () => {
   await search.fill('from desktop');
   await library.locator('.docs-snippet mark').filter({ hasText: 'From Desktop' }).waitFor();
   await search.fill('');
-  await button(library, 'New document').click();
+  await createResource('New document');
   await page.locator('.docs-title').fill('Desktop references');
   await body.click();
   await page.keyboard.press('@');
@@ -205,7 +210,8 @@ await session.run(async () => {
   await page.locator('.docs-status').filter({ hasText: /^Saved$/ }).waitFor();
   await link.click();
   await body.filter({ hasText: 'From Desktop' }).waitFor();
-  await button(page, 'Document links').click();
+  await button(page.locator('.docs-page main > header'), 'File actions').click();
+  await button(page.locator('.docs-command-panel'), 'Document links').click();
   const connections = page.getByRole('dialog');
   await connections.getByRole('button', { name: /Desktop references/ }).waitFor();
   await page.screenshot({ path: path.join(output, 'desktop-backlinks.png'), animations: 'disabled' });
@@ -231,7 +237,7 @@ await session.run(async () => {
   await body.filter({ hasText: 'From Desktop' }).waitFor();
   assert.equal(await page.locator('.docs-title').inputValue(), 'Desktop notes');
   report.checks.push('Launcher opens the exact document and rejects an obsolete Runtime');
-  await button(page.locator('.docs-page > aside'), 'New spreadsheet').click();
+  await createResource('New spreadsheet');
   await page.locator('.docs-book-title').fill('Desktop workbook');
   const formula = page.locator('.sheets-formula');
   for (const [ref, value] of [['A1', '21'], ['B1', '=A1*2']]) {
@@ -251,12 +257,17 @@ await session.run(async () => {
   await page.screenshot({ path: path.join(output, 'desktop-sheets.png'), animations: 'disabled' });
   report.checks.push('Desktop workbook creation, formula evaluation, autosave and reopen from Sheets');
   const tools = page.locator('.sheets-tools');
-  await button(tools, 'Edit with Redi').click();
+  await button(page.locator('.docs-page main > header'), 'Edit with Redi').click();
   const sheetChat = page.locator('.sheets-redi');
   await sheetChat.locator('.sheets-context').filter({ hasText: 'B1' }).waitFor();
   await sheetChat.locator('textarea').waitFor();
   await button(sheetChat, 'Close').click();
-  await button(tools, 'Rows, columns and sheets').click();
+  if (await button(tools, 'Rows, columns and sheets').isVisible()) {
+    await button(tools, 'Rows, columns and sheets').click();
+  } else {
+    await button(tools, 'More tools').click();
+    await button(page.locator('.docs-command-panel'), 'Rows, columns and sheets').click();
+  }
   await button(page.getByRole('dialog'), 'Insert rows above').click();
   await page.locator('[data-cell="B2"]').filter({ hasText: /^42$/ }).waitFor();
   await button(tools, 'Undo').click();
