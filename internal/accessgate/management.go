@@ -282,7 +282,7 @@ func (g *Gate) Manage(binding, label string, req SecurityRequest) (*SecurityResu
 func (g *Gate) revokeOrdinaryLocked() {
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	for _, task := range g.cloudTerminals {
+	for _, task := range g.cloudTurns {
 		task.cancel()
 	}
 	for _, s := range g.localSessions {

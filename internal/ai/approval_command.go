@@ -59,7 +59,15 @@ func (s *Service) submitFlowerApproval(ctx context.Context, meta *session.Meta, 
 	} else if !req.RejectAll && interactionID == "" {
 		return SubmitFlowerApprovalResponse{}, errors.New("invalid request")
 	}
-	if err := s.requireInteractiveThreadAuthority(ctx, meta.EndpointID, threadID); err != nil {
+	storage, err := s.writableThreadStorage(ctx, meta, threadID)
+	if err != nil {
+		return SubmitFlowerApprovalResponse{}, err
+	}
+	shared := storage != meta.EndpointID
+	if shared && (req.RejectAll || len(interactionIDs) != 1) {
+		return SubmitFlowerApprovalResponse{}, errRWXPermissionDenied
+	}
+	if err := s.requireInteractiveThreadAuthority(ctx, storage, threadID); err != nil {
 		return SubmitFlowerApprovalResponse{}, err
 	}
 	unlockPlugin, err := s.lockPluginTurnAdmission(ctx, threadID)
@@ -94,13 +102,18 @@ func (s *Service) submitFlowerApproval(ctx context.Context, meta *session.Meta, 
 	}
 	var current flruntime.ThreadView
 	if len(interactionIDs) > 0 {
-		if approved {
+		if approved || shared {
 			view, e := typed.View(ctx, identity.ThreadID(threadID))
 			if e != nil {
 				return SubmitFlowerApprovalResponse{}, e
 			}
+			if shared && (!s.ownsCloudTurn(ctx, meta, threadID, view.TurnID.String()) || !slices.ContainsFunc(view.Interactions, func(i flruntime.ThreadInteraction) bool {
+				return !i.Resolved && i.Kind == flruntime.ThreadInteractionApproval && i.Approval != nil && i.TurnID == view.TurnID && i.ID == interactionIDs[0]
+			})) {
+				return SubmitFlowerApprovalResponse{}, errRWXPermissionDenied
+			}
 			for _, i := range view.Interactions {
-				if i.Resolved || i.Approval == nil || !slices.Contains(interactionIDs, i.ID) {
+				if !approved || i.Resolved || i.Approval == nil || !slices.Contains(interactionIDs, i.ID) {
 					continue
 				}
 				if slices.ContainsFunc(i.Approval.Targets, func(target string) bool {
@@ -110,7 +123,7 @@ func (s *Service) submitFlowerApproval(ctx context.Context, meta *session.Meta, 
 						return SubmitFlowerApprovalResponse{}, errors.New("workspace approval must be individual")
 					}
 					a, e := s.snapshotThreadStore().GetExecutionAuthorityByTurn(ctx, threadID, i.TurnID.String())
-					if e != nil || a == nil || a.EndpointID != meta.EndpointID || a.NamespacePublicID != meta.NamespacePublicID || a.UserPublicID != meta.UserPublicID || a.ChannelID != meta.ChannelID {
+					if e != nil || a == nil || a.EndpointID != meta.EndpointID || a.NamespacePublicID != meta.NamespacePublicID || a.UserPublicID != meta.UserPublicID || (!shared && a.ChannelID != meta.ChannelID) {
 						return SubmitFlowerApprovalResponse{}, errors.New("workspace approval authority required")
 					}
 				}
@@ -134,7 +147,7 @@ func (s *Service) submitFlowerApproval(ctx context.Context, meta *session.Meta, 
 				}
 				if i.Approval.ToolName == "extension_change" {
 					a, e := s.snapshotThreadStore().GetExecutionAuthorityByTurn(ctx, threadID, i.TurnID.String())
-					if e != nil || a == nil || !meta.CanAdmin || a.EndpointID != meta.EndpointID || a.NamespacePublicID != meta.NamespacePublicID || a.UserPublicID != meta.UserPublicID || a.ChannelID != meta.ChannelID {
+					if e != nil || a == nil || !meta.CanAdmin || a.EndpointID != meta.EndpointID || a.NamespacePublicID != meta.NamespacePublicID || a.UserPublicID != meta.UserPublicID || (!shared && a.ChannelID != meta.ChannelID) {
 						return SubmitFlowerApprovalResponse{}, errors.New("extension_approval_authority_required")
 					}
 				}
@@ -155,7 +168,7 @@ func (s *Service) submitFlowerApproval(ctx context.Context, meta *session.Meta, 
 			return SubmitFlowerApprovalResponse{}, normalizeApprovalDecisionError(respondErr, "")
 		}
 		current = result
-		s.recordSidebarAnswers(ctx, meta.EndpointID, result, interactionIDs)
+		s.recordSidebarAnswers(ctx, storage, result, interactionIDs)
 	}
 	if current.ThreadID == "" {
 		current, err = typed.View(ctx, identity.ThreadID(threadID))

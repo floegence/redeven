@@ -9,8 +9,22 @@ import (
 	"github.com/floegence/redeven/internal/session"
 )
 
-func limitSharedHistoryView(view *flruntime.ThreadView) {
-	view.Queue, view.RestoredInputs, view.Interactions = nil, nil, nil
+func (s *Service) sharedInteractions(ctx context.Context, meta *session.Meta, thread, turn string, list []flruntime.ThreadInteraction) []flruntime.ThreadInteraction {
+	if len(list) == 0 || !s.ownsCloudTurn(ctx, meta, thread, turn) {
+		return nil
+	}
+	var out []flruntime.ThreadInteraction
+	for _, i := range list {
+		if !i.Resolved && i.TurnID.String() == turn && (i.Kind == flruntime.ThreadInteractionInput || i.Kind == flruntime.ThreadInteractionApproval) {
+			out = append(out, i)
+		}
+	}
+	return out
+}
+
+func (s *Service) limitSharedHistoryView(ctx context.Context, meta *session.Meta, view *flruntime.ThreadView) {
+	view.Interactions = s.sharedInteractions(ctx, meta, view.ThreadID.String(), view.TurnID.String(), view.Interactions)
+	view.Queue, view.RestoredInputs = nil, nil
 	view.ParentEvents, view.ToolCallPreviews = nil, nil
 }
 
@@ -23,8 +37,16 @@ func limitSharedThreadMetadata(view *ThreadView, writable bool) {
 	}
 }
 
-func limitSharedHistoryUpdate(update *flruntime.ThreadUpdate) {
-	update.Queue, update.RestoredInputs, update.Interactions = nil, nil, nil
+func (s *Service) limitSharedHistoryUpdate(ctx context.Context, meta *session.Meta, update *flruntime.ThreadUpdate) {
+	if update.Interactions != nil {
+		part := *update.Interactions
+		part.Value = s.sharedInteractions(ctx, meta, update.ThreadID.String(), update.TurnID.String(), part.Value)
+		if part.Value == nil {
+			part.Value = []flruntime.ThreadInteraction{}
+		}
+		update.Interactions = &part
+	}
+	update.Queue, update.RestoredInputs = nil, nil
 	update.ParentEvents, update.ToolCallPreviews = nil, nil
 }
 
@@ -94,6 +116,10 @@ func (s *Service) writableThreadStorage(ctx context.Context, meta *session.Meta,
 }
 
 func (s *Service) currentSharedWorkspaceSession(ctx context.Context, admitted *session.Meta) (*session.Meta, error) {
+	if t, ok := ctx.Value(cloudPreparationKey{}).(*cloudTurn); ok && admitted != nil && admitted.CloudSession == t.meta.CloudSession && t.matches(admitted) && t.grant.Current() && s.writesSharedWorkspace(ctx, admitted) {
+		copy := t.meta
+		return &copy, nil
+	}
 	live, err := s.currentSharedSession(ctx, admitted)
 	if err != nil || !s.writesSharedWorkspace(ctx, live) {
 		return nil, errRWXPermissionDenied

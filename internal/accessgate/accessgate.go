@@ -119,7 +119,7 @@ type Gate struct {
 	revoked        []ExpiredLocalSession
 	mu             sync.Mutex
 	channels       map[string]*channelState
-	cloudTerminals map[context.Context]cloudTerminalTask
+	cloudTurns     map[context.Context]cloudTurnTask
 	resumeTokens   map[string]*resumeTokenState
 	localSessions  map[string]*localSessionState
 	failedAttempts map[string]*failedAttemptState
@@ -250,14 +250,14 @@ func (g *Gate) RegisterChannelWithOptions(meta session.Meta, opts RegisterChanne
 	g.scheduleChannelExpiryLocked(channelID, state)
 }
 
-type cloudTerminalTask struct {
+type cloudTurnTask struct {
 	login, user string
 	cancel      context.CancelFunc
 }
 
-// RetainCloudTerminal follows the authenticated login across transport loss. Only an
+// RetainCloudTurn follows the authenticated login across transport loss. Only an
 // unlocked, matching channel can start one. No bearer token leaves the gate.
-func (g *Gate) RetainCloudTerminal(parent context.Context, channel string, lease *session.CloudSessionLease, expiry time.Time) (context.Context, context.CancelFunc) {
+func (g *Gate) RetainCloudTurn(parent context.Context, channel string, lease *session.CloudSessionLease, expiry time.Time) (context.Context, context.CancelFunc) {
 	if g == nil || parent == nil || parent.Err() != nil || lease == nil || lease.Lifetime == nil {
 		return nil, nil
 	}
@@ -277,23 +277,23 @@ func (g *Gate) RetainCloudTerminal(parent context.Context, channel string, lease
 		return nil, nil
 	}
 	ctx, cancel := context.WithDeadline(parent, expiry)
-	if g.cloudTerminals == nil {
-		g.cloudTerminals = make(map[context.Context]cloudTerminalTask)
+	if g.cloudTurns == nil {
+		g.cloudTurns = make(map[context.Context]cloudTurnTask)
 	}
-	g.cloudTerminals[ctx] = cloudTerminalTask{login: st.accessSessionID, user: st.meta.UserPublicID, cancel: cancel}
-	context.AfterFunc(ctx, func() { g.mu.Lock(); delete(g.cloudTerminals, ctx); g.mu.Unlock() })
+	g.cloudTurns[ctx] = cloudTurnTask{login: st.accessSessionID, user: st.meta.UserPublicID, cancel: cancel}
+	context.AfterFunc(ctx, func() { g.mu.Lock(); delete(g.cloudTurns, ctx); g.mu.Unlock() })
 	return ctx, cancel
 }
 
-// RevokeCloudTerminals invalidates one member's grants, or every grant when
+// RevokeCloudTurns invalidates one member's grants, or every grant when
 // the Runtime loses the Cloud binding or its registered control connection.
-func (g *Gate) RevokeCloudTerminals(user string) {
+func (g *Gate) RevokeCloudTurns(user string) {
 	if g == nil {
 		return
 	}
 	g.mu.Lock()
 	defer g.mu.Unlock()
-	for _, task := range g.cloudTerminals {
+	for _, task := range g.cloudTurns {
 		if user == "" || task.user == user {
 			task.cancel()
 		}
@@ -743,7 +743,7 @@ func (g *Gate) validateResumeTokenLocked(now time.Time, resumeToken string, meta
 }
 
 func (g *Gate) revokeAccessSessionLocked(accessSessionID string) {
-	for _, task := range g.cloudTerminals {
+	for _, task := range g.cloudTurns {
 		if task.login == accessSessionID {
 			task.cancel()
 		}

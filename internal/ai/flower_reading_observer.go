@@ -101,7 +101,7 @@ func (s *Service) openFlowerReading(ctx, lifetime context.Context, meta *session
 		return empty, nil, nil, sql.ErrNoRows
 	}
 	if settings.EndpointID != meta.EndpointID {
-		limitSharedHistoryView(&view)
+		s.limitSharedHistoryView(ctx, meta, &view)
 		window.ChildCount, window.QueuedCount, window.ControlContinuations = nil, nil, nil
 		window.hasStopCandidate, summary.QueueCount = false, 0
 	} else {

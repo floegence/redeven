@@ -105,13 +105,9 @@ func (s *Service) StopThread(ctx context.Context, meta *session.Meta, threadID s
 	if strings.TrimSpace(meta.EndpointID) == "" || threadID == "" {
 		return StopThreadResponse{}, errors.New("invalid request")
 	}
-	endpoint := meta.EndpointID
-	if _, side := sideSessionFromContext(ctx); side {
-		var err error
-		endpoint, err = s.writableThreadStorage(ctx, meta, threadID)
-		if err != nil {
-			return StopThreadResponse{}, err
-		}
+	endpoint, err := s.writableThreadStorage(ctx, meta, threadID)
+	if err != nil {
+		return StopThreadResponse{}, err
 	}
 	if err := s.requireInteractiveThreadAuthority(ctx, endpoint, threadID); err != nil {
 		return StopThreadResponse{}, err
@@ -138,6 +134,11 @@ func (s *Service) StopThread(ctx context.Context, meta *session.Meta, threadID s
 	request.ExpectedTurnID = strings.TrimSpace(request.ExpectedTurnID)
 	request.ExpectedRunID = strings.TrimSpace(request.ExpectedRunID)
 	request.ClientRequestID = strings.TrimSpace(request.ClientRequestID)
+	if _, side := sideSessionFromContext(ctx); !side && endpoint != meta.EndpointID {
+		if request.Subtree != nil || request.ExpectedRunID == "" || request.ClientRequestID == "" || !s.ownsCloudTurn(ctx, meta, threadID, request.ExpectedTurnID) {
+			return StopThreadResponse{}, errRWXPermissionDenied
+		}
+	}
 	if snapshot := request.Subtree; snapshot != nil {
 		if snapshot.ThreadID.String() != threadID || len(snapshot.Targets) == 0 || snapshot.RequestKey == "" || request.ExpectedTurnID != "" || request.ExpectedRunID != "" {
 			return StopThreadResponse{}, errors.New("invalid stop snapshot")

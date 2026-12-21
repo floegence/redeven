@@ -39,7 +39,7 @@ func (a *Agent) platformHTTPTransport() (http.RoundTripper, error) {
 func (a *Agent) closeCloudSessions(bindingID string, generation int64) bool {
 	a.mu.Lock()
 	if binding := cloudBinding(a.cfg); binding.PublicID == bindingID && binding.Generation <= generation {
-		a.accessGate.RevokeCloudTerminals("")
+		a.accessGate.RevokeCloudTurns("")
 	}
 	pending := false
 	var cancels []context.CancelFunc

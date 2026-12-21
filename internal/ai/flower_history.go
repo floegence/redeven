@@ -372,7 +372,7 @@ func (s *Service) GetFlowerThreadHistory(ctx context.Context, meta *session.Meta
 	}
 	shared := settings.EndpointID != meta.EndpointID
 	if shared {
-		limitSharedHistoryView(&current)
+		s.limitSharedHistoryView(ctx, meta, &current)
 	}
 	if !input.ReadingTail {
 		current.Items, err = s.hydrateActivityTargets(ctx, meta, threadID, current.Items)
@@ -413,6 +413,7 @@ func (s *Service) GetFlowerThreadHistory(ctx context.Context, meta *session.Meta
 	}
 	if shared {
 		limitSharedThreadMetadata(&thread, s.writesSharedWorkspace(ctx, meta))
+		thread.WaitingPrompt = requestUserInputPromptFromCurrent(current)
 	}
 	projection, err := flowerCurrentContextProjection(current)
 	if err != nil {

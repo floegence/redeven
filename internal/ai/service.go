@@ -135,6 +135,7 @@ type Options struct {
 }
 
 type Service struct {
+	cloudTurns                    map[string]*cloudTurn
 	sharing                       *terminalSharing
 	workspaceGrants               workspaceGrants
 	canReadLocalFlowerHistory     func(*session.Meta) bool
@@ -759,6 +760,10 @@ func (s *Service) closeService() error {
 	}
 	s.mu.Lock()
 	s.serviceClosing = true
+	for thread, t := range s.cloudTurns {
+		delete(s.cloudTurns, thread)
+		t.release()
+	}
 	responsesPool := s.openAIConnections
 	terminalProcesses := s.terminalProcesses
 	workerAgents := s.workerAgents
@@ -778,6 +783,7 @@ func (s *Service) closeService() error {
 	s.maintenanceStopCh = nil
 	s.maintenanceDoneCh = nil
 	s.mu.Unlock()
+	s.floretEffects.releasePendingTurns()
 	s.closeTemporaryWindows()
 	var suspendErr error
 	if s.suspendFloret != nil {
@@ -1768,7 +1774,7 @@ func (s *Service) prepareThreadEffect(ctx context.Context, meta *session.Meta, e
 		return nil, err
 	}
 	if storageEndpoint != endpointID {
-		pctx, cancel = context.WithTimeout(context.Background(), persistTO)
+		pctx, cancel = context.WithTimeout(ctx, persistTO)
 		live, err := s.currentSharedWorkspaceSession(pctx, metaRef)
 		cancel()
 		if err != nil {

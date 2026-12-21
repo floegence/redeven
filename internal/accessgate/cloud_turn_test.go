@@ -8,7 +8,7 @@ import (
 	"github.com/floegence/redeven/internal/session"
 )
 
-func TestCloudTerminalLogin(t *testing.T) {
+func TestCloudTurnLogin(t *testing.T) {
 	for _, reason := range []string{"logout", "policy", "expiry", "release"} {
 		t.Run(reason, func(t *testing.T) {
 			g := New(Options{Password: "secret"})
@@ -18,7 +18,7 @@ func TestCloudTerminalLogin(t *testing.T) {
 			meta := session.Meta{CloudSession: lease, ChannelID: "browser", EndpointID: "env", UserPublicID: "user", FloeApp: "com.floegence.redeven.agent", CodeSpaceID: "env-ui", SessionKind: "envapp_rpc"}
 			g.RegisterChannel(meta)
 			start := func(l *session.CloudSessionLease) (context.Context, context.CancelFunc) {
-				return g.RetainCloudTerminal(t.Context(), meta.ChannelID, l, time.Now().Add(24*time.Hour))
+				return g.RetainCloudTurn(t.Context(), meta.ChannelID, l, time.Now().Add(24*time.Hour))
 			}
 			denied := func(l *session.CloudSessionLease) {
 				t.Helper()
@@ -49,7 +49,7 @@ func TestCloudTerminalLogin(t *testing.T) {
 			closeLink()
 			g.UnregisterChannel(meta.ChannelID)
 			denied(lease)
-			g.RevokeCloudTerminals("another-user")
+			g.RevokeCloudTurns("another-user")
 			if ctx.Err() != nil {
 				t.Fatal("client exit or another user's downgrade revoked login")
 			}

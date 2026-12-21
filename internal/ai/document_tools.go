@@ -36,7 +36,7 @@ func documentToolDefinitions() []ToolDef {
 }
 
 func (r *run) documentAccess(ctx context.Context) bool {
-	if r == nil || r.host.documents == nil || r.threadID == "" || r.threadID != r.host.authorityThreadID || r.subagentDepth != 0 || r.noUserInteraction || r.isolatedAutomation || r.pluginFlower != nil || r.toolTargetPolicy.requiresExplicitTarget() || r.hasTessivenThread() || r.cloudDetached() {
+	if r == nil || r.host.documents == nil || r.threadID == "" || r.threadID != r.host.authorityThreadID || r.subagentDepth != 0 || r.noUserInteraction || r.isolatedAutomation || r.pluginFlower != nil || r.toolTargetPolicy.requiresExplicitTarget() || r.hasTessivenThread() || (r.product.workspaceLifetime != nil && r.product.workspaceLifetime.Err() != nil) {
 		return false
 	}
 	meta := r.sessionMeta

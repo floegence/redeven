@@ -98,7 +98,7 @@ func TestSharedTerminalCallableFamilies(t *testing.T) {
 		t.Errorf("missing tools: %v", want)
 	}
 	for _, old := range []string{"terminal_create_session", "terminal_observe", "terminal_input"} {
-		if _, ok := aitools.LookupDefinition(old); ok || sharedTerminalTool(old) || continuedTerminalTool(old) || toolnames.IsFirstParty(old) {
+		if _, ok := aitools.LookupDefinition(old); ok || sharedTerminalTool(old) || toolnames.IsFirstParty(old) {
 			t.Errorf("historical tool is still active: %s", old)
 		}
 	}

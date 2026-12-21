@@ -207,7 +207,7 @@ func (r *run) withAuthorizedFloretEffect(ctx context.Context, req flruntime.Effe
 			return err
 		}
 	}
-	executionContext, releaseExecution, err := r.admitOperation(ctx, req.ToolName)
+	executionContext, releaseExecution, err := r.beginExecutionAdmission(ctx)
 	if err != nil {
 		releaseAuthorization()
 		return err

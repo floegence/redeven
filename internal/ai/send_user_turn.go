@@ -439,7 +439,7 @@ func (s *Service) sendTypedExistingThread(ctx context.Context, meta *session.Met
 		s.floretEffects.drop(identity.ThreadID(req.ThreadID), executionKey)
 		return finish(SendUserTurnResponse{}, err)
 	}
-	if pending != nil && result.TurnID == "" {
+	if (pending != nil || meta.CloudSession != nil) && result.TurnID == "" {
 		// A command racing with another admission may already be queued by
 		// Floret. Keep its actual receipt but never queue the live capability.
 		pending.abort()
@@ -795,7 +795,11 @@ func (s *Service) admitInputResponse(ctx context.Context, meta *session.Meta, re
 	if endpointID == "" || threadID == "" {
 		return SubmitRequestUserInputResponseResponse{}, errors.New("invalid request")
 	}
-	if err := s.requireEndpointThreadAuthority(ctx, endpointID, threadID); err != nil {
+	storage, err := s.writableThreadStorage(ctx, meta, threadID)
+	if err != nil {
+		return SubmitRequestUserInputResponseResponse{}, err
+	}
+	if err := s.requireEndpointThreadAuthority(ctx, storage, threadID); err != nil {
 		return SubmitRequestUserInputResponseResponse{}, err
 	}
 	unlockCanvas, err := s.lockTessivenExecution(ctx, threadID)
@@ -803,7 +807,7 @@ func (s *Service) admitInputResponse(ctx context.Context, meta *session.Meta, re
 		return SubmitRequestUserInputResponseResponse{}, err
 	}
 	defer unlockCanvas()
-	_, settings, unlockSettings, err := s.lockCanonicalThreadSettingsMutation(ctx, endpointID, threadID)
+	_, settings, unlockSettings, err := s.lockCanonicalThreadSettingsMutation(ctx, storage, threadID)
 	if err != nil {
 		return SubmitRequestUserInputResponseResponse{}, err
 	}
@@ -837,6 +841,9 @@ func (s *Service) admitInputResponse(ctx context.Context, meta *session.Meta, re
 	}
 	if interactionID == "" {
 		return SubmitRequestUserInputResponseResponse{}, ErrWaitingPromptChanged
+	}
+	if storage != endpointID && (inputInteraction.Resolved || inputInteraction.TurnID != view.TurnID || !s.ownsCloudTurn(ctx, meta, threadID, view.TurnID.String())) {
+		return SubmitRequestUserInputResponseResponse{}, errRWXPermissionDenied
 	}
 	if !inputInteraction.Resolved {
 		if !s.computerUseEnabled() && resolveComputerInputEvidence(view, inputInteraction) != nil {
@@ -876,7 +883,7 @@ func (s *Service) admitInputResponse(ctx context.Context, meta *session.Meta, re
 	if err != nil {
 		return SubmitRequestUserInputResponseResponse{}, err
 	}
-	s.recordSidebarAnswers(ctx, meta.EndpointID, result, []string{interactionID})
+	s.recordSidebarAnswers(ctx, storage, result, []string{interactionID})
 	return SubmitRequestUserInputResponseResponse{Kind: "accepted", ConsumedWaitingPromptID: promptID, Current: result}, nil
 }
 

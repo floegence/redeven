@@ -134,6 +134,26 @@ const client = {
     assert(response.status < 300, route + ' ' + response.status + ' ' + response.body.slice(0, 320));
     return JSON.parse(response.body).data;
   },
+  async revoke() {
+    assert((await fetch(issuer + '/revoke')).ok);
+  },
+  async checkOtherMember(url, action, body, cancel) {
+    await client.quit();
+    await client.open();
+    const { current, thread } = await client.api(url);
+    assert(!current.interactions?.length && !thread?.waiting_prompt);
+    for (const [route, payload] of [
+      [url + action, body],
+      [url + '/cancel', cancel],
+    ]) {
+      const denied = await page.evaluate((args) => window.api(args), { route, method: 'POST', body: payload });
+      assert([400, 403, 404].includes(denied.status), route + ' ' + denied.status);
+      assert.match(denied.body, /permission denied|not found|no rows/);
+    }
+    await client.quit();
+    await client.open();
+    report.checks.push('other RWX member cannot see, answer or cancel original owner interaction ' + action);
+  },
   async attach(id) {
     surface = await activateSession(panel, id);
     await expect(panel.locator(`[data-terminal-shared] [data-terminal-share="${id}"]:visible`).first()).toBeVisible();
@@ -161,8 +181,15 @@ const client = {
     report.checks.push('idle steering retry is idempotent and active steering and intent changes are denied');
   },
   async offline(tools) {
-    assert.deepEqual(tools.sort(), ['floeterm_observe_screen', 'floeterm_send_input']);
-    report.checks.push('only terminal observation and input offered offline');
+    for (const name of [
+      'floeterm_observe_screen',
+      'floeterm_send_input',
+      'floeterm_create_session',
+      'terminal_exec',
+      'file_read',
+    ])
+      assert(tools.includes(name), name + ' absent offline');
+    report.checks.push('original authorized tool surface retained after client exit');
   },
   view: () => ({ app, panel }),
   async useAfterTask(id, command) {

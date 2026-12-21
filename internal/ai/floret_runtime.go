@@ -173,9 +173,6 @@ func (r *run) prepareFloretHostedAgent(ctx context.Context, req RunRequest, prov
 		withFloretRequestAdmission(r.admitFloretProviderRequest),
 	)
 	flProvider.onToolDecision = r.ruleScope.decidingRequest
-	if r.product.workspaceLifetime != nil {
-		flProvider.workspaceDetached = r.cloudDetached
-	}
 	if capability.OutputControl != "" {
 		flProvider.outputControl = flprovider.OutputControl(capability.OutputControl)
 	}

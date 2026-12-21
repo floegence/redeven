@@ -36,7 +36,7 @@ func TestCloudSharedTerminalClientExit(t *testing.T) {
 	if os.Getenv("REDEVEN_CLOUD_TERMINAL_ACCEPTANCE") != "1" {
 		t.Skip("explicit Cloud browser acceptance")
 	}
-	ctx, cancel := context.WithTimeout(t.Context(), 150*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 210*time.Second)
 	defer cancel()
 	cfg := cloudLinkRemoteConfig(t, "")
 	cfg.Shell = "/bin/bash"
@@ -53,6 +53,13 @@ func TestCloudSharedTerminalClientExit(t *testing.T) {
 	must(err)
 	a.runCtx = ctx
 	a.controlRegistered = true
+	authority := &turnAuthorityFixture{ttl: 4}
+	a.controlRPC = authority
+	defer func() {
+		if authority.checks.Load() < 3 {
+			t.Error("missing turn renewals")
+		}
+	}()
 	defer func() {
 		cancel()
 		a.beginSessionShutdown()
@@ -122,11 +129,15 @@ func TestCloudSharedTerminalClientExit(t *testing.T) {
 		notifications [][]byte
 	}
 	var clients []connection
-	for _, client := range []string{"first", "reopened", "after-input", "two-exits", "completed", "split"} {
+	for _, client := range []string{"first", "no-shell", "after-question", "other-input", "owner-input", "after-approval", "other-approval", "owner-approval", "revoked", "cancel", "reopened", "after-input", "two-exits", "completed", "split"} {
+		member := "user"
+		if client == "other-approval" || client == "other-input" {
+			member = "other"
+		}
 		c := connection{artifacts: map[string]string{"appOrigin": origin, "controllerOrigin": controllerOrigin, "namespace": cfg.CloudAssociation.NamespacePublicID, "env": cfg.EnvironmentID, "spki": base64.StdEncoding.EncodeToString(spki[:]), "scope": scopeJSON}}
 		for _, kind := range []string{"envapp_proxy", "envapp_rpc"} {
 			id := client + "-" + kind
-			expiry := time.Now().Add(3 * time.Minute).Truncate(time.Second)
+			expiry := time.Now().Add(4 * time.Minute).Truncate(time.Second)
 			pair, err := controlplane.NewIssuer().IssueTunnelPair(controlplane.TunnelIssueOptions{
 				Session:   controlplane.SessionOptions{ChannelID: id, ExpiresAt: expiry, MaxInboundStreams: 128},
 				Endpoints: endpoints, RendezvousGroupID: id, ListenerAudience: "terminal-relay",
@@ -138,7 +149,7 @@ func TestCloudSharedTerminalClientExit(t *testing.T) {
 			notice, err := json.Marshal(session.GrantServerNotify{
 				GrantServer: &session.ChannelInitGrant{ChannelID: id, ArtifactJSON: pair.Second.ArtifactJSON(), ArtifactExpiresAtUnixS: expiry.Unix()},
 				SessionMeta: &session.Meta{
-					ChannelID: id, EndpointID: cfg.EnvironmentID, UserPublicID: "user", NamespacePublicID: cfg.CloudAssociation.NamespacePublicID,
+					ChannelID: id, EndpointID: cfg.EnvironmentID, UserPublicID: member, NamespacePublicID: cfg.CloudAssociation.NamespacePublicID,
 					FloeApp: FloeAppRedevenAgent, CodeSpaceID: "env-ui", SessionKind: kind, AppOrigin: controllerOrigin,
 					CanRead: true, CanWrite: true, CanExecute: true, CanAdmin: true, CreatedAtUnixMs: time.Now().UnixMilli(),
 				}})
@@ -162,7 +173,14 @@ func TestCloudSharedTerminalClientExit(t *testing.T) {
 		switch r.URL.Path {
 		case prefix + "/detached":
 			fmt.Fprint(w, active == 0)
+		case prefix + "/revoke":
+			if active != 0 {
+				http.Error(w, "expected no data sessions", 409)
+				return
+			}
+			authority.deny.Store(true)
 		case prefix + "/connect":
+			authority.deny.Store(false)
 			if active != 0 || issued >= len(clients) {
 				http.Error(w, "previous session not retired", 409)
 				return

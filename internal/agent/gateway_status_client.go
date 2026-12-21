@@ -9,7 +9,7 @@ func (a *Agent) setRemoteConfigLocked(next *config.Config) {
 		a.controlCancel()
 	}
 	if !sameControlBinding(a.cfg, next) {
-		a.accessGate.RevokeCloudTerminals("")
+		a.accessGate.RevokeCloudTurns("")
 	}
 	a.cfg = next
 }

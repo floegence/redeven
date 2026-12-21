@@ -85,7 +85,7 @@ export function sharedModelServer(report, state) {
           name,
           id,
           call_id: id,
-          arguments: JSON.stringify({ description: 'Shared operation ' + step, ...args }),
+          arguments: JSON.stringify(name === 'user_ask' ? args : { description: 'Shared operation ' + step, ...args }),
         };
         event({ type: 'response.output_item.added', output_index: 0, item });
         event({ type: 'response.output_item.done', output_index: 0, item });
@@ -190,6 +190,143 @@ export async function exerciseClientExit(client, report) {
       storage_generation,
       input: { text: 'Use a shared terminal.' },
     };
+    // Each admission precedes a real client exit. Only provider traffic can
+    // advance the turn until the next distinct client has authenticated.
+    const offlineTurn = async (label, permission_type = 'full_access') => {
+      state.finished = false;
+      state.pending = null;
+      const { thread } = await client.api('/_redeven_proxy/api/ai/threads', 'POST', {
+        client_request_id: label,
+        title: label,
+        model_id: model,
+        permission_type,
+      });
+      const url = '/_redeven_proxy/api/ai/threads/' + thread.thread_id;
+      const receipt = await client.api(url + '/turns', 'POST', { ...body, client_request_id: label + '-start' });
+      await client.quit();
+      const request = await until('unattended ' + label, () => state.pending);
+      const finish = async (reopen) => {
+        state.finished = true;
+        state.pending.answer();
+        if (reopen) await client.open();
+        const done = await until('completed ' + label, async () => {
+          const { current } = await client.api(url);
+          return current.activity === 'idle' && current;
+        });
+        assert.equal(done.turn_id, receipt.turn_id);
+        assert.equal(done.last_outcome, 'completed');
+      };
+      return { request, url, finish, receipt };
+    };
+    const unattended = await offlineTurn('unattended');
+    const detachedCommand = async (token) => {
+      const result = await call('terminal_exec', { command: "printf 'confirmed-%s' " + token, yield_ms: 1000 });
+      assert(JSON.stringify(result).includes('confirmed-' + token), JSON.stringify(result).slice(0, 300));
+    };
+    await detachedCommand('before');
+    const offlineID = (await call('floeterm_create_session', { title: 'Offline' })).terminal_ref;
+    const frame = await call('floeterm_observe_screen', { terminal_ref: offlineID });
+    await call('floeterm_send_input', {
+      terminal_ref: offlineID,
+      observation_ref: frame.observation_ref,
+      text: 'sleep 1; exit',
+      submit: true,
+    });
+    const beforeClose = state.step;
+    await until('last unattended shell exit', () =>
+      state.pending?.context.includes('terminal_ref=' + offlineID + ' status=closed'),
+    );
+    assert.equal(state.step, beforeClose + 1);
+    await call('floeterm_observe_screen', { terminal_ref: offlineID }, true);
+    await detachedCommand('after');
+    await unattended.finish(true);
+    report.checks.push(
+      'offline command before first PTY, offline creation, last shell exit, provider wake, stale ref denied and ordinary command completed on original turn',
+    );
+    for (const kind of ['input', 'approval']) {
+      const { request, url, finish, receipt } = await offlineTurn(
+        'waiting-' + kind,
+        kind === 'input' ? 'full_access' : 'approval_required',
+      );
+      state.pending = null;
+      if (kind === 'input') {
+        request.call('user_ask', {
+          reason_code: 'missing_external_input',
+          required_from_user: ['Choose a target.'],
+          evidence_refs: ['message:latest'],
+          questions: [
+            {
+              id: 'target',
+              header: 'Target',
+              question: 'Which target?',
+              response_mode: 'write',
+              is_secret: false,
+              write_label: 'Target',
+              write_placeholder: 'Type a target',
+            },
+          ],
+        });
+      } else {
+        request.call('terminal_exec', { command: "printf 'approved-%s' resume", yield_ms: 1000 });
+      }
+      await pause(450);
+      assert.equal(state.step, request.step, state.pending?.output?.slice(0, 350));
+      await client.open();
+      const interaction = await until('reconnect to ' + kind, async () => {
+        const { current } = await client.api(url);
+        assert.equal(current.turn_id, receipt.turn_id);
+        return current.interactions?.find((i) => i[kind] && !i.resolved);
+      });
+      assert.equal(interaction.turn_id, receipt.turn_id);
+      const action = kind === 'input' ? '/input_response' : '/approvals';
+      const reply =
+        kind === 'input'
+          ? { response: { prompt_id: interaction.id, answers: { target: { text: 'selected-canary' } } } }
+          : { interaction_id: interaction.id, approved: true };
+      await client.checkOtherMember?.(url, action, reply, {
+        expected_turn_id: receipt.turn_id,
+        expected_run_id: interaction.run_id,
+        client_request_id: 'stop-other',
+      });
+      await client.api(url + action, 'POST', reply);
+      const next = await until('resume after ' + kind, () => state.pending);
+      assert(
+        next.context.includes(kind === 'input' ? 'selected-canary' : 'approved-resume'),
+        next.output?.slice(0, 300),
+      );
+      await finish(false);
+      report.checks.push(
+        'offline ' +
+          kind +
+          ' remained pending until an authenticated reconnect, provider received result and completed same turn',
+      );
+    }
+    state.pending = null;
+    state.finished = false;
+    if (client.revoke) {
+      for (const reason of ['revoked', 'cancel']) {
+        const { url, receipt } = await offlineTurn('stop-' + reason);
+        if (reason === 'revoked') {
+          await client.revoke();
+          await until('control plane revocation interrupted provider', () => !state.pending);
+        }
+        await client.open();
+        if (reason === 'cancel') {
+          await client.api(url + '/cancel', 'POST', {
+            expected_turn_id: receipt.turn_id,
+            expected_run_id: receipt.run_id,
+            client_request_id: 'stop-own',
+          });
+        }
+        const ended = await until('original turn stopped', async () => {
+          const { current } = await client.api(url);
+          return current.activity === 'idle' && current;
+        });
+        assert.equal(ended.turn_id, receipt.turn_id);
+        assert.match(ended.last_outcome, /^cancel{1,2}ed$/);
+        report.checks.push('exact turn ended after ' + reason + ' without a terminal');
+      }
+    }
     const turn = await client.api(route + '/turns', 'POST', body);
     await client.checkSubmission?.(route + '/turns', body, turn);
     const { process_id } = await call('terminal_exec', {
@@ -1110,19 +1247,18 @@ async function exerciseSplit(client, report, state, id, call, until, catalog, ro
   await icon.click();
   await again.getByRole('menuitem', { name: 'Stop sharing', exact: true }).first().click({ timeout: 5000 });
   await until('revoke hidden chat', async () => !(await status()));
-  if (!client.watch) {
-    await until('automatically resume without terminal', () => state.pending?.context.includes('terminal_ref=' + id + ' status=sharing_stopped'));
-    assert(state.pending.context.includes('terminal_ref=' + id + ' status=sharing_stopped'));
-    await call('floeterm_observe_screen', { terminal_ref: id }, true);
-    state.finished = true;
-    state.pending.answer();
-  }
+  await until('automatically resume without terminal', () =>
+    state.pending?.context.includes('terminal_ref=' + id + ' status=sharing_stopped'),
+  );
+  await call('floeterm_observe_screen', { terminal_ref: id }, true);
+  state.finished = true;
+  state.pending.answer();
   const ended = await until('settled split', async () => {
     const { current } = await client.api('/_redeven_proxy/api/ai/threads/' + initial.thread_id);
     return current.turn_id === initial.turn_id && current.activity === 'idle' && current;
   });
   report.splitOutcome = ended.last_outcome;
-  assert.equal(ended.last_outcome, client.watch ? 'cancelled' : 'completed');
+  assert.equal(ended.last_outcome, 'completed');
   await icon.click();
   await direction(again, edge).click();
   await header(back).locator('.flower-thread-status-toggle').click({ timeout: 6000 });

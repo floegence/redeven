@@ -247,7 +247,7 @@ func (s *Service) observeFlowerHistoryInterest(observerCtx context.Context, meta
 				return
 			}
 			if settings.EndpointID != metaCopy.EndpointID {
-				limitSharedHistoryUpdate(&update)
+				s.limitSharedHistoryUpdate(observerCtx, &metaCopy, &update)
 			}
 			canRetry := s.flowerCanRetry(observerCtx, &metaCopy, flruntime.ThreadExecutionTarget{ThreadID: update.ThreadID, TurnID: update.TurnID, RunID: update.RunID}, update.Facts)
 			var baseline flruntime.ThreadView

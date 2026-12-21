@@ -16,7 +16,6 @@ func (s *Service) installTerminalSharing() {
 		return
 	}
 	b.refresh = s.refreshTerminalChange
-	b.finishDetached = s.finishDetachedTerminalTurn
 	if m, ok := b.host.(*terminal.Manager); ok {
 		b.unsubscribe = m.AddSessionLifecycleHook(func(e terminal.SessionLifecycleEvent) {
 			b.mu.Lock()
@@ -70,22 +69,6 @@ func (b *terminalSharing) withdrawLocked(g *terminalGrant, reason string) {
 	if b.refresh != nil && b.tasks[t.thread].turn == t.turn {
 		go b.refresh(t, change)
 	}
-}
-
-// Only the last grant of a disconnected Cloud client owns turn lifetime.
-// A replacement connection never inherits the original execution principal.
-func (s *Service) finishDetachedTerminalTurn(t terminalTask) {
-	defer t.continued.Release()
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-	v, err := s.threadRuntime.View(ctx, identity.ThreadID(t.thread))
-	if err != nil || v.TurnID.String() != t.turn || v.Activity != flruntime.ThreadActivityActive || v.Cancellation != nil {
-		return
-	}
-	_, _ = s.threadRuntime.Cancel(ctx, flruntime.CancelInput{
-		ThreadID: v.ThreadID, ExpectedTurnID: v.TurnID, ExpectedRunID: v.RunID,
-		RequestKey: flruntime.RequestKey("terminal-disconnect:" + t.turn + ":" + v.RunID.String()), Mode: flruntime.CancelModeGraceful,
-	})
 }
 
 // A stop, exit or explicit re-share can invalidate an in-flight response.

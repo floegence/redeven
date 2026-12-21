@@ -90,7 +90,7 @@ func (r *run) nativeWorkerTask(ctx context.Context, binding ProjectThreadBinding
 		return nil, ErrProjectThreadScope
 	}
 	check := func(ctx context.Context) error {
-		if !r.projectMutationAllowed() || r.cloudDetached() {
+		if !r.projectMutationAllowed() || r.checkSharedExecution(ctx) != nil {
 			return ErrProjectThreadScope
 		}
 		current, found, err := r.host.projectThreads.Thread(ctx, owner, binding.ThreadID)

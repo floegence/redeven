@@ -1346,7 +1346,7 @@ func (s *FlowerLiveStreamSubscription) resolveFlowerLiveRefresh(ctx context.Cont
 		}
 		if settings.EndpointID != meta.EndpointID {
 			owned = false
-			limitSharedHistoryView(&current)
+			s.service.limitSharedHistoryView(s.subscriber.observerContext, meta, &current)
 		}
 	}
 	envelope := FlowerLiveStreamEnvelope{SchemaVersion: FlowerLiveSchemaVersion, Kind: FlowerLiveStreamThreadBatch, ThreadID: marker.route.wireID}
