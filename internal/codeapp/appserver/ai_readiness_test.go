@@ -494,21 +494,22 @@ func TestSanitizeAIReadinessSnapshotPreservesOptimizingState(t *testing.T) {
 	}
 }
 
+const aiReadinessChannelID = "ch_ai_readiness"
+
 func newAIReadinessTestServer(t *testing.T, provider AIServiceProvider, meta session.Meta) (*Server, string) {
 	t.Helper()
-	channelID := "ch_ai_readiness"
 	srv, err := New(Options{
 		Backend:            &stubBackend{},
 		DistFS:             fstest.MapFS{"env/index.html": {Data: []byte("<html></html>")}},
 		ConfigPath:         writeTestConfig(t),
 		AIServiceProvider:  provider,
-		ResolveSessionMeta: resolveMetaForTest(channelID, meta),
+		ResolveSessionMeta: resolveMetaForTest(aiReadinessChannelID, meta),
 		ListenAddr:         "127.0.0.1:0",
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	return srv, envOriginWithChannel(channelID)
+	return srv, envOriginWithChannel(aiReadinessChannelID)
 }
 
 func serveAIReadinessTestRequest(srv *Server, origin string, method string, path string, body []byte) *httptest.ResponseRecorder {

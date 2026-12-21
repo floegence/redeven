@@ -63,6 +63,7 @@ func TestServer_AIThreadInputResponseUsesURLThreadID(t *testing.T) {
 	channelID := "ch_test_ai_input_response"
 	envOrigin := envOriginWithChannel(channelID)
 	meta := session.Meta{
+		ChannelID:         channelID,
 		EndpointID:        "env_input_response",
 		NamespacePublicID: "ns_test",
 		UserPublicID:      "u_test",
@@ -116,7 +117,7 @@ func TestServer_AIThreadInputResponseUsesURLThreadID(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	err = store.PutExecutionAuthority(t.Context(), threadstore.ExecutionAuthority{RequestKey: "waiting-input", ThreadID: thread.ThreadID, TurnID: waitingTurnID, EndpointID: meta.EndpointID, NamespacePublicID: meta.NamespacePublicID, UserPublicID: meta.UserPublicID, UserEmail: meta.UserEmail, PermissionType: "approval_required"})
+	err = store.PutExecutionAuthority(t.Context(), threadstore.ExecutionAuthority{RequestKey: "waiting-input", ThreadID: thread.ThreadID, TurnID: waitingTurnID, ChannelID: meta.ChannelID, EndpointID: meta.EndpointID, NamespacePublicID: meta.NamespacePublicID, UserPublicID: meta.UserPublicID, UserEmail: meta.UserEmail, PermissionType: "approval_required"})
 	if closeErr := store.Close(); closeErr != nil {
 		t.Fatal(closeErr)
 	}
@@ -205,6 +206,13 @@ func TestServer_AIThreadInputResponseUsesURLThreadID(t *testing.T) {
 		"input":{"text":"ship it","attachments":[]},
 		"options":{}
 	}`)
+	// The same account on a different remote channel cannot take over the
+	// pending interaction. Its owner must still be able to answer after restart.
+	other, otherOrigin := newAIReadinessTestServer(t, newStaticAIServiceProvider(aiSvc), meta)
+	denied := serveAIReadinessTestRequest(other, otherOrigin, http.MethodPost, inputResponsePath, body.Bytes())
+	if denied.Code != http.StatusBadRequest || !bytes.Contains(denied.Body.Bytes(), []byte(threadstore.ErrExecutionAuthorityConflict.Error())) {
+		t.Fatalf("cross-channel input status=%d body=%s", denied.Code, denied.Body.String())
+	}
 	req := httptest.NewRequest(http.MethodPost, inputResponsePath, body)
 	req.Header.Set("Origin", envOrigin)
 	rr := httptest.NewRecorder()

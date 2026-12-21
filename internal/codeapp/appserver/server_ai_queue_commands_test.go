@@ -42,7 +42,7 @@ func TestServerQueueCommandsPreserveCanonicalInputAndPublicProjection(t *testing
 				t.Fatal(err)
 			}
 			defer func() { _ = svc.Close() }()
-			meta := session.Meta{ChannelID: "queue-command", EndpointID: "env_local", NamespacePublicID: "namespace", UserPublicID: "user", CanRead: true, CanWrite: true, CanExecute: true}
+			meta := session.Meta{ChannelID: aiReadinessChannelID, EndpointID: "env_local", NamespacePublicID: "namespace", UserPublicID: "user", CanRead: true, CanWrite: true, CanExecute: true}
 			srv, origin := newAIReadinessTestServer(t, newStaticAIServiceProvider(svc), meta)
 			thread, err := svc.CreateThread(t.Context(), &meta, "Queue command", "", "", "")
 			if err != nil {
