@@ -1458,3 +1458,24 @@ it('paces a screen of new tool titles without restarting on subsequent arrivals'
   expect(c.userInterruptionRevision()).toBe(0);
   c.dispose();
 });
+
+it.each(['preview', 'animated', 'reading'])('reveals a short disclosure at the live edge without waiting for another receipt (%s)', mode => {
+  const reading = mode === 'reading';
+  const raf = createRafHarness();
+  const c = createFlowerScrollTailController({ ...raf, reducedMotionPreferred: () => false, liveContentGrowing: () => true });
+  const metrics = createViewport(650);
+  const title = { isConnected: true, getAttribute: () => 'false', getBoundingClientRect: () => ({ top: 626 - metrics.scrollTop(), height: 24 }) } as unknown as HTMLElement;
+  Object.assign(metrics.viewport, { contains: (n: HTMLElement) => n.isConnected });
+  c.bind(metrics.viewport); raf.flushAll();
+  if (reading) c.stopFollowing();
+  c.activateDisclosure(title);
+  metrics.setScrollHeight(692);
+  if (mode !== 'preview') c.finishDisclosure(title);
+  raf.flushFrame();
+  expect(metrics.scrollTop()).toBe(550);
+  raf.flushAll();
+  expect(metrics.scrollTop()).toBe(reading ? 550 : 592);
+  expect(c.showLatest()).toBe(reading);
+  expect(c.followingLatest()).toBe(!reading);
+  c.dispose();
+});

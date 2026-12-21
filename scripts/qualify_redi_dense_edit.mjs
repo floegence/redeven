@@ -511,7 +511,9 @@ await session.run(async () => {
       const toggle = async (control, name, open) => {
         await control.waitFor({ state: 'visible', timeout: 5000 });
         if ((await control.getAttribute('aria-expanded')) === String(open)) return;
-        await control.click();
+        const box = await control.boundingBox();
+        assert(box);
+        await control.click({ position: { x: Math.min(32, box.width / 2), y: box.height / 2 } });
         await waitUntil(async () => (await control.getAttribute('aria-expanded')) === String(open), name);
         await wait(350);
         report.interactions.push({ name, open, ...await measure() });
@@ -523,6 +525,8 @@ await session.run(async () => {
       await toggle(turn, 'turn', true);
       await toggle(turn, 'turn', false);
       await toggle(turn, 'turn', true);
+      await waitUntil(atTail, 'reopened turn at the live edge', 3000);
+      await mark('reopened-turn');
       if (await group.count()) await toggle(group, 'tool group', true);
       await toggle(tool, 'tool', true);
       await toggle(tool, 'tool', false);

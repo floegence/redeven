@@ -139,7 +139,7 @@ export function createFlowerScrollTailController(
   const { waiting: awaitingReturn, wantsLatest: followingLatest } = intent;
   // Only the current press needs a geometry anchor. It cannot own or restore
   // intent. New output releases it, including when the button was replaced.
-  const [hold, setHold] = createSignal<{ title: HTMLElement; closing: boolean; publication?: ReturnType<typeof createFlowerLayoutMotion> }>();
+  const [hold, setHold] = createSignal<{ title: HTMLElement; closing: boolean; published: boolean; release?: ReturnType<typeof createFlowerLayoutMotion> }>();
   const disclosureHold = () => untrack(hold);
   // A user moving down inside newly revealed content may reach the natural
   // edge by closing it. Only confirmed downward travel grants this choice.
@@ -341,7 +341,11 @@ export function createFlowerScrollTailController(
   };
   const distanceToLatest = () => node
     ? Math.max(0, node.scrollHeight - readingTailSpace - node.clientHeight) - node.scrollTop : 0;
-  const latestVisible = () => (!followingLatest() || awaitingReturn() || Boolean(hold())) && (awayFromTail() || !(options.canFollowLatest?.() ?? true));
+  const latestVisible = () => {
+    const missingPage = !(options.canFollowLatest?.() ?? true);
+    if (!followingLatest() || awaitingReturn()) return awayFromTail() || missingPage;
+    return Boolean(hold()) && (!nearBottom() || missingPage);
+  };
   const cancelScheduledScroll = () => { pendingScroll = undefined; };
   const cancelSmoothScroll = () => {
     smoothScroll = undefined;
@@ -533,11 +537,20 @@ export function createFlowerScrollTailController(
     if (gesture() && !gesture()!.target.isConnected) finishGesture();
     const held = disclosureHold();
     if (held && (!target.contains(held.title) || !held.title.isConnected)) releaseHold();
-    else if (held?.publication && !gesture()) {
-      // Give a newly inspected target one motion interval of stable hit
-      // testing. More output never resets this interval or owns the reader.
-      if (held.closing || options.reducedMotionPreferred() || held.publication(advanceInput ? timestamp : undefined) >= 1) releaseHold();
-      else scheduleLayout();
+    else if (held && !gesture() && followingLatest() && !awaitingReturn() && canResume()) {
+      // A preview can become a full turn without an animation callback.
+      // Use measured geometry so a short expansion cannot hide the new row
+      // under the composer. Keep longer details readable until new output.
+      const gap = distanceToLatest();
+      const fits = !held.closing && gap > 1 && gap <= nearBottomThreshold && gap <= anchorOffset(held.title);
+      if (!held.published && !fits) held.release = undefined;
+      else {
+        // Give the control one motion interval of stable hit testing. More
+        // output never restarts the interval or changes the destination.
+        held.release ??= createFlowerLayoutMotion(FLOWER_TRANSCRIPT_SCROLL_TO_LATEST_MS);
+        if (held.closing || options.reducedMotionPreferred() || held.release(advanceInput ? timestamp : undefined) >= 1) releaseHold();
+        else scheduleLayout();
+      }
     }
     if (downwardInspection && !target.contains(downwardInspection)) downwardInspection = undefined;
     const scrollTop = target.scrollTop;
@@ -923,7 +936,7 @@ export function createFlowerScrollTailController(
       }
     }
     setGesture(undefined);
-    if (disclosureHold()?.publication) scheduleLayout();
+    if (disclosureHold()) scheduleLayout();
     if (!userScroll?.moved) endUserScroll();
   };
   const scheduleGestureRelease = () => {
@@ -938,9 +951,9 @@ export function createFlowerScrollTailController(
     if (activated) trace(closing ? 'close details' : 'open details');
     title = outerReadingTarget(title);
     const top = activated && anchor?.title === title && !anchor.reading ? anchor.top : anchorOffset(title);
-    const publication = disclosureHold()?.publication;
+    const published = Boolean(disclosureHold()?.published);
     if (title !== downwardInspection) downwardInspection = undefined;
-    setHold({ title, closing, publication });
+    setHold({ title, closing, published });
     anchor = { title, top, activated };
     if (!activated && streamingTailSpace) {
       readingTailSpace += streamingTailSpace;
@@ -1120,7 +1133,7 @@ export function createFlowerScrollTailController(
     downwardInspection = undefined;
     const held = disclosureHold();
     if (!held || !untrack(followingLatest)) return;
-    held.publication ??= createFlowerLayoutMotion(FLOWER_TRANSCRIPT_SCROLL_TO_LATEST_MS);
+    held.published = true;
     scheduleLayout();
   };
   const finishDisclosure = (title: HTMLElement) => {
@@ -1130,8 +1143,6 @@ export function createFlowerScrollTailController(
       if (held.closing) anchor.range = 'content';
       anchor.finished = true;
     }
-    // With no output, leave the expanded content under the pointer. The next
-    // publication releases this geometry even if the disclosure stays open.
     if (held.closing && downwardInspection === held.title && Math.abs(distanceToLatest()) <= 1 && canResume()) {
       startFollowing();
       scheduleLayout();
