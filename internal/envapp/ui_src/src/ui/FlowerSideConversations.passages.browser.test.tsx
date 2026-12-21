@@ -1861,8 +1861,19 @@ it.each(['light', 'dark'] as const)('reads long Chinese branch titles at 300px i
   await page.screenshot({path:`__screenshots__/side-index-zh-${mode}.png`});
   await page.viewport(416, 404);
   await page.screenshot({path:`__screenshots__/side-list-${mode}.png`});
+  const [first, second] = root.querySelectorAll<HTMLElement>('.flower-side-row');
+  await userEvent.hover(second!);
+  await waitFor(() => getComputedStyle(action).opacity === '0');
+  await userEvent.hover(first!);
+  await waitFor(() => getComputedStyle(action).opacity === '1');
+  await userEvent.hover(second!);
+  await waitFor(() => getComputedStyle(action).opacity === '0');
+  first!.focus();
+  await waitFor(() => getComputedStyle(action).opacity === '1');
   action.focus();
   await waitFor(() => getComputedStyle(action).opacity === '1');
+  second!.focus();
+  await waitFor(() => getComputedStyle(action).opacity === '0');
   expect(root.scrollWidth).toBe(root.clientWidth);
 });
 

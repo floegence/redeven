@@ -1512,7 +1512,11 @@
   transition: color 120ms ease, background-color 120ms ease, opacity 120ms ease;
 }
 @media (hover: hover) and (pointer: fine) {
-  .flower-side-list li:not(:hover,:focus-within) .flower-side-delete { opacity: 0; }
+  /* Keep focus local. Negating :focus-within on an ancestor makes WebKit
+     revisit the retained Workbench canvas when unrelated inputs blur. */
+  .flower-side-list .flower-side-delete { opacity: 0; }
+  .flower-side-list li:hover .flower-side-delete,
+  .flower-side-list li:focus-within .flower-side-delete { opacity: 1; }
 }
 @media (pointer: coarse) {
   .flower-side-list .flower-side-delete { width: 2.75rem; height: 2.75rem; margin: 0; }
