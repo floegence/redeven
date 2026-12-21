@@ -464,13 +464,19 @@ describe('Redi complete interaction subtree stability', () => {
     const runtime = await mountFixture(fixture);
     for (const button of runtime.querySelectorAll<HTMLButtonElement>('.flower-tool-sequence-toggle[aria-expanded="false"]')) button.click();
     await waitFor(() => runtime.querySelectorAll('[data-flower-activity-item-id]').length === 11);
-    for (const button of runtime.querySelectorAll<HTMLButtonElement>('[data-flower-disclosure-trigger][aria-expanded="false"]')) button.click();
+    // Open the live terminal last. Expanding its neighbors can move it out of
+    // view and legitimately stop a read before the snapshot test starts.
+    const terminal = runtime.querySelector<HTMLButtonElement>('[data-flower-activity-item-id="tool-0"] [data-flower-disclosure-trigger]')!;
+    for (const button of runtime.querySelectorAll<HTMLButtonElement>('[data-flower-disclosure-trigger][aria-expanded="false"]')) {
+      if (button !== terminal) button.click();
+    }
+    await expect.poll(() => runtime.querySelectorAll('.flower-activity-inline-details[data-state="open"]').length, { timeout: 5000 }).toBe(9);
+    terminal.scrollIntoView({ block: 'center' });
+    await userEvent.click(terminal);
     await expect.poll(() => runtime.querySelectorAll('.flower-activity-inline-details[data-state="open"]').length, { timeout: 5000 }).toBe(10);
     const roots = [...runtime.querySelectorAll('.flower-activity-inline-details')];
     for (const selector of ['.flower-activity-terminal-output', '.flower-activity-file-read', '.flower-activity-structured-rows', '.flower-activity-todo-list', '.flower-activity-web-panel', '.flower-activity-file-diff-file', '.flower-activity-inline-detail-line', '.flower-activity-error-panel', '.flower-activity-question-panel', '.flower-activity-subagents-panel', '.flower-activity-web-fetch-panel']) expect(runtime.querySelector(selector), selector).not.toBeNull();
     const button = runtime.querySelector<HTMLButtonElement>('[data-flower-activity-item-id="tool-1"] .flower-activity-file-actions button')!;
-    // Terminal reads require a visible row. Focusing the file must not scroll it away.
-    runtime.querySelector('[data-flower-activity-item-id="tool-0"]')!.scrollIntoView({ block: 'center' });
     await waitFor(() => fixture.calls.terminal === 1);
     button.focus({ preventScroll: true });
     const code = runtime.querySelector('.flower-activity-file-read-content code')!.firstChild!;
