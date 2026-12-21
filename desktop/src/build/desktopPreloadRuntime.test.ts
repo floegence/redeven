@@ -4,10 +4,10 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn, type ChildProcess } from 'node:child_process';
 
-import electronPath from 'electron';
 import { build } from 'esbuild';
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { testElectron } from '../../../scripts/desktop_test_electron.mjs';
 import { buildDesktopPreloads } from './desktopPreloadBundle';
 import { desktopShellThemeCatalog } from '../main/desktopTheme';
 
@@ -344,7 +344,7 @@ describe('desktop preload runtime', () => {
       external: ['electron', '@floegence/floe-webapp-core/input-focus.css'],
     });
     const userDataDir = path.join(runtimeCwd, 'user-data');
-    const launch = getElectronRuntimeLaunch(process.platform, String(electronPath), runtimeScript,
+    const launch = getElectronRuntimeLaunch(process.platform, await testElectron(), runtimeScript,
       Boolean(process.env.DISPLAY || process.env.WAYLAND_DISPLAY), userDataDir, randomUUID());
     const stdout = await runElectronRuntimeProcess(launch, runtimeCwd, {
       ...process.env,
@@ -587,7 +587,7 @@ app.whenReady().then(async () => {
       const userDataDir = path.join(runtimeCwd, `electron-user-data-${profileName}`);
       const electronRuntimeLaunch = getElectronRuntimeLaunch(
         process.platform,
-        String(electronPath),
+        await testElectron(),
         runtimeScript,
         Boolean(process.env.DISPLAY || process.env.WAYLAND_DISPLAY),
         userDataDir,

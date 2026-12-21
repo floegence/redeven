@@ -8,6 +8,8 @@ import net from 'node:net';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as delay } from 'node:timers/promises';
 
+import { sessionExecutable } from './desktop_test_electron.mjs';
+
 const workerKey = 'REDEVEN_DESKTOP_TEST_SESSION';
 const defaults = {
   timeoutMs: 180000,
@@ -725,7 +727,9 @@ export async function createDesktopTestSession(meta, settings = {}) {
     },
     async spawn(file, args, config = {}, ownership = {}) {
       checkRunning();
-      const child = spawn(file, args, {
+      const executable = await sessionExecutable(file);
+      checkRunning();
+      const child = spawn(executable, args, {
         ...config,
         detached: process.platform !== 'win32',
       });
@@ -765,18 +769,21 @@ export async function createDesktopTestSession(meta, settings = {}) {
     },
     async launchElectron(launcher, config) {
       checkRunning();
+      const executablePath = await sessionExecutable(config.executablePath);
+      checkRunning();
       // Playwright exposes its ChildProcess only after startup. Observe exactly its
       // configured executable during launch so startup failure is supervised too.
       const { result: app, captured } = await captureLaunch(
         () =>
           launcher.launch({
             ...config,
+            executablePath,
             args: [...(config.args ?? []), `--redeven-test-session=${identity.id}`],
           }),
         { allowCleanExit: false },
         (file, spawnOptions) =>
-          path.resolve(file) === path.resolve(config.executablePath) ||
-          (process.platform === 'win32' && spawnOptions?.shell && file.startsWith(`"${config.executablePath}" `)),
+          path.resolve(file) === path.resolve(executablePath) ||
+          (process.platform === 'win32' && spawnOptions?.shell && file.startsWith(`"${executablePath}" `)),
       );
       if (!captured.some((item) => item.child === app.process()))
         await track(app.process(), {

@@ -5,40 +5,9 @@ SCRIPT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" &> /dev/null && pwd)
 ROOT_DIR=$(cd -- "$SCRIPT_DIR/.." &> /dev/null && pwd)
 DESKTOP_DIR="${1:-$ROOT_DIR/desktop}"
 
-source "$SCRIPT_DIR/ui_package_common.sh"
-
-DESKTOP_DIR=$(cd -- "$DESKTOP_DIR" &> /dev/null && pwd)
-ELECTRON_BINARY=$(ui_pkg_electron_binary "$DESKTOP_DIR")
-ELECTRON_PACKAGE_JSON=$(cd -- "$DESKTOP_DIR" && node -p "require.resolve('electron/package.json')")
-ELECTRON_PACKAGE_ROOT=$(dirname -- "$ELECTRON_PACKAGE_JSON")
-DECLARED_ELECTRON_VERSION=$(cd -- "$DESKTOP_DIR" && node -p "require('./package.json').devDependencies.electron")
-INSTALLED_ELECTRON_VERSION=$(cd -- "$DESKTOP_DIR" && node -p "require('./node_modules/electron/package.json').version")
-NODE_MODULES_ROOT=$(cd -- "$DESKTOP_DIR/node_modules" &> /dev/null && pwd -P)
-ELECTRON_PACKAGE_ROOT=$(cd -- "$ELECTRON_PACKAGE_ROOT" &> /dev/null && pwd -P)
-EXPECTED_BINARY="$ELECTRON_PACKAGE_ROOT/dist/Electron.app/Contents/MacOS/Electron"
-
-canonical_binary_path() {
-  local binary_path=$1
-  local binary_dir
-  binary_dir=$(cd -- "$(dirname -- "$binary_path")" &> /dev/null && pwd -P)
-  printf '%s/%s\n' "$binary_dir" "$(basename -- "$binary_path")"
-}
-
-case "$ELECTRON_PACKAGE_ROOT" in
-  "$NODE_MODULES_ROOT"/*) ;;
-  *)
-    echo "Desktop Electron runtime preflight failed: package root is outside node_modules: $ELECTRON_PACKAGE_ROOT" >&2
-    exit 1
-    ;;
-esac
-if [ "$INSTALLED_ELECTRON_VERSION" != "$DECLARED_ELECTRON_VERSION" ]; then
-  echo "Desktop Electron runtime preflight failed: installed Electron $INSTALLED_ELECTRON_VERSION does not match exact package pin $DECLARED_ELECTRON_VERSION." >&2
-  exit 1
-fi
-if [ "$(uname -s)" = "Darwin" ] && [ "$(canonical_binary_path "$ELECTRON_BINARY")" != "$(canonical_binary_path "$EXPECTED_BINARY")" ]; then
-  echo "Desktop Electron runtime preflight failed: unexpected Electron binary $ELECTRON_BINARY" >&2
-  exit 1
-fi
+DESKTOP_DIR=$(cd -- "$DESKTOP_DIR" &> /dev/null && pwd -P)
+# Preserve installer diagnostics on stderr. Only the verified executable is returned on fd 3.
+ELECTRON_BINARY=$(node "$SCRIPT_DIR/desktop_test_electron.mjs" "$DESKTOP_DIR" 3>&1 1>&2)
 if [ ! -x "$ELECTRON_BINARY" ]; then
   echo "Desktop Electron runtime preflight failed: Electron binary is not executable: $ELECTRON_BINARY" >&2
   exit 1

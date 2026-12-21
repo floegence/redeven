@@ -204,6 +204,7 @@ run_step "checking synchronized README localizations" node scripts/check_readme_
 run_step "testing Git hook contracts" ./scripts/test_git_hooks.sh
 fi
 if [[ "$group" == dependencies ]]; then
+run_step "testing Desktop Electron runtime cache" node --test scripts/desktop_test_electron.test.mjs
 run_step "testing Desktop Electron header installation" node --test scripts/desktop_node_headers.test.mjs
 run_step "testing third-party notice metadata" node --test scripts/generate_third_party_notices.test.mjs
 run_step "checking third-party notices" env GOWORK=off node scripts/generate_third_party_notices.mjs --check
@@ -261,7 +262,7 @@ fi
 
 if [[ "$group" == desktop-preload ]]; then
   changed="$(git diff --name-only "${base}...${tip}")"
-  if grep -Eq '^(desktop/|scripts/(local_gate\.py|local_gate_groups\.json|check_final_integration\.sh)$)' <<< "$changed"; then
+  if grep -Eq '^(desktop/|scripts/(desktop_test_electron\.mjs|local_gate\.py|local_gate_groups\.json|check_final_integration\.sh)$)' <<< "$changed"; then
     (cd desktop && run_step "testing native Desktop preload contracts" ui_pkg_run_pnpm exec vitest run src/build/desktopPreloadRuntime.test.ts)
   fi
 fi

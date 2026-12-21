@@ -2,6 +2,7 @@
 
 ## 2026-12-21
 
+- Reuse the [macOS Electron test runtime](desktop/desktop-test-lifecycle.md#electron-test-runtime-on-macos) across isolated checkouts.
 - Restore [waiting conversations](ui/flower-turn-launcher.md) without replaying composer motion and verify the first visible frames over HTTP/SSE.
 - Separate [Redi reading intent](ui/flower-follow.md) from disclosure layout and exercise navigation in [desktop qualification](operations/flower-long-thread-gate.md).
 - Keep [reply actions](ui/flower-message-appearance.md#completed-assistant-answers) stable across mixed turns and check every frame in the [local pre-push gate](release/ci-and-release-gates.md#qualificationsecurity).

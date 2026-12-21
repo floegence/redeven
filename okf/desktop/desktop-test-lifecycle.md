@@ -3,7 +3,7 @@ type: Development Contract
 title: Desktop qualification lifecycle
 tags: [desktop, testing, lifecycle, qualification]
 lifecycle: contract
-reviewed_at: "2026-12-19"
+reviewed_at: "2026-12-21"
 ---
 # Summary
 
@@ -17,6 +17,11 @@ Run `scripts/dev_desktop.sh --dry-run` via configured runner and task profile. V
 Try portable features on real dev Desktop on an approved task-owned graphical host with compliant storage. Preserve user data, permissions and other profiles. Test native features natively.
 
 For Linux containers on macOS verify Runtime socket bind and chmod on a temporary Linux-native mount on verified external Docker storage. Keep project-run reports and remove mount.
+
+## Electron test runtime on macOS
+With managed project and run roots, preflight, preload tests and supervised stock launches use one read-only Electron.app in the Redeven cache per version, architecture and pinned archive checksum. This keeps the Launch Services registration path stable across checkouts. Validate the downloaded archive and the extracted bundle, including helpers and links. Reject damaged caches without replacing a possibly running app.
+
+Only the runtime is shared. Keep user data, writable browser state, temporary files and evidence scoped to the run. Development identities, signing and packaged-app checks keep their separate launch paths.
 
 ## One lifecycle owner
 Register Runtime roots before launch for inventory/digest stop across restarts. Electron and mixed-browser entries share `scripts/desktop_test_session.mjs` and idempotent cleanup on success, failure, deadline, SIGINT or SIGTERM.
