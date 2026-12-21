@@ -149,7 +149,6 @@ export type TerminalSessionRuntimeProps = Readonly<{
   autoFocus: () => boolean;
   themeColors: () => Record<string, string>;
   fontSize: () => number;
-  inputReserved?: () => boolean;
   followInput?: () => boolean;
   fontFamily: () => string;
   agentHomePathAbs: () => string;
@@ -659,7 +658,7 @@ export function TerminalSessionRuntime(props: TerminalSessionRuntimeProps) {
     const operation = attachmentOperation;
     // Keep input ordering within the current attachment attempt only.
     const current = () => !disposed && operation === attachmentOperation
-      && !props.inputReserved?.() && props.connected() && props.viewActive() && props.active();
+      && props.connected() && props.viewActive() && props.active();
     if (!current()) return;
     const run = async () => {
       if (!current()) return;
@@ -1168,7 +1167,7 @@ export function TerminalSessionRuntime(props: TerminalSessionRuntimeProps) {
     renderer.setVisible((props.visible?.() ?? props.active()) && props.viewVisible());
     if (props.transport.sendPointer) onCleanup(bindApplicationPointer(canvas, () => ({
       frame: latestPresentation?.frame, epoch: historyProjected() ? 0 : writableWheelEpoch(), grid: renderer?.getGridClientRect(),
-    }), intent => { if (!props.inputReserved?.()) void props.transport.sendPointer?.(sessionId, intent).catch(() => undefined); }, () => inputBridge?.focus({ preventScroll: true })));
+    }), intent => { void props.transport.sendPointer?.(sessionId, intent).catch(() => undefined); }, () => inputBridge?.focus({ preventScroll: true })));
     renderer.setPalette(resolvedPalette());
     applyTypography(props.fontSize(), props.fontFamily());
     historyController = new HistoryViewportController({
@@ -1192,7 +1191,12 @@ export function TerminalSessionRuntime(props: TerminalSessionRuntimeProps) {
     historySearchController = new HistorySearchController({ request: requestHistoryViewport });
     if (runtimeAttachGeneration > 0) historyController.setTransportGeneration(runtimeAttachGeneration);
     if (runtimeAttachGeneration > 0) historySearchController.setTransportGeneration(runtimeAttachGeneration);
-    inputElement.addEventListener('compositionstart', () => { composing = true; });
+    inputElement.addEventListener('compositionstart', () => {
+      composing = true;
+      // Send only an edit boundary, ordered with committed text on this attachment.
+      const begin = () => props.transport.beginComposition(sessionId);
+      dispatchInteraction(begin, begin);
+    });
     inputElement.addEventListener('compositionend', () => { composing = false; });
     inputBridge = new TerminalInputBridge({
       inputHost: canvas,
@@ -1485,7 +1489,7 @@ export function TerminalSessionRuntime(props: TerminalSessionRuntimeProps) {
     const grid = renderer?.getGridClientRect();
     if (!grid || !delta) return 'none';
     return wheelRouter.route(latestPresentation?.frame, historyProjected(), writableWheelEpoch(), grid, point, delta, mode, modifiers,
-      intent => { if (!props.inputReserved?.()) void props.transport.sendWheel?.(sessionId, intent).catch(() => undefined); }, history);
+      intent => { void props.transport.sendWheel?.(sessionId, intent).catch(() => undefined); }, history);
   }
 
   const handleHistoryWheel = (event: WheelEvent) => {

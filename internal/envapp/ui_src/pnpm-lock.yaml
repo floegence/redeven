@@ -61,8 +61,8 @@ importers:
         specifier: 0.1.28
         version: 0.1.28
       '@floegence/floeterm-terminal-web':
-        specifier: 0.31.0
-        version: 0.31.0
+        specifier: 0.32.0
+        version: 0.32.0
       '@floegence/flowersec-core':
         specifier: 8.3.6
         version: 8.3.6
@@ -732,8 +732,8 @@ packages:
     engines: {node: '>=26'}
     hasBin: true
 
-  '@floegence/floeterm-terminal-web@0.31.0':
-    resolution: {integrity: sha512-gKZdUKmJhJiwGwRqfvFv0iJYv5lXO/rVP4aUoA6ciWugrr83PuTgCXt/W7SiXcAoykNwkBcS6E2c4CmVZSVPwg==}
+  '@floegence/floeterm-terminal-web@0.32.0':
+    resolution: {integrity: sha512-a4jXa/7YIkJYhhvI4gwj3ucWwND/Vntmm514C6G1G0l2NB+cMFDiX3U1FP3pQwOSL0z1RecRHF7UXaenL2bd6Q==}
 
   '@floegence/flowersec-core@8.3.6':
     resolution: {integrity: sha512-Juvw2aMuhiHcMhuG9PVuioCCyrz9JXlPqS1vgcfwyqymzeQQxtNDU9FN7x3bSdhNe2GdQuYiiaQQl13kQP060g==}
@@ -3760,7 +3760,7 @@ snapshots:
       - bufferutil
       - utf-8-validate
 
-  '@floegence/floeterm-terminal-web@0.31.0':
+  '@floegence/floeterm-terminal-web@0.32.0':
     dependencies:
       '@noble/hashes': 2.4.0
 

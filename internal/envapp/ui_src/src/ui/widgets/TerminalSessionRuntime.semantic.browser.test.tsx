@@ -167,6 +167,7 @@ function harness(options: Readonly<{
   const updateColors = vi.fn<NonNullable<RedevenTerminalTransport['updateColors']>>(async () => undefined);
   const sendPointer = vi.fn<NonNullable<RedevenTerminalTransport['sendPointer']>>(async () => undefined);
   const sendInputIntent = vi.fn(async (_sessionId: string, _intent: TerminalKeyInputIntent) => undefined);
+  const beginComposition = vi.fn(async (_sessionId: string) => undefined);
   const sendPaste = vi.fn(async (_sessionId: string, _data: string) => undefined);
   const interactInput = vi.fn(async (_sessionId: string, _cols: number, _rows: number, _data: string) => undefined);
   const interactInputIntent = vi.fn(async (
@@ -261,6 +262,7 @@ function harness(options: Readonly<{
     sendWheel,
     sendPointer,
     sendInputIntent,
+    beginComposition,
     sendPaste,
     interactInput,
     interactInputIntent,
@@ -389,6 +391,7 @@ function harness(options: Readonly<{
     sendWheel,
     sendPointer,
     sendInputIntent,
+    beginComposition,
     sendPaste,
     interactInput,
     interactInputIntent,
@@ -727,6 +730,7 @@ describe('TerminalSessionRuntime semantic-only surface', () => {
     input.dispatchEvent(new CompositionEvent('compositionupdate', { data: 'zhong', bubbles: true }));
     const preview = runtime.root.querySelector<HTMLElement>('[data-floeterm-preedit]');
     expect(preview?.textContent).toBe('zhong');
+    expect(runtime.beginComposition).toHaveBeenCalledExactlyOnceWith(SESSION.id);
     expect(preview!.getBoundingClientRect().width).toBeGreaterThan(input.getBoundingClientRect().width);
     expect(runtime.sendInput).not.toHaveBeenCalled();
     expect(runtime.interactInput).not.toHaveBeenCalled();

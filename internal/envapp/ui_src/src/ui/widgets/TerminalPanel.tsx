@@ -3459,7 +3459,6 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
   ) => {
     const sid = String(sessionId ?? '').trim();
     if (!sid || clearingSessionId()) return;
-    if (sharing.reserved(sid)) { askFromTerminal(sid); return; }
     setClearingSessionId(sid);
     setError(null);
 
@@ -5286,7 +5285,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
         onPreviewSession={previewSidebarSessionSelection}
         onResetSessionPreview={sessionSelection.resetPreview}
         sharingLabel={id => sharing.grant(id) ? sharing.label(id) : undefined}
-        sharingActive={id => sharing.known() && sharing.reserved(id) && !sharing.held(id)}
+        sharingActive={id => sharing.known() && sharing.collaborating(id) && !sharing.held(id)}
         onSelectSession={commitSidebarSessionSelection}
         onOpenKeyboardMenu={openTerminalSidebarKeyboardMenu}
         onOpenContextMenu={openTerminalSidebarMenu}
@@ -5637,7 +5636,6 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
                           {/* Keep runtime identity tied to sessionId; metadata snapshots may replace session objects. */}
                             <TerminalSessionRuntime
                               onCellMetrics={updateShellMinimum}
-                              inputReserved={() => sharing.reserved(sessionId)}
                               followInput={terminalPrefs.followInput}
                               session={mountedSessionForId() as TerminalSessionInfo}
                               variant={variant}

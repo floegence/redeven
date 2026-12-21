@@ -55,6 +55,7 @@ export function createTerminalRedi(props: Props) {
     mode: preferences.referenceMode, save: preferences.setReferenceMode,
   });
   const [attached, attach] = createSignal(true);
+  const [viewOnly, setViewOnly] = createSignal(false);
   const [mounted, setMounted] = createSignal(false);
   const [opened, setOpened] = createSignal(false);
   const [details, setDetails] = createSignal<TerminalEligibility | null>();
@@ -81,6 +82,7 @@ export function createTerminalRedi(props: Props) {
         setOpened(false);
         setDetails(undefined);
         references.reset();
+        setViewOnly(false);
         setRecent([]);
         setTitles({});
         setThread('');
@@ -203,7 +205,7 @@ export function createTerminalRedi(props: Props) {
     ),
   );
   const join = async (task: ReturnType<typeof tasks>[number]) => {
-    if (await sharing.change(props.id, task.can_input && details()?.can_input ? 'control' : 'observe', task))
+    if (await sharing.change(props.id, !viewOnly() && task.can_input && details()?.can_input ? 'control' : 'observe', task))
       selectThread(task.thread_id);
   };
   const unavailable = (permission?: string) => permission === 'workspace' || permission === 'auto_approval';
@@ -234,7 +236,7 @@ export function createTerminalRedi(props: Props) {
       if (!details() || unavailable(permission)) return copy().blocked;
       return {
         terminal_ref: props.id,
-        input: Boolean(details()?.can_input && permission !== 'readonly'),
+        input: Boolean(!viewOnly() && details()?.can_input && permission !== 'readonly'),
         project_id: sharing.project(),
       };
     },
@@ -290,6 +292,12 @@ export function createTerminalRedi(props: Props) {
             />
           </Show>
           <Show when={attached()}>
+            <Show when={details()?.can_input && !unavailable(permission) && permission !== 'readonly' && !running && !details()?.occupied}>
+              <div class="tr-share-modes" role="group" aria-label={copy().share}>
+                <button type="button" aria-pressed={!viewOnly()} disabled={sending()} onClick={() => setViewOnly(false)}>{copy().cooperate}</button>
+                <button type="button" aria-pressed={viewOnly()} disabled={sending()} onClick={() => setViewOnly(true)}>{copy().viewOnly}</button>
+              </div>
+            </Show>
             <Show when={details() === null || unavailable(permission) || details()?.occupied || running}>
               <small>{details()?.occupied || running ? copy().occupied : copy().blocked}</small>
               <Show when={details() === null || details()?.occupied}>

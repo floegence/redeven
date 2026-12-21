@@ -448,6 +448,18 @@ async function verifyNewConversation(panel) {
   const grants = async () => (await api('/_redeven_proxy/api/ai/terminal-sharing', 'POST', { action: 'watch' })).sessions;
   const check = async () => (await grants())[id];
   assert(!(await check()));
+  const access = header.locator('.flower-thread-status-toggle');
+  await access.click();
+  const modes = chat.locator('.tr-share-modes');
+  const sharedInput = modes.getByRole('button', { name: 'Shared input' });
+  await expect(sharedInput).toHaveAttribute('aria-pressed', 'true');
+  await modes.getByRole('button', { name: 'View only' }).click();
+  await expect(sharedInput).toHaveAttribute('aria-pressed', 'false');
+  await sharedInput.click();
+  await access.click();
+  await expect(editor).toHaveValue(text);
+  report.checks.push('composer offers view only and shared input before sending, without changing draft or granting access');
+  assert(!(await check()));
   modelState.finished = false;
   modelState.pending = null;
   await editor.click();
@@ -472,7 +484,7 @@ async function verifyNewConversation(panel) {
   assert(!duringTurn[await shell.getAttribute('data-floe-split-pane')]);
   await closeSplit();
   report.checks.push('splitting a running Redi conversation preserves its input grant on the original shell only');
-  await panel.getByRole('button', { name: 'Take over', exact: true }).click();
+  await panel.getByRole('button', { name: 'Pause Redi', exact: true }).click();
   await until(() => !modelState.pending, 'user pauses first turn');
   await trigger.click();
   await page.getByRole('menuitem', { name: 'Keep keyboard · read only', exact: true }).click();
@@ -785,10 +797,77 @@ try {
     [resized.geometry_generation, resized.buffer, resized.content_epoch],
     [traceAfter.geometry_generation, traceAfter.buffer_kind, traceAfter.content_epoch],
   );
-  await sendTerminalCommand(page, 'echo BLOCKED > blocked', surface);
+  const control = panel.locator('[data-terminal-control]').filter({ has: page.locator('[data-terminal-share="' + terminal + '"]') });
+  const keyboard = surface.locator('[data-terminal-input-bridge]');
+  await keyboard.focus();
+  const ime = await page.context().newCDPSession(page);
+  await ime.send('Input.imeSetComposition', { text: 'preedit', selectionStart: 7, selectionEnd: 7 });
+  await expect(control).toHaveAttribute('data-user-input', 'true');
+  const composing = await observe();
+  assert(!composing.input && !composing.observation_ref && !composing.screen.join('\n').includes('preedit'));
+  await ime.send('Input.imeSetComposition', { text: '', selectionStart: 0, selectionEnd: 0 });
+  await ime.detach();
+  await control.locator('[data-terminal-share]').click();
+  await page.getByRole('menuitem', { name: 'Allow Redi to type', exact: true }).click();
+  await expect(control).not.toHaveAttribute('data-user-input', 'true');
+  const prior = await observe();
+  assert(prior.observation_ref && prior.observation_ref !== resized.observation_ref);
+  report.checks.push('IME preedit blocks input without sharing its text, explicit release requires a fresh observation');
+  await keyboard.focus();
+  await page.keyboard.insertText('shared=241; printf ');
+  await expect(control).toHaveAttribute('data-user-input', 'true');
+  await input(prior, 'echo BLOCKED > blocked', true);
+  const edit = await observe();
+  assert.equal(edit.input, false);
+  assert.equal(edit.control, 'user_input');
+  assert(!edit.observation_ref && edit.screen.join('\n').includes('shared=241; printf'));
+  const extra = (await next('floeterm_create_session', { title: 'Shared fixture' })).terminal_ref;
+  const sibling = { terminal_ref: extra };
+  const second = await until(async () => {
+    const frame = await next('floeterm_observe_screen', sibling);
+    return frame.observation_ref && frame.screen.some((line) => line.trim()) && frame;
+  }, 'sibling prompt');
+  await next('floeterm_send_input', {
+    ...sibling, observation_ref: second.observation_ref, text: 'printf sibling > parallel', submit: true,
+  });
+  const result = (file) => readFile(path.join(workspace, file), 'utf8').catch(() => '');
+  await until(async () => (await result('parallel')) === 'sibling', 'independent sibling write');
+  assert.equal((await observe()).input, false);
+  await expect(keyboard).toBeFocused();
+  await page.keyboard.insertText("'USER-%s\\n' $shared");
+  await page.keyboard.press('Enter');
+  const humanFrame = await until(async () => {
+    const frame = await observe();
+    return frame.observation_ref && frame.screen.join('\n').includes('USER-241') && frame;
+  }, 'authorized shell prompt after user submission');
+  await input(humanFrame, "printf 'REDI-%s\\n' $shared; shared=8372");
+  const reply = await until(async () => {
+    const frame = await observe();
+    return frame.screen.join('\n').includes('REDI-241') && frame;
+  }, 'Redi sees and uses human changes');
+  await expect(surface).toHaveAttribute('data-terminal-presentation-sequence', String(reply.sequence));
+  await expect(keyboard).toBeFocused();
+  const cooperating = (await api(route)).current;
+  assert.equal(cooperating.turn_id, current.turn_id);
+  assert.equal(cooperating.pause_count ?? 0, 0);
+  report.checks.push('same turn alternates keyboard and Redi, half-line blocks stale writes while a sibling remains writable');
+  const permissions = control.locator('[data-terminal-share]');
+  await permissions.click();
+  await page.getByRole('menuitem', { name: 'View only', exact: true }).click();
+  await expect(control).toHaveAttribute('data-terminal-control', 'human');
+  await input(reply, 'echo BLOCKED > blocked', true);
+  await sendTerminalCommand(page, 'printf user > view-only', surface);
+  await until(async () => (await result('view-only')) === 'user', 'keyboard remains available while read only');
+  const restricted = await observe();
+  assert(!restricted.observation_ref && !restricted.input);
+  await permissions.click();
+  await page.getByRole('menuitem', { name: 'Allow input', exact: true }).click();
+  await expect(control).toHaveAttribute('data-terminal-control', 'redi');
+  assert((await observe()).observation_ref);
+  report.checks.push('view-only revokes pending write, keeps user input and requires explicit permission to restore');
   await page.screenshot({ path: path.join(output, 'sharing.png') });
   const before = await observe();
-  await panel.getByRole('button', { name: 'Take over' }).first().click();
+  await panel.getByRole('button', { name: 'Pause Redi' }).first().click();
   await expect(panel.locator('[data-terminal-control="human"]').first()).toBeVisible();
   const pausedAt = modelState.step;
   await until(async () => {
@@ -830,10 +909,9 @@ try {
     tool_call_id: 'tool-4',
   });
   assert.deepEqual(JSON.parse(historical.rows[0].content).data, saved);
-  await panel.getByRole('button', { name: 'Redi in control', exact: true }).first().click();
+  await panel.getByRole('button', { name: 'Collaborating', exact: true }).first().click();
   await page.getByRole('menuitem', { name: 'Open chat', exact: true }).click();
   {
-    const extra = (await next('floeterm_create_session', { title: 'Shared fixture' })).terminal_ref;
     await showTerminals(page);
     const list = page.locator('[data-status-terminals="' + thread.thread_id + '"]:visible');
     await expect(list.locator('[data-status-terminal]')).toHaveCount(2);
@@ -848,6 +926,19 @@ try {
     await showTerminals(page);
     await item(extra).click();
     await expect(live(extra).locator('canvas')).toBeVisible();
+    await live(extra).getByRole('button', { name: 'Use here', exact: true }).click();
+    const floatingKeyboard = live(extra).locator('[data-terminal-input-bridge]');
+    await expect(floatingKeyboard).toBeFocused();
+    await page.keyboard.insertText('printf shared > floating');
+    await expect(live(extra).getByRole('button', { name: 'Allow Redi to type' })).toBeVisible();
+    assert.equal((await next('floeterm_observe_screen', sibling)).input, false);
+    assert((await observe()).observation_ref);
+    await page.keyboard.press('Enter');
+    await until(async () => (await result('floating')) === 'shared', 'floating keyboard command');
+    await until(async () => (await next('floeterm_observe_screen', sibling)).observation_ref, 'floating shell ready');
+    assert.equal((await api(route)).current.pause_count ?? 0, 0);
+    await expect(floatingKeyboard).toBeFocused();
+    report.checks.push('floating collaboration protects the active edit and preserves the other terminal and keyboard focus');
     await live(extra).getByRole('button', { name: 'Stop sharing' }).click();
     await until(
       () => modelState.pending?.context.includes('terminal_ref=' + extra + ' status=sharing_stopped'),
@@ -907,7 +998,7 @@ try {
   await delay(200);
   assert((await observe()).screen.join('\n').includes('RESHARED-8372'));
   report.checks.push('join running task with immediate input and no pre-share history');
-  await panel.getByRole('button', { name: 'Take over' }).first().click();
+  await panel.getByRole('button', { name: 'Pause Redi' }).first().click();
   await until(() => !modelState.pending, 'new pause before read-only release');
   await panel.locator('[data-terminal-control="human"] button').first().click();
   await page.getByRole('menuitem', { name: 'Keep keyboard · read only', exact: true }).first().click();

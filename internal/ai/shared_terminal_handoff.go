@@ -330,17 +330,18 @@ func (b *terminalSharing) giveLocked(g *terminalGrant, req TerminalSharingReques
 		controller := g.shell.Controller()
 		// A closed preview can leave the shell without an attached keyboard.
 		// Only an explicit decision on this exact wait can use that path.
-		// ReserveInputFrom still compares the full state under the PTY lock.
+		// ReserveCooperativeInput compares the full state under the PTY lock.
 		unattended := h != nil && req.Wait == h.id && req.Generation == 0 && req.ControllerEpoch == 0 && controller.AttachmentID == ""
 		if !unattended && (controller.Epoch != req.ControllerEpoch || controller.TransportGeneration != req.Generation) {
 			return ErrTerminalShareUnavailable
 		}
 		g.app = g.shell.ToSessionInfo().ExecutionContext.Application
-		r, err := g.shell.ReserveInputFrom(controller, g.app)
+		r, err := g.shell.ReserveCooperativeInput(g.app, &controller)
 		if err != nil {
 			return err
 		}
 		g.input = r
+		b.watchInputLocked(g)
 		g.control = "granted"
 	} else if h == nil {
 		return ErrTerminalShareUnavailable

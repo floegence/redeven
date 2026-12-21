@@ -334,7 +334,7 @@ function TerminalPreview(props: {
   const [handingBack, handing] = createSignal(false);
   const [ready, setReady] = createSignal(false);
   const interactive = createMemo(
-    () => !!editing() && sharing.known() && !grant()?.input && (linked() || grant()?.revision === editing()),
+    () => !!editing() && sharing.known() && (linked() || grant()?.revision === editing()),
   );
   const busy = () => sharing.busy() || handingBack();
   let actions: TerminalSessionRuntimeActions | null = null;
@@ -420,6 +420,12 @@ function TerminalPreview(props: {
     setReady(false);
     edit('');
   };
+  const collaborate = () => {
+    const current = grant();
+    if (busy() || !sharing.known() || !current?.input || !current.can_operate) return;
+    setReady(false);
+    edit(current.revision);
+  };
   const take = async () => {
     const g = grant();
     if (busy() || !sharing.known()) return;
@@ -452,7 +458,9 @@ function TerminalPreview(props: {
     if (!g?.can_input || busy() || !interactive() || !ready() || !actions) return;
     handing(true);
     try {
-      if (await sharing.change(id, 'give', g, actions)) {
+      if (g.input) {
+        await sharing.change(id, 'continue_input', g, actions);
+      } else if (await sharing.change(id, 'give', g, actions)) {
         release();
         if (!disposed && document.activeElement === document.body)
           host()?.parentElement?.querySelector<HTMLButtonElement>('.rt-primary')?.focus({ preventScroll: true });
@@ -631,7 +639,7 @@ function TerminalPreview(props: {
                       ? ready()
                         ? sharing.waitFor(id)
                           ? sharing.waitLabel(id)
-                          : copy().controlling + ' · ' + copy().reading
+                          : grant()?.input ? sharing.rediState(id) : copy().controlling + ' · ' + copy().reading
                         : copy().waiting
                       : grant()?.input
                         ? sharing.rediState(id)
@@ -639,9 +647,15 @@ function TerminalPreview(props: {
                           ? sharing.waitLabel(id)
                           : copy().reading}
               </span>
+              <Show when={grant()?.input && grant()?.can_operate && !interactive()}>
+                <button type="button" class="rt-action rt-primary" disabled={!sharing.known() || busy()} onClick={collaborate}>
+                  {copy().operate}
+                </button>
+              </Show>
               <Show when={(grant()?.can_operate || (linked() && link()?.can_operate)) && !interactive()}>
                 <button
-                  class="rt-action rt-primary"
+                  class="rt-action"
+                  classList={{ 'rt-primary': !grant()?.input }}
                   type="button"
                   disabled={!sharing.known() || busy()}
                   onClick={() => void take()}
@@ -662,14 +676,14 @@ function TerminalPreview(props: {
                   <span class="rt-optional">{copy().keepKeys}</span>
                 </button>
               </Show>
-              <Show when={interactive() && grant()?.can_input}>
+              <Show when={interactive() && grant()?.can_input && (!grant()?.input || grant()?.protected)}>
                 <button
                   class="rt-action rt-primary"
                   type="button"
                   disabled={busy() || !ready()}
                   onClick={() => void give()}
                 >
-                  {sharing.giveLabel(id)}
+                  {grant()?.input ? copy().allowTyping : sharing.giveLabel(id)}
                 </button>
               </Show>
               <Show when={!idle}>

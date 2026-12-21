@@ -1140,3 +1140,96 @@ func TestSharedTerminalLiveConversationCatalog(t *testing.T) {
 		t.Fatalf("close did not wake watch: %v %v", next, err)
 	}
 }
+
+func TestSharedTerminalCooperativeInput(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), 12*time.Second)
+	defer cancel()
+	meta := sharedTerminalMeta()
+	dir := t.TempDir()
+	host := terminal.NewManager("/bin/bash", dir, t.TempDir(), nil)
+	defer host.Cleanup()
+	b := newTerminalSharing(host)
+	svc := &Service{sharing: b}
+	task := terminalTask{thread: "thread", turn: "turn", mode: FlowerPermissionFullAccess, owner: meta.PersonalOwner(), input: true, entry: meta.LocalEntry}
+	b.tasks[task.thread] = task
+	r := &run{sessionMeta: meta, endpointID: meta.EndpointID, threadID: task.thread, host: runHostCapabilities{sharing: b, authorityThreadID: task.thread}, permissionType: task.mode, floretEventIdentity: floretRuntimeEventIdentity{threadID: task.thread, turnID: task.turn}}
+	open := func(title string) *termgo.Session {
+		s, e := host.CreateSharedShell(ctx, meta, "", title, dir)
+		if e != nil {
+			t.Fatal(e)
+		}
+		if _, e = svc.TerminalSharing(ctx, meta, TerminalSharingRequest{Thread: task.thread, Turn: task.turn, Terminal: s.ID, Action: "control"}); e != nil {
+			t.Fatal(e)
+		}
+		t.Cleanup(func() { b.mu.Lock(); defer b.mu.Unlock(); b.removeLocked(s.ID) })
+		return s
+	}
+	a, c := open("a"), open("b")
+	if err := a.AttachSemanticView("view", "local", 1); err != nil {
+		t.Fatal(err)
+	}
+	ctrl := a.EnsureSemanticController("view", "local", 1)
+	observe := func(s *termgo.Session) map[string]any {
+		v, e := r.execSharedTerminal(ctx, floetermObserveScreen, map[string]any{"terminal_ref": s.ID})
+		if e != nil {
+			t.Fatal(e)
+		}
+		return v.(map[string]any)
+	}
+	before := observe(a)
+	if before["observation_ref"] == nil {
+		t.Fatal("missing initial observation")
+	}
+	if err := a.Interact("view", "local", 1, ctrl.Epoch, []byte("echo human")); err != nil {
+		t.Fatal(err)
+	}
+	stale := map[string]any{"terminal_ref": a.ID, "observation_ref": before["observation_ref"], "text": "bad", "submit": true}
+	if r.currentTerminalInput(task.thread, task.turn, stale) {
+		t.Fatal("stale approval")
+	}
+	if _, err := r.execSharedTerminal(ctx, floetermSendInput, stale); err == nil {
+		t.Fatal("stale model input reached a human edit")
+	}
+	if v := observe(a); v["observation_ref"] != nil || v["input"] != false || v["control"] != "user_input" {
+		t.Fatal("protected screen supplied input authority")
+	}
+	if v := observe(c); v["observation_ref"] == nil || v["input"] != true {
+		t.Fatal("independent shell lost authority")
+	}
+	b.mu.Lock()
+	grant := b.grants[a.ID]
+	state, _, _ := grant.inputState()
+	release := TerminalSharingRequest{Thread: task.thread, Turn: task.turn, Terminal: a.ID, Revision: grant.revision, InputRevision: state.Revision, Action: "continue_input", Generation: 1, ControllerEpoch: ctrl.Epoch}
+	b.mu.Unlock()
+	other := *meta
+	other.UserPublicID = "not-owner"
+	if _, err := svc.TerminalSharing(ctx, &other, release); err == nil {
+		t.Fatal("foreign user released an edit")
+	}
+	if err := a.Interact("view", "local", 1, ctrl.Epoch, []byte("!")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.TerminalSharing(ctx, meta, release); err == nil {
+		t.Fatal("delayed release cleared a newer edit")
+	}
+	b.mu.Lock()
+	state, _, _ = grant.inputState()
+	b.mu.Unlock()
+	release.InputRevision = state.Revision
+	wrong := release
+	wrong.ControllerEpoch++
+	if _, err := svc.TerminalSharing(ctx, meta, wrong); err == nil {
+		t.Fatal("former controller released an edit")
+	}
+	if _, err := svc.TerminalSharing(ctx, meta, release); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.TerminalSharing(ctx, meta, release); err == nil || observe(a)["observation_ref"] == nil {
+		t.Fatal("release must be single use and require a fresh observation")
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if len(b.holds) != 0 || b.grants[a.ID].handoff != nil {
+		t.Fatal("human edit paused the turn")
+	}
+}

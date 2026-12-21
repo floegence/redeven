@@ -1,6 +1,6 @@
 import { batch, createEffect, createSignal, For, onCleanup, Show, untrack } from 'solid-js';
 import { Button, Dialog, Dropdown } from '@floegence/floe-webapp-core/ui';
-import { CircleStop, Keyboard, ChevronDown, ExternalLink, Eye, CornerDownLeft } from 'lucide-solid';
+import { CircleStop, Keyboard, Pause, ChevronDown, ExternalLink, Eye, CornerDownLeft } from 'lucide-solid';
 import type { SplitWorkspaceEdge } from '@floegence/floe-webapp-core/layout';
 import { terminalSharingText } from '../i18n/locales/terminalSharing';
 import { RediIcon } from '../icons/RediIcon';
@@ -11,7 +11,7 @@ import { prepareLocalApiRequestInit, readApiJSONResponse } from '../services/loc
 import { fetchSessionHTTP } from '../services/sessionHTTP';
 
 type Task = { thread_id: string; turn_id: string; can_input: boolean; title?: string };
-type Grant = Task & { can_operate: boolean; input: boolean; revision: string; pending?: boolean };
+type Grant = Task & { can_operate: boolean; input: boolean; protected?: boolean; input_revision?: number; revision: string; pending?: boolean };
 type Handoff = Pick<Task, 'thread_id' | 'turn_id'> & {
   id: string;
   title: string;
@@ -111,7 +111,7 @@ export function createTerminalSharing(enabled: () => boolean, project: () => str
   const waitFor = (id: string) => waits().find((w) => w.terminal_ref === id);
   const waitLabel = (id: string) => (waitFor(id)?.pausing ? copy().pausing : copy().paused);
   const held = (id: string) => waits().some((h) => h.thread_id === grant(id)?.thread_id);
-  const rediState = (id: string) => (held(id) ? copy().held : copy().writing);
+  const rediState = (id: string) => (held(id) ? copy().held : grant(id)?.protected ? copy().userInput : copy().writing);
   const giveLabel = (id: string) => {
     const h = waitFor(id);
     if (!h) return copy().give;
@@ -199,7 +199,7 @@ export function createTerminalSharing(enabled: () => boolean, project: () => str
     setBusy(true);
     setFailed('');
     setUnconfirmed('');
-    let confirming = action === 'give';
+    let confirming = action === 'give' || action === 'continue_input';
     const wait = 'id' in task ? task : waitFor(id);
     try {
       let fence: false | { controller_epoch: number; generation: number } = false;
@@ -239,6 +239,7 @@ export function createTerminalSharing(enabled: () => boolean, project: () => str
       confirming = false;
       const next = await request<State>(action, {
         ...(fence || {}),
+        input_revision: action === 'continue_input' && 'input_revision' in task ? task.input_revision : undefined,
         wait_id: 'id' in task ? task.id : action === 'give' ? wait?.id : undefined,
         terminal_ref: id,
         thread_id: task.thread_id,
@@ -352,6 +353,10 @@ export function createTerminalSharing(enabled: () => boolean, project: () => str
             ...(!g.input && g.can_input
               ? [{ id: 'give', label: giveLabel(props.id), icon: () => <CornerDownLeft size={14} />, disabled }]
               : []),
+            ...(g.input && g.protected
+              ? [{ id: 'continue_input', label: copy().allowTyping, icon: () => <Keyboard size={14} />, disabled }]
+              : []),
+            ...(g.input ? [{ id: 'readonly', label: copy().viewOnly, icon: () => <Eye size={14} />, disabled }] : []),
             ...(waitFor(props.id)
               ? [{ id: 'readonly', label: copy().keepKeys, icon: () => <Eye size={14} />, disabled }]
               : []),
@@ -375,7 +380,7 @@ export function createTerminalSharing(enabled: () => boolean, project: () => str
         }
         return;
       }
-      if (item === 'give' || item === 'readonly' || item === 'stop') {
+      if (item === 'give' || item === 'continue_input' || item === 'readonly' || item === 'stop') {
         if (g) void change(props.id, item, g, props.runtime());
         return;
       }
@@ -397,8 +402,8 @@ export function createTerminalSharing(enabled: () => boolean, project: () => str
       >
         <Show when={!grant(props.id)?.input}>
           <RediIcon size={16} still />
-          <span>{triggerLabel()}</span>
         </Show>
+        <span>{triggerLabel()}</span>
         <Show when={!project() || target()}>
           <ChevronDown size={11} />
         </Show>
@@ -410,14 +415,15 @@ export function createTerminalSharing(enabled: () => boolean, project: () => str
           class="tr-controls"
           data-thread-id={grant(props.id)?.thread_id}
           data-turn-id={grant(props.id)?.turn_id}
+          data-user-input={grant(props.id)?.protected ? 'true' : undefined}
           data-terminal-control={grant(props.id) ? (grant(props.id).input ? 'redi' : 'human') : undefined}
         >
           <Show when={grant(props.id)?.input}>
             <button
               type="button"
               class="tr-take"
-              title={triggerLabel() + ' · ' + copy().take}
-              aria-label={copy().take}
+              title={triggerLabel() + ' · ' + copy().pause}
+              aria-label={copy().pause}
               disabled={busy() || !known()}
               onClick={() => {
                 const current = grant(props.id);
@@ -425,10 +431,10 @@ export function createTerminalSharing(enabled: () => boolean, project: () => str
               }}
             >
               <span class="tr-state">
-                <RediIcon size={18} scene={held(props.id) ? 'listen' : 'working'} />
+                <RediIcon size={18} scene={held(props.id) || grant(props.id)?.protected ? 'listen' : 'working'} />
               </span>
               <span class="tr-action">
-                <Keyboard size={15} />
+                <Pause size={15} />
               </span>
             </button>
           </Show>
@@ -482,6 +488,6 @@ export function createTerminalSharing(enabled: () => boolean, project: () => str
     stopped: (id: string) => stopped().has(id),
     inspect: (id: string, signal: AbortSignal) => request<TerminalEligibility>('inspect', { terminal_ref: id }, signal),
     choices: (signal: AbortSignal) => request<Task[]>('choices', {}, signal),
-    reserved: (id: string) => Boolean(grant(id)?.input),
+    collaborating: (id: string) => Boolean(grant(id)?.input && !grant(id)?.protected),
   };
 }

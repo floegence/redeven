@@ -3,7 +3,7 @@ type: AI Tool Contract
 title: AI terminal tool runtime
 tags: [ai, terminal, tools, runtime]
 lifecycle: contract
-reviewed_at: "2026-12-20"
+reviewed_at: "2026-12-21"
 ---
 # Summary
 
@@ -15,27 +15,27 @@ Choose by resource. `builtin.terminal` manages ordinary commands by `process_id`
 
 ## Shared interactive shells
 
-Use `floeterm_create_session` to open a visible shell, `floeterm_observe_screen` to read its current semantic frame or authorized history page, and `floeterm_send_input` for one semantic input. Floeterm owns the PTY, parser, sequence and geometry. Tools cannot attach views or resize shells. Unviewed shells start at 80×24 and retain their last size on detach. Even without a client, execution requires a live Runtime, model source and authorization. Turn end releases control and leaves the shell available.
+Open a visible shell with `floeterm_create_session`, read its frame or authorized history with `floeterm_observe_screen` and send one intent via `floeterm_send_input`. Floeterm owns PTY, parsing, sequence and geometry. Tools never attach or resize. Start at 80×24 and retain size on detach. Require Runtime, model source and authorization even offline. The shell outlives the turn.
 
 Desktop Quit closes windows and model bridges. The local Runtime can continue with its own model source. Desktop-only models need a live bridge. Never switch models or transfer credentials on exit.
 
 A live Cloud Env App channel with RWX can submit an idle workspace turn from the composer. Retries preserve intent. Deny active steering across workspace endpoints. Once sharing starts, only the model and authorized observation and input on shared shells may continue in that turn after disconnect. Closing the last share ends this authority. A new channel can take over, return control or stop sharing but cannot transfer its authority to the old turn. Reconnected owners need current RWX and matching workspace and turn attribution to inspect their own confirmed shared-shell records.
 
-The grant stays in memory. It expires at the earliest of login expiry, binding identity expiry and 12 hours from sharing. Login revocation, a reduced member grant, loss of the registered control connection, binding replacement, turn end and Runtime shutdown revoke it. The Runtime checks its local policy and known Cloud state on use. The Region does not supply continuous per-member authorization while a client is absent. Platform model entitlement remains separate.
+In-memory access ends at login or identity expiry, or after 12 hours. Revoke on logout, reduced membership, control disconnect, binding change, turn end or shutdown. Recheck local policy and known Cloud state per use. Offline grants lack continuous Region membership updates. Platform model entitlement is separate.
 
 The authenticated interactive [Env App](../ui/flower-terminal-activity.md#shared-shell-controls) grants access for one personal owner, project, thread and turn. Idle steering preserves admission; active steering retains the original execution principal. Identity, terminal references and model context cannot authorize a session. Existing shells require explicit sharing and exclude scrollback. Read-only permits observation alone. Approval-required mode asks separately for creation and exact input. Workspace, automatic approval, delegated children and automated runs have no shared shell tools. Project shells require an existing group and an authorized directory.
 
-On idle interactive submissions, explicit `terminal_share` freezes the terminal, project and requested input in the request identity. Reserve the live instance in memory, bind its turn during Agent preparation and consume the reservation at the first provider snapshot. Pending stops apply to the first grant. Handoffs invalidate its revision. Claiming a floating view advances the revision to reject late returns from the previous window. A receipt cannot restore access after cancellation, expiry, failure, lost authority or a target change.
+Idle submission binds the terminal, project and input choice to request identity. Reserve the instance in memory, bind the turn during preparation and admit at first provider snapshot. Honor pending stops. Handoffs rotate grant revision. No receipt restores lost authority or a changed target.
 
-Only eligible turns can control input. Users can type in writable shells even when Redi can only observe. Registered group agents allow observation only. Container exec and other program sessions are excluded.
+Registered group agents permit observation only. Exclude container exec and other program sessions. Authorized users can type throughout sharing. [User edits](../../internal/ai/shared_terminal_cooperation.go), including preedit and silent input, invalidate pending writes. Report `user_input` without an input reference. Other terminals proceed. After Enter or interrupt, require an authenticated shell prompt with no intervening edit, or explicit release for the same controller and edit revision.
 
-A live observation is single-use for input and bound to the exact presentation and reservation. Reject stale, partial, graphics-omitted or historical input bases. A bounded wait can expire without completion. A successful write means PTY delivery. Uncertain delivery must never be replayed automatically. Takeover cancels pending reads under the previous revision and invalidates outstanding input. Stop revokes both capabilities. Reopening historical results never mints a grant.
+Floeterm verifies application, frame and input revision at write. Only a complete live observation without omitted graphics grants one attempt. A timeout implies no completion. Success confirms PTY delivery only. Never replay uncertain input. Stop revokes both capabilities. Historical results grant nothing.
 
-[Human takeover](../../internal/ai/shared_terminal_handoff.go) releases input and holds the exact Floret turn once per keyboard. Changing views adds no hold. Serialize take and return through each Floret call per thread. Invalidate sibling reads and input references while retaining previews, keyboards and running shells. Floret owns pause settlement, interactions and wakeup. Only the final release allows a fresh request after settlement and pending questions. Report control changes and observe anew before writing. Never replay uncertain input.
+Explicit [takeover](../../internal/ai/shared_terminal_handoff.go) holds the Floret turn once per keyboard. Serialize take and return per thread. Invalidate pending reads and references across siblings, preserving viewers, controllers and shells. Floret owns settlement, interactions and wakeup. After the last release and pending questions, report changes and observe anew.
 
 Floeterm checks controller and application under lock. A vacant controller permits return for the exact wait. Read-only mode leaves the user in control. Waits last 30 minutes unless extended. Expiry, lost authority or pause failure revokes grants and requests turn cancellation. Runtime shutdown ends holds.
 
-Only live takeovers block progress. Stop revokes access immediately. Stop or confirmed exit releases only that keyboard, even if pause arrives late. Managed model context keeps this turn’s latest change per terminal (up to 128), distinguishing `closed`, `sharing_stopped` and `shared_again`. Exits after stop stay private. New grants exclude history. Refresh pending requests via Floret pause and release, preserving unrelated questions, approvals and holds. Report facts without inferring command outcomes, replaying input or switching targets. The model decides how to proceed within remaining authority.
+Stop or exit releases only its hold, even during pause. Report the latest change per terminal this turn (up to 128) as `closed`, `sharing_stopped` or `shared_again`. Hide exits after Stop. Regrant excludes history. Refresh via Floret pause and release, preserving questions, approvals and other holds. The model chooses within remaining authority. Never infer outcomes or substitute targets.
 
 ## Command tools
 

@@ -495,3 +495,31 @@
     font-size: 0.75rem;
   }
 }
+
+.tr-context .tr-share-modes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin: 2px 4px 6px;
+  padding: 2px;
+  border-radius: 8px;
+  background: var(--muted);
+}
+.tr-context .tr-share-modes button {
+  flex: 1 1 auto;
+  padding-inline: 6px;
+  min-width: 0;
+  min-height: 26px;
+  height: auto;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.tr-context .tr-share-modes button[aria-pressed='true'] {
+  background: var(--popover);
+  color: var(--popover-foreground);
+  font-weight: 500;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 10%);
+}
+.terminal-work-area [data-floe-split-header] .tr-controls[data-user-input] .tr-trigger {
+  color: var(--tr-accent);
+}

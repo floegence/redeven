@@ -311,7 +311,7 @@ export async function exerciseClientExit(client, report) {
       await until('retired provider stream', () => !state.pending);
       assert.equal(state.step, count);
     };
-    await panel.getByRole('button', { name: 'Redi in control', exact: true }).first().click();
+    await panel.getByRole('button', { name: 'Collaborating', exact: true }).first().click();
     await app.getByRole('menuitem', { name: 'Open chat', exact: true }).click();
     const toggleStatus = async () => {
       const toggle = app.locator('.flower-thread-status-toggle:visible').first();
@@ -1319,7 +1319,7 @@ async function exerciseSplit(client, report, state, id, call, until, catalog) {
   await until('silent handback', () => !state.auto && state.pending);
   assert.equal(state.step, prior + 2);
   report.checks.push('no keystroke or chat message needed for automatic continuation');
-  await back.getByRole('button', { name: 'Take over' }).first().click();
+  await back.getByRole('button', { name: 'Pause Redi' }).first().click();
   await until('retired again', () => !state.pending);
   await menu.click();
   await again.getByRole('menuitem', { name: 'Stop sharing' }).first().click();
