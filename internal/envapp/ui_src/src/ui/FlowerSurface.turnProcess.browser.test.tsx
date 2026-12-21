@@ -348,8 +348,8 @@ it('shows the frozen request range and threshold when reopening a paged compacti
 
 it('follows a growing turn past its first sibling page, protects selected text and resumes read receipts at Latest', async () => {
   await page.viewport(1280, 800);
-  const seed = thread({ thread_id: 'growing', messages: [], read_status: readStatus(false, 1) });
   const baseTime = Date.parse('2026-11-29T16:00:00Z');
+  const seed = thread({ thread_id: 'growing', messages: [], status: 'running', active_run_id: 'run', updated_at_ms: baseTime, read_status: readStatus(false, baseTime) });
   const process: ReadingNode = { key: { kind: 'process', id: 'turn' }, turn_id: 'turn', run_id: 'run', revision: 1, created_at: new Date(baseTime).toISOString() };
   const children: ReadingNode[] = [];
   const append = () => {
@@ -371,8 +371,14 @@ it('follows a growing turn past its first sibling page, protects selected text a
   root.style.height = '620px';
   await waitFor(() => Boolean(root.querySelector('.flower-chat-transcript')));
   const viewport = root.querySelector<HTMLElement>('.flower-chat-transcript')!;
-  const publish = async (amount: number) => {
+  const publishSummary = () => {
+    const activity = baseTime + children.length;
+    stream.envelope({ schema_version: 3, kind: 'summary.batch', summaries: [{ ...seed,
+      read_status: { is_unread: true, snapshot: { activity_revision: activity }, read_state: seed.read_status.read_state } }] });
+  };
+  const publish = async (amount: number, deferSummary = false) => {
     for (let index = 0; index < amount; index++) append();
+    if (!deferSummary) publishSummary();
     const { current } = await snapshot();
     stream.envelope({ schema_version: 3, kind: 'thread.batch', thread_id: seed.thread_id, current, window: current.window, reading_revision: revision });
   };
@@ -384,7 +390,15 @@ it('follows a growing turn past its first sibling page, protects selected text a
   };
   await waitFor(() => !!revision && shown(1));
   for (const amount of [18, 19, 9]) {
-    await publish(amount);
+    const deferSummary = amount === 18;
+    await publish(amount, deferSummary);
+    if (deferSummary) {
+      await expect.poll(() => viewport.querySelector('[data-flower-message-id="reply-19"]')).toBeTruthy();
+      // Visible rows alone do not authorize a receipt ahead of the server.
+      await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+      expect(read).not.toHaveBeenCalled();
+      publishSummary();
+    }
     await expect.poll(() => shown(children.length)).toBe(true);
     await expect.poll(acknowledged).toBe(baseTime + children.length);
   }
