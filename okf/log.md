@@ -2,6 +2,8 @@
 
 ## 2026-12-20
 
+- Keep the [last tool preview](ui/flower-tool-sequences.md#disclosure-and-bodies) visible between calls and [disclosure presses](ui/flower-follow.md) stable across a live contraction.
+
 - Return [paused keyboards](ui/flower-terminal-activity.md#shared-shell-controls) from chat, distinguish stop from shell exit and keep live sessions through view deletion.
 
 - Start [side conversations](ui/flower-thread-sidebar.md#conversation-header) with parent context and fetch [individual working files](ai/flower-task-files.md#fork-and-recovery) on demand without stopping parent tools.

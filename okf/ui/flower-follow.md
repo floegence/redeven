@@ -11,6 +11,8 @@ One [viewport controller](../../internal/flower_ui/src/flowerScrollTail.ts) owns
 
 # Contract
 
+When a disclosure press pauses live follow, transfer any short contraction allowance to its reading anchor without changing the scroll extent. Keep the button under the pointer through click dispatch. Newly revealed content consumes that space.
+
 A clipped upward gesture at the very top preserves live follow through first overflow unless earlier history is available. Resolve wheel travel before advancing animations or an [edited reply](flower-message-editing.md#interaction-and-reading-position). Actual upward scrolling immediately hands control to the reader. Show Latest while paused more than 1 CSS px short of the end, past it in retained reading space, or missing a later page. At the physical end including retained space, downward input or End can restore follow without a native scroll event. Ease away remaining space. Respect selections, disclosure inspection and preparation. Layout changes alone keep reading intent.
 
 Downward input advances live animation. Opening a tool group holds its title. Closing restores prior live follow across blur and plain clicks. The disclosure owns this decision independently of its layout anchor. After partial downward scroll require [real closing range](flower-turn-process-disclosure.md#placement-and-motion) to reach live edge. Scrolling up or selecting cancels. Contraction alone cannot resume. Accept real downward travel to a shrinking tail before anchor correction. Set `data-redi-scroll-debug` on a viewport in DevTools for local input, geometry and follow logs without message data. [Browser coverage](../../internal/envapp/ui_src/src/ui/FlowerSurface.readingSequence.browser.test.tsx)

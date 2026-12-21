@@ -3,7 +3,7 @@ type: UI Contract
 title: Redi consecutive tool sequences
 tags: [ui, flower, activity, thinking, disclosure, accessibility]
 lifecycle: contract
-reviewed_at: "2026-12-19"
+reviewed_at: "2026-12-20"
 ---
 # Summary
 
@@ -28,6 +28,8 @@ Private turns share parent timeline. Reconcile live activity, published members 
 Fold complete activity-only work under one status/totals button with live preview on a separate noninteractive line. Preserve chronology for mixed prose, gaps and attention. Count approval tools only with complete process page. Inspect decisions by authorized Floret item/leaf and flag unknowns. Composer owns pending actions and next-turn permission.
 
 Collapsed by default, show summary or current preview. Opening shows summary above ordered previews with loading or local retry. Retain one-line running icons, descriptions and times past draft eviction. Between tools show latest settled tool by finish then journal order. Page headings with parent. Count scoped live/published IDs once per group/turn. Hide unresolved totals and show proven failures. Check gaps through final prose at all widths.
+
+In an active folded turn, running calls take priority. A no-op compaction leaves the published sequence preview intact. When confirmed blank prose joins individual tools, use the last tool itself at the known tail of the same turn and run. Never infer a heading from counts, reuse a Goal receipt or cancellation as the latest result, or open members to find a title.
 
 Localize draft reads and edit-receipt lookups separately. Fold live failed canvas reads by identical recorded validation cause only. Other tools, causes and unclassified errors stay separate. Error prose and hidden bodies cannot prove repetition.
 
@@ -58,5 +60,7 @@ Use 13 px/18 px labels and 2 rem rows (2.75 rem coarse). Expanded sequences use 
 Grouping is presentation only. Canonical timeline, Activity and turn owners retain execution, context, outcomes and lifecycle.
 
 # Evidence
+
+[Publication qualification](../../scripts/check_flower_reply_publication.mjs) streams two real file reads through a scripted provider, checks the blank assistant boundary over HTTP and samples the folded heading in Chromium before opening both rows in one click.
 
 `internal/flower_ui/src/flowerToolSequences.test.ts`, `internal/envapp/ui_src/src/ui/FlowerSurface.toolSequences.browser.test.tsx`, `FlowerSurface.readingSequence.browser.test.tsx`, `FlowerSurface.parentEvents.browser.test.tsx`, `FlowerToolSequenceNode.tsx`, `flowerToolSequenceLayout.ts`.
