@@ -55,20 +55,26 @@ export function directReadingAnswer(process: ReadingNode, members: readonly Read
 type DraftMessage = Extract<FlowerTimelineEntry, { type: 'message' }>;
 type ProcessTail = { process: ReadingNode; threadID: string; entries: readonly DraftMessage[] };
 
+export function readingToolPreviews(node: ReadingNode) {
+  return node.tool ? [{ ...node.tool, item_id: node.key.id }] : node.sequence_previews;
+}
+
 function projectReadingActivities(rows: readonly ReadingNode[], tail?: ProcessTail) {
   const result: ReadingDisplayNode[] = [];
   let drafts: DraftMessage[] = [], draftMembers = 0, draftTools = 0, priorFailure: string | undefined;
   let parts: ReadingNode[] = [], turn: string | undefined, run: string | undefined, bridge = false;
   const draftRow = (entry: DraftMessage): ReadingDisplayNode => ({ key: { kind: 'item', id: entry.message.id }, revision: 0, created_at: tail!.process.created_at, turn_id: entry.message.turn_id, run_id: entry.message.run_id, drafts: [entry] });
-  function flush() {
+  function flush(atActiveTail = false) {
     if (formsToolSequence(parts.length + draftMembers, draftTools > 0 || parts.some(part => part.tool || part.key.kind === 'sequence'))) {
       const first = parts[0] ?? tail!.process;
       const key = { kind: 'sequence' as const, id: parts[0]?.key.id ?? drafts[0].message.id };
-      const running = parts.flatMap(part => part.tool?.status === 'running' ? [{ ...part.tool, item_id: part.key.id }] : part.sequence_previews?.filter(tool => tool.status === 'running') ?? []);
+      const running = parts.flatMap(part => readingToolPreviews(part)?.filter(tool => tool.status === 'running') ?? []);
+      const last = parts.at(-1);
+      const recent = atActiveTail && last && !activityBridge(last) ? readingToolPreviews(last) : last?.sequence_previews;
       const group = parts.length === 1 && first.key.kind === 'sequence' ? first : { ...first, item: undefined, tool: undefined, parts, key,
         tool_count: parts.reduce((sum, part) => sum + (part.tool_count ?? Number(Boolean(part.tool))), 0),
         canceled_count: parts.filter(part => part.tool?.status === 'canceled').length,
-        failure_count: parts.reduce((sum, part) => sum + (part.failure_count ?? Number(part.tool?.status === 'error')), 0), sequence_previews: running.length ? running : parts.at(-1)?.sequence_previews };
+        failure_count: parts.reduce((sum, part) => sum + (part.failure_count ?? Number(part.tool?.status === 'error')), 0), sequence_previews: running.length ? running : recent };
       result.push(drafts.length ? { ...group, drafts } : group);
     } else result.push(...parts, ...drafts.map(draftRow));
     parts = []; drafts = []; draftMembers = 0; draftTools = 0; priorFailure = undefined; bridge = false;
@@ -103,7 +109,7 @@ function projectReadingActivities(rows: readonly ReadingNode[], tail?: ProcessTa
       draftTools += tools.length;
     }
   }
-  flush();
+  flush(Boolean(tail));
   return result;
 }
 

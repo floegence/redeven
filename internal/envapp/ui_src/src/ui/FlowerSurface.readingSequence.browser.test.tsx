@@ -1,5 +1,7 @@
 import '../index.css';
 import './flower-feature.css';
+import './widgets/terminal-redi.css';
+import { FlowerConversationLayout } from '../../../../flower_ui/src/FlowerConversationLayout';
 import { describe, expect, it, vi } from 'vitest';
 import { createRoot, createSignal } from 'solid-js';
 import { createFlowerReadingSession } from '../../../../flower_ui/src/flowerReadingSession';
@@ -70,7 +72,14 @@ async function openTurn(children: Map<string, ReadingNode[]>, turn: () => Readin
         scope: pane === 'project' ? 'project:demo:role:review:thread:' + seed.thread_id
           : pane === 'terminal' ? 'ordinary:terminal:["local","term"]' : pane + ':canvas',
         threadID: seed.thread_id, tessivenCanvasID: canvas, allowFork: pane !== 'plugin-creation',
-        render: parts => <div class="flower-surface flower-surface-companion" style={{ display: 'grid', height: '600px' }}>
+        render: parts => pane === 'terminal' ? <div class="terminal-work-area" style={{ height: '720px', width: '600px' }}>
+          <div class="tr-chat" style={{ height: '720px' }}>
+            <div class="flower-surface flower-surface-companion relative flex h-full min-h-0 flex-col">
+              <FlowerConversationLayout parts={parts} transcriptClass="tr-transcript" composerClass="tr-composer" />
+              {parts.actionOverlays}
+            </div>
+          </div>
+        </div> : <div class="flower-surface flower-surface-companion" style={{ display: 'grid', height: '600px' }}>
           <div class="flower-chat-main">{parts.conversation}</div>
         </div>,
       },
@@ -137,6 +146,83 @@ async function openTurn(children: Map<string, ReadingNode[]>, turn: () => Readin
 }
 
 const readingPanes = ['main', 'private', 'subagent'] as const;
+
+async function openFoldedTools(pane: string, mode: 'bridged' | 'noop' | 'unavailable') {
+  await page.viewport(1200, 900);
+  const first = tool('first');
+  const turn = { ...process, tool_count: 2 };
+  const earlier = { ...text('earlier', 'Previous answer.\n\n'.repeat(30), 1), turn_id: 'prior', run_id: 'prior-run' };
+  const question: ReadingNode = { ...process, key: { kind: 'item', id: 'question' }, item: { kind: 'user', text: 'Read this screen.', canonical_ordinal: 2 } };
+  const noop: ReadingNode = { ...process, key: { kind: 'compaction', id: 'auto' }, compaction: {
+    phase: 'noop', status: 'noop', trigger: 'pre_request', reason: 'insufficient_savings',
+  } };
+  const rows = (waiting: boolean) => {
+    const second = { ...tool('second', waiting ? 'success' : 'running'), revision: waiting ? 2 : 1 };
+    const group = { ...sequence('first', 2), revision: second.revision,
+      sequence_previews: waiting && mode === 'unavailable' ? undefined : [{ ...second.tool!, item_id: 'second' }] };
+    const members = mode === 'bridged' ? [first, text('blank', ' ', 3), second] : waiting && mode === 'noop' ? [group, noop] : [group];
+    return new Map<string, ReadingNode[]>([['turn', members], ['first', [first, second]]]);
+  };
+  const { root, turnButton, read, seed, show } = await openTurn(rows(false), () => turn, false, [], undefined, pane);
+  root.style.width = '600px';
+  const update = (waiting: boolean) => show(publishedTranscript(seed, [earlier, question, turn], 0, {
+    leaf: waiting ? 'waiting' : 'running', children: rows(waiting), current: { activity: 'active', turn_id: 'turn', run_id: 'run',
+      view_version: waiting ? 3 : 2, items: [], run_progress: { phase: waiting ? 'waiting_response' : 'tool_execution' } },
+    turns: { turn: { run_id: 'run', started_at: process.created_at, elapsed_ms: 1000, waiting_ms: 0, work_duration_ms: 1000 } },
+  }));
+  await update(false);
+  const preview = () => root.querySelector<HTMLElement>('.flower-turn-activity-preview');
+  const viewport = turnButton().closest<HTMLElement>('.flower-chat-transcript, .flower-side-transcript, .flower-subagent-detail-transcript')!;
+  const body = () => turnButton().closest('.flower-turn-row')!.querySelector<HTMLElement>('.flower-reading-process-viewport')!;
+  const space = () => parseFloat(getComputedStyle(viewport, '::after').height) || 0;
+  await expect.poll(() => preview()?.innerText).toContain('second');
+  await expect.poll(() => viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight).toBeLessThanOrEqual(1);
+  const expand = async () => {
+    expect(turnButton().getAttribute('aria-expanded')).toBe('false');
+    expect(turnButton().textContent).toContain('2 tool calls');
+    expect(read.mock.calls.some(([, request]) => request.parent.kind === 'sequence')).toBe(false);
+    await userEvent.click(turnButton());
+    await expect.poll(() => turnButton().getAttribute('aria-expanded')).toBe('true');
+    await expect.poll(() => [...body().querySelectorAll<HTMLElement>('[data-flower-reading-node]')]
+      .filter(row => row.checkVisibility() && row.offsetHeight)
+      .map(row => JSON.parse(row.dataset.flowerReadingNode!)).filter(([kind]) => kind === 'item').map(([, id]) => id)).toEqual(['first', 'second']);
+  };
+  return { settle: () => update(true), expand, preview, body, space, turnButton };
+}
+
+it.each([...readingPanes, 'terminal'].flatMap(pane => (['bridged', 'noop'] as const).map(mode => ({ pane, mode }))))(
+  'keeps the folded tool visible while waiting in $pane ($mode)', async ({ pane, mode }) => {
+    const { settle, expand, preview, body, space } = await openFoldedTools(pane, mode);
+    const height = body().offsetHeight;
+    expect(height).toBeGreaterThan(30);
+    const frames: number[] = [];
+    let frame = 0;
+    const sample = () => {
+      const heading = preview();
+      frames.push(heading?.checkVisibility({ opacityProperty: true }) && heading.innerText.includes('second') ? body().offsetHeight : 0);
+      frame = requestAnimationFrame(sample);
+    };
+    sample();
+    try {
+      await settle();
+      await expect.poll(() => Boolean(preview()?.querySelector('[data-floe-progress-shimmer]'))).toBe(false);
+      await paint();
+    } finally { cancelAnimationFrame(frame); }
+    expect(new Set(frames)).toEqual(new Set([height]));
+    expect(space()).toBe(0);
+    await expand();
+  },
+);
+
+it('retains the pressed disclosure when a live heading leaves without a replacement', async () => {
+  const { settle, expand, preview, space } = await openFoldedTools('terminal', 'unavailable');
+  await settle();
+  await expect.poll(preview).toBeNull();
+  await expect.poll(space).toBeGreaterThan(0);
+  await expand();
+  await expect.poll(space).toBe(0);
+});
+
 const livePanes = [...readingPanes, 'automation', 'automation-run', 'tessiven', 'plugin-creation', 'project', 'terminal'];
 
 const checkpoint = (running: boolean): ReadingNode => ({ ...process, key: { kind: 'compaction', id: 'checkpoint' }, revision: running ? 2 : 3,

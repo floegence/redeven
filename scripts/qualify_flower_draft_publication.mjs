@@ -3,7 +3,49 @@ import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 
-export async function qualifyDraftPublication(page, { url, thread, parts: segments }) {
+async function qualifyFoldedTools(page, url, thread, files) {
+  const sent = await page.request.post(url + '/_redeven_proxy/api/ai/threads/' + thread + '/turns', {
+    data: { client_request_id: 'folded-tools', input: { text: 'Read both sample files.' } },
+  });
+  assert.equal(sent.status(), 202, await sent.text());
+  const heading = page.locator('.flower-reading-process-viewport[data-motion="open"] .flower-turn-activity-preview');
+  await heading.filter({ hasText: files[0] }).waitFor();
+  await heading.locator('[data-floe-progress-shimmer]').waitFor({ state: 'detached' });
+  const settled = page.waitForResponse(async response => {
+    if (new URL(response.url()).searchParams.get('op') !== 'reading_page' || !response.ok()) return false;
+    const { nodes } = await response.json();
+    return nodes?.length === 3 && nodes[0].tool?.status === 'success' && nodes[1].item?.kind === 'assistant'
+      && nodes[1].item.text === ' ' && nodes[2].tool?.status === 'success';
+  });
+  assert.equal((await page.request.post(url + '/advance')).status(), 204);
+  await settled;
+  const button = page.locator('.flower-turn-summary-button');
+  await button.filter({ hasText: '2 tool calls' }).waitFor();
+  await heading.filter({ hasText: files[1] }).waitFor();
+  await heading.locator('[data-floe-progress-shimmer]').waitFor({ state: 'detached' });
+  const frames = await page.evaluate(async () => {
+    const samples = [];
+    for (let index = 0; index < 30; index++) {
+      await new Promise(requestAnimationFrame);
+      const preview = document.querySelector('.flower-turn-activity-preview');
+      const viewport = document.querySelector('.flower-chat-transcript');
+      const visible = preview?.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+      samples.push({ label: visible && preview.innerText, height: preview?.offsetHeight, space: parseFloat(getComputedStyle(viewport, '::after').height) || 0 });
+    }
+    return samples;
+  });
+  assert.ok(frames.every(frame => frame.label && frame.label.includes(files[1]) && frame.height > 0 && frame.height === frames[0].height && !frame.space), JSON.stringify(frames));
+  assert.equal(await button.getAttribute('aria-expanded'), 'false');
+  await button.click();
+  const members = page.locator('.flower-reading-process-viewport [data-flower-reading-node]');
+  for (const file of files) await members.filter({ hasText: file }).last().waitFor();
+  assert.equal(await button.getAttribute('aria-expanded'), 'true');
+  assert.equal((await page.request.post(url + '/advance')).status(), 204);
+  await page.locator('[data-flower-message-id] p').filter({ hasText: 'Finished both reads.' }).waitFor();
+  return { foldedFrames: frames.length, height: frames[0].height };
+}
+
+export async function qualifyDraftPublication(page, { url, thread, parts: segments, test }) {
   const intermediate = process.env.REDEVEN_DRAFT_PUBLICATION_SCHEDULE === 'intermediate';
   const parts = segments.slice(0, 2);
   const edits = segments.slice(2);
@@ -17,6 +59,11 @@ export async function qualifyDraftPublication(page, { url, thread, parts: segmen
   });
   await page.goto(`${url}/?cpu=1&edit-reads=1&thread=${thread}`, { waitUntil: 'domcontentloaded' });
   await page.locator(`main[data-flower-selected-thread-id="${thread}"][data-flower-selected-thread-loading="false"]`).waitFor();
+  if (test === 'TestServerFlowerFoldedToolsInBrowser') {
+    const metrics = await qualifyFoldedTools(page, url, thread, segments);
+    assert.deepEqual(errors, []);
+    return metrics;
+  }
   await page.evaluate(() => {
     window.failedBodyReads = 0;
     const failures = '.flower-history-navigation[role="alert"],.flower-history-body-control[aria-busy="false"]';

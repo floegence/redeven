@@ -913,6 +913,10 @@ export function createFlowerScrollTailController(
       : followingLatest() && options.liveContentGrowing?.() ? 'always' : undefined;
     inspection = activated || resume ? { trigger: title, closing, resume } : undefined;
     anchor = { title, top, activated };
+    if (!activated && streamingTailSpace) {
+      readingTailSpace += streamingTailSpace;
+      streamingTailSpace = 0;
+    }
     stopFollowing();
     endUserScroll();
     if (closing) setReadingTailSpace(0);

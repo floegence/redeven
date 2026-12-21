@@ -8,7 +8,7 @@ import type { FlowerScrollTailController } from './flowerScrollTail';
 import type { FlowerSurfaceCopy } from './copy';
 import { historyProseWindow, type HistoryProseWindow } from './historyProseWindow';
 import { flowerDurationParts } from './flowerTurnPresentation';
-import { blankAssistant, directReadingAnswer, foldableTurnActivity, projectReadingProcess, readingApprovalFact, type ReadingDisplayNode } from './flowerReadingActivityGroups';
+import { blankAssistant, directReadingAnswer, foldableTurnActivity, projectReadingProcess, readingApprovalFact, readingToolPreviews, type ReadingDisplayNode } from './flowerReadingActivityGroups';
 import { FlowerKeyedList } from './FlowerKeyedList';
 import { FlowerThinkingRecord } from './FlowerThinkingRecord';
 import { readingThinkingRecords } from './flowerThinkingRecords';
@@ -307,9 +307,8 @@ function SiblingList(props: Props & { parent: ReadingKey; directSequence?: strin
       let trigger: HTMLButtonElement | undefined;
       const turnPreview = createMemo(() => {
         const last = activeTurn() && !expanded() ? members()?.at(-1) : undefined;
-        if (!last) return;
-        const previews = last.tool ? [{ ...last.tool, item_id: last.key.id }] : last.sequence_previews;
-        return readingHeadings(previews, readingDraftHeadings(last.drafts ?? []), props.observedHeadings)[0]
+        if (!last || last.turn_id !== row().turn_id || last.run_id !== row().run_id) return;
+        return readingHeadings(readingToolPreviews(last), readingDraftHeadings(last.drafts ?? []), props.observedHeadings)[0]
           ?? (activityOnly() ? props.turnHeading : undefined);
       });
       const bodyVisible = createMemo(() => !closing() && (Boolean(turnPreview()) || expanded() && (sequence || props.document.initialized(key))));

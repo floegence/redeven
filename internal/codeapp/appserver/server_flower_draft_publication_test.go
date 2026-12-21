@@ -28,7 +28,7 @@ func TestServerFlowerDraftPublicationInBrowser(t *testing.T) {
 	}
 	advance := make(chan struct{})
 	var calls atomic.Int32
-	runDraftBrowser(t, time.Minute, "qualify_flower_draft_publication.mjs", parts, advance, func(ctx context.Context, writer http.ResponseWriter, request *http.Request) {
+	runDraftBrowser(t, t.TempDir(), time.Minute, "qualify_flower_draft_publication.mjs", parts, advance, func(ctx context.Context, writer http.ResponseWriter, request *http.Request) {
 		var payload struct{ Input json.RawMessage }
 		if err := json.NewDecoder(request.Body).Decode(&payload); err != nil {
 			t.Error(err)
@@ -60,10 +60,67 @@ func TestServerFlowerDraftPublicationInBrowser(t *testing.T) {
 	}
 }
 
+func TestServerFlowerFoldedToolsInBrowser(t *testing.T) {
+	state := t.TempDir()
+	files := []string{"first.txt", "second.txt"}
+	for _, name := range files {
+		if err := os.WriteFile(filepath.Join(state, name), []byte("sample-"+name), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	advance := make(chan struct{})
+	var calls atomic.Int32
+	runDraftBrowser(t, state, time.Minute, "qualify_flower_draft_publication.mjs", files, advance, func(ctx context.Context, writer http.ResponseWriter, request *http.Request) {
+		var payload struct{ Input json.RawMessage }
+		if err := json.NewDecoder(request.Body).Decode(&payload); err != nil {
+			t.Error(err)
+			return
+		}
+		index := int(calls.Add(1)) - 1
+		if index > len(files) || index > 0 && !bytes.Contains(payload.Input, []byte("sample-"+files[index-1])) {
+			t.Errorf("unexpected provider request or missing file result at step %d", index)
+			return
+		}
+		if index > 0 {
+			select {
+			case <-request.Context().Done():
+				return
+			case <-ctx.Done():
+				return
+			case <-advance:
+			}
+		}
+		if index == len(files) {
+			streamDraftResponse(t, writer, "resolved", []string{"Finished both reads."}, func() bool { return true })
+			return
+		}
+		emit := draftEventWriter(t, writer)
+		if index == 1 {
+			emit(map[string]any{"type": "response.output_text.delta", "delta": " "})
+			emit(map[string]any{"type": "response.output_item.done", "output_index": 0, "item": map[string]any{
+				"type": "message", "id": "blank", "role": "assistant", "status": "completed", "content": []any{map[string]any{"type": "output_text", "text": " "}},
+			}})
+		}
+		id := fmt.Sprintf("inspect_%d", index)
+		args, err := json.Marshal(map[string]string{"path": files[index]})
+		if err != nil {
+			t.Error(err)
+			return
+		}
+		item := map[string]any{"type": "function_call", "id": id, "call_id": id, "name": "file_read", "arguments": string(args)}
+		emit(map[string]any{"type": "response.output_item.added", "output_index": index, "item": item})
+		emit(map[string]any{"type": "response.output_item.done", "output_index": index, "item": item})
+		emit(map[string]any{"type": "response.completed", "response": map[string]any{"id": id, "status": "completed", "model": "gpt-5-mini"}})
+	})
+	if calls.Load() != 3 {
+		t.Fatalf("expected exactly two tools and a final response, got %d requests", calls.Load())
+	}
+}
+
 func TestServerFlowerPausedDraftInBrowser(t *testing.T) {
 	parts := []string{"Paused draft before timeout.", "Recovered after idle timeout.", "Stop this separate reply."}
 	var attempts, stops atomic.Int32
-	runDraftBrowser(t, 3*time.Minute, "qualify_flower_paused_draft.mjs", parts, nil, func(ctx context.Context, writer http.ResponseWriter, request *http.Request) {
+	runDraftBrowser(t, t.TempDir(), 3*time.Minute, "qualify_flower_paused_draft.mjs", parts, nil, func(ctx context.Context, writer http.ResponseWriter, request *http.Request) {
 		var payload struct {
 			Input json.RawMessage
 		}
@@ -103,10 +160,10 @@ func TestServerFlowerPausedDraftInBrowser(t *testing.T) {
 	}
 }
 
-func streamDraftResponse(t *testing.T, writer http.ResponseWriter, id string, parts []string, advance func() bool) {
+func draftEventWriter(t *testing.T, writer http.ResponseWriter) func(any) {
 	t.Helper()
 	writer.Header().Set("Content-Type", "text/event-stream")
-	emit := func(event any) {
+	return func(event any) {
 		data, err := json.Marshal(event)
 		if err != nil {
 			t.Error(err)
@@ -115,6 +172,11 @@ func streamDraftResponse(t *testing.T, writer http.ResponseWriter, id string, pa
 		fmt.Fprintf(writer, "data: %s\n\n", data)
 		writer.(http.Flusher).Flush()
 	}
+}
+
+func streamDraftResponse(t *testing.T, writer http.ResponseWriter, id string, parts []string, advance func() bool) {
+	t.Helper()
+	emit := draftEventWriter(t, writer)
 	emit(map[string]any{"type": "response.created", "response": map[string]any{"id": id, "model": "gpt-5-mini"}})
 	for _, part := range parts {
 		emit(map[string]any{"type": "response.output_text.delta", "delta": part})
@@ -127,7 +189,7 @@ func streamDraftResponse(t *testing.T, writer http.ResponseWriter, id string, pa
 	emit(map[string]any{"type": "response.completed", "response": map[string]any{"id": id, "status": "completed", "model": "gpt-5-mini", "output": []any{message}}})
 }
 
-func runDraftBrowser(t *testing.T, timeout time.Duration, script string, parts []string, advance chan<- struct{}, respond func(context.Context, http.ResponseWriter, *http.Request)) {
+func runDraftBrowser(t *testing.T, state string, timeout time.Duration, script string, parts []string, advance chan<- struct{}, respond func(context.Context, http.ResponseWriter, *http.Request)) {
 	t.Helper()
 	dist := os.Getenv("REDEVEN_DRAFT_PUBLICATION_DIST")
 	if dist == "" {
@@ -141,7 +203,6 @@ func runDraftBrowser(t *testing.T, timeout time.Duration, script string, parts [
 	defer upstream.Close()
 	config := appserverTestAIConfig()
 	config.Providers[0].BaseURL = upstream.URL
-	state := t.TempDir()
 	service, err := ai.NewService(ai.Options{StateDir: state, AgentHomeDir: state, Shell: "/bin/sh", Config: config, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)), ResolveProviderAPIKey: func(string) (string, bool, error) { return "fixture", true, nil }})
 	if err != nil {
 		t.Fatal(err)
@@ -185,7 +246,7 @@ func runDraftBrowser(t *testing.T, timeout time.Duration, script string, parts [
 	fixture := httptest.NewServer(mux)
 	defer fixture.Close()
 	defer cancel()
-	input, err := json.Marshal(map[string]any{"url": fixture.URL, "thread": thread.ThreadID, "peer": peerID, "parts": parts})
+	input, err := json.Marshal(map[string]any{"test": t.Name(), "url": fixture.URL, "thread": thread.ThreadID, "peer": peerID, "parts": parts})
 	if err != nil {
 		t.Fatal(err)
 	}

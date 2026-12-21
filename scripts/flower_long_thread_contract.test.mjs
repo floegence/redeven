@@ -185,6 +185,7 @@ test('runner requires installed suites and propagates missing tools, signals and
 });
 test('requires the actual publication qualification, not a green package with a skipped browser', () => {
   assertPublicationPassed('--- PASS: TestServerFlowerDraftPublicationInBrowser (1.23s)\nPASS');
+  assert.throws(() => assertPublicationPassed('--- PASS: TestServerFlowerDraftPublicationInBrowser (1.23s)\nPASS', 'TestServerFlowerFoldedToolsInBrowser'));
   assert.throws(() => assertPublicationPassed('--- SKIP: TestServerFlowerDraftPublicationInBrowser (0.00s)\nPASS'));
   assert.throws(() => assertPublicationPassed('--- PASS: TestServerFlowerDraftPublicationInBrowserOther (0.02s)\nPASS'));
   assert.throws(() => assertPublicationPassed('ok\tappserver [no tests to run]'));

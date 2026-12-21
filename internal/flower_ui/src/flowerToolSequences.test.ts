@@ -67,6 +67,22 @@ describe('consecutive tool presentation', () => {
     }
     expect(readingActivityGroups([left, { ...command, run_id: 'other' }, right])).toHaveLength(3);
   });
+  it('only synthesizes a settled heading for the known trailing tool of the active process', () => {
+    const process: ReadingNode = { key: { kind: 'process', id: 'turn' }, turn_id: 'turn', run_id: 'run', revision: 1, created_at: '' };
+    const call = (id: string, status = 'success'): ReadingNode => ({ ...process, key: { kind: 'item', id }, tool: { name: 'terminal_exec', status } });
+    const blank: ReadingNode = { ...process, key: { kind: 'item', id: 'blank' }, item: { kind: 'assistant', text: ' ', canonical_ordinal: 2 } };
+    const project = (rows: ReadingNode[], after = false, owner = process) => projectReadingProcess({
+      initialized: () => true, hasMore: (_, direction) => after && direction === 'after', rows: () => rows,
+    }, process.key, { process: owner, threadID: 'thread', entries: [] }).rows[0].sequence_previews?.map(item => item.item_id);
+    const completed = [call('first'), blank, call('last', 'error')];
+    expect(project(completed)).toEqual(['last']);
+    expect(project([call('first'), blank, call('last', 'canceled')])).toBeUndefined();
+    expect(project([call('first', 'running'), ...completed.slice(1)])).toEqual(['first']);
+    expect(project(completed, true)).toBeUndefined();
+    expect(project(completed, false, { ...process, run_id: 'retry' })).toBeUndefined();
+    expect(project([...completed, { ...blank, key: { kind: 'item', id: 'next' }, item: { ...blank.item!, text: 'Next step' } }])).toBeUndefined();
+    expect(project([call('first'), blank, { ...process, key: { kind: 'sequence', id: 'unknown' }, tool_count: 2 }])).toBeUndefined();
+  });
   it('excludes reasoning from process membership without mutating the reading page or grouping a single tool', () => {
     const thought: ReadingNode = { key: { kind: 'item', id: 'thought' }, turn_id: 'turn', run_id: 'run', revision: 1, created_at: '',
       item: { kind: 'thinking', text: 'Private reasoning', canonical_ordinal: 1 } };
