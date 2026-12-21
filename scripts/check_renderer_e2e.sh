@@ -8,13 +8,13 @@ source "$SCRIPT_DIR/ui_package_common.sh"
 
 run_terminal_carrier() {
   local fixture_bytes="$1"
-  corepack pnpm run test:terminal-carrier -- --headless --fixture-bytes "$fixture_bytes"
+  ui_pkg_run_pnpm run test:terminal-carrier -- --headless --fixture-bytes "$fixture_bytes"
 }
 
 cd "$UI_DIR"
 ui_pkg_ensure_dependencies "$UI_DIR"
 ui_pkg_run_pnpm exec playwright install chromium
 bash "$ROOT_DIR/scripts/check_local_access_browser.sh"
-corepack pnpm run test:built-dist-shell
+ui_pkg_run_pnpm run test:built-dist-shell
 run_terminal_carrier 65536
 run_terminal_carrier 458752

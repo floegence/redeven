@@ -97,10 +97,10 @@ async function main() {
     ['ui-browser', ['--config', 'vitest.browser.config.ts', 'src/ui/FlowerManagedBrowser.browser.test.tsx', 'src/ui/FlowerComputerConnections.browser.test.tsx']],
   ]) {
     const report = path.join(evidence, `${name}.json`);
-    await run(name, 'pnpm', ['exec', 'vitest', 'run', ...args, '--reporter=json', `--outputFile=${report}`], ui, env, async () => verifyBrowserTests(await readFile(report, 'utf8')));
+    await run(name, process.execPath, ['node_modules/vitest/vitest.mjs', 'run', ...args, '--reporter=json', `--outputFile=${report}`], ui, env, async () => verifyBrowserTests(await readFile(report, 'utf8')));
   }
   const desktopReport = path.join(evidence, 'desktop-windows.json');
-  await run('desktop-windows', 'pnpm', ['exec', 'vitest', 'run', 'src/main/windowLifecycleContract.test.ts', 'src/main/windowRecord.test.ts', 'src/main/windowSpec.test.ts',
+  await run('desktop-windows', process.execPath, ['node_modules/vitest/vitest.mjs', 'run', 'src/main/windowLifecycleContract.test.ts', 'src/main/windowRecord.test.ts', 'src/main/windowSpec.test.ts',
     '--reporter=json', `--outputFile=${desktopReport}`], path.join(root, 'desktop'), env,
     async () => verifyBrowserTests(await readFile(desktopReport, 'utf8')));
   const git = args => spawnSync('git', args, { cwd: root, encoding: 'utf8' }).stdout.trim();

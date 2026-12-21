@@ -42,8 +42,19 @@ ui_pkg_check_modules_dir() {
   [ ! -L "$1/node_modules" ] || ui_pkg_die "Cannot prepare dependencies through a symlink: $1/node_modules"
 }
 
+ui_pkg_corepack_version() {
+  local version
+  version=$(tr -d '\r\n' < "$ROOT_DIR/.corepack-version") || return $?
+  [[ "$version" =~ ^[0-9]+[.][0-9]+[.][0-9]+$ ]] || ui_pkg_die "Invalid .corepack-version"
+  printf '%s\n' "$version"
+}
+
 ui_pkg_run_pnpm() {
   ui_pkg_require_node_26 "${ROOT_DIR:?ROOT_DIR is required}"
+  local version manager
+  version=$(ui_pkg_corepack_version) || return $?
+  manager=$(node -p 'require("./package.json").packageManager ?? ""') || return $?
+  [[ "$manager" =~ ^pnpm@[0-9]+[.][0-9]+[.][0-9]+$ ]] || ui_pkg_die "Expected an exact pnpm packageManager in $PWD/package.json"
   # Corepack may need the pinned release even for the first version probe.
   local -x COREPACK_ENABLE_DOWNLOAD_PROMPT=0
   if [ "${1:-}" = install ]; then
@@ -52,13 +63,24 @@ ui_pkg_run_pnpm() {
     # changing CI behavior for lifecycle scripts or forcing a reinstall.
     set -- "$@" --config.confirm-modules-purge=false --config.update-notifier=false
   fi
-  if command -v corepack >/dev/null 2>&1; then
-    corepack pnpm "$@"
-  elif command -v pnpm >/dev/null 2>&1; then
-    pnpm "$@"
-  else
-    ui_pkg_die "pnpm not found (install pnpm, or install Node.js and use corepack)"
+  local -x COREPACK_ENABLE_NETWORK="${COREPACK_ENABLE_NETWORK:-1}"
+  if [ "${npm_config_offline:-}" = true ]; then COREPACK_ENABLE_NETWORK=0; fi
+  local tool=corepack
+  if ! command -v corepack >/dev/null 2>&1 || [ "$(corepack --version)" != "$version" ]; then
+    # Node 26 ships without Corepack. Bootstrap only the pinned tool, outside
+    # the checkout, without changing global shims or passing npm flags to pnpm.
+    local prefix="${COREPACK_HOME:-${XDG_CACHE_HOME:-$HOME/.cache}/node/corepack}/redeven-$version"
+    tool="$prefix/node_modules/.bin/corepack"
+    if [ ! -x "$tool" ] || [ "$("$tool" --version)" != "$version" ]; then
+      local fetch=--prefer-offline
+      if [ "$COREPACK_ENABLE_NETWORK" = 0 ]; then fetch=--offline; fi
+      env -u npm_config_store_dir npm install --prefix "$prefix" "$fetch" --ignore-scripts \
+        --no-save --no-package-lock --no-audit --no-fund --no-update-notifier "corepack@$version" >&2 || return $?
+      [ "$("$tool" --version)" = "$version" ] || ui_pkg_die "Expected Corepack $version"
+    fi
+    local -x PATH="$prefix/node_modules/.bin:$PATH"
   fi
+  "$tool" "$manager" "$@"
 }
 
 ui_pkg_first_broken_symlink_in_dir() {
@@ -130,7 +152,9 @@ ui_pkg_install_identity() {
     const hash=crypto.createHash("sha256");
     hash.update(JSON.stringify([1, manager, version, process.version, process.platform, process.arch,
       process.env.NODE_ENV || "", process.env.npm_config_omit || "", process.env.npm_config_ignore_scripts || ""]));
-    for(const name of ["package.json", manager === "pnpm" ? "pnpm-lock.yaml" : "package-lock.json", ".npmrc"])
+    const inputs = ["package.json", manager === "pnpm" ? "pnpm-lock.yaml" : "package-lock.json", ".npmrc"];
+    if (manager === "pnpm") inputs.push("pnpm-workspace.yaml");
+    for(const name of inputs)
       hash.update(name+"\0"+(fs.existsSync(path.join(dir,name)) ? fs.readFileSync(path.join(dir,name)) : "missing"));
     process.stdout.write(hash.digest("hex"));
   ' "$dir" "$manager" "$version"

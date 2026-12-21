@@ -33,7 +33,10 @@ test('browser qualification has one explicit local and manual workflow entry', (
   const workflow = read('.github/workflows/interaction-continuity.yml');
   assert.match(workflow, /workflow_dispatch:/u);
   assert.doesNotMatch(workflow, /^  (?:push|pull_request):/mu);
-  assert.match(workflow, /pnpm --dir desktop run test:interaction-continuity:browser/u);
+  assert.match(workflow, /\(cd desktop && pnpm install --frozen-lockfile\)/u);
+  assert.match(workflow, /\(cd internal\/envapp\/ui_src && pnpm install --frozen-lockfile\)/u);
+  assert.match(workflow, /working-directory: internal\/envapp\/ui_src\s+run: pnpm exec playwright install --with-deps chromium/u);
+  assert.match(workflow, /\(cd desktop && pnpm run test:interaction-continuity:browser\)/u);
   assert.match(workflow, /node desktop\/scripts\/check-settings-restart\.mjs/u);
   assert.match(read('scripts/check_quick_ci.sh'), /node --test scripts\/interaction_continuity_policy\.test\.mjs/u);
 });

@@ -42,5 +42,7 @@ for attempt in {1..100}; do
   sleep .2
 done
 export REDEVEN_TEST_DATABASE_PORTS="$pgport,$mysqlport,$redisport"
+ROOT_DIR=$PWD
+source "$ROOT_DIR/scripts/ui_package_common.sh"
 cd internal/envapp/ui_src
-pnpm run test:project-workspace
+ui_pkg_run_pnpm run test:project-workspace

@@ -83,9 +83,7 @@ jobs:
           node-version-file: .node-version
 
       - name: Install and enable Corepack
-        run: |
-          npm install --global corepack@0.34.6
-          corepack enable
+        run: bash scripts/setup_ci_pnpm.sh
 
       - name: Install cosign
         uses: sigstore/cosign-installer@874852de93c66509b01dc7cd80f7a5385182d017
@@ -282,12 +280,11 @@ jobs:
         uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version-file: .node-version
+      - name: Install and enable Corepack
+        run: bash scripts/setup_ci_pnpm.sh
       - name: Install Center UI dependencies
         working-directory: desktop
-        run: |
-          npm install --global corepack@0.34.6
-          corepack enable
-          corepack pnpm install --frozen-lockfile
+        run: corepack pnpm install --frozen-lockfile
       - name: Build independent Center
         env:
           GOOS: linux
@@ -346,9 +343,7 @@ jobs:
           node-version-file: .node-version
 
       - name: Install and enable Corepack
-        run: |
-          npm install --global corepack@0.34.6
-          corepack enable
+        run: bash scripts/setup_ci_pnpm.sh
 
       - name: Setup Go
         uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6

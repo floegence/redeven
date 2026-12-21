@@ -23,8 +23,7 @@ case " ${NODE_OPTIONS:-} " in
 esac
 
 run_terminal_performance() {
-  command -v corepack >/dev/null 2>&1 || ui_pkg_die "corepack not found (install Node.js)"
-  corepack pnpm run test:terminal-performance
+  ui_pkg_run_pnpm run test:terminal-performance
 }
 
 check_envapp_ui() {

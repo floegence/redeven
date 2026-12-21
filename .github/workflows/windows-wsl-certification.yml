@@ -45,6 +45,9 @@ jobs:
         with:
           node-version-file: .node-version
 
+      - name: Install and enable Corepack
+        run: bash scripts/setup_ci_pnpm.sh
+
       - name: Install cosign
         uses: sigstore/cosign-installer@874852de93c66509b01dc7cd80f7a5385182d017
 
@@ -126,12 +129,13 @@ jobs:
           name: windows-wsl-linux-runtime
           path: dist/windows-wsl-runtime
 
+      - name: Install and enable Corepack
+        shell: bash
+        run: bash scripts/setup_ci_pnpm.sh
+
       - name: Install Desktop dependencies
         working-directory: desktop
-        run: |
-          $packageManager = node -p "require('./package.json').packageManager"
-          npm install --global $packageManager --no-audit --no-fund
-          pnpm install --frozen-lockfile
+        run: pnpm install --frozen-lockfile
 
       - name: Run Desktop source tests
         working-directory: desktop

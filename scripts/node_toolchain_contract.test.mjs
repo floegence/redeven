@@ -5,6 +5,12 @@ import test from "node:test";
 const nodeVersion = "26.7.0";
 const nodeEngine = ">=26.0.0 <27";
 const nodeTypes = "^26.0.0";
+const pnpmJobs = {
+  "release.yml": ["build", "center", "desktop"],
+  "interaction-continuity.yml": ["continuity"],
+  "update-service-template-dependency.yml": ["update"],
+  "windows-wsl-certification.yml": ["linux-runtime", "certify"],
+};
 
 function source(path) {
   return readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
@@ -16,9 +22,10 @@ test("the repository root owns the exact Node toolchain contract", () => {
 });
 
 test("every GitHub Node setup reads .node-version", () => {
-  for (const path of [".github/workflows/ci-check.yml", ".github/workflows/release.yml"]) {
+  for (const file of ["ci-check.yml", ...Object.keys(pnpmJobs)]) {
+    const path = `.github/workflows/${file}`;
     const workflow = source(path);
-    const setups = [...workflow.matchAll(/^\s+uses: actions\/setup-node@[^\n]+$/gm)];
+    const setups = [...workflow.matchAll(/^\s+(?:- )?uses: actions\/setup-node@[^\n]+$/gm)];
     assert.ok(setups.length > 0, `${path} has no Node setup`);
     for (const setup of setups) {
       const block = workflow.slice(setup.index, setup.index + 220);
@@ -28,17 +35,32 @@ test("every GitHub Node setup reads .node-version", () => {
   }
 });
 
-test("release jobs provision Corepack before enabling pnpm on Node 26", () => {
-  const jobs = source(".github/workflows/release.yml").split(/^  [a-z][a-z0-9-]*:$/m);
-  const consumers = jobs.filter(job => /\bpnpm\b|corepack enable/.test(job));
-  assert.equal(consumers.length, 3);
-  for (const job of consumers) {
-    const setup = job.indexOf("node-version-file: .node-version");
-    const install = job.search(/npm install --global corepack@\d+\.\d+\.\d+\s*\n/);
-    const enable = job.indexOf("corepack enable");
-    assert.ok(setup >= 0 && install > setup && enable > install);
-    const pnpm = job.search(/\bpnpm\b/);
-    assert.ok(pnpm < 0 || pnpm > enable);
+test("Desktop and Env App pin pnpm, while Code App stays on npm", () => {
+  assert.equal(source(".corepack-version"), "0.37.0\n");
+  for (const directory of ["desktop", "internal/envapp/ui_src"]) {
+    assert.equal(JSON.parse(source(`${directory}/package.json`)).packageManager, "pnpm@10.34.10", directory);
+  }
+  assert.equal(JSON.parse(source("internal/codeapp/ui_src/package.json")).packageManager, undefined);
+});
+
+test("GitHub jobs install pinned Corepack and enable only pnpm before direct or indirect use", () => {
+  const installer = source("scripts/setup_ci_pnpm.sh");
+  assert.ok(installer.includes('version=$(ui_pkg_corepack_version)'));
+  assert.ok(installer.includes('npm install --global "corepack@$version"'));
+  assert.match(installer, /^corepack enable pnpm$/m);
+  for (const [file, expected] of Object.entries(pnpmJobs)) {
+    const workflow = source(`.github/workflows/${file}`);
+    assert.doesNotMatch(workflow, /pnpm --dir|pnpm@|corepack@\d|npm install --global \$packageManager/, file);
+    const jobs = workflow.split(/^(?=  [a-z][a-z0-9-]*:$)/m);
+    const consumers = jobs.filter(job => /setup_ci_pnpm\.sh|\bpnpm\b|build_assets\.sh|build_desktop_bundled_runtime\.sh/.test(job));
+    assert.deepEqual(consumers.map(job => job.split(":")[0].trim()), expected, file);
+    for (const job of consumers) {
+      const setup = job.indexOf("node-version-file: .node-version");
+      const install = job.indexOf("bash scripts/setup_ci_pnpm.sh");
+      const firstUse = job.search(/pnpm (?:install|run|exec)|(?:build_assets|build_desktop_bundled_runtime|prepare_service_template_update)\.sh/);
+      assert.ok(setup >= 0 && install > setup && firstUse > install,
+        `${file} ${job.split(":")[0].trim()} must provision Corepack before pnpm`);
+    }
   }
 });
 

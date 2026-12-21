@@ -3,7 +3,7 @@ type: Release Contract
 title: CI and release gates
 tags: [release, ci, quality, okf]
 lifecycle: contract
-reviewed_at: "2026-12-14"
+reviewed_at: "2026-12-21"
 ---
 # Summary
 
@@ -21,7 +21,7 @@ Select Center, Desktop and Env UI independently from all changed paths. Main che
 Only scheduled CodeQL skips unchanged main after successful scheduled scan. Scan on lookup failure or manual trigger. Review source/locks and document exact dismissal authority/inputs. Unavailable or failed scans preclude clean results. Actions pins and Node24 are independent.
 
 ## Build
-go.mod owns exact Go patch, .node-version first-party Node; gates/engines/README agree. Desktop allows Electron/esbuild lifecycle only; ignores electron-winstaller for internal NSIS. Dependency changes regenerate notices. README locales preserve structure/terms/hash; images have actual Runtime/shared provenance/localized alt. Hygiene permits exact root public URLs only, not variants/copied implementations. Commit three OKF artifacts.
+`go.mod` pins Go, `.node-version` pins Node. Align gates, engines and README. On runners install `.corepack-version` and enable pnpm only. Run from the owning package. Keep Desktop release `npm ci`. Desktop allows Electron/esbuild lifecycle only; ignores electron-winstaller for internal NSIS. Dependency changes regenerate notices. README locales preserve structure/terms/hash; images have actual Runtime/shared provenance/localized alt. Hygiene permits exact root public URLs only, not variants/copied implementations. Commit three OKF artifacts.
 
 Build UI before Go embeds. Env checkout lock covers cleanup/typecheck/Vite/budgets/compression; worktrees independent. build_assets cannot compress unlocked/missing output. Runtime Linux/Darwin amd64/arm64 uses published cgo/floeterm_native; untagged attachment rejects. Bash3.2 argument contracts tested; native execution remains explicit.
 
@@ -37,9 +37,9 @@ Use full history and one previous release for compatibility and notes including 
 
 Failed builds consume tags. To skip one, pin run and tagged commit. Verify identity, ancestry, completed workflow failure and absent GitHub Release. Embedded UI/Desktop TypeScript and bundling allow 6 GiB Node old space.
 
-Center shares tag only. Check/build UI from `desktop/` with locked Corepack pnpm. Collect both static Linux amd64/arm64 archives only with exact identity, UI, licenses, templates and same-commit digest receipts. Checksum/read back both. [Deployment](../operations/web-center-deployment.md) owns operation and separate soak/device acceptance.
+Center shares tag only. Check/build UI from `desktop/` with frozen pnpm. Collect both static Linux amd64/arm64 archives only with exact identity, UI, licenses, templates and same-commit digest receipts. Checksum/read back both. [Deployment](../operations/web-center-deployment.md) owns operation and separate soak/device acceptance.
 
-Apply [artifact](redevplugin-release-gates.md) and [integration](plugin-integration-gates.md) gates. Pin Cosign. Desktop Corepack/frozen Env deps stage Playwright/QuickJS without browser download. Updater/Electron rebuild share tar 8-compatible node-gyp. Locally install checksum-bound Electron header fixtures via loopback into cold cache. Bash 3.2/Linux traps retain staging and failure.
+Apply [artifact](redevplugin-release-gates.md) and [integration](plugin-integration-gates.md) gates. Pin Cosign. Frozen Env deps stage Playwright/QuickJS without browser download. Updater/Electron rebuild share tar 8-compatible node-gyp. Locally install checksum-bound Electron header fixtures via loopback into cold cache. Bash 3.2/Linux traps retain staging and failure.
 
 Protected `redeven-release` holds signing, notarization, Sparkle and Team secrets. Serve feed/key over credential-free HTTPS. Darwin Runtime and Desktop jobs each import Developer ID before Desktop Access staging. Sign helper and app with that job's configured identity. Verify App/framework/bridge/DMG target, Team, hardening and notarization plus App ticket/distribution. Require Accepted and stapled DMG before receipt/feed. Stable emits two signed non-delta appcasts with notes and deletes temporary keys. Reject prerelease feeds. Match Linux feed to target. Sign/read back installer, feeds and notes. [Installer](self-contained-installer.md) owns activation/promotion.
 

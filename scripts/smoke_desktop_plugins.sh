@@ -115,11 +115,14 @@ prepare_linux_target() {
   "$ROOT_DIR/scripts/build_assets.sh" >/dev/null
   CGO_ENABLED=0 GOOS=linux GOARCH=arm64 GOWORK=off go build -trimpath -o "$LINUX_TARGET_ROOT/redeven" ./cmd/redeven
   CGO_ENABLED=0 GOOS=linux GOARCH=arm64 GOWORK=off go build -trimpath -o "$LINUX_TARGET_ROOT/io-server" ./scripts/fixtures/redevplugin_io_smoke_server
-  REDEVPLUGIN_IO_SMOKE_HTTP_PORT="$FIXTURE_HTTP_PORT" \
-  REDEVPLUGIN_IO_SMOKE_WS_PORT="$FIXTURE_HTTP_PORT" \
-  REDEVPLUGIN_IO_SMOKE_TCP_PORT="$FIXTURE_TCP_PORT" \
-  REDEVPLUGIN_IO_SMOKE_UDP_PORT="$FIXTURE_UDP_PORT" \
-    pnpm --dir "$ROOT_DIR/internal/envapp/ui_src" exec vite build --config "$ROOT_DIR/scripts/fixtures/redevplugin_io_smoke/vite.config.mjs" >/dev/null
+  (
+    cd "$ROOT_DIR/internal/envapp/ui_src"
+    REDEVPLUGIN_IO_SMOKE_HTTP_PORT="$FIXTURE_HTTP_PORT" \
+    REDEVPLUGIN_IO_SMOKE_WS_PORT="$FIXTURE_HTTP_PORT" \
+    REDEVPLUGIN_IO_SMOKE_TCP_PORT="$FIXTURE_TCP_PORT" \
+    REDEVPLUGIN_IO_SMOKE_UDP_PORT="$FIXTURE_UDP_PORT" \
+      ui_pkg_run_pnpm exec vite build --config "$ROOT_DIR/scripts/fixtures/redevplugin_io_smoke/vite.config.mjs" >/dev/null
+  )
   cp "$ROOT_DIR/scripts/fixtures/redevplugin_io_smoke/ui/index.html" "$ROOT_DIR/scripts/fixtures/redevplugin_io_smoke/dist/ui/index.html"
   docker run --rm --platform linux/arm64 -v "$ROOT_DIR/scripts/fixtures/redevplugin_io_smoke:/src" -v "$LINUX_TARGET_ROOT:/out" -w /src/worker rust:1.98.0-bookworm bash -ceu 'rustup target add wasm32-unknown-unknown >/dev/null; cargo build --release --locked --target wasm32-unknown-unknown; install -m 0644 target/wasm32-unknown-unknown/release/redevplugin_io_smoke_worker.wasm /out/io.wasm'
   install -m 0755 "$runtime_cache/redevplugin-runtime" "$LINUX_TARGET_ROOT/redevplugin-runtime"

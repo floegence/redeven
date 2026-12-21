@@ -63,6 +63,7 @@ else
 fi
 
 cd "$ROOT_DIR"
+source "$SCRIPT_DIR/ui_package_common.sh"
 if [[ -n "$base" ]]; then base="$(git rev-parse --verify "${base}^{commit}")"; fi
 tip="$(git rev-parse --verify "${tip}^{commit}")"
 head_oid="$(git rev-parse HEAD)"
@@ -167,7 +168,7 @@ check_focused_changed_tests() {
     (
       cd "$ROOT_DIR/desktop"
       node --test scripts/build-main.test.mjs scripts/package-size.test.mjs
-      corepack pnpm exec vitest run \
+      ui_pkg_run_pnpm exec vitest run \
         src/main/mainRouting.test.ts \
         src/main/runtimeSessionLifecycle.test.ts \
         src/main/sessionRestartDocument.test.ts \
@@ -261,7 +262,7 @@ fi
 if [[ "$group" == desktop-preload ]]; then
   changed="$(git diff --name-only "${base}...${tip}")"
   if grep -Eq '^(desktop/|scripts/(local_gate\.py|local_gate_groups\.json|check_final_integration\.sh)$)' <<< "$changed"; then
-    (cd desktop && run_step "testing native Desktop preload contracts" corepack pnpm exec vitest run src/build/desktopPreloadRuntime.test.ts)
+    (cd desktop && run_step "testing native Desktop preload contracts" ui_pkg_run_pnpm exec vitest run src/build/desktopPreloadRuntime.test.ts)
   fi
 fi
 

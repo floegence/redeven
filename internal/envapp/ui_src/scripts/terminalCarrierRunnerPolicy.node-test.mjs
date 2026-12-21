@@ -41,7 +41,7 @@ test('keeps the supported terminal carriers explicit in the exact-main pre-push 
 
   assert.doesNotMatch(ciSource, /test:terminal-carrier/u);
 
-  assert.match(prePushSource, /corepack pnpm run test:terminal-carrier -- --headless --fixture-bytes "\$fixture_bytes"/u);
+  assert.match(prePushSource, /ui_pkg_run_pnpm run test:terminal-carrier -- --headless --fixture-bytes "\$fixture_bytes"/u);
   assert.doesNotMatch(prePushSource, /DISPLAY|xvfb-run/u);
   assert.doesNotMatch(uiGateSource, /DISPLAY|xvfb-run/u);
   assert.match(prePushSource, /ui_pkg_ensure_dependencies "\$UI_DIR"/u);

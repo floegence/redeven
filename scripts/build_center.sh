@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 ROOT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+source "$ROOT_DIR/scripts/ui_package_common.sh"
 if [[ $# -lt 1 || $# -gt 2 ]]; then
   echo "Usage: scripts/build_center.sh <new output directory> [version]" >&2
   exit 2
@@ -22,10 +23,11 @@ if [[ "$(node --version)" != "v$EXPECTED_NODE" ]]; then
   echo "Use Node.js $EXPECTED_NODE from .node-version." >&2
   exit 2
 fi
+PNPM_VERSION=$(cd "$ROOT_DIR/desktop" && ui_pkg_run_pnpm --version)
 (
   cd "$ROOT_DIR/desktop"
-  corepack pnpm exec tsc -p tsconfig.center.json --noEmit
-  corepack pnpm exec vite build --config vite.center.config.mjs
+  ui_pkg_run_pnpm exec tsc -p tsconfig.center.json --noEmit
+  ui_pkg_run_pnpm exec vite build --config vite.center.config.mjs
 )
 mkdir -p "$OUTPUT_DIR"
 OUTPUT_DIR=$(cd -- "$OUTPUT_DIR" && pwd)
@@ -40,12 +42,12 @@ cp "$ROOT_DIR/packaging/center/compose.yaml" "$OUTPUT_DIR/"
 cp "$ROOT_DIR/okf/operations/web-center-deployment.md" "$OUTPUT_DIR/DEPLOYMENT.md"
 cp "$ROOT_DIR/LICENSE" "$ROOT_DIR/THIRD_PARTY_NOTICES.md" "$OUTPUT_DIR/"
 printf 'CENTER_VERSION=%s\n' "$VERSION" > "$OUTPUT_DIR/.env"
-node --input-type=module - "$ROOT_DIR" "$OUTPUT_DIR" "$VERSION" "$BUILD_TIME" <<'NODE'
+node --input-type=module - "$ROOT_DIR" "$OUTPUT_DIR" "$VERSION" "$BUILD_TIME" "$PNPM_VERSION" <<'NODE'
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { readFileSync, readdirSync, writeFileSync, existsSync } from 'node:fs';
 import path from 'node:path';
-const [root, output, version, buildTime] = process.argv.slice(2);
+const [root, output, version, buildTime, pnpm] = process.argv.slice(2);
 const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
 const files = [...new Set(execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], { cwd: root, encoding: 'utf8' }).split('\0').filter(Boolean))].sort();
 const source = createHash('sha256');
@@ -62,7 +64,7 @@ function walk(relative = '') {
   }
 }
 walk();
-const manifest = { schema_version: "redeven.center.package.v1", version, built_at: buildTime, base_commit: git('rev-parse', 'HEAD'), dirty: git('status', '--porcelain').length > 0, source_sha256: source.digest('hex'), source_algorithm: 'sorted git tracked and nonignored untracked existing files: path NUL sha256(bytes) NUL', node: process.version, pnpm: execFileSync('corepack', ['pnpm','--version'], {cwd:path.join(root,'desktop'),encoding:'utf8'}).trim(), go: execFileSync('go',['version'],{encoding:'utf8'}).trim(), target: JSON.parse(execFileSync('go',['env','-json','GOOS','GOARCH'],{encoding:'utf8'})), artifacts };
+const manifest = { schema_version: "redeven.center.package.v1", version, built_at: buildTime, base_commit: git('rev-parse', 'HEAD'), dirty: git('status', '--porcelain').length > 0, source_sha256: source.digest('hex'), source_algorithm: 'sorted git tracked and nonignored untracked existing files: path NUL sha256(bytes) NUL', node: process.version, pnpm, go: execFileSync('go',['version'],{encoding:'utf8'}).trim(), target: JSON.parse(execFileSync('go',['env','-json','GOOS','GOARCH'],{encoding:'utf8'})), artifacts };
 writeFileSync(path.join(output, 'manifest.json'), JSON.stringify(manifest, null, 2)+'\n');
 NODE
 printf 'Built independent Center in %s\n' "$OUTPUT_DIR"

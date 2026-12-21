@@ -15,7 +15,8 @@ class IntegrationEntryTests(unittest.TestCase):
         scripts = self.root / "scripts"
         scripts.mkdir()
         source = Path(__file__).resolve().parents[1]
-        (scripts / "check_final_integration.sh").write_bytes((source / "check_final_integration.sh").read_bytes())
+        for name in ("check_final_integration.sh", "ui_package_common.sh"):
+            (scripts / name).write_bytes((source / name).read_bytes())
         (scripts / "local_gate.py").write_text("import json,sys\nprint(json.dumps(sys.argv[1:]))\n")
 
     def test_manual_exact_main_entry_passes_original_context_to_runner(self):

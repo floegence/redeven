@@ -291,7 +291,7 @@ test('focused main checks select every affected package even for a large release
 ROOT_DIR=$PWD; base=base; tip=tip
 git() { cat "$ROOT_DIR/paths"; }
 node() { :; }
-corepack() { echo desktop; }
+ui_pkg_run_pnpm() { echo desktop; }
 ${focused}
 check_focused_changed_tests`], { cwd: root, encoding: 'utf8' });
       assert.equal(result.status, 0, result.stderr);

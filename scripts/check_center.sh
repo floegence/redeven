@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 ROOT_DIR=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)
+source "$ROOT_DIR/scripts/ui_package_common.sh"
 cd "$ROOT_DIR"
 [[ "$(node --version)" == "v$(cat .node-version)" ]] || { echo "Use the repository Node version." >&2; exit 2; }
 node --test scripts/check_center_source_contract.test.mjs scripts/qualification_protocol.test.mjs
@@ -8,10 +9,10 @@ GOWORK=off go run ./cmd/center-contracts --check
 GOWORK=off go test ./cmd/redeven-center ./internal/environmentcenter ./internal/webbinding ./internal/webconnector ./internal/accessgate -count=1
 (
   cd desktop
-  corepack pnpm exec tsc -p tsconfig.center.json --noEmit
-  corepack pnpm exec vitest run tests/envCenterContract.test.ts tests/centerCatalog.test.ts
+  ui_pkg_run_pnpm exec tsc -p tsconfig.center.json --noEmit
+  ui_pkg_run_pnpm exec vitest run tests/envCenterContract.test.ts tests/centerCatalog.test.ts
   if [[ "${1:-}" != "--contracts-only" ]]; then
-    corepack pnpm exec vite build --config vite.center.config.mjs
+    ui_pkg_run_pnpm exec vite build --config vite.center.config.mjs
   fi
 )
 if [[ "${1:-}" == "--browser" ]]; then

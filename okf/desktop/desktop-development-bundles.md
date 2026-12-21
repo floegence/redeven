@@ -3,11 +3,11 @@ type: Development Contract
 title: Desktop development sessions and bundles
 tags: [desktop, development, storage, retention]
 lifecycle: contract
-reviewed_at: "2026-12-20"
+reviewed_at: "2026-12-21"
 ---
 # Summary
 
-Development bundles bind source/dependencies/tools/target/settings and intact outputs; profiles bind physical checkout across branches. Drift rebuilds before launch,never silently reuses old bytes. Published packages remain authoritative. Launcher owns Desktop/Runtime/Gateway lifecycle and cleanup; shared tooling owns dependency preparation.
+Development bundles bind source/dependencies/tools/target/settings and intact outputs; profiles bind physical checkout across branches. Rebuild on drift before launch. Published packages remain authoritative. Launcher owns Desktop/Runtime/Gateway lifecycle and cleanup; shared tooling owns dependency preparation.
 
 # Contract
 
@@ -15,7 +15,7 @@ Development bundles bind source/dependencies/tools/target/settings and intact ou
 
 `scripts/dev_desktop.sh` freezes HEAD and tracked/nonignored inputs, including authored OKF/builders/embeds. Generated OKF/assets are verified outputs. Identify tools before cache lookup. Honor manifests, locks and `redevplugin_build_toolchain.json`. Resolve physical aliases and reject sibling/external links. Node CLI uses main-module identity. `--rebuild` forces a rebuild.
 
-Sync the three JS packages to locked versions without prompts or package manager update notices. Allow pnpm to recreate incompatible local `node_modules`. Fail on linked roots or install errors. Reuse matching installs unless `REDEVEN_AGENT_FORCE_INSTALL=1` requests one install per package.
+Use `.corepack-version` (cache locally if missing or mismatched) and each Desktop/Env `packageManager` pin. Keep Code on npm. Sync locked dependencies without prompts or update notices. Allow pnpm to repair incompatible `node_modules`. Reject linked roots and install errors. Reuse matches unless `REDEVEN_AGENT_FORCE_INSTALL=1` forces one install per package.
 
 Infer macOS static HTTP(S) proxy only absent explicit variables (even empty/lowercase) and opt-out. Preserve NO_PROXY/loopback and explicit PAC/SOCKS; strip only inferred values before launch. Keep TLS and checksums. Retry official Node transient transport/408/429/500/502/503/504 at 1/2s, never certificate/permanent failures. Diagnose CONNECT/origin/URL/bytes; resume owned partials and discard corrupt bytes. Cargo uses locked public crates and proof; offline requires complete cache.
 

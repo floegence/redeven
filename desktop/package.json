@@ -6,7 +6,7 @@
   "author": "Floegence",
   "homepage": "https://github.com/floegence/redeven",
   "main": "dist/main/main.js",
-  "packageManager": "pnpm@10.32.1",
+  "packageManager": "pnpm@10.34.10",
   "scripts": {
     "prepare:bundled-runtime": "../scripts/build_desktop_bundled_runtime.sh",
     "prepare:macos-updater": "../scripts/prepare_desktop_macos_updater.sh",
