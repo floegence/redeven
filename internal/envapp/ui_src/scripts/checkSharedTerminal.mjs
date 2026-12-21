@@ -2,7 +2,7 @@
 // Real Env App, live PTY and model-facing Responses API. No provider credentials.
 import assert from 'node:assert/strict';
 import { spawn, execFileSync } from 'node:child_process';
-import { copyFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, readFile, readlink, rm, symlink, unlink, writeFile } from 'node:fs/promises';
 import { sharedModelServer, configureSharedModel } from './sharedTerminalModel.mjs';
 import { createConnection } from 'node:net';
 import path from 'node:path';
@@ -41,7 +41,7 @@ let runtime,
   page,
   terminal,
   log = '';
-let client;
+let client, stateAlias;
 const password = crypto.randomUUID();
 const modelState = {};
 const provider = sharedModelServer(report, modelState);
@@ -74,7 +74,7 @@ async function start() {
       '--mode',
       'local',
       '--state-root',
-      state,
+      stateAlias ?? state,
       '--local-ui-bind',
       '127.0.0.1:0',
       '--presentation',
@@ -237,8 +237,40 @@ async function verifyNewConversation(panel) {
   }
   report.palettes = palettes;
   assert.equal(new Set(palettes.map((p) => p.composer)).size, 3);
-  const check = async () =>
-    (await api('/_redeven_proxy/api/ai/terminal-sharing', 'POST', { action: 'watch' })).sessions[id];
+  const sourcePane = panel.locator('[data-floe-split-pane="' + id + '"]');
+  // Moving the same chat keeps it visible while the final Ask right action commits.
+  await expect.poll(async () => (await chat.boundingBox()).x - (await sourcePane.boundingBox()).x).toBeGreaterThan(0);
+  const sourceBounds = await sourcePane.boundingBox();
+  const editorNode = await editor.elementHandle();
+  const header = panel.locator('[data-redi-header="' + id + '"]');
+  const shell = panel.locator('[data-floe-split-pane]:visible').filter({
+    has: page.locator('[data-terminal-runtime-session]:not([data-terminal-runtime-session="' + id + '"])'),
+  });
+  const splitChat = async (direction) => {
+    await header.getByRole('button', { name: 'Split pane', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Split ' + direction, exact: true }).click();
+    await expect(shell.locator('textarea[data-terminal-input-bridge="semantic"]')).toBeFocused({ timeout: 10000 });
+  };
+  const closeSplit = async () => {
+    await shell.getByRole('button', { name: 'Close', exact: true }).click();
+    await expect(shell).toHaveCount(0);
+    await expect(header.getByRole('button', { name: 'Split pane', exact: true })).toBeEnabled();
+  };
+  await splitChat('right');
+  assert.deepEqual(await sourcePane.boundingBox(), sourceBounds);
+  assert((await shell.boundingBox()).x > (await chat.boundingBox()).x);
+  assert(await editorNode.evaluate((el) => el.isConnected));
+  await expect(editor).toHaveValue(text);
+  await page.keyboard.insertText('printf ready > split-ready');
+  await page.keyboard.press('Enter');
+  await until(async () => (await readFile(path.join(workspace, 'split-ready'), 'utf8').catch(() => '')) === 'ready', 'split input');
+  await page.screenshot({ path: path.join(output, 'redi-split-right.png'), animations: 'disabled' });
+  await closeSplit();
+  await expect(editor).toHaveValue(text);
+  assert(await originalCanvas.evaluate((el) => el.isConnected));
+  report.checks.push('splitting Redi focuses an independent shell and closing it retains the source canvas and draft');
+  const grants = async () => (await api('/_redeven_proxy/api/ai/terminal-sharing', 'POST', { action: 'watch' })).sessions;
+  const check = async () => (await grants())[id];
   assert(!(await check()));
   modelState.finished = false;
   modelState.pending = null;
@@ -247,6 +279,13 @@ async function verifyNewConversation(panel) {
   const first = await check();
   assert(first?.turn_id && first.input);
   assert(modelState.pending.context.includes('terminal_ref=' + id + ' input=true history=false'));
+  await splitChat('below');
+  const duringTurn = await grants();
+  assert.equal(duringTurn[id].turn_id, first.turn_id);
+  assert(duringTurn[id].input);
+  assert(!duringTurn[await shell.getAttribute('data-floe-split-pane')]);
+  await closeSplit();
+  report.checks.push('splitting a running Redi conversation preserves its input grant on the original shell only');
   await panel.getByRole('button', { name: 'Take over', exact: true }).click();
   await until(() => !modelState.pending, 'user pauses first turn');
   await trigger.click();
@@ -404,6 +443,14 @@ async function attach() {
   return { panel, surface };
 }
 try {
+  // Keep the control socket under this run even when the absolute state path is too long.
+  const projectRoot = process.env.FLOEGENCE_TEST_PROJECT_ROOT;
+  if (projectRoot && Buffer.byteLength(path.join(state, 'local-environment/runtime/control.sock')) > 100) {
+    await mkdir(state, { mode: 0o700 });
+    const alias = path.join(projectRoot, '.' + crypto.randomUUID().slice(0, 7));
+    await symlink(state, alias);
+    stateAlias = alias;
+  }
   await mkdir(workspace);
   execFileSync('go', ['build', '-tags', 'floeterm_native', '-o', binary, './cmd/redeven'], {
     cwd: root,
@@ -704,6 +751,10 @@ try {
     ),
   );
   if (report.released.every(Boolean)) {
+    if (stateAlias) {
+      assert.equal(await readlink(stateAlias), state);
+      await unlink(stateAlias);
+    }
     await rm(temp, { recursive: true, force: true });
     report.cleaned = true;
   }

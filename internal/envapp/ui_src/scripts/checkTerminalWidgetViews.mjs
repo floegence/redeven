@@ -147,7 +147,10 @@ try {
   await waitSaved(left);
   const thirdID = await third.getAttribute('data-terminal-runtime-session');
   const targetPane = right.locator(`[data-floe-split-pane="${second.session}"]`);
-  await left.locator(`[data-terminal-session-drag-handle="${thirdID}"]`).dragTo(targetPane, { targetPosition: { x: 5, y: 80 } });
+  const thirdHandle = left.locator(`[data-terminal-session-drag-handle="${thirdID}"]`);
+  // Wait for the pending row to retire before dragging the confirmed session.
+  await expect(thirdHandle).toHaveCount(1);
+  await thirdHandle.dragTo(targetPane, { targetPosition: { x: 5, y: 80 } });
   await expect(right.locator(`[data-terminal-session-id="${thirdID}"]`)).toBeVisible();
   await expect(left.locator('[data-terminal-vacant-slot]:visible')).toHaveCount(2);
   await expect(right.locator('[data-floe-split-pane]')).toHaveCount(3);
@@ -250,7 +253,7 @@ try {
   await expect(owner.locator('[data-terminal-vacant-slot]:visible')).toHaveCount(3);
   checks.push('refilling a recovered slot from Activity creates one interactive shell in the original widget');
   await selectSurface(restoredPage, 'panel');
-  await restored.locator(`[data-floe-split-pane="${replacementId}"] button[aria-label="Split pane"]`).click();
+  await restored.locator(`[data-floe-split-pane="${replacementId}"]`).getByRole('button', { name: 'Split pane', exact: true }).click();
   await restoredPage.getByRole('menuitem', { name: 'Split right', exact: true }).click();
   const splitShell = restored.locator(`[data-terminal-runtime-session]:not([data-terminal-runtime-session="${replacementId}"]):visible`);
   await expect(splitShell).toHaveCount(1);

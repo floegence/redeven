@@ -1748,7 +1748,8 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
       setActiveSessionId(source);
     });
   };
-  const splitUnavailable = () => workspaceBusy() || workspace.previewingClose() || !connected() || Boolean(terminalCatalog?.viewCatalog && (!terminalCatalog.viewCatalog.ready() || terminalCatalog.viewCatalog.error()));
+  const layoutUnavailable = () => workspace.previewingClose() || !connected() || Boolean(terminalCatalog?.viewCatalog && (!terminalCatalog.viewCatalog.ready() || terminalCatalog.viewCatalog.error()));
+  const splitUnavailable = () => workspaceBusy() || layoutUnavailable();
   const splittablePanes = createMemo(() => terminalSplitTargets(workspace.displayedLayout()));
   const canAddView = () => (terminalCatalog?.viewCatalog.views().length ?? 0) < terminalViewLimit;
   const withinDropLimits = (layout: SplitWorkspaceLayout) => {
@@ -1794,15 +1795,32 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
     { id: 'top', label: i18n.t('terminalWorkspace.top'), icon: ArrowUp },
     { id: 'bottom', label: i18n.t('terminalWorkspace.bottom'), icon: ArrowDown },
   ] as const;
+  // The clicked leaf owns placement. Only its shell supplies launch context.
+  const splitSourceId = (paneId: string) => {
+    const sourceId = rediSource(paneId) || paneId;
+    if (layoutUnavailable() || !canSplitPane(paneId) || !workspace.displayedPaneIds().includes(sourceId)
+      || optimisticClosingSessionIds().has(sourceId) || terminalCatalog?.viewCatalog.closingSessions().has(sourceId)) return;
+    return sourceId;
+  };
+  const sessionSplitDisabled = (paneId: string) => workspaceBusy() || !splitSourceId(paneId);
+  const SessionSplitButton = (target: { paneId: string }) => (
+    <Dropdown align="end" class="shrink-0" disabled={sessionSplitDisabled(target.paneId)}
+      triggerClass="terminal-split-trigger" triggerAriaLabel={i18n.t('terminalWorkspace.split')}
+      trigger={<span class="grid h-6 w-6 place-items-center" title={i18n.t('terminalWorkspace.split')}><Plus class="h-3 w-3" /></span>}
+      items={splitDirections().map(({ id, label, icon: Icon }) => ({ id, label, icon: () => <Icon class="h-3.5 w-3.5" /> }))}
+      onSelect={edge => void splitWorkspaceSession(target.paneId, edge as SplitWorkspaceEdge)} />
+  );
   const splitWorkspaceSession = async (targetId: string, edge: SplitWorkspaceEdge) => {
-    if (splitUnavailable() || !canSplitPane(targetId) || !workspace.displayedPaneIds().includes(targetId)) return;
-    const target = sessions().find(session => session.id === targetId);
-    if (!target) return;
+    if (workspaceBusy()) return;
+    const sourceId = splitSourceId(targetId);
+    const source = sessions().find(session => session.id === sourceId);
+    if (!source) return;
+    const chatFocus = rediSource(targetId) ? captureTerminalFocusRestoreIntent(source.id) : null;
     const operationEnvironment = env.env_id();
     const operationViewId = workspace.activeViewId();
-    const startupDir = terminalChromeBySession().get(targetId)?.canUseLocalPath
-      ? terminalChromeBySession().get(targetId)?.localWorkingDir
-      : terminalGroups().find(group => group.id === target.groupId)?.defaultWorkingDir;
+    const chrome = terminalChromeBySession().get(source.id);
+    const startupDir = chrome?.canUseLocalPath ? chrome.localWorkingDir
+      : terminalGroups().find(group => group.id === source.groupId)?.defaultWorkingDir;
     if (!startupDir) { setError(i18n.t('terminal.invalidWorkingDirectory')); return; }
     setError(null);
     const original = workspace.displayedLayout() ?? splitWorkspacePane(targetId);
@@ -1816,21 +1834,25 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
         const layout = dockSplitWorkspaceItem(original, pendingPane, targetId, edge, splitId);
         if (layout) setSplitPreview({ base: original, layout });
       }
-      const id = await beginCreateSession(undefined, startupDir, target.groupId || 'default', false, message => {
+      const id = await beginCreateSession(undefined, startupDir, source.groupId || 'default', false, message => {
         if (env.env_id() !== operationEnvironment || workspace.activeViewId() !== operationViewId) return;
         setError(message);
         if (props.projectID && terminalFocusOwner()) notify.error(message);
       }, false, operationViewId);
-      if (!id || env.env_id() !== operationEnvironment || workspace.activeViewId() !== operationViewId || (!operationViewId && activeSessionId() !== targetId) || !sessions().some(session => session.id === targetId)) return;
+      if (!id || env.env_id() !== operationEnvironment || workspace.activeViewId() !== operationViewId
+        || (!operationViewId && activeSessionId() !== source.id) || splitSourceId(targetId) !== source.id) return;
       const base = operationViewId ? workspace.layout() : original;
-      if (!canSplitPane(targetId) || !splitWorkspaceItems(base).includes(targetId)) return;
-      if (props.projectID) beginPendingTerminalFocus(id);
+      // The user may have returned to the composer or selected a different pane while the shell started.
+      const activate = !chatFocus || (terminalFocusOwner() && workspace.activeChat() === targetId && focusOwnerMatchesRestoreIntent(chatFocus));
+      if (props.projectID && !chatFocus) beginPendingTerminalFocus(id);
       batch(() => {
         setSplitPreview(undefined);
         workspace.commit(dockSplitWorkspaceItem(base, id, targetId, edge, splitId));
         markSessionMounted(id);
-        setActiveSessionId(id);
+        if (activate) setActiveSessionId(id);
       });
+      // Terminal autofocus is suppressed until the chat selection has cleared.
+      if (chatFocus && activate) beginPendingTerminalFocus(id);
     } finally { setSplitPreview(undefined); setWorkspaceBusy(false); }
   };
   const vacancyCreationUnavailable = (slotId: string) => splitUnavailable() || optimisticClosingSessionIds().has(slotId) || !terminalCatalog?.viewCatalog.ready();
@@ -3605,7 +3627,9 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
     },
   }));
   const chatBySource = createMemo(() => new Map(chatControllers().map(controller => [controller.id, controller])));
-  const ChatHeader = (props: { id: string }) => <Show when={chatBySource().get(rediSource(props.id))} keyed>{chat => <chat.Header />}</Show>;
+  const ChatHeader = (props: { id: string }) => <Show when={chatBySource().get(rediSource(props.id))} keyed>
+    {chat => <chat.Header splitButton={<SessionSplitButton paneId={props.id} />} />}
+  </Show>;
   const ChatBody = (props: { id: string }) => <Show when={chatBySource().get(rediSource(props.id))} keyed fallback={<div class="grid h-full place-items-center text-xs">{missingPaneLabel()}</div>}>{chat => <chat.Body />}</Show>;
   const sessionPanelIds = createMemo(() => [...new Set([...chatPanes(), ...renderableSessions().map(session => session.id), ...workspace.vacantPaneIds(), ...workspace.unavailablePaneIds(), ...(splitPreview() ? [pendingPane] : [])])]);
   createEffect(() => {
@@ -4619,7 +4643,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
     });
     items.push({
       id: 'split-pane', kind: 'submenu', label: i18n.t('terminalWorkspace.split'), icon: Columns2,
-      disabled: !item || splitUnavailable() || !canSplitPane(menu.selection.sessionId),
+      disabled: !item || sessionSplitDisabled(menu.selection.sessionId),
       children: splitDirections().map(direction => ({ ...direction, onSelect: () => {
         setTerminalAskMenu(null);
         void splitWorkspaceSession(menu.selection.sessionId, direction.id);
@@ -5514,9 +5538,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
                           <Show when={paneWorkState(sessionId) === 'active'} fallback={<Refresh class="h-3.5 w-3.5 animate-spin motion-reduce:animate-none" />}><Activity class="h-3.5 w-3.5" /></Show>
                         </span>
                       </Show>
-                      <Dropdown align="end" disabled={splitUnavailable() || !canSplitPane(sessionId)} trigger={<Button size="sm" variant="ghost" class="h-6 w-6 p-0" aria-label={i18n.t('terminalWorkspace.split')} disabled={splitUnavailable() || !canSplitPane(sessionId)}><Plus class="h-3 w-3" /></Button>}
-                        items={splitDirections().map(({ id, label, icon: Icon }) => ({ id, label, icon: () => <Icon class="h-3.5 w-3.5" /> }))}
-                        onSelect={edge => void splitWorkspaceSession(sessionId, edge as SplitWorkspaceEdge)} />
+                      <SessionSplitButton paneId={sessionId} />
                       <Button size="sm" variant="ghost" class="h-6 w-6 p-0" aria-label={i18n.t('terminal.close')} title={i18n.t('terminal.close')} disabled={closeUnavailable(sessionId)} onClick={() => closeSession(sessionId)}><X class="h-3 w-3" /></Button>
                       </Show>
                     </Show>}

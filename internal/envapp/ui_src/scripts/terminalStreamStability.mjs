@@ -148,7 +148,7 @@ export async function exerciseTerminalStream({ app, panel }, report, state, firs
     .last()
     .click();
   for (const side of ['right', 'below']) {
-    await pane(first).locator('button[aria-label="Split pane"]').click({ timeout: 5000 });
+    await pane(first).getByRole('button', { name: 'Split pane', exact: true }).click({ timeout: 5000 });
     await menu('Split ' + side);
     const created = await until('new split', async () =>
       (

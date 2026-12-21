@@ -216,7 +216,7 @@ async function run() {
       await dialog.getByLabel('Return to latest when typing', { exact: true }).focus(); await page.keyboard.press('Space'); assert.equal(await dialog.getByLabel('Return to latest when typing', { exact: true }).isChecked(), true); await close(dialog);
     });
     await check('split-pane scrollbar activates its own session and returns input focus', async () => {
-      await panel.locator('[data-floe-split-pane="' + first.sessionID + '"] button[aria-label="Split pane"]').click();
+      await panel.locator('[data-floe-split-pane="' + first.sessionID + '"]').getByRole('button', { name: 'Split pane', exact: true }).click();
       await page.getByRole('menuitem', { name: 'Split right', exact: true }).click();
       await poll(() => panel.locator('[data-floe-split-pane]:visible').count(), count => count === 2, 'split panes');
       const bar = terminal.getByRole('scrollbar');

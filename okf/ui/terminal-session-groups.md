@@ -3,7 +3,7 @@ type: UI Contract
 title: Terminal session groups
 tags: [ui, terminal, groups, activity, workbench, sqlite]
 lifecycle: contract
-reviewed_at: "2026-12-18"
+reviewed_at: "2026-12-20"
 ---
 # Summary
 
@@ -43,7 +43,9 @@ More/context rename and delete without activation. Move offers other groups. Spl
 
 ## Redi beside a terminal
 
-[Redi placement](../../internal/envapp/ui_src/src/ui/widgets/TerminalRediPane.tsx) is local to the exact session and panel. Preview, Escape and moving Redi leave the terminal node mounted. The selected split changes the available area through normal user layout. A floating placement preserves the full terminal size. Use the resolved terminal palette for the conversation, controls, composer, picker and local overlays. Changing appearance must preserve focus, draft and runtime. A project destination reuses the role conversation in its own surface.
+[Redi placement](../../internal/envapp/ui_src/src/ui/widgets/TerminalRediPane.tsx) is local to the exact session and panel. Preview, Escape and moving Redi leave the terminal node mounted. A floating placement preserves the full terminal size. Use the resolved terminal palette for the conversation, controls, composer, picker and local overlays. Changing appearance must preserve focus, draft and runtime. A project destination reuses the role conversation in its own surface.
+
+Terminal and Redi headers share the four-way split menu. Splitting Redi divides only its pane. Keep its draft, thread and grants on the source. Focus the new shell if the user still has the split control selected.
 
 # Boundaries
 

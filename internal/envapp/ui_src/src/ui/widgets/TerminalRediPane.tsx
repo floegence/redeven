@@ -1,4 +1,4 @@
-import { batch, createEffect, createSignal, lazy, on, onCleanup, Show, Suspense, ErrorBoundary } from 'solid-js';
+import { batch, createEffect, createSignal, lazy, on, onCleanup, Show, Suspense, ErrorBoundary, type JSX } from 'solid-js';
 import { Dropdown, Switch } from '@floegence/floe-webapp-core/ui';
 import { ChevronDown, ExternalLink, History, SquarePen, Terminal, X, Plus } from 'lucide-solid';
 import type { FlowerConversationParts, FlowerEmbeddedConversation } from '../../../../../flower_ui/src';
@@ -360,7 +360,7 @@ export function createTerminalRedi(props: Props) {
     },
     render,
   };
-  const Header = () => (
+  const Header = (header: { splitButton: JSX.Element }) => (
     <div class="tr-header" data-redi-header={props.id}>
       <RediIcon size={16} still />
       <Dropdown
@@ -412,6 +412,7 @@ export function createTerminalRedi(props: Props) {
         }}
       />
       <span class="flex-1" />
+      {header.splitButton}
       {parts()?.statusToggle?.()}
       <Show when={thread()}>
         <button

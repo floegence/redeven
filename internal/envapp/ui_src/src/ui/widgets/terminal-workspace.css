@@ -32,8 +32,11 @@
 .terminal-workspace-context-path::before { content: '/'; margin-right: 12px; opacity: .4; }
 .terminal-work-area [data-floe-split-header] { height: 28px; gap: 6px; padding-inline: 8px; color: var(--muted-foreground); background: var(--background); border-color: var(--border); }
 .terminal-work-area [data-floe-split-pane][data-active='true'] > [data-floe-split-header] { color: var(--foreground); background: var(--muted); box-shadow: inset 0 1px color-mix(in srgb, var(--primary) 65%, transparent); }
-.terminal-work-area [data-floe-split-header] button { color: var(--muted-foreground); }
-.terminal-work-area [data-floe-split-header] button:hover { color: var(--foreground); background: var(--accent); }
+.terminal-work-area [data-floe-split-header] button, .terminal-split-trigger { color: var(--muted-foreground); }
+.terminal-work-area [data-floe-split-header] button:hover, .terminal-split-trigger:is(:hover, [aria-expanded='true']) { color: var(--foreground); background: var(--accent); }
+.terminal-split-trigger { border-radius: var(--radius-md); }
+.terminal-split-trigger:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+@media (pointer: coarse) { .tr-header .terminal-split-trigger > span { min-width: 36px; min-height: 36px; } }
 .terminal-work-area [data-floe-split-divider] { background: linear-gradient(var(--border), var(--border)) center / 1px 100% no-repeat, var(--background); }
 .terminal-work-area [data-floe-split-divider][aria-orientation='horizontal'] { background-size: 100% 1px; }
 .terminal-work-area [data-floe-split-divider]:hover,

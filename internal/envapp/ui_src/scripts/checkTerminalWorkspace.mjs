@@ -120,7 +120,7 @@ try {
   await expect.poll(() => sidebar.evaluate(node => node.offsetWidth)).toBe(328);
   report.checks.push('sidebar width follows native resizing and Quick switch is absent');
   for (let count = 3; count <= 4; count++) {
-    await panel.locator('[data-floe-split-pane]:visible').first().locator('button[aria-label="Split pane"]').click();
+    await panel.locator('[data-floe-split-pane]:visible').first().getByRole('button', { name: 'Split pane', exact: true }).click();
     await page.getByRole('menuitem', { name: 'Split right', exact: true }).click();
     await expect(panel.locator('[data-floe-split-pane]:visible')).toHaveCount(count);
   }
@@ -190,7 +190,7 @@ try {
   await expect(panel.locator('[data-terminal-view-id="' + savedViewId + '"]')).toHaveAttribute('aria-pressed', 'true');
   await expect(panel.locator('[data-testid="terminal-shared-geometry-status-notice"]')).toHaveCount(0);
   await page.screenshot({ path: path.join(evidence, 'collapsed-split.png') });
-  await panel.locator('[data-floe-split-pane]:visible').first().locator('button[aria-label="Split pane"]').click();
+  await panel.locator('[data-floe-split-pane]:visible').first().getByRole('button', { name: 'Split pane', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Split right', exact: true }).click();
   await expect(panel.locator('[data-floe-split-pane]:visible')).toHaveCount(4);
   const replacementId = await panel.locator('[data-floe-split-pane]:visible').evaluateAll((nodes, previous) => nodes.map(node => node.getAttribute('data-floe-split-pane')).find(id => !previous.includes(id)), ids);
@@ -233,7 +233,7 @@ try {
   report.checks.push('layout and sidebar width survive page reload');
   const sessionsBeforeSplit = await restored.locator('[data-terminal-session-id]').evaluateAll(nodes => nodes.map(node => node.getAttribute('data-terminal-session-id')));
   const widestId = await restored.locator('[data-floe-split-pane]:visible').evaluateAll(nodes => nodes.sort((left, right) => right.clientWidth - left.clientWidth)[0].getAttribute('data-floe-split-pane'));
-  await restored.locator('[data-floe-split-pane="' + widestId + '"] button[aria-label="Split pane"]').click();
+  await restored.locator('[data-floe-split-pane="' + widestId + '"]').getByRole('button', { name: 'Split pane', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Split right', exact: true }).click();
   await expect(restored.locator('[data-floe-split-pane]:visible')).toHaveCount(5);
   const splitIds = await restored.locator('[data-floe-split-pane]:visible').evaluateAll(nodes => nodes.map(node => node.getAttribute('data-floe-split-pane')));
@@ -262,7 +262,7 @@ try {
   await expect(restored.getByTestId('terminal-workspace-layout')).toBeDisabled();
   await restored.locator('[data-terminal-vacant-slot]:visible').getByRole('button', { name: 'New session', exact: true }).click();
   await expect(restored.locator('[data-terminal-session-id]')).toHaveCount(sessionsBeforeView + 1);
-  await restored.locator('[data-floe-split-pane]:visible').first().locator('button[aria-label="Split pane"]').click();
+  await restored.locator('[data-floe-split-pane]:visible').first().getByRole('button', { name: 'Split pane', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Split right', exact: true }).click();
   await expect(restored.locator('[data-floe-split-pane]:visible')).toHaveCount(2);
   const membersBeforeRows = await restored.locator('[data-floe-split-pane]:visible').evaluateAll(nodes => nodes.map(node => node.getAttribute('data-floe-split-pane')).sort());

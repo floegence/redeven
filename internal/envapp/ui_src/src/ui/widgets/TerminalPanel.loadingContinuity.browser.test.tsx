@@ -570,7 +570,7 @@ describe('TerminalPanel loading continuity', () => {
     const original = host.querySelector('[data-terminal-runtime-session="split-session-1"]');
     expect((host.querySelector('[data-testid="terminal-workspace-layout"]') as HTMLButtonElement).disabled).toBe(true);
     for (let count = 2; count <= 4; count++) {
-      await userEvent.click(host.querySelector<HTMLButtonElement>('[data-floe-split-pane="split-session-1"] [aria-label="Split pane"]')!);
+      await userEvent.click(host.querySelector<HTMLElement>('[data-floe-split-pane="split-session-1"] [aria-label="Split pane"]')!);
       await userEvent.click(page.getByRole('menuitem', { name: 'Split right', exact: true }));
       await expect.poll(() => visibleElements(host, '[data-floe-split-pane]').length).toBe(count);
     }
@@ -603,7 +603,7 @@ describe('TerminalPanel loading continuity', () => {
     const host = renderCreateFlow(create, undefined, remove);
     await expect.poll(() => runtimeState.propsBySession.has('recover-1')).toBe(true);
     runtimeState.propsBySession.get('recover-1').onInteractive?.('recover-1');
-    await userEvent.click(host.querySelector<HTMLButtonElement>('[aria-label="Split pane"]')!);
+    await userEvent.click(host.querySelector<HTMLElement>('[aria-label="Split pane"]')!);
     await userEvent.click(page.getByRole('menuitem', { name: 'Split right', exact: true }));
     await expect.poll(() => rpcState.views.length).toBe(1);
     const viewId = rpcState.views[0].id;
@@ -639,7 +639,7 @@ describe('TerminalPanel loading continuity', () => {
     const host = renderCreateFlow(vi.fn(async () => createdSession('close-' + ++sequence)), undefined, remove);
     await expect.poll(() => runtimeState.propsBySession.has('close-1')).toBe(true);
     runtimeState.propsBySession.get('close-1').onInteractive?.('close-1');
-    await userEvent.click(host.querySelector<HTMLButtonElement>('[aria-label="Split pane"]')!);
+    await userEvent.click(host.querySelector<HTMLElement>('[aria-label="Split pane"]')!);
     await userEvent.click(page.getByRole('menuitem', { name: 'Split right', exact: true }));
     await expect.poll(() => rpcState.views.length).toBe(1);
     const sibling = host.querySelector<HTMLElement>('[data-floe-split-pane="close-2"]')!;
@@ -674,7 +674,7 @@ describe('TerminalPanel loading continuity', () => {
     Object.assign(host.style, { width: '1100px', height: '700px' }); document.body.append(host);
     disposeRendered = render(() => <TerminalSessionCatalogProvider accessReady><TerminalPanel variant="panel" sessionOperations={{ createSession, deleteSession: vi.fn() }} /></TerminalSessionCatalogProvider>, host);
     await userEvent.click(page.getByRole('button', { name: 'Source', exact: true }));
-    await userEvent.click(host.querySelector<HTMLButtonElement>('[data-floe-split-pane="moving"] [aria-label="Split pane"]')!);
+    await userEvent.click(host.querySelector<HTMLElement>('[data-floe-split-pane="moving"] [aria-label="Split pane"]')!);
     await userEvent.click(page.getByRole('menuitem', { name: 'Split right', exact: true }));
     await expect.poll(() => createSession.mock.calls.length).toBe(1);
     rpcState.views = [{ ...source, revision: 2, layout: { type: 'pane', id: 'released', empty: true } }, { ...source, id: 'target', name: 'Target', revision: 2 }];
@@ -1107,7 +1107,7 @@ describe('TerminalPanel loading continuity', () => {
     const host = renderCreateFlow(create);
     await expect.poll(() => runtimeState.propsBySession.has('new-view-1')).toBe(true);
     runtimeState.propsBySession.get('new-view-1').onInteractive?.('new-view-1');
-    await userEvent.click(host.querySelector<HTMLButtonElement>('[data-floe-split-pane="new-view-1"] [aria-label="Split pane"]')!);
+    await userEvent.click(host.querySelector<HTMLElement>('[data-floe-split-pane="new-view-1"] [aria-label="Split pane"]')!);
     await userEvent.click(page.getByRole('menuitem', { name: 'Split right', exact: true }));
     await expect.poll(() => rpcState.views.length).toBe(1);
     const first = rpcState.views[0];
@@ -1119,7 +1119,7 @@ describe('TerminalPanel loading continuity', () => {
     expect(rpcState.views.find(view => view.id === first.id)?.layout).toEqual(first.layout);
     await userEvent.click(page.elementLocator(host.querySelector('[data-terminal-vacant-slot]')!).getByRole('button', { name: 'New session', exact: true }));
     await expect.poll(() => visibleElements(host, '[data-terminal-runtime-session="new-view-3"]').length).toBe(1);
-    await userEvent.click(host.querySelector<HTMLButtonElement>('[data-floe-split-pane="new-view-3"] [aria-label="Split pane"]')!);
+    await userEvent.click(host.querySelector<HTMLElement>('[data-floe-split-pane="new-view-3"] [aria-label="Split pane"]')!);
     await userEvent.click(page.getByRole('menuitem', { name: 'Split right', exact: true }));
     await expect.poll(() => create.mock.calls.length).toBe(4);
     expect(visibleElements(host, '[data-floe-split-pane]').map(node => node.getAttribute('data-floe-split-pane'))).toEqual(['new-view-3', 'new-view-4']);
@@ -1211,7 +1211,10 @@ describe('TerminalPanel loading continuity', () => {
 
   it('disables view and split creation at the persisted catalog and pane limits', async () => {
     const ids = Array.from({ length: 32 }, (_, index) => `capacity-${index}`);
-    const balanced = (members: string[]): SplitWorkspaceLayout => members.length === 1 ? { type: 'pane', id: members[0], ...(members[0] === ids[1] && { empty: true }) } : {
+    ids[2] = 'redi:' + ids[0];
+    const balanced = (members: string[]): SplitWorkspaceLayout => members.length === 1 ? {
+      type: 'pane', id: members[0], ...(members[0] === ids[1] && { empty: true }), ...(members[0] === ids[2] && { redi_for: ids[0] }),
+    } : {
       type: 'split', id: crypto.randomUUID(), axis: 'x', ratio: 0.5,
       first: balanced(members.slice(0, members.length / 2)), second: balanced(members.slice(members.length / 2)),
     };
@@ -1224,8 +1227,9 @@ describe('TerminalPanel loading continuity', () => {
     disposeRendered = render(() => <TerminalSessionCatalogProvider accessReady><TerminalPanel variant="panel" /></TerminalSessionCatalogProvider>, host);
     await userEvent.click(page.getByRole('button', { name: 'View 0', exact: true }));
     expect(host.querySelector<HTMLButtonElement>('.terminal-new-view-trigger')?.disabled).toBe(true);
-    expect(host.querySelector<HTMLButtonElement>('[data-floe-split-pane="capacity-0"] button[aria-label="Split pane"]')?.disabled).toBe(true);
+    expect(host.querySelector('[data-floe-split-pane="capacity-0"] [aria-label="Split pane"]')?.ariaDisabled).toBe('true');
     expect(host.querySelector<HTMLButtonElement>('[data-floe-split-pane="capacity-1"] button[aria-label="Split pane"]')?.disabled).toBe(true);
+    expect(host.querySelector('[data-redi-header="capacity-0"] [aria-label="Split pane"]')?.ariaDisabled).toBe('true');
   });
 
   it('keeps both standalone sessions in place when a drop would create a 65th view', async () => {
@@ -1312,7 +1316,7 @@ describe('TerminalPanel loading continuity', () => {
     await expect.poll(() => runtimeState.propsBySession.has('steady-a')).toBe(true);
     runtimeState.propsBySession.get('steady-a').onInteractive?.('steady-a');
     const original = host.querySelector('[data-terminal-runtime-session="steady-a"]');
-    await userEvent.click(host.querySelector<HTMLButtonElement>('[data-floe-split-pane="steady-a"] [aria-label="Split pane"]')!);
+    await userEvent.click(host.querySelector<HTMLElement>('[data-floe-split-pane="steady-a"] [aria-label="Split pane"]')!);
     await userEvent.click(page.getByRole('menuitem', { name: 'Split right', exact: true }));
     await expect.poll(() => create.mock.calls.length).toBe(2);
     expect(runtimeState.propsBySession.get('steady-a').active()).toBe(true);
@@ -1338,6 +1342,128 @@ describe('TerminalPanel loading continuity', () => {
     runtime.onHistorySummary('created-session', summary, false);
     expect(getComputedStyle(count).display).not.toBe('none');
     expect(count.innerText).toContain('75');
+  });
+
+  async function renderRediRows(createSession: TerminalPanelSessionOperations['createSession']) {
+    await page.viewport(1440, 900);
+    const row = (id: string) => ({
+      type: 'split', id: 'row-' + id, axis: 'x', ratio: 0.5,
+      first: { type: 'pane', id }, second: { type: 'pane', id: 'redi:' + id, redi_for: id },
+    });
+    rpcState.views = [{ id: 'rows', name: 'Rows', revision: 1, createdAtMs: 1, updatedAtMs: 1,
+      layout: { type: 'split', id: 'grid', axis: 'y', ratio: 0.5, first: row('a'), second: row('b') } }];
+    rpcState.extraGroups = [{ id: 'repo', name: 'Repo', defaultWorkingDir: '/repo', sortOrder: 1, createdAtMs: 1, updatedAtMs: 1, isDefault: false }];
+    rpcState.sessions = [{ ...createdSession('a'), groupId: 'repo', isActive: false, workingDir: '/repo/src',
+      localPathCapability: { workingDir: '/repo/src' }, executionContext: {
+        location: { kind: 'local', phase: 'ready', source: 'shell_integration', label: '', authority: '', workingDirectory: '' },
+        application: { kind: 'shell', identity: '', displayName: '' }, revision: 1, updatedAtMs: 1,
+      } }, createdSession('b')];
+    const host = document.createElement('div');
+    Object.assign(host.style, { width: '1400px', height: '800px' });
+    document.body.append(host);
+    const mount = () => render(() => <TerminalSessionCatalogProvider accessReady>
+      <TerminalPanel variant="panel" sessionOperations={{ createSession, deleteSession: vi.fn() }} />
+    </TerminalSessionCatalogProvider>, host);
+    disposeRendered = mount();
+    await expect.poll(() => visibleElements(host, '[data-redi-header]').length).toBe(2);
+    const split = (source: string) => host.querySelector<HTMLElement>('[data-redi-header="' + source + '"] [aria-label="Split pane"]')!;
+    return { host, split, mount };
+  }
+
+  it.each(['right', 'left', 'above', 'below'])('splits %s of the clicked Redi using its source shell', async direction => {
+    const create = vi.fn(async () => ({ ...createdSession('new'), groupId: 'repo' }));
+    const { host, split } = await renderRediRows(create);
+    const chat = host.querySelector('[data-terminal-redi="a"]');
+    const original = host.querySelector('[data-terminal-runtime-session="a"]');
+    const otherRow = rpcState.views[0].layout.second;
+    expect(split('a')).not.toBeNull();
+    expect(split('b')).not.toBeNull();
+    await userEvent.click(split('a'));
+    await userEvent.click(page.getByRole('menuitem', { name: 'Split ' + direction, exact: true }));
+    await expect.poll(() => rpcState.viewRevision).toBe(2);
+    expect(create).toHaveBeenCalledExactlyOnceWith(undefined, '/repo/src', 'repo');
+    const layout = rpcState.views[0].layout;
+    expect(layout.second).toEqual(otherRow);
+    expect(layout.first.first).toEqual({ type: 'pane', id: 'a' });
+    const redi = { type: 'pane', id: 'redi:a', redi_for: 'a' };
+    const terminal = { type: 'pane', id: 'new' };
+    const before = direction === 'left' || direction === 'above';
+    expect(layout.first.second).toMatchObject({
+      type: 'split', axis: ['left', 'right'].includes(direction) ? 'x' : 'y', ratio: 0.5,
+      first: before ? terminal : redi, second: before ? redi : terminal,
+    });
+    expect(host.querySelector('[data-terminal-redi="a"]')).toBe(chat);
+    expect(host.querySelector('[data-terminal-runtime-session="a"]')).toBe(original);
+    expect(runtimeState.propsBySession.get('new').active()).toBe(true);
+  });
+
+  it('cancels a Redi split with Escape and keeps both rows intact on creation failure', async () => {
+    const creation = deferred<never>();
+    const create = vi.fn(() => creation.promise);
+    const { host, split } = await renderRediRows(create);
+    const chat = host.querySelector('[data-terminal-redi="b"]');
+    split('b').focus();
+    await userEvent.keyboard('{Enter}');
+    const right = page.getByRole('menuitem', { name: 'Split right', exact: true });
+    await expect.element(right).toBeVisible();
+    await userEvent.keyboard('{Escape}');
+    await expect.element(right).not.toBeInTheDocument();
+    await expect.element(split('b')).toHaveFocus();
+    expect(create).not.toHaveBeenCalled();
+    await userEvent.click(split('b'));
+    await userEvent.click(right);
+    await expect.poll(() => create.mock.calls.length).toBe(1);
+    expect(create).toHaveBeenCalledWith(undefined, '/', 'default');
+    expect(split('b').ariaDisabled).toBe('true');
+    creation.reject(new Error('Creation failed'));
+    await expect.poll(() => split('b').ariaDisabled).toBeNull();
+    expect(host.querySelector('[data-terminal-redi="b"]')).toBe(chat);
+    expect(visibleElements(host, '[data-floe-split-pane]')).toHaveLength(4);
+    expect(rpcState.viewRevision).toBe(1);
+  });
+
+  it('restores a Redi split through compact tabs without stealing a later selection', async () => {
+    const creation = deferred<ReturnType<typeof createdSession>>();
+    const create = vi.fn(() => creation.promise);
+    const { host, split, mount } = await renderRediRows(create);
+    await userEvent.click(split('b'));
+    await userEvent.click(page.getByRole('menuitem', { name: 'Split right', exact: true }));
+    await expect.poll(() => create.mock.calls.length).toBe(1);
+    await userEvent.click(host.querySelector<HTMLElement>('[data-terminal-runtime-session="a"]')!);
+    const fresh = createdSession('fresh');
+    creation.resolve(fresh);
+    await expect.poll(() => rpcState.viewRevision).toBe(2);
+    expect(runtimeState.propsBySession.get('a').active()).toBe(true);
+    expect(runtimeState.propsBySession.get('fresh').active()).toBe(false);
+    disposeRendered?.();
+    rpcState.sessions.push(fresh);
+    layoutState.mobile = true;
+    host.style.width = '390px';
+    disposeRendered = mount();
+    const tabs = () => host.querySelectorAll<HTMLButtonElement>('nav[aria-label="Terminal panes"] button');
+    await expect.poll(() => tabs().length).toBe(5);
+    await userEvent.click(tabs()[3]);
+    expect(split('b').ariaDisabled).toBeNull();
+    await userEvent.click(tabs()[4]);
+    expect(runtimeState.propsBySession.get('fresh').active()).toBe(true);
+    expect(create).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps a late shell in the sidebar when its Redi target disappears but the source survives', async () => {
+    const creation = deferred<ReturnType<typeof createdSession>>();
+    const create = vi.fn(() => creation.promise);
+    const { host, split } = await renderRediRows(create);
+    await userEvent.click(split('a'));
+    await userEvent.click(page.getByRole('menuitem', { name: 'Split right', exact: true }));
+    await expect.poll(() => create.mock.calls.length).toBe(1);
+    const layout = removeSplitWorkspaceItem(rpcState.views[0].layout, 'redi:a');
+    rpcState.views = [{ ...rpcState.views[0], layout, revision: ++rpcState.viewRevision }];
+    for (const notify of rpcState.viewListeners) notify({ revision: rpcState.viewRevision, views: rpcState.views });
+    creation.resolve(createdSession('fresh'));
+    await expect.poll(() => host.querySelector('[data-terminal-session-id="fresh"]')).not.toBeNull();
+    await expect.poll(() => split('b').ariaDisabled).toBeNull();
+    expect(visibleElements(host, '[data-floe-split-pane]').map(el => el.getAttribute('data-floe-split-pane')).sort()).toEqual(['a', 'b', 'redi:b']);
+    expect(rpcState.views[0].layout).toEqual(layout);
   });
 
   it('keeps Redi on the terminal palette when the shell theme differs or changes', async () => {
@@ -1408,7 +1534,7 @@ describe('TerminalPanel loading continuity', () => {
     const host = renderCreateFlow(vi.fn(async () => createdSession('palette-' + ++sequence)));
     await vi.waitFor(() => expect(runtimeState.propsBySession.has('palette-1')).toBe(true));
     runtimeState.propsBySession.get('palette-1').onInteractive?.('palette-1');
-    await userEvent.click(host.querySelector<HTMLButtonElement>('[data-floe-split-pane="palette-1"] [aria-label="Split pane"]')!);
+    await userEvent.click(host.querySelector<HTMLElement>('[data-floe-split-pane="palette-1"] [aria-label="Split pane"]')!);
     await userEvent.click(page.getByRole('menuitem', { name: 'Split right', exact: true }));
     await expect.poll(() => visibleElements(host, '[data-floe-split-pane]').length).toBe(2);
     const preferences = useTerminalPreferences();
