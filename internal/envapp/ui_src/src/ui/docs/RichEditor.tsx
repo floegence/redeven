@@ -52,7 +52,7 @@ import { highlightEditor } from './search';
 import { richSurface, type TextSurface } from './textSurface';
 import type { RichCommand } from './structure';
 import { bytes } from './documentText';
-import { maxLiveCards, maxLiveBooks, parseSheetLink, type SheetLink } from './sheetLinks';
+import { boardID, maxLiveCards, maxLiveBooks, parseSheetLink, type SheetLink } from './sheetLinks';
 import { limit, type DocsWorkspace, type EditTarget, type Span, type Label } from './workspace';
 
 import LiveSheets from './LiveSheets';
@@ -96,13 +96,20 @@ export function RichEditor(props: {
       if (destroyed || !root) return;
       const books = new Set<string>(),
         next: HTMLElement[] = [];
+      let dashboards = 0;
       for (const node of root.querySelectorAll<HTMLElement>('.sheet-live-mount')) {
-        const link = parseSheetLink(node.dataset.target ?? '');
+        const target = node.dataset.target ?? '';
+        const dashboard = boardID(target);
+        const link = parseSheetLink(target) ?? (dashboard ? { id: dashboard } : undefined);
         if (!link) continue;
-        const limited = next.length >= maxLiveCards || (!books.has(link.id) && books.size >= maxLiveBooks);
+        const limited =
+          (!!dashboard && dashboards >= maxLiveBooks) ||
+          next.length >= maxLiveCards ||
+          (!books.has(link.id) && books.size >= maxLiveBooks);
         if (limited) node.dataset.limit = props.label('sheetLiveLimit');
         else {
           delete node.dataset.limit;
+          if (dashboard) dashboards++;
           books.add(link.id);
           next.push(node);
         }
@@ -190,7 +197,8 @@ export function RichEditor(props: {
             const dom = document.createElement('a');
             const href = String(mark.attrs.href);
             const target = parseSheetLink(href);
-            const id = target?.id ?? linkID(href);
+            const dashboard = boardID(href);
+            const id = target?.id ?? dashboard ?? linkID(href);
             if (id) {
               dom.className = 'docs-internal-link';
               dom.setAttribute('role', 'link');
@@ -213,7 +221,7 @@ export function RichEditor(props: {
               dom.rel = 'noreferrer noopener';
               dom.target = '_blank';
             }
-            if (target) {
+            if (target || dashboard) {
               // Only the link label is editable and serializable. The viewer-specific
               // projection is a sibling outside ProseMirror's content DOM.
               const wrapper = document.createElement('span'),

@@ -83,6 +83,9 @@ func (r *run) executeDocumentTool(ctx context.Context, toolID, name string, args
 
 func documentSummary(d documents.Summary) map[string]any {
 	row := map[string]any{"document_id": d.ID, "title": d.Title, "revision": d.Revision, "updated_unix_ms": d.Updated, "editable": d.Editable}
+	if d.Dashboard {
+		row["resource_type"] = "dashboard"
+	}
 	if d.Spreadsheet {
 		row["resource_type"] = "spreadsheet"
 	}
@@ -196,6 +199,9 @@ func dispatchDocumentTool(ctx context.Context, store *documents.Store, owner doc
 		if err != nil {
 			return nil, err
 		}
+		if doc.Dashboard {
+			return nil, errors.New("dashboard design is unavailable as Markdown")
+		}
 		if doc.Spreadsheet {
 			return nil, errors.New("this resource is a spreadsheet; Markdown reading is unavailable")
 		}
@@ -247,7 +253,7 @@ func proposeDocument(ctx context.Context, store *documents.Store, owner document
 	if err != nil {
 		return nil, err
 	}
-	if doc.Spreadsheet || !doc.Editable {
+	if doc.Dashboard || doc.Spreadsheet || !doc.Editable {
 		return nil, documents.ErrMissing
 	}
 	if doc.Revision != req.Revision || doc.ProposalID != req.Replace {

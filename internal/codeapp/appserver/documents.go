@@ -374,7 +374,7 @@ func (g *Server) handleDocuments(w http.ResponseWriter, r *http.Request) bool {
 			default:
 				return fail(405)
 			}
-		case r.Method == "POST" && (action == "suggest" || action == "joint"):
+		case r.Method == "POST" && (action == "suggest" || action == "joint" || action == "dashboard"):
 			if !requireSessionPermission(w, meta, requiredPermissionFull) {
 				return true
 			}
@@ -393,10 +393,30 @@ func (g *Server) handleDocuments(w http.ResponseWriter, r *http.Request) bool {
 				Ask       bool                            `json:"ask"`
 				History   []ai.DocumentExchange           `json:"history,omitempty"`
 			}
+			var spec struct {
+				Revision int64                     `json:"revision"`
+				Grant    string                    `json:"grant"`
+				Request  string                    `json:"request"`
+				Source   documents.DashboardSource `json:"source"`
+			}
 			var joint documents.JointRequest
 			var turn ai.DocumentTurn
 			var source string
-			if action == "joint" {
+			if action == "dashboard" {
+				if !decode(&spec) || spec.Source.Book != id {
+					return fail(400)
+				}
+				doc, e := g.documents.Read(ctx, owner, id, 0)
+				if e != nil || !doc.Editable || doc.Workbook == nil {
+					return fail(404)
+				}
+				if spec.Revision != doc.Revision || spec.Grant != doc.Grant || !spec.Source.Matches(doc.Workbook) {
+					return fail(409)
+				}
+				turn.Dashboard = spec.Source.Headers()
+				turn.Request = spec.Request
+				in.Revision, in.Grant = spec.Revision, spec.Grant
+			} else if action == "joint" {
 				if !decode(&joint) {
 					return fail(400)
 				}
@@ -417,7 +437,7 @@ func (g *Server) handleDocuments(w http.ResponseWriter, r *http.Request) bool {
 				}
 				// A proposal has no write authority. It must still refer to a live editable revision.
 				doc, e := g.documents.Read(ctx, owner, id, 0)
-				if e != nil || !doc.Editable {
+				if e != nil || !doc.Editable || doc.Dashboard {
 					return fail(404)
 				}
 				if doc.Revision != in.Revision {
@@ -503,7 +523,7 @@ func (g *Server) handleDocuments(w http.ResponseWriter, r *http.Request) bool {
 					return e == nil
 				}
 				snapshot, e := g.documents.Read(lease, owner, id, 0)
-				return e == nil && snapshot.Editable && snapshot.Revision == in.Revision && (turn.Cells == nil || snapshot.Grant == in.Grant)
+				return e == nil && snapshot.Editable && snapshot.Revision == in.Revision && ((turn.Cells == nil && turn.Dashboard == nil) || snapshot.Grant == in.Grant)
 			}
 			suggestion, e := service.SuggestDocument(lease, meta, turn, current)
 			if !current() {
@@ -514,6 +534,14 @@ func (g *Server) handleDocuments(w http.ResponseWriter, r *http.Request) bool {
 					return fail(503)
 				}
 				return fail(502)
+			}
+			if action == "dashboard" {
+				plan, e := spec.Source.Propose(suggestion)
+				if e != nil {
+					return fail(502)
+				}
+				data = plan
+				break
 			}
 			if action == "joint" {
 				answer, drafts, e := turn.JointResult(suggestion)

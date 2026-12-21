@@ -248,6 +248,228 @@ async function teamCollaboration() {
 const sheetPrompt = 'Build an editable forecast spreadsheet with line totals.';
 let sheetCall = false,
   sheetResult = false;
+async function dashboards() {
+  const a = await signIn(),
+    modal = dialog(a),
+    workspace = a.locator('.board-workspace'),
+    aside = a.locator('.docs-page > aside');
+  const shot = async (name) => {
+    await a.mouse.move(420, 40);
+    await a.screenshot({ path: path.join(reports, 'dashboard-' + name + '.png'), animations: 'disabled' });
+  };
+  const load = async (name, data, cell, text) => {
+    await a
+      .locator('.sheets-tools input[type=file]')
+      .setInputFiles({ name: name + '.csv', mimeType: 'text/csv', buffer: Buffer.from(data.join('\n')) });
+    await expect(a.locator('[data-cell="' + cell + '"]')).toHaveText(text);
+    await button(a, 'Rename sheet').click();
+    await a.locator('.sheets-rename input').fill(name);
+    await a.locator('.sheets-rename input').press('Enter');
+    await saved(a);
+  };
+  await button(aside, 'New spreadsheet').click();
+  await a.locator('.docs-book-title').fill('Studio sales');
+  await load('Markets', ['Code,Market', 'N,North', 'W,West', 'S,South', 'E,East'], 'B5', 'East');
+  await load(
+    'Orders',
+    [
+      'Month,Code,Revenue,Units',
+      'Jan,N,12000,70',
+      'Jan,E,6000,35',
+      'Feb,S,22000,100',
+      'Mar,W,23000,125',
+      'Apr,N,8000,50',
+      'Apr,S,4000,20',
+      'May,E,30000,190',
+      'Jun,N,19000,95',
+      'Jun,W,6000,25',
+    ],
+    'D10',
+    '25',
+  );
+  await button(a.locator('.sheets-tools'), 'Data').click();
+  await a.getByRole('menuitem', { name: 'New dashboard', exact: true }).click();
+  await modal.getByLabel('Link another sheet', { exact: true }).selectOption({ label: 'Markets' });
+  await modal.getByLabel('Match field').first().selectOption({ label: 'Code' });
+  await modal.locator('textarea').fill('Create a sales overview by month and market with interactive filters');
+  await shot('setup');
+  await button(modal, 'Generate with Redi').click();
+  await expect(modal.locator('.board-kpi').first()).toContainText('130,000');
+  assert.equal(result.boardScope, true);
+  await shot('preview');
+  await button(modal, 'Create dashboard').click();
+  const kpi = workspace.locator('.board-kpi').first();
+  await expect(kpi).toContainText('130,000');
+  await expect(workspace.locator('.board-tile')).toHaveCount(7);
+  await shot('overview');
+  await workspace.locator('.board-rank button').filter({ hasText: 'North' }).first().click();
+  await expect(kpi).toContainText('39,000');
+  await expect(workspace.locator('.board-kpi').nth(1)).toContainText('215');
+  await shot('cross-filter');
+  await button(workspace, 'Month').click();
+  await button(workspace, 'Jan').click();
+  await expect(kpi).toContainText('12,000');
+  await button(workspace, 'Clear filter').click();
+  await expect(kpi).toContainText('130,000');
+  await workspace.getByLabel('Filter all cards').fill('South');
+  await expect(kpi).toContainText('26,000');
+  await button(workspace, 'Clear filter').click();
+  await button(workspace, 'Edit dashboard').click();
+  await button(workspace, 'Metrics').click();
+  await modal.locator('input').first().fill('Net sales');
+  await button(modal, 'Apply').click();
+  await expect(workspace.locator('.board-title strong').filter({ hasText: 'Net sales' })).toHaveCount(4);
+  await button(workspace, 'Resize card').first().press('ArrowLeft');
+  await expect(workspace.locator('.board-tile').first()).toHaveAttribute('style', /span 3/);
+  await button(workspace, 'Undo').click();
+  await expect(workspace.locator('.board-tile').first()).toHaveAttribute('style', /span 4/);
+  const drag = await button(workspace, 'Move card').first().boundingBox();
+  const other = await button(workspace, 'Move card').nth(1).boundingBox();
+  await a.mouse.move(drag.x + 6, drag.y + 7);
+  await a.mouse.down();
+  await a.mouse.move(other.x + 6, other.y + 7, { steps: 8 });
+  await a.mouse.up();
+  await expect(workspace.locator('.board-tile').first()).toHaveCSS('grid-column-start', '5');
+  await shot('design');
+  await button(workspace, 'Done').click();
+  await saved(a);
+  await a.reload();
+  await navigate(a);
+  await expect(kpi).toContainText('130,000');
+  await expect(workspace.locator('.board-tile').first()).toHaveCSS('grid-column-start', '5');
+  await workspace.locator('.sheets-plot').first().press('ArrowRight');
+  await workspace.locator('.sheets-plot').first().press('Enter');
+  await expect(kpi).toContainText('18,000');
+  await button(workspace, 'Clear filter').click();
+  await a.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+  await a.setViewportSize({ width: 390, height: 820 });
+  await expect(workspace).toBeVisible();
+  await expect(kpi).toBeVisible();
+  assert.ok(await workspace.evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
+  await shot('compact');
+  await a.setViewportSize({ width: 1440, height: 940 });
+  await shot('dark');
+  await a.emulateMedia({ colorScheme: 'light', reducedMotion: 'no-preference' });
+  await button(workspace, 'Analysis report').click();
+  const live = editor(a).locator('.board-embed');
+  await expect(live).toContainText('130,000');
+  await shot('report');
+  const peer = await a.context().newPage();
+  await peer.goto(a.url());
+  await navigate(peer);
+  await peer.locator('.docs-row').filter({ hasText: 'Studio sales' }).click();
+  await peer.getByRole('tab', { name: 'Orders' }).click();
+  await peer.locator('[data-cell="C2"]').click();
+  await peer.locator('.sheets-formula').fill('14000');
+  await peer.locator('.sheets-formula').press('Enter');
+  await saved(peer);
+  await expect(live.locator('.board-kpi').first()).toContainText('132,000', { timeout: 10000 });
+  await peer.close();
+  await live.getByLabel('Filter all cards').fill('West');
+  await expect(live.locator('.board-kpi').first()).toContainText('29,000');
+  await saved(a);
+  await button(a, 'Markdown').click();
+  const md = await a.locator('.docs-source').inputValue();
+  assert.ok(md.includes('/dashboard)') && !md.includes('West') && !md.includes('130,000') && !md.includes('132,000'));
+  await button(a, 'Visual editor').click();
+  await editor(a).locator('.docs-internal-link').click();
+  await expect(kpi).toContainText('132,000');
+  const reader = await signIn();
+  await button(a, 'Share').click();
+  await button(dialog(a), 'Create code').click();
+  const code = await dialog(a).getByRole('textbox').inputValue();
+  await a.keyboard.press('Escape');
+  await button(reader, 'Join with code').click();
+  await dialog(reader).getByRole('textbox').fill(code);
+  await button(dialog(reader), 'Join with code').click();
+  await expect(reader.locator('.board-workspace')).toContainText('Source unavailable');
+  await expect(reader.locator('.board-kpi')).toHaveCount(0);
+  await workspace.locator('.board-origin').click();
+  await expect(a.locator('.sheets-address')).toHaveValue('A1:D10');
+  await button(a, 'Share').click();
+  await button(dialog(a), 'Create code').click();
+  const sourceCode = await dialog(a).getByRole('textbox').inputValue();
+  await a.keyboard.press('Escape');
+  await button(reader, 'Join with code').click();
+  await dialog(reader).getByRole('textbox').fill(sourceCode);
+  await button(dialog(reader), 'Join with code').click();
+  await reader.locator('.docs-row').filter({ hasText: 'Sales overview' }).click();
+  await expect(reader.locator('.board-kpi').first()).toContainText('132,000');
+  await button(a, 'Share').click();
+  await dialog(a)
+    .getByRole('button', { name: /Remove access · / })
+    .first()
+    .click();
+  await button(dialog(a), 'Remove access').click();
+  await expect(reader.locator('.board-workspace')).toContainText('Source unavailable');
+  await expect(reader.locator('.board-kpi')).toHaveCount(0);
+  await reader.context().close();
+  last = a;
+  await a.keyboard.press('Escape');
+  await button(aside, 'Dashboards').click();
+  await expect(aside.locator('.docs-row')).toHaveCount(1);
+  await aside.locator('.docs-row').click();
+  await expect(kpi).toContainText('132,000');
+  await button(a.locator('nav[data-floe-shell-slot="activity-bar"]'), 'Dashboard').click();
+  const home = a.locator('.board-home');
+  await expect(home.locator('.board-resource')).toHaveCount(2);
+  await shot('home');
+  await home.getByRole('searchbox').fill('overview');
+  await expect(home.locator('.board-resource')).toHaveCount(1);
+  await home.locator('.board-resource button').first().click();
+  const studio = a.locator('.docs-page:visible');
+  await expect(studio.locator('.board-kpi').first()).toContainText('132,000');
+  const trend = studio.locator('.board-tile[data-kind="line"] svg path');
+  await expect(trend).toHaveAttribute('d', /^M[^L]+(L[^L]+){5}$/);
+  await a.setViewportSize({ width: 1024, height: 780 });
+  await expect(studio.locator('.board-tile[data-kind="line"] svg')).toHaveAttribute('viewBox', /^0 0 [34]\d\d 204$/);
+  await a.setViewportSize({ width: 1440, height: 940 });
+  await expect(studio.locator('.board-tile[data-kind="line"] svg')).toHaveAttribute('viewBox', /^0 0 [5-7]\d\d 204$/);
+  await expect(trend).toHaveAttribute('d', /^M[^L]+(L[^L]+){5}$/);
+  assert.ok(await trend.evaluate((el) => el.getTotalLength() > 400));
+  await shot('studio');
+  await button(studio, 'Generate with Redi').click();
+  await expect(modal.locator('textarea')).toBeFocused();
+  await expect(modal.getByLabel('Match field').first()).toHaveValue('2');
+  await a.keyboard.press('Escape');
+  await button(studio, 'Dashboards').click();
+  await expect(home).toBeVisible();
+  await button(home, 'New dashboard · Studio sales').click();
+  await modal.getByLabel('Sheet', { exact: true }).selectOption({ label: 'Orders' });
+  await modal.getByLabel('Link another sheet', { exact: true }).selectOption({ label: 'Markets' });
+  await modal.getByLabel('Match field').first().selectOption({ label: 'Code' });
+  await button(modal, 'Preview').click();
+  await expect(modal.locator('.board-kpi').first()).toContainText('132,000');
+  await button(modal, 'Data source').click();
+  await expect(modal.getByLabel('Match field').first()).toHaveValue('2');
+  await button(modal, 'Preview').click();
+  await expect(modal.locator('.board-kpi').first()).toContainText('132,000');
+  await button(modal, 'Create dashboard').click();
+  await expect(studio.locator('.board-tile')).toHaveCount(4);
+  await button(studio, 'Edit dashboard').click();
+  await button(studio, 'Add card').click();
+  await button(modal, 'KPI').click();
+  await button(modal, 'Apply').click();
+  await expect(studio.locator('.board-tile')).toHaveCount(5);
+  await button(studio, 'Slicer').click();
+  await modal.getByRole('checkbox').nth(1).check();
+  await button(modal, 'Apply').click();
+  await expect(studio.locator('.board-select')).toHaveCount(3);
+  await button(studio, 'Done').click();
+  await expect(studio.locator('.docs-status')).toHaveText('Saved');
+  await button(studio, 'Dashboards').click();
+  await expect(home.locator('.board-resource')).toHaveCount(3);
+  await a.context().close();
+  result.checks.push(
+    'Schema-only Redi dashboard generation, joined results and explicit creation',
+    'Linked filters, search, keyboard chart selection and shared metric edits',
+    'Free placement, keyboard sizing, undo and persisted layout after reload',
+    'Interactive Docs dashboard, separate source access, sheet navigation and fresh totals',
+    'Update in an open report, grant and revoke workbook access during viewing',
+    'Dashboard Activity catalog, search, open and return',
+    'Manual data binding, back from preview, creation, adding a KPI and cross-sheet slicers',
+  );
+}
 async function liveAnalysis() {
   const a = await signIn(),
     modal = dialog(a),
@@ -1503,7 +1725,31 @@ const provider = createServer(async (req, res) => {
   const send = (value) => res.write('data: ' + JSON.stringify(value) + '\n\n');
   const messages = JSON.stringify(payload.messages ?? payload.input ?? []).replace(/\\+"/g, '"');
   if (!payload.tools?.length) {
-    if (messages.includes('Prepare the ledger brief')) {
+    if (messages.includes('Create a sales overview by month')) {
+      result.boardScope =
+        messages.includes('"dashboard":["Month","Code","Revenue","Units","Code","Market"]') &&
+        !messages.includes('North') &&
+        !messages.includes('12000') &&
+        !messages.includes('Studio sales');
+      reply = JSON.stringify({
+        title: 'Sales overview',
+        metrics: [
+          { name: 'Revenue', field: 3, aggregate: 'sum' },
+          { name: 'Units sold', field: 4, aggregate: 'sum' },
+          { name: 'Markets', field: 6, aggregate: 'distinct' },
+        ],
+        slicers: [6, 1],
+        cards: [
+          { kind: 'kpi', metric: 1, by: 0 },
+          { kind: 'kpi', metric: 2, by: 0 },
+          { kind: 'kpi', metric: 3, by: 0 },
+          { kind: 'line', metric: 1, by: 1 },
+          { kind: 'bar', metric: 1, by: 6 },
+          { kind: 'column', metric: 2, by: 1 },
+          { kind: 'donut', metric: 1, by: 6 },
+        ],
+      });
+    } else if (messages.includes('Prepare the ledger brief')) {
       result.reportScope =
         messages.includes('"ask":true') &&
         !messages.includes('North') &&
@@ -1711,6 +1957,7 @@ try {
   models('apply', '--state-root', state, '--revision', revision);
   browser = await webkit.launch({ headless: true, downloadsPath: path.join(root, 'downloads') });
   result.browser = browser.version();
+  await dashboards();
   await liveAnalysis();
   await largePivot();
   await sheetAnalysis();

@@ -13,6 +13,7 @@ import {
   Network,
   MessageSquare,
   ListTree,
+  LayoutDashboard,
   KeyRound,
   PanelLeft,
   PenLine,
@@ -51,8 +52,11 @@ import './teams.css';
 
 import { ExcelImport } from './ExcelImport';
 import type { SheetLink } from './sheetLinks';
+import BoardHome from './BoardHome';
+import Dashboard from './Dashboard';
+import BoardSetup, { type Launch } from './BoardSetup';
 const SheetsEditor = lazy(() => import('./SheetsEditor'));
-type Navigation = { request?: DocumentRequest; consumed?: (request: DocumentRequest) => void };
+type Navigation = { studio?: boolean; request?: DocumentRequest; consumed?: (request: DocumentRequest) => void };
 export default function DocsPage(props: { visible: boolean } & Navigation) {
   const env = useEnvContext();
   const i18n = useI18n();
@@ -84,6 +88,7 @@ export default function DocsPage(props: { visible: boolean } & Navigation) {
       {(actor) => (
         <DocsLibrary
           scope={actor}
+          studio={props.studio}
           request={props.request}
           consumed={props.consumed}
           visible={props.visible}
@@ -124,6 +129,13 @@ export function DocsLibrary(
     setSurface(next);
   };
   const [importing, setImporting] = createSignal(false);
+  const [launch, setup] = createSignal<Launch>();
+  function created() {
+    setup();
+    setFilter('all');
+    setQuery('');
+    setDetail(true);
+  }
   const [filter, setFilter] = createSignal('all');
   const [query, setQuery] = createSignal('');
   const [source, setSource] = createSignal(false);
@@ -198,6 +210,7 @@ export function DocsLibrary(
   const [bound, setBound] = createSignal(false);
   const canAsk = () =>
     !w.head()?.spreadsheet &&
+    !w.head()?.dashboard &&
     !w.suggesting() &&
     props.execute &&
     w.editable() &&
@@ -214,7 +227,7 @@ export function DocsLibrary(
   createEffect(() => {
     if (
       w.loaded() &&
-      !['all', 'recent', 'favorites', 'shared', 'archived', 'sheetView'].includes(filter()) &&
+      !['all', 'recent', 'favorites', 'shared', 'archived', 'sheetBoards', 'sheetView'].includes(filter()) &&
       !folder() &&
       !destination()
     )
@@ -235,7 +248,7 @@ export function DocsLibrary(
   };
   createEffect(
     on(w.loaded, (loaded) => {
-      if (!loaded || w.head() || w.busy() || props.request?.scope === props.scope) return;
+      if (props.studio || !loaded || w.head() || w.busy() || props.request?.scope === props.scope) return;
       const last = readRendererScopedUIStorageItem(key);
       const first =
         w.library().find((row) => row.id === last && !row.archived) ??
@@ -243,7 +256,10 @@ export function DocsLibrary(
           .library()
           .filter((row) => !row.archived)
           .sort((a, b) => (b.visited ?? 0) - (a.visited ?? 0))[0];
-      if (first) void w.open(first.id);
+      if (first)
+        void w.open(first.id).then((ok) => {
+          if (ok && first.dashboard && w.head()?.id === first.id) setDetail(true);
+        });
     }),
   );
   createEffect(
@@ -266,7 +282,7 @@ export function DocsLibrary(
         setCollapsed(false);
         return;
       }
-      writeRendererScopedUIStorageItem(key, doc.id);
+      if (!props.studio) writeRendererScopedUIStorageItem(key, doc.id);
       if (newTitle) {
         newTitle = false;
         queueMicrotask(() => title?.focus());
@@ -510,7 +526,7 @@ export function DocsLibrary(
       ref={container}
       class="docs-page"
       aria-label={t('title')}
-      data-detail={detail()}
+      data-detail={props.studio || detail()}
       data-collapsed={collapsed()}
       data-writing={sidebar() || discussion.open()}
       onKeyDown={(event) => {
@@ -520,143 +536,176 @@ export function DocsLibrary(
         }
       }}
     >
-      <aside aria-label={t('access')}>
-        <header>
-          <BookOpen size={18} />
-          <strong>{t('title')}</strong>
-          <span class="docs-space" />
-          <Inbox w={w} t={t} write={props.ready && props.write} open={visitNotice} />
-          <button
-            class="docs-icon"
-            type="button"
-            title={t('join')}
-            aria-label={t('join')}
-            onClick={() => void show('join')}
-            disabled={w.busy() || !props.ready}
-          >
-            <KeyRound />
-          </button>
-          <Show when={props.write}>
-            <button
-              type="button"
-              class="docs-icon docs-new-book"
-              title={t('sheetNew')}
-              aria-label={t('sheetNew')}
-              disabled={w.busy() || !props.ready || !canCreate()}
-              onClick={() => void create(true)}
-            >
-              <Table2 />
-            </button>
+      <Show when={!props.studio}>
+        <aside aria-label={t('access')}>
+          <header>
+            <BookOpen size={18} />
+            <strong>{t('title')}</strong>
+            <span class="docs-space" />
+            <Inbox w={w} t={t} write={props.ready && props.write} open={visitNotice} />
             <button
               class="docs-icon"
               type="button"
-              title={t('sheetExcelImport')}
-              aria-label={t('sheetExcelImport')}
-              disabled={w.busy() || !props.ready || w.suggesting()}
-              onClick={() => setImporting(true)}
+              title={t('join')}
+              aria-label={t('join')}
+              onClick={() => void show('join')}
+              disabled={w.busy() || !props.ready}
             >
-              <FileSpreadsheet />
+              <KeyRound />
             </button>
-            <button
-              class="docs-icon"
-              type="button"
-              title={t('create')}
-              aria-label={t('create')}
-              disabled={w.busy() || !props.ready || !canCreate()}
-              onClick={() => void create()}
-            >
-              <Plus />
-            </button>
-          </Show>
-        </header>
-        <Show when={importing()}>
-          <ExcelImport
+            <Show when={props.write}>
+              <button
+                type="button"
+                class="docs-icon docs-new-book"
+                title={t('sheetNew')}
+                aria-label={t('sheetNew')}
+                disabled={w.busy() || !props.ready || !canCreate()}
+                onClick={() => void create(true)}
+              >
+                <Table2 />
+              </button>
+              <button
+                class="docs-icon"
+                type="button"
+                title={t('sheetExcelImport')}
+                aria-label={t('sheetExcelImport')}
+                disabled={w.busy() || !props.ready || w.suggesting()}
+                onClick={() => setImporting(true)}
+              >
+                <FileSpreadsheet />
+              </button>
+              <button
+                class="docs-icon"
+                type="button"
+                title={t('create')}
+                aria-label={t('create')}
+                disabled={w.busy() || !props.ready || !canCreate()}
+                onClick={() => void create()}
+              >
+                <Plus />
+              </button>
+            </Show>
+          </header>
+          <LibraryNav
+            newBoard={() => setup({})}
             w={w}
             t={t}
-            close={() => setImporting(false)}
-            created={() => {
-              setImporting(false);
-              setQuery('');
-              setFilter('sheetView');
-              setDetail(true);
-            }}
+            write={props.write && props.ready}
+            filter={filter()}
+            query={query()}
+            setQuery={setQuery}
+            select={setFilter}
+            choose={choose}
           />
-        </Show>
-        <LibraryNav
+          <Show when={w.failure() && !w.remote()}>
+            <button type="button" class="docs-retry" onClick={retry}>
+              {t(w.failure()!)} · {t('retry')}
+            </button>
+          </Show>
+          <Show when={w.remote()}>
+            <Button size="sm" class="docs-sidebar-compare" onClick={() => void show('compare')}>
+              {t('compare')}
+            </Button>
+          </Show>
+        </aside>
+      </Show>
+      <Show when={importing()}>
+        <ExcelImport
           w={w}
           t={t}
-          write={props.write && props.ready}
-          filter={filter()}
-          query={query()}
-          setQuery={setQuery}
-          select={setFilter}
-          choose={choose}
+          close={() => setImporting(false)}
+          created={() => {
+            setImporting(false);
+            setQuery('');
+            setFilter('sheetView');
+            setDetail(true);
+          }}
         />
-        <Show when={w.failure() && !w.remote()}>
-          <button type="button" class="docs-retry" onClick={retry}>
-            {t(w.failure()!)} · {t('retry')}
-          </button>
-        </Show>
-        <Show when={w.remote()}>
-          <Button size="sm" class="docs-sidebar-compare" onClick={() => void show('compare')}>
-            {t('compare')}
-          </Button>
-        </Show>
-      </aside>
+      </Show>
+      <Show when={launch()} keyed>
+        {(args) => (
+          <BoardSetup
+            w={w}
+            t={t}
+            execute={props.execute && props.ready && props.write}
+            launch={args}
+            created={created}
+            close={() => setup()}
+          />
+        )}
+      </Show>
+
       <main
         onPointerDown={() => {
-          if (w.head()?.spreadsheet) setDetail(true);
+          if (w.head()?.spreadsheet || w.head()?.dashboard) setDetail(true);
         }}
         onFocusIn={() => {
-          if (w.head()?.spreadsheet) setDetail(true);
+          if (w.head()?.spreadsheet || w.head()?.dashboard) setDetail(true);
         }}
       >
         <Show
           when={w.head()}
           fallback={
-            <div class="docs-empty">
-              <FilePlus2 size={38} />
-              <h2>{t(w.failure() ?? (w.loaded() ? 'empty' : 'title'))}</h2>
-              <Show when={props.write}>
-                <Button disabled={!props.ready || w.busy() || !canCreate()} onClick={() => void create()}>
-                  {t('create')}
-                </Button>
-                <Button
-                  variant="outline"
-                  disabled={!props.ready || w.busy() || !canCreate()}
-                  onClick={() => void create(true)}
-                >
-                  <Table2 size={16} />
-                  {t('sheetNew')}
-                </Button>
-              </Show>
-            </div>
+            props.studio ? (
+              <BoardHome
+                w={w}
+                t={t}
+                write={props.write && props.ready}
+                create={(book) => setup({ book })}
+                open={choose}
+                sheet={() => void create(true)}
+                import={() => setImporting(true)}
+                join={() => void show('join')}
+                retry={retry}
+              />
+            ) : (
+              <div class="docs-empty">
+                <FilePlus2 size={38} />
+                <h2>{t(w.failure() ?? (w.loaded() ? 'empty' : 'title'))}</h2>
+                <Show when={props.write}>
+                  <Button disabled={!props.ready || w.busy() || !canCreate()} onClick={() => void create()}>
+                    {t('create')}
+                  </Button>
+                  <Button
+                    variant="outline"
+                    disabled={!props.ready || w.busy() || !canCreate()}
+                    onClick={() => void create(true)}
+                  >
+                    <Table2 size={16} />
+                    {t('sheetNew')}
+                  </Button>
+                </Show>
+              </div>
+            )
           }
         >
           {(doc) => (
             <>
-              <header data-workbook={!!doc().spreadsheet}>
+              <header data-workbook={!!doc().spreadsheet || !!doc().dashboard}>
                 <button
                   class="docs-icon"
                   type="button"
-                  aria-label={t('access')}
-                  title={t('access')}
-                  onClick={toggleLibrary}
+                  aria-label={t(props.studio ? 'sheetBoards' : 'access')}
+                  title={t(props.studio ? 'sheetBoards' : 'access')}
+                  disabled={props.studio && (w.suggesting() || w.busy())}
+                  onClick={() => (props.studio ? void w.leave() : toggleLibrary())}
                 >
                   <Show when={!collapsed()} fallback={<PanelLeft />}>
                     <ChevronsLeft />
                   </Show>
                 </button>
                 <Show
-                  when={!doc().spreadsheet}
+                  when={!doc().spreadsheet && !doc().dashboard}
                   fallback={
                     <>
-                      <Table2 size={17} class="docs-grid-icon" />
+                      <Show when={doc().dashboard} fallback={<Table2 size={17} class="docs-grid-icon" />}>
+                        <LayoutDashboard size={17} class="docs-grid-icon" />
+                      </Show>
                       <input
                         ref={title}
                         class="docs-book-title"
-                        aria-label={t('sheetBook')}
-                        placeholder={t('sheetBlank')}
+                        aria-label={t(doc().dashboard ? 'sheetBoard' : 'sheetBook')}
+                        placeholder={t(doc().dashboard ? 'sheetBoard' : 'sheetBlank')}
                         maxLength={240}
                         readOnly={!w.editable()}
                         value={w.draft().title}
@@ -703,7 +752,7 @@ export function DocsLibrary(
                 <span class="docs-space" />
                 <Show when={!doc().archived}>
                   <People w={w} t={t} write={props.write && props.ready} />
-                  <Show when={!doc().spreadsheet}>
+                  <Show when={!doc().spreadsheet && !doc().dashboard}>
                     <button
                       type="button"
                       class="docs-icon docs-badge-button"
@@ -718,22 +767,24 @@ export function DocsLibrary(
                       </Show>
                     </button>
                   </Show>
-                  <button
-                    class="docs-icon docs-open-comments docs-badge-button"
-                    type="button"
-                    disabled={w.suggesting()}
-                    aria-label={t('comments')}
-                    title={t('comments')}
-                    aria-pressed={discussion.open()}
-                    onClick={() => (discussion.open() ? discussion.close() : discussion.show())}
-                  >
-                    <MessageSquare />
-                    <Show when={discussion.active().length}>
-                      <small>{discussion.active().length}</small>
-                    </Show>
-                  </button>
+                  <Show when={!doc().dashboard}>
+                    <button
+                      class="docs-icon docs-open-comments docs-badge-button"
+                      type="button"
+                      disabled={w.suggesting()}
+                      aria-label={t('comments')}
+                      title={t('comments')}
+                      aria-pressed={discussion.open()}
+                      onClick={() => (discussion.open() ? discussion.close() : discussion.show())}
+                    >
+                      <MessageSquare />
+                      <Show when={discussion.active().length}>
+                        <small>{discussion.active().length}</small>
+                      </Show>
+                    </button>
+                  </Show>
                 </Show>
-                <Show when={!doc().spreadsheet}>
+                <Show when={!doc().spreadsheet && !doc().dashboard}>
                   <Show when={props.execute && doc().editable && props.write && !w.suggesting()}>
                     <button
                       ref={askButton}
@@ -775,7 +826,7 @@ export function DocsLibrary(
                 >
                   <History />
                 </button>
-                <Show when={!doc().spreadsheet}>
+                <Show when={!doc().spreadsheet && !doc().dashboard}>
                   <button
                     type="button"
                     class="docs-icon"
@@ -840,6 +891,11 @@ export function DocsLibrary(
               <Show when={w.remote() || w.failure()}>
                 <div class="docs-warning" role="alert">
                   <span>{t(w.remote() ? 'conflict' : w.failure()!)}</span>
+                  <Show when={w.rejectedBoard()}>
+                    <Button size="sm" variant="ghost" onClick={() => void show('compare')}>
+                      {t('compare')}
+                    </Button>
+                  </Show>
                   <Button size="sm" variant="outline" onClick={() => (w.remote() ? void show('compare') : retry())}>
                     {t(w.remote() ? 'compare' : 'retry')}
                   </Button>
@@ -862,19 +918,33 @@ export function DocsLibrary(
                 )}
               </Show>
               <Show
-                when={!doc().spreadsheet}
+                when={!doc().spreadsheet && !doc().dashboard}
                 fallback={
                   <Show when={w.epoch()} keyed>
                     {(_epoch) => (
-                      <SheetsEditor
-                        linked={linked()?.epoch === _epoch ? linked()?.target : undefined}
-                        discussion={discussion}
-                        visible={props.ready && props.visible && props.write}
-                        w={w}
-                        t={t}
-                        execute={props.execute && props.ready && props.write}
-                        importExcel={() => setImporting(true)}
-                      />
+                      <Show
+                        when={doc().dashboard}
+                        fallback={
+                          <SheetsEditor
+                            createBoard={setup}
+                            linked={linked()?.epoch === _epoch ? linked()?.target : undefined}
+                            discussion={discussion}
+                            visible={props.ready && props.visible && props.write}
+                            w={w}
+                            t={t}
+                            execute={props.execute && props.ready && props.write}
+                            importExcel={() => setImporting(true)}
+                          />
+                        }
+                      >
+                        <Dashboard
+                          w={w}
+                          t={t}
+                          follow={follow}
+                          created={created}
+                          execute={props.execute && props.ready && props.write}
+                        />
+                      </Show>
                     )}
                   </Show>
                 }

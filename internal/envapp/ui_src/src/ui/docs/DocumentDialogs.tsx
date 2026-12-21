@@ -1,5 +1,6 @@
 import { createMemo, createSignal, For, onCleanup, onMount, Show } from 'solid-js';
 import { Button, Input } from '@floegence/floe-webapp-core/ui';
+import { kinds, labels, reductions, type Board } from './board';
 import { aggregates, dateUnits } from './sheetAnalysis';
 import { freezeRows, ruleLabels } from './gridRules';
 import { colorNames } from './SheetFormats';
@@ -15,6 +16,32 @@ import type { DocsWorkspace, Label, Proposal, Snapshot, Summary } from './worksp
 type Review = Proposal & { parts: ReviewPart[] };
 // Review the stored inputs, including formulas. Paginate populated rows so
 // late changes stay reachable even for a sparse workbook with a large extent.
+function designPreview(b: Board | undefined, t: (l: Label) => string) {
+  if (!b) return;
+  const columns = labels(b.source);
+  const field = (i: number) => i + ' · ' + columns[i - 1];
+  return [
+    t('sheetBoardSource') +
+      ' · ' +
+      b.source.from.range +
+      (b.source.lookup
+        ? ' ↔ ' +
+          b.source.lookup.range +
+          ' (' +
+          field(b.source.left!) +
+          ' ↔ ' +
+          field(b.source.from.headers.length + b.source.right!) +
+          ')'
+        : ''),
+    ...b.metrics.map((m) => [m.name, t(reductions[m.aggregate]), field(m.field)].join(' · ')),
+    ...(b.slicers.length ? [t('sheetSlicer') + ' · ' + b.slicers.map(field).join(', ')] : []),
+    ...b.cards.map((c) =>
+      [t(kinds[c.kind]), b.metrics[c.metric - 1].name, c.by ? field(c.by) : '', c.x + ',' + c.y, c.w + '×' + c.h]
+        .filter(Boolean)
+        .join(' · '),
+    ),
+  ].join('\n');
+}
 function SheetPreview(props: { book: Workbook; compare?: Workbook; t: (key: Label) => string }) {
   const [tab, select] = createSignal(0);
   const [page, setPage] = createSignal(0);
@@ -412,10 +439,10 @@ export function DocumentDialogs(props: {
             </Button>
           </Show>
         </Show>
-        <Show when={mode === 'compare' && w.remote()}>
+        <Show when={mode === 'compare' && (w.remote() ?? w.rejectedBoard())}>
           {(latest) => (
             <>
-              <p>{t('conflict')}</p>
+              <p>{t(w.rejectedBoard() ? w.failure()! : 'conflict')}</p>
               <div class="docs-compare">
                 <For each={['mine', 'remote'] as const}>
                   {(kind) => {
@@ -426,7 +453,7 @@ export function DocumentDialogs(props: {
                         <div class="docs-diff">
                           {value().title}
                           <br />
-                          <Show when={value().workbook} fallback={value().markdown}>
+                          <Show when={value().workbook} fallback={designPreview(value().board, t) ?? value().markdown}>
                             {(book) => (
                               <SheetPreview
                                 book={book()}
@@ -452,9 +479,11 @@ export function DocumentDialogs(props: {
                 >
                   {t('useRemote')}
                 </Button>
-                <Button loading={busy()} onClick={() => void run(() => change(w.create(true)))}>
-                  {t('keep')}
-                </Button>
+                <Show when={!w.rejectedBoard()}>
+                  <Button loading={busy()} onClick={() => void run(() => change(w.create(true)))}>
+                    {t('keep')}
+                  </Button>
+                </Show>
               </div>
             </>
           )}
@@ -499,7 +528,9 @@ export function DocumentDialogs(props: {
               <Show
                 when={(past() ?? base)?.workbook}
                 keyed
-                fallback={<div class="docs-diff">{(past() ?? base)?.markdown}</div>}
+                fallback={
+                  <div class="docs-diff">{designPreview((past() ?? base)?.board, t) ?? (past() ?? base)?.markdown}</div>
+                }
               >
                 {(book) => <SheetPreview book={book} compare={base?.workbook} t={t} />}
               </Show>

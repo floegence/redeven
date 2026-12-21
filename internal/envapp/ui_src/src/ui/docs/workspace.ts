@@ -1,3 +1,4 @@
+import { sameDesign, type Board } from './board';
 import { sameBook, mergeBooks, validSize, type Workbook } from './workbook';
 import { createClientId } from '../utils/clientId';
 import { mergeRevision, type Roster, type Cursor, type Role, type Person } from './collaboration';
@@ -15,7 +16,7 @@ import type { enUS } from '../i18n/locales';
 
 export type DocsWorkspace = ReturnType<typeof createDocsWorkspace>;
 export type Label = keyof typeof enUS.docs | TeamLabel | SheetLabel;
-export type Content = { title: string; markdown: string; workbook?: Workbook };
+export type Content = { title: string; markdown: string; board?: Board; workbook?: Workbook };
 export type DocumentRequest = { scope: string; id: string; proposalID?: string };
 export type Proposal = Content & { id: string; base_revision: number };
 export type Folder = { id: string; name: string };
@@ -36,6 +37,7 @@ export type SpaceChange = {
 };
 export type Placement = { folder?: string; pinned?: boolean; favorite?: boolean };
 export type Summary = Placement & {
+  dashboard?: boolean;
   spreadsheet?: boolean;
   space?: string;
   team_folder?: string;
@@ -61,8 +63,8 @@ export type Span = { start: number; end: number };
 export type EditTarget = { range?: Span; selection?: string; replace: (markdown: string) => boolean };
 const root = '/_redeven_proxy/api/docs';
 const same = (a: Content, b: Content) =>
-  a.title === b.title && a.markdown === b.markdown && sameBook(a.workbook, b.workbook);
-const payload = ({ title, markdown, workbook }: Content) => ({ content: { title, markdown }, workbook });
+  a.title === b.title && a.markdown === b.markdown && sameBook(a.workbook, b.workbook) && sameDesign(a.board, b.board);
+const payload = ({ title, markdown, workbook, board }: Content) => ({ content: { title, markdown }, workbook, board });
 export const limit = 512 * 1024;
 
 // Keep the acknowledged snapshot separate from the live draft. An acknowledgement
@@ -147,14 +149,19 @@ export function createDocsWorkspace(options: {
       publishing = false;
       setSuggesting(false);
       setHead(snapshot);
-      setDraft({ title: snapshot?.title ?? '', markdown: snapshot?.markdown ?? '', workbook: snapshot?.workbook });
+      setDraft({
+        title: snapshot?.title ?? '',
+        markdown: snapshot?.markdown ?? '',
+        workbook: snapshot?.workbook,
+        board: snapshot?.board,
+      });
       setFailure(undefined);
       setRemote(undefined);
       setEpoch((n) => n + 1);
     });
   }
   function remember(doc: Snapshot) {
-    const { markdown: _, workbook: _book, ...row } = doc;
+    const { markdown: _, workbook: _book, board: _design, ...row } = doc;
     setLibrary((rows) => [row, ...rows.filter((item) => item.id !== doc.id)]);
   }
   function denied(error: unknown) {
@@ -262,6 +269,15 @@ export function createDocsWorkspace(options: {
         const merged: Content | undefined = dirty()
           ? mergeRevision(previous, local, next)
           : { title: next.title, markdown: next.markdown };
+        if (merged && previous.board && local.board && next.board) {
+          const mine = !sameDesign(previous.board, local.board);
+          if (mine && !sameDesign(previous.board, next.board) && !sameDesign(local.board, next.board)) {
+            stopTimer();
+            setRemote(next);
+            return;
+          }
+          merged.board = mine ? local.board : next.board;
+        }
         if (merged && previous.workbook && local.workbook && next.workbook) {
           merged.workbook = mergeBooks(previous.workbook, local.workbook, next.workbook);
           if (!merged.workbook) {
@@ -377,6 +393,9 @@ export function createDocsWorkspace(options: {
           else {
             uncertain = status !== 409 && status !== 404;
             if (uncertain) setFailure('failed');
+            // The dashboard revision can still be current when its source was revoked or reshaped.
+            // Suspend autosave until the user rebinds it or resolves an actual head conflict.
+            else if (content.board) setFailure(status === 404 ? 'sheetSourceMissing' : 'sheetSourceChanged');
             pendingRefresh = true;
           }
         }
@@ -426,7 +445,7 @@ export function createDocsWorkspace(options: {
       if (pendingRefresh) void refresh();
     }
   }
-  function create(copy = false, suggestion?: Content, folder?: string, workbook?: Workbook, title = '') {
+  function create(copy = false, suggestion?: Content, folder?: string, workbook?: Workbook, title = '', board?: Board) {
     if (!options.writable() || !current()) return Promise.resolve(false);
     if (pendingCreate && library().some((row) => row.id === pendingCreate!.id)) pendingCreate = undefined;
     if (suggestion && (dirty() || !editable())) return Promise.resolve(false);
@@ -434,7 +453,7 @@ export function createDocsWorkspace(options: {
       ? { title: suggestion.title, markdown: suggestion.markdown }
       : copy
         ? draft()
-        : { title, markdown: '', workbook };
+        : { title, markdown: '', workbook, board };
     if (bytes(content.markdown) > limit) {
       setFailure('large');
       return Promise.resolve(false);
@@ -754,6 +773,14 @@ export function createDocsWorkspace(options: {
       } else if (dirty() && !options.visible()) void refresh();
     }),
   );
+  const rejectedBoard = () =>
+    head()?.dashboard &&
+    !remote() &&
+    dirty() &&
+    !saving() &&
+    (failure() === 'sheetSourceMissing' || failure() === 'sheetSourceChanged')
+      ? head()
+      : undefined;
   return {
     entry,
     spaces,
@@ -793,6 +820,10 @@ export function createDocsWorkspace(options: {
     refresh,
     update,
     flush,
+    async leave() {
+      const before = epoch();
+      if (!suggesting() && (await flush()) && before === epoch() && !dirty() && !busy()) display();
+    },
     open,
     join,
     create,
@@ -814,8 +845,9 @@ export function createDocsWorkspace(options: {
     },
     save,
     setFailure,
+    rejectedBoard,
     discard: () => {
-      const latest = remote();
+      const latest = remote() ?? rejectedBoard();
       if (latest) display(latest);
     },
   };

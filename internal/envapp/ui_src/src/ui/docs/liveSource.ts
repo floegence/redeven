@@ -2,11 +2,13 @@ import { createSignal, createEffect, createMemo, onCleanup } from 'solid-js';
 import type { DocsWorkspace, Snapshot } from './workspace';
 // One in-flight request per workbook in an editor. A metadata change drops
 // all previous values synchronously, including on revoke, archive and reconnect.
-export function liveSource(w: DocsWorkspace, id: () => string) {
+export function liveSource(w: DocsWorkspace, id: () => string, dashboard = false) {
   const authority = createMemo(
     () => {
       const row = w.library().find((r) => r.id === id());
-      return !w.offline() && row?.spreadsheet && !row.archived ? [row.id, row.revision, row.grant ?? ''] : undefined;
+      return !w.offline() && row && (dashboard ? row.dashboard : row.spreadsheet) && !row.archived
+        ? [row.id, row.revision, row.grant ?? '']
+        : undefined;
     },
     undefined,
     { equals: (a, b) => a === b || (!!a && !!b && a.every((v, i) => v === b[i])) },
@@ -30,7 +32,7 @@ export function liveSource(w: DocsWorkspace, id: () => string) {
           result.id === key[0] &&
           result.revision === key[1] &&
           (result.grant ?? '') === key[2] &&
-          result.workbook &&
+          (dashboard ? result.board : result.workbook) &&
           !result.archived
         )
           setSnapshot(result);

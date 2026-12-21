@@ -240,7 +240,7 @@ func (s *Store) Discuss(ctx context.Context, o Owner, id string, c CommentChange
 	if err != nil {
 		return err
 	}
-	if doc.Archived || (!doc.Editable && doc.Role != "commenter") {
+	if doc.Dashboard || doc.Archived || (!doc.Editable && doc.Role != "commenter") {
 		return ErrMissing
 	}
 	if c.Cell != "" && (!doc.Spreadsheet || c.Thread != "" || c.Quote != "" || c.Offset != 0) {

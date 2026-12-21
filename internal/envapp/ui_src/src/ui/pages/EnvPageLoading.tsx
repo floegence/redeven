@@ -24,6 +24,7 @@ export const ENV_PAGE_PRESENTATIONS: Record<BuiltinActivityPage, {
   containers: { loading: ContainersPageSkeleton, restoreGeometry: true },
   ai: { loading: ActivityPageLoading, restoreGeometry: false },
   automation: { loading: ActivityPageLoading, restoreGeometry: false },
+  dashboard: { loading: ActivityPageLoading, restoreGeometry: false },
   docs: { loading: ActivityPageLoading, restoreGeometry: false },
   projects: { loading: ActivityPageLoading, restoreGeometry: false },
   tessiven: { loading: ActivityPageLoading, restoreGeometry: false },

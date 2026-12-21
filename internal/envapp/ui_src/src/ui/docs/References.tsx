@@ -277,7 +277,10 @@ export function LinkDialog(props: Common & { insert?: InsertLink; choose: (id: s
                     choose={(row) => {
                       const run = insert();
                       props.close();
-                      run(row ? row.title || t('blank') : undefined, row?.id);
+                      run(
+                        row ? row.title || t(row.dashboard ? 'sheetBoard' : 'blank') : undefined,
+                        row?.dashboard ? row.id + '/dashboard' : row?.id,
+                      );
                     }}
                   />
                   <p>{t('linkHint')}</p>

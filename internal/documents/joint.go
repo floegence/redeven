@@ -73,7 +73,7 @@ func jointContext(ctx context.Context, tx *sql.Tx, actor, id string, in JointReq
 		if err != nil {
 			return nil, err
 		}
-		if d.Spreadsheet || d.Archived || (r.Edit || i == 0) && !d.Editable {
+		if d.Dashboard || d.Spreadsheet || d.Archived || (r.Edit || i == 0) && !d.Editable {
 			return nil, ErrMissing
 		}
 		if d.Revision != r.Revision {

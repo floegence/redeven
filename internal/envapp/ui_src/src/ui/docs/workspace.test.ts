@@ -341,3 +341,28 @@ describe('Docs autosave', () => {
     expect(w.draft().markdown).toBe(markdown);
   });
 });
+
+describe('Dashboard navigation', () => {
+  it.each([404, 409])('pauses a refused source write (%i) without losing the draft or replaying it', async (status) => {
+    doc = {
+      ...doc,
+      markdown: '',
+      dashboard: true,
+      board: {
+        version: 1,
+        source: { book: 'b', from: { tab: 'sheet', range: 'A1:A2', headers: ['Amount'] } },
+        metrics: [{ field: 1, aggregate: 'sum', name: 'Total' }],
+        slicers: [],
+        cards: [{ kind: 'kpi', metric: 1, by: 0, x: 0, y: 0, w: 4, h: 2 }],
+      },
+    };
+    const { w } = await setup();
+    http.mockRejectedValueOnce({ status });
+    w.update({ title: 'Revised' });
+    await vi.advanceTimersByTimeAsync(12000);
+    expect(w.failure()).toBe(status === 404 ? 'sheetSourceMissing' : 'sheetSourceChanged');
+    expect(writes).toHaveLength(0);
+    expect(w.draft().title).toBe('Revised');
+    expect(w.dirty()).toBe(true);
+  });
+});

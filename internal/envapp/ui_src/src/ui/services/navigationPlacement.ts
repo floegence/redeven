@@ -12,6 +12,7 @@ export const ACTIVITY_BUILTINS = [
   'containers',
   'tessiven',
   'automation',
+  'dashboard',
   'docs',
   'projects',
 ] as const;

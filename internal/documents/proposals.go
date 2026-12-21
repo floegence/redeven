@@ -47,7 +47,7 @@ func (s *Store) Propose(ctx context.Context, o Owner, id string, base int64, exp
 	if err != nil {
 		return Proposal{}, err
 	}
-	if doc.Spreadsheet || !doc.Editable {
+	if doc.Dashboard || doc.Spreadsheet || !doc.Editable {
 		return Proposal{}, ErrMissing
 	}
 	if doc.Revision != base || doc.ProposalID != expected {

@@ -1,6 +1,7 @@
 import { onMount, type JSX } from 'solid-js';
 import {
   FileText,
+  LayoutDashboard,
   Table2,
   Hash,
   PanelsTopLeft,
@@ -21,6 +22,7 @@ import type { Label } from './workspace';
 import type { RangePanel } from './RangeTools';
 import type { Panel } from './SheetTools';
 export type Command =
+  | 'sheetNewBoard'
   | 'sheetReport'
   | 'sheetPivot'
   | 'sheetTable'
@@ -99,6 +101,7 @@ export function SheetCommands(props: {
       <hr />
       {item('sheetTable', <Table2 />)}
       {item('sheetPivot', <PanelsTopLeft />, !props.canPivot)}
+      {item('sheetNewBoard', <LayoutDashboard />)}
       {item('sheetReport', <FileText />)}
       {item('sheetClean', <BrushCleaning />)}
       {item('sheetOrder', <ArrowDownWideNarrow />, props.pending)}

@@ -359,7 +359,7 @@ export function JointDialog(props: {
                         ...sources().map((s) => s.id),
                         ...w
                           .library()
-                          .filter((r) => r.spreadsheet)
+                          .filter((r) => r.spreadsheet || r.dashboard)
                           .map((r) => r.id),
                       ]}
                       choose={(r) => {

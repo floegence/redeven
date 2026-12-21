@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createSignal, For, Show } from 'solid-js';
+import { onMount, onCleanup, createEffect, createMemo, createSignal, For, Show } from 'solid-js';
 import { ChartColumn, ChartLine, ChartPie, Check, Plus, SquarePen, Trash2, X, ScanLine } from 'lucide-solid';
 import { Button } from '@floegence/floe-webapp-core/ui';
 import { useI18n } from '../i18n';
@@ -11,18 +11,29 @@ import { chartAxis, chartData, type ChartData } from './chartData';
 type Labels = (key: Label) => string;
 const palette = ['#5464df', '#10a68e', '#ed9945', '#a26cdb', '#e16a87', '#3f9acd'];
 const color = (i: number) => palette[i % palette.length];
-function Plot(props: { data: ChartData; kind: Chart['kind'] }) {
+export function Plot(props: { data: ChartData; kind: Chart['kind']; selected?: number; pick?: (i: number) => void }) {
   const d = props.data;
   const i18n = useI18n();
   const compact = new Intl.NumberFormat(i18n.locale(), { notation: 'compact', maximumSignificantDigits: 3 });
   const full = new Intl.NumberFormat(i18n.locale(), { maximumSignificantDigits: 10 });
   const [active, setActive] = createSignal<number>();
-  const count = d.points.length,
-    step = 270 / count;
-  const x = (i: number) => 48 + (i + 0.5) * step;
+  const count = d.points.length;
+  const [span, setSpan] = createSignal(270);
+  let graph!: SVGSVGElement;
+  onMount(() => {
+    if (!props.pick || pie) return;
+    const observer = new ResizeObserver(([entry]) => {
+      const { width, height } = entry.contentRect;
+      if (height && width) setSpan(Math.max(270, Math.min(1000, Math.round((204 * width) / height) - 60)));
+    });
+    observer.observe(graph);
+    onCleanup(() => observer.disconnect());
+  });
+  const step = () => span() / count;
+  const x = (i: number) => 48 + (i + 0.5) * step();
   const { low, high, ticks } = chartAxis(d.min, d.max);
   const y = (n: number) => 14 + ((high - n) / (high - low)) * 160;
-  const width = Math.min(42, step * 0.76) / d.series.length;
+  const width = () => Math.min(64, step() * 0.76) / d.series.length;
   const pie = props.kind === 'donut';
   const label = (i: number) =>
     [
@@ -41,6 +52,11 @@ function Plot(props: { data: ChartData; kind: Chart['kind'] }) {
       role="group"
       aria-label={d.series.join(', ')}
       onKeyDown={(e) => {
+        if (props.pick && (e.key === 'Enter' || e.key === ' ')) {
+          e.preventDefault();
+          props.pick(active() ?? 0);
+          return;
+        }
         if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
           e.preventDefault();
           setActive((i) => (i === undefined ? 0 : (i + count + (e.key === 'ArrowRight' ? 1 : -1)) % count));
@@ -49,7 +65,7 @@ function Plot(props: { data: ChartData; kind: Chart['kind'] }) {
       onBlur={() => setActive()}
       onPointerLeave={() => setActive()}
     >
-      <svg viewBox="0 0 330 204" aria-hidden="true">
+      <svg ref={graph} viewBox={'0 0 ' + (span() + 60) + ' 204'} aria-hidden="true">
         <Show
           when={pie}
           fallback={
@@ -60,7 +76,7 @@ function Plot(props: { data: ChartData; kind: Chart['kind'] }) {
                     <>
                       <line
                         x1="48"
-                        x2="318"
+                        x2={48 + span()}
                         y1={y(v)}
                         y2={y(v)}
                         stroke="currentColor"
@@ -76,19 +92,21 @@ function Plot(props: { data: ChartData; kind: Chart['kind'] }) {
               </For>
               <For each={d.series}>
                 {(_, j) => {
-                  let down = false;
-                  const path = d.points
-                    .map((p, i) => {
-                      const v = p.numbers[j()];
-                      const cmd = down ? 'L' : 'M';
-                      down = v !== undefined;
-                      return v === undefined ? '' : cmd + x(i) + ',' + y(v);
-                    })
-                    .join(' ');
+                  const path = () => {
+                    let down = false;
+                    return d.points
+                      .map((p, i) => {
+                        const v = p.numbers[j()];
+                        const cmd = down ? 'L' : 'M';
+                        down = v !== undefined;
+                        return v === undefined ? '' : cmd + x(i) + ',' + y(v);
+                      })
+                      .join(' ');
+                  };
                   return (
                     <>
                       <Show when={props.kind === 'line'}>
-                        <path d={path} stroke={color(j())} stroke-linejoin="round" stroke-width="2.6" fill="none" />
+                        <path d={path()} stroke={color(j())} stroke-linejoin="round" stroke-width="2.6" fill="none" />
                       </Show>
                       <For each={d.points}>
                         {(p, i) => {
@@ -98,18 +116,20 @@ function Plot(props: { data: ChartData; kind: Chart['kind'] }) {
                             <circle
                               cx={x(i())}
                               cy={y(v)}
-                              r={active() === i() ? 4 : count > 45 ? 1.3 : 3}
+                              r={(active() ?? props.selected) === i() ? 4 : count > 45 ? 1.3 : 3}
                               fill={color(j())}
                             />
                           ) : (
                             <rect
-                              x={x(i()) - (width * d.series.length) / 2 + j() * width + width * 0.04}
+                              x={x(i()) - (width() * d.series.length) / 2 + j() * width() + width() * 0.04}
                               y={Math.min(y(v), y(0))}
-                              width={width * 0.92}
+                              width={width() * 0.92}
                               height={Math.abs(y(0) - y(v))}
-                              rx={Math.min(4, width * 0.16)}
+                              rx={Math.min(4, width() * 0.16)}
                               fill={color(j())}
-                              opacity={active() === undefined || active() === i() ? 1 : 0.52}
+                              opacity={
+                                (active() ?? props.selected ?? -1) < 0 || (active() ?? props.selected) === i() ? 1 : 0.4
+                              }
                             />
                           );
                         }}
@@ -122,17 +142,18 @@ function Plot(props: { data: ChartData; kind: Chart['kind'] }) {
                 {(p, i) => (
                   <>
                     <Show when={i() % tick === 0}>
-                      <text text-anchor="middle" x={Math.max(61, Math.min(300, x(i())))} y="194">
+                      <text text-anchor="middle" x={Math.max(61, Math.min(span() + 30, x(i())))} y="194">
                         {p.label.length > 8 ? p.label.slice(0, 7) + '…' : p.label}
                       </text>
                     </Show>
                     <rect
-                      x={48 + step * i()}
+                      x={48 + step() * i()}
                       y="8"
-                      width={step}
+                      width={step()}
                       height="176"
                       fill="transparent"
                       onPointerEnter={() => setActive(i())}
+                      onClick={() => props.pick?.(i())}
                     />
                   </>
                 )}
@@ -149,11 +170,12 @@ function Plot(props: { data: ChartData; kind: Chart['kind'] }) {
                 r="74"
                 pathLength="100"
                 stroke={color(i())}
-                stroke-width={active() === i() ? 34 : 28}
+                stroke-width={(active() ?? props.selected) === i() ? 34 : 28}
                 fill="none"
                 stroke-dasharray={n + ' ' + (100 - n)}
                 stroke-dashoffset={-slices.slice(0, i()).reduce((s, v) => s + v, 0)}
                 onPointerEnter={() => setActive(i())}
+                onClick={() => props.pick?.(i())}
               />
             )}
           </For>

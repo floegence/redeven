@@ -3,7 +3,8 @@ import { Portal } from 'solid-js/web';
 import { useI18n } from '../i18n';
 import type { DocsWorkspace, Label, Snapshot } from './workspace';
 import { liveSource } from './liveSource';
-import { refID, parseSheetLink, type SheetLink } from './sheetLinks';
+import { EmbeddedBoard } from './Dashboard';
+import { boardID, refID, parseSheetLink, type SheetLink } from './sheetLinks';
 import { calculationWorker } from './sheetPreview';
 import { letter, type Worksheet } from './workbook';
 import { parseArea } from './gridRules';
@@ -229,8 +230,17 @@ export default function LiveSheets(props: { w: DocsWorkspace; t: Labels; nodes: 
     return result;
   });
   return (
-    <For each={[...groups().keys()]}>
-      {(id) => <Source id={id} w={props.w} t={props.t} nodes={groups().get(id) ?? []} />}
-    </For>
+    <>
+      <For each={props.nodes.filter((n) => boardID(n.dataset.target ?? ''))}>
+        {(node) => (
+          <Portal mount={node}>
+            <EmbeddedBoard id={boardID(node.dataset.target!)!} w={props.w} t={props.t} />
+          </Portal>
+        )}
+      </For>
+      <For each={[...groups().keys()]}>
+        {(id) => <Source id={id} w={props.w} t={props.t} nodes={groups().get(id) ?? []} />}
+      </For>
+    </>
   );
 }

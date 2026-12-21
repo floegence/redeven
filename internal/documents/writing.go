@@ -181,7 +181,7 @@ func checkWriting(ctx context.Context, tx *sql.Tx, actor, id string, scope Writi
 	if err != nil {
 		return Document{}, err
 	}
-	if doc.Spreadsheet != (scope.Kind == "cells") {
+	if doc.Dashboard || doc.Spreadsheet != (scope.Kind == "cells") {
 		return Document{}, ErrInvalid
 	}
 	if doc.Spreadsheet {

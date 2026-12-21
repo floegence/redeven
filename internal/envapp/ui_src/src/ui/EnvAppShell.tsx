@@ -62,6 +62,7 @@ import {
   ActivityBarTessivenIcon,
   ActivityBarAutomationIcon,
   ActivityBarDocsIcon,
+  ActivityBarDashboardIcon,
   ActivityBarProjectsIcon,
   ActivityBarPluginsIcon,
   ActivityBarContainersIcon,
@@ -391,7 +392,7 @@ const FilePreviewHost = lazy(() => import('./widgets/FilePreviewHost').then((mod
 const FileBrowserSurfaceHost = lazy(() => import('./widgets/FileBrowserSurfaceHost').then((module) => ({ default: module.FileBrowserSurfaceHost })));
 const EnvWorkbenchPage = lazy(() => import('./workbench/EnvWorkbenchPage').then((module) => ({ default: module.EnvWorkbenchPage })));
 
-type EnvActivitySurfaceId = EnvSurfaceId | typeof ENV_TESSIVEN_ACTIVITY_ID | 'automation' | 'projects' | 'docs';
+type EnvActivitySurfaceId = EnvSurfaceId | typeof ENV_TESSIVEN_ACTIVITY_ID | 'automation' | 'projects' | 'docs' | 'dashboard';
 
 type PluginWindowOwner = Readonly<{ kind: 'center' } | { kind: 'creation'; id: string }>;
 
@@ -1398,19 +1399,23 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     void changePersonalUI(placement, current => ({...current,...update(current)})).catch(() => notify.error(i18n.t('filePreview.saveFailedTitle')));
   };
   const setBuiltinPinned = (page: string, pinned: boolean) => updatePlacement('activity', current => setBarPinned(current, page, pinned));
-  const builtinEntries = createMemo<readonly NavigationMoreEntry[]>(() => [
-    ...(!layout.isMobile() || canUseFlower() ? [{ id: 'ai', label: i18n.t('shell.nav.flower'), icon: ActivityBarRediIcon }] : []),
+  const pages = createMemo(() => [
     { id: 'files', label: i18n.t('shell.nav.fileBrowser'), icon: ActivityBarFolderIcon },
     { id: 'terminal', label: i18n.t('shell.nav.terminal'), icon: ActivityBarTerminalIcon },
     { id: 'monitor', label: i18n.t('shell.nav.monitoring'), icon: ActivityBarMonitorIcon },
     { id: 'codespaces', label: i18n.t('shell.nav.codespaces'), icon: ActivityBarCodespacesIcon },
     { id: 'ports', label: i18n.t('shell.nav.webServices'), icon: ActivityBarPortsIcon },
     { id: 'applications', label: i18n.t('hostApplications.title'), icon: ActivityBarHostApplicationsIcon },
-    ...(isLocalMode() || (!layout.isMobile() && desktopLocalRail) ? [{ id: 'tessiven', label: i18n.t('shell.tessivenLabel'), icon: ActivityBarTessivenIcon }] : []),
     { id: 'containers', label: i18n.t('shell.nav.containers'), icon: ActivityBarContainersIcon },
     { id: 'automation', label: i18n.t('automation.title'), icon: ActivityBarAutomationIcon },
+    { id: 'dashboard', label: i18n.t('docs.dashboard'), icon: ActivityBarDashboardIcon },
     { id: 'docs', label: i18n.t('docs.title'), icon: ActivityBarDocsIcon },
     { id: 'projects', label: i18n.t('projects.title'), icon: ActivityBarProjectsIcon },
+  ]);
+  const builtinEntries = createMemo<readonly NavigationMoreEntry[]>(() => [
+    ...(!layout.isMobile() || canUseFlower() ? [{ id: 'ai', label: i18n.t('shell.nav.flower'), icon: ActivityBarRediIcon }] : []),
+    ...pages(),
+    ...(isLocalMode() || (!layout.isMobile() && desktopLocalRail) ? [{ id: 'tessiven', label: i18n.t('shell.tessivenLabel'), icon: ActivityBarTessivenIcon }] : []),
   ]);
   const hiddenBuiltinEntries = createMemo(() => builtinEntries().filter(entry => navigationPlacements().activity.hidden.includes(entry.id)));
   const moreEntries = createMemo(() => hiddenBuiltinEntries().filter(entry =>
@@ -4584,24 +4589,17 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
         />
   );
 
-  const ActivityTerminalPage = () => <EnvTerminalPage />;
-  const ActivityMonitorPage = () => <EnvMonitorPage />;
-  const ActivityFileBrowserPage = () => <EnvFileBrowserPage />;
-  const ActivityCodespacesPage = () => <EnvCodespacesPage />;
-  const ActivityPortForwardsPage = () => <EnvPortForwardsPage />;
-  const ActivityHostApplicationsPage = () => <EnvHostApplicationsPage />;
-  const ActivityContainersPage = () => <EnvContainersPage />;
-
+  const pageModules = { terminal: EnvTerminalPage, monitor: EnvMonitorPage, files: EnvFileBrowserPage,
+    codespaces: EnvCodespacesPage, ports: EnvPortForwardsPage, applications: EnvHostApplicationsPage,
+    containers: EnvContainersPage, ai: EnvAIPage, tessiven: EnvTessivenPage, automation: EnvAutomationPage, projects: EnvProjectsPage, docs: EnvDocsPage, dashboard: EnvDocsPage };
   const components = createMemo<FloeComponent[]>(() => {
-    const list: FloeComponent[] = [
-      { id: 'terminal', name: i18n.t('shell.nav.terminal'), icon: ActivityBarTerminalIcon, component: ActivityTerminalPage, sidebar: { order: 3, fullScreen: true } },
-      { id: 'monitor', name: i18n.t('shell.nav.monitoring'), icon: ActivityBarMonitorIcon, component: ActivityMonitorPage, sidebar: { order: 4, fullScreen: true } },
-      { id: 'files', name: i18n.t('shell.nav.fileBrowser'), icon: ActivityBarFolderIcon, component: ActivityFileBrowserPage, sidebar: { order: 2, fullScreen: true } },
-      { id: 'codespaces', name: i18n.t('shell.nav.codespaces'), icon: ActivityBarCodespacesIcon, component: ActivityCodespacesPage, sidebar: { order: 5, fullScreen: true } },
-      { id: 'ports', name: i18n.t('shell.nav.webServices'), icon: ActivityBarPortsIcon, component: ActivityPortForwardsPage, sidebar: { order: 6, fullScreen: true } },
-      { id: 'applications', name: i18n.t('hostApplications.title'), icon: ActivityBarHostApplicationsIcon, component: ActivityHostApplicationsPage, sidebar: { order: 7, fullScreen: true } },
-      { id: 'containers', name: i18n.t('shell.nav.containers'), icon: ActivityBarContainersIcon, component: ActivityContainersPage, sidebar: { order: 8, fullScreen: true } },
-    ];
+    const list: FloeComponent[] = [];
+    const page = (id: ActivityBuiltin, order: number, component: FloeComponent['component']) => {
+      const { label: name, icon } = pages().find(entry => entry.id === id)!;
+      list.push({ id, name, icon, component, sidebar: { order, fullScreen: true } });
+    };
+    const standard = ['files', 'terminal', 'monitor', 'codespaces', 'ports', 'applications', 'containers'] as const;
+    standard.forEach((id, i) => page(id, i + 2, pageModules[id]));
     const ActivityFlowerFullPageHost = () => {
       let host: HTMLDivElement | undefined;
       onMount(() => {
@@ -4625,11 +4623,10 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
       component: ActivityFlowerFullPageHost,
       sidebar: { order: 1, fullScreen: true },
     });
-    list.push({
-      id: 'automation', name: i18n.t('automation.title'), icon: ActivityBarAutomationIcon, component: () => <EnvAutomationPage registerAsk={automationAsk.register} visible={activityDocumentVisible('automation')} />, sidebar: {order:96,fullScreen:true},
-    });
-    list.push({ id: 'docs', name: i18n.t('docs.title'), icon: ActivityBarDocsIcon, component: () => <EnvDocsPage visible={activityDocumentVisible('docs')} request={documentRequest()} consumed={req => setDocumentRequest(current => current === req ? undefined : current)} />, sidebar: { order: 94, fullScreen: true } });
-    list.push({ id: 'projects', name: i18n.t('projects.title'), icon: ActivityBarProjectsIcon, component: EnvProjectsPage, sidebar: { order: 95, fullScreen: true } });
+    page('automation', 96, () => <EnvAutomationPage registerAsk={automationAsk.register} visible={activityDocumentVisible('automation')} />);
+    page('dashboard', 93, () => <EnvDocsPage studio visible={activityDocumentVisible('dashboard')} />);
+    page('docs', 94, () => <EnvDocsPage visible={activityDocumentVisible('docs')} request={documentRequest()} consumed={req => setDocumentRequest(current => current === req ? undefined : current)} />);
+    page('projects', 95, EnvProjectsPage);
     list.push({
       id: ENV_TESSIVEN_ACTIVITY_ID,
       name: i18n.t('shell.tessivenLabel'),
@@ -4645,9 +4642,6 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     </FlowerContextSource> }));
   });
 
-  const pageModules = { terminal: EnvTerminalPage, monitor: EnvMonitorPage, files: EnvFileBrowserPage,
-    codespaces: EnvCodespacesPage, ports: EnvPortForwardsPage, applications: EnvHostApplicationsPage,
-    containers: EnvContainersPage, ai: EnvAIPage, tessiven: EnvTessivenPage, automation: EnvAutomationPage, projects: EnvProjectsPage, docs: EnvDocsPage };
   if (initialSurface in pageModules) void pageModules[initialSurface as keyof typeof pageModules].preload().catch(() => undefined);
 
   const [persistReady, setPersistReady] = createSignal(false);
@@ -5067,12 +5061,14 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
           if (layout.isMobile()) setMobileTerminalSessionsOpen(nextOpen);
         },
       },
-      { id: 'monitor', icon: ActivityBarMonitorIcon, label: i18n.t('shell.nav.monitoring'), collapseBehavior: 'preserve' },
-      { id: 'codespaces', icon: ActivityBarCodespacesIcon, label: i18n.t('shell.nav.codespaces'), collapseBehavior: 'preserve' },
-      { id: 'ports', icon: ActivityBarPortsIcon, label: i18n.t('shell.nav.webServices'), collapseBehavior: 'preserve' },
-      { id: 'applications', icon: ActivityBarHostApplicationsIcon, label: i18n.t('hostApplications.title'), collapseBehavior: 'preserve' },
-      { id: 'containers', icon: ActivityBarContainersIcon, label: i18n.t('shell.nav.containers'), collapseBehavior: 'preserve' },
     );
+    const addEntries = (ids: readonly string[], explicit = false) => {
+      for (const entry of builtinEntries()) if (ids.includes(entry.id)) items.push({
+        ...entry, collapseBehavior: 'preserve',
+        onClick: explicit ? () => activateActivitySurface(entry.id as EnvActivitySurfaceId) : undefined,
+      });
+    };
+    addEntries(['monitor', 'codespaces', 'ports', 'applications', 'containers']);
     if (isLocalMode() || (!layout.isMobile() && desktopLocalRail)) {
       items.push({
         id: ENV_TESSIVEN_ACTIVITY_ID,
@@ -5083,9 +5079,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
         onClick: () => { if (isLocalMode()) openTessiven(); },
       });
     }
-    items.push({id:'automation',icon:ActivityBarAutomationIcon,label:i18n.t('automation.title'),collapseBehavior:'preserve',onClick:()=>activateActivitySurface('automation')});
-    items.push({id:'docs',icon:ActivityBarDocsIcon,label:i18n.t('docs.title'),collapseBehavior:'preserve',onClick:()=>activateActivitySurface('docs')});
-    items.push({id:'projects',icon:ActivityBarProjectsIcon,label:i18n.t('projects.title'),collapseBehavior:'preserve',onClick:()=>activateActivitySurface('projects')});
+    addEntries(['automation', 'dashboard', 'docs', 'projects'], true);
     items.push(pluginPanelItem);
     if (!layout.isMobile() && hiddenBuiltinEntries().length) items.push({
       id: 'activity-more', reorderable: false,

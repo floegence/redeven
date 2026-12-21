@@ -127,6 +127,7 @@ const emptyBook: Workbook = { version: 1, sheets: [{ id: '', name: '', cells: {}
 
 export default function SheetsEditor(props: {
   linked?: SheetLink;
+  createBoard: (args: import('./BoardSetup').Launch) => void;
   w: DocsWorkspace;
   t: (k: Label) => string;
   execute: boolean;
@@ -307,11 +308,12 @@ export default function SheetsEditor(props: {
     }
   }
   const [report, setReport] = createSignal<ReportDraft>();
-  async function beginReport() {
+  async function beginReport(dashboard = false) {
     const target = scope(),
       range = areaName(source());
     if (!editable() || !(await w.flush()) || closed || !editable() || target !== scope() || w.dirty()) return;
-    setReport({ tab: sheet(), source: w.head()!, range, notes: '' });
+    if (dashboard) props.createBoard({ book: w.head()!.id, tab: sheet().id, range });
+    else setReport({ tab: sheet(), source: w.head()!, range, notes: '' });
   }
   async function startChat() {
     if (!props.execute || !editable()) return;
@@ -1122,6 +1124,9 @@ export default function SheetsEditor(props: {
       case 'sheetStructure':
       case 'sheetFind':
         setPanel(cmd);
+        return;
+      case 'sheetNewBoard':
+        void beginReport(true);
         return;
       case 'sheetReport':
         void beginReport();

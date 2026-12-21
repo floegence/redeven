@@ -8,6 +8,8 @@ import {
   Ellipsis,
   FileText,
   Table2,
+  LayoutDashboard,
+  Plus,
   Files,
   FolderClosed,
   FolderPlus,
@@ -41,6 +43,8 @@ function libraryRows(rows: Summary[], filter: string) {
         case 'all':
         case 'archived':
           return true;
+        case 'sheetBoards':
+          return !!row.dashboard;
         case 'sheetView':
           return !!row.spreadsheet;
         case 'shared':
@@ -66,6 +70,7 @@ function libraryRows(rows: Summary[], filter: string) {
 
 type Task = { kind: 'folder' | 'remove'; folder: Folder } | { kind: 'organize'; id: string };
 export function LibraryNav(props: {
+  newBoard: () => void;
   w: DocsWorkspace;
   t: (l: Label) => string;
   write: boolean;
@@ -149,6 +154,24 @@ export function LibraryNav(props: {
           )}
         </For>
       </div>
+      <div class="board-entry" data-active={props.filter === 'sheetBoards'}>
+        <button type="button" aria-pressed={props.filter === 'sheetBoards'} onClick={() => select('sheetBoards')}>
+          <LayoutDashboard size={16} />
+          {t('sheetBoards')}
+        </button>
+        <Show when={props.write}>
+          <button
+            class="docs-icon"
+            type="button"
+            disabled={w.busy() || w.suggesting()}
+            aria-label={t('sheetNewBoard')}
+            title={t('sheetNewBoard')}
+            onClick={props.newBoard}
+          >
+            <Plus />
+          </button>
+        </Show>
+      </div>
       <TeamNavigation w={w} t={t} write={props.write} filter={props.filter} select={select} />
       <div class="docs-folders-head">
         <button type="button" aria-expanded={open()} onClick={() => setOpen(!open())}>
@@ -197,7 +220,11 @@ export function LibraryNav(props: {
           {w.destination(props.filter)?.folder?.name ??
             w.destination(props.filter)?.space.name ??
             currentFolder()?.name ??
-            t(filters.find(([key]) => key === props.filter)?.[0] ?? 'all')}
+            t(
+              props.filter === 'sheetBoards'
+                ? 'sheetBoards'
+                : (filters.find(([key]) => key === props.filter)?.[0] ?? 'all'),
+            )}
         </span>
         <small aria-live="polite">
           {rows().length}
@@ -217,7 +244,8 @@ export function LibraryNav(props: {
             const row = () => index().get(id)!;
             const selected = () => id === w.head()?.id;
             const title = () =>
-              (selected() ? w.draft().title : row().title) || t(row().spreadsheet ? 'sheetBlank' : 'blank');
+              (selected() ? w.draft().title : row().title) ||
+              t(row().dashboard ? 'sheetBoard' : row().spreadsheet ? 'sheetBlank' : 'blank');
             return (
               <div class="docs-entry" data-selected={selected()}>
                 <button
@@ -230,7 +258,9 @@ export function LibraryNav(props: {
                   <Show
                     when={row().pinned}
                     fallback={
-                      row().spreadsheet ? (
+                      row().dashboard ? (
+                        <LayoutDashboard size={16} class="docs-grid-icon" />
+                      ) : row().spreadsheet ? (
                         <Table2 size={16} class="docs-grid-icon" aria-label={t('sheetBook')} />
                       ) : row().owner && !row().shared ? (
                         <FileText size={16} />

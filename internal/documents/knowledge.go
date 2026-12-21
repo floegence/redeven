@@ -81,6 +81,7 @@ func indexHeadBy(ctx context.Context, tx *sql.Tx, id string, revision int64, tit
 				mentions[target] = true
 			}
 			if target, ok := strings.CutPrefix(string(node.Destination), "#docs/"); ok && target != id {
+				target = strings.TrimSuffix(target, "/dashboard")
 				if base, suffix, found := strings.Cut(target, "/sheet/"); found && validSheetLink(suffix) {
 					target = base
 				}
@@ -163,6 +164,8 @@ func (s *Store) Search(ctx context.Context, o Owner, q SearchQuery, limit int) (
 	args := []any{key(o), term, archived, limit + 1, q.Offset}
 	switch q.Filter {
 	case "", "all", "archived":
+	case "sheetBoards":
+		filter = " AND EXISTS(SELECT 1 FROM dashboard_versions dv WHERE dv.doc=d.id AND dv.revision=d.revision)"
 	case "sheetView":
 		filter = " AND EXISTS(SELECT 1 FROM workbook_versions wb WHERE wb.doc=d.id AND wb.revision=d.revision)"
 	case "shared":
