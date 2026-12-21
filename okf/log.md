@@ -13,6 +13,8 @@
 
 ## 2026-12-20
 
+- Keep [reading positions](ui/flower-follow.md) between paragraphs through answer publication and spread long prose layout over successive frames.
+
 - Measure the [dense edit service peak RSS](operations/flower-long-thread-gate.md) with the kernel and identify candidate builds separately from published writers.
 - Keep [Cloud turn execution](ai/terminal-tool-runtime.md#shared-interactive-shells) independent of connected viewers and terminal count. Recheck membership and scope pending decisions to the original owner.
 - Add [Docs and Dashboard](architecture/documents.md), [Sheets](architecture/sheets.md), [collaboration](architecture/document-collaboration.md), [team access](architecture/document-teams.md) and [joint Redi review](architecture/document-knowledge.md).

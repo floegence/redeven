@@ -300,11 +300,14 @@ it.each(['tool', 'tool body', 'completed', 'body', 'long body', 'short draft', '
 });
 
 it.each((['retired first', 'publication first', 'unchanged source'] as const).flatMap(order => [
-  { order, mode: 'following', full: false }, { order, mode: 'paused', full: false }, { order, mode: 'paused', full: true },
-]))('keeps long prose visible when the final answer moves out of the process ($order, $mode, full page $full)', async ({ order, mode, full }) => {
+  { order, mode: 'following', full: false, dense: false }, { order, mode: 'paused', full: false, dense: false }, { order, mode: 'paused', full: true, dense: false },
+  ...(order === 'publication first' ? [{ order, mode: 'following', full: false, dense: true }, { order, mode: 'paused', full: false, dense: true }, { order, mode: 'paused', full: true, dense: true }] : []),
+]))('keeps long prose visible when the final answer moves out of the process ($order, $mode, full page $full, dense $dense)', async ({ order, mode, full, dense }) => {
   await page.viewport(1180, 900);
   const seed = thread({ thread_id: 'publication', messages: [] });
-  const text = 'Continued delivery keeps this paragraph intact, with **stable formatting** and source links. '.repeat(140) + 'end.\n\nLast line.';
+  const text = dense ? Array.from({ length: 420 }, (_, i) =>
+    'Paragraph ' + i + (i % 6 ? '. Keep this line readable. '.repeat(1 + i % 7) : ' **stable formatting**')).join('\n\n') + '\n\nLast line.'
+    : 'Continued delivery keeps this paragraph intact, with **stable formatting** and source links. '.repeat(140) + 'end.\n\nLast line.';
   const execution = { turn_id: 'turn', run_id: 'run' };
   const process: ReadingNode = { key: { kind: 'process', id: 'turn' }, ...execution, revision: 1, created_at: '2026-12-06T18:00:00Z' };
   const draft = { id: 'answer-item', kind: 'assistant' as const, ordinal: full ? 41 : 1, live: true, text, ...execution };
@@ -363,7 +366,7 @@ it.each((['retired first', 'publication first', 'unchanged source'] as const).fl
   if (mode === 'paused') selection.setBaseAndExtent(selectedNode, selectedNode.textContent!.length, selectedNode, 0);
   const selected = selection.toString();
   const initialHeight = viewport.scrollHeight;
-  const positions: number[] = [];
+  const positions: number[] = [words()[middle].getBoundingClientRect().top];
   const heights: number[] = [];
   let frame = requestAnimationFrame(function tick() {
     heights.push(viewport.scrollHeight);
@@ -371,7 +374,10 @@ it.each((['retired first', 'publication first', 'unchanged source'] as const).fl
     frame = requestAnimationFrame(tick);
   });
   const violations: string[] = [];
+  const deferredParagraphs = () => viewport.querySelectorAll('[data-flower-message-id="answer-item"] p[style*="content-visibility"]');
+  let staged = false;
   const sample = () => {
+    if (dense && deferredParagraphs().length) staged = true;
     if (root.querySelector('.flower-history-body-control, .flower-chat-notices [role="alert"]')) violations.push('failure');
     if (paragraphs().length !== 1) violations.push('missing or duplicate prose');
   };
@@ -393,6 +399,12 @@ it.each((['retired first', 'publication first', 'unchanged source'] as const).fl
     finalBody.resolve();
     await expect.poll(() => viewport.querySelector('[data-flower-reading-item="answer-item"] [data-flower-prose-boundary]')).toBeNull();
     await paint(); await paint(); sample();
+    if (dense) {
+      expect(staged).toBe(true);
+      await expect.poll(() => deferredParagraphs().length).toBe(0);
+      const prose = paragraph.closest<HTMLElement>('.flower-chat-md-content')!;
+      expect([...prose.innerText.matchAll(/Paragraph (\d+)/g)].map(m => Number(m[1]))).toEqual(Array.from({ length: 420 }, (_, i) => i));
+    }
     expect(violations).toEqual([]);
     expect(positions.length).toBeGreaterThan(2);
     expect(paragraphs()[0]).toBe(paragraph);
@@ -405,6 +417,6 @@ it.each((['retired first', 'publication first', 'unchanged source'] as const).fl
     expect(Math.max(...heights)).toBeLessThanOrEqual(initialHeight + 96);
     if (mode === 'paused') expect(Math.max(...positions) - Math.min(...positions)).toBeLessThanOrEqual(1);
     else await expect.poll(tailGap).toBeLessThanOrEqual(1);
-    expect(reads).toEqual([3, 4]);
+    expect(reads).toEqual([3, ...Array(Math.ceil(text.length / 16384)).fill(4)]);
   } finally { selection.removeAllRanges(); cancelAnimationFrame(frame); gate.resolve(); finalBody.resolve(); observer.disconnect(); }
 });

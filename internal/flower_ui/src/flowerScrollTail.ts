@@ -146,7 +146,7 @@ export function createFlowerScrollTailController(
     title: HTMLElement; top: number; activated: boolean;
     finished?: boolean; reading?: boolean; range?: 'content';
     fallbacks?: { title: HTMLElement; top: number }[]; turnHeaderID?: string;
-    bodyTarget?: { messageID: string; tag: string; index: number };
+    bodyTarget?: { messageID: string; part?: { tag: string; index: number } };
     textOffset?: { messageID: string; offset: string };
   } | undefined;
   type Gesture = {
@@ -276,8 +276,12 @@ export function createFlowerScrollTailController(
     const tag = title.tagName?.toLowerCase();
     // Markdown completion may replace its DOM while extending the same source
     // prefix. Keep the position of this body element within its message.
-    const bodyTarget = message?.dataset.flowerMessageId && tag && /^(p|pre|li|tr)$/.test(tag)
-      ? { messageID: message.dataset.flowerMessageId, tag, index: [...message.querySelectorAll(tag)].indexOf(title) } : undefined;
+    // A hit between paragraphs can land on the message itself. Its shell
+    // changes when the answer leaves the process, but its identity does not.
+    const part = message && tag && /^(p|pre|li|tr)$/.test(tag)
+      ? { tag, index: [...message.querySelectorAll(tag)].indexOf(title) } : undefined;
+    const bodyTarget = message?.dataset.flowerMessageId && (message === title || part)
+      ? { messageID: message.dataset.flowerMessageId, part } : undefined;
     const textOffset = message?.dataset.flowerMessageId && title.dataset.flowerTextOffset !== undefined
       ? { messageID: message.dataset.flowerMessageId, offset: title.dataset.flowerTextOffset } : undefined;
     return { title, top: title.getBoundingClientRect().top - bounds.top, activated: true, reading: true, fallbacks, turnHeaderID, bodyTarget, textOffset };
@@ -299,10 +303,10 @@ export function createFlowerScrollTailController(
       if (title && title.getBoundingClientRect().height > 0) { anchor.title = title; return true; }
     }
     if (anchor.bodyTarget) {
-      const { messageID, tag, index } = anchor.bodyTarget;
+      const { messageID, part } = anchor.bodyTarget;
       const message = [...node.querySelectorAll<HTMLElement>('[data-flower-message-id]')]
         .find(element => element.dataset.flowerMessageId === messageID);
-      const title = message?.querySelectorAll<HTMLElement>(tag)[index];
+      const title = part ? message?.querySelectorAll<HTMLElement>(part.tag)[part.index] : message;
       if (title && title.getBoundingClientRect().height > 0) { anchor.title = title; return true; }
     }
     const fallback = anchor.fallbacks?.find(value => value.title.isConnected && node!.contains(value.title) && value.title.getBoundingClientRect().height > 0);

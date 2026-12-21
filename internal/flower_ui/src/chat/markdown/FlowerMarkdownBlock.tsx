@@ -32,6 +32,7 @@ import {
 import { markdownMediaEnUS } from './mediaCopy';
 
 export interface FlowerMarkdownBlockProps {
+  trackParagraph?: (paragraph: HTMLElement) => void;
   content: string;
   userLineBreaks?: boolean;
   /** In read-only reports, keep file paths inert and turn images into links. */
@@ -319,6 +320,8 @@ export const FlowerMarkdownBlock: Component<FlowerMarkdownBlockProps> = (props) 
       }
       cleanups.push(mountMedia(node, mediaSource, mediaState));
     }
+    if (live && token.type === 'paragraph' && element.firstElementChild instanceof HTMLParagraphElement
+      && token.tokens?.length === 1 && token.tokens[0].type === 'text') props.trackParagraph?.(element.firstElementChild);
     let syncParagraph: ((streaming: boolean) => void) | undefined;
     if (token.type === 'paragraph' && props.mediaEnabled) {
       let releasePreview: (() => void) | undefined;

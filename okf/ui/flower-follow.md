@@ -21,7 +21,7 @@ Downward input advances live animation. Opening tools anchors the title. Closing
 
 For one frame after live append, accept real forward travel clipped at the last painted bottom only for wheel overshoot >1 CSS px, unchanged dimensions and no selection, inspection, preparation or retained space. Proximity alone proves nothing.
 
-[AnswerMarkdown](../../internal/flower_ui/src/AnswerMarkdown.tsx) moves live/process/final blocks within a publication matching reader/generation/thread/turn/run/item/block. Retain parser and prose. Restore both native endpoints and direction only for surviving nodes with compatible focus and selection. Release unclaimed blocks at microtask checkpoint. Navigation/revocation ends ownership.
+[Markdown](../../internal/flower_ui/src/AnswerMarkdown.tsx) transfers the parser and DOM across live, process and final rows within a publication. Match reader, generation, thread, turn, run, item and block. Bound deferred offscreen layout by measured paragraph heights and frames. Finish without further input. Anchor paragraph gaps to their message before the enclosing process. Restore surviving selection endpoints and direction if focus and selection permit. Release unclaimed blocks at the microtask checkpoint. Navigation and revocation end ownership.
 
 Refresh paused [reading document](../../internal/flower_ui/src/flowerReadingDocument.ts) from first mounted row. If its former tail ends at root page boundary, sample one same-leaf continuation before publishing to keep row 41 mounted. Earlier history pages normally.
 
