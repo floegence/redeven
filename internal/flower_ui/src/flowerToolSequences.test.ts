@@ -153,6 +153,55 @@ describe('consecutive tool presentation', () => {
       expect(replaced.placed.size).toBe(0);
     } finally { model.dispose(); }
   });
+  it.each(['before', 'after'] as const)('bounds automatic tool members when paging %s and restores the evicted edge', async direction => {
+    const process: ReadingNode = { key: { kind: 'process', id: 'turn' }, revision: 1, created_at: '' };
+    const groups: ReadingNode[] = Array.from({ length: 240 }, (_, index) => ({
+      ...process, key: { kind: 'sequence', id: String(index) }, tool_count: 1,
+    }));
+    const edge = direction === 'before' ? groups[239] : groups[0];
+    const reverse = direction === 'before' ? 'after' : 'before';
+    let protectedID = edge.key.id;
+    const model = createFlowerReadingDocument('thread', async ({ parent, direction, cursor, start_at }) => {
+      const page = { thread_id: 'thread', generation: 1, parent, leaf_id: 'leaf' };
+      if (parent.kind === 'sequence') return { ...page, nodes: [{ ...process, key: { kind: 'item' as const, id: parent.id } }] };
+      const before = direction === 'before';
+      const offset = start_at ? Number(start_at.id) : cursor ? Number(cursor.anchor.id) + (before ? -1 : 1) : before ? groups.length - 1 : 0;
+      const nodes = before ? groups.slice(Math.max(0, offset - 39), offset + 1) : groups.slice(offset, offset + 40);
+      const anchor = (before ? nodes[0] : nodes.at(-1))!.key;
+      const more = before ? anchor.id !== '0' : anchor.id !== '239';
+      return { ...page, nodes, next: more ? { ...page, scope: 'test', anchor } : undefined };
+    }, () => {}, key => key.id === protectedID);
+    try {
+      model.acceptOpening({ thread_id: 'thread', parent: readingRoot, leaf_id: 'leaf', generation: 1, nodes: [process] });
+      await model.open(readingRoot, process.key, direction);
+      await model.loadMembers(process.key, edge.key);
+      for (let page = 1; page < 5; page++) await model.read(process.key, direction);
+      expect(model.rows(process.key)).toContain(edge);
+      expect(model.initialized(edge.key)).toBe(true);
+      protectedID = '';
+      const pinned = direction === 'before' ? groups[150] : groups[89];
+      model.expandSequence(process.key, pinned.key);
+      await model.loadMembers(process.key, pinned.key);
+      await model.read(process.key, direction);
+      expect(model.rows(process.key)).toHaveLength(160);
+      expect(model.initialized(edge.key)).toBe(false);
+      expect(model.initialized(pinned.key)).toBe(true);
+      const retained = model.rows(process.key);
+      const anchor = direction === 'before' ? retained[0] : retained.at(-1)!;
+      await model.loadMembers(process.key, anchor.key);
+      model.expandSequence(process.key, anchor.key);
+      await model.read(process.key, reverse);
+      expect(model.rows(process.key)).toContain(anchor);
+      expect(model.rows(process.key)).toHaveLength(199);
+      expect(model.expanded(anchor.key)).toBe(true);
+      model.close(anchor.key);
+      while (model.hasMore(process.key, reverse)) await model.read(process.key, reverse);
+      expect(model.rows(process.key)).toHaveLength(160);
+      expect(model.rows(process.key)).toContain(edge);
+      await model.loadMembers(process.key, edge.key);
+      expect(model.rows(edge.key)[0].key.id).toBe(edge.key.id);
+    } finally { model.dispose(); }
+  });
   it('never records a member page read as a disclosure choice', async () => {
     const process: ReadingNode = { key: { kind: 'process', id: 'turn' }, revision: 1, created_at: '' };
     const group: ReadingNode = { ...process, key: { kind: 'sequence', id: 'first' } };

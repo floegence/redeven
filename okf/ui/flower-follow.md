@@ -25,6 +25,8 @@ During a live append the browser may clip a wheel at the last painted bottom. Fo
 
 A paused [reading document](../../internal/flower_ui/src/flowerReadingDocument.ts) refreshes forward from its first mounted row. When its former tail process ends at the root page boundary, sample one continuation on the same journal leaf before publication. This keeps the moving answer mounted even at row 41. Preserve ordinary paging in earlier history.
 
+Keep the 160-row sibling window bounded when inline tools load member pages automatically. Release their readers with the evicted edge and restore them on reverse paging. Preserve visible, focused, selected and explicitly expanded rows. A staged refresh cannot evict readers from the published document.
+
 Absorb small transient contractions during live follow. On completion ease a remaining streaming spacer to zero without waiting for another resize. When a short reply only needs position compensation, keep the preceding question stationary until subsequent growth absorbs that space. Keep spacer changes local to the viewport and its end pseudo-element. Respect reduced motion.
 
 # Boundaries

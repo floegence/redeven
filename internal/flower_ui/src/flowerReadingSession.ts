@@ -39,6 +39,7 @@ function protectedNode(viewport: HTMLElement | undefined, key: ReadingKey) {
   }
   const row = viewport.querySelector(selector);
   if (!row) return false;
+  if (key.kind === 'sequence' && row.querySelector('[data-flower-manual-open="true"][aria-expanded="true"]')) return true;
   const rect = row.getBoundingClientRect(), bounds = viewport.getBoundingClientRect();
   return rect.height > 0 && rect.bottom > bounds.top && rect.top < bounds.bottom;
 }

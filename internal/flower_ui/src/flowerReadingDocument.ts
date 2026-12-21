@@ -170,6 +170,13 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
     for (const [child, value] of disclosures) if (value.parent === id) disclosures.delete(child);
   }
 
+  function releaseMembers(key: ReadingKey) {
+    const id = readingIdentity(key), list = opened.get(id);
+    if (key.kind !== 'sequence' || !list) return false;
+    list.lifetime.abort(); list.pending?.controller.abort(); list.pending = undefined;
+    return opened.delete(id);
+  }
+
   function receive(list: Siblings, request: ReadingRequest, page: ReadingPage, expectedGeneration = generation, parent = list.owner, parentLeaf = leaf) {
     if (page.thread_id !== threadID || !sameKey(page.parent, request.parent) || !Number.isSafeInteger(page.generation) || page.generation < 1
       || expectedGeneration && page.generation !== expectedGeneration || !Array.isArray(page.nodes) || page.nodes.length > request.limit) throw new Error('Invalid reading page.');
@@ -199,7 +206,13 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
     let trim = Math.max(0, rows.length - capacity);
     for (let count = 0; count < trim; count++) {
       const key = rows[before ? rows.length - 1 - count : count].key;
-      if (protect(key) || opened.has(readingIdentity(key))) { trim = count; break; }
+      const id = readingIdentity(key), child = opened.get(id);
+      // Single tools load member pages inline without a disclosure. Only an
+      // actual open group or a protected row should pin this page boundary.
+      if (protect(key) || child && (key.kind !== 'sequence' || disclosures.has(id))) { trim = count; break; }
+      // A refresh builds a separate list. Never cancel the published reader
+      // while staging a page that may still be rejected.
+      if (child?.owner === list) releaseMembers(key);
     }
     list[request.direction] = next ? { cursor: next } : undefined;
     if (trim) {
@@ -760,11 +773,7 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
       return loadChildren(owner, row, 'after');
     },
     releaseMembers(key: ReadingKey) {
-      const id = readingIdentity(key), list = opened.get(id);
-      if (key.kind !== 'sequence' || !list) return;
-      list.lifetime.abort(); list.pending?.controller.abort(); list.pending = undefined;
-      opened.delete(id);
-      changed();
+      if (releaseMembers(key)) changed();
     },
     open(parent: ReadingKey, key: ReadingKey, direction: Direction = 'after', automatic = false) {
       interruptNavigation();
