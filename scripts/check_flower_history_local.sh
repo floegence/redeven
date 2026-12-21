@@ -14,6 +14,7 @@ browser_tests=(
   src/ui/FlowerSurface.liveProcessSpacing.browser.test.tsx
   src/ui/FlowerSurface.assistantPublication.browser.test.tsx
   src/ui/FlowerSurface.replyContinuity.browser.test.tsx
+  src/ui/FlowerSurface.streamingStability.browser.test.tsx
   src/ui/FlowerSurface.streamingLinkScroll.browser.test.tsx
   src/ui/FlowerSurface.readingSequence.browser.test.tsx
   src/ui/FlowerSurface.pagedSend.browser.test.tsx

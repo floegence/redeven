@@ -465,11 +465,14 @@ describe('Redi complete interaction subtree stability', () => {
     for (const button of runtime.querySelectorAll<HTMLButtonElement>('.flower-tool-sequence-toggle[aria-expanded="false"]')) button.click();
     await waitFor(() => runtime.querySelectorAll('[data-flower-activity-item-id]').length === 11);
     for (const button of runtime.querySelectorAll<HTMLButtonElement>('[data-flower-disclosure-trigger][aria-expanded="false"]')) button.click();
-    await waitFor(() => runtime.querySelectorAll('.flower-activity-inline-details[data-state="open"]').length === 10);
+    await expect.poll(() => runtime.querySelectorAll('.flower-activity-inline-details[data-state="open"]').length, { timeout: 5000 }).toBe(10);
     const roots = [...runtime.querySelectorAll('.flower-activity-inline-details')];
     for (const selector of ['.flower-activity-terminal-output', '.flower-activity-file-read', '.flower-activity-structured-rows', '.flower-activity-todo-list', '.flower-activity-web-panel', '.flower-activity-file-diff-file', '.flower-activity-inline-detail-line', '.flower-activity-error-panel', '.flower-activity-question-panel', '.flower-activity-subagents-panel', '.flower-activity-web-fetch-panel']) expect(runtime.querySelector(selector), selector).not.toBeNull();
     const button = runtime.querySelector<HTMLButtonElement>('[data-flower-activity-item-id="tool-1"] .flower-activity-file-actions button')!;
-    button.focus();
+    // Terminal reads require a visible row. Focusing the file must not scroll it away.
+    runtime.querySelector('[data-flower-activity-item-id="tool-0"]')!.scrollIntoView({ block: 'center' });
+    await waitFor(() => fixture.calls.terminal === 1);
+    button.focus({ preventScroll: true });
     const code = runtime.querySelector('.flower-activity-file-read-content code')!.firstChild!;
     const range = document.createRange(); range.setStart(code, 0); range.setEnd(code, 14);
     window.getSelection()!.removeAllRanges(); window.getSelection()!.addRange(range);
@@ -483,7 +486,7 @@ describe('Redi complete interaction subtree stability', () => {
       constructor(callback: ResizeObserverCallback) { super(callback); observerStarts += 1; }
     });
     onTestFinished(() => { vi.unstubAllGlobals(); animation.mockRestore(); observer.disconnect(); window.getSelection()?.removeAllRanges(); });
-    await waitFor(() => fixture.calls.terminal === 1);
+    expect(fixture.calls.terminal).toBe(1);
     const requests = { ...fixture.calls };
     await unrelatedUpdates(fixture);
     // A burst of 300 complete baselines yields between commits; interaction stays live.
