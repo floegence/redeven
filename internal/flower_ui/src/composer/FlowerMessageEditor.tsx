@@ -5,7 +5,7 @@ import { ArrowUp, ChevronRight, Plus, Refresh, X, XCircle } from '@floegence/flo
 import { FileItemIcon } from '@floegence/floe-webapp-core/file-browser';
 import type { FlowerSurfaceCopy } from '../copy';
 import type { FlowerAttachmentCapability, FlowerAttachmentStagingScope, FlowerSurfaceAdapter } from '../contracts/flowerSurfaceContracts';
-import { flowerComposerDraftAttachments, type FlowerComposerDraftReference, type FlowerComposerDraftSession } from './createFlowerComposerDraftCoordinator';
+import { manualReference, flowerComposerDraftAttachments, type FlowerComposerDraftReference, type FlowerComposerDraftSession } from './createFlowerComposerDraftCoordinator';
 import type { FlowerAttachmentController, FlowerAttachmentItem } from '../attachments/createFlowerAttachmentController';
 import { FlowerAttachmentLane } from '../attachments/FlowerAttachmentLane';
 import { FLOWER_INLINE_TEXT_CODE_POINT_LIMIT, decideFlowerTextPaste, inspectFlowerText, replaceFlowerTextSelection } from '../attachments/flowerAttachmentModel';
@@ -71,7 +71,7 @@ export function FlowerMessageEditor(props: {
   const overLimit = () => (inspectFlowerText(draft().value.text)?.codePoints ?? 0) > FLOWER_INLINE_TEXT_CODE_POINT_LIMIT;
   const sendDisabled = () => props.readOnly || props.state === 'submitting' || props.state !== 'unknown' && (
     composing() || overLimit() || attachments().items.some(item => item.status !== 'staged_ready')
-    || !hasVisibleFlowerText(draft().value.text) && !draft().value.references.some(reference => reference.kind !== 'page_context') && !attachments().items.length);
+    || !hasVisibleFlowerText(draft().value.text) && !draft().value.references.some(manualReference) && !attachments().items.length);
   const sendLabel = () => props.state === 'unknown' ? props.copy.chat.messageEditRetry
     : props.canStop ? props.copy.chat.messageEditStopSend : props.copy.chat.messageEditSend;
   const unsubscribeDraft = session.subscribe(setDraft);

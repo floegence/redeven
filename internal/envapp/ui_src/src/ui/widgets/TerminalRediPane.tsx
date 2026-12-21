@@ -7,6 +7,10 @@ import { RediIcon } from '../icons/RediIcon';
 import { useI18n } from '../i18n';
 import { useEnvContext } from '../pages/EnvContext';
 import type { TerminalSharing, TerminalEligibility } from './TerminalSharing';
+import { createTerminalReferenceSource } from './terminalReferenceSource';
+import type { SemanticTerminalViewportHandle } from './semanticTerminalViewport';
+import { terminalReferenceText } from '../i18n/locales/terminalReferences';
+import { useTerminalPreferences } from '../services/terminalPreferences';
 import './terminal-redi.css';
 
 const EnvAIPage = lazy(() => import('../pages/EnvAIPage').then((m) => ({ default: m.EnvAIPage })));
@@ -30,12 +34,11 @@ type Props = {
   visible: boolean;
   selected: boolean;
   sharing: TerminalSharing;
+  viewport: () => SemanticTerminalViewportHandle | undefined;
   close: () => void;
   locate: (sessionID: string) => void;
   useProject?: ProjectChatDestination;
 };
-
-export type TerminalQuote = { text: string; truncated: boolean };
 
 // One controller per source, independent of layout and focus. Only a visible
 // pane loads the conversation surface. A view never stores a thread or grant.
@@ -45,7 +48,12 @@ export function createTerminalRedi(props: Props) {
   const sharing = props.sharing,
     copy = sharing.copy;
   const grant = () => sharing.grant(props.id);
-  const [quote, setQuote] = createSignal<TerminalQuote>();
+  const preferences = useTerminalPreferences();
+  const references = createTerminalReferenceSource({
+    title: () => props.title, viewport: () => disposed ? undefined : props.viewport(),
+    locale: i18n.locale, copy: () => terminalReferenceText[i18n.locale()],
+    mode: preferences.referenceMode, save: preferences.setReferenceMode,
+  });
   const [attached, attach] = createSignal(true);
   const [mounted, setMounted] = createSignal(false);
   const [opened, setOpened] = createSignal(false);
@@ -72,7 +80,7 @@ export function createTerminalRedi(props: Props) {
         setMounted(false);
         setOpened(false);
         setDetails(undefined);
-        setQuote(undefined);
+        references.reset();
         setRecent([]);
         setTitles({});
         setThread('');
@@ -89,14 +97,14 @@ export function createTerminalRedi(props: Props) {
     else setMenu(false);
   });
   const focusComposer = () => requestFocus((n) => n + 1);
-  function ask(selection?: TerminalQuote) {
+  function ask(request: ReturnType<typeof references.prepare>) {
     batch(() => {
-      if (selection) setQuote(selection);
       if (props.useProject) openProject(grant()?.thread_id || '');
       else {
         if (grant() && !sending()) selectThread(grant().thread_id);
         focusComposer();
       }
+      if (request) references.setRequest(request);
     });
   }
   function remember(id: string, title?: string) {
@@ -113,8 +121,12 @@ export function createTerminalRedi(props: Props) {
   function selectThread(id: string) {
     if (sending()) return;
     if (id !== thread()) {
-      setThread(id);
-      if (!id) parts()?.newConversation?.();
+      const request = id ? undefined : references.prepare();
+      batch(() => {
+        setThread(id);
+        if (!id) parts()?.newConversation?.();
+        references.setRequest(request);
+      });
     }
     remember(id);
     setMenu(false);
@@ -207,12 +219,7 @@ export function createTerminalRedi(props: Props) {
     get sourceID() {
       return props.id;
     },
-    get selection() {
-      const value = quote();
-      return value
-        ? { ...value, label: copy().selection + ' · ' + props.title, consume: () => setQuote(undefined) }
-        : undefined;
-    },
+    references: references.source,
     capture(permission, running, queue, currentThread) {
       if (!attached()) return;
       if (disposed) return copy().blocked;
@@ -473,5 +480,9 @@ export function createTerminalRedi(props: Props) {
       </ErrorBoundary>
     </aside>
   );
-  return { id: props.id, Header, Body, ask, focusComposer };
+  function prepare(selected?: string) {
+    if (!selected?.trim() && (grant() || (!props.useProject && thread()))) return;
+    return references.prepare(selected);
+  }
+  return { id: props.id, Header, Body, ask, prepare, focusComposer };
 }

@@ -53,6 +53,8 @@ export type SemanticTerminalViewportHandle = Readonly<{
   getTerminalInfo(): Readonly<{ rows: number; cols: number; bufferLength: number }>;
   readBufferLine(row: number, options?: Readonly<{ trimRight?: boolean }>): string;
   getVisibleScreenText(): string;
+  /** Separate the live frame from the user's scrolled viewport. Never fetch scrollback. */
+  referenceView?(): { history: boolean; screen: () => string } | undefined;
   getSelectionText(): string;
   hasSelection(): boolean;
   copySelection(source: 'shortcut' | 'command'): Promise<SemanticTerminalCopyResult>;

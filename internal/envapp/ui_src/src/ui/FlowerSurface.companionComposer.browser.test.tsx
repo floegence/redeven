@@ -1,5 +1,7 @@
 import '../index.css';
 import './flower-feature.css';
+import { createTerminalReferenceSource } from './widgets/terminalReferenceSource';
+import { terminalReferenceText } from './i18n/locales/terminalReferences';
 import './widgets/terminal-redi.css';
 
 import { expect, it, onTestFinished, vi } from 'vitest';
@@ -188,4 +190,117 @@ it('treats a measured zero-width control viewport as no space rather than restor
   await frame(); await frame(); await frame();
   expect(runtime.querySelectorAll('[data-flower-composer-inline-item]')).toHaveLength(0);
   expect(runtime.querySelector('.flower-composer-more-button')).not.toBeNull();
+});
+
+it('offers a live terminal reference without a file root and freezes only on selection', async () => {
+  const read = vi.fn(() => ({ label: 'Screen · Example', text: 'pnpm test\n  failure 🪷', truncated: false }));
+  const runtime = renderSurfaceWithAdapterProps({ ...adapter(true), listWorkingDirectoryEntries: undefined }, {
+    presentation: 'full', engaged: true, transcriptVisible: true,
+    embeddedConversation: {
+      scope: 'ordinary:terminal:example', ordinaryDraft: true, controlledThread: true, locateTerminal: vi.fn(),
+      terminal: { sourceID: 'example', attached: false, capture: () => undefined, render: () => null,
+        references: { key: 'example', title: 'Example', kinds: () => ['screen'], read,
+          copy: terminalReferenceText['en-US'], save: vi.fn() } },
+      render: parts => <div class="tr-chat"><div class="flower-surface flower-surface-companion relative flex h-full min-h-0 flex-col">
+        <FlowerConversationLayout parts={parts} transcriptClass="tr-transcript" composerClass="tr-composer" />{parts.actionOverlays}
+      </div></div>,
+    },
+  });
+  runtime.className = 'terminal-work-area';
+  Object.assign(runtime.style, { width: '720px', height: '480px' });
+  const editor = () => runtime.querySelector<HTMLTextAreaElement>('.flower-composer textarea')!;
+  await waitFor(() => Boolean(editor()));
+  await userEvent.click(editor());
+  await userEvent.fill(editor(), '请分析@terminal');
+  const option = page.getByRole('option', { name: /Terminal screen/ });
+  await expect.element(option).toBeVisible();
+  expect(read).not.toHaveBeenCalled();
+  await userEvent.keyboard('{Tab}');
+  await expect.poll(() => editor().value).toBe('请分析');
+  expect(read).toHaveBeenCalledExactlyOnceWith('screen');
+  await expect.element(page.getByText('Screen · Example', {exact:true})).toBeVisible();
+  await userEvent.keyboard('@{Enter}');
+  await expect.poll(() => read.mock.calls.length).toBe(2);
+  expect(runtime.querySelectorAll('.flower-composer-reference-chip')).toHaveLength(1);
+  expect(document.activeElement).toBe(editor());
+});
+
+it('keeps history opt-in, selections and repository mentions independent in a Project composer with sharing off', async () => {
+  await page.viewport(1280, 900);
+  let selected = '';
+  let live = 'live screen';
+  let visible = '  frozen history 🪷';
+  const references = createTerminalReferenceSource({
+    viewport: () => ({ referenceView: () => ({ history: true, screen: () => live }),
+      getVisibleScreenText: () => visible, hasSelection: () => !!selected, getSelectionText: () => selected }),
+    title: () => 'Build', locale: () => 'en-US', copy: () => terminalReferenceText['en-US'], mode: () => 'automatic', save: vi.fn(),
+  });
+  references.setRequest(references.prepare());
+  const source = adapter(true);
+  const runtime = renderSurfaceWithAdapterProps(source, {
+    presentation: 'full', engaged: true, transcriptVisible: true,
+    embeddedConversation: {
+      scope: 'project:demo:role', controlledThread: true, repositories: [{ name: 'Atlas', path: '/workspace/atlas' }],
+      terminal: { sourceID: 'a', attached: false, capture: () => undefined, render: () => null, references: references.source },
+      render: parts => <div class="flower-surface flower-surface-companion relative flex h-full min-h-0 flex-col">
+        <FlowerConversationLayout parts={parts} transcriptClass="tr-transcript" composerClass="tr-composer" />{parts.actionOverlays}
+      </div>,
+    },
+  });
+  Object.assign(runtime.style, { width: '610px', height: '670px' });
+  const chips = () => runtime.querySelectorAll('.flower-composer-reference-chip');
+  await expect.element(page.getByText('Choose a view to quote')).toBeVisible();
+  expect(chips()).toHaveLength(0);
+  visible = 'scrolled again';
+  await page.getByRole('button', { name: 'Visible history' }).click();
+  await expect.poll(() => chips().length).toBe(1);
+  selected = '  selection';
+  const field = runtime.querySelector<HTMLTextAreaElement>('.flower-composer textarea')!;
+  await userEvent.fill(field, 'Inspect @selection');
+  await page.getByRole('option', { name: /Selection/ }).click();
+  await expect.poll(() => chips().length).toBe(2);
+  selected = '';
+  references.setRequest(references.prepare('  selection'));
+  await userEvent.fill(field, 'Inspect @');
+  await expect.element(page.getByRole('option', { name: /Atlas/ })).toBeVisible();
+  await page.getByRole('option', { name: /Terminal screen/ }).click();
+  await expect.poll(() => chips().length).toBe(3);
+  live = 'changed before send';
+  await userEvent.keyboard('{Enter}');
+  await vi.waitFor(() => expect(source.launchTurn).toHaveBeenCalledOnce());
+  const input = vi.mocked(source.launchTurn).mock.calls[0][0];
+  expect(input.terminal_share).toBeUndefined();
+  expect(input.prompt).toBe('Inspect');
+  expect(input.context_action).toMatchObject({ context: ['  frozen history 🪷', '  selection', 'live screen'].map(text => ({
+    kind: 'reference_snapshot', reference_snapshot: { kind: 'terminal', text },
+  })) });
+});
+
+it('keeps an empty terminal draft empty after its automatic selection is removed and Ask is repeated', async () => {
+  let selected = 'first selection';
+  const references = createTerminalReferenceSource({
+    viewport: () => ({ referenceView: () => ({ history: false, screen: () => 'later output' }),
+      getVisibleScreenText: () => '', hasSelection: () => !!selected, getSelectionText: () => selected }),
+    title: () => 'Build', locale: () => 'en-US', copy: () => terminalReferenceText['en-US'], mode: () => 'automatic', save: vi.fn(),
+  });
+  references.setRequest(references.prepare());
+  selected = '';
+  const runtime = renderSurfaceWithAdapterProps(adapter(true), {
+    presentation: 'full', engaged: true, transcriptVisible: true,
+    embeddedConversation: {
+      scope: 'ordinary:terminal:repeat', ordinaryDraft: true, controlledThread: true,
+      terminal: { sourceID: 'a', attached: false, capture: () => undefined, render: () => null, references: references.source },
+      render: parts => <div class="flower-surface flower-surface-companion relative flex h-full min-h-0 flex-col">
+        <FlowerConversationLayout parts={parts} transcriptClass="tr-transcript" composerClass="tr-composer" />{parts.actionOverlays}
+      </div>,
+    },
+  });
+  Object.assign(runtime.style, { width: '580px', height: '540px' });
+  await expect.element(page.getByRole('button', { name: /^Selection · Build/ })).toBeVisible();
+  await userEvent.click(runtime.querySelector<HTMLButtonElement>('.flower-composer-reference-chip-remove')!);
+  references.setRequest(references.prepare());
+  await expect.poll(() => references.source.request).toBeUndefined();
+  expect(runtime.querySelector('.flower-composer-reference-chip')).toBeNull();
+  references.setRequest(references.prepare('explicit selection'));
+  await expect.element(page.getByRole('button', { name: /^Selection · Build/ })).toBeVisible();
 });

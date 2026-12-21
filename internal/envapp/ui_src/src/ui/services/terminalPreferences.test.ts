@@ -52,5 +52,9 @@ it('keeps device font and input choices outside the palette library',()=>{
   const save=vi.fn();
   ensureTerminalPreferencesInitialized({key:key=>key,load:<T>(_key:string,fallback:T)=>fallback,save:vi.fn(),debouncedSave:save,remove:vi.fn(),clearAll:vi.fn()});
   const prefs=useTerminalPreferences(); expect(prefs.fontFamilyId()).toBe('jetbrains'); expect(prefs.followInput()).toBe(true);
+  expect(prefs.referenceMode()).toBe('ask');
+  prefs.setReferenceMode('selected');
+  expect(prefs.referenceMode()).toBe('selected');
+  expect(save).toHaveBeenCalledWith('terminal:ask_reference', 'selected');
   prefs.setFollowInput(false); expect(save).toHaveBeenCalledWith('terminal:follow_input',false);
 });

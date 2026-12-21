@@ -3663,6 +3663,11 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
   const chatPanes = createMemo(() => splitWorkspaceItems(renderedLayout()).filter(id => rediSource(id)));
   const chatControllers = mapArray(() => renderableSessions().map(session => session.id), id => createTerminalRedi({
     id, sharing, locate: locateTerminal,
+    viewport: () => {
+      viewportRegistrySeq();
+      if (!connected() || !sessions().some(session => session.id === id)) return;
+      return viewportRegistry.get(id);
+    },
     get title() { return sessionListItemById().get(id)?.title || id; },
     get selected() { return workspace.activeChat() === rediPaneId(id); },
     get visible() {
@@ -4613,6 +4618,8 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
     setTerminalSidebarMenu(null);
     const chat = chatBySource().get(id);
     if (!chat || splitUnavailable()) return;
+    // Freeze before docking changes the grid, active tab, selection or focus.
+    const request = chat.prepare(selection);
     if (!workspace.displayedPaneIds().includes(id) || sessionDrawerOpen()) sessionSelection.commitNow(id);
     if (!props.useProjectChat) {
       const pane = rediPaneId(id);
@@ -4626,9 +4633,7 @@ function TerminalPanelInner(props: TerminalPanelInnerProps = {}) {
       }
       selectWorkspacePane(pane);
     }
-    const text = selection?.trim();
-    const chars = text ? Array.from(text) : [];
-    chat.ask(text ? { text: chars.slice(0, MAX_INLINE_TERMINAL_CONTEXT_CHARS).join(''), truncated: chars.length > MAX_INLINE_TERMINAL_CONTEXT_CHARS } : undefined);
+    chat.ask(request);
   };
   const askMenu = (id: string, selection?: string): FloatingContextMenuItem => {
     const item = { id: 'ask-flower', label: i18n.t('terminal.askFlower'), icon: RediContextMenuIcon, disabled: splitUnavailable() };

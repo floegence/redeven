@@ -16,7 +16,7 @@ const state = vi.hoisted(() => ({
   access: () => ({ phase: 'ready', generation: 0 }), permission: () => true,
   sessions: () => [{ id: 'session-a', name: 'Session A' }, { id: 'session-b', name: 'Session B' }],
   editors: [] as EditorProps[],
-  preferences: { userTheme: () => 'system', fontSize: () => 12, fontFamilyId: () => 'jetbrains', mobileInputMode: () => 'floe', followInput: () => true, workIndicatorEnabled: () => true,
+  preferences: { referenceMode: () => 'ask', setReferenceMode: vi.fn(), userTheme: () => 'system', fontSize: () => 12, fontFamilyId: () => 'jetbrains', mobileInputMode: () => 'floe', followInput: () => true, workIndicatorEnabled: () => true,
     setUserTheme: vi.fn(), setFontSize: vi.fn(), setFontFamily: vi.fn(), setMobileInputMode: vi.fn(), setFollowInput: vi.fn(), setWorkIndicatorEnabled: vi.fn() },
 }));
 vi.mock('@floegence/floe-webapp-core', () => ({ useResolvedFloeConfig: () => ({ persist: {} }), useTheme: () => ({ resolvedTheme: () => 'light' }) }));
@@ -24,7 +24,7 @@ vi.mock('@floegence/floe-webapp-core/ui', () => ({
   Button: (props: any) => <button disabled={props.disabled} onClick={props.onClick}>{props.children}</button>,
   Select: (props: any) => <select aria-label={props.ariaLabel ?? props['aria-label']} value={props.value} onChange={event => props.onChange(event.currentTarget.value)}>{props.options.map((option: any) => <option value={option.value} disabled={option.disabled}>{option.label}</option>)}</select>,
 }));
-vi.mock('../../i18n', () => ({ useI18n: () => ({ t: (key: string, values?: { number: number }) => values ? `${key} ${values.number}` : key }) }));
+vi.mock('../../i18n', () => ({ useI18n: () => ({ locale: () => 'en-US', t: (key: string, values?: { number: number }) => values ? `${key} ${values.number}` : key }) }));
 vi.mock('../EnvContext', () => ({ useEnvContext: () => ({ resourceCacheAccess: () => state.access(), env: () => ({ permissions: { can_read: true, can_write: state.permission(), can_execute: true } }), openSettings: state.open }) }));
 vi.mock('./EnvSettingsPageContext', () => ({ useEnvSettingsPage: () => ({ canInteract: () => state.access().phase === 'ready', canAdmin: () => state.permission() }) }));
 vi.mock('../../services/terminalSessionCatalog', () => ({ useTerminalSessionCatalog: () => ({ sessions: () => state.sessions(), refresh: state.refresh }) }));
@@ -77,6 +77,15 @@ function owner(widgetID: string | null = null, session = 'session-a') {
   const unregister = registry.register(entry); return { entry, configure, attach, takeover, setControllers, setReady, unregister };
 }
 const limits = { max_lines: 5000, max_bytes: 1024 * 1024 };
+
+it('configures new-chat reference privacy from the terminal defaults', async () => {
+  await mount();
+  const control = host.querySelector<HTMLSelectElement>('select[aria-label="Terminal references in new chats"]')!;
+  expect([...control.options].map(option => option.value)).toEqual(['ask', 'automatic', 'selected', 'off']);
+  control.value = 'selected';
+  control.dispatchEvent(new Event('change', { bubbles: true }));
+  expect(state.preferences.setReferenceMode).toHaveBeenCalledWith('selected');
+});
 
 it('discovers catalog sessions, Workbench widgets and controlled container exec without attaching', async () => {
   await mount(); const exec = owner(null, 'exec-a'); await settle();
@@ -295,10 +304,13 @@ it('settles an accepted widget PUT after navigation without replaying it', async
 
 it('keeps active local preference actions available and retires them on disposal', async () => {
   await mount(); const current = editor(); expect(current.retentionCanManage).toBe(true);
+  const mode = host.querySelector<HTMLSelectElement>('select[aria-label="Terminal references in new chats"]')!;
+  mode.value = 'off'; mode.dispatchEvent(new Event('change', { bubbles: true }));
   expect(current.onThemeChange('light')).toBe(true); current.onFontSizeChange(18); current.onFontFamilyChange('iosevka');
   current.onFollowInputChange?.(false); current.onMobileInputModeChange('system'); current.onWorkIndicatorEnabledChange(false);
   for (const value of Object.values(state.preferences)) if (vi.isMockFunction(value)) expect(value).toHaveBeenCalledOnce();
   dispose?.(); dispose = undefined;
+  mode.value = 'automatic'; mode.dispatchEvent(new Event('change', { bubbles: true }));
   expect(current.onThemeChange('dark')).toBe(false); current.onFontSizeChange(12); current.onFontFamilyChange('jetbrains');
   current.onFollowInputChange?.(true); current.onMobileInputModeChange('floe'); current.onWorkIndicatorEnabledChange(true);
   for (const value of Object.values(state.preferences)) if (vi.isMockFunction(value)) expect(value).toHaveBeenCalledOnce();

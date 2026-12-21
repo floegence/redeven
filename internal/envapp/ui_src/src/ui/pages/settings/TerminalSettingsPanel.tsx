@@ -1,3 +1,4 @@
+import { terminalReferenceText } from '../../i18n/locales/terminalReferences';
 import type { TerminalHistoryRetentionLimits } from '@floegence/floeterm-terminal-web/live';
 import type { RuntimeWorkbenchLayoutSnapshot } from '../../workbench/runtimeWorkbenchLayout';
 import { For, Show, createEffect, createMemo, createResource, createSignal, onCleanup, on, untrack } from 'solid-js';
@@ -40,6 +41,8 @@ function reconcileTerminalSettingsSnapshot(previous: RuntimeWorkbenchLayoutSnaps
 
 export function TerminalSettingsPanel(props: { resource?: string; openDesignThread?: (thread:string) => void }) {
   const i18n = useI18n(), env = useEnvContext(), ctx = useEnvSettingsPage();
+  const refs = () => terminalReferenceText[i18n.locale()];
+  const modes = ['ask', 'automatic', 'selected', 'off'] as const;
   const host = useSettingsPanelHost();
   const catalog = useTerminalSessionCatalog();
   const attachments = useTerminalSettingsAttachments();
@@ -149,6 +152,14 @@ export function TerminalSettingsPanel(props: { resource?: string; openDesignThre
     const geometry = () => selected?.kind === 'widget' ? widgetState(selected.id)?.state : null;
     const shared = () => geometry()?.kind === 'terminal' ? geometry() as Extract<NonNullable<ReturnType<typeof geometry>>, { kind: 'terminal' }> : null;
     return <fieldset disabled={!controlsEnabled()} class="min-w-0">
+      <Show when={!selected}>
+        <label class="mb-4 flex flex-wrap items-center justify-between gap-2 text-sm">
+          {refs().settings}
+          <Select section="terminal" ariaLabel={refs().settings} value={preferences.referenceMode()}
+            options={modes.map(value => ({ value, label: refs()[value] }))}
+            onChange={value => { const mode = modes.find(item => item === value); if (mode && canEdit()) preferences.setReferenceMode(mode); }} />
+        </label>
+      </Show>
       <TerminalSettingsDialog embedded open
         sharedHistoryDefaults={historyDefaults()} onHistoryDefaultsSaved={setHistoryDefaults}
         fontReadOnly={selected?.kind === 'widget' && !env.env()?.permissions?.can_write}

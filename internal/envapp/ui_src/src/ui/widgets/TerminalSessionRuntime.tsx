@@ -1025,6 +1025,11 @@ export function TerminalSessionRuntime(props: TerminalSessionRuntimeProps) {
       return options?.trimRight === false ? text : text.trimEnd();
     },
     getVisibleScreenText: () => frameText(currentFrame()),
+    referenceView: () => {
+      const frame = latestPresentation?.frame;
+      if (disposed || loading() !== 'idle' || runtimeError() || !attached || !runtimeAttachGeneration || !frame) return;
+      return { history: historyProjected(), screen: () => frameText(frame) };
+    },
     getSelectionText: () => renderer?.getSelectionText() ?? '',
     hasSelection: () => renderer?.hasSelection() ?? false,
     copySelection: (source) => copySelection(source) as Promise<SemanticTerminalCopyResult>,

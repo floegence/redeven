@@ -7,6 +7,7 @@ import { applyFlowerChildChange, type FlowerChildChange } from './flowerChildDir
 import { createPermissionHint } from './composer/createPermissionHint';
 import { createMessageEditAvailability } from './composer/createMessageEditAvailability';
 import { FlowerMessageEditor } from './composer/FlowerMessageEditor';
+import { readingMessage } from './flowerReadingMessageProjection';
 import { FlowerReadingBody, FlowerReadingMessage, useReadingMessageOwner } from './FlowerReadingMessage';
 import { FlowerConversationTimeline } from './FlowerConversationTimeline';
 import { FlowerComposerEntry, FlowerComposerFooter, FlowerMessageBubble } from './chat/FlowerConversationPresentation';
@@ -52,6 +53,8 @@ import { FlowerCompanionReadiness } from './FlowerCompanionReadiness';
 import { FlowerGoalIcon } from './FlowerGoalIcon';
 import { flowerToolCallPreviewIdentity } from './toolCallPreview';
 import { flowerQueuedDraftReferences } from './composer/flowerQueuedDraft';
+import { createTerminalComposerReferences } from './composer/createTerminalComposerReferences';
+import { terminalCandidates, type TerminalReferenceSource, type TerminalCandidate } from './composer/terminalReferences';
 import { flowerDraftContextAction, flowerDraftPrompt, flowerDraftReferenceIdentity, flowerDraftReferenceContextItem, flowerDraftReferenceDescription } from './composer/flowerDraftReferenceModel';
 import { parseThreadReferenceSnapshot, type ThreadReferenceSnapshot } from './contextActionWire';
 import { withFlowerModelDirectory } from './modelDirectory';
@@ -333,7 +336,7 @@ import { flowerThreadActivityRevision } from './flowerThreadListRefresh';
 import { FlowerReasoningControl } from './ReasoningControl';
 import {
   type FlowerComposerDraftCoordinator,
-  hasOrdinaryFlowerDraft,
+  hasOrdinaryFlowerDraft, manualReference,
   isOrdinaryFlowerDraft,
   ordinaryFlowerDrafts,
   flowerComposerDraftAttachments,
@@ -680,7 +683,7 @@ export type FlowerEmbeddedConversation = Readonly<{
   terminal?: Readonly<{
     sourceID: string;
     attached: boolean;
-    selection?: Readonly<{ label: string; text: string; truncated: boolean; consume: () => void }>;
+    references?: TerminalReferenceSource;
     render: (permission: FlowerPermissionType | undefined, active: boolean) => JSX.Element;
     capture: (permission: FlowerPermissionType | undefined, active: boolean, queue: boolean, threadID: string) => FlowerTurnLaunchInput['terminal_share'] | string;
   }>;
@@ -2269,7 +2272,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         const controller = attachmentControllerFor(edit.sessionKey);
         const snapshot = controller.snapshot();
         if (snapshot.items.some(item => item.status !== 'staged_ready')) return;
-        if (!hasVisibleFlowerText(draft.text) && !snapshot.items.length && !draft.references.some(reference => reference.kind !== 'page_context')) return;
+        if (!hasVisibleFlowerText(draft.text) && !snapshot.items.length && !draft.references.some(manualReference)) return;
         const inspection = inspectFlowerText(draft.text);
         if (!inspection || inspection.codePoints > FLOWER_INLINE_TEXT_CODE_POINT_LIMIT) return;
         const retained = new Map(edit.source.reference_ids.map((id, index) => [`restored:${index}`, id]));
@@ -7923,7 +7926,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         return;
       }
       const frozenReferences = frozenDraft.references;
-      if (!prompt && readyItems.length === 0 && !frozenReferences.some(reference => reference.kind !== 'page_context')) {
+      if (!prompt && readyItems.length === 0 && !frozenReferences.some(manualReference)) {
         notifyComposerError(copy().chat.enterMessageBeforeSending);
         return;
       }
@@ -8600,23 +8603,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     setThreadLoadError('');
     returnToChat();
   }));
-  createEffect(() => {
-    const embedded = props.embeddedConversation;
-    const quote = embedded?.terminal?.selection;
-    if (!quote || !surfaceEngaged() || pendingThreadSelection() || trimString(embedded?.threadID) !== trimString(selectedThreadID())) return;
-    const operation = currentComposerDraftOperation();
-    if (draftSubmissionActive(reactiveDraftSnapshotFor(operation.sessionKey).value)) return;
-    untrack(() => {
-      const {label,text,truncated} = quote;
-      const reference: FlowerComposerDraftReference = { kind:'snapshot', local_id:secureRandomUUID(), label,
-        snapshot: { kind:'terminal', label, text, truncated } };
-      const result = operation.session.mutate(value => ({...value,references:[...value.references, reference]}));
-      updateComposerSessionDraft(operation.sessionKey, draft => ({...draft,references:result.snapshot.value.references}));
-      quote.consume();
-      setComposerReferenceAnnouncement(copy().chat.composerReferenceAdded(label));
-      requestComposerFocus();
-    });
-  });
   let consumedEmbeddedRequest: { scope: string; nonce: number } | undefined;
   createEffect(() => {
     const embedded = props.embeddedConversation;
@@ -9113,9 +9099,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       setContextSnapshotPreview(null);
       return;
     }
-    const sourceEntry = selectedTimelineEntries().find((entry) => (
-      entry.type === 'message' && entry.message.id === preview.message_id
-    ));
     if (preview.canonical_reference) {
       const scope = preview.canonical_reference;
       const references = scope.queue_id
@@ -9126,6 +9109,15 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     }
     const queuedSource = selectedQueueDockRows().find(row => `queued:${row.canonical?.queue_id ?? row.requestKey}` === preview.message_id);
     const queuedTurn = queuedSource?.canonical;
+    // Published input rows leave the live timeline. Validate the snapshot against
+    // the same message projection that owns the clicked chip after publication.
+    mainReading.revision();
+    const owner = mainReading.current();
+    const published = owner?.threadID === preview.thread_id
+      ? owner.document.publishedInputs().find(row => row.key.id === preview.message_id) : undefined;
+    const sourceEntry = published ? readingMessage(preview.thread_id, published) : selectedTimelineEntries().find(entry => (
+      entry.type === 'message' && entry.message.id === preview.message_id
+    ));
     const display = sourceEntry?.type === 'message'
       ? parseChatMessageReferences(sourceEntry.message.references)
       : parseChatMessageReferences(queuedTurn?.references) ?? parseChatContextAction(queuedTurn?.context_action ?? queuedSource?.transport?.input.context_action);
@@ -10955,7 +10947,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   });
   const composerReferences = createMemo(() => currentComposerSessionDraft().references);
   const composerHasReferences = createMemo(() => composerReferences().length > 0);
-  const composerHasExplicitReferences = createMemo(() => composerReferences().some(reference => reference.kind !== 'page_context'));
+  const composerHasExplicitReferences = createMemo(() => composerReferences().some(manualReference));
   const [composerSnapshotPreviewID, setComposerSnapshotPreviewID] = createSignal<{ sessionKey: string; localID: string }>();
   const composerSnapshotPreview = createMemo(() => {
     const target = composerSnapshotPreviewID();
@@ -11384,9 +11376,27 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       if (generation === referencePreviewGeneration && !surfaceDisposed) setReferenceOpenBusy(false);
     }
   };
+  const terminalSource = () => props.embeddedConversation?.terminal?.references;
+  const terminalEditorActive = () => surfaceEngaged() && !pendingThreadSelection()
+    && trimString(props.embeddedConversation?.threadID) === trimString(selectedThreadID())
+    && !draftSubmissionActive(reactiveDraftSnapshotFor(currentComposerSessionKey()).value);
+  const terminalReferences = createTerminalComposerReferences({
+    source: terminalSource, sessionKey: currentComposerSessionKey, session: () => draftSessionFor(currentComposerSessionKey()),
+    active: terminalEditorActive, editable: () => terminalEditorActive() && composerReferenceRemovalAllowed(),
+    newThread: () => !selectedThreadID(), error: notifyComposerError,
+    announce: label => setComposerReferenceAnnouncement(copy().chat.composerReferenceAdded(label)),
+  });
+  const refreshTerminalPreview = () => {
+    const reference = composerSnapshotPreview();
+    const source = terminalSource();
+    if (!source || reference?.kind !== 'snapshot' || reference.terminal?.kind !== 'screen'
+      || source.key !== reference.terminal.key || composerSnapshotPreviewID()?.sessionKey !== currentComposerSessionKey()
+      || !composerReferenceRemovalAllowed() || !terminalEditorActive()) return;
+    terminalReferences.insert(source, 'screen', source.read('screen'), reference.terminal.automatic, reference.local_id);
+  };
   const composerReferenceEditingAllowed = createMemo(() => (
     !goalCommand() && composerReferenceRemovalAllowed()
-    && (!!props.embeddedConversation?.repositories?.length || (!!displayedWorkingDirectory() && composerReferenceIndex !== null))
+    && (!!terminalSource() || !!props.embeddedConversation?.repositories?.length || (!!displayedWorkingDirectory() && composerReferenceIndex !== null))
   ));
   const [directoryReferenceRequest, setDirectoryReferenceRequest] = createSignal<{
     operation: ComposerDraftOperation;
@@ -11431,7 +11441,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const selection = composerSelection();
     return findFlowerComposerReferenceToken({
       text: currentComposerSessionDraft().chatDraft,
-      inlineCJK: !!props.embeddedConversation?.repositories?.length,
+      inlineCJK: !!terminalSource() || !!props.embeddedConversation?.repositories?.length,
       selectionStart: selection.start,
       selectionEnd: selection.end,
       isComposing: isComposing(),
@@ -11458,19 +11468,24 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     setComposerReferenceActiveKey('');
     composerReferenceIndex?.softAbort();
   });
-  const composerReferenceCandidateKey = (candidate: FlowerComposerReferenceCandidate): string => (
+  type ComposerCandidate = FlowerComposerReferenceCandidate | TerminalCandidate;
+  const composerReferenceCandidateKey = (candidate: ComposerCandidate): string => (
+    candidate.kind === 'terminal' ? candidate.key + ':' + candidate.target :
     `${candidate.kind}\0${normalizeFlowerComposerReferencePath(candidate.path)}`
   );
-  const composerReferenceCandidates = createMemo<readonly FlowerComposerReferenceCandidate[]>(() => {
+  const composerReferenceCandidates = createMemo<readonly ComposerCandidate[]>(() => {
     const state = composerReferenceSearchState();
     const entries = state.status === 'idle' ? [] : state.candidates;
     const repositories = props.embeddedConversation?.repositories;
     const token = composerReferenceToken();
-    if (!repositories?.length || !token) return entries;
+    const source = terminalSource();
+    const terminals = source && token && terminalEditorActive() ? terminalCandidates(source, token.query) : [];
+    if (!repositories?.length || !token) return [...terminals, ...entries];
     const query = token.query.toLowerCase();
     const matches = repositories.filter(repo => repo.name.toLowerCase().includes(query) || repo.path.toLowerCase().includes(query));
     const roots = new Set(matches.map(repo => repo.path));
     return [
+      ...terminals,
       ...matches.map(repo => ({ kind: 'directory' as const, repository: true, label: repo.name, path: repo.path, relativeParent: repo.path })),
       ...entries.filter(entry => !roots.has(entry.path)),
     ];
@@ -11530,7 +11545,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const finishComposerReferenceMutation = () => {
     setComposerReferenceMutationCount((count) => Math.max(0, count - 1));
   };
-  const commitComposerReference = async (candidate: Pick<FlowerComposerReferenceCandidate, 'kind' | 'path' | 'label' | 'repository'>, pickedCursor?: number) => {
+  const commitComposerReference = async (candidate: TerminalCandidate | Pick<FlowerComposerReferenceCandidate, 'kind' | 'path' | 'label' | 'repository'>, pickedCursor?: number) => {
     if (!beginComposerReferenceMutation()) return;
     try {
       capturePageContext();
@@ -11540,7 +11555,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         : composerSelection();
       const token = pickedCursor === undefined ? findFlowerComposerReferenceToken({
         text: localDraft.chatDraft,
-        inlineCJK: !!props.embeddedConversation?.repositories?.length,
+        inlineCJK: !!terminalSource() || !!props.embeddedConversation?.repositories?.length,
         selectionStart: selection.start,
         selectionEnd: selection.end,
       }) : undefined;
@@ -11553,6 +11568,17 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       if (!composerDraftOperationCurrent(operation)) return;
       if (draftSubmissionActive(operation.session.snapshot().value)) return;
       if (currentComposerSessionDraft().chatDraft !== localDraft.chatDraft) return;
+      if (candidate.kind === 'terminal') {
+        const source = terminalSource();
+        if (!source || source.key !== candidate.key || !terminalEditorActive() || !composerReferenceRemovalAllowed()
+          || operation.session.snapshot().value.text !== text) return;
+        if (terminalReferences.insert(source, candidate.target, source.read(candidate.target), false, undefined, replacement.text)) {
+          setComposerReferenceDismissedSignature('');
+          composerReferenceIndex?.softAbort();
+          focusComposerAt(replacement.cursor, true);
+        }
+        return;
+      }
       const normalizedPath = normalizeFlowerComposerReferencePath(candidate.path);
       const kind = candidate.kind;
       const identity = `${kind}\0${normalizedPath}`;
@@ -11612,14 +11638,14 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     label: () => copy().chat.composerReferencesLabel, root: composerReferenceRoot,
     accept: (kind, path, cursor) => { void commitComposerReference({ kind, path, label: basenameFromAbsolutePath(path, path) }, cursor); },
   });
-  const completeComposerReference = (candidate: FlowerComposerReferenceCandidate) => {
-    if (candidate.repository) return void commitComposerReference(candidate);
+  const completeComposerReference = (candidate: ComposerCandidate) => {
+    if (candidate.kind === 'terminal' || candidate.repository) return void commitComposerReference(candidate);
     const target = composerRef;
     if (!(target instanceof HTMLTextAreaElement) || composerReferenceMutationActive()) return;
     const draft = currentComposerSessionDraft().chatDraft;
     const token = findFlowerComposerReferenceToken({
       text: draft,
-      inlineCJK: !!props.embeddedConversation?.repositories?.length,
+      inlineCJK: !!terminalSource() || !!props.embeddedConversation?.repositories?.length,
       selectionStart: target.selectionStart,
       selectionEnd: target.selectionEnd,
     });
@@ -11744,7 +11770,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       const y = fitsAbove || !fitsBelow
         ? Math.max(viewportTop + FLOWER_COMPOSER_REFERENCE_VIEWPORT_MARGIN, aboveY)
         : belowY;
-      const width = Math.max(240, Math.min(480, rect.width));
+      const width = Math.min(480, Math.max(terminalSource() ? 0 : 240, rect.width));
       setComposerReferenceMenuWidth(width);
       if (measuredHeight && measuredHeight > 0) setComposerReferenceMenuHeight(measuredHeight);
       setComposerReferenceMenuPosition({ x: rect.left, y });
@@ -16181,6 +16207,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           ref={composerReferenceMenuRef}
           id={FLOWER_COMPOSER_REFERENCE_MENU_ID}
           class="flower-composer-reference-menu floe-floating-presence floe-floating-menu"
+          data-compact={terminalSource() && composerReferenceMenuWidth() < 260 ? 'true' : undefined}
           data-floe-surface="floating"
           data-floating-presence={composerReferencePresence.state()}
           aria-hidden={composerReferencePresence.exiting() ? 'true' : undefined}
@@ -16242,7 +16269,9 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                       onClick={() => void commitComposerReference(candidate)}
                     >
                       <span class="flower-composer-reference-option-icon" aria-hidden="true">
+                        <Show when={candidate.kind !== 'terminal'} fallback={<FlowerContextIcon tone="terminal" name={candidate.label} />}>
                         <Show when={candidate.repository} fallback={<FileItemIcon size={18} item={{ name: candidate.label, type: candidate.kind === 'directory' ? 'folder' : 'file' }} class="size-[18px] shrink-0" />}><GitBranch size={17} /></Show>
+                        </Show>
                       </span>
                       <span class="flower-composer-reference-option-copy">
                         <span class="flower-composer-reference-option-name">{candidate.label}</span>
@@ -16862,6 +16891,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                 <span class="flower-visually-hidden" aria-live="polite" aria-atomic="true" data-flower-input-history-announcement>
                   {composerHistoryAnnouncement()}
                 </span>
+                <Show when={bottomActionMode() === 'chat'}>{terminalReferences.prompt()}</Show>
                 <div class="flower-composer-badges">
                 <Show when={composerHasReferences()}>
                   <div class="flower-composer-reference-lane" role="list" aria-label={copy().chat.composerReferencesLabel}>
@@ -16883,7 +16913,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                             </span>
                             <span class="flower-composer-reference-chip-label">{reference.label}</span>
                           </>}>
-                            <button type="button" class="flower-composer-reference-chip-preview" title={reference.kind === 'snapshot' && reference.quoteComment || reference.label}
+                            <button type="button" class="flower-composer-reference-chip-preview" aria-label={reference.kind === 'snapshot' && reference.terminal ? reference.label : undefined} title={reference.kind === 'snapshot' && reference.quoteComment || reference.label}
                               onClick={() => {
                                 if (reference.kind === 'snapshot' && reference.quoteComment) {
                                   if (!quoteUnavailable()) setQuoteDraft({ threadID: selectedThreadID(), text: reference.snapshot.text, comment: reference.quoteComment, localID: reference.local_id });
@@ -16893,6 +16923,9 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                               }}>
                               <Show when={headerIsland()} fallback={<FlowerContextIcon tone={contextTone} name={reference.label} />}><IslandGlyph kind={islandReferenceKind(contextTone)} name={reference.label}/></Show>
                               <span class="flower-composer-reference-chip-label">{reference.kind === 'snapshot' && reference.quoteComment || reference.label}</span>
+                              <Show when={reference.kind === 'snapshot' && reference.terminal && terminalSource()?.copy}>{labels =>
+                                <span aria-hidden="true" class="flower-terminal-short">{reference.kind === 'snapshot' && (reference.terminal?.kind === 'selection' ? labels().shortSelection : reference.terminal?.kind === 'history' ? labels().shortHistory : labels().shortScreen)}</span>
+                              }</Show>
                             </button>
                           </Show>
                           <button
@@ -17347,18 +17380,22 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         onContinue={async () => { setComputerDialog(null); }}
         permissionLabel={composerPermissionCopy()?.label} onEditPermissionMode={() => { queueMicrotask(() => openPermissionMenu()); }}
         threadID={settingsComputerThreadID()} fullAccess={selectedThread()?.permission_type === 'full_access'} adapter={computerSettingsAdapter() ?? props.adapter} copy={copy().computer} requested={requestedComputerAccess()} />
-      <Show when={composerSnapshotPreview()} keyed>{reference => (
+      <Show when={composerSnapshotPreview()} keyed>{reference => {
+        const screen = reference.kind === 'snapshot' && reference.terminal?.kind === 'screen' ? reference.terminal : undefined;
+        const refreshable = () => screen && terminalSource()?.key === screen.key && composerReferenceRemovalAllowed()
+          && terminalEditorActive() && terminalSource()?.kinds().includes('screen');
+        return (
         <Dynamic component={props.renderContextSnapshotPreview ?? FlowerChatContextPreview}
           title={reference.label} subtitle={reference.kind === 'page_context' ? reference.title : ''}
           body={reference.kind === 'thread' ? threadSnapshotBody(reference.thread) : reference.kind === 'snapshot' ? reference.snapshot.text : reference.content}
           truncated={reference.kind === 'snapshot' && reference.snapshot.truncated}
-          actionLabel={reference.kind === 'thread' ? copy().chat.threadReference.open : undefined}
-          onAction={reference.kind === 'thread' ? () => void openReferencedThread(reference.thread) : undefined}
-          actionDisabled={referenceOpenBusy() || (reference.kind === 'thread' && !!referencedThreadUnavailable(reference.thread))}
+          actionLabel={reference.kind === 'thread' ? copy().chat.threadReference.open : screen ? terminalSource()?.copy.refresh : undefined}
+          onAction={reference.kind === 'thread' ? () => void openReferencedThread(reference.thread) : screen ? refreshTerminalPreview : undefined}
+          actionDisabled={referenceOpenBusy() || (!!screen && !refreshable()) || (reference.kind === 'thread' && !!referencedThreadUnavailable(reference.thread))}
           statusMessage={referenceOpenError() || (reference.kind === 'thread' ? referencedThreadUnavailable(reference.thread) : '')}
           truncatedLabel={copy().chat.truncatedLabel} zIndex={FLOWER_SURFACE_LAYER.contextPreview}
           onClose={closeSnapshotPreview} />
-      )}</Show>
+      ); }}</Show>
       <Show when={contextSnapshotPreview()} keyed>{preview => (
         <Dynamic component={props.renderContextSnapshotPreview ?? FlowerChatContextPreview}
           title={preview.title} subtitle={preview.action.subtitle}

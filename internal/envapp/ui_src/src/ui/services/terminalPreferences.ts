@@ -1,3 +1,4 @@
+import type { TerminalReferenceMode } from '../../../../../flower_ui/src/composer/terminalReferences';
 import { createSignal } from 'solid-js';
 import { changePersonalUI, personalValue } from './personalUI';
 import { withoutCustomTheme } from '../../../../../../desktop/src/shared/customShellThemes';
@@ -35,6 +36,8 @@ export {
 export const DEFAULT_TERMINAL_MOBILE_INPUT_MODE: TerminalMobileInputMode = 'floe';
 export const DEFAULT_TERMINAL_WORK_INDICATOR_ENABLED = false;
 
+const referenceModeKey = 'terminal:ask_reference';
+const [referenceMode, setReferenceMode] = createSignal<TerminalReferenceMode>('ask');
 const [terminalFollowInput, setTerminalFollowInput] = createSignal(true);
 
 let initialized = false;
@@ -90,6 +93,8 @@ export function ensureTerminalPreferencesInitialized(persist: PersistApi) {
   if (initialized) return;
   initialized = true;
   persistRef = persist;
+  const mode = persist.load<string>(referenceModeKey, 'ask');
+  setReferenceMode(mode === 'automatic' || mode === 'selected' || mode === 'off' ? mode : 'ask');
   setTerminalFollowInput(persist.load<boolean>(TERMINAL_FOLLOW_INPUT_PERSIST_KEY, true) !== false);
 
 
@@ -145,6 +150,11 @@ export function useTerminalPreferences() {
   };
 
   return {
+    referenceMode,
+    setReferenceMode: (mode: TerminalReferenceMode) => {
+      setReferenceMode(mode);
+      persistRef?.debouncedSave(referenceModeKey, mode);
+    },
     followInput: terminalFollowInput,
     setFollowInput: (value: boolean) => {
       setTerminalFollowInput(value);

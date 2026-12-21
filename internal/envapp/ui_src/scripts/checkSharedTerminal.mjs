@@ -221,6 +221,20 @@ async function verifyPaneBounds({ panel, sourcePane, shell, chat, editor, header
   await expect(panel.locator('[data-terminal-semantic-error]')).toHaveCount(0);
   await tabs.getByRole('button', { name: /Redi/ }).click();
   await expect(editor).toHaveValue(text);
+  const lane = chat.locator('.flower-composer-reference-lane');
+  await expect(lane).toBeVisible();
+  assert(await lane.evaluate(el => el.scrollWidth <= el.clientWidth + 1));
+  await chat.locator('.flower-composer-reference-chip-remove').click({ trial: true });
+  await editor.fill(text + ' @screen');
+  const screenOption = page.getByRole('option', { name: /Terminal screen/ });
+  await expect(screenOption).toBeVisible();
+  await expect.poll(async () => {
+    const optionBox = await screenOption.boundingBox(), chatBox = await chat.boundingBox();
+    return !!optionBox && !!chatBox && optionBox.x >= chatBox.x && optionBox.x + optionBox.width <= chatBox.x + chatBox.width + 1;
+  }).toBe(true);
+  await screenOption.click({ trial: true });
+  await area.screenshot({ path: path.join(output, 'terminal-reference-140.png'), animations: 'disabled' });
+  await page.keyboard.press('Escape');
   await editor.fill(text + ' draft');
   const more = chat.locator('.flower-composer-more-button');
   const send = chat.locator('[data-flower-primary-action="send"]');
@@ -260,6 +274,21 @@ async function verifyPaneBounds({ panel, sourcePane, shell, chat, editor, header
   report.checks.push('nested splits, blocked directions, divider limits and reset, 140px Redi controls, draft and layout restoration');
 }
 
+function compareTerminalReferences(expected) {
+  const providerInput = JSON.parse(modelState.pending.context).filter(item => item.role === 'user');
+  const payloads = providerInput.flatMap(item => typeof item.content === 'string' ? [item.content] :
+    Array.isArray(item.content) ? item.content.map(part => part.text).filter(Boolean) : []);
+  // Floret JSON-encodes each submitted reference on its own line. Compare decoded
+  // strings exactly, including whitespace, escapes and newlines, without logging PTY data.
+  const snapshots = payloads.flatMap(value => value.split('\n')).filter(line => line.startsWith('{"kind":"terminal",')).map(line => JSON.parse(line));
+  assert.equal(snapshots.length, expected.length, 'provider receives each terminal reference exactly once');
+  return snapshots.map((snapshot, index) => {
+    assert.equal(snapshot.truncated, false);
+    assert(snapshot.text === expected[index], 'provider text differs from the preview');
+    return { characters: Array.from(snapshot.text).length, exactMatch: true };
+  });
+}
+
 // Use a previously unshared shell, a real preference write, and the real
 // composer. Changing the terminal palette must not change the shell or draft.
 async function verifyNewConversation(panel) {
@@ -269,13 +298,32 @@ async function verifyNewConversation(panel) {
   const original = await created.runtime.elementHandle();
   const originalCanvas = await created.runtime.locator('canvas[data-terminal-semantic-canvas]').elementHandle();
   const beforeOutput = (await runtimeTrace(created.runtime)).sequence;
-  await sendTerminalCommand(page, 'for i in {1..36}; do echo "sample $i"; sleep 0.05; done', created.runtime);
+  await sendTerminalCommand(page, 'echo BEFORE-REFERENCE; printf ok > reference-ready', created.runtime);
+  await until(async () => (await readFile(path.join(workspace, 'reference-ready'), 'utf8').catch(() => '')) === 'ok', 'initial frame');
+  await expect.poll(async () => (await runtimeTrace(created.runtime)).sequence).toBeGreaterThan(beforeOutput);
+  const printSamples = () => sendTerminalCommand(page, 'for i in {1..36}; do echo "sample $i"; sleep 0.05; done; printf ok > samples-ready', created.runtime);
   const trigger = panel.locator('[data-terminal-share="' + id + '"]:visible').first();
   const pick = (edge) => page.getByRole('menuitem', { name: 'Ask ' + edge, exact: true }).click({ timeout: 5000 });
   const chat = panel.locator('[data-terminal-redi="' + id + '"]:visible');
   const editor = chat.locator('.flower-composer textarea:visible');
   await trigger.click({ timeout: 5000 });
   await pick('left');
+  const chip = chat.locator('.flower-composer-reference-chip-preview');
+  const preview = page.locator('[data-flower-context-preview-text]:visible');
+  const dismiss = async () => {
+    await page.locator('.flower-context-preview-window:visible [data-floe-floating-window-control="close"]').first().click({ timeout: 5000 });
+    await expect(preview).toHaveCount(0);
+  };
+  await chat.getByRole('button', { name: 'Screen or selection', exact: true }).click({ timeout: 8000 });
+  await expect(chip).toHaveCount(1);
+  await expect(chat.locator('[data-flower-primary-action="send"]')).toBeDisabled();
+  await printSamples();
+  await chip.click();
+  await expect(preview).toContainText('BEFORE-REFERENCE');
+  const originalText = await preview.textContent();
+  assert(!originalText.includes('sample'));
+  await dismiss();
+  report.checks.push('first-use choice, pre-split snapshot, no empty automatic send');
   const text = 'What is this terminal waiting for?';
   await chat.getByRole('button', { name: text, exact: true }).click({ timeout: 8000 });
   await expect(editor).toHaveValue(text);
@@ -373,6 +421,24 @@ async function verifyNewConversation(panel) {
   await page.keyboard.press('Enter');
   await until(async () => (await readFile(path.join(workspace, 'split-ready'), 'utf8').catch(() => '')) === 'ready', 'split input');
   await page.screenshot({ path: path.join(output, 'redi-split-right.png'), animations: 'disabled' });
+  await chip.click();
+  await until(async () => (await readFile(path.join(workspace, 'samples-ready'), 'utf8').catch(() => '')) === 'ok', 'last sample');
+  assert.equal(await preview.textContent(), originalText);
+  await page.getByRole('button', { name: 'Refresh snapshot', exact: true }).click();
+  await expect(preview).toContainText('sample 36');
+  assert(!(await preview.textContent()).includes('split-ready'));
+  await dismiss();
+  await chat.locator('.flower-composer-reference-chip-remove').click();
+  await expect(chip).toHaveCount(0);
+  await editor.fill(text + ' @terminal');
+  await page.getByRole('option', { name: /Terminal screen/ }).click({ timeout: 5000 });
+  await expect(editor).toHaveValue(text);
+  await chip.click();
+  await expect(preview).toContainText('sample 36');
+  const sentText = await preview.textContent();
+  assert(!sentText.includes('split-ready'));
+  await dismiss();
+  report.checks.push('refresh, remove and @ resolve the original terminal after focus and split changes');
   await verifyPaneBounds({ panel, sourcePane, shell, chat, editor, header, text });
   assert(await editorNode.evaluate((el) => el.isConnected));
   await closeSplit();
@@ -389,6 +455,10 @@ async function verifyNewConversation(panel) {
   await expect(panel.getByRole('navigation', { name: 'Terminal panes' })).toBeVisible();
   await chat.locator('[data-flower-primary-action="send"]').click({ timeout: 6000 });
   await until(() => modelState.pending, 'fresh terminal admission');
+  report.mentions = compareTerminalReferences([sentText]);
+  assert(!modelState.pending.context.includes('split-ready'));
+  report.checks.push('final Responses request contains the complete preview verbatim exactly once');
+  await expect(chip).toHaveCount(0);
   await setPaneWidth(panel, '');
   await expect(sourcePane).toBeVisible();
   report.checks.push('real send at 140px starts exactly one turn on the requested source');
@@ -497,6 +567,12 @@ async function verifyNewConversation(panel) {
   modelState.pending.answer();
   await until(async () => !(await check()), 'release first turn');
   await expect(chat.getByText('SHARED DONE', { exact: true }).first()).toBeVisible();
+  await chat.locator('[data-flower-chat-context-chip="true"]').first().click({ timeout: 5000 });
+  await expect(preview).toBeVisible();
+  assert.equal(await preview.textContent(), sentText);
+  await expect(page.getByRole('button', { name: 'Refresh snapshot' })).toHaveCount(0);
+  await dismiss();
+  report.checks.push('read-only message history matches the composer preview after the terminal changes');
   // Leaving a draft and returning to it must preserve the text without creating a turn.
   const history = panel.locator('[data-redi-header="' + id + '"] .tr-history button');
   const newChat = async () => {
@@ -505,12 +581,51 @@ async function verifyNewConversation(panel) {
     await expect(chat.getByRole('button', { name: text, exact: true })).toBeVisible();
   };
   await newChat();
+  await expect(chip).toHaveCount(1);
+  await chat.locator('.flower-composer-reference-chip-remove').click();
+  // Scroll the original marker into history and leave a full viewport of known selectable rows.
+  await sendTerminalCommand(page, 'for i in {37..94}; do echo "sample $i"; done; echo END-OF-SCREEN; printf ok > drag-ready', created.runtime);
+  await until(async () => (await readFile(path.join(workspace, 'drag-ready'), 'utf8').catch(() => '')) === 'ok', 'drag rows');
+  await expect(created.runtime).toHaveAttribute('data-terminal-is-controller', 'true');
+  // Drag actual rendered text, then resolve a selection without invoking the context menu.
+  const grid = await originalCanvas.evaluate(el => ({ x: el.getBoundingClientRect().left, y: el.getBoundingClientRect().top,
+    w: Number(el.dataset.terminalCellWidth), h: Number(el.dataset.terminalCellHeight) }));
+  const line = grid.y + grid.h * 5.5;
+  await page.mouse.move(grid.x + 1, line);
+  await page.mouse.down();
+  await page.mouse.move(grid.x + grid.w * 15, line, { steps: 6 });
+  await page.mouse.up();
+  await page.screenshot({ path: path.join(output, 'terminal-drag.png'), animations: 'disabled' });
+  await editor.click();
+  await page.keyboard.type('@selection');
+  await page.getByRole('option', { name: /Selection/ }).click({ timeout: 4000 });
+  await chip.click();
+  await expect(preview).toHaveText(/^sample [0-9]+$/);
+  const selectionText = await preview.textContent();
+  await dismiss();
+  await page.mouse.click(grid.x + 1, line);
+  await page.mouse.wheel(0, -3200);
+  await expect(created.runtime).toHaveAttribute('data-terminal-history-projected', 'true');
+  await editor.click();
+  await page.keyboard.type('@history');
+  await page.getByRole('option', { name: /Visible history/ }).click({ timeout: 4000 });
+  await expect(chip).toHaveCount(2);
+  await chip.last().click();
+  await expect(preview).toContainText('BEFORE-REFERENCE');
+  const historyText = await preview.textContent();
+  assert(!historyText.includes('END-OF-SCREEN'));
+  await dismiss();
+  await page.mouse.move(grid.x + 2, line);
+  await page.mouse.wheel(0, 3200);
+  await expect(created.runtime).toHaveAttribute('data-terminal-history-projected', 'false');
+  report.checks.push('new chat captures again, @selection reads dragged text, @history reads only the visible history');
   await editor.fill('Keep this unsent draft.');
   await history.click();
   await page.getByRole('menuitem').nth(1).click();
   await expect(chat.getByText('SHARED DONE', { exact: true }).first()).toBeVisible();
   await newChat();
   await expect(editor).toHaveValue('Keep this unsent draft.');
+  await expect(chip).toHaveCount(2);
   await history.click();
   await page.getByRole('menuitem').nth(1).click();
   await expect(chat.getByText('SHARED DONE', { exact: true }).first()).toBeVisible();
@@ -537,6 +652,34 @@ async function verifyNewConversation(panel) {
   report.checks.push(
     'unshared terminal, four edges, live palette changes, retained draft, first frame, cancelled close, draft switching, chat-only continuation in the same thread',
   );
+  const sendSnapshotOnly = async (expected) => {
+    modelState.finished = false;
+    modelState.pending = null;
+    await chat.locator('[data-flower-primary-action="send"]').click({ timeout: 6000 });
+    await until(() => modelState.pending, 'snapshot without live access');
+    assert(!(await check()));
+    assert(!modelState.pending.context.includes('terminal_ref=' + id));
+    assert(!modelState.pending.context.includes('LATER-OUTPUT'));
+    const compared = compareTerminalReferences(expected);
+    modelState.finished = true;
+    modelState.pending.answer();
+    await expect(chat.getByText('SHARED DONE', { exact: true }).first()).toBeVisible();
+    return compared;
+  };
+  await newChat();
+  await expect(chip).toHaveCount(2);
+  report.excerpts = await sendSnapshotOnly([selectionText, historyText]);
+  await newChat();
+  await expect(chip).toHaveCount(1);
+  await chip.click();
+  await expect(preview).toContainText('END-OF-SCREEN');
+  const automaticText = await preview.textContent();
+  await dismiss();
+  await sendTerminalCommand(page, 'echo LATER-OUTPUT; printf ok > later-ready', created.runtime);
+  await until(async () => (await readFile(path.join(workspace, 'later-ready'), 'utf8').catch(() => '')) === 'ok', 'later output');
+  await editor.fill('Explain the original output.');
+  report.automatic = await sendSnapshotOnly([automaticText]);
+  report.checks.push('exact model input for restored selection, visible history and unmodified automatic snapshot with live sharing off');
 }
 async function showTerminals(page) {
   const toggle = page.locator('.flower-thread-status-toggle:visible').first();

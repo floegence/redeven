@@ -1,3 +1,4 @@
+import type { TerminalOrigin } from './terminalReferences';
 import { createSignal } from 'solid-js';
 import type { ReferenceSnapshot, ThreadReferenceSnapshot } from '../contextActionWire';
 import type {
@@ -59,7 +60,7 @@ export type FlowerComposerDraftReference = Readonly<{
   kind: FlowerComposerDraftReferenceKind;
   path: string;
   label: string;
-}> | (FlowerPageContextSnapshot & Readonly<{ local_id: string; kind: 'page_context' }>) | Readonly<{ local_id: string; kind: 'thread'; label: string; thread: ThreadReferenceSnapshot }> | Readonly<{ local_id: string; kind: 'snapshot'; label: string; snapshot: ReferenceSnapshot; quoteComment?: string }>;
+}> | (FlowerPageContextSnapshot & Readonly<{ local_id: string; kind: 'page_context' }>) | Readonly<{ local_id: string; kind: 'thread'; label: string; thread: ThreadReferenceSnapshot }> | Readonly<{ local_id: string; kind: 'snapshot'; label: string; snapshot: ReferenceSnapshot; terminal?: TerminalOrigin; quoteComment?: string }>;
 
 export type FlowerComposerDraftValue = Readonly<{
   ordinary_edit_order?: number;
@@ -72,6 +73,7 @@ export type FlowerComposerDraftValue = Readonly<{
   references: readonly FlowerComposerDraftReference[];
   /** Prevent edit-time recapture until an explicit companion opening or New action. */
   page_context_captured?: boolean;
+  terminal_reference_offered?: boolean;
   mode: FlowerComposerDraftMode;
   /** Defaults frozen when editing begins; not an explicit preference write. */
   inherited_defaults?: Omit<FlowerConversationPreferences, 'revision'>;
@@ -330,6 +332,7 @@ export function createFlowerComposerDraftCoordinator(
       omit_embedded_context: value.omit_embedded_context,
       references: value.references.map(reference => ({ ...reference })),
       page_context_captured: value.page_context_captured,
+      terminal_reference_offered: value.terminal_reference_offered,
       attachments: value.attachments.map(attachment => ({
         local_id: attachment.local_id, source: attachment.source,
         name: attachment.name, mime_type: attachment.mime_type, size_bytes: attachment.size_bytes,
@@ -514,7 +517,7 @@ export function createFlowerComposerDraftCoordinator(
   };
 }
 
-const manualReference = (item: FlowerComposerDraftReference) => item.kind !== 'page_context';
+export const manualReference = (item: FlowerComposerDraftReference) => item.kind !== 'page_context' && !(item.kind === 'snapshot' && item.terminal?.automatic);
 export const isOrdinaryFlowerDraft = (scope: string) => scope === '__new_thread__' || scope.startsWith('__new_thread__:ordinary:');
 export const hasOrdinaryFlowerDraft = (value: FlowerComposerDraftValue) => Boolean(value.text || value.goal_command || value.attachments.length || value.references.some(manualReference));
 export const ordinaryFlowerDrafts = (coordinator: FlowerComposerDraftCoordinator) => Array.from(coordinator.unsentOrdinaryScopes(), scope => coordinator.read(scope))
