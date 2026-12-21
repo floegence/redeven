@@ -24,6 +24,16 @@ import (
 	"github.com/google/uuid"
 )
 
+type assignmentNotification struct {
+	flruntime.ThreadHostWorkService
+	result flruntime.CompleteHostWorkInput
+}
+
+func (capture *assignmentNotification) CompleteHostWork(_ context.Context, input flruntime.CompleteHostWorkInput) error {
+	capture.result = input
+	return nil
+}
+
 func TestProjectManagerDispatchAtFlowerProvider(t *testing.T) {
 	t.Run("complete", func(t *testing.T) { exerciseManagerAssignment(t, false) })
 	t.Run("local-interruption", func(t *testing.T) { exerciseManagerAssignment(t, true) })
@@ -207,6 +217,10 @@ func exerciseManagerAssignment(t *testing.T, interrupt bool) {
 				}
 				break
 			}
+			if strings.Contains(text, "LATER_FOLLOWUP") {
+				writeAskUserIntegrationTextResponse(writer, writer.(http.Flusher), "later", "Unrelated later message.")
+				return
+			}
 			specialistCalls.Add(1)
 			if interrupt {
 				writer.WriteHeader(http.StatusOK)
@@ -324,6 +338,56 @@ func exerciseManagerAssignment(t *testing.T, interrupt bool) {
 	replay, err := svc.sendProjectAssignment(ctx, meta, req)
 	if err != nil || replay.Item != items[0].ID || replay.turnID != "" || specialistCalls.Load() != 1 {
 		t.Fatal(replay, err)
+	}
+	if !interrupt {
+		t.Run("followup-before-observation", func(t *testing.T) {
+			late := req
+			late.Request = projectRequest(project, "assignment:fast")
+			late.sender = projects.ManagerName
+			receipt, err := svc.sendProjectAssignment(ctx, meta, late)
+			if err != nil || receipt.turnID == "" {
+				t.Fatal(receipt, err)
+			}
+			waiter := svc.threadRuntime.(flruntime.ThreadWaiter)
+			wait := func(turn string) {
+				t.Helper()
+				result, err := waiter.WaitThreads(ctx, flruntime.WaitThreadsInput{ThreadIDs: []identity.ThreadID{identity.ThreadID(receipt.Thread)}, Timeout: 10 * time.Second})
+				if err != nil || result.Reason != flruntime.ThreadWaitCompleted || len(result.Threads) != 1 || result.Threads[0].TurnID.String() != turn {
+					t.Fatal(result, err)
+				}
+			}
+			wait(receipt.turnID)
+			followup, err := svc.SendUserTurn(ctx, meta, SendUserTurnRequest{ThreadID: receipt.Thread, ClientRequestID: uuid.NewString(), Input: RunInput{Text: "LATER_FOLLOWUP"}})
+			if err != nil || followup.TurnID == receipt.turnID {
+				t.Fatal(followup, err)
+			}
+			wait(followup.TurnID)
+			for _, mismatch := range []string{"turn", "role", "project", "item"} {
+				invalid, unconfirmed := late, receipt
+				unconfirmed.Status = "unknown"
+				switch mismatch {
+				case "turn":
+					unconfirmed.turnID = "missing"
+				case "role":
+					invalid.Role = manager
+				case "project":
+					invalid.project = uuid.NewString()
+				case "item":
+					unconfirmed.Item = items[0].ID
+				}
+				svc.workerAgents.readAssignmentTurn(meta, invalid, &unconfirmed)
+				if unconfirmed.Status != "unknown" || unconfirmed.Summary != "" {
+					t.Fatalf("read an unrelated assignment for %s mismatch", mismatch)
+				}
+			}
+			capture := &assignmentNotification{}
+			svc.workerAgents.assignments.Add(1)
+			svc.workerAgents.observeAssignment(capture, waiter, *meta, late, "assignment-fast", receipt)
+			item, err := store.RoleWorkItem(ctx, owner, project, role, receipt.Item)
+			if err != nil || !capture.result.Notify || item.AssignmentStatus != "completed" || item.AssignmentSummary != "Reviewed release evidence." || strings.Contains(string(capture.result.Result), "Unrelated") {
+				t.Fatalf("late receipt: notify=%t status=%s summary=%q err=%v", capture.result.Notify, item.AssignmentStatus, item.AssignmentSummary, err)
+			}
+		})
 	}
 	if interrupt {
 		assignedItem.Store(items[0].ID)

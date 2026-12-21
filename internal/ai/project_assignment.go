@@ -177,17 +177,54 @@ func (r *run) assignProject(ctx context.Context, binding projects.ThreadBinding,
 		return receipt, err
 	}
 	observing = true
-	go manager.observeAssignment(host, waiter, owner, req, workID, receipt)
+	go manager.observeAssignment(host, waiter, *r.sessionMeta, req, workID, receipt)
 	return receipt, nil
 }
 
-func (manager *workerAgentManager) observeAssignment(host flruntime.ThreadHostWorkService, waiter flruntime.ThreadWaiter, owner session.PersonalDataOwner, req teamAssignment, workID string, receipt assignmentReceipt) {
+func (manager *workerAgentManager) readAssignmentTurn(meta *session.Meta, req teamAssignment, receipt *assignmentReceipt) {
+	owner := meta.PersonalOwner()
+	ctx := WithProjectScope(manager.assignmentContext, req.project, owner)
+	binding, found, err := manager.store.Thread(ctx, owner, receipt.Thread)
+	if err != nil || !found || binding.Archived || binding.Disabled || binding.ProjectID != req.project || binding.RoleID != req.Role || binding.RoleVersion != req.Version || binding.WorkItemID != receipt.Item {
+		return
+	}
+	scope, err := manager.service.ownedThreadQueryScope(ctx, meta, receipt.Thread)
+	if err != nil {
+		return
+	}
+	page, err := manager.service.readFlowerHistoryPage(ctx, scope, flruntime.ThreadItemPageInput{ThreadID: identity.ThreadID(receipt.Thread), Direction: flruntime.ThreadWindowAfter, Limit: 40})
+	if err != nil || page.ThreadID.String() != receipt.Thread {
+		return
+	}
+	for _, turn := range page.Turns {
+		if turn.TurnID.String() != receipt.turnID || turn.EndedAt == nil || turn.Outcome == nil {
+			continue
+		}
+		receipt.Status = string(*turn.Outcome)
+		if *turn.Outcome != flruntime.TurnOutcomeCompleted || !turn.FinalBoundaryComplete || len(turn.FinalItemIDs) == 0 {
+			return
+		}
+		final := turn.FinalItemIDs[len(turn.FinalItemIDs)-1]
+		for _, item := range page.Items {
+			if item.TurnID == turn.TurnID && item.ID == final && item.Kind == flruntime.ThreadItemAssistant {
+				receipt.Summary = workerBoundedText(item.Text, 1000)
+				return
+			}
+		}
+		return
+	}
+}
+
+func (manager *workerAgentManager) observeAssignment(host flruntime.ThreadHostWorkService, waiter flruntime.ThreadWaiter, meta session.Meta, req teamAssignment, workID string, receipt assignmentReceipt) {
 	defer manager.assignments.Done()
+	owner := meta.PersonalOwner()
 	result, err := waiter.WaitThreads(manager.assignmentContext, flruntime.WaitThreadsInput{ThreadIDs: []identity.ThreadID{identity.ThreadID(receipt.Thread)}, Timeout: time.Hour})
-	receipt.Status = "unknown"
-	if err == nil && len(result.Threads) == 1 {
+	receipt.Status, receipt.Summary = "unknown", ""
+	if err == nil && len(result.Threads) == 1 && result.Threads[0].ID.String() == receipt.Thread {
 		target := result.Threads[0]
-		if target.ID.String() == receipt.Thread && target.TurnID.String() == receipt.turnID {
+		if target.TurnID != "" && target.TurnID.String() != receipt.turnID {
+			manager.readAssignmentTurn(&meta, req, &receipt)
+		} else if target.TurnID.String() == receipt.turnID {
 			switch result.Reason {
 			case flruntime.ThreadWaitCompleted, flruntime.ThreadWaitUnsuccessful:
 				if target.LastOutcome != nil {
