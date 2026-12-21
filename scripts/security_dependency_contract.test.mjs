@@ -2,9 +2,38 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
+import { parseNpmPackageLock } from './javascript_lock_inventory.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
 const read = name => readFileSync(path.join(root, name), 'utf8');
+// Quick CI runs before dependency installation. Inspect every resolved copy,
+// including nested npm packages and the pnpm v9 package table before snapshots.
+for (const folder of ['desktop', 'internal/envapp/ui_src', 'internal/codeapp/ui_src']) {
+  const npm = parseNpmPackageLock(JSON.parse(read(folder + '/package-lock.json')));
+  const table = read(folder + '/pnpm-lock.yaml').match(/^packages:\s*$([\s\S]*?)^snapshots:/mu);
+  assert.ok(table, folder + ': expected a pnpm v9 package table');
+  const pnpm = [...table[1].matchAll(/^  ['"]?(vite|semver)@([^:'"\s]+)['"]?:/gmu)]
+    .map(([, name, version]) => ({ name, version }));
+  for (const [manager, packages] of Object.entries({ npm, pnpm })) {
+    for (const name of ['vite', 'semver']) test(folder + ': ' + manager + ' retains patched ' + name, () => {
+      const versions = new Set(packages.filter(pkg => pkg.name === name).map(pkg => pkg.version));
+      assert.ok(versions.size > 0, 'missing ' + name + ' lock entries');
+      for (const version of versions) {
+        assert.match(version, /^\d+\.\d+\.\d+$/u);
+        const [major, minor, patch] = version.split('.').map(Number);
+        if (name === 'vite') {
+          // GHSA-p4f5-76q4-ffq7. All three builds use the 8.3 release line or newer.
+          assert.ok(major > 8 || (major === 8 && (minor > 3 || (minor === 3 && patch >= 7))), 'vite@' + version);
+        } else {
+          // GHSA-rfgr-cjwv-66j6 has separate backports for older build tools.
+          const floor = { 5: [7, 3], 6: [3, 2], 7: [8, 6] }[major];
+          assert.ok(major > 7 || (floor && (minor > floor[0] || (minor === floor[0] && patch >= floor[1]))), 'semver@' + version);
+        }
+      }
+    });
+  }
+}
+
 const patched = version => {
   const [major, minor, patch] = version.split('.').map(Number);
   return major > 1 || (major === 1 && (minor > 6 || (minor === 6 && patch >= 11)));

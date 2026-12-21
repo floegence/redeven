@@ -3201,8 +3201,11 @@ SOFTWARE.
 | @electron/universal | 3.0.6 | MIT | Desktop shell | https://www.npmjs.com/package/%40electron%2Funiversal/v/3.0.6 |  |
 | @electron/windows-sign | 1.2.2 | BSD-2-Clause | Desktop shell | https://www.npmjs.com/package/%40electron%2Fwindows-sign/v/1.2.2 |  |
 | @emnapi/core | 1.11.1 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/%40emnapi%2Fcore/v/1.11.1 |  |
+| @emnapi/core | 2.0.0-beta.2 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/%40emnapi%2Fcore/v/2.0.0-beta.2 |  |
 | @emnapi/runtime | 1.11.1 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/%40emnapi%2Fruntime/v/1.11.1 |  |
+| @emnapi/runtime | 2.0.0-beta.2 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/%40emnapi%2Fruntime/v/2.0.0-beta.2 |  |
 | @emnapi/wasi-threads | 1.2.2 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/%40emnapi%2Fwasi-threads/v/1.2.2 |  |
+| @emnapi/wasi-threads | 2.2.0 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/%40emnapi%2Fwasi-threads/v/2.2.0 |  |
 | @esbuild/aix-ppc64 | 0.28.1 | MIT | Code App UI, Desktop shell | https://www.npmjs.com/package/%40esbuild%2Faix-ppc64/v/0.28.1 |  |
 | @esbuild/aix-ppc64 | 0.28.2 | MIT | Env App UI | https://www.npmjs.com/package/%40esbuild%2Faix-ppc64/v/0.28.2 |  |
 | @esbuild/android-arm | 0.28.1 | MIT | Code App UI, Desktop shell | https://www.npmjs.com/package/%40esbuild%2Fandroid-arm/v/0.28.1 |  |
@@ -3372,6 +3375,7 @@ SOFTWARE.
 | @napi-rs/canvas | 1.0.6 | MIT | Env App UI | https://www.npmjs.com/package/%40napi-rs%2Fcanvas/v/1.0.6 |  |
 | @napi-rs/canvas | 1.0.9 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/%40napi-rs%2Fcanvas/v/1.0.9 | License verified from the exact registry package manifest. |
 | @napi-rs/wasm-runtime | 1.1.4 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/%40napi-rs%2Fwasm-runtime/v/1.1.4 |  |
+| @napi-rs/wasm-runtime | 1.2.6 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/%40napi-rs%2Fwasm-runtime/v/1.2.6 |  |
 | @noble/ciphers | 2.4.0 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/%40noble%2Fciphers/v/2.4.0 |  |
 | @noble/curves | 2.4.0 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/%40noble%2Fcurves/v/2.4.0 |  |
 | @noble/hashes | 1.4.0 | MIT | Desktop shell | https://www.npmjs.com/package/%40noble%2Fhashes/v/1.4.0 |  |
@@ -3379,28 +3383,30 @@ SOFTWARE.
 | @noble/post-quantum | 0.7.1 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/%40noble%2Fpost-quantum/v/0.7.1 |  |
 | @ocavue/utils | 1.13.0 | MIT | Env App UI | https://www.npmjs.com/package/%40ocavue%2Futils/v/1.13.0 |  |
 | @opentelemetry/api | 1.10.0 | Apache-2.0 | Env App UI | https://www.npmjs.com/package/%40opentelemetry%2Fapi/v/1.10.0 |  |
-| @oxc-project/types | 0.155.0 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/%40oxc-project%2Ftypes/v/0.155.0 |  |
+| @oxc-project/types | 0.156.0 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/%40oxc-project%2Ftypes/v/0.156.0 |  |
 | @peculiar/asn1-schema | 2.8.0 | MIT | Desktop shell | https://www.npmjs.com/package/%40peculiar%2Fasn1-schema/v/2.8.0 |  |
 | @peculiar/json-schema | 1.1.12 | MIT | Desktop shell | https://www.npmjs.com/package/%40peculiar%2Fjson-schema/v/1.1.12 |  |
 | @peculiar/utils | 2.0.3 | MIT | Desktop shell | https://www.npmjs.com/package/%40peculiar%2Futils/v/2.0.3 |  |
 | @peculiar/webcrypto | 1.7.1 | MIT | Desktop shell | https://www.npmjs.com/package/%40peculiar%2Fwebcrypto/v/1.7.1 |  |
 | @polka/url | 1.0.0-next.29 | MIT | Env App UI | https://www.npmjs.com/package/%40polka%2Furl/v/1.0.0-next.29 |  |
-| @rolldown/binding-android-arm-eabi | 1.2.15 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/%40rolldown%2Fbinding-android-arm-eabi/v/1.2.15 |  |
-| @rolldown/binding-android-arm64 | 1.2.15 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/%40rolldown%2Fbinding-android-arm64/v/1.2.15 |  |
-| @rolldown/binding-darwin-arm64 | 1.2.15 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/%40rolldown%2Fbinding-darwin-arm64/v/1.2.15 |  |
-| @rolldown/binding-darwin-x64 | 1.2.15 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/%40rolldown%2Fbinding-darwin-x64/v/1.2.15 |  |
-| @rolldown/binding-freebsd-x64 | 1.2.15 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/%40rolldown%2Fbinding-freebsd-x64/v/1.2.15 |  |
-| @rolldown/binding-linux-arm-gnueabihf | 1.2.15 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/%40rolldown%2Fbinding-linux-arm-gnueabihf/v/1.2.15 |  |
-| @rolldown/binding-linux-arm64-gnu | 1.2.15 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/%40rolldown%2Fbinding-linux-arm64-gnu/v/1.2.15 |  |
-| @rolldown/binding-linux-arm64-musl | 1.2.15 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/%40rolldown%2Fbinding-linux-arm64-musl/v/1.2.15 |  |
-| @rolldown/binding-linux-ppc64-gnu | 1.2.15 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/%40rolldown%2Fbinding-linux-ppc64-gnu/v/1.2.15 |  |
-| @rolldown/binding-linux-s390x-gnu | 1.2.15 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/%40rolldown%2Fbinding-linux-s390x-gnu/v/1.2.15 |  |
-| @rolldown/binding-linux-x64-gnu | 1.2.15 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/%40rolldown%2Fbinding-linux-x64-gnu/v/1.2.15 |  |
-| @rolldown/binding-linux-x64-musl | 1.2.15 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/%40rolldown%2Fbinding-linux-x64-musl/v/1.2.15 |  |
-| @rolldown/binding-openharmony-arm64 | 1.2.15 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/%40rolldown%2Fbinding-openharmony-arm64/v/1.2.15 |  |
-| @rolldown/binding-win32-arm64-msvc | 1.2.15 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/%40rolldown%2Fbinding-win32-arm64-msvc/v/1.2.15 |  |
-| @rolldown/binding-win32-x64-msvc | 1.2.15 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/%40rolldown%2Fbinding-win32-x64-msvc/v/1.2.15 |  |
-| @rolldown/pluginutils | 1.0.1 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/%40rolldown%2Fpluginutils/v/1.0.1 |  |
+| @rolldown/binding-android-arm-eabi | 1.2.19 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/%40rolldown%2Fbinding-android-arm-eabi/v/1.2.19 |  |
+| @rolldown/binding-android-arm64 | 1.2.19 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/%40rolldown%2Fbinding-android-arm64/v/1.2.19 |  |
+| @rolldown/binding-darwin-arm64 | 1.2.19 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/%40rolldown%2Fbinding-darwin-arm64/v/1.2.19 |  |
+| @rolldown/binding-darwin-x64 | 1.2.19 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/%40rolldown%2Fbinding-darwin-x64/v/1.2.19 |  |
+| @rolldown/binding-freebsd-x64 | 1.2.19 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/%40rolldown%2Fbinding-freebsd-x64/v/1.2.19 |  |
+| @rolldown/binding-linux-arm-gnueabihf | 1.2.19 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/%40rolldown%2Fbinding-linux-arm-gnueabihf/v/1.2.19 |  |
+| @rolldown/binding-linux-arm64-gnu | 1.2.19 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/%40rolldown%2Fbinding-linux-arm64-gnu/v/1.2.19 |  |
+| @rolldown/binding-linux-arm64-musl | 1.2.19 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/%40rolldown%2Fbinding-linux-arm64-musl/v/1.2.19 |  |
+| @rolldown/binding-linux-ppc64-gnu | 1.2.19 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/%40rolldown%2Fbinding-linux-ppc64-gnu/v/1.2.19 |  |
+| @rolldown/binding-linux-s390x-gnu | 1.2.19 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/%40rolldown%2Fbinding-linux-s390x-gnu/v/1.2.19 |  |
+| @rolldown/binding-linux-x64-gnu | 1.2.19 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/%40rolldown%2Fbinding-linux-x64-gnu/v/1.2.19 |  |
+| @rolldown/binding-linux-x64-musl | 1.2.19 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/%40rolldown%2Fbinding-linux-x64-musl/v/1.2.19 |  |
+| @rolldown/binding-openharmony-arm64 | 1.2.19 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/%40rolldown%2Fbinding-openharmony-arm64/v/1.2.19 |  |
+| @rolldown/binding-wasm32-wasi | 1.2.19 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/%40rolldown%2Fbinding-wasm32-wasi/v/1.2.19 |  |
+| @rolldown/binding-win32-arm64-msvc | 1.2.19 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/%40rolldown%2Fbinding-win32-arm64-msvc/v/1.2.19 |  |
+| @rolldown/binding-win32-x64-msvc | 1.2.19 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/%40rolldown%2Fbinding-win32-x64-msvc/v/1.2.19 |  |
+| @rolldown/pluginutils | 1.0.1 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/%40rolldown%2Fpluginutils/v/1.0.1 |  |
+| @rolldown/pluginutils | 1.1.2 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/%40rolldown%2Fpluginutils/v/1.1.2 |  |
 | @rrweb/record | 2.1.7 | MIT | Env App UI | https://www.npmjs.com/package/%40rrweb%2Frecord/v/2.1.7 |  |
 | @rrweb/replay | 2.1.7 | MIT | Env App UI | https://www.npmjs.com/package/%40rrweb%2Freplay/v/2.1.7 |  |
 | @rrweb/types | 2.1.7 | MIT | Env App UI | https://www.npmjs.com/package/%40rrweb%2Ftypes/v/2.1.7 |  |
@@ -3441,6 +3447,7 @@ SOFTWARE.
 | @tailwindcss/oxide | 4.3.3 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/%40tailwindcss%2Foxide/v/4.3.3 |  |
 | @tailwindcss/vite | 4.3.3 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/%40tailwindcss%2Fvite/v/4.3.3 |  |
 | @tybys/wasm-util | 0.10.2 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/%40tybys%2Fwasm-util/v/0.10.2 |  |
+| @tybys/wasm-util | 0.10.5 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/%40tybys%2Fwasm-util/v/0.10.5 |  |
 | @types/babel__core | 7.20.5 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/%40types%2Fbabel__core/v/7.20.5 |  |
 | @types/babel__generator | 7.27.0 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/%40types%2Fbabel__generator/v/7.27.0 |  |
 | @types/babel__template | 7.4.4 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/%40types%2Fbabel__template/v/7.4.4 |  |
@@ -3906,8 +3913,7 @@ SOFTWARE.
 | monaco-editor | 0.57.0 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/monaco-editor/v/0.57.0 |  |
 | mrmime | 2.0.1 | MIT | Env App UI | https://www.npmjs.com/package/mrmime/v/2.0.1 |  |
 | ms | 2.1.3 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/ms/v/2.1.3 |  |
-| nanoid | 3.3.18 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/nanoid/v/3.3.18 |  |
-| nanoid | 3.3.19 | MIT | Code App UI | https://www.npmjs.com/package/nanoid/v/3.3.19 |  |
+| nanoid | 3.3.20 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/nanoid/v/3.3.20 |  |
 | natural-compare | 1.4.0 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/natural-compare/v/1.4.0 |  |
 | negotiator | 1.1.0 | MIT | Env App UI | https://www.npmjs.com/package/negotiator/v/1.1.0 |  |
 | node-abi | 4.31.0 | MIT | Desktop shell | https://www.npmjs.com/package/node-abi/v/4.31.0 | License verified from the exact registry package manifest. |
@@ -3960,8 +3966,7 @@ SOFTWARE.
 | postcss-safe-parser | 7.1.0 | MIT | Env App UI | https://www.npmjs.com/package/postcss-safe-parser/v/7.1.0 |  |
 | postcss-selector-parser | 7.1.6 | MIT | Env App UI | https://www.npmjs.com/package/postcss-selector-parser/v/7.1.6 |  |
 | postcss-value-parser | 4.2.0 | MIT | Env App UI | https://www.npmjs.com/package/postcss-value-parser/v/4.2.0 |  |
-| postcss | 8.5.23 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/postcss/v/8.5.23 |  |
-| postcss | 8.5.31 | MIT | Code App UI | https://www.npmjs.com/package/postcss/v/8.5.31 |  |
+| postcss | 8.5.35 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/postcss/v/8.5.35 |  |
 | postject | 1.0.0-alpha.6 | MIT | Desktop shell | https://www.npmjs.com/package/postject/v/1.0.0-alpha.6 |  |
 | prelude-ls | 1.2.1 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/prelude-ls/v/1.2.1 |  |
 | proc-log | 7.0.0 | ISC | Desktop shell | https://www.npmjs.com/package/proc-log/v/7.0.0 |  |
@@ -4021,7 +4026,7 @@ SOFTWARE.
 | retry | 0.12.0 | MIT | Desktop shell | https://www.npmjs.com/package/retry/v/0.12.0 |  |
 | rimraf-noglob | 2.5.4 | MIT | Desktop shell | https://www.npmjs.com/package/rimraf-noglob/v/2.5.4 |  |
 | rimraf | 3.0.2 | ISC | Desktop shell | https://www.npmjs.com/package/rimraf/v/3.0.2 |  |
-| rolldown | 1.2.15 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/rolldown/v/1.2.15 |  |
+| rolldown | 1.2.19 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/rolldown/v/1.2.19 |  |
 | rope-sequence | 1.3.4 | MIT | Env App UI | https://www.npmjs.com/package/rope-sequence/v/1.3.4 |  |
 | router | 2.3.0 | MIT | Env App UI | https://www.npmjs.com/package/router/v/2.3.0 |  |
 | rrdom | 2.1.7 | MIT | Env App UI | https://www.npmjs.com/package/rrdom/v/2.1.7 |  |
@@ -4034,11 +4039,9 @@ SOFTWARE.
 | sax | 1.6.1 | BlueOak-1.0.0 | Desktop shell | https://www.npmjs.com/package/sax/v/1.6.1 |  |
 | saxes | 6.0.0 | ISC | Desktop shell, Env App UI | https://www.npmjs.com/package/saxes/v/6.0.0 |  |
 | scheduler | 0.23.2 | MIT | Env App UI | https://www.npmjs.com/package/scheduler/v/0.23.2 |  |
-| semver | 5.7.2 | ISC | Desktop shell | https://www.npmjs.com/package/semver/v/5.7.2 |  |
-| semver | 6.3.1 | ISC | Desktop shell, Env App UI | https://www.npmjs.com/package/semver/v/6.3.1 |  |
-| semver | 7.7.4 | ISC | Code App UI, Desktop shell | https://www.npmjs.com/package/semver/v/7.7.4 |  |
-| semver | 7.8.1 | ISC | Desktop shell | https://www.npmjs.com/package/semver/v/7.8.1 | License verified from the exact registry package manifest. |
-| semver | 7.8.5 | ISC | Env App UI | https://www.npmjs.com/package/semver/v/7.8.5 |  |
+| semver | 5.7.3 | ISC | Desktop shell | https://www.npmjs.com/package/semver/v/5.7.3 |  |
+| semver | 6.3.2 | ISC | Desktop shell, Env App UI | https://www.npmjs.com/package/semver/v/6.3.2 |  |
+| semver | 7.8.6 | ISC | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/semver/v/7.8.6 |  |
 | send | 1.2.1 | MIT | Env App UI | https://www.npmjs.com/package/send/v/1.2.1 |  |
 | serialize-error | 8.1.0 | MIT | Desktop shell | https://www.npmjs.com/package/serialize-error/v/8.1.0 |  |
 | seroval-plugins | 1.6.8 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/seroval-plugins/v/1.6.8 |  |
@@ -4118,6 +4121,7 @@ SOFTWARE.
 | ts-api-utils | 2.4.0 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/ts-api-utils/v/2.4.0 |  |
 | ts-api-utils | 2.5.0 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/ts-api-utils/v/2.5.0 | License verified from the exact registry package manifest. |
 | tslib | 2.8.1 | 0BSD | Desktop shell, Env App UI | https://www.npmjs.com/package/tslib/v/2.8.1 |  |
+| tslib | 2.9.1 | 0BSD | Code App UI | https://www.npmjs.com/package/tslib/v/2.9.1 |  |
 | type-check | 0.4.0 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/type-check/v/0.4.0 |  |
 | type-fest | 0.20.2 | (MIT OR CC0-1.0) | Desktop shell | https://www.npmjs.com/package/type-fest/v/0.20.2 |  |
 | type-is | 2.1.0 | MIT | Env App UI | https://www.npmjs.com/package/type-is/v/2.1.0 |  |
@@ -4146,7 +4150,7 @@ SOFTWARE.
 | vfile | 6.0.3 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/vfile/v/6.0.3 |  |
 | vite-plugin-solid | 2.11.11 | MIT | Desktop shell | https://www.npmjs.com/package/vite-plugin-solid/v/2.11.11 |  |
 | vite-plugin-solid | 2.11.12 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/vite-plugin-solid/v/2.11.12 |  |
-| vite | 8.3.5 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/vite/v/8.3.5 |  |
+| vite | 8.3.8 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/vite/v/8.3.8 |  |
 | vitefu | 1.1.3 | MIT | Desktop shell, Env App UI | https://www.npmjs.com/package/vitefu/v/1.1.3 |  |
 | vitest | 4.1.12 | MIT | Code App UI, Desktop shell, Env App UI | https://www.npmjs.com/package/vitest/v/4.1.12 |  |
 | vue | 3.5.48 | MIT | Env App UI | https://www.npmjs.com/package/vue/v/3.5.48 |  |
