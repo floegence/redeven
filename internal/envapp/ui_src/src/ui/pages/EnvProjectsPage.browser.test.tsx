@@ -420,7 +420,7 @@ it('navigates by conversation identity and keeps internal execution out of the r
   expect(chat()).toBe('unrelated');
   await rail.getByRole('button',{name:/Offline calculator/}).first().click();
   await page.getByRole('button',{name:'Work · 1'}).click();
-  await expect.element(page.getByRole('tabpanel').getByText('Failed',{exact:true})).toBeVisible();
+  await expect.element(page.getByRole('tabpanel').getByText('Work item · Failed',{exact:true})).toBeVisible();
   expect(chat()).toBe(source.thread_id);
   const draft = page.getByRole('textbox',{name:'Project draft'});
   await draft.fill('Keep only here');
