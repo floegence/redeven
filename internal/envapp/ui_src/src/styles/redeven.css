@@ -1451,6 +1451,11 @@ html.dark .git-changes-table-pending {
   border-color: var(--redeven-stroke-control);
 }
 
+.redeven-surface-control:where(input, textarea, select, [data-floe-input-surface]):not(:focus-within) {
+  --redeven-stroke-control: var(--floe-field-edge);
+  --redeven-stroke-control-strong: var(--floe-field-edge-hover);
+}
+
 .redeven-surface-control:hover:not(:disabled):not([aria-disabled='true']) {
   border-color: var(--redeven-stroke-control-strong);
 }
