@@ -69,7 +69,9 @@ function PageBoundary(props: Props & { parent: ReadingKey; direction: 'before' |
     if (!viewport) return;
     observer = new IntersectionObserver(records => {
       if (failed() || !records.some(record => record.isIntersecting)) return;
-      if (props.direction === 'before' && props.scroll.followingLatest() && viewport.scrollHeight > viewport.clientHeight + 1) return;
+      const fits = viewport.scrollHeight <= viewport.clientHeight + 1;
+      if (fits && !props.document.canPrefetch(props.parent)) return;
+      if (!fits && props.direction === 'before' && props.scroll.followingLatest()) return;
       void read();
     }, { root: viewport, rootMargin: '320px 0px' });
     createEffect(() => {

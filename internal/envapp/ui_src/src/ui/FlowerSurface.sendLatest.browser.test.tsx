@@ -208,7 +208,15 @@ it('keeps forced-color messages static when they arrive', async () => {
 it.each(['history', 'latest', 'short', 'completed', 'live-first'] as const)('follows new messages after sending from %s without any scroll input', async scenario => {
   const fixture = await mountSendHistory();
   if (scenario !== 'latest') await fixture.browse();
-  if (scenario === 'short') fixture.shorten();
+  if (scenario === 'short') {
+    fixture.shorten();
+    // Leave both boundaries visible across observer deliveries before send.
+    await waitFor(() => fixture.readPage.mock.calls.length >= 3, 3000);
+    const reads = fixture.readPage.mock.calls.length;
+    for (let frame = 0; frame < 12; frame++) await new Promise(requestAnimationFrame);
+    expect(fixture.readPage.mock.calls.length - reads).toBeLessThanOrEqual(1);
+    expect(fixture.viewport().querySelector('[data-flower-reading-boundary="after"]')).toBeNull();
+  }
   const reads = fixture.history.mock.calls.length;
   await fixture.send();
   if (scenario === 'live-first') await waitFor(() => !fixture.interest().item_ids && !fixture.interest().anchor_id, 3000);

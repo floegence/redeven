@@ -280,6 +280,10 @@ await session.run(async () => {
     if (u.pathname !== '/fixture' && u.pathname !== '/live') return;
     const op = (u.searchParams.get('op') || 'live') + '-' + r.request().method();
     report.http[op] = (report.http[op] || 0) + 1;
+    if (op === 'history_body-POST' && r.ok()) {
+      const body = r.request().postDataJSON();
+      if (body.offset_bytes > 0) report.incrementalBodyReads = (report.incrementalBodyReads ?? 0) + 1;
+    }
     if (op === 'history-POST' && r.ok()) for (const row of report.rebuilds) row.recovered = true;
     if (r.status() >= 400) {
       if (op === 'history-POST' && r.status() === 503 && published === 0) {
@@ -561,7 +565,12 @@ await session.run(async () => {
       16000,
     );
     report.first18Ms = Date.now() - begin;
+    // During uninterrupted prose, already open tools have no new revisions.
+    const structures = () => report.http['activity_structure-POST'] ?? 0;
+    const beforeFollowing = structures();
     await segment('following', 8);
+    report.extraToolReads = structures() - beforeFollowing;
+    assert.equal(report.extraToolReads, 0, 'reloaded unchanged tool details while streaming prose');
     await mark('following-check');
     const lockAnchor = async () =>
       region.evaluate((v) => {

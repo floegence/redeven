@@ -80,6 +80,7 @@ type Siblings = {
   before?: Boundary; after?: Boundary; pending?: { controller: AbortController; promise: Promise<void> };
   lifetime: AbortController;
 };
+const windowCapacity = 160, pageSize = 40;
 const siblings = (owner?: Siblings): Siblings => ({ owner, rows: [], turns: new Map(), initialized: false, lifetime: new AbortController() });
 function terminalRun(owner: Siblings | undefined, process: ReadingNode | undefined) {
   if (process?.key.kind !== 'process' || !process.turn_id) return;
@@ -204,8 +205,7 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
     const replaced = request.start_at ? list.rows.map(row => sameKey(row.key, request.start_at!) ? retainReadingNode(row, page.nodes[edgeIndex]) : row) : list.rows;
     const before = request.direction === 'before';
     let rows = before ? [...incoming, ...replaced] : [...replaced, ...incoming];
-    const capacity = 160;
-    let trim = Math.max(0, rows.length - capacity);
+    let trim = Math.max(0, rows.length - windowCapacity);
     for (let count = 0; count < trim; count++) {
       const key = rows[before ? rows.length - 1 - count : count].key;
       const id = readingIdentity(key), child = opened.get(id);
@@ -266,7 +266,7 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
     const boundary = list[direction];
     if (list.initialized && !boundary) return Promise.resolve();
     interruptNavigation();
-    const request: ReadingRequest = { parent, direction, generation: generation || undefined, ...boundary, limit: 40 };
+    const request: ReadingRequest = { parent, direction, generation: generation || undefined, ...boundary, limit: pageSize };
     const controller = new AbortController();
     const promise = Promise.resolve().then(async () => {
       if (controller.signal.aborted) return;
@@ -341,7 +341,7 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
       let parent = readingRoot, owner: Siblings | undefined;
       for (const target of path) {
         if (!target.id || !sameKey(parent, readingRoot) && !container(parent) || replacement.has(readingIdentity(target))) throw new Error('Invalid reading path.');
-        const request: ReadingRequest = { parent, start_at: target, direction: 'after', limit: 40, generation: location.generation };
+        const request: ReadingRequest = { parent, start_at: target, direction: 'after', limit: pageSize, generation: location.generation };
         const page = await readPage(request, control.signal);
         control.signal.throwIfAborted();
         const list = siblings(owner);
@@ -371,7 +371,7 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
     const process: ReadingKey = { kind: 'process', id: execution.turn_id };
     const text: ReadingKey | undefined = assistantID ? { kind: 'item', id: assistantID } : undefined;
     const pageAt = async (parent: ReadingKey, direction: Direction, owner?: Siblings, start?: ReadingKey, initial?: ReadingPage) => {
-      const request: ReadingRequest = { parent, direction, generation: page.generation, limit: 40, start_at: start };
+      const request: ReadingRequest = { parent, direction, generation: page.generation, limit: pageSize, start_at: start };
       const result = initial ?? await readPage(request, control.signal);
       control.signal.throwIfAborted();
       const list = siblings(owner);
@@ -420,7 +420,7 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
         const far = atTail ? list.rows[0] : list.rows.at(-1);
         let received = 0, completingTurn = false;
         do {
-          const request: ReadingRequest = { parent, direction, generation, ...boundary, limit: 40 };
+          const request: ReadingRequest = { parent, direction, generation, ...boundary, limit: pageSize };
           const page: ReadingPage = !attempt && atTail && !list.owner && !boundary && tailPage ? tailPage : await load(request, controller.signal);
           controller.signal.throwIfAborted();
           sampledLeaf ??= page.leaf_id;
@@ -437,7 +437,7 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
             completingTurn = true;
           }
           boundary = page.next && { cursor: page.next };
-        } while (boundary && (completingTurn || received < Math.max(40, list.rows.length)));
+        } while (boundary && (completingTurn || received < Math.max(pageSize, list.rows.length)));
         if (start && !next.before) next.before = { start_at: start };
         prepared.set(list, next);
       }
@@ -527,7 +527,7 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
     target.list.pending?.controller.abort(); target.list.pending = undefined;
     const control = new AbortController(); navigation = control;
     try {
-      const request: ReadingRequest = { parent: target.key, direction: 'before', limit: 40, generation };
+      const request: ReadingRequest = { parent: target.key, direction: 'before', limit: pageSize, generation };
       const page = await readPage(request, control.signal);
       control.signal.throwIfAborted();
       if (!stillRequested()) return;
@@ -597,7 +597,7 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
     acceptOpening(page: ReadingPage) {
       if (disposed || generation && page.generation <= generation) throw new Error('Reading opening was superseded.');
       const list = siblings();
-      const request: ReadingRequest = { parent: readingRoot, direction: 'before', limit: 40 };
+      const request: ReadingRequest = { parent: readingRoot, direction: 'before', limit: pageSize };
       receive(list, request, page, page.generation);
       interruptNavigation();
       for (const prior of opened.values()) { prior.lifetime.abort(); prior.pending?.controller.abort(); }
@@ -761,6 +761,9 @@ export function createFlowerReadingDocument(threadID: string, load: (request: Re
       }
       await restore(readingRoot);
     },
+    // If both boundaries fit, prefetch must not evict the opposite edge.
+    // A deliberate page request still advances a full window.
+    canPrefetch: (key: ReadingKey) => (opened.get(readingIdentity(key))?.rows.length ?? 0) + pageSize <= windowCapacity,
     hasMore: (key: ReadingKey, direction: 'before' | 'after') => Boolean(opened.get(readingIdentity(key))?.[direction]),
     expandSequence(parent: ReadingKey, key: ReadingKey) {
       const id = readingIdentity(key);

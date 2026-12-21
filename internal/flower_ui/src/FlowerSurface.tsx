@@ -7399,6 +7399,9 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const accepted = result.state === 'accepted';
     setActiveSubagentDetail(active => !active || active.parentThreadID !== parentThreadID || active.childThreadID !== childThreadID ? active : {
       ...active, summary: nextSummary, connectionEpoch: liveTransport.connectionEpoch(), error: '',
+      // A live baseline may win the race with the initial HTTP request. The
+      // request still converges by version, but no longer hides a ready view.
+      requestStatus: accepted && !restoring && active.requestStatus === 'loading' ? 'idle' : active.requestStatus,
     });
     if (accepted) {
       subagentDetailScroll.measureAfterLayout();
