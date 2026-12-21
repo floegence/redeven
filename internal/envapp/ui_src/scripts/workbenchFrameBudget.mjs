@@ -22,14 +22,16 @@ export function frameBudget(times, start = times[0], end = times.at(-1)) {
   return { minimumFps, p95Ms, maxMs, passed: minimumFps >= 50 && p95Ms <= 20.1 && maxMs <= 50.1 };
 }
 
-function zoomBudget({ source, direction, inputs, changes, initialScale, initialWidth, finalWidth, label, labelAt }) {
+function zoomBudget({ source, direction, times, inputs, changes, initialScale, initialWidth, finalWidth, label, labelAt }) {
   assert(source === 'wheel' || source === 'button', 'unknown zoom input');
   assert(direction === 'in' || direction === 'out', 'unknown zoom direction');
   const sign = direction === 'in' ? 1 : -1;
   assert(inputs.length && inputs.every(({ time, delta }, i) => Number.isFinite(time) &&
     (!i || time >= inputs[i - 1].time) && (source === 'button' || (Number.isFinite(delta) && sign * delta < 0))),
   'missing or invalid trusted zoom input');
-  assert(initialScale > 0 && initialWidth > 0 && changes.length && changes.every(({ scale, afterFrame }, i) =>
+  assert(initialScale > 0 && initialWidth > 0 && changes.length && changes.every(({ scale, frame, confirmedFrame, afterFrame }, i) =>
+    times.includes(frame) && times.includes(confirmedFrame) && confirmedFrame > frame &&
+    (!i || frame >= changes[i - 1].confirmedFrame) &&
     Number.isFinite(scale) && scale > 0 && Number.isFinite(afterFrame) &&
     afterFrame > (i ? changes[i - 1].afterFrame : inputs[0].time)), 'missing or incomplete zoom frames');
   const lastInput = inputs.at(-1).time;
@@ -77,7 +79,7 @@ export function recordWorkbenchSample(report, {name, visit, actionMs, pressure},
         result.passed &&= result.heldMs >= 12_000 && result.heldCamera.passed;
       }
     } else if (name === 'zoom') {
-      result.zoom = zoomBudget(details);
+      result.zoom = zoomBudget(trace);
       result.zoomTrace = details;
       result.passed &&= result.zoom.passed;
     } else if (name === 'Activity' || name === 'Workbench') {

@@ -72,22 +72,42 @@ export async function measureZoom(page, input, report, visit, source) {
       };
       target.addEventListener(eventType, record, { capture: true, passive: true });
       let raf;
-      const sample = stamp => {
-        trace.times.push(stamp);
-        // A style write is still before layout and paint. Use the following
-        // frame as a proxy for presentation without forcing layout per tick.
+      let wheelFrame;
+      const readCamera = stamp => {
         const last = trace.changes.at(-1);
-        if (last && last.afterFrame === undefined) last.afterFrame = performance.now();
+        // A second observation in this frame cannot confirm presentation.
+        if (last && last.frame < stamp && last.afterFrame === undefined) {
+          last.confirmedFrame = stamp;
+          last.afterFrame = performance.now();
+        }
         const current = scale();
-        if (current !== (last?.scale ?? trace.initialScale)) trace.changes.push({ scale: current });
+        if (current !== (last?.scale ?? trace.initialScale)) {
+          if (last?.frame === stamp) last.scale = current;
+          else trace.changes.push({ scale: current, frame: stamp });
+        }
         if (trace.label !== hud.textContent) {
           trace.label = hud.textContent;
           trace.labelAt = performance.now();
         }
+      };
+      // The continuous sampler is usually registered before Floe's wheel rAF.
+      // Observe again after the canvas handler, without counting another frame.
+      const afterWheel = () => {
+        wheelFrame ??= globalThis.requestAnimationFrame(stamp => {
+          wheelFrame = undefined;
+          readCamera(stamp);
+        });
+      };
+      if (source === 'wheel') element.addEventListener('wheel', afterWheel, { passive: true });
+      const sample = stamp => {
+        trace.times.push(stamp);
+        readCamera(stamp);
         raf = globalThis.requestAnimationFrame(sample);
       };
       globalThis.finishZoom = () => {
         globalThis.cancelAnimationFrame(raf);
+        if (wheelFrame !== undefined) globalThis.cancelAnimationFrame(wheelFrame);
+        element.removeEventListener('wheel', afterWheel);
         target.removeEventListener(eventType, record, true);
         delete globalThis.finishZoom;
         return { ...trace, finalWidth: widget.getBoundingClientRect().width };

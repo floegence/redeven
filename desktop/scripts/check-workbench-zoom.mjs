@@ -58,11 +58,6 @@ await session.run(async () => {
       sandboxDisabled: app.commandLine.hasSwitch('no-sandbox'),
     }));
     assert.equal(report.native.sandboxDisabled, false);
-    // Match the browser fixture. A retained welcome canvas can initialize
-    // preview state while the fixture is still installing the layout.
-    await app.context().addInitScript(() => {
-      if (location.pathname.startsWith('/_redeven_proxy/env/')) localStorage.setItem('redeven_envapp_desktop_view_mode', 'activity');
-    });
     await page.waitForFunction(() => Boolean(window.redevenDesktopLanguage));
     await page.evaluate(() => window.redevenDesktopLanguage.setPreference('en-US'));
     await page.getByRole('button', { name: /^(Open|Show) window$/ }).first().click({ timeout: 45000 });
@@ -83,9 +78,22 @@ await session.run(async () => {
     });
     assert(report.window.visible);
     const tab = name => page.getByRole('tab', { name, exact: true }).first();
-    await tab('Activity').waitFor();
+    const rail = key => page.locator('nav button[data-floe-bar-key="' + key + '"]:visible').first();
+    // Let Desktop persist the preference through its own storage bridge, then
+    // drop the retained welcome canvas before installing preview state.
+    await tab('Activity').click();
+    await rail('ai').waitFor();
+    await page.reload();
+    await rail('ai').waitFor();
     assert.equal(await page.locator('.workbench-widget').count(), 0, 'expected a cold Activity start');
-    const { previewRows } = await prepareWorkbenchFrameFixture(page, home);
+    const { previewRows, threadId } = await prepareWorkbenchFrameFixture(page, home);
+    await rail('ai').click();
+    await page.locator('[data-thread-id="' + threadId + '"]:visible button').first().click();
+    const composer = page.locator('[data-flower-selected-thread-id="' + threadId + '"] .flower-composer textarea:visible').first();
+    const draft = 'Retain this draft during zoom';
+    await composer.fill(draft);
+    await rail('terminal').click();
+    await page.locator('[data-terminal-panel-variant="panel"]:visible [data-testid="terminal-empty-create"]').first().waitFor();
     const input = await page.context().newCDPSession(page);
     const file = page.locator('[data-floe-keep-alive-view="workbench"] [data-file-browser-item-id]:visible').filter({ hasText: 'project-000' }).first();
     const widgets = page.locator('.workbench-widget');
@@ -102,6 +110,9 @@ await session.run(async () => {
     assert.equal(await zoom.innerText(), '40%');
     assert.equal(await widgets.count(), 19);
     await page.waitForFunction(rows => document.querySelectorAll('.workbench-widget table td strong').length >= 4 * rows, previewRows);
+    report.rows = await widgets.filter({ has: page.locator('table td strong') }).evaluateAll(elements =>
+      elements.map(el => el.querySelectorAll('table td strong').length));
+    assert.deepEqual(report.rows, Array(4).fill(previewRows));
     await page.waitForFunction(() => document.querySelectorAll('[data-file-browser-item-id]').length >= 9 * 75);
     report.viewport = await page.evaluate(() => ({ width: innerWidth, height: innerHeight, dpr: devicePixelRatio, nodes: document.querySelectorAll('*').length }));
     for (const source of ['wheel', 'button']) {
@@ -139,10 +150,17 @@ await session.run(async () => {
     await delay(300);
     assert.equal(await zoom.innerText(), before, 'scrolling selected text zoomed the canvas');
     report.previewScale = before;
+    await tab('Activity').click();
+    await rail('ai').click();
+    await composer.waitFor();
+    report.draftRetained = await composer.inputValue() === draft;
+    assert(report.draftRetained);
     assert.deepEqual(report.errors, []);
     assert(report.samples.length === 6 && report.samples.every(s => s.passed), 'Desktop zoom budget exceeded');
   } catch (error) {
     report.error = String(error);
+    report.previews = await page.locator('[data-workbench-widget-type="redeven.preview"]').evaluateAll(elements =>
+      elements.map(el => ({ rows: el.querySelectorAll('table td strong').length, text: el.textContent.slice(0, 160) }))).catch(() => []);
     await shot('zoom-failure').catch(() => {});
     throw error;
   } finally {
