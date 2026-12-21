@@ -3,7 +3,7 @@ type: Product Architecture
 title: Project repositories, Materials and shared resources
 tags: [projects, git, filesystem]
 lifecycle: contract
-reviewed_at: "2026-12-18"
+reviewed_at: "2026-12-21"
 ---
 # Summary
 
@@ -25,7 +25,7 @@ Use ordinary [Worker eligibility](project-worker-development.md). Terminal opens
 
 Schema 10 stores remote links and local references. Check type and readable scope. Files owns preview and navigation. Also support documents, HTTP(S) links and uploads. Require current Project revision and previous SHA-256 for document edits. Removal revokes only the reference, not original files or shared digests. No implicit attachments or secrets.
 
-Interactive roles use `project_resources` with `view=materials` to list document and upload metadata, 16 per page. Only the [Redi Worker](project-worker-routing.md) receives explicitly selected UTF-8 text: at most eight IDs with exact SHA-256, 96 KiB total. Verify owner, active membership, size, bytes and digest; fail without a partial answer on missing, stale, binary or oversized input. This is not an upload limit. Treat sources as untrusted. Revocation cannot retract text already sent.
+Interactive roles use `sources` with `view=materials` to list document and upload metadata, 16 per page. Only the [Redi Worker](project-worker-routing.md) receives explicitly selected UTF-8 text: at most eight IDs with exact SHA-256, 96 KiB total. Verify owner, active membership, size, bytes and digest; fail without a partial answer on missing, stale, binary or oversized input. This is not an upload limit. Treat sources as untrusted. Revocation cannot retract text already sent.
 
 Accept one selected or dropped file with editable name and acknowledged progress. Under /projects/{project}/uploads/{request}, PUT /{offset} appends up to 2 MiB at the next byte offset. Preserve offset in the route through session proxy. Check Project header, personal owner and read/write permission per request. Only legacy inline JSON has the 8 MiB cap. Stage privately on device subject to space, eight transfers per owner. Discard pending data on DELETE, 15 minutes idle or orderly shutdown.
 

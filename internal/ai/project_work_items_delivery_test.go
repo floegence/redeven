@@ -198,7 +198,7 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 	directRouting := !reviewed && agent == "codex"
 	byDescription := agent == "codex" && !clone
 	stage := map[string]int{}
-	var interruptedID, followedItem string
+	var interruptedID, followedItem, annotatedRun string
 	repoIDs := map[string]string{}
 	activeReceipt := regexp.MustCompile(`worker_[0-9a-f-]{36}`)
 	itemRef := regexp.MustCompile(`work_item_id[^0-9a-z-]+([0-9a-f-]{36})`)
@@ -231,7 +231,7 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 			done()
 			return
 		} else if isolated && strings.Contains(text, "PREVIEW_ONLY") {
-			if !strings.Contains(text, `"name":"project_prepare_delivery"`) || strings.Contains(text, `"name":"worker_agent_delegate"`) {
+			if !strings.Contains(text, `"propose_change":{`) || strings.Contains(text, `"continue_work":{`) {
 				t.Error("ordinary chat must offer a preview, not a launch")
 			}
 			if !strings.Contains(text, "awaiting_user_review") {
@@ -245,7 +245,7 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 					args["worker_agent_id"] = agent
 				}
 				payload, _ := json.Marshal(args)
-				writeEncodingIntegrationCall(w, "project_prepare_delivery", "preview", string(payload))
+				writeProjectIntent(w, "propose_change", "preview", string(payload))
 			} else {
 				done()
 			}
@@ -262,11 +262,18 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 				}
 			}
 		}
-		if shared && strings.Contains(text, "INTERLEAVED_CHAT") && stage["chat"] == 0 {
+		if shared && strings.Contains(text, "INTERLEAVED_CHAT") && stage["chat"] < 2 {
 			if body["model"] != "gpt-5.1" {
 				t.Errorf("interleaved message model = %v", body["model"])
 			}
 			stage["chat"]++
+			if stage["chat"] == 1 {
+				writeProjectIntent(w, "work", "add-note", fmt.Sprintf(`{"action":"note","work_id":%q,"note":"VERIFY_ADDITIONAL_CONSTRAINT"}`, annotatedRun))
+				return
+			}
+			if !strings.Contains(text, "recorded_for_review") {
+				t.Error("supplement was not saved")
+			}
 			done()
 			return
 		}
@@ -277,7 +284,7 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 					t.Error("new conversation received another chat's messages")
 				}
 				stage["follow"]++
-				writeEncodingIntegrationCall(w, "worker_agent_manage", "find-work", `{"action":"list"}`)
+				writeProjectIntent(w, "work", "find-work", `{"action":"list"}`)
 				return
 			case 1:
 				for _, result := range collectOpenAIFunctionOutputs(body["input"]) {
@@ -295,7 +302,7 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 					for _, entry := range catalog.Data.Items {
 						if entry.Goal == markers[1] && entry.Status == "interrupted" {
 							stage["follow"]++
-							writeEncodingIntegrationCall(w, "worker_agent_manage", "link-work", fmt.Sprintf(`{"action":"follow","work_item_id":%q}`, entry.ID))
+							writeProjectIntent(w, "work", "link-work", fmt.Sprintf(`{"action":"follow","work_item_id":%q}`, entry.ID))
 							return
 						}
 					}
@@ -327,17 +334,7 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 			switch stage["independent"] {
 			case 0:
 				stage["independent"]++
-				writeEncodingIntegrationCall(w, "worker_agent_manage", "separate-open", `{"action":"open","goal":"INDEPENDENT_QUERY","acceptance_criteria":"Return the independent answer"}`)
-			case 1:
-				for _, result := range collectOpenAIFunctionOutputs(body["input"]) {
-					if match := itemRef.FindStringSubmatch(result.Output); result.CallID == "separate-open" && len(match) == 2 {
-						stage["independent"]++
-						writeEncodingIntegrationCall(w, "worker_agent_delegate", "separate-run", fmt.Sprintf(`{"work_item_id":%q,"worker_agent_id":%q,"task":"Bounded fixture assignment INDEPENDENT_QUERY"}`, match[1], agent))
-						return
-					}
-				}
-				t.Error("independent work not opened")
-				done()
+				writeProjectIntent(w, "start_work", "separate-run", fmt.Sprintf(`{"goal":"INDEPENDENT_QUERY","acceptance_criteria":"Return the independent answer","worker_agent_id":%q,"task":"Bounded fixture assignment INDEPENDENT_QUERY"}`, agent))
 			default:
 				done()
 			}
@@ -386,7 +383,7 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 			return ""
 		}
 		call := func(tool string, args map[string]string) {
-			if tool == "worker_agent_delegate" && (isolated || directRouting && resume) {
+			if tool == "continue_work" && (isolated || directRouting && resume) {
 				delete(args, "worker_agent_id")
 				if isolated {
 					args["verification_command"] = `/bin/sh test.sh "$PWD"`
@@ -394,7 +391,7 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 			}
 			stage[key]++
 			payload, _ := json.Marshal(args)
-			writeEncodingIntegrationCall(w, tool, fmt.Sprintf("%s%d", prefix, step), string(payload))
+			writeProjectIntent(w, tool, fmt.Sprintf("%s%d", prefix, step), string(payload))
 		}
 		match := itemRef.FindStringSubmatch(text)
 		if shared && resume {
@@ -408,7 +405,7 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 			if !strings.Contains(text, repo) {
 				t.Error("role cannot see selected repository")
 			}
-			call("worker_agent_manage", map[string]string{"action": "open", "goal": key, "repository_id": repo, "acceptance_criteria": "The repository test prints CHECK_PASSED; neighboring repository stays unchanged."})
+			call("work", map[string]string{"action": "open", "goal": key, "repository_id": repo, "acceptance_criteria": "The repository test prints CHECK_PASSED; neighboring repository stays unchanged."})
 			return
 		}
 		if len(match) != 2 {
@@ -421,7 +418,7 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 			if directRouting {
 				checkDecision()
 			}
-			call("worker_agent_delegate", map[string]string{"work_item_id": item, "repository_id": repo, "worker_agent_id": agent, "task": "Bounded fixture assignment " + key})
+			call("continue_work", map[string]string{"work_item_id": item, "repository_id": repo, "worker_agent_id": agent, "task": "Bounded fixture assignment " + key})
 			return
 		}
 		if resume && step == 0 {
@@ -433,21 +430,21 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 			if !shared {
 				interruptedID = runs[0]
 			}
-			call("worker_agent_report", map[string]string{"action": "read_output", "work_id": interruptedID})
+			call("review_result", map[string]string{"action": "read_output", "work_id": interruptedID})
 			return
 		}
 		if resume && step == 1 {
 			if output := toolOutput(0); !strings.Contains(output, `"page"`) || !strings.Contains(output, interruptedID) || !strings.Contains(output, "interrupted") || isolated && !strings.Contains(output, "+echo partial") {
 				t.Error("interrupted attempt evidence missing")
 			}
-			call("worker_agent_report", map[string]string{"action": "acknowledge", "work_id": interruptedID})
+			call("review_result", map[string]string{"action": "acknowledge", "work_id": interruptedID})
 			return
 		}
 		if resume && (step == 2 || step == 3) {
 			if receipt := toolOutput(1); !strings.Contains(receipt, `"acknowledged"`) || !strings.Contains(receipt, interruptedID) {
 				t.Error("no interruption receipt")
 			}
-			call("worker_agent_delegate", map[string]string{"work_item_id": item, "repository_id": repo, "previous_run_id": interruptedID, "worker_agent_id": agent, "task": "Bounded fixture assignment BRAVO_PRIVATE REMAINING_ONLY"})
+			call("continue_work", map[string]string{"work_item_id": item, "repository_id": repo, "previous_run_id": interruptedID, "worker_agent_id": agent, "task": "Bounded fixture assignment BRAVO_PRIVATE REMAINING_ONLY"})
 			return
 		}
 		if key == markers[1] || !strings.Contains(text, "status=completed") {
@@ -480,17 +477,20 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 		}
 		switch step - base {
 		case 0:
-			call("worker_agent_report", map[string]string{"action": "read_output", "work_id": latest})
+			call("review_result", map[string]string{"action": "read_output", "work_id": latest})
 		case 1:
+			if shared && !resume && !strings.Contains(toolOutput(base), "VERIFY_ADDITIONAL_CONSTRAINT") {
+				t.Error("missing run-specific review note")
+			}
 			if isolated && (!strings.Contains(toolOutput(base), "independent_check") || !strings.Contains(toolOutput(base), "patch_sha256") || !strings.Contains(toolOutput(base), "+echo after")) {
 				t.Error("independent test or patch missing at role review")
 			}
 			if output := toolOutput(base); !strings.Contains(output, `"page"`) || !strings.Contains(output, latest) || !strings.Contains(output, "EDIT_COMPLETE "+key) {
 				t.Error("missing acceptance evidence")
 			}
-			call("worker_agent_report", map[string]string{"action": "acknowledge", "work_id": latest})
+			call("review_result", map[string]string{"action": "acknowledge", "work_id": latest})
 		case 2:
-			call("worker_agent_manage", map[string]string{"action": "accept", "work_id": latest, "evidence": "Reviewed the Worker report for " + latest})
+			call("work", map[string]string{"action": "accept", "work_id": latest, "evidence": "Reviewed the Worker report for " + latest})
 		default:
 			done()
 		}
@@ -777,12 +777,19 @@ func exerciseRoleWorkInRepositories(t *testing.T, agent string, reviewed, clone,
 				t.Fatal(err)
 			}
 		}
-		send(first, "INTERLEAVED_CHAT: continue our discussion without delegating.")
+		mu.Lock()
+		for _, attempt := range active {
+			if strings.Contains(attempt.Task, markers[0]) {
+				annotatedRun = attempt.ID
+			}
+		}
+		mu.Unlock()
+		send(first, "INTERLEAVED_CHAT: record a constraint for review without delegating.")
 		waitForFloretThreadIdle(t, svc.threadRuntime, identity.ThreadID(first))
 		mu.Lock()
 		chat := stage["chat"]
 		mu.Unlock()
-		if current, err := store.ActiveWorkers(ctx, owner, project); err != nil || len(current) != 2 || chat != 1 {
+		if current, err := store.ActiveWorkers(ctx, owner, project); err != nil || len(current) != 2 || chat != 2 {
 			t.Fatalf("interleaved chat: active=%d, responses=%d, err=%v", len(current), chat, err)
 		}
 		t.Log("switched coordinator model three times and sent a new message while both processes were active")

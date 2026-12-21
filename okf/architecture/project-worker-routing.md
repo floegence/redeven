@@ -3,7 +3,7 @@ type: Product Architecture
 title: Project task Worker routing and models
 tags: [projects, flower, workers]
 lifecycle: contract
-reviewed_at: "2026-12-20"
+reviewed_at: "2026-12-21"
 ---
 # Summary
 
@@ -17,6 +17,8 @@ Redi is enabled by default for every role, including roles without a bound direc
 
 Schema 24 adds `redi` once to every version of roles that have never listed it, including versions pinned by existing conversations. Preserve all choices for roles with recorded Redi access so a later revocation survives the upgrade. Leave CLI grants, routing and models unchanged. Check the intersection of the conversation and current role grants at admission, before further model requests and at effect boundaries.
 
+The coordinator sees only eligible Redi extension keys, names, plugin provenance and MCP operation names. Pass an explicit `extensions` list of up to 16 distinct keys per assignment. No selection means no extensions. Reject bulk opt-in, stale keys and revoked references. Bind skills to source and content, servers to revision and tool set. Intersect pinned role grants with live grants before merging Project-wide selections. Recheck at admission, model and effect boundaries. Only the Worker receives selected instructions and tool schemas. CLI Workers use their own configuration, never the role SOUL or Redi extension grants.
+
 A single assignment can combine a working directory and explicitly selected [sources](project-sources.md). The optional repository ID determines file and terminal access. Source references, configured web tools and approved role extensions require explicit selection. Reviewed deliveries stay within the approved copy and verification scope. For standalone work omit the repository on both opening and dispatch. Default to Redi for new standalone work. An explicitly selected, authorized CLI instead starts in a fresh temporary directory without Redi tools or source grants. The directory is not a sandbox. Remove it after confirmed group exit and directory identity checks. Missing permissions and incompatible pins stop the request.
 
 Use [private Worker threads](project-workspaces.md#redi-membership). Supply the assignment, goal, criteria, selected resources and applicable workspace rules. Exclude the coordinator transcript and SOUL. Limit model requests to twelve per attempt, disable provider retries and recursive delegation. Share admission, budget, cancellation, retained output and originating role notification with other Workers. End the coordinating turn after dispatch. Never poll with the model.
@@ -27,7 +29,7 @@ The schema 15 execution policy stores a Project default and optional role overri
 
 An instruction contains 1–280 Unicode code points, with nonblank text and no NUL or Worker ID field. For new work the role's dynamic Floret context includes the effective policy, authorized IDs common to the conversation and the current role, task modes, explicit Worker model IDs and active counts in this Project. A PATH lookup alone cannot identify shell functions or aliases. Defer availability checks to dispatch. Building context starts no processes. Read-only chats, reviewed items and continuations receive no new routing choice. Another request in the same role conversation can make its own choice.
 
-The role interprets the description within its ordinary turn and supplies one exact development ID as `worker_agent_id` to `worker_agent_delegate` or `project_prepare_delivery`. A missing choice stops before dispatch or preview. Validate the selected Worker and retain its ID without substitution. For other policies the runtime selects when the ID is omitted.
+The role interprets the description within its ordinary turn and supplies one exact development ID as `worker_agent_id` to `start_work` or `continue_work` or `propose_change`. A missing choice stops before dispatch or preview. Validate the selected Worker and retain its ID without substitution. For other policies the runtime selects when the ID is omitted.
 
 Pin the chosen ID and version at proposal creation for instruction routing. Recheck the version and policy on review. Polling, approval and dispatch of reviewed work keep the pin. A follow-up retains the acknowledged attempt's Worker and rejects a conflicting ID. Recheck the policy revision at reservation for direct work.
 

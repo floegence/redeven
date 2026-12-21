@@ -6,11 +6,12 @@ import (
 	"errors"
 	"maps"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/floegence/redeven/internal/session"
 )
 
-var schema = func() map[string]string {
+var schemaV25 = func() map[string]string {
 	current := maps.Clone(schemaV23)
 	current["project_conversation_work"] = `CREATE TABLE project_conversation_work (conversation_id TEXT NOT NULL REFERENCES project_threads(thread_id), item_id TEXT NOT NULL REFERENCES project_work_items(id), request TEXT, PRIMARY KEY(conversation_id,item_id), UNIQUE(conversation_id,request))`
 	current["project_conversation_items"] = `CREATE INDEX project_conversation_items ON project_conversation_work(item_id)`
@@ -30,6 +31,41 @@ func createConversationWork(tx *sql.Tx) error {
 	}
 	_, err := tx.Exec(`DELETE FROM project_work_threads WHERE thread_id IN (SELECT conversation_id FROM project_conversation_work)`)
 	return err
+}
+
+const reviewNoteScope = ` FROM project_worker_runs w JOIN projects p ON p.id=w.project_id
+ JOIN project_work_attempts a ON a.run_id=w.id JOIN project_conversation_work link ON link.item_id=a.item_id
+ JOIN project_team member ON member.project_id=p.id AND member.role_id=w.role_id
+ WHERE ` + owned + ` AND p.id=? AND w.role_id=? AND link.conversation_id=? AND w.id=? AND p.archived=0 AND member.disabled=0`
+
+func (store *Store) AddWorkerReviewNote(ctx context.Context, owner session.PersonalDataOwner, project, role, conversation, run, request, note string) error {
+	note = strings.TrimSpace(note)
+	if !validOwner(owner) || note == "" || !utf8.ValidString(note) || utf8.RuneCountInString(note) > 512 || request == "" {
+		return ErrInvalid
+	}
+	return workerChanged(store.db.ExecContext(ctx, `INSERT INTO project_worker_review_notes SELECT w.id,?,?`+reviewNoteScope+` AND w.ended=0
+ AND (SELECT count(*) FROM project_worker_review_notes WHERE run_id=w.id AND request<>?)<8
+ ON CONFLICT(run_id,request) DO UPDATE SET note=excluded.note WHERE note=excluded.note`, request, note, owner.Namespace, owner.Environment, owner.User, project, role, conversation, run, request))
+}
+
+func (store *Store) WorkerReviewNotes(ctx context.Context, owner session.PersonalDataOwner, project, role, conversation, run string) ([]string, error) {
+	if !validOwner(owner) {
+		return nil, ErrInvalid
+	}
+	rows, err := store.db.QueryContext(ctx, `SELECT note FROM project_worker_review_notes WHERE run_id IN (SELECT w.id`+reviewNoteScope+` AND w.ended>0) ORDER BY rowid`, owner.Namespace, owner.Environment, owner.User, project, role, conversation, run)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var notes []string
+	for rows.Next() {
+		var note string
+		if err := rows.Scan(&note); err != nil {
+			return nil, err
+		}
+		notes = append(notes, note)
+	}
+	return notes, rows.Err()
 }
 
 func (store *Store) ConversationWork(ctx context.Context, owner session.PersonalDataOwner, project, role, conversation string) ([]WorkItem, error) {

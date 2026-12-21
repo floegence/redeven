@@ -140,7 +140,7 @@ func exerciseRediRepository(t *testing.T, command, switchModel bool) {
 				}
 			}
 			if calls.Add(1) == 1 {
-				writeEncodingIntegrationCall(w, "worker_agent_delegate", "dispatch-"+uuid.NewString(), fmt.Sprintf(`{"work_item_id":%q,"repository_id":%q,"worker_agent_id":"redi","previous_run_id":%q,"task":"Bounded fixture assignment"%s}`, item, repoID, previous.Load(), extra))
+				writeProjectIntent(w, "continue_work", "dispatch-"+uuid.NewString(), fmt.Sprintf(`{"work_item_id":%q,"repository_id":%q,"worker_agent_id":"redi","previous_run_id":%q,"task":"Bounded fixture assignment"%s}`, item, repoID, previous.Load(), extra))
 				return
 			}
 		}

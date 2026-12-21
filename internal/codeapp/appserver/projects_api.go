@@ -1016,7 +1016,15 @@ func (g *Server) handleProjectFlowerThreads(w http.ResponseWriter, r *http.Reque
 			writeJSON(w, http.StatusServiceUnavailable, apiResp{OK: false, Error: "project Redi threads are unavailable"})
 			return true
 		}
-		writeJSON(w, http.StatusOK, apiResp{OK: true, Data: result})
+		homes, err := g.projects.RoleHomes(ctx, owner, projectID)
+		if err != nil {
+			writeJSON(w, http.StatusServiceUnavailable, apiResp{OK: false, Error: "role conversations are unavailable"})
+			return true
+		}
+		writeJSON(w, http.StatusOK, apiResp{OK: true, Data: struct {
+			*ai.ListThreadsResponse
+			Homes map[string]string `json:"role_homes"`
+		}{result, homes}})
 		return true
 	case http.MethodPost:
 		if r.URL.RawQuery != "" {
@@ -1027,6 +1035,7 @@ func (g *Server) handleProjectFlowerThreads(w http.ResponseWriter, r *http.Reque
 			ClientRequestID string `json:"client_request_id"`
 			RoleID          string `json:"role_id"`
 			RoleVersion     int64  `json:"role_version"`
+			Primary         bool   `json:"primary"`
 			Title           string `json:"title"`
 			ModelID         string `json:"model_id,omitempty"`
 			PermissionType  string `json:"permission_type,omitempty"`
@@ -1035,6 +1044,10 @@ func (g *Server) handleProjectFlowerThreads(w http.ResponseWriter, r *http.Reque
 		}
 		if err := decodeStrictJSON(http.MaxBytesReader(w, r.Body, 16<<10), &input); err != nil {
 			writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: "invalid project thread request"})
+			return true
+		}
+		if input.Primary && input.WorkItemID != "" {
+			writeJSON(w, http.StatusBadRequest, apiResp{OK: false, Error: "a role home cannot be a work context"})
 			return true
 		}
 		role, err := g.projects.RoleVersion(r.Context(), owner, projectID, input.RoleID, input.RoleVersion)
@@ -1093,7 +1106,8 @@ func (g *Server) handleProjectFlowerThreads(w http.ResponseWriter, r *http.Reque
 			PermissionType string `json:"permission_type"`
 			RepositoryID   string `json:"repository_id"`
 			WorkItemID     string `json:"work_item_id,omitempty"`
-		}{projectID, role.ID, role.Version, input.Title, input.ModelID, input.PermissionType, input.RepositoryID, input.WorkItemID})
+			Primary        bool   `json:"primary,omitempty"`
+		}{projectID, role.ID, role.Version, input.Title, input.ModelID, input.PermissionType, input.RepositoryID, input.WorkItemID, input.Primary})
 		if err != nil {
 			writeJSON(w, http.StatusInternalServerError, apiResp{OK: false, Error: "project Redi thread could not be prepared"})
 			return true
@@ -1109,6 +1123,29 @@ func (g *Server) handleProjectFlowerThreads(w http.ResponseWriter, r *http.Reque
 		}
 		defer release()
 		ctx := ai.WithProjectThreadCreation(ai.WithProjectScope(leaseCtx, projectID, owner), projectID, role.ID, role.Version, input.ClientRequestID, intentDigest[:])
+		if input.Primary {
+			g.roleHomeMu.Lock()
+			defer g.roleHomeMu.Unlock()
+			existing, err := g.projects.RoleHomeForRequest(ctx, owner, projectID, role.ID, role.Version, input.ClientRequestID, intentDigest[:])
+			if err != nil {
+				if errors.Is(err, projects.ErrConflict) {
+					writeJSON(w, http.StatusConflict, apiResp{OK: false, Error: "role conversation changed; refresh before sending"})
+				} else {
+					writeJSON(w, http.StatusServiceUnavailable, apiResp{OK: false, Error: "role conversations are unavailable"})
+				}
+				return true
+			}
+			if existing != "" {
+				view, err := service.GetThreadSummary(ctx, meta, existing)
+				if err != nil || view == nil || workingDir != "" && view.WorkingDir != workingDir || input.PermissionType != "" && view.PermissionType != input.PermissionType || input.ModelID != "" && view.ModelID != input.ModelID {
+					writeJSON(w, http.StatusConflict, apiResp{OK: false, Error: "role conversation changed; refresh before sending"})
+					return true
+				}
+				writeJSON(w, http.StatusOK, apiResp{OK: true, Data: map[string]any{"client_request_id": input.ClientRequestID, "thread": view}})
+				return true
+			}
+			ctx = projects.WithRoleHome(ctx)
+		}
 		ctx = projects.WithWorkItemCreation(ctx, input.WorkItemID)
 		thread, err := service.CreateThreadWithOptions(ctx, meta, ai.CreateThreadRequest{
 			ClientRequestID: input.ClientRequestID,

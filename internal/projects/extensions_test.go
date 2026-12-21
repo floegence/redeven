@@ -9,6 +9,40 @@ import (
 	"github.com/google/uuid"
 )
 
+func TestHistoricalRoleExtensionsOnlyNarrow(t *testing.T) {
+	ctx := t.Context()
+	owner := session.PersonalDataOwner{Namespace: "team", Environment: "env", User: "owner"}
+	store, err := Open(filepath.Join(t.TempDir(), "projects.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	project, err := store.Apply(ctx, owner, "", "create", "", Change{RequestID: uuid.NewString(), Name: "Studio"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	workspace, err := store.Workspace(ctx, owner, project)
+	if err != nil {
+		t.Fatal(err)
+	}
+	role := workspace.Roles[0].ID
+	for revision, skill := range []string{"first", "second"} {
+		version := int64(revision + 1)
+		if _, err := store.Apply(ctx, owner, project, "roles", role, Change{RequestID: uuid.NewString(), Revision: version, Name: "Manager", Soul: "Coordinate", Skills: []string{"user:/keep", "user:/" + skill}, MCPConnections: []MCPConnectionRef{{ID: "docs", Revision: version}}, AgentPlugins: []AgentPluginRef{{ID: "notes", Revision: version}}}); err != nil {
+			t.Fatal(err)
+		}
+		bindTestThread(t, ctx, store, owner, project, role, version+1, skill)
+	}
+	binding, found, err := store.Thread(ctx, owner, "first")
+	if err != nil || !found || !slices.Equal(binding.RoleSkills, []string{"user:/keep"}) || len(binding.RoleMCP)+len(binding.RolePlugins) != 0 {
+		t.Fatalf("stale grants: %+v %v", binding, err)
+	}
+	original, err := store.RoleVersion(ctx, owner, project, role, 2)
+	if err != nil || len(original.Skills) != 2 || len(original.MCPConnections) != 1 || len(original.AgentPlugins) != 1 {
+		t.Fatal(original, err)
+	}
+}
+
 func TestProjectExtensionsAndGuides(t *testing.T) {
 	ctx := t.Context()
 	path := filepath.Join(t.TempDir(), "projects.sqlite")

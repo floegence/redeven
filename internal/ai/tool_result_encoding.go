@@ -106,7 +106,8 @@ func encodeModelToolResult(result ToolResult) (encodedModelToolResult, error) {
 				return encodedModelToolResult{}, err
 			}
 		}
-		if ownsModelOutputBoundary(result.ToolName) {
+		payload, _ := prepared.Data.(map[string]any)
+		if ownsModelOutputBoundary(result.ToolName) || result.ToolName == projectRoute && payload["page"] != nil {
 			return encodedModelToolResult{result: prepared, text: raw, structured: snapshot}, nil
 		}
 		source, sourceErr := toolResultPayload(prepared, false)

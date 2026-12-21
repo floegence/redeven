@@ -68,6 +68,7 @@ let dispose: (() => void) | undefined;
 let drafts: FlowerComposerDraftCoordinator | undefined;
 let host: HTMLDivElement;
 let workspace: { project: typeof project; roles: typeof roleArchitect[]; repositories: { id: string; name: string; path: string }[]; materials: { id: string; kind: 'document' | 'link' | 'upload'; name: string; url?: string; size: number }[]; apps: { plugin_instance_id: string; added_at_ms: number }[]; resources?: { resource_owner: string; resource_id: string; added_at_ms: number }[] };
+let roleHomes: Record<string,string> | undefined;
 let threads: typeof initialThreads;
 let createBody: Record<string, unknown> | undefined;
 let materialBody: Record<string, unknown> | undefined;
@@ -237,7 +238,7 @@ function bind() {
         return json(resourceCatalog);
       }
       if (path === '/_redeven_proxy/api/projects/resources/managed_web_service/managed-prod/projects') return json({ projects: [project, { id: 'project-b', name: 'Borealis', archived: false }] });
-      if (path.startsWith(`/_redeven_proxy/api/projects/${projectID}/flower/threads?`)) return json({ threads, next_cursor: '' });
+      if (path.startsWith(`/_redeven_proxy/api/projects/${projectID}/flower/threads?`)) return json({ threads, role_homes:roleHomes, next_cursor: '' });
       if (path === `/_redeven_proxy/api/projects/${projectID}/flower/threads` && init?.method === 'POST') {
         createBody = JSON.parse(String(init.body)) as Record<string, unknown>;
         return json({ client_request_id: createBody.client_request_id, thread: { thread_id: 'new-thread' } });
@@ -312,6 +313,7 @@ function seedSelection() {
 }
 
 beforeEach(() => {
+  roleHomes = undefined;
   resourceCatalogGate = undefined;
   workspace = { project, roles: [roleArchitect, roleDeveloper], repositories: [{ id: 'repo-main', name: 'Main', path: '/workspace/main' }], materials: [], apps: [], resources: [] };
   threads = initialThreads;
@@ -343,6 +345,47 @@ afterEach(() => {
   openFileBrowserAtPath.mockClear(); workflows = []; openedWorkflows.length = 0;
   setTerminalError('');
   setTerminalGroups([]);
+});
+
+it('keeps unsent independent notes separate from the first role home', async () => {
+  roleHomes = {};
+  drafts = createFlowerComposerDraftCoordinator();
+  await page.viewport(1200,820); seedSelection(); mount(1200);
+  const draft = page.getByRole('textbox',{name:'Project draft'});
+  const role = page.getByRole('button',{name:'Architect',exact:true});
+  const compose = page.getByRole('button',{name:'New conversation: Architect',exact:true});
+  await draft.fill('Main discussion');
+  await compose.click();
+  await expect.element(draft).toHaveValue('');
+  await draft.fill('Independent follow-up');
+  await role.click();
+  await expect.element(draft).toHaveValue('Main discussion');
+  await compose.click();
+  await expect.element(draft).toHaveValue('Independent follow-up');
+  dispose?.(); host.remove(); mount(1200);
+  await expect.element(draft).toHaveValue('Independent follow-up');
+  await role.click();
+  await page.getByRole('button',{name:'Prepare project thread'}).click();
+  expect(createBody).toMatchObject({primary:true, role_id:roleArchitect.id});
+});
+
+it('opens one stable role home, with direct live work and optional independent history', async () => {
+  roleHomes = {[roleArchitect.id]:'thread-b',[roleDeveloper.id]:'thread-c'};
+  await page.viewport(1200,820); seedSelection(); mount(1200);
+  const rail = page.getByRole('complementary',{name:'Projects'});
+  const current = () => host.querySelector('[data-project-thread]')?.getAttribute('data-project-thread');
+  await expect.poll(current).toBe('thread-b');
+  await expect.element(rail.getByRole('button',{name:'API review'})).not.toBeInTheDocument();
+  await expect.element(rail.getByRole('button',{name:'Mobile shell',exact:true})).not.toBeInTheDocument();
+  await rail.getByRole('button',{name:/Claude Code ·/}).click();
+  await expect.element(page.getByRole('tabpanel')).toBeVisible();
+  expect(current()).toBe('thread-b');
+  await rail.getByRole('button',{name:'Architect · Conversations'}).click();
+  await rail.getByRole('button',{name:'API review'}).click();
+  expect(current()).toBe('thread-a');
+  await rail.getByRole('button',{name:'Architect',exact:true}).click();
+  expect(current()).toBe('thread-b');
+  expect(createBody).toBeUndefined();
 });
 
 it('navigates by conversation identity and keeps internal execution out of the role list', async () => {

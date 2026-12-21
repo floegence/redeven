@@ -150,7 +150,7 @@ func (r *run) executeProjectTool(ctx context.Context, toolID, name string, args 
 		return nil, ErrProjectThreadScope
 	}
 	meta := r.sessionMeta
-	auth, authorized := floretToolExecutionAuthorizationFromContext(ctx, toolID, name)
+	auth, authorized := coordinationAuthorization(ctx, toolID, name)
 	if !authorized || auth.effectAttemptID == "" {
 		return nil, automation.ErrUnauthorized
 	}

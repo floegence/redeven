@@ -47,7 +47,7 @@ func TestInstalledWorkerNativeShell(t *testing.T) {
 				t.Fatal(err)
 			}
 			cli := installedModelCLI(t, id)
-			request := workerAgentStartRequest{WorkingDir: repo, WorkerID: id, RoleSoul: "Act as the project developer.", Task: "Bounded fixture assignment"}
+			request := workerAgentStartRequest{WorkingDir: repo, WorkerID: id, Task: "Bounded fixture assignment"}
 			cmd, err := prepareWorker(ctx, cli, request, identity, repo, nil)
 			if err != nil {
 				t.Fatal(err)
@@ -102,7 +102,7 @@ func TestInstalledWorkerReadOnlyProfile(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 25*time.Second)
 	defer cancel()
-	request := workerAgentStartRequest{WorkingDir: repo, WorkerID: cli.id, RoleSoul: "Act as the project developer.", Task: "Bounded fixture assignment"}
+	request := workerAgentStartRequest{WorkingDir: repo, WorkerID: cli.id, Task: "Bounded fixture assignment"}
 	cmd, err := prepareWorker(ctx, cli, request, identity, repo, nil)
 	if err != nil {
 		t.Fatal(err)

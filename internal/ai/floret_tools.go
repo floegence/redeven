@@ -581,7 +581,7 @@ func floretToolDefinitionForSnapshot(def ToolDef, authorizationSnapshot Permissi
 		}
 	}
 	effects := floretToolEffects(def)
-	readOnly := !def.Mutating && !floretToolOpenWorld(def) && toolName != "terminal_exec" && toolName != "subagent_report" && toolName != "worker_agent_report"
+	readOnly := !def.Mutating && !floretToolOpenWorld(def) && toolName != "terminal_exec" && toolName != "subagent_report" && toolName != "worker_agent_report" && !(toolName == projectRoute && slices.Contains(effects, fltools.EffectWrite))
 	permissionType := authorizationSnapshot.PermissionType
 	if permissionType == "" {
 		return fltools.Definition{}, fmt.Errorf("permission snapshot for Floret tool %s is missing permission type", toolName)
@@ -606,6 +606,9 @@ func floretToolDefinitionForSnapshot(def ToolDef, authorizationSnapshot Permissi
 		Permission:  permission,
 		PermissionFor: func(req fltools.PermissionRequest) (fltools.PermissionSpec, error) {
 			args, _ := req.Args.(map[string]any)
+			if toolName == projectRoute && !admitsProjectIntent(inputSchema, args) {
+				return fltools.PermissionSpec{Mode: fltools.PermissionDeny}, ErrProjectThreadScope
+			}
 			return floretPermissionForInvocation(permissionType, def, cloneAnyMap(args)), nil
 		},
 		Activity: func(inv fltools.Invocation[any]) (*fltools.ActivityPresentation, error) {
@@ -940,6 +943,15 @@ func floretToolEffects(def ToolDef) []fltools.Effect {
 	name := strings.TrimSpace(def.Name)
 	switch name {
 	case "worker_agent_delegate":
+		return []fltools.Effect{fltools.EffectWrite, fltools.EffectNetwork, fltools.EffectShell}
+	case projectRoute:
+		if !def.Mutating {
+			var schema map[string]any
+			if json.Unmarshal(def.InputSchema, &schema) == nil && !admitsProjectIntent(schema, map[string]any{"review_result": map[string]any{}}) {
+				return []fltools.Effect{fltools.EffectRead}
+			}
+			return []fltools.Effect{fltools.EffectRead, fltools.EffectWrite}
+		}
 		return []fltools.Effect{fltools.EffectWrite, fltools.EffectNetwork, fltools.EffectShell}
 	case "project_assign":
 		return []fltools.Effect{fltools.EffectWrite, fltools.EffectNetwork, fltools.EffectShell}

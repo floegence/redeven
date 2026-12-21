@@ -782,7 +782,7 @@ func builtInToolDefinitionsForWorkspace(managedOutputs bool) []ToolDef {
 				"worker_agent_id": workerSelectionSchema(),
 				"materials":       map[string]any{"type": "array", "maxItems": 8, "items": map[string]any{"type": "object", "properties": map[string]any{"id": map[string]any{"type": "string"}, "sha256": map[string]any{"type": "string"}}, "required": []string{"id", "sha256"}, "additionalProperties": false}},
 				"resource_ids":    map[string]any{"type": "array", "maxItems": 8, "items": map[string]any{"type": "string"}},
-				"use_web":         map[string]any{"type": "boolean"}, "use_extensions": map[string]any{"type": "boolean"},
+				"use_web":         map[string]any{"type": "boolean"}, "extensions": map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "maxItems": 16, "description": "Only the exact Worker capability keys needed for this assignment. Omit for no extensions."},
 				"work_item_id":         map[string]any{"type": "string", "description": "Exact linked work item ID, never infer from message order."},
 				"previous_run_id":      map[string]any{"type": "string", "description": "Only for a deliberate follow-up: supply the latest terminal work_id after reviewing its effects and acknowledging it. Never replay an uncertain effect."},
 				"returned_sha256":      map[string]any{"type": "string", "description": "Required only after the user edits and returns this attempt. Review the current item and user_return in read_output. Preserve their edits; the old tests no longer apply. Never delegate while user_editing."},
@@ -799,9 +799,10 @@ func builtInToolDefinitionsForWorkspace(managedOutputs bool) []ToolDef {
 		},
 		{
 			Name:        "worker_agent_manage",
-			Description: "Open an independent work item (goal and acceptance_criteria; optional repository_id). Multiple items can run concurrently. List this role's work with action=list and offset, then follow an existing ordinary item by work_item_id without copying another conversation or granting permissions. Never follow internal executions. Cancel a run by work_id. To accept provide evidence and the reviewed and acknowledged completed work_id; for a coordination parent with verified children supply work_item_id instead. Never substitute a role response for a Worker report.",
+			Description: "Open an independent work item (goal and acceptance_criteria; optional repository_id). Multiple items can run concurrently. List this role's work with action=list and offset, then follow an existing ordinary item by work_item_id without copying another conversation or granting permissions. Never follow internal executions. Use note with work_id and note for a user supplement to a running ordinary item. It is saved for review only, not delivered to the live process. Cancel a run by work_id. To accept provide evidence and the reviewed and acknowledged completed work_id; for a coordination parent with verified children supply work_item_id instead. Never substitute a role response for a Worker report.",
 			InputSchema: toSchema(map[string]any{"type": "object", "properties": map[string]any{
-				"action":       map[string]any{"type": "string", "enum": []string{"open", "list", "follow", "cancel", "accept"}},
+				"action":       map[string]any{"type": "string", "enum": []string{"open", "list", "follow", "note", "cancel", "accept"}},
+				"note":         map[string]any{"type": "string", "minLength": 1, "maxLength": 512},
 				"work_item_id": map[string]any{"type": "string"}, "offset": map[string]any{"type": "integer", "minimum": 0},
 				"repository_id": map[string]any{"type": "string"}, "goal": map[string]any{"type": "string", "maxLength": 512}, "acceptance_criteria": map[string]any{"type": "string", "maxLength": 2048}, "evidence": map[string]any{"type": "string", "maxLength": 2048},
 				"work_id": map[string]any{"type": "string", "minLength": 1, "maxLength": 128},

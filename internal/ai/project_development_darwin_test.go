@@ -173,10 +173,10 @@ func TestUnattendedParallelDevelopment(t *testing.T) {
 		call := func(tool string, arguments map[string]string) {
 			stages[name]++
 			payload, _ := json.Marshal(arguments)
-			writeEncodingIntegrationCall(writer, tool, fmt.Sprintf("call-%s-%d", name, stage), string(payload))
+			writeProjectIntent(writer, tool, fmt.Sprintf("call-%s-%d", name, stage), string(payload))
 		}
 		if stage == 0 {
-			call("worker_agent_delegate", map[string]string{"work_item_id": item[1], "repository_id": repo, "task": task(name), "verification_command": "/bin/sh check.sh " + name})
+			call("continue_work", map[string]string{"work_item_id": item[1], "repository_id": repo, "task": task(name), "verification_command": "/bin/sh check.sh " + name})
 			return
 		}
 		run := workPattern.FindString(text)
@@ -186,16 +186,16 @@ func TestUnattendedParallelDevelopment(t *testing.T) {
 		}
 		switch stage {
 		case 1:
-			call("worker_agent_report", map[string]string{"action": "read_output", "work_id": run})
+			call("review_result", map[string]string{"action": "read_output", "work_id": run})
 		case 2:
 			if !strings.Contains(text, "independent_check") || !strings.Contains(text, "PASS_"+name) || !strings.Contains(text, "patch_sha256") {
 				t.Error("incomplete review evidence")
 				done()
 				return
 			}
-			call("worker_agent_report", map[string]string{"action": "acknowledge", "work_id": run})
+			call("review_result", map[string]string{"action": "acknowledge", "work_id": run})
 		case 3:
-			call("worker_agent_manage", map[string]string{"action": "accept", "work_id": run, "evidence": "PASS_" + name + " from the independent check for " + run})
+			call("work", map[string]string{"action": "accept", "work_id": run, "evidence": "PASS_" + name + " from the independent check for " + run})
 		default:
 			done()
 		}

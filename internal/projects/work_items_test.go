@@ -110,11 +110,22 @@ func TestConversationParallelWork(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	for range 2 {
+		if err := store.AddWorkerReviewNote(ctx, owner, project, role, "origin", "design", "effect-1", "Review the new constraint"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := store.AddWorkerReviewNote(ctx, owner, project, role, "origin", "design", "effect-1", "Changed"); !errors.Is(err, ErrConflict) {
+		t.Fatal("changed note accepted", err)
+	}
 	if _, err := store.ThreadWorkItem(ctx, owner, project, role, "origin"); !errors.Is(err, ErrMissing) {
 		t.Fatal("ambiguous work was selected", err)
 	}
 	if err := store.SettleWorker(ctx, "design", "completed", "ready"); err != nil {
 		t.Fatal(err)
+	}
+	if err := store.AddWorkerReviewNote(ctx, owner, project, role, "origin", "design", "effect-2", "Late"); !errors.Is(err, ErrConflict) {
+		t.Fatal("late note accepted", err)
 	}
 	if ok, err := store.HasWorkerReport(ctx, owner, project, role, "origin"); err != nil || !ok {
 		t.Fatal("newer active work hid completion", err)
@@ -142,6 +153,15 @@ func TestConversationParallelWork(t *testing.T) {
 	bindTestThread(t, ctx, store, owner, project, role, 1, "next")
 	other := owner
 	other.User = "other"
+	if err := store.AddWorkerReviewNote(ctx, owner, project, role, "next", "review", "effect-3", "Unlinked"); !errors.Is(err, ErrConflict) {
+		t.Fatal("unlinked note accepted", err)
+	}
+	if notes, err := store.WorkerReviewNotes(ctx, other, project, role, "origin", "design"); err != nil || len(notes) > 0 {
+		t.Fatal("foreign notes", notes, err)
+	}
+	if notes, err := store.WorkerReviewNotes(ctx, owner, project, role, "origin", "design"); err != nil || len(notes) != 1 || notes[0] != "Review the new constraint" {
+		t.Fatal("lost notes", notes, err)
+	}
 	if _, err := store.FollowWork(ctx, other, project, role, "next", items[1].ID); err == nil {
 		t.Fatal("cross-owner follow")
 	}

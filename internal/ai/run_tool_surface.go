@@ -46,7 +46,7 @@ func (r *run) buildRunToolSurface(cfg runToolSurfaceConfig, permissionType Flowe
 	if r == nil {
 		return runToolSurface{}, fmt.Errorf("nil run")
 	}
-	coordinator, err := r.projectCoordinator(context.Background())
+	roleBinding, coordinator, err := r.projectRoleBinding(context.Background())
 	if err != nil {
 		return runToolSurface{}, err
 	}
@@ -119,6 +119,12 @@ func (r *run) buildRunToolSurface(cfg runToolSurfaceConfig, permissionType Flowe
 		activeTools = slices.DeleteFunc(activeTools, func(def ToolDef) bool {
 			return def.Name == "worker_agent_delegate" || def.Name == "worker_agent_manage" || def.Name == "project_automation_create" || def.Namespace == "builtin.project" && def.Mutating
 		})
+	}
+	if coordinator {
+		activeTools, err = coordinatorSurface(activeTools, roleBinding.WorkItemID == "" && !roleBinding.Delivery && !r.toolTargetPolicy.requiresExplicitTarget() && developmentRequest(r.sessionMeta) == "")
+		if err != nil {
+			return runToolSurface{}, err
+		}
 	}
 	activeTools = compactComputerToolSurface(activeTools, r.toolAllowlist, cfg.InitialProviderSurface, r.retainedComputerTools)
 	if cfg.InitialProviderSurface != nil {

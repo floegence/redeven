@@ -223,17 +223,26 @@ func (store *Store) BindThread(ctx context.Context, owner session.PersonalDataOw
 			return err
 		}
 	}
+	if ctx.Value(roleHomeKey{}) == true {
+		if itemID != "" || ctx.Value(conversationForkKey{}) != nil || ctx.Value(deliveryKey{}) != nil || ctx.Value(assignmentKey{}) != nil {
+			return ErrConflict
+		}
+		if err := workerChanged(tx.ExecContext(ctx, "INSERT INTO project_role_homes SELECT ?,?,?,? WHERE ?=(SELECT MAX(version) FROM project_role_versions WHERE project_id=? AND id=?) AND NOT EXISTS(SELECT 1 FROM project_work_threads WHERE thread_id=?) ON CONFLICT(project_id,role_id,role_version) DO UPDATE SET thread_id=excluded.thread_id WHERE thread_id=excluded.thread_id", projectID, roleID, roleVersion, threadID, roleVersion, projectID, roleID, threadID)); err != nil {
+			return err
+		}
+	}
 	if _, err := tx.ExecContext(ctx, `UPDATE project_thread_intents SET thread_id=COALESCE(thread_id,?) WHERE `+owned+` AND request=?`, threadID, owner.Namespace, owner.Environment, owner.User, requestID); err != nil {
 		return err
 	}
 	return tx.Commit()
 }
 
-const threadSelect = `SELECT pt.project_id,pt.role_id,v.name,v.soul,pt.role_version,e.skills,e.mcp_connections,e.agent_plugins,e.worker_agents,pt.thread_id,pt.created,p.archived,p.namespace,p.environment,p.actor,COALESCE(b.item_id,''),m.manager,m.disabled,COALESCE((SELECT workers FROM project_deliveries WHERE item_id=b.item_id),''),COALESCE(shared.skills,'[]'),COALESCE(shared.mcp_connections,'[]'),COALESCE(shared.agent_plugins,'[]')
+const threadSelect = `SELECT pt.project_id,pt.role_id,v.name,v.soul,pt.role_version,e.skills,e.mcp_connections,e.agent_plugins,e.worker_agents,pt.thread_id,pt.created,p.archived,p.namespace,p.environment,p.actor,COALESCE(b.item_id,''),m.manager,m.disabled,COALESCE((SELECT workers FROM project_deliveries WHERE item_id=b.item_id),''),COALESCE(shared.skills,'[]'),COALESCE(shared.mcp_connections,'[]'),COALESCE(shared.agent_plugins,'[]'),active.version,active.skills,active.mcp_connections,active.agent_plugins
  FROM project_threads pt JOIN projects p ON p.id=pt.project_id
  LEFT JOIN project_extensions shared ON shared.project_id=p.id
  JOIN project_role_versions v ON v.project_id=pt.project_id AND v.id=pt.role_id AND v.version=pt.role_version
  JOIN project_role_extensions e ON e.project_id=v.project_id AND e.role_id=v.id AND e.version=v.version
+ JOIN project_role_extensions active ON active.project_id=pt.project_id AND active.role_id=pt.role_id AND active.version=(SELECT MAX(version) FROM project_role_versions WHERE project_id=pt.project_id AND id=pt.role_id)
  JOIN project_team m ON m.project_id=pt.project_id AND m.role_id=pt.role_id
  LEFT JOIN project_work_threads b ON b.thread_id=pt.thread_id WHERE `
 
@@ -241,7 +250,9 @@ func scanThread(row interface{ Scan(...any) error }) (ThreadBinding, error) {
 	var binding ThreadBinding
 	var skills, connections, plugins, workers string
 	var ceiling, sharedSkills, sharedServers, sharedPlugins string
-	if err := row.Scan(&binding.ProjectID, &binding.RoleID, &binding.RoleName, &binding.RoleSoul, &binding.RoleVersion, &skills, &connections, &plugins, &workers, &binding.ThreadID, &binding.Created, &binding.Archived, &binding.Namespace, &binding.Environment, &binding.Actor, &binding.WorkItemID, &binding.Manager, &binding.Disabled, &ceiling, &sharedSkills, &sharedServers, &sharedPlugins); err != nil {
+	var activeVersion int64
+	var activeSkills, activeServers, activePlugins string
+	if err := row.Scan(&binding.ProjectID, &binding.RoleID, &binding.RoleName, &binding.RoleSoul, &binding.RoleVersion, &skills, &connections, &plugins, &workers, &binding.ThreadID, &binding.Created, &binding.Archived, &binding.Namespace, &binding.Environment, &binding.Actor, &binding.WorkItemID, &binding.Manager, &binding.Disabled, &ceiling, &sharedSkills, &sharedServers, &sharedPlugins, &activeVersion, &activeSkills, &activeServers, &activePlugins); err != nil {
 		return ThreadBinding{}, err
 	}
 	extensions, err := decodeRoleExtensions(skills, connections, plugins, workers)
@@ -258,6 +269,15 @@ func scanThread(row interface{ Scan(...any) error }) (ThreadBinding, error) {
 		binding.RoleSkills, binding.RoleMCP, binding.RolePlugins = nil, nil, nil
 		binding.RoleWorkers = slices.DeleteFunc(binding.RoleWorkers, func(id string) bool { return !slices.Contains(allowed, id) })
 	} else if !binding.Archived && !binding.Disabled {
+		if activeVersion != binding.RoleVersion {
+			active, err := decodeRoleExtensions(activeSkills, activeServers, activePlugins, "[]")
+			if err != nil {
+				return ThreadBinding{}, err
+			}
+			binding.RoleSkills = slices.DeleteFunc(binding.RoleSkills, func(id string) bool { return !slices.Contains(active.Skills, id) })
+			binding.RoleMCP = slices.DeleteFunc(binding.RoleMCP, func(ref MCPConnectionRef) bool { return !slices.Contains(active.MCPConnections, ref) })
+			binding.RolePlugins = slices.DeleteFunc(binding.RolePlugins, func(ref AgentPluginRef) bool { return !slices.Contains(active.AgentPlugins, ref) })
+		}
 		shared, err := decodeRoleExtensions(sharedSkills, sharedServers, sharedPlugins, "[]")
 		if err != nil {
 			return ThreadBinding{}, err

@@ -81,7 +81,6 @@ type workerAgentStartRequest struct {
 	ProjectID            string
 	RoleID               string
 	RoleName             string
-	RoleSoul             string
 	RoleWorkers          []string
 	ThreadID             string
 	EndpointID           string
@@ -410,7 +409,7 @@ func buildWorkerAgentPrompt(request workerAgentStartRequest) string {
 			instructions += " The user edited this copy after interruption. Inspect the current changes first, preserve their edits, continue only remaining work and verify the combined result."
 		}
 	}
-	return instructions + "\n\nDelegating role: " + request.RoleName + "\nRole SOUL.md:\n" + request.RoleSoul + "\n\nDelegated task:\n" + request.Task
+	return instructions + "\n\nDelegating role: " + request.RoleName + "\n\nDelegated task:\n" + request.Task
 }
 
 // A CLI can exit before its own session helpers finish. Keep the job active
@@ -516,7 +515,7 @@ func (m *workerAgentManager) finishWorker(ctx context.Context, cancel context.Ca
 	settled := m.settle(process.workID, status, notice)
 	threadNotice := notice
 	if settled {
-		threadNotice = fmt.Sprintf("Worker %s finished: status=%s. Review the work item's report and acknowledge work_id %s. Use worker_agent_report/read_output for retained output. Receipt does not verify the result.", process.workID, status, process.workID)
+		threadNotice = fmt.Sprintf("Worker %s finished: status=%s. Review the work item's report and acknowledge work_id %s. Use project_route with review_result action read_output for retained output. Receipt does not verify the result.", process.workID, status, process.workID)
 	}
 	work, ok := request.Runtime.(flruntime.ThreadHostWorkService)
 	if ok {

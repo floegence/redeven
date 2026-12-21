@@ -254,6 +254,7 @@ func codeRuntimeSetupChunkIndexFromPath(rawPath string) (int64, bool) {
 }
 
 type Server struct {
+	roleHomeMu             sync.Mutex
 	modelWriteMu           sync.Mutex
 	automation             *automation.Store
 	automationSchedules    *automation.Schedules

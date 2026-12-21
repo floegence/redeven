@@ -13,7 +13,6 @@ import (
 	flruntime "github.com/floegence/floret/v7/runtime"
 	fltools "github.com/floegence/floret/v7/tools"
 	"github.com/floegence/redeven/internal/config"
-	"github.com/floegence/redeven/internal/flowerwork"
 	"github.com/floegence/redeven/internal/projects"
 )
 
@@ -26,19 +25,26 @@ type nativeWorkerScope struct {
 	}
 	Resources  []string `json:"resource_ids"`
 	Web        bool     `json:"use_web"`
-	Extensions bool     `json:"use_extensions"`
+	Extensions []string `json:"extensions"`
 }
 
 func workerInputs(args map[string]any) (nativeWorkerScope, error) {
 	var scope nativeWorkerScope
-	if decodeAutomationArgs(map[string]any{"materials": args["materials"], "resource_ids": args["resource_ids"], "use_web": args["use_web"], "use_extensions": args["use_extensions"]}, &scope) != nil || len(scope.Materials) > 8 || len(scope.Resources) > 8 {
+	if _, legacy := args["use_extensions"]; legacy {
+		return scope, projects.ErrInvalid
+	}
+	if decodeAutomationArgs(map[string]any{"materials": args["materials"], "resource_ids": args["resource_ids"], "use_web": args["use_web"], "extensions": args["extensions"]}, &scope) != nil || len(scope.Materials) > 8 || len(scope.Resources) > 8 || len(scope.Extensions) > 16 {
+		return scope, projects.ErrInvalid
+	}
+	slices.Sort(scope.Extensions)
+	if slices.Contains(scope.Extensions, "") || len(slices.Compact(slices.Clone(scope.Extensions))) != len(scope.Extensions) {
 		return scope, projects.ErrInvalid
 	}
 	return scope, nil
 }
 
 func (r *run) nativeWorkerTask(ctx context.Context, binding ProjectThreadBinding, item projects.WorkItem, scope nativeWorkerScope, task, modelID string) (nativeWorkerTask, error) {
-	if (len(scope.Materials)+len(scope.Resources) > 0 && !r.allowsBuiltinCapability("project_resources")) || (scope.Extensions || scope.Web) && len(r.toolAllowlist) > 0 {
+	if (len(scope.Materials)+len(scope.Resources) > 0 && !r.allowsBuiltinCapability("project_resources")) || (len(scope.Extensions) > 0 || scope.Web) && len(r.toolAllowlist) > 0 {
 		return nil, ErrProjectThreadScope
 	}
 	owner := r.sessionMeta.PersonalOwner()
@@ -101,7 +107,12 @@ func (r *run) nativeWorkerTask(ctx context.Context, binding ProjectThreadBinding
 		if developmentRequest(r.sessionMeta) != "" && r.checkDevelopment(ctx) != nil {
 			return ErrProjectThreadScope
 		}
-		if scope.Extensions && (!slices.Equal(current.RoleMCP, binding.RoleMCP) || !slices.Equal(current.RoleSkills, binding.RoleSkills) || !slices.Equal(current.RolePlugins, binding.RolePlugins)) {
+		if len(scope.Extensions) > 0 {
+			if _, err := r.selectWorkerCapabilities(ctx, current, scope.Extensions); err != nil {
+				return err
+			}
+		}
+		if scope.Web && !webRun.webSearch.HostedTool() && len(webRun.webToolBindings) == 0 {
 			return ErrProjectThreadScope
 		}
 		mode, _, err := r.liveThreadPermissions(ctx)
@@ -160,8 +171,8 @@ func (r *run) nativeWorkerTask(ctx context.Context, binding ProjectThreadBinding
 			prompt += " No repository or shell is available."
 		}
 		allowed := make(map[string]bool)
-		if scope.Extensions {
-			tools, catalog, err := r.nativeExtensionTools(ctx, binding, snapshot)
+		if len(scope.Extensions) > 0 {
+			tools, catalog, err := r.nativeExtensionTools(ctx, binding, snapshot, scope.Extensions)
 			if err != nil {
 				return "", err
 			}
@@ -237,23 +248,23 @@ func (r *run) nativeWorkerTask(ctx context.Context, binding ProjectThreadBinding
 	}, nil
 }
 
-func (r *run) nativeExtensionTools(ctx context.Context, binding ProjectThreadBinding, snapshot PermissionSnapshot) ([]fltools.Tool, string, error) {
-	if r.mcpManager == nil || r.mcpManager.projectRoleScope == nil {
-		return nil, "", ErrProjectThreadScope
-	}
-	work := &flowerwork.Resolved{Binding: flowerwork.Binding{Kind: "project.role"}, Profile: flowerWorkProfile("project.role")}
-	work.Profile.SkillIDs = binding.RoleSkills
-	work.Profile.PluginRevisions = map[string]int64{}
-	for _, ref := range binding.RolePlugins {
-		work.Profile.PluginRevisions[ref.ID] = ref.Revision
-	}
-	manager := r.ensureSkillManager()
-	catalog, err := manager.modelContextCatalog(ctx, permissionTypeString(snapshot.PermissionType))
+func (r *run) nativeExtensionTools(ctx context.Context, binding ProjectThreadBinding, snapshot PermissionSnapshot, keys []string) ([]fltools.Tool, string, error) {
+	selected, err := r.selectWorkerCapabilities(ctx, binding, keys)
 	if err != nil {
 		return nil, "", err
 	}
-	skills := scopedFlowerSkills(catalog, work)
-	defs := r.mcpManager.toolsForPermission(snapshot.PermissionType)
+	manager := r.ensureSkillManager()
+	var skills []SkillMeta
+	var servers []mcpServerRecord
+	for _, entry := range selected {
+		if entry.skill != nil {
+			skills = append(skills, *entry.skill)
+		}
+		if entry.server != nil {
+			servers = append(servers, *entry.server)
+		}
+	}
+	defs := mcpToolsForServers(servers)
 	if len(skills) > 0 {
 		for _, def := range builtInToolDefinitions() {
 			if def.Name == "skill_use" {
@@ -273,7 +284,16 @@ func (r *run) nativeExtensionTools(ctx context.Context, binding ProjectThreadBin
 		}
 		tools = append(tools, fltools.Define[map[string]any](definition, nil, floretToolResources, func(ctx context.Context, inv fltools.Invocation[map[string]any]) (fltools.Result, error) {
 			if def.Name == "skill_use" {
-				activation, _, err := manager.activateSelected(ctx, anyToString(inv.Args["name"]), permissionTypeString(snapshot.PermissionType), false, func(meta SkillMeta) bool { return projectRoleAllowsSkill(work.Profile, meta) })
+				var matched SkillMeta
+				activation, _, err := manager.activateSelected(ctx, anyToString(inv.Args["name"]), permissionTypeString(snapshot.PermissionType), false, func(meta SkillMeta) bool {
+					matched = meta
+					return slices.ContainsFunc(skills, func(skill SkillMeta) bool {
+						return skill.Name == meta.Name && skill.Path == meta.Path && skill.PluginRevision == meta.PluginRevision && skill.PluginID == meta.PluginID
+					})
+				})
+				if err == nil && !slices.Contains(keys, skillCapabilityKey(matched, activation.Content)) {
+					return fltools.Result{}, ErrProjectThreadScope
+				}
 				if err != nil {
 					return fltools.Result{}, err
 				}

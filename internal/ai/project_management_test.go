@@ -101,9 +101,11 @@ func exerciseManagerAssignment(t *testing.T, interrupt bool) {
 		tools, _ := json.Marshal(body["tools"])
 		input, _ := json.Marshal(body["input"])
 		text := string(input)
-		has := func(name string) bool { return strings.Contains(string(tools), `"name":"`+name+`"`) }
+		has := func(name string) bool {
+			return strings.Contains(string(tools), "\""+name+"\":{") || strings.Contains(string(tools), "\"name\":\""+name+"\"")
+		}
 		switch {
-		case strings.Contains(text, "CHECK_REMAINING") && !has("worker_agent_manage") && !strings.Contains(text, "SPECIALIST_PRIVATE_PROFILE"):
+		case strings.Contains(text, "CHECK_REMAINING") && !has("work") && !strings.Contains(text, "SPECIALIST_PRIVATE_PROFILE"):
 			if strings.Contains(text, "PRIVATE_MANAGER_CHAT") || strings.Contains(text, "FINISH_REVIEW") || len(toAnySlice(body["tools"])) != 0 {
 				t.Error("Worker inherited conversation state or unrequested tools")
 			}
@@ -118,20 +120,20 @@ func exerciseManagerAssignment(t *testing.T, interrupt bool) {
 			}
 			return
 		case has("environment_projects"):
-			if has("project_assign") || has("project_manage") || strings.Contains(text, "Project manager assignment") {
+			if has("assign_role") || has("update_project") || strings.Contains(text, "Project manager assignment") {
 				t.Error("project scope leaked to environment")
 			}
 			if globalCalls.Add(1) == 1 {
 				writeEncodingIntegrationCall(writer, "environment_projects", "create", `{"action":"create","name":"Atlas","request_id":"init"}`)
 				return
 			}
-		case has("project_inspect") && !has("project_manage") && interrupt && strings.Contains(text, " assignment turn:"):
-			if has("project_assign") {
+		case has("inspect") && !has("update_project") && interrupt && strings.Contains(text, " assignment turn:"):
+			if has("assign_role") {
 				t.Error("restored observation gained dispatch privileges")
 			}
 			notice.Store(true)
-		case has("project_manage"):
-			if !has("project_inspect") || !has("project_assign") {
+		case has("update_project"):
+			if !has("inspect") || !has("assign_role") {
 				t.Error("manager surface or context invalid")
 			}
 			for _, output := range collectOpenAIFunctionOutputs(body["input"]) {
@@ -151,31 +153,31 @@ func exerciseManagerAssignment(t *testing.T, interrupt bool) {
 				if !strings.Contains(text, managerRule) || strings.Contains(text, defaultRule) || !strings.Contains(text, "active_runs") {
 					t.Error("manager did not receive its own effective Worker policy")
 				}
-				writeEncodingIntegrationCall(writer, "project_manage", "create_role", `{"action":"create_role","revision":2,"request_id":"reviewer","name":"Reviewer","soul":"SPECIALIST_PRIVATE_PROFILE"}`)
+				writeProjectIntent(writer, "update_project", "create_role", `{"action":"create_role","revision":2,"request_id":"reviewer","name":"Reviewer","soul":"SPECIALIST_PRIVATE_PROFILE"}`)
 				return
 			case 2:
-				writeEncodingIntegrationCall(writer, "project_manage", "decision", `{"action":"record_decision","request_id":"decide","note":"PLAN_42"}`)
+				writeProjectIntent(writer, "update_project", "decision", `{"action":"record_decision","request_id":"decide","note":"PLAN_42"}`)
 				return
 			case 3:
-				writeEncodingIntegrationCall(writer, "project_inspect", "team", `{"view":"team"}`)
+				writeProjectIntent(writer, "inspect", "team", `{"view":"team"}`)
 				return
 			case 4:
 				if !strings.Contains(text, role) || !strings.Contains(text, "project_extensions") || !strings.Contains(text, "worker_routing") || !strings.Contains(text, defaultRule) {
 					t.Errorf("missing team id or shared extensions: %v", collectOpenAIFunctionOutputs(body["input"]))
 				}
-				writeEncodingIntegrationCall(writer, "project_manage", "prepare_channel", fmt.Sprintf(`{"request_id":"inbox","action":"prepare_channel","platform":"github","target":"owner/bookshop","role_id":%q,"senders":["editor"],"mention":"reader"}`, role))
+				writeProjectIntent(writer, "update_project", "prepare_channel", fmt.Sprintf(`{"request_id":"inbox","action":"prepare_channel","platform":"github","target":"owner/bookshop","role_id":%q,"senders":["editor"],"mention":"reader"}`, role))
 				return
 			case 5:
 				if !strings.Contains(text, "awaiting_user_connection") {
 					t.Error("missing draft receipt")
 				}
-				writeEncodingIntegrationCall(writer, "project_inspect", "channels", `{"view":"channels"}`)
+				writeProjectIntent(writer, "inspect", "channels", `{"view":"channels"}`)
 				return
 			case 6:
 				if !strings.Contains(text, "owner/bookshop") {
 					t.Error("missing channel draft")
 				}
-				writeEncodingIntegrationCall(writer, "project_assign", "assign", fmt.Sprintf(`{"request_id":"ticket","role_id":%q,"role_version":1,"goal":"Check release readiness","acceptance_criteria":"Provide evidence"}`, role))
+				writeProjectIntent(writer, "assign_role", "assign", fmt.Sprintf(`{"request_id":"ticket","role_id":%q,"role_version":1,"goal":"Check release readiness","acceptance_criteria":"Provide evidence"}`, role))
 				return
 			case 7:
 				if !strings.Contains(text, "work_item_id") {
@@ -183,24 +185,24 @@ func exerciseManagerAssignment(t *testing.T, interrupt bool) {
 				}
 			}
 		case strings.Contains(text, "SPECIALIST_PRIVATE_PROFILE") && len(toAnySlice(body["tools"])) > 0:
-			if strings.Contains(text, managerRule) || has("project_assign") || has("project_inspect") || strings.Contains(text, "PRIVATE_MANAGER_CHAT") || strings.Contains(text, "PLAN_42") || !strings.Contains(text, "Check release readiness") || !strings.Contains(text, "Provide evidence") || !strings.Contains(text, "work_item_id") {
+			if strings.Contains(text, managerRule) || has("assign_role") || has("inspect") || strings.Contains(text, "PRIVATE_MANAGER_CHAT") || strings.Contains(text, "PLAN_42") || !strings.Contains(text, "Check release readiness") || !strings.Contains(text, "Provide evidence") || !strings.Contains(text, "work_item_id") {
 				t.Error("specialist did not receive an isolated work item")
 			}
 			if !strings.Contains(text, "FINISH_REVIEW") && (!strings.Contains(text, projects.ManagerName+" → Check release readiness") || !strings.Contains(text, "The opening message is a project manager assignment")) {
 				t.Error("missing assignment provenance")
 			}
 			if strings.Contains(text, "FINISH_REVIEW") {
-				if !has("worker_agent_manage") || !strings.Contains(text, "cancelled") || strings.Contains(text, "PRIVATE_MANAGER_CHAT") {
+				if !has("work") || !strings.Contains(text, "cancelled") || strings.Contains(text, "PRIVATE_MANAGER_CHAT") {
 					t.Error("follow-up received incorrect authority or context")
 				}
 				if strings.Contains(string(tools), "submit_report") {
 					t.Error("specialist can still replace a Worker with its own report")
 				}
 				if delegated.CompareAndSwap(false, true) {
-					writeEncodingIntegrationCall(writer, "worker_agent_delegate", "resume", fmt.Sprintf(`{"work_item_id":%q,"task":"CHECK_REMAINING"}`, assignedItem.Load()))
+					writeProjectIntent(writer, "continue_work", "resume", fmt.Sprintf(`{"work_item_id":%q,"task":"CHECK_REMAINING"}`, assignedItem.Load()))
 					return
 				}
-				if has("worker_agent_report") && strings.Contains(text, "status=cancelled") {
+				if has("review_result") && strings.Contains(text, "status=cancelled") {
 					reportVisible.Store(true)
 				}
 				break

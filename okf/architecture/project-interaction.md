@@ -3,7 +3,7 @@ type: Interaction Contract
 title: Project workspace interaction
 tags: [projects, flower, ui]
 lifecycle: contract
-reviewed_at: "2026-12-20"
+reviewed_at: "2026-12-21"
 ---
 # Summary
 
@@ -47,9 +47,9 @@ Open [channels](project-channels.md) with write and execute rights even without 
 
 ## Work and focus
 
-Key chats by ID directly under their role. Clip chat and Worker titles to one line without ellipses; keep the full label available. Reserve action space and keep type and geometry stable on selection and hover. Switch chats without detaching the workspace, replaying entrances or interrupting the open panel. Remember the last chat or draft per role. New conversation clears filters even when folded. Rename, pin or locally archive without losing history. Refresh titles on settlement without inference.
+The role row opens its primary chat. The pencil starts an independent discussion; the disclosure reveals other conversations and history. Never repeat the primary title as a child. Isolate unsent drafts and keep explicit follow-ups distinct. Opening a role does not create work. Keep secondary chats renameable, pinnable and locally archivable. Preserve the workspace, active panel and focus during switches.
 
-Show the latest attempt per item as a foldable child, never a chat or inline title control. Keep its identity from the last run after completion, including on reload. A queued replacement takes priority over history. Use the same live motion in the row and run details, static under reduced motion. Replace it in place with a distinct outcome, not a dot on the chat. Keep unread results inspectable without changing chats. Prefer the label and stop action over elapsed time on narrow screens.
+Show actionable, queued, running and unread Worker attempts directly under the responsible role, once per item even across linked discussions. Keep accepted work in Work. Clip titles to a single line without ellipses, reserve action space and preserve type and geometry on selection. Prefer the label and stop action over elapsed time. Match live motion and terminal icons with the details panel and respect reduced motion. Opening a Worker does not change conversations.
 
 Aggregate activity and unread results, not an overall task verdict. A single Work count opens the companion panel. Switch linked items there or filter all work by role and state in Features. Keep the chat and draft in place. Show repository, criteria, related work, evidence and scoped execution only in details. Continuing ordinary work starts a linked draft, not a restricted session. Open restricted execution explicitly in the panel.
 

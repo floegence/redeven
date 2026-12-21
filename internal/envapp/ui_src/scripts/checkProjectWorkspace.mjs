@@ -91,7 +91,7 @@ async function checkManagerReference() {
     const send = value => response.write(`data: ${JSON.stringify(value)}\n\n`);
     const id = randomUUID();
     const emitTool = (name,args) => {
-      const call = { name, arguments: JSON.stringify(args) };
+      const call = name === 'user_ask' ? {name,arguments:JSON.stringify(args)} : {name:'project_route',arguments:JSON.stringify({[name]:args})};
       if (payload.messages) {
         const chunk = {id,model:'studio',object:'chat.completion.chunk',created:Math.floor(Date.now()/1000)};
         send({...chunk,choices:[{index:0,delta:{role:'assistant',tool_calls:[{index:0,id,type:'function',function:call}]}}]});
@@ -123,42 +123,44 @@ async function checkManagerReference() {
       reply = assignment.report;
     }
     if (!isTitle && (messages.includes(release) || messages.includes(approve) || team.some(person => messages.includes(person.profile)))) {
-      const tools = payload.tools?.map(tool => (tool.function ?? tool).name) ?? [];
+      const surface = (payload.tools ?? []).map(tool=>tool.function ?? tool);
+      assert.ok(surface.every(tool=>['user_ask','project_route'].includes(tool.name)));
+      const tools = Object.keys(surface.find(tool=>tool.name==='project_route')?.parameters.properties ?? {});
       const decoded = messages.replace(/\\+"/g,'"').replaceAll('\n',' ');
       const person = team.find(member => messages.includes(member.profile));
       coordination.requests++;
-      if (tools.some(tool => !['user_ask','worker_agent_manage','worker_agent_delegate','worker_agent_report','project_assign','project_manage','project_inspect','project_prepare_delivery','project_resources','project_automation_create'].includes(tool))) coordination.mixed = true;
+      if (tools.some(tool => !['work','start_work','continue_work','review_result','assign_role','update_project','inspect','propose_change','sources','draft_automation'].includes(tool))) coordination.mixed = true;
       const call = (name, args) => {
         coordination.calls.push(args.request_id ?? args.action ?? args.view);
         return emitTool(name,args);
       };
       if (person) {
-        if (messages.includes(release) || team.some(other => other!==person && messages.includes(other.profile)) || tools.includes('project_assign')) coordination.mixed = true;
+        if (messages.includes(release) || team.some(other => other!==person && messages.includes(other.profile)) || tools.includes('assign_role')) coordination.mixed = true;
         const state = coordination.roles[person.name] ??= {};
         if (!state.item) {
           state.item = decoded.match(/"work_item_id"\s*:\s*"([0-9a-f-]{36})"/)?.[1];
-          if (state.item) return emitTool('worker_agent_delegate',{work_item_id:state.item,task:'WORKER_TASK_'+person.name});
+          if (state.item) return emitTool('continue_work',{work_item_id:state.item,task:'WORKER_TASK_'+person.name});
         }
-        if (tools.includes('worker_agent_report')) {
+        if (tools.includes('review_result')) {
           state.run ??= decoded.match(/worker_[0-9a-f-]{36}/)?.[0];
           if (!state.read) {
             state.read = true;
-            return emitTool('worker_agent_report',{action:'read_output',work_id:state.run});
+            return emitTool('review_result',{action:'read_output',work_id:state.run});
           }
           if (!state.received && messages.includes(person.report)) {
             state.received = true;
             coordination.reports.push(person.name);
-            return emitTool('worker_agent_report',{action:'acknowledge',work_id:state.run});
+            return emitTool('review_result',{action:'acknowledge',work_id:state.run});
           }
         }
         reply = state.received ? person.report : 'Dispatched.';
-      } else if (tools.includes('project_assign')) {
+      } else if (tools.includes('assign_role')) {
         const itemIDs = [...decoded.matchAll(/"work_item_id"\s*:\s*"([0-9a-f-]{36})"/g)];
         coordination.parent ??= itemIDs[0]?.[1];
         const parent = coordination.parent;
         if (messages.includes(approve)) {
           if (messages.includes('PRIVATE_MANAGER_INPUT')) coordination.mixed = true;
-          if (!coordination.calls.includes('work') && parent) return call('project_inspect',{view:'work',parent_work_item_id:parent});
+          if (!coordination.calls.includes('work') && parent) return call('inspect',{view:'work',parent_work_item_id:parent});
           for (const member of team) {
             const marker = decoded.indexOf('"assignment_summary":"'+member.report+'"');
             if (marker<0) continue;
@@ -166,33 +168,35 @@ async function checkManagerReference() {
             const request = 'verify-'+member.name;
             if (work && !coordination.calls.includes(request)) {
               coordination.items[member.name] = work;
-              return call('project_manage',{action:'accept_work',request_id:request,work_item_id:work,work_id:coordination.roles[member.name].run,evidence:member.report});
+              return call('update_project',{action:'accept_work',request_id:request,work_item_id:work,work_id:coordination.roles[member.name].run,evidence:member.report});
             }
           }
           if (Object.keys(coordination.items).length===2 && !coordination.calls.includes('verify-release')) {
-            return call('project_manage',{action:'accept_work',request_id:'verify-release',work_item_id:parent,evidence:'API and notes agree on deduplication'});
+            return call('update_project',{action:'accept_work',request_id:'verify-release',work_item_id:parent,evidence:'API and notes agree on deduplication'});
           }
           reply = 'Review finished.';
         } else {
-          if (!coordination.calls.length) return call('worker_agent_manage',{action:'open',goal:release,acceptance_criteria:'API and release notes agree'});
+          if (!coordination.calls.length) return call('work',{action:'open',goal:release,acceptance_criteria:'API and release notes agree'});
           for (const member of team) {
             const role = [...decoded.matchAll(/"id":"([0-9a-f-]{36})","manager":false,"name":"([^"]+)"/g)].find(match=>match[2]===member.name)?.[1];
-            if (role && parent && !coordination.calls.includes(member.name)) return call('project_assign',{role_id:role,role_version:1,request_id:member.name,goal:member.goal,acceptance_criteria:'Document reservation behavior',parent_work_item_id:parent});
+            if (role && parent && !coordination.calls.includes(member.name)) return call('assign_role',{role_id:role,role_version:1,request_id:member.name,goal:member.goal,acceptance_criteria:'Document reservation behavior',parent_work_item_id:parent});
           }
           reply = 'Waiting for review.';
         }
-      } else coordination.tools = tools.filter(name=>name?.startsWith('project_'));
+      } else coordination.tools = tools;
     }
     if (!isTitle && messages.includes(development)) {
       reviewed ||= messages.includes('awaiting_user_review');
-      const tools = payload.tools?.map(tool => (tool.function ?? tool).name) ?? [];
+      const surface = (payload.tools ?? []).map(tool=>tool.function ?? tool);
+      assert.ok(surface.every(tool=>['user_ask','project_route'].includes(tool.name)));
+      const tools = Object.keys(surface.find(tool=>tool.name==='project_route')?.parameters.properties ?? {});
       const decoded = messages.replace(/\\+"/g,'"').replaceAll('\\n',' ');
       const repo = decoded.match(/"name"\s*:\s*"Docs"\s*,\s*"path"\s*:\s*"[^"]*"\s*,\s*"repository_id"\s*:\s*"([0-9a-f-]+)"/);
-      result.proposal = {tools:tools.filter(name => name?.startsWith('project_')),inventory:messages.includes('Project worker repositories'),matched:!!repo,prepared,reviewed};
-      if (!prepared && tools.includes('project_prepare_delivery')) {
+      result.proposal = {tools:tools,inventory:messages.includes('Project worker repositories'),matched:!!repo,prepared,reviewed};
+      if (!prepared && tools.includes('propose_change')) {
         if (repo) {
           prepared++;
-          return emitTool('project_prepare_delivery',{repository_id:repo[1],goal:development,acceptance_criteria:'One reservation per request.'});
+          return emitTool('propose_change',{repository_id:repo[1],goal:development,acceptance_criteria:'One reservation per request.'});
         }
       }
     }
@@ -272,7 +276,8 @@ async function checkManagerReference() {
     await expect(project().getByText(answer,{exact:true})).toHaveCount(0);
     assert.deepEqual(seen,[referenced,{prompt:false,question:true,reference:false,selected:false,inventory:true}]);
     result.checks.push('Plain first message with two checkouts follows the ordinary role path without carrying a previous selection');
-    const conversations = project().locator('.pr-thread > .pr-work');
+    const mainRole = project().locator('.pr-role-button').filter({hasText:'Manager Redi'});
+    const conversations = mainRole.or(project().locator('.pr-thread > .pr-work'));
     await expect(conversations).toHaveCount(2);
     const activeChat = project().locator('.pr-thread:has([aria-current])');
     await activeChat.hover();
@@ -298,10 +303,11 @@ async function checkManagerReference() {
     await activeChat.hover();
     await button(activeChat,'Conversation options').click();
     await page.getByText('Pin',{exact:true}).click();
-    await expect(conversations.first()).toContainText('Booking rules');
+    await expect(project().locator('.pr-thread > .pr-work').first()).toContainText('Booking rules');
     await expect(activeChat).toHaveAttribute('data-pinned','true');
     result.checks.push('Renamed the canonical project thread and pinned it under its role without a model turn');
-    const inactiveConversation = project().locator('.pr-thread > .pr-work:not([aria-current])');
+    const inactiveConversation = mainRole;
+    const activeChatRow = project().locator('.pr-thread > .pr-work').filter({hasText:'Booking rules'});
     await inactiveConversation.click();
     await expect(project().getByText(answer,{exact:true})).toBeVisible();
     await expect(project().getByText(clarification,{exact:true})).toHaveCount(0);
@@ -312,7 +318,7 @@ async function checkManagerReference() {
         const transcript = document.querySelector('.pr-conversation .flower-chat-transcript');
         const composer = document.querySelector('.pr-conversation textarea');
         const tree = target.closest('.pr-tree');
-        const branch = target.closest('.pr-branches');
+        const branch = target.closest('.pr-role');
         const stationary = [tree,branch];
         if (split) {
           const panel = document.querySelector('.pr-panel-body:not([hidden])');
@@ -345,7 +351,7 @@ async function checkManagerReference() {
       },{expected:message,split});
       assert.ok(frames.every(frame => frame.solid && frame.stable && frame.selected && frame.retained && !frame.busy && frame.visible && frame.height === frames[0].height),JSON.stringify(frames));
     };
-    await checkSwitch(conversations.first(),clarification,false);
+    await checkSwitch(activeChatRow,clarification,false);
     result.checks.push('Returned to the pinned conversation across 16 frames with a solid, stationary sidebar and answer visible without remounting');
     await expect(project().getByText(clarification,{exact:true})).toBeVisible();
     await expect(project().getByText(answer,{exact:true})).toHaveCount(0);
@@ -353,8 +359,8 @@ async function checkManagerReference() {
     await page.screenshot({path:path.join(reports,'manager-history.png')});
     await shortcut('Materials');
     await project().evaluate(async root => Promise.all(root.getAnimations({subtree:true}).filter(animation => Number.isFinite(animation.effect?.getComputedTiming().endTime)).map(animation => animation.finished.catch(() => {}))));
-    await checkSwitch(conversations.last(),answer,true);
-    await checkSwitch(conversations.first(),clarification,true);
+    await checkSwitch(mainRole,answer,true);
+    await checkSwitch(activeChatRow,clarification,true);
     await button(project(),'Hide project tabs').click();
     assert.equal(seen.length,2);
     result.checks.push('Repeated 16-frame switches in both directions with the Materials panel retained and fully visible');
@@ -467,14 +473,14 @@ async function checkManagerReference() {
     const panel = project().getByRole('tabpanel');
     await expect(button(panel,'Subtasks · 2')).toBeVisible({timeout:35000});
     await expect(conversations).toHaveCount(1);
-    await expect(conversations).toHaveAttribute('aria-current','true');
+    await expect(mainRole).toHaveAttribute('aria-current','true');
     await expect(project().locator('.pr-branches summary')).toHaveCount(0);
     await button(panel,'Subtasks · 2').click();
     const children = panel.locator('.pr-children button');
     await expect.poll(() => coordination.workers.length,{timeout:30000}).toBe(2);
     await expect(children.locator('[data-state=running]')).toHaveCount(2,{timeout:30000});
     await children.filter({hasText:team[0].goal}).click();
-    await expect(conversations).toHaveAttribute('aria-current','true');
+    await expect(mainRole).toHaveAttribute('aria-current','true');
     await expect(panel.getByRole('img',{name:'Redi Worker',exact:true})).toBeVisible();
     const branches = project().locator('.pr-worker-tree .pr-inspect');
     await expect(branches).toHaveCount(2);
@@ -497,7 +503,7 @@ async function checkManagerReference() {
       await expect(panel.getByText('Waiting for the first output')).toBeVisible();
       await expect(panel.getByRole('button',{name:'Stop',exact:true})).toBeVisible();
       await expect(conversations).toHaveText(originalChat);
-      await expect(conversations).toHaveAttribute('aria-current','true');
+      await expect(mainRole).toHaveAttribute('aria-current','true');
     }
     await panel.getByText('Run details',{exact:true}).click();
     await expect(panel.locator('.pr-run-model')).toHaveText('local/studio');

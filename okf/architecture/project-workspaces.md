@@ -3,7 +3,7 @@ type: Product Architecture
 title: Project workspaces and Redi scope
 tags: [projects, flower, storage, scope]
 lifecycle: contract
-reviewed_at: "2026-12-20"
+reviewed_at: "2026-12-21"
 ---
 # Summary
 
@@ -23,7 +23,7 @@ A Redi Worker uses a dedicated Floret host and persistent store per work item un
 
 Each Project has one [manager](project-management.md), not an Environment administrator. Forward X-Redeven-Project-ID through the Environment session proxy for history, live observation and turns. Authenticate owner and membership at list, detail, stream and mutation boundaries. An unscoped request sees only Environment roots. No cross-Project, cross-principal or missing-owner fallback. Resolve a child's canonical owner root first. Test browser proxy paths as well as HTTP.
 
-Page membership before bounded root summaries via released Floret Runtime APIs. No history scans or per-thread summary reads. Prepare a [new draft](project-interaction.md) exactly once under the composer's original logical request ID including client_ prefix. Follow up on that thread. Require explicit Project, owner, role and version. Pin SOUL.md, standalone skills, MCP and plugin revisions, and Worker IDs. Role edits affect future conversations. Make enabled plugin skills and MCP tools available only to an explicitly scoped [Redi Worker](project-worker-routing.md), at their pinned revision. Validate skill source; credential, workspace and revocation checks stay with component owners.
+Schema 26 maps one primary conversation per Project, role and role version. On upgrade pick the newest ordinary binding by creation time then ID. Never promote restricted work. Page root summaries via released Floret APIs; include the owner-scoped current `role_homes` map independently of pagination. A role opens without creating a root. On first send POST `primary:true` with the original logical request ID, role and version. Serialize admission, validate settings on reuse, and bind uniquely in the intent transaction. Explicit discussions and continuations cannot replace it. Keep prior versions and messages, not their revoked grants.
 
 PATCH /_redeven_proxy/api/projects/{id}/extensions (schema 12) requires matching scope, interactive read/write/execute, current local lease where applicable, request ID and revision. Validate enabled Environment catalogs. Replace supplied skills, mcp_connections and agent_plugins groups only. Empty arrays clear; reject empty changes or Worker fields. Merge current selections by ID on every ordinary turn, including old chats. Independent role pins prevail even over newer shared revisions. Archived Projects, disabled roles and restricted deliveries do not inherit. Selection never installs or grants.
 
@@ -33,11 +33,11 @@ Fork a role conversation only within its authenticated Project. Prepare the sour
 
 Project managers and specialists coordinate, not execute. Clarification, progress, decisions and project administration need no Worker. Delegate research, source analysis, writing, review, implementation and testing. If blocked, explain the missing authority or capability; never fall back to doing the task in the role. SOUL.md cannot override this policy.
 
-Limit the role surface and effect dispatch to user questions and eligible Project operations. Exclude generic agents, direct workspace and web tools, skill activation and extensions, including on restored turns. Do not load workspace rules into the role. This is a tool boundary, not a classifier of generated prose.
+Expose only `project_route` and, when allowed, `user_ask`. Derive the intent schema from eligible operations. Admit one intent per authorized effect; recheck the selected operation under the live role and permission snapshot. Receipt-only recovery cannot start work. Exclude generic agents, direct workspace and web tools, skill activation and extensions, including on restored turns. Do not load workspace rules into the role. This is a tool boundary, not a classifier of generated prose.
 
 A role conversation coordinates requests over time. A thread is a Redi persistence identity, not a work item. Each outcome has its own goal, criteria and optional repository. Schema 25 moves ordinary links to project_conversation_work after the schema 24 grant migration. A conversation can coordinate many items and an item can span conversations. Keep reviewed deliveries and specialist assignments in dedicated single-item contexts. Never transfer their authority.
 
-Use worker_agent_manage to open independent items idempotently by effect attempt, list ordinary work for this owner, Project and role, or follow an exact ID. A link neither dispatches nor imports another transcript. Present linked work as data, never a default target. Match the exact item and repository at dispatch; validate item and run together on follow-up. See [routing and budgets](project-worker-development.md) and [coordinated work and reports](project-management.md#assignment-lifecycle).
+Use `start_work` to record a new outcome and delegate it under one effect. Admission failure after recording returns the item ID, not permission to replay. Use `work` to open a coordination parent, list role work, follow an exact ID, cancel or accept. Following does not launch a Worker or copy messages. `work/note` records up to eight 512-character supplements for a linked live ordinary run. `review_result` returns them with retained output after settlement; they do not steer a running process or expand authority. Only continue via `continue_work` after checking item, repository, predecessor and evidence. See [routing](project-worker-routing.md) and [reports](project-management.md#assignment-lifecycle).
 
 Only a full-access role root with Environment read/write/execute and a Floret-authorized effect can delegate. Match caller, role, item, adapter and any repository ID/path. No HTTP launch. Different items can run concurrently; a unique item/predecessor reservation fences competing continuations. Require the latest acknowledged terminal run; unknown state blocks redispatch. A stop request is not proof of exit.
 
@@ -53,7 +53,7 @@ Persist the item receipt before Floret notification. Check the latest attempt pe
 
 Archive preserves data, bindings and user files. Block new writes, Redi admission, Automation authoring/admission and new terminal groups. Allow authorized reads, including structured POST history queries, and safe stop/pause of existing workflows. Do not kill, settle or transfer existing sessions or external work. Restore explicitly at the expected revision. Do not offer deletion without owner-specific preview and recovery.
 
-`project_automation_create` requires an interactive full-access role root, authorized write, Environment read/write/execute, active binding and eligible background model, not a Worker. Derive immutable Project, role version, thread and work item from the binding. A Project/role request key rejects changed input or origin. Manual, daily and weekly flows start as drafts: no grant, run, publication or activation. Background tasks inherit neither chat nor permissions.
+`draft_automation` requires an interactive full-access role root, authorized write, Environment read/write/execute, active binding and eligible background model, not a Worker. Derive immutable Project, role version, thread and work item from the binding. A Project/role request key rejects changed input or origin. Manual, daily and weekly flows start as drafts: no grant, run, publication or activation. Background tasks inherit neither chat nor permissions.
 
 ## Domain boundaries
 

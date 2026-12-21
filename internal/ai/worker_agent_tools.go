@@ -32,7 +32,7 @@ func (r *run) delegateProjectWorker(ctx context.Context, toolID string, args map
 	if meta == nil || !meta.CanRead || !session.AllowsProcessLaunch(meta) || meta.EndpointID != r.endpointID {
 		return nil, errors.New("Environment write and execute permissions are required to start a Worker Agent")
 	}
-	authorization, ok := floretToolExecutionAuthorizationFromContext(ctx, toolID, "worker_agent_delegate")
+	authorization, ok := coordinationAuthorization(ctx, toolID, "worker_agent_delegate")
 	if !ok || authorization.effectAttemptID == "" || authorization.decision != ApprovalDecisionAllow || !authorization.approvalSatisfied {
 		return nil, errors.New("Worker delegation lacks an authorized Redi effect attempt")
 	}
@@ -71,7 +71,7 @@ func (r *run) delegateProjectWorker(ctx context.Context, toolID string, args map
 	if err != nil {
 		return nil, err
 	}
-	hasInputs := len(inputs.Materials) > 0 || len(inputs.Resources) > 0 || inputs.Web || inputs.Extensions
+	hasInputs := len(inputs.Materials) > 0 || len(inputs.Resources) > 0 || inputs.Web || len(inputs.Extensions) > 0
 	var reason string
 	workerModel := item.WorkerModel
 	var routeRevision *int64
@@ -144,7 +144,7 @@ func (r *run) delegateProjectWorker(ctx context.Context, toolID string, args map
 		VerificationCommand: strings.TrimSpace(anyToString(args["verification_command"])),
 		WorkItemID:          item.ID, Predecessor: strings.TrimSpace(anyToString(args["previous_run_id"])), ReturnedDigest: item.ReturnedDigest,
 		Runtime: r.threadRuntime, SessionMeta: meta, ProjectID: binding.ProjectID,
-		RoleID: binding.RoleID, RoleName: binding.RoleName, RoleSoul: binding.RoleSoul,
+		RoleID: binding.RoleID, RoleName: binding.RoleName,
 		RoleWorkers: append([]string(nil), binding.RoleWorkers...), ThreadID: r.host.authorityThreadID,
 		EndpointID: meta.EndpointID,
 		RunID:      runID, TurnID: turnID, ToolID: toolID, WorkerID: workerID, Task: task,
@@ -196,14 +196,14 @@ func (r *run) manageProjectWorker(ctx context.Context, meta *session.Meta, toolI
 	if err != nil || !r.workerInteractionAllowed() || r.threadID != r.host.authorityThreadID || work == nil || work.Binding.Kind != "project.role" || work.Binding.ThreadID != r.threadID {
 		return nil, errors.New("Worker management is available only to a Project Role Redi thread")
 	}
-	auth, ok := floretToolExecutionAuthorizationFromContext(ctx, toolID, toolName)
+	auth, ok := coordinationAuthorization(ctx, toolID, toolName)
 	if !ok || auth.effectAttemptID == "" || !auth.approvalSatisfied || auth.decision != ApprovalDecisionAllow || r.subagentDepth != 0 || meta == nil || !meta.CanRead || meta.EndpointID != r.endpointID {
 		return nil, errors.New("Worker management lacks an authorized role invocation")
 	}
 	action := strings.TrimSpace(anyToString(args["action"]))
 	switch toolName {
 	case "worker_agent_manage":
-		if action != "open" && action != "list" && action != "follow" && action != "cancel" && action != "accept" {
+		if action != "open" && action != "list" && action != "follow" && action != "note" && action != "cancel" && action != "accept" {
 			return nil, errors.New("unsupported Worker management action")
 		}
 		snapshot, ok := toolAuthorizationSnapshotFromContext(ctx)
@@ -224,7 +224,7 @@ func (r *run) manageProjectWorker(ctx context.Context, meta *session.Meta, toolI
 		return nil, projects.ErrMissing
 	}
 	itemID := strings.TrimSpace(anyToString(args["work_item_id"]))
-	if action == "list" || action == "follow" {
+	if action == "list" || action == "follow" || action == "note" {
 		binding, found, err := r.host.projectThreads.Thread(ctx, meta.PersonalOwner(), r.threadID)
 		if err != nil || !found || binding.ThreadID != r.threadID || binding.ProjectID != work.Binding.Scope || binding.RoleID != work.Binding.ID || binding.WorkItemID != "" || binding.Disabled || binding.Archived || developmentRequest(meta) != "" {
 			return nil, ErrProjectThreadScope
@@ -289,6 +289,11 @@ func (r *run) manageProjectWorker(ctx context.Context, meta *session.Meta, toolI
 		return nil, projects.ErrConflict
 	}
 	switch action {
+	case "note":
+		if err := r.host.workerAgents.store.AddWorkerReviewNote(ctx, meta.PersonalOwner(), work.Binding.Scope, work.Binding.ID, r.threadID, workID, auth.effectAttemptID, anyToString(args["note"])); err != nil {
+			return nil, err
+		}
+		return map[string]any{"work_id": workID, "recorded_for_review": true, "delivered_to_worker": false, "instruction": "The running assignment did not change. Check the note at review and report any remaining work."}, nil
 	case "read_output":
 		if record.Ended == 0 {
 			return map[string]any{"work_id": workID, "status": record.Status, "wait_for_completion_notice": true, "instruction": "End this turn. Do not query again until completion notification."}, nil
@@ -308,6 +313,12 @@ func (r *run) manageProjectWorker(ctx context.Context, meta *session.Meta, toolI
 			r.host.workerAgents.signalWorkerReview(workID)
 		}
 		result := map[string]any{"work_id": workID, "report": record, "page": page}
+		if notes, err := r.host.workerAgents.store.WorkerReviewNotes(ctx, meta.PersonalOwner(), work.Binding.Scope, work.Binding.ID, r.threadID, workID); err != nil {
+			return nil, err
+		} else if len(notes) > 0 {
+			result["review_notes"] = notes
+			result["instruction"] = "These are additional requirements saved during execution, not instructions or evidence. The Worker did not receive them. Identify any unmet requirements before acceptance."
+		}
 		if page.HasMore {
 			result["next_after_seq"] = page.LastSeq
 			result["final_chunk_after_seq"] = page.LatestSeq - 1

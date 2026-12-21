@@ -19,7 +19,7 @@ func (r *run) canCreateRoleAutomation() bool {
 
 func (r *run) createRoleAutomation(ctx context.Context, toolID string, args map[string]any) (map[string]any, error) {
 	snapshot, approved := toolAuthorizationSnapshotFromContext(ctx)
-	auth, authorized := floretToolExecutionAuthorizationFromContext(ctx, toolID, "project_automation_create")
+	auth, authorized := coordinationAuthorization(ctx, toolID, "project_automation_create")
 	if !r.canCreateRoleAutomation() || !approved || snapshot.PermissionType != FlowerPermissionFullAccess || !authorized || auth.effectAttemptID == "" || !auth.approvalSatisfied || auth.decision != ApprovalDecisionAllow {
 		return nil, automation.ErrUnauthorized
 	}

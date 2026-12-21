@@ -139,7 +139,7 @@
 .pr-role-button,.pr-feature-nav button,.pr-work { min-width: 0; text-align: start; border-radius: var(--floe-radius-md); }
 .pr-role-button,.pr-feature-nav button { display: flex; flex: 1; gap: 9px; align-items: center; }
 .pr-role-button { min-height: 36px; padding: 5px 2px 5px var(--pr-row-inset); gap: 8px; font-size: var(--floe-type-body); font-weight: 600; }
-.pr-role-button[aria-current] { font-weight: 650; }
+.pr-role > .pr-worker-tree { margin-inline-start: calc(var(--pr-branch-indent) - 22px); }
 .pr-role-head .pr-role-mark { width: var(--pr-role-size); height: var(--pr-role-size); }
 .pr-role-mark { display: block; width: 30px; height: 30px; flex: none; background-repeat: no-repeat; }
 .pr-role-disclosure[aria-expanded=true] svg { transform: rotate(90deg); }
@@ -165,7 +165,6 @@
 .pr-status[data-state=interrupted]::before { background: transparent; border: 1.5px solid var(--redeven-status-warning); }
 .pr-status[data-state=failed]::before { background: var(--destructive); }
 .pr-rail button[aria-current]:not(.pr-role-button,.pr-thread > button),.pr-role-head:has(.pr-role-button[aria-current]) { color: var(--foreground); background: var(--floe-state-selected); font-weight: 600; }
-.pr-role[data-active=true] .pr-role-disclosure[aria-expanded=false] { background: var(--floe-state-selected); color: var(--foreground); }
 .pr-work-record { display: flex; align-items: center; min-width: 0; gap: 2px; border-radius: var(--floe-radius-md); }
 .pr-work-record .pr-overview-work { min-width: 0; flex: 1; }
 .pr-thread { display: grid; grid-template-columns: minmax(0,1fr); align-items: center; position: relative; }

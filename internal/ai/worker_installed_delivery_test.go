@@ -252,8 +252,7 @@ func configureInstalledWorker(t *testing.T, id, scenario string, fixture func(ht
 		if strings.Contains(string(raw), "mcp__redeven") || strings.Contains(string(raw), "redeven_run") {
 			t.Error("unexpected workspace tool")
 		}
-		independent := scenario == "work_items" && strings.Contains(string(raw), "Bounded fixture assignment INDEPENDENT_QUERY")
-		if strings.Contains(string(raw), soul) == independent {
+		if scenario != "rpc" && strings.Contains(string(raw), soul) {
 			t.Error("unexpected role context for the CLI assignment")
 		}
 		if fixture == nil && !strings.Contains(string(raw), "NATIVE_REPOSITORY_GUIDANCE") {
