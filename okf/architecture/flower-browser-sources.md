@@ -7,17 +7,17 @@ reviewed_at: "2026-11-02"
 ---
 # Summary
 
-Runtime authorizes targets; source Host owns CDP/extension adapters. Each page has one debugger/input order; opener ancestry stays private. Source loss retires affected bindings only; unknown effects never replay or create replacement authority. Runtime discovers supported Chrome and Chromium installations by opaque installation ID.
+Runtime authorizes targets and discovers Chrome/Chromium by opaque installation ID. Source Host owns CDP/extension adapters. Give each page one debugger/input order. Keep opener ancestry private. Source loss retires only affected bindings. Unknown effects permit no replay or new authority.
 
 # Contract
 
-Bound and quote trace IDs against forged records and escapes in all handlers. Exclude page content and CDP payloads.
+Bound and quote trace IDs in every handler to prevent forged records and escapes. Exclude page content and CDP payloads.
 
-Only Go Runtime launches managed Chromium. Helpers attach by profile endpoint. [Lifecycle](../ai/computer-use-browser.md) owns passive discovery, gated Stop, idle release and identity-checked crash cleanup. Preserve logins and downloads.
+Only Go Runtime launches managed Chromium. Helpers attach via profile endpoint. [Lifecycle](../ai/computer-use-browser.md) owns passive discovery, gated Stop, idle release and identity-checked crash cleanup. Keep logins/downloads.
 
 # Boundaries
 
-Gate private user input like Redi execution. Only explicit handback permits Redi inspection and resumption.
+Gate private input like Redi execution. Require explicit handback for Redi inspection/resumption.
 
 # Evidence
 

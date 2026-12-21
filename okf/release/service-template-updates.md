@@ -3,11 +3,11 @@ type: Release Contract
 title: Automated service-template catalog updates
 tags: [release, automation, templates, supply-chain]
 lifecycle: contract
-reviewed_at: "2026-11-08"
+reviewed_at: "2026-12-21"
 ---
 # Summary
 
-A read-only runner qualifies changed Host recommendations against the exact staged spec and pinned compatible Runtime before immutable upstream publication. User-selected previews remain independent. Redeven follows official releases daily or manually through normal integration.
+Before publication a read-only runner tests changed Host recommendations against the staged spec and pinned Runtime. Redeven integrates official releases daily or manually. Use normal main integration for the Go module and generated artifacts. User previews stay independent.
 
 # Contract
 
@@ -15,7 +15,7 @@ A read-only runner qualifies changed Host recommendations against the exact stag
 Use configured official npm `latest` and reviewed canonical OCI tags. Before tagging a new module run isolated generation, Registry preflight, contract verification, SDK acquisition tests and all upstream Go tests including frozen format history.
 
 ## Published dependency adoption
-Use `https://proxy.golang.org` and `sum.golang.org` only for `github.com/floegence/redeven-service-templates`. Verify module and go.mod against go.sum. Regenerate notices and OKF. Document stable boundaries.
+Use `https://proxy.golang.org` and `sum.golang.org` only for `github.com/floegence/redeven-service-templates`. Check module and go.mod against go.sum. For changes, provision pinned Corepack, run frozen pnpm in Env App and `npm ci` in Desktop and Code App. Refresh notices and OKF.
 
 ## Main integration and recovery
 Refetch main and check recorded base before integration. Gate failures stay local. Inspect remote refs after uncertain push. Remove only this run's worktree and private branch.
@@ -26,4 +26,5 @@ Desktop and Env App separately lock formal schema/acquisition npm SDK tarball an
 
 # Evidence
 
-- `redeven:.github/workflows/update-service-template-dependency.yml` - Source.
+- `redeven:.github/workflows/update-service-template-dependency.yml` - Adoption and gates.
+- `redeven:scripts/prepare_service_template_update.sh` - Package installs.

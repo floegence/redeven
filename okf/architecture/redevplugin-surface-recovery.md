@@ -12,25 +12,25 @@ Env App shares one authenticated plugin client, scope and install observer. Clos
 # Contract
 
 ## Inventory and revisions
-One placement coordinator. Mutations bind management/policy/revoke revisions. For committed/unknown, Host revokes before SDK scope teardown and refresh. Never close twice or blindly retry. Confirm exact permissionIDs.
+One coordinator binds mutations to management/policy/revoke revisions and exact permissionIDs. On commit or uncertainty Host revokes before SDK teardown and refresh. Never double-close or blindly retry.
 
-Retry retires the failed slot and reopens only the revalidated owner/component. Revision/generation changes replace keyed leases. Enable refreshes before writing and restores already-enabled surfaces directly. Read failures preserve healthy leases but block reopen.
+Retry replaces failed slots only after owner/component validation. Revision/generation changes replace keyed leases. Refresh before enable. Restore enabled surfaces directly. Failed reads preserve healthy leases but block reopen.
 
-Author previews check development Host availability before slot allocation without install grants. Only a ready visible preview losing gateway lease may retire its slot, revalidate inventory and reopen the same artifact/generation once. Installed surfaces and other terminal failures require manual recovery. Settings preserves healthy frames.
+Check development Host before preview allocation without install grants. Only ready visible previews losing gateway leases may automatically retire, revalidate and reopen the same artifact/generation once. Installed surfaces and other terminal failures require manual recovery.
 
-Activity, Workbench and Center refresh in place, preserving layout, effects, siblings and mounted DOM. Detaching reloads consumed tickets. Report retirement/navigation delivery failures once per slot without closing siblings or reaching the Workbench error boundary.
+Settings, Activity, Workbench and Center refresh in place preserving layout, effects and frames. Detachment reloads consumed tickets. Report retirement/navigation failures once per slot without affecting siblings or Workbench.
 
 ## Installation and execution
-Match startup observations to enabled instance, fingerprint, install time, management revision and session. Failure/recovery hides Center, panel, pin and Workbench launches, preserving surfaces and data. Restore only Host `action_state` targets. Update, reinstall, disable or uninstall retires observations. Localize reason and explicit per-install retry. Center reports session read failure once. Host rechecks open.
+Match startup state by enabled instance, fingerprint, install time, management revision and session. During failure/recovery hide Center, panel, pin and Workbench launches but retain surfaces and data. Restore Host `action_state` targets only. Clear observations on update/reinstall/disable/uninstall. Localize reasons and per-install retry. Report Center session read failures once. Host rechecks open.
 
-App handles Worker budget, memory and deadline failures. Keep Surface and drafts without replay. Host recovery covers terminal Surface errors only.
+Apps handle Worker budget, memory and deadline failures without losing drafts or replaying. Host recovers terminal Surface errors only.
 
 ## Close
-On narrow uninstall, restore heading focus after modal exit. request-close asks once about unsaved changes in the user's language. Cancel retains the slot. Forced invalidation skips consent. Never close again after success. SDK can blank content and revoke origin/bridge while retaining layout. Reopen requires a fresh authorized slot.
+Refocus heading after narrow uninstall. Localized request-close confirms unsaved changes once. Cancel retains slot. Forced invalidation skips consent. SDK may blank content and revoke origin/bridge in place. Reopen requires fresh authorization and slot.
 
 # Boundaries
 
-Observers present/localize released facts, never infer retryability, recreate requests, close slots or start workers. [Platform integration](plugin-platform-integration.md) owns placement/geometry.
+Observers only present localized facts. Never infer retries, recreate requests, close slots or start Workers. [Platform integration](plugin-platform-integration.md) owns placement/geometry.
 
 # Evidence
 

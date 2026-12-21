@@ -7,37 +7,31 @@ reviewed_at: "2026-12-19"
 ---
 # Summary
 
-Desktop supervisor owns scenario/resource/cleanup deadlines. Acceptance leaves no owned processes, bridges or fixtures; preserve production Quit and independent Runtime. Names/ports grant no stop authority. Timeout/interruption/forced cleanup/residue fails with retained manifest evidence.
+Desktop supervises deadlines and cleanup without changing Quit or independent Runtime. Timeout, interruption, forced cleanup or residue fails qualification. Retain the manifest. Names and ports grant no stop authority. Leave no owned processes, bridges or fixtures.
 
 # Contract
 
 ## Choosing a launch path
-Run `scripts/dev_desktop.sh --dry-run` via the configured runner in a task-owned profile. Verify storage for profiles, temp files, caches, logs, evidence and external services. Rule out unsuitable paths individually.
+Run `scripts/dev_desktop.sh --dry-run` via configured runner and task profile. Verify profile, temp, cache, log, evidence and external service storage. Record platform, visible product-window effects, blocked assertions and alternatives. Startup, dry runs, mocks and self-tests alone cannot qualify behavior.
 
-For portable features try real dev Desktop on an approved task-owned graphical host, such as a Linux VM with disk and logs on approved storage. Preserve user data, permissions and other profiles. Native features require native coverage.
+Try portable features on real dev Desktop on an approved task-owned graphical host with compliant storage. Preserve user data, permissions and other profiles. Test native features natively.
 
-For Linux containers on macOS, verify Runtime can bind and chmod Unix sockets even if the shared checkout builds. Use a task-owned Linux-native mount on the verified external Docker disk. Keep reports in the project run and remove the mount afterward.
-
-Record platform and visible effects of actual product-window actions. Dry runs, self-tests, mocks or graphical startup alone cannot qualify them. Record blocked assertions and alternatives tried.
+For Linux containers on macOS verify Runtime socket bind and chmod on a temporary Linux-native mount on verified external Docker storage. Keep project-run reports and remove mount.
 
 ## One lifecycle owner
-Register Runtime roots before launch for inventory/digest stop across failure or restart. Maintained Electron and mixed-browser entries share `scripts/desktop_test_session.mjs` and one idempotent cleanup promise for success, assertion/worker failure, deadline, SIGINT and SIGTERM.
+Register Runtime roots before launch for inventory/digest stop across restarts. Electron and mixed-browser entries share `scripts/desktop_test_session.mjs` and idempotent cleanup on success, failure, deadline, SIGINT or SIGTERM.
 
 ## Cleanup and result ownership
-Release requests, allow 5 s for normal exit, then verify identity for TERM and bounded escalation. Retry only from the saved manifest, preserving the test result.
+Release requests, allow 5 s for exit and verify identity before TERM and bounded escalation. Retry only from saved manifest. Preserve original result.
 
 # Boundaries
 
-`scripts/check_desktop.sh` defaults to headless. Broad runs keep their assertions, evidence and deadlines.
+`scripts/check_desktop.sh` defaults to headless. Preserve broad assertions, evidence and deadlines.
 
 # Evidence
 
-- [Redi thinking details](../../desktop/scripts/check-redi-thinking.mjs) checks a native Environment window with a matching development bundle, isolated profile and offline model. Run it explicitly with a built Desktop and `REDEVEN_DESKTOP_BUNDLED_RUNTIME_ROOT`. It records disclosure frames, inner and outer scrolling, neighboring tools, keyboard focus and reduced motion.
+Use built Desktop, matching development bundle and offline model.
 
-- [Shared terminal Quit](../../desktop/scripts/check-shared-terminal-quit.mjs) uses a built Desktop, its matching development bundle and the real Quit flow. It checks Electron process exit, unchanged Runtime and Bash identities, offline model input, Activity replay and user control after relaunch. The HTTP model fixture runs independently of Desktop.
-
-- Lifecycle owner: `scripts/desktop_test_session.mjs` and `scripts/desktop_test_processes.py`.
-
-- Failure and identity regressions: `scripts/desktop_test_session.test.mjs`.
-
-- Gate and launch inventory policy: `scripts/desktop_test_session_policy.test.mjs`.
+- [Redi thinking](../../desktop/scripts/check-redi-thinking.mjs) checks native Environment disclosure, nested scroll, adjacent tools, focus and reduced motion with isolated profile and `REDEVEN_DESKTOP_BUNDLED_RUNTIME_ROOT`.
+- [Terminal Quit](../../desktop/scripts/check-shared-terminal-quit.mjs) verifies Electron exit, unchanged Runtime/Bash IDs, model input, Activity replay and control after relaunch with independent HTTP fixture.
+- `scripts/desktop_test_processes.py`, `scripts/desktop_test_session.test.mjs` and `scripts/desktop_test_session_policy.test.mjs` cover processes, failures, identity and launch policy.

@@ -11,17 +11,15 @@ Floe Native Apps prepares managed Wayland/Xwayland; Desktop may transfer verifie
 
 # Contract
 
-Admins install and configure optional system Xpra for explicit X11 use only. Combined failures stay visible. [Preparation](../architecture/host-applications.md#preparation) owns managed defaults.
+Follow [managed preparation](../architecture/host-applications.md#preparation). Only admins enable optional X11 system Xpra. Show combined failures.
 
-Use official x86_64 Arch repositories/full upgrades, [upstream Xpra repositories](https://github.com/Xpra-org/xpra/tree/master/packaging/repos) on x86_64 Enterprise Linux 9, and matching Alpine 3.23 main/community. Install `xterm` as the optional test app. A dynamic GNU Runtime can report not-found despite existing bytes; see [runtime dependencies](../architecture/runtime-transport-dependencies.md#transport-composition).
-
-Prefer signed xpra-html5 v20/v21; verify new majors with the adapter, Redeven's account/PATH and actual input/reconnect/app-initiated closure. macOS 13+ uses its packaged helper.
+Use official x86_64 Arch full upgrades, [Xpra repositories](https://github.com/Xpra-org/xpra/tree/master/packaging/repos) on x86_64 Enterprise Linux 9 or matching Alpine 3.23 main/community. Test with `xterm`. For present but “missing” GNU binaries check [runtime dependencies](../architecture/runtime-transport-dependencies.md#transport-composition).
 
 # Boundaries
 
-Verify actual readiness beyond packages. Runtime leaves privileged installation to administrators.
+Prefer signed xpra-html5 v20/v21. Test new majors with adapter, Redeven account/PATH, actual input, reconnect and app-initiated close. macOS 13+ uses packaged helper.
 
 # Evidence
 
-- `internal/hostapps/dependencies.go`: executable, Python, server and client checks.
-- `internal/hostapps/manager_test.go`: opt-in installed-stack checks.
+- `internal/hostapps/dependencies.go` checks executable, Python, server and client.
+- `internal/hostapps/manager_test.go` tests installed stack on request.

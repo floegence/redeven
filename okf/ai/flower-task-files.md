@@ -13,54 +13,50 @@ Each Redi thread owns persistent, explicitly cleanable scratch. Files come from 
 
 ## Placement and authority
 
-Create `StateDir/task-files/ThreadID/scratch` (`FLOWER_SCRATCH_DIR`) before ordinary settings. `WorkingDir` selects the project for rules, grouping and recents. `WorkingDirBound` makes it cwd, otherwise use scratch. Tessiven inherits no selection. Workflows keep attempt cwd and plugins their Source.
+Before settings create `StateDir/task-files/ThreadID/scratch` (`FLOWER_SCRATCH_DIR`). `WorkingDir` selects rules, grouping and recents. Use it as cwd only if `WorkingDirBound`, else scratch. Tessiven inherits no selection. Workflows keep attempt cwd, plugins Source.
 
-Resolve StateDir physically for task paths only. Verify `.workspace-owner` and `workspace_ready`. Missing, foreign or linked scratch fails with `THREAD_WORKSPACE_UNAVAILABLE`. Never retarget unavailable or redirected cwd. Reject link escapes, sibling threads/runs and DBs. Apply ordinary policy to external historical roots. Use installed assets and embedded skills. Report paths, variables and cleanup without prescribing deliverables. Children inherit scratch and normal Home/cache/TMPDIR, excluding `FLOWER_STAGING_DIR` and `FLOWER_OUTPUT_DIR`.
+Resolve physical StateDir only for tasks. Check `.workspace-owner` and `workspace_ready`. Fail missing, foreign or linked scratch with `THREAD_WORKSPACE_UNAVAILABLE`. Never retarget cwd. Reject escapes, sibling threads/runs and DBs. Apply normal policy to historical external roots. Use installed assets and embedded skills. Explain paths, variables and cleanup without prescribing delivery. Children inherit scratch and normal Home/cache/TMPDIR without `FLOWER_STAGING_DIR` or `FLOWER_OUTPUT_DIR`.
 
 ## Historical admission
 
-14→15 drops per-command directory mode. 15→16 leaves existing settings unbound. Retained commands, Retry and Fork preserve cwd, files and effects. Prepare outstanding scratch in indexed batches of 100 before admission, never during restore staging or to replace lost storage.
+14→15 removes per-command directory mode. 15→16 leaves settings unbound. Preserve cwd/files/effects through retained commands, Retry and Fork. Prepare pending scratch before admission in indexed batches of 100. Never prepare during restore or replace lost storage.
 
 ## Fork and recovery
 
-Context-only side threads stage provenance and use fresh scratch as cwd. Keep inherited terminal IDs and paths historical. Never read or bind the parent project during setup.
+Context-only side threads stage provenance in fresh scratch cwd without reading/binding the parent project. Inherited paths/terminal IDs are historical. [parent_file_copy](../../internal/ai/side_files.go) copies one current regular file by exact parent scratch path. Recheck live parent access, creator, child, workspace owner and tool permissions. Share reads with running tools. Reject links, escapes and changes before publishing an independent copy. No parent freeze, terminal control or sync. [Attachments](flower-attachment-resources.md) retain separate authority.
 
-For an authorized context-only side thread, [parent_file_copy](../../internal/ai/side_files.go) fetches one current regular file by exact path within parent scratch. Recheck live parent access, creator, child and workspace ownership. Apply tool permissions. Share read access with running tools. Reject links, path escapes and observed changes before publishing an independent child copy. No parent freeze, terminal control or synchronization. [Attachments](flower-attachment-resources.md) retain their own authority.
+Ordinary Fork and legacy side copies snapshot current scratch even at historical cuts. Share external finals/projects. Replace owner/Fork markers. Map relative paths through bounded ancestry. Gate admission and cleanup. Drain or reject unreaped processes. Check identity, size, time and tree. Preserve execute bits. Stage files/directories then relative symlinks. Resolve within stage. Reject absolute, escaping, dangling, cyclic or hard links and special files. Rename atomically. Replay retains edits.
 
-Ordinary Fork and legacy side copies snapshot current scratch even at historical cuts. Share external finals/projects. Replace owner/Fork markers and map relative paths through bounded ancestry. Gate source admission and cleanup. Drain or reject unreaped processes. Verify identity, size, time and tree. Preserve executable bits. After staging files and directories, copy relative symlinks and resolve through staged root. Reject absolute, escaping, dangling or cyclic links, hard links and special files. Publish by complete rename. Exact replay preserves edits.
-
-Recheck removal ownership. Gated 50-name sweeps reap unadmitted stages and marked Forks lacking settings. Skip active work and staged/renamed [recoverable side forks](flower-thread-fork-coordination.md#parent-scoped-membership). Preserve markers and descendant files.
+Recheck ownership. Gated 50-name sweeps remove unadmitted stages and marked Forks without settings. Spare active work, staged/renamed [recoverable forks](flower-thread-fork-coordination.md#parent-scoped-membership), markers and descendant files.
 
 ## Delivery and discovery
 
-Advertise `file_present` for authorized regular files outside application state or, for managed attempts, bound `outputs/`. Report `INVALID_PATH` with distinct reasons and required locations for scratch, state and other run paths. Activity localizes reasons with expandable originals. Historical messages are display-only.
+`file_present` accepts authorized regular files outside app state, or bound `outputs/` for managed attempts. `INVALID_PATH` distinguishes scratch, state and other runs with required locations. Activity localizes expandable originals. Historical messages only display.
 
-Verify identity, size, mtime and hash cancellably in place. Return title/path/MIME/size/hash/time and endpoint/thread/turn/run. Discover canonical successes (50/page, 32 KiB each) through restart/Fork. Size/mtime indicate availability only. Automation adds `automation_run_id`/`run_path` with exact run/thread and migrated alias checks. Exclude outputs from cleanup.
+Verify identity, size, mtime and hash cancellably in place. Return title/path/MIME/size/hash/time and endpoint/thread/turn/run. Page canonical successes through restart/Fork (50/page, 32 KiB each). Size/mtime only suggest availability. Automation adds `automation_run_id`/`run_path` after exact run/thread and migrated alias checks.
 
-List deliveries/uploads by default and transients/tool images in Process files. Fetch 50 rows with 128-byte previews on viewport demand, crossing empty/search pages. Retry repeated cursors. Pause for child/temporary previews. Preserve rows/query/scroll across same-owner refresh, close and failure. Fence late reads. Close on folder handoff. Env uses rich renderers. Desktop offers image/PDF/text/Markdown/opaque HTML or Download.
+Default to deliveries/uploads. Put transients/tool images in Process files. Fetch 50 rows with 128-byte previews on demand across empty/search pages. Retry repeated cursors. Pause for child/temporary previews. Retain rows/query/scroll on same-owner refresh, close or failure. Fence late reads. Close on folder handoff. Env renders rich content. Desktop supports image/PDF/text/Markdown/opaque HTML or Download.
 
-`loadTaskFile` reauthorizes each 256 KiB and rejects offset/version drift. Require complete documents ≤20 MiB. For [paged text](../ui/file-preview-viewport-and-rendering.md#bounded-reads), read only the section and UTF-8 lookahead at the requested offset. Show progress and cancel on close. Streaming downloads still need browser Blob memory.
+`loadTaskFile` reauthorizes every 256 KiB. Reject offset/version drift. Require documents complete and ≤20 MiB. Read [paged text](../ui/file-preview-viewport-and-rendering.md#bounded-reads) only at requested offset plus UTF-8 lookahead. Show progress. Cancel on close. Streaming still requires browser Blob memory.
 
-The published thread-item cursor requires leaf ancestry, surviving appends and expiring on branch replacement. Reserve the Files viewport during paging/errors. Size temporary and process views to content.
+Leaf-ancestry cursors survive appends but expire on branch replacement. Reserve Files viewport on paging/errors. Fit temporary/process views to content.
 
 ## Downloads and panel
 
-Enqueue before choosing destination. Retry exact authorized source/thread/runtime via validated chunks or attachment reader, not cached URL/Blob. Manager owns progress/cancel/finalization; late results cannot reverse cancel, nor cancel during finalization. Navigation stops preview only. Native Reveal/Open, explicit browser handoff. Retain until exit/Clear finished; do not import OS history.
+Queue before destination choice. Retry exact authorized source/thread/runtime via validated chunks or attachment reader without cached URLs/Blobs. Manager owns progress and irreversible cancel before finalization only. Navigation stops preview only. Offer native Reveal/Open or explicit browser handoff. Keep until exit/Clear finished. Ignore OS history.
 
-Scroll only bounded listing; keep search/navigation/storage actions visible. Filter known kinds, fall back to All if unavailable. Distinguish same names by relative parent/time/origin, act on exact file. No totals/manual paging. Temporary entries offer Back and confirmed owner cleanup. No blanket Process files delete.
+Scroll listing only. Keep search/navigation/storage visible. Filter known kinds, default All. Distinguish names by relative parent/time/origin. Act on exact files. No totals, manual paging or bulk Process deletion. Temporary entries offer Back and confirmed owner cleanup.
 
 ## Cleanup/deletion
 
-Scan ≤10,000 entries, list ≤200 and report truncation/lower bound. Confirm RWX, pin roots, reject links and verify open identity. Active or queued inputs/work, unreaped terminals and downloads block cleanup. Delete settles work and stops owned terminals. Only explicit force cancels. Await Summary `ErrThreadDeleted` before settings cleanup. Process 50 settings/pass with bounded waits. Retry failures next cycle. Remove files before product/child records, anchors last. Preserve uploads/images until deletion releases claims subject to canonical queue/Fork/refs. Disclose project-local state. Exclude finals. Archive has no TTL or deletion.
+Scan ≤10,000 entries, list ≤200 and disclose truncation/lower bound. Confirm RWX, pin roots, reject links and verify open identity. Active/queued work or input, unreaped terminals and downloads block cleanup. Clear ordinary entries and recreate empty scratch. Hide but preserve owner/Fork markers. List historical subdirectories. Reads never create directories.
 
-Clear ordinary task-root entries and recreate empty scratch, retaining owner/Fork markers. Hide markers in listing but include ordinary files and historical subdirectories. Read-only access never creates missing directories.
+Delete settles work and stops owned terminals. Only explicit force cancels. Await Summary `ErrThreadDeleted` before settings cleanup (50/pass, bounded waits, retry next cycle). Remove files before product/child records, anchors last. Keep uploads/images until deletion releases claims subject to queue/Fork/refs. Disclose project-local state. Exclude finals/outputs. Archive never expires or deletes.
 
 # Boundaries
 
-Legacy tmp/task-evidence names confer no ownership: explicit inspect/delete only, no guessed relocation. Logs and snapshots have separate owners.
+Legacy tmp/task-evidence names grant nothing. Inspect/delete explicitly without guessed relocation. Logs and snapshots have separate owners.
 
 # Evidence
 
-[Provider and Activity](../../internal/ai/image_delivery_integration_test.go) and [browser tests](../../internal/envapp/ui_src/src/ui/FlowerSurface.toolFailures.browser.test.tsx) share the same diagnostics.
-
-scratch_working_dir and thread_workspace tests verify isolation, launch independence, embedded skills, relative shell/file effects, restart, legacy authority and lost roots. Schema tests check preservation, idempotency and rollback on error/cancel/panic. task_files/conversation_files and both browser suites verify provenance, restart, partial reads, identity and cleanup. Opt-in deepseek-flash task_files_qualification isolates original config/secrets and checks requested scratch placement through turns, Fork, ancestor cleanup, restart and finals.
+[Activity](../../internal/ai/image_delivery_integration_test.go) and [browser](../../internal/envapp/ui_src/src/ui/FlowerSurface.toolFailures.browser.test.tsx) verify diagnostics. See `scratch_working_dir`, `thread_workspace`, `task_files`, `conversation_files` and isolated deepseek-flash `task_files_qualification` for placement, Fork, cleanup and restart.

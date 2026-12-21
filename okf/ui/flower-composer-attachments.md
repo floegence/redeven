@@ -11,29 +11,29 @@ One Redi controller owns attachment selection, paste, drop, retry, removal, prev
 
 # Contract
 
-Scope staging and drafts per conversation. Convert text above 50,000 Unicode code points after successful staging. Keep selected bytes while loading and preserve input on invalid Unicode, drift, quota or pre-capture failure. After capture recover exactly via outbox. Never overwrite newer edits, invent prompts or send on restore.
+Scope staging/drafts per conversation. Convert >50,000 Unicode code points only after staging. Retain bytes during load and input on invalid Unicode, drift, quota or pre-capture failure. Recover captured state via outbox. Never overwrite edits, invent prompts or send on restore.
 
-Stage any type within transport and upload limits regardless of preview or model. Never poll models or restage on switch. Both carriers represent canonical opaque bytes via native content when supported, otherwise manifest.
+Stage any type within limits regardless of preview/model. No polling or restaging on switch. Both carriers use native content when supported, else manifest, preserving opaque bytes.
 
 ## Connection-local editing
 
-Require visible text, attachment or explicit reference. Validate before conversion without changing text. Whitespace, controls or default-ignorables alone stay editable.
+Require visible text, attachment or explicit reference. Validate unchanged input before conversion. Whitespace, controls and default-ignorables stay editable.
 
-New chat resumes the last edited unsent draft, matching directory for sidebar directory actions. Keep sidebar actions stable. Directory edits retarget in place without moving files. Separate draft, upload, submission and navigation identities. Preserve queued and admitted line breaks.
+New chat resumes last edited unsent draft, matching directory for sidebar actions. Keep actions stable. Retarget directories without moving files. Separate draft/upload/submission/navigation identities. Keep queued and admitted line breaks.
 
-One Shell coordinator spans Activity/Workbench, Desktop scopes by connection. Bind surface transports per conversation. Detach independently. Losing the last writable binding pauses uploads, retaining bytes until writable unless Runtime suspends. Distinguish preparation, capacity wait, pause, transfer and failure. Exclude names/content/credentials from diagnostics. Click, Enter and queue send text and all selected IDs only on explicit submission with complete ready set. Failure consumes nothing. Keep unknown request identity.
+One Shell coordinator spans Activity/Workbench. Desktop scopes by connection. Bind per conversation, detach independently. Losing last writable binding pauses uploads, retaining bytes unless Runtime suspends. Distinguish preparation, capacity wait, pause, transfer and failure. Exclude names/content/credentials from diagnostics. Click, Enter or queue explicitly submits text and all IDs only when ready. Failures consume nothing. Keep unknown request identity.
 
 ## Queued content
-During execution retain select/paste/drop/reference and resource addition, removal and send. Queue removal preserves staged copies. Canonical bytes stay immutable.
+During runs allow select/paste/drop/reference, resource changes and send. Queue removal retains staged copies. Canonical bytes remain immutable.
 
 ## Canonical Presentation
-Previews use authenticated `loadMessageAttachment`: Env App prepares local credentials; Desktop uses scoped Runtime IPC GET with bounded canonical-MIME bytes. Chromium coverage includes 320 CSS pixels without horizontal overflow.
+Use authenticated `loadMessageAttachment` with Env local credentials or scoped Desktop Runtime IPC GET for bounded canonical-MIME bytes. Chromium covers 320 CSS px without horizontal overflow.
 
 # Boundaries
 
-Shared Redi UI owns presentation and ordered connection-local interaction. Only Floret establishes turn membership and attachment history. Never substitute staged snapshots.
+Redi owns presentation and local ordering. Only Floret establishes turn membership/history. Never substitute staged snapshots.
 
 # Evidence
 
 - `redeven:internal/flower_ui/src/attachments/flowerAttachmentModel.ts`
-- `redeven:internal/envapp/ui_src/src/ui/FlowerSurface.composerStability.browser.test.tsx` - Delayed navigation, stable Plus and upload/draft isolation across layouts.
+- `redeven:internal/envapp/ui_src/src/ui/FlowerSurface.composerStability.browser.test.tsx` - Delayed navigation, Plus and draft/upload isolation.

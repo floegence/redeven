@@ -7,31 +7,31 @@ reviewed_at: "2026-11-08"
 ---
 # Summary
 
-Env App owns document-local terminal fonts. New preferences use bundled JetBrains Mono at size 12; existing IDs/sizes remain unchanged and each client resolves availability. The menu separates bundled fonts from available local fonts and exposes the saved selection through accessible pressed state; an unavailable saved selection remains visible but cannot be newly selected.
+Env App resolves terminal fonts per document. Default new preferences to bundled JetBrains Mono 12. Preserve saved IDs and sizes. Separate bundled and available local fonts. Mark saved choice with accessible pressed state. Show unavailable saved choices disabled.
 
 # Contract
 
 ## One font resolver for every terminal surface
-Activity, Workbench, container exec, and settings previews consume the same font catalog and resolution result.
+Share catalog and resolution across Activity, Workbench, container exec and settings previews.
 
-No fallback changes a persisted preference.
+Fallback never changes preferences.
 
 ## Preferences and shared terminal geometry
-Activity preferences stay on the client. Unknown saved IDs are retained and resolved through the same visible fallback; no protocol or storage-field migration is introduced.
+Keep Activity preferences local. Retain unknown IDs with visible fallback and unchanged protocol/storage.
 
-Existing clipping and navigation apply when the canonical grid does not fit the local viewport.
+Clip and navigate oversized canonical grids as usual.
 
 ## Unified settings ownership
-Env App Settings → Terminal discovers catalog sessions, Workbench widgets and live container-exec attachments. Contextual gears carry exact session/widget IDs. Client defaults and shared widget fonts remain different scopes; widget writes use a fresh snapshot and its revision, preserving all session placement. A removed target never falls through to defaults. Applying current-session history requires an already-held controller, and settings never attaches or takes control. Radio groups are unique per retained target. Resolved font changes resize the existing viewport without recreating its session.
+Settings → Terminal discovers sessions, Workbench widgets and live container exec. Gears pass exact session/widget IDs. Separate client defaults from shared widget fonts. Write widgets against fresh snapshot/revision, preserving placement. Never redirect removed targets to defaults. Current-session history requires existing controller. Settings never attaches or takes over. Scope radio groups per retained target. Resize viewport on resolved font change without recreating session.
 
 ## Settings presentation
-Terminal settings start with the actual resolved font and current theme preview. Narrow galleries retain one readable card column, including at 320px and 200% zoom.
+Preview resolved font and current theme first. Keep one readable narrow column at 320px and 200% zoom.
 
 # Boundaries
 
-Font files and menu behavior are Runtime-served Env App assets. Updating Desktop alone cannot deploy them to an unchanged remote Runtime.
+Runtime serves fonts and menus. Desktop updates alone cannot deploy them remotely.
 
-Quick CI and the final pre-push gate use the same Floeterm dependency consistency check, including the published npm integrity and Go checksums.
+Quick CI and final pre-push share Floeterm dependency checks including npm integrity and Go checksums.
 
 # Evidence
 

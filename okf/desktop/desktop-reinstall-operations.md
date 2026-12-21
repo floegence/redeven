@@ -11,14 +11,14 @@ Both Reinstall modes target Runtime only. Wipe can recover a confirmed root even
 
 # Contract
 
-- Confirm target/root, open direct channel, resolve target, verify package, attempt stop. For wipe, isolate old root. Install, start, verify Runtime then catalog/Local UI, clean old data.
-- Before SSH dispatch report host and transport diagnostic only. A new wipe has yet to begin.
-- Wipe excludes deleted and out-of-root executables from fresh inventory without stop authority. Keep unresolved paths. Preserve-data checks full inventory. Require one verified current binary matching startup PID, package version and commit before verifying access.
-- Journal the true failing phase outside the root. Revalidate current package cache on recovery without journaled package identity.
+- Confirm target/root, open direct channel, resolve target, verify package and attempt stop. Isolate old root on wipe. Install, start, verify Runtime then catalog/Local UI and clean old data.
+- Before SSH dispatch report host and transport only. Wipe has not begun.
+- Wipe excludes deleted/out-of-root executables from fresh inventory without granting stop authority. Keep unresolved paths. Preserve-data checks all. Verify one current binary matching startup PID, package version and commit before access.
+- Journal actual failure phase outside root. Recheck cache on recovery without journaled package identity.
 
 # Boundaries
 
-Never scan a home directory, follow an unconfirmed symlink, prune containers globally or delete outside the confirmed root/quarantine. Remote commands perform bounded actions; Desktop owns sequence, journal commits, progress and retry.
+Never scan home, follow unconfirmed symlinks, prune containers globally or delete outside confirmed root/quarantine. Desktop sequences bounded remote actions, journal commits, progress and retries.
 
 # Evidence
 

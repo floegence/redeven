@@ -7,38 +7,39 @@ reviewed_at: "2026-12-16"
 ---
 # Summary
 
-Only the authorized parent task inventory enables SubAgent navigation. Canonical thread IDs choose portraits. Labels and operation records alone grant no access. The conversation status card shows task status without prefetching detail. The detail window observes the child without switching the selected parent conversation.
+Only authorized parent inventory enables SubAgent navigation. Canonical thread IDs choose portraits. Labels and operation records grant no access. Status cards never prefetch detail. The detail window observes a child without switching the selected parent conversation.
 
 # Contract
 
 ## Task presentation
-Preview four authorized tasks ordered by running, awaiting input, recent completed/failed/canceled, then queued. First response carries ≤4 later highlights. Remaining count expands inline and pages on demand. Hide empty inventory.
+Preview four tasks ordered running, awaiting input, recent completed/failed/canceled, queued. Include ≤4 later highlights on first response. Remaining count expands inline on demand. Hide empty inventory.
 
-Retain actionable parent rows during reads/retries. Load visibly only without rows. Replace preview atomically from first page plus concurrent child changes.
+Keep rows actionable through retries. Show loading only without rows. Replace preview atomically from first page plus concurrent changes.
 
-One-line rows open detail directly (44px touch). Show circular portrait, name, trailing icon and localized status in tooltip/accessibility. Reserve a single-target capsule beside action title from summary through deferred load/error. Truncate without wrapping through touch/font changes. Creation title names action, capsule gives full name and tooltip. Show errors.
+Single-line rows open detail (44px touch). Show round portrait, name, trailing icon and localized tooltip/accessibility status. Reserve single-target capsule beside action through deferred load/error. Truncate across touch/font changes. Creation title names action, capsule gives full name and tooltip. Show errors.
 
-Only confirmed running children pulse, including operation capsules retaining recorded status. Count queued/waiting as active. Animate count only while running. Use solid dots in reduced motion/forced colors.
+Pulse confirmed running children only, including capsules preserving recorded status. Count queued/waiting as active. Animate count only while running. Use solid dots for reduced motion/forced colors.
 
-Only field reader fetches. Avoid header reads, polls, measurement loops and prefetch. Key bundled SVG by canonical `thread_id` alone. Never infer identity from aliases, titles, sidecars, fallback IDs or local state. Use unlinked portrait-free capsules for name-only, deferred or failed targets.
+Only field reader fetches. Avoid header reads, polls, measurement loops and prefetch. Key bundled SVG solely by canonical `thread_id`. Never infer from aliases, titles, sidecars, fallback IDs or local state. Omit portrait/link for name-only, deferred or failed targets.
 
 ## Detail window
-GET exactly `{ summary, current }` without paging. Follow [root/child transport](flower-live-timeline.md) for bounded unsent text and transient replacement. Detail owns Activity, navigation and queued input. [Floret](../ai/subagent-runtime.md#child-runtime) owns lifecycle. Stack facts, transcript and optional sibling footer with one centered fixed-width [progress pill](flower-output-progress.md#output-progress) outside transcript measurement.
 
-While mounted remember open state and child per parent. Restore only that parent’s choice. Explicit close clears its open state.
+GET exactly `{ summary, current }` without paging. Use [transport](flower-live-timeline.md) for bounded unsent text and transient replacement. Detail owns Activity, navigation and queued input, [Floret](../ai/subagent-runtime.md#child-runtime) lifecycle. Stack facts, transcript and optional sibling footer. Center one fixed-width [progress pill](flower-output-progress.md#output-progress) outside transcript measurement.
 
-Show portrait, name, status and elapsed in Floe title bar. For multiple tasks offer authorized title picker or side directory when maximized ≥48rem wide. Retain transcript and folds across layouts. Use arrows/Home/End to navigate, Escape to dismiss and refocus title. Separate selection fill/weight from focus.
+While mounted remember child and open state per parent. Close clears that parent’s open state.
 
-Use [shared timeline](flower-streaming-stability.md#shared-conversation-presentation) for history and live content including original request, Markdown, attachments, [turn disclosures](flower-turn-process-disclosure.md), groups, failures and answer actions. Tooltip carries task description. Window owns layout/navigation. Scope reads, scroll, folds and actions by thread. Respect reduced motion on disclosure/switching.
+Show portrait, name, status and elapsed in Floe title bar. For multiple tasks offer an authorized title picker or a side directory when maximized at ≥48rem. Retain transcript/folds across layouts. Arrows/Home/End navigate, Escape refocuses title. Separate selection fill/weight from focus.
+
+Use [shared timeline](flower-streaming-stability.md#shared-conversation-presentation) for history/live request, Markdown, attachments, [turns](flower-turn-process-disclosure.md), groups, failures and answer actions. Tooltip describes task. Window owns layout/navigation. Scope reads, scroll, folds and actions by thread. Respect reduced motion.
 
 # Boundaries
 
-Embedded hosts anchor a separate task menu with empty text via SurfaceAnchoredLayer (local bounds/viewport, measured width, 6px gap). Shared presence disables exits and mask dismisses outside. Arrows/Home/End navigate, Escape restores focus. Preserve parent selection without polling, transcript copies or uncertain replay.
+Embedded hosts use separate SurfaceAnchoredLayer task menu with empty text (local bounds/viewport, measured width, 6px gap). Shared presence disables exits. Mask dismisses outside. Arrows/Home/End navigate, Escape restores focus. No polling, transcript copies or uncertain replay.
 
 # Evidence
 
-- `redeven:internal/envapp/ui_src/src/ui/FlowerSurface.subagentAppearance.browser.test.tsx` - Main and child transcript parity, task switching, motion and themes.
-- `redeven:internal/envapp/ui_src/src/ui/FlowerSurface.readingSequence.browser.test.tsx` - Published main and child messages and deferred nested failures.
-- `redeven:internal/envapp/ui_src/src/ui/FlowerSurface.subagentDisclosure.browser.test.tsx` - Task navigation and header metadata.
-- `redeven:internal/envapp/ui_src/src/ui/FlowerSurface.subagentHeader.browser.test.tsx` - Direct task navigation.
-- `redeven:internal/flower_ui/src/icons/FlowerSubagentIcon.tsx` - Generic subagent identity.
+- `redeven:internal/envapp/ui_src/src/ui/FlowerSurface.subagentAppearance.browser.test.tsx` - Transcript parity, switching, motion and themes.
+- `redeven:internal/envapp/ui_src/src/ui/FlowerSurface.readingSequence.browser.test.tsx` - Publication and deferred nested failures.
+- `redeven:internal/envapp/ui_src/src/ui/FlowerSurface.subagentDisclosure.browser.test.tsx` - Navigation and header metadata.
+- `redeven:internal/envapp/ui_src/src/ui/FlowerSurface.subagentHeader.browser.test.tsx` - Direct navigation.
+- `redeven:internal/flower_ui/src/icons/FlowerSubagentIcon.tsx` - Generic identity.

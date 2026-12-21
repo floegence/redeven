@@ -7,36 +7,33 @@ reviewed_at: "2026-11-06"
 ---
 # Summary
 
-Each bridge generation binds one Environment session. During published source acquisition the coordinator waits for transport readiness. Repeated retryable transport errors on a ready bridge trigger bounded SSH verification once per protocol attempt, without Runtime restart or replay.
+A bridge generation binds one Environment session. Published source acquisition waits for transport. Repeated retryable errors on a ready bridge trigger one bounded SSH check per protocol attempt. Never replay or restart Runtime. Scope recovery IPC to current session.
 
 # Contract
 
 ## Transport recovery
 ### Recovery presentation
-Use full unboxed status for first load or terminal failure. After admission show recoverable loss out of flow with expandable diagnostics/actions, preserving workspace visibility, layout and draft focus. Restore immediately on protocol and secure-session recovery. Auth loss or terminal failure revokes interaction.
+First load and terminal failure use unboxed status. After admission overlay recoverable loss with expandable diagnostics/actions. Keep workspace, layout and draft focus. Restore interaction on protocol and secure-session recovery, revoke on auth loss or terminal failure.
 
-Load optional art separately in reserved space. Show recovery after 30 s stalled loading. Local artifact fetch including body respects cancellation, upstream retry classification and a 15 s deadline. Paused/failed state blocks credential acquisition.
+Reserve space for optional art. Offer recovery after 30 s stalled loading. Local artifact fetch includes body, cancellation, upstream retry classification and 15 s deadline. Block credential acquisition while paused/failed.
 
-Publish immutable snapshots with monotonic `generation`/`revision`, phase (`waiting`, `connecting`, `paused`, `ready`, `failed`), attempts completed, optional SSH generation, known retry/recovery times, structured failure and allowed actions. Cancel matching Opens on lifecycle change to fence late responses.
+Publish immutable monotonic `generation`/`revision` snapshots with phase (`waiting`, `connecting`, `paused`, `ready`, `failed`), completed attempts, optional SSH generation, known retry/recovery times, failure and actions. Lifecycle changes cancel matching Opens.
 
 ## Model-source sessions
-- Every `DesktopSessionContextSnapshot` carries `target_route`: Local publishes declared `local_host`/`remote_desktop`; SSH, Gateway and External Local UI publish `remote_desktop`.
-- Compaction is a Runtime thread action. Desktop and Env App share canonical timeline/read-state updates rather than inventing transcript messages.
-- One Responses transport manager survives control reconnects. Idempotent `ai.thread.transport.release` frees memory only. Floret owns canonical deletion. Require exact `redeven-desktop-model-source-rpc-v9` frames.
+- `DesktopSessionContextSnapshot.target_route` follows declared `local_host`/`remote_desktop` for Local. SSH, Gateway and External Local UI use `remote_desktop`.
+- Desktop and Env App display Runtime compaction via canonical timeline/read state only.
+- One Responses manager survives reconnects. Idempotent `ai.thread.transport.release` frees memory. Floret owns deletion. Require `redeven-desktop-model-source-rpc-v9`.
 
 # Boundaries
 
-Recovery IPC belongs to the current session. Terminal failure may leave diagnostics/navigation open. Runtime surfaces require explicit fresh Open.
+After terminal failure keep diagnostics/navigation only until fresh Open.
 
-Restart transfers bounded user-authored state from this window to its fresh session. Exclude ports, tokens, other snapshots, Runtime handles and launcher operations. Private-origin replacement clears storage. Flush the active workspace, capture plugin composer/comment cache and draft route, then persist before acknowledging restore. Capture or write failure precludes success. Opening restored drafts requires fresh server authority.
+Restart transfers only bounded user state from this window. Clear storage on private-origin change. Flush workspace and persist plugin composer/comment cache and draft route before confirming restore. Reauthorize drafts. Query/fragment navigation requires matching entry origin/path, other parameters, root webContents, main frame and document generation. It grants no IPC.
 
-Allow draft query/fragment navigation only with exact entry origin/path, other parameters, root webContents, main frame and document generation. Navigation grants no IPC rights.
-
-Welcome Redi/Tessiven share compatibility and AI readiness. Preparation disposes stale initialization and retains parent `ComposerDraftStore` drafts. Plugin workers/sandboxes use published ReDevPlugin brokers and registered adapters without runtime-control endpoint or token.
+Welcome Redi/Tessiven share compatibility and AI readiness. Discard stale initialization during preparation, retaining parent `ComposerDraftStore`. Plugin workers/sandboxes use published ReDevPlugin brokers and registered adapters without Runtime control access.
 
 # Evidence
 
 - `redeven:desktop/src/main/nativeLocalTransportRecovery.test.ts:1` - Tests.
 - `redeven:desktop/src/main/localUIURL.ts:44` - Source.
-
-- `redeven:desktop/src/main/runtimeOpenContinuity.test.ts` - Executes the production Open boundary: bridge-first dialing and no network/auth-triggered lifecycle mutation.
+- `redeven:desktop/src/main/runtimeOpenContinuity.test.ts` - Bridge-first Open without lifecycle changes on network/auth failure.

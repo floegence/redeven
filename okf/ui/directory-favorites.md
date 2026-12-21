@@ -12,27 +12,27 @@ Runtime retains ordered favorites and revisions across login renewal, isolating 
 # Contract
 
 ## Persistence and authentication
-Before readiness Runtime opens apps/filesystem/directory-favorites.sqlite via sqliteutil. Initialize schema v1 atomically. Verify tables, objects and records, rejecting unsupported or future schemas before writable open. Close with Code App.
+Before readiness open apps/filesystem/directory-favorites.sqlite via sqliteutil. Initialize v1 atomically. Verify tables/objects/records and reject future or unsupported schemas before writable open. Close with Code App.
 
 No ten-item cap, auto-deletion, move tracking, grouping or custom names.
 
 ## Client ownership and interaction
-The in-memory client offers Retry on load failure and retains paths on failed refresh.
+Offer Retry on load failure. Retain paths on refresh failure.
 
-Retain root labels and permission badges. Stack Home and Computer when narrow. Show ordered basenames, adding parents for duplicates or wider rows. Use absolute paths for accessible names and tooltips.
+Keep root labels and permission badges. Stack Home/Computer when narrow. List basenames in order, adding parents for duplicates or wide rows. Use absolute tooltips and accessible names.
 
-The heading collapses favorites or becomes a full-path filter. Keep roots visible. Size short lists naturally and scroll long ones independently of roots and tree. Filtering preserves viewport height and restores scroll on clear. Refresh preserves rows, focus and query. Arrow/Home/End reveals local targets even in scaled Workbench. Menus retain captured directory and published focus behavior.
+The heading collapses favorites or filters full paths. Keep roots visible. Short lists size naturally, long lists scroll separately. Filtering preserves height and clearing restores scroll. Refresh preserves rows, focus and query. Arrow/Home/End reveals targets even in scaled Workbench. Menus retain the captured directory and published focus behavior.
 
-Accent and check only the exact active shortcut. Fill selected bookmarks solidly and roots lightly. Show pending intent and busy state immediately, progress icon after 150ms. Only displayed paths claim current-page semantics. Selection and hover preserve label geometry.
+Accent and check only the active shortcut. Fill bookmarks solidly and roots lightly. Show intent and busy state immediately, progress icon after 150ms. Only displayed paths claim current-page semantics. Selection and hover preserve label geometry.
 
-Start the tree directly below the divider. Mark current directory with row fill and open folder, never a stripe. Respect system selection colors and reduced motion. Distinguish focus and drop targets. Toolbar Reveal opens sidebar, expands ancestors, scrolls and focuses the row (root shortcut for `/`) without navigating.
+Start the tree below the divider. Use row fill and an open folder for the current directory. Respect system selection colors and reduced motion. Distinguish focus from drop targets. Toolbar Reveal opens the sidebar, expands ancestors and focuses the row in view (root shortcut for `/`) without navigating.
 
-Use a 32px-high native navigation button covering padding and badges alongside a trailing 32px menu button. Keep targets adjacent and disjoint across pointer, keyboard and touch. Published Sidebar alone controls Files width. Avoid outer scrolling.
+Use adjacent, disjoint 32px-high navigation and menu buttons for pointer, keyboard and touch. Include padding and badges in the native navigation target. Only Sidebar sets Files width. Avoid outer scrolling.
 
-Manage Redi favorites in its directory picker. Transcript and thread-list menus follow [working directory navigation](flower-working-directory-navigation.md) only.
+Manage Redi favorites in its picker. Transcript/list menus follow [working directory navigation](flower-working-directory-navigation.md).
 
 ## Compatibility
-Since Runtime epoch 69 require authenticated resource and Desktop route allowlist, independent of Floret APIs/schema, chat lifecycle, file permissions and Runtime Service version.
+Runtime epoch 69 requires authenticated resource and Desktop route allowlist, independent of Floret APIs/schema, chat lifecycle, file rights and Runtime Service version.
 
 # Boundaries
 

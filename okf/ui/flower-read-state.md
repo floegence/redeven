@@ -11,25 +11,21 @@ Redeven records one activity watermark per Redi thread in its environment. Every
 
 # Contract
 
-Schema 5 stores maximum confirmed revision per endpoint/thread (default zero). Retirement wins. Reject future and ignore duplicate revisions. Notify authorized namespace/binding subscribers of advances without reader identity. Cloud, direct and Gateway share one workspace watermark across lists, detail, reconnect and live changes. Scope Cloud-only history separately.
+Schema 5 stores max confirmed endpoint/thread revision (default zero). Retirement wins. Reject future revisions and ignore duplicates. Notify authorized namespace/binding subscribers anonymously. Share workspace watermark across Cloud/direct/Gateway lists, detail, reconnect and live changes. Separate Cloud-only history.
 
-Track loaded revision separately. After layout verify visible document and presented revision before telemetry or acknowledgement. Coalesce foreground refresh. Isolate cancellations/failures by destination. Retry with one in-flight acknowledgement per thread. [Destination presentation](flower-thread-selection.md)
+Track loaded revision separately. Verify visibility and [presentation](flower-thread-selection.md) after layout before telemetry or acknowledgement. Coalesce foreground refresh. Isolate destination failures/cancellations. Retry one acknowledgement at a time per thread.
 
-While following a running tail, use the last nonempty item’s canonical creation time as the lower bound for activity once committed assistant prose is complete, including after indexed sibling refresh. Ignore empty tool timestamps. Newer receipts alone require no history read. Shared activity, settings, run changes and lost observation retain refresh.
+On running follow after committed prose completes, activity cannot predate last nonempty item creation, even after indexed sibling refresh. Ignore empty tool timestamps. Refresh on shared activity, settings, run change or lost observation. New receipts alone need no read.
 
-Require embedded host engagement and exposed intersecting transcript. Composer input and hidden Studio, Automation or canvas updates cannot confirm. Present latest loaded revision on visibility.
+Require embedded engagement and exposed intersecting transcript. Composer input and hidden Studio/Automation/canvas updates never confirm. Present latest loaded revision on visibility.
 
-Confirm private reads via authorized parent and exact child. Require current leaf, matching snapshot/opening activity revisions and fully loaded settled user/assistant tail. After layout hit-test entire end marker in focused visible viewport. Recheck after obstruction. Exclude previews. Scope pending/confirmed reads by host even for identical IDs. [Parent scope](../ai/flower-thread-fork-coordination.md#parent-scoped-membership)
+Authorize private reads by [parent](../ai/flower-thread-fork-coordination.md#parent-scoped-membership) and exact child. Require current leaf, matching snapshot/opening activity revisions and loaded settled user/assistant tail. Hit-test entire end marker in focused visible viewport after layout and obstruction. Exclude previews. Scope pending/confirmed reads by host.
 
 # Boundaries
 
-Redeven stores confirmation through existing database, migrations and transport, independently of Floret execution and lifecycle summaries.
+Persist through Redeven database, migrations and transport independently of Floret execution/lifecycle.
 
 # Evidence
 
-- [Visibility regressions](../../internal/flower_ui/src/FlowerSurface.visibility.test.tsx)
-  and [browser regressions](../../internal/envapp/ui_src/src/ui/FlowerSurface.finalArchitecture.browser.test.tsx)
-  cover foreground/reselect/cache/cold-navigation races, late and failed refreshes,
-  visible unread indicators and bounded read/acknowledgement counts.
-
+- [Visibility](../../internal/flower_ui/src/FlowerSurface.visibility.test.tsx) and [browser](../../internal/envapp/ui_src/src/ui/FlowerSurface.finalArchitecture.browser.test.tsx) tests cover foreground/reselect/cache/cold races, late/failed refresh, unread state and bounded reads/acknowledgements.
 - `redeven:internal/flower_ui/src/threadCache.ts` - Source.

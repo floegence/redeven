@@ -7,25 +7,24 @@ reviewed_at: "2026-12-15"
 ---
 # Summary
 
-Redi routes the DeepSeek provider to the published Floret Responses gateway. Floret owns `/responses` rendering, SSE parsing, reasoning, usage normalization,
-function-call validation, and opaque provider history. Each request sends full input history.
+Redi sends full history via published Floret `/responses`. Floret owns rendering, SSE, reasoning, usage normalization, function validation and opaque history. Floret checks public URLs, redirects, response limits, cancellation, sanitization and tool Activity.
 
 # Contract
 
-Omit `messages`, `enable_search`, `previous_response_id`, `store` and `include`. Floret checks public URLs, redirects, response limits, cancellation, sanitization and tool Activity.
+Omit `messages`, `enable_search`, `previous_response_id`, `store` and `include`.
 
 ## Flash and Pro
 
-The [December 14 update](https://api-docs.deepseek.com/updates/) names `deepseek-flash` V4.1 Flash 1214. Keep `deepseek-v4-flash` and `deepseek-v4-flash-vision-exp` as distinct IDs for that text/image model. `deepseek-v4-pro` takes text. All support 1,048,576 context and 393,216 output tokens with Off, low, high (default) and max reasoning.
+The [Dec 14 update](https://api-docs.deepseek.com/updates/) identifies `deepseek-flash` as V4.1 Flash 1214. Keep `deepseek-v4-flash` and `deepseek-v4-flash-vision-exp` distinct for this text/image model. `deepseek-v4-pro` takes text. All support 1,048,576 context and 393,216 output tokens with Off, low, high (default) and max reasoning.
 
-Follow Floret `DeepSeekModelCapabilities`. Flash uses Search API and Pro Responses `web_search`. Review newer web tools separately.
+Follow Floret `DeepSeekModelCapabilities`. Flash uses Search API, Pro Responses `web_search`. Review newer tools separately.
 
 ## Model-specific image input
-Use native images when `input_modalities` permits. Otherwise supply manifests for model-directed handling. Pass opaque state through without mirroring it.
+Send native images per `input_modalities`, otherwise manifests for model-directed handling. Pass opaque state unchanged.
 
 # Boundaries
 
-Floret retains raw reasoning/search items across capability changes. Replay canonical conversation while excluding ephemeral supplemental host context from provider continuation.
+Floret retains raw reasoning/search across capability changes. Replay canonical history without ephemeral supplemental host context.
 
 # Evidence
 

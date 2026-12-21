@@ -12,21 +12,21 @@ Navigation selects synchronously, paints intent, commits target visibility, then
 # Contract
 
 ## Mechanism
-Commit synchronously via `commitNow()` or equivalent on initialization, restore, permission correction, automatic open and recovery. Preserve blocking presentations.
+Use `commitNow()` or equivalent synchronously on initialization, restore, permission correction, auto-open and recovery. Retain blockers.
 
 ## Activity and retained content
-Activity uses Shell UI-first activation after paint. Retain hidden Files grid measurements, width, range and scroll. Keep current Redi transcript until latest cold selection is ready.
+Activate Activity after shell feedback paints. Retain hidden Files grid measurements, width, range and scroll. Keep Redi transcript until latest cold selection is ready.
 
-Mount pinned Apps lazily in Floe retained Activity panels. Follow foreground commit immediately. Hide paint, input and accessibility while preserving layout and iframe. Disable interaction under Settings, management or blocking recovery. Host owns admission, revocation and retirement. Keep hidden file listings mounted outside layout.
+Lazy-mount pinned Apps in retained Floe panels. Follow foreground commits immediately. Hide paint, input and accessibility while preserving layout/iframe. Block input under Settings, management or recovery. Host owns admission/revocation/retirement. Mount hidden file listings outside layout.
 
 ## Measurement
-Group Debug Console events by surface/source. Keep renderer tasks/frame gaps <50 ms during input. Flag intent at 32 ms and content at 100 ms. Browser/performance checks enforce distributions and long-task limits.
+Group Debug Console events by surface/source. Keep input tasks/frame gaps <50 ms. Flag intent at 32 ms and content at 100 ms. Check distributions and long-task limits.
 
 # Boundaries
 
-Keep business state canonical.
+Keep one canonical business state.
 
-Environment or permission-root replacement, recovery, resource pressure policy and explicit closure may retire owners. Navigation alone retains them.
+Retire owners on Environment/permission-root replacement, recovery, resource pressure policy or explicit close only.
 
 # Evidence
 

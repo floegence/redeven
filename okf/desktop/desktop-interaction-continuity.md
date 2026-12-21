@@ -7,27 +7,26 @@ reviewed_at: "2026-11-08"
 ---
 # Summary
 
-Welcome owns interactions, Launcher and Runtime own operations. Before async submission, record the attempt, close the menu and open progress synchronously. Run interaction-continuity state and component suites with production snapshot subscription and observer.
+Welcome records attempts, closes menus and opens progress before async dispatch. Launcher and Runtime own operations. Closing a panel never cancels work. Test continuity with production snapshot subscriptions and observers in both state and component suites.
 
 # Contract
 
 ## Ownership and observations
-Library overlays, guidance, lifecycle disclosures, Gateway actions and settings own their respective fields. Retained cards only display. Submit once against current data. Withdraw QR for unshareable addresses and respect menu selection over deferred focus.
+Library overlays, guidance, disclosures, Gateway actions and settings own fields. Retained cards display only. Submit current data once. Hide QR for unshareable addresses. Prefer menu selection over deferred focus.
 
-Cached commit checks cover affected staged sources, bounded integration covers affected base-to-tip paths. Synthetic composition verifies DOM continuity only.
+Check affected staged sources at commit and base-to-tip paths at integration. Synthetic composition proves DOM continuity only.
 
 ## Native edit context menus
-For unhandled Chromium requests in Desktop BrowserWindows use localized native roles and edit flags. Offer Undo, Redo, Cut, Copy, Paste and Select all in editors, Copy for reading selections. Preserve frame, selection, undo and paste events including Redi attachments without renderer clipboard reads. Respect custom conversation/file/terminal menus and browser-native editors. Dismiss on navigation or close.
+For unhandled Chromium requests use localized native roles and edit flags. Editors offer Undo, Redo, Cut, Copy, Paste and Select all. Reading selections offer Copy. Preserve frame, selection, undo and paste including Redi attachments without renderer clipboard reads. Respect custom conversation/file/terminal menus and browser-native editors. Dismiss on navigation/close.
 
 # Boundaries
 
-Settings bind Environment ID and Runtime start time per opening. Reject stopped, replaced or restarted targets before dispatch. Reads never start Runtime. Browser adapters recapture only on reopening.
+Bind settings to Environment ID and Runtime start per opening. Reject stopped/replaced/restarted targets before dispatch. Reads never start Runtime. Browser adapters recapture on reopening only.
 
 ## Layers, exit and recovery
-Published presence/overlay owns input and exit. Retain exit or recovery through failures, permission loss and missing progress. Closing implies no cancellation.
+Published overlays own input and exit. Preserve exit/recovery through failures, permission loss and missing progress.
 
 # Evidence
 
 - [Retained owners](../../desktop/src/welcome/EnvironmentCards.tsx)
-
 - [Live presence and layers](../../desktop/src/welcome/DesktopActionPopover.tsx)

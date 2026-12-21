@@ -11,12 +11,12 @@ Live build-phase visibility remains a proposal. Existing successful-artifact aut
 
 # Contract
 
-Proposed: show reported phase, elapsed time and bounded Checks output in the existing canvas. Preserve iframe/input and close/comment review. Distinguish failure, cancel, approval and disconnect; reconcile the exact attempt without replay. No estimated percentage or focus-stealing console.
+Propose reported phase, elapsed time and bounded Checks in one canvas. Preserve iframe/input and close/comment review. Distinguish failure, cancellation, approval and disconnect. Reconcile exact attempt without replay, estimates or stealing focus.
 
 # Boundaries
 
-Upstream must publish authenticated workspace/attempt snapshots with monotonic revisions, actual/skipped phases, outcome/artifact, bounded queues and restart interruption. Add cursors only for measured need; gaps reread, stale events never roll back. Retain process/package/cancel authority and credential isolation. Product localizes those facts and pins exact history; neither decoration nor milestones guarantee latency.
+Require authenticated upstream workspace/attempt snapshots, monotonic revisions, actual/skipped phases, outcome/artifact, bounded queues and restart interruption. Add cursors on measured need only. Reread gaps, reject stale events. Preserve process/package/cancel authority and credential isolation. Localize facts and pin exact history. Milestones cannot guarantee latency.
 
 # Evidence
 
-3.24.1 stored running then settled stages. November 9 on 3.25.1 qualified real-model comment, replacement, history and reload, not interaction before turn completion. `author.go`, AppCreationWorkspace, embedded skill and upstream pipeline own current behavior. Qualification still needs upstream backpressure/restart, product slow/failure/reconnect and interactive model milestone/comment/Apply/install with cold/warm timing.
+3.24.1 stored running then settled stages. November 9 on 3.25.1 verified real-model comment, replacement, history and reload only. See `author.go`, AppCreationWorkspace, embedded skill and upstream pipeline. Still qualify backpressure/restart, slow builds, failure/reconnect and interactive pre-completion milestone/comment/Apply/install with cold/warm timing.

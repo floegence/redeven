@@ -7,26 +7,26 @@ reviewed_at: "2026-11-02"
 ---
 # Summary
 
-Redeven owns accessible names/state/relationships while preserving layout, handlers, focus and inert exclusion. Scope claims accurately: accessibility edits alone certify neither WCAG nor model performance. Select uses combobox/listbox/option semantics; Dropdown remains an action menu.
+Redeven supplies accessible names, state and relationships. Keep layout, handlers, focus and inert boundaries intact. Accessibility edits alone certify neither WCAG nor model performance. Select uses combobox/listbox/option semantics. Dropdown remains an action menu.
 
 # Contract
 
 ## Product semantics and unchanged interaction
-Localize explicit Redi composer names for ordinary and private input. Preserve status, controls, menus, live announcements and inactive/collapsed boundaries. Roles must match actual keyboard behavior.
+Localize ordinary/private Redi composer names. Preserve controls, menus, announcements and collapsed boundaries. Match roles to keyboard behavior.
 
 ## Shared business-control localization
-Env App, Desktop and Code App pin coordinated Floe releases. Keep Desktop core build-only and declare Pele/KaTeX peers in both renderers for diagrams. Env App I18nProvider supplies Floe LocaleProvider from the atomically active dictionary. DesktopWelcomeShell uses DesktopFloeLocaleProvider with launcher language and Desktop catalogs. Each locale defines all floeControls keys and placeholders matching upstream, using neutral count labels plus numbers. Switch mounted controls with the same locale owner. Preserve document language/direction and domain adapters.
+Coordinate Floe pins across Env App, Desktop and Code App. Desktop core is build-only. Both renderers declare Pele/KaTeX diagram peers. Env App I18nProvider feeds Floe LocaleProvider the atomically active dictionary. DesktopWelcomeShell uses DesktopFloeLocaleProvider with launcher language and Desktop catalogs. Match upstream floeControls keys and placeholders per locale. Pair neutral count labels with numbers. Switch mounted controls with their locale owner, preserving document language, direction and domain adapters.
 
-Use upstream form identity, validation links, popup keys, submission/reset and civil dates. TerminalLayoutPicker binds the published Popover trigger to its real button for panel identity. Import generic Calendar and Breadcrumb from /ui, preserving legacy umbrella exports.
+Use upstream form identity, validation, popup keys, submit/reset and civil dates. Bind TerminalLayoutPicker’s Popover trigger to its real button. Import Calendar and Breadcrumb from /ui. Keep legacy umbrella exports.
 
 # Boundaries
 
 ## Shared gap decision and audit evidence
-Published floe-webapp 0.86.25 exposed TabPanel `labelledBy` but no corresponding tab DOM identity or controlled-panel target on Tabs items.
+Floe Webapp 0.86.25 exposed TabPanel `labelledBy` but lacked matching DOM tab IDs and panel targets.
 
-Filtered tests qualify only executed cases.
+Filtered tests cover executed cases only.
 
 # Evidence
 
-- `redeven:internal/envapp/ui_src/src/ui/widgets/FileBrowserWorkspace.tsx` - Source.
-- `redeven:internal/envapp/ui_src/src/ui/i18n/floeControls.test.ts` - Tests.
+- `redeven:internal/envapp/ui_src/src/ui/widgets/FileBrowserWorkspace.tsx`
+- `redeven:internal/envapp/ui_src/src/ui/i18n/floeControls.test.ts`

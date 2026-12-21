@@ -7,29 +7,29 @@ reviewed_at: "2026-12-08"
 ---
 # Summary
 
-Published Floe owns Dialog structure; Redeven supplies localized content/actions. Floe Webapp 0.84.0 removes the ambiguous `description` parameter from `Dialog` and `ConfirmDialog`. Global dialogs and drawers reserve the visible application header before allocating their body height.
+Published Floe owns Dialog structure. Redeven supplies localized content and actions. Floe Webapp 0.84.0 removed `description` from `Dialog` and `ConfirmDialog`. Global dialogs and drawers reserve the visible application header before sizing their bodies.
 
 # Contract
 
-Env Settings shares one background across navigation, content and a single header row with category navigation and Close. Route backdrop dismissal through Floe's topmost modal and retained close. Show generic refresh only for categories using that reader. Place resource refresh by its selector. Reserve Back for navigation.
+Env Settings shares one background across navigation, content and the category header with Close. Backdrop dismissal uses Floe’s topmost modal and retained close. Limit generic refresh to categories using its reader. Place resource refresh by its selector. Back navigates.
 
-Embed sections with one category scroll owner, omitting standalone wrappers and nested rails. Show category title only in header and actual subgroup titles in body. Use Floe heading visibility APIs to preserve accessible identity, metadata and actions without broad CSS or empty toolbars. See [runtime settings](runtime-settings.md). Application connections, processes and windows retain their lifecycles.
+Each category scrolls once without standalone wrappers or nested rails. Keep category titles in the header and subgroup titles in the body. Floe heading APIs preserve accessible names, metadata and actions without broad CSS or empty toolbars. See [runtime settings](runtime-settings.md). Preserve app connections, processes and windows.
 
 ## Header-safe bounds
 
-Redeven overrides Floe's inline top padding once in shared CSS. Reserve the greater of native Desktop titlebar or visible Floe shell header plus top safe inset, then the published gap. Floe owns visible viewport, keyboard response, other insets, panel maximum height, focus and dismissal. Avoid per-dialog subtraction and overflowing minimum heights.
+Override Floe’s inline top padding once in shared CSS. Reserve the larger native Desktop titlebar or visible shell header plus top safe inset, then Floe’s gap. Floe owns viewport, keyboard, other insets, maximum height, focus and dismissal. Avoid per-dialog subtraction and oversized minima.
 
-Compact desktop height includes the divider. Other visible headers reserve `h-10` plus one border pixel. Exclude headerless mobile and inactive KeepAlive headers. Surface-local dialogs and Workbench confirmations already sit below the header. Keep side drawers edge-attached.
+Compact height includes divider. Other headers reserve `h-10` plus 1px border. Exclude headerless mobile, inactive KeepAlive, local dialogs and Workbench confirmations. Keep drawers edge-attached.
 
-Scroll long bodies with headers, Close and footer actions reachable. Use published Dialog for Redi settings, nested editors and conversation rename. Preserve bounded [page-loading continuity](page-loading-continuity.md#page-continuity).
+Scroll bodies with header, Close and footer reachable. Use Dialog for Redi settings, nested editors and rename. Preserve [page-loading continuity](page-loading-continuity.md#page-continuity).
 
-Floe owns height observation, animation and reduced motion. Its default scrolling body reserves a stable gutter to keep panel and body widths fixed across scroll thresholds during smooth transitions. Custom scroll layouts retain full width.
+Floe owns height observation, animation and reduced motion. Its default stable gutter prevents width changes across scroll thresholds. Custom scroll layouts keep full width.
 
 # Boundaries
 
-Headers and title JSX contain identity and controls only. Put guidance in the shared Dialog body, excluding hidden descriptions and subtitles.
+Headers and title JSX show identity and controls only. Put guidance in Dialog body. No hidden descriptions or subtitles.
 
 # Evidence
 
-- `redeven:internal/envapp/ui_src/src/ui/primitives/EnvAppModal.tsx` - Source.
-- `redeven:internal/envapp/ui_src/src/styles/dialogHeaderBounds.browser.test.tsx` - Tests.
+- `redeven:internal/envapp/ui_src/src/ui/primitives/EnvAppModal.tsx`
+- `redeven:internal/envapp/ui_src/src/styles/dialogHeaderBounds.browser.test.tsx`

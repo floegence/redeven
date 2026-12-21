@@ -12,32 +12,35 @@ Desktop uses saved SSH connection/placement for host/container Runtime. Omitted 
 # Contract
 
 ## Authentication and transport
-Transport keys bind normalized destination/port/authentication/executable/credential scope. Preserve failure without substitution/replay. macOS/Linux use ControlMaster; Windows uses bounded native OpenSSH plus one child/private Bridge, never WSL/ControlMaster. Cancel owned children only.
 
-No empty retry. Start/Restart/Update retain transient credentials through access/certificate/preparation/verification, never save; observations reject passwords. Probe/inventory/readiness use Connect Timeout, package/startup separate budgets. Windows x64 private-stdout askpass accepts passwords/passphrases, rejects host-key prompts and preserves trust; missing helper fails without secret args/files/logs. Bounded includes omit wildcard/negated picker aliases, not explicit destinations. Persist exact root/container engine+ID apart from label.
+Key transport by normalized destination/port/auth/executable/credential scope. macOS/Linux use ControlMaster. Windows uses bounded native OpenSSH with one child/private Bridge, no WSL or ControlMaster. Never substitute, replay or retry empty.
+
+Keep transient Start/Restart/Update credentials through verification. Never save or accept them for observation. Connect Timeout covers probe/inventory/readiness. Budget package/startup separately. Windows x64 private-stdout askpass accepts passwords/passphrases only. Preserve host trust. Fail closed without helper or secrets in args/files/logs. Bounded includes omit wildcard/negated aliases from picker only. Save exact root and container engine/ID separately from label.
 
 ## Connection verification and opening
 
-Probe at most eight reusable connections and concurrent asset reads. Each request 10 s including queue, HTML/assets 30 s together; caller cancellation/deadline apply. Stop after transport failure; all assets required. Close owned connections, not Gateway agents. Redact credentials; asset failure isn't missing Runtime.
+Limit probes to eight reusable connections and concurrent asset reads. Allow 10 s/request including queue and 30 s total for HTML/assets within caller deadlines. Honor cancellation. Require all assets. Stop on transport failure. Close owned connections only. Redact credentials. Asset failure cannot diagnose missing Runtime.
 
-Known placement remains dial hint if management stale, never lifecycle authority. Open starts cancelable operation before bridge/application checks. Preflight/retry/readiness share 30 s, bridge 15 s, package budget separate. Failed owned commands TERM then KILL after 1 s. Bridge/repeated stall coalesces 5 s exact-generation remote `true`; local `-O check` isn't peer proof. Preserve healthy transport, fence replacement, retire owned masters/children only; one canceled waiter doesn't cancel shared verification. No command replay/QoS changes.
+Stale management permits known placement as dial hint only. Start cancellable Open before checks. Share 30 s across preflight/retry/readiness, 15 s for bridge. On bridge/repeated stall coalesce exact-generation remote `true` (5 s). Local `-O check` cannot prove peer health. Preserve healthy transport. Fence replacements. Canceling one waiter leaves shared verification running. Retire owned masters/children only without QoS changes.
 
 ## Execution
 
-Reuse one transport/platform probe per operation. Only inventory/stop prepares small helper; Start/Stop never build. Update verifies package before mutation and reports build/acquisition/upload. Public deps; Desktop dependencies before Env assets. Validate archive once before writes, 256 MiB compressed/512 MiB expanded, including Runtime/Computer/signed plugin. Upload stall deadline separate from command timeout, resumes after final write; password prompt no upload deadline. Stall/cancel/loss kills owned command; pipe bytes not receipt.
+Reuse one transport/platform probe per operation. Prepare small helper only for inventory/stop. Start/Stop never build. Update uses public dependencies (Desktop before Env), reports build/acquisition/upload and verifies before mutation. Validate Runtime/Computer/signed plugin archive once before writes (256 MiB compressed, 512 MiB expanded).
 
-Check host `${TMPDIR:-/tmp}` free KiB against compressed size. Report both on measured shortfall and stop. Proceed if unknown. Allow 1 s for SSH diagnostics/nonzero exit after broken pipe. Fail incomplete writes.
+Check host `${TMPDIR:-/tmp}` free KiB against compressed size. Report both and stop on measured shortfall. Allow unknown space. Separate upload stall deadline from command timeout, resuming after final write. Exclude password prompt. Broken pipe allows 1 s for SSH diagnostics/exit. Require complete writes and receipt. On failure, stall, cancellation or loss TERM owned command then KILL after 1 s.
 
-Private managed dirs/bin/executables 0700, proof/stamps 0600; normalization failure retains live slot. Bind confirmed user/root or exact saved container ID. Start/Restart/Update/Reinstall may start container; Stop never, accepts empty. Signal verified scope and retain before/after. Wipe tolerates helper failure only if direct access isolates root. Bounded remote snippets; Desktop owns ordering/deadlines/cancel/retry, not a remote lock/heartbeat/supervisor.
+Require 0700 managed dirs/bin/executables and 0600 proof/stamps. Preserve live slot on normalization failure. Bind confirmed user/root or saved container ID. Start/Restart/Update/Reinstall may start container. Stop never does and accepts empty scope. Signal verified scope and record before/after. Wipe tolerates helper failure only with direct root isolation.
 
 ## Progress and results
 
-Generated signed GitHub installer at exact tag, no Portal duplicate. Launcher measures acquisition/transfer from complete `Downloading Redeven:N%` records; stderr diagnostic/stdout stage. Companion cannot reset Runtime progress; 100% isn't activation. Freeze cancel/failure; only activation changes slot. Operation exists before SSH. Distinguish connection/engine/prep/command/readiness. Empty success waits until deadline, nonzero command failure, valid blocked Runtime failure, nonempty malformed invalid. Shared across lifecycle.
+Use exact signed GitHub installer without Portal duplicate. Read complete `Downloading Redeven:N%` records for acquisition/transfer. Separate stderr diagnostics from stdout stages. Companion cannot reset progress. Freeze on cancel/failure. Only activation switches slots. Download progress can reach 100% before activation.
+
+Start operations before SSH. Separate connection, engine, preparation, command and readiness. Empty success waits until deadline. Distinguish nonzero exit, blocked Runtime and malformed nonempty output.
 
 # Boundaries
 
-Only direct SSH registrations expose lifecycle; Gateway/Provider entries borrow none. Never signal unrelated processes, substitute containers, delete home or prune globally. Multiple Desktop owners of one target remain unsupported, not reason for remote coordination.
+Direct SSH alone grants lifecycle. Desktop controls bounded commands, ordering, deadlines and retries. No remote lock, heartbeat, supervisor or multiple owners. Never signal unrelated processes, substitute containers, delete home or prune globally.
 
 # Evidence
 
-desktop/src/main/sshTransportManager.ts and adjacent tests own transport; runtimeProbeConnections.test.ts covers delayed batches, request/total deadlines, missing assets, cancellation and connection cleanup.
+`desktop/src/main/sshTransportManager.ts` and adjacent tests cover transport. `runtimeProbeConnections.test.ts` checks delays, deadlines, missing assets, cancellation and cleanup.

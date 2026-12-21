@@ -14,29 +14,26 @@ marks remain tied to the captured pixels, not the current live frame.
 
 # Contract
 
-[Plugin generation](../ai/flower-plugin-generation.md) owns delivery and [host boundary](../architecture/redevplugin-boundary.md#frozen-visual-comments) trusted selection/coordinates. First mark opens nonmodal 344 × 328 CSS px editor, constrained and clear of bounds where possible. Title drag can overlap conversation but never draws. A canvas stroke may finish over editor. Further marks/pin selection/undo do not move or hide it. Add region/New comment hide for placement; a mark or Write comment returns. Count opens detailed review, closing it returns to editor. Fresh review chooses initial bounds.
+[Generation](../ai/flower-plugin-generation.md) owns delivery, [host](../architecture/redevplugin-boundary.md#frozen-visual-comments) trusted selection/coordinates. First mark opens constrained nonmodal 344 × 328 CSS px editor clear of marks where possible. Title drag may overlap chat without drawing. Strokes may finish over editor. Further marks, selection and undo preserve placement. Add region/New comment hide editor until mark or Write comment. Count opens detail. Closing restores editor. Fresh review resets bounds.
 
-Explicit toolbar mode; restored drafts wait for resume. Live hover shows DOM bounds/tag/dimensions and invalidates with frame/geometry. Inspection, image controls and pins use arrow, editor caret. Intercept through capture/decode/review. Close, Discard or Escape anywhere restores plugin input and clears screenshot, regions, text and structural history, aborting/fencing capture. Up to 20 structural snapshots preserve descriptions of surviving IDs. Review swaps within existing 44 px desktop/48 px narrow bar; inactive controls inert, frame geometry fixed.
+Enter toolbar mode explicitly. Resume restored drafts manually. Hover shows DOM bounds/tag/size until frame or geometry changes. Use arrows over inspection, controls and pins, caret in editor. Intercept through capture/decode/review. Close, Discard or Escape anywhere aborts/fences capture, restores plugin input and clears screenshot, marks, text and history. Keep ≤20 structural snapshots preserving surviving descriptions. Swap review in 44 px desktop/48 px narrow bar with inert inactive controls and fixed frame.
 
-Floe owns motion/clamp/drag and retains content through exit. Hover bounds interpolate; drag tracks pointer. Preserve release geometry through decode; frozen canvas enters opaque and thumbnail retains prior export until ready. Reduced motion disables transitions, never changes ownership/inclusion.
+Floe owns motion/clamp/drag and retains exit content. Interpolate hover, track drag, preserve released bounds through decode. Enter frozen canvas opaque and keep previous thumbnail until ready. Reduced motion disables only transitions.
 
-Desktop samples first trusted rectangle before its outline (on release if before first hover), then commits released bounds. Entry/hover do not capture. Browser samples on release, isolating visible preview if supported. Transparent annotation layer queues marks and retains a held drag even if PNG becomes ready mid-gesture. One undo per region. Failed/discarded/changed source cannot attach to another image; typing never reloads.
+Desktop samples first trusted rectangle before outline (on release if earlier than hover), committing released bounds. Never capture on entry/hover. Browser samples on release, isolating visible preview where supported. Transparent layer queues marks and keeps held drag across PNG readiness. Undo per region. Failed/discarded/changed sources never attach elsewhere. Typing never reloads.
 
-Click pin selects, drag from pin places another. On macOS capture-loss before mouse-up still commits once on image release; real cancellation never commits. Cmd/Ctrl+Z structural undo after autofocus, Shift redo. While typing keep native undo until original description, and other editors keep their keys. Published Host checks original-pixel coordinates across 20 rectangles, third through twentieth from pins.
+Click pin to select, drag to add. On macOS mouse capture loss still commits once on image release, cancellation never does. Cmd/Ctrl+Z undoes structure after autofocus, Shift redoes. Preserve native undo back to original description when typing and other editors’ keys. Published Host checks original pixels for 20 rectangles, last 18 from pins.
 
-One description per grouped regions, all comments need text to send. Add extends current; New starts next. A restored text-only draft can get its first mark. Uncropped thumbnail, scrolling removable region chips and text tabs preserve writing width and fit scale. Detail owns version/zoom/pan/region editing/removal/single-region retake or upload. Coordinate tooltips and 44 px mobile controls.
+Require text per comment group to send. Add extends current, New starts next. Allow first mark on restored text-only draft. Keep uncropped thumbnail, scrolling removable chips and text tabs at stable writing width/fit. Detail owns version, zoom, pan, region editing/removal and single-region retake/upload. Show coordinate tooltips and 44 px mobile controls.
 
-Queue exact reviewed image/numbered refs via same-thread outbox, independent of ordinary resources/composer. Historical artifact survives resize/placement/reload; never retarget live. Only authenticated drafts persist. Submission guards permissions/storage/input and never replays unknown. Selectors/text grant no effects; source/install remain explicit. Failed save blocks departure; delete clears after close.
+Queue reviewed image/numbered references via same-thread outbox independently of ordinary resources/composer. Preserve historical artifact across resize, placement and reload. Persist authenticated drafts only. Check permissions/storage/input. Never replay unknowns. Selectors/text grant no effects. Source/install remain explicit. Failed save blocks exit. Delete clears after close.
 
 # Boundaries
 
-[Plugin creation](plugin-creation-interaction.md) owns durable drafts, preview
-selection and installation. ReDevPlugin owns trusted visual-selection events;
-Redeven owns reviewed image/region evidence and Redi submission. Comments
-never authorize plugin execution or replay an uncertain submission.
+[Creation](plugin-creation-interaction.md) owns durable drafts, preview and installation. ReDevPlugin supplies trusted events. Redeven owns reviewed evidence and Redi submission. Comments grant no execution.
 
 # Evidence
 
-`desktop/scripts/check-plugin-comment-native-input.mjs <runtime-bundle> <evidence-directory>` requires macOS native input permission and a foreground isolated Electron Env App. Six overlapping CoreGraphics drags verify image coordinates, placement, undo/redo and reload; CDP alone misses capture-loss ordering.
+`desktop/scripts/check-plugin-comment-native-input.mjs <runtime-bundle> <evidence-directory>` needs macOS native input permission and isolated foreground Electron Env App. Six overlapping CoreGraphics drags check coordinates, placement, undo/redo and reload. CDP misses capture loss.
 
-`AppCommentCanvas.browser.test.tsx` verifies entrance-frame input and exit release. `AppCanvasWorkflow.browser.test.tsx` checks grouped WebGL regions, editing, migration, mobile and model-bound payload. `TestAuthorCommentInteractionBrowser` covers published Host hover, rapid selection, motion/geometry and submission with a fixture callback.
+`AppCommentCanvas.browser.test.tsx` checks entry/exit input. `AppCanvasWorkflow.browser.test.tsx` covers grouped WebGL marks, edits, migration, mobile and payload. `TestAuthorCommentInteractionBrowser` checks Host hover, rapid selection, motion, geometry and fixture submission.

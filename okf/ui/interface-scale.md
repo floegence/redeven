@@ -12,16 +12,16 @@ Floe supplies type, control and spacing tokens. Redeven maps semantic roles with
 # Contract
 
 ## Type roles and boundaries
-Both hosts bundle Inter Variable and shared script fallbacks. Use published guidance, error, label and dialog roles. Leave root size, zoom and magnification user-controlled. [Message appearance](flower-message-appearance.md) owns transcript scale.
+Both hosts bundle Inter Variable and shared fallbacks. Use published guidance, error, label and dialog roles. Users control root size, zoom and magnification. [Transcript scale](flower-message-appearance.md)
 
 ## Controls and layout density
-Desktop uses 28px inline actions and 32px primary actions/fields. [Settings fields](runtime-settings.md#controls-and-stable-interaction) use `--floe-radius-field`. Button `size` owns height, padding, radius and type. Use `icon` for squares, `md` for text and `lg` for intended 36px targets. Avoid class overrides that silently replace primitive heights. Rows use 30px (32px terminal navigator). Coarse pointers require 44px rows/targets, 14px body and ≥16px fields. Focus changes border color only.
+Use 28px desktop inline actions, 32px primary actions/fields and 30px rows (32px terminal navigator). [Settings](runtime-settings.md#controls-and-stable-interaction) fields use `--floe-radius-field`. Button `size` owns height, padding, radius and type without class overrides. Use `icon` for squares, `md` for text, `lg` for 36px. Coarse pointers require 44px rows/targets, 14px body and ≥16px fields. Focus changes border color only.
 
-At 434px/758px fit mixed-script Markdown within 90% of frozen reference height. Match content and dimensions. Screenshots alone cannot establish CSS sizes.
+At 434px/758px fit identical mixed-script Markdown within 90% of frozen height. Verify CSS dimensions beyond screenshots.
 
 # Boundaries
 
-Scale governs appearance only. Redi retains draft, access, approval, focus and command-copy contracts. Workbench retains wheel, selection and floating coordinates.
+Preserve Redi drafts, access, approvals, focus and command copy, plus Workbench wheel, selection and floating coordinates.
 
 # Evidence
 

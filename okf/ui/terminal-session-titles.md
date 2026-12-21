@@ -7,21 +7,21 @@ reviewed_at: "2026-11-25"
 ---
 # Summary
 
-A terminal title follows the session across views and reconnects. A group chooses which title sources to enable for new launches; a user can override the displayed name without restarting the process. Native conversation names and quota-backed suggestions are scoped to a verified foreground conversation.
+Terminal titles follow sessions across views and reconnects. Groups enable sources for future launches. Manual overrides need no restart. Native names and quota-backed suggestions require a verified foreground conversation. Existing PTYs retain launch settings.
 
 # Contract
 
-Titles default on for new groups/agent launches; Pi also defaults to its editable first-message fallback. Saved choices survive reopen. Manual names win; clearing reveals native name, enabled preview, window title or terminal name in that order. Start one CLI; budget optional metadata setup at 150 ms.
+Enable titles for new groups/agents and editable first-message fallback for Pi. Restore saved choices. Prefer manual name, then native, enabled preview, window or terminal title after clearing. Start one CLI. Budget 150 ms for optional metadata.
 
-A nonempty manual edit may rename the verified local Claude session with official `rename_session`, via `python3` or absolute `REDEVEN_CLAUDE_SDK_PYTHON` with `claude-agent-sdk` installed. No auto-install, PTY input, model call or second session. Timeout, stale identity/editor or missing SDK preserves the Runtime label. Other CLIs keep native names.
+Nonempty manual edits may rename verified local Claude sessions via official `rename_session` using `python3` or absolute `REDEVEN_CLAUDE_SDK_PYTHON` with `claude-agent-sdk`. Never auto-install, type, call models or start second sessions. On timeout, stale identity/editor or missing SDK retain Runtime label. Other CLIs retain native names.
 
-Only Claude groups offer quota-backed naming, initially selected on choosing Claude. v9 preserves Claude choices and clears legacy Shell naming without disabling native titles; omission by older clients is not consent. Title-enabled local macOS/Linux Claude and shell sessions use a session plugin. Group changes govern future `UserPromptSubmit` only, without relaunch or replay. A fresh grant for the verified foreground conversation permits asynchronous tool-disabled, nonpersistent `claude -p` with bounded excerpt and CLI account/quota. Cache by profile and conversation; refine an opening title until a concrete topic, then stop. Native/manual names win. No global config, PTY or history change; failure/timeout leaves the terminal usable.
+Offer quota naming only for Claude, initially checked. v9 preserves Claude choices, clearing legacy Shell naming without disabling native titles. Omission grants nothing. Title-enabled local macOS/Linux Claude and shell sessions use a session plugin. Changes affect future `UserPromptSubmit` without relaunch/replay. Fresh foreground grant permits async tool-disabled nonpersistent `claude -p` with bounded excerpt and CLI account/quota. Cache per profile/conversation. Refine until concrete topic. Prefer native/manual names. Never change global config, PTY or history. Keep the terminal usable on failure/timeout.
 
-Direct Pi uses its per-launch extension; a shell invocation opts in with `pi --extension "$REDEVEN_PI_EXTENSION" --session <id>`. Shell observation binds a private or verified Claude record to live foreground group and local context revision; no shell previews. Title-enabled OpenCode uses 2.x `./tui`, respecting `OPENCODE_TUI_CONFIG`, ordered plugins/options and config directory; never replace unreadable settings. Read current route's native name; leaving releases it. Codex requests `thread-name` only for a default-configured launch; preserve explicit (even empty) settings. Shell CLIs own formatting. Floeterm exposes OSC 0/2 independent of screen text; release on exit, context change or empty title.
+Pi uses per-launch extension or explicit `pi --extension "$REDEVEN_PI_EXTENSION" --session <id>` in shell. Bind private/verified Claude shell record to foreground group and local context revision. No shell previews. Title-enabled OpenCode uses 2.x `./tui`, respecting `OPENCODE_TUI_CONFIG`, ordered plugins/options and config directory. Never overwrite unreadable settings. Use native route title until departure. Codex requests `thread-name` on default launch only. Preserve explicit empty settings. Shell CLIs own formatting. Floeterm exposes OSC 0/2 independently of screen text. Release on exit, context change or empty title.
 
 # Boundaries
 
-Window titles are display text, not conversation identity. No observer parses screen text, strips separators, writes global settings or guesses a thread by directory or recency. Existing PTYs retain their launch settings. [Terminal session groups](terminal-session-groups.md) owns membership, assignments and view projection.
+Window titles identify no conversation. Never parse screen text, strip separators, write global settings or infer thread from directory/recency. [Groups](terminal-session-groups.md) owns membership, assignment and projection.
 
 # Evidence
 

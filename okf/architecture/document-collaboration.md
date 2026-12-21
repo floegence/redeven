@@ -7,27 +7,27 @@ reviewed_at: "2026-12-19"
 ---
 # Summary
 
-The Environment Runtime owns [Docs](documents.md) access, versions and discussions, plus in-memory presence. Desktop and browser own drafts. Comments stay outside Redi conversations, model input and exports. The Runtime resolves access at the current grant and limits history by membership.
+Environment Runtime owns [Docs](documents.md) grants, versions, discussions and transient presence. Clients own drafts. Exclude comments from Redi chats, model input and exports. Check current grant, namespace and Environment read. Changes including cursors require write, Redi execute.
 
 # Contract
 
 ## Access
 
-Require Environment read and same namespace, write for changes including cursors, execute for Redi. Viewers read discussions. Commenters post and manage their own threads. Editors manage all and restore. Owners manage roles and archive. Store one five-minute invitation digest. Consume codes atomically from request bodies.
+Viewers read discussions. Commenters manage their threads. Editors manage all and restore. Owners manage roles and archive. Keep one five-minute invite digest. Consume body codes atomically.
 
-Owners GET `/:id/members` and PUT exact grant and role or `remove`. Rotate grants and invalidate invites without resetting history. Show versions and threads from join revision inclusive. Retain departed users' comments. Removal clears placement, aliases and chat links. Edit loss clears writing, proposals and joint reviews. Archive or bulk revoke removes grants and invites. Schema v5 preserves cutoffs and expiry, maps edit flags to roles and starts merge floors at head.
+Owners GET `/:id/members` and PUT grant plus role or `remove`. Rotate grants, void invites, show history from join revision. Removal keeps comments but clears placement, aliases and chat links. Edit loss clears writing, proposals and joint reviews. Archive/bulk revoke clears grants/invites. v5 keeps cutoffs/expiry, maps flags to roles and sets merge floors at head.
 
 ## Editing
 
-PUT `live` binds grant and revision. Autosave after 800 ms idle or 5 s, with peers 210 or 750 ms. Reread conflicts. Isolated Yjs branches reconcile bounded Unicode edits against acknowledged Markdown, deduplicating equals and ordering acknowledged insertions first. Persist only Markdown. Restore, archive, accepted reviews and non-live writes fence merges. Compare, discard or copy for competing titles or replacements, uncertain outcomes, changed grants, fences or exhausted budgets. Clear on revoke. Defer during IME or publication. Map source selections or update clean Milkdown outside undo.
+PUT `live` binds grant/revision. Autosave at 800 ms idle or 5 s (peers 210/750 ms). Reread conflicts. Isolated Yjs merges bounded Unicode edits against confirmed Markdown, deduplicating equals and ordering confirmed inserts first. Persist Markdown only. Restore, archive, accepted reviews and non-live writes fence merges. Compare/discard/copy on competing titles/replacements, uncertainty, grant change, fence or budget exhaustion. Clear on revoke. Defer during IME/publication. Map source selections or refresh clean Milkdown outside undo.
 
 ## Online sessions
 
-GET `/:id/events/:client` combines private hints and presence. Renew every 12 s, expire after 35 s or close. Check grants. Hide client IDs and principals. PUT `/:id/name` sets actor alias per document. POST `/:id/cursor` shares acknowledged UTF-16 ranges or [cells](sheets.md#shared-grid-and-charts) per tab without text or revisions. Suppress dirty, conflicting or stale positions. Clear text cursors on blur.
+GET `/:id/events/:client` combines private hints and presence. Check grants. Renew every 12 s, expire at 35 s or close. Hide IDs/principals. PUT `/:id/name` sets document alias. POST `/:id/cursor` shares confirmed UTF-16 ranges or [cells](sheets.md#shared-grid-and-charts) per tab without text/revisions. Hide dirty, conflicting or stale positions. Clear text cursors on blur.
 
 ## Discussions
 
-POST `/:id/comments` verifies access, revision and quote at exact byte offset or tab UUID and A1. Map rendered text through remark positions excluding syntax and hidden links. Quotes and messages allow 4,096 bytes each. Confirm retries only for the same author's committed thread message. Move anchors atomically via unchanged edges or unique quotes. Keep detached threads. GET roots with first messages. Page replies by 50. Require thread version and reopen before replying.
+POST `/:id/comments` verifies access, revision and quote by byte offset or tab UUID/A1. Map remark positions excluding syntax/hidden links. Cap quotes/messages at 4,096 bytes each. Confirm only same-author committed retries within thread. Move anchors atomically via unchanged edges or unique quotes. Keep detached threads. GET roots with first messages. Page 50 replies. Require version and reopen to reply.
 
 # Boundaries
 

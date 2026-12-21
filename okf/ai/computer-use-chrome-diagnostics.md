@@ -7,25 +7,25 @@ reviewed_at: "2026-12-17"
 ---
 # Summary
 
-Runtime owns readiness/handshakes; both carriers provide host-specific recovery. Installed Chrome/accepted launch proves neither control nor continuation. Browser target selection belongs to Redi; no separate browser source preference or product database is read during startup.
+Runtime owns readiness and handshakes. Both carriers guide host recovery. Redi selects targets without startup reads of browser preferences or product databases. Preparation, installation and launch ACKs cannot establish control, resume work or authorize replay.
 
 # Contract
 
 ## Readiness and diagnostics
-`extension/status` reports hostname/platform, available Runtime version, installations, live profiles, prior preparation and bounded per-install diagnostics.
+`extension/status` reports hostname/platform, available Runtime version, installations, live profiles, prior preparation and bounded installation diagnostics.
 
-Setup shows the Redi folder. At startup restore the same native registration for a previous profile only when its unpacked package matches the shipped key. Chrome retains its original path until the user loads the new folder. Refresh packaged files there, preserve unrelated files and never create a previous folder. An already running browser may need an extension reload. Preparation grants no connection.
+Show the Redi folder. Restore prior native registration at startup only for unpacked packages matching the shipped key. Refresh packaged files in Chrome’s existing folder until the user loads the new one. Preserve unrelated files. Never recreate old folders. Running Chrome may need extension reload.
+
+Keep stage, reason or unknown, elapsed time, binding and tab lookup/restoration/debugger/validation facts. Separate read failure from removal, owner close, disconnect and shutdown. Floret PreparationError reports `execution.started:false` and typed error before handler/authorization. Retired targets return `TARGET_UNAVAILABLE`.
 
 ## Recovery on the environment host
-Overview and guide share `environment.chrome` diagnostics. Show specific blockers. Observe only in the open guide. Connect or copying the manual link renews observation after install, timeout or failure.
+Overview and guide share `environment.chrome` blockers. Observe only in open guide. Connect or copying the manual link resumes observation after installation, timeout or failure.
 
 # Boundaries
 
-Keep unreadable status distinct. Launch and installation ACKs cannot resume work.
+Keep unreadable status distinct.
 
 # Evidence
 
 - `redeven:internal/ai/computer_extension_diagnostics.go` - Source.
 - `redeven:internal/ai/computer_extension_diagnostics_test.go` - Tests.
-
-Preserve failure stage, reason or unknown, elapsed time, available binding and tab lookup/restoration/debugger/validation facts. Distinguish removal, owner close, disconnect and shutdown from read failure. Floret PreparationError exposes `execution.started:false` and typed error before handler/authorization. Retired targets return `TARGET_UNAVAILABLE`. Never infer replay safety.

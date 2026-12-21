@@ -7,31 +7,30 @@ reviewed_at: "2026-12-14"
 ---
 # Summary
 
-One settings session binds drafts and opening to one Environment. Local opens Access & security without connection editing. WSL access requires the exact distro already running. Distinguish current password constraints from configuration saved for next start.
+Bind each opening and its drafts to one Environment. Local opens Access & security only. WSL requires the exact running distro. Distinguish current password rules from next-start settings. Offer recovery on Runtime target change and require explicit discard before switching.
 
 # Contract
 
 ## Settings session
 
-Capture connection baseline/draft and lazy access equivalents. Health refresh retains running facts, nodes, listeners, filters, selection, scroll and QR without reloading security. Save fences reads. Report late failures outside newer sessions. Restore pending recovery protection first, then group connection, browser, sign-in and HTTPS.
+Capture connection baseline/draft and lazy access equivalents. Refresh health without reloading security or losing running facts, nodes, listeners, filters, selection, scroll or QR. Save fences reads. Report late failures separately. Restore pending recovery protection before connection, browser, sign-in and HTTPS groups.
 
-Keep a stable footer. Disambiguate names and explain read-only access. Bind Runtime categories to the opening target, offering recovery on change. Require explicit discard before switching with edits. Stage only confirmed passwords. Back/Cancel clear unconfirmed input alone. Distinguish immediate verification from restart changes. Check HTTPS readiness before offering restart.
+Keep footer stable. Clarify names and read-only access. Stage confirmed passwords only. Back/Cancel clear unconfirmed input. Separate immediate verification from restart changes. Check HTTPS readiness before offering restart.
 
 ## Presentation
 
-Embed in [global host](../ui/runtime-settings.md#host-and-destinations) or cap standalone at 50rem × 44.375rem. Retain origin/drafts across tabs, loading and disclosure. Stack without remount, recenter or input interception. Wrap selectable connection facts together. Distinguish pending password removal without revealing passwords. Keep QR/recovery geometry independent. Floe owns focus, Escape and forced colors. Welcome shares compact theme/language and model feedback.
+Use [global host](../ui/runtime-settings.md#host-and-destinations) or standalone ≤50rem × 44.375rem. Keep origin and drafts across tabs/loading/disclosure. Stack without remounting, recentering or intercepting input. Wrap selectable facts together. Flag pending password removal without revealing secrets. Isolate QR/recovery geometry. Floe owns focus, Escape and forced colors. Welcome shares compact theme/language and model feedback.
 
 ## Connection facts
 
-Preserve namespaces and verifier on failure. Only explicit Stop clears addresses. Lead with Environment. Avoid inferred SSH/WSL or draft URLs. Browser lists retain expansion, scope and filtered/total counts without resizing. Exclude environment-only copy/share/access and redact Gateway secrets from display, clipboard and QR. Separate public access from routes and lifecycle. Bind/protocol/port/password/cert changes apply on next start.
+Preserve namespaces and verifier on failure. Only Stop clears addresses. Lead with Environment. Never infer SSH/WSL or draft URLs. Browser lists keep expansion, scope and filtered/total counts at stable size. Exclude environment-only copy/share/access. Redact Gateway secrets on screen, clipboard and QR. Separate public access, routes and lifecycle. Bind/protocol/port/password/cert changes take effect next start.
 
 # Boundaries
 
-[Verified routes](desktop-environment-access.md) owns identity/defaults, [SSH settings](desktop-ssh-environment-settings.md) fields/secrets, [library](desktop-environment-library.md#library) grouping/presentation and [continuity](desktop-interaction-continuity.md) sessions/drafts/invalidation. Retain legacy recovery facts and existing modal, focus, storage and lifecycle owners.
+Preserve legacy recovery facts. See [routes](desktop-environment-access.md), [SSH](desktop-ssh-environment-settings.md), [library](desktop-environment-library.md#library) and [continuity](desktop-interaction-continuity.md).
 
 # Evidence
 
-- `redeven:desktop/scripts/check-environment-settings.mjs` - Actual inventory grouping, localized field geometry, retained drafts and selector lifetime at 320/768/1280px in light/dark themes.
+- `redeven:desktop/scripts/check-environment-settings.mjs` - Grouping, localization, drafts and selector lifetime at 320/768/1280 px in both themes.
 - `redeven:desktop/scripts/check-settings-hit-targets.mjs` - Tests.
-
 - `redeven:desktop/src/welcome/EnvironmentSettingsDialog.css` - Source.

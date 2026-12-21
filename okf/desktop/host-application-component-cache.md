@@ -12,19 +12,18 @@ Published artifactcache verifies, locks and evicts Desktop components in a priva
 # Contract
 
 ## Acquisition and retention
-Bundled Runtime `host-application-package` reuses identical common files across architectures. Match others to pinned entries.
+Bundled `host-application-package` shares identical files across architectures. Match others to pins.
 
 ## Temporary transfer ownership
-The initiating document owns subprocess and temporary ZIP. [Preparation](../architecture/host-applications.md#preparation) governs pending opens.
+Initiating document owns process and ZIP. See [pending opens](../architecture/host-applications.md#preparation).
 
 ## Honest progress and recovery
-Explain cache reuse and missing-only downloads. During waiting/checking omit unknown totals and percentages. Closing a reserved window retires its launch.
+Explain reuse and missing-only downloads. Hide unknown totals and percentages. Closing reserved window retires launch.
 
 # Boundaries
 
-Limit eviction to Desktop graphical archives. Exclude temporary transfer ZIPs from capacity.
+Evict Desktop graphical archives only. Exclude transfer ZIPs from capacity.
 
 # Evidence
 
-- [Runtime adapter](../../cmd/redeven/host_application_package.go) covers retention and SDK diagnostics.
-- [Desktop tests](../../desktop/src/main/hostApplicationComponents.test.ts) cover cancellation, cache and temporary files.
+[Runtime adapter](../../cmd/redeven/host_application_package.go) and [Desktop tests](../../desktop/src/main/hostApplicationComponents.test.ts) cover retention, diagnostics and cancellation.

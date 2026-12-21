@@ -11,19 +11,19 @@ Redi and file Markdown render authored Mermaid through published Floe/Pele. Keep
 
 # Contract
 
-Dispose changed/removed regions and fence late results. Inherit host Dialog placement. Reserve preview viewport and release diagrams before replacement.
+Dispose changed/removed regions and fence late results. Inherit Dialog placement. Reserve preview viewport and release before replacement.
 
-Map eight series variables to graph roles and retheme SVG via CSS in place. Retain source, copy feedback, errors and local retry. Expand via accessible Dialog with zoom/fit and Escape. Leave inline wheel free. Localize all controls.
+Map eight series variables to graph roles. Retheme SVG via CSS in place. Preserve source, copy feedback, errors and retry. Expand in accessible Dialog with zoom/fit and Escape. Free inline wheel. Localize controls.
 
 # Boundaries
 
-Load published renderer lazily for visible regions. Ship shared fixes through Floe to both hosts. Exclude Mermaid.js, alternative/private engines, sibling imports, package links and patched/copied upstream code.
+Lazy-load visible diagrams. Ship shared fixes through Floe. Exclude Mermaid.js, private/alternate engines, sibling imports, package links and patched/copied upstream code.
 
-Disable images and diagram links. Sanitize SVG and formula MathML upstream. Retain unsupported source verbatim. Source, edge, output and queue limits govern admission. Cancellation fences results without preempting synchronous Pele work. Measure browser tasks and qualify long threads.
+Disable images/links. Sanitize SVG and formula MathML upstream. Preserve unsupported source verbatim. Limit source, edges, output and queue. Fence cancellation without preempting synchronous Pele. Measure browser tasks and qualify long threads.
 
 # Evidence
 
-- [File adapter](../../internal/envapp/ui_src/src/ui/file-markdown/mermaidPlugin.tsx) and adjacent tests verify source, stale roots, inherited ownership and disposal.
-- [Redi adapter](../../internal/flower_ui/src/chat/markdown/FlowerMarkdownBlock.tsx) retains incremental region ownership; FlowerMarkdownDiagrams tests cover fence closure and escaping.
-- [Production acceptance](../../scripts/check_flower_diagrams.mjs) exercises published host builds in Chromium/Electron for file loading, stream/snapshot retention, copy, theme, zoom/Escape, errors, lazy history and narrow views. Close supervised resources.
-- Run [Explicit responsiveness qualification](../operations/flower-long-thread-gate.md) outside commit, integration and CI. Fixtures cannot certify arbitrary third-party syntax.
+- [File adapter](../../internal/envapp/ui_src/src/ui/file-markdown/mermaidPlugin.tsx) tests source, stale roots, ownership and disposal.
+- [Redi adapter](../../internal/flower_ui/src/chat/markdown/FlowerMarkdownBlock.tsx) owns incremental regions. FlowerMarkdownDiagrams tests closure/escaping.
+- [Production acceptance](../../scripts/check_flower_diagrams.mjs) checks Chromium/Electron builds for file loading, stream/snapshot retention, copy, theme, zoom/Escape, errors, lazy history and narrow views. Close supervised resources.
+- Run [qualification](../operations/flower-long-thread-gate.md) outside commit, integration and CI. Fixtures cannot certify arbitrary syntax.

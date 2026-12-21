@@ -11,13 +11,13 @@ One Desktop update coordinator serves every entry. Unsupported, development or m
 
 # Contract
 
-- Keep a compact Welcome icon with localized name/tooltip, visible focus, reduced-motion-aware checking, fixed availability dot and warning tint.
-- Install once. On cleanup or identity failure block installer, restore Launcher and explain recovery. Manually install first Sparkle release before using signed DMG feed.
-- Protected `redeven-release` owns credentials/publication. Exclude GitHub credentials from clients. Manual exact-main Windows artifacts stay internal to Actions.
+- Welcome icon needs localized name/tooltip, visible focus, reduced-motion support, fixed availability dot and warning tint.
+- Install once. On cleanup/identity failure block install, restore Launcher and explain recovery. Install first Sparkle release manually before signed DMG feed.
+- Protected `redeven-release` owns credentials/publication. No client GitHub credentials. Keep manual exact-main Windows builds in Actions.
 
 # Boundaries
 
-Sparkle owns macOS discovery, verification, download UI and relaunch. Runtime, Provider and Gateway never own Desktop updates. Exact bundled versions belong to dependency manifests.
+Sparkle owns macOS checks, download UI and relaunch. Exclude Runtime, Provider and Gateway. Manifests pin bundled versions.
 
 # Evidence
 

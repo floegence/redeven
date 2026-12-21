@@ -7,29 +7,19 @@ reviewed_at: "2026-11-01"
 ---
 # Summary
 
-Paired production Redi/Floret/model/browser fixtures compare visual primitives with semantic scripts on the same tasks. Keep all failures and reject missing, duplicate or unmeasured samples. Headless results do not certify native desktop or Chrome focus; those require separate product qualification.
+Compare visual primitives and semantic scripts on identical production Redi/Floret/model/browser tasks. Reject missing, duplicate or unmeasured samples. Headless runs exclude native desktop and Chrome focus. Both require independent product qualification.
 
 # Contract
 
-Use the same DeepSeek `deepseek-v4-flash-vision-exp` for both GUI tasks. Exclude CLI and direct HTTP. Preserve failures in separate evidence directories per revision.
+Use DeepSeek `deepseek-v4-flash-vision-exp` for both GUI tasks. Exclude CLI and direct HTTP. Keep failures by revision.
 
 # Boundaries
 
 ## Schema version 2 qualification
-2026-10-13 retained 18 measured schema-v2 samples with provider usage. Visual dynamic-form Save timed out (`floret_effect_outcome_unknown`) without replay. Exclude September runs from v2.
+Oct 13, 2026 retained 18 measured samples with provider usage. Visual dynamic-form Save timed out (`floret_effect_outcome_unknown`) without replay. Exclude September runs.
 
 ## Earlier qualification
-2026-09-17, three repetitions each in managed browser fixtures.
-
-| Run | Requests reduced | Image bytes reduced | Median time reduced | Visual / semantic success | Accepted |
-| --- | --- | --- | --- | --- | --- |
-| 1 | 33.3% | 86.1% | 21.2% | 9/9 / 8/9 | No |
-| 2 | 43.1% | 90.4% | 35.8% | 9/9 / 8/9 | No |
-| 3 | 36.6% | 91.1% | 19.1% | 9/9 / 9/9 | No |
-| 4 | 42.1% | 95.2% | 40.7% | 9/9 / 9/9 | Yes |
-| 5 | 46.2% | 92.7% | 41.9% | 9/9 / 9/9 | Yes |
-
-Run 1 missed submission, prompting return-shape and verification guidance. Zero foreground operations reported within fixture scope.
+Sept 17 managed fixtures (three repeats, zero foreground operations) accepted runs 4–5 only. Both methods passed 9/9 with 42.1–46.2% fewer requests, 92.7–95.2% fewer image bytes and 40.7–41.9% lower median time for scripts. Git `3c8f9eca3` retains all five runs including missed submission.
 
 # Evidence
 

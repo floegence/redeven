@@ -3,21 +3,21 @@ type: Release Contract
 title: OKF release assets
 tags: [release, security, supply-chain, okf]
 lifecycle: contract
-reviewed_at: "2026-10-22"
+reviewed_at: "2026-12-21"
 ---
 # Summary
 
-Releases distribute OKF manifest and SHA256 verification assets alongside CLI/Desktop packages and signed SHA256SUMS. The signed aggregate remains their public integrity anchor; standalone verification files never replace authenticated release checksums or source provenance.
+GitHub publishes the OKF manifest and digest alongside CLI and Desktop packages. Each platform stages the same verification assets. Check both files against signed `SHA256SUMS` before trusting their contents. Keep source provenance and checksum authentication independent.
 
 # Contract
 
 ## Mechanism
-Build jobs stage verification files per platform. Release collects them into `SHA256SUMS`, signs with Cosign keyless OIDC and publishes standalone GitHub assets.
+Stage `okf_bundle.manifest.json` and `okf_bundle.sha256` per platform. Sign the release checksums with Cosign keyless OIDC.
 
 # Boundaries
 
-Verify standalone assets against the signed aggregate.
+Neither file alone authenticates source or release.
 
 # Evidence
 
-- `redeven:.github/workflows/release.yml:51` - Source.
+- `redeven:.github/workflows/release.yml` - Collection, signing and publication.

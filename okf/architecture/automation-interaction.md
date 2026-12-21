@@ -7,52 +7,52 @@ reviewed_at: "2026-12-18"
 ---
 # Summary
 
-Automation pairs Redi-first editing with read-only run canvases. Preserve drafts, selection and focus across navigation, polling and expansion. [Workflow execution](automation-workflows.md) owns runtime authority and published Floe supplies surface mechanics.
+Preserve drafts, selection and focus through navigation, polling and expansion. [Workflow execution](automation-workflows.md) owns runtime authority. Published Floe supplies the surface. Fit the library, toolbar and history to available width. Pause polling in hidden tabs.
 
 # Contract
 
 ## Library and authoring
 
-Adapt the library, canvas toolbar and run history to the available workspace width. Reuse an open Project tab across views. A role link must resolve its exact workflow against the current Project catalog, even when the tab already exists. Suspend background polling in hidden tabs.
+Recheck role links against the current catalog when reusing Project tabs.
 
-Switch Workflows/Runs in title row without remount. Distinguish publication from unfinished work and keep results in history. Match authorized context, keyboard and overflow commands. Confirm deletion separately.
+Switch Workflows/Runs in the title row without remount. Separate publication, drafts and history. Match authorized context, keyboard and overflow commands. Confirm deletion separately.
 
-On blank canvas place Redi above localized starters. My draft restores text, attachments and refs separately. Ask one question at a time. Edit bracketed cadence/path/mode only. Keep focus, five lines and one parameter row. Open picker by text, chip or Alt+Down. Fence stale results. Snapshot files at publication. Dashed references add no dependency. Unlink preserves source.
+Place Redi above localized starters. My draft restores text, attachments and refs separately. Ask one question at a time. Edit bracketed cadence/path/mode only. Keep focus, five lines and one parameter row. Open picker by text, chip or Alt+Down. Ignore stale results. Snapshot files at publication. Dashed refs add no dependency. Unlink keeps source.
 
-Save starters on save, edited return, publish or Send. Only Send submits. Retry frozen create ID/payload, rebasing later edits on receipt. Preserve JSON order and exclude retired format-2 paths. Authenticate reads. Fence disconnects without replay. Distinguish loading, empty and failure. Restrict owner Extensions to saved workflows. Fix filters, tabs and actions above one scrolling list. Escape exits nested editors first.
+Persist starters on save, edited return, publish or Send. Retry frozen create ID/payload. Rebase later edits on receipt. Keep JSON order, omit retired paths. Authenticate reads. Never replay on disconnect. Distinguish loading, empty and failure. Extensions need saved workflows. Fix controls over one scrolling list. Escape exits nested editors first.
 
-Floe owns ports, hit targets, exclusive selection, menus and undoable edges. Null/missing dependencies draw none. Accept text/URL paste/drop. Preserve scoped IDs, positions and viewport for expanded loops/parallel blocks. Disable collapsed children. Store layout and bounded undo by owner/Environment/workflow outside definitions. Respect reduced motion.
+Floe owns ports, targets, exclusive selection, menus and undoable edges. Null/missing dependencies draw none. Accept text/URL paste/drop. Preserve scoped IDs, positions and viewport in expanded loops/parallel blocks. Disable collapsed children. Store layout and bounded undo outside definitions by owner/Environment/workflow. Respect reduced motion.
 
-Inspect nodes apart from transient settings. Lead with goal/model/inputs. Fix Ask/removal actions and protect internal paths. Offer same-scope eligible predecessors. Publish export and exact MCP grants. Triggers own cadence, zone, capacity, overlap and termination. Redi chooses tools. Keep fixed bindings/args until explicit conversion. Support automatic/text/list/record results without rewriting constraints. Run forms inherit schema/trigger defaults, omit cleared optionals and preserve invalid JSON across dismissal. Equal reads retain drafts and focus.
+Inspect goal/model/inputs separately from transient settings. Fix Ask/removal actions. Protect internal paths. Offer eligible same-scope predecessors. Publish export and exact MCP grants. Triggers set cadence, zone, capacity, overlap and termination. Redi chooses tools. Convert fixed bindings/args explicitly. Keep constraints for automatic/text/list/record results. Run forms inherit schema/trigger defaults, omit cleared optionals and retain invalid JSON on dismissal. Equal reads keep drafts/focus.
 
-Separate raw drafts and frozen requests by owner, workflow, publication and entry. Correct confirmed rejection under new ID. Resolve loss by original ID. Close negative lookup atomically against late submission.
+Scope drafts and frozen requests by owner/workflow/publication/entry. Correct rejections with new IDs, resolve loss by original ID. Close negative lookup atomically against late submission.
 
 ## Published versions
 
-Review active plans before publishing. Default to pause or explicitly retain pinned version. Keep old bindings accessible. Enable new versions separately.
+Review active plans. Default to pause or explicitly retain pinned version. Keep old bindings accessible. Enable separately.
 
-Show saved edits since publication with Undo. Hiding preserves records. Page immutable versions newest first (30). Inspect full read-only snapshots including nested nodes and captured refs. Compare against draft or between two bounded complete versions server-side. Fence stale selection.
+Show saved edits since publication with Undo. Hiding keeps records. Page 30 immutable versions newest first. Include nested nodes and captured refs. Compare bounded full snapshots or drafts server-side. Fence stale selection.
 
-Restore draft only with write access, current revision and guarded undo. Resolve/save local conflicts first. Legacy/plugin versions allow inspection only. Preserve concurrent edits and exact retry. Refresh clean baselines only. Require separate publication to execute. Retain publications, grants, plans and runs.
+Restore drafts with write access, current revision and guarded undo after resolving/saving conflicts. Legacy/plugin versions stay read-only. Preserve concurrent edits and exact retry. Refresh clean baselines only. Republish to execute.
 
 ## Redi ownership
 
-Prepare at launcher. Cancel on exit/access loss. Retain canvas, viewport and controls. First Send moves composer to owner thread with canonical attachments. Only accepted run entry closes designer, keeping thread/draft. Suspend embedded reader alone during readiness loss.
+Prepare at launcher. Cancel on exit/access loss. Retain canvas, viewport and controls. First Send moves composer and canonical attachments to owner thread. Only accepted run entry closes designer, keeping thread/draft. Suspend embedded reader alone on readiness loss.
 
-[Header island](../ui/flower-activity-companion.md#contextual-ask-flower) routes Ask to designer. Freeze workflow, revision, scope and endpoints at menu open. Focus removable reference. Only Send saves/submits. At-caret `@` offers files/directories without search or focus loss. Keep literal on cancel. Confirmed current pick stages reference at trigger only, granting neither input nor authority.
+[Header island](../ui/flower-activity-companion.md#contextual-ask-flower) routes Ask to designer. Freeze workflow, revision, scope and endpoints on menu open. Focus removable ref. Only Send saves/submits. At-caret `@` offers files/directories without search or blur. Cancel keeps literal. Stage confirmed current ref at trigger only. Grant no input or authority.
 
 ## Runs and delivery
 
-[Run inspection](automation-run-inspection.md) owns execution history, transcript continuity, context and delivered files.
+[Run inspection](automation-run-inspection.md) owns history, transcripts, context and files.
 
 ## Authorization and stability
 
-Use global Floe dialogs with fixed actions. Escape/backdrop dismiss nested dialogs restoring focus and values. Fence late cadence previews. Searchable review grants exact capabilities only. Primary action resolves conflicts, publishes edits or runs an explicit clean version. Review unpublished actions. Allow existing trigger pause. Publication neither runs nor enables. Close before navigating to exact issue. Renew only confirmed pre-admission authorization failure without replay. Reconcile uncertainty by identity.
+Use global Floe dialogs and fixed actions. Escape/backdrop restore focus and values. Ignore late cadence previews. Search and grant exact capabilities. Resolve conflicts, publish or run an explicit clean version. Review unpublished actions. Allow pausing existing triggers. Publishing neither runs nor enables. Close before issue navigation. Renew only confirmed pre-admission denial without replay. Resolve uncertainty by ID.
 
 # Boundaries
 
-[Editing](automation-definition-editing.md) governs merge and undo. Preserve base, draft and geometry in read-only conflict review. Show nested field/bulk choices, expandable values and focus next unresolved choice. Recompare edits and save/publish against resolved revision. Receipts keep Redi mounted. Local state grants nothing.
+[Editing](automation-definition-editing.md) governs merge/undo. Read-only review retains base, draft, geometry, selection, scroll and Redi owner. Expand nested field/bulk choices. Focus next conflict. Recompare before save/publish at resolved revision. Receipts keep Redi mounted. Local state grants nothing.
 
 # Evidence
 
-`internal/envapp/ui_src/src/ui/automation/` browser tests cover drag, menus, run/files, themes, native wheel input and Redi ownership. `EnvAutomationPage.readiness.browser.test.tsx` and `EnvAppShell.flowerCompanion.browser.test.tsx` cover readiness and companion ownership.
+`internal/envapp/ui_src/src/ui/automation/` covers canvas interactions. See `EnvAutomationPage.readiness.browser.test.tsx` and `EnvAppShell.flowerCompanion.browser.test.tsx` for Redi ownership.

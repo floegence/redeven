@@ -12,15 +12,13 @@ Registry access mode selects protected unified proxy or Desktop loopback; curren
 # Contract
 
 ## Browser sessions
-- Env App opens explicit Redi HTTP(S) loopback links through Web Services address sessions, including history. Require user activation and current Environment Execute. Preserve original copy address. Never save or restart. Use protected Desktop window or reserve browser popup before admission. Never navigate directly. Fence Environment changes.
-- Local UI proxies `/pf/<forward_id>/...`. Remote entry uses one-time authorized `pf-<forward_id>` origin. See [loopback](#desktop-loopback) and [Desktop windows](../desktop/web-service-browser-window.md).
+- Open explicit Redi HTTP(S) loopback links including history via unsaved Web Services sessions. Require activation and current Environment Execute. Preserve copy address. Reserve browser popup before admission or use protected Desktop window. No direct navigation or restart. Fence Environment changes.
+- Local UI proxies `/pf/<forward_id>/...`. Remote entry requires one-time authorized `pf-<forward_id>` origin. See [loopback](#desktop-loopback) and [Desktop windows](../desktop/web-service-browser-window.md).
 - Verify managed `open-session` results. [Operation progress](managed-service-operation-progress.md) owns feedback.
 
 ## System browser authorization
-- Mint only via private bridge header. Cap in-memory entries at 128 and sessions at 256. Evict expired then oldest. Loopback HTTP cookies omit Secure and carry independent random authority.
-- Allow one session per bridge authority/forward for 12 hours or until shutdown.
-- Preserve root-relative assets, app-owned `/pf/*`, same-protocol/port redirects, queries, fragments and WebSockets.
-- Derive relative paths from exact private origin only. Local compatibility disables browser handoff and mode switching.
+- Require private bridge header. Cap at 128 in-memory entries and 256 sessions, one per bridge authority/forward for 12 hours or shutdown. Evict expired then oldest. Loopback HTTP cookies carry independent random authority without Secure.
+- Preserve root-relative assets, app `/pf/*`, same-protocol/port redirects, queries, fragments and WebSockets. Derive paths only from exact private origin. Local compatibility disables browser handoff and mode switching.
 
 ## Desktop loopback
 - Only `port_forwards.access_mode` selects mode. Deny Electron credentials, private `pf-*` substitutions and new unified sessions to system browsers.
@@ -29,13 +27,11 @@ Registry access mode selects protected unified proxy or Desktop loopback; curren
 
 # Boundaries
 
-[Web Center](web-environment-center.md) isolates services/editor on sibling origins. Parent credentials stay server-side. Deny Env APIs to children. Pin editor instance and admit same-origin workers under authenticated Runtime framing policy.
+[Web Center](web-environment-center.md) isolates services/editor on sibling origins with server-side parent credentials, no child Env APIs and same-origin workers under pinned editor and authenticated Runtime framing policy.
 
-Temporary forwards stay in memory until Save. Never recreate expired/unknown IDs from input. Browser Env keeps popup. Exclude direct fallback and device heuristics.
+Keep temporary forwards in memory until Save. Never recreate expired/unknown IDs. Retain popup without direct fallback or device heuristics.
 
-Cookie admits one proxy origin only. Keep Local UI, Provider/Gateway, Flowersec and Desktop credentials separate. No public fallback, `/pf/<id>` conversion, persistence or alternate proxy. Preserve IPC/startup contracts.
-
-Compatibility blocks ambient browser access without providing cross-user isolation, direct access, RBI, public listening, Local UI login or app authentication.
+Scope cookie to one origin. Separate Local UI, Provider/Gateway, Flowersec and Desktop credentials. No public fallback, `/pf/<id>` conversion, persistence or alternate proxy. Preserve IPC/startup. Compatibility prevents ambient access only, without cross-user isolation, direct access, RBI, public listening, Local UI login or app authentication.
 
 # Evidence
 

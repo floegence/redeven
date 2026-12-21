@@ -12,20 +12,20 @@ Windows 11 x64 runs Electron with initialized Linux x64 WSL2 targets. Manage Run
 # Contract
 
 ## Discovery and registration
-Main publishes immutable platform capabilities. Renderers consume them without OS inference.
+Render Main's immutable capabilities without OS inference.
 
 ## Linux Runtime lifecycle
-Share SSH managed-Linux probe, upload, install, atomic activation, startup report, inventory, exact stop and verification scripts. Install in Linux home `~/.redeven` outside `/mnt`, independent of `systemd`. Only Environment Stop stops Runtime.
+Share SSH Linux probe, upload, install, atomic activation, startup report, inventory, exact stop and verification. Use `~/.redeven` outside `/mnt` without `systemd`. Only Environment Stop stops Runtime.
 
 ## Private Bridge and failure behavior
-Foreground `wsl.exe` child `desktop-bridge` carries `redeven-desktop-placement-h2/1` via private HTTP/2 stdio. Isolate IDs, processes, Bridges, update state and lifecycle keys per distro.
+Foreground `wsl.exe` child `desktop-bridge` carries `redeven-desktop-placement-h2/1` via private HTTP/2 stdio. Isolate IDs, processes, Bridges, updates and lifecycle keys per distro.
 
 ## Package and update boundary
-Bundle one verified `redeven_linux_amd64.tar.gz` via `managed_wsl_archive`. Never ship or run `redeven.exe`. Public Windows assets require Authenticode, signed NSIS update metadata, signing receipts and real signed n-1 to n update.
+Bundle one verified `redeven_linux_amd64.tar.gz` via `managed_wsl_archive`. Never ship/run `redeven.exe`. Require Authenticode, signed NSIS metadata, signing receipts and signed n-1 to n update test for public assets.
 
 # Boundaries
 
-Keep Windows/WSL2 authority separate. Exclude native or container Windows Runtime, SSH emulation, public ports, localhost forwarding dependencies, system services and parallel lifecycle state.
+Separate Windows/WSL2 authority. Exclude Windows Runtime, SSH emulation, public ports, localhost forwarding, services and parallel lifecycle state.
 
 # Evidence
 

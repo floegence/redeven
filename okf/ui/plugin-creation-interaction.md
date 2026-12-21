@@ -7,46 +7,46 @@ reviewed_at: "2026-11-23"
 ---
 # Summary
 
-`app_draft` selects an exact workspace draft across restart. Reject `plugin_draft`. Only committed install supplies `installed_app_instance_id`. Authoring persists drafts independently of preview readiness. Identify displayed artifact by build and package version even with newer edits or unapplied builds.
+`app_draft` restores an exact workspace draft. Reject `plugin_draft`. Only committed installation supplies `installed_app_instance_id`. Drafts persist independently of preview readiness. Identify displayed artifact by build and package version despite later edits/builds.
 
 # Contract
 
 ## Creation and durable drafts
 
-Authenticated `/_redeven_proxy/api/app-creation` manages drafts. Reopen/update by local instance ID. Package `app_id` identifies the published App across installations.
+Use authenticated `/_redeven_proxy/api/app-creation`. Reopen/update by local instance ID. Package `app_id` identifies published App across installations.
 
-Load authenticated creation/history lazily. Hide dedicated threads from ordinary lists. Back follows shell guard through detail, history and Center. Cancel retains page/mobile sidebar. Settings, Applications and Environment launcher overlay in place. [Settings retention](runtime-settings.md)
+Lazy-load authenticated creation/history. Hide dedicated threads from ordinary lists. Guard Back through detail/history/Center. Cancel retains page/mobile sidebar. Overlay Settings, Applications and Environment launcher in place. [Settings](runtime-settings.md)
 
-Ordinary Redi `/plugin` attaches removable source-thread badge. Title navigates via guard. Removing stays in Studio. Consume only on accepted first submission to new draft. Remember accepted/current destination per Environment/renderer source independently of Desktop port. Prefer explicit URL/restart draft. Never substitute missing drafts, restore Studio standalone or store content/rights in navigation.
+Ordinary Redi `/plugin` adds removable source-thread badge. Guard title navigation. Removal stays in Studio. Consume on first accepted new-draft submission only. Remember accepted/current destination per Environment/renderer source independently of Desktop port. Prefer explicit URL/restart draft. Never substitute drafts, restore standalone Studio or persist content/rights in navigation.
 
-Keep the empty composer interactive during a single ≤240ms entrance. No remount/focus change, retrigger on typing/save or motion when reduced. After Send retain iframe across mobile tabs/desktop size changes. Conversation defaults to 280–328px, adjustable 280–720px with 360px canvas reserved; temporary clamp does not overwrite preference. One toolbar switches to comment mode. One ordinary Send; embedded HTML remains source. Titles prefer user, verified preview, then localized untitled. Checks show actual stages/logs.
+Keep empty composer interactive through one ≤240ms entrance. Avoid remount, focus change, typing/save retrigger and reduced motion animation. After Send retain iframe across tabs/resizes. Conversation defaults 280–328px, adjustable 280–720px. Reserve 360px canvas. Clamp temporarily. One toolbar switches comments. One ordinary Send. Embedded HTML stays source. Prefer user title, verified preview then localized untitled. Show actual Checks stages/logs.
 
-Order history by modification. Join body-free owner summaries with builds. Pending approval/input outranks running. Separate build version, status and historical selection. Preserve query, rows and focus over visible/focused five-second refresh. Distinguish failure from idle. Verify icon digest/authenticated URL. Never write titles from lists.
+Order history by modification. Join body-free owner summaries to builds. Prioritize pending approval/input over running. Separate version, status and selection. Preserve query/rows/focus across visible, focused five-second refresh. Distinguish failure from idle. Verify icon digest/authenticated URL. Lists never write titles.
 
-Idempotent create has durable URL; authority-free IndexedDB stores unsent text, File bytes and transaction status. Await create/capture/save on exit; keep page on failure/missing bytes and protect unsaved unload. Bounded exact-session restart transfers drafts/files/comments/route across private origins before ACK/mount; reauthorize reads, never transfer grants, ports, targets or credentials. Rename/delete guard revision and pending create. Resume interrupted cleanup/admission.
+Create idempotently with durable URL. Authority-free IndexedDB holds unsent text, File bytes and status. Await create/capture/save on exit. Stay on failure/missing bytes and guard unsaved unload. Before ACK/mount transfer bounded exact-session drafts/files/comments/route across private restart origins. Reauthorize reads. Exclude grants, ports, targets and credentials. Guard rename/delete by revision and pending create. Resume interrupted cleanup/admission.
 
 ## Preview and installation
 
-Read canonical SDK action state before mount. Development home/workspace/Environment resources are distinct and draft-private. Process declaration does not block viewing; development Host starts no process/listener. Connections still require reviewed destinations; selections/confirmations bind exact resource. More → Capabilities is read-only: distinguish undeclared method, missing adapter, policy and past rejection. Empty blockers prove admission only. Clear stale failure results; fence by visible workspace/artifact.
+Read SDK action state before mount. Keep draft-private development home/workspace/Environment distinct. Process declarations do not block viewing. Development Host starts no process/listener. Require reviewed connections and exact-resource selections/confirmations. Read-only More → Capabilities distinguishes undeclared method, missing adapter, policy and past rejection. Empty blockers prove admission only. Clear stale failures and fence by visible workspace/artifact.
 
-Refresh preserves running iframe. Once per ready visible artifact/generation, retire a rejected gateway lease, refresh inventory and reopen the same target without replaying the call. Repeated errors and installed surfaces need explicit retry. Follow latest applies verified builds only after unsaved-close review; failure retains last good frame. Defer while hidden, commenting, reviewing install or reconciling unknown effects. Cancel pins current; failed apply pauses target. Persist before serialized apply. Reconcile lost reply without fallback; re-read authority after close/failed update. Fresh container per artifact/generation.
+Retain iframe on refresh. Once per ready visible artifact/generation retire rejected gateway lease, refresh inventory and reopen exact target without call replay. Retry repeated errors and installed surfaces explicitly. Follow latest applies verified builds after unsaved-close review, retaining last good frame on failure. Defer while hidden, commenting, reviewing install or resolving uncertainty. Cancel pins current. Failed apply pauses target. Persist before serialized apply. Reconcile lost replies without fallback. Reread authority after close/failed update. Renew container per artifact/generation.
 
-Install/Update binds displayed bytes and selected grants to the formal instance; pause auto-apply. Preview access never transfers. Installed Open checks current inventory; missing access offers exact trusted review, distinct from denied/disabled/unavailable. Grants start no turn. Conflicts may open explicit Redi repair via outbox, preserving composer. Changed release bytes require higher SemVer. Reconcile original install on reload: unknown blocks replacement, committed survives inventory failure, confirmed absence needs fresh review.
+Pause auto-apply during Install/Update. Bind displayed bytes and selected grants to formal instance. Never transfer preview access. Check inventory on installed Open. Offer exact trusted review for missing access, distinct from denial/disabled/unavailable. Grants start no turn. Allow explicit Redi conflict repair via outbox, preserving composer. Changed bytes require higher SemVer. Reload reconciles original install. Unknown blocks replacement, committed survives inventory failure, confirmed absence needs fresh review.
 
 ## Visual comments
 
-Studio keeps iframe and geometry stable. [Plugin visual comments](plugin-visual-comments.md) owns capture, grouping, editing, motion, cancellation and submission.
+Stabilize iframe and geometry. [Visual comments](plugin-visual-comments.md) owns capture, grouping, edits, motion, cancellation and submission.
 
 ## Decoration
 
-Keep decorative empty-state artwork fixed, inert, hidden from assistive tech and clear of sandbox content. Pause on hide, inactivity or failure. Use static dots for reduced motion/forced colors. Clear hover on exit.
+Fix inert, assistive-hidden artwork outside sandbox content. Pause when hidden, inactive or failed. Use static dots in reduced motion/forced colors. Clear hover on exit.
 
 # Boundaries
 
-Delete awaits preview close, revocation and platform removal. Canceled close preserves drafts. Rejected delete opens fresh preview only while active. Retire SDK before routes. [App Center interaction](plugin-center-interaction.md) and [plugin surfaces](plugin-surfaces.md) govern navigation, global overlays, authority and owner windows.
+Delete awaits preview close, revocation and platform removal. Cancel preserves drafts. Rejection reopens fresh preview only while active. Retire SDK before routes. [Center](plugin-center-interaction.md) and [surfaces](plugin-surfaces.md) govern navigation, overlays, authority and windows.
 
 # Evidence
 
-`AppPreviewAccess.browser.test.tsx` verifies direct opening, blocked states and frame retention. `TestAuthorFlowerBrowser` covers real Host/SDK first use without grants, model/native approval, reload, narrow layout and separate exact installation/installed turn with a deterministic provider. No arbitrary-package claim.
+`AppPreviewAccess.browser.test.tsx` checks opening, blockers and frame retention. `TestAuthorFlowerBrowser` uses deterministic provider for Host/SDK grantless first use, model/native approval, reload, narrow layout and separate exact install/turn. No arbitrary-package claim.
 
-`AppCreationAnimation.browser.test.tsx` covers decorative geometry/motion. Workspace/library tests cover drafts, review and status; `TestPluginDraftHistoryShowsCanonicalWorkWhileKeepingLatestBuildVersion` checks canonical status over HTTP. Shell tests qualify guarded navigation; [creation-model qualification](../ai/flower-plugin-generation.md) separately checks model execution.
+`AppCreationAnimation.browser.test.tsx` checks decoration. Workspace/library tests cover drafts, review and status. `TestPluginDraftHistoryShowsCanonicalWorkWhileKeepingLatestBuildVersion` verifies status via HTTP. Shell tests guard navigation. [Model qualification](../ai/flower-plugin-generation.md) covers execution.

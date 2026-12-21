@@ -7,23 +7,19 @@ reviewed_at: "2026-11-23"
 ---
 # Summary
 
-Monitor owns one CPU/memory/network/process snapshot for page and Workbench. All OS-marked loopback interfaces are excluded from the shared network counters/rates. Failed network samples never enter history or fall back to unfiltered totals; later samples recover independently while other metrics remain usable.
+Monitor shares CPU, memory, network and process samples across page and Workbench. Exclude OS-marked loopback interfaces from counters and rates. Drop failed network samples without unfiltered fallback. Other metrics stay usable through independent network recovery.
 
 # Contract
 
 ## Sampling and presentation
-Refresh system metrics every two seconds and processes every ten.
+Refresh metrics every two seconds and processes every ten. Totals neither persist usage nor reset at startup.
 
-The compact island reads cached `system_only` via Read-protected RPC, skipping process copies, sorting and OS collection. Start on monitor access independently of Redi. Space reads six seconds apart, one outstanding per session. Stop when hidden, expanded, unauthorized or showing verified [conversation counts](../ui/flower-activity-companion.md#desktop-header-island). Reject stale-session results.
+With monitor access independent of Redi, poll cached `system_only` via Read RPC every six seconds. Allow one request per session. Skip process copies, sorting and OS collection. Reject stale replies. Stop when hidden, expanded, unauthorized or showing verified [conversation counts](../ui/flower-activity-companion.md#desktop-header-island).
 
-Fit Activity and Workbench charts to panel width. Use one network unit across visible uploads/downloads, even ticks and measured label gutters. Preserve per-sample units and precision in header and hover regardless of scale rounding.
-
-Totals neither persist usage nor reset at startup.
+Fit charts to panel width with common visible network unit, even ticks and measured label gutters. Preserve sample precision and units in header and hover.
 
 ## Network accounting
-Join Go `net.Interfaces()` metadata to published gopsutil interface bytes.
-
-Retain aggregate-counter rates across topology changes.
+Join Go `net.Interfaces()` to published gopsutil interface bytes. Retain aggregate rates across topology changes.
 
 # Boundaries
 

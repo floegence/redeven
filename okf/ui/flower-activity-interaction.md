@@ -7,47 +7,47 @@ reviewed_at: "2026-12-21"
 ---
 # Summary
 
-Desktop and Env display canonical Floret facts under one transcript viewport owner. Identity binds thread/run/turn/item; canceled gestures activate nothing and disposal releases gestures without losing inspectable content. Tool sequences own grouping, while selected details remain authorized, exact and accessible.
+Desktop and Env share one transcript viewport for canonical Floret facts. Bind thread/run/turn/item identity. Sequences group tools. Keep authorized details exact and accessible. Canceled gestures do nothing. Disposal releases gestures without losing inspectable content.
 
 # Contract
 
 ## Content and identity
 
-Align prose/Activity/progress/Goal with composer. Full-row Details retains intent/result; chevron follows `aria-expanded`. Read exact UTF-8/whitespace on demand, 16 KiB chunks/128 KiB windows with yields. Hide/close/navigation cancels demand.
+Align prose/Activity/progress/Goal to composer. Full-row Details retains intent/result. Match chevron to `aria-expanded`. Read exact UTF-8/whitespace on demand in 16 KiB chunks/128 KiB windows with yields. Cancel on hide/close/navigation.
 
-Reserve space until the first result or confirmed emptiness. Key inspection by thread, execution, occurrence, renderer, parent and generation, not by timeline object. Read visible committed details once per revision and connection. Keep the accepted view until structure and values agree. Replace them together; each deferred row or text window follows its accepted source. Preserve unchanged DOM, selection, focus and inner scroll. Abort superseded reads and reject late results. Retry transient failures without clearing accepted data. Discard on owner change, lost authority or invalid published identity.
+Reserve space until first result or confirmed empty. Key inspection by thread, execution, occurrence, renderer, parent and generation. Read visible committed details once per revision/connection. Replace accepted structure and values atomically. Bind deferred rows/windows to that source. Preserve unchanged DOM, selection, focus and inner scroll. Abort superseded reads, reject late results and retain data through transient retries. Discard on owner change, lost authority or invalid identity.
 
-Use [measured disclosure motion](flower-turn-process-disclosure.md#placement-and-motion) even for async details. Terminal commands and local output change clipping height under the same anchor, preserving selection. Reduced motion and direct manipulation settle naturally. Give focused rows one visible outline.
+Use [measured disclosure motion](flower-turn-process-disclosure.md#placement-and-motion) for async details too. Clip terminal commands and output under one anchor, preserving selection. Settle reduced motion and direct manipulation naturally. Give focus one outline.
 
-Pair Thread Query/Read names with localized intent. Respect [query privacy and limits](../ai/flower-thread-queries.md). Show actual search results/errors even for URLs alone. Preserve ordered batch files, types, ranges and confirmed outcomes. Never invent ranges, code controls or authority. Keep exact names/paths/errors reachable on touch or truncation. Preserve model content and continuation.
+Pair Thread Query/Read with localized intent. Respect [query privacy and limits](../ai/flower-thread-queries.md). Show actual results/errors even for bare URLs. Preserve batch order, types, ranges and confirmed outcomes. Never invent ranges, code controls or authority. Keep exact names/paths/errors reachable on touch or truncation. Preserve model content and continuation.
 
-Bounded redacted Floret edits survive restart/Fork. Both heading states lead with published filename and first known hunk line then call totals (green plus, red minus). Preview available input counts while running. Show Run command with supplied description and command in Details. Distinguish redaction, invalid UTF-8 and truncation. Observe inline size only. Preserve Computer failure/blank/unavailable types and frame/wait/index/read IDs. `completed_reads` describes scope only, granting neither retries nor continuing authority.
+Bounded redacted Floret edits survive restart/Fork. Both headings show published filename, first known hunk line and totals (green plus, red minus). Preview available counts during runs. Run command Details show supplied description and command. Distinguish redaction, invalid UTF-8 and truncation. Observe inline size only. Keep Computer failure/blank/unavailable types and frame/wait/index/read IDs. `completed_reads` describes scope without retry or ongoing rights.
 
 ## Saved output and interruptions
 
-Cards and Details share public file payloads. Navigate confirmed targets only. Show saved diagnostics/partial text on failure, zero lines only for confirmed empty. Retry transient detail failures only. Never reconstruct from current files. Expand local text offline. Details may request authorized metadata. More reads one canonical 8,000-byte page by thread/turn/run/call. Reuse preview diff grids, preserving hunk numbers and decoded code across pages. Mark known omissions only. Reauthorize contiguous next/back. Retain pages on transient failure, clear stale/unauthorized ones. Capture completeness implies neither outcome nor replay.
+Cards and Details share public payloads. Navigate confirmed targets only. On failure show saved diagnostics/partial text. Zero lines requires confirmed emptiness. Retry only transient detail failures. Never reconstruct from current files. Expand local text offline. Details may request authorized metadata. More reads one canonical 8,000-byte page per thread/turn/run/call. Preserve hunk numbers and decoded code across diff grids. Mark known omissions only. Reauthorize contiguous next/back. Retain pages on transient failure, clear stale/unauthorized ones. Completeness implies neither outcome nor replay.
 
-`TARGET_OBSERVATION_UNAVAILABLE` retains diagnosis/actions, not failure count. Report confirmed time/operation exhaustion neutrally, permission/unknown effects as attention, other errors as failures. Original diagnostics keyboard-accessible; never classify legacy prose.
+Keep `TARGET_OBSERVATION_UNAVAILABLE` diagnosis/actions outside failure counts. Treat confirmed time/operation exhaustion neutrally, permission/unknown effects as attention and others as failures. Keep diagnostics keyboard-accessible. Never classify prose.
 
 ## Viewport/input
 
-One scroll owner. [Sequences](flower-tool-sequences.md#geometry-and-input), [child tasks](flower-subagent-detail.md#task-presentation) and [edits](flower-message-editing.md#interaction-and-reading-position) own controls. Tool, thinking and native Goal disclosure pause following at the trigger. Closing may resume the prior live follow only without intervening reading intent. Input/selection pauses follow; clearing selection, layout or runtime cannot resume. [Send/Latest](flower-turn-launcher.md#immediate-send-feedback) restores unless newer reading/navigation. Anchor before paint; autosize holds entry extent.
+[Sequences](flower-tool-sequences.md#geometry-and-input), [child tasks](flower-subagent-detail.md#task-presentation) and [edits](flower-message-editing.md#interaction-and-reading-position) own controls. Tool, thinking and native Goal disclosure pause at trigger. Close restores prior live follow only without newer reading intent. Input/selection pauses until [Send/Latest](flower-turn-launcher.md#immediate-send-feedback) unless superseded by reading/navigation. Anchor before paint. Autosize holds extent.
 
-Main, child and side prose/tools share growth motion. Retarget without changing position or velocity. Critical damping settles 25 px in ~210 ms. Cap ordinary bursts at 0.96 px/ms. Above 624 px allow proportional catch-up, damping naturally as backlog shrinks. Settle 2,000 px within one second without jumping. Cap isolated missed frames at the prior interval and sustained slow cadence at 32 ms/step. Share one geometry frame, deferring scans during motion alone. Position initially, navigate, resize and shrink immediately. Latest takes 220 ms excluding temporary room. Respect reduced motion. Cancel on hide, rebind or disposal.
+Main, child and side prose/tools share growth motion. Retarget continuously in position and velocity. Critical damping settles 25 px in ~210 ms. Cap bursts at 0.96 px/ms. Above 624 px allow proportional catch-up, damping as backlog shrinks. Settle 2,000 px within one second without jumps. Cap isolated missed frames at prior interval, sustained slow cadence at 32 ms/step. Share one geometry frame, deferring scans during motion alone. Position, navigate, resize and shrink immediately. Latest takes 220 ms excluding temporary room. Respect reduced motion. Cancel on hide, rebind or disposal.
 
 ## Thinking and motion
 
-First/last canonical receipt timing survives history, reconnect, restart and Fork. Redi glances during confirmed live thinking and settles on completion, cancellation or disconnect. Explain receipt timing on hover and in the accessible description.
+First/last canonical receipt timing survives history, reconnect, restart and Fork. Redi glances during live thinking, settling on completion, cancellation or disconnect. Explain timing on hover and accessibly.
 
-Keep [thinking records](flower-live-timeline.md) collapsed. Window and reading projections replace committed thinking previews with a byte count. Without a readable source or in history-only shared workspaces, keep the static label. Click, Enter or Space opens a separate [plain-text panel](../../internal/flower_ui/src/FlowerThinkingRecord.tsx) without changing tool inspection. Use shared disclosure motion and respect reduced motion.
+Collapse [thinking records](flower-live-timeline.md). Replace committed previews with byte counts in window/reading projections. Keep static labels for unreadable or history-only shared sources. Click, Enter or Space opens a separate [plain-text panel](../../internal/flower_ui/src/FlowerThinkingRecord.tsx) with shared disclosure and reduced motion, preserving tool inspection.
 
-Keep the inner reading offset for the same mounted record. Restore it after loading and release the text when the close finishes. Reverse an unfinished close in place, rechecking access without resetting the reader's scroll. Changing source, version, thread or connection discards the offset.
+Restore the mounted record’s inner offset after loading. Release text after close. Reverse unfinished closes in place, rechecking access without resetting scroll. Discard offset on source, version, thread or connection change.
 
-Treat the provider's separate presentation text as a private detail. Never use embedded text, signatures, provider state or a preview as a substitute. [Reauthorize](../../internal/ai/flower_history.go) each Floret item text chunk, pin published parent, generation and revision, verify identity, field and UTF-8 extent, then show distinct sources in order. Cancel on close or owner change. Discard stale results and retry locally. Keep details out of message copies and transcript caches.
+Use only private provider presentation text. Never substitute embedded text, signatures, state or previews. [Reauthorize](../../internal/ai/flower_history.go) each Floret chunk, pin published parent/generation/revision, verify identity, field and UTF-8 extent and order distinct sources. Cancel on close or owner change. Reject stale results. Retry locally. Exclude details from copies and transcript caches.
 
-Turn, tool and [sequence headings](flower-tool-sequences.md#geometry-and-input) reserve accessible text and hit area immediately. Sharpen left to right, then fade in the chevron. Preserve common grapheme prefixes across edits and resume interrupted reveals at the visible edge. Skip on clock ticks, history, reconnect, manual disclosure or reduced motion.
+Turn, tool and [sequence headings](flower-tool-sequences.md#geometry-and-input) reserve accessible text and hit area immediately. Sharpen left to right, then fade in chevron. Preserve shared grapheme prefixes and resume at visible edge. Skip ticks, history, reconnect, manual disclosure and reduced motion.
 
-Fresh activity entrances take at most 360 ms and reserve room over 220 ms. Keep one claim through promotion and settlement. Hidden, restored or late mounts beyond 450 ms consume the claim statically. Auto-fold waits for fresh title motion and reading protection. Only prose presentation waits for sequence close. Deliver failures, approvals and actions immediately. Release motion on hide, navigation and disposal.
+Fresh activity enters within 360 ms, reserving room over 220 ms. Claim once through promotion and settlement. Hidden, restored or late mounts beyond 450 ms consume statically. Auto-fold respects title motion and reading protection. Only prose waits for sequence close. Show failures, approvals and actions immediately. Release on hide, navigation and disposal.
 
 # Boundaries
 
@@ -55,6 +55,6 @@ Presentation adds no canonical lifecycle, reconstructed input or file/process/ap
 
 # Evidence
 
-[Reading sequence tests](../../internal/envapp/ui_src/src/ui/FlowerSurface.readingSequence.browser.test.tsx) check per-frame geometry, identity and read counts. [Publication qualification](../../scripts/check_flower_reply_publication.mjs) exercises a real file detail through streamed prose and completion over HTTP/SSE with an isolated provider.
+[Reading sequence tests](../../internal/envapp/ui_src/src/ui/FlowerSurface.readingSequence.browser.test.tsx) cover frame geometry, identity and reads. [Publication qualification](../../scripts/check_flower_reply_publication.mjs) checks real file detail through HTTP/SSE prose and completion with an isolated provider.
 
-flowerScrollTail.ts and streamingStability browser/frame tests cover layout, retargeting, displacement, selection and cancellation. tool_activity_details.go owns source projection; flowerActivityTitleReveal.ts/activityTyping browser tests cover provenance, geometry, navigation/preferences and cleanup.
+flowerScrollTail.ts and streamingStability tests cover frames, retargeting, selection and cancellation. tool_activity_details.go projects sources. flowerActivityTitleReveal.ts/activityTyping tests cover provenance, geometry, preferences, navigation and cleanup.

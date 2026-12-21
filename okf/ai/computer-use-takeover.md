@@ -7,31 +7,29 @@ reviewed_at: "2026-12-21"
 ---
 # Summary
 
-Floret owns questions, answers and continuation; Redeven owns authorized computer effects and private media. Answers pass unchanged without granting authority or replay. Password controls establish secret_input, not login intent. Existing explicit login consumers remain supported.
+Floret owns questions, answers and continuation. Redeven controls effects and private media. Forward answers unchanged. They confer no authority and never trigger replay. Keep questions independent of tool outcomes. Password fields signal secret_input. Preserve explicit login consumers.
 
 # Contract
 
 ## Operation facts and independent questions
-Return assistance facts for password/one-time-code controls, secure native fields, missing permissions and explicit takeover. Allow reads within budget. Explain persistent failures without invented inspection steps.
+Report password, OTP, secure native fields, missing permissions and explicit takeover. Allow budgeted reads. Explain persistent failures without inventing checks.
 
-NativeWindow maps foreground/window changes to `target_focus_changed`, disabled monitoring to `input_monitor_unavailable` and private control to `user_control`. Reuse canonical paused assistance. A fresh recovery observation clears the local latch and rechecks privacy/grants under Runtime control. Describe the state check without attributing user intent. Keep tool outcomes and show waiting only on questions.
+NativeWindow maps foreground/window changes to `target_focus_changed`, disabled monitoring to `input_monitor_unavailable` and private control to `user_control`. Reuse canonical assistance. Fresh observation clears the latch and rechecks privacy/grants. Avoid intent inference. Show waiting only for questions.
 
 ## One canonical provenance resolver
-Use `resolveComputerInputEvidence` alone. Titles, wording, addresses and refs grant nothing. Keep scoped setup acknowledgements bound to history.
+Only `resolveComputerInputEvidence` resolves provenance. Titles, wording, addresses and refs grant nothing. Bind setup acknowledgements to history.
 
 ## Answer, observe, continue or stop
-Preserve question IDs, choices and editor. Setup failure allows retry, close, answer, Stop or switching threads. Keep controls process-local.
+Keep controls process-local. Failed setup allows retry, close, answer, Stop or thread switch. Preserve questions, IDs, choices, values and drafts across settings or choice changes. Show required writing and optional writing on Other. Require explicit install answers.
 
 ## Recover a browser connection
-A thread keeps its selected target ID across Runtime restarts. An extension may retry the confirmed transport five times with increasing delays before relying on its periodic alarm. Discovery matches the browser library and native page identity. A match without a live executor requires reselection. Recheck identity, permissions and ownership at selection and observe before further input. Never repeat an uncertain effect or substitute a similar tab.
+Target IDs survive restart. Retry confirmed extension transport up to five times with backoff before periodic alarms. Match browser library and native page. Reselect on executor loss. Check identity, owner and grants, then observe before input. Never substitute tabs or replay uncertain effects.
 
-Show a browser settings link on a model question only when it explicitly cites a published browser failure in that turn. A later successful selection supersedes the failure. Keep the settings shortcut on the failed tool itself. An independent question never inherits a browser failure from its turn. Direct tool assistance uses the originating call. Opening settings or reconnecting cannot answer a question, grant access or choose a tab.
+Show a browser settings link on a model question only for an explicitly cited, published failure from that turn. A later successful selection supersedes it. Keep the failed tool's shortcut and bind direct assistance to its call. Settings and reconnection never answer a question, grant access or choose a tab.
 
-Keep model questions and their answer values intact even when they cite a failure. Show the text editor for required writing and reveal optional writing when the user chooses Other. Preserve drafts across settings and choice changes. Installation choices require explicit answers.
+Offer continuation only for unresolved requests matching their computer call, turn and run. Require one non-secret connection/control selection bound to question ID and value. Recheck request, page and grants. Ignore results after prompt or thread changes.
 
-Only an unresolved tool request matching its own computer call in the same turn and run can offer a continuation. Require a single non-secret select response for connection or control. Bind the action to its question ID and value. Check the current request, page identity and permissions again before continuing. Ignore stale results after a prompt or thread change.
-
-Built-in Chromium admission verifies the exact target and context. Retry only transient read-only page probes. Release failed directory connections and retain the failure stage, completed actions and cleanup outcome. Keep debugger details private.
+Built-in Chromium verifies exact target/context. Retry only transient read-only page probes. Release failed directory connections. Report stage, completed actions and cleanup without debugger details.
 
 # Boundaries
 

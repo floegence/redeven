@@ -11,17 +11,17 @@ Runtime reports service protocol, independent component version, compatibility e
 
 # Contract
 
-Update snapshot fields and generated schemas together to avoid reconnect loops on unknown keys. The current `compatibility_contract.json` requires epoch 77, with 9–76 admitted for upgrade only. Selected earlier requirements still apply.
+Update snapshot and generated schemas together to prevent unknown-key reconnect loops. `compatibility_contract.json` requires epoch 77 (9–76 upgrade only). Retain these requirements.
 
-- Epoch 35. Require peers supporting explicit [reasoning](../ai/model-reasoning-runtime.md#selection-controls) `on` for Redi and Desktop model sources alongside default, off, effort and budget.
-- Epoch 59. Desktop and Env App share the OpenAI picker. Saved registries require [account selection or new registration](../ai/chatgpt-account-lifecycle.md#account-lifecycle). Upgrade old Desktop before Redi access.
-- Epoch 65. Require backend `default_fetch_source` in [provider search policies](../ai/model-web-search.md).
-- Epoch 67. Append new pins to [endpoint order](../ui/flower-thread-sidebar.md). Confirm only complete matching changed ranks and revisions.
-- Epoch 71. [Gateway status](../gateway/gateway-desktop-interactions.md) exposes collections only. Separate durable joining/joined/removal from per-attachment controller phases. Stopped Runtime cannot report connected.
+- 35. Support explicit [reasoning](../ai/model-reasoning-runtime.md#selection-controls) `on` alongside default, off, effort and budget for Redi and Desktop sources.
+- 59. Desktop and Env App share OpenAI picker. Require [account selection or new registration](../ai/chatgpt-account-lifecycle.md#account-lifecycle) for saved registries and upgrade old Desktop before Redi.
+- 65. Require backend `default_fetch_source` in [provider search policies](../ai/model-web-search.md).
+- 67. Append [endpoint order](../ui/flower-thread-sidebar.md) pins. Confirm only complete matching changed ranks and revisions.
+- 71. [Gateway status](../gateway/gateway-desktop-interactions.md) exposes collections only. Separate durable joining/joined/removal from attachment phases. Never report stopped Runtime connected.
 
 # Boundaries
 
-Portal fences Provider authorization. Gateway versions fence only their attachment and transport. Gateway neither manages Runtime lifecycle nor supplies startup prerequisites. No v1 lifecycle fallback.
+Portal fences Provider access. Gateway versions govern attachment and transport only. Gateway supplies no Runtime lifecycle or startup requirements. No v1 fallback.
 
 # Evidence
 

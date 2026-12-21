@@ -7,37 +7,37 @@ reviewed_at: "2026-11-28"
 ---
 # Summary
 
-Redi tracks draft and thread directories. Env App routes folder, terminal and copy actions for external paths. Private paths open authorized temporary files in the conversation panel. The [conversation sidebar](flower-thread-sidebar.md#directory-view) can override the directory for one new draft independently of preferences.
+Redi tracks draft/thread directories. Env App opens external folders, terminals and copy actions. Private paths open authorized temporary files in conversation. [Sidebar](flower-thread-sidebar.md#directory-view) can override one draft independently of preferences.
 
 # Contract
 
 [Directory selection](filesystem-picker-navigation.md) owns validation.
 
 ## Header and new-conversation entry points
-Use a borderless folder/name button for external paths in full-page headers. Welcome shows picker and accessible × even on mobile without persistent full path. Only confirmation remembers a real directory. Clear persists temporary-workspace mode across restart.
+Use borderless folder/name button for external paths in full headers. Welcome shows picker and accessible × even on mobile. Hide persistent path. Remember real directories on confirmation only. Clear persists temporary mode across restart.
 
-Ordinary chats inherit the remembered choice on missing `working_dir`. Explicit empty overrides it. Without selection show “None selected” and no browsing root. Created chats keep immutable cwd (selected directory or own scratch). `project_dir` groups only.
+Missing `working_dir` inherits ordinary chat preference, explicit empty overrides. Show “None selected” without browsing root. Freeze created cwd to selected directory or own scratch. `project_dir` only groups.
 
 ## Directory and menu ownership
-Right-click captures thread/directory without loading, selecting or acknowledging. Prevent retargeting and nested menu propagation. Copy/cancel restores valid trigger focus without scrolling.
+Right-click captures thread/directory without loading, selection or acknowledgement. Block retargeting/nested propagation. Copy/cancel refocuses valid trigger without scroll.
 
-Keep thread pinning here and favorites in filesystem surfaces/picker.
+Pin threads here, favorite paths in Files/picker.
 
-Localize “Reference”, “Copy ID”, “Open folder”, “Open terminal”, “Copy path”, “Copy”, “Pin”/“Unpin”, “Stop” and “Delete” identically across hosts. Keep target path, permission reasons and deletion confirmation explicit.
+Share localized “Reference”, “Copy ID”, “Open folder”, “Open terminal”, “Copy path”, “Copy”, “Pin”/“Unpin”, “Stop” and “Delete”. Show target path, permission reasons and deletion confirmation.
 
-Align published icons and labels. Check one-line fit in every shipped locale with real floating layer. Allow future labels to wrap.
+Align published icons/labels. Verify one line in actual floating layer across locales. Allow future wrapping.
 
 ## Destination behavior
-Reuse Activity Files window/geometry or start a new Terminal session. Create matching Workbench widget. Preserve request IDs, lazy loading, admission and persistence. Pass ThreadID for threads and captured project path for groups. Drafts cannot start terminals.
+Reuse Activity Files window/geometry or start new Terminal. Create matching Workbench widget. Preserve request IDs, lazy loading, admission and persistence. Pass ThreadID or captured group path. Drafts cannot launch terminals.
 
 ## Availability and recovery
-Check browse and terminal separately. Explain errors and disabled actions. Never substitute Home. Reuse transport, process, access and persistence without local queues, mirrors or retries.
+Check browse and terminal independently. Explain failures/disabled actions. Never substitute Home. Reuse transport, process, access and persistence without local queues, mirrors or retries.
 
 # Boundaries
 
-Directory callbacks express product navigation, not file-action authorization or AI execution.
+Callbacks navigate only. They authorize no files or AI execution.
 
-[Surface lifecycle](workbench-composition.md#surface-lifetime), [terminal interaction](workbench-terminal-interaction.md) and [Activity companion](flower-activity-companion.md#companion) own destination placement and retained product state.
+[Surface lifecycle](workbench-composition.md#surface-lifetime), [terminal interaction](workbench-terminal-interaction.md) and [companion](flower-activity-companion.md#companion) own placement and retention.
 
 # Evidence
 

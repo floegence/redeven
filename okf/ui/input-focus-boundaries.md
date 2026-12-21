@@ -12,18 +12,18 @@ Published Floe owns focus presentation; Redeven supplies layout, semantic state 
 # Contract
 
 ## One visible boundary
-Ordinary inputs, textareas, and native selects consume Floe's default rule. Focus never changes border width, padding, or dimensions.
+Use Floe defaults on inputs, textareas and native selects. Focus preserves border width, padding and size.
 
-Redi's lightweight permission trigger deliberately stays transparent and marks keyboard focus with a label underline instead of a filled capsule.
+Underline the transparent Redi permission trigger label on keyboard focus.
 
-Redi's transcript viewport retains keyboard focus for scrolling and its context menu, but paints no outer focus outline or shadow: the clipped scroll boundary must not turn Floe's generic focus ring into a horizontal line above the composer. This exemption belongs only to the transcript viewport; its interactive descendants retain their keyboard indicators.
+Keep Redi transcript keyboard scrolling and context menu. Omit the viewport’s outer outline/shadow so clipping cannot leave a line above the composer. Preserve all descendant indicators.
 
 ## Published ownership
-Desktop Welcome, Env App, and Redi consume the same released Floe dependency. Redi's dedicated chat composer uses the published compound-field boundary. The native caret identifies the focused editor; pointer, keyboard and programmatic focus never restyle its frame. Toolbar controls retain their own focus indicators. Forced colors keep a system-colored boundary even when unfocused. Companion, embedded, approval, and input-request fields retain their own treatment.
+Desktop Welcome, Env App and Redi share released Floe. The dedicated chat composer uses its compound boundary. Only the native caret marks editor focus. Keep frame stable across input methods, toolbar indicators independent and system boundary visible in forced colors even unfocused. Preserve companion, embedded, approval and input-request treatments.
 
 # Boundaries
 
-Third-party frames, separate application views, and editor-internal input carriers retain their own published integration boundaries. This presentation contract changes no IPC, persistence, authentication, or navigation authority.
+Third-party frames, separate views and editor input carriers keep their published boundaries. Preserve IPC, persistence, authentication and navigation authority.
 
 # Evidence
 

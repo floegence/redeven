@@ -13,60 +13,60 @@ Connection-local chips preserve ordered references until Send. Pages add no hidd
 
 ## Reference drafts
 
-Search cwd, bound private scratch results and skip filesystem search for unplaced drafts. Trigger `@` at a collapsed caret outside IME at start or after whitespace. [Project role drafts](../architecture/project-interaction.md) with linked roots accept adjacent CJK text/punctuation and offer roots without cwd. Prioritize repositories and deduplicate directories. Click, Enter or Tab adds an unsent directory reference. Bound results/layout, retry root errors and skip inaccessible children within limits. Fence by draft, scope, engagement and editability. Authorize `file_path`, reauthorize queued Thread/Queue/Reference and read canonically after outbox cleanup.
+At a collapsed caret outside IME, `@` after whitespace or at start searches cwd and bounded private scratch. Skip unplaced drafts. Linked [Project role drafts](../architecture/project-interaction.md) accept adjacent CJK text/punctuation and offer roots without cwd. Rank repositories first. Deduplicate directories. Click/Enter/Tab adds unsent refs. Bound results/layout, retry root failures and skip inaccessible children within limits. Fence draft/scope/engagement/editability. Authorize `file_path`, reauthorize queued Thread/Queue/Reference and read canonically after outbox cleanup.
 
 ## Terminal snapshots
 
-Ask Redi and New chat offer one quote per pristine draft. First use asks. Terminal settings store the device choice to ask, prefer selection then screen, capture only selection or disable automatic quotes. For screen capture while scrolled back, offer visible history and live screen separately. Never scan scrollback. Moving, reopening, removal and existing threads prevent automatic recapture. Explicit selection actions remain available.
+Ask Redi/New chat offers one quote per pristine draft. Ask on first use. Device choices are ask, selection then screen, selection only or off. When scrolled back offer visible history and live screen separately. Never scan scrollback or auto-recapture on move, reopen, removal or existing threads. Allow explicit selection.
 
-Terminal and linked Project composers offer selection, screen and visible history at `@` alongside file and repository choices, even after CJK or without cwd. Resolve on click, Enter or Tab against the same source and draft. Freeze text through output and resize. Only screen previews can refresh from that source. Preserve preview and removal in narrow panes.
+Terminal and linked Project `@` offers selection, screen and visible history beside files/repos even after CJK or without cwd. Click/Enter/Tab resolves against same draft/source. Freeze across output/resize. Only screens refresh from source. Keep preview/removal in narrow panes.
 
-Deduplicate identical text per source and replace its prior screen. Limit terminal quotes to 10,000 Unicode code points per draft. Prefer whole lines from selection start or viewport end. Mark truncation and reject aggregate overflow without mutation. Automatic quotes alone cannot enable Send. Serialize each preview once as a terminal `reference_snapshot`. Keep source identity local. Preserve retry text. Validate read-only previews against the same live or published message. [Live sharing](flower-terminal-activity.md#shared-shell-controls) is independent.
+Deduplicate text per source and replace prior screen. Cap at 10,000 Unicode code points per draft. Prefer whole lines from selection start or viewport end. Mark truncation. Reject aggregate overflow unchanged. Serialize once per terminal `reference_snapshot`. Keep source ID local and retry text fixed. Validate previews against same live/published message. [Live sharing](flower-terminal-activity.md#shared-shell-controls) stays separate.
 
 ## Origin page
 
-Offer New/Side Ask alongside eligible copy/link/quote throughout right-click and keyboard transcript menus, including tables, edges and background. New Ask adds separately removable selection and thread (ID/title), thread alone without selection, nothing for ineligible selection. Private New exports only eligible selected text. Private Side focuses composer or adds local quote/comment. Never auto-send.
+Offer New/Side Ask beside copy/link/quote in keyboard and pointer transcript menus including tables, edges and background. New adds removable selection and thread ID/title, thread alone without selection or nothing for ineligible text. Private New exports eligible text only. Private Side focuses composer or adds local quote/comment. Never auto-send.
 
-One coordinator transfers submitted revisions/refs while accepting new drafts. Isolate files and scroll. First scoped receipt identifies child and transfers next draft. Authorized child queue or published follow-up matching frozen ID releases next send before HTTP receipt. Ignore post-admission errors. Explicitly retry exact uncertain payload. Restore rejected input only into empty editors.
+Transfer submitted revisions/refs while accepting drafts. Isolate files and scroll. First scoped receipt identifies child and moves next draft. Authorized queue or published follow-up matching frozen ID unlocks send before HTTP receipt. Ignore post-admission errors. Explicitly retry exact uncertain payload. Restore rejection only into empty editors.
 
-Share [publication and retry](flower-streaming-stability.md). Reopen via child's queue observer. Display input/status until taken. Preserve chunk offsets and automatically render full replies in place.
+Use [publication and retry](flower-streaming-stability.md) and child queue observer on reopen. Hold input/status until taken. Keep offsets and show full replies in place.
 
-Keep IME and Shift+Enter local. In existing conversations Enter/Send steers, Ctrl+Enter or ⌘+Enter queues. Preserve mode on retry.
+IME and Shift+Enter stay local. Enter/Send steers existing chats, Ctrl/⌘+Enter queues. Retry preserves mode.
 
-Quote pairs one settled selection with editable comment in a removable chip. Keep text/files. Number refs and comments at Send. New opens unsent selection card. Capture authorized visible text only (terminal current screen), excluding replacement editors. Capture Activity on explicit selection-free New/open including close reversal only. Navigation/existing threads add nothing. Automatic refs cannot enable empty Send.
+Quote pairs settled selection and editable comment in a removable chip. Keep text/files. Number at Send. New opens unsent selection card. Capture authorized visible text only (terminal screen), excluding replacement editors. Capture Activity only on explicit selection-free New/open including close reversal. Navigation/existing threads add nothing. Automatic refs alone cannot send.
 
-Side Ask freezes selection and full published UTF-8 SHA-256 across adjacent loaded parts of one message/resource. Read full source by identity/revision on action only. First Send captures committed parent history. Keep admitted question until published. Reauthorize from parent header after close releases observer. Fill narrow region. Freeze ordered child quotes/comments locally with Send key. No nested side panels. [Membership](../ai/flower-thread-fork-coordination.md#parent-scoped-membership) · [Read confirmation](flower-read-state.md)
+Side Ask freezes selection and full published UTF-8 SHA-256 across adjacent loaded parts of one message/resource. Read full source by ID/revision only on action. First Send captures committed parent history. Retain admitted question until publication. Close releases observer. Reauthorize from parent header. Fill narrow region. Freeze ordered child quotes/comments locally with Send key. No nested panels. [Membership](../ai/flower-thread-fork-coordination.md#parent-scoped-membership) · [Read confirmation](flower-read-state.md)
 
 ## Global Ask Redi
 
-Floe chooses nearest declared source/keyboard owner across portals, no fallback page. Palette/Mod+Shift+J accepts valid or empty source; open creates nothing, repeat focuses. Retarget replaces auto refs/capture, preserves text/model/manual files. Pending/unknown Send locks target; new editable target gets new key.
+Floe picks nearest declared source/key owner across portals without page fallback. Palette/Mod+Shift+J accepts valid or empty source. Open creates nothing, repeat focuses. Retarget replaces auto refs/capture only. Retain text/model/manual files. Pending/unknown Send locks target. Rekey new editable targets.
 
-`FlowerContextSource` binds bounded preview/send text; resource change, not geometry, fences screenshot. Retry keeps command/staging. Answers never auto-capture. Desktop child exposes credential-free title/URL, no shell IPC. Exclude external apps; opaque embeds expose host facts only. Automation gets removable workflow snapshot, Tessiven version/object. Wait for pending selection/submission; only admission clears refs.
+`FlowerContextSource` bounds preview/send text. Resource changes fence screenshots. Retry keeps command/staging. Never auto-capture answers. Desktop child exposes credential-free title/URL without shell IPC. Exclude external apps. Opaque embeds expose host facts. Automation adds removable workflow snapshot, Tessiven version/object. Await pending selection/submission. Clear refs only on admission.
 
 ### Web Service identity
 
-Managed snapshot binds `managed_web_service`, `runtime_ref`, `owner=managed_service`, exact `resourceId` and allowlisted deployment/status/cwd/port. Workspace is not install/source cwd. Manual `port_forward` distinct; names confer no authority.
+Bind `managed_web_service`, `runtime_ref`, `owner=managed_service`, exact `resourceId` and allowlisted deployment/status/cwd/port. Separate workspace from install/source cwd and manual `port_forward`. Names grant nothing.
 
 ### Explicit screenshots
 
-Camera only. Cancel/error/retarget fence capture and retain draft. Desktop validates WebContents/region/privacy/PNG before/after. Browser requires exact picker/Region Capture, drains pre-crop frames and checks fresh crop rate. Release tracks/frames. Hide then restore prompt before encoding. Pixels grant no DOM access or redaction guarantee.
+Camera only. Fence cancel/error/retarget and retain draft. Desktop rechecks WebContents/region/privacy/PNG before and after. Browser requires exact picker/Region Capture. Drain pre-crop frames and verify fresh crop rate. Release tracks/frames. Restore hidden prompt before encoding. Pixels imply no DOM access or guaranteed redaction.
 
 ## Reference previews and thread references
 
-Frozen text selectable/scrollable with error/truncation. Release image URLs on close/replace/dispose; bound other media. Header identifies target/close/navigation. Thread menu appends without selection/send. Serialize identity, not path. [Thread tools](../ai/flower-thread-queries.md) authorize; draft owns dedupe/remove/recovery.
+Keep frozen text selectable and scrollable. Mark errors/truncation. Retire image URLs on close/replace/dispose. Bound media. Show target/close/navigation. Thread menu appends ID without selecting or sending. [Thread tools](../ai/flower-thread-queries.md) authorize. Draft owns dedupe/removal/recovery.
 
 ## Context actions
 
-Validate ordered refs/`UserInput.Context` before serialization. Reject forged/malformed/unknown, retain draft, omit unsupported fields. `assistant.ask.flower` carries target/source/presentation/items. Runtime authorizes route independently for file path, terminal selection, process and bounded Git/Environment snapshots. Confirm absence. Authenticate author guidance. Source conversation only on first accepted new-thread Send when explicitly provided. [Frozen annotation](../ai/flower-plugin-generation.md#visual-revision) can be repaired text-only, independent of composer. Active work queues in durable outbox.
+Before serialization validate ordered refs/`UserInput.Context`. Reject forged/malformed/unknown, keep draft and omit unsupported fields. `assistant.ask.flower` carries target/source/presentation/items. Runtime checks route separately for file, terminal selection, process and bounded Git/Environment snapshots. Confirm absence. Authenticate author guidance. Explicit source conversation applies only on first accepted new-thread Send. [Frozen annotation](../ai/flower-plugin-generation.md#visual-revision) supports text-only repair outside the composer. Queue active work durably.
 
 ## Context-menu discovery
 
-Freeze target, anchor and selection. Name destinations. Transcript New references current thread, Side opens child draft, list New references row. Elsewhere share Ask. Layer portals over cards. Retain menus on scroll. Check native owner. Host chrome covers remote pixels/foreign frames.
+Freeze target, anchor and selection. Name destinations. Transcript New references thread, Side opens child draft, list New references row. Elsewhere share Ask. Keep menus over cards through scroll. Check native owner. Host chrome covers remote pixels/foreign frames.
 
 # Boundaries
 
-Refs/search/labels cannot change cwd/routing/permissions/upload owner. Floret owns history; companion/outbox own placement/admission recovery.
+Refs/search/labels cannot change cwd/routing/permissions/upload owner. Floret owns history. Companion/outbox own placement and recovery.
 
 # Evidence
 
-check-ask-flower-previews.mjs uses a scripted provider. check-ask-flower-resources.mjs compares real model/preview/canonical/provider for same-name resources with in-memory credentials. Composer/context/native/browser and flower_file_context_integration tests cover scope/restart. Automation final-adapter tests cover embedded refs.
+check-ask-flower-previews.mjs uses a scripted provider. check-ask-flower-resources.mjs checks same-name resources across model/preview/canonical/provider using volatile credentials. Browser/native and flower_file_context_integration cover scope/restart. Automation tests verify embedded refs.

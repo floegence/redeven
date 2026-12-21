@@ -7,7 +7,7 @@ reviewed_at: "2026-11-17"
 ---
 # Summary
 
-Floret owns canonical Goal, model tool, reflection and completion; Redeven authorizes and presents facts. Stop/navigation/recovery remain usable; unresolved requests never imply successful mutation. Stop cancels execution and reflection; deletion only cancels future Goal checks.
+Floret owns Goals, tools, reflection and completion. Redeven authorizes and presents them. Keep Stop, navigation and recovery available. Unresolved requests never imply successful mutation. Stop cancels execution and reflection. Deletion cancels only future checks.
 
 # Contract
 
@@ -15,19 +15,19 @@ Floret owns canonical Goal, model tool, reflection and completion; Redeven autho
 [Manual compaction](model-context-usage-and-compaction.md#manual-compaction) defaults to explicit `continue_goal`. Retry/restart use canonical preparation and confirmed tools.
 
 ## Goal ownership and execution
-Floret journals user and model changes by request ID and expected version. Unfinished Goals survive continuation and context restoration.
+Floret journals changes by request ID and expected version. Unfinished Goals survive continuation and restore.
 
-Show an applied model setting once in continuous Activity with agent attribution and objective detail. Match Floret's unique tool item across pages/deferred text by thread, turn, run and source call. Use mutation rows for paired deletions and separate rows for user edits. Preserve unbound changes, conflicts, review evidence and failed/uncertain calls.
+Show applied model settings once with agent and objective in Activity. Match across pages/deferred text by thread, turn, run and source call. Pair deletions with mutations. Separate user edits. Keep unbound changes, conflicts, review evidence and failed/uncertain calls.
 
 ## Interaction and recovery
-Typed or selected `/goal` inserts a chip sharing editor type and line box. Preserve composer, footer and transcript geometry through single-line edits and exit. Autosize multiline input normally. Sync native conversion immediately so empty drafts show the localized placeholder.
+Typed or selected `/goal` inserts a chip matching editor type and line box. Keep composer, footer and transcript stable on single-line edits/exit. Autosize multiline input. Sync conversion immediately for localized empty placeholder.
 
-Use current confirmed reading interest for the popup. Confirm through the same coordinator before editing, explicitly on unbounded adapters. Auxiliary reads cannot change membership. Preserve drafts on conflict or binding failure. Review current Goal on version conflict. Retry with exact thread validation and existing uploads.
+Use confirmed reading interest for the popup. Reconfirm before edits via the same coordinator, explicitly on unbounded adapters. Auxiliary reads cannot change membership. Preserve drafts on conflict or binding failure. Review version conflicts. Validate thread and reuse uploads on retry.
 
 # Boundaries
 
 ## Todo
-Default tools, capability lists and prompts omit `todo_write` and Todo state. Goal works independently.
+Default tools, capabilities and prompts exclude `todo_write` and Todo state. Goals are independent.
 
 # Evidence
 

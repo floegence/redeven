@@ -14,45 +14,45 @@ Collapsed Redi shows canonical work and local editor intent. A retained textarea
 ## Presence
 ### Desktop island
 
-Derive status and read visibility from the list. Keep ≤12 in-memory notices until identity/access changes. Skip baseline. Notify only on transitions to input/approval or active→terminal. Preserve focus and chat. Hover/filter never selects, reads detail or acknowledges. Require explicit engagement. Compact editor rules cover independent previews.
+Use list status and read visibility. Keep ≤12 volatile notices until identity/access changes. Skip baseline. Notify only on input/approval entry or active→terminal. Hover/filter preserves chat/focus without selection, detail reads or acknowledgements. Apply compact rules to previews.
 
 ### Status and live output
 
-Prioritize running, queued, attention, unread failure, unread cancellation, unread completion, unavailable then idle. Show structured title (or actionable failure), extra count and localized badge. Omit redundant title only for identical thread or no selection. Preserve accessible text. Chevron opens selection. Expand current progress without raw thinking. Preserve state/focus under reduced motion and forced colors.
+Order running, queued, attention, unread failure/cancellation/completion, unavailable, idle. Show title or actionable failure, extra count and localized badge. Omit duplicate title only for same or unselected thread. Keep accessible text. Chevron opens selection. Expand progress without raw thinking. Respect motion/color preferences and focus.
 
 ### Completion acknowledgement
-Only matching, unexpired success observed running while collapsed briefly replaces an idle editor. Exclude history, queued-only work, failure, cancellation, attention and concurrent running/queued work.
+Briefly replace an idle editor only for matching unexpired success observed running while collapsed. Exclude history, attention, queued-only or concurrent running/queued work.
 
 ### Observation and transport
-Reuse workspace SSE and recovery. Expand to request selected detail. Summaries never acknowledge reads.
+Reuse workspace SSE/recovery. Expand for detail. Summaries never acknowledge reads.
 
 ### Composer precedence
-Render one pointer and keyboard target in priority order.
+Offer one pointer/keyboard target in order.
 
-1. Current pending decision over any draft.
-2. Editor for draft, file, reference, focus or IME. Inspect when unavailable.
-3. Eligible running, queued, unread failure or brief completion button.
-4. Ordinary editor or read-only/unavailable inspection.
+1. Pending decision.
+2. Editor for draft, file, reference, focus or IME. Inspect if unavailable.
+3. Running, queued, unread failure or eligible completion button.
+4. Editor or read-only/unavailable inspection.
 
 ## Composer
-Settings recovery replaces compact summary in place. Keep Retry and active Stop reachable. Expand into floating notices.
+Settings recovery replaces compact summary. Keep Retry and active Stop reachable. Expand to floating notices.
 
 ### Retained editor and explicit entry
-Move one editor between views. Retain decision controls and [priority](#presence). Opening never sends, retries or stops.
+Move one editor. Retain decisions and [priority](#presence). Opening never sends, retries or stops.
 
 ### Editor layout and growth
-Leave toolbar left empty. Keep permission/model/reasoning in More through loading/errors. Put guidance and recovery above. Grow multiline input with toolbar movement, preserving editor and removing gaps under short input. Keep full starters on dedicated pages.
+Leave toolbar left empty. Retain permission/model/reasoning in More during loading/errors. Place guidance/recovery above. Move toolbar with multiline growth without remounting editor or leaving gaps. Keep full starters on dedicated pages.
 
 ### Motion and surface treatment
 
-Grow upwards/outwards from stable bottom. Preserve clipping, border, geometry and editor on reversible exit without flashes. Use [shared material](surface-material.md), published forced colors and focus. Keep More ownership across portals. Escape backs one level. Exit disables immediately. Limit transcript gutters to expanded content.
+Grow up/out from fixed bottom. Reverse exits without flashes or changes to clipping, border, geometry or editor. Use [shared material](surface-material.md), published forced colors and focus. More spans portals. Escape backs one level. Disable on exit. Gutter only expanded transcripts.
 
 # Boundaries
 
-Presence is read-only. [Activity companion](flower-activity-companion.md) owns placement and focus; the shared runtime owns transport recovery.
+Presence is read-only. [Activity companion](flower-activity-companion.md) owns placement/focus. Runtime owns recovery.
 
 # Evidence
 
 - `redeven:internal/flower_ui/src/flowerCompanionPresence.ts`
 - `redeven:internal/envapp/ui_src/src/ui/activityFlowerSummary.ts` - Collapsed/expanded projection.
-- `redeven:internal/envapp/ui_src/src/ui/FlowerSurface.companionEntry.browser.test.tsx` - Shell geometry, ten locales, targets, keys, drafts, motion and forced colors.
+- `redeven:internal/envapp/ui_src/src/ui/FlowerSurface.companionEntry.browser.test.tsx` - Geometry, ten locales, input, motion and forced colors.

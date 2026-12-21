@@ -7,29 +7,25 @@ reviewed_at: "2026-10-31"
 ---
 # Summary
 
-ReDevPlugin owns headless Worker lifecycle and durable intervals. A plugin may declare runtime_start, on_demand or interval. The first two use the platform background manager: starts are idempotent, scoped to the installed instance and environment, and independent of visible Activity or Workbench surfaces.
+ReDevPlugin owns headless Workers and durable intervals. runtime_start and on_demand use its background manager. Starts are idempotent per instance and Environment, independent of Activity or Workbench visibility. Ordinary install and enable review authorizes the declared lifecycle.
 
 # Contract
 
-Interval entries require background.method.v1 and background.interval.v1. Declare method and parameters, a synchronous environment job Worker without confirmation/preflight, period 1,000–86,400,000 ms and budget 1–300,000 ms within that period.
+Intervals require background.method.v1 and background.interval.v1. Supply method, parameters, synchronous Environment job Worker without preflight/confirmation, period 1,000–86,400,000 ms and budget 1–300,000 ms within period.
 
-ReDevPlugin durably claims before dispatch, serially per instance. Wait one period before first run and after each completion. Coalesce missed periods. Restart retains completed plans and marks unfinished claims unknown. Later intervals neither replay nor resolve them. Disable, uninstall, replacement and revocation fence and cancel exact work. Host drains before closing state.
+Claim durably before serial per-instance dispatch. Wait one period initially and after completion. Coalesce missed runs. Preserve completed plans on restart. Mark unfinished claims unknown without later replay or resolution. Disable, uninstall, replacement and revocation fence and cancel exact work. Drain before closing state.
 
-Redeven applies method effects to a snapshot of validated Runtime LocalMax intersected with the Env App cap. Deny admin and unknown effects. Environment jobs use no user session, cached authority or overrides. ReDevPlugin verifies owner, package trust, grants, revisions, admission and claim. Filesystem, process, secret and network access still require their adapters' approvals, including live sessions where required. File and connection approvals keep owner and lifetime.
-
-Ordinary install/enable review authorizes the declared lifecycle. Disable stops it. Permission loss blocks dispatch but preserves enabled intent.
+Intersect validated Runtime LocalMax snapshot with Env App cap. Deny admin and unknown effects. Jobs use no user session, cached authority or overrides. Permission loss blocks dispatch but preserves intent. ReDevPlugin checks owner, trust, grants, revisions, admission and claim. File, process, secret and network adapters retain approval scope, lifetime and live-session requirements.
 
 # Presentation
 
-Localize cadence in install review. Disclose method, period and budget on expansion. Refresh owner inventory for `background_interval` status (scheduled with next run, running, stopped or blocked). Show prior failure/unknown without Retry. Old diagnostics never override status. Keep process diagnostics separate.
+Localize cadence in review. Expand method, period and budget. Refresh owner inventory for `background_interval` (scheduled with next run, running, stopped or blocked). Prior failures/unknowns offer no Retry or status override. Separate process diagnostics.
 
 # Boundaries
 
-ReDevPlugin owns scheduling through recovery and contiguous store migration. Redeven owns policy and controls. Applications own business state. See [integration](plugin-platform-integration.md), [process sessions](plugin-process-sessions.md) and [host boundary](redevplugin-boundary.md).
+ReDevPlugin schedules, recovers and migrates. Redeven enforces policy. Apps own business state. See [integration](plugin-platform-integration.md), [process sessions](plugin-process-sessions.md) and [host boundary](redevplugin-boundary.md).
 
 # Evidence
 
-- ReDevPlugin 3.11.0 published BackgroundModule.Policy, verified summaries and inventory status.
-- 3.11.1 admits declared environment-private storage by active durable claim. Management still needs a session. Failure diagnostics use the closed platform contract.
-- `background_policy_adapter_test.go` checks immutable caps, absent policy and sessionless cancellation.
-- Inventory/security and AppManagement browser tests check state, changes, disclosure, narrow layouts and both themes.
+- ReDevPlugin 3.11.0 publishes BackgroundModule.Policy, verified summaries and status. 3.11.1 admits declared Environment-private storage by active durable claim. Management requires sessions. Diagnostics follow closed platform contracts.
+- `background_policy_adapter_test.go` checks immutable caps, absent policy and sessionless cancellation. Inventory/security and AppManagement browser tests cover state changes, disclosure, narrow layouts and themes.

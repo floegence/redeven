@@ -13,36 +13,36 @@ Use coordinated published ReDevPlugin Go/npm/Rust/machine artifacts. Failed bind
 
 ## Ownership and availability
 
-ReDevPlugin owns identity, [packages](redevplugin-package-lifecycle.md), registry, grants, confirmation, leases, sandbox, [storage](storage-ownership.md), networking, execution and revocation. Bound bootstrap credentials before readiness. [Adapters](redevplugin-redeven-adapters.md), [workflows](automation-workflows.md) and [plugin Redi](../ai/flower-plugin-conversations.md) bind product context and admission to upstream intervals, agent.work and agent.conversation.
+ReDevPlugin owns identity, [packages](redevplugin-package-lifecycle.md), registry, grants, confirmation, leases, sandbox, [storage](storage-ownership.md), networking, execution and revocation. Bound bootstrap credentials before readiness. [Adapters](redevplugin-redeven-adapters.md), [workflows](automation-workflows.md) and [plugin Redi](../ai/flower-plugin-conversations.md) bind product admission to intervals, agent.work and agent.conversation.
 
-Limit initialization to 10s. Unwind failures, preserve cancellation, close integration and fence late results. Plugin outage leaves ordinary work available. `RUNTIME_UNAVAILABLE` blocks execution. Report rejected writes as not_committed and unreadable inventory as unavailable.
+Initialize within 10s. On failure unwind, honor cancellation, close and fence late results. Keep ordinary work available. `RUNTIME_UNAVAILABLE` blocks execution. Report rejected writes as not_committed and unreadable inventory as unavailable.
 
-Released transports honor proxy/PAC, OS DNS/VPN and explicit bindings. Check even private destinations against grants, redirects, origins, bytes/hash, quotas, revision and revocation. Require manifest v10 with `app.app_id` even for historical packages. Inventory, recovery and execution share runnable-record validation. Deleted records retain only revocation/data ownership. Mount published origins/handlers without rewriting packages, ambient credentials or execution on download.
+Honor proxy/PAC, OS DNS/VPN and explicit bindings. Check grants, redirects, origins, bytes/hash, quotas, revision and revocation even for private destinations. Require manifest v10 and `app.app_id` across historical inventory, recovery and execution. Retain deleted records only for revocation/data ownership. Mount published origins/handlers without rewrites, ambient credentials or execution on download.
 
 ## Runtime and authoring
 
-Use versioned author references and method examples. Expose one current authorization snapshot and registered adapters without duplicating grants or reading private DBs. Inspection cannot execute or establish readiness. Development Host isolates resources without installed grants. Commit choices atomically at install.
+Use versioned author references and examples. Expose current authorization and adapters without copying grants or opening private stores. Inspection cannot run code or attest readiness. Isolate development from installed grants. Commit install choices atomically.
 
-[Build tooling](../operations/redevplugin-cross-build.md) owns compiler/probes/cache. Upstream owns invocations, modules/fuel and signed deadlines. Pure Web needs no Worker. Poll only used methods. Last receiver drains calls/cancellation. Separate slot/frame/origin and authority/resource/business traffic. Silence gives no latency bound.
+[Build tooling](../operations/redevplugin-cross-build.md) owns compiler/probes/cache. Upstream owns invocation, modules/fuel and signed deadlines. Pure Web needs no Worker. Poll used methods only. Last receiver drains calls/cancellation. Separate slot/frame/origin and authority/resource/business traffic. Silence implies no latency bound.
 
-[Package lifecycle](redevplugin-package-lifecycle.md) owns receipts. Preserve opaque workspace/artifact/request/instance IDs. Use published CLI with explicit cwd/source, defaulting to thread scratch. Resolve projects from current SourceScope or fail `PLUGIN_WORKSPACE_UNAVAILABLE` before admission. Enforce approvals and atomic close-on-exec author locks. Accepted builds/reads survive disconnect for their owner. Preview/install require fresh channel. Refresh retains drafts/selection. Reconcile uncertainty, never infer absence from failure. Draft deletion preserves installs.
+[Package lifecycle](redevplugin-package-lifecycle.md) owns receipts. Preserve opaque workspace/artifact/request/instance IDs. Give published CLI explicit cwd/source, default thread scratch. Resolve current SourceScope or fail `PLUGIN_WORKSPACE_UNAVAILABLE` before admission. Require approvals and atomic close-on-exec author locks. Owned builds/reads survive disconnect. Preview/install need fresh channels. Refresh preserves drafts/selection. Reconcile uncertain outcomes without assuming absence. Draft deletion preserves installs.
 
 ## Web resources and review
 
-Honor SDK storage/settings lifetimes, read-only and SQL limits. Bind binary/WS and parent query/event/cancel to exact gateway/scope/session, grants and quotas. Block malformed, stale or plugin-origin management. `INVALID_RESPONSE` proves neither empty data nor success. Rebuild to change SDK. Qualify independent and reopened stores. Watches lack journal guarantees.
+Respect SDK storage/settings lifetimes, read-only and SQL limits. Bind binary/WS and parent query/event/cancel to gateway/scope/session, grants and quotas. Reject malformed, stale or plugin-origin management. `INVALID_RESPONSE` proves neither emptiness nor success. Rebuild for SDK changes. Qualify independent/reopened stores. Watches lack journal guarantees.
 
-Check menu/selection source, port, frame, handle, sequence, geometry and mode revision. Upstream intercepts input and owns inspection cursor. Redeven draws annotations without granting authority. Ordinary packages need no registration/signature. [Market](plugin-market-consumption.md) supplies provenance only.
+Validate menu/selection source, port, frame, handle, sequence, geometry and mode revision. Upstream owns input and cursor. Annotations grant nothing. Ordinary packages need no registration/signature. [Market](plugin-market-consumption.md) supplies provenance only.
 
 ## Frozen visual comments
 
-[AppCreationWorkspace](../../internal/envapp/ui_src/src/ui/apps/AppCreationWorkspace.tsx) retains one PNG and ≤20 ordered regions grouped by description. Element clicks alone retain bounded historical DOM hints in normalized preview coordinates. Drag or geometry edits keep pixels only. Mark original pixels. Exclude chrome, overlays and exiting menus. Stale frame/viewport or capture failure preserves the screenshot.
+[AppCreationWorkspace](../../internal/envapp/ui_src/src/ui/apps/AppCreationWorkspace.tsx) keeps one PNG and ≤20 ordered regions grouped by description. Only element clicks retain bounded historical DOM hints in normalized preview coordinates. Drag/edit keeps pixels only. Mark originals excluding chrome, overlays and exiting menus. Preserve screenshot on stale frame/viewport or failed capture.
 
-Floe displays and exports identical blue/white outlines and numbers. Schema 3 requires complete comments, groups, both images, artifact/generation/version, dimensions and hashes. IndexedDB, bounded restart and schema 1/2 migration preserve bytes, selections, text, IDs and hints. [Visual comments](../ui/plugin-visual-comments.md) owns gestures, explicit exit, quiet restore and geometry. [Plugin Redi](../ai/flower-plugin-conversations.md) owns preview routing and authority.
+Floe renders and exports identical blue/white outlines and numbers. Schema 3 requires complete comments, groups, both images, artifact/generation/version, dimensions and hashes. IndexedDB restart and schema 1/2 migration preserve bytes, selections, text, IDs and hints. [Visual comments](../ui/plugin-visual-comments.md) owns gestures, exit, restore and geometry. [Plugin Redi](../ai/flower-plugin-conversations.md) owns routing and authority.
 
 # Boundaries
 
-Never edit opaque SQL/generations or mint tokens/grants. Reject legacy, wrong, drifted, tampered or future stores unchanged. Upstream owns job history and recovery. Adapters may submit Automation work without retaining user sessions or replaying unknown writes. Separate platform/runtime signing, leases and containment from package admission.
+Reject incompatible, drifted or tampered stores unchanged. Never edit opaque SQL/generations or mint tokens/grants. Upstream owns job history and recovery. Submit Automation without retaining sessions or replaying uncertainty. Separate platform/runtime signing, leases and containment from admission.
 
 # Evidence
 
-Dependency/session tests check coordination. Author-restart checks surviving children and same-draft restart. Model acceptance requires canonical completion, real `app.author` and installed review/update/delete. [Comment qualification](../../scripts/check_plugin_comment_interaction.mjs) checks entry, DOM hover geometry, selection, recovery and quiet restore with trusted input, published Host and dedicated iframe. App, session and screenshot carrier are fixtures. Qualify native capture separately. Use isolated profiles/mock credentials, never user keychains.
+Dependency/session tests check coordination. Author-restart checks children and same-draft restart. Model acceptance requires canonical completion, real `app.author` and installed review/update/delete. [Comment qualification](../../scripts/check_plugin_comment_interaction.mjs) checks entry, DOM hover, selection and quiet recovery via trusted input, published Host and dedicated iframe with fixture App, session and screenshot carrier. Qualify native capture separately. Isolate profiles and mock credentials without user keychains.

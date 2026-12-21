@@ -16,44 +16,28 @@ Registry owns allocations, transactions and identity. Fresh backend facts govern
 `ServiceFacts` reports presence, ownership, runtime state, inspection completeness, references and time.
 
 ### Review and execution
-Read-protected `GET /managed-web-services/{id}/inspection` shares list facts without caching.
-
-Preserve unrelated lifecycle transactions.
-
-See [resource ownership](#resource-ownership) for instance and legacy boundaries.
+Read-protected `GET /managed-web-services/{id}/inspection` shares uncached list facts. Preserve unrelated transactions and [resource ownership](#resource-ownership).
 
 ### Uninstall transaction
-Use `runtime_manifest_json`, operation coordinator and event stream.
+Use `runtime_manifest_json`, operation coordinator and event stream. Name reuse never transfers deletion consent.
 
-Name reuse never transfers deletion consent.
-
-Attribute blockers and specific inspection errors to each resource. Show identity and reason in the drawer. Retain removes only that deletion requirement. Pending review disables confirmation without loading copy or footer movement.
-
-Allow detachment during unresolved review.
+Show blockers, identity and inspection errors per resource. Retain waives only that deletion. Pending review permits detachment but disables confirmation without loading copy or footer movement.
 
 ### Management archives and access
-Registry v4 adds `active`, `detached` and `uninstalled`. Only active records require authorized Forwards and count for template uniqueness.
-
-Names, ports and cached reachability prove no ownership.
+Registry v4 adds `active`, `detached` and `uninstalled`. Only active records require authorized Forwards and template uniqueness. Names, ports and reachability prove no ownership.
 
 ## Resource ownership
 ### Instance allocation
-Bind new Hosts to `instances/<service-id>/data`.
-
-Verify native identity and service/resource/generation labels on creation.
-
-Reject unsupported external Compose capabilities under template policy.
+Bind Hosts to `instances/<service-id>/data`. Verify native identity and service/resource/generation labels at creation. Reject external Compose capabilities outside template policy.
 
 ### Observation and deletion
-Match container native ID, managed name and service label exactly.
-
-Expose selected container ID, state, ports and service IDs only. Exclude arbitrary labels and secrets.
+Match native container ID, managed name and service label. Expose only selected ID, state, ports and service IDs.
 
 # Boundaries
 
-`portforward_registry_v2` 3→4 atomically preserves bindings, configuration, private-file refs, operation history and locations. Roll back failures. Reject unknown versions and drift read-only. Desktop/Runtime epoch 15 covers management.
+`portforward_registry_v2` 3→4 preserves bindings, config, private-file references, history, paths and volume names atomically. Roll back failures. Reject unknown versions and drift without writes. Desktop/Runtime epoch 15 introduced management.
 
-Keep volume names and directories intact during upgrade. Uninstall retains data/workspace by default. Never remove another container for cleanup. [Management recovery](#management-recovery) owns confirmation, journal resume, archive navigation and preservation.
+Retain data/workspace on uninstall by default. Never remove other containers. [Management recovery](#management-recovery) owns confirmation, journal resume, archives and preservation.
 
 # Evidence
 

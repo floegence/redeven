@@ -7,7 +7,7 @@ reviewed_at: "2026-10-22"
 ---
 # Summary
 
-Publish running, result and error as ordinary Redi tool observations with tool and target IDs, location, approval, summary and attachment descriptor. Render these observations from the existing workspace stream and resolve screenshots through the canonical attachment preview.
+Publish running, result and error as Redi tool observations with tool and target IDs, location, approval, summary and attachment descriptor. Render from the existing workspace stream. Resolve screenshots via canonical attachment preview. Persist workspace events only.
 
 # Contract
 
@@ -15,7 +15,7 @@ Never add lifecycle SSE, poll state or infer target from a window.
 
 # Boundaries
 
-Runtime owns execution and provenance. Redi renders and controls. Only workspace events persist. Ephemeral target frames grant no authority and stay outside timeline and replay.
+Runtime owns execution and provenance. Redi renders and controls. Ephemeral frames grant no authority and stay outside timeline/replay.
 
 # Evidence
 

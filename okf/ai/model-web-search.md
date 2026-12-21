@@ -7,17 +7,17 @@ reviewed_at: "2026-10-22"
 ---
 # Summary
 
-Redeven resolves provider/model search preferences once for settings and turns; final tools drive prompt/wire. Floret v7.40.2 validates hosted events against frozen requests. Undeclared hosted execution fails because remote effects cannot safely be assumed absent.
+Redeven resolves provider/model preferences once for settings and turns. The final advertised tool set determines the prompt and wire request. Floret v7.40.2 checks hosted events against frozen requests. Fail undeclared execution due to uncertain remote effects.
 
 # Contract
 
-Provider configuration is web_search with enabled and source fields; source is native or brave. Both switches must be enabled.
+Enable provider and model switches. Set `web_search.enabled` and `source` (`native` or `brave`).
 
-Diagnostics expose reviewed structured fields or a safe typed classification, never arbitrary upstream error text.
+Expose only reviewed diagnostic fields or safe typed classifications.
 
 # Boundaries
 
-Model inventory and selected membership belong to [Model directory and selection](model-directory-and-selection.md). Shared controls and keyboard/touch behavior belong to [Redi provider configuration](../ui/flower-provider-configuration.md#provider-configuration).
+[Directory](model-directory-and-selection.md) owns inventory and selection. [Provider configuration](../ui/flower-provider-configuration.md#provider-configuration) owns keyboard/touch controls.
 
 # Evidence
 

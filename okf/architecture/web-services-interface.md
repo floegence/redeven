@@ -22,15 +22,15 @@ Show conclusion, resources and actions in one drawer. Replace inspection only wi
 
 ## Templates and versions
 
-Use Floe Tabs and one focus target per dropdown. Separate source, installed state, availability and selection. Restore focus/selection on return. Reset disclosure on template change. Align desktop actions. On narrow screens place secondary above full-width primary in reading order with ≥44 px targets.
+Use Floe Tabs, one focus target per dropdown and distinct source/install/availability/selection states. Restore focus and selection on return. Reset disclosure on template change. Align desktop actions. Stack secondary before full-width primary on narrow screens with ≥44 px targets.
 
-Scroll directory and detail separately. Show release/state, trust, source, platform and expandable artifact ID. Mark selection with fill/check independently of focus or install. Start review at heading without stealing directory focus. Preserve place/actions during refresh and verification. [Release selection](managed-service-release-discovery.md) governs update/stop.
+Scroll directory and detail independently. Show release/state, trust, source, platform and expandable artifact ID. Separate fill/check selection from focus and install. Start review at heading without taking directory focus. Retain position/actions during refresh and verification. See [Release selection](managed-service-release-discovery.md).
 
 ## Installation feedback
 
-Keep one service/Environment header and stable workspace/version rows. Show full assignment before inputs/consent. Keep required notices and path warnings visible. Edits invalidate admission only. Renew via prior review without claiming path. Offer Retry retaining inputs or another directory for inaccessible paths.
+Keep one service/Environment header and stable workspace/version rows. Show assignment before inputs and consent. Keep notices and path warnings visible. Edits invalidate only admission. Renew from prior review without claiming path. Retry with inputs intact or change inaccessible directory.
 
-Dismiss cancels preparation. Only Back returns to catalog. Fence replies by drawer, identity and permission. Require fresh click on exact plan. [Progress](managed-service-operation-progress.md#install-admission-and-handoff) owns row, receipt lookup and handoff. Never auto-open on completion.
+Dismiss cancels preparation. Only Back restores catalog. Fence replies by drawer, identity and permission. Require fresh exact-plan click. [Progress](managed-service-operation-progress.md#install-admission-and-handoff) owns row, receipt lookup and handoff. Never auto-open.
 
 ## Execution feedback
 Preserve reading position in one bounded command/output viewport. Unknown totals show bytes and indeterminate bar. Derive speed from measured bytes. Cached pulls show zero transfer. Separate layer counts.
@@ -41,4 +41,4 @@ Localize backend facts and actions. Keep entrance errors readable and retryable.
 
 # Evidence
 
-WebServicesPage.browser.test.tsx covers themes, localized paths, keyboard/accessibility/consent, preparation/retry/handoff and desktop/narrow layouts. managedServiceInstallPreparation.test.ts verifies exact inputs, stable paths, expiry/fencing/effect-free retry. ManagedServiceOperation.browser.test.tsx verifies fixed output using recorded Docker transfers.
+WebServicesPage.browser.test.tsx checks themes, localization, keyboard accessibility, consent, retries, handoff and responsive layouts. managedServiceInstallPreparation.test.ts checks inputs, paths, expiry, fencing and safe retry. ManagedServiceOperation.browser.test.tsx checks output with recorded Docker transfers.

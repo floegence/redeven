@@ -7,30 +7,30 @@ reviewed_at: "2026-12-09"
 ---
 # Summary
 
-Redeven owns configuration, credentials and Redi readiness across every settings entrypoint and provider-bundle save. Floret's public runtime contract is unchanged. Invalid saves preserve configuration and credentials; authentication/network failures remain execution errors.
+Redeven validates configuration, credentials and Redi readiness across settings and bundle saves. Invalid saves preserve existing configuration and credentials. Authentication/network failures are execution errors. Floret’s public contract is unchanged.
 
 # Contract
 
 ## Readiness and saving
-Readiness checks stored secrets and selected catalog membership.
+Check stored secrets and selected catalog membership.
 
 | Field | Rule |
 | --- | --- |
-| API key | Required for local providers except Ollama/custom compatible. Desktop and Redeven AI sources retain separate session authority. |
-| Base URL | Optional adapter default for OpenAI/Anthropic/Gemini; explicit HTTP(S) otherwise. |
-| Display name | Optional; derive from provider type/identity. |
-| Models | Explicit named list or selected_models, including empty selection. Legacy exclusion profiles require review. Preserve unavailable selections without inventing capacity. |
-| Limits | Published defaults may supply omitted limits. Explicit compatible/OpenRouter/xAI/Groq/Ollama models and custom catalog entries require context. Unknown discoveries require context, output and tools capability; reviewed models retain optional output limits. |
-| Brave key | New or stored key required when Brave search is enabled. |
+| API key | Required locally except Ollama/custom compatible. Desktop and Redeven AI retain session authority. |
+| Base URL | Adapter default for OpenAI/Anthropic/Gemini or explicit HTTP(S) for all. |
+| Display name | Defaults to provider type/identity. |
+| Models | Named list or `selected_models`, possibly empty. Review legacy exclusions. Preserve unavailable choices without inventing capacity. |
+| Limits | Allow published defaults. Explicit compatible/OpenRouter/xAI/Groq/Ollama and custom entries require context. Unknown discoveries need context, output and tools capability. Reviewed output limits stay optional. |
+| Brave key | New or stored key when enabled. |
 
 Google Interactions follows [native endpoint rules](model-provider-surface-and-history.md#google-gemini).
 
 ## Kimi Code
-`kimi_code` requires its subscription key, official China/global coding endpoint and six reviewed identities, limits and efforts. A 1M override grants no entitlement. Reject unknown IDs, thinking-off and response-ID continuation during preparation.
+`kimi_code` requires subscription key, official China/global coding endpoint and six reviewed IDs, limits and efforts. A 1M override grants nothing. Reject unknown IDs, thinking-off and response-ID continuation at preparation.
 
 # Boundaries
 
-[Model directory](model-directory-and-selection.md) owns discovery and membership. Check external edits, reject incomplete saves and keep secret patches separate.
+[Directory](model-directory-and-selection.md) owns discovery and membership. Check external edits, reject incomplete saves and separate secret patches.
 
 # Evidence
 

@@ -13,40 +13,38 @@ App Center binds drafts to private Redi conversations. Use released ReDevPlugin 
 
 ## Upstream workflow and authority
 
-Restrict `redeven-app-authoring` and `app_author_*` to authenticated active App creation threads under normal permissions. Settings may browse/disable the skill. Use released guides without host checkout. Preserve identity/data and choose the smallest suitable template. Pure Web supports private resources without Worker. WASM needs published tools and verified runtime. Report missing capabilities.
+Limit `redeven-app-authoring` and `app_author_*` to authenticated active App creation threads under normal permissions. Settings may browse/disable. Use released guides without checkout. Preserve identity/data. Pick the smallest suitable template. Pure Web permits private resources without Worker. WASM needs published tools and verified runtime. Report gaps.
 
-Upstream owns doctor/build/test/package, watch, roots, candidates and sessions. Preserve drafts/frames through builds and roots across restart. Reset destroys data. Standalone Apply is manual. Review connections.
+Upstream owns doctor/build/test/package, watch, roots, candidates and sessions. Retain drafts/frames across builds and roots across restart. Reset destroys data. Apply standalone manually. Review connections.
 
-Bind one [private conversation](flower-plugin-conversations.md) and opaque workspace per draft. Page past owned/deleting/deleted roots. Preserve embed on empty reconnect. Route `/plugin` before model setup. Attach ordinary refs only to new first sends without adoption, deletion or synthetic prompts.
+Bind one [private chat](flower-plugin-conversations.md) and opaque workspace per draft. Skip owned/deleting/deleted roots. Keep embed on empty reconnect. Route `/plugin` before model setup. Attach ordinary refs only on first send without adoption, deletion or synthetic prompts.
 
-Map authenticated `app.author` to `work_binding` ModelContextSnapshot. Floret tracks chronology. Continue over authenticated Environment HTTP. Freeze create and bind owner/user/Environment before settings. Reconcile by original request without turn replay. Keep [scratch](flower-task-files.md) as the default cwd. Both [sandbox modes](tool-permission-runtime.md) allow read/write access to the active draft’s source through the current owner and thread binding. Resolve the source again at execution and reject redirects inside the private workspace. Keep siblings and parent metadata private. Admitted builds/captures can outlive disconnect under original owner/current policy. Retry preserves failed records/options and rechecks authorization and session install readiness.
+Map authenticated `app.author` to `work_binding` in Floret’s chronological ModelContextSnapshot. Continue via authenticated Environment HTTP. Freeze create and bind owner/user/Environment before settings. Reconcile original requests without replay. Default cwd to [scratch](flower-task-files.md). Both [sandboxes](tool-permission-runtime.md) permit current owner/thread read/write to active draft source. Resolve again at execution. Reject redirects and protect siblings/parent metadata. Admitted builds/captures may survive disconnect under original owner/current policy. Retry retains failures/options and rechecks authority and install readiness.
 
 ## Capability references and preview facts
 
-`app_author_get_status` returns released guides and `author_preview`. `app_author_read_guide` requires owner, read and catalog ID. Show version, declarations, upstream ref and host notes. Bind inspection to artifact/generation/instance/hash/auth revisions/time. Bindings grant nothing. Declared development resources need no install grant. Distinguish undeclared, denied, missing adapter, unavailable and unapplied. Filter exact matches. Retain identity, blockers, counts and full result despite truncation. Past rejections show only method/reason/code/time. Inspection has no effects. Use released `agent.configure` and [preview checks](../ui/plugin-creation-interaction.md).
+`app_author_get_status` returns guides and `author_preview`. `app_author_read_guide` needs owner, read and catalog ID. Show version, declarations, upstream ref and notes. Bind read-only inspection to artifact/generation/instance/hash/auth revisions/time without grants. Declared dev resources need no install grant. Separate undeclared, denied, missing adapter, unavailable and unapplied. Filter exactly. Preserve identity, blockers, counts and result across truncation. Limit past rejections to method/reason/code/time. Use released `agent.configure` and [preview checks](../ui/plugin-creation-interaction.md).
 
 ## Candidate and installation lifecycle
 
-Preview may reuse versions. Changed releases require higher SemVer with stable identity. Host inspects builds/captures. Preserve `ready_for_install` and structured `installation_check` (passed, failed, interrupted, not run) through log truncation. Repair rejections without changing frames/grants. Build meaningful milestones with real data. [Live build visibility](../ui/plugin-build-visibility.md) remains proposed.
+Only previews may reuse versions. Changed releases need higher SemVer and stable identity. Inspect builds/captures. Retain `ready_for_install` and `installation_check` (passed, failed, interrupted, not run) across truncation. Repair without changing frames/grants. Build milestones with real data. [Live visibility](../ui/plugin-build-visibility.md) remains proposed.
 
-Delete freezes admission, reconciles create/install including unknowns, cancels/deletes owned thread then removes workspace. Resume by stage. Preserve installations and review legacy deletion equally.
+Delete freezes admission, reconciles create/install unknowns, cancels/deletes owned thread then removes workspace. Resume by stage. Keep installs. Review legacy deletes equally.
 
 ## Visual revision
 
-Freeze [reviewed](../ui/plugin-visual-comments.md) original, annotated PNG and text outside composer with [trusted geometry](../architecture/redevplugin-boundary.md#frozen-visual-comments). Never send on partial upload. Retain command/file IDs on unknown ACK. Snapshots grant no authority.
+Freeze [reviewed](../ui/plugin-visual-comments.md) original, annotated PNG and text outside composer with [trusted geometry](../architecture/redevplugin-boundary.md#frozen-visual-comments). Require full upload. Keep command/file IDs on unknown ACK. Snapshots grant nothing.
 
 ## Delivery
 
-Before first runnable milestone create purpose-specific standalone `ui/assets/app-icon.svg`. Locked build ships SVG and 256×256 PNG at `presentation.icon.path=ui/assets/app-icon.png`. Reject stock, invalid, active/external or disguised raster. Inspect 16/24/32px in both themes. Preserve unrelated icon. Platform PNG/WebP rules unchanged.
+Before first run create custom standalone `ui/assets/app-icon.svg`. Locked builds ship SVG and 256×256 PNG at `presentation.icon.path=ui/assets/app-icon.png`. Reject stock, invalid, active/external and disguised raster icons. Check 16/24/32px in both themes. Preserve unrelated icons and platform PNG/WebP rules.
 
-Deliver source/package at requested destination. Center reviews exact bytes; install approval, execution grants and auto-update eligibility are independent. Ordinary packages need no publisher signature; platform/runtime releases remain verified. Use canonical Floret approvals; reconcile uncertainty. Check real sandbox content, not fixture geometry.
+Deliver source/package as requested. Center reviews exact bytes. Separate install, execution and auto-update grants. Only ordinary packages may omit publisher signatures. Use Floret approvals. Reconcile unknowns. Verify real sandbox content.
 
 # Boundaries
 
-No direct registry writes, minted tokens, product-route assets, inspection/source-policy bypass, broker-external grants or business adapters before platform context. Shared mechanics belong upstream. Development evidence is not release signing/packaging.
+No direct registry writes, minted tokens, product-route assets, inspection/source-policy bypass, broker-external grants or business adapters before platform context. Upstream owns shared mechanics. Dev evidence cannot sign/package releases.
 
 # Evidence
 
-`author_capabilities_test.go` covers declared access and undeclared diagnostics. Encoding tests verify identity, partial markers and full output. Browser acceptance covers grant-free preview, install review and deterministic native execution.
-
-`system_skills/redeven-app-authoring/SKILL.md` and authoring tests govern scope. `author_icon_qualification_test.go` checks packaging. `AppFlowerAdmission` uses fixtures, `AppCanvasWorkflow` real WebGL. `desktop/scripts/check-plugin-comment-capture.mjs` checks chrome-free capture after query navigation. `plugin_comment_image_integration_test.go` verifies immutable admission and restart.
+`system_skills/redeven-app-authoring/SKILL.md`, `author_capabilities_test.go` and `author_icon_qualification_test.go` cover scope and packaging. Compare `AppFlowerAdmission` fixtures with `AppCanvasWorkflow` WebGL. `desktop/scripts/check-plugin-comment-capture.mjs` and `plugin_comment_image_integration_test.go` check chrome-free capture, admission and restart.

@@ -7,21 +7,21 @@ reviewed_at: "2026-12-15"
 ---
 # Summary
 
-Every Redi run profile shares one host English base prompt defining assistant identity, resource boundaries and rendering syntax. The model chooses its workflow and output form from user intent and current context. Tool capabilities and runtime facts do not impose a general file-delivery workflow.
+Redi profiles share an English host prompt for identity, resource boundaries and rendering syntax. The model chooses workflow and output from user intent and current context. Tool capabilities and runtime facts impose no general file-delivery workflow.
 
 # Contract
 
-Define [HTML previews](../ui/flower-inline-media.md) and absolute links (angle brackets for spaces/parentheses). Explain setup when relevant. `file_present` declares eligible locations, excluding [scratch](flower-task-files.md). Keep domain results in [work profiles](../architecture/flower-work-profiles.md).
+Explain [HTML previews](../ui/flower-inline-media.md), absolute links (angle brackets for spaces/parentheses) and relevant setup. `file_present` excludes [scratch](flower-task-files.md). See [work profiles](../architecture/flower-work-profiles.md) for domain results.
 
-Capture owner and project rules in Floret `TurnInput.Context`. Retry/Fork use admitted input. Exclude personal rules from isolated plugins. Replace prior lists. Traverse authorized roots/worktrees root-to-target, AGENTS.md first, deduplicating identical sibling bodies. Report gaps or overflow while allowing unrelated work.
+Replace owner/project rules in Floret `TurnInput.Context`. Retry/Fork reuse admitted input. Isolated plugins exclude personal rules. Walk authorized roots/worktrees root-to-target, AGENTS.md first. Deduplicate sibling bodies. Report gaps/overflow. Continue unrelated work.
 
-Share 48 KiB/batch across targeted and pre-write reads. Search uses smaller limits. Floret budgets rendered requests. Missing/revoked guidance defers affected edits without writes. Show sources to model only. Recheck versions. Credit intact admissions or current execution results in the originating model request. Resend lost guidance. For omitted new bodies require consecutive pages from line one, proving delivery without simultaneous residency. `REDEVEN_FLOWER_RULE_DELIVERY=explicit` disables automatic mid-turn bodies for new executions. Separate rule edits, never replay patches or interpret shell syntax. Rules convey no grants.
+Targeted/pre-write reads share 48 KiB/batch. Search uses less. Floret budgets requests. Defer edits missing current guidance. Show sources only to model. Recheck versions. Credit intact admissions or current results in originating requests. Resend losses. Omitted bodies need consecutive pages from line one without simultaneous residency. `REDEVEN_FLOWER_RULE_DELIVERY=explicit` disables automatic mid-turn bodies for new executions. Separate rule edits. Never replay patches, parse shell syntax or infer grants.
 
-Resolve [plugin skills](flower-agent-plugins.md) by installation and current authority. Cards never activate them. Report cwd/project/scratch/shell/roots/permissions without endpoint IDs or device comparisons. Terminal is local. [Environment skill](redeven-env-operations.md) owns configured targets and refs. Separate observations from inference/advice. Reread gaps only. Computer selection/help bounds discovery, refs, images, coordinates and downloads. Reauthorize historical primitives.
+Resolve [plugin skills](flower-agent-plugins.md) by installation and authority. Cards never activate. Report cwd, project, scratch, shell, roots and permissions without endpoint IDs/device comparisons. Terminal stays local. [Environment skill](redeven-env-operations.md) owns targets/refs. Separate facts from inference/advice. Reread gaps only. Computer selection/help bounds discovery, refs, images, coordinates and downloads. Reauthorize history.
 
 # Boundaries
 
-Redeven owns product guidance and adapters. Floret owns interactions, approval, cancellation, validation, Goal and recovery. See [storage](../architecture/storage-ownership.md) for placement and offline relocation. `.agents/skills` is explicitly external.
+Redeven owns guidance/adapters. Floret owns interactions, approval, cancellation, validation, Goal and recovery. [Storage](../architecture/storage-ownership.md) governs placement/offline relocation. `.agents/skills` stays external.
 
 # Evidence
 
@@ -31,6 +31,6 @@ Redeven owns product guidance and adapters. Floret owns interactions, approval, 
 - redeven:internal/ai/output_choice_qualification_test.go
 - redeven:internal/ai/flower_environment_context_integration_test.go
 - redeven:internal/ai/environment_context_qualification_test.go
-- [Evidence decisions](../../internal/ai/tool_evidence_qualification_test.go) and [real dispatch](../../internal/ai/tool_evidence_integration_test.go) distinguish inline evidence, omitted output and retained completion.
+- [Qualification](../../internal/ai/tool_evidence_qualification_test.go) and [dispatch](../../internal/ai/tool_evidence_integration_test.go).
 
-Check the 2,000-byte base across grants, profiles, allowlists and text-only outputs. Require fenced or complete HTML. Opt-in `TestE2E_FlowerOutputChoice` preserves config/secrets and verifies artifacts/content/links against provider, turn, tool and files. `TestE2E_FlowerEnvironmentContext` uses real scratch and synthetic CLI. Git `282f5170020f` retains options/counts. Exclude skips and synthetic receipts from execution evidence.
+Check 2,000-byte base across grants/profiles/allowlists/text-only outputs and fenced/complete HTML. `TestE2E_FlowerOutputChoice` verifies artifacts/links with isolated config and secrets. `TestE2E_FlowerEnvironmentContext` uses real scratch and synthetic CLI. See `282f5170020f`. Exclude skips and synthetic receipts.

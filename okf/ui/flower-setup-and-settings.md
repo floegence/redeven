@@ -13,40 +13,40 @@ Desktop and Environment share one canvas-level Redi welcome with mark, setup tit
 
 ## First-time setup
 
-Show welcome only without selected thread, configured provider or usable model and with Desktop source absent/`not_configured`/`empty`. Local opens settings in *this* surface; remote Desktop offers distinct Desktop and Environment actions. No sync control/starters before configuration. When a model becomes usable, restore retained draft/composer. Configured-model failures belong in settings/menu recovery.
+Welcome requires no selected thread, configured provider or usable model and Desktop source absent/`not_configured`/`empty`. Open local settings in place. Remote Desktop separates Desktop/Environment actions. Hide sync/starters until configured. Restore draft/composer on readiness. Recover configured models via settings/menu.
 
 ## Starter tasks
-Four editable drafts cover current-folder understanding, connected computer, installed applications and folder organization. Names/dates alone never justify deletion. The [companion](flower-activity-companion.md#companion) omits the grid.
+Offer editable drafts for current folder, connected computer, installed apps and folder organization. Names/dates alone never justify deletion. Omit grid in [companion](flower-activity-companion.md#companion).
 
 ## Settings composition
-Redi settings include Models (`ai`), Providers (`flower_providers`) and Permissions (`flower_permissions`). Environment/Desktop add Browser and desktop and Extensions. Route setup, model management, credentials, recovery and valid legacy `ai` provider resources to Providers.
+Redi includes Models (`ai`), Providers (`flower_providers`) and Permissions (`flower_permissions`). Environment/Desktop add Browser and desktop and Extensions. Route setup, models, credentials, recovery and valid legacy `ai` provider resources to Providers.
 
-Share snapshot, drafts and pending saves. Separate personal defaults, suggestions and global rules from environment model even with Desktop source. Order Providers by Add, connections, catalog updates and model files. Permissions sets new-chat tools/approvals independently of Environment Permission Policy. Keep disclosure in switch rows, block duplicate changes and revert failed immediate saves.
+Share snapshot, drafts and pending saves. Separate personal defaults, suggestions and global rules from environment model even with Desktop source. Order Providers by Add, connections, catalog updates and model files. Permissions sets new-chat tools/approvals independently of Environment Permission Policy. Disclose inline, block duplicates and revert failed saves.
 
-Admins manage Environment [sandbox network](../ai/terminal-tool-runtime.md) independently in Permissions. The [editor](../../internal/flower_ui/src/settings/FlowerNetworkSettings.tsx) uses `/_redeven_proxy/api/ai/sandbox_network` for GET redacted profile, POST fixed isolated draft test (example.com:443), PUT revision-checked save. Report isolation, virtual addresses, public resolution, CONNECT and HTTPS without conversation grants. Require fresh credentials on endpoint/username change. Route observed terminal denials to workspace access or network settings.
+Admins manage [sandbox network](../ai/terminal-tool-runtime.md) separately in Environment Permissions. [Editor](../../internal/flower_ui/src/settings/FlowerNetworkSettings.tsx) uses `/_redeven_proxy/api/ai/sandbox_network` to GET redacted profile, POST isolated draft test (example.com:443) and PUT revision-checked save. Report isolation, virtual addresses, public resolution, CONNECT and HTTPS without chat grants. Endpoint/username changes require fresh credentials. Route terminal denials to workspace access/network settings.
 
 ## Provider configuration
-[Provider configuration](flower-provider-configuration.md#provider-configuration) owns authentication, layout and connection-before-model sequencing.
+[Providers](flower-provider-configuration.md#provider-configuration) owns authentication, layout and connection before model.
 
-Preview affected models/default before removal. Keep per-brand editor drafts, filtered batch scope and keyboard read-only inspection. Retain failed edits for explicit retry/discard. Confirm saved identity in place.
+Preview affected models/default before removal. Preserve brand drafts, filtered batch scope and keyboard read-only inspection. Retry/discard failed edits explicitly. Confirm identity in place.
 
 ## Retained panels
-Use global [Settings host](runtime-settings.md#host-and-destinations) over retained chat, composer, thread and extensions or bounded standalone modal. Suppress covered read receipts through exit. FlowerSettingsPanel/FlowerSettingsSurface alone owns provider/default edits including accounts and secrets.
+Overlay global [Settings](runtime-settings.md#host-and-destinations) on retained chat, composer, thread and extensions or use bounded standalone modal. Suppress covered receipts through exit. Only FlowerSettingsPanel/FlowerSettingsSurface edits providers/defaults, accounts and secrets.
 
 ## Saving and ownership
 
-Personal Markdown rules bind namespace, Environment and user across both hosts. Store one private `AGENTS.md` per owner under `StateDir/flower-rules`, never mirror to profiles/preferences. Max 16 KiB UTF-8. Read without writing; explicitly save (Ctrl/Cmd+S), empty clears. Revision conflict retains local draft for comparison. Apply on next submitted message; see [rule delivery](../ai/flower-prompt-and-rule-sources.md).
+Bind personal rules to namespace, Environment and user across hosts. Keep one private `AGENTS.md` per owner under `StateDir/flower-rules` (≤16 KiB UTF-8), outside profiles/preferences. Reads never write. Save explicitly (Ctrl/Cmd+S), empty clears. Retain conflicting draft for comparison. [Apply next submission](../ai/flower-prompt-and-rule-sources.md).
 
-Save permissions, model profile and default independently. Coalesce permission changes for 700ms, serialize writes and fence stale responses. Failure restores confirmed value; computer switch also reports error.
+Save permissions, model profile and default separately. Coalesce permissions 700ms. Serialize writes, fence stale replies and restore confirmed value on failure. Computer switch reports error.
 
 # Boundaries
 
-Starter-task selection creates an editable draft, never a turn.
+Starters never submit.
 
-Link external descriptions to single-line permission buttons. Preserve arrow selection and autosave.
+Link external descriptions to one-line permission buttons. Preserve arrow selection and autosave.
 
 # Evidence
 
-- `redeven:internal/flower_ui/src/i18n/flowerSurfaceMessages.ts` - Source.
-- `redeven:internal/flower_ui/src/chat/FlowerSetupWelcome.tsx` - Shared setup composition.
-- `redeven:internal/envapp/ui_src/src/ui/FlowerSurface.setupGuide.browser.test.tsx` - Settings routing and retained draft transition.
+- `redeven:internal/flower_ui/src/i18n/flowerSurfaceMessages.ts`
+- `redeven:internal/flower_ui/src/chat/FlowerSetupWelcome.tsx` - Shared setup.
+- `redeven:internal/envapp/ui_src/src/ui/FlowerSurface.setupGuide.browser.test.tsx` - Routing and draft retention.

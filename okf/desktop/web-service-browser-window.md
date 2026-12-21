@@ -7,32 +7,32 @@ reviewed_at: "2026-11-24"
 ---
 # Summary
 
-With a trusted Desktop Shell bridge, Env App requests a Web Service window. Desktop owns protected views, toolbar, navigation and cleanup on Runtime-authorized routes. Reject invalid navigation. Retry marked failures locally without reauthorization or app restart.
+Env App requests a Web Service window through the trusted Shell bridge. Desktop manages protected views and navigation on Runtime-authorized routes, rejecting invalid navigation. Retry marked failures locally without reauthorization or restarting the app.
 
 # Contract
 
-Show original service origin/current path. Hide listeners, private hosts, `/pf/<id>`, Forward IDs, tickets and bootstrap routes. [Managed opening](../architecture/managed-web-service-opening.md) owns first navigation. Omit Ask Redi. Respect app menus. Native fallback offers edit/copy for editable/selected text only.
+Show service origin/current path. Hide listeners, private hosts, `/pf/<id>`, Forward IDs, tickets and bootstrap routes. [Managed opening](../architecture/managed-web-service-opening.md) owns first navigation. Respect app menus, omit Ask Redi and restrict native fallback to editable or selected text.
 
-For marked failures distinguish connected Environment from unresponsive service. Show requested port and collapse details. Reload/Reconnect retry same authorized target explicitly. Point repeated failures to logs. Recover auth by entrance. Application mode hides addresses but shares admission, route, partition, reuse and teardown.
+Marked failures distinguish connected Environment from stalled service. Show port, collapse details and suggest logs on recurrence. Explicit Reload/Reconnect retries the same authorized target locally. Recover auth via entrance. Application mode hides addresses but shares admission, route, partition, reuse and cleanup.
 
-Strip app proxy-error headers. Only Runtime `X-Redeven-Proxy-Error: port-forward-reserved-path` on main-document HTTP 404 replaces content with scriptless localized explanation. Collapse reason and projected path/query/fragment. Restrict copy to current host document, edits to toolbar. Exclude retry, direct/system browser, mode change and nested Environment access. Preserve through theme/locale changes until navigation.
+Strip app proxy-error headers. Only Runtime `X-Redeven-Proxy-Error: port-forward-reserved-path` on main-document HTTP 404 warrants localized scriptless replacement. Collapse reason and projected path/query/fragment. Copy only from current host document, edit only toolbar. Forbid retry, browser escape, mode changes and nested Environment access. Retain across themes/locales until navigation.
 
 ### Remembering a managed service login
 
-Require fixed entrance from trusted Env root over native local bridge at exact `pf-<forward>.localhost` origin. Bind Desktop user data, Environment/account, independently verified instance, forward, target and hostname. Names/ports grant nothing. Other routes stay temporary. System browsers own logins.
+Require fixed entrance from trusted Env root via native local bridge at exact `pf-<forward>.localhost` origin. Bind Desktop user data, Environment/account, independently verified instance, forward, target and hostname. Names/ports grant nothing. Other routes stay temporary. System browsers own logins.
 
-Opt into site persistence and credentials separately. Transfer only live host-only persistent app cookies from authorized origin. Exclude proxy credentials. Honor native origin/expiry without port migration. Temporary windows bypass profiles and offers, supporting external resources. Disable clears site data. Forget removes logins.
+Separate site and credential consent. Transfer only live host-only persistent app cookies from authorized origin with native expiry and no port migration or proxy credentials. Temporary windows support external resources without profiles or offers. Disable clears site data, Forget removes logins.
 
-Only toolbar saves/fills. Same-origin main-frame submit may stage a bounded one-minute candidate. Expose eligibility only. Offer Remember after user same-origin POST, complete response chain issuing transferable cookie and landing without visible password field. Acceptance carries session, credential option unchecked. Decline writes nothing. Key menu handles other sites.
+Only toolbar saves/fills. Same-origin main-frame submit may stage a bounded one-minute candidate, exposing eligibility alone. Offer Remember after same-origin user POST, full response chain issuing transferable cookie and landing without visible password field. Carry accepted session with credentials unchecked. Decline writes nothing. Use key menu elsewhere.
 
-Confirm replacement. Verify current document, form destination and visible fields in isolated world. Never submit, fill third-party frames/second factors or import deployment secrets. Require OS encryption. Respect logout/revocation. [Titlebar](host-application-titlebar.md) owns controls/recovery. Electron checks `outline-style: none`, stable border and focus contrast across themes.
+Confirm replacement. Check current document, form destination and visible fields in isolated world. Never submit, fill third-party frames/second factors or import deployment secrets. Require OS encryption and honor logout/revocation. [Titlebar](host-application-titlebar.md) owns controls/recovery. Test `outline-style: none`, stable border and focus contrast across themes in Electron.
 
 # Boundaries
 
-B-level protection excludes iframe substitutes and Remote Browser Isolation claims. Session owns browser authorization and persisted mode. Keep route and forward scope.
+Session owns authorization, mode and route/forward scope. B-level protection excludes iframe substitutes and Remote Browser Isolation claims.
 
 # Evidence
 
 - `redeven:desktop/src/shared/desktopShellWebServiceWindowIPC.ts:1` - Source.
 - `redeven:desktop/scripts/check-managed-service-logins.mjs` uses isolated OS account, verified Runtime and upstream Magpie.
-- `redeven:desktop/scripts/check-web-service-reserved-path.mjs` covers native disclosure across themes, four locales and two widths, keyboard, copying, redirects and ordinary 404s.
+- `redeven:desktop/scripts/check-web-service-reserved-path.mjs` checks disclosure across themes, four locales, two widths, keyboard, copy, redirects and ordinary 404s.

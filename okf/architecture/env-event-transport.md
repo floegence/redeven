@@ -7,22 +7,22 @@ reviewed_at: "2026-11-01"
 ---
 # Summary
 
-One Floe HTTP proxy runtime multiplexes all built-in and plugin events per Env App session outside the browser HTTP/1.1 pool. Features cannot retarget identity, consume parallel native slots or fork transport. Request priority alone cannot release those slots.
+One Floe HTTP proxy per Env App session multiplexes built-in and plugin events outside the browser HTTP/1.1 pool. Features cannot retarget identity, consume parallel native slots or fork transport. Request priority alone cannot free slots. Redi uses one workspace stream across threads.
 
 # Contract
 
 ## One session and one request path
-Shell subscriptions use Floe Webapp acquisition on the current Flowersec session and its bounded SSE parser.
+Acquire via Floe Webapp on current Flowersec session with bounded SSE parser.
 
 ## Authority and resource lifetime
-Local issuance limits scope to Env App and plugin APIs plus plugin CSRF and expected-management-revision headers. Require matching signed plugin authority and upload cap remotely. Never reset successful responses before consumption.
+Limit local scope to Env App/plugin APIs plus plugin CSRF and expected-management-revision headers. Require matching signed plugin authority and upload cap remotely. Preserve successful responses until read.
 
 ## Observation and recovery
-Redi keeps one workspace stream across thread changes. Retain transport and cancellation regression coverage.
+Retain transport and cancellation regression tests.
 
 # Boundaries
 
-Observers inherit upstream, session and transport. Ending observation leaves background work running.
+Observers inherit upstream, session and transport. Ending observation leaves work running.
 
 # Evidence
 

@@ -13,38 +13,38 @@ Floe owns graph mechanics; Tessiven owns topology, navigation, lifecycle and sco
 
 ## Canvas surfaces
 
-[Scoped operations](../ai/tessiven-runtime-operations.md) owns Environment authority. Retain visited views, keyed rows, pins, filters and focus. Inactive views are unfocusable; read-only/disconnected cannot mutate. Use declared responsibility icons, reversible archive, explicit tag save/cancel and confirmed Delete. Review removed versions/chats versus retained services/refs; freeze version/target on submit. Busy/stale requires settlement/review. Resume partial cleanup, release Redi cache only after success; see [deletion](../architecture/tessiven-canvas-contract.md#permanent-deletion).
+[Scoped operations](../ai/tessiven-runtime-operations.md) owns authority. Retain visited views, keyed rows, pins, filters and focus. Disable inactive focus and disconnected/read-only writes. Use responsibility icons, reversible archive, explicit tag save/cancel and confirmed Delete. Review removed versions/chats and retained services/refs. Freeze version/target. Await busy settlement or stale review. Resume partial cleanup and release Redi cache only on [deletion](../architecture/tessiven-canvas-contract.md#permanent-deletion) success.
 
-New canvas stays local until explicit Send/Goal. Examples only fill/focus, with no hidden prompt, required directory or claimed resources. Directory picker stages a normalized, deduped absolute reference without changing cwd/text or sending. Fence scope changes. Preserve local draft and existing empty canvases; no precreation history/export. Freeze create ID/payload, bind actual canvas/context to frozen turn/settings before canonical admission. Create retry and send outbox are distinct; late receipt cannot navigate another session.
+Keep new canvas local until Send/Goal. Examples only fill/focus. Never add hidden prompts, require directory or claim resources. Stage normalized unique absolute references without changing cwd/text or sending. Fence scope changes. Preserve drafts and empty canvases. No precreation history/export. Freeze create ID/payload. Bind actual canvas/context to frozen turn/settings before admission. Separate create retry from send outbox. Fence late navigation.
 
 ## Navigation and rendering
 
-Canvas and thumbnail use authored ranks/positions and isolated nodes. Authenticate lists/events/deep links. Never queue offline mutations or replay navigation. Overview has one directed connector per endpoint pair; host focus shows internal relations, never group self-loop. Browsing writes no geometry.
+Honor authored ranks, positions and isolated nodes in canvas/thumbnail. Authenticate lists, events and deep links. Never queue offline writes, replay navigation or persist browsing geometry. Draw one directed overview connector per endpoint pair. Focus shows internal relations without group self-loops.
 
-Single toggle keeps camera and moves only collisions. Collapse all uses expanded container top/center, removing empty bands without rotating/reversing axes; expand all restores canonical layout. Initial collapsed/reopen/thumbnail share reference. Honor explicit layers and directionless coordinates. Only bulk actions refit; direct navigation cancels framing. Reveal relative to group. Animate from painted geometry, preserving focus/reduced motion.
+Single toggle preserves camera and moves only collisions. Collapse all uses expanded top/center, removing empty bands without axis change. Expand all restores canonical layout. Share collapsed/reopen/thumbnail reference. Honor explicit layers and directionless coordinates. Refit only on bulk actions. Navigation cancels framing. Reveal relative to group. Animate from painted geometry preserving focus/reduced motion.
 
-Distinguish dashed groups, neutral entities and declared service kinds. Collapsed groups preview four services and link relationships. Floe owns distinct pins, reciprocal/collinear routes and elbows; crossings are not junctions. Keep 24px corner inset/clearance, 64px spacing and 32px padding. Never merge directed relations.
+Distinguish dashed groups, neutral entities and service kinds. Collapsed groups preview four services and link relationships. Floe owns pins, reciprocal/collinear routes and elbows. Preserve directed relations across crossings without junctions. Use 24px corner inset/clearance, 64px spacing and 32px padding.
 
 ## Document reading
 
-View exact saved YAML lazily in themed read-only viewer with lines/guides/fold/find/default wrap/toggle. Find Escape precedes dialog. Filename binds canvas/version;copy/export original bytes,plain source readable while loading,clipboard errors visible,no revision writes.
+Lazy-load exact saved YAML read-only with theme, lines, guides, fold, find and default-on wrapping. Escape closes Find first. Name by canvas/version. Copy/export original bytes. Keep plain source readable during load. Report clipboard errors. Never write revisions.
 
 ## Relationship summaries
 
-Aggregate canonical endpoints/granularity/kind/exact protocol/locality consistently in canvas/thumbnail. Collapsed cards do not inline relationship tables. The counted relationship entry opens all patterns, exact records, filters, pagination and scoped Redi references. Host inventories retain local route previews. No raw-count header expansion, hover/focus popups or reference truncation.
+Group canonical endpoints, granularity, kind, exact protocol and locality identically across canvas/thumbnail. Replace inline tables on collapsed cards with counted entry opening patterns, records, filters, pagination and scoped Redi references. Retain local route previews. Avoid raw-count header expansion, popups and reference truncation.
 
 ## Redi replies
 
-Many chats, one active root. Use canonical transcript/composer and available thread actions; Desktop uses query-free `flower-threads` GET. Activate selected history before showing composer, new draft only after admission. Busy root/child blocks switch/new; 409 preserves selection without cancellation. Live metadata controls activation. Late receipts refresh, never repost. Ordinary IDs/live receipts cannot expose canvas chat; wait for metadata and retain submitted owner on provisional receipt. Preserve drafts/copy/export/fork.
+Share transcript, composer and authorized actions across chats with one active root. Desktop uses query-free `flower-threads` GET. Activate history before composer, drafts after admission. Busy root/child blocks switch/new. Preserve selection on 409 without cancellation. Gate on live canvas metadata, never ordinary IDs/receipts. Keep submitted owner on provisional receipt. Refresh late receipts without replay. Preserve drafts/copy/export/fork.
 
 # Boundaries
 
-iOS shares TessivenGraph/Floe and validates canvas/version/object messages. Ask focuses without sending;failure no fallback route. Shared groupLayouts mapper,no extra engine/menu/router. Navigation preserves topology; culling retains the inspectable model; indexes bound aggregation. Native hosts share callbacks/styles.
+iOS shares TessivenGraph/Floe, validating canvas/version/object messages. Ask focuses only. No fallback route. Share groupLayouts, callbacks and styles without extra engine/menu/router. Preserve topology and inspectable model through navigation/culling. Index aggregation.
 
 ### Product verification
 
-Dev rendering is not connected Env proof. Both hosts require send/stream/menu checks; model/E2E qualification covers provider create/edit/history/reload/narrow/dark/restart/context receipts. Native process management requires separate real-service/authority/unknown checks. Remove credentials,keep source profiles unchanged.
+Verify connected send, stream and menus on both hosts. Model/E2E checks cover provider create/edit/history/reload/narrow/dark/restart/context receipts. Separately verify native processes against real services, authority and uncertainty. Remove credentials and preserve source profiles.
 
 # Evidence
 
-Overview and group-motion browser suites verify coordinate-authored vertical graphs, all four explicit directions, reopening, manual camera ownership and smooth motion. Kubernetes route-lane browser acceptance checks zero collinear overlap in expanded, collapsed and mixed overviews, every visible host focus, and painted paths after bulk toggles. Graph-polish, arrow-clearance and lifecycle suites verify hierarchy, routing and identity; Desktop IPC verifies native open/close/invalid paths.
+Overview/group-motion suites verify authored vertical graphs, four directions, reopening, camera ownership and animation. Kubernetes tests require zero collinear overlap across expanded/collapsed/mixed overviews, visible hosts and post-toggle paint. Graph-polish, arrow-clearance and lifecycle check hierarchy, routing and identity. Desktop IPC tests native open/close/invalid paths.

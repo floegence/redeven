@@ -8,24 +8,24 @@ reviewed_at: "2026-11-01"
 ---
 # Summary
 
-Redeven owns model and reasoning preferences, credentials, gateway selection and one-shot `/compact` input mapping. Merge settings without overwriting unrelated choices. Floret owns provider-visible context, compaction identity and results, and opaque continuation.
+Redeven merges model/reasoning preferences without disturbing other choices and owns credentials, gateway selection and one-shot `/compact` mapping. Floret owns provider-visible context, compaction identity and results, and opaque continuation across requests.
 
 # Contract
 
 ## Request output budgets
-Pass capability as Floret `ModelMaxOutputTokens`, distinct from input limits, output reservation and explicit request `MaxOutputTokens`.
+Separate Floret `ModelMaxOutputTokens` capability from input limits, output reserve and request `MaxOutputTokens`.
 
 ## Mechanism
-[Reasoning](model-reasoning-runtime.md#runtime-capability) governs capabilities, streams, replay and frozen settings. Reject unsupported state before HTTP. Diagnose serialization, single-call output, approval, dispatch and completion by wire mode and Floret event type, time, batch index and size.
+[Reasoning](model-reasoning-runtime.md#runtime-capability) covers streams, replay and frozen settings. Reject unsupported state before HTTP. Diagnose by wire mode, Floret event type/time and batch index/size.
 
 ## Prompt and repository rule sources
-Follow [Redi policy](flower-prompt-and-rule-sources.md) for tasks, interaction, recovery, complete rule reads and context admission.
+[Task, recovery and full rule admission policy](flower-prompt-and-rule-sources.md).
 
 ## Related provider history
-See [native history](model-provider-surface-and-history.md) for rendering lineage and unavailable tools.
+[Lineage and unavailable tools](model-provider-surface-and-history.md).
 
 ## Related context usage
-See [usage and compaction](model-context-usage-and-compaction.md#usage-and-recovery) for budgets, pressure and capacity failures.
+[Budgets, pressure and capacity failures](model-context-usage-and-compaction.md#usage-and-recovery).
 
 # Boundaries
 
@@ -33,5 +33,5 @@ Diagnostics and live projections confer no scheduling, lifecycle or provider-sta
 
 # Evidence
 
-- `redeven:internal/ai/floret_provider.go:55` - Provider deltas become Floret events, never direct product-state writes.
-- `redeven:internal/ai/prompt_builder.go` - Source.
+- `redeven:internal/ai/floret_provider.go:55` - Deltas become events without direct writes.
+- `redeven:internal/ai/prompt_builder.go` - Prompt.

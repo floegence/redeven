@@ -12,13 +12,13 @@ SSH creation and editing share connection controls, canonical normalizers and th
 # Contract
 
 ## SSH fields and validation
-Pair destination/port and authentication/optional name in [creation](desktop-environment-library.md#adding-an-environment). Suggest hosts on demand. Keep the next input reachable with unmatched text. Explain local password storage in password mode.
+In [creation](desktop-environment-library.md#adding-an-environment) pair destination/port and authentication/optional name. Suggest hosts on demand. Keep next input reachable on mismatch. Explain local password storage.
 
-Order settings by name, connection, authentication, automatic status detection and advanced options. Align leading edges and stack by container width. Floe owns geometry/tabs. Keep settings title in the dialog and only Environment name on hosted resources.
+Order settings by name, connection, authentication, automatic status and advanced options. Align and stack by container width using Floe geometry/tabs. Show settings title only in dialog, Environment name on hosted resources.
 
 # Boundaries
 
-Use secret drafts and registration APIs to retain, replace or remove passwords. Deployment stays with Runtime lifecycle.
+Use registration drafts to retain, replace or remove passwords. Runtime lifecycle owns deployment.
 
 # Evidence
 

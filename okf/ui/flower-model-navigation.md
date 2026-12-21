@@ -13,28 +13,28 @@ Distinguish Desktop and Environment sources, unavailable models and first setup.
 
 ## Mechanism
 
-Show model label without spinner. After first receipt display frozen choices read-only until thread settings arrive. Never reuse them for authority or other threads. Preserve labels and overflow except on real viewport/settings changes. Exclude disabled providers before grouping, search or alias folding. Keep enabled order and unavailable diagnostics. Freeze closing menu until unmount, refocusing visible trigger/More. Distinguish `not_configured`, `missing_keys`, `empty` and transport/protocol errors.
+Keep labels spinner-free. Freeze read-only choices from first receipt until settings arrive. Never reuse as authority or across threads. Change labels/overflow only for viewport/settings changes. Filter disabled providers before grouping, search and alias folding. Preserve enabled order and diagnostics. Freeze exiting menu until unmount, refocusing trigger/More. Distinguish `not_configured`, `missing_keys`, `empty` and transport/protocol errors.
 
 ## Model identity and recovery
 
-Thread snapshots/lists/patches carry `model_id` and `reasoning_selection`. Show missing models disabled, ungrouped and unreplaced. Disabled current providers retain label, status and picker. Send explains options. Confirmed replacement repairs one thread and restores unmoved draft focus. Re-enable from directory. Never default from history. [Reasoning selection](../ai/model-reasoning-runtime.md#selection-controls) governs drafts, loading and submission.
+Thread snapshots/lists/patches carry `model_id` and `reasoning_selection`. Keep missing models disabled, ungrouped and unreplaced. Retain label, status and picker for disabled current providers. Send explains options. Confirm replacement per thread and restore unmoved draft focus. Re-enable via directory. Never default from history. See [Reasoning selection](../ai/model-reasoning-runtime.md#selection-controls).
 
 ## Web search presentation
-Only the [model directory](../ai/model-directory-and-selection.md) server's read-only `web_search` projection enables the shared badge. Ignore brands and names.
+Only server-projected `web_search` in the [model directory](../ai/model-directory-and-selection.md) enables the badge.
 
 ## Permission and navigation
-Below 768px keep permission status and selection in composer More with overflow controls. Disable only permission during save. Prevent duplicates, merge authoritative response and restore confirmed value on failure.
+Below 768px move permission status and picker to composer More. Save once, disabling only permission. Merge confirmed state or revert on failure.
 
-Switch warm sessions without remounting the provider, transcript or composer. Resolve embedded scope and requested thread together, once per navigation. Remember reading state before entering a draft so returning to a warm chat presents its content without an intervening blank or stale frame. Discard stale loads.
+Keep provider, transcript and composer mounted across warm sessions. Resolve scope and thread once together. Save reading state before draft entry. Return without blank or stale frames. Reject stale loads.
 
 # Boundaries
 
-Existing threads launch from their own `model_id`, `reasoning_selection` and `permission_type`. Write changes to thread settings. Keep draft overrides connection-local and separate from Environment defaults.
+Launch existing threads with their own `model_id`, `reasoning_selection` and `permission_type`. Persist edits in thread settings. Draft overrides stay connection-local, separate from Environment defaults.
 
-The compact header reuses one selector and requested, committed, content-presented order.
+One compact selector tracks request, commit and presentation in order.
 
 # Evidence
 
-- `redeven:internal/envapp/ui_src/src/ui/pages/ProjectPresentation.browser.test.tsx` - Embedded reads and frame-by-frame return from drafts.
-- `redeven:internal/envapp/ui_src/src/ui/FlowerSurface.modelMenu.browser.test.tsx` - New/existing, five widths, catalog order, exit, keyboard and delayed focus.
-- `redeven:desktop/scripts/check-flower-model-picker.mjs` - Built Electron desktop/narrow frames and process cleanup.
+- `redeven:internal/envapp/ui_src/src/ui/pages/ProjectPresentation.browser.test.tsx` - Draft return frames.
+- `redeven:internal/envapp/ui_src/src/ui/FlowerSurface.modelMenu.browser.test.tsx` - Five widths, exit, keys and focus.
+- `redeven:desktop/scripts/check-flower-model-picker.mjs` - Electron frames and cleanup.

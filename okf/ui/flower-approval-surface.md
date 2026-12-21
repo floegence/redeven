@@ -13,30 +13,30 @@ Floret's current view governs decisions and tool outcomes. Show canonical Activi
 
 ## Approval presentation
 ### Reading and layout
-Use one keyed list. Group single-request Stop, permissions and decisions in one toolbar. Count queues only. On hover, focus or tap expose exact command copy or [workspace details](../ai/tool-permission-runtime.md#workspace-access). Expand long commands. Escape dismisses hints first. On input-to-approval transition focus the first enabled decision or Stop.
+Use one keyed list. Group Stop, permissions and decisions per request. Count queues only. Hover/focus/tap offers command copy or [workspace details](../ai/tool-permission-runtime.md#workspace-access). Expand long commands. Escape closes hints first. After input focus first enabled decision or Stop.
 
 ### Canonical decisions and drafts
-Keep primary requests visible through `can_approve=false`, immutable adapters, read-only threads and pending detail. Disable all decisions with canonical/read-only reason. Local handoff, consumption, generations and busy state cannot hide them. Keep saved requests answerable.
+Keep requests visible through handoff, consumption, generation changes and busy state. Explain disabled decisions for `can_approve=false`, immutable adapters, read-only threads or pending detail. Keep saved requests answerable.
 
 ### Safe presentation
-One pure presenter uses trusted operation/title/description/command/target/risk fields and independent localized fallbacks. Hide internal names and encoding prefixes. Never parse translations.
+One pure presenter uses trusted operation/title/description/command/target/risk with localized fallbacks. Hide internal names and encoding prefixes. Never parse translations.
 
 ## Input and context
 ### Answering questions
-Ask User tracks choice/custom identity per question. Keep password-field answers only in volatile drafts until canonical resolution or cancellation. Only accepted input creates a user receipt.
+Track choices/custom answers per Ask User question. Keep passwords volatile until canonical resolution or cancellation. Only accepted input yields a receipt.
 
 ### Approving actions
-The [Redi approval surface](#approval-presentation) owns bounded list layout, disclosure, focus and exact batch membership. Share submission guard and canonical reconciliation.
+[Redi approval surface](#approval-presentation) owns bounds, focus, disclosure and batch identity. Share reconciliation.
 
 ### Context and recovery
-Recover restart silently unless content is lost. Offer nonblocking row retry across locales. Allow keyboard focus on the circle and Escape to dismiss details.
+Recover silently after restart unless data is lost. Localize row Retry. Allow circle focus and Escape dismissal.
 
 # Boundaries
 
-[Input and context](#input-and-context) owns input/approval/chat priority and submission guard. The UI owns drafts, disabled reasons, focus and row commands only. Never grant permission, infer risk from names, persist secrets, settle locally, create lifecycle rows, block navigation or change typed Respond.
+[Input and context](#input-and-context) owns input/approval/chat priority and submission guard. UI owns drafts, disabled reasons, focus and row commands. Never grant rights, infer risk by name, persist secrets, settle locally, add lifecycle rows, block navigation or change typed Respond.
 
 # Evidence
 
-- `redeven:internal/flower_ui/src/FlowerSurface.tsx` - Source.
+- `redeven:internal/flower_ui/src/FlowerSurface.tsx`
 
-- `redeven:internal/envapp/ui_src/src/ui/InterfaceCoordination.browser.test.tsx` - Tests.
+- `redeven:internal/envapp/ui_src/src/ui/InterfaceCoordination.browser.test.tsx`

@@ -7,48 +7,48 @@ reviewed_at: "2026-12-20"
 ---
 # Summary
 
-Explicit model, directory and model-owned reasoning choices are remembered per authenticated namespace, endpoint and user. The originating surface consumes its authoritative response/settings revision without reloading shared model resources; other surfaces refresh persisted preferences.
+Remember explicit model, directory and per-model reasoning choices per authenticated namespace, endpoint and user. Apply authoritative settings revision at the source without reloading shared models. Other surfaces refresh saved preferences independently.
 
 # Contract
 
 ## Ownership and persistence
-`ai_conversation_preferences` belongs to product schema v11. Transactional v10→v11 validates source/target shapes, preserves data and never infers preferences from old threads. Missing stable scope cannot read another user's defaults.
+Schema v11 owns `ai_conversation_preferences`. Atomic v10→v11 checks both shapes and preserves data without deriving defaults from history. Missing stable scope grants no cross-user defaults.
 
 ## Global settings
-Settings → Redi separates personal defaults from runtime profile. Reuse composer adapter, CAS endpoint, model directory, reasoning control and scoped picker. Opening saves no fallbacks. Fence completions by scope, connection generation and permissions. Composer selections update the same memory.
+Settings → Redi separates personal defaults and runtime profile. Reuse composer adapter, CAS endpoint, model directory, reasoning control and scoped picker. Opening saves nothing. Fence by scope, connection generation and rights. Composer shares this store.
 
-Omit model to preserve choice. Empty ID restores inheritance even in configured-only mode. Directory resets independently. Reasoning edits require model identity.
+Omitted model preserves choice. Empty ID restores inheritance even configured-only. Reset directory independently. Reasoning requires model identity.
 
 ## Message suggestions
 
-Personal `composer_predictions` persists, default on. Automate once per visible ordinary root reply after 300 ms with empty editor, never on history open. Sparkle or Cmd/Ctrl+/ manually requests a message or caret insertion even in history, taking over matching work. Repeats may cost extra.
+Personal `composer_predictions` defaults on. Sample once after 300 ms per visible ordinary root reply with empty editor, never on history open. Sparkle or Cmd/Ctrl+/ requests a message or caret insertion even in history, taking over matching work. Repeats may cost extra.
 
-Both empty-editor triggers request an optional draft in one sample. Check the user's goal against the full reply and earlier results, including lists and tables. Default to null for completed goals, ambiguous next steps, decisions or consent. For an unmet goal, consider whether the user's intended use or feedback calls for revising or reusing an existing result. Preserve the target and relevant constraints. Reject duplicate requests by meaning within the same prompt.
+Both empty-editor triggers sample one optional draft. Compare goal with full reply and prior results including tables/lists. Default to null for complete goals, ambiguity, decisions or consent. Consider revision or reuse only for unmet goals per intended use or feedback. Preserve target and constraints. Deduplicate requests by meaning within prompt.
 
-`POST /_redeven_proxy/api/ai/threads/{thread}/composer-prediction` requires full access. Verify the completed TurnID, RunID and settings revision around a [read-only sample](../ai/model-request-reuse.md#composer-predictions) (30 s, up to 4,096 output tokens). Validate JSON without changing the source response format. Only `trigger: manual` with a fresh `request_id` may share multiline draft text split into `before_cursor` and `after_cursor`. Remember 256 recent identities per trigger. Return source IDs, manual request ID and one line (≤160 characters, ≤50,000 total) or null.
+Full-access `POST /_redeven_proxy/api/ai/threads/{thread}/composer-prediction` verifies completed TurnID, RunID and settings revision around a [read-only sample](../ai/model-request-reuse.md#composer-predictions) (30 s, ≤4,096 output tokens). Validate JSON without changing response format. Only `trigger: manual` plus fresh `request_id` can share multiline `before_cursor` and `after_cursor`. Keep 256 IDs per trigger. Return source IDs, manual request ID and one line (≤160 characters, ≤50,000 total) or null.
 
-Suppress during selection, IME, commands, staged files, references, menus, active Goals, pending interactions or queued work. Invalidate on edits, caret movement, navigation or settings changes. Tab/tap inserts editable text. Escape cancels/dismisses. Enter sends actual input only. Float overflowing suggestions and notices above editor without resizing.
+Suppress for selection, IME, commands, staged files, refs, menus, active Goals, pending decisions or queue. Edits, caret, navigation and settings changes invalidate. Tab/tap inserts editable text. Escape cancels. Enter sends actual input only. Float overflow and notices above editor without resizing.
 
-Render authorized history normally, including stored tool images and text-model upload manifests. Resolution failures block dispatch.
+Include authorized history images and text-model upload manifests. Resolution failures block dispatch.
 
 ## Selection events
-Patch only explicit selections after successful thread edits. Memory failures cannot undo them. Distinguish explicit Default from absence. Preserve Default/budget and Off/budget.
+Patch explicit choices after successful thread edits. Memory failures never undo them. Distinguish absent from explicit Default. Keep Default/budget and Off/budget.
 
 ## Drafts and admission
-Separate draft overrides from admitted values. Never seed from previous selection. Without chosen or remembered reasoning freeze explicit Default at root launch across retries. Server [canonicalization](../ai/model-reasoning-runtime.md#runtime-capability) governs capability. Respect busy, queued and unresolved-input edit restrictions.
+Separate draft overrides from admission. Never seed from past selection. Without chosen/remembered reasoning freeze explicit Default across root launch retries. Server [canonicalization](../ai/model-reasoning-runtime.md#runtime-capability) governs capability. Respect busy, queued and unresolved-input restrictions.
 
 ## Concurrency and failure
-Serialize captured patches against latest revision. Merge atomically by compare-and-set. Return 409 on stale writes without retry. Fence late replies by captured target/model. Only configuration changes refresh catalogs, keeping the composer mounted during selection.
+Serialize patches against latest revision. CAS atomically. Return 409 on stale writes without retry. Fence by target/model. Refresh catalogs only on configuration change. Keep composer mounted.
 
 # Boundaries
 
-Redeven owns one preference store using published Floret capabilities. Runtime catalogs, filesystem scope, Thread settings and immutable Turn execution govern admission. Recover through existing model/directory pickers.
+One Redeven store uses published Floret capabilities. Runtime catalogs, filesystem scope, Thread settings and immutable Turn execution govern admission. Recover via model/directory pickers.
 
 # Evidence
 
 - `redeven:internal/ai/conversation_preferences.go`
-- `redeven:internal/ai/composer_prediction.go` - Sampling/validation.
-- `redeven:internal/ai/composer_prediction_test.go` - Isolation and live qualification.
-- `redeven:internal/ai/composer_prediction_cache_live_test.go` - Opt-in Sol wire, cache and timing.
-- `redeven:internal/ai/composer_prediction_attachments_test.go` - History images, uploads and manifests.
-- `redeven:internal/envapp/ui_src/src/ui/FlowerSurface.composerPrediction.browser.test.tsx` - Editor and cancellation.
+- `redeven:internal/ai/composer_prediction.go`
+- `redeven:internal/ai/composer_prediction_test.go` - Isolation and live checks.
+- `redeven:internal/ai/composer_prediction_cache_live_test.go` - Sol wire/cache timing.
+- `redeven:internal/ai/composer_prediction_attachments_test.go` - History manifests.
+- `redeven:internal/envapp/ui_src/src/ui/FlowerSurface.composerPrediction.browser.test.tsx` - Cancellation.

@@ -12,37 +12,37 @@ One Redeven Activity record selects the saved target before mounting and commits
 # Contract
 
 ## Local record and migration
-Runtime keys layout and appearance by verified owner. Authenticated native transport selects the host profile. All workspace readers share Environment plugin shortcuts across Desktop, Gateway and Cloud. Changes require write permission. Pins grant no execution rights.
+Verified owner scopes layout and appearance. Native auth selects host profile. Desktop/Gateway/Cloud readers share Environment shortcuts. Writes require permission. Pins grant no execution.
 
-`activityNavigation` v1 stores current target and `recentBuiltins`. Module placeholders use the same view/layout binding even before runtime metadata arrives.
+`activityNavigation` v1 keeps target and `recentBuiltins`. Placeholders share bindings before metadata arrives.
 
 ## Dynamic Activity pages
-Save only plugin instance, plugin and surface IDs. Resolve execution plans, credentials, temporary URLs and management revisions at open.
+Persist instance/plugin/surface IDs only. Resolve plans, credentials, temporary URLs and revisions on open.
 
 ## User-owned Activity and Workbench placement
 
-Activity and Workbench store hidden built-ins and mixed order personally. Seed both ordered shortcut lists under independent `plugin_pins` revision once from canonical native pins. Preserve explicit empty lists across restarts. Activity initially hides Codespaces, Tessiven and Containers. Workbench starts with a full Dock. Reorder only visible slots, retaining unavailable IDs. More lists available unpinned built-ins. Utility, mode and composition controls stay independent.
+Keep personal visibility and mixed order per surface. Seed both lists once from native pins under independent `plugin_pins` revision. Persist empty lists. Initially hide Codespaces, Tessiven and Containers in Activity. Dock starts full. Reorder visible slots only, retaining unavailable IDs. More lists unpinned built-ins. Keep utility/mode/composition controls separate.
 
-Reserve rail width before identity/preferences. Show confirmed users' cached order immediately, disabling unverified pins. Initialize inventory before resolving Dock pins without awaiting live discovery. Open exact instances or show installed details. Only confirmed absence hides a slot, preserving membership and order.
+Reserve rail width before identity/preferences load. Show confirmed users’ cached order with unverified pins disabled. Initialize inventory before resolving Dock pins, without awaiting discovery. Open exact instances or installed details. Hide only confirmed absences, retaining membership and order.
 
-Floe highlights desktop rail requests immediately. Only the latest commit activates and saves. Mobile panels, Tessiven windows, restoration and creation leave review act independently.
+Floe highlights rail requests immediately. Only latest commit activates/saves. Separate mobile panels, Tessiven windows, restoration and creation leave review.
 
-Floe owns sort thresholds and reversible neighbor motion. Use Alt+Shift+Up/Down for Activity and Left/Right for Dock. Drop on Dock to reorder or canvas to create at that point. Cancel, Escape and invalid drops discard changes. Retain pre-clamp rail scroll on unpin and direct manipulation under reduced motion.
+Floe owns sort thresholds and reversible motion. Alt+Shift+Up/Down reorders Activity, Left/Right Dock. Drop on Dock to reorder or canvas to create there. Cancel, Escape and invalid drops discard. Preserve pre-clamp scroll on unpin and direct manipulation under reduced motion.
 
-Click, Enter/Space or orientation arrow opens More. Wrap labels before separately focusable pins. Hover preserves Activity selection and More's `aria-current`. Reveal focus on open and Arrow/Home/End. Tab may leave. Escape returns focus. Outside input, blur/hide, Settings, recovery or departure dismisses. More excludes the plugin launcher. Mobile placement is independent.
+Click, Enter/Space or orientation arrow opens More. Wrap labels before focusable pins. Hover preserves selection and `aria-current`. Reveal focus on open and Arrow/Home/End. Tab exits, Escape restores focus. Dismiss on outside input, blur/hide, Settings, recovery or departure. Exclude plugin launcher. Mobile placement stays independent.
 
-Rows follow navigation/creation leave and focus rules. Workbench More transfers drag capture to Dock. Invalid drops and Escape restore row focus. Blur/hide cancels without reopening. Retiring rows become inert and focus a neighbor, or the new bar entry on last pin.
+Honor navigation/creation leave and focus rules. Workbench More transfers drag to Dock. Invalid drops/Escape restore row focus. Blur/hide cancels without reopening. Inert retiring rows focus a neighbor or last pin’s new bar entry.
 
 # Boundaries
 
-Explicit navigation beats late restoration. Keep targets through directory failures for startup or retry. Only Redeven writes the active-tab record.
+Explicit navigation wins. Retain targets on directory failure for startup/retry. Only Redeven writes active tab.
 
 # Evidence
 
 - `redeven:internal/envapp/ui_src/src/ui/services/activityNavigation.ts`
-- `redeven:internal/envapp/ui_src/scripts/checkActivityRailStartup.mjs` - Built Chromium frames, focus, access/directory isolation, Desktop readiness with both pin sets and optional interleaved baseline cold/reload timings.
-- `redeven:internal/envapp/ui_src/src/ui/services/navigationPlacement.test.ts` - Migration, placement isolation, normalization, order.
-- `redeven:internal/envapp/ui_src/src/ui/EnvAppShell.flowerCompanion.browser.test.tsx` - Launcher, pins, focus, selection, remount, leave review and compact theme geometry.
-- `redeven:internal/envapp/ui_src/src/ui/icons/ActivityBarDockIcons.browser.test.tsx` - Rail selection and theme legibility.
-- `redeven:internal/envapp/ui_src/src/ui/NavigationMorePanel.browser.test.tsx` - Short-window focus, wrapping, retirement, reduced motion and final pin.
-- `redeven:internal/envapp/ui_src/src/ui/workbench/WorkbenchNavigation.browser.test.tsx` - Dock retention, placement, mixed order and persistence.
+- `redeven:internal/envapp/ui_src/scripts/checkActivityRailStartup.mjs` - Chromium frames, focus, access isolation, Desktop pins and cold/reload baselines.
+- `redeven:internal/envapp/ui_src/src/ui/services/navigationPlacement.test.ts` - Migration and ordering.
+- `redeven:internal/envapp/ui_src/src/ui/EnvAppShell.flowerCompanion.browser.test.tsx` - Launcher, focus, remount and leave review.
+- `redeven:internal/envapp/ui_src/src/ui/icons/ActivityBarDockIcons.browser.test.tsx` - Selection and themes.
+- `redeven:internal/envapp/ui_src/src/ui/NavigationMorePanel.browser.test.tsx` - Wrapping, focus, reduced motion, final pin.
+- `redeven:internal/envapp/ui_src/src/ui/workbench/WorkbenchNavigation.browser.test.tsx` - Dock order and retention.

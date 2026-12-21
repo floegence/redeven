@@ -7,36 +7,36 @@ reviewed_at: "2026-11-23"
 ---
 # Summary
 
-Env App assigns global bands for windows, Redi, plugins, modals and commands; interaction reorders only its band. Upstream elastic dragging resists boundary overflow, retains a reachable header and returns the window inside safe bounds on release/interruption.
+Env App reserves global bands for windows, Redi, plugins, modals and commands. Interaction reorders only its band. Floe resists drag overflow, keeps headers reachable and returns windows inside safe bounds on both release and interruption, preserving preferred size.
 
 # Contract
 
 ## Drag-region synchronization
-Desktop projects iframe-relative native drag regions. Settled snapshots stop scheduling frames. Upstream owns native pointers and geometry.
+Desktop projects iframe-relative native drag regions and stops frames on settlement. Floe owns pointers and geometry.
 
 ## Global bands
-Reserve 1000–1099 for windows, 2000 expanded Redi, 2100–2199 its previews, 3000 plugin Panel, 3100 plugin menu, 4000 modals and 5000 command palette. Keep menus, tooltips and recovery in their surface band.
+Windows use 1000–1099, expanded Redi 2000, its previews 2100–2199, plugin Panel 3000, plugin menu 3100, modals 4000 and command palette 5000. Scope menus, tooltips and recovery locally.
 
 ## Dialog placement
 Mobile plugin/tools navigation lives in Shell content. Backdrops dismiss Dialog without activating Activity. Titlebar controls stay no-drag.
 
 ## Visible viewport boundaries
-Floe owns visible viewport, safe areas, Safari fixed-origin conversion and projected-surface intersection. Avoid fixed positions, uncapped viewport heights and overriding transforms. Retain preferred size under temporary constraints.
+Floe owns viewport, safe areas, Safari fixed-origin conversion and projected bounds. Avoid fixed positions, uncapped heights and transform overrides.
 
-Maximized header drag restores preferred size at grab point mid-gesture. Preserve controls, double-click and mounted body. Redeven supplies insets and saves settled geometry only.
+Maximized drag restores preferred size at grab point. Preserve controls, double-click and body. Redeven supplies insets and saves settled geometry.
 
 ## Movable window order
-A Shell provider assigns bounded MRU order per band, retaining stable IDs until the last owner unregisters. Minimized Debug Console is a base-band launcher.
+Shell assigns bounded MRU order per band. Keep IDs until last owner unregisters. Minimized Debug Console launches from base band.
 
 ## Redi dismissal
-Floe detects outside pointers in the host document. For author previews, pinned pages, Workbench and plugin windows, the shared frame reports trusted ReDevPlugin activation, focus and action from the visible surface. Outside activation collapses the island, preserving first click and draft without refocusing the composer. Owned layers, wheel, selection and hidden, inert or retired frames cannot dismiss it.
+Floe detects outside pointers in the host document. Shared frames report trusted ReDevPlugin activation, focus and actions from visible author previews, pinned pages, Workbench and plugin windows. Outside activation collapses the island without losing the first click, draft or destination focus. Owned layers, wheel, selection and hidden, inert or retired frames cannot dismiss it.
 
-Floe places eight reachable handles outside rounded clipping on outer geometry. Hide them on compact and maximized windows.
+Floe keeps eight handles outside rounded clipping except when compact or maximized.
 
 # Boundaries
 
-For cross-surface stacking and Activity/Workbench dialogs, use existing bands or update this contract and browser hit tests. Forbid escape values, document dismissal patches, per-Dialog branches and component-specific global counters.
+Use existing bands for cross-surface stacking and Activity/Workbench dialogs or update this contract and hit tests. No escape values, dismissal patches, per-dialog branches or component-specific global counters.
 
 # Evidence
 
-- `redeven:internal/envapp/ui_src/src/ui/widgets/PersistentFloatingWindow.browser.test.tsx` - Tests.
+- `redeven:internal/envapp/ui_src/src/ui/widgets/PersistentFloatingWindow.browser.test.tsx`

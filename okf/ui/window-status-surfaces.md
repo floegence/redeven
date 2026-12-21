@@ -12,18 +12,18 @@ Floe owns window layout, retry and artwork. Redeven projects access and connecti
 # Contract
 
 ## Placement and state ownership
-Mount Environment recovery outside Workbench and its transforms.
+Mount Environment recovery outside Workbench transforms.
 
 ## Visual and accessibility behavior
-Use published `window-status.css` slots and `window-status` recovery artwork. Center access on an opaque backdrop with one glyph above Environment identity and heading. Announce checking/resuming there. Keep Reload during resume. Offer Retry when blocked. Show each failure once beside recovery actions. Provide one labeled password field and unlock action. Show factor instructions and retry countdown when applicable.
+Use published `window-status.css` slots and `window-status` art. Center access on opaque backdrop with one glyph above Environment identity and heading. Announce checking/resuming. Keep Reload during resume. Offer Retry when blocked. Show failures once by actions. Provide labeled password field and unlock action, adding factor instructions/countdown when applicable.
 
-[Web Service browser](../desktop/web-service-browser-window.md) combines slots, refresh and shimmer with route artwork. Widen Runtime terminal mark cells and lighten bottom edge for browser only. Keep transport addresses private.
+[Web Service browser](../desktop/web-service-browser-window.md) pairs slots, refresh and shimmer with route art. Only here widen Runtime terminal mark cells and lighten bottom edge. Hide transport addresses.
 
-Exclude movable canvas components from whole-window fallback.
+Exclude movable canvas components.
 
 # Boundaries
 
-Keep recovery, standalone documents and access gates opaque. Draggable surfaces use separate material. Appearance grants no authority or recovery ownership.
+Keep recovery, standalone documents and access gates opaque. Draggable surfaces use separate material. Appearance grants no authority.
 
 # Evidence
 

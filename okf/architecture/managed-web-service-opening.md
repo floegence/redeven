@@ -7,22 +7,22 @@ reviewed_at: "2026-11-01"
 ---
 # Summary
 
-Templates parse entrances; Runtime verifies/persists preparation; Desktop navigates and Env App presents. HTTP401 proves availability only; failures offer recovery and never stop healthy apps. Missing or rotated output and an absent verified record require an explicitly chosen restart to produce a new entrance.
+Templates parse entrances. Runtime verifies and stores preparation. Desktop navigates. Env App presents. HTTP 401 proves availability only. Failures leave healthy apps running. Missing or rotated output without a verified record requires explicit restart for a new entrance.
 
 # Contract
 
 ## Sources and launch identity
-TemplateSpec 7 selects one fixed path, Host hook or `startup_url.line_prefix`. Container and Compose cannot run Host scripts.
+TemplateSpec 7 selects fixed path, Host hook or `startup_url.line_prefix`. No Host scripts for Container/Compose.
 
 ## One preparation owner
-Only `open-session` prepares the applied entrance. Probe availability and recheck generation, applied identity, Forward and management before handoff. Lists and inspection stay passive. Review script/settings changes through normal lifecycle.
+Only `open-session` prepares the applied entrance. Probe availability. Recheck generation, applied identity, Forward and management before handoff. Lists/inspection stay passive. Review script/settings changes through lifecycle.
 
 ## Browser outcome and recovery
-`ready` permits handoff. Accept bounded trusted IPC replies only from the same live main frame. See [progress](web-services-interface.md).
+`ready` permits handoff. Require bounded trusted IPC replies from same live main frame. See [progress](web-services-interface.md).
 
 # Boundaries
 
-[Managed services](managed-web-services.md) and [Desktop routes](web-service-browser-sessions.md#desktop-loopback) govern execution, access mode and Forward authority.
+[Services](managed-web-services.md) and [routes](web-service-browser-sessions.md#desktop-loopback) govern execution, access mode and Forward authority.
 
 ## Qualification ownership
 `scripts/qualify_managed_web_opening.sh` checks real services. Report Electron preflight failures without changing macOS trust or signing dependencies.

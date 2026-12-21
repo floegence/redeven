@@ -7,7 +7,7 @@ reviewed_at: "2026-11-04"
 ---
 # Summary
 
-Redeven exposes the embedded OKF bundle through read-only `okf_get_index`, `okf_search`, and `okf_open` builtin tools. Redeven projects bounded safe results into Floret v7.26.0 structured Activity rows, and the shared Redi surface expands those rows without reading raw OKF result JSON.
+Redi exposes the embedded bundle through read-only `okf_get_index`, `okf_search` and `okf_open` tools. Redeven projects bounded results into Floret v7.26.0 structured Activity rows. The shared surface expands those rows without parsing raw result JSON.
 
 # Contract
 
@@ -16,12 +16,12 @@ Load once. Index directory sections and score summaries/sections in memory. Acti
 
 ## Tool workflow
 1. `okf_get_index` browses `okf/index.md` sections, summaries and counts.
-2. `okf_search` returns bounded candidates, query snippets and best section ID/title. Rank title/Summary above body. Catalog and search Evidence narrative.
-3. `okf_open` takes ID/path. Read Summary then relevant section over snippets. Only `evidence` returns bounded evidence text and refs. Elsewhere omit Evidence unless `include_evidence` requests refs only.
+2. `okf_search` ranks title/Summary above body, including Evidence. Return bounded candidates, snippets and best section ID/title.
+3. `okf_open` by ID/path. Prefer Summary then relevant section over snippets. Only `evidence` returns bounded text and refs. Else omit Evidence unless `include_evidence` requests refs only.
 
 # Boundaries
 
-Read-only repository knowledge. Verify against source/terminal. Use external sources for web, third-party, news, market and pricing facts.
+Verify read-only repository knowledge against source/terminal. Use external sources for web, third-party, news, market and pricing.
 
 # Evidence
 

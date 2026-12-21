@@ -13,45 +13,45 @@ Shared Redi uses Floe colors for compact reading and continuous native selection
 
 ## Conversation layout
 
-Use [FlowerConversationLayout](../../internal/flower_ui/src/FlowerConversationLayout.tsx) for App Studio, projects, automation and canvas conversations. Keep one editor and transcript through placement changes. Place workflow changes and delivery review above the entire composer dock. A reader without an editor, such as run inspection, explicitly places progress with the transcript.
+[FlowerConversationLayout](../../internal/flower_ui/src/FlowerConversationLayout.tsx) retains one editor and transcript across App Studio, project, automation and canvas placements. Keep workflow changes and delivery review above the dock. Editorless readers place progress in the transcript.
 
-Align text, progress and editor to one column, accounting for each scroll gutter. Keep 0.35rem between single-line progress and the editor without a queue. In embedded conversations keep progress above the shrinking editor throughout the return from a question or approval. Reserve the lane in established conversations, not starters or very short panels. Size compact panels by their own bounds. Preserve collapsed companion controls and scrollable approval and reply actions.
+Align text, progress and editor across gutters. Without queue, leave 0.35rem under single-line progress. Keep embedded progress above shrinking editors after decisions. Reserve this lane except on starters and short panels. Size compact panels locally. Preserve collapsed controls and scrollable actions.
 
 ## Transcript reading scale
-Show admitted user text literally across live, queued and ranged history, preserving numbering, indentation, tabs and blank lines. Preview Markdown from the toolbar. Formatted lists use native markers.
+Show user text literally in live, queued and ranged history, preserving numbering, indentation, tabs and blank lines. Toolbar Markdown previews use native list markers.
 
-Use `0.875rem` and unitless `1.75` line height for both speakers. Preserve published composer control scale.
+Both speakers use `0.875rem` at unitless `1.75` line height. Keep published composer scale.
 
 ## Message reading roles
-Use 500 for plain text, Markdown paragraphs and lists including previews and streams, 600 for headings and strong emphasis. Preserve quote, table, code and tool roles. Use chat foreground for assistant body and headings. Never rewrite Markdown or infer metadata from bold, dates, IDs or [citations](flower-citations.md), which own links and copy.
+Use weight 500 for text, Markdown paragraphs and lists even in previews/streams, 600 for headings and strong emphasis. Preserve quote/table/code/tool roles and chat foreground for assistant prose and headings. Never rewrite Markdown or infer metadata from bold, dates, IDs or [citations](flower-citations.md), which own links and copy.
 
 ## Filled messages and content
 
-Sent text and answered receipts use `floe-well-on-plane`, 4% foreground mix, grouped corners and 16px horizontal padding. Require ≥7:1 ink at least as strong as assistant ink. Reserve secondary color for status/redaction. Divide responses quietly. Right-align text, placeholders and actions. Fit short text, capping at 78% of desktop transcript or full narrow column.
+Use `floe-well-on-plane`, 4% foreground mix, grouped corners and 16px side padding for sent text and receipts. Match or exceed assistant ink at ≥7:1. Limit secondary color to status/redaction. Divide responses quietly. Right-align text, placeholders and actions. Fit content up to 78% desktop width or full narrow column.
 
-Root and side user rows directly expose time, Copy original, Markdown toggle and eligible edit/version actions at right. Copy full authored text via scoped reads even when paged. Format complete text only. Pending sends grant no edits.
+Root and side rows expose time, Copy original, Markdown and eligible edit/version actions at right. Copy complete originals via scoped reads across pages. Format complete text only. Pending sends cannot edit.
 
-User messages, queue, final answers and SubAgent events show local `HH:mm`. At midnight prefix older dates with `MM-DD` (`YY-MM-DD` across years). Hover reveals full local time. Preserve instant in `datetime`. Omit invalid/missing times.
+User, queue, final and SubAgent rows show valid local `HH:mm`. At midnight prefix older dates with `MM-DD` (`YY-MM-DD` across years). Show full time on hover and instant in `datetime`.
 
-Fine pointers reveal user and final actions/times on message or toolbar hover or visible keyboard focus. Preserve hit area, tab order and layout. Always show touch controls, delivery and recovery. Respect reduced motion.
+Reveal user/final actions and times on fine-pointer message/toolbar hover or visible keyboard focus. Preserve targets, tab order and layout. Always show touch controls, delivery and recovery. Respect reduced motion.
 
 ## Completed assistant answers
 
-In main, private and SubAgent readers, reserve the action row's size and gap under the last live assistant text, excluding thinking. Use the same dimensions for the final controls, including touch targets. Keep actions unavailable until the final boundary is confirmed. When following a completed reply with unchanged text, keep the last line within 1 CSS px across publication.
+Main, private and SubAgent readers reserve final action size, gap and touch targets under the last live assistant text, excluding thinking. Enable only on confirmed final. With follow and unchanged text, hold the last line within 1 CSS px through publication.
 
-In root/private transcripts place actions under the last confirmed final text. Copy Markdown, View original and HTML export include all final segments in order. Copy preserves whitespace and fences, joining with blank lines. Original opens selectable plain text over the reply. Escape refocuses trigger. Scope deferred bodies and export citations to displayed conversation. Show turn end at right, falling back to message time. Require Fork authorization. Private sides cannot source ordinary forks.
+Place root/private actions under last confirmed final text. Copy Markdown, View original and HTML export preserve final segment order. Copy joins with blank lines, retaining whitespace and fences. Overlay selectable original text. Escape refocuses trigger. Scope deferred bodies and citations to displayed conversation. Show end time at right or message time. Require Fork authorization. Exclude private sides from ordinary forks.
 
 ## Queued input beside the composer
 
-Use neutral borderless 32px rows with 2px gaps and 4px composer inset. Scroll at min(10rem, 30vh). Show full tooltip on truncation. Preserve drag/edit/send-now/delete and preview permissions. Reserve ≥24px actions on hover/focus or always on touch. Keep neighbors stable during pending/stream updates.
+Neutral borderless 32px rows have 2px gaps, 4px composer inset and scroll at min(10rem, 30vh). Tooltip reveals truncation. Preserve drag/edit/send-now/delete and preview rights. Reserve ≥24px actions on hover/focus or always on touch. Hold neighbors stable through updates.
 
 ## User media and resources
-Order image thumbnails, wrapping resources, nonempty text bubble, then timestamp/copy. Scope canonical previews by thread/turn/reference. Queued actions keep separate authority and click guard.
+Order thumbnails, wrapping resources, nonempty bubble, timestamp/copy. Scope previews by thread/turn/reference. Queue retains separate authority and click guard.
 
 ## Native text selection
-Share one theme selection pair across prose, code, tables, receipts and queued bubbles per surface. Island uses dark palette. Omit inline code horizontal padding. Require ≥4.5:1 text/highlight and ≥1.5:1 highlight/surface across presets and materials.
+Share a selection pair per surface across prose, code, tables, receipts and queue. Island uses dark palette. Omit horizontal inline code padding. Across presets/materials require ≥4.5:1 text/highlight and ≥1.5:1 highlight/surface.
 
-Skip actions, timestamps and turn summaries in native ranges, preserving authored time-like text. Keyboard/menu copy respects bidirectional partial selections. Receipt copy includes complete ordered pairs and localized hidden-answer placeholder. Preserve stable [highlighting](flower-code-highlighting.md).
+Exclude controls, times and turn summaries from native ranges, retaining authored times. Keyboard/menu copy honors partial and backward selections. Receipt copy includes ordered pairs and localized hidden-answer placeholder. Preserve [highlighting](flower-code-highlighting.md).
 
 # Boundaries
 

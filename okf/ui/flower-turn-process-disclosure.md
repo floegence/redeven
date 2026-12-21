@@ -13,46 +13,46 @@ Floret supplies TurnID/RunID, optional control kind, lifecycle, timing, intermed
 
 ## Facts and eligibility
 
-At the first journal member show opening user text, one disclosure for intervening input, progress, groups and compactions if present, then all confirmed finals. Retain thread root order. Turns own goals, runs own finals and Floret owns supersession. [Published turn kinds](../ai/flower-upgrade-compatibility.md#turn-kind-consumer-contract) · [Tool groups](flower-tool-sequences.md)
+At first journal member show opening text, one optional disclosure for intervening input, progress, groups and compactions, then confirmed finals in root order. Turns own goals, runs finals and Floret supersession. [Turn kinds](../ai/flower-upgrade-compatibility.md#turn-kind-consumer-contract) · [Tool groups](flower-tool-sequences.md)
 
-Across restart/continuation keep the original folded status and [recovery dialog](flower-failure-recovery.md#contract) button for that authorized execution. Floret retains failures. Later runs settle independently.
+Keep authorized folded status and [recovery](flower-failure-recovery.md#contract) button through restart/continuation. Floret retains failures. Later runs settle independently.
 
 ## Ownership
 
-Collapse history on fresh open except latest stopped/failed/interrupted run without final text. Open it at Floret’s last readable key, paging bounded siblings as needed. Tool-only work shows child titles. Restore bookmarks and choices on return. Final publication preserves open work and visible answer. [Read state](flower-read-state.md)
+Collapse fresh history except latest stopped/failed/interrupted run lacking final text. Open at last readable Floret key via bounded siblings. Show tool-only child titles. Restore bookmarks/choices on return. Preserve open work and visible answer through publication. [Read state](flower-read-state.md)
 
 ## Placement and motion
 
-Anchor within real extent, keeping preceding rows near end and trigger focus through prepend. Paged/live groups share geometry. Lay concurrent headings from process page side by side with quiet historical counts, indented children and aligned conclusions at all widths. Preserve canonical order through stops and compactions.
+Anchor within real extent, retaining preceding rows near end and trigger focus on prepend. Share paged/live geometry. Align concurrent process headings side by side with quiet historical counts, indented children and aligned conclusions at every width. Preserve order through stops/compactions.
 
-Hide an empty automatic process. When all siblings are known and only provisional assistant prose from this turn and run remains, show the prose directly. Do not mount a header, animate a fold or add its gap. Keep the action space at the answer tail without claiming finality. Disclose real work, unknown page edges, pending actions and errors. Preserve explicit choices, including reversal during close. Use a quiet 13 px label and small chevron without rule. Target ≥32 px desktop, ≥44 px coarse.
+Hide empty automatic processes. When all siblings are known and only same-turn/run provisional prose remains, show it directly without header, fold or gap. Reserve tail actions without claiming finality. Disclose work, unknown edges, pending actions and errors. Honor choices including close reversal. Use quiet 13 px label and small chevron without rule. Target ≥32 px desktop, ≥44 px coarse.
 
-Share one live/published viewport. Auto-fold activity-only rows inert, fading last heading before clipping. Shrink row and gap from displayed height even during entry, advancing ≤1/30 s per frame. Follow shrinking edge directly. Publication neither restarts nor reads members. Reverse on reopen. Settle reduced motion immediately. Skip folds for direct replies.
+Share live/published viewport. Auto-fold activity-only rows inert, fading last heading before clipping. Shrink row/gap from displayed height even mid-entry (≤1/30 s per frame). Follow edge directly. Publication never restarts or reads members. Reverse on reopen. Settle reduced motion immediately.
 
-Keep question and answer fixed through direct completion and delayed publication, avoiding trailing space during follow. For mixed work hold header, paragraph and tool gap within 1 CSS px each painted publication frame. Preserve gaps across search→parallel fetch and preview→expanded first row. Show recorded run labels, descriptions, cancellation reason and missing sources. Show Goal disposition before loading text/evidence on expansion.
+Keep question and answer stationary through direct completion and delayed publication without trailing follow space. In mixed work limit per-frame publication drift of header, paragraph and tool gap to 1 CSS px. Preserve gaps from search to parallel fetch and preview to expanded first row. Show recorded labels, descriptions, cancellation reason and missing sources. Show Goal disposition before loading text/evidence on expansion.
 
-Latest follows current turn/run pages only. Upward scroll or selection pauses in place. Open history at page one. [Thinking records](flower-live-timeline.md) occupy space only beside visible tools. A direct answer creates no process for reasoning alone. Stop freezes one authorized execution and retires on target change.
+Latest follows current turn/run only. Upward scroll or selection pauses. History opens at page one. [Thinking](flower-live-timeline.md) occupies space only beside visible tools, never creating a process alone. Stop freezes one authorized execution and retires on target change.
 
-Key single-line status, time and counts by meaning with tabular digits. Start [shared heading reveal](flower-activity-interaction.md#thinking-and-motion) at first changed digit/status character. Tick in place. Preserve one readable label through wrapper/button changes and fast completion. Settle urgent states and direct input immediately.
+Key single-line status/time/counts by meaning. Use tabular digits and [reveal](flower-activity-interaction.md#thinking-and-motion) from first changed digit/status character. Tick in place. Keep one readable label through wrapper/button changes and fast completion. Settle urgent states/direct input immediately.
 
-Update controls immediately. Hold start geometry until first sample, then expand from current edge to measured height over 180–360 ms. Reverse from current position. Animate late page handoff once. Streaming preserves deadline. Bound missed-frame compensation.
+Update controls immediately. Hold geometry until first sample. Expand from current edge to measured height over 180–360 ms. Reverse in place. Animate late page handoff once. Preserve deadline during streaming and bound missed-frame compensation.
 
-Transcript alone corrects scroll. Hold visible trigger within 1 CSS px where real extent permits. Clamp to shrinking range each frame at viewport contact, even on interruption. Never invent space. Preserve prepend anchor and [live follow intent](flower-streaming-stability.md#shared-conversation-presentation).
+Transcript alone corrects scroll. Hold trigger within 1 CSS px where possible. Clamp to shrinking range each frame on viewport contact even if interrupted. Never invent space. Preserve prepend anchor and [follow intent](flower-streaming-stability.md#shared-conversation-presentation).
 
 ## Elapsed time
 
-Show elapsed including waits once. Tooltip splits work/wait into at most two nonzero units. Server samples anchor monotonic elapsed through waits/continuations. Reanchor after sleep/reconnect. Without a confirmed sample show status only. Terminal time wins. One 1 s clock serves visible active headers, with bounded detail cache and no projection/network/fold work on ticks. Hidden, offscreen, disconnected and terminal owners unsubscribe.
+Count waits once. Split work/wait tooltip into ≤2 nonzero units. Anchor monotonic elapsed to server samples through waits/continuations. Reanchor on wake/reconnect. Show status alone before confirmation. Terminal time wins. Share one 1 s clock and bounded cache across visible active headers. Ticks never project, fetch or fold. Unsubscribe hidden, offscreen, disconnected and terminal owners.
 
 ## Outcome
 
-Use quiet 13 px/20 px labels. Wrap status, recovery actions and details together at narrow widths. Without diagnostic evidence show a standalone outcome with its 16 px decorative Floe glyph aligned to the first line. Localize accessibility and display one outcome.
+Show one localized accessible outcome with quiet 13 px/20 px labels. Wrap status, recovery and detail together when narrow. Without diagnostics show standalone outcome and 16 px decorative Floe glyph aligned to first line.
 
 # Boundaries
 
-Disclosure and selection are client-local. Process, group and tool each fetch their own children or details. Pending controls retain their action surface.
+Keep disclosure/selection local. Process, group and tool fetch own descendants. Preserve pending action surfaces.
 
 # Evidence
 
-`FlowerSurface.readingSequence.browser.test.tsx` checks animation samples, playback, dropped frames, early completion, reversal and delayed publication. Tool disclosure scroll tests cover mid/end folds, interruption and later output in main, private and SubAgent views.
+`FlowerSurface.readingSequence.browser.test.tsx` covers playback, dropped frames, early completion, reversal and delayed publication. Tool scroll tests exercise mid/end folds, interruption and later output across main, private and SubAgent.
 
-flower_current_projection_test.go verifies facts. FlowerSurface.turnProcess.browser.test.tsx covers pre-output/waits/reconnect/offscreen clock,320/390/1280px timing, real-tail/final visibility, folds/motion/growth/paging/focus/choices/continuations and header identity. Historical-copy checks retain one opening read, no idle traversal and complete explicit expansion. FlowerTurnHeader.tsx, flowerTurnClock.test.ts and FlowerTurnHeader.browser.test.tsx verify bounded geometry/subscriptions, the prior blank-text restart, one readable fast-completion node, cleanup and static history.
+`flower_current_projection_test.go` verifies facts. `FlowerSurface.turnProcess.browser.test.tsx` covers clock, 320/390/1280px timing, tail/final visibility, folds, growth, paging, focus, choices, continuations and header identity. Historical copies require one opening read, zero idle traversal and complete expansion. `FlowerTurnHeader.tsx`, `flowerTurnClock.test.ts` and `FlowerTurnHeader.browser.test.tsx` cover geometry, subscriptions, restart, one readable node, cleanup and static history.

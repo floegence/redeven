@@ -7,22 +7,22 @@ reviewed_at: "2026-11-01"
 ---
 # Summary
 
-Apps own execution; Redeven owns authorized lifecycle/native identity/launch records/opening. Restart preserves PID/generation. Distinguish absent/mismatched/uninspectable: only absence permits launch; opening failure never stops app. This is not a resident service supervisor or another binary.
+Apps own execution. Redeven authorizes lifecycle, verifies native identity, records launches and opens services without a resident supervisor or extra binary. Restart retains PID/generation. Only confirmed absence permits launch. Opening failure leaves apps running.
 
 # Contract
 
 ## Independent execution
-Run foreground in a dedicated session/process group. Forbid double forks, backgrounding and permanent wrappers.
+Run foreground in a dedicated session/process group. No double fork, backgrounding or permanent wrapper.
 
 ## Native identity and recovery
-`host:v3` binds service ID, nonce, PID and native digest, excluding formatted dates, timezone, commands and `kern.boottime`. Only explicit restart replaces inherited output descriptors.
+`host:v3` binds service ID, nonce, PID and native digest. Exclude formatted dates, timezone, commands and `kern.boottime`. Distinguish mismatch from failed inspection. Only explicit restart replaces inherited output descriptors.
 
 ## Opening and presentation
-After healthy startup, [prepare](managed-web-service-opening.md) with verified launch identity and applied authorized hooks. Retry independently. Store only launch facts and after-start completion.
+Once healthy, [prepare](managed-web-service-opening.md) with verified launch identity and authorized applied hooks. Retry separately. Store only launch facts and after-start completion.
 
 # Boundaries
 
-Check endpoint separately. Imported templates get the active original as `REDEVEN_TEMPLATE_DIR`. [Git review](managed-web-service-templates.md#github-sources) protects it during operations and opening.
+Check endpoint separately. Imported templates use active original as `REDEVEN_TEMPLATE_DIR`. [Git review](managed-web-service-templates.md#github-sources) protects operations and opening.
 
 # Evidence
 

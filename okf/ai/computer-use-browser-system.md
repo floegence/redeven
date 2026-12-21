@@ -7,19 +7,19 @@ reviewed_at: "2026-11-01"
 ---
 # Summary
 
-Installation manager owns readiness; short approved Runtime transactions prepare Linux namespaces/dependencies. Preserve sandbox/global AppArmor and admit only catalog bytes at fixed root-owned paths. Neither `--no-sandbox`, global AppArmor changes nor exemptions for replaceable user-owned executables are permitted.
+Installation manager owns readiness. Short approved Runtime transactions prepare Linux namespaces/dependencies using catalog bytes at fixed root-owned paths. Forbid `--no-sandbox`, global AppArmor changes and exemptions for replaceable user executables.
 
 # Contract
 
 ## Readiness
-Separate package status from `launch` status, reason and action. A bounded native `--version` probe detects missing libraries without opening pages. Keep unknown failures distinct.
+Report package and `launch` status, reason and action separately. Probe `--version` with a deadline and no pages. Distinguish missing libraries from unknown failures.
 
 ## Explicit preparation
-Use the shared controller for user-initiated `prepare_system` with enabled gate, operation ID, progress, cancellation and one-shot open. Runtime rechecks installed version and policy before readiness.
+Gate user `prepare_system` via shared controller with enabled check, operation ID, progress, cancellation and one-shot open. Recheck installed version and policy before readiness.
 
 # Boundaries
 
-Limit changes to the verified built-in version and matching policy. Preserve personal processes, profiles, logins, bookmarks and recoverable tabs.
+Change only verified built-in version and matching policy. Preserve personal processes, profiles, logins, bookmarks and recoverable tabs.
 
 # Evidence
 

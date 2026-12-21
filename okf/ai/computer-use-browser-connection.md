@@ -7,17 +7,17 @@ reviewed_at: "2026-11-05"
 ---
 # Summary
 
-Desktop and Env App share browser connection guidance over ComputerUseRuntime and Floret interactions. Users confirm Chrome installation and initial binding; later sessions restore the same environment. Active failed operations retain connection_diagnostic:{phase:source_disconnected, reason} from their exact extension source lifetime.
+Desktop and Env App share ComputerUseRuntime and Floret guidance. Confirm Chrome installation and initial binding. Restore the same environment later. Match retirement by client/tab/binding. Keep connection_diagnostic:{phase:source_disconnected, reason} on active failures from that extension lifetime.
 
 # Contract
 
-Open guidance from canonical assistance. Update unpacked extensions from the current visible folder with the same key, preserving profiles.
+Open canonical assistance. Update unpacked extensions in the visible folder with the same key and profiles.
 
-Retain `target_closed`, `canceled_by_user`, `replaced_with_devtools` and `debugger_detached` through script failures and both model encodings. Map unknown reasons to `source_disconnected`. Match retirement by client/tab/binding. Never infer actor or delivery. Keep confirmations and mark lost mutations unknown. No raw transport text, auto-reconnect, replay or extra store.
+Preserve `target_closed`, `canceled_by_user`, `replaced_with_devtools` or `debugger_detached` through scripts and both model encodings. Map others to `source_disconnected`. Retain confirmations and mark lost mutations unknown.
 
 # Boundaries
 
-Connection grants no site or tab authority. Preserve private pixels, Stop and unknown effects.
+Never infer actor, delivery or site/tab grants. Preserve private pixels and Stop. Exclude raw transport text, auto-reconnect, replay and extra stores.
 
 # Evidence
 

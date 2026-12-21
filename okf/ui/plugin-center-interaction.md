@@ -13,27 +13,27 @@ Redeven retains App Center navigation, search, selection and drafts. Floe suppli
 
 ## Management and navigation
 
-Show updates independently of enabled/disabled/attention states. Route reusable sources to review. For uploads, Continue editing requires a unique active owner draft matching exact instance. Otherwise select file. Never infer project by name, publisher or App ID.
+Show updates independently of enabled/disabled/attention state. Review reusable sources. Offer Continue editing for uploads only with one active owner draft for the exact instance. Otherwise select file. Never infer project from name, publisher or App ID.
 
-Keep [failed checks](plugin-package-review.md#failed-checks) in review with Retry. Treat version and source status as unknown.
+Retain [failed checks](plugin-package-review.md#failed-checks) with Retry. Version/source remain unknown.
 
-Load Center on demand. Retain workspace and Apps selection through Center, history and creation. Use one breadcrumb through loading/failure. Root returns to workspace. Link Center/history ancestors. Below 768px collapse middle entries into keyboard/touch dropdown.
+Lazy-load Center. Preserve workspace and Apps selection through history/creation. Keep one breadcrumb across loading/failure. Root returns to workspace. Link Center/history ancestors. Below 768px collapse middle links into keyboard/touch menu.
 
-Guard repeated departure and await close/persistence. Cancel preserves document, focus and composer. Commit one history entry. Restore focus to visible mode entry, content or ancestor heading. Mode switch resizes content, reselect returns to workspace. Retain canvas, windows, search and scroll. Lock/recovery disables pages. Settings/confirmation gate through exit.
+Serialize departure through close/save. Cancel retains document, focus and composer. Commit one history entry. Refocus visible mode entry, content or ancestor heading. Mode switch resizes, reselect returns to workspace. Retain canvas, windows, search and scroll. Lock/recovery disables pages. Guard Settings/confirmation through exit.
 
-On the Activity Bar, Apps keeps its accessible name and shows only the Floe-anchored launcher on hover. Other buttons and pinned apps keep their tooltips. Moving into the launcher preserves focus and the current page. Focus inside keeps it open. Outside or iframe input, blur or hide closes it. Click or Enter opens the remembered destination (default Center) once. ArrowDown opens the launcher. On touch, use Apps or More. Never reparent the iframe.
+Keep Activity Bar Apps accessible name. Hover shows only Floe-anchored launcher. Other buttons/pins keep tooltips. Entering preserves page/focus. Focus within holds open. Outside/iframe input, blur or hide closes. Click/Enter opens remembered destination once (default Center). ArrowDown opens launcher. Use Apps or More on touch. Never reparent iframe.
 
-Center manages catalog/install/update/remove; exact configuration opens global Settings. Open creates/reuses an exact owner window in either mode. Neither reads, completion nor recovery dismiss Center. Creation keeps route, composer, thread and preview. Stale targets fail in place.
+Center manages catalog/install/update/remove. Configure exact instance in global Settings. Open reuses or creates exact owner window in either mode. Retain Center through reads, completion and recovery. Preserve creation route, composer, thread and preview. Fail stale targets in place.
 
-Reserve sort space. Retain cards without animation. Separate Discover adoption/version from Installed state. Use responsive filters, short localized categories and 44px coarse targets. Show managers Add in unfiltered Discover/Installed including empty, excluding loading/error. Route to creation, market or review and restore focus.
+Reserve sort space. Keep cards static. Separate Discover adoption/version from Installed state. Use responsive filters, short localized categories and 44px coarse targets. Show managers Add in unfiltered Discover/Installed including empty but excluding loading/error. Route to creation, market or review. Restore focus.
 
 ## Creation
 
-[Plugin creation interaction](plugin-creation-interaction.md) owns drafts, history, preview, installation review and decoration. [visual comments](plugin-visual-comments.md) owns screenshot review and annotation. Share shell guard throughout.
+[Creation](plugin-creation-interaction.md) owns drafts, history, preview, installation review and decoration. [Visual comments](plugin-visual-comments.md) owns screenshot review/annotation. Share shell guard.
 
 ## Recovery
 
-Details discovers retained data read-only even when enabled; date/instance suffix identifies recovery. Disable and continue requests exact Host review with retention warning, never auto-enables or hides behind hashes. Bind owner/instance/current RW-admin authority. Refresh retains review; close aborts reads. Unknown recovery checks status; unknown disable rereads inventory without repeating writes. Committed recovery survives list failure. Native radios/Floe Dialog own isolation/focus/keyboard/mobile targets.
+Details reads retained data even when enabled. Identify recovery by date/instance suffix. Disable and continue requests exact Host review with retention warning, without auto-enable or hash-only identity. Bind owner, instance and current RW-admin. Refresh retains review. Close aborts reads. Resolve uncertainty by status for recovery, inventory for disable. Never replay writes. Committed recovery survives list failure. Native radios/Floe Dialog own isolation, focus, keyboard and mobile targets.
 
 # Boundaries
 
@@ -41,6 +41,6 @@ Management grants no execution. Global placement covers Settings/confirmations, 
 
 # Evidence
 
-`pnpm test:activity-plugin-layout` samples the built Activity edge while leaving all three plugin destinations. `EnvAppShell.flowerCompanion.browser.test.tsx`, `AppWorkspaceNavigation.browser.test.tsx` and `AppCenterWorkbench.browser.test.tsx` cover launcher hover, tooltips, guard/history/focus, locale and responsive geometry, and retained canvas windows/content.
+`pnpm test:activity-plugin-layout` samples built Activity edge leaving all three destinations. `EnvAppShell.flowerCompanion.browser.test.tsx`, `AppWorkspaceNavigation.browser.test.tsx` and `AppCenterWorkbench.browser.test.tsx` check hover, tooltips, guard, history, focus, locales, geometry and canvas retention.
 
-November 9–14 Floe/ReDevPlugin browser/native qualification restored exact previews and history. `check_plugin_creation_model.mjs` created, commented, revised, installed and restarted a timer. Draft deletion retained installation. Cleanup preserved source profile. IndexedDB/recovery fixtures cover lost receipts and authority. Navigation alone proves neither model nor build streaming. Git retains runs.
+Nov 9–14 Floe/ReDevPlugin browser/native checks restored previews/history. `check_plugin_creation_model.mjs` created, commented, revised, installed and restarted a timer. Deleting draft retained installation. Cleanup preserved source profile. IndexedDB/recovery fixtures cover lost receipts and authority. Navigation cannot prove model/build streaming.

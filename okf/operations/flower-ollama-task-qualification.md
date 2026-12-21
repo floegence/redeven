@@ -11,24 +11,21 @@ Explicit Ollama qualification uses the installed model, production Redi and publ
 
 # Contract
 
-`scripts/check_flower_tasks_ollama.sh` verifies exact Ollama Chat history with model-chosen tools. Add `--interleavings` for combined cases.
+Run `scripts/check_flower_tasks_ollama.sh` for exact Ollama Chat history with model-selected tools. Add `--interleavings` for combined cases.
 
-- Read, sum, write and verify structured data, then modify next turn.
-- Stop generation or owned terminal. Keep confirmed effects, block late writes and cancellation retries, accept new work.
-- Verify optimistic queue edits, stale rejection, deletion, executed order, conflicting keys and Send now cancellation/promotion. Reject consumed edits and duplicate execution.
-- Stop/restart during generation, approval and Ask User including queue edits. Promote once, block stale/canceled answers. Replay identical approval once across restart, reject conflicts.
-- Preserve one original write across two interrupted continuations, concurrent Retry and queued input.
-- Queue permission changes. Reject active model changes. Preserve approvals across repeated readonly/approval/full-access transitions, stop/restart, stale/fresh approvals, post-effect failure and downgrade/retry.
-
-Remove owned stores/files/services/processes. Keep reports.
+- Read, sum, write and verify structured data. Modify next turn.
+- Stop generation/owned terminal. Preserve effects, reject late writes and cancellation retries, accept new work.
+- Test optimistic queue edits, deletion, order, key conflicts and Send now cancellation/promotion. Reject stale/consumed edits and duplicate execution.
+- Restart during generation, approval or Ask User with queue edits. Promote once. Reject stale/canceled answers. Replay identical approval once across restart, rejecting conflicts.
+- Require one write across two interrupted continuations, concurrent Retry and queued input.
+- Queue permissions, reject active model changes. Preserve approval across repeated readonly/approval/full-access changes, restart, stale/fresh approvals, post-effect failure and downgrade/retry.
 
 # Boundaries
 
-[Thread runtime](../ai/floret-thread-runtime.md) owns commands, cancellation, queues and Retry. Fault injection covers recovery only. Endpoint reliability, live Desktop and deterministic delegation/permissions require separate evidence.
+[Thread runtime](../ai/floret-thread-runtime.md) owns command/queue semantics. Inject faults only for recovery. Qualify endpoint reliability, Desktop and deterministic delegation separately. Retain reports after cleanup.
 
 # Evidence
 
-- `redeven:scripts/check_flower_tasks_ollama.sh`: explicit published-dependency runner.
-- `redeven:internal/ai/run_e2e_ollama_tasks_test.go`: model-driven effects, faults and product commands.
-- Deterministic cases cover role-free schema, exact delegation text, all three inherited
-  permission modes, historical readonly and canonical steering/spawn replay.
+- `redeven:scripts/check_flower_tasks_ollama.sh` - Runner.
+- `redeven:internal/ai/run_e2e_ollama_tasks_test.go` - Effects and faults.
+- Deterministic tests cover role-free schema, exact delegation, three inherited permission modes, historical readonly and canonical steering/spawn replay.

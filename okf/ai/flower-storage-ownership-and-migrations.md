@@ -7,49 +7,47 @@ reviewed_at: "2026-12-18"
 ---
 # Summary
 
-Floret owns canonical Agent formats; Redeven owns product facts and uploads. Unknown, future, drifted or invalid state blocks Redi without resetting data or disabling the core Runtime. Floret owns bounded startup recognition and background per-thread migration.
+Floret owns canonical Agent formats, bounded startup recognition and background per-thread migrations. Redeven owns product facts and uploads. Unknown, future, drifted or invalid state blocks Redi without resetting data or disabling the core Runtime.
 
 # Contract
 
 ## Storage owners
 
-Use published Floret (`go.mod`, `GOWORK=off`). v7.112.0 owns segments, hashes, indexes, refs and quotas (64 MiB/source, 1 GiB/backend logical text). Keep incomplete committed prefixes on overflow. No unrelated eviction, TTL or reclamation by folding/compaction. Fork shares immutable watermarks until last release. Preserve inline reads and the schema-38/logical-13 fingerprint across 38→39/logical 13→14.
+Published Floret (`go.mod`, `GOWORK=off`) v7.112.0 owns segments, hashes, indexes, refs and logical text quotas (64 MiB/source, 1 GiB/backend). Keep overflow prefixes. No unrelated eviction, TTL or reclamation by folding/compaction. Fork shares immutable watermarks until last release. Keep inline reads and schema-38/logical-13 fingerprint across 38→39/logical 13→14.
 
-Publish verified closures atomically before retiring sources. Use public preparation/status/media. Reserve v2–v5 IDs by resumable scan before create. Segmented stores admit immediately. v7.87.0 retains metadata, batches changed locators, bounds manifest cache and defers hidden Activity preparation until disclosure, possibly for the whole Activity.
+Publish verified closures atomically before retiring sources. Use public preparation/status/media. Reserve v2–v5 IDs by resumable scan before create. Segmented stores admit immediately. v7.87.0 retains metadata, batches changed locators, bounds manifest cache and defers hidden Activity until disclosure.
 
-Both hosts freeze Stop (`turn_id`, `run_id`, `client_request_id`) over HTTP/RPC. Stale targets conflict. Legacy clients may omit all three. Resync unknown results before exact-key/target retry. `CancelAck` acknowledges only. Floret handles settlement, shutdown, partial output and next context. Preserve queue. [Send now](../ui/flower-turn-launcher.md#submission) acts separately. Failed read-state lookup permits Runtime construction without synthesizing rows.
+Freeze Stop (`turn_id`, `run_id`, `client_request_id`) over HTTP/RPC. Reject stale targets. Legacy clients may omit all three. Resync unknowns before exact retry. `CancelAck` only acknowledges. Floret settles, handles shutdown and retains partial output, next context and queue. [Send now](../ui/flower-turn-launcher.md#submission) stays separate. Failed read-state lookup permits startup without synthetic rows.
 
-See [Agent Plugins](flower-agent-plugins.md) for registry, package and SecretsStore versions.
+[Agent Plugins](flower-agent-plugins.md) tracks registry, package and SecretsStore versions.
 
-22→23 adds checked `composer_predictions` to [preferences](../ui/flower-conversation-preferences.md). Zero encoded both default and opt-out. 23→24 enables all once, revising changed rows only. Preserve model, directory, reasoning and later opt-outs. Suggestions and attempts stay transient.
+22→23 adds checked `composer_predictions` to [preferences](../ui/flower-conversation-preferences.md). Zero meant default or opt-out. 23→24 enables all once, revising changed rows only. Preserve model, directory, reasoning and later opt-outs. Suggestions/attempts remain transient.
 
 ## Thread directories
 
-17→18 records ownership roots. 18→19 adds singleton workspace ownership, preserving thread/upload keys. Before readiness bind the settings partition transactionally to persistent Runtime identity. Reject tuple mismatch on reopen. No Cloud grants or namespace adoption. Keep ephemeral storage in memory. [Side migrations](flower-thread-fork-coordination.md#parent-scoped-membership)
-
-[Working files](flower-task-files.md) defines scratch and cwd migrations 14→15→16.
+[Working files](flower-task-files.md) covers 14→15→16 scratch/cwd. 17→18 records roots. 18→19 adds singleton workspace ownership without changing thread/upload keys. Before readiness bind settings transactionally to persistent Runtime identity. Reject tuple mismatch on reopen. No Cloud grants or namespace adoption. Keep ephemeral storage in memory. See [side migrations](flower-thread-fork-coordination.md#parent-scoped-membership).
 
 ## Execution configuration
 
-11→12 retains bounded provider/model/RunOptions for continuation. 21→22 admits `workspace` and 24→25 `auto_approval` without changing historical authority or frozen config. Floret owns host work, results, notices and unknowns. Closing a Cloud data channel stops its command PTY groups. The [shared shell](terminal-tool-runtime.md) belongs to the Runtime terminal catalog.
+11→12 retains bounded provider/model/RunOptions for continuation. 21→22 admits `workspace`, 24→25 `auto_approval`. Preserve historical authority and frozen config. Floret owns host work, results, notices and unknowns. Cloud channel closure stops command PTY groups. Runtime owns [shared shells](terminal-tool-runtime.md).
 
 ## Readonly checks and owner transactions
 
-With Runtime stopped, `redeven env redi-scopes --state-root PATH` locks and verifies v17+ settings without upgrade. Report persistent Runtime and settings/root candidate counts (including dedicated threads) per original endpoint/namespace. Reject missing/unsupported stores.
+Stop Runtime. `redeven env redi-scopes --state-root PATH` locks and verifies v17+ without upgrade. Report persistent Runtime and settings/root counts including dedicated threads by original endpoint/namespace. Reject missing/unsupported stores.
 
-Runtime owns ordinary roots across direct, Gateway and approved Cloud routes. Verify channel, generation, issuer, identity key and read grant. Create/continue need RWX. Preserve historical Cloud, automation, plugin and canvas scopes without linking identities. Writable lists/details/live summaries show stored/effective directories. Read-only hides paths, pending inputs, approvals and live tool previews.
+Runtime owns ordinary roots on direct, Gateway and approved Cloud routes. Verify channel, generation, issuer, identity key and read grant. Require RWX to create/continue. Preserve historical Cloud, automation, plugin and canvas scopes without linking identities. Writable lists/details/live summaries show stored/effective directories. Hide paths, pending inputs, approvals and live tool previews from read-only users.
 
-Keep settings/files in the local partition. Record submitting user, endpoint and channel per turn. Restore only under that live channel and current grants. Recheck each model/tool admission. Channel loss cancels ordinary workspace access. A live shared shell may retain model and terminal access only for its submitting turn. Caller and host cancellation always apply. Never persist or transfer leases. Scope cursors/observers to viewer channel. Committed attachments need canonical membership and retained thread ref. Fork retains authorized refs before settings. Keep staging and capabilities private.
+Keep settings/files local. Record submitter, endpoint and channel per turn. Restore only under that live channel and current grants. Recheck every model/tool admission. Disconnect ends ordinary workspace access. Live shares retain only model/terminal access for their submitting turn. Honor caller/host cancellation. Never persist/transfer leases. Scope cursors/observers by viewer channel. Require canonical membership and thread refs for committed attachments. Fork retains authorized refs before settings. Keep staging/capabilities private.
 
-`sqliteutil` owns WAL-aware readonly preflight, integrity and complete product/read-state snapshots. No creation/migration on inspection or full snapshot on ordinary migration. [Recovery](flower-backup-and-recovery.md) owns replacement/retired backups.
+`sqliteutil` owns WAL-aware readonly preflight, integrity and complete product/read-state snapshots. Inspection never creates/migrates. Ordinary migration skips full snapshots. [Recovery](flower-backup-and-recovery.md) owns replacement/retired backups.
 
 ## Frozen historical queue conversion
 
-Migration-only `pendinginputlegacy` decodes session/options/context/defaults/resources and limits. 4→5 imports pending input idempotently via public API, records product authority and drops old tables transactionally. Track owner versions/canonical records, not a build journal.
+4→5 uses migration-only `pendinginputlegacy` for session/options/context/defaults/resources and limits. Import pending input idempotently via public API. Record authority and drop old tables transactionally. Track owner versions and canonical records only.
 
 ## Resource and authorization retention
 
-Retain canonical claims through nested Fork and restored input. After activation page complete settings descriptors and promote eligible admitted input. Failed recovery blocks only cleanup. Media collection needs idle and global inventory/write gate. Drain bounded keyset maintenance and compaction with generation. Reclaim execution authority only from available canonical scheduling facts (current turn, activity, last outcome, queued keys), without cold activation or body reads.
+Retain claims through nested Fork and restored input. After activation page full settings descriptors and promote eligible admissions. Failed recovery blocks only cleanup. Collect media when idle under global inventory/write gate. Drain bounded keyset maintenance/compaction with generation. Reclaim authority only from canonical scheduling facts (turn, activity, last outcome, queued keys) without cold activation or body reads.
 
 # Boundaries
 
@@ -57,7 +55,7 @@ Floret alone owns canonical history, execution, queues and their migrations. His
 
 # Evidence
 
-- `redeven:internal/ai/threadstore/schema.go` - Source.
-- `redeven:internal/ai/flower_precise_stop_integration_test.go` - Real HTTP/SSE, restart, next provider input, delayed stop and replay.
-- `redeven:internal/ai/flower_graceful_stop_integration_test.go` - Confirmed process exit and retained terminal output.
-- `redeven:internal/envapp/ui_src/src/ui/FlowerSurface.decisionSurface.browser.test.tsx` - Frozen target, stable retries, rollover and unchanged presentation.
+- `redeven:internal/ai/threadstore/schema.go` - Schema.
+- `redeven:internal/ai/flower_precise_stop_integration_test.go` - HTTP/SSE, restart, next input and delayed/replayed Stop.
+- `redeven:internal/ai/flower_graceful_stop_integration_test.go` - Exit and retained output.
+- `redeven:internal/envapp/ui_src/src/ui/FlowerSurface.decisionSurface.browser.test.tsx` - Targets, retries and rollover.

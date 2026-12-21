@@ -7,20 +7,20 @@ reviewed_at: "2026-11-09"
 ---
 # Summary
 
-Verified template owns baseline; Redeven owns overrides, release/digest, resources, secrets and rebuilds. One resolver combines baseline/differences. Apply requires stopped state, current revision/plan/risk checks; failure preserves prior state or explicitly reports rollback failure.
+Resolve verified template baseline and Redeven overrides together. Redeven owns release, digest, resources, secrets and rebuilds. Running instances allow drafts. Applying requires explicit stop and current revision, plan and risk checks. Preserve prior state or report rollback failure.
 
 # Contract
 
-- Store versioned differences, accepted notices, stable resource IDs and secret names. Commit revision with SHA-256. Metadata saves independently.
-- Running instances allow drafts. Require explicit Stop before rebuild. Protect images/digests, primary Web port, loopback, Runtime/Compose identity, reserved labels and managed volumes. Reject raw Docker argv.
-- Keep secrets exclusively in service-private `0600` files. Finish cancellation before rollback.
-- Retain configuration v2, release, RuntimeBinding v2, applied digest, progress/retry, ownership/deletion and release-check v2. Verify digests before typed validation. See [Registry migration](database-schema-migrations.md).
+- Store versioned differences, notices accepted, resource IDs and secret names. Commit revision with SHA-256. Save metadata separately.
+- Protect images/digests, primary Web port, loopback, Runtime/Compose identity, reserved labels and managed volumes. Reject raw Docker argv.
+- Keep secrets in service-private `0600` files only. Finish cancellation before rollback.
+- Keep configuration, RuntimeBinding and release-check v2, release, applied digest, progress/retry and ownership/deletion. Verify digests before typed checks. See [Registry migration](database-schema-migrations.md).
 
-[Git upgrades](managed-web-service-templates.md#instance-source-versions) preserve overrides and release. Review the source digest in the plan and atomically bind source with configuration. Encode collection clears as empty arrays/maps so they survive reload.
+[Git upgrades](managed-web-service-templates.md#instance-source-versions) keep overrides and release. Review source digest in plan. Bind source and config atomically. Persist collection clears as empty arrays/maps.
 
 # Boundaries
 
-Keep one editor per visited service and stable field identity across refreshes. Ignore list churn in opening identity. Navigation fences stale reads/plans and settles preflight, apply and save indicators. Metadata PATCH stays exclusive across categories. Freeze submitted fields and adopt confirmed values as baseline, rejecting older GETs. Preserve later edits and independent drafts. On reopen use the applied revision or keep failed drafts. Match template dialogs to the host.
+Keep one stable editor per visited service. List churn cannot retarget opening. Navigation fences stale reads/plans and settles preflight/apply/save indicators. Serialize metadata PATCH. Freeze submitted fields, adopt confirmation, reject stale GETs and retain later edits and separate drafts. Reopen applied revision or failed draft. Match host dialogs.
 
 Preserve template topology, endpoint, ReDevPlugin and IPC boundaries. Require reviewed Host authority.
 

@@ -7,51 +7,54 @@ reviewed_at: "2026-12-17"
 ---
 # Summary
 
-One computer_exec is one Floret effect attempt. Each operation rechecks target/grant/cancel/control; live sampling retains canonical target and changed authority stops the confirmed prefix. Consent binds exact target/URL/lease. Factual observations never authorize replay or prove business success.
+Each computer_exec is one Floret effect attempt. Bind consent to target, URL and lease. Recheck target, grants, cancellation and control per operation, including live sampling. Authority changes stop at the confirmed prefix and require explicit continuation.
 
 # Contract
 
 ## Authority and lifetime
 
-Healthy namespace binds thread/turn/target;context_reset keeps target. Discovery/select/exec and explicit/saved/readonly primitives retain discovery. Retry uses source-Turn names/current grants/canonical preparation/requery. BatchExclusiveGroup rejects conflicting targets before input/across batches;inventory/unrelated tools may coexist,no alias/rebind/replay.
+Scope namespaces by thread/turn/target. context_reset keeps target. Discovery survives selection, execution and explicit/saved/readonly calls. Retry uses source-Turn names, current grants, canonical preparation and requery. BatchExclusiveGroup rejects cross-batch target conflicts pre-input, allowing inventory and unrelated tools.
 
-Require target(or saved binding),code,readable description;candidate_ref is not targetID. Bounds30s/50operations/8namespaces;ui.budget/final show remainder. Op51 rejects predispatch SCRIPT_OPERATION_LIMIT with operations exhaustion/reset/retained effects. Await/loops/same-target nav allowed,visual judgment remains model. No timers;const/let local,globalThis healthy only. NO_PROGRESS=no supported pending work,STALE_REFERENCE=invalid observation,neither permits retry. Unique missing/ambiguous fails,query0/timeout are data.
+Require target or saved binding, code and readable description. Reject candidate_ref as targetID. ui.budget and final report remaining limits (30 s, 50 operations, 8 namespaces). Reject op 51 predispatch with SCRIPT_OPERATION_LIMIT, exhaustion, reset and prior effects. Support await, loops and same-target navigation without timers. Scope const/let locally, globalThis to healthy namespaces. NO_PROGRESS (nothing pending) and STALE_REFERENCE (invalid observation) forbid retry. Unique failures stop. Empty queries and timeouts return data.
 
-Host failure seals even caught,retires namespace/promises,preserves effects. Parse-only keeps namespace,post-start SyntaxError/fault retires jobs. Closed parse/execution/host_operation phase/method/field/expected/example/source-position,raw interpreter private,only known bad option names echo. Help supplies qualified signatures/observed roles/shapes/totals/unavailable globals,on-demand details,not business advice. CDP retains method/signed code. Only exact owner predispatch validated request/target proves action_executed:false;helper errors keep typed uncertainty. Cancel/deadline stays typed through pipes/interpreter with stop_reason/confirmed prefix;guest-reply failure cannot rewrite effects,no helper ACK/replay needed.
+Parse failure keeps namespace. Post-start SyntaxError, faults and caught host failures seal calls and retire namespace/jobs. Report closed parse/execution/host_operation phase, method, field, expected, example and position. Hide interpreter output. Echo only known bad options. Help lists qualified signatures, roles, shapes, totals and unavailable globals. Keep CDP method/signed code. Only owner-validated predispatch request/target proves action_executed:false. Carry uncertainty, cancel/deadline, stop_reason and prefix through pipes/interpreter. Failed guest replies preserve effects without helper ACK.
 
 ## Explicit invalidation/output
 
-Readonly snapshot/observe/screenshot/locator (including pre-resolution) may on_invalidated:return only typed no-effect document change:invalidated/document_changed/stage/needs_observation,no content/preparation/input/takeover/cancel/revoked authority. Default throws,consumes budget,no completed_actions;model chooses next read,no auto retry/reset.
+On typed document changes before preparation/input, snapshot/observe/screenshot/locator (even pre-resolution) allow on_invalidated:return with invalidated/document_changed/stage/needs_observation only. Exclude takeover, cancel and revocation. Default throws, consuming budget without completed_actions, retry or reset.
 
-executed_action_indices records zero-based action_executed=true deliveries. Verify outcomes by observation. Partial browser query/table reads retain validated next_cursor. The model decides whether to page, wait or reobserve. No implicit replay.
+executed_action_indices lists zero-based confirmed deliveries. Keep validated next_cursor on partial browser query/table reads.
 
-Invocation read_outcomes<=50 indexes/actions/status/source/invalidation even emit:false,no locals/content/recovery. Successful totals/returned_count/truncated survive later faults;snapshot adds source loss/loaded-tree/root/limit before filtering. completed_reads indicates kind/scope,not image/current authority. Privacy removes content. Activity keeps zero-based failure/reset. Confirmed input followed by typed missing/ambiguous/unsupported read is retained action/unreadable content with actual failed-read kind;unknown/guest/input errors never neutralized.
+read_outcomes records ≤50 indexes, actions, status, source and invalidation even with emit:false. Exclude locals, content and recovery. Preserve successful totals/returned_count/truncated across faults. Snapshots add prefilter source loss, loaded tree, root and limit. completed_reads records kind/scope alone. Activity preserves zero-based failure/reset. Keep confirmed action plus unreadable content and actual read kind on typed missing/ambiguous/unsupported reads. Never neutralize unknown, guest or input errors.
 
-Bounds:snapshot256KiB/helper512KiB/final1MiB/log64KiBUTF8/explicit observation384KiB. Logs encode array with independent budget,emit:false saves no log cost. Oversize rejects without emission,OUTPUT_LIMIT stops/resets retaining earlier output/reads/stage,not replay permission. Publish logs before next op;failed read discards own pixels/content/seals further calls/logs. Distinguish delivery outer/data.truncated from source-page loss,no readiness inference. Prefix retains tree/index/target,output_order indexes logs/observations/images,exact duplicate replacement only. output_limit reports stage/count/remaining,ui.budget JSON<=65536. emit only snapshot/observe/locator.snapshot;false preserves shape/identity/budget. Screenshot/help always emit,old images grant no coordinates.
+Cap snapshot/helper/explicit observation at 256/512/384 KiB, final at 1 MiB, UTF-8 log array at 64 KiB and ui.budget JSON at 65536 bytes. Reject oversize before emission. OUTPUT_LIMIT stops and resets, preserving earlier output/reads, tree/index/target and output_limit stage/count/remaining. Publish logs before next operation. Failed reads discard own content/pixels and seal calls/logs. Separate outer/data.truncated from source loss. output_order indexes logs/observations/images with exact duplicate replacement only. Only snapshot/observe/locator.snapshot support emit:false. Preserve shape, identity and log charges. Screenshots/help always emit. Old images grant no coordinates.
 
-Automatic tree_text is self-contained parent-first DFS/sibling order,32KiB including escaped metadata,URL/title4KiB each with loss/document. Legacy full/node structured. JSON-quote refs/roles/names/key-values against injection;indent ancestry,parent_ref sparse/depth>8,frame inheritance only full tree with explicit frame_absent. Preserve false/mixed/empty. source_truncated collection,output_truncated rendering,truncated either;node/full fields<=2000codepoints,linear accounting reserves omissions. Floret tokens/adapters collection remain owners,no advisor/diff.
+Automatic tree_text uses parent-first DFS and sibling order. Cap at 32 KiB including escaped metadata with 4 KiB each for URL/title, loss and document. Keep legacy full/node structured with fields ≤2000 code points. JSON-quote refs, roles, names and key-values. Indent ancestry, add parent_ref for sparse trees or depth >8. Inherit frames only in full trees with explicit frame_absent. Preserve false/mixed/empty. source_truncated marks collection, output_truncated rendering and truncated either. Reserve omissions linearly. Adapters collect facts. Floret counts tokens.
 
 ## Verified browser edits
 
-Browser locator fill with `verify:true` pins a role match by reading its ref before input, then checks the same field for exact equality within 1 s (up to 2,000 UTF-16 units). A failed check seals the script, even if caught. Click and fill can request `snapshot:true` or [lean output](computer-use-semantics.md#browser-presentation) with `snapshot:'lean'`. Both return `{receipt,snapshot}`. Budget each lookup, action, check and snapshot separately before dispatch. Ordinary calls add no reads. Match record identity, units and values before committing. Observe the business outcome separately, including delayed updates. A failed read preserves confirmed delivery and cannot repeat the action.
+With `verify:true`, pin role match by ref before fill. Check the same field for exact equality within 1 s (≤2,000 UTF-16 units). Failed verification seals even if caught. Click/fill accept `snapshot:true` or [lean output](computer-use-semantics.md#browser-presentation) via `snapshot:'lean'`, returning `{receipt,snapshot}`. Budget each lookup, action, check and snapshot before dispatch. Ordinary calls add no reads. Verify identity, units and values before committing. Observe business outcomes separately, including delayed changes.
 
 ## Delivery and reads
 
-[Read contract](computer-script-read-contract.md) owns validation/privacy/publication/actionability. Preflight invalidation=no dispatch/completed actions;ACK may still need fresh observation. Expose failed_checks/quads/stability/preparation/time,not recovery choice. Clipboard explicit,key/press rejects implicit shortcuts. Unique refs/subtree root bound. Image original-pixel coordinates need exact membership,crop grants no input. Trees controls,text prose,collections loaded data,images visuals;retain headings/units/period/scope/keys,no unseen-data/business-success inference.
+Apply [read checks](computer-script-read-contract.md). Report failed_checks, quads, stability, preparation and timing. key/press rejects implicit clipboard shortcuts. Bind unique refs/subtree root. Require exact uncropped image membership for pixel input. Preserve headings, units, period, scope and keys.
 
-Browser input uses first-quad center or supplied point,no alternate search;scroll_into_view=false,stability0..5000/default0. type inserts/fill replaces;window scroll/scrollAt(no click)/selector/doubleClick distinct. Browser text|value waits use string equals/timeout and visible textContent/value;completed wait survives guest fault. Drag integer0..5000ms straight held path,0 immediate,monotonic origin avoids accumulated waits not transport cost. Cancel/takeover/change releases at last confirmed point;sequence begins after down ACK,current authority,never replay unknown.
+Use first-quad center or supplied point. Default scroll_into_view=false and stability 0 (0..5000 ms). type inserts, fill replaces. Distinguish window scroll, scrollAt without click, selector and doubleClick. Text/value waits compare string equals against visible textContent/value with timeout. Preserve completed waits across guest faults.
 
-getByRole(role,{name?,exact?,root_ref?}) coexists legacy. Unique locator.text isolated HTML innerText<=12000Unicode with source/truncation,no visibility filter. Document/text/SVG capability-unavailable,no parent/body fallback. Immutable image handles bind frame/document despite metadata changes;global survives healthy namespace only. Downloads retain exportID/wait cursor,no reacquisition;screenshots direct,no path. Safe current snapshot(including emit:false)/screenshot clears needs_observation;input/stale/failure/uncertainty sets. Evidence not title determines status;takeover excludes content.
+Drag for integer 0..5000 ms along a straight held path after down ACK and authority check. Zero releases immediately. Monotonic origin limits accumulated waits, excluding transport. Cancel, takeover or change releases at last confirmed point.
+
+Keep getByRole(role,{name?,exact?,root_ref?}) alongside legacy. Unique locator.text returns isolated HTML innerText ≤12000 code points with source/truncation regardless of visibility. Document/text/SVG fail capability-unavailable without fallback. Immutable image handles bind frame/document across metadata changes. Keep exportID and download wait cursor without reacquisition. Screenshots return directly without paths. Safe current snapshot (even emit:false) or screenshot clears needs_observation. Input, staleness, failure or uncertainty sets it. Takeover excludes content.
 
 # Boundaries
 
-No second history/recovery ledger. input_progress records partial facts,not effect completion. Changed authority requires explicit continuation.
+input_progress reports partial facts only. No duplicate history, recovery, rebinding or replay.
+
 # Evidence
 
-computer_observation.go/computer_observation_text.go and tests own self-contained order/grammar/scope/native projection.
+computer_observation.go, computer_observation_text.go and tests cover order, grammar, scope and native projection.
 
 ## Qualified browser batch example
-For inspected URLs and unique Score region, emit each completed item before later failure. Independently establish scope/resource/period/coverage; navigation/node counts prove no readiness. Visual interpretation follows result.
+Use inspected URLs and unique Score regions. Emit immediately. Verify scope, resource, period and coverage independently.
 
 <!-- qualified-browser-batch -->
 ```javascript
@@ -68,4 +71,4 @@ log({scores: batchScores, total: batchTotal});
 await ui.screenshot();
 ```
 
-TestComputerScriptExamplesQualification executes this exact batch/download through QuickJS/Runtime/installed Chromium:1.4MB exact download, one export/identity, three scores, retained state and screenshot. Image metadata is not path/PNG bytes. internal/ai/computer_script.go owns execution.
+TestComputerScriptExamplesQualification covers QuickJS/Runtime/installed Chromium, exact 1.4 MB download, one export/identity, three scores, state and screenshot (metadata excludes paths/PNG). See internal/ai/computer_script.go.

@@ -7,24 +7,24 @@ reviewed_at: "2026-10-22"
 ---
 # Summary
 
-Floe owns disposable cache restoration/coalescing/fencing/persistence/eviction; Redeven verifies identity/projection. Resource lists retain successful data while refresh animates only its icon. Cache grants nothing; denial clears, connectivity failure retains facts with Retry.
+Floe owns disposable cache restoration, coalescing, fencing, persistence and eviction. Redeven verifies identity and projection. Refresh keeps results and animates only its icon. Denial clears data. Connectivity loss preserves confirmed facts and offers Retry.
 
 # Contract
 
 ## Identity and authority
-On authenticated connection request `GET /_redeven_proxy/api/ui-cache-scope` alongside session read confirmation. Scope grants no authority. Containers retain same-owner inventory across reconnects.
+Request `GET /_redeven_proxy/api/ui-cache-scope` with session read confirmation on authenticated connection. Containers retain same-owner inventory across reconnects.
 
 ## Persistence and presentation
-Use asynchronous Floe IndexedDB outside UI preferences. Refresh shared Codespaces inventory on activation without added polling or recovery loops.
+Use asynchronous Floe IndexedDB outside preferences. Refresh Codespaces on activation without new polling or recovery loops.
 
 ## Actions and recovery
-Resolve stale apps against current inventory before launch. Restore without installs, permission requests, process launch or lifecycle actions.
+Validate stale apps against current inventory before launch. Restore without installs, permission requests or lifecycle actions.
 
 # Boundaries
 
-Redeven confirms identity. Cached snapshots never authorize changes.
+Snapshots confer no authority.
 
 # Evidence
 
-- `redeven:internal/envapp/ui_src/src/ui/services/envResourceCache.ts` - Source.
-- `redeven:internal/codeapp/appserver/ui_cache_scope_test.go` - Tests.
+- `redeven:internal/envapp/ui_src/src/ui/services/envResourceCache.ts`
+- `redeven:internal/codeapp/appserver/ui_cache_scope_test.go`

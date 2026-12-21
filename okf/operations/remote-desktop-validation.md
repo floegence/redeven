@@ -12,20 +12,18 @@ Qualify the desktop contract using published dependencies/GOWORK=off. Preserve f
 # Contract
 
 ## Performance
-On documented low-latency links measure scroll and owned window motion at 1920×1080 and 2560×1440, three ≥60 s trials each. Require same-size lossless text within 500 ms of motion stopping. 4K cannot replace either.
+Measure scrolling and owned window motion on documented low-latency links. Run three ≥60 s trials each at 1920×1080 and 2560×1440 regardless of 4K. Restore same-size lossless text within 500 ms of stopping.
 
 # Boundaries
 
 ## Real-Host Qualification
-User designated `udesk24` GNOME Wayland functional-only on 2026-10-02 after graphics measurements. Require current paint authority and focus per physical sample. Record recovery, avoid uncertain key replay. Exclude credentials and captures from Git and audits.
+`udesk24` GNOME Wayland is functional-only by user decision (2026-10-02). Require paint authority and focus per physical sample. Record recovery without uncertain key replay. Keep credentials and captures private. Playback delivery proves neither acoustics nor performance.
 
 ## Focused Verification
-Run affected `GOWORK=off go test -race` checks for `internal/remotedesktop`, `internal/codeapp/appserver`, `internal/hostapps`, `internal/config` and Local UI access lifetime, plus Swift `HostApplicationHostTests`.
-
-Playback delivery covers the generation only. Require separate acoustic, real-host and performance evidence.
+Run affected `GOWORK=off go test -race` checks for `internal/remotedesktop`, `internal/codeapp/appserver`, `internal/hostapps`, `internal/config` and Local UI access lifetime plus Swift `HostApplicationHostTests`.
 
 # Evidence
 
-- `internal/envapp/ui_src/scripts/checkRemoteDesktopViewer.mjs` and `desktop/scripts/fixtures/remote-desktop.ts` cover browser/Electron.
-- `internal/remotedesktop/socket_test.go` and `internal/remotedesktop/manager_test.go` cover sessions/input.
-- `internal/codeapp/appserver/remote_desktop_test.go` covers permissions and remembered displays.
+- Browser/Electron checks use `internal/envapp/ui_src/scripts/checkRemoteDesktopViewer.mjs`, `desktop/scripts/fixtures/remote-desktop.ts`
+- Test sessions/input with `internal/remotedesktop/socket_test.go`, `internal/remotedesktop/manager_test.go`
+- Test permissions/displays with `internal/codeapp/appserver/remote_desktop_test.go`

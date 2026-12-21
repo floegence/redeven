@@ -7,37 +7,38 @@ reviewed_at: "2026-11-16"
 ---
 # Summary
 
-Native services admit and reconcile endpoint-bound effects. Console shows typed facts and drafts. [Runtime](containers-operation-observation.md#engine-execution) owns discovery, binding and normalized CLI reads. [Volume observations](#volume-observations) separate references from size.
+Native services authorize endpoint effects. [Runtime](containers-operation-observation.md#engine-execution) owns discovery, binding and CLI reads. [Volumes](#volume-observations) report references and size independently. Probe readiness independently of management.
 
 # Contract
 
 ## Authority
-- Gate `/_redeven_proxy/api/container-resources` and `container-resource-operations` server-side. Reject unknown mutation fields. Report uncertainty.
-- Never accept renderer argv, admission bypass or edits to managed resources. Redact environment/label values, credentials, sockets, certificates, remote URLs and Compose paths. Terminal requires Write/Execute.
-- [Console](#console) uses established capabilities. Probe engine directly for readiness regardless of management state.
+
+Gate `/_redeven_proxy/api/container-resources` and `container-resource-operations` server-side. Reject unknown mutation fields, renderer argv, bypasses and managed edits. Report uncertainty. Redact env/label values, credentials, sockets, certificates, remote URLs and Compose paths. Terminal requires Write/Execute. [Console](#console) uses existing capabilities.
 
 ## Console
 
-Persist only instance view/key in `redeven.containers`. Bind by source. Create picks sole compatible engine or asks Docker/Podman. [Operations](containers-operation-observation.md#operation-ownership) owns outcomes. Compose requires 1–8 ordered absolute YAML paths, optional absolute env file and ≤16 profiles. Serialize `ContainerRunDraft` identically for preflight, hash and admission. Retain through review only.
+Store only instance view/key in `redeven.containers`. Bind by source. Select sole compatible engine or ask Docker/Podman. [Operations](containers-operation-observation.md#operation-ownership) owns outcomes. Compose takes 1–8 ordered absolute YAML paths, optional absolute env file and ≤16 profiles. Serialize `ContainerRunDraft` identically through preflight, hash and admission. Retain through review only.
 
-Replace stale inventory with diagnosis. Link managed rows to Web Services. Mobile cards retain search, selection and accessible Back. Key detail by endpoint/resource. Same-owner refresh keeps confirmed detail, log focus/scroll and subscriptions through one reread. Offer local Retry on transient failure. Clear on auth/owner change. Nested actions own keys. Restore row focus/scroll on return.
+Replace stale lists with diagnosis. Link managed rows to Web Services. Mobile keeps search, selection and accessible Back. Key detail by endpoint/resource. Same-owner refresh preserves confirmed detail, subscriptions and log focus/scroll through one reread. Offer Retry on transient failure. Clear on auth/owner change. Nested actions own keys. Restore row focus/scroll.
 
 ## Volume observations
-Count stopped references. Show occupied bytes. Failure leaves inventory with unavailable sizes. Keep confirmed sizes and sort with busy cells until remeasured. Clear on owner change.
+
+Count stopped references. Show occupied bytes. Keep inventory on size failure, marking sizes unavailable. Retain confirmed sizes and sort while measuring. Clear on owner change.
 
 ### Reference completeness
-Return `referenced_containers`, `used_by` and `references_complete` in inventory/detail. Show incomplete as Unknown outside In use/Unused filters. Mark known partial references incomplete.
+
+List/detail return `referenced_containers`, `used_by` and `references_complete`. Mark partial results incomplete. Classify incomplete as Unknown outside In use/Unused.
 
 ### Disk usage
-`GET /container-resources/volume-disk-usage` is independent, Read-only and no-store. Reject unexpected layouts visibly.
+
+Independent Read-only `GET /container-resources/volume-disk-usage` uses no-store. Report unexpected layouts.
 
 # Boundaries
 
-`containerengine` executes/redacts. `containerresource` admits, locks, cancels and reconciles. Web Services owns managed resources. Admins install engines and grant OS access. Redeven adapts Floe controls, files and navigation without ReDevPlugin. Usage never establishes quota, capacity or deletion rights. Always preflight, even with incomplete data.
+`containerengine` executes/redacts. `containerresource` admits, locks, cancels and reconciles. Web Services owns managed resources. Admins install and grant OS access. Use Floe controls, files and navigation without ReDevPlugin. Usage implies no quota, capacity or deletion rights. Always preflight.
 
 # Evidence
 
-- `redeven:internal/containerengine/container_exec.go` - Source.
-
-- `redeven:internal/envapp/ui_src/src/ui/pages/EnvContainersPage.test.tsx` - Endpoint, permission, operation and volume tests.
-- `redeven:internal/envapp/ui_src/src/ui/pages/EnvContainersPage.browser.test.tsx` - Floe, themes/locales, responsive geometry, loading, focus and live refresh.
+- `redeven:internal/containerengine/container_exec.go` - Execution.
+- `redeven:internal/envapp/ui_src/src/ui/pages/EnvContainersPage.test.tsx` - Access and volumes.
+- `redeven:internal/envapp/ui_src/src/ui/pages/EnvContainersPage.browser.test.tsx` - Layout and live refresh.

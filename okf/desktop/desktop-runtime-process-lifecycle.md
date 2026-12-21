@@ -7,41 +7,41 @@ reviewed_at: "2026-11-17"
 ---
 # Summary
 
-One target-bound coordinator admits managed Local, WSL, SSH and container lifecycle work. The current binary supplies temporary exact inventory and best-effort stop. Builds, downloads, archive preparation, upload and extraction belong to package progress, never process discovery.
+One coordinator manages Local, WSL, SSH and container targets. Use current binary for temporary exact inventory and best-effort stop. Track build/download/archive/upload/extraction separately as package work. Runtime owns services and proxy sessions, Desktop owns recovery.
 
 # Contract
 
 ## Process lifecycle
 ### Ownership
-Key by host authority, exact container engine/ID and normalized root. Native Local resolves state directory symlinks while distinguishing descendants. [Scoped operations](../ai/tessiven-runtime-operations.md#runtime-operations) recheck both authorities before handoff.
+Key by host authority, container engine/ID and normalized root. Native Local resolves state symlinks but distinguishes descendants. [Scoped operations](../ai/tessiven-runtime-operations.md#runtime-operations) recheck both authorities before handoff.
 
 ### Execution
 
-Start reuses verified healthy Runtime. Stop verifies absence. Restart stops observed process, launches installed binary and verifies readiness. Update verifies package then starts even stopped Runtime. Refresh only observes. [Reinstall](desktop-reinstall-operations.md) handles recovery. Desktop exit/update retires WSL bridges alone.
+Start reuses healthy verified Runtime. Stop verifies absence. Restart stops observed process, launches installed binary and verifies readiness. Update verifies package and starts even stopped targets. Refresh only observes. Use [Reinstall](desktop-reinstall-operations.md) for recovery. Desktop exit/update retires only WSL bridges.
 
-Read persistent private Native Local launch logs from `diagnostics/desktop-runtime`. Clean only temporary startup handshakes.
+Keep private Native Local logs in `diagnostics/desktop-runtime`. Remove temporary startup handshakes only.
 
 ### Actions
 
-Keep direct lifecycle/Provider actions across diagnoses. Disable conflicts naming active operation. Access-only offers Open/Connect/refresh alone.
+Preserve direct lifecycle/Provider actions across diagnoses. Name blocking operations. Access-only offers Open, Connect and refresh.
 
 ## Readiness
 ### Direct readiness
 
-Use Native Local on macOS/Linux, registered WSL on Windows. Probe WSL/SSH/container by saved channel only. Pending listeners await final status until deadline. Desktop update warns of Local interruption. Later takes no action.
+Use Native Local on macOS/Linux, registered WSL on Windows. Probe WSL/SSH/containers via saved channel. Await listener status until deadline. Warn of Local interruption on Desktop update. Later does nothing.
 
-Pending refresh keeps diagnosis/age but withdraws live Presence. Main retains credential-free `observed_runtime_control_status` until probe failure or config change. Only current compatible Presence authorizes action. Missing or unauthenticated control cannot establish exit. Show actual failure, named recovery and disclosed stderr. Scope Gateway failures to route.
+Pending refresh preserves diagnosis/age but withdraws live Presence. Retain credential-free `observed_runtime_control_status` until probe failure or config change. Require current compatible Presence for action. Missing/unauthenticated control cannot prove exit. Show failure, recovery and stderr disclosure. Scope Gateway failures to route.
 
 ### Access and Redi
 
-[Verified access](desktop-environment-access.md) owns association/defaults. Separate directory presence, membership and application probe. Require explicit rerouting/recovery. [Redi access](../../desktop/src/shared/runtimeFlowerAccess.ts) checks protocol/epoch for commands, subscriptions, frames and attachments independently of Desktop restart. Welcome requires openable compatible Runtime and ready/degraded AI. Offer return during preparation.
+[Verified access](desktop-environment-access.md) separates directory, membership and application probe. Reroute and recover explicitly. [Redi](../../desktop/src/shared/runtimeFlowerAccess.ts) checks protocol/epoch for commands, subscriptions, frames and attachments across restarts. Welcome needs openable compatible Runtime and ready/degraded AI. Offer return during preparation.
 
 ## Bridge boundary
-[Lifecycle](#process-lifecycle) and [readiness](#readiness) coordinate direct [SSH](desktop-ssh-runtime-operations.md), [WSL](desktop-wsl-runtime-operations.md) and [reinstall](desktop-reinstall-operations.md). [Recovery](desktop-transport-recovery.md#transport-recovery) owns bridge generations/disposal, [sessions](desktop-transport-recovery.md#model-source-sessions) routes, model lifetime and invalidation. Confine private tokens to their partition and private origins.
+[Lifecycle](#process-lifecycle) and [readiness](#readiness) cover [SSH](desktop-ssh-runtime-operations.md), [WSL](desktop-wsl-runtime-operations.md) and [reinstall](desktop-reinstall-operations.md). See [bridge disposal](desktop-transport-recovery.md#transport-recovery) and [model sessions](desktop-transport-recovery.md#model-source-sessions). Confine tokens to private origins and partition.
 
 # Boundaries
 
-Runtime owns services and proxy sessions. Desktop alone chooses managed recovery, independent of platform display fields or user supervisors. Keep control private and outside [plugin capabilities](../architecture/redevplugin-boundary.md).
+Ignore display fields and user supervisors in recovery decisions. Exclude control from [plugin capabilities](../architecture/redevplugin-boundary.md).
 
 # Evidence
 

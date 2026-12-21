@@ -7,19 +7,19 @@ reviewed_at: "2026-11-08"
 ---
 # Summary
 
-One process-local controller manages AI startup, retry, publication, leases, drain and close. Keep non-AI surfaces available. Recover unfinished replacements, bound Floret open, migrate product data, activate and publish. Floret owns durable facts and historical thread preparation.
+One process controller manages AI generations while other services remain available. Recover unfinished replacements, bound Floret open, migrate, activate and publish. Floret owns durable state and historical preparation. Keep Redi mounted and its generation live during background work.
 
 # Contract
 
-- Local Env management HTTP waits for authenticated identity and access gate even over connected carriers. Plugin failure cannot block management. Release waiters on close, rejection or expiry. Enforce downstream identity and permissions.
-- After activation page settings by 200, retain full media inventories, resume eligible admitted queues then review ownership. Continue past thread errors. Incomplete recovery blocks destructive work and retries next maintenance. Return each waiter’s own attempt result.
-- Preserve published generation and mounted Redi through background work. Track orphan degradation/retry until reconciliation or repair. Cancel and join workers before closing storage.
-- Admit one asynchronous retry owner. Replacement cancels long-lived work, waits for idempotent releases and closes once before publishing next monotonic generation.
-- Without lease return HTTP 503 `AI_SERVICE_UNAVAILABLE` with sanitized state. Readiness/retry/stop and admin snapshot/restore bypass acquisition. Release incomplete provider resources without reporting ready.
+- Gate local Env management HTTP on authenticated identity and access even over connected carriers. Enforce downstream permissions. Plugin failure cannot block management. Release waiters on close, rejection or expiry.
+- After activation page settings by 200, keep full media lists, resume eligible admitted queues, then review ownership. Continue past thread errors. Incomplete recovery blocks destructive work until maintenance retries. Return each waiter's attempt result.
+- Track orphan degradation and retries until resolved. Cancel and join workers before storage closes.
+- One async retry owner cancels long work, awaits idempotent releases and closes once before publishing the next monotonic generation.
+- Readiness, retry, stop and admin snapshot/restore bypass leases. Otherwise return HTTP 503 `AI_SERVICE_UNAVAILABLE` with sanitized state when unleased. Free incomplete provider resources without signaling readiness.
 
 # Boundaries
 
-The controller imports no Floret/SQLite/threadstore packages, holds no Host/Backend or canonical Agent DTOs, and inspects no owner storage. Readiness history grants no recovery authority. [Startup presentation](flower-startup-presentation.md) owns UI admission, focus and drafts.
+No Floret, SQLite or threadstore imports, owner storage inspection, Host/Backend or canonical Agent DTOs. History grants no recovery rights. [Startup presentation](flower-startup-presentation.md) owns admission, focus and drafts.
 
 # Evidence
 
