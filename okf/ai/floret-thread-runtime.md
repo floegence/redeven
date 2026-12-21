@@ -8,7 +8,7 @@ reviewed_at: "2026-11-09"
 ---
 # Summary
 
-Floret v7 ThreadService owns canonical lifecycle and prepares historical sources once on upgrade. Redeven authorizes endpoints, resources and provider/tool effects. Canonical records deduplicate. Drafts and execution tokens stay transient. Send/Respond/Cancel/Retry/CompactContext return typed state before continuation.
+Floret v7 ThreadService alone owns active/canonical lifecycle. It prepares historical sources once on upgrade. Redeven authorizes endpoints, resources and provider/tool effects. Canonical records deduplicate; drafts and execution tokens stay transient. Send/Respond/Cancel/Retry/CompactContext return typed state before continuation.
 
 # Contract
 
