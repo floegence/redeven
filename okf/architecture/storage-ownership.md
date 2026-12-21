@@ -3,7 +3,7 @@ type: Storage Contract
 title: Product storage placement and lifecycle
 tags: [storage, desktop, plugins, skills, recovery]
 lifecycle: contract
-reviewed_at: "2026-11-30"
+reviewed_at: "2026-12-20"
 ---
 # Summary
 
@@ -21,6 +21,7 @@ Spent Gateway lookup keys/expiry (never bearer) live in Desktop `userData/gatewa
 - ReDevPlugin owns opaque `apps/plugins/platform`, author workspaces and migrations. Retired roots block admission. Redeven owns `apps/plugin-creation`, external market snapshots/adoption outbox and `ai/agent-plugins`.
 - `apps/skills/{packages,state.json,sources.json}`: reject linked/non-directory ancestors or linked metadata. Retired metadata blocks Redi. Keep source/disabled decisions with files, explicit `.agents/skills`, no Home fallback.
 - Open Redeven-owned workflow and schedule stores under `apps/automation` before admission. Count `apps/automation/runs` once, separate from projects/exports. [Workflows](automation-workflows.md)
+- [Docs](documents.md) owns persistent Environment document content, [Sheets workbooks](sheets.md), versions, [roles, document names and discussions](document-collaboration.md), invitations, [team spaces, inherited roles, notifications and tracked revisions](document-teams.md), private suggestions, chat links, personal organization, writing conversations, [search projections, links and joint reviews](document-knowledge.md) under `apps/documents`. Only Docs manages the store.
 - Projects owns `apps/projects/projects.sqlite` and `apps/projects/materials`; project repository paths remain external references, and role/thread membership does not copy or migrate Floret history. [Project workspaces](project-workspaces.md)
 - Templates own no data. Read-only review allocates service ID. Instance owns `instances/<service-id>/workspace` and Host `install,data,logs`. Only pending install initializes `.service-owner`; missing ready paths/linked replacements fail. Rooted removal protects StateDir/other services. External workspaces user-owned; family data is relocation input only.
 - All Redi profiles use `task-files/<ThreadID>/scratch`; projects/plugin/author sources are explicit targets. Stdio [MCP](../ai/mcp-runtime.md) uses `ai/mcp/servers/<MCPID>/work` or authorized external cwd, not a sandbox.

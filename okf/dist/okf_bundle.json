@@ -7,7 +7,7 @@
     "frontmatter": {
       "okf_version": "0.2"
     },
-    "body": "# Redeven OKF Bundle\n\nRepository knowledge derived from current source, generated contracts and release automation. Concepts own maintained contracts; Git retains their history.\n\n## Architecture\n\n- [Scheduled workflows and shared Redi work](architecture/automation-workflows.md)\n- [Automation canvas and run inspection](architecture/automation-interaction.md)\n- [Automation run history and execution inspection](architecture/automation-run-inspection.md)\n- [Precise automation definition editing](architecture/automation-definition-editing.md)\n- [Redi work profiles and installed-plugin Agent work](architecture/flower-work-profiles.md)\n- [Project workspaces and Redi scope](architecture/project-workspaces.md)\n- [Project manager and specialist assignments](architecture/project-management.md)\n- [Project workspace interaction](architecture/project-interaction.md)\n- [Project repositories, Materials and shared resources](architecture/project-sources.md)\n- [Project message channels](architecture/project-channels.md)\n- [Project task Worker routing and models](architecture/project-worker-routing.md)\n- [Project Worker repository development](architecture/project-worker-development.md)\n- [Product storage placement and lifecycle](architecture/storage-ownership.md)\n\n- [Applications keyboard, pointer and composition](architecture/host-application-input.md)\n- [Applications viewing, display and resource lifetime](architecture/host-application-viewer.md)\n- [service release discovery and version selection](architecture/managed-service-release-discovery.md)\n- [service template publication, acquisition and formats](architecture/managed-web-service-templates.md)\n- [Service template marketplace discovery and acquisition](architecture/service-template-marketplace.md)\n- [Personal service templates and pinned source derivation](architecture/personal-service-templates.md)\n- [Service management recovery and resource ownership](architecture/service-management-recovery.md)\n- [Web service browser routing and authorization](architecture/web-service-browser-sessions.md)\n- [Independent Web Environment Center](architecture/web-environment-center.md)\n- [startup and recovery presentation](architecture/flower-startup-presentation.md)\n- [Tessiven canvas contract](architecture/tessiven-canvas-contract.md)\n- [Native bridge](architecture/native-runtime-bridge.md)\n- [browser source ownership](architecture/flower-browser-sources.md)\n- [browser Linux preparation](architecture/flower-browser-linux-preparation.md)\n- [Database schema migration ownership](architecture/database-schema-migrations.md)\n- [AI readiness and service generation lifecycle](architecture/ai-readiness-lifecycle.md)\n- [startup presentation](architecture/runtime-startup-presentation.md)\n- [Observation and target action events](architecture/observation-events.md)\n- [Local UI surface](architecture/local-ui-surface.md)\n- [Env App session event transport](architecture/env-event-transport.md)\n- [Web Services interface](architecture/web-services-interface.md)\n- [Desktop sessions](architecture/remote-desktop.md)\n- [Deploy remote desktop through SSH](architecture/remote-desktop-ssh-deployment.md)\n- [Restore remote desktop sharing approval](architecture/remote-desktop-authorization.md)\n- [Desktop connection launcher](architecture/remote-desktop-launcher.md)\n- [Graphical window transport](architecture/graphical-window-transport.md)\n- [Desktop viewer interaction](architecture/remote-desktop-viewer.md)\n- [Desktop media and input scheduling](architecture/remote-desktop-media.md)\n- [Host Applications](architecture/host-applications.md)\n- [Cross-platform application behavior](architecture/host-application-behavior.md)\n- [Native macOS Applications](architecture/macos-host-applications.md)\n- [Binary Portability](architecture/runtime-binary-portability.md)\n- [Web Service opening](architecture/managed-web-service-opening.md)\n- [Independent Host service lifecycle](architecture/independent-host-services.md)\n- [Web Services](architecture/managed-web-services.md)\n- [Service operation progress](architecture/managed-service-operation-progress.md)\n- [Service instance configuration](architecture/managed-service-instance-configuration.md)\n- [Service snapshot](architecture/runtime-service-snapshot.md)\n- [session permission gates](architecture/runtime-session-permission-gates.md)\n- [system monitoring](architecture/runtime-system-monitoring.md)\n- [transport dependencies](architecture/runtime-transport-dependencies.md)\n- [artifact spend and control pool](architecture/runtime-artifact-spend-and-control-pool.md)\n- [terminal lifecycle](architecture/runtime-terminal-lifecycle.md)\n- [Product RPC request encoding](architecture/product-rpc-request-encoding.md)\n- [Git workspace inventory lifecycle](architecture/git-workspace-inventory-lifecycle.md)\n- [Env App upstream web dependencies](architecture/env-app-upstream-web-dependencies.md)\n- [Env App terminal and surface composition](architecture/env-app-terminal-and-surface-composition.md)\n- [ReDevPlugin host integration boundary](architecture/redevplugin-boundary.md)\n- [ReDevPlugin Redeven adapters](architecture/redevplugin-redeven-adapters.md)\n- [Plugin platform integration](architecture/plugin-platform-integration.md)\n- [Plugin process sessions](architecture/plugin-process-sessions.md)\n- [Plugin background entries](architecture/plugin-background-entries.md)\n- [Plugin package and runtime lifecycle](architecture/redevplugin-package-lifecycle.md)\n- [Plugin surface recovery and permissions](architecture/redevplugin-surface-recovery.md)\n- [Plugin market consumption](architecture/plugin-market-consumption.md)\n- [Native container operation observation](architecture/containers-operation-observation.md)\n- [Native container resources](architecture/container-resources-capability.md)\n- [Container service management](architecture/container-service-management.md)\n\n## Security\n\n- [Web Center access security](security/web-center-access.md)\n- [access sessions](security/runtime-access-sessions.md)\n- [two-factor authentication](security/runtime-two-factor-authentication.md)\n- [Local UI network exposure](security/local-ui-network-exposure.md)\n- [Permission policy and filesystem scope](security/permission-policy-and-filesystem-scope.md)\n- [Plugin platform integration security](security/plugin-platform-integration-security.md)\n\n## Desktop\n\n- [Verified Environment access routes](desktop/desktop-environment-access.md)\n- [Applications component cache](desktop/host-application-component-cache.md)\n- [qualification lifecycle](desktop/desktop-test-lifecycle.md)\n- [development sessions and bundles](desktop/desktop-development-bundles.md)\n- [Web Service browser window](desktop/web-service-browser-window.md)\n- [host application titlebar](desktop/host-application-titlebar.md)\n- [shell theme state](desktop/desktop-shell-theme-state.md)\n- [Environment library](desktop/desktop-environment-library.md)\n- [Preserve interaction sessions](desktop/desktop-interaction-continuity.md)\n- [Welcome navigation](desktop/desktop-welcome-navigation.md)\n- [transport recovery](desktop/desktop-transport-recovery.md)\n- [SSH runtime operations](desktop/desktop-ssh-runtime-operations.md)\n- [WSL runtime operations](desktop/desktop-wsl-runtime-operations.md)\n- [environment settings](desktop/desktop-environment-settings.md)\n- [SSH environment settings](desktop/desktop-ssh-environment-settings.md)\n- [runtime process lifecycle](desktop/desktop-runtime-process-lifecycle.md)\n- [managed Environment reinstall](desktop/desktop-reinstall-operations.md)\n- [application updates](desktop/desktop-application-updates.md)\n- [CodeSpace system-browser access](desktop/codespace-system-browser.md)\n- [Native CodeSpace access](desktop/codespace-native-access.md)\n\n## Gateway\n\n- [Optional Cloud egress](gateway/gateway-cloud-access.md)\n- [Gateway client access](gateway/gateway-client-access.md)\n- [Gateway service](gateway/gateway-service.md)\n- [Gateway network settings](gateway/gateway-network-settings.md)\n- [Gateway interactions](gateway/gateway-desktop-interactions.md)\n- [Gateway access sessions](gateway/gateway-access-sessions.md)\n- [Gateway deployment qualification](gateway/gateway-deployment-qualification.md)\n\n## Code\n\n- [Browser Editor runtime](code/browser-editor-runtime.md)\n\n## UI\n\n- [File preview rendering, formats and viewport](ui/file-preview-viewport-and-rendering.md)\n- [File preview actions and dismissal](ui/file-preview-window-actions.md)\n- [companion presence, composer and motion](ui/flower-companion-presence.md)\n- [conversation selection and detail reads](ui/flower-thread-selection.md)\n- [Activity navigation restoration](ui/activity-navigation-restoration.md)\n- [Env App resource snapshots](ui/env-resource-cache.md)\n- [Redeven loading and layout continuity](ui/page-loading-continuity.md)\n- [Whole-window status surfaces](ui/window-status-surfaces.md)\n- [Tessiven canvas](ui/tessiven-canvas.md)\n- [settings](ui/runtime-settings.md)\n- [extensions](ui/flower-extensions.md)\n- [UI presentation transactions](ui/ui-presentation-transactions.md)\n- [Env App floating layer order](ui/env-app-floating-layer-order.md)\n- [Dialog content placement](ui/dialog-content.md)\n- [Adaptive desktop layout](ui/adaptive-desktop-layout.md)\n- [Git workspace generation and Files decoration](ui/git-workspace-generation-and-decoration.md)\n- [Shared surface material](ui/surface-material.md)\n- [Product accessibility for AI agents](ui/agent-accessibility.md)\n- [Input focus boundaries](ui/input-focus-boundaries.md)\n- [Workbench composition surfaces and editing](ui/workbench-composition.md)\n- [Workbench terminal interaction](ui/workbench-terminal-interaction.md)\n- [Terminal fonts across client devices](ui/terminal-fonts.md)\n- [Terminal session groups](ui/terminal-session-groups.md)\n- [Terminal session titles](ui/terminal-session-titles.md)\n- [App package review](ui/plugin-package-review.md)\n- [File icon presentation](ui/file-icon-presentation.md)\n- [Files context menus](ui/files-context-menu.md)\n- [App Center interaction](ui/plugin-center-interaction.md)\n- [Plugin creation interaction](ui/plugin-creation-interaction.md)\n- [Plugin visual comments](ui/plugin-visual-comments.md)\n- [Plugin surfaces](ui/plugin-surfaces.md)\n- [turn launcher](ui/flower-turn-launcher.md)\n- [latest user message editing](ui/flower-message-editing.md)\n- [composer references](ui/flower-composer-references.md)\n- [Absolute filesystem directory selection](ui/filesystem-picker-navigation.md)\n- [Personal directory favorites](ui/directory-favorites.md)\n- [working directory navigation](ui/flower-working-directory-navigation.md)\n- [Activity companion](ui/flower-activity-companion.md)\n- [read state](ui/flower-read-state.md)\n- [live timeline](ui/flower-live-timeline.md)\n- [timeline ordering](ui/flower-timeline-ordering.md)\n- [terminal turn process disclosure](ui/flower-turn-process-disclosure.md)\n- [personal conversation preferences](ui/flower-conversation-preferences.md)\n- [model and navigation presentation](ui/flower-model-navigation.md)\n- [setup and settings](ui/flower-setup-and-settings.md)\n- [provider configuration](ui/flower-provider-configuration.md)\n- [failure recovery](ui/flower-failure-recovery.md)\n- [composer attachments](ui/flower-composer-attachments.md)\n- [consecutive tool sequences](ui/flower-tool-sequences.md)\n- [activity disclosure interaction](ui/flower-activity-interaction.md)\n- [conversation sidebar](ui/flower-thread-sidebar.md)\n- [inline media](ui/flower-inline-media.md)\n- [streaming stability](ui/flower-streaming-stability.md)\n- [automatic follow and reading](ui/flower-follow.md)\n- [received output progress](ui/flower-output-progress.md)\n- [Markdown diagrams](ui/markdown-diagrams.md)\n- [code highlighting](ui/flower-code-highlighting.md)\n- [message appearance](ui/flower-message-appearance.md)\n- [terminal activity presentation](ui/flower-terminal-activity.md)\n- [Shared interface scale](ui/interface-scale.md)\n- [approval surface](ui/flower-approval-surface.md)\n- [citations](ui/flower-citations.md)\n- [subagent detail presentation](ui/flower-subagent-detail.md)\n- [parent event timeline](ui/flower-parent-events.md)\n- [computer viewer presentation](ui/flower-computer-viewer.md)\n\n## AI\n\n- [working files and deliverables](ai/flower-task-files.md)\n- [MCP runtime](ai/mcp-runtime.md)\n- [Redi conversations embedded in user plugins](ai/flower-plugin-conversations.md)\n- [Agent Plugins](ai/flower-agent-plugins.md)\n- [plugin catalog integration](ai/flower-plugin-catalogs.md)\n- [thread Goals](ai/flower-goals.md)\n- [Tessiven discovery and operations](ai/tessiven-runtime-operations.md)\n- [Authorized platform model gateway](ai/platform-model-gateway.md)\n- [Model directory and selection](ai/model-directory-and-selection.md)\n- [Model web search](ai/model-web-search.md)\n- [ChatGPT account lifecycle](ai/chatgpt-account-lifecycle.md)\n- [Provider configuration validation](ai/provider-configuration-validation.md)\n- [Provider API and catalog review](ai/provider-api-catalog-review.md)\n- [Direct image reading and retention](ai/image-read-and-retention.md)\n- [AI tool runtime](ai/ai-tool-runtime.md)\n- [storage ownership and migrations](ai/flower-storage-ownership-and-migrations.md)\n- [backup and recovery](ai/flower-backup-and-recovery.md)\n- [historical writer acceptance](ai/flower-upgrade-compatibility.md)\n- [attachment resources](ai/flower-attachment-resources.md)\n- [AI tool permissions and dispatch](ai/tool-permission-runtime.md)\n- [Computer and browser use runtime](ai/computer-use-runtime.md)\n- [Computer semantic snapshots](ai/computer-use-semantics.md)\n- [Computer script execution](ai/computer-use-scripts.md)\n- [Computer script read and validation boundaries](ai/computer-script-read-contract.md)\n- [Computer source detail and continuation reads](ai/computer-source-reads.md)\n- [Optional built-in browser installation](ai/computer-use-browser-installation.md)\n- [Built-in browser Linux system preparation](ai/computer-use-browser-system.md)\n- [Browser and desktop settings](ai/computer-use-environment-settings.md)\n- [Guided Chrome connection](ai/computer-use-browser-connection.md)\n- [Chrome connection diagnostics and recovery](ai/computer-use-chrome-diagnostics.md)\n- [browsers and authorized Chrome tabs](ai/computer-use-browser.md)\n- [Semantic desktop operations](ai/computer-use-desktop.md)\n- [Computer target selection across threads](ai/computer-use-target-selection.md)\n- [Computer use safety pauses and user control](ai/computer-use-takeover.md)\n- [Private browser observation and input](ai/computer-use-private-browser-control.md)\n- [Computer use media and visual requests](ai/computer-use-media.md)\n- [Computer use qualification](ai/computer-use-qualification.md)\n- [Computer use provider qualification evidence](ai/computer-use-provider-evidence.md)\n- [Computer use qualification evidence](ai/computer-use-qualification-evidence.md)\n- [Browser drag timing qualification](ai/computer-drag-qualification.md)\n- [Media contention and native read qualification](ai/computer-media-read-qualification.md)\n- [Computer use paired model measurements](ai/computer-use-performance.md)\n- [Codex design evidence](ai/computer-use-design-evidence.md)\n- [AI terminal tool runtime](ai/terminal-tool-runtime.md)\n- [Model reasoning capabilities and transport](ai/model-reasoning-runtime.md)\n- [prompt and rule sources](ai/flower-prompt-and-rule-sources.md)\n- [AI model and context runtime](ai/model-context-runtime.md)\n- [Model provider surface and history](ai/model-provider-surface-and-history.md)\n- [Model request recovery](ai/model-request-recovery.md)\n- [Model request reuse](ai/model-request-reuse.md)\n- [Model context usage and compaction](ai/model-context-usage-and-compaction.md)\n- [DeepSeek Responses](ai/deepseek-responses.md)\n- [canonical thread queries](ai/flower-thread-queries.md)\n- [Floret thread runtime integration](ai/floret-thread-runtime.md)\n- [Floret Redeven adapter and projection](ai/floret-redeven-adapter-and-projection.md)\n- [subagent runtime](ai/subagent-runtime.md)\n- [thread fork coordination](ai/flower-thread-fork-coordination.md)\n- [plugin generation](ai/flower-plugin-generation.md)\n- [Plugin build visibility proposal](ui/plugin-build-visibility.md)\n- [Redeven environment operations](ai/redeven-env-operations.md)\n- [OKF bundle lifecycle](ai/okf-bundle-lifecycle.md)\n- [OKF tool suite](ai/okf-search-tool.md)\n- [runtime facts](ai/flower-managed-model-context.md)\n\n## Protocol\n\n- [Gateway v6 protocol](protocol/gateway-v6-protocol.md)\n- [RCPP v5 Cloud API](protocol/rcpp-v5-cloud-api.md)\n\n## Release\n\n- [Self-contained installer distribution](release/self-contained-installer.md)\n- [CI and release gates](release/ci-and-release-gates.md)\n- [ReDevPlugin release artifact gate](release/redevplugin-release-gates.md)\n- [Plugin integration gate](release/plugin-integration-gates.md)\n- [OKF release assets](release/okf-release-assets.md)\n- [Automated service-template catalog updates](release/service-template-updates.md)\n\n## Operations\n\n- [Web Center deployment](operations/web-center-deployment.md)\n- [startup performance acceptance](operations/flower-startup-performance.md)\n- [Control-plane capacity qualification](operations/controlplane-capacity-qualification.md)\n- [ReDevPlugin target build toolchain](operations/redevplugin-cross-build.md)\n- [Graphical window transport qualification](operations/graphical-window-transport-results.md)\n- [Desktop validation](operations/remote-desktop-validation.md)\n- [Desktop acceptance results](operations/remote-desktop-results.md)\n- [Published LAN C05 outcomes](operations/remote-desktop-lan-c05-results.md)\n- [Wayland desktop qualification](operations/remote-desktop-wayland-results.md)\n- [Host Application Setup](operations/host-application-setup.md)\n- [Host Application Validation](operations/host-application-validation.md)\n- [Applications picture performance](operations/host-application-performance.md)\n- [ReDevPlugin performance qualification](operations/redevplugin-performance-qualification.md)\n- [explicit long-thread qualification](operations/flower-long-thread-gate.md)\n- [live queue CPU qualification](operations/flower-live-queue-performance.md)\n- [context compaction qualification](operations/flower-compaction-qualification.md)\n- [Ollama task qualification](operations/flower-ollama-task-qualification.md)",
+    "body": "# Redeven OKF Bundle\n\nRepository knowledge derived from current source, generated contracts and release automation. Concepts own maintained contracts; Git retains their history.\n\n## Architecture\n\n- [Scheduled workflows and shared Redi work](architecture/automation-workflows.md)\n- [Automation canvas and run inspection](architecture/automation-interaction.md)\n- [Automation run history and execution inspection](architecture/automation-run-inspection.md)\n- [Precise automation definition editing](architecture/automation-definition-editing.md)\n- [Redi work profiles and installed-plugin Agent work](architecture/flower-work-profiles.md)\n- [Docs editing, sharing and Redi suggestions](architecture/documents.md)\n- [Sheets workbooks, calculations and versioned editing](architecture/sheets.md)\n- [Docs collaboration, discussions and member roles](architecture/document-collaboration.md)\n- [Docs team spaces, notifications and tracked suggestions](architecture/document-teams.md)\n- [Docs search, document links and multi-document review](architecture/document-knowledge.md)\n- [Project workspaces and Redi scope](architecture/project-workspaces.md)\n- [Project manager and specialist assignments](architecture/project-management.md)\n- [Project workspace interaction](architecture/project-interaction.md)\n- [Project repositories, Materials and shared resources](architecture/project-sources.md)\n- [Project message channels](architecture/project-channels.md)\n- [Project task Worker routing and models](architecture/project-worker-routing.md)\n- [Project Worker repository development](architecture/project-worker-development.md)\n- [Product storage placement and lifecycle](architecture/storage-ownership.md)\n\n- [Applications keyboard, pointer and composition](architecture/host-application-input.md)\n- [Applications viewing, display and resource lifetime](architecture/host-application-viewer.md)\n- [service release discovery and version selection](architecture/managed-service-release-discovery.md)\n- [service template publication, acquisition and formats](architecture/managed-web-service-templates.md)\n- [Service template marketplace discovery and acquisition](architecture/service-template-marketplace.md)\n- [Personal service templates and pinned source derivation](architecture/personal-service-templates.md)\n- [Service management recovery and resource ownership](architecture/service-management-recovery.md)\n- [Web service browser routing and authorization](architecture/web-service-browser-sessions.md)\n- [Independent Web Environment Center](architecture/web-environment-center.md)\n- [startup and recovery presentation](architecture/flower-startup-presentation.md)\n- [Tessiven canvas contract](architecture/tessiven-canvas-contract.md)\n- [Native bridge](architecture/native-runtime-bridge.md)\n- [browser source ownership](architecture/flower-browser-sources.md)\n- [browser Linux preparation](architecture/flower-browser-linux-preparation.md)\n- [Database schema migration ownership](architecture/database-schema-migrations.md)\n- [AI readiness and service generation lifecycle](architecture/ai-readiness-lifecycle.md)\n- [startup presentation](architecture/runtime-startup-presentation.md)\n- [Observation and target action events](architecture/observation-events.md)\n- [Local UI surface](architecture/local-ui-surface.md)\n- [Env App session event transport](architecture/env-event-transport.md)\n- [Web Services interface](architecture/web-services-interface.md)\n- [Desktop sessions](architecture/remote-desktop.md)\n- [Deploy remote desktop through SSH](architecture/remote-desktop-ssh-deployment.md)\n- [Restore remote desktop sharing approval](architecture/remote-desktop-authorization.md)\n- [Desktop connection launcher](architecture/remote-desktop-launcher.md)\n- [Graphical window transport](architecture/graphical-window-transport.md)\n- [Desktop viewer interaction](architecture/remote-desktop-viewer.md)\n- [Desktop media and input scheduling](architecture/remote-desktop-media.md)\n- [Host Applications](architecture/host-applications.md)\n- [Cross-platform application behavior](architecture/host-application-behavior.md)\n- [Native macOS Applications](architecture/macos-host-applications.md)\n- [Binary Portability](architecture/runtime-binary-portability.md)\n- [Web Service opening](architecture/managed-web-service-opening.md)\n- [Independent Host service lifecycle](architecture/independent-host-services.md)\n- [Web Services](architecture/managed-web-services.md)\n- [Service operation progress](architecture/managed-service-operation-progress.md)\n- [Service instance configuration](architecture/managed-service-instance-configuration.md)\n- [Service snapshot](architecture/runtime-service-snapshot.md)\n- [session permission gates](architecture/runtime-session-permission-gates.md)\n- [system monitoring](architecture/runtime-system-monitoring.md)\n- [transport dependencies](architecture/runtime-transport-dependencies.md)\n- [artifact spend and control pool](architecture/runtime-artifact-spend-and-control-pool.md)\n- [terminal lifecycle](architecture/runtime-terminal-lifecycle.md)\n- [Product RPC request encoding](architecture/product-rpc-request-encoding.md)\n- [Git workspace inventory lifecycle](architecture/git-workspace-inventory-lifecycle.md)\n- [Env App upstream web dependencies](architecture/env-app-upstream-web-dependencies.md)\n- [Env App terminal and surface composition](architecture/env-app-terminal-and-surface-composition.md)\n- [ReDevPlugin host integration boundary](architecture/redevplugin-boundary.md)\n- [ReDevPlugin Redeven adapters](architecture/redevplugin-redeven-adapters.md)\n- [Plugin platform integration](architecture/plugin-platform-integration.md)\n- [Plugin process sessions](architecture/plugin-process-sessions.md)\n- [Plugin background entries](architecture/plugin-background-entries.md)\n- [Plugin package and runtime lifecycle](architecture/redevplugin-package-lifecycle.md)\n- [Plugin surface recovery and permissions](architecture/redevplugin-surface-recovery.md)\n- [Plugin market consumption](architecture/plugin-market-consumption.md)\n- [Native container operation observation](architecture/containers-operation-observation.md)\n- [Native container resources](architecture/container-resources-capability.md)\n- [Container service management](architecture/container-service-management.md)\n\n## Security\n\n- [Web Center access security](security/web-center-access.md)\n- [access sessions](security/runtime-access-sessions.md)\n- [two-factor authentication](security/runtime-two-factor-authentication.md)\n- [Local UI network exposure](security/local-ui-network-exposure.md)\n- [Permission policy and filesystem scope](security/permission-policy-and-filesystem-scope.md)\n- [Plugin platform integration security](security/plugin-platform-integration-security.md)\n\n## Desktop\n\n- [Verified Environment access routes](desktop/desktop-environment-access.md)\n- [Applications component cache](desktop/host-application-component-cache.md)\n- [qualification lifecycle](desktop/desktop-test-lifecycle.md)\n- [development sessions and bundles](desktop/desktop-development-bundles.md)\n- [Web Service browser window](desktop/web-service-browser-window.md)\n- [host application titlebar](desktop/host-application-titlebar.md)\n- [shell theme state](desktop/desktop-shell-theme-state.md)\n- [Environment library](desktop/desktop-environment-library.md)\n- [Preserve interaction sessions](desktop/desktop-interaction-continuity.md)\n- [Welcome navigation](desktop/desktop-welcome-navigation.md)\n- [transport recovery](desktop/desktop-transport-recovery.md)\n- [SSH runtime operations](desktop/desktop-ssh-runtime-operations.md)\n- [WSL runtime operations](desktop/desktop-wsl-runtime-operations.md)\n- [environment settings](desktop/desktop-environment-settings.md)\n- [SSH environment settings](desktop/desktop-ssh-environment-settings.md)\n- [runtime process lifecycle](desktop/desktop-runtime-process-lifecycle.md)\n- [managed Environment reinstall](desktop/desktop-reinstall-operations.md)\n- [application updates](desktop/desktop-application-updates.md)\n- [CodeSpace system-browser access](desktop/codespace-system-browser.md)\n- [Native CodeSpace access](desktop/codespace-native-access.md)\n\n## Gateway\n\n- [Optional Cloud egress](gateway/gateway-cloud-access.md)\n- [Gateway client access](gateway/gateway-client-access.md)\n- [Gateway service](gateway/gateway-service.md)\n- [Gateway network settings](gateway/gateway-network-settings.md)\n- [Gateway interactions](gateway/gateway-desktop-interactions.md)\n- [Gateway access sessions](gateway/gateway-access-sessions.md)\n- [Gateway deployment qualification](gateway/gateway-deployment-qualification.md)\n\n## Code\n\n- [Browser Editor runtime](code/browser-editor-runtime.md)\n\n## UI\n\n- [File preview rendering, formats and viewport](ui/file-preview-viewport-and-rendering.md)\n- [File preview actions and dismissal](ui/file-preview-window-actions.md)\n- [companion presence, composer and motion](ui/flower-companion-presence.md)\n- [conversation selection and detail reads](ui/flower-thread-selection.md)\n- [Activity navigation restoration](ui/activity-navigation-restoration.md)\n- [Env App resource snapshots](ui/env-resource-cache.md)\n- [Redeven loading and layout continuity](ui/page-loading-continuity.md)\n- [Whole-window status surfaces](ui/window-status-surfaces.md)\n- [Tessiven canvas](ui/tessiven-canvas.md)\n- [settings](ui/runtime-settings.md)\n- [extensions](ui/flower-extensions.md)\n- [UI presentation transactions](ui/ui-presentation-transactions.md)\n- [Env App floating layer order](ui/env-app-floating-layer-order.md)\n- [Dialog content placement](ui/dialog-content.md)\n- [Adaptive desktop layout](ui/adaptive-desktop-layout.md)\n- [Git workspace generation and Files decoration](ui/git-workspace-generation-and-decoration.md)\n- [Shared surface material](ui/surface-material.md)\n- [Product accessibility for AI agents](ui/agent-accessibility.md)\n- [Input focus boundaries](ui/input-focus-boundaries.md)\n- [Workbench composition surfaces and editing](ui/workbench-composition.md)\n- [Workbench terminal interaction](ui/workbench-terminal-interaction.md)\n- [Terminal fonts across client devices](ui/terminal-fonts.md)\n- [Terminal session groups](ui/terminal-session-groups.md)\n- [Terminal session titles](ui/terminal-session-titles.md)\n- [App package review](ui/plugin-package-review.md)\n- [File icon presentation](ui/file-icon-presentation.md)\n- [Files context menus](ui/files-context-menu.md)\n- [App Center interaction](ui/plugin-center-interaction.md)\n- [Plugin creation interaction](ui/plugin-creation-interaction.md)\n- [Plugin visual comments](ui/plugin-visual-comments.md)\n- [Plugin surfaces](ui/plugin-surfaces.md)\n- [turn launcher](ui/flower-turn-launcher.md)\n- [latest user message editing](ui/flower-message-editing.md)\n- [composer references](ui/flower-composer-references.md)\n- [Absolute filesystem directory selection](ui/filesystem-picker-navigation.md)\n- [Personal directory favorites](ui/directory-favorites.md)\n- [working directory navigation](ui/flower-working-directory-navigation.md)\n- [Activity companion](ui/flower-activity-companion.md)\n- [read state](ui/flower-read-state.md)\n- [live timeline](ui/flower-live-timeline.md)\n- [timeline ordering](ui/flower-timeline-ordering.md)\n- [terminal turn process disclosure](ui/flower-turn-process-disclosure.md)\n- [personal conversation preferences](ui/flower-conversation-preferences.md)\n- [model and navigation presentation](ui/flower-model-navigation.md)\n- [setup and settings](ui/flower-setup-and-settings.md)\n- [provider configuration](ui/flower-provider-configuration.md)\n- [failure recovery](ui/flower-failure-recovery.md)\n- [composer attachments](ui/flower-composer-attachments.md)\n- [consecutive tool sequences](ui/flower-tool-sequences.md)\n- [activity disclosure interaction](ui/flower-activity-interaction.md)\n- [conversation sidebar](ui/flower-thread-sidebar.md)\n- [inline media](ui/flower-inline-media.md)\n- [streaming stability](ui/flower-streaming-stability.md)\n- [automatic follow and reading](ui/flower-follow.md)\n- [received output progress](ui/flower-output-progress.md)\n- [Markdown diagrams](ui/markdown-diagrams.md)\n- [code highlighting](ui/flower-code-highlighting.md)\n- [message appearance](ui/flower-message-appearance.md)\n- [terminal activity presentation](ui/flower-terminal-activity.md)\n- [Shared interface scale](ui/interface-scale.md)\n- [approval surface](ui/flower-approval-surface.md)\n- [citations](ui/flower-citations.md)\n- [subagent detail presentation](ui/flower-subagent-detail.md)\n- [parent event timeline](ui/flower-parent-events.md)\n- [computer viewer presentation](ui/flower-computer-viewer.md)\n\n## AI\n\n- [working files and deliverables](ai/flower-task-files.md)\n- [MCP runtime](ai/mcp-runtime.md)\n- [Redi conversations embedded in user plugins](ai/flower-plugin-conversations.md)\n- [Agent Plugins](ai/flower-agent-plugins.md)\n- [plugin catalog integration](ai/flower-plugin-catalogs.md)\n- [thread Goals](ai/flower-goals.md)\n- [Tessiven discovery and operations](ai/tessiven-runtime-operations.md)\n- [Authorized platform model gateway](ai/platform-model-gateway.md)\n- [Model directory and selection](ai/model-directory-and-selection.md)\n- [Model web search](ai/model-web-search.md)\n- [ChatGPT account lifecycle](ai/chatgpt-account-lifecycle.md)\n- [Provider configuration validation](ai/provider-configuration-validation.md)\n- [Provider API and catalog review](ai/provider-api-catalog-review.md)\n- [Direct image reading and retention](ai/image-read-and-retention.md)\n- [AI tool runtime](ai/ai-tool-runtime.md)\n- [storage ownership and migrations](ai/flower-storage-ownership-and-migrations.md)\n- [backup and recovery](ai/flower-backup-and-recovery.md)\n- [historical writer acceptance](ai/flower-upgrade-compatibility.md)\n- [attachment resources](ai/flower-attachment-resources.md)\n- [AI tool permissions and dispatch](ai/tool-permission-runtime.md)\n- [Computer and browser use runtime](ai/computer-use-runtime.md)\n- [Computer semantic snapshots](ai/computer-use-semantics.md)\n- [Computer script execution](ai/computer-use-scripts.md)\n- [Computer script read and validation boundaries](ai/computer-script-read-contract.md)\n- [Computer source detail and continuation reads](ai/computer-source-reads.md)\n- [Optional built-in browser installation](ai/computer-use-browser-installation.md)\n- [Built-in browser Linux system preparation](ai/computer-use-browser-system.md)\n- [Browser and desktop settings](ai/computer-use-environment-settings.md)\n- [Guided Chrome connection](ai/computer-use-browser-connection.md)\n- [Chrome connection diagnostics and recovery](ai/computer-use-chrome-diagnostics.md)\n- [browsers and authorized Chrome tabs](ai/computer-use-browser.md)\n- [Semantic desktop operations](ai/computer-use-desktop.md)\n- [Computer target selection across threads](ai/computer-use-target-selection.md)\n- [Computer use safety pauses and user control](ai/computer-use-takeover.md)\n- [Private browser observation and input](ai/computer-use-private-browser-control.md)\n- [Computer use media and visual requests](ai/computer-use-media.md)\n- [Computer use qualification](ai/computer-use-qualification.md)\n- [Computer use provider qualification evidence](ai/computer-use-provider-evidence.md)\n- [Computer use qualification evidence](ai/computer-use-qualification-evidence.md)\n- [Browser drag timing qualification](ai/computer-drag-qualification.md)\n- [Media contention and native read qualification](ai/computer-media-read-qualification.md)\n- [Computer use paired model measurements](ai/computer-use-performance.md)\n- [Codex design evidence](ai/computer-use-design-evidence.md)\n- [AI terminal tool runtime](ai/terminal-tool-runtime.md)\n- [Model reasoning capabilities and transport](ai/model-reasoning-runtime.md)\n- [prompt and rule sources](ai/flower-prompt-and-rule-sources.md)\n- [AI model and context runtime](ai/model-context-runtime.md)\n- [Model provider surface and history](ai/model-provider-surface-and-history.md)\n- [Model request recovery](ai/model-request-recovery.md)\n- [Model request reuse](ai/model-request-reuse.md)\n- [Model context usage and compaction](ai/model-context-usage-and-compaction.md)\n- [DeepSeek Responses](ai/deepseek-responses.md)\n- [canonical thread queries](ai/flower-thread-queries.md)\n- [Floret thread runtime integration](ai/floret-thread-runtime.md)\n- [Floret Redeven adapter and projection](ai/floret-redeven-adapter-and-projection.md)\n- [subagent runtime](ai/subagent-runtime.md)\n- [thread fork coordination](ai/flower-thread-fork-coordination.md)\n- [plugin generation](ai/flower-plugin-generation.md)\n- [Plugin build visibility proposal](ui/plugin-build-visibility.md)\n- [Redeven environment operations](ai/redeven-env-operations.md)\n- [OKF bundle lifecycle](ai/okf-bundle-lifecycle.md)\n- [OKF tool suite](ai/okf-search-tool.md)\n- [runtime facts](ai/flower-managed-model-context.md)\n\n## Protocol\n\n- [Gateway v6 protocol](protocol/gateway-v6-protocol.md)\n- [RCPP v5 Cloud API](protocol/rcpp-v5-cloud-api.md)\n\n## Release\n\n- [Self-contained installer distribution](release/self-contained-installer.md)\n- [CI and release gates](release/ci-and-release-gates.md)\n- [ReDevPlugin release artifact gate](release/redevplugin-release-gates.md)\n- [Plugin integration gate](release/plugin-integration-gates.md)\n- [OKF release assets](release/okf-release-assets.md)\n- [Automated service-template catalog updates](release/service-template-updates.md)\n\n## Operations\n\n- [Web Center deployment](operations/web-center-deployment.md)\n- [startup performance acceptance](operations/flower-startup-performance.md)\n- [Control-plane capacity qualification](operations/controlplane-capacity-qualification.md)\n- [ReDevPlugin target build toolchain](operations/redevplugin-cross-build.md)\n- [Graphical window transport qualification](operations/graphical-window-transport-results.md)\n- [Desktop validation](operations/remote-desktop-validation.md)\n- [Desktop acceptance results](operations/remote-desktop-results.md)\n- [Published LAN C05 outcomes](operations/remote-desktop-lan-c05-results.md)\n- [Wayland desktop qualification](operations/remote-desktop-wayland-results.md)\n- [Host Application Setup](operations/host-application-setup.md)\n- [Host Application Validation](operations/host-application-validation.md)\n- [Applications picture performance](operations/host-application-performance.md)\n- [ReDevPlugin performance qualification](operations/redevplugin-performance-qualification.md)\n- [explicit long-thread qualification](operations/flower-long-thread-gate.md)\n- [live queue CPU qualification](operations/flower-live-queue-performance.md)\n- [context compaction qualification](operations/flower-compaction-qualification.md)\n- [Ollama task qualification](operations/flower-ollama-task-qualification.md)",
     "sections": [
       {
         "title": "Architecture",
@@ -78,6 +78,78 @@
               "plugins"
             ],
             "summary": "Redi adapts ordinary chat, [Project roles](project-workspaces.md#flower-membership), Tessiven, plugins and workflows to canonical Floret. Domain owners retain lifecycle and results. One catalog scopes tools, skills and required submissions subject to live owner checks.",
+            "section_count": 3
+          },
+          {
+            "concept_id": "architecture.documents",
+            "path": "architecture/documents.md",
+            "type": "Product Architecture",
+            "title": "Docs editing, sharing and Redi suggestions",
+            "tags": [
+              "activity",
+              "documents",
+              "permissions",
+              "redi",
+              "storage"
+            ],
+            "summary": "Desktop and web share Docs and Dashboard Activities. Environment Runtime owns Markdown, [Sheets](sheets.md), dashboards, grants and versions. Clients keep drafts in memory and check revisions before applying edits. No project, directory or model required.",
+            "section_count": 3
+          },
+          {
+            "concept_id": "architecture.sheets",
+            "path": "architecture/sheets.md",
+            "type": "Product Architecture",
+            "title": "Sheets workbooks, calculations and versioned editing",
+            "tags": [
+              "documents",
+              "permissions",
+              "redi",
+              "spreadsheets",
+              "storage"
+            ],
+            "summary": "Desktop and web open Sheets in the [Docs library](documents.md#personal-library). Runtime versions inputs and layouts. Clients calculate formulas and colors locally. Editing works without models or filesystem access. Readers resolve live report data with their own workbook access.",
+            "section_count": 3
+          },
+          {
+            "concept_id": "architecture.document-collaboration",
+            "path": "architecture/document-collaboration.md",
+            "type": "Product Architecture",
+            "title": "Docs collaboration, discussions and member roles",
+            "tags": [
+              "collaboration",
+              "documents",
+              "permissions",
+              "storage"
+            ],
+            "summary": "The Environment Runtime owns [Docs](documents.md) access, versions and discussions, plus in-memory presence. Desktop and browser own drafts. Comments stay outside Redi conversations, model input and exports. The Runtime resolves access at the current grant and limits history by membership.",
+            "section_count": 3
+          },
+          {
+            "concept_id": "architecture.document-teams",
+            "path": "architecture/document-teams.md",
+            "type": "Product Architecture",
+            "title": "Docs team spaces, notifications and tracked suggestions",
+            "tags": [
+              "collaboration",
+              "documents",
+              "permissions",
+              "storage"
+            ],
+            "summary": "[Docs](documents.md) stores team spaces and human reviews in the Environment. The same authenticated library serves Desktop and web. Space membership supplies document access, while personal organization and Redi drafts remain private. A suggestion becomes visible to collaborators only upon submission.",
+            "section_count": 3
+          },
+          {
+            "concept_id": "architecture.document-knowledge",
+            "path": "architecture/document-knowledge.md",
+            "type": "Product Architecture",
+            "title": "Docs search, document links and multi-document review",
+            "tags": [
+              "documents",
+              "permissions",
+              "redi",
+              "search"
+            ],
+            "summary": "Docs searches saved content, connects documents by stable ID and lets a user read or revise a chosen set with Redi. [Docs](documents.md) owns access, storage, revision history and synchronization. All routes below use the same authenticated session, identity fence and private responses.",
             "section_count": 3
           },
           {
@@ -4187,6 +4259,30 @@
         "title": "Database schema migration ownership"
       },
       {
+        "label": "Docs collaboration, discussions and member roles",
+        "path": "architecture/document-collaboration.md",
+        "concept_id": "architecture.document-collaboration",
+        "title": "Docs collaboration, discussions and member roles"
+      },
+      {
+        "label": "Docs search, document links and multi-document review",
+        "path": "architecture/document-knowledge.md",
+        "concept_id": "architecture.document-knowledge",
+        "title": "Docs search, document links and multi-document review"
+      },
+      {
+        "label": "Docs team spaces, notifications and tracked suggestions",
+        "path": "architecture/document-teams.md",
+        "concept_id": "architecture.document-teams",
+        "title": "Docs team spaces, notifications and tracked suggestions"
+      },
+      {
+        "label": "Docs editing, sharing and Redi suggestions",
+        "path": "architecture/documents.md",
+        "concept_id": "architecture.documents",
+        "title": "Docs editing, sharing and Redi suggestions"
+      },
+      {
         "label": "Env App terminal and surface composition",
         "path": "architecture/env-app-terminal-and-surface-composition.md",
         "concept_id": "architecture.env-app-terminal-and-surface-composition",
@@ -4527,6 +4623,12 @@
         "path": "architecture/service-template-marketplace.md",
         "concept_id": "architecture.service-template-marketplace",
         "title": "Service template marketplace discovery and acquisition"
+      },
+      {
+        "label": "Sheets workbooks, calculations and versioned editing",
+        "path": "architecture/sheets.md",
+        "concept_id": "architecture.sheets",
+        "title": "Sheets workbooks, calculations and versioned editing"
       },
       {
         "label": "Product storage placement and lifecycle",
@@ -5324,7 +5426,7 @@
       ],
       "frontmatter": {
         "lifecycle": "contract",
-        "reviewed_at": "2026-11-04",
+        "reviewed_at": "2026-12-20",
         "tags": [
           "ai",
           "floret",
@@ -5334,15 +5436,15 @@
         "title": "AI tool runtime and canonical interaction ownership",
         "type": "AI Tool Contract"
       },
-      "body_length": 1262,
+      "body_length": 1647,
       "summary": "Redeven supplies typed product tools, policies, effects and presentation; Floret owns invocation, irreversible intent, approvals and admitted history. Lease release follows the canonical terminal view, not the HTTP response or Desktop connection lifetime, so an existing session cannot admit hidden work after the final lifecycle snapshot.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "## Runtime\nFloret orders reference displays and snapshots across follow-ups, execution and compaction.\n\n## Interactions\nBind each interaction to a thread and tool call or input request. Commit resolution before publishing pending interaction and active projection atomically. Waiting clears `run_progress`. Persistence errors stay unresolved. Keep rejection/cancellation row-local.\n\nRecord intent before irreversible effects. Return typed terminal state immediately, independently of provider continuation, observation or lease release.",
-          "char_count": 536
+          "body": "## Runtime\nFloret orders reference displays and snapshots across follow-ups, execution and compaction.\n\n## Interactions\nBind each interaction to a thread and tool call or input request. Commit resolution before publishing pending interaction and active projection atomically. Waiting clears `run_progress`. Persistence errors stay unresolved. Keep rejection/cancellation row-local.\n\nRecord intent before irreversible effects. Return typed terminal state immediately, independently of provider continuation, observation or lease release.\n\n[Docs collaboration](../architecture/documents.md#conversation-tools-and-review) uses the admitted interactive root and the current personal principal. Tool approval can authorize document creation, [private spreadsheet creation](../architecture/sheets.md#redi-creation) or a private suggestion. Only an authenticated Docs action publishes a suggested change to an existing document.",
+          "char_count": 921
         },
         {
           "id": "boundaries",
@@ -5373,6 +5475,20 @@
         }
       ],
       "snippet": "Redeven supplies typed product tools, policies, effects and presentation; Floret owns invocation, irreversible intent, approvals and admitted history. Lease release follows the canonical terminal view, not the HTTP response or Desktop conne",
+      "links": [
+        {
+          "label": "Docs collaboration",
+          "path": "architecture/documents.md",
+          "concept_id": "architecture.documents",
+          "title": "Docs editing, sharing and Redi suggestions"
+        },
+        {
+          "label": "private spreadsheet creation",
+          "path": "architecture/sheets.md",
+          "concept_id": "architecture.sheets",
+          "title": "Sheets workbooks, calculations and versioned editing"
+        }
+      ],
       "backlinks": [
         {
           "label": "Redeven OKF Bundle",
@@ -11702,6 +11818,423 @@
       ]
     },
     {
+      "path": "architecture/document-collaboration.md",
+      "concept_id": "architecture.document-collaboration",
+      "type": "Product Architecture",
+      "title": "Docs collaboration, discussions and member roles",
+      "tags": [
+        "collaboration",
+        "documents",
+        "permissions",
+        "storage"
+      ],
+      "frontmatter": {
+        "lifecycle": "contract",
+        "reviewed_at": "2026-12-19",
+        "tags": [
+          "collaboration",
+          "documents",
+          "permissions",
+          "storage"
+        ],
+        "title": "Docs collaboration, discussions and member roles",
+        "type": "Product Architecture"
+      },
+      "body_length": 2954,
+      "summary": "The Environment Runtime owns [Docs](documents.md) access, versions and discussions, plus in-memory presence. Desktop and browser own drafts. Comments stay outside Redi conversations, model input and exports. The Runtime resolves access at the current grant and limits history by membership.",
+      "sections": [
+        {
+          "id": "contract",
+          "title": "Contract",
+          "level": 1,
+          "body": "## Access\n\nRequire Environment read and same namespace, write for changes including cursors, execute for Redi. Viewers read discussions. Commenters post and manage their own threads. Editors manage all and restore. Owners manage roles and archive. Store one five-minute invitation digest. Consume codes atomically from request bodies.\n\nOwners GET `/:id/members` and PUT exact grant and role or `remove`. Rotate grants and invalidate invites without resetting history. Show versions and threads from join revision inclusive. Retain departed users' comments. Removal clears placement, aliases and chat links. Edit loss clears writing, proposals and joint reviews. Archive or bulk revoke removes grants and invites. Schema v5 preserves cutoffs and expiry, maps edit flags to roles and starts merge floors at head.\n\n## Editing\n\nPUT `live` binds grant and revision. Autosave after 800 ms idle or 5 s, with peers 210 or 750 ms. Reread conflicts. Isolated Yjs branches reconcile bounded Unicode edits against acknowledged Markdown, deduplicating equals and ordering acknowledged insertions first. Persist only Markdown. Restore, archive, accepted reviews and non-live writes fence merges. Compare, discard or copy for competing titles or replacements, uncertain outcomes, changed grants, fences or exhausted budgets. Clear on revoke. Defer during IME or publication. Map source selections or update clean Milkdown outside undo.\n\n## Online sessions\n\nGET `/:id/events/:client` combines private hints and presence. Renew every 12 s, expire after 35 s or close. Check grants. Hide client IDs and principals. PUT `/:id/name` sets actor alias per document. POST `/:id/cursor` shares acknowledged UTF-16 ranges or [cells](sheets.md#shared-grid-and-charts) per tab without text or revisions. Suppress dirty, conflicting or stale positions. Clear text cursors on blur.\n\n## Discussions\n\nPOST `/:id/comments` verifies access, revision and quote at exact byte offset or tab UUID and A1. Map rendered text through remark positions excluding syntax and hidden links. Quotes and messages allow 4,096 bytes each. Confirm retries only for the same author's committed thread message. Move anchors atomically via unchanged edges or unique quotes. Keep detached threads. GET roots with first messages. Page replies by 50. Require thread version and reopen before replying.",
+          "char_count": 2345
+        },
+        {
+          "id": "boundaries",
+          "title": "Boundaries",
+          "level": 1,
+          "body": "[Teams](document-teams.md) owns inheritance and notifications.",
+          "char_count": 62
+        },
+        {
+          "id": "evidence",
+          "title": "Evidence",
+          "level": 1,
+          "body": "[Store](../../internal/documents/collaboration_test.go), [merge](../../internal/envapp/ui_src/src/ui/docs/collaboration.test.ts), [anchors](../../internal/envapp/ui_src/src/ui/docs/textSurface.test.ts).",
+          "char_count": 202
+        }
+      ],
+      "snippet": "The Environment Runtime owns [Docs](documents.md) access, versions and discussions, plus in-memory presence. Desktop and browser own drafts. Comments stay outside Redi conversations, model input and exports. The Runtime resolves access at t",
+      "links": [
+        {
+          "label": "Teams",
+          "path": "architecture/document-teams.md",
+          "concept_id": "architecture.document-teams",
+          "title": "Docs team spaces, notifications and tracked suggestions"
+        },
+        {
+          "label": "Docs",
+          "path": "architecture/documents.md",
+          "concept_id": "architecture.documents",
+          "title": "Docs editing, sharing and Redi suggestions"
+        },
+        {
+          "label": "cells",
+          "path": "architecture/sheets.md",
+          "concept_id": "architecture.sheets",
+          "title": "Sheets workbooks, calculations and versioned editing"
+        }
+      ],
+      "backlinks": [
+        {
+          "label": "Docs team spaces, notifications and tracked suggestions",
+          "path": "architecture/document-teams.md",
+          "concept_id": "architecture.document-teams",
+          "title": "Docs team spaces, notifications and tracked suggestions"
+        },
+        {
+          "label": "Docs editing, sharing and Redi suggestions",
+          "path": "architecture/documents.md",
+          "concept_id": "architecture.documents",
+          "title": "Docs editing, sharing and Redi suggestions"
+        },
+        {
+          "label": "Sheets workbooks, calculations and versioned editing",
+          "path": "architecture/sheets.md",
+          "concept_id": "architecture.sheets",
+          "title": "Sheets workbooks, calculations and versioned editing"
+        },
+        {
+          "label": "Product storage placement and lifecycle",
+          "path": "architecture/storage-ownership.md",
+          "concept_id": "architecture.storage-ownership",
+          "title": "Product storage placement and lifecycle"
+        },
+        {
+          "label": "Redeven OKF Bundle",
+          "path": "index.md",
+          "title": "Redeven OKF Bundle"
+        }
+      ]
+    },
+    {
+      "path": "architecture/document-knowledge.md",
+      "concept_id": "architecture.document-knowledge",
+      "type": "Product Architecture",
+      "title": "Docs search, document links and multi-document review",
+      "tags": [
+        "documents",
+        "permissions",
+        "redi",
+        "search"
+      ],
+      "frontmatter": {
+        "lifecycle": "contract",
+        "reviewed_at": "2026-12-19",
+        "tags": [
+          "documents",
+          "permissions",
+          "redi",
+          "search"
+        ],
+        "title": "Docs search, document links and multi-document review",
+        "type": "Product Architecture"
+      },
+      "body_length": 2522,
+      "summary": "Docs searches saved content, connects documents by stable ID and lets a user read or revise a chosen set with Redi. [Docs](documents.md) owns access, storage, revision history and synchronization. All routes below use the same authenticated session, identity fence and private responses.",
+      "sections": [
+        {
+          "id": "contract",
+          "title": "Contract",
+          "level": 1,
+          "body": "## Search and connections\n\nSchema v4 projects heads. Update search and deduplicated outgoing links with every revision, including restore and archive. Parse CommonMark/GFM text, code and labels. Collapse whitespace, excluding destinations and image data.\n\nPOST `/search` takes 160 literal Unicode characters, filter and offset. Match lowercased titles before bodies. Order by visit in Recent, otherwise modification. Return up to 40 readable hits with bounded snippets. Require explicit archive filter. Cancel superseded searches. Highlight DOM ranges outside Milkdown history. Chat pages 12 active results as untrusted input.\n\nBoth editors insert `[label](#docs/\u003cuuid\u003e)` via @. Shared labels survive renames. GET `/:id/links` checks both directions in one snapshot. Return only active readable endpoints with current titles. Flush before following. Treat missing and restricted targets alike.\n\n## Multi-document Redi\n\nRequire live read, write, execute and edit membership on primary. POST `/:id/joint` names 2–5 distinct sources in order with revisions and explicit edit flags (default view). Resolve saved titles and Markdown up to 96 KiB. Never follow links or include chats. Use [Redi](documents.md#redi) outside transactions with untrusted ordinal inputs. Require complete text or exactly one indexed replacement per edit target. Validate before and after generation and when staging.\n\nGET resumes one private result per actor and primary. Require its ID for replacement or DELETE. Replace only on success. Invalidate on source change or access loss. Notify privately. Keep checkboxes local.\n\nPUT checks result ID and all dependencies including read-only sources. Rebuild [selected changes](documents.md#selective-review) from stored plans. Reject unknown targets, invalid order and empty edits. Atomically publish one version per changed target, update indexes and consume the result. Notify affected readers after commit.",
+          "char_count": 1928
+        },
+        {
+          "id": "boundaries",
+          "title": "Boundaries",
+          "level": 1,
+          "body": "Links grant no access. Each destination retains its own readership.",
+          "char_count": 67
+        },
+        {
+          "id": "evidence",
+          "title": "Evidence",
+          "level": 1,
+          "body": "[Projection](../../internal/documents/knowledge_test.go), [joint transactions](../../internal/documents/joint_test.go), [UI](../../internal/envapp/ui_src/src/ui/docs/knowledge.test.ts).",
+          "char_count": 185
+        }
+      ],
+      "snippet": "Docs searches saved content, connects documents by stable ID and lets a user read or revise a chosen set with Redi. [Docs](documents.md) owns access, storage, revision history and synchronization. All routes below use the same authenticated",
+      "links": [
+        {
+          "label": "Docs",
+          "path": "architecture/documents.md",
+          "concept_id": "architecture.documents",
+          "title": "Docs editing, sharing and Redi suggestions"
+        },
+        {
+          "label": "Redi",
+          "path": "architecture/documents.md",
+          "concept_id": "architecture.documents",
+          "title": "Docs editing, sharing and Redi suggestions"
+        },
+        {
+          "label": "selected changes",
+          "path": "architecture/documents.md",
+          "concept_id": "architecture.documents",
+          "title": "Docs editing, sharing and Redi suggestions"
+        }
+      ],
+      "backlinks": [
+        {
+          "label": "Docs editing, sharing and Redi suggestions",
+          "path": "architecture/documents.md",
+          "concept_id": "architecture.documents",
+          "title": "Docs editing, sharing and Redi suggestions"
+        },
+        {
+          "label": "Product storage placement and lifecycle",
+          "path": "architecture/storage-ownership.md",
+          "concept_id": "architecture.storage-ownership",
+          "title": "Product storage placement and lifecycle"
+        },
+        {
+          "label": "Redeven OKF Bundle",
+          "path": "index.md",
+          "title": "Redeven OKF Bundle"
+        }
+      ]
+    },
+    {
+      "path": "architecture/document-teams.md",
+      "concept_id": "architecture.document-teams",
+      "type": "Product Architecture",
+      "title": "Docs team spaces, notifications and tracked suggestions",
+      "tags": [
+        "collaboration",
+        "documents",
+        "permissions",
+        "storage"
+      ],
+      "frontmatter": {
+        "lifecycle": "contract",
+        "reviewed_at": "2026-12-19",
+        "tags": [
+          "collaboration",
+          "documents",
+          "permissions",
+          "storage"
+        ],
+        "title": "Docs team spaces, notifications and tracked suggestions",
+        "type": "Product Architecture"
+      },
+      "body_length": 2466,
+      "summary": "[Docs](documents.md) stores team spaces and human reviews in the Environment. The same authenticated library serves Desktop and web. Space membership supplies document access, while personal organization and Redi drafts remain private. A suggestion becomes visible to collaborators only upon submission.",
+      "sections": [
+        {
+          "id": "contract",
+          "title": "Contract",
+          "level": 1,
+          "body": "## Spaces and shared folders\n\nSchema v6 preserves prior content, grants and folders without inferring authors. Environment permissions apply. Only the owner manages membership, roles, folders and placement via `/spaces`. Joining requires a name, same namespace and single-use five-minute code. Inviting again or changing access invalidates it.\n\nMatch space version and placement head. Clear invitations and remove direct grants before team sharing. Editors may create for the owner. One space and at most one shared folder apply. Delete empty folders only. Document roles override folder then space, except hidden folders block contents. Detach or archive removes team access and overrides permanently.\n\nRotate [grants](document-collaboration.md#access) transactionally on role changes. Fresh access starts at head. Revoke personal placement, private work, presence and notices on removal. Invalidate affected sessions.\n\n## Mentions and inbox\n\n`/:id/directory` scopes collaborators to document or thread eligibility. Link `#member/\u003cid\u003e` on publication. Editing a comment mention clears its binding. Notify eligible participants and mentions once per event, excluding the actor. Submissions notify reviewers, decisions notify authors. Commit notices with events. `/inbox` pages 50 accessible items newest first. Acknowledge one or through a sequence across clients. Respect draft guards when opening.\n\n## Human revision tracking\n\nIsolate suggestions from autosave and live merging. Editors and commenters submit immutable drafts with ID, head and grant to `/:id/revisions`. Readers see accessible revisions. Authors can withdraw. Editors and owners reject or [publish selected parts](documents.md#selective-review) once. Validate grant, head and indices. Commit author, reviewer, time, selection, decision and version atomically. Head changes or permission loss invalidate affected drafts.",
+          "char_count": 1888
+        },
+        {
+          "id": "boundaries",
+          "title": "Boundaries",
+          "level": 1,
+          "body": "Personal organization and Redi reviews remain private.",
+          "char_count": 54
+        },
+        {
+          "id": "evidence",
+          "title": "Evidence",
+          "level": 1,
+          "body": "[Store tests](../../internal/documents/teams_test.go) and [browser checks](../../internal/envapp/ui_src/scripts/checkDocs.mjs) exercise inheritance, inbox and review.",
+          "char_count": 166
+        }
+      ],
+      "links": [
+        {
+          "label": "grants",
+          "path": "architecture/document-collaboration.md",
+          "concept_id": "architecture.document-collaboration",
+          "title": "Docs collaboration, discussions and member roles"
+        },
+        {
+          "label": "Docs",
+          "path": "architecture/documents.md",
+          "concept_id": "architecture.documents",
+          "title": "Docs editing, sharing and Redi suggestions"
+        },
+        {
+          "label": "publish selected parts",
+          "path": "architecture/documents.md",
+          "concept_id": "architecture.documents",
+          "title": "Docs editing, sharing and Redi suggestions"
+        }
+      ],
+      "backlinks": [
+        {
+          "label": "Docs collaboration, discussions and member roles",
+          "path": "architecture/document-collaboration.md",
+          "concept_id": "architecture.document-collaboration",
+          "title": "Docs collaboration, discussions and member roles"
+        },
+        {
+          "label": "Docs editing, sharing and Redi suggestions",
+          "path": "architecture/documents.md",
+          "concept_id": "architecture.documents",
+          "title": "Docs editing, sharing and Redi suggestions"
+        },
+        {
+          "label": "Sheets workbooks, calculations and versioned editing",
+          "path": "architecture/sheets.md",
+          "concept_id": "architecture.sheets",
+          "title": "Sheets workbooks, calculations and versioned editing"
+        },
+        {
+          "label": "Product storage placement and lifecycle",
+          "path": "architecture/storage-ownership.md",
+          "concept_id": "architecture.storage-ownership",
+          "title": "Product storage placement and lifecycle"
+        },
+        {
+          "label": "Redeven OKF Bundle",
+          "path": "index.md",
+          "title": "Redeven OKF Bundle"
+        }
+      ]
+    },
+    {
+      "path": "architecture/documents.md",
+      "concept_id": "architecture.documents",
+      "type": "Product Architecture",
+      "title": "Docs editing, sharing and Redi suggestions",
+      "tags": [
+        "activity",
+        "documents",
+        "permissions",
+        "redi",
+        "storage"
+      ],
+      "frontmatter": {
+        "lifecycle": "contract",
+        "reviewed_at": "2026-12-20",
+        "tags": [
+          "activity",
+          "documents",
+          "permissions",
+          "redi",
+          "storage"
+        ],
+        "title": "Docs editing, sharing and Redi suggestions",
+        "type": "Product Architecture"
+      },
+      "body_length": 4985,
+      "summary": "Desktop and web share Docs and Dashboard Activities. Environment Runtime owns Markdown, [Sheets](sheets.md), dashboards, grants and versions. Clients keep drafts in memory and check revisions before applying edits. No project, directory or model required.",
+      "sections": [
+        {
+          "id": "contract",
+          "title": "Contract",
+          "level": 1,
+          "body": "## Access and storage\n\nMigrate and verify `apps/documents/documents.sqlite` before readiness. Include in Environment backups. `/_redeven_proxy/api/docs` requires live HTTP session, `X-Redeven-Docs-Scope` matching the UI cache, Environment rights and [membership](document-collaboration.md#access). Never cache responses. Scope the last opened ID per login.\n\n## Personal library\n\nPrivate by default. GET `/library` returns visible items, folders, roles and unread count. Check folder names on rename or removal. Removal only unfiles. POST `/:id/organize` privately sets folder, favorite, pin or visit. Sort by visit in Recent, otherwise pin then change time. Keep type icons even when shared or pinned. Group creation and import. Label overflow tools. Show save status beside the title.\n\n## Editing and synchronization\n\nUUID, 240-character title, 512 KiB Markdown. Milkdown preserves untouched CommonMark/GFM blocks. Allow source editing, export and inline PNG/JPEG/WebP without fetching author URLs. Navigate headings by occurrence. Slash on blank lines opens local commands outside autosave. Escape cancels, double slash escapes.\n\nPUT checks base revision (zero creates), deduplicates latest retries and atomically appends immutable edits, restores or archive changes. Page 50 backwards exclusively. Archives are read-only. Serialize [saves](document-collaboration.md#editing), defer IME, preserve newer typing and failed drafts, block unsafe switches and warn before unload. Refresh on entry, reconnect or invalidation.\n\n## Dashboards\n\nSchema v8 stores `dashboard_versions` with empty Markdown. PUT and restore require readable books, tabs, ranges and ordered headers. Readers see design and field names. Reauthorize all sources including Docs embeds (`#docs/\u003cid\u003e/dashboard`). Drop results on access loss.\n\nLeft join up to three more tabs across books from any preceding field to unique nonblank keys. Flag misses. Intersect local search, four slicers, picks and drill paths, retaining alternatives on the initiating chart. Page 20 source rows. Limit charts to 200 groups, 12 metrics and 16 nonoverlapping cards on 12 columns. Derive metrics from prior aggregates. Default to latest ISO month. Compare inclusive ranges a year and month earlier, preserving whole months. Omit rates for missing or zero denominators.\n\nPOST `/:id/dashboard` requires full permission. Send headers and request, adding saved design and six private revision-bound turns for refinement. Recheck grants and revisions, validate references and preview before explicit publication.\n\n## Redi\n\nFlush and bind revision and occurrence. Restore selections only when editor, revision, offsets and text match. GET `/:id/writing` pages 20 pairs per actor, item and thread. With full and edit rights, POST `/:id/suggest` sends 64 KiB selection or body, 4 KiB request and six untrusted exchanges (96 KiB) without tools for up to 90 seconds. Recheck access, revision and count before private append. Confirm deletion against count. Cancellation restores prompts.\n\n## Selective review\n\nAlign unchanged paragraphs, preserve separators and fences, group connected changes. Limit 1,024 blocks per side. Collapse over 256 parts. Review title separately. Apply checked parts to frozen targets. Recompute proposals on save. `selected_changes` must increase and identify changed parts. Omission selects all. Copy preserves proposals. Stale proposals allow full copies only.\n\n## Conversation tools and review\n\nRequire interactive Environment root, bound thread, live principal and Redi permission. Exclude temporary, plugin, project, automation, shared workspace, detached and remote runs. Respect Workspace and Auto Approval limits. Read-only permits `docs_find` (12 [hits](document-knowledge.md)) and `docs_read` (4,000 code points per fixed-revision page). Treat content as untrusted. Omit bodies from Activity.\n\nRequire initiator approval or Full Access for private `docs_create` (owner and request ID) and `docs_propose` (title, body or unique replacement). Persist effects and chat origin. Allow one proposal per actor and document. Refinements and links require its ID. GET or DELETE `/:id/proposal/:proposalID` reads or dismisses. Only authenticated user PUT with matching grant, head and proposal publishes and consumes atomically. Notify privately until then. Clear on archive or edit loss.",
+          "char_count": 4354
+        },
+        {
+          "id": "boundaries",
+          "title": "Boundaries",
+          "level": 1,
+          "body": "[Teams](document-teams.md) owns inheritance. Desktop verifies Environment and Runtime start before navigation.",
+          "char_count": 110
+        },
+        {
+          "id": "evidence",
+          "title": "Evidence",
+          "level": 1,
+          "body": "[Store](../../internal/documents/store_test.go), [tools](../../internal/ai/document_tools_test.go), [browser](../../internal/envapp/ui_src/scripts/checkDocs.mjs), [Desktop](../../desktop/scripts/check-docs.mjs).",
+          "char_count": 211
+        }
+      ],
+      "snippet": "Desktop and web share Docs and Dashboard Activities. Environment Runtime owns Markdown, [Sheets](sheets.md), dashboards, grants and versions. Clients keep drafts in memory and check revisions before applying edits. No project, directory or ",
+      "links": [
+        {
+          "label": "membership",
+          "path": "architecture/document-collaboration.md",
+          "concept_id": "architecture.document-collaboration",
+          "title": "Docs collaboration, discussions and member roles"
+        },
+        {
+          "label": "saves",
+          "path": "architecture/document-collaboration.md",
+          "concept_id": "architecture.document-collaboration",
+          "title": "Docs collaboration, discussions and member roles"
+        },
+        {
+          "label": "hits",
+          "path": "architecture/document-knowledge.md",
+          "concept_id": "architecture.document-knowledge",
+          "title": "Docs search, document links and multi-document review"
+        },
+        {
+          "label": "Teams",
+          "path": "architecture/document-teams.md",
+          "concept_id": "architecture.document-teams",
+          "title": "Docs team spaces, notifications and tracked suggestions"
+        },
+        {
+          "label": "Sheets",
+          "path": "architecture/sheets.md",
+          "concept_id": "architecture.sheets",
+          "title": "Sheets workbooks, calculations and versioned editing"
+        }
+      ],
+      "backlinks": [
+        {
+          "label": "AI tool runtime and canonical interaction ownership",
+          "path": "ai/ai-tool-runtime.md",
+          "concept_id": "ai.ai-tool-runtime",
+          "title": "AI tool runtime and canonical interaction ownership"
+        },
+        {
+          "label": "Docs collaboration, discussions and member roles",
+          "path": "architecture/document-collaboration.md",
+          "concept_id": "architecture.document-collaboration",
+          "title": "Docs collaboration, discussions and member roles"
+        },
+        {
+          "label": "Docs search, document links and multi-document review",
+          "path": "architecture/document-knowledge.md",
+          "concept_id": "architecture.document-knowledge",
+          "title": "Docs search, document links and multi-document review"
+        },
+        {
+          "label": "Docs team spaces, notifications and tracked suggestions",
+          "path": "architecture/document-teams.md",
+          "concept_id": "architecture.document-teams",
+          "title": "Docs team spaces, notifications and tracked suggestions"
+        },
+        {
+          "label": "Sheets workbooks, calculations and versioned editing",
+          "path": "architecture/sheets.md",
+          "concept_id": "architecture.sheets",
+          "title": "Sheets workbooks, calculations and versioned editing"
+        },
+        {
+          "label": "Product storage placement and lifecycle",
+          "path": "architecture/storage-ownership.md",
+          "concept_id": "architecture.storage-ownership",
+          "title": "Product storage placement and lifecycle"
+        },
+        {
+          "label": "Redeven OKF Bundle",
+          "path": "index.md",
+          "title": "Redeven OKF Bundle"
+        }
+      ]
+    },
+    {
       "path": "architecture/env-app-terminal-and-surface-composition.md",
       "concept_id": "architecture.env-app-terminal-and-surface-composition",
       "type": "Frontend Contract",
@@ -16954,6 +17487,121 @@
       ]
     },
     {
+      "path": "architecture/sheets.md",
+      "concept_id": "architecture.sheets",
+      "type": "Product Architecture",
+      "title": "Sheets workbooks, calculations and versioned editing",
+      "tags": [
+        "documents",
+        "permissions",
+        "redi",
+        "spreadsheets",
+        "storage"
+      ],
+      "frontmatter": {
+        "lifecycle": "contract",
+        "reviewed_at": "2026-12-20",
+        "tags": [
+          "documents",
+          "permissions",
+          "redi",
+          "spreadsheets",
+          "storage"
+        ],
+        "title": "Sheets workbooks, calculations and versioned editing",
+        "type": "Product Architecture"
+      },
+      "body_length": 4497,
+      "summary": "Desktop and web open Sheets in the [Docs library](documents.md#personal-library). Runtime versions inputs and layouts. Clients calculate formulas and colors locally. Editing works without models or filesystem access. Readers resolve live report data with their own workbook access.",
+      "sections": [
+        {
+          "id": "contract",
+          "title": "Contract",
+          "level": 1,
+          "body": "## One library\n\nSchema v7 pairs each spreadsheet revision with a `workbook_versions` snapshot and empty Markdown. Type is fixed. Summaries and search omit cells. [Team roles](document-teams.md) apply. PUT checks grant and base. Format 1 allows 1–16 UUID tabs with distinct case-insensitive names up to 31 characters, A1:CZ10000, 8,192 bytes per input, 50,000 inputs and 50,000 styled cells within 2 MiB.\n\n## Editing and calculation\n\nVirtual grid and formula bar share drafts, IME and undo. IronCalc workers evaluate English formulas in UTC and shift references. Discard late replies. Import CSV/TSV into new tabs as literals. Export protected display values. Clipboard accepts formulas. Limit transfers to 50,000 positions. Reject overflow and deletion of referenced or last tabs. Sort stably on three keys, blanks last. Local filters disable editing. Replace raw text only.\n\n## Range tools\n\nUse inclusive A1 pairs. Freeze up to 20 rows and 12 columns, reducing visible pins as needed. Keep 128 disjoint merges within 50,000 positions per tab, data at top left, clear of validation and freeze boundaries. Allow 64 conditions and 64 validation ranges per tab. Enforce decimal intervals, 1–50 choices or booleans on every commit. Preview cleanup as one undoable change protecting formulas, merges and neighbors.\n\n## Table analysis\n\nUse unmerged sources with headers within 50,000 cells. Per tab allow 32 disjoint tables and 12 pivots following table expansion. Conversion pins the source. Group up to three row levels and 12 columns within 200 row nodes. Bucket ISO dates by month, quarter or year. Keep slicer choices local. Use a worker above 4,096 cells. Aggregate up to four measures from records including subtotals. Missing operands and zero divisors skip only that calculation. Localize number codes after evaluation.\n\n## Shared grid and charts\n\n[Presence](document-collaboration.md#online-sessions) binds revision, tab and rectangle. Comments keep coordinates and detach on tab removal. Support 12 UUID charts per tab over 2–7 columns and 2–201 rows. Preserve gaps. Donuts require one nonnegative series with positive sum.\n\n## Excel interchange\n\nPOST `/xlsx` requires write access. Preview in memory within 8 MiB compressed, 32 MiB expanded and 512 entries. Reject protected or hidden sheets, VBA and external references. Confirm a private copy. Export rechecks head and grant after encoding. Preserve supported formulas, styles, widths, merges and panes. Dates import as text. Native chart, rule, pivot and table objects stay in the original.\n\n## Synchronization and history\n\nRebase independent changes under matching grant and revision floor. Structural edits, sort and moves advance the floor. Peer revisions end undo. Resolve overlaps or copy drafts. Restore appends history.\n\n## Redi creation\n\n`sheets_create` uses [Docs authorization](documents.md#conversation-tools-and-review) and named rows from A1. Bind private IDs to caller, operation and request ID. Return confirmed link, revision and tab count without cells.\n\n## Selection conversations and review\n\nBind actor, revision, tab, selection and turn count. Send at most 1,000 cells and 64 KiB without fetching dependencies. Only analysis includes untrusted projections. Accept analysis, 128 distinct in-range edits at most or one server-bound chart or pivot. Cleaning replaces existing literals with nonempty literals. Reject invalid batches. Validate grant, head, thread, count and selected positions before one reviewed revision. Undo records a user edit.\n\n## Live reports\n\nPrivate Docs can include revision-labeled narrative and `#docs/\u003cbook\u003e/sheet/\u003ctab\u003e/\u003ckind\u003e/\u003ckey\u003e` links. Preview 12 links across four books. Resolve current reader access per book and drop derived values on revocation. With four numeric observations detect outliers by median absolute deviation and extrapolate three rows by linear regression preserving gaps.",
+          "char_count": 3899
+        },
+        {
+          "id": "boundaries",
+          "title": "Boundaries",
+          "level": 1,
+          "body": "Runtime validates inputs. Computed values stay local.",
+          "char_count": 53
+        },
+        {
+          "id": "evidence",
+          "title": "Evidence",
+          "level": 1,
+          "body": "[Storage](../../internal/documents/workbooks_test.go), [pivots](../../internal/documents/sheet_analysis_test.go) and [browser checks](../../internal/envapp/ui_src/scripts/checkDocs.mjs) with `--excel-interop`.",
+          "char_count": 209
+        }
+      ],
+      "snippet": "Desktop and web open Sheets in the [Docs library](documents.md#personal-library). Runtime versions inputs and layouts. Clients calculate formulas and colors locally. Editing works without models or filesystem access. Readers resolve live re",
+      "links": [
+        {
+          "label": "Presence",
+          "path": "architecture/document-collaboration.md",
+          "concept_id": "architecture.document-collaboration",
+          "title": "Docs collaboration, discussions and member roles"
+        },
+        {
+          "label": "Team roles",
+          "path": "architecture/document-teams.md",
+          "concept_id": "architecture.document-teams",
+          "title": "Docs team spaces, notifications and tracked suggestions"
+        },
+        {
+          "label": "Docs authorization",
+          "path": "architecture/documents.md",
+          "concept_id": "architecture.documents",
+          "title": "Docs editing, sharing and Redi suggestions"
+        },
+        {
+          "label": "Docs library",
+          "path": "architecture/documents.md",
+          "concept_id": "architecture.documents",
+          "title": "Docs editing, sharing and Redi suggestions"
+        }
+      ],
+      "backlinks": [
+        {
+          "label": "AI tool runtime and canonical interaction ownership",
+          "path": "ai/ai-tool-runtime.md",
+          "concept_id": "ai.ai-tool-runtime",
+          "title": "AI tool runtime and canonical interaction ownership"
+        },
+        {
+          "label": "Docs collaboration, discussions and member roles",
+          "path": "architecture/document-collaboration.md",
+          "concept_id": "architecture.document-collaboration",
+          "title": "Docs collaboration, discussions and member roles"
+        },
+        {
+          "label": "Docs editing, sharing and Redi suggestions",
+          "path": "architecture/documents.md",
+          "concept_id": "architecture.documents",
+          "title": "Docs editing, sharing and Redi suggestions"
+        },
+        {
+          "label": "Product storage placement and lifecycle",
+          "path": "architecture/storage-ownership.md",
+          "concept_id": "architecture.storage-ownership",
+          "title": "Product storage placement and lifecycle"
+        },
+        {
+          "label": "Redeven OKF Bundle",
+          "path": "index.md",
+          "title": "Redeven OKF Bundle"
+        },
+        {
+          "label": "File preview rendering, formats and viewport",
+          "path": "ui/file-preview-viewport-and-rendering.md",
+          "concept_id": "ui.file-preview-viewport-and-rendering",
+          "title": "File preview rendering, formats and viewport"
+        }
+      ]
+    },
+    {
       "path": "architecture/storage-ownership.md",
       "concept_id": "architecture.storage-ownership",
       "type": "Storage Contract",
@@ -16967,7 +17615,7 @@
       ],
       "frontmatter": {
         "lifecycle": "contract",
-        "reviewed_at": "2026-11-30",
+        "reviewed_at": "2026-12-20",
         "tags": [
           "desktop",
           "plugins",
@@ -16978,15 +17626,15 @@
         "title": "Product storage placement and lifecycle",
         "type": "Storage Contract"
       },
-      "body_length": 8911,
+      "body_length": 9391,
       "summary": "Redeven allocates feature roots; published upstream owners retain opaque formats. Inspection publishes completed location measurements separately from OS disk capacity. Environment, Desktop and external projects have distinct backup ownership. Relocation is explicit and offline with verified recovery; inspection grants neither deletion nor backup-success authority.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "Resolve `StateRoot`: explicit → `REDEVEN_STATE_ROOT` → `~/.redeven`. `StateDir=StateRoot/local-environment`; registrations `StateRoot/catalog`; Gateway override or `StateRoot/gateways/default/state`. Center requires explicit root. Electron userData owns credentials/preferences. Only cache owner may reacquire/evict `REDEVEN_DESKTOP_CACHE_ROOT` or `StateRoot/cache/desktop`. Environment backup excludes Desktop and external projects. Sanitize portable exports: atomic config contains identity/bindings/outbox/one-shot controls; `secrets.json` holds credentials.\n\nSpent Gateway lookup keys/expiry (never bearer) live in Desktop `userData/gateway-access-spends.sqlite`, Runtime attachment and [Center](web-environment-center.md) worker respectively. Cache clearing cannot reset replay protection.\n\n`storagecontract` assigns locations, not formats:\n\n- Leave retired `apps/notes/notes.sqlite` untouched; Workbench notes belong to layout. Back up `apps/personal-ui` client-scoped shell libraries and Environment-user terminal/navigation records. Desktop snapshot is startup cache only. [Appearance migration](../desktop/desktop-shell-theme-state.md); `scripts/migrate_local_personal_ui.mjs` retains input, excludes SSH/provider placement.\n- ReDevPlugin owns opaque `apps/plugins/platform`, author workspaces and migrations. Retired roots block admission. Redeven owns `apps/plugin-creation`, external market snapshots/adoption outbox and `ai/agent-plugins`.\n- `apps/skills/{packages,state.json,sources.json}`: reject linked/non-directory ancestors or linked metadata. Retired metadata blocks Redi. Keep source/disabled decisions with files, explicit `.agents/skills`, no Home fallback.\n- Open Redeven-owned workflow and schedule stores under `apps/automation` before admission. Count `apps/automation/runs` once, separate from projects/exports. [Workflows](automation-workflows.md)\n- Projects owns `apps/projects/projects.sqlite` and `apps/projects/materials`; project repository paths remain external references, and role/thread membership does not copy or migrate Floret history. [Project workspaces](project-workspaces.md)\n- Templates own no data. Read-only review allocates service ID. Instance owns `instances/\u003cservice-id\u003e/workspace` and Host `install,data,logs`. Only pending install initializes `.service-owner`; missing ready paths/linked replacements fail. Rooted removal protects StateDir/other services. External workspaces user-owned; family data is relocation input only.\n- All Redi profiles use `task-files/\u003cThreadID\u003e/scratch`; projects/plugin/author sources are explicit targets. Stdio [MCP](../ai/mcp-runtime.md) uses `ai/mcp/servers/\u003cMCPID\u003e/work` or authorized external cwd, not a sandbox.\n- Terminal requires absolute cache; Floeterm owns `cache/terminal/shell-init`. `diagnostics/desktop-runtime/launch-*` logs are not handshakes. Install (including Ripgrep) defaults to `StateRoot/bin`; Redi extends PATH only via `REDEVEN_CLI_PATH`. Home/Snap browser extensions and OS Native Messaging registration are external.\n\n## Storage inspection\n\nAdmin/no-store reads return memory immediately and share one scan (fresh 5 min). Hide stops polling, not work. Shutdown cancels/joins; new listener resets. No startup traversal, persistent scan cache or upstream DB inspection. Count completed directory-relative batches, including nested links themselves. Linked root/ancestor or read error is unavailable, distinct from pending/missing. Report time/count/top 12 immediate children/remainder. OS capacity is separate.\n\nExclude independent subtrees. Redi groups `ai`, `computer/keyframes`, `task-files`; count `flower_media` once outside `computer`. Missing media counts zero; pending/unreadable suppresses only Redi aggregate. Page task dirs 20 lexically; scoped summary titles only, no history/actions for absent/deleted/foreign threads. Exact Tessiven binding opens without draft loss; failed page retains rows/coverage.\n\nSeparate Environment (identity/auth/TLS/web/container/Gateway), device excluding nested Environment, and external bindings. Enumerate owners, never scan Home or external data: owner-filtered Automation pages of 50, service bindings, MCP/skills/browser registrations, authenticated Desktop and executing binary. Shared paths add no bytes. Missing owner fails visibly. Show disk then locations; only complete measurements numeric. Open via owner. Hide fences replies, access loss clears.\n\nCleanup requires confirmed admin/RWX and live owner. [Task cleanup](../ai/flower-task-files.md#cleanupdeletion) preserves history, attachments and projects and blocks on work/input/queue/process/download. Browser requires locked stopped profile; remove declared Chromium web/code/GPU/shader caches only. Keep sessions/site data, history, downloads, helpers/packages and referenced keyframes. Icon owner coordinates readers and clears memory/disk. Rooted removal preserves roots, rejects client paths, links and special files. Report confirmed counts or unknown; invalidate partial removals and stale scans. No inferred retry.",
-          "char_count": 5039
+          "body": "Resolve `StateRoot`: explicit → `REDEVEN_STATE_ROOT` → `~/.redeven`. `StateDir=StateRoot/local-environment`; registrations `StateRoot/catalog`; Gateway override or `StateRoot/gateways/default/state`. Center requires explicit root. Electron userData owns credentials/preferences. Only cache owner may reacquire/evict `REDEVEN_DESKTOP_CACHE_ROOT` or `StateRoot/cache/desktop`. Environment backup excludes Desktop and external projects. Sanitize portable exports: atomic config contains identity/bindings/outbox/one-shot controls; `secrets.json` holds credentials.\n\nSpent Gateway lookup keys/expiry (never bearer) live in Desktop `userData/gateway-access-spends.sqlite`, Runtime attachment and [Center](web-environment-center.md) worker respectively. Cache clearing cannot reset replay protection.\n\n`storagecontract` assigns locations, not formats:\n\n- Leave retired `apps/notes/notes.sqlite` untouched; Workbench notes belong to layout. Back up `apps/personal-ui` client-scoped shell libraries and Environment-user terminal/navigation records. Desktop snapshot is startup cache only. [Appearance migration](../desktop/desktop-shell-theme-state.md); `scripts/migrate_local_personal_ui.mjs` retains input, excludes SSH/provider placement.\n- ReDevPlugin owns opaque `apps/plugins/platform`, author workspaces and migrations. Retired roots block admission. Redeven owns `apps/plugin-creation`, external market snapshots/adoption outbox and `ai/agent-plugins`.\n- `apps/skills/{packages,state.json,sources.json}`: reject linked/non-directory ancestors or linked metadata. Retired metadata blocks Redi. Keep source/disabled decisions with files, explicit `.agents/skills`, no Home fallback.\n- Open Redeven-owned workflow and schedule stores under `apps/automation` before admission. Count `apps/automation/runs` once, separate from projects/exports. [Workflows](automation-workflows.md)\n- [Docs](documents.md) owns persistent Environment document content, [Sheets workbooks](sheets.md), versions, [roles, document names and discussions](document-collaboration.md), invitations, [team spaces, inherited roles, notifications and tracked revisions](document-teams.md), private suggestions, chat links, personal organization, writing conversations, [search projections, links and joint reviews](document-knowledge.md) under `apps/documents`. Only Docs manages the store.\n- Projects owns `apps/projects/projects.sqlite` and `apps/projects/materials`; project repository paths remain external references, and role/thread membership does not copy or migrate Floret history. [Project workspaces](project-workspaces.md)\n- Templates own no data. Read-only review allocates service ID. Instance owns `instances/\u003cservice-id\u003e/workspace` and Host `install,data,logs`. Only pending install initializes `.service-owner`; missing ready paths/linked replacements fail. Rooted removal protects StateDir/other services. External workspaces user-owned; family data is relocation input only.\n- All Redi profiles use `task-files/\u003cThreadID\u003e/scratch`; projects/plugin/author sources are explicit targets. Stdio [MCP](../ai/mcp-runtime.md) uses `ai/mcp/servers/\u003cMCPID\u003e/work` or authorized external cwd, not a sandbox.\n- Terminal requires absolute cache; Floeterm owns `cache/terminal/shell-init`. `diagnostics/desktop-runtime/launch-*` logs are not handshakes. Install (including Ripgrep) defaults to `StateRoot/bin`; Redi extends PATH only via `REDEVEN_CLI_PATH`. Home/Snap browser extensions and OS Native Messaging registration are external.\n\n## Storage inspection\n\nAdmin/no-store reads return memory immediately and share one scan (fresh 5 min). Hide stops polling, not work. Shutdown cancels/joins; new listener resets. No startup traversal, persistent scan cache or upstream DB inspection. Count completed directory-relative batches, including nested links themselves. Linked root/ancestor or read error is unavailable, distinct from pending/missing. Report time/count/top 12 immediate children/remainder. OS capacity is separate.\n\nExclude independent subtrees. Redi groups `ai`, `computer/keyframes`, `task-files`; count `flower_media` once outside `computer`. Missing media counts zero; pending/unreadable suppresses only Redi aggregate. Page task dirs 20 lexically; scoped summary titles only, no history/actions for absent/deleted/foreign threads. Exact Tessiven binding opens without draft loss; failed page retains rows/coverage.\n\nSeparate Environment (identity/auth/TLS/web/container/Gateway), device excluding nested Environment, and external bindings. Enumerate owners, never scan Home or external data: owner-filtered Automation pages of 50, service bindings, MCP/skills/browser registrations, authenticated Desktop and executing binary. Shared paths add no bytes. Missing owner fails visibly. Show disk then locations; only complete measurements numeric. Open via owner. Hide fences replies, access loss clears.\n\nCleanup requires confirmed admin/RWX and live owner. [Task cleanup](../ai/flower-task-files.md#cleanupdeletion) preserves history, attachments and projects and blocks on work/input/queue/process/download. Browser requires locked stopped profile; remove declared Chromium web/code/GPU/shader caches only. Keep sessions/site data, history, downloads, helpers/packages and referenced keyframes. Icon owner coordinates readers and clears memory/disk. Rooted removal preserves roots, rejects client paths, links and special files. Report confirmed counts or unknown; invalidate partial removals and stale scans. No inferred retry.",
+          "char_count": 5519
         },
         {
           "id": "pre-release-relocation",
@@ -17037,10 +17685,40 @@
           "title": "Scheduled workflows and shared Redi work"
         },
         {
+          "label": "roles, document names and discussions",
+          "path": "architecture/document-collaboration.md",
+          "concept_id": "architecture.document-collaboration",
+          "title": "Docs collaboration, discussions and member roles"
+        },
+        {
+          "label": "search projections, links and joint reviews",
+          "path": "architecture/document-knowledge.md",
+          "concept_id": "architecture.document-knowledge",
+          "title": "Docs search, document links and multi-document review"
+        },
+        {
+          "label": "team spaces, inherited roles, notifications and tracked revisions",
+          "path": "architecture/document-teams.md",
+          "concept_id": "architecture.document-teams",
+          "title": "Docs team spaces, notifications and tracked suggestions"
+        },
+        {
+          "label": "Docs",
+          "path": "architecture/documents.md",
+          "concept_id": "architecture.documents",
+          "title": "Docs editing, sharing and Redi suggestions"
+        },
+        {
           "label": "Project workspaces",
           "path": "architecture/project-workspaces.md",
           "concept_id": "architecture.project-workspaces",
           "title": "Project workspaces and Redi scope"
+        },
+        {
+          "label": "Sheets workbooks",
+          "path": "architecture/sheets.md",
+          "concept_id": "architecture.sheets",
+          "title": "Sheets workbooks, calculations and versioned editing"
         },
         {
           "label": "Center",
@@ -22750,7 +23428,7 @@
       ],
       "frontmatter": {
         "lifecycle": "contract",
-        "reviewed_at": "2026-12-15",
+        "reviewed_at": "2026-12-20",
         "tags": [
           "files",
           "preview",
@@ -22761,15 +23439,15 @@
         "title": "File preview rendering, formats and viewport",
         "type": "UI Contract"
       },
-      "body_length": 4979,
+      "body_length": 5048,
       "summary": "Redeven authorizes each source and mode. Published renderers parse and lay out documents. Keyboard, menu and content actions follow the active document and restore focus. Local errors retain original bytes and Retry. Theme, window and document changes never grant permissions.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "## Viewport and formats\n\n[Layers](env-app-floating-layer-order.md) clamp controls and scroll locally. Fit to CSS extent excluding padding and scrollbars, ignoring canvas transforms. Center fractional fits. Actual and manual zoom reach every edge. Fence one renderer per PDF/PPTX page. Keep native PDF layers and Word math.\n\nMore/Mod+F opens a bounded overlay for text, code, Markdown, PDF, Office, HTML and sheets. Count and navigate literal case-insensitive matches with Enter/Shift+Enter without replacing nodes, selecting controls or shifting content. Escape closes Find first. Reset on replacement. Use native Monaco/PDF/sheet search, all-slide PPTX index, DOCX ranges and private HTML channel.\n\nLazy `@silurus/ooxml` opens copied XLSX/CSV/TSV with `XlsxWorkbook.load` and `XlsxSheetViewer.fromWorkbook`. Show visible sheets with published styling, merges, cache and XLSX comments. Exclude ExcelJS, 200×50 clipping, legacy binary formats, links and GoogleFonts. Serialize and fence file/sheet/query. Keep `findNext`, `matchIndex` and `total` distinct from `setSelection`. Preserve zeros, long IDs and formula literals across source/table. Encoding applies to tables only. Edit and truncated views use source. Enforce 20 MiB, 100,000 rows, 1M cells, 64 MiB UTF-8 and 128 MiB JSON. Dispose viewer before workbook and retain errors. Commit DOCX off-DOM by identity. Require known license/router/WASM hashes. Measure installer size separately.\n\nContents starts closed per document, closes on jump and requires headings. Floe/Pele own diagrams. Flat canvas uses shell roles with independent `file-preview-background` and `file-preview-foreground` overrides. Include Markdown margins, quotes and semantic alerts. Exclude chrome and authored HTML/PDF/Office/media/Monaco interiors. Preserve ≥4.5:1 text contrast, scroll, focus and DOM across themes.\n\n## Bounded reads\n\nBoth hosts use [shared budgets](../../internal/flower_ui/src/preview/filePreviewPolicy.ts). Reject known oversize before transfer. Authorized fs/read_file with `require_complete` returns only size and truncation metadata above the remaining byte budget. Show delayed progress, Cancel and Retry for cancellation or transient errors. Ignore late results. Offer authorized download or folder actions at hard limits.\n\nText, code and logs above 2 MiB use aligned read-only 2 MiB sections with direct, first and last jumps. Find stays local. Finish each UTF-8 character where it starts with ≤3 lookahead bytes. Avoid guessed line numbers. Reauthorize each `text_offset` on `text_preview_paged` routes. Page verified attachments locally.\n\n## Conversation tables\n\nKeep authorized references in cells and deduplicate full-width previews below. Preserve ownership on resize. Resolve relative to the conversation or source document without expanding access.\n\n## HTML\n\nHTML/HTM/XHTML (case-insensitive) always uses a full-pane, internally scrolling opaque iframe with allow-scripts, allow-pointer-lock and no-referrer. Keep CSP through 20 MiB. Never mount prefixes or use shell DOM or authenticated navigation. [Inline limits](flower-inline-media.md) apply in chat. Source edits require write access and ≤2 MiB. Attachment snapshots stay immutable.\n\nReuse placement and loaded frames across unrelated changes. Fence presentation, messages and links by revision. Load opportunities prove presentation only. Delay pending notices only. Inactive frames reject input and pause media. Avoid autoplay and forced canvas suspension. Floe owns private bootstrap and gesture-only pointer lock. Release on blur, inactivity, minimize (even with Desktop backgroundThrottling=false) or first Escape before Find/window. Require a new gesture. Localize the opaque 3s hint without moving content or replacing the game.\n\n## PPTX\n\nLazy Floe/pptx opens slides directly. Warn only for disabled or incomplete content. Ship original licenses, ECMA, dependency and MPL source.",
-          "char_count": 3906
+          "body": "## Viewport and formats\n\n[Layers](env-app-floating-layer-order.md) clamp controls and scroll locally. Fit to CSS extent excluding padding and scrollbars, ignoring canvas transforms. Center fractional fits. Actual and manual zoom reach every edge. Fence one renderer per PDF/PPTX page. Keep native PDF layers and Word math.\n\nMore/Mod+F opens a bounded overlay for text, code, Markdown, PDF, Office, HTML and sheets. Count and navigate literal case-insensitive matches with Enter/Shift+Enter without replacing nodes, selecting controls or shifting content. Escape closes Find first. Reset on replacement. Use native Monaco/PDF/sheet search, all-slide PPTX index, DOCX ranges and private HTML channel.\n\nEditable [Sheets workbooks](../architecture/sheets.md) live in Docs. Lazy `@silurus/ooxml` opens copied XLSX/CSV/TSV with `XlsxWorkbook.load` and `XlsxSheetViewer.fromWorkbook`. Show visible sheets with published styling, merges, cache and XLSX comments. Exclude ExcelJS, 200×50 clipping, legacy binary formats, links and GoogleFonts. Serialize and fence file/sheet/query. Keep `findNext`, `matchIndex` and `total` distinct from `setSelection`. Preserve zeros, long IDs and formula literals across source/table. Encoding applies to tables only. Edit and truncated views use source. Enforce 20 MiB, 100,000 rows, 1M cells, 64 MiB UTF-8 and 128 MiB JSON. Dispose viewer before workbook and retain errors. Commit DOCX off-DOM by identity. Require known license/router/WASM hashes. Measure installer size separately.\n\nContents starts closed per document, closes on jump and requires headings. Floe/Pele own diagrams. Flat canvas uses shell roles with independent `file-preview-background` and `file-preview-foreground` overrides. Include Markdown margins, quotes and semantic alerts. Exclude chrome and authored HTML/PDF/Office/media/Monaco interiors. Preserve ≥4.5:1 text contrast, scroll, focus and DOM across themes.\n\n## Bounded reads\n\nBoth hosts use [shared budgets](../../internal/flower_ui/src/preview/filePreviewPolicy.ts). Reject known oversize before transfer. Authorized fs/read_file with `require_complete` returns only size and truncation metadata above the remaining byte budget. Show delayed progress, Cancel and Retry for cancellation or transient errors. Ignore late results. Offer authorized download or folder actions at hard limits.\n\nText, code and logs above 2 MiB use aligned read-only 2 MiB sections with direct, first and last jumps. Find stays local. Finish each UTF-8 character where it starts with ≤3 lookahead bytes. Avoid guessed line numbers. Reauthorize each `text_offset` on `text_preview_paged` routes. Page verified attachments locally.\n\n## Conversation tables\n\nKeep authorized references in cells and deduplicate full-width previews below. Preserve ownership on resize. Resolve relative to the conversation or source document without expanding access.\n\n## HTML\n\nHTML/HTM/XHTML (case-insensitive) always uses a full-pane, internally scrolling opaque iframe with allow-scripts, allow-pointer-lock and no-referrer. Keep CSP through 20 MiB. Never mount prefixes or use shell DOM or authenticated navigation. [Inline limits](flower-inline-media.md) apply in chat. Source edits require write access and ≤2 MiB. Attachment snapshots stay immutable.\n\nReuse placement and loaded frames across unrelated changes. Fence presentation, messages and links by revision. Load opportunities prove presentation only. Delay pending notices only. Inactive frames reject input and pause media. Avoid autoplay and forced canvas suspension. Floe owns private bootstrap and gesture-only pointer lock. Release on blur, inactivity, minimize (even with Desktop backgroundThrottling=false) or first Escape before Find/window. Require a new gesture. Localize the opaque 3s hint without moving content or replacing the game.\n\n## PPTX\n\nLazy Floe/pptx opens slides directly. Warn only for disabled or incomplete content. Ship original licenses, ECMA, dependency and MPL source.",
+          "char_count": 3975
         },
         {
           "id": "boundaries",
@@ -22788,6 +23466,12 @@
       ],
       "snippet": "Redeven authorizes each source and mode. Published renderers parse and lay out documents. Keyboard, menu and content actions follow the active document and restore focus. Local errors retain original bytes and Retry. Theme, window and docum",
       "links": [
+        {
+          "label": "Sheets workbooks",
+          "path": "architecture/sheets.md",
+          "concept_id": "architecture.sheets",
+          "title": "Sheets workbooks, calculations and versioned editing"
+        },
         {
           "label": "Layers",
           "path": "ui/env-app-floating-layer-order.md",
@@ -28645,5 +29329,5 @@
       ]
     }
   ],
-  "source_sha256": "964c0f9e36f9709cf17a7ca1e5bb05274235af135f40ed963f85fe01191f0e5b"
+  "source_sha256": "213d570e05843ee5c72198a370e82e1d1027fc30503dc9a9750a034d70a91466"
 }

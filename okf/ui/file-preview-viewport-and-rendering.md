@@ -3,7 +3,7 @@ type: UI Contract
 title: File preview rendering, formats and viewport
 tags: [ui, files, preview, viewport, rendering]
 lifecycle: contract
-reviewed_at: "2026-12-15"
+reviewed_at: "2026-12-20"
 ---
 # Summary
 
@@ -17,7 +17,7 @@ Redeven authorizes each source and mode. Published renderers parse and lay out d
 
 More/Mod+F opens a bounded overlay for text, code, Markdown, PDF, Office, HTML and sheets. Count and navigate literal case-insensitive matches with Enter/Shift+Enter without replacing nodes, selecting controls or shifting content. Escape closes Find first. Reset on replacement. Use native Monaco/PDF/sheet search, all-slide PPTX index, DOCX ranges and private HTML channel.
 
-Lazy `@silurus/ooxml` opens copied XLSX/CSV/TSV with `XlsxWorkbook.load` and `XlsxSheetViewer.fromWorkbook`. Show visible sheets with published styling, merges, cache and XLSX comments. Exclude ExcelJS, 200×50 clipping, legacy binary formats, links and GoogleFonts. Serialize and fence file/sheet/query. Keep `findNext`, `matchIndex` and `total` distinct from `setSelection`. Preserve zeros, long IDs and formula literals across source/table. Encoding applies to tables only. Edit and truncated views use source. Enforce 20 MiB, 100,000 rows, 1M cells, 64 MiB UTF-8 and 128 MiB JSON. Dispose viewer before workbook and retain errors. Commit DOCX off-DOM by identity. Require known license/router/WASM hashes. Measure installer size separately.
+Editable [Sheets workbooks](../architecture/sheets.md) live in Docs. Lazy `@silurus/ooxml` opens copied XLSX/CSV/TSV with `XlsxWorkbook.load` and `XlsxSheetViewer.fromWorkbook`. Show visible sheets with published styling, merges, cache and XLSX comments. Exclude ExcelJS, 200×50 clipping, legacy binary formats, links and GoogleFonts. Serialize and fence file/sheet/query. Keep `findNext`, `matchIndex` and `total` distinct from `setSelection`. Preserve zeros, long IDs and formula literals across source/table. Encoding applies to tables only. Edit and truncated views use source. Enforce 20 MiB, 100,000 rows, 1M cells, 64 MiB UTF-8 and 128 MiB JSON. Dispose viewer before workbook and retain errors. Commit DOCX off-DOM by identity. Require known license/router/WASM hashes. Measure installer size separately.
 
 Contents starts closed per document, closes on jump and requires headings. Floe/Pele own diagrams. Flat canvas uses shell roles with independent `file-preview-background` and `file-preview-foreground` overrides. Include Markdown margins, quotes and semantic alerts. Exclude chrome and authored HTML/PDF/Office/media/Monaco interiors. Preserve ≥4.5:1 text contrast, scroll, focus and DOM across themes.
 

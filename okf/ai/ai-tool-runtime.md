@@ -3,7 +3,7 @@ type: AI Tool Contract
 title: AI tool runtime and canonical interaction ownership
 tags: [ai, tools, runtime, floret]
 lifecycle: contract
-reviewed_at: "2026-11-04"
+reviewed_at: "2026-12-20"
 ---
 # Summary
 
@@ -18,6 +18,8 @@ Floret orders reference displays and snapshots across follow-ups, execution and 
 Bind each interaction to a thread and tool call or input request. Commit resolution before publishing pending interaction and active projection atomically. Waiting clears `run_progress`. Persistence errors stay unresolved. Keep rejection/cancellation row-local.
 
 Record intent before irreversible effects. Return typed terminal state immediately, independently of provider continuation, observation or lease release.
+
+[Docs collaboration](../architecture/documents.md#conversation-tools-and-review) uses the admitted interactive root and the current personal principal. Tool approval can authorize document creation, [private spreadsheet creation](../architecture/sheets.md#redi-creation) or a private suggestion. Only an authenticated Docs action publishes a suggested change to an existing document.
 
 # Boundaries
 

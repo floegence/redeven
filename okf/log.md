@@ -2,6 +2,8 @@
 
 ## 2026-12-20
 
+- Add [Docs and Dashboard](architecture/documents.md), [Sheets](architecture/sheets.md), [live collaboration](architecture/document-collaboration.md), [team access](architecture/document-teams.md) and [joint Redi review](architecture/document-knowledge.md).
+
 - Release [withdrawn terminal holds](ai/terminal-tool-runtime.md#shared-interactive-shells) automatically, report changes to the model and keep terminal lists in [conversation status](ui/flower-terminal-activity.md#shared-shell-controls) with a compact return action above the composer.
 
 - Keep the [last tool preview](ui/flower-tool-sequences.md#disclosure-and-bodies) visible between calls and [disclosure presses](ui/flower-follow.md) stable across a live contraction.
