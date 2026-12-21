@@ -33,7 +33,9 @@ Take over (or Use here when the human already owns input) rotates the grant befo
 
 Show an animated Redi mark for control. Deleting a layout removes its view alone. Retiring rows retain the last layout until disposal. Actions check the live catalog.
 
-The waiting notice stays with the thread across reconnects. Separate pausing from waiting and preserve questions and approvals. Offer handback per keyboard, identifying multiple or detached shells by name and suffix. Only the last release can resume work. Distinguish a closed shell from stopped sharing. Both allow continuing without that shell. Only a stopped live shell can offer explicit sharing and return again. Keep these decisions in the terminal menu when the split is hidden. Offer extension in the last five minutes.
+The waiting notice follows live keyboards across reconnects. Separate pausing from waiting. Show individual returns with name and suffix for multiple keyboards. Return all captures the original waits and revisions, confirms each keyboard independently and stops on failure. Only the last release allows continuation. Offer extension in the last five minutes.
+
+Stop and confirmed shell exit remove that wait automatically, even when the split is hidden. Never ask the user to resolve an unavailable keyboard. Status keeps a live stopped shell for navigation and can offer a fresh grant to the same connected turn. Ending a shell reports closure through the Runtime. Closing a view, preview or foreground application leaves the shell intact.
 
 For an input-capable turn, drain input through the actual controller at its last applied size. Confirm the same epoch and generation. Never claim focus, replay unconfirmed input or infer command completion. A closed viewer can leave a vacant keyboard. The server verifies vacancy and wait identity before return. Require fresh observation after handback.
 

@@ -2,6 +2,8 @@
 
 ## 2026-12-20
 
+- Release [withdrawn terminal holds](ai/terminal-tool-runtime.md#shared-interactive-shells) automatically, report changes to the model and offer [individual or group returns](ui/flower-terminal-activity.md#shared-shell-controls).
+
 - Keep the [last tool preview](ui/flower-tool-sequences.md#disclosure-and-bodies) visible between calls and [disclosure presses](ui/flower-follow.md) stable across a live contraction.
 
 - Return [paused keyboards](ui/flower-terminal-activity.md#shared-shell-controls) from chat, distinguish stop from shell exit and keep live sessions through view deletion.
