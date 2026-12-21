@@ -24,6 +24,7 @@ let runtime,
   linked = false,
   last;
 const errors = [];
+const loginChallenges = new Set();
 const button = (scope, name) => scope.getByRole('button', { name, exact: true });
 const editor = (page) => page.locator('.docs-body .ProseMirror');
 const saved = (page) => expect(page.locator('.docs-status')).toHaveText('Saved', { timeout: 8000 });
@@ -48,6 +49,16 @@ async function signIn() {
   });
   page.setDefaultTimeout(10000);
   const password = page.locator('input[type=password]');
+  await expect(password).toBeVisible();
+  // The local runtime locks once before prompting for a password. Keep all later diagnostics.
+  const runtimeURL = new URL('/api/local/runtime', runtime.startup.local_ui_url).href;
+  const challenge = problems.console.find(
+    (entry) =>
+      entry.type === 'error' &&
+      entry.location.url === runtimeURL &&
+      entry.text === 'Failed to load resource: the server responded with a status of 423 (Locked)',
+  );
+  if (challenge) loginChallenges.add(challenge);
   await password.fill(accessPassword);
   await password.press('Enter');
   await expect(password).toHaveCount(0);
@@ -2977,7 +2988,11 @@ try {
   );
   await organized.close();
   result.checks.push('Synced folders, pins, favorites and recent visits, rename and non-destructive removal');
-  assert.deepEqual(errors.flat(), []);
+  result.loginChallenges = loginChallenges.size;
+  assert.deepEqual(
+    errors.flat().filter((entry) => !loginChallenges.has(entry)),
+    [],
+  );
   result.passed = true;
 } catch (e) {
   if (last && !last.isClosed() && !(await last.locator('input[type=password], [role=dialog] input').count()))
