@@ -272,7 +272,8 @@ async function verifyNewConversation(panel) {
     .first()
     .click({ timeout: 6000 });
   await peer.getByRole('menuitem', { name: 'Open chat', exact: true }).click();
-  await peer.locator('[data-thread-terminal="' + id + '"]:visible').click({ timeout: 6000 });
+  await showTerminals(peer);
+  await peer.locator('[data-status-terminal="' + id + '"]:visible').click({ timeout: 6000 });
   const monitor = peer.locator('[data-terminal-preview="' + id + '"]');
   await expect(monitor.locator('canvas')).toBeVisible();
   await originalCanvas.click({ position: { x: 2, y: 2 } });
@@ -381,6 +382,13 @@ async function verifyNewConversation(panel) {
   report.checks.push(
     'unshared terminal, four edges, live palette changes, retained draft, first frame, cancelled close, draft switching, chat-only continuation in the same thread',
   );
+}
+async function showTerminals(page) {
+  const toggle = page.locator('.flower-thread-status-toggle:visible').first();
+  await expect(toggle).toBeVisible();
+  if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
+  await expect(page.locator('[data-status-terminals]:visible')).toBeVisible();
+  await expect(page.locator('[data-thread-terminal], .rt-strip')).toHaveCount(0);
 }
 async function attach() {
   browser = await chromium.launch({ headless: true });
@@ -520,9 +528,10 @@ try {
   await page.getByRole('menuitem', { name: 'Open chat', exact: true }).click();
   {
     const extra = (await next('floeterm_create_session', { title: 'Shared fixture' })).terminal_ref;
-    const list = page.locator('[data-thread-terminals="' + thread.thread_id + '"]:visible');
-    await expect(list.locator('[data-thread-terminal]')).toHaveCount(2);
-    const item = (id) => list.locator('[data-thread-terminal="' + id + '"]');
+    await showTerminals(page);
+    const list = page.locator('[data-status-terminals="' + thread.thread_id + '"]:visible');
+    await expect(list.locator('[data-status-terminal]')).toHaveCount(2);
+    const item = (id) => list.locator('[data-status-terminal="' + id + '"]');
     const live = (id) => page.locator('[data-terminal-preview="' + id + '"]');
     for (const id of [terminal, extra]) await expect(item(id)).toContainText(id.slice(-6));
     await page.screenshot({ path: path.join(output, 'terminal-list.png'), animations: 'disabled' });
@@ -530,6 +539,7 @@ try {
     await expect(live(terminal).locator('canvas')).toBeVisible();
     await page.screenshot({ path: path.join(output, 'thread-terminals.png'), animations: 'disabled' });
     await page.locator('.rt-window [data-floe-floating-window-control="close"]').click();
+    await showTerminals(page);
     await item(extra).click();
     await expect(live(extra).locator('canvas')).toBeVisible();
     await live(extra).getByRole('button', { name: 'Stop sharing' }).click();
@@ -538,8 +548,11 @@ try {
       'sibling stopped',
     );
     await expect(live(extra)).toHaveCount(0);
-    await expect(item(extra)).toHaveCount(0);
+    await showTerminals(page);
+    await expect(item(extra)).toContainText('Sharing stopped');
+    await expect(list.locator('[data-share-again="' + extra + '"]')).toBeVisible();
     await expect(item(terminal)).toBeVisible();
+    await page.locator('.flower-thread-status-toggle:visible').first().click();
     report.checks.push('two exact terminal targets in one thread, original survives revocation of its sibling');
   }
   await page

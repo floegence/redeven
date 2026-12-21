@@ -313,13 +313,29 @@ export async function exerciseClientExit(client, report) {
     };
     await panel.getByRole('button', { name: 'Redi in control', exact: true }).first().click();
     await app.getByRole('menuitem', { name: 'Open chat', exact: true }).click();
+    const toggleStatus = async () => {
+      const toggle = app.locator('.flower-thread-status-toggle:visible').first();
+      await toggle.waitFor({ timeout: 9000 });
+      if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
+      const group = app.locator('[data-status-terminals="' + thread.thread_id + '"]:visible');
+      await group.waitFor({ timeout: 6000 });
+      await until('status sheet visible', () =>
+        group.evaluate((el) => globalThis.getComputedStyle(el.closest('.flower-status-panel')).opacity === '1'),
+      );
+      return toggle;
+    };
+    const statusRow = (id) => app.locator('[data-status-terminal="' + id + '"]:visible');
+    const onlyInStatus = async () => {
+      assert.equal(await app.locator('.rt-strip,[data-thread-terminal],[data-thread-terminals]').count(), 0);
+      assert.equal(
+        await app.locator('[data-turn-hold] :is([data-terminal-wait],[data-status-terminal],bdi)').count(),
+        0,
+      );
+    };
     {
-      const chip = app
-        .locator(
-          '[data-thread-terminals="' + thread.thread_id + '"] [data-thread-terminal="' + terminal_ref + '"]:visible',
-        )
-        .first();
-      await chip.click({ timeout: 9000 });
+      await toggleStatus();
+      await onlyInStatus();
+      await statusRow(terminal_ref).click({ timeout: 9000 });
       const preview = app.locator('[data-terminal-preview="' + terminal_ref + '"]');
       await preview.locator('canvas').waitFor({ timeout: 6000 });
       const matches = async (frame) =>
@@ -612,15 +628,11 @@ export async function exerciseClientExit(client, report) {
     const more = [];
     for (let i = 0; i < 2; i++)
       more.push((await call('floeterm_create_session', { title: 'Unviewed shell' })).terminal_ref);
-    const strip = app.locator('[data-thread-terminals="' + thread.thread_id + '"]:visible');
-    const items = strip.locator('[data-thread-terminal]');
-    const fold = strip.getByRole('button', { name: 'Shared terminals · 3' });
-    await fold.waitFor({ timeout: 6000 });
-    assert.equal(await items.count(), 2);
-    await fold.click();
-    await until('three expanded terminal references', async () => (await items.count()) === 3);
+    await toggleStatus();
+    await onlyInStatus();
     const pick = async (id) => {
-      await strip.locator('[data-thread-terminal="' + id + '"]').click({ timeout: 4000 });
+      await toggleStatus();
+      await statusRow(id).click({ timeout: 4000 });
       const win = app.locator('[data-terminal-preview="' + id + '"]');
       await win.locator('canvas').waitFor({ timeout: 5000 });
       return win;
@@ -638,20 +650,20 @@ export async function exerciseClientExit(client, report) {
           !active.pausing
         );
       });
-    for (const id of [second, ...more])
-      await until('disambiguated shared terminal', async () =>
-        (await strip.locator('[data-thread-terminal="' + id + '"]').textContent()).includes(id.slice(-6)),
+    for (const id of [second, ...more]) {
+      const row = statusRow(id);
+      await until('disambiguated shared terminal', async () => (await row.innerText()).includes(id.slice(-6)));
+      assert(
+        await row
+          .locator('bdi')
+          .first()
+          .evaluate((el) => el.scrollWidth <= el.clientWidth),
+        'clipped name',
       );
+    }
     await app.screenshot({ path: path.join(process.env.FLOEGENCE_TEST_REPORTS, 'three-terminals.png') });
-    assert(
-      await fold.evaluate((el) => {
-        const first = el.previousElementSibling.firstElementChild.getBoundingClientRect();
-        return Math.abs(first.y - el.getBoundingClientRect().y) < 2;
-      }),
-      'fold control stays on first line',
-    );
     const notice = () => app.locator('[data-turn-hold="' + thread.thread_id + '"]:visible');
-    const decision = (id) => notice().locator('[data-terminal-wait="' + id + '"]');
+    const decision = (id) => app.locator('.flower-status-panel [data-terminal-wait="' + id + '"]:visible');
     const beforeHolds = state.step;
     for (const [i, id] of more.entries()) {
       const win = await pick(id);
@@ -661,13 +673,18 @@ export async function exerciseClientExit(client, report) {
       await closeMirror();
     }
     await until('both holds suspend provider', () => !state.pending);
+    await notice().locator('[data-handoff-all]').waitFor({ timeout: 5000 });
+    await onlyInStatus();
+    assert(!(await notice().innerText()).includes('Unviewed shell'));
+    await toggleStatus();
     await until('paused sibling identified', async () =>
-      (await strip.locator('[data-thread-terminal="' + second + '"]').getAttribute('aria-label')).includes('Paused'),
+      (await statusRow(second).getAttribute('aria-label')).includes('Paused'),
     );
+    assert.equal(await app.locator('.flower-status-panel [data-terminal-wait]:visible').count(), 2);
     await app.screenshot({ path: path.join(process.env.FLOEGENCE_TEST_REPORTS, 'two-holds.png') });
     for (const [i, id] of more.entries()) {
       if (!i) {
-        await decision(id).getByRole('button', { name: 'Give back to Redi', exact: true }).click({ timeout: 6000 });
+        await decision(id).click({ timeout: 6000 });
       } else {
         const win = await pick(id);
         await win.getByRole('button', { name: 'Use here', exact: true }).click();
@@ -681,7 +698,7 @@ export async function exerciseClientExit(client, report) {
     assert.equal(state.step, beforeHolds + 1);
     report.multiple = { before: beforeHolds, after: state.step, terminals: [terminal_ref, second, ...more] };
     report.checks.push(
-      'three same-name terminals fold and expand, two concurrent takeovers, only final give resumes the turn',
+      'terminal list only in floating status, three disambiguated names, two takeovers, only final give resumes',
     );
     const stopped = more[0];
     const stoppedAt = state.step;
@@ -698,11 +715,6 @@ export async function exerciseClientExit(client, report) {
     assert.equal(state.step, stoppedAt + 1);
     assert(state.pending.context.includes('terminal_ref=' + stopped + ' status=sharing_stopped'));
     await call('floeterm_observe_screen', { terminal_ref: stopped }, true);
-    const toggleStatus = async () => {
-      const toggle = app.locator('.flower-thread-status-toggle:visible').first();
-      if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
-      return toggle;
-    };
     const toggle = await toggleStatus();
     const restore = app.locator('[data-share-again="' + stopped + '"]:visible');
     await restore.waitFor({ timeout: 6000 });
@@ -714,8 +726,6 @@ export async function exerciseClientExit(client, report) {
     await restore.click({ timeout: 5000 });
     await restore.waitFor({ state: 'hidden', timeout: 6000 });
     if ((await toggle.getAttribute('aria-expanded')) === 'true') await toggle.click();
-    await until('three shells restored', async () => (await items.count()) === 3 || (await fold.isVisible()));
-    if ((await items.count()) < 3) await fold.click();
     await until('model informed of explicit fresh grant', () => state.pending?.step === reconnectAt + 1);
     assert(state.pending.context.includes('terminal_ref=' + stopped + ' input=true history=false'));
     assert(state.pending.context.includes('terminal_ref=' + stopped + ' status=shared_again'));
@@ -804,7 +814,8 @@ export async function exerciseClientExit(client, report) {
     await app.locator('[data-status-terminal="' + closing[0] + '"]:visible').click({ timeout: 5000 });
     await exitShell(closing[0]);
     await held(2, 'private shell exit');
-    await decision(more[0]).locator('[data-handoff-return]').click({ timeout: 6000 });
+    await toggleStatus();
+    await decision(more[0]).click({ timeout: 6000 });
     await held(1, 'other keyboard returned');
     await decision(more[0]).waitFor({ state: 'detached', timeout: 5000 });
     await app.screenshot({ path: path.join(process.env.FLOEGENCE_TEST_REPORTS, 'last-hold.png') });
@@ -818,9 +829,10 @@ export async function exerciseClientExit(client, report) {
       .first()
       .click({ timeout: 5000 });
     await app.getByRole('menuitem', { name: 'Open chat', exact: true }).click({ timeout: 5000 });
-    await decision(closing[1]).waitFor({ timeout: 6000 });
-    assert.equal(await notice().locator('[data-terminal-wait]').count(), 1);
     await toggleStatus();
+    await decision(closing[1]).waitFor({ timeout: 6000 });
+    assert.equal(await app.locator('.flower-status-panel [data-terminal-wait]:visible').count(), 1);
+    await onlyInStatus();
     await app.locator('[data-status-terminal="' + closing[1] + '"]:visible').click({ timeout: 5000 });
     await exitShell(closing[1]);
     await pauseCount(0);
