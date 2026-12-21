@@ -692,26 +692,73 @@ export async function exerciseClientExit(client, report) {
     await previewToStop.locator('[data-terminal-input-bridge]').waitFor({ state: 'attached', timeout: 5000 });
     await previewToStop.getByRole('button', { name: 'Stop sharing', exact: true }).click();
     await previewToStop.waitFor({ state: 'detached', timeout: 5000 });
-    const restore = decision(stopped).getByRole('button', { name: 'Share again and give back', exact: true });
-    await restore.waitFor({ timeout: 6000 });
-    await pauseCount(1);
-    assert.equal(state.step, stoppedAt);
-    assert((await decision(stopped).innerText()).includes('Sharing stopped'));
-    assert.equal(await strip.locator('[data-thread-terminal="' + stopped + '"]').count(), 0);
-    await app.screenshot({ path: path.join(process.env.FLOEGENCE_TEST_REPORTS, 'stopped.png') });
-    const resumed = (state.auto = { id: stopped, before: stoppedAt, sequence: 2, steps: [] });
-    await restore.click({ timeout: 5000 });
     await pauseCount(0);
-    await until('explicit reshare resumes on original shell', () => !state.auto && state.pending);
-    assert.deepEqual(resumed.steps, [stoppedAt + 1, stoppedAt + 2]);
-    report.multiple.reshare = { id: stopped, before: stoppedAt, steps: resumed.steps };
-    report.checks.push(
-      'return one of two holds from chat after preview closes, revoke then explicitly reshare the same shell',
+    await notice().waitFor({ state: 'hidden', timeout: 5000 });
+    await until('automatic continuation after stop', () => state.pending);
+    assert.equal(state.step, stoppedAt + 1);
+    assert(state.pending.context.includes('terminal_ref=' + stopped + ' status=sharing_stopped'));
+    await call('floeterm_observe_screen', { terminal_ref: stopped }, true);
+    const toggleStatus = async () => {
+      const toggle = app.locator('.flower-thread-status-toggle:visible').first();
+      if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
+      return toggle;
+    };
+    const toggle = await toggleStatus();
+    const restore = app.locator('[data-share-again="' + stopped + '"]:visible');
+    await restore.waitFor({ timeout: 6000 });
+    await until('stopped sharing action visible', () =>
+      restore.evaluate((node) => globalThis.getComputedStyle(node.closest('.flower-status-panel')).opacity === '1'),
     );
+    await app.screenshot({ path: path.join(process.env.FLOEGENCE_TEST_REPORTS, 'stopped.png') });
+    const reconnectAt = state.step;
+    await restore.click({ timeout: 5000 });
+    await restore.waitFor({ state: 'hidden', timeout: 6000 });
+    if ((await toggle.getAttribute('aria-expanded')) === 'true') await toggle.click();
     await until('three shells restored', async () => (await items.count()) === 3 || (await fold.isVisible()));
     if ((await items.count()) < 3) await fold.click();
-    // Close two identically named shells by exiting the real PTYs. Giving back
-    // a third keyboard cannot implicitly resolve either of those decisions.
+    await until('model informed of explicit fresh grant', () => state.pending?.step === reconnectAt + 1);
+    assert(state.pending.context.includes('terminal_ref=' + stopped + ' input=true history=false'));
+    assert(state.pending.context.includes('terminal_ref=' + stopped + ' status=shared_again'));
+    assert((await call('floeterm_observe_screen', { terminal_ref: stopped })).observation_ref);
+    report.multiple.revocation = { id: stopped, before: stoppedAt, resumed: stoppedAt + 1 };
+    report.checks.push(
+      'stop automatically informs Redi, rejects stale reads and allows a fresh user grant without history',
+    );
+    const bulkAt = state.step;
+    for (const [i, id] of more.entries()) {
+      const win = await pick(id);
+      await win.getByRole('button', { name: 'Take over', exact: true }).click();
+      await pauseCount(i + 1);
+      await win.locator('[data-terminal-input-bridge]').waitFor({ state: 'attached', timeout: 5000 });
+      await closeMirror();
+    }
+    await until('both paused for group return', () => !state.pending);
+    await notice().locator('[data-handoff-all]').click({ timeout: 5000 });
+    await pauseCount(0);
+    await until('one request after returning all', () => state.pending);
+    assert.equal(state.step, bulkAt + 1);
+    for (const id of more) assert(state.pending.context.includes('terminal_ref=' + id + ' input=true'));
+    report.multiple.bulk = { before: bulkAt, after: state.step };
+    report.checks.push('return all releases both original holds with a single provider wake');
+    // A real shell can also end without a viewer or human takeover. The
+    // pending provider request must be replaced by one carrying that fact.
+    const exiting = (await call('floeterm_create_session', { title: 'Unviewed shell' })).terminal_ref;
+    const last = await call('floeterm_observe_screen', { terminal_ref: exiting });
+    await call('floeterm_send_input', {
+      terminal_ref: exiting,
+      observation_ref: last.observation_ref,
+      text: 'sleep 1; exit',
+      submit: true,
+    });
+    const awaiting = state.step;
+    await until('autonomous PTY exit reported to pending model', () =>
+      state.pending?.context.includes('terminal_ref=' + exiting + ' status=closed'),
+    );
+    assert.equal(state.step, awaiting + 1);
+    await pauseCount(0);
+    report.checks.push('unattended PTY exit interrupts a pending response and delivers the closure on the same turn');
+    // Three concurrent holds: revoke, exit privately, return one, quit, then
+    // exit the last held shell. No extra user input can advance the turn.
     const closing = [];
     for (let i = 0; i < 2; i++)
       closing.push((await call('floeterm_create_session', { title: 'Unviewed shell' })).terminal_ref);
@@ -736,70 +783,60 @@ export async function exerciseClientExit(client, report) {
     };
     await take(more[0], 1);
     await closeMirror();
-    for (const [i, id] of closing.entries()) {
-      const win = await take(id, i + 2);
-      if (i === 1) {
-        // Stop sharing, then end the PTY from the user's independent view.
-        await win.getByRole('button', { name: 'Stop sharing', exact: true }).click();
-        await win.waitFor({ state: 'detached', timeout: 5000 });
-        await decision(id).locator('[data-handoff-return]').waitFor({ timeout: 5000 });
-        await held(i + 2, 'stop ' + id);
-        const toggle = app.locator('.flower-thread-status-toggle:visible').first();
-        if ((await toggle.getAttribute('aria-expanded')) !== 'true') await toggle.click();
-        await app.locator('[data-status-terminal="' + id + '"]:visible').click({ timeout: 5000 });
-        await win.getByRole('button', { name: 'Use here' }).click({ timeout: 5000 });
-        await until('unshared keyboard', () =>
-          win.locator('[data-terminal-input-bridge]').evaluate((el) => el === globalThis.document.activeElement),
-        );
-      }
+    await take(closing[1], 2);
+    await closeMirror();
+    const privateWindow = await take(closing[0], 3);
+    await privateWindow.getByRole('button', { name: 'Stop sharing', exact: true }).click();
+    await privateWindow.waitFor({ state: 'detached', timeout: 5000 });
+    await held(2, 'stop first');
+    await decision(closing[0]).waitFor({ state: 'detached', timeout: 5000 });
+    const exitShell = async (id) => {
+      const win = app.locator('[data-terminal-preview="' + id + '"]');
+      await win.getByRole('button', { name: 'Use here', exact: true }).click({ timeout: 5000 });
+      await until('foreground keyboard', () =>
+        win.locator('[data-terminal-input-bridge]').evaluate((el) => el === globalThis.document.activeElement),
+      );
       await app.keyboard.insertText('exit');
       await app.keyboard.press('Enter');
       await win.waitFor({ state: 'detached', timeout: 8000 });
-      await until(
-        'decision for each exited PTY',
-        async () => (await notice().locator('[data-detached="true"]').count()) === i + 1,
-      );
-      await until('closed shell replaces any reshare action', async () =>
-        (await decision(id).innerText()).includes('Terminal closed'),
-      );
-      assert.equal(await decision(id).locator('[data-handoff-return]').count(), 0);
-      await held(i + 2, 'exit ' + id);
-    }
-    const handback = await pick(more[0]);
-    await handback.getByRole('button', { name: 'Use here', exact: true }).click();
-    await handback.getByRole('button', { name: 'Give back to Redi', exact: true }).click({ timeout: 6000 });
-    await closeMirror();
-    await held(2, 'return remaining keyboard');
-    await app.screenshot({ path: path.join(process.env.FLOEGENCE_TEST_REPORTS, 'closed-holds.png') });
-    for (const id of closing) {
-      assert((await notice().innerText()).includes(id.slice(-6)), 'missing distinct closed shell label ' + id);
-      assert.equal(await strip.locator('[data-thread-terminal="' + id + '"]').count(), 0);
-    }
+    };
+    await toggleStatus();
+    await app.locator('[data-status-terminal="' + closing[0] + '"]:visible').click({ timeout: 5000 });
+    await exitShell(closing[0]);
+    await held(2, 'private shell exit');
+    await decision(more[0]).locator('[data-handoff-return]').click({ timeout: 6000 });
+    await held(1, 'other keyboard returned');
+    await decision(more[0]).waitFor({ state: 'detached', timeout: 5000 });
+    await app.screenshot({ path: path.join(process.env.FLOEGENCE_TEST_REPORTS, 'last-hold.png') });
     await client.quit();
     await client.open();
     await client.attach(more[1]);
     ({ app, panel } = client.view());
-    await held(2, 'reopen with two closed terminals');
+    await held(1, 'reopened, one live keyboard remains');
     await panel
       .locator('[data-terminal-share="' + more[1] + '"]:visible')
       .first()
       .click({ timeout: 5000 });
     await app.getByRole('menuitem', { name: 'Open chat', exact: true }).click({ timeout: 5000 });
-    await until(
-      'two exit decisions restored after full client exit',
-      async () => (await notice().locator('[data-terminal-wait]').count()) === 2,
-    );
-    report.checks.push('multiple detached waits survive client exit and reopen on their original turn');
-    await decision(closing[1]).getByRole('button', { name: 'Clear this wait' }).click({ timeout: 5000 });
-    await held(1, 'clear second exit');
-    await decision(closing[1]).waitFor({ state: 'detached', timeout: 4000 });
-    await decision(closing[0]).getByRole('button', { name: 'Continue without this terminal' }).click({ timeout: 5000 });
+    await decision(closing[1]).waitFor({ timeout: 6000 });
+    assert.equal(await notice().locator('[data-terminal-wait]').count(), 1);
+    await toggleStatus();
+    await app.locator('[data-status-terminal="' + closing[1] + '"]:visible').click({ timeout: 5000 });
+    await exitShell(closing[1]);
     await pauseCount(0);
     await notice().waitFor({ state: 'hidden', timeout: 5000 });
-    await until('one fresh request after both exits', () => state.pending);
+    await until('one fresh request after exit', () => state.pending);
     assert.equal(state.step, baseline + 1);
-    report.multiple.exits = { closing, checkpoints, after: state.step };
-    report.checks.push('three takeovers, two actual shell exits, live handback, reverse-order decisions and one wake');
+    const facts = [
+      'terminal_ref=' + closing[0] + ' status=sharing_stopped',
+      'terminal_ref=' + closing[1] + ' status=closed',
+    ];
+    for (const fact of facts) assert(state.pending.context.includes(fact), 'missing ' + fact);
+    assert(!state.pending.context.includes('terminal_ref=' + closing[0] + ' status=closed'), 'private exit leaked');
+    report.multiple.exits = { closing, checkpoints, facts, after: state.step };
+    report.checks.push(
+      'stop during three holds, private exit, partial handback, quit, reopen and final PTY exit wake once with exact facts',
+    );
     await call(
       'floeterm_send_input',
       {
@@ -810,7 +847,7 @@ export async function exerciseClientExit(client, report) {
       true,
     );
     for (const id of closing) await call('floeterm_observe_screen', { terminal_ref: id }, true);
-    report.checks.push('pre-pause sibling input and observation of both closed terminals rejected');
+    report.checks.push('pre-pause sibling input and observation of both withdrawn terminals rejected');
     const secondObserve = () => call('floeterm_observe_screen', { terminal_ref: second });
     const initial = await secondObserve();
     await client.quit();
@@ -1276,21 +1313,11 @@ async function exerciseSplit(client, report, state, id, call, until, catalog) {
   await again.getByRole('menuitem', { name: 'Stop sharing' }).first().click();
   await until('revoke hidden chat', async () => !(await status()));
   if (!client.watch) {
-    await icon.click();
-    await again.getByRole('menuitem', { name: 'Share again and give back', exact: true }).waitFor({ timeout: 5000 });
-    await again
-      .getByRole('menuitem', { name: 'Continue without this terminal', exact: true })
-      .waitFor({ timeout: 5000 });
-    await direction(again, edge).click();
-    await again
-      .getByRole('button', { name: 'Continue without this terminal', exact: true })
-      .first()
-      .click({ timeout: 8000 });
-    await until('explicitly resume without terminal', () => state.pending);
+    await until('automatically resume without terminal', () => state.pending);
+    assert(state.pending.context.includes('terminal_ref=' + id + ' status=sharing_stopped'));
     await call('floeterm_observe_screen', { terminal_ref: id }, true);
     state.finished = true;
     state.pending.answer();
-    await closeChat(back);
   }
   const ended = await until('settled split', async () => {
     const { current } = await client.api('/_redeven_proxy/api/ai/threads/' + initial.thread_id);

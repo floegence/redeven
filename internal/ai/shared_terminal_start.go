@@ -155,12 +155,6 @@ func (p *terminalStart) grantLocked(task terminalTask, shell *termgo.Session, ke
 }
 
 func (b *terminalSharing) forgetClosedLocked() {
-	for _, h := range b.holds {
-		if h.stopped != nil && !h.stopped.IsActive() {
-			h.stopped = nil
-			b.signalLocked()
-		}
-	}
 	for link, g := range b.recent {
 		if !g.shell.IsActive() {
 			delete(b.recent, link)
@@ -171,9 +165,11 @@ func (b *terminalSharing) forgetClosedLocked() {
 			b.signalLocked()
 		}
 	}
-	for id, g := range b.grants {
-		if !g.shell.IsActive() || !g.task.current() {
-			b.removeLocked(id)
+	for _, g := range b.grants {
+		if !g.task.current() {
+			b.endLocked(g.task)
+		} else if !g.shell.IsActive() {
+			b.withdrawLocked(g, terminalClosed)
 		}
 	}
 	for _, p := range b.pending {

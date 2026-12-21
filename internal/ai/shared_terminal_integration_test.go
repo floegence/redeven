@@ -31,17 +31,16 @@ func sharedTerminalMeta() *session.Meta {
 }
 
 func TestSharedTerminalTurn(t *testing.T) {
-	for _, tc := range []struct {
-		mode string
-		take bool
-	}{
-		{config.AIPermissionFullAccess, false}, {config.AIPermissionApprovalRequired, false}, {config.AIPermissionApprovalRequired, true},
+	for _, tc := range []struct{ mode, action string }{
+		{config.AIPermissionFullAccess, "approve"}, {config.AIPermissionApprovalRequired, "approve"},
+		{config.AIPermissionApprovalRequired, "take"}, {config.AIPermissionApprovalRequired, "stop"}, {config.AIPermissionApprovalRequired, "close"},
 	} {
-		t.Run(fmt.Sprintf("%s/take=%v", tc.mode, tc.take), func(t *testing.T) { exerciseSharedTurn(t, tc.mode, tc.take) })
+		t.Run(tc.mode+"/"+tc.action, func(t *testing.T) { exerciseSharedTurn(t, tc.mode, tc.action) })
 	}
 }
 
-func exerciseSharedTurn(t *testing.T, mode string, take bool) {
+func exerciseSharedTurn(t *testing.T, mode, action string) {
+	take := action != "approve"
 	var calls atomic.Int32
 	var ref atomic.Value
 	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
@@ -68,7 +67,8 @@ func exerciseSharedTurn(t *testing.T, mode string, take bool) {
 			return
 		}
 		if take && n == 4 {
-			if !strings.Contains(fmt.Sprint(body["input"]), "control=returned") {
+			expected := map[string]string{"take": "control=returned", "stop": "status=sharing_stopped", "close": "status=closed"}[action]
+			if !strings.Contains(fmt.Sprint(body["input"]), expected) {
 				t.Error("model advanced before handback")
 			}
 			if !strings.Contains(fmt.Sprint(body["input"]), "Tool call did not complete because the turn was interrupted.") {
@@ -181,6 +181,26 @@ func exerciseSharedTurn(t *testing.T, mode string, take bool) {
 					svc.sharing.mu.Lock()
 					rev := svc.sharing.grants[id].revision
 					svc.sharing.mu.Unlock()
+					if action != "take" {
+						if action == "stop" {
+							_, e = svc.TerminalSharing(ctx, meta, TerminalSharingRequest{Action: "stop", Thread: th.ThreadID, Turn: i.TurnID.String(), Terminal: id, Revision: rev})
+						} else {
+							e = host.DeleteSession(id)
+						}
+						if e != nil {
+							t.Fatal(e)
+						}
+						for calls.Load() == 3 && ctx.Err() == nil {
+							time.Sleep(5 * time.Millisecond)
+						}
+						if ctx.Err() != nil {
+							t.Fatalf("approval blocked after %s, targets %s", action, targets)
+						}
+						if _, e = svc.SubmitFlowerApproval(meta, req); e == nil {
+							t.Fatal("stale approval was accepted")
+						}
+						continue
+					}
 					if _, e = svc.TerminalSharing(ctx, meta, TerminalSharingRequest{Action: "take", Thread: th.ThreadID, Turn: i.TurnID.String(), Terminal: id, Revision: rev}); e != nil {
 						t.Fatal(e)
 					}
@@ -236,6 +256,9 @@ func exerciseSharedTurn(t *testing.T, mode string, take bool) {
 			break
 		}
 		time.Sleep(20 * time.Millisecond)
+	}
+	if action == "close" {
+		return
 	}
 	shell, err := host.SharedShell(ctx, meta, "", ref.Load().(string))
 	if err != nil {
@@ -621,7 +644,7 @@ func (p *delayedTerminalPause) Pause(ctx context.Context, target flruntime.Threa
 // Start with a real in-flight Responses stream. The test never unblocks it.
 // Only a fresh model request after the last release can complete the turn.
 func TestSharedTerminalPauseLifecycle(t *testing.T) {
-	for _, scenario := range []string{"two holds", "overlap give", "overlap continue", "sibling observation", "reattach", "reshare", "no viewer", "stopped exit", "multiple closes", "parallel releases", "shell closes", "expiry", "authority lost", "cancel"} {
+	for _, scenario := range []string{"two holds", "overlap give", "overlap close", "overlap stop", "stop during sibling take", "sibling observation", "stop", "stop while running", "close while running", "no viewer", "stopped exit", "multiple closes", "parallel releases", "shell closes", "expiry", "authority lost", "cancel"} {
 		t.Run(scenario, func(t *testing.T) {
 			ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
 			defer cancel()
@@ -726,14 +749,27 @@ func TestSharedTerminalPauseLifecycle(t *testing.T) {
 					t.Fatalf("missing sibling observation: %v", err)
 				}
 			}
-			do(request(first, "take"))
-			extend := request(first, "extend")
-			do(extend)
-			// Moving a human keyboard must not create another pause.
-			do(request(first, "take"))
-			if view().PauseCount != 1 {
-				t.Fatal("wrong hold count")
+			var extend TerminalSharingRequest
+			if !strings.HasSuffix(scenario, "while running") {
+				do(request(first, "take"))
+				extend = request(first, "extend")
+				do(extend)
+				// Moving a human keyboard must not create another pause.
+				do(request(first, "take"))
+				if view().PauseCount != 1 {
+					t.Fatal("wrong hold count")
+				}
 			}
+			awaitHolds := func(n int) {
+				t.Helper()
+				for view().PauseCount != n {
+					if ctx.Err() != nil {
+						t.Fatalf("waiting for %d holders", n)
+					}
+					time.Sleep(5 * time.Millisecond)
+				}
+			}
+			var expected []string
 			want := flruntime.TurnOutcomeCancelled
 			switch scenario {
 			case "two holds":
@@ -756,14 +792,10 @@ func TestSharedTerminalPauseLifecycle(t *testing.T) {
 				}
 				do(request(first, "readonly"))
 				want = flruntime.TurnOutcomeCompleted
-			case "overlap give", "overlap continue":
+			case "overlap give", "overlap close", "overlap stop", "stop during sibling take":
 				second := shell()
 				do(request(second, "control"))
 				release := request(first, "give")
-				if scenario == "overlap continue" {
-					do(request(first, "stop"))
-					release = request(first, "continue")
-				}
 				gate := &delayedTerminalPause{
 					ThreadService:       svc.threadRuntime,
 					ThreadSummaryReader: svc.threadRuntime.(flruntime.ThreadSummaryReader),
@@ -771,12 +803,56 @@ func TestSharedTerminalPauseLifecycle(t *testing.T) {
 					entered:             make(chan struct{}), proceed: make(chan struct{}),
 				}
 				client := &Service{sharing: b, threadRuntime: gate}
+				if scenario == "stop during sibling take" {
+					b.mu.Lock()
+					b.refresh = client.refreshTerminalChange
+					b.mu.Unlock()
+				}
 				result := make(chan error, 1)
 				go func() { _, e := client.TerminalSharing(ctx, meta, request(second, "take")); result <- e }()
 				select {
 				case <-gate.entered:
 				case <-ctx.Done():
 					t.Fatal(ctx.Err())
+				}
+				if scenario == "stop during sibling take" {
+					do(request(first, "stop"))
+					expected = append(expected, "terminal_ref="+first+" status=sharing_stopped")
+					// The first holder cannot wake the run before the second Pause
+					// registers, even though revocation already removed its grant.
+					select {
+					case <-resumed:
+						t.Fatal("revocation overtook sibling takeover")
+					case <-time.After(150 * time.Millisecond):
+					}
+					close(gate.proceed)
+					if err := <-result; err != nil {
+						t.Fatal(err)
+					}
+					awaitHolds(1)
+					do(request(second, "give"))
+					want = flruntime.TurnOutcomeCompleted
+					break
+				}
+				if scenario != "overlap give" {
+					if scenario == "overlap close" {
+						if err := host.DeleteSession(second); err != nil {
+							t.Fatal(err)
+						}
+						expected = append(expected, "terminal_ref="+second+" status=closed")
+					} else {
+						do(request(second, "stop"))
+						expected = append(expected, "terminal_ref="+second+" status=sharing_stopped")
+					}
+					close(gate.proceed)
+					<-result
+					awaitHolds(1)
+					if calls.Load() != 1 {
+						t.Fatal("resumed past live hold")
+					}
+					do(release)
+					want = flruntime.TurnOutcomeCompleted
+					break
 				}
 				// A client that times out behind the new takeover must not release the old hold.
 				short, stop := context.WithTimeout(ctx, 150*time.Millisecond)
@@ -815,14 +891,7 @@ func TestSharedTerminalPauseLifecycle(t *testing.T) {
 				}
 				do(request(first, "give"))
 				want = flruntime.TurnOutcomeCompleted
-			case "reattach":
-				do(request(first, "stop"))
-				if _, err := svc.TerminalSharing(ctx, meta, request(first, "control")); err == nil {
-					t.Fatal("re-granted the same terminal while waiting to continue without it")
-				}
-				do(request(first, "continue"))
-				want = flruntime.TurnOutcomeCompleted
-			case "reshare", "no viewer":
+			case "no viewer":
 				b.mu.Lock()
 				target := b.grants[first].shell
 				b.mu.Unlock()
@@ -830,12 +899,7 @@ func TestSharedTerminalPauseLifecycle(t *testing.T) {
 					t.Fatal(err)
 				}
 				controller := target.EnsureSemanticController("window", "owner", 42)
-				action := "give"
-				if scenario == "reshare" {
-					do(request(first, "stop"))
-					action = "reshare"
-				}
-				give := request(first, action)
+				give := request(first, "give")
 				if _, e := svc.TerminalSharing(ctx, meta, give); e == nil {
 					t.Fatal("handback bypassed an attached keyboard")
 				}
@@ -845,12 +909,8 @@ func TestSharedTerminalPauseLifecycle(t *testing.T) {
 				if _, e := svc.TerminalSharing(ctx, meta, stale); e == nil {
 					t.Fatal("stale decision released a new wait")
 				}
-				if scenario == "reshare" {
-					give.Generation, give.ControllerEpoch = 42, controller.Epoch
-				} else {
-					if !target.LogicalDetachSemanticView("window", 42) {
-						t.Fatal("detach")
-					}
+				if !target.LogicalDetachSemanticView("window", 42) {
+					t.Fatal("detach")
 				}
 				if calls.Load() != 1 || view().PauseCount != 1 {
 					t.Fatal("failed return released the hold")
@@ -865,7 +925,6 @@ func TestSharedTerminalPauseLifecycle(t *testing.T) {
 				do(request(second, "control"))
 				do(request(third, "control"))
 				do(request(second, "take"))
-				do(request(first, "stop"))
 				// Closing an unheld sibling must neither add nor release a hold.
 				if err := host.DeleteSession(third); err != nil {
 					t.Fatal(err)
@@ -874,7 +933,7 @@ func TestSharedTerminalPauseLifecycle(t *testing.T) {
 					t.Fatal("unrelated close affected waits")
 				}
 				done := make(chan error, 2)
-				for _, req := range []TerminalSharingRequest{request(first, "continue"), request(second, "give")} {
+				for _, req := range []TerminalSharingRequest{request(first, "stop"), request(second, "give")} {
 					go func() { _, e := svc.TerminalSharing(ctx, meta, req); done <- e }()
 				}
 				for range 2 {
@@ -894,49 +953,33 @@ func TestSharedTerminalPauseLifecycle(t *testing.T) {
 						t.Fatal(err)
 					}
 				}
-				do(request("", "watch"))
-				stale := request(second, "continue")
-				wrong := stale
-				wrong.Terminal = first
-				if _, e := svc.TerminalSharing(ctx, meta, wrong); e == nil {
-					t.Fatal("cross-terminal wait released")
+				awaitHolds(1)
+				if calls.Load() != 1 {
+					t.Fatal("external close crossed a live keyboard")
 				}
-				do(stale)
-				if _, e := svc.TerminalSharing(ctx, meta, stale); e == nil {
-					t.Fatal("duplicate continue")
-				}
-				do(request(third, "give"))
-				if view().PauseCount != 1 || calls.Load() != 1 {
-					t.Fatal("closed terminal lost its hold")
-				}
-				do(request(first, "continue"))
-				want = flruntime.TurnOutcomeCompleted
-			case "shell closes", "stopped exit":
-				if scenario == "stopped exit" {
-					do(request(first, "stop"))
-				}
-				if err := host.DeleteSession(first); err != nil {
+				if err := host.DeleteSession(third); err != nil {
 					t.Fatal(err)
 				}
-				for {
-					b.mu.Lock()
-					removed := b.grants[first] == nil && b.holds[extend.Wait] != nil && b.holds[extend.Wait].stopped == nil
-					b.mu.Unlock()
-					if removed {
-						break
+				for _, id := range []string{first, second, third} {
+					expected = append(expected, "terminal_ref="+id+" status=closed")
+				}
+				want = flruntime.TurnOutcomeCompleted
+			case "stop", "stop while running", "stopped exit", "shell closes", "close while running":
+				if strings.HasPrefix(scenario, "stop") {
+					stale := request(first, "give")
+					do(request(first, "stop"))
+					if _, e := svc.TerminalSharing(ctx, meta, stale); e == nil {
+						t.Fatal("retired grant returned")
 					}
-					if ctx.Err() != nil {
-						t.Fatal(ctx.Err())
+					expected = append(expected, "terminal_ref="+first+" status=sharing_stopped")
+				} else {
+					expected = append(expected, "terminal_ref="+first+" status=closed")
+				}
+				if scenario == "stopped exit" || !strings.HasPrefix(scenario, "stop") {
+					if err := host.DeleteSession(first); err != nil {
+						t.Fatal(err)
 					}
-					time.Sleep(10 * time.Millisecond)
 				}
-				if _, e := svc.TerminalSharing(ctx, meta, request(first, "reshare")); e == nil {
-					t.Fatal("reopened a closed shell")
-				}
-				if view().PauseCount != 1 || calls.Load() != 1 {
-					t.Fatal("close resumed model")
-				}
-				do(request(first, "continue"))
 				want = flruntime.TurnOutcomeCompleted
 			case "authority lost":
 				revoked.Store(true) // No watch or user request can help settle this turn.
@@ -972,7 +1015,15 @@ func TestSharedTerminalPauseLifecycle(t *testing.T) {
 					t.Fatalf("requests %v", calls.Load())
 				}
 				input := <-resumed
-				if (scenario == "reshare" || scenario == "no viewer") && (!strings.Contains(input, "terminal_ref="+first+" input=true history=false control=returned") || !strings.Contains(input, "User intervened")) {
+				for _, fact := range expected {
+					if !strings.Contains(input, fact) {
+						t.Fatalf("model missing %s", fact)
+					}
+				}
+				if scenario == "stopped exit" && strings.Contains(input, "terminal_ref="+first+" status=closed") {
+					t.Fatal("observed private exit after stop")
+				}
+				if scenario == "no viewer" && (!strings.Contains(input, "terminal_ref="+first+" input=true history=false control=returned") || !strings.Contains(input, "User intervened")) {
 					t.Fatal("missing current screen authorization on return")
 				}
 				if scenario == "two holds" && (!strings.Contains(input, "control=read_only_continuation") || !strings.Contains(input, "control=returned")) {

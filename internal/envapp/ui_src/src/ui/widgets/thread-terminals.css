@@ -290,6 +290,8 @@
   background: color-mix(in srgb, currentColor 5%, transparent);
   font-size: 12px;
 }
+.rt-reconnect,
+.rt-hold-header,
 .rt-hold-summary,
 .rt-hold-row {
   display: flex;
@@ -297,6 +299,24 @@
   flex-wrap: wrap;
   gap: 6px;
 }
+.rt-reconnect {
+  justify-content: space-between;
+  padding: 0 4px 4px 26px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+.rt-reconnect .rt-action {
+  color: var(--foreground);
+  background: color-mix(in srgb, currentColor 7%, transparent);
+}
+.rt-reconnect .rt-action:hover {
+  background: color-mix(in srgb, currentColor 15%, transparent);
+}
+.rt-hold-header {
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--border);
+}
+.rt-hold-header,
 .rt-hold-row {
   justify-content: flex-end;
 }

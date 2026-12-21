@@ -11,7 +11,7 @@ import {
   ChevronRight,
   CircleStop,
   CornerDownLeft,
-  Play,
+  RotateCcw,
   ExternalLink,
   Eye,
   Keyboard,
@@ -83,6 +83,16 @@ export function ThreadTerminals(props: {
     if (available(id)) select(selected() === id ? '' : id);
   };
   const description = (id: string) => copy().live + ' · ' + label(id) + suffix(id) + ' · ' + status(id);
+  const stoppedTurn = (id: string) => sharing.linked()[id]?.stopped?.[props.threadID];
+  const reconnect = (id: string) => {
+    const turn = stoppedTurn(id);
+    if (turn && available(id))
+      void sharing.change(id, 'control', {
+        thread_id: props.threadID,
+        turn_id: turn,
+        can_input: true,
+      });
+  };
   const Status = () => (
     <section class="rt-catalog" data-status-terminals={props.threadID}>
       <h3>
@@ -91,26 +101,46 @@ export function ThreadTerminals(props: {
       </h3>
       <For each={ids()}>
         {(id) => (
-          <button
-            type="button"
-            class="flower-status-row"
-            data-status-terminal={id}
-            aria-haspopup={props.locate ? undefined : 'dialog'}
-            data-status-dismiss={props.locate ? '' : undefined}
-            title={description(id)}
-            disabled={!available(id)}
-            onClick={() => (props.locate ? props.locate(id) : toggle(id))}
-          >
-            <Terminal />
-            <span>
-              <bdi>{label(id)}</bdi>
-              <Show when={suffix(id)}>
-                <bdi class="rt-suffix">{suffix(id)}</bdi>
+          <>
+            <button
+              type="button"
+              class="flower-status-row"
+              data-status-terminal={id}
+              aria-haspopup={props.locate ? undefined : 'dialog'}
+              data-status-dismiss={props.locate ? '' : undefined}
+              title={description(id)}
+              disabled={!available(id)}
+              onClick={() => (props.locate ? props.locate(id) : toggle(id))}
+            >
+              <Terminal />
+              <span>
+                <bdi>{label(id)}</bdi>
+                <Show when={suffix(id)}>
+                  <bdi class="rt-suffix">{suffix(id)}</bdi>
+                </Show>
+              </span>
+              <small classList={{ 'sr-only': !grant(id) && available(id) }}>{status(id)}</small>
+              <ChevronRight />
+            </button>
+            <Show when={stoppedTurn(id)}>
+              <div class="rt-reconnect">
+                <small>{copy().stopped}</small>
+                <button
+                  type="button"
+                  class="rt-action"
+                  data-share-again={id}
+                  disabled={sharing.busy() || !available(id)}
+                  onClick={() => reconnect(id)}
+                >
+                  <RotateCcw size={13} />
+                  {copy().shareAgain}
+                </button>
+              </div>
+              <Show when={sharing.failed() === id}>
+                <small role="alert">{sharing.failure(id)}</small>
               </Show>
-            </span>
-            <small classList={{ 'sr-only': !grant(id) && available(id) }}>{status(id)}</small>
-            <ChevronRight />
-          </button>
+            </Show>
+          </>
         )}
       </For>
     </section>
@@ -224,17 +254,50 @@ function HandoffNotice(props: { sharing: TerminalSharing; threadID: string; loca
     onCleanup(() => clearInterval(timer));
   });
   const disabled = () => !sharing.known() || sharing.busy();
+  const giveAll = async () => {
+    // Freeze the user's selection. A new takeover or controller revision is
+    // never part of this click. Keep the first failed handback actionable.
+    const pending = holds().map((h) => ({
+      h,
+      g: sharing.grant(h.terminal_ref),
+    }));
+    for (const { h, g } of pending) {
+      const id = h.terminal_ref;
+      if (!sharing.known() || props.threadID !== h.thread_id) break;
+      if (
+        !g?.can_input ||
+        g.thread_id !== h.thread_id ||
+        g.turn_id !== h.turn_id ||
+        sharing.waitFor(id)?.id !== h.id ||
+        sharing.grant(id)?.revision !== g.revision
+      )
+        continue;
+      if (!(await sharing.change(id, 'give', g))) break;
+    }
+  };
   const summary = () =>
     !sharing.known() ? copy().unknown : holds().some((h) => h.pausing) ? copy().pausing : copy().paused;
   return (
     <Show when={holds().length}>
       <section class="rt-hold" data-turn-hold={props.threadID}>
         <Show when={holds().length > 1}>
-          <div class="rt-hold-summary" role="status">
-            <Pause size={13} fill="currentColor" />
-            <strong>
-              {summary()} · {holds().length}
-            </strong>
+          <div class="rt-hold-header">
+            <div class="rt-hold-summary" role="status">
+              <Pause size={13} fill="currentColor" />
+              <strong>
+                {summary()} · {holds().length}
+              </strong>
+            </div>
+            <button
+              type="button"
+              data-handoff-all=""
+              class="rt-action rt-primary"
+              disabled={disabled()}
+              onClick={() => void giveAll()}
+            >
+              <CornerDownLeft size={14} />
+              {copy().giveAll}
+            </button>
           </div>
         </Show>
         <For each={holds()}>
@@ -248,25 +311,19 @@ function HandoffNotice(props: { sharing: TerminalSharing; threadID: string; loca
             };
             const title = () => h.title + ' · ' + id;
             return (
-              <div
-                class="rt-hold-row"
-                data-terminal-wait={id}
-                data-detached={h.detached ? 'true' : 'false'}
-                role="group"
-                aria-label={title()}
-              >
+              <div class="rt-hold-row" data-terminal-wait={id} role="group" aria-label={title()}>
                 <div class="rt-hold-summary" role="status">
-                  <Show when={holds().length > 1 || h.detached} fallback={<Pause size={13} fill="currentColor" />}>
+                  <Show when={holds().length > 1} fallback={<Pause size={13} fill="currentColor" />}>
                     <span class="rt-hold-name" title={title()}>
                       <Terminal size={14} />
                       <bdi>{h.title || id.slice(-8)}</bdi>
-                      <Show when={h.title && (h.detached || holds().length > 1)}>
+                      <Show when={h.title}>
                         <bdi class="rt-suffix"> · {id.slice(-6)}</bdi>
                       </Show>
                     </span>
                   </Show>
-                  <Show when={holds().length === 1 || h.detached}>
-                    <strong>{h.detached ? (h.stopped ? copy().stopped : copy().closed) : summary()}</strong>
+                  <Show when={holds().length === 1}>
+                    <strong>{summary()}</strong>
                   </Show>
                 </div>
                 <Show when={h.deadline - now() <= 300000}>
@@ -280,35 +337,21 @@ function HandoffNotice(props: { sharing: TerminalSharing; threadID: string; loca
                     {copy().extend} · {minutes().format(Math.max(0, Math.ceil((h.deadline - now()) / 60000)))}
                   </button>
                 </Show>
-                <Show when={h.detached}>
-                  <button
-                    type="button"
-                    class="rt-action"
-                    classList={{ 'rt-primary': !h.can_reshare }}
-                    disabled={disabled()}
-                    onClick={() => void sharing.change(id, 'continue', h)}
-                  >
-                    <Play size={13} />
-                    {holds().length > 1 ? copy().clearWait : copy().without}
-                  </button>
-                </Show>
-                <Show when={!h.detached || h.can_reshare}>
-                  <button
-                    type="button"
-                    class="rt-action rt-primary"
-                    data-handoff-return={id}
-                    title={h.detached ? copy().reshare : sharing.giveLabel(id)}
-                    disabled={disabled() || (!h.detached && !live()?.can_input)}
-                    onClick={() => {
-                      const g = live();
-                      if (h.detached && h.can_reshare) void sharing.change(id, 'reshare', h);
-                      else if (g) void sharing.change(id, 'give', g);
-                    }}
-                  >
-                    <CornerDownLeft size={14} />
-                    {h.detached ? copy().reshare : copy().giveBack}
-                  </button>
-                </Show>
+                <button
+                  type="button"
+                  class="rt-action"
+                  classList={{ 'rt-primary': holds().length === 1 }}
+                  data-handoff-return={id}
+                  title={sharing.giveLabel(id)}
+                  disabled={disabled() || !live()?.can_input}
+                  onClick={() => {
+                    const g = live();
+                    if (g) void sharing.change(id, 'give', g);
+                  }}
+                >
+                  <CornerDownLeft size={14} />
+                  {copy().giveBack}
+                </button>
                 <Show when={sharing.failed() === id}>
                   <div class="rt-hold-error" role="alert">
                     {sharing.failure(id)}

@@ -533,6 +533,10 @@ try {
     await item(extra).click();
     await expect(live(extra).locator('canvas')).toBeVisible();
     await live(extra).getByRole('button', { name: 'Stop sharing' }).click();
+    await until(
+      () => modelState.pending?.context.includes('terminal_ref=' + extra + ' status=sharing_stopped'),
+      'sibling stopped',
+    );
     await expect(live(extra)).toHaveCount(0);
     await expect(item(extra)).toHaveCount(0);
     await expect(item(terminal)).toBeVisible();
@@ -558,6 +562,10 @@ try {
   await panel.locator('[data-terminal-control] [data-terminal-share]').first().click();
   await page.getByRole('menuitem', { name: 'Stop sharing' }).first().click();
   await expect(panel.locator('[data-terminal-control]')).toHaveCount(0);
+  await until(
+    () => modelState.pending?.context.includes('terminal_ref=' + terminal + ' status=sharing_stopped'),
+    'stop reported',
+  );
   await next('floeterm_observe_screen', ref, true);
   await input(rejoined, 'echo REVOKED > revoked', true);
   const share = panel.locator('[data-terminal-share="' + terminal + '"]');
@@ -567,6 +575,10 @@ try {
   await page.getByRole('menuitem', { name: 'Connect to a running task' }).hover({ timeout: 5000 });
   await page.locator('.floe-floating-submenu:visible').getByRole('menuitem').first().click({ timeout: 5000 });
   await expect(panel.locator('[data-terminal-control="redi"]')).toBeVisible();
+  await until(
+    () => modelState.pending?.context.includes('terminal_ref=' + terminal + ' status=shared_again'),
+    'explicit regrant reported',
+  );
   const sharedByUser = await observe();
   assert.equal(sharedByUser.input, true);
   assert(sharedByUser.observation_ref && !('history_rows' in sharedByUser));

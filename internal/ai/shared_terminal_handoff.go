@@ -2,9 +2,9 @@ package ai
 
 import (
 	"context"
+	"slices"
 	"time"
 
-	termgo "github.com/floegence/floeterm/terminal-go"
 	"github.com/floegence/floret/v7/identity"
 	flruntime "github.com/floegence/floret/v7/runtime"
 	"github.com/floegence/redeven/internal/session"
@@ -14,12 +14,9 @@ import (
 
 const terminalWaitLimit = 30 * time.Minute
 
-// The capability lives only for this turn. Keeping it separate from a grant
-// lets the user revoke screen access without silently advancing the task.
+// A hold exists only while the user has taken over a live grant.
 type terminalHandoff struct {
 	id, thread, turn, terminal, title string
-	stopped                           *termgo.Session
-	changes                           uint64
 	hold                              *flruntime.ThreadPause
 	deadline                          time.Time
 	timer                             *time.Timer
@@ -31,15 +28,128 @@ func (s *Service) installHandoff() {
 		return
 	}
 	b.cancelTurn = s.cancelHandoffTurn
+	b.refresh = s.refreshTerminalChange
 	if m, ok := b.host.(*terminal.Manager); ok {
 		b.unsubscribe = m.AddSessionLifecycleHook(func(e terminal.SessionLifecycleEvent) {
-			if e.Lifecycle != terminal.SessionLifecycleClosed {
-				return
-			}
 			b.mu.Lock()
 			defer b.mu.Unlock()
-			b.forgetClosedLocked()
+			switch e.Lifecycle {
+			case terminal.SessionLifecycleClosed:
+				b.forgetClosedLocked()
+			case terminal.SessionLifecycleCloseFailedHidden:
+				if g := b.grants[e.SessionID]; g != nil {
+					b.withdrawLocked(g, sharingStopped)
+				}
+			}
 		})
+	}
+}
+
+const (
+	terminalClosed = "closed"
+	sharingStopped = "sharing_stopped"
+	sharedAgain    = "shared_again"
+)
+
+// Only non-secret facts about previously granted terminals enter the next
+// provider snapshot. There is no subscription to a shell after revocation.
+type terminalChange struct {
+	terminal, reason string
+	seen             bool
+}
+
+// Keep only the latest state of each resource in this turn. Fresh grants
+// replace revocation facts and must never resurrect old observations.
+func (b *terminalSharing) recordChangeLocked(t terminalTask, id, reason string) *terminalChange {
+	change := &terminalChange{terminal: id, reason: reason}
+	changes := slices.DeleteFunc(b.changes[t.thread], func(c *terminalChange) bool { return c.terminal == id })
+	changes = append(changes, change)
+	b.changes[t.thread] = changes[max(0, len(changes)-128):]
+	return change
+}
+
+func (b *terminalSharing) withdrawLocked(g *terminalGrant, reason string) {
+	t := g.task
+	if !t.current() {
+		b.endLocked(t)
+		return
+	}
+	if !g.shell.IsActive() {
+		reason = terminalClosed
+	}
+	change := b.recordChangeLocked(t, g.shell.ID, reason)
+	b.removeLocked(g.shell.ID)
+	// Last-grant removal may have ended a disconnected Cloud turn. In that
+	// case endLocked owns cancellation, including any still-arriving hold.
+	if b.tasks[t.thread].turn != t.turn {
+		return
+	}
+	if h := g.handoff; h != nil {
+		if h.hold != nil && b.refresh != nil {
+			h.timer.Stop()
+			h.timer = nil
+			go b.refresh(t, change, h)
+		}
+		// If Pause is in flight, takeLocked releases it on arrival.
+		return
+	}
+	for _, h := range b.holds {
+		if h.thread == t.thread && h.turn == t.turn {
+			return // the last human handback will deliver the whole snapshot
+		}
+	}
+	if b.refresh != nil {
+		go b.refresh(t, change, nil)
+	}
+}
+
+// Serialize the wake with other handbacks and in-flight takeovers. Permission
+// was already revoked synchronously. Never call Floret under the grant mutex.
+func (s *Service) refreshTerminalChange(t terminalTask, change *terminalChange, released *terminalHandoff) {
+	b := s.sharing
+	unlock, err := s.lockThreadAdmission(context.Background(), threadSettingsLockKey{terminalHandoff: true, threadID: t.thread})
+	if err != nil {
+		return
+	}
+	defer unlock()
+	if released != nil {
+		b.mu.Lock()
+		if b.holds[released.id] != released {
+			b.mu.Unlock()
+			return
+		}
+		b.retireLocked(released)
+		b.mu.Unlock()
+		released.hold.Resume()
+		return
+	}
+	// Interrupt a stale in-flight response even without a human hold. A
+	// paired Pause/Resume refreshes the same run without injecting user input.
+	ctrl, ok := s.threadRuntime.(flruntime.ThreadPauseController)
+	if !ok {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	v, err := s.threadRuntime.View(ctx, identity.ThreadID(t.thread))
+	if err != nil || v.Activity != flruntime.ThreadActivityActive || v.TurnID.String() != t.turn || v.Cancellation != nil || v.PauseCount != 0 || v.Attention.InputCount != 0 {
+		return
+	}
+	// A real question or an unrelated approval remains the user's decision.
+	for _, i := range v.Interactions {
+		if !i.Resolved && i.Approval != nil && (i.Approval.ToolName != floetermSendInput || !slices.Contains(i.Approval.Targets, "terminal_session:"+change.terminal)) {
+			return
+		}
+	}
+	b.mu.Lock()
+	current := b.tasks[t.thread]
+	needed := current.turn == t.turn && current.current() && !change.seen && slices.Contains(b.changes[t.thread], change)
+	b.mu.Unlock()
+	if needed {
+		hold, err := ctrl.Pause(ctx, flruntime.ThreadExecutionTarget{ThreadID: v.ThreadID, TurnID: v.TurnID, RunID: v.RunID})
+		if err == nil {
+			hold.Resume()
+		}
 	}
 }
 
@@ -170,7 +280,7 @@ func (s *Service) takeLocked(g *terminalGrant) error {
 			sibling.resetReadLocked()
 		}
 	}
-	h := &terminalHandoff{id: uuid.NewString(), thread: t.thread, turn: t.turn, terminal: g.shell.ID, title: g.shell.GetName(), changes: g.changes, deadline: time.Now().Add(terminalWaitLimit)}
+	h := &terminalHandoff{id: uuid.NewString(), thread: t.thread, turn: t.turn, terminal: g.shell.ID, title: g.shell.GetName(), deadline: time.Now().Add(terminalWaitLimit)}
 	b.holds[h.id] = h
 	g.handoff = h
 	b.pausing[t.thread] = true
@@ -195,12 +305,16 @@ func (s *Service) takeLocked(g *terminalGrant) error {
 		b.endLocked(t)
 		return ErrTerminalShareUnavailable
 	}
+	if b.grants[h.terminal] != g {
+		b.retireLocked(h)
+		b.mu.Unlock()
+		hold.Resume()
+		b.mu.Lock()
+		return ErrTerminalShareUnavailable
+	}
 	h.hold = hold
 	b.armLocked(h)
 	b.signalLocked()
-	if b.grants[h.terminal] != g {
-		return ErrTerminalShareUnavailable
-	}
 	return nil
 }
 
@@ -239,12 +353,7 @@ func (b *terminalSharing) giveLocked(g *terminalGrant, req TerminalSharingReques
 		g.handoff = nil
 		b.retireLocked(h)
 	}
-	if req.Action == "reshare" {
-		g.revision = uuid.NewString()
-		b.publishGrantLocked(g)
-	} else {
-		b.rotateLocked(g)
-	}
+	b.rotateLocked(g)
 	if h != nil {
 		b.mu.Unlock()
 		ok := h.hold.Resume()
@@ -259,40 +368,18 @@ func (b *terminalSharing) giveLocked(g *terminalGrant, req TerminalSharingReques
 	return nil
 }
 
-func (b *terminalSharing) resolveWait(owner session.PersonalDataOwner, req TerminalSharingRequest) (any, error) {
+func (b *terminalSharing) extendWait(owner session.PersonalDataOwner, req TerminalSharingRequest) (any, error) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	h := b.holds[req.Wait]
 	t := b.tasks[req.Thread]
-	if h == nil || h.thread != req.Thread || h.turn != req.Turn || h.terminal != req.Terminal || h.hold == nil || t.turn != h.turn || t.owner != owner || t.project != req.ProjectID || !t.current() || !time.Now().Before(h.deadline) {
+	if h == nil || b.grants[req.Terminal] == nil || b.grants[req.Terminal].handoff != h || h.thread != req.Thread || h.turn != req.Turn || h.terminal != req.Terminal || h.hold == nil || t.turn != h.turn || t.owner != owner || t.project != req.ProjectID || !t.current() || !time.Now().Before(h.deadline) {
 		return nil, ErrTerminalShareUnavailable
 	}
-	switch req.Action {
-	case "extend":
-		h.deadline = time.Now().Add(terminalWaitLimit)
-		b.armLocked(h)
-		b.signalLocked()
-	case "continue":
-		if g := b.grants[h.terminal]; g != nil && g.handoff == h {
-			return nil, ErrTerminalShareUnavailable
-		}
-		b.retireLocked(h)
-		b.mu.Unlock()
-		ok := h.hold.Resume()
-		b.mu.Lock()
-		if !ok {
-			return nil, ErrTerminalShareUnavailable
-		}
-	default:
-		return nil, ErrTerminalShareUnavailable
-	}
+	h.deadline = time.Now().Add(terminalWaitLimit)
+	b.armLocked(h)
+	b.signalLocked()
 	return b.snapshotLocked(owner, t.project), nil
-}
-
-func (b *terminalSharing) canReshareLocked(t terminalTask, h *terminalHandoff) bool {
-	return h.stopped != nil && h.stopped.IsActive() && h.hold != nil && time.Now().Before(h.deadline) &&
-		t.input && t.current() && (t.cloud == nil || t.cloud.Lifetime.Err() == nil) &&
-		b.grants[h.terminal] == nil && b.pending[h.terminal] == nil
 }
 
 func (b *terminalSharing) waitsLocked(owner session.PersonalDataOwner, project string) []map[string]any {
@@ -302,10 +389,11 @@ func (b *terminalSharing) waitsLocked(owner session.PersonalDataOwner, project s
 		if t.owner != owner || t.project != project || t.turn != h.turn {
 			continue
 		}
-		g := b.grants[h.terminal]
+		if g := b.grants[h.terminal]; g == nil || g.handoff != h {
+			continue
+		}
 		waits = append(waits, map[string]any{
 			"id": h.id, "thread_id": h.thread, "turn_id": h.turn, "terminal_ref": h.terminal, "title": h.title,
-			"detached": g == nil || g.handoff != h, "stopped": h.stopped != nil, "can_reshare": b.canReshareLocked(t, h),
 			"deadline": h.deadline.UnixMilli(), "pausing": b.pausing[h.thread] || h.hold == nil,
 		})
 	}

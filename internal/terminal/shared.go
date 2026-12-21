@@ -34,7 +34,7 @@ func (m *Manager) SharedTerminal(ctx context.Context, meta *session.Meta, projec
 		return nil, false, ErrSessionNotFound
 	}
 	s, ok := m.term.GetSession(id)
-	if !ok || !s.IsActive() {
+	if !ok || !s.IsActive() || m.sessionHidden(id) {
 		return nil, false, ErrSessionNotFound
 	}
 	m.mu.Lock()

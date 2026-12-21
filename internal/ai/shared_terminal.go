@@ -58,6 +58,8 @@ type terminalGrant struct {
 
 type terminalSharing struct {
 	holds       map[string]*terminalHandoff
+	changes     map[string][]*terminalChange
+	refresh     func(terminalTask, *terminalChange, *terminalHandoff)
 	pausing     map[string]bool
 	cancelTurn  func(string, string)
 	unsubscribe func()
@@ -75,7 +77,12 @@ func newTerminalSharing(host SharedShellHost) *terminalSharing {
 	if host == nil {
 		return nil
 	}
-	return &terminalSharing{holds: map[string]*terminalHandoff{}, pausing: map[string]bool{}, pending: map[string]*terminalStart{}, recent: map[terminalLink]terminalConversations{}, changed: make(chan struct{}), version: uuid.NewString(), host: host, tasks: map[string]terminalTask{}, grants: map[string]*terminalGrant{}}
+	return &terminalSharing{
+		host: host, changed: make(chan struct{}), version: uuid.NewString(),
+		changes: map[string][]*terminalChange{}, holds: map[string]*terminalHandoff{}, pausing: map[string]bool{},
+		pending: map[string]*terminalStart{}, recent: map[terminalLink]terminalConversations{},
+		tasks: map[string]terminalTask{}, grants: map[string]*terminalGrant{},
+	}
 }
 
 func (t terminalTask) current() bool {
@@ -185,6 +192,10 @@ func (b *terminalSharing) release(thread, turn string) {
 func (b *terminalSharing) endLocked(t terminalTask) {
 	delete(b.tasks, t.thread)
 	delete(b.pausing, t.thread)
+	if len(b.changes[t.thread]) > 0 {
+		delete(b.changes, t.thread)
+		b.signalLocked()
+	}
 	b.endHandoffsLocked(t)
 	for id, g := range b.grants {
 		if g.task == t {
@@ -249,7 +260,7 @@ func (r *run) shareContext(ctx context.Context, request flruntime.ToolSurfaceReq
 	for id, g := range b.grants {
 		if g.task == task {
 			if !g.shell.IsActive() {
-				b.removeLocked(id)
+				b.withdrawLocked(g, terminalClosed)
 				if missing != nil {
 					return missing
 				}
@@ -265,6 +276,14 @@ func (r *run) shareContext(ctx context.Context, request flruntime.ToolSurfaceReq
 			lines = append(lines, line)
 		}
 	}
+	if changes := b.changes[task.thread]; len(changes) > 0 {
+		facts := make([]string, 0, len(changes))
+		for _, change := range changes {
+			change.seen = true
+			facts = append(facts, "terminal_ref="+change.terminal+" status="+change.reason)
+		}
+		snapshot.Sections = append(snapshot.Sections, flruntime.ModelContextSection{Key: "terminal_changes", Title: "Terminal changes this turn. closed: session ended. sharing_stopped: access revoked. shared_again: use the current grant and observe afresh. Command outcomes are not implied. Reassess without replaying input or substituting a target.", Text: strings.Join(facts, "\n")})
+	}
 	if len(lines) > 0 {
 		sort.Strings(lines)
 		snapshot.Sections = append(snapshot.Sections, flruntime.ModelContextSection{Key: "shared_terminals", Title: "Shared Redeven terminals for this turn (use floeterm_observe_screen with terminal_ref)", Text: strings.Join(lines, "\n")})
@@ -279,13 +298,6 @@ func (b *terminalSharing) grantLocked(task terminalTask, shell *termgo.Session, 
 	if !task.current() || b.tasks[task.thread] != task || b.pending[shell.ID] != nil || b.grants[shell.ID] != nil || !shell.IsActive() || write && (!task.input || !keyboard) {
 		return nil, ErrTerminalShareUnavailable
 	}
-	// A detached wait still promises continuation without this exact shell.
-	// Do not attach a new grant underneath that decision in the same turn.
-	for _, h := range b.holds {
-		if h.thread == task.thread && h.turn == task.turn && h.terminal == shell.ID {
-			return nil, ErrTerminalShareUnavailable
-		}
-	}
 	g := &terminalGrant{control: "view_only", keyboard: keyboard, app: shell.ToSessionInfo().ExecutionContext.Application, task: task, shell: shell, history: history, revision: uuid.NewString()}
 	if write {
 		var err error
@@ -295,12 +307,6 @@ func (b *terminalSharing) grantLocked(task terminalTask, shell *termgo.Session, 
 			return nil, err
 		}
 	}
-	b.publishGrantLocked(g)
-	return g, nil
-}
-
-func (b *terminalSharing) publishGrantLocked(g *terminalGrant) {
-	task := g.task
 	g.ctx, g.cancel = context.WithCancel(context.Background())
 	g.resetReadLocked()
 	if task.cloud != nil && task.continued == nil && task.cloud.RetainTerminal != nil {
@@ -320,7 +326,17 @@ func (b *terminalSharing) publishGrantLocked(g *terminalGrant) {
 	}
 	b.grants[g.shell.ID] = g
 	b.rememberLocked(g)
+	for _, c := range b.changes[task.thread] {
+		if c.terminal == shell.ID && c.reason == sharingStopped {
+			change := b.recordChangeLocked(task, shell.ID, sharedAgain)
+			if b.refresh != nil {
+				go b.refresh(task, change, nil)
+			}
+			break
+		}
+	}
 	b.signalLocked()
+	return g, nil
 }
 
 func (r *run) currentTerminalInput(thread, turn string, args map[string]any) bool {
@@ -544,7 +560,7 @@ func (s *Service) TerminalSharing(ctx context.Context, meta *session.Meta, req T
 	// Order Pause and Resume for one thread across the intervals where Floret
 	// must run outside b.mu. Stop, session exit and cancellation never queue.
 	switch req.Action {
-	case "take", "give", "readonly", "continue", "reshare":
+	case "take", "give", "readonly":
 		unlock, err := s.lockThreadAdmission(ctx, threadSettingsLockKey{terminalHandoff: true, threadID: req.Thread})
 		if err != nil {
 			return nil, err
@@ -558,8 +574,23 @@ func (s *Service) TerminalSharing(ctx context.Context, meta *session.Meta, req T
 		}
 	}
 	owner := meta.PersonalOwner()
-	if req.Action == "extend" || req.Action == "continue" {
-		return b.resolveWait(owner, req)
+	if req.Action == "extend" {
+		return b.extendWait(owner, req)
+	}
+	if req.Action == "stop" {
+		// A disappearing shell or changed foreground program must never prevent revocation.
+		b.mu.Lock()
+		defer b.mu.Unlock()
+		if p := b.pending[req.Terminal]; p != nil && p.revision == req.Revision && p.owner == owner && p.thread == req.Thread && p.intent.Project == req.ProjectID {
+			p.removeLocked()
+		} else {
+			g := b.grants[req.Terminal]
+			if g == nil || g.revision != req.Revision || g.task.owner != owner || g.task.project != req.ProjectID || g.task.thread != req.Thread || (req.Turn != "" && g.task.turn != req.Turn) {
+				return nil, ErrTerminalShareUnavailable
+			}
+			b.withdrawLocked(g, sharingStopped)
+		}
+		return b.snapshotLocked(owner, req.ProjectID), nil
 	}
 	if req.Action == "screen" || req.Action == "linked_screen" {
 		return b.preview(ctx, meta, req)
@@ -636,26 +667,11 @@ func (s *Service) TerminalSharing(ctx context.Context, meta *session.Meta, req T
 		}
 		b.mu.Lock()
 		defer b.mu.Unlock()
-		if p := b.pending[req.Terminal]; p != nil && req.Action == "stop" && p.revision == req.Revision && p.owner == owner && p.thread == req.Thread && p.intent.Project == req.ProjectID && p.target == shell {
-			p.removeLocked()
-			return b.snapshotLocked(owner, req.ProjectID), nil
-		}
 		t, ok := b.tasks[req.Thread]
-		if !ok || !t.current() || t.owner != owner || t.project != req.ProjectID || (t.turn != req.Turn && !(req.Action == "stop" && req.Turn == "")) || ctx.Err() != nil {
+		if !ok || !t.current() || t.owner != owner || t.project != req.ProjectID || t.turn != req.Turn || ctx.Err() != nil {
 			return nil, ErrTerminalShareUnavailable
 		}
-		if req.Action == "reshare" {
-			// Explicit consent is scoped to the stopped handoff, never to a
-			// similarly named shell or a new turn. Do not restore scrollback.
-			h := b.holds[req.Wait]
-			if !writable || req.Revision != "" || h == nil || h.thread != t.thread || h.turn != t.turn || h.terminal != req.Terminal || h.stopped != shell || !b.canReshareLocked(t, h) {
-				return nil, ErrTerminalShareUnavailable
-			}
-			g := &terminalGrant{task: t, shell: shell, keyboard: true, handoff: h, changes: h.changes}
-			if err := b.giveLocked(g, req, false); err != nil {
-				return nil, err
-			}
-		} else if req.Action == "observe" || req.Action == "control" {
+		if req.Action == "observe" || req.Action == "control" {
 			if req.Revision != "" || t.cloud != nil && t.cloud.Lifetime.Err() != nil {
 				return nil, ErrTerminalShareUnavailable
 			}
@@ -669,11 +685,6 @@ func (s *Service) TerminalSharing(ctx context.Context, meta *session.Meta, req T
 				return nil, ErrTerminalShareUnavailable
 			}
 			switch req.Action {
-			case "stop":
-				if g.handoff != nil {
-					g.handoff.stopped = shell
-				}
-				b.removeLocked(req.Terminal)
 			case "take":
 				if !writable || !g.keyboard || g.handoff != nil && g.handoff.hold == nil {
 					return nil, ErrTerminalShareUnavailable
@@ -717,18 +728,40 @@ func (b *terminalSharing) snapshotLocked(owner session.PersonalDataOwner, projec
 			continue
 		}
 		if !g.shell.IsActive() {
-			b.removeLocked(id)
+			b.withdrawLocked(g, terminalClosed)
 			continue
 		}
 		b.takeOnApplicationChangeLocked(g)
 		sessions[id] = map[string]any{"title": g.shell.GetName(), "thread_id": g.task.thread, "turn_id": g.task.turn, "input": g.input != nil, "control": g.control, "can_operate": g.keyboard, "can_input": g.task.input && g.keyboard, "revision": g.revision, "history": g.history}
+	}
+	// Only a connected, still-authorized turn may receive a fresh grant.
+	stopped := make(map[string]map[string]string)
+	for thread, changes := range b.changes {
+		t := b.tasks[thread]
+		if t.owner != owner || t.project != project || !t.input || (t.cloud != nil && t.cloud.Lifetime.Err() != nil) {
+			continue
+		}
+		for _, c := range changes {
+			if c.reason != sharingStopped {
+				continue
+			}
+			if stopped[c.terminal] == nil {
+				stopped[c.terminal] = make(map[string]string)
+			}
+			stopped[c.terminal][thread] = t.turn
+		}
 	}
 	linked := map[string]any{}
 	for key, list := range b.recent {
 		if key.owner != owner || key.project != project {
 			continue
 		}
-		linked[key.id] = map[string]any{"threads": slices.Clone(list.threads), "title": list.title, "can_operate": list.keyboard, "occupied": b.pending[key.id] != nil || b.grants[key.id] != nil}
+		occupied := b.pending[key.id] != nil || b.grants[key.id] != nil
+		link := map[string]any{"threads": slices.Clone(list.threads), "title": list.title, "can_operate": list.keyboard, "occupied": occupied}
+		if !occupied && list.keyboard && stopped[key.id] != nil {
+			link["stopped"] = stopped[key.id]
+		}
+		linked[key.id] = link
 	}
 	return map[string]any{"revision": b.version, "linked": linked, "sessions": sessions, "waits": b.waitsLocked(owner, project)}
 }

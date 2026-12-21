@@ -1,6 +1,6 @@
-import { batch, createEffect, createSignal, For, onCleanup, Show } from 'solid-js';
+import { batch, createEffect, createSignal, For, onCleanup, Show, untrack } from 'solid-js';
 import { Button, Dialog, Dropdown } from '@floegence/floe-webapp-core/ui';
-import { CircleStop, Keyboard, ChevronDown, ExternalLink, Eye, CornerDownLeft, Play } from 'lucide-solid';
+import { CircleStop, Keyboard, ChevronDown, ExternalLink, Eye, CornerDownLeft } from 'lucide-solid';
 import type { SplitWorkspaceEdge } from '@floegence/floe-webapp-core/layout';
 import { terminalSharingText } from '../i18n/locales/terminalSharing';
 import { RediIcon } from '../icons/RediIcon';
@@ -17,14 +17,27 @@ type Handoff = Pick<Task, 'thread_id' | 'turn_id'> & {
   title: string;
   terminal_ref: string;
   pausing: boolean;
-  detached: boolean;
-  stopped: boolean;
-  can_reshare: boolean;
   deadline: number;
 };
-type Link = { threads: string[]; title: string; can_operate: boolean; occupied: boolean };
-type State = { linked?: Record<string, Link>; waits?: Handoff[]; revision: string; sessions: Record<string, Grant> };
-export type TerminalEligibility = { can_input: boolean; thread_id: string; title?: string; occupied: boolean };
+type Link = {
+  threads: string[];
+  title: string;
+  can_operate: boolean;
+  occupied: boolean;
+  stopped?: Record<string, string>;
+};
+type State = {
+  linked?: Record<string, Link>;
+  waits?: Handoff[];
+  revision: string;
+  sessions: Record<string, Grant>;
+};
+export type TerminalEligibility = {
+  can_input: boolean;
+  thread_id: string;
+  title?: string;
+  occupied: boolean;
+};
 export type TerminalSharing = ReturnType<typeof createTerminalSharing>;
 
 const sharingRequest = async <T,>(
@@ -95,7 +108,7 @@ export function createTerminalSharing(enabled: () => boolean, project: () => str
   const [sessions, setSessions] = createSignal<Record<string, Grant>>({});
   const [linked, setLinked] = createSignal<Record<string, Link>>({});
   const [waits, setWaits] = createSignal<Handoff[]>([]);
-  const waitFor = (id: string) => waits().find((w) => w.terminal_ref === id && !w.detached);
+  const waitFor = (id: string) => waits().find((w) => w.terminal_ref === id);
   const waitLabel = (id: string) => (waitFor(id)?.pausing ? copy().pausing : copy().paused);
   const held = (id: string) => waits().some((h) => h.thread_id === grant(id)?.thread_id);
   const rediState = (id: string) => (held(id) ? copy().held : copy().writing);
@@ -144,6 +157,10 @@ export function createTerminalSharing(enabled: () => boolean, project: () => str
         batch(() => {
           if (state) {
             setSessions(state.sessions);
+            // A stop from another window must detach an open composer too.
+            for (const [id, link] of Object.entries(state.linked ?? {})) {
+              if (link.stopped && !untrack(linked)[id]?.stopped) setStopped((ids) => new Set(ids).add(id));
+            }
             setLinked(state.linked ?? {});
             setWaits(state.waits ?? []);
           }
@@ -182,7 +199,7 @@ export function createTerminalSharing(enabled: () => boolean, project: () => str
     setBusy(true);
     setFailed('');
     setUnconfirmed('');
-    let confirming = action === 'give' || action === 'reshare';
+    let confirming = action === 'give';
     const wait = 'id' in task ? task : waitFor(id);
     try {
       let fence: false | { controller_epoch: number; generation: number } = false;
@@ -214,10 +231,7 @@ export function createTerminalSharing(enabled: () => boolean, project: () => str
           key !== scope() ||
           !known() ||
           source !== environments.get(env)?.get(key) ||
-          (wait &&
-            !waits().some(
-              (w) => w.id === wait.id && w.detached === wait.detached && (action !== 'reshare' || w.can_reshare),
-            )) ||
+          (wait && waitFor(id)?.id !== wait.id) ||
           ('revision' in task && grant(id)?.revision !== task.revision)
         )
           throw new Error('Handoff changed');
@@ -292,7 +306,7 @@ export function createTerminalSharing(enabled: () => boolean, project: () => str
                         setClosing({ ...target, revision: g.revision });
                         return;
                       }
-                      if (g && !(await change(target.id, 'stop', g))) return;
+                      if (action === 'stop' && g && !(await change(target.id, 'stop', g))) return;
                       if (closing() !== target) return;
                       setClosing(undefined);
                       if (action === 'end') target.close();
@@ -308,15 +322,9 @@ export function createTerminalSharing(enabled: () => boolean, project: () => str
       </Show>
     </Dialog>
   );
-  const stoppedWait = (id: string) => {
-    if (grant(id)) return;
-    const matches = waits().filter((h) => h.stopped && h.terminal_ref === id);
-    // Never choose between two conversations on the user's behalf.
-    return matches.length === 1 ? matches[0] : undefined;
-  };
   const label = (id: string) => {
     const current = grant(id);
-    if (!current) return stoppedWait(id) ? copy().stopped : i18n.t('terminal.askFlower');
+    if (!current) return i18n.t('terminal.askFlower');
     if (!known()) return copy().unknown;
     if (current.pending) return copy().waiting;
     if (current.input) return rediState(id);
@@ -329,11 +337,14 @@ export function createTerminalSharing(enabled: () => boolean, project: () => str
     ask: (edge: SplitWorkspaceEdge) => void;
     runtime: () => import('./TerminalSessionRuntime').TerminalSessionRuntimeActions | undefined;
   }) => {
-    const target = () => grant(props.id) ?? stoppedWait(props.id);
+    const target = () => grant(props.id);
     const items = () => {
       const g = grant(props.id);
-      const h = stoppedWait(props.id);
-      const chat = { id: 'chat', label: copy().chat, icon: () => <ExternalLink data-redi-command="" size={14} /> };
+      const chat = {
+        id: 'chat',
+        label: copy().chat,
+        icon: () => <ExternalLink data-redi-command="" size={14} />,
+      };
       const disabled = busy() || !known();
       const commands = g
         ? [
@@ -346,22 +357,7 @@ export function createTerminalSharing(enabled: () => boolean, project: () => str
               : []),
             { id: 'stop', label: copy().stop, icon: () => <CircleStop size={14} />, disabled },
           ]
-        : h
-          ? [
-              chat,
-              ...(h.can_reshare
-                ? [{ id: 'reshare', label: copy().reshare, icon: () => <CornerDownLeft size={14} />, disabled }]
-                : []),
-              {
-                id: 'continue',
-                label: waits().some((w) => w.thread_id === h.thread_id && w.id !== h.id)
-                  ? copy().clearWait
-                  : copy().without,
-                icon: () => <Play size={14} />,
-                disabled,
-              },
-            ]
-          : [];
+        : [];
       return [
         ...commands,
         ...(commands.length && props.directions.length ? [{ id: 'divider', separator: true, label: '' }] : []),
@@ -377,11 +373,6 @@ export function createTerminalSharing(enabled: () => boolean, project: () => str
           if (project()) props.ask('bottom');
           else env.openFlowerConversation(current.thread_id);
         }
-        return;
-      }
-      if (item === 'reshare' || item === 'continue') {
-        const h = stoppedWait(props.id);
-        if (h) void change(props.id, item, h);
         return;
       }
       if (item === 'give' || item === 'readonly' || item === 'stop') {

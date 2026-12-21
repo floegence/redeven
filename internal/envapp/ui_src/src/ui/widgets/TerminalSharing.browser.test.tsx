@@ -68,7 +68,7 @@ it.each(['missing receipt', 'multiple owners', 'wait replaced', 'owner confirmed
   'returns the keyboard from the notice only with current input and wait identity (%s)',
   async (mode) => {
     const grant = { thread_id: 'thread', turn_id: 'turn', can_input: true, input: false, revision: 'g' };
-    const wait = { thread_id: 'thread', turn_id: 'turn', id: 'original', terminal_ref: 'shell', detached: false };
+    const wait = { thread_id: 'thread', turn_id: 'turn', id: 'original', terminal_ref: 'shell' };
     const view = { revision: '1', sessions: { shell: grant }, waits: [wait] };
     let publish!: (state: unknown) => void;
     const next = new Promise((resolve) => {
@@ -127,3 +127,31 @@ it.each(['missing receipt', 'multiple owners', 'wait replaced', 'owner confirmed
     if (mode === 'multiple owners') expect(owner.flushInput).not.toHaveBeenCalled();
   },
 );
+
+it('detaches the local composer on a stop from another client without reviving a wait', async () => {
+  const shell = { thread_id: 'thread', turn_id: 'turn', can_input: true, input: false, revision: '1' };
+  const wait = { thread_id: 'thread', turn_id: 'turn', id: 'held', terminal_ref: 'shell' };
+  http.mockImplementation((_url, init) => {
+    const { revision } = JSON.parse(init.body);
+    if (!revision) return { revision: '1', sessions: { shell }, waits: [wait] };
+    if (revision === '1')
+      return {
+        revision: '2',
+        sessions: {},
+        waits: [],
+        linked: { shell: { threads: ['thread'], stopped: { thread: 'turn' } } },
+      };
+    return new Promise(() => {});
+  });
+  const pane = createRoot((dispose) => {
+    onTestFinished(dispose);
+    return createTerminalSharing(
+      () => true,
+      () => undefined,
+    );
+  });
+  await vi.waitFor(() => expect(pane.stopped('shell')).toBe(true));
+  expect(pane.grant('shell')).toBeUndefined();
+  expect(pane.waitFor('shell')).toBeUndefined();
+  expect(pane.linked().shell?.stopped).toEqual({ thread: 'turn' });
+});
