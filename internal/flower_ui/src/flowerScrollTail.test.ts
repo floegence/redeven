@@ -1420,6 +1420,48 @@ it('releases the final retained gap without another resize or user input', () =>
   controller.dispose();
 });
 
+it.each(['scroll', 'layout'])('keeps an edit return across a clamp followed by a first tool (%s first)', async first => {
+  const raf = createRafHarness();
+  const c = createFlowerScrollTailController({ ...raf, reducedMotionPreferred: () => false });
+  const metrics = createViewport(1500);
+  c.bind(metrics.viewport); raf.flushAll();
+  c.stopFollowing(); metrics.setScrollTop(910); c.onScroll();
+  const ticket = c.deferReturn();
+  c.onWheel({ target: metrics.viewport, deltaY: -0.05 } as unknown as WheelEvent);
+  c.scrollToBottom({ smooth: true }, ticket.current);
+  // Removing the old reply clamps the viewport. The first tool then adds
+  // 44px before the browser delivers either scroll or resize.
+  metrics.setScrollHeight(756); metrics.setScrollTop(656); metrics.setScrollHeight(800);
+  if (first === 'layout') c.flushLayout();
+  c.onScroll();
+  expect(ticket.current()).toBe(true);
+  raf.flushAll(); await Promise.resolve(); raf.flushAll();
+  expect(c.followingLatest()).toBe(true);
+  expect(metrics.scrollTop()).toBe(700);
+  c.dispose();
+});
+
+it.each(['one wheel', 'coalesced wheels', 'after clamp'])('honors actual upward travel while replacing an edit (%s)', mode => {
+  const raf = createRafHarness();
+  const c = createFlowerScrollTailController({ ...raf, reducedMotionPreferred: () => false });
+  const metrics = createViewport(1500);
+  c.bind(metrics.viewport); raf.flushAll();
+  c.stopFollowing(); metrics.setScrollTop(910); c.onScroll();
+  const ticket = c.deferReturn();
+  const wheel = (deltaY: number) => c.onWheel({ target: metrics.viewport, deltaY } as unknown as WheelEvent);
+  wheel(mode === 'one wheel' ? -44 : -22);
+  if (mode === 'coalesced wheels') wheel(-22);
+  metrics.setScrollHeight(800);
+  if (mode === 'after clamp') { metrics.setScrollTop(700); c.onScroll(); }
+  metrics.setScrollTop(mode === 'after clamp' ? 678 : 656);
+  c.flushLayout(); c.onScroll();
+  c.scrollToBottom({ smooth: true }, ticket.current); raf.flushAll();
+  expect(ticket.current()).toBe(false);
+  expect(c.followingLatest()).toBe(false);
+  expect(metrics.scrollTop()).toBe(mode === 'after clamp' ? 678 : 656);
+  c.dispose();
+});
+
 it('separates nested and retired controls from the reader and a pending edit', () => {
   const raf = createRafHarness();
   const c = createFlowerScrollTailController({ ...raf, reducedMotionPreferred: () => false, liveContentGrowing: () => true });

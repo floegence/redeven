@@ -172,7 +172,7 @@ export function createFlowerScrollTailController(
   let touchY: number | undefined;
   type ScrollInput = {
     top: number; height: number; viewportHeight: number; direction: number;
-    moved: boolean; pending: boolean; wheelEnd?: number; clippedEdge?: number; snapshot?: typeof anchor;
+    moved: boolean; pending: boolean; wheelEnd?: number; upwardPixels?: number; clippedEdge?: number; snapshot?: typeof anchor;
     onNoMovement?: () => void;
   };
   let userScroll: ScrollInput | undefined;
@@ -414,11 +414,22 @@ export function createFlowerScrollTailController(
     trace('returned to tail');
     scheduleLayout();
   };
+  const confirmsTravel = (input: ScrollInput, top: number, edge: number) => {
+    if (top > input.top) return input.direction >= 0;
+    if (input.direction > 0 || top === input.top) return false;
+    // Removing a reply can clamp the offset, then a tool can extend the
+    // range before either observer runs. Only credit travel the wheel could
+    // have produced, including travel from the contracted edge itself.
+    if (top >= edge || (input.upwardPixels !== undefined && edge < input.height - input.viewportHeight
+      && Math.min(input.top, edge) - top > input.upwardPixels + 1)) {
+      input.top = top;
+      return false;
+    }
+    return true;
+  };
   const acceptNativeReadingScroll = (scrollTop: number) => {
     // Check before layout writes too, since ResizeObserver may beat scroll.
-    // A range contraction can clamp the offset without any upward travel.
-    if (userScroll?.pending && node && (userScroll.direction <= 0 && scrollTop < userScroll.top
-      && scrollTop < node.scrollHeight - node.clientHeight || userScroll.direction >= 0 && scrollTop > userScroll.top)) {
+    if (userScroll?.pending && node && confirmsTravel(userScroll, scrollTop, node.scrollHeight - node.clientHeight)) {
       userScroll.pending = false;
       userScroll.moved = true;
       const current = gesture();
@@ -894,7 +905,10 @@ export function createFlowerScrollTailController(
       && (awaitingReturn() || direction > 0 && !!disclosureHold() && followingLatest() || direction < 0 && (measured || distanceToLatest() <= 1)
         && followingLatest());
     // Repeated non-scrolling deltas must not extend the same pause forever.
-    if (pending && userScroll?.pending && Math.sign(userScroll.direction) === Math.sign(direction)) return;
+    if (pending && userScroll?.pending && Math.sign(userScroll.direction) === Math.sign(direction)) {
+      if (userScroll.upwardPixels !== undefined) userScroll.upwardPixels += wheelPixels ?? 0;
+      return;
+    }
     if (!pending) {
       const inspectingDown = direction > 0
         ? downwardInspection ?? (followingLatest() && inputTop > priorTop ? disclosureHold()?.title : undefined) : undefined;
@@ -906,6 +920,7 @@ export function createFlowerScrollTailController(
     const wheelEnd = direction > 0 && wheelPixels !== undefined
       ? Math.max(inputTop, userScroll?.wheelEnd ?? 0) + wheelPixels : undefined;
     userScroll = { top: inputTop, height, viewportHeight, direction, moved: false, pending, wheelEnd, clippedEdge,
+      upwardPixels: direction < 0 ? wheelPixels : undefined,
       onNoMovement: pending ? userScroll?.onNoMovement : undefined };
     scrollIntentFrame = clearFrame(scrollIntentFrame);
     // Native scrolling happens after the input default action. Expire input
