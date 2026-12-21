@@ -47,13 +47,15 @@ Open [channels](project-channels.md) with write and execute rights even without 
 
 ## Work and focus
 
-The role row opens its primary chat. The pencil starts an independent discussion; the disclosure reveals other conversations and history. Never repeat the primary title as a child. Isolate unsent drafts and keep explicit follow-ups distinct. Opening a role does not create work. Keep secondary chats renameable, pinnable and locally archivable. Preserve the workspace, active panel and focus during switches.
+The role row opens the primary chat. The pencil starts an independent discussion. Disclose secondary chats and history without repeating the primary. Separate unsent drafts and explicit follow-ups. Opening a role creates no work. Allow renaming, pinning and locally archiving secondary chats. Preserve workspace, panel and focus.
 
-Show actionable, queued, running and unread Worker attempts directly under the responsible role, once per item even across linked discussions. Keep accepted work in Work. Clip titles to a single line without ellipses, reserve action space and preserve type and geometry on selection. Prefer the label and stop action over elapsed time. Match live motion and terminal icons with the details panel and respect reduced motion. Opening a Worker does not change conversations.
+Under each role show actionable, queued, running and unread Workers once per item across discussions. Keep accepted work in Work. Clip sidebar titles to one line without ellipses. Preserve row geometry, type and action space. Prioritize title and stop over elapsed time. Match panel motion and icons, respecting reduced motion. Inspection keeps the chat.
 
-Aggregate activity and unread results, not an overall task verdict. A single Work count opens the companion panel. Switch linked items there or filter all work by role and state in Features. Keep the chat and draft in place. Show repository, criteria, related work, evidence and scoped execution only in details. Continuing ordinary work starts a linked draft, not a restricted session. Open restricted execution explicitly in the panel.
+Count activity and unread results without implying an overall verdict. A single Work count opens the linked item switcher. Features filters all work by role and state. Keep drafts intact. Reserve repository, criteria, related work, evidence and restricted execution for details. Open restricted execution explicitly. Ordinary continuation starts a linked draft.
 
-Group status, duration and stop above output; disclose start time, model, PID and assignment on demand. Inspect attempts, receipts and verification without sending. Mark only the opened update seen. Stop only the chosen live run. On refresh failure retain selection but suppress live indicators and stop.
+Group Worker, status, duration, receipt and stop above output. Disclose start time, model, PID, tools and assignment. Separate work status from numbered attempts. Default to latest and list each Worker, start time and result in history. Switching cancels stale reads. Inspect without sending, mark only the opened update seen and stop only the selected live run. Retain selection on refresh failure but suppress live indicators and stop.
+
+Render assignments and reports as Markdown with explicit web links and no automatic media loads. Show reports before collapsible command records. Decode only matching legacy command and JSON pairs. Keep command output literal, flag incomplete capture and preserve the exact raw text.
 
 Search loaded roles, chats, work, Worker names/tasks and authored workflows. Temporarily expand matches. Filter live conversations by running Workers. Reset on Project change. Show non-archived workflows under authenticated authors with revision publication, not trigger state. Open only that workflow, retaining scope through history, previews and downloads.
 
@@ -85,6 +87,6 @@ Navigation, previews, templates and editors neither grant authority nor launch w
 
 # Evidence
 
-- `EnvProjectsPage.browser.test.tsx`: conversation identity, concurrent inspection, drafts, focus, persistent navigation, resize, panel motion and filters.
-- `ProjectPresentation.browser.test.tsx`: delegation, routing descriptions, Project locks, manager greeting, drafts, reduced motion, compact and desktop layouts, column alignment at both resize limits and both themes.
-- `checkProjectWorkspace.mjs`: authenticated Runtime, model setup, first turn and review alignment, sidebar resize, focus, shell identity across tabs, settings, frame-by-frame sidebar and panel retention, parallel Worker motion, settlement and combined review.
+- `EnvProjectsPage.browser.test.tsx` covers drafts, concurrent runs, cancellation and focus.
+- `ProjectPresentation.browser.test.tsx` covers routing, themes, responsive layout, reduced motion, history and report fidelity.
+- `checkProjectWorkspace.mjs` exercises the authenticated Runtime, first turn, panel continuity and parallel Worker review.
