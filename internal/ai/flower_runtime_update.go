@@ -149,10 +149,10 @@ func (s *Service) reconcileFlowerRuntimeRecovery(ctx context.Context) {
 	accountTurns := make(map[string]identity.TurnID)
 	leases := make(map[string]map[string]*aiWorkloadLease)
 	s.mu.Lock()
-	cloud := make(map[string]*cloudTurn)
-	for id, t := range s.cloudTurns {
+	interactive := make(map[string]*interactiveTurn)
+	for id, t := range s.interactiveTurns {
 		ids[id] = struct{}{}
-		cloud[id] = t
+		interactive[id] = t
 	}
 	for id, watch := range s.pluginExecutionWatches {
 		pluginWatches[id] = watch
@@ -219,8 +219,8 @@ func (s *Service) reconcileFlowerRuntimeRecovery(ctx context.Context) {
 				s.log.Info("ai: Redi recovery summary resolved", "thread_id", logsafe.Text(id, 256))
 			}
 			idle := summary.Activity == flruntime.ThreadActivityIdle
-			if t := cloud[id]; t != nil && (idle || summary.TurnID.String() != t.turn || summary.Cancellation != nil) {
-				s.releaseCloudTurn(id, t.turn, t)
+			if t := interactive[id]; t != nil && (idle || summary.TurnID.String() != t.turn || summary.Cancellation != nil) {
+				s.releaseInteractiveTurn(id, t.turn, t)
 			}
 			if b := s.sharing; b != nil {
 				b.mu.Lock()
@@ -281,7 +281,7 @@ func (s *Service) reconcileFlowerRuntimeRecovery(ctx context.Context) {
 
 func (s *Service) reconcileFlowerRuntimeFacts(update flruntime.ThreadUpdate) {
 	if update.Facts.Activity == flruntime.ThreadActivityIdle || update.Facts.Cancellation != nil {
-		s.releaseCloudTurn(update.ThreadID.String(), update.TurnID.String(), nil)
+		s.releaseInteractiveTurn(update.ThreadID.String(), update.TurnID.String(), nil)
 		s.sharing.release(update.ThreadID.String(), update.TurnID.String())
 	}
 	threadID := update.ThreadID.String()

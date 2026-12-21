@@ -41,6 +41,9 @@ func (s *Service) submitFlowerApproval(ctx context.Context, meta *session.Meta, 
 	if threadID == "" || meta == nil || strings.TrimSpace(meta.EndpointID) == "" {
 		return SubmitFlowerApprovalResponse{}, errors.New("invalid request")
 	}
+	if !s.localTurnOwner(meta, threadID) {
+		return SubmitFlowerApprovalResponse{}, errRWXPermissionDenied
+	}
 	interactionIDs := []string{interactionID}
 	if req.InteractionIDs != nil {
 		if interactionID != "" || req.RejectAll || len(req.InteractionIDs) == 0 {

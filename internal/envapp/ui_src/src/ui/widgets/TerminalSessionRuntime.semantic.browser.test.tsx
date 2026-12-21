@@ -603,6 +603,66 @@ describe('TerminalSessionRuntime semantic-only surface', () => {
     expect(runtime.statuses.some((status) => status.state === 'blocking')).toBe(false);
   });
 
+  it('settles a silent shell when reveal samples a transient split between two identical layouts', async () => {
+    const runtime = harness();
+    mounted.push(runtime);
+    runtime.emitPresentation(presentation(1, 'static shell'));
+    await waitForHistoryAttachment(runtime);
+    await waitForPaint();
+    const canvas = runtime.root.querySelector('canvas')!;
+    const width = canvas.width;
+    runtime.resizeWithEffectiveGeometry.mockClear();
+    runtime.setViewVisible(false);
+    runtime.root.style.width = '450px';
+    runtime.setViewVisible(true);
+    expect(canvas.width).toBeLessThan(width);
+    runtime.root.style.width = '900px';
+    await waitForPaint();
+    expect(canvas.width).toBe(width);
+    expect(canvas.style.visibility).toBe('visible');
+    expect(runtime.resizeWithEffectiveGeometry).not.toHaveBeenCalled();
+    expect(runtime.activate).not.toHaveBeenCalled();
+  });
+
+  it('restores a stationary controller when a sibling closes during a pending resize', async () => {
+    const runtime = harness();
+    mounted.push(runtime);
+    runtime.emitPresentation(presentation(1, 'stationary shell'));
+    await waitForHistoryAttachment(runtime);
+    await waitForPaint();
+    const canvas = runtime.root.querySelector('canvas')!;
+    const width = canvas.width;
+    const size = runtime.getViewport()!.getDimensions();
+    const captures: number[] = [];
+    const observer = new ResizeObserver(() => captures.push(canvas.width - Math.round(canvas.clientWidth * Math.max(1, devicePixelRatio))));
+    observer.observe(canvas);
+    try {
+      const resize = runtime.resizeWithEffectiveGeometry;
+      resize.mockClear();
+      let settle!: () => void;
+      const apply = resize.getMockImplementation()!;
+      resize.mockImplementationOnce(async (...args) => {
+        await new Promise<void>((resolve) => { settle = resolve; });
+        return apply(...args);
+      });
+      runtime.root.style.width = '450px';
+      await vi.waitFor(() => expect(settle).toBeTypeOf('function'));
+      expect(canvas.width).toBeLessThan(width);
+      runtime.root.style.width = '900px';
+      await vi.waitFor(() => expect(canvas.width).toBe(width));
+      settle();
+      await vi.waitFor(() => expect(resize).toHaveBeenCalledTimes(2));
+      expect(resize).toHaveBeenLastCalledWith(SESSION.id, size.cols, size.rows);
+      expect(runtime.getViewport()!.getDimensions()).toEqual(size);
+      expect(runtime.activate).not.toHaveBeenCalled();
+      expect(runtime.root.querySelector('canvas')).toBe(canvas);
+      expect(captures.length).toBeGreaterThanOrEqual(2);
+      expect(captures.every(delta => delta === 0)).toBe(true);
+    } finally {
+      observer.disconnect();
+    }
+  });
+
   it('keeps observer typography and viewport changes local until explicit activation', async () => {
     const runtime = harness({ autoFocus: true });
     mounted.push(runtime);

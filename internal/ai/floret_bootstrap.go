@@ -40,12 +40,12 @@ type floretEffectAdapter struct {
 }
 
 type floretEffectRequest struct {
-	cloud    *cloudTurn
-	terminal *terminalStart
-	meta     session.Meta
-	req      SendUserTurnRequest
-	effect   *threadEffect
-	agent    *flruntime.Agent
+	interactive *interactiveTurn
+	terminal    *terminalStart
+	meta        session.Meta
+	req         SendUserTurnRequest
+	effect      *threadEffect
+	agent       *flruntime.Agent
 }
 
 func newFloretEffectAdapter() *floretEffectAdapter {
@@ -64,7 +64,7 @@ func (adapter *floretEffectAdapter) bind(service *Service) {
 
 func (adapter *floretEffectAdapter) put(threadID identity.ThreadID, requestKey string, request floretEffectRequest) {
 	adapter.mu.Lock()
-	adapter.pending[floretEffectRequestKey(threadID, requestKey)].cloud.release()
+	adapter.pending[floretEffectRequestKey(threadID, requestKey)].interactive.release()
 	adapter.pending[floretEffectRequestKey(threadID, requestKey)] = request
 	adapter.mu.Unlock()
 }
@@ -76,8 +76,8 @@ func (adapter *floretEffectAdapter) releasePendingTurns() {
 	adapter.mu.Lock()
 	defer adapter.mu.Unlock()
 	for key, pending := range adapter.pending {
-		if pending.cloud != nil {
-			pending.cloud.release()
+		if pending.interactive != nil {
+			pending.interactive.release()
 			delete(adapter.pending, key)
 		}
 	}
@@ -85,7 +85,7 @@ func (adapter *floretEffectAdapter) releasePendingTurns() {
 
 func (adapter *floretEffectAdapter) drop(threadID identity.ThreadID, requestKey string) {
 	adapter.mu.Lock()
-	adapter.pending[floretEffectRequestKey(threadID, requestKey)].cloud.release()
+	adapter.pending[floretEffectRequestKey(threadID, requestKey)].interactive.release()
 	delete(adapter.pending, floretEffectRequestKey(threadID, requestKey))
 	adapter.mu.Unlock()
 }
@@ -105,26 +105,26 @@ func (adapter *floretEffectAdapter) Agent(ctx context.Context, request flruntime
 	service := adapter.service
 	adapter.mu.Unlock()
 	if service == nil {
-		pending.cloud.release()
+		pending.interactive.release()
 		return nil, errors.New("Redi thread effect request is unavailable")
 	}
 	thread, turn := request.ThreadID.String(), request.TurnID.String()
-	cloud := pending.cloud
-	if cloud != nil {
-		if err := service.bindCloudTurn(cloud, thread, turn); err != nil {
+	interactive := pending.interactive
+	if interactive != nil {
+		if err := service.bindInteractiveTurn(interactive, thread, turn); err != nil {
 			return nil, err
 		}
 		defer func() {
 			if failure != nil {
-				service.releaseCloudTurn(thread, turn, cloud)
+				service.releaseInteractiveTurn(thread, turn, interactive)
 			}
 		}()
-		pending.meta = cloud.meta
+		pending.meta = interactive.meta
 	} else if !ok {
-		cloud = service.liveCloudTurn(thread, turn)
+		interactive = service.liveInteractiveTurn(thread, turn)
 	}
-	if cloud != nil {
-		ctx = context.WithValue(ctx, cloudPreparationKey{}, cloud)
+	if interactive != nil {
+		ctx = context.WithValue(ctx, turnPreparationKey{}, interactive)
 	}
 	unlockCanvas, err := service.lockTessivenExecution(ctx, request.ThreadID.String())
 	if err != nil {
@@ -226,8 +226,8 @@ func (adapter *floretEffectAdapter) Agent(ctx context.Context, request flruntime
 			}
 		}
 	}
-	if cloud != nil {
-		if err := cloud.bindRun(effect.builder); err != nil {
+	if interactive != nil {
+		if err := interactive.bindRun(effect.builder); err != nil {
 			return nil, err
 		}
 	}
@@ -269,8 +269,8 @@ func (s *Service) restoreFloretEffectRequest(ctx context.Context, request flrunt
 		}
 	}
 	// A durable receipt cannot supply a missing live grant after restart.
-	cloud, _ := ctx.Value(cloudPreparationKey{}).(*cloudTurn)
-	if execution.TerminalShare != nil && cloud == nil {
+	interactive, _ := ctx.Value(turnPreparationKey{}).(*interactiveTurn)
+	if execution.TerminalShare != nil && interactive == nil {
 		return floretEffectRequest{}, ErrTerminalShareUnavailable
 	}
 	if workspace := execution.Workspace; workspace != nil {
@@ -278,11 +278,11 @@ func (s *Service) restoreFloretEffectRequest(ctx context.Context, request flrunt
 			return floretEffectRequest{}, threadstore.ErrExecutionAuthorityConflict
 		}
 		meta.CloudBinding, meta.FloeApp, meta.CodeSpaceID, meta.SessionKind = workspace.Binding, workspace.FloeApp, workspace.CodeSpaceID, workspace.SessionKind
-		if cloud != nil {
-			if cloud.thread != settings.ThreadID || cloud.turn != request.TurnID.String() || cloud.meta.ChannelID != meta.ChannelID || !cloud.matches(&meta) {
+		if interactive != nil {
+			if interactive.meta.CloudSession == nil || interactive.thread != settings.ThreadID || interactive.turn != request.TurnID.String() || interactive.meta.ChannelID != meta.ChannelID || !interactive.matches(&meta) {
 				return floretEffectRequest{}, errRWXPermissionDenied
 			}
-			meta = cloud.meta
+			meta = interactive.meta
 		}
 		live, err := s.currentSharedWorkspaceSession(ctx, &meta)
 		if err != nil {
@@ -302,6 +302,15 @@ func (s *Service) restoreFloretEffectRequest(ctx context.Context, request flrunt
 		meta = *live
 	} else if authority.EndpointID != settings.EndpointID || authority.NamespacePublicID != settings.NamespacePublicID {
 		return floretEffectRequest{}, threadstore.ErrExecutionAuthorityConflict
+	} else if interactive != nil {
+		if !interactive.meta.LocalAppSession || !interactive.grant.Current() || interactive.thread != settings.ThreadID || interactive.turn != request.TurnID.String() || interactive.meta.ChannelID != meta.ChannelID || execution.PersonalOwner == nil {
+			return floretEffectRequest{}, errRWXPermissionDenied
+		}
+		meta.FloeApp, meta.CodeSpaceID = interactive.meta.FloeApp, interactive.meta.CodeSpaceID
+		if !interactive.matches(&meta) {
+			return floretEffectRequest{}, errRWXPermissionDenied
+		}
+		meta = interactive.meta
 	}
 	if s.automation != nil {
 		owner, b, lookupErr := s.automation.AnyThread(ctx, request.ThreadID.String())

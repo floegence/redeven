@@ -63,10 +63,10 @@ func (s *Service) runAttachmentReader(meta *session.Meta, settings *threadstore.
 				// A Turn-only lease is private to this invocation and cannot be
 				// acquired from a viewer or a persisted attachment reference.
 				s.mu.Lock()
-				t := s.cloudTurns[threadID]
+				t := s.interactiveTurns[threadID]
 				s.mu.Unlock()
-				if t != nil && t.meta.CloudSession == meta.CloudSession && t.matches(meta) && t.grant.Current() {
-					ctx = context.WithValue(ctx, cloudPreparationKey{}, t)
+				if t != nil && t.meta.CloudSession != nil && t.meta.CloudSession == meta.CloudSession && t.matches(meta) && t.grant.Current() {
+					ctx = context.WithValue(ctx, turnPreparationKey{}, t)
 				}
 				if _, err := s.currentSharedWorkspaceSession(ctx, meta); err != nil {
 					return openedCanonicalAttachment{}, err

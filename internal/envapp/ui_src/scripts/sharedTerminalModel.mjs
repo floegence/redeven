@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { waitForTrace, sendTerminalCommand } from './checkSemanticTerminalCarrier.mjs';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { createServer } from 'node:http';
@@ -873,6 +874,7 @@ export async function exerciseClientExit(client, report) {
       state.pending = null;
       await exerciseTerminalStream(client.view(), report, state, second, until);
     }
+    await exerciseStaticGeometry(client.view(), report, until);
   } finally {
     server.closeAllConnections();
     await new Promise((resolve) => server.close(resolve));
@@ -1301,4 +1303,142 @@ async function screenAsk(panel, app, id) {
   assert.equal(await panel.locator('.tr-place:visible').count(), 0);
   assert.equal(await editor.inputValue(), 'Keep this question');
   await editor.fill('');
+}
+
+// Probe a silent shell before any new key, click, focus or window resize can
+// accidentally correct a stale grid. A fixed four-cell swatch catches CSS
+// stretching even when the PTY and the outer pane agree on their size.
+async function exerciseStaticGeometry({ app, panel }, report, until) {
+  const evidence = process.env.FLOEGENCE_TEST_REPORTS;
+  const click = (locator) => locator.click({ timeout: 6000 });
+  const item = (name) => click(app.getByRole('menuitem', { name, exact: true }));
+  const button = (parent, name) => parent.getByRole('button', { name, exact: true });
+  const empty = panel.locator('[data-terminal-vacant-slot]:visible');
+  const vacantPane = panel
+    .locator('[data-floe-split-pane]:visible')
+    .filter({ has: app.locator('[data-terminal-vacant-slot]') });
+  await click(panel.locator('.terminal-new-view-trigger:enabled'));
+  await click(app.locator('[data-terminal-layout-gallery="new"] [data-terminal-layout-option="rows"]:visible'));
+  await until('two rows', async () => (await empty.count()) === 2);
+  await click(vacantPane.last().locator('[data-terminal-vacancy-split]'));
+  await item('Split right');
+  await until('nested split', async () => (await empty.count()) === 3);
+  const lowerLeft = await empty.evaluateAll((nodes) =>
+    nodes
+      .map((n) => n.getBoundingClientRect())
+      .findIndex(
+        (r) => r.top > nodes[0].getBoundingClientRect().top + 20 && r.left < nodes[0].getBoundingClientRect().left + 20,
+      ),
+  );
+  assert(lowerLeft >= 0);
+  await click(button(empty.nth(lowerLeft), 'New session'));
+  const id = await until('static shell', async () =>
+    panel
+      .locator('[data-terminal-runtime-session]:visible')
+      .evaluateAll((nodes) => nodes.length === 1 && nodes[0].dataset.terminalRuntimeSession),
+  );
+  const pane = panel.locator('[data-floe-split-pane="' + id + '"]:visible');
+  const runtime = panel.locator('[data-terminal-runtime-session="' + id + '"]:visible');
+  const canvas = runtime.locator('canvas[data-terminal-semantic-canvas]');
+  await canvas.waitFor({ timeout: 8000 });
+  const original = await canvas.elementHandle();
+  const trace = () =>
+    waitForTrace(
+      runtime,
+      (t) => t.is_controller && t.connected && t.frame_cols === t.measured_cols && t.frame_rows === t.measured_rows,
+      5000,
+    );
+  const draw = async () => {
+    await canvas.click({ position: { x: 12, y: 12 } });
+    await trace();
+    await sendTerminalCommand(
+      app,
+      "printf '\\033[2J\\033[H\\033[48;2;6;245;99m    \\033[0m statically painted\\n'",
+      runtime,
+    );
+  };
+  const metrics = async () => {
+    const t = await trace();
+    const span = await original.evaluate((c) => {
+      if (!c.isConnected || globalThis.getComputedStyle(c).visibility !== 'visible') return 0;
+      const sample = c.ownerDocument.createElement('canvas');
+      sample.width = Math.min(300, c.width);
+      sample.height = Math.min(100, c.height);
+      const ctx = sample.getContext('2d');
+      ctx.drawImage(c, 0, 0);
+      const pixels = ctx.getImageData(0, 0, sample.width, sample.height).data;
+      let widest = 0;
+      for (let y = 0; y < sample.height; y++) {
+        let count = 0;
+        for (let x = 0; x < sample.width; x++) {
+          const i = (y * sample.width + x) * 4;
+          if (pixels[i] < 40 && pixels[i + 1] > 222 && pixels[i + 2] < 135) count++;
+        }
+        widest = Math.max(widest, count);
+      }
+      return (widest * c.getBoundingClientRect().width) / c.width;
+    });
+    if (!span) return null;
+    const {
+      canvas_layout: css,
+      canvas_backing: backing,
+      canvas_css: bounds,
+      host_css: host,
+      dpr,
+      cell_width,
+      cell_height,
+      controller_epoch,
+      frame_cols,
+      frame_rows,
+    } = t;
+    return { css, backing, bounds, host, dpr, cell_width, cell_height, controller_epoch, frame_cols, frame_rows, span };
+  };
+  report.paneGeometry = [];
+  const close = async (kind, button, axis) => {
+    await draw();
+    const before = await until(kind + ' marker', metrics);
+    await click(button);
+    const after = await until(kind + ' settle', async () => {
+      const t = await metrics();
+      return t && t.css[axis] > before.css[axis] * 1.6 && t;
+    });
+    report.paneGeometry.push({ kind, before, after });
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    assert.deepEqual(await metrics(), after);
+    for (const t of [before, after]) {
+      assert.deepEqual(
+        t.backing,
+        t.css.map((size) => Math.round(size * Math.max(1, t.dpr))),
+      );
+      assert(t.bounds.every((size, i) => Math.abs(size - t.host[i]) < 1.1 && Math.abs(size - t.css[i]) < 1.1));
+      assert(Math.abs(t.span - 4 * t.cell_width) < 2, JSON.stringify(t));
+    }
+    assert.equal(before.controller_epoch, after.controller_epoch);
+    assert.equal(before.cell_width, after.cell_width);
+    assert.equal(before.cell_height, after.cell_height);
+    assert(Math.abs(before.span - after.span) < 1);
+    if (kind === 'vacant-right') await app.screenshot({ path: path.join(evidence, 'static-expanded.png') });
+    const file = path.join(evidence, 'geometry-' + kind + '.txt');
+    assert(!file.includes("'"));
+    await sendTerminalCommand(app, "stty size > '" + file + "'", runtime);
+    const size = await until('PTY size ' + kind, async () => (await readFile(file, 'utf8').catch(() => '')).trim());
+    assert.deepEqual(size.split(/\s+/).map(Number), [after.frame_rows, after.frame_cols]);
+  };
+  await close('vacant-right', button(vacantPane.last(), 'Remove from view'), 0);
+  await close('vacant-above', button(vacantPane, 'Remove from view'), 1);
+  await click(button(pane, 'Split pane'));
+  await item('Split right');
+  const neighbor = panel
+    .locator('[data-floe-split-pane]:visible')
+    .filter({ has: app.locator('[data-terminal-runtime-session]:not([data-terminal-runtime-session="' + id + '"])') });
+  await neighbor.locator('canvas[data-terminal-semantic-canvas]').waitFor({ timeout: 8000 });
+  await close('occupied-right', button(neighbor, 'Close'), 0);
+  await click(pane.locator('[data-terminal-share]').first());
+  await item('Ask right');
+  const header = panel.locator('[data-redi-header="' + id + '"]:visible');
+  await header.waitFor({ timeout: 7000 });
+  await close('redi-right', header.locator('button').last(), 0);
+  report.checks.push(
+    'static nested shell retains canvas, pixel cell width, controller and PTY after closing vacant, occupied and Redi siblings',
+  );
 }

@@ -224,11 +224,11 @@ func (s *Service) stageThreadRequest(ctx context.Context, meta *session.Meta, re
 		pending.abort()
 		return nil, err
 	}
-	cloud, err := s.reserveCloudTurn(ctx, meta, req.ThreadID)
+	interactive, err := s.reserveInteractiveTurn(ctx, meta, req.ThreadID)
 	if err != nil {
 		pending.abort()
 		return nil, err
 	}
-	s.floretEffects.put(identity.ThreadID(req.ThreadID), key, floretEffectRequest{cloud: cloud, meta: *meta, req: req, effect: effect, terminal: pending})
+	s.floretEffects.put(identity.ThreadID(req.ThreadID), key, floretEffectRequest{interactive: interactive, meta: *meta, req: req, effect: effect, terminal: pending})
 	return pending, nil
 }

@@ -439,7 +439,7 @@ func (s *Service) sendTypedExistingThread(ctx context.Context, meta *session.Met
 		s.floretEffects.drop(identity.ThreadID(req.ThreadID), executionKey)
 		return finish(SendUserTurnResponse{}, err)
 	}
-	if (pending != nil || meta.CloudSession != nil) && result.TurnID == "" {
+	if (pending != nil || meta.CloudSession != nil || meta.LocalAppSession) && result.TurnID == "" {
 		// A command racing with another admission may already be queued by
 		// Floret. Keep its actual receipt but never queue the live capability.
 		pending.abort()
@@ -841,6 +841,9 @@ func (s *Service) admitInputResponse(ctx context.Context, meta *session.Meta, re
 	}
 	if interactionID == "" {
 		return SubmitRequestUserInputResponseResponse{}, ErrWaitingPromptChanged
+	}
+	if !s.localTurnOwner(meta, threadID) {
+		return SubmitRequestUserInputResponseResponse{}, errRWXPermissionDenied
 	}
 	if storage != endpointID && (inputInteraction.Resolved || inputInteraction.TurnID != view.TurnID || !s.ownsCloudTurn(ctx, meta, threadID, view.TurnID.String())) {
 		return SubmitRequestUserInputResponseResponse{}, errRWXPermissionDenied

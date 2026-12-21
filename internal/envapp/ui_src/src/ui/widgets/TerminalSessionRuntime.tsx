@@ -521,8 +521,20 @@ export function TerminalSessionRuntime(props: TerminalSessionRuntimeProps) {
     return resizeWork;
   };
 
+  const surfaceVisible = createMemo(() => (props.visible?.() ?? props.active()) && props.viewVisible());
+  const reconcileBacking = () => {
+    if (disposed || !canvas || !host || !host.clientWidth || !host.clientHeight || !untrack(surfaceVisible)) return;
+    const dpr = Math.max(1, globalThis.devicePixelRatio || 1);
+    if (canvas.width === Math.round(host.clientWidth * dpr) && canvas.height === Math.round(host.clientHeight * dpr)) return;
+    // Commit the retained frame before paint even on a silent PTY or mirror.
+    // This local correction never activates a controller or resizes the PTY.
+    renderer?.setVisible(true);
+    inputBridge?.syncGeometry();
+  };
+
   const refreshLocalGeometry = () => {
     renderer?.resize();
+    reconcileBacking();
     inputBridge?.syncGeometry();
     const next = measure();
     if (latestEffectiveGeometry) publishGeometryPresentation(next, latestEffectiveGeometry);
@@ -541,9 +553,9 @@ export function TerminalSessionRuntime(props: TerminalSessionRuntimeProps) {
       desiredSize = null;
       return;
     }
-    desiredSize = inFlightSize && sameGrid(inFlightSize, next)
-      ? null
-      : sameGrid(appliedSize, next) ? null : next;
+    // A closing sibling may restore A while the resize to B is still in flight.
+    // B will settle next, so retain A even if it matches the last receipt.
+    desiredSize = sameGrid(inFlightSize ?? appliedSize, next) ? null : next;
     await startResizeWork();
   };
 
@@ -1136,7 +1148,7 @@ export function TerminalSessionRuntime(props: TerminalSessionRuntimeProps) {
         runtimeRoot.dataset.terminalLastProjectionRendered = metrics.projected ? 'true' : 'false';
       },
     );
-    renderer.setVisible((props.visible?.() ?? props.active()) && props.viewVisible());
+    renderer.setVisible(surfaceVisible());
     if (props.transport.sendPointer) onCleanup(bindApplicationPointer(canvas, () => ({
       frame: latestPresentation?.frame, epoch: historyProjected() ? 0 : writableWheelEpoch(), grid: renderer?.getGridClientRect(),
     }), intent => { void props.transport.sendPointer?.(sessionId, intent).catch(() => undefined); }, () => inputBridge?.focus({ preventScroll: true })));
@@ -1302,7 +1314,7 @@ export function TerminalSessionRuntime(props: TerminalSessionRuntimeProps) {
   });
 
   createEffect(() => {
-    const visible = (props.visible?.() ?? props.active()) && props.viewVisible();
+    const visible = surfaceVisible();
     if (!renderer) return;
     if (!visible) {
       renderer.setVisible(false);
@@ -1312,11 +1324,15 @@ export function TerminalSessionRuntime(props: TerminalSessionRuntimeProps) {
     renderer.resize();
     renderer.setVisible(true);
     if (canvas) canvas.dataset.terminalVisibilityCommit = 'visible';
+    // A split reconciliation can reveal this node at a temporary width and
+    // restore its previous width in the same task. ResizeObserver then has no
+    // net change to deliver. Check the committed box after DOM reconciliation.
+    queueMicrotask(reconcileBacking);
   });
 
   createEffect(() => {
     const active = props.active() && props.viewActive();
-    historyController?.setVisible((props.visible?.() ?? props.active()) && props.viewVisible());
+    historyController?.setVisible(surfaceVisible());
     if (active) inputBridge?.syncGeometry();
     if (!active || !props.connected()) {
       wheelRouter.reset();

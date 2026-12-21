@@ -135,7 +135,7 @@ type Options struct {
 }
 
 type Service struct {
-	cloudTurns                    map[string]*cloudTurn
+	interactiveTurns              map[string]*interactiveTurn
 	sharing                       *terminalSharing
 	workspaceGrants               workspaceGrants
 	canReadLocalFlowerHistory     func(*session.Meta) bool
@@ -760,8 +760,8 @@ func (s *Service) closeService() error {
 	}
 	s.mu.Lock()
 	s.serviceClosing = true
-	for thread, t := range s.cloudTurns {
-		delete(s.cloudTurns, thread)
+	for thread, t := range s.interactiveTurns {
+		delete(s.interactiveTurns, thread)
 		t.release()
 	}
 	responsesPool := s.openAIConnections

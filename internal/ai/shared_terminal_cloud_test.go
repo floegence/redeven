@@ -2,6 +2,7 @@ package ai
 
 import (
 	"context"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -10,6 +11,47 @@ import (
 	"github.com/floegence/redeven/internal/session"
 	"github.com/floegence/redeven/internal/testutil/cloudfixture"
 )
+
+func TestInteractiveTurnPreservesOnlyTheAdmittedLogin(t *testing.T) {
+	s := &Service{}
+	m := sharedTerminalMeta()
+	m.LocalAppSession, m.LocalLoginID = true, "first"
+	m.EndpointID, m.NamespacePublicID = session.LocalEnvironmentEndpoint, session.LocalEnvironmentNamespace
+	var revoked atomic.Bool
+	m.LocalEntry = &session.LocalEntryLease{Current: func() bool { return !revoked.Load() }}
+	task := newLocalTurn(t.Context(), *m, "thread")
+	if err := s.bindInteractiveTurn(task, "thread", "turn"); err != nil {
+		t.Fatal(err)
+	}
+	if s.liveInteractiveTurn("thread", "turn") != task || s.liveInteractiveTurn("thread", "next") != nil || s.ownsCloudTurn(t.Context(), m, "thread", "turn") {
+		t.Fatal("wrong turn or authority scope")
+	}
+	reconnected := *m
+	reconnected.LocalEntry = &session.LocalEntryLease{Current: func() bool { return true }}
+	if !s.localTurnOwner(&reconnected, "thread") {
+		t.Fatal("lost owner on reconnect")
+	}
+	r := &run{sessionMeta: m, threadID: "thread", turnID: "turn", host: runHostCapabilities{authorityThreadID: "thread"}}
+	if err := task.bindRun(r); err != nil || r.product.workspaceLifetime != nil {
+		t.Fatalf("local preparation: %v", err)
+	}
+	r.sessionMeta = &reconnected
+	if task.bindRun(r) == nil {
+		t.Fatal("replaced original login check")
+	}
+	reconnected.LocalLoginID = "other"
+	if s.localTurnOwner(&reconnected, "thread") {
+		t.Fatal("accepted another local login")
+	}
+	revoked.Store(true)
+	reconnected.LocalLoginID = "first"
+	if s.liveInteractiveTurn("thread", "turn") != nil || s.localTurnOwner(&reconnected, "thread") {
+		t.Fatal("revived revoked login")
+	}
+	if s.releaseInteractiveTurn("thread", "next", nil) || !s.releaseInteractiveTurn("thread", "turn", task) {
+		t.Fatal("incorrect retirement")
+	}
+}
 
 func TestCloudTurnDoesNotNeedATerminal(t *testing.T) {
 	link, disconnect := context.WithCancel(t.Context())
@@ -133,8 +175,8 @@ func TestCloudTurnInteractionIsolation(t *testing.T) {
 	defer cancel()
 	original := *m
 	original.ChannelID = "original"
-	task := &cloudTurn{meta: original, thread: "thread", turn: "turn", grant: &session.TurnExecutionGrant{Current: func() bool { return scope.Err() == nil }}}
-	s := &Service{cloudTurns: map[string]*cloudTurn{"thread": task}, workspaceRuntimeID: "runtime-a", canWriteSharedFlowerWorkspace: cfg.CanWriteSharedFlowerWorkspace, resolveExtensionSession: func(id string) (*session.Meta, bool) { return m, id == m.ChannelID }}
+	task := &interactiveTurn{meta: original, thread: "thread", turn: "turn", grant: &session.TurnExecutionGrant{Current: func() bool { return scope.Err() == nil }}}
+	s := &Service{interactiveTurns: map[string]*interactiveTurn{"thread": task}, workspaceRuntimeID: "runtime-a", canWriteSharedFlowerWorkspace: cfg.CanWriteSharedFlowerWorkspace, resolveExtensionSession: func(id string) (*session.Meta, bool) { return m, id == m.ChannelID }}
 	source := flruntime.ThreadUpdate{ThreadID: "thread", TurnID: "turn"}
 	source.Interactions = &flruntime.ThreadComponent[[]flruntime.ThreadInteraction]{Value: []flruntime.ThreadInteraction{
 		{ID: "prompt", Kind: flruntime.ThreadInteractionInput, TurnID: "turn"},

@@ -12,7 +12,7 @@ import (
 // A client channel can authorize a new root submission. Only the admitted
 // Turn may consume this grant, including subsequent Floret preparations.
 // No terminal or connected observer is required to own it.
-type cloudTurn struct {
+type interactiveTurn struct {
 	meta         session.Meta
 	grant        *session.TurnExecutionGrant
 	thread, turn string
@@ -20,7 +20,7 @@ type cloudTurn struct {
 	settled      chan struct{}
 }
 
-type cloudPreparationKey struct{}
+type turnPreparationKey struct{}
 type workspaceSettlementKey struct{}
 
 // The transport is interrupted immediately. Let Floret record the exact
@@ -39,8 +39,9 @@ func awaitWorkspaceRevocation(ctx, request context.Context) {
 	}
 }
 
-func (s *Service) reserveCloudTurn(ctx context.Context, meta *session.Meta, thread string) (*cloudTurn, error) {
-	if meta.CloudSession == nil || meta.CloudSession.RetainTurn == nil || !s.writesSharedWorkspace(ctx, meta) {
+func (s *Service) reserveInteractiveTurn(ctx context.Context, meta *session.Meta, thread string) (*interactiveTurn, error) {
+	local := meta.LocalAppSession && liveInteractivePrincipal(meta) && developmentRequest(meta) == ""
+	if !local && (meta.CloudSession == nil || meta.CloudSession.RetainTurn == nil || !s.writesSharedWorkspace(ctx, meta)) {
 		return nil, nil
 	}
 	if _, side := sideSessionFromContext(ctx); side {
@@ -49,6 +50,11 @@ func (s *Service) reserveCloudTurn(ctx context.Context, meta *session.Meta, thre
 	root, err := s.ordinaryLocalRoot(ctx, thread)
 	if err != nil || root == nil {
 		return nil, err
+	}
+	if local {
+		// The runtime already owns the login. Preserve its original live check
+		// through Floret interaction continuations without extending the login.
+		return newLocalTurn(s.lifecycleCtx, *meta, thread), nil
 	}
 	live, err := s.currentSharedWorkspaceSession(ctx, meta)
 	if err != nil || live.CloudSession.RetainTurn == nil || meta.RestoredPersonalOwner != nil || live.PersonalOwner().User == "" {
@@ -62,19 +68,45 @@ func (s *Service) reserveCloudTurn(ctx context.Context, meta *session.Meta, thre
 	// still uses its own lifetime, including when the user reconnects.
 	copy := *live
 	copy.CloudSession = &session.CloudSessionLease{Lifetime: grant.Lifetime, Issuer: live.CloudSession.Issuer, BindingPublicKey: live.CloudSession.BindingPublicKey}
-	t := &cloudTurn{meta: copy, grant: grant, thread: thread}
+	t := &interactiveTurn{meta: copy, grant: grant, thread: thread}
 	t.pending = time.AfterFunc(time.Minute, grant.Release)
 	return t, nil
 }
 
-func (t *cloudTurn) release() {
+func newLocalTurn(parent context.Context, meta session.Meta, thread string) *interactiveTurn {
+	ctx, cancel := context.WithCancel(parent)
+	grant := &session.TurnExecutionGrant{Lifetime: ctx, Release: cancel, Current: func() bool {
+		return ctx.Err() == nil && liveInteractivePrincipal(&meta)
+	}}
+	return &interactiveTurn{meta: meta, grant: grant, thread: thread, pending: time.AfterFunc(time.Minute, cancel)}
+}
+
+// LocalEntry exposes a current check, not a cancellation channel. A pending
+// question or approval can otherwise outlive the last login indefinitely.
+func (t *interactiveTurn) watchLogin() {
+	ticker := time.NewTicker(5 * time.Second)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-t.grant.Lifetime.Done():
+			return
+		case <-ticker.C:
+			if !t.grant.Current() {
+				t.grant.Release()
+				return
+			}
+		}
+	}
+}
+
+func (t *interactiveTurn) release() {
 	if t != nil {
 		t.pending.Stop()
 		t.grant.Release()
 	}
 }
 
-func (s *Service) bindCloudTurn(t *cloudTurn, thread, turn string) error {
+func (s *Service) bindInteractiveTurn(t *interactiveTurn, thread, turn string) error {
 	if t.thread != thread || turn == "" || !t.pending.Stop() || !t.grant.Current() {
 		t.release()
 		return errRWXPermissionDenied
@@ -87,44 +119,47 @@ func (s *Service) bindCloudTurn(t *cloudTurn, thread, turn string) error {
 		t.release()
 		return errRWXPermissionDenied
 	}
-	if s.cloudTurns == nil {
-		s.cloudTurns = make(map[string]*cloudTurn)
+	if s.interactiveTurns == nil {
+		s.interactiveTurns = make(map[string]*interactiveTurn)
 	}
-	previous := s.cloudTurns[thread]
+	previous := s.interactiveTurns[thread]
 	if previous != nil && previous.turn == turn {
 		s.mu.Unlock()
 		t.release()
 		return errRWXPermissionDenied
 	}
-	s.cloudTurns[thread] = t
+	s.interactiveTurns[thread] = t
 	s.mu.Unlock()
 	previous.release()
+	if t.meta.LocalAppSession {
+		go t.watchLogin()
+	}
 	context.AfterFunc(t.grant.Lifetime, func() {
 		defer close(t.settled)
-		if s.releaseCloudTurn(thread, turn, t) {
-			s.cancelAuthorizedTurn(thread, turn, "workspace-revoked")
+		if s.releaseInteractiveTurn(thread, turn, t) {
+			s.cancelAuthorizedTurn(thread, turn, "turn-access-revoked")
 			s.sharing.release(thread, turn)
 		}
 	})
 	return nil
 }
 
-func (s *Service) releaseCloudTurn(thread, turn string, expected *cloudTurn) bool {
+func (s *Service) releaseInteractiveTurn(thread, turn string, expected *interactiveTurn) bool {
 	s.mu.Lock()
-	t := s.cloudTurns[thread]
+	t := s.interactiveTurns[thread]
 	if t == nil || t.turn != turn || expected != nil && t != expected {
 		s.mu.Unlock()
 		return false
 	}
-	delete(s.cloudTurns, thread)
+	delete(s.interactiveTurns, thread)
 	s.mu.Unlock()
 	t.release()
 	return true
 }
 
-func (s *Service) liveCloudTurn(thread, turn string) *cloudTurn {
+func (s *Service) liveInteractiveTurn(thread, turn string) *interactiveTurn {
 	s.mu.Lock()
-	t := s.cloudTurns[thread]
+	t := s.interactiveTurns[thread]
 	s.mu.Unlock()
 	if t == nil || t.turn != turn || !t.grant.Current() {
 		return nil
@@ -132,13 +167,19 @@ func (s *Service) liveCloudTurn(thread, turn string) *cloudTurn {
 	return t
 }
 
-func (t *cloudTurn) matches(m *session.Meta) bool {
+func (t *interactiveTurn) matches(m *session.Meta) bool {
 	return m != nil && m.PersonalOwner() == t.meta.PersonalOwner() && m.UserPublicID == t.meta.UserPublicID && m.EndpointID == t.meta.EndpointID && m.NamespacePublicID == t.meta.NamespacePublicID && m.CloudBinding == t.meta.CloudBinding && m.CodeSpaceID == t.meta.CodeSpaceID && m.FloeApp == t.meta.FloeApp
 }
 
-func (t *cloudTurn) bindRun(r *run) error {
+func (t *interactiveTurn) bindRun(r *run) error {
 	if r == nil || !t.matches(r.sessionMeta) || r.threadID != t.thread || r.turnID != t.turn || r.subagentDepth != 0 || r.host.authorityThreadID != t.thread || r.sessionMeta.ChannelID != t.meta.ChannelID {
 		return errRWXPermissionDenied
+	}
+	if t.meta.LocalAppSession {
+		if !t.grant.Current() || r.sessionMeta.LocalEntry != t.meta.LocalEntry || !r.sessionMeta.LocalAppSession {
+			return errRWXPermissionDenied
+		}
+		return nil
 	}
 	r.sessionMeta.CloudSession = t.meta.CloudSession
 	r.product.workspaceLifetime = t.grant.Lifetime
@@ -152,11 +193,26 @@ func (t *cloudTurn) bindRun(r *run) error {
 	return nil
 }
 
+// Separate local logins can share an endpoint and channel. Only the original
+// principal may answer or approve on behalf of an active local submission.
+func (s *Service) localTurnOwner(meta *session.Meta, thread string) bool {
+	s.mu.Lock()
+	t := s.interactiveTurns[thread]
+	s.mu.Unlock()
+	if t == nil {
+		return true
+	}
+	if meta == nil || t.meta.LocalAppSession != meta.LocalAppSession {
+		return false
+	}
+	return !t.meta.LocalAppSession || (t.grant.Current() && liveInteractivePrincipal(meta) && t.matches(meta))
+}
+
 // A reconnect has a new channel. Only the original member on a currently
 // authorized connection can answer a pending interaction of this exact turn.
 func (s *Service) ownsCloudTurn(ctx context.Context, meta *session.Meta, thread, turn string) bool {
-	t := s.liveCloudTurn(thread, turn)
-	if t == nil || !t.matches(meta) || meta.RestoredPersonalOwner != nil || !s.writesSharedWorkspace(ctx, meta) {
+	t := s.liveInteractiveTurn(thread, turn)
+	if t == nil || t.meta.CloudSession == nil || !t.matches(meta) || meta.RestoredPersonalOwner != nil || !s.writesSharedWorkspace(ctx, meta) {
 		return false
 	}
 	live, err := s.currentSharedSession(ctx, meta)

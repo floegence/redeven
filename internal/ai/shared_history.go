@@ -72,6 +72,9 @@ func (s *Service) writesSharedWorkspace(ctx context.Context, meta *session.Meta)
 }
 
 func (r *run) checkSharedExecution(ctx context.Context) error {
+	if m := r.sessionMeta; m != nil && m.LocalAppSession && m.LocalEntry != nil && (m.LocalEntry.Current == nil || !m.LocalEntry.Current()) {
+		return errRWXPermissionDenied
+	}
 	if r.host.catalogEndpointID == "" || r.host.catalogEndpointID == r.endpointID {
 		return nil
 	}
@@ -116,7 +119,7 @@ func (s *Service) writableThreadStorage(ctx context.Context, meta *session.Meta,
 }
 
 func (s *Service) currentSharedWorkspaceSession(ctx context.Context, admitted *session.Meta) (*session.Meta, error) {
-	if t, ok := ctx.Value(cloudPreparationKey{}).(*cloudTurn); ok && admitted != nil && admitted.CloudSession == t.meta.CloudSession && t.matches(admitted) && t.grant.Current() && s.writesSharedWorkspace(ctx, admitted) {
+	if t, ok := ctx.Value(turnPreparationKey{}).(*interactiveTurn); ok && t.meta.CloudSession != nil && admitted != nil && admitted.CloudSession == t.meta.CloudSession && t.matches(admitted) && t.grant.Current() && s.writesSharedWorkspace(ctx, admitted) {
 		copy := t.meta
 		return &copy, nil
 	}

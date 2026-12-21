@@ -134,6 +134,9 @@ func (s *Service) StopThread(ctx context.Context, meta *session.Meta, threadID s
 	request.ExpectedTurnID = strings.TrimSpace(request.ExpectedTurnID)
 	request.ExpectedRunID = strings.TrimSpace(request.ExpectedRunID)
 	request.ClientRequestID = strings.TrimSpace(request.ClientRequestID)
+	if !s.localTurnOwner(meta, threadID) {
+		return StopThreadResponse{}, errRWXPermissionDenied
+	}
 	if _, side := sideSessionFromContext(ctx); !side && endpoint != meta.EndpointID {
 		if request.Subtree != nil || request.ExpectedRunID == "" || request.ClientRequestID == "" || !s.ownsCloudTurn(ctx, meta, threadID, request.ExpectedTurnID) {
 			return StopThreadResponse{}, errRWXPermissionDenied
