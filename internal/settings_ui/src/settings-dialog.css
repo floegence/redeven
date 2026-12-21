@@ -52,19 +52,6 @@
 .floe-settings-navigation .redeven-settings-skip { position: absolute; z-index: 1; inset: 0; width: 100%; }
 .redeven-settings-skip:not(:focus-visible) { clip-path: inset(50%); pointer-events: none; }
 [data-settings-content]:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
-@media (forced-colors: active) {
-  .floe-settings-navigation .floe-settings-navigation__item[aria-current='page'] {
-    forced-color-adjust: none;
-    background: Highlight;
-    color: HighlightText;
-    outline-color: HighlightText;
-  }
-  .floe-settings-navigation .floe-settings-navigation__item:not([aria-current]):hover {
-    background: Canvas;
-    color: ButtonText;
-    text-decoration: underline;
-  }
-}
 
 :root[data-floe-theme-features~='high-contrast'] .redeven-desktop-settings .floe-settings-layout__sidebar {
   --floe-state-selected: var(--selection-bg);

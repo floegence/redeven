@@ -3,7 +3,7 @@ type: UI Contract
 title: Runtime settings
 tags: [ui, runtime, settings]
 lifecycle: contract
-reviewed_at: "2026-12-15"
+reviewed_at: "2026-12-21"
 ---
 # Summary
 
@@ -17,7 +17,9 @@ Place dialog beside retained work/Redi portals. Preserve plugin route, search, s
 
 Share AI and [Browser and desktop settings](../ai/computer-use-environment-settings.md) across hosts. Configure installed Apps under Plugins, manage installations in Center. Separate authoring and Welcome setup. Resolve `settings/settings_resource` exactly or show unavailable. Keep closed sessions retired. Allow language before access.
 
-Share groups, icons, selection and independent focus. Reveal current sidebar/picker item. Search localized categories and fields. Escape clears filter first. Focus matching field owner or request exact resource. Close retires tab trail and returns to work unless superseded. Back/Forward use live targets.
+Share groups and icons. Floe indicates the current sidebar item only through row, text and icon colors. Keep typography and label positions fixed and keyboard focus distinct. Reveal the current item in both layouts.
+
+Search localized categories and fields. Escape clears the filter first. Focus the matching field or request the exact resource. Close retires tab history and returns to work unless superseded. Back/Forward use live targets.
 
 Env `extensions` selects `skills`, `mcp` or `plugins` even while mounted. Show unavailable over retained draft for unknown resources. Restore pending [Projects](../architecture/project-interaction.md) selection and refresh enabled choices on return.
 
@@ -51,4 +53,4 @@ Read access cannot mutate admin settings; maintenance uses its existing explicit
 
 # Evidence
 
-config_update tests/settings_ui define source contracts. EnvSettingsDialog/UnifiedSettings/category/container/plugin/service/HostAccess browser suites cover resources,drafts,portals,history,authority,geometry/locales. check-unified-settings-design qualifies actual Welcome focus/themes/widths; source and acceptance scripts verify ownership.
+See `config_update` and `settings_ui` for ownership. `EnvSettingsAllCategories` checks layout, localized label stability and navigation. `check-unified-settings-design` covers Welcome focus, themes and sizes.

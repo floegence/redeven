@@ -8,7 +8,7 @@ reviewed_at: "2026-12-21"
 ---
 # Summary
 
-Env App pins Floe Boot/Core/Protocol v0.110.0, FloeBrowser v0.1.28, Floeterm terminal-web v0.32.0 and Flowersec Core v8.3.6. Boot and Protocol share Flowersec. Floeterm supplies Presentation/session exports. Floe owns canvas capture, header visibility, fixed accessory and top-anchored companion. Redeven supplies island content and disclosure.
+Env App pins Floe Boot/Core/Protocol v0.110.1, FloeBrowser v0.1.28, Floeterm terminal-web v0.32.0 and Flowersec Core v8.3.6. Boot and Protocol share Flowersec. Floeterm supplies Presentation/session exports. Floe owns canvas capture, header visibility, fixed accessory and top-anchored companion. Redeven supplies island content and disclosure.
 
 # Contract
 

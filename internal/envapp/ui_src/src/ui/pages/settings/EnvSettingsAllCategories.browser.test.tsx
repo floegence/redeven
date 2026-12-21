@@ -151,7 +151,7 @@ afterEach(async () => {
 const selectors: Partial<Record<EnvSettingsSection, string>> = {
   appearance: '.floe-setting-row', terminal: '[data-terminal-history-settings] input', browser: '.flower-computer-capabilities',
   applications: '.host-access-settings .host-access-feature-settings', containers: 'input[aria-label]', services: '[data-testid=managed-service-settings] input',
-  extensions: '[data-testid=flower-extensions] .flower-extension-source', apps: '[data-app-connections] input', ai: '.flower-settings-current-model', flower_providers: '.flower-settings-provider-card',
+  extensions: '[data-testid=flower-extensions] [role=tabpanel]:not([hidden]) .flower-plugin-empty button', apps: '[data-app-connections] input', ai: '.flower-settings-current-model', flower_providers: '.flower-settings-provider-card',
   flower_permissions: '.flower-settings-permission-grid', flower_recovery: '.ai-readiness-settings .floe-setting-row',
 };
 async function openCategory(section: EnvSettingsSection) {
@@ -162,6 +162,11 @@ async function openCategory(section: EnvSettingsSection) {
   await expect.poll(() => live().innerText.trim(), { timeout: 5000, message: `${section} renders nonempty real content` }).not.toBe('');
   if (selectors[section]) await expect.poll(() => live().querySelector(selectors[section]!), { timeout: 5000, message: `${section} owner data finishes loading` }).not.toBeNull();
   const panel = live();
+  if (section === 'extensions') {
+    // Plugins opens first. The populated search and scope controls belong to Skills.
+    await userEvent.click(panel.querySelector<HTMLElement>('[role=tab][id$="-skills-tab"]')!);
+    await expect.poll(() => panel.querySelector('[role=tabpanel]:not([hidden]) .flower-extension-row')?.textContent).toContain('code-review');
+  }
   await document.fonts.ready;
   await new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
   return panel;
@@ -260,6 +265,36 @@ function inspectCategory(section: EnvSettingsSection, panel: HTMLElement, locale
   }
   expect(api.mutations).not.toHaveBeenCalled();
 }
+
+it.each(['zh-CN', 'en-US'] as const)('keeps settings labels stationary when switching categories in %s', async locale => {
+  await mount(1440, locale);
+  await openCategory('agent');
+  const dialog = page.getByRole('dialog');
+  await expect.poll(() => dialog.element().getAttribute('data-floating-presence')).toBe('open');
+  await Promise.all(dialog.element().getAnimations().map(animation => animation.finished));
+  const sections = ['runtime', 'codespaces', 'agent'] as const;
+  const button = (id: EnvSettingsSection) => document.querySelector<HTMLButtonElement>(`[data-settings-nav-item="${id}"]`)!;
+  // The button can stay fixed while a wider Latin prefix moves the rest of the label.
+  const labels = () => sections.map(id => {
+    const row = button(id);
+    const label = row.querySelector('span')!;
+    const style = getComputedStyle(label);
+    const range = document.createRange();
+    range.selectNodeContents(label);
+    const { x, y, width, height } = range.getBoundingClientRect();
+    const box = row.getBoundingClientRect();
+    return { id, family: style.fontFamily, size: style.fontSize, weight: style.fontWeight, left: x - box.x, top: y - box.y, width, height };
+  });
+  const before = labels();
+  for (const id of sections) {
+    await userEvent.hover(button(id));
+    expect(labels()).toEqual(before);
+    await userEvent.click(button(id));
+    await expect.element(page.getByTestId(`settings-section-${id}`)).toBeVisible();
+    expect(button(id).getAttribute('aria-current')).toBe('page');
+    expect(labels()).toEqual(before);
+  }
+});
 
 it.each([1440, 1024, 768, 390, 320])('renders all 21 settings categories without horizontal overflow at %ipx', async width => {
   await mount(width);
