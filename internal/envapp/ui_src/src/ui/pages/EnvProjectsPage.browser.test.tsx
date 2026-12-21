@@ -76,6 +76,7 @@ let appBody: Record<string, unknown> | undefined;
 let resourceBody: Record<string, unknown> | undefined;
 let roleBody: Record<string, unknown> | undefined;
 let roleCreateStatus = 200;
+let workerCatalogGate: Promise<void> | undefined;
 let stoppedWorker = '';
 let mcpUnavailable = false;
 const mobileItem = {work_item_id: 'work-mobile', role_id: roleDeveloper.id, latest_thread_id: 'thread-c', repository_id: 'repo-main', goal: 'Mobile shell', acceptance_criteria: 'Pass navigation tests', status: 'running'};
@@ -210,12 +211,22 @@ function bind() {
       if (path === `/_redeven_proxy/api/projects/${projectID}/workers`) return workerStatus === 200 ? json(workerRows) : new Response(null,{status:workerStatus});
       if (path === `/_redeven_proxy/api/projects/${projectID}/work-items`) { workLoads++; return json(workItems); }
       if (path === `/_redeven_proxy/api/projects/${projectID}/workers/worker-1/stop` && init?.method === 'POST') { stoppedWorker = 'worker-1'; return json({ status: 'cancelling' }); }
-      if (path === `/_redeven_proxy/api/projects/${projectID}/workers/catalog`) return json({ items: [
-        { id: 'redi', name: 'Redi Worker', available: true, task_mode: 'development' },
-        { id: 'claude_code', name: 'Claude Code', available: true, task_mode: 'development' }, { id: 'codex', name: 'Codex', available: true, task_mode: 'development', version: 'codex-cli 0.172.0' },
-        { id: 'opencode', name: 'OpenCode', available: true, task_mode: 'development' }, { id: 'pi', name: 'Pi', available: false, reason: 'unsupported_version' }, { id: 'antigravity', name: 'Antigravity CLI', available: false, reason: 'not_installed' },
-      ] });
-      if (path === '/_redeven_proxy/api/ai/skills') return json({ skills: [{ id: 'user:/review', name: 'Design review', enabled: true, effective: true }] });
+      if (path === `/_redeven_proxy/api/projects/${projectID}/workers/catalog`) {
+        await workerCatalogGate;
+        return json({ items: [
+          { id: 'redi', name: 'Redi Worker', available: true, task_mode: 'development' },
+          { id: 'claude_code', name: 'Claude Code', available: true, task_mode: 'development' }, { id: 'codex', name: 'Codex', available: true, task_mode: 'development', version: 'codex-cli 0.172.0' },
+          { id: 'opencode', name: 'OpenCode', available: true, task_mode: 'development' }, { id: 'pi', name: 'Pi', available: false, reason: 'unsupported_version' }, { id: 'antigravity', name: 'Antigravity CLI', available: false, reason: 'not_installed' },
+        ] });
+      }
+      if (path === '/_redeven_proxy/api/ai/skills') {
+        const skills = [{ id: 'user:/review', name: 'Design review', enabled: true, effective: true }];
+        if (workerCatalogGate) {
+          await workerCatalogGate;
+          for (const name of ['Release', 'Research', 'Documentation', 'Validation']) skills.push({ ...skills[0], name, id: 'user:/' + name });
+        }
+        return json({skills});
+      }
       if (path === '/_redeven_proxy/api/ai/mcp') return mcpUnavailable ? new Response(null, { status: 503 }) : json({ servers: [{ id: 'docs', name: 'Documentation', revision: 3, enabled: true }] });
       if (path === '/_redeven_proxy/api/ai/agent-plugins') return json({ items: [{ id: 'mobile', package: { manifest: { name: 'Mobile tools' } }, revision: 4, enabled: true }] });
       if (path.startsWith(`/_redeven_proxy/api/projects/${projectID}/roles/`) && init?.method === 'PATCH') {
@@ -334,6 +345,7 @@ afterEach(() => {
   extensions = {}; extensionChanges.length = 0; setSettingsOpen(false);
   roleBody = undefined;
   roleCreateStatus = 200;
+  workerCatalogGate = undefined;
   stoppedWorker = '';
   mcpUnavailable = false;
   workerRows = [runningWorker];
@@ -557,6 +569,30 @@ it('opens the manager before specialists and resumes an explicit specialist sele
   dispose?.(); host.remove(); mount(1200);
   await expect.element(page.getByRole('heading',{name:'Mobile shell'})).toBeVisible();
   expect(host.querySelector('[data-project-thread]')?.getAttribute('data-project-thread')).toBe('thread-c');
+});
+
+it('keeps role submission stationary while the Worker catalog arrives', async () => {
+  let finish!: () => void;
+  workerCatalogGate = new Promise(resolve => { finish = resolve; });
+  await page.viewport(1440, 940); mount();
+  await page.getByRole('button', {name:'Add role', exact:true}).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('textbox', {name:'Name'}).fill('Planner');
+  await dialog.getByRole('textbox', {name:'SOUL.md'}).fill('Plan the release.');
+  const submit = dialog.getByRole('button', {name:'Add role', exact:true});
+  await expect.element(submit).toBeEnabled();
+  await Promise.allSettled(dialog.element().getAnimations().map(animation => animation.finished));
+  await expect.element(dialog.getByRole('checkbox', {name:/Codex/})).not.toBeInTheDocument();
+  const before = submit.element().getBoundingClientRect();
+  finish();
+  await expect.element(dialog.getByRole('checkbox', {name:/Codex/})).toBeEnabled();
+  await expect.element(dialog.getByRole('checkbox', {name:'Validation'})).toBeEnabled();
+  await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  const after = submit.element().getBoundingClientRect();
+  expect(Math.abs(after.top - before.top)).toBeLessThanOrEqual(1);
+  expect(Math.abs(after.left - before.left)).toBeLessThanOrEqual(1);
+  await submit.click();
+  await expect.element(dialog).not.toBeInTheDocument();
 });
 
 it('preserves separate role template drafts and retries only the chosen profile with explicit grants', async () => {

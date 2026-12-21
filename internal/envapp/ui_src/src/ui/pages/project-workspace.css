@@ -837,7 +837,10 @@
 .pr-role-editor .pr-definition-body { display: flex; flex: 1; flex-direction: column; }
 .pr-role-editor .pr-definition-body > div { display: flex; flex: 1; flex-direction: column; }
 .pr-role-editor .pr-definition-body textarea { flex: 1; min-height: 12rem; line-height: 1.65; font-size: var(--floe-type-body); resize: none; }
-.pr-capabilities { min-width: 0; max-height: min(69dvh, 37rem); overflow: auto; scrollbar-width: thin; padding-inline: 20px 6px; border-inline-start: 1px solid var(--floe-line); }
+.pr-capabilities { --pr-catalog-height: min(69dvh, 37rem); min-width: 0; max-height: var(--pr-catalog-height); overflow: auto; scrollbar-width: thin; padding-inline: 20px 6px; border-inline-start: 1px solid var(--floe-line); }
+@container role-editor (width > 640px) {
+  .pr-role-editor .pr-capabilities { height: var(--pr-catalog-height); }
+}
 .pr-capability { min-width: 0; }
 .pr-capability + .pr-capability { margin-top: 14px; }
 .pr-capability legend { font-weight: 600; font-size: var(--floe-type-body); margin-bottom: 4px; }
