@@ -1,5 +1,9 @@
 # Redeven OKF Update Log
 
+## 2026-12-21
+
+- Keep [inspected details](ui/flower-activity-interaction.md) stable through streamed updates and publication, including [direct groups](ui/flower-tool-sequences.md#disclosure-and-bodies) and native Goal history.
+
 ## 2026-12-20
 
 - Add [Docs and Dashboard](architecture/documents.md), [Sheets](architecture/sheets.md), [live collaboration](architecture/document-collaboration.md), [team access](architecture/document-teams.md) and [joint Redi review](architecture/document-knowledge.md).

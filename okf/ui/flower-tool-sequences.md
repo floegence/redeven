@@ -3,7 +3,7 @@ type: UI Contract
 title: Redi consecutive tool sequences
 tags: [ui, flower, activity, thinking, disclosure, accessibility]
 lifecycle: contract
-reviewed_at: "2026-12-20"
+reviewed_at: "2026-12-21"
 ---
 # Summary
 
@@ -21,7 +21,7 @@ Show counts, failures and unconfirmed outcomes only with exact boundary/item/eve
 
 ## Disclosure and bodies
 
-Project draft through publication once in turn order. Split at proven boundaries including draft prose. Keep each disclosure’s identity, heading, counts and members. Show sole sequence members directly. If later prose makes it foldable, keep open only by explicit choice. Follow [transcript visibility contract](flower-live-timeline.md).
+Project draft through publication once in turn order. Split at proven boundaries including draft prose. Keep each disclosure’s identity, heading, counts and members. Show sole sequence members directly. While a manually inspected detail remains open, retain its group layout and suppress automatic ancestor folding through completion. Release after the last inspection closes or unmounts. Explicit group choices still apply; reading members alone never pins a group. Follow [transcript visibility contract](flower-live-timeline.md).
 
 Private turns share parent timeline. Reconcile live activity, published members and counts by thread/turn/run/item through history admission. Use parent-scoped child adapter for reads and actions.
 

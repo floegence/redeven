@@ -3,7 +3,7 @@ type: UI Contract
 title: Redi activity disclosure interaction
 tags: [ai, flower, activity, interaction, accessibility]
 lifecycle: contract
-reviewed_at: "2026-12-19"
+reviewed_at: "2026-12-21"
 ---
 # Summary
 
@@ -15,7 +15,7 @@ Desktop and Env display canonical Floret facts under one transcript viewport own
 
 Align prose/Activity/progress/Goal with composer. Full-row Details retains intent/result; chevron follows `aria-expanded`. Read exact UTF-8/whitespace on demand, 16 KiB chunks/128 KiB windows with yields. Hide/close/navigation cancels demand.
 
-Reserve space through the first result row until saved details or confirmed emptiness arrive. Offer recovery on failure. Pin reads to one revision. On change retain header focus and viewport, cancel old reads and discard late results.
+Reserve space until the first result or confirmed emptiness. Key inspection by thread, execution, occurrence, renderer, parent and generation, not by timeline object. Read visible committed details once per revision and connection. Keep the accepted view until structure and values agree. Replace them together; each deferred row or text window follows its accepted source. Preserve unchanged DOM, selection, focus and inner scroll. Abort superseded reads and reject late results. Retry transient failures without clearing accepted data. Discard on owner change, lost authority or invalid published identity.
 
 Use [measured disclosure motion](flower-turn-process-disclosure.md#placement-and-motion) even for async details. Terminal commands and local output change clipping height under the same anchor, preserving selection. Reduced motion and direct manipulation settle naturally. Give focused rows one visible outline.
 
@@ -31,7 +31,7 @@ Cards and Details share public file payloads. Navigate confirmed targets only. S
 
 ## Viewport/input
 
-One scroll owner. [Sequences](flower-tool-sequences.md#geometry-and-input), [child tasks](flower-subagent-detail.md#task-presentation) and [edits](flower-message-editing.md#interaction-and-reading-position) own controls. Input/selection pauses follow; clearing selection, layout or runtime cannot resume. [Send/Latest](flower-turn-launcher.md#immediate-send-feedback) restores unless newer reading/navigation. Anchor before paint; autosize holds entry extent.
+One scroll owner. [Sequences](flower-tool-sequences.md#geometry-and-input), [child tasks](flower-subagent-detail.md#task-presentation) and [edits](flower-message-editing.md#interaction-and-reading-position) own controls. Tool, thinking and native Goal disclosure pause following at the trigger. Closing may resume the prior live follow only without intervening reading intent. Input/selection pauses follow; clearing selection, layout or runtime cannot resume. [Send/Latest](flower-turn-launcher.md#immediate-send-feedback) restores unless newer reading/navigation. Anchor before paint; autosize holds entry extent.
 
 Main, child and side prose/tools share growth motion. Retarget without changing position or velocity. Critical damping settles 25 px in ~210 ms. Cap ordinary bursts at 0.96 px/ms. Above 624 px allow proportional catch-up, damping naturally as backlog shrinks. Settle 2,000 px within one second without jumping. Cap isolated missed frames at the prior interval and sustained slow cadence at 32 ms/step. Share one geometry frame, deferring scans during motion alone. Position initially, navigate, resize and shrink immediately. Latest takes 220 ms excluding temporary room. Respect reduced motion. Cancel on hide, rebind or disposal.
 
@@ -54,5 +54,7 @@ Fresh activity entrances take at most 360 ms and reserve room over 220 ms. Keep 
 Presentation adds no canonical lifecycle, reconstructed input or file/process/approval authority. Transport stays live.
 
 # Evidence
+
+[Reading sequence tests](../../internal/envapp/ui_src/src/ui/FlowerSurface.readingSequence.browser.test.tsx) check per-frame geometry, identity and read counts. [Publication qualification](../../scripts/check_flower_reply_publication.mjs) exercises a real file detail through streamed prose and completion over HTTP/SSE with an isolated provider.
 
 flowerScrollTail.ts and streamingStability browser/frame tests cover layout, retargeting, displacement, selection and cancellation. tool_activity_details.go owns source projection; flowerActivityTitleReveal.ts/activityTyping browser tests cover provenance, geometry, navigation/preferences and cleanup.
