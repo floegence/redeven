@@ -921,7 +921,7 @@
               "protocol",
               "ui"
             ],
-            "summary": "Pin Floe Boot/Core/Protocol v0.110.1, FloeBrowser v0.1.28, Floeterm terminal-web v0.32.0 and Flowersec Core v8.3.6 (shared by Boot and Protocol). Floeterm exports Presentation and sessions. Floe owns capture, header visibility, fixed accessory and top-anchored companion. Redeven supplies island content and disclosure.",
+            "summary": "Pin Floe Boot/Core/Protocol v0.110.1, FloeBrowser v0.1.28, Floeterm terminal-web v0.32.0 and Flowersec Core v8.3.6 (shared by Boot and Protocol). Floeterm supplies Presentation/session exports. Floe owns capture, header visibility, fixed accessory and top-anchored companion. Redeven supplies island content and disclosure.",
             "section_count": 3
           },
           {
@@ -12347,8 +12347,8 @@
         "title": "Env App upstream web dependencies",
         "type": "Frontend Contract"
       },
-      "body_length": 3326,
-      "summary": "Pin Floe Boot/Core/Protocol v0.110.1, FloeBrowser v0.1.28, Floeterm terminal-web v0.32.0 and Flowersec Core v8.3.6 (shared by Boot and Protocol). Floeterm exports Presentation and sessions. Floe owns capture, header visibility, fixed accessory and top-anchored companion. Redeven supplies island content and disclosure.",
+      "body_length": 3330,
+      "summary": "Pin Floe Boot/Core/Protocol v0.110.1, FloeBrowser v0.1.28, Floeterm terminal-web v0.32.0 and Flowersec Core v8.3.6 (shared by Boot and Protocol). Floeterm supplies Presentation/session exports. Floe owns capture, header visibility, fixed accessory and top-anchored companion. Redeven supplies island content and disclosure.",
       "sections": [
         {
           "id": "contract",
@@ -12384,7 +12384,7 @@
           "description": "Tests."
         }
       ],
-      "snippet": "Pin Floe Boot/Core/Protocol v0.110.1, FloeBrowser v0.1.28, Floeterm terminal-web v0.32.0 and Flowersec Core v8.3.6 (shared by Boot and Protocol). Floeterm exports Presentation and sessions. Floe owns capture, header visibility, fixed access",
+      "snippet": "Pin Floe Boot/Core/Protocol v0.110.1, FloeBrowser v0.1.28, Floeterm terminal-web v0.32.0 and Flowersec Core v8.3.6 (shared by Boot and Protocol). Floeterm supplies Presentation/session exports. Floe owns capture, header visibility, fixed ac",
       "links": [
         {
           "label": "citations",
@@ -29266,5 +29266,5 @@
       ]
     }
   ],
-  "source_sha256": "9500e37ca347199ef7ad1aa471d2dae3ebc04dfbcb36259c5f1313a685894419"
+  "source_sha256": "a813d7314a492a06f49e5f3eda3eec211bd09b72445270cc5368b140495f2675"
 }
