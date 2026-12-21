@@ -275,15 +275,27 @@
   content: attr(data-hint);
   pointer-events: none;
 }
-.docs-body .ProseMirror {
-  outline: none;
-  min-height: 48vh;
-  caret-color: var(--foreground);
+/* The writing column is one native editing target, including the space below
+   the last paragraph. Keep the end padding inside that target. */
+.docs-sheet:has(> .docs-format) {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+  padding-bottom: 0;
 }
-.docs-body .ProseMirror:focus-visible {
-  outline: 1px solid color-mix(in srgb, var(--ring) 32%, transparent);
-  outline-offset: 8px;
-  border-radius: 2px;
+.docs-format + .docs-body,
+.docs-format + .docs-body > .milkdown {
+  display: flex;
+  flex-direction: column;
+  flex: 1 0 auto;
+}
+/* The caret marks focus. Leave read-only and nested keyboard controls alone. */
+.docs-body > .milkdown > .ProseMirror[contenteditable='true'] {
+  flex: 1 0 auto;
+  padding-bottom: 96px;
+  caret-color: var(--foreground);
+  outline: none;
+  box-shadow: none;
 }
 .docs-body :is(h1, h2, h3, h4, h5, h6) {
   margin-block: 1.4em 0.45em;
@@ -1426,8 +1438,7 @@
   color: var(--foreground);
   background: transparent;
 }
-.docs-name input:not(:read-only):hover,
-.docs-name input:focus {
+.docs-name input:not(:read-only):hover {
   background: var(--muted);
 }
 .docs-page header[data-workbook] {

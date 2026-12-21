@@ -14,6 +14,8 @@ Published Floe owns focus presentation; Redeven supplies layout, semantic state 
 ## One visible boundary
 Use Floe defaults on inputs, textareas and native selects. Focus preserves border width, padding and size.
 
+In Docs, the editable body fills the writing column below the toolbar. Clicking below the last paragraph places the caret. After entering a restored document, keep it visible when narrowing the window until the user returns to the library. Never frame the writing area on focus. Preserve keyboard indicators for toolbar buttons, links and embedded controls.
+
 Underline the transparent Redi permission trigger label on keyboard focus.
 
 Keep Redi transcript keyboard scrolling and context menu. Omit the viewport’s outer outline/shadow so clipping cannot leave a line above the composer. Preserve all descendant indicators.
@@ -29,3 +31,4 @@ Third-party frames, separate views and editor input carriers keep their publishe
 
 - `redeven:internal/envapp/ui_src/package.json` - Source.
 - `redeven:internal/envapp/ui_src/src/styles/inputFocusVisual.browser.test.tsx` - Tests.
+- `redeven:internal/envapp/ui_src/scripts/checkDocs.mjs` - Writing focus, keyboard traversal and blank page clicks.

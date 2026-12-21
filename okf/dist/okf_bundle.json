@@ -27536,15 +27536,15 @@
         "title": "Input focus boundaries",
         "type": "UI Contract"
       },
-      "body_length": 1424,
+      "body_length": 1899,
       "summary": "Published Floe owns focus presentation; Redeven supplies layout, semantic state and explicit compound-input boundaries. Buttons, links, checkboxes, and switches retain their distinct keyboard focus indicators; buttons inside an input boundary follow the upstream compound-control treatment.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "## One visible boundary\nUse Floe defaults on inputs, textareas and native selects. Focus preserves border width, padding and size.\n\nUnderline the transparent Redi permission trigger label on keyboard focus.\n\nKeep Redi transcript keyboard scrolling and context menu. Omit the viewport’s outer outline/shadow so clipping cannot leave a line above the composer. Preserve all descendant indicators.\n\n## Published ownership\nDesktop Welcome, Env App and Redi share released Floe. The dedicated chat composer uses its compound boundary. Only the native caret marks editor focus. Keep frame stable across input methods, toolbar indicators independent and system boundary visible in forced colors even unfocused. Preserve companion, embedded, approval and input-request treatments.",
-          "char_count": 772
+          "body": "## One visible boundary\nUse Floe defaults on inputs, textareas and native selects. Focus preserves border width, padding and size.\n\nIn Docs, the editable body fills the writing column below the toolbar. Clicking below the last paragraph places the caret. After entering a restored document, keep it visible when narrowing the window until the user returns to the library. Never frame the writing area on focus. Preserve keyboard indicators for toolbar buttons, links and embedded controls.\n\nUnderline the transparent Redi permission trigger label on keyboard focus.\n\nKeep Redi transcript keyboard scrolling and context menu. Omit the viewport’s outer outline/shadow so clipping cannot leave a line above the composer. Preserve all descendant indicators.\n\n## Published ownership\nDesktop Welcome, Env App and Redi share released Floe. The dedicated chat composer uses its compound boundary. Only the native caret marks editor focus. Keep frame stable across input methods, toolbar indicators independent and system boundary visible in forced colors even unfocused. Preserve companion, embedded, approval and input-request treatments.",
+          "char_count": 1131
         },
         {
           "id": "boundaries",
@@ -27557,8 +27557,8 @@
           "id": "evidence",
           "title": "Evidence",
           "level": 1,
-          "body": "- `redeven:internal/envapp/ui_src/package.json` - Source.\n- `redeven:internal/envapp/ui_src/src/styles/inputFocusVisual.browser.test.tsx` - Tests.",
-          "char_count": 146
+          "body": "- `redeven:internal/envapp/ui_src/package.json` - Source.\n- `redeven:internal/envapp/ui_src/src/styles/inputFocusVisual.browser.test.tsx` - Tests.\n- `redeven:internal/envapp/ui_src/scripts/checkDocs.mjs` - Writing focus, keyboard traversal and blank page clicks.",
+          "char_count": 262
         }
       ],
       "evidence": [
@@ -27571,6 +27571,11 @@
           "id": "redeven:internal/envapp/ui_src/src/styles/inputFocusVisual.browser.test.tsx:0:tests.",
           "source": "redeven:internal/envapp/ui_src/src/styles/inputFocusVisual.browser.test.tsx",
           "description": "Tests."
+        },
+        {
+          "id": "redeven:internal/envapp/ui_src/scripts/checkDocs.mjs:0:writing focus, keyboard traversal and blank page clicks.",
+          "source": "redeven:internal/envapp/ui_src/scripts/checkDocs.mjs",
+          "description": "Writing focus, keyboard traversal and blank page clicks."
         }
       ],
       "snippet": "Published Floe owns focus presentation; Redeven supplies layout, semantic state and explicit compound-input boundaries. Buttons, links, checkboxes, and switches retain their distinct keyboard focus indicators; buttons inside an input bounda",
@@ -29272,5 +29277,5 @@
       ]
     }
   ],
-  "source_sha256": "f350a4cabede75aea7c3e648fecf2e63e58d884888ceb7a91c86257425e5284a"
+  "source_sha256": "188bdedf1a73032982d6217c57a2136a74983b7617514296717bf79353e29b2b"
 }

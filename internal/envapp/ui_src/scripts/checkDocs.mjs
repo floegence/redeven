@@ -419,6 +419,60 @@ async function teamCollaboration() {
 const sheetPrompt = 'Build an editable forecast spreadsheet with line totals.';
 let sheetCall = false,
   sheetResult = false;
+async function writingFocus(page) {
+  const body = editor(page);
+  const title = page.locator('.docs-title');
+  const scroll = page.locator('.docs-scroll');
+  const inspect = async (control, name) => {
+    await expect(control).toBeFocused();
+    const appearance = await control.evaluate((node) => {
+      const css = globalThis.getComputedStyle(node);
+      return { outline: css.outlineStyle, shadow: css.boxShadow, caret: css.caretColor, height: node.clientHeight };
+    });
+    result.writingFocus ??= {};
+    result.writingFocus[name] = appearance;
+    await page.screenshot({ path: path.join(reports, 'writing-' + name + '.png'), animations: 'disabled' });
+    assert.equal(appearance.shadow, 'none');
+    assert.equal(appearance.outline, 'none');
+    assert.notEqual(appearance.caret, 'rgba(0, 0, 0, 0)');
+  };
+  await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'no-preference' });
+  await title.press('Enter');
+  await inspect(body, 'empty');
+  await title.click();
+  const box = await scroll.boundingBox();
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height - 44);
+  await expect(body).toBeFocused();
+  await page.keyboard.insertText('First paragraph');
+  await expect(body).toHaveText('First paragraph');
+  await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
+  await inspect(body, 'typing');
+  // macOS WebKit includes buttons in sequential navigation with Option+Tab.
+  const tab = process.platform === 'darwin' && browser.browserType().name() === 'webkit' ? 'Alt+Tab' : 'Tab';
+  await page.keyboard.press('Shift+' + tab);
+  await expect(page.locator('.docs-format button:focus-visible')).toHaveCSS('outline-style', 'solid');
+  await page.keyboard.press(tab);
+  await expect(body).toBeFocused();
+  await documentAction(page, 'Markdown');
+  const source = page.locator('.docs-source');
+  await expect(source).toHaveValue(/First paragraph/);
+  await source.click();
+  await inspect(source, 'markdown');
+  await source.fill('');
+  await button(page.locator('.docs-page main > header'), 'Visual editor').click();
+  await page.setViewportSize({ width: 390, height: 820 });
+  await body.click();
+  await expect(body).toHaveText('');
+  await inspect(body, 'compact');
+  await button(page.locator('.docs-page main > header'), 'Document library').click();
+  await expect(page.locator('.docs-page > aside')).toBeVisible();
+  await page.locator('.docs-row[aria-current="page"]').click();
+  await expect(body).toBeVisible();
+  await page.setViewportSize({ width: 1440, height: 940 });
+  result.checks.push(
+    'Frameless writing with keyboard entry, blank page clicks, visible toolbar focus and Markdown round-trip',
+  );
+}
 async function workspacePolish() {
   const page = await signIn();
   const main = page.locator('.docs-page > main');
@@ -507,6 +561,11 @@ async function workspacePolish() {
   await saved(page);
   await capture('grid');
   await createResource(page, 'New document');
+  // Exercise an automatically restored document, not only a freshly selected one.
+  await page.reload();
+  await navigate(page);
+  await expect(editor(page)).toBeVisible();
+  await writingFocus(page);
   await page.locator('.docs-title').fill('Quarterly review');
   await page.locator('.docs-title').press('Enter');
   await expect(editor(page)).toBeFocused();

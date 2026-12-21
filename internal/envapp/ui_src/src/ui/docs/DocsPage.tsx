@@ -491,6 +491,11 @@ export function DocsLibrary(
         suggestMode: PenLine,
       }) as Partial<Record<Label, typeof Check>>
     )[status()];
+  // A restored document starts in the library on narrow screens. Once the
+  // user enters the editor, keep it visible across a window resize.
+  const enterDetail = () => {
+    if (w.head()) setDetail(true);
+  };
   const toggleLibrary = () => {
     if ((sidebar() || discussion.open()) && container.clientWidth <= 1080) {
       discussion.close();
@@ -1054,12 +1059,8 @@ export function DocsLibrary(
       <main
         ref={main}
         data-grid={!!w.head()?.spreadsheet || !!w.head()?.dashboard}
-        onPointerDown={() => {
-          if (w.head()?.spreadsheet || w.head()?.dashboard) setDetail(true);
-        }}
-        onFocusIn={() => {
-          if (w.head()?.spreadsheet || w.head()?.dashboard) setDetail(true);
-        }}
+        onPointerDown={enterDetail}
+        onFocusIn={enterDetail}
       >
         <Show
           when={w.head()}
