@@ -1,4 +1,5 @@
-import { createSignal, createMemo, For, Show, Index, createEffect, on } from 'solid-js';
+import { BoardPanel } from './BoardPanel';
+import { type JSX, createSignal, createMemo, For, Show, Index, createEffect, on } from 'solid-js';
 import { Button } from '@floegence/floe-webapp-core/ui';
 import {
   Sparkles,
@@ -8,7 +9,10 @@ import {
   Redo2,
   Trash2,
   FileText,
-  Settings2,
+  Ellipsis,
+  History,
+  Archive,
+  Pencil,
   SlidersHorizontal,
   ChartNoAxesCombined,
   Check,
@@ -360,6 +364,9 @@ export function EmbeddedBoard(props: { w: DocsWorkspace; id: string; t: Translat
   );
 }
 export default function Dashboard(props: {
+  header: (tools: JSX.Element) => JSX.Element;
+  history: () => void;
+  archive?: () => void;
   w: DocsWorkspace;
   t: Translate;
   execute: boolean;
@@ -430,160 +437,232 @@ export default function Dashboard(props: {
   const active = createMemo(() => editing() && enabled());
   return (
     <div class="board-workspace">
-      <div class="board-actions">
-        <Show when={source.snapshot()}>
-          {(v) => (
-            <button
-              type="button"
-              class="board-origin"
-              title={t('sheetBoardSource')}
-              onClick={() => {
-                const s = board().source;
-                props.follow(s.book, { id: s.book, tab: s.from.tab, kind: 'range', key: s.from.range });
-              }}
+      {props.header(
+        <div class="board-actions">
+          <Show when={enabled()}>
+            <Show
+              when={active()}
+              fallback={
+                <>
+                  <Show when={!w.rejectedBoard() && props.execute && source.ready()?.every((v) => v.editable)}>
+                    <button
+                      type="button"
+                      class="board-redi"
+                      title={t('sheetBoardGenerate')}
+                      aria-label={t('sheetBoardGenerate')}
+                      onClick={async () => {
+                        if ((await w.flush()) && enabled()) generate(true);
+                      }}
+                    >
+                      <Sparkles />
+                      <span>{t('sheetBoardGenerate')}</span>
+                    </button>
+                  </Show>
+                  <button
+                    type="button"
+                    class="board-edit"
+                    title={t('sheetBoardDesign')}
+                    aria-label={t('sheetBoardDesign')}
+                    onClick={() => edit(true)}
+                  >
+                    <Pencil />
+                    <span>{t('sheetBoardDesign')}</span>
+                  </button>
+                </>
+              }
             >
-              <Database size={15} />
-              <span>
-                {v().title || t('sheetBlank')} ·{' '}
-                {v().workbook?.sheets.find((s) => s.id === board().source.from.tab)?.name}
-              </span>
-              <small>#{v().revision}</small>
-              <Show when={source.ready()!.length > 1}>
-                <small
-                  title={source
-                    .ready()!
-                    .map((d) => d.title + ' #' + d.revision)
-                    .join(' · ')}
-                >
-                  +{source.ready()!.length - 1}
-                </small>
-              </Show>
-              <ArrowUpRight size={14} />
-            </button>
-          )}
-        </Show>
-        <span class="docs-space" />
-        <Show when={enabled()}>
-          <Show
-            when={active()}
-            fallback={
-              <>
-                <Button size="sm" variant="ghost" onClick={() => void report()}>
-                  <FileText size={15} />
-                  {t('sheetReport')}
-                </Button>
-                <Show when={props.execute && source.ready()?.every((v) => v.editable)}>
-                  <Button
-                    size="sm"
-                    class="board-redi"
-                    variant="ghost"
-                    aria-label={t('sheetBoardGenerate')}
-                    title={t('sheetBoardGenerate')}
-                    onClick={async () => {
-                      if ((await w.flush()) && enabled()) generate(true);
+              <button
+                type="button"
+                class="board-edit"
+                title={t('sheetAddCard')}
+                aria-label={t('sheetAddCard')}
+                disabled={board().cards.length >= 16}
+                onClick={() => open(board().cards.length)}
+              >
+                <Plus />
+                <span>{t('sheetAddCard')}</span>
+              </button>
+              <button
+                type="button"
+                class="board-done"
+                title={t('sheetBoardDone')}
+                aria-label={t('sheetBoardDone')}
+                onClick={() => edit(false)}
+              >
+                <Check />
+                <span>{t('sheetBoardDone')}</span>
+              </button>
+            </Show>
+          </Show>
+          <BoardPanel label={t('sheetNextTools')} end class="docs-icon board-more" trigger={<Ellipsis />}>
+            {(close) => (
+              <div class="board-menu">
+                <Show when={source.snapshot()}>
+                  {(v) => {
+                    const tab = () => v().workbook?.sheets.find((s) => s.id === board().source.from.tab)?.name;
+                    const name = () => [...new Set([v().title || t('sheetBlank'), tab()])].filter(Boolean).join(' · ');
+                    return (
+                      <button
+                        type="button"
+                        class="board-origin"
+                        title={source
+                          .ready()
+                          ?.map((d) => d.title + ' #' + d.revision)
+                          .join(' · ')}
+                        onClick={() => {
+                          close();
+                          const s = board().source;
+                          props.follow(s.book, { id: s.book, tab: s.from.tab, kind: 'range', key: s.from.range });
+                        }}
+                      >
+                        <Database />
+                        <span>
+                          {t('sheetBoardSource')}
+                          <small>
+                            {name()} · #{v().revision}
+                            {(source.ready()?.length ?? 0) > 1 ? ' +' + (source.ready()!.length - 1) : ''}
+                          </small>
+                        </span>
+                        <ArrowUpRight />
+                      </button>
+                    );
+                  }}
+                </Show>
+                <Show when={enabled() && !w.rejectedBoard()}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      close();
+                      void report();
                     }}
                   >
-                    <Sparkles size={15} />
-                    <span>{t('sheetBoardGenerate')}</span>
-                  </Button>
+                    <FileText />
+                    {t('sheetReport')}
+                  </button>
                 </Show>
-                <Button size="sm" variant="outline" onClick={() => edit(true)}>
-                  <Settings2 size={14} />
-                  {t('sheetBoardDesign')}
-                </Button>
-              </>
-            }
-          >
+                <button
+                  type="button"
+                  onClick={() => {
+                    close();
+                    props.history();
+                  }}
+                >
+                  <History />
+                  {t('history')}
+                </button>
+                <Show when={props.archive}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      close();
+                      props.archive?.();
+                    }}
+                  >
+                    <Archive />
+                    {t('archive')}
+                  </button>
+                </Show>
+              </div>
+            )}
+          </BoardPanel>
+        </div>,
+      )}
+      <div class="board-body">
+        <Show when={active()}>
+          <div class="board-design-tools">
             <button
               type="button"
-              class="docs-icon"
               disabled={!past().length}
               title={t('sheetUndo')}
               aria-label={t('sheetUndo')}
               onClick={() => travel(true)}
             >
-              <Undo2 size={16} />
+              <Undo2 />
             </button>
             <button
               type="button"
-              class="docs-icon"
               disabled={!future().length}
               title={t('sheetRedo')}
               aria-label={t('sheetRedo')}
               onClick={() => travel(false)}
             >
-              <Redo2 size={16} />
+              <Redo2 />
             </button>
-            <Button size="sm" variant="ghost" onClick={() => open('source')}>
-              <Database size={14} />
-              {t('sheetBoardSource')}
-            </Button>
-            <Button size="sm" variant="ghost" onClick={() => open('metrics')}>
-              <ChartNoAxesCombined size={15} />
-              {t('sheetBoardMetrics')}
-            </Button>
-            <Button size="sm" variant="ghost" onClick={() => open('slicers')}>
-              <SlidersHorizontal size={15} />
-              {t('sheetSlicer')}
-            </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              disabled={board().cards.length >= 16}
-              onClick={() => open(board().cards.length)}
+            <button
+              type="button"
+              onClick={() => open('source')}
+              title={t('sheetBoardSource')}
+              aria-label={t('sheetBoardSource')}
             >
-              <Plus size={14} />
-              {t('sheetAddCard')}
-            </Button>
-            <Button size="sm" onClick={() => edit(false)}>
-              <Check size={14} />
-              {t('sheetBoardDone')}
-            </Button>
-          </Show>
+              <Database />
+              <span>{t('sheetBoardSource')}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => open('metrics')}
+              title={t('sheetBoardMetrics')}
+              aria-label={t('sheetBoardMetrics')}
+            >
+              <ChartNoAxesCombined />
+              <span>{t('sheetBoardMetrics')}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => open('slicers')}
+              title={t('sheetSlicer')}
+              aria-label={t('sheetSlicer')}
+            >
+              <SlidersHorizontal />
+              <span>{t('sheetSlicer')}</span>
+            </button>
+            <small>{t('sheetCardHint')}</small>
+          </div>
+        </Show>
+        <Show
+          when={source.snapshot()}
+          fallback={
+            <div class="board-notice" role="status">
+              <LayoutDashboard size={30} />
+              <Show when={!w.rejectedBoard()}>{t(source.failed() ? 'sheetSourceMissing' : 'sheetBusy')}</Show>
+              <Show when={source.failed() && authorized()}>
+                <Button size="sm" onClick={() => open('source')}>
+                  <Database size={14} />
+                  {t('sheetBoardSource')}
+                </Button>
+              </Show>
+              <Show when={source.failed() && !w.rejectedBoard()}>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    void w.refresh();
+                    source.retry();
+                  }}
+                >
+                  {t('retry')}
+                </Button>
+              </Show>
+            </div>
+          }
+        >
+          {(_snapshot) => (
+            <BoardCanvas
+              board={board()}
+              books={source.books()}
+              repairSource={authorized() ? () => open('source') : undefined}
+              sourceWarning={!!w.rejectedBoard()}
+              followRow={(y) => {
+                const s = board().source;
+                const key = s.from.range.replace(/[0-9]+/g, String(y));
+                props.follow(s.book, { id: s.book, tab: s.from.tab, kind: 'range', key });
+              }}
+              t={t}
+              edit={active() ? open : undefined}
+              layout={(cards) => apply({ ...board(), cards })}
+            />
+          )}
         </Show>
       </div>
-      <Show
-        when={source.snapshot()}
-        fallback={
-          <div class="board-notice" role="status">
-            <LayoutDashboard size={30} />
-            {t(source.failed() ? 'sheetSourceMissing' : 'sheetBusy')}
-            <Show when={source.failed() && authorized()}>
-              <Button size="sm" onClick={() => open('source')}>
-                <Database size={14} />
-                {t('sheetBoardSource')}
-              </Button>
-            </Show>
-            <Show when={source.failed()}>
-              <Button
-                size="sm"
-                variant="outline"
-                onClick={() => {
-                  void w.refresh();
-                  source.retry();
-                }}
-              >
-                {t('retry')}
-              </Button>
-            </Show>
-          </div>
-        }
-      >
-        {(_snapshot) => (
-          <BoardCanvas
-            board={board()}
-            books={source.books()}
-            followRow={(y) => {
-              const s = board().source;
-              const key = s.from.range.replace(/[0-9]+/g, String(y));
-              props.follow(s.book, { id: s.book, tab: s.from.tab, kind: 'range', key });
-            }}
-            t={t}
-            edit={active() ? open : undefined}
-            layout={(cards) => apply({ ...board(), cards })}
-          />
-        )}
-      </Show>
       <Show when={generating() && props.execute && enabled() && source.ready()?.every((v) => v.editable)}>
         <BoardRedi
           w={w}

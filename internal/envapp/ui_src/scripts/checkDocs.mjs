@@ -40,6 +40,7 @@ async function signIn() {
     new URL('_redeven_proxy/env/', runtime.startup.local_ui_url).toString(),
   );
   errors.push(problems.page);
+  errors.push(problems.console);
   last = page;
   page.on('pageerror', (err) => console.log(err.message));
   page.on('response', (r) => {
@@ -307,13 +308,24 @@ async function businessAnalysis() {
   await expect(total).toContainText('15,000');
   await expect(space.locator('.bi-comparisons').first()).toContainText('+50%');
   await expect(space.locator('.bi-comparisons').first()).toContainText('+25%');
-  await button(space, 'All').first().click();
+  const date = button(space, 'Date');
+  await date.click();
+  await expect(button(modal, 'Latest month')).toBeFocused();
+  await a.keyboard.press('Escape');
+  await expect(date).toBeFocused();
+  await date.click();
+  await button(modal, 'All').click();
   await expect(total).toContainText('37,000');
-  await button(space, 'Latest month').click();
+  await date.click();
+  await button(modal, 'Latest month').click();
   await expect(total).toContainText('15,000');
-  await space.getByLabel('End date').fill('2025-02-17');
+  await date.click();
+  await modal.getByLabel('End date').fill('2025-02-17');
+  await shot('date');
+  await button(modal, 'Apply').click();
   await expect(total).toContainText('9,000');
-  await button(space, 'Latest month').click();
+  await date.click();
+  await button(modal, 'Latest month').click();
   await expect(total).toContainText('15,000');
   await shot('periods');
   await space.locator('.board-rank button').filter({ hasText: 'North' }).click();
@@ -377,14 +389,111 @@ async function businessAnalysis() {
   await expect(space.locator('.board-kpi').last()).toContainText('30%');
   assert.equal(result.biContext, true);
   await expect(space.locator('.board-tile[data-kind="line"] text').filter({ hasText: '02-03' })).toHaveCount(1);
+  await button(space, 'More tools').click();
+  await expect(button(modal, 'Version history')).toBeVisible();
+  await shot('more');
+  await a.keyboard.press('Escape');
+  await expect(button(space, 'More tools')).toBeFocused();
+  await button(space, 'Client').click();
+  await modal.getByRole('searchbox').fill('Indig');
+  await a.keyboard.press('Enter');
+  await expect(total).toContainText('9,000');
+  await button(space, 'Clear filter').click();
+  await expect(total).toContainText('15,000');
   await shot('analysis');
+  const geometry = async (name) => {
+    const layout = await space.evaluate((el) => {
+      const page = el.closest('.docs-page');
+      const r = (selector) => el.querySelector(selector).getBoundingClientRect();
+      const top = page.getBoundingClientRect().top;
+      const title = page.querySelector('.docs-book-title'),
+        ctx = el.ownerDocument.createElement('canvas').getContext('2d');
+      const style = el.ownerDocument.defaultView.getComputedStyle(title);
+      ctx.font = style.fontWeight + ' ' + style.fontSize + ' ' + style.fontFamily;
+      return {
+        contentTop: Math.round(r('.board-tile').top - top),
+        headingHeight: Math.round(r('header').height),
+        titleWidth: title.clientWidth,
+        clip: title.scrollWidth - title.clientWidth,
+        statusGap: Math.round(
+          r('.docs-status').left -
+            r('.docs-book-title').left -
+            parseFloat(style.paddingLeft) -
+            Math.min(
+              ctx.measureText(title.value).width,
+              title.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight),
+            ),
+        ),
+        overflow: el.scrollWidth - el.clientWidth,
+      };
+    });
+    (result.boardLayout ??= {})[name] = layout;
+    return layout;
+  };
+  const desktop = await geometry('desktop');
+  assert.ok(desktop.statusGap >= 0 && desktop.statusGap <= 24, JSON.stringify(desktop));
+  assert.ok(desktop.contentTop <= 120 && desktop.clip <= 1, JSON.stringify(desktop));
   await a.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
   await a.setViewportSize({ width: 390, height: 820 });
   await expect(total).toBeVisible();
   assert.ok(await space.evaluate((el) => el.clientWidth + 1 >= el.scrollWidth));
   await shot('compact');
+  const narrow = await geometry('narrow');
+  assert.ok(narrow.contentTop <= 174 && narrow.overflow <= 1, JSON.stringify(narrow));
+  await button(space, 'Client').click();
+  await expect(modal.getByRole('searchbox')).toBeFocused();
+  await modal.getByRole('searchbox').press('ArrowDown');
+  await expect(button(modal, 'All')).toBeFocused();
+  await a.keyboard.press('Escape');
+  await expect(button(space, 'Client')).toBeFocused();
+  await space.locator('.board-grid').click({ position: { x: 1, y: 1 } });
+  await a.setViewportSize({ width: 1024, height: 768 });
+  await shot('medium');
+  const mid = await geometry('medium');
+  assert.ok(mid.contentTop <= 130 && mid.overflow <= 1, JSON.stringify(mid));
   await a.setViewportSize({ width: 1440, height: 940 });
   await shot('dark');
+  const titleField = space.locator('.docs-book-title');
+  const tabs = await a.context().newPage();
+  tabs.on('pageerror', (err) => errors.push([err.message]));
+  await tabs.goto(a.url());
+  await navigate(tabs);
+  await tabs.locator('.docs-row').filter({ hasText: 'Territories' }).click();
+  await tabs.getByRole('tab', { name: 'Territories' }).click();
+  const changeHeader = async (name) => {
+    await tabs.locator('[data-cell="B1"]').click();
+    await tabs.locator('.sheets-formula').fill(name);
+    await tabs.locator('.sheets-formula').press('Enter');
+    await saved(tabs);
+  };
+  await changeHeader('New header');
+  await expect(space.locator('.board-notice')).toBeVisible();
+  await titleField.fill('Temporary title');
+  await titleField.press('Enter');
+  await expect(titleField).not.toBeFocused();
+  await expect(space.locator('.docs-status')).toHaveAttribute('data-state', 'failed');
+  await expect(titleField).toHaveValue('Temporary title');
+  await expect(button(space, 'Try again')).toHaveCount(1);
+  await expect(button(space, 'Data source')).toBeVisible();
+  await shot('failed');
+  await changeHeader('Market');
+  await expect(total).toContainText('15,000');
+  await button(space.locator('.docs-warning'), 'Try again').click();
+  await saved(a);
+  await tabs.close();
+  await titleField.fill('Monthly performance');
+  await titleField.press('Enter');
+  await saved(a);
+  await a.evaluate(() => localStorage.setItem('redeven_ui_language_preference', 'zh-CN'));
+  await a.reload();
+  await navigate(a, '文档');
+  await side.locator('.docs-row').filter({ hasText: 'Monthly performance' }).click();
+  await expect(total).toContainText('15,000');
+  await shot('zh');
+  await a.evaluate(() => localStorage.setItem('redeven_ui_language_preference', 'en-US'));
+  await a.reload();
+  await navigate(a);
+  await expect(total).toContainText('15,000');
   await button(space, 'View records').click();
   await space.locator('.bi-table tbody button').first().click();
   await expect(a.locator('.sheets-address')).toHaveValue('A4:D4');
@@ -426,6 +535,8 @@ async function businessAnalysis() {
   last = a;
   await a.context().close();
   result.checks.push(
+    'Title-relative save state, compact toolbar, keyboard dismissal, searchable filters and bounded first card offset',
+    'Recover from changed source headers across tabs without losing the title, retry and reopen in Chinese',
     'Three workbooks and a chained join with named dimensions',
     'All source grants required, revoking the third source removes totals and detail rows',
     'Ranking template, custom dates, latest month, YoY and MoM',
@@ -493,7 +604,7 @@ async function dashboards() {
   await expect(workspace.locator('.board-kpi').nth(1)).toContainText('215');
   await shot('cross-filter');
   await button(workspace, 'Month').click();
-  await button(workspace, 'Jan').click();
+  await button(modal, 'Jan').click();
   await expect(kpi).toContainText('12,000');
   await button(workspace, 'Clear filter').click();
   await expect(kpi).toContainText('130,000');
@@ -536,7 +647,8 @@ async function dashboards() {
   await a.setViewportSize({ width: 1440, height: 940 });
   await shot('dark');
   await a.emulateMedia({ colorScheme: 'light', reducedMotion: 'no-preference' });
-  await button(workspace, 'Analysis report').click();
+  await button(workspace, 'More tools').click();
+  await button(modal, 'Analysis report').click();
   const live = editor(a).locator('.board-embed');
   await expect(live).toContainText('130,000');
   await shot('report');
@@ -570,7 +682,8 @@ async function dashboards() {
   await button(dialog(reader), 'Join with code').click();
   await expect(reader.locator('.board-workspace')).toContainText('Source unavailable');
   await expect(reader.locator('.board-kpi')).toHaveCount(0);
-  await workspace.locator('.board-origin').click();
+  await button(workspace, 'More tools').click();
+  await modal.locator('.board-origin').click();
   await expect(a.locator('.sheets-address')).toHaveValue('A1:D10');
   await button(a, 'Share').click();
   await button(dialog(a), 'Create code').click();

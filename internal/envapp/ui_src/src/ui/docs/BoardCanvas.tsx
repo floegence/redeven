@@ -1,21 +1,20 @@
-import { createMemo, createSignal, For, Index, Show, createEffect, on, onCleanup } from 'solid-js';
+import { createMemo, createSignal, For, Index, Show, createEffect, on } from 'solid-js';
 import {
-  CalendarDays,
-  ListFilter,
+  Database,
+  Rows3,
   ArrowUpLeft,
   ChevronLeft,
   ChevronRight,
   ArrowDownRight,
-  GripHorizontal,
   Grip,
   Search,
   Settings2,
-  SlidersHorizontal,
   X,
   ChevronDown,
   Check,
 } from 'lucide-solid';
 import { useI18n } from '../i18n';
+import { BoardPanel, CalendarFilter } from './BoardPanel';
 import { Plot } from './SheetCharts';
 import { labels, moved, reductions, type Board, type Tile } from './board';
 import { boardTask } from './boardTask';
@@ -27,96 +26,82 @@ import './dashboard.css';
 export type Translate = (key: Label) => string;
 function Slicer(props: { title: string; value?: string; choices: string[]; set: (v?: string) => void; t: Translate }) {
   const { t } = props;
-  const [open, show] = createSignal(false),
-    [term, query] = createSignal(''),
-    [limit, more] = createSignal(60);
-  const items = createMemo(() => props.choices.filter((v) => v.toLowerCase().includes(term().trim().toLowerCase())));
-  let menu!: HTMLDivElement, button!: HTMLButtonElement, input!: HTMLInputElement;
-  function close() {
-    show(false);
-    query('');
-    more(60);
-  }
-  function choose(value?: string) {
-    props.set(value);
-    close();
-    button.focus({ preventScroll: true });
-  }
-  createEffect(() => {
-    if (!open()) return;
-    input.focus({ preventScroll: true });
-    const panel = input.parentElement!;
-    const bound = menu.closest('.board-toolbar')!.getBoundingClientRect();
-    if (panel.getBoundingClientRect().right > bound.right) panel.style.insetInline = 'auto 0';
-    const outside = (e: PointerEvent) => {
-      if (!menu.contains(e.target as Node)) close();
-    };
-    document.addEventListener('pointerdown', outside, true);
-    onCleanup(() => document.removeEventListener('pointerdown', outside, true));
-  });
   return (
-    <div
-      class="board-select"
-      ref={menu}
-      onKeyDown={(e) => {
-        if (e.key === 'Escape') {
-          e.stopPropagation();
-          close();
-          button.focus();
+    <div class="board-select">
+      <BoardPanel
+        class="board-slicer"
+        label={props.title}
+        title={props.title + ' · ' + (props.value ?? t('sheetShowAll'))}
+        trigger={
+          <>
+            <span>{props.title}</span>
+            <b data-active={props.value !== undefined}>
+              {props.value === undefined ? t('sheetShowAll') : props.value || '—'}
+            </b>
+            <ChevronDown />
+          </>
         }
-      }}
-      onFocusOut={(e) => {
-        if (e.relatedTarget && !menu.contains(e.relatedTarget as Node)) close();
-      }}
-    >
-      <button
-        type="button"
-        ref={button}
-        aria-label={props.title}
-        aria-expanded={open()}
-        data-active={props.value !== undefined}
-        onClick={() => (open() ? close() : show(true))}
       >
-        <SlidersHorizontal size={14} />
-        <span>{props.title}</span>
-        <b>{props.value === undefined ? t('sheetShowAll') : props.value || '—'}</b>
-        <ChevronDown size={13} />
-      </button>
-      <Show when={open()}>
-        <div
-          class="board-options"
-          onMouseDown={(e) => {
-            if ((e.target as Element).closest('button')) e.preventDefault();
-          }}
-        >
-          <input
-            ref={input}
-            type="search"
-            aria-label={t('sheetFilterValues')}
-            placeholder={t('sheetFilterValues')}
-            value={term()}
-            onInput={(e) => {
-              query(e.currentTarget.value);
-              more(60);
-            }}
-          />
-          <For each={[undefined, ...items().slice(0, limit())]}>
-            {(v) => (
-              <button type="button" aria-pressed={props.value === v} onClick={() => choose(v)}>
-                <span>{v === undefined ? t('sheetShowAll') : v || '—'}</span>
-                <Show when={props.value === v}>
-                  <Check size={15} />
-                </Show>
-              </button>
-            )}
-          </For>
-          <Show when={limit() < items().length}>
-            <button type="button" onClick={() => more((n) => n + 60)}>
-              {t('more')}
-            </button>
-          </Show>
-        </div>
-      </Show>
+        {(close) => {
+          const [term, query] = createSignal(''),
+            [limit, more] = createSignal(60);
+          const items = createMemo(() =>
+            props.choices.filter((v) => v.toLowerCase().includes(term().trim().toLowerCase())),
+          );
+          function choose(value?: string) {
+            if (value !== props.value) props.set(value);
+            close();
+          }
+          return (
+            <div
+              class="board-options"
+              onKeyDown={(e) => {
+                if (e.isComposing) return;
+                if (e.key === 'Enter' && e.target instanceof HTMLInputElement && items().length === 1) {
+                  e.preventDefault();
+                  choose(items()[0]);
+                  return;
+                }
+                const step = Number(e.key === 'ArrowDown') - Number(e.key === 'ArrowUp');
+                if (!step) return;
+                const buttons = Array.from(e.currentTarget.querySelectorAll<HTMLElement>('input,button'));
+                const i = buttons.indexOf(e.target as HTMLElement);
+                e.preventDefault();
+                buttons[(i + step + buttons.length) % buttons.length]?.focus();
+              }}
+            >
+              <input
+                type="search"
+                aria-label={t('sheetFilterValues')}
+                placeholder={t('sheetFilterValues')}
+                value={term()}
+                onInput={(e) => {
+                  query(e.currentTarget.value);
+                  more(60);
+                }}
+              />
+              <For each={[undefined, ...items().slice(0, limit())]}>
+                {(v) => (
+                  <button type="button" aria-pressed={props.value === v} onClick={() => choose(v)}>
+                    <span>{v === undefined ? t('sheetShowAll') : v || '—'}</span>
+                    <Show when={props.value === v}>
+                      <Check />
+                    </Show>
+                  </button>
+                )}
+              </For>
+              <Show when={!items().length}>
+                <small>{t('sheetNoRows')}</small>
+              </Show>
+              <Show when={limit() < items().length}>
+                <button type="button" onClick={() => more((n) => n + 60)}>
+                  {t('sheetMoreValues')}
+                </button>
+              </Show>
+            </div>
+          );
+        }}
+      </BoardPanel>
     </div>
   );
 }
@@ -219,6 +204,8 @@ export function BoardCanvas(props: {
   board: Board;
   books: Record<string, Workbook>;
   followRow?: (y: number) => void;
+  repairSource?: () => void;
+  sourceWarning?: boolean;
   t: Translate;
   edit?: (i: number) => void;
   layout?: (tiles: Tile[]) => void;
@@ -276,13 +263,6 @@ export function BoardCanvas(props: {
     () => ({ filters: filters(), query: query(), origin: origin(), period: period(), page: page(), drill: drill() }),
   );
   const activePeriod = () => (period() === null ? undefined : (period() ?? task.result()?.period));
-  function changeDate(field: keyof Period, value: string) {
-    const p = activePeriod();
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || !p) return;
-    const next = { ...p, [field]: value };
-    if (next.start > next.end) next[field === 'start' ? 'end' : 'start'] = value;
-    setPeriod(next);
-  }
   const percent = createMemo(
     () =>
       new Intl.NumberFormat(i18n.locale(), { style: 'percent', maximumFractionDigits: 1, signDisplay: 'exceptZero' }),
@@ -368,53 +348,31 @@ export function BoardCanvas(props: {
         when={!task.failure()}
         fallback={
           <div class="board-notice" role="status">
-            {t(task.failure()!)}
-            <button type="button" onClick={task.retry}>
-              {t('retry')}
-            </button>
+            <Show when={!props.sourceWarning}>{t(task.failure()!)}</Show>
+            <Show when={props.repairSource && task.failure() !== 'sheetError'}>
+              <button type="button" onClick={() => props.repairSource?.()}>
+                <Database />
+                {t('sheetBoardSource')}
+              </button>
+            </Show>
+            <Show when={!props.sourceWarning}>
+              <button type="button" onClick={task.retry}>
+                {t('retry')}
+              </button>
+            </Show>
           </div>
         }
       >
-        <Show when={props.board.date}>
-          <div class="bi-calendar">
-            <CalendarDays size={15} />
-            <strong>{headings()[props.board.date! - 1]}</strong>
-            <button
-              type="button"
-              class="bi-mode"
-              aria-pressed={period() === undefined}
-              onClick={() => setPeriod(undefined)}
-            >
-              {t('sheetLatest')}
-            </button>
-            <button type="button" class="bi-mode" aria-pressed={period() === null} onClick={() => setPeriod(null)}>
-              {t('sheetShowAll')}
-            </button>
-            <Show when={activePeriod()}>
-              <div class="bi-range">
-                <input
-                  aria-label={t('sheetStartDate')}
-                  type="date"
-                  value={activePeriod()!.start}
-                  onChange={(e) => changeDate('start', e.currentTarget.value)}
-                />
-                <span>–</span>
-                <input
-                  aria-label={t('sheetEndDate')}
-                  type="date"
-                  value={activePeriod()!.end}
-                  onChange={(e) => changeDate('end', e.currentTarget.value)}
-                />
-              </div>
-            </Show>
-            <Show when={task.result()?.invalid}>
-              <small>
-                {t('sheetInvalidDates')} · {task.result()?.invalid}
-              </small>
-            </Show>
-          </div>
-        </Show>
         <div class="board-toolbar">
+          <Show when={props.board.date}>
+            <CalendarFilter
+              t={t}
+              field={headings()[props.board.date! - 1]}
+              current={activePeriod()}
+              value={period()}
+              set={setPeriod}
+            />
+          </Show>
           <label class="board-search">
             <Search size={15} />
             <input
@@ -453,19 +411,27 @@ export function BoardCanvas(props: {
               {t('sheetClearFilter')}
             </button>
           </Show>
-          <small role="status">
-            {task.pending() ? t('sheetBusy') : t('sheetRecords') + ' · ' + nf().format(task.result()?.count ?? 0)}
-          </small>
+
           <button
             type="button"
             class="board-chip bi-inspect"
+            aria-label={t('sheetDetails')}
+            title={t('sheetDetails')}
             aria-expanded={page() !== undefined}
             onClick={() => paginate(page() === undefined ? 0 : undefined)}
           >
-            <ListFilter size={15} />
-            {t('sheetDetails')}
+            <Rows3 />
+            <span>{t('sheetDetails')}</span>
+            <b role="status" aria-label={t('sheetRecords')}>
+              {task.result() ? nf().format(task.result()!.count) : '…'}
+            </b>
           </button>
         </div>
+        <Show when={task.result()?.invalid}>
+          <div class="board-warn">
+            {t('sheetInvalidDates')} · {task.result()?.invalid}
+          </div>
+        </Show>
         <Show when={origin() !== undefined || path().length}>
           <div class="bi-drill">
             <Show when={path().length}>
@@ -587,12 +553,7 @@ export function BoardCanvas(props: {
             {t('sheetUnmatched')} · {task.result()?.unmatched}
           </div>
         </Show>
-        <Show when={props.edit}>
-          <small class="board-hint">
-            <GripHorizontal size={15} />
-            {t('sheetCardHint')}
-          </small>
-        </Show>
+
         <div class="board-grid" ref={grid} data-edit={!!props.edit} data-drag={!!positions()}>
           <Index each={props.board.cards}>
             {(card, i) => {

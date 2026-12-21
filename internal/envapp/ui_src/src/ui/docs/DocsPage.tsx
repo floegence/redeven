@@ -1,9 +1,16 @@
+import { Dynamic } from 'solid-js/web';
 import { Button } from '@floegence/floe-webapp-core/ui';
 import {
   Archive,
   BookOpen,
   Check,
-  ChevronsLeft,
+  ArrowLeft,
+  PanelLeftClose,
+  CircleAlert,
+  CloudOff,
+  LoaderCircle,
+  Clock3,
+  Eye,
   CodeXml,
   Download,
   FilePlus2,
@@ -23,7 +30,7 @@ import {
   Table2,
   Sparkles,
 } from 'lucide-solid';
-import { lazy, createEffect, createMemo, createSignal, on, Show, untrack } from 'solid-js';
+import { type Accessor, type JSX, lazy, createEffect, createMemo, createSignal, on, Show, untrack } from 'solid-js';
 import { sheets, isSheetLabel } from '../i18n/locales/docsSheets';
 import { createClientId } from '../utils/clientId';
 import { docsTeams, isTeamLabel } from '../i18n/locales/docsTeams';
@@ -45,7 +52,14 @@ import { CommandMenu } from './CommandMenu';
 import { canMention, type RichCommand } from './structure';
 import { LibraryNav } from './LibraryNav';
 import { RichEditor } from './RichEditor';
-import { createDocsWorkspace, type DocumentRequest, type EditTarget, type Span, type Label } from './workspace';
+import {
+  createDocsWorkspace,
+  type Snapshot,
+  type DocumentRequest,
+  type EditTarget,
+  type Span,
+  type Label,
+} from './workspace';
 import './docs.css';
 import './collaboration.css';
 import './teams.css';
@@ -412,21 +426,42 @@ export function DocsLibrary(
     if (w.dirty() && !w.failure()) void w.save();
   }
   const status = (): Label =>
-    w.suggesting()
-      ? 'suggestMode'
-      : w.offline() || !props.ready
-        ? 'offline'
-        : w.saving()
-          ? 'saving'
-          : w.dirty()
-            ? 'pending'
-            : w.head()?.archived
-              ? 'archived'
-              : w.editable()
-                ? 'saved'
-                : w.head()?.role === 'commenter'
-                  ? 'commenter'
-                  : 'viewer';
+    w.remote()
+      ? 'conflict'
+      : w.failure() && w.dirty()
+        ? 'failed'
+        : w.suggesting()
+          ? 'suggestMode'
+          : w.offline() || !props.ready
+            ? 'offline'
+            : w.saving()
+              ? 'saving'
+              : w.dirty()
+                ? 'pending'
+                : w.head()?.archived
+                  ? 'archived'
+                  : w.editable()
+                    ? 'saved'
+                    : w.head()?.role === 'commenter'
+                      ? 'commenter'
+                      : 'viewer';
+  const statusLabel = () =>
+    t(status() === 'failed' ? 'sheetSaveProblem' : status() === 'conflict' ? 'sheetSaveConflict' : status());
+  const statusIcon = () =>
+    (
+      ({
+        saved: Check,
+        offline: CloudOff,
+        saving: LoaderCircle,
+        pending: Clock3,
+        viewer: Eye,
+        commenter: MessageSquare,
+        archived: Archive,
+        conflict: CircleAlert,
+        failed: CircleAlert,
+        suggestMode: PenLine,
+      }) as Partial<Record<Label, typeof Check>>
+    )[status()];
   const toggleLibrary = () => {
     if ((sidebar() || discussion.open()) && container.clientWidth <= 1080) {
       discussion.close();
@@ -521,6 +556,250 @@ export function DocsLibrary(
       if (ok) showHit();
     });
   }
+  const resourceHeader = (doc: Accessor<Snapshot>, tools?: JSX.Element) => (
+    <>
+      <header data-dashboard={!!doc().dashboard} data-workbook={!!doc().spreadsheet || !!doc().dashboard}>
+        <button
+          class="docs-icon"
+          type="button"
+          aria-label={t(props.studio ? 'sheetBoards' : 'access')}
+          title={t(props.studio ? 'sheetBoards' : 'access')}
+          disabled={props.studio && (w.suggesting() || w.busy())}
+          onClick={() => (props.studio ? void w.leave() : toggleLibrary())}
+        >
+          <Show when={!props.studio} fallback={<ArrowLeft />}>
+            <span class="docs-panel-control">{collapsed() ? <PanelLeft /> : <PanelLeftClose />}</span>
+            <ArrowLeft class="docs-return" />
+          </Show>
+        </button>
+        <Show
+          when={!doc().spreadsheet && !doc().dashboard}
+          fallback={
+            <>
+              <Show when={doc().dashboard} fallback={<Table2 size={17} class="docs-grid-icon" />}>
+                <LayoutDashboard size={17} class="docs-grid-icon" />
+              </Show>
+              <span class="docs-name" data-title={w.draft().title || t(doc().dashboard ? 'sheetBoard' : 'sheetBlank')}>
+                <input
+                  ref={title}
+                  title={w.draft().title}
+                  class="docs-book-title"
+                  aria-label={t(doc().dashboard ? 'sheetBoard' : 'sheetBook')}
+                  placeholder={t(doc().dashboard ? 'sheetBoard' : 'sheetBlank')}
+                  maxLength={240}
+                  readOnly={!w.editable()}
+                  value={w.draft().title}
+                  onCompositionStart={() => w.compose(true)}
+                  onCompositionEnd={() => w.compose(false)}
+                  onInput={(e) => w.update({ title: e.currentTarget.value })}
+                  onKeyDown={(e) => {
+                    if (e.isComposing || (e.key !== 'Enter' && e.key !== 'Escape')) return;
+                    e.preventDefault();
+                    e.stopPropagation();
+                    if (doc().dashboard) e.currentTarget.blur();
+                    else container.querySelector<HTMLElement>('.sheets-grid')?.focus({ preventScroll: true });
+                  }}
+                />
+              </span>
+            </>
+          }
+        >
+          <button
+            type="button"
+            class="docs-icon"
+            aria-pressed={outline()}
+            aria-label={t('outline')}
+            title={t('outline')}
+            onClick={() => setOutline(!outline())}
+          >
+            <ListTree />
+          </button>
+          <Show when={!doc().archived}>
+            <button
+              type="button"
+              class="docs-icon"
+              aria-label={t('links')}
+              title={t('links')}
+              onClick={() => void connections()}
+              disabled={w.busy() || w.composing() || !!w.remote()}
+            >
+              <Network />
+            </button>
+          </Show>
+        </Show>
+        <span class="docs-status" data-state={status()} role="status" aria-atomic="true" title={statusLabel()}>
+          <Dynamic component={statusIcon()} size={14} aria-hidden="true" />
+          <span>{statusLabel()}</span>
+        </span>
+        <span class="docs-space" />
+        <Show when={!doc().archived}>
+          <People w={w} t={t} write={props.write && props.ready} />
+          <Show when={!doc().spreadsheet && !doc().dashboard}>
+            <button
+              type="button"
+              class="docs-icon docs-badge-button"
+              title={t('revisions')}
+              aria-label={t('revisions')}
+              disabled={w.suggesting() || w.busy() || !!w.remote()}
+              onClick={() => void reviewChanges()}
+            >
+              <GitPullRequest />
+              <Show when={w.entry()?.pending}>
+                <small>{w.entry()?.pending}</small>
+              </Show>
+            </button>
+          </Show>
+          <Show when={!doc().dashboard}>
+            <button
+              class="docs-icon docs-open-comments docs-badge-button"
+              type="button"
+              disabled={w.suggesting()}
+              aria-label={t('comments')}
+              title={t('comments')}
+              aria-pressed={discussion.open()}
+              onClick={() => (discussion.open() ? discussion.close() : discussion.show())}
+            >
+              <MessageSquare />
+              <Show when={discussion.active().length}>
+                <small>{discussion.active().length}</small>
+              </Show>
+            </button>
+          </Show>
+        </Show>
+        <Show when={!doc().spreadsheet && !doc().dashboard}>
+          <Show when={props.execute && doc().editable && props.write && !w.suggesting()}>
+            <button
+              ref={askButton}
+              class="docs-ask"
+              aria-expanded={sidebar()}
+              type="button"
+              disabled={!canAsk() || !!w.remote()}
+              onMouseDown={(e) => e.preventDefault()}
+              aria-label={t('redi')}
+              title={t('redi')}
+              onClick={() => void startWriting('header')}
+            >
+              <Sparkles size={15} />
+              <span>{t('redi')}</span>
+            </button>
+          </Show>
+          <button
+            type="button"
+            class="docs-icon"
+            disabled={w.composing()}
+            aria-label={t(source() ? 'rich' : 'source')}
+            title={t(source() ? 'rich' : 'source')}
+            aria-pressed={source()}
+            onClick={() => {
+              resetWriting();
+              setSource((s) => !s);
+            }}
+          >
+            {source() ? <PenLine /> : <CodeXml />}
+          </button>
+        </Show>
+        <Show when={!doc().dashboard}>
+          <button
+            type="button"
+            class="docs-icon"
+            disabled={w.suggesting()}
+            aria-label={t('history')}
+            title={t('history')}
+            onClick={() => void show('history')}
+          >
+            <History />
+          </button>
+        </Show>
+        <Show when={!doc().spreadsheet && !doc().dashboard}>
+          <button type="button" class="docs-icon" aria-label={t('export')} title={t('export')} onClick={download}>
+            <Download />
+          </button>
+        </Show>
+        <Show when={props.write && doc().owner && !w.suggesting()}>
+          <Show
+            when={!doc().archived}
+            fallback={
+              <button
+                type="button"
+                class="docs-icon"
+                aria-label={t('restore')}
+                title={t('restore')}
+                onClick={() =>
+                  void w.mutate({ archived: false }).then((ok) => {
+                    if (ok) setFilter('all');
+                  })
+                }
+              >
+                <RotateCcw />
+              </button>
+            }
+          >
+            <button
+              type="button"
+              class="docs-icon"
+              aria-label={t('share')}
+              title={t('share')}
+              onClick={() => void show('share')}
+            >
+              <Share2 />
+            </button>
+            <Show when={!doc().dashboard}>
+              <button
+                type="button"
+                class="docs-icon"
+                aria-label={t('archive')}
+                title={t('archive')}
+                onClick={() => void show('archive')}
+              >
+                <Archive />
+              </button>
+            </Show>
+          </Show>
+        </Show>
+        {tools}
+      </header>
+      <Show when={w.suggesting()}>
+        <SuggestionBar w={w} t={t} />
+      </Show>
+      <Show when={broken()}>
+        <div class="docs-warning" role="status">
+          <span>{t('brokenLink')}</span>
+          <Button size="sm" variant="ghost" onClick={() => setBroken(false)}>
+            {i18n.t('common.actions.close')}
+          </Button>
+        </div>
+      </Show>
+      <Show when={w.remote() || w.failure()}>
+        <div class="docs-warning" role="alert">
+          <span>{t(w.remote() ? 'conflict' : w.failure()!)}</span>
+          <Show when={w.rejectedBoard()}>
+            <Button size="sm" variant="ghost" onClick={() => void show('compare')}>
+              {t('compare')}
+            </Button>
+          </Show>
+          <Button size="sm" variant="outline" onClick={() => (w.remote() ? void show('compare') : retry())}>
+            {t(w.remote() ? 'compare' : 'retry')}
+          </Button>
+        </div>
+      </Show>
+      <Show when={!w.remote() && !w.failure() && !w.suggesting() && w.proposalID()}>
+        {(id) => (
+          <div class="docs-suggestion" role="status">
+            <Sparkles size={16} aria-hidden="true" />
+            <span>{t('review')}</span>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={w.busy() || w.composing() || !props.ready}
+              onClick={() => void show('review', id())}
+            >
+              {t('compare')}
+            </Button>
+          </div>
+        )}
+      </Show>
+    </>
+  );
   return (
     <section
       ref={container}
@@ -636,6 +915,7 @@ export function DocsLibrary(
       </Show>
 
       <main
+        data-grid={!!w.head()?.spreadsheet || !!w.head()?.dashboard}
         onPointerDown={() => {
           if (w.head()?.spreadsheet || w.head()?.dashboard) setDetail(true);
         }}
@@ -681,242 +961,7 @@ export function DocsLibrary(
         >
           {(doc) => (
             <>
-              <header data-workbook={!!doc().spreadsheet || !!doc().dashboard}>
-                <button
-                  class="docs-icon"
-                  type="button"
-                  aria-label={t(props.studio ? 'sheetBoards' : 'access')}
-                  title={t(props.studio ? 'sheetBoards' : 'access')}
-                  disabled={props.studio && (w.suggesting() || w.busy())}
-                  onClick={() => (props.studio ? void w.leave() : toggleLibrary())}
-                >
-                  <Show when={!collapsed()} fallback={<PanelLeft />}>
-                    <ChevronsLeft />
-                  </Show>
-                </button>
-                <Show
-                  when={!doc().spreadsheet && !doc().dashboard}
-                  fallback={
-                    <>
-                      <Show when={doc().dashboard} fallback={<Table2 size={17} class="docs-grid-icon" />}>
-                        <LayoutDashboard size={17} class="docs-grid-icon" />
-                      </Show>
-                      <input
-                        ref={title}
-                        class="docs-book-title"
-                        aria-label={t(doc().dashboard ? 'sheetBoard' : 'sheetBook')}
-                        placeholder={t(doc().dashboard ? 'sheetBoard' : 'sheetBlank')}
-                        maxLength={240}
-                        readOnly={!w.editable()}
-                        value={w.draft().title}
-                        onCompositionStart={() => w.compose(true)}
-                        onCompositionEnd={() => w.compose(false)}
-                        onInput={(e) => w.update({ title: e.currentTarget.value })}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter' && !e.isComposing)
-                            container.querySelector<HTMLElement>('.sheets-grid')?.focus();
-                        }}
-                      />
-                    </>
-                  }
-                >
-                  <button
-                    type="button"
-                    class="docs-icon"
-                    aria-pressed={outline()}
-                    aria-label={t('outline')}
-                    title={t('outline')}
-                    onClick={() => setOutline(!outline())}
-                  >
-                    <ListTree />
-                  </button>
-                  <Show when={!doc().archived}>
-                    <button
-                      type="button"
-                      class="docs-icon"
-                      aria-label={t('links')}
-                      title={t('links')}
-                      onClick={() => void connections()}
-                      disabled={w.busy() || w.composing() || !!w.remote()}
-                    >
-                      <Network />
-                    </button>
-                  </Show>
-                </Show>
-                <span class="docs-status" role="status">
-                  <Show when={status() === 'saved'}>
-                    <Check size={14} />
-                  </Show>
-                  {t(status())}
-                </span>
-                <span class="docs-space" />
-                <Show when={!doc().archived}>
-                  <People w={w} t={t} write={props.write && props.ready} />
-                  <Show when={!doc().spreadsheet && !doc().dashboard}>
-                    <button
-                      type="button"
-                      class="docs-icon docs-badge-button"
-                      title={t('revisions')}
-                      aria-label={t('revisions')}
-                      disabled={w.suggesting() || w.busy() || !!w.remote()}
-                      onClick={() => void reviewChanges()}
-                    >
-                      <GitPullRequest />
-                      <Show when={w.entry()?.pending}>
-                        <small>{w.entry()?.pending}</small>
-                      </Show>
-                    </button>
-                  </Show>
-                  <Show when={!doc().dashboard}>
-                    <button
-                      class="docs-icon docs-open-comments docs-badge-button"
-                      type="button"
-                      disabled={w.suggesting()}
-                      aria-label={t('comments')}
-                      title={t('comments')}
-                      aria-pressed={discussion.open()}
-                      onClick={() => (discussion.open() ? discussion.close() : discussion.show())}
-                    >
-                      <MessageSquare />
-                      <Show when={discussion.active().length}>
-                        <small>{discussion.active().length}</small>
-                      </Show>
-                    </button>
-                  </Show>
-                </Show>
-                <Show when={!doc().spreadsheet && !doc().dashboard}>
-                  <Show when={props.execute && doc().editable && props.write && !w.suggesting()}>
-                    <button
-                      ref={askButton}
-                      class="docs-ask"
-                      aria-expanded={sidebar()}
-                      type="button"
-                      disabled={!canAsk() || !!w.remote()}
-                      onMouseDown={(e) => e.preventDefault()}
-                      aria-label={t('redi')}
-                      title={t('redi')}
-                      onClick={() => void startWriting('header')}
-                    >
-                      <Sparkles size={15} />
-                      <span>{t('redi')}</span>
-                    </button>
-                  </Show>
-                  <button
-                    type="button"
-                    class="docs-icon"
-                    disabled={w.composing()}
-                    aria-label={t(source() ? 'rich' : 'source')}
-                    title={t(source() ? 'rich' : 'source')}
-                    aria-pressed={source()}
-                    onClick={() => {
-                      resetWriting();
-                      setSource((s) => !s);
-                    }}
-                  >
-                    {source() ? <PenLine /> : <CodeXml />}
-                  </button>
-                </Show>
-                <button
-                  type="button"
-                  class="docs-icon"
-                  disabled={w.suggesting()}
-                  aria-label={t('history')}
-                  title={t('history')}
-                  onClick={() => void show('history')}
-                >
-                  <History />
-                </button>
-                <Show when={!doc().spreadsheet && !doc().dashboard}>
-                  <button
-                    type="button"
-                    class="docs-icon"
-                    aria-label={t('export')}
-                    title={t('export')}
-                    onClick={download}
-                  >
-                    <Download />
-                  </button>
-                </Show>
-                <Show when={props.write && doc().owner && !w.suggesting()}>
-                  <Show
-                    when={!doc().archived}
-                    fallback={
-                      <button
-                        type="button"
-                        class="docs-icon"
-                        aria-label={t('restore')}
-                        title={t('restore')}
-                        onClick={() =>
-                          void w.mutate({ archived: false }).then((ok) => {
-                            if (ok) setFilter('all');
-                          })
-                        }
-                      >
-                        <RotateCcw />
-                      </button>
-                    }
-                  >
-                    <button
-                      type="button"
-                      class="docs-icon"
-                      aria-label={t('share')}
-                      title={t('share')}
-                      onClick={() => void show('share')}
-                    >
-                      <Share2 />
-                    </button>
-                    <button
-                      type="button"
-                      class="docs-icon"
-                      aria-label={t('archive')}
-                      title={t('archive')}
-                      onClick={() => void show('archive')}
-                    >
-                      <Archive />
-                    </button>
-                  </Show>
-                </Show>
-              </header>
-              <Show when={w.suggesting()}>
-                <SuggestionBar w={w} t={t} />
-              </Show>
-              <Show when={broken()}>
-                <div class="docs-warning" role="status">
-                  <span>{t('brokenLink')}</span>
-                  <Button size="sm" variant="ghost" onClick={() => setBroken(false)}>
-                    {i18n.t('common.actions.close')}
-                  </Button>
-                </div>
-              </Show>
-              <Show when={w.remote() || w.failure()}>
-                <div class="docs-warning" role="alert">
-                  <span>{t(w.remote() ? 'conflict' : w.failure()!)}</span>
-                  <Show when={w.rejectedBoard()}>
-                    <Button size="sm" variant="ghost" onClick={() => void show('compare')}>
-                      {t('compare')}
-                    </Button>
-                  </Show>
-                  <Button size="sm" variant="outline" onClick={() => (w.remote() ? void show('compare') : retry())}>
-                    {t(w.remote() ? 'compare' : 'retry')}
-                  </Button>
-                </div>
-              </Show>
-              <Show when={!w.remote() && !w.failure() && !w.suggesting() && w.proposalID()}>
-                {(id) => (
-                  <div class="docs-suggestion" role="status">
-                    <Sparkles size={16} aria-hidden="true" />
-                    <span>{t('review')}</span>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      disabled={w.busy() || w.composing() || !props.ready}
-                      onClick={() => void show('review', id())}
-                    >
-                      {t('compare')}
-                    </Button>
-                  </div>
-                )}
-              </Show>
+              <Show when={!doc().dashboard}>{resourceHeader(doc)}</Show>
               <Show
                 when={!doc().spreadsheet && !doc().dashboard}
                 fallback={
@@ -938,6 +983,11 @@ export function DocsLibrary(
                         }
                       >
                         <Dashboard
+                          header={(tools) => resourceHeader(doc, tools)}
+                          history={() => void show('history')}
+                          archive={
+                            props.write && doc().owner && !doc().archived ? () => void show('archive') : undefined
+                          }
                           w={w}
                           t={t}
                           follow={follow}

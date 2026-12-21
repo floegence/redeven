@@ -2,6 +2,9 @@ import type { RedevenLocale } from '../localeMeta';
 export type SheetLabel = keyof (typeof sheets)['en-US'];
 export const sheets = {
   'en-US': {
+    sheetMoreValues: 'Show more values',
+    sheetSaveProblem: 'Save failed',
+    sheetSaveConflict: 'Version conflict',
     sheetDerived: 'Calculated',
     sheetOperator: 'Operator',
     sheetDerivedHint: 'Combine earlier metrics after aggregation. % returns a percentage ratio.',
@@ -281,6 +284,9 @@ export const sheets = {
     sheetExcelBlocked: 'Export failed. Check the saved version and external formulas.',
   },
   'zh-CN': {
+    sheetMoreValues: '显示更多选项',
+    sheetSaveProblem: '保存失败',
+    sheetSaveConflict: '版本冲突',
     sheetDerived: '计算指标',
     sheetOperator: '运算符',
     sheetDerivedHint: '汇总后对前面的指标进行运算。% 表示两个指标的百分比。',
@@ -557,6 +563,9 @@ export const sheets = {
     sheetExcelBlocked: '导出失败，请检查保存状态以及引用外部资源的公式。',
   },
   'zh-TW': {
+    sheetMoreValues: '顯示更多選項',
+    sheetSaveProblem: '儲存失敗',
+    sheetSaveConflict: '版本衝突',
     sheetDerived: '計算指標',
     sheetOperator: '運算子',
     sheetDerivedHint: '彙總後運算先前的指標。% 代表兩項指標的百分比。',
@@ -833,6 +842,9 @@ export const sheets = {
     sheetExcelBlocked: '匯出失敗，請檢查儲存狀態與外部參照公式。',
   },
   'ja-JP': {
+    sheetMoreValues: 'さらに表示',
+    sheetSaveProblem: '保存できません',
+    sheetSaveConflict: 'バージョンの競合',
     sheetDerived: '計算指標',
     sheetOperator: '演算子',
     sheetDerivedHint: '集計後に前の指標を計算します。% は比率を百分率で表します。',
@@ -1111,6 +1123,9 @@ export const sheets = {
     sheetExcelBlocked: '出力できません。保存状態と外部参照を確認してください。',
   },
   'ko-KR': {
+    sheetMoreValues: '값 더 보기',
+    sheetSaveProblem: '저장 실패',
+    sheetSaveConflict: '버전 충돌',
     sheetDerived: '계산 지표',
     sheetOperator: '연산자',
     sheetDerivedHint: '집계 후 이전 지표를 계산합니다. %는 비율을 백분율로 표시합니다.',
@@ -1389,6 +1404,9 @@ export const sheets = {
     sheetExcelBlocked: '내보내기 실패. 저장 상태와 외부 수식을 확인하세요.',
   },
   'de-DE': {
+    sheetMoreValues: 'Weitere Werte anzeigen',
+    sheetSaveProblem: 'Speichern fehlgeschlagen',
+    sheetSaveConflict: 'Versionskonflikt',
     sheetDerived: 'Berechnet',
     sheetOperator: 'Operator',
     sheetDerivedHint: 'Berechnet aus vorherigen Kennzahlen nach Aggregation. % liefert den Anteil in Prozent.',
@@ -1669,6 +1687,9 @@ export const sheets = {
     sheetExcelBlocked: 'Export fehlgeschlagen. Gespeicherte Version und externe Formeln prüfen.',
   },
   'fr-FR': {
+    sheetMoreValues: 'Afficher plus de valeurs',
+    sheetSaveProblem: 'Échec de l’enregistrement',
+    sheetSaveConflict: 'Conflit de versions',
     sheetDerived: 'Calculé',
     sheetOperator: 'Opérateur',
     sheetDerivedHint: 'Combine les indicateurs précédents après agrégation. % donne le rapport en pourcentage.',
@@ -1950,6 +1971,9 @@ export const sheets = {
     sheetExcelBlocked: 'Échec de l’export. Vérifiez la version enregistrée et les formules externes.',
   },
   'es-ES': {
+    sheetMoreValues: 'Mostrar más valores',
+    sheetSaveProblem: 'Error al guardar',
+    sheetSaveConflict: 'Conflicto de versiones',
     sheetDerived: 'Calculada',
     sheetOperator: 'Operador',
     sheetDerivedHint: 'Combina métricas anteriores tras la agregación. % calcula la proporción porcentual.',
@@ -2228,6 +2252,9 @@ export const sheets = {
     sheetExcelBlocked: 'Error al exportar. Revisa la versión guardada y las fórmulas externas.',
   },
   'pt-BR': {
+    sheetMoreValues: 'Mostrar mais valores',
+    sheetSaveProblem: 'Falha ao salvar',
+    sheetSaveConflict: 'Conflito de versões',
     sheetDerived: 'Calculada',
     sheetOperator: 'Operador',
     sheetDerivedHint: 'Combine métricas anteriores após a agregação. % calcula a proporção percentual.',
@@ -2506,6 +2533,9 @@ export const sheets = {
     sheetExcelBlocked: 'Falha ao exportar. Verifique a versão salva e as fórmulas externas.',
   },
   'ru-RU': {
+    sheetMoreValues: 'Показать ещё значения',
+    sheetSaveProblem: 'Ошибка сохранения',
+    sheetSaveConflict: 'Конфликт версий',
     sheetDerived: 'Расчётный',
     sheetOperator: 'Оператор',
     sheetDerivedHint: 'После агрегации используются предыдущие показатели. % вычисляет отношение в процентах.',
