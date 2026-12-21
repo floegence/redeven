@@ -5,6 +5,7 @@ import '../ui/widgets/terminal-workspace.css';
 import { afterEach, expect, it } from 'vitest';
 import { render } from 'solid-js/web';
 import { redevenShellPresets } from '../../../../../desktop/src/shared/appearanceFields';
+import palette from './interaction-palette.css?raw';
 import { selectionColors } from './selectionContrast.test-support';
 
 const root = document.documentElement;
@@ -85,4 +86,30 @@ it('resolves a custom navigation color independently from the action and task co
   roles.forEach((role, index) => expect(color(role), role).not.toBe(initial[index]));
   expect(color('--redeven-running')).toBe(activity);
   expect(color('--primary')).toBe(color('--warning'));
+});
+
+it('uses the local palette inside a plugin shadow root, even when the shell has the opposite mode', () => {
+  root.classList.add('light');
+  const host = document.createElement('div');
+  document.body.append(host);
+  const shadow = host.attachShadow({ mode: 'open' });
+  const styles = document.createElement('style');
+  styles.textContent = palette;
+  const plugin = document.createElement('div');
+  plugin.dataset.floeTheme = '';
+  plugin.className = 'redeven-plugin-flower dark';
+  plugin.style.cssText = [
+    '--background: black', '--foreground: white', '--muted-foreground: silver',
+    '--activity-bar-foreground-active: skyblue', '--success: limegreen', '--info: initial',
+    'color: var(--redeven-choice-fg)', 'background: var(--redeven-choice-bg)',
+  ].join(';');
+  shadow.append(styles, plugin);
+  const { background, contrast, mix, rgba } = selectionColors();
+  const choice = background(plugin);
+  const activity = getComputedStyle(plugin).getPropertyValue('--redeven-running').trim();
+  expect(activity).not.toBe('');
+  expect(contrast(mix(rgba(getComputedStyle(plugin).color), choice), choice)).toBeGreaterThanOrEqual(4.5);
+  plugin.style.setProperty('--activity-bar-foreground-active', 'coral');
+  expect(background(plugin)).not.toEqual(choice);
+  expect(getComputedStyle(plugin).getPropertyValue('--redeven-running').trim()).toBe(activity);
 });
