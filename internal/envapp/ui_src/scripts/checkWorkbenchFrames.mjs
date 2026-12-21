@@ -14,6 +14,7 @@ const markdownPan = ['--chromium-flower-markdown', '--webkit-flower-markdown'].i
 const flowerPan = markdownPan || ['--chromium-flower', '--webkit-flower'].includes(args[0]);
 const pressureEngine = { '--webkit-pressure': 'webkit', '--chromium-pressure': 'chromium', '--webkit-flower': 'webkit', '--chromium-flower': 'chromium', '--chromium-flower-markdown': 'chromium', '--webkit-flower-markdown': 'webkit' }[args[0]];
 const pressure = Boolean(pressureEngine);
+const displayPacedDrag = process.platform === 'darwin' && args[0] === '--webkit-pressure';
 if (pressure) args.shift();
 const dir = await mkdtemp(path.join(os.tmpdir(), 'workbench-frames-'));
 const reportName = pressure ? `workbench-${pressureEngine}-${markdownPan ? 'flower-markdown' : flowerPan ? 'flower' : 'pressure'}.json` : 'workbench-frames.json';
@@ -35,12 +36,32 @@ async function streamPointer(duration, moveAtTime) {
   await Promise.all(pending);
 }
 
-async function panUnderPressure(point, move) {
-  await streamPointer(12_000, elapsed => {
+async function panUnderPressure(page, point, move) {
+  const duration = 12_000;
+  const moveAtTime = elapsed => {
     const phase = (elapsed % 2000) / 1000;
     const fraction = Math.min(phase, 2 - phase);
     return move(point.x + 24 + Math.round(516 * fraction), point.y + Math.round(100 * fraction));
-  });
+  };
+  if (displayPacedDrag) {
+    // A free-running 10 ms timer competes with native macOS WebKit drag delivery
+    // even on an empty page. Queue the next display tick before sending each
+    // pair of trusted moves. Wall time still determines distance and duration.
+    const start = performance.now();
+    const sendPair = async () => {
+      await moveAtTime(performance.now() - start);
+      await delay(4);
+      await moveAtTime(performance.now() - start);
+    };
+    while (performance.now() - start < duration) {
+      await Promise.all([
+        page.evaluate(() => new Promise(resolve => globalThis.requestAnimationFrame(resolve))),
+        sendPair(),
+      ]);
+    }
+  } else {
+    await streamPointer(duration, moveAtTime);
+  }
   await move(point.x, point.y);
 }
 
@@ -117,6 +138,10 @@ async function sample(page, name, action, landmark, visit) {
     resolve(trace);
   })));
   const result = recordWorkbenchSample(report, {name, visit, actionMs, pressure}, trace);
+  if (displayPacedDrag && name === 'pan') {
+    // A slow display must never reduce the original 100 Hz input workload.
+    assert(result.trustedMoves >= 1200, 'expected at least 1,200 trusted moves during the 12 s drag');
+  }
   console.log(name, result.minimumFps, result.p95Ms.toFixed(1), result.maxMs.toFixed(1), actionMs);
 }
 
@@ -174,7 +199,7 @@ async function qualify() {
     move: (x, y) => page.mouse.move(x, y),
     up: () => page.mouse.up(),
   };
-  const pan = point => panUnderPressure(point, mouse.move);
+  const pan = point => panUnderPressure(page, point, mouse.move);
   const passwordInput = page.locator('input[type="password"]');
   await passwordInput.fill(accessPassword);
   await passwordInput.press('Enter');
