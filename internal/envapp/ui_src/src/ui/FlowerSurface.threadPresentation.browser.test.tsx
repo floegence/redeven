@@ -1,10 +1,11 @@
 import '../index.css';
 import './flower-feature.css';
-import { page } from 'vitest/browser';
+import { page, userEvent } from 'vitest/browser';
 import { describe, expect, it, vi } from 'vitest';
 import type { FlowerRuntimeCurrentItem, FlowerRuntimeCurrentView, FlowerThreadView } from '../../../../flower_ui/src/contracts/flowerSurfaceContracts';
 import { applyFlowerRuntimeCurrentView } from '../../../../flower_ui/src/runtimeCurrentView';
-import { adapter, deferred, liveBootstrap, renderSurfaceWithAdapterProps, thread, waitFor } from './FlowerSurface.navigation.testHarness';
+import { adapter, deferred, inputRequest, liveBootstrap, readStatus, renderSurfaceWithAdapterProps, runtimeCurrentView, thread, waitFor } from './FlowerSurface.navigation.testHarness';
+import { liveStream, publishedItem, publishedTranscript } from './FlowerSurface.publishedTranscript.testFixture';
 
 const pause = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));
 const select = (root: HTMLElement, id: string) => root.querySelector<HTMLButtonElement>(`[data-thread-id="${id}"] .flower-thread-card-select-button`)!.click();
@@ -71,7 +72,143 @@ async function fixture(options: { delayedDetail?: boolean; delayedBodies?: boole
     resolveDetail: () => detail.resolve({ thread: applyFlowerRuntimeCurrentView(target, current), current }) };
 }
 
+async function composerDestinations(questionInitiallyIdle = false) {
+  await page.viewport(1280, 900);
+  const plain = thread({ thread_id: 'plain', title: 'Plain', messages: [] });
+  const question = thread({ thread_id: 'question', title: 'Question', messages: [], status: 'waiting_user', input_request: inputRequest() });
+  const approval = thread({ thread_id: 'approval', title: 'Approval', messages: [], status: 'waiting_approval', active_run_id: 'approve-run',
+    approval_actions: [{ action_id: 'approve', origin: 'main_tool', run_id: 'approve-run', tool_id: 'test-tool', tool_name: 'terminal_exec',
+      state: 'requested', status: 'pending', requested_at_ms: 20000, can_approve: true,
+      surface_role: 'primary_action', summary: { label: 'Run tests', command: 'pnpm test' } }] });
+  const draft = thread({ thread_id: 'draft', title: 'Draft', messages: [] });
+  const peers = [plain, questionInitiallyIdle ? thread({ thread_id: 'question', title: 'Earlier', messages: [] }) : question, approval, draft];
+  const transcript = (peer: typeof plain, version = 1) => {
+    const row = publishedItem({ id: 'tail-' + peer.thread_id, kind: 'assistant', turn_id: 'previous', run_id: 'previous-run',
+      ordinal: 1, canonical_ordinal: 1, text: 'Previous paragraph.\n\n'.repeat(30) + 'Last line.' }, true);
+    return publishedTranscript(peer, [row], 0, { current: { ...runtimeCurrentView(peer, version),
+      attention: { input_count: Number(!!peer.input_request), approval_count: peer.approval_actions?.length ?? 0 } } });
+  };
+  const history = new Map(peers.map(peer => [peer.thread_id, transcript(peer)]));
+  const stream = liveStream(runtimeCurrentView(plain));
+  const announceQuestion = () => {
+    const waiting = { ...question, title_generation: 2, updated_at_ms: 3, read_status: readStatus(false, 3) };
+    history.set(question.thread_id, transcript(waiting, 3));
+    stream.envelope({ schema_version: 3, kind: 'summary.batch', summaries: [waiting] });
+  };
+  let hold: ReturnType<typeof deferred<void>> | undefined;
+  const root = renderSurfaceWithAdapterProps({ ...adapter(), listThreads: async () => peers,
+    loadHistory: async (id, request, signal) => {
+      if (hold && id === question.thread_id) await hold.promise;
+      return history.get(id)!.loadHistory(id, request, signal);
+    },
+    reading: { ...history.get('plain')!.reading, page: (id, ...args) => history.get(id)!.reading.page(id, ...args) },
+    async *connectLiveStream(input) {
+      yield { schema_version: 3, kind: 'ready', baseline_complete: true, observer_id: 'switch', summaries: peers };
+      yield* stream.connect(input);
+    },
+  }, { focusThreadRequest: { request_id: 'open', thread_id: plain.thread_id } });
+  root.style.cssText = 'width:100%;height:780px;position:relative';
+  const composer = () => root.querySelector<HTMLElement>('.flower-composer')!;
+  const tail = (id: string) => root.querySelector<HTMLElement>('[data-flower-reading-item="tail-' + id + '"]');
+  const ready = (id: string) => !preparing(root) && !!tail(id);
+  await waitFor(() => ready('plain'), 4000);
+  await document.fonts.ready;
+  await afterPaint();
+  const visit = async (id: string, mode: string, expectedGap = 0) => {
+    const frames: { mode?: string; moving: boolean; top: number; bottom: number; opacity: string; gap: number }[] = [];
+    let handle = 0;
+    const sample = () => {
+      if (ready(id)) {
+        const surface = composer();
+        frames.push({ mode: surface.checkVisibility({ visibilityProperty: true }) ? surface.dataset.flowerBottomMode : undefined,
+          moving: surface.hasAttribute('data-flower-composer-motion'),
+          top: surface.getBoundingClientRect().top, bottom: tail(id)!.getBoundingClientRect().bottom,
+          opacity: getComputedStyle(surface).opacity, gap: bottomDistance(root) });
+      }
+      handle = requestAnimationFrame(sample);
+    };
+    sample();
+    try {
+      await userEvent.click(root.querySelector<HTMLButtonElement>('[data-thread-id="' + id + '"] .flower-thread-card-select-button')!);
+      await waitFor(() => frames.length >= 24, 4000);
+    } finally { cancelAnimationFrame(handle); }
+    const final = frames.at(-1)!;
+    expect(final.mode).toBe(mode);
+    expect(frames.find(frame => frame.moving || frame.mode !== mode || frame.opacity !== '1' || Math.abs(frame.gap - expectedGap) > 1
+      || Math.abs(frame.top - final.top) > 1 || Math.abs(frame.bottom - final.bottom) > 1), id).toBeUndefined();
+  };
+  return { root, visit, composer, ready, announceQuestion, delayQuestion: () => (hold = deferred<void>()) };
+}
+
 describe('Redi destination presentation', () => {
+  it.each([['question', 'input_request'], ['approval', 'approval']])('presents a static %s composer in both directions on cold and cached switches', async (id, mode) => {
+    const { visit } = await composerDestinations();
+    for (const peer of [id, 'plain', id, 'plain']) await visit(peer, peer === id ? mode : 'chat');
+  });
+
+  it('restores a multiline composer without borrowing the previous thread height', async () => {
+    const { root, visit, composer, ready } = await composerDestinations();
+    select(root, 'draft');
+    await waitFor(() => ready('draft'));
+    const editor = composer().querySelector('textarea')!;
+    const value = 'Keep my draft.\n'.repeat(6);
+    editor.value = value;
+    editor.dispatchEvent(new Event('input', { bubbles: true }));
+    await waitFor(() => editor.clientHeight > 90 && !composer().hasAttribute('data-flower-composer-motion'));
+    await visit('plain', 'chat');
+    await visit('draft', 'chat');
+    expect(composer().querySelector('textarea')?.value).toBe(value);
+    expect(composer().querySelector('textarea')!.clientHeight).toBeGreaterThan(90);
+  });
+
+  it('keeps the reading position when restoring a cached question after visiting an approval', async () => {
+    const { root, visit } = await composerDestinations();
+    await visit('question', 'input_request');
+    const node = viewport(root);
+    node.dispatchEvent(new WheelEvent('wheel', { deltaY: -180, bubbles: true }));
+    node.scrollTop -= 180;
+    node.dispatchEvent(new Event('scroll'));
+    await afterPaint();
+    const gap = bottomDistance(root);
+    expect(gap).toBeGreaterThan(150);
+    await visit('approval', 'approval');
+    await visit('question', 'input_request', gap);
+  });
+
+  it('ignores the delayed question after switching to an approval', async () => {
+    const { root, visit, composer, delayQuestion } = await composerDestinations();
+    const pending = delayQuestion();
+    select(root, 'question');
+    try {
+      await waitFor(() => !!root.querySelector('[data-flower-selected-thread-id="question"]') && preparing(root));
+      await visit('approval', 'approval');
+    } finally { pending.resolve(); }
+    await afterPaint();
+    expect(composer().dataset.flowerBottomMode).toBe('approval');
+    expect(composer().hasAttribute('data-flower-composer-motion')).toBe(false);
+    await visit('question', 'input_request');
+  });
+
+  it.each(['cold', 'outdated'])('does not expose a provisional chat composer for a delayed %s waiting destination', async state => {
+    const { root, composer, ready, delayQuestion, visit, announceQuestion } = await composerDestinations(state === 'outdated');
+    if (state === 'outdated') {
+      await visit('question', 'chat');
+      await visit('plain', 'chat');
+      announceQuestion();
+      await waitFor(() => !!root.querySelector('[data-thread-id="question"]')?.textContent?.includes('Question'));
+    }
+    const pending = delayQuestion();
+    select(root, 'question');
+    try {
+      await waitFor(() => !!root.querySelector('[data-flower-selected-thread-id="question"]') && preparing(root));
+      await afterPaint();
+      expect(composer().dataset.flowerBottomMode !== 'chat' || !composer().checkVisibility({ visibilityProperty: true })).toBe(true);
+    } finally { pending.resolve(); }
+    await waitFor(() => ready('question'));
+    expect(composer().dataset.flowerBottomMode).toBe('input_request');
+    expect(composer().hasAttribute('data-flower-composer-motion')).toBe(false);
+  });
+
   it('presents the verified latest reply while an earlier visible body is still in flight', async () => {
     const { root, loadHistoryItem, bodies } = await fixture({ completeTail: true, delayedBodies: true });
     try {

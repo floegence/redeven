@@ -121,6 +121,25 @@ func TestServerFlowerFoldedToolsInBrowser(t *testing.T) {
 	}
 }
 
+func TestServerFlowerWaitingThreadInBrowser(t *testing.T) {
+	var calls atomic.Int32
+	runDraftBrowser(t, t.TempDir(), time.Minute, "qualify_flower_draft_publication.mjs", []string{}, nil, func(_ context.Context, writer http.ResponseWriter, _ *http.Request) {
+		if calls.Add(1) != 1 {
+			t.Error("navigation must not submit another turn or resolve the question")
+			return
+		}
+		emit := draftEventWriter(t, writer)
+		args := `{"evidence_refs":[],"questions":[{"id":"channel","header":"Channel","question":"Which channel should I use?","response_mode":"select_or_write","is_secret":false,"choices":[{"choice_id":"blue","label":"Blue"},{"choice_id":"green","label":"Green"}]}]}`
+		item := map[string]any{"type": "function_call", "id": "ask", "call_id": "ask_channel", "name": "user_ask", "arguments": args}
+		emit(map[string]any{"type": "response.output_item.added", "output_index": 0, "item": item})
+		emit(map[string]any{"type": "response.output_item.done", "output_index": 0, "item": item})
+		emit(map[string]any{"type": "response.completed", "response": map[string]any{"id": "channel", "status": "completed", "model": "gpt-5-mini"}})
+	})
+	if calls.Load() != 1 {
+		t.Fatalf("expected one question, got %d requests", calls.Load())
+	}
+}
+
 func TestServerFlowerPausedDraftInBrowser(t *testing.T) {
 	parts := []string{"Paused draft before timeout.", "Recovered after idle timeout.", "Stop this separate reply."}
 	var attempts, stops atomic.Int32

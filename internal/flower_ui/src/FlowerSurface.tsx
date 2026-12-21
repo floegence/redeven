@@ -1278,6 +1278,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const [subagentTailReveal, setSubagentTailReveal] = createSignal('');
   const subagentTailPreparing = () => Boolean(subagentTailReveal() && subagentTailReveal() === activeSubagentID());
   const [selectedThreadTailReveal, setSelectedThreadTailReveal] = createSignal<SelectedThreadTailReveal | null>(null);
+  const [loadingComposerChoices, setLoadingComposerChoices] = createSignal(false);
   // Receipt provenance belongs to the two visible presentations, not durable
   // history. A restore revision survives batched baseline/live handoffs.
   const selectedTimeline = createFlowerTimelineReceipt(() => transcriptScroll.contentPublished());
@@ -1637,7 +1638,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const transcriptScroll = createFlowerTranscriptScroll({
     document: () => mainReading.current()?.document,
     liveContentGrowing: () => selectedThreadLiveStatus() === 'running',
-    paceViewportContraction: () => bottomActionMode() === 'input_request',
+    paceViewportContraction: () => bottomActionMode() === 'input_request' && !!composerSurfaceRef?.hasAttribute('data-flower-composer-motion'),
     preparing: () => selectedThreadTailPreparing(),
     canFollowLatest: () => (selectedThreadHasContent() || selectedThreadHasLiveProgress() || visibleTransportOutbox().length > 0 || composerPreviews().length > 0),
     onUserInteraction: () => {
@@ -1740,9 +1741,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   };
   const settleSelectedThreadTailReveal = (threadID: string, sequence: number) => {
     if (!selectedThreadTailRevealIsCurrent(threadID, sequence)) return;
-    if (threadLoadError()) { cancelSelectedThreadTailReveal(); return; }
-    if (!selectedThread() || !selectedThreadTailReveal()?.baselineReady) return;
-    if (mainReading.failure()) { cancelSelectedThreadTailReveal(); return; }
+    if (threadLoadError() || mainReading.failure()) { cancelSelectedThreadTailReveal(); return; }
+    if (!selectedThread() || !selectedThreadTailReveal()?.baselineReady || loadingComposerChoices()) return;
     if (props.adapter.reading ? !mainReading.current()?.prepared : !parentEventReading.initialReady()) return;
     const edit = messageEdits().get(threadID);
     if (edit) {
@@ -2014,6 +2014,14 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     !selectedThreadReadOnly() && !selectedThreadDetailPending() && !threadLoadError()
     && liveSyncState().status !== 'reconnecting'
   ));
+  const waitingForDecision = (status?: FlowerThreadSnapshot['status']) => status === 'waiting_user' || status === 'waiting_approval';
+  const composerAwaitingDecision = createMemo(() => {
+    if (selectedThreadTailPreparing() && loadingComposerChoices()) return true;
+    const awaitingBaseline = selectedThreadTailPreparing() && !selectedThreadTailReveal()?.baselineReady;
+    if (threadLoadError() || (!selectedThreadDetailPending() && !awaitingBaseline)) return false;
+    const status = selectedThreadSummary()?.status;
+    return !status || waitingForDecision(status) || waitingForDecision(selectedThread()?.status);
+  });
   const selectedThreadHasContent = createMemo(() => {
     mainReading.revision();
     if (mainReading.current()?.document.rows(readingRoot).length) return true;
@@ -6006,10 +6014,14 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const sequence = claimedSequence ?? ++threadLoadSequence;
     const interruptionRevision = transcriptScroll.userInterruptionRevision();
     const cached = threadCache().views.get(tid);
-    const detailAvailable = Boolean(cached);
-    const unavailable = threadCache().summaries.get(tid)?.summary_unavailable?.code === 'authority_corrupt';
-    const warm = detailAvailable && !messageEdits().has(tid) && !threadCache().summaries.get(tid)?.summary_unavailable && mainReading.hasWindow(tid);
-    const refreshNeeded = !unavailable && (!cached || Boolean(props.adapter.loadHistory || revalidateWarmDetail
+    const detailAvailable = cached !== undefined;
+    const summary = threadCache().summaries.get(tid);
+    const unavailable = summary?.summary_unavailable?.code === 'authority_corrupt';
+    const warm = detailAvailable && !messageEdits().has(tid) && !summary?.summary_unavailable && mainReading.hasWindow(tid);
+    const staleDecision = warm && (waitingForDecision(summary?.status) || waitingForDecision(cached.thread.status))
+      && !canUseCachedDetail(tid, 'history');
+    const prepare = !warm || staleDecision || !!cached.thread.input_request;
+    const refreshNeeded = !unavailable && (!cached || staleDecision || Boolean(props.adapter.loadHistory || revalidateWarmDetail
       || threadNeedsFileActivityTargets(cached.thread)
       || needsThreadDetail(tid)));
     if (selectedThreadID() !== tid) { mainReading.remember(); sideChats.remember(); }
@@ -6023,8 +6035,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       if (!started) resetHistoryReading(tid, edit ? { anchor_id: edit.target.item_id, direction: 'around', limit: 50 } : {});
       setThreadLoadError('');
       transcriptScroll.startFollowing();
-      if (warm) setSelectedThreadTailReveal(null);
-      else beginSelectedThreadTailReveal(tid, sequence, !refreshNeeded);
+      if (prepare) beginSelectedThreadTailReveal(tid, sequence, !refreshNeeded || (warm && !staleDecision));
+      else setSelectedThreadTailReveal(null);
       // ThreadCache remains the single owner of the committed conversation identity.
       setSelectedThreadID(tid);
     });
@@ -6040,9 +6052,11 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     }
     if (detailAvailable) {
       queueMicrotask(() => {
-        if (warm && sequence === threadLoadSequence && selectedThreadID() === tid && transcriptScroll.userInterruptionRevision() === interruptionRevision) {
+        if (prepare) {
+          if (selectedThreadTailRevealIsCurrent(tid, sequence)) transcriptScroll.flushLayout();
+        } else if (sequence === threadLoadSequence && selectedThreadID() === tid && transcriptScroll.userInterruptionRevision() === interruptionRevision) {
           if (!mainReading.restorePosition()) transcriptScroll.scrollToBottom({ smooth: false });
-        } else if (selectedThreadTailRevealIsCurrent(tid, sequence)) transcriptScroll.flushLayout();
+        }
       });
       if (!mobileNavigation()) requestComposerFocus(focusOwner);
       if (!refreshNeeded) return;
@@ -12253,6 +12267,20 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const browserContinuation = (request: FlowerInputRequest) => hasComputerContinuation(request)
     ? () => submitComputerContinuation(request) : undefined;
 
+  const inputChoicesPlaceholder = (composer: boolean) => {
+    if (composer) {
+      setLoadingComposerChoices(true);
+      onCleanup(() => {
+        setLoadingComposerChoices(false);
+        const pending = untrack(selectedThreadTailReveal);
+        if (pending) queueMicrotask(() => {
+          if (selectedThreadTailRevealIsCurrent(pending.threadID, pending.sequence)) transcriptScroll.flushLayout();
+        });
+      });
+    }
+    return <div class="h-20 animate-pulse rounded-md bg-muted/40" aria-hidden="true" />;
+  };
+
   const inputRequestPrompt = (
     request: Accessor<FlowerInputRequest | null | undefined>,
     options: Readonly<{ surface?: 'history' | 'composer' }> = {},
@@ -12325,7 +12353,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                       </Show>
                     </div>
                     <Show when={(question().choices?.length ?? 0) > 0 || showCustomChoice()}>
-                      <Suspense fallback={<div class="h-20 animate-pulse rounded-md bg-muted/40" aria-hidden="true" />}>
+                      <Suspense fallback={inputChoicesPlaceholder(composerSurface)}>
                         <FlowerInputChoices
                           threadID={selectedThreadID()}
                           question={choiceQuestion()}
@@ -16623,7 +16651,12 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                 data-flower-text-entry={(bottomActionMode() === 'chat' || (bottomActionMode() === 'input_request' && activeInputQuestionUsesTextEditor())) && !composerTextareaDisabled() ? 'true' : undefined}
                 ref={surface => {
                   composerSurfaceRef = surface;
-                  bindFlowerComposerMotion(surface, () => reducedMotionPreferred() || companionCollapsed());
+                  bindFlowerComposerMotion(surface, {
+                    owner: () => JSON.stringify([props.adapter.runtime.runtime_id, props.embeddedConversation?.scope, currentComposerSessionKey()]),
+                    disabled: () => reducedMotionPreferred() || !readPresentationVisible() || !livePresentationConfirmed()
+                      || !!pendingThreadSelection() || selectedThreadTailPreparing() || selectedThreadDetailPending(),
+                    measureEditor: () => composerAutosizeController?.measure(),
+                  });
                 }}
                 onFocusIn={() => setReferenceEditSessionKey(undefined)}
                 onClick={handleComposerBlankClick}
@@ -17062,7 +17095,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
   const terminalContext = () => props.embeddedConversation?.terminal?.render(displayedPermissionType(), selectedThreadHasActiveTurnEvidence());
   const [terminalStatus, setTerminalStatus] = createSignal<() => JSX.Element>();
   const composerPanel = () => (
-        <div class="flower-chat-bottom-dock" data-flower-action-layout={bottomActionMode()}>
+        <div class="flower-chat-bottom-dock" data-flower-action-layout={bottomActionMode()}
+          inert={composerAwaitingDecision()} style={{ visibility: composerAwaitingDecision() ? 'hidden' : undefined }}>
           <div class="flower-chat-bottom-dock-track">
             <Show when={!progressInConversation()}>{progressLane()}</Show>
             <div class="flower-composer-anchor">

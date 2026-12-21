@@ -1,11 +1,17 @@
-import { createEffect, onCleanup, onMount, type Accessor } from 'solid-js';
+import { createEffect, createMemo, on, onCleanup, onMount, type Accessor } from 'solid-js';
 import { createFlowerLayoutMotion } from '../flowerLayoutMotion';
 
-export function bindFlowerComposerMotion(surface: HTMLElement, disabled: Accessor<boolean>) {
+export function bindFlowerComposerMotion(surface: HTMLElement, options: {
+  owner: Accessor<string>;
+  disabled: Accessor<boolean>;
+  measureEditor: () => void;
+}) {
   onMount(() => {
     if (typeof ResizeObserver === 'undefined') return;
-    let target = surface.getBoundingClientRect();
-    let mode = surface.dataset.flowerBottomMode;
+    const owner = createMemo(options.owner);
+    const disabled = createMemo(options.disabled);
+    let target: DOMRect | undefined;
+    let mode: string | undefined;
     let frame = 0;
     const stop = () => {
       if (frame) cancelAnimationFrame(frame);
@@ -16,6 +22,7 @@ export function bindFlowerComposerMotion(surface: HTMLElement, disabled: Accesso
       surface.style.removeProperty('--flower-composer-opacity');
     };
     const measure = () => {
+      if (!target) return;
       const before = frame ? surface.getBoundingClientRect() : target;
       const changed = mode !== surface.dataset.flowerBottomMode;
       mode = surface.dataset.flowerBottomMode;
@@ -45,14 +52,21 @@ export function bindFlowerComposerMotion(surface: HTMLElement, disabled: Accesso
       advance(performance.now());
     };
     const size = new ResizeObserver(() => {
-      if (!frame) target = surface.getBoundingClientRect();
+      if (frame) return;
+      mode = surface.dataset.flowerBottomMode;
+      target = surface.getBoundingClientRect();
     });
-    size.observe(surface);
     const content = new MutationObserver(records => {
       if (records.some(record => record.target !== surface || record.attributeName !== 'style')) measure();
     });
     content.observe(surface, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-flower-bottom-mode', 'style'] });
-    createEffect(() => { if (disabled()) stop(); });
+    createEffect(on([owner, disabled], () => {
+      stop();
+      target = undefined;
+      size.disconnect();
+      options.measureEditor();
+      if (!disabled()) size.observe(surface);
+    }));
     onCleanup(() => { size.disconnect(); content.disconnect(); stop(); });
   });
 }

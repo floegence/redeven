@@ -1,12 +1,19 @@
 import { expect, it } from 'vitest';
 import { commands } from 'vitest/browser';
 
-it('keeps replies, tool previews and inspected details visible through publication over HTTP and SSE', async () => {
+it('keeps replies, tools, inspected details and waiting-thread navigation stable over HTTP and SSE', async () => {
   type Metrics = { publicationFrames: number; editedFrames: number; drift: number }
+    | { liveFrames: number; switchFrames: number; drift: number }
     | { foldedFrames: number; detailFrames: number; drift: number; reads: number };
   const browser = commands as unknown as { qualifyDraft(): Promise<Metrics> };
   const result = await browser.qualifyDraft();
   console.info(JSON.stringify(result));
+  if ('switchFrames' in result) {
+    expect(result.liveFrames).toBeGreaterThan(0);
+    expect(result.switchFrames).toBe(96);
+    expect(result.drift).toBeLessThanOrEqual(1);
+    return;
+  }
   if ('foldedFrames' in result) {
     expect(result.foldedFrames).toBeGreaterThan(1);
     expect(result.detailFrames).toBeGreaterThanOrEqual(20);

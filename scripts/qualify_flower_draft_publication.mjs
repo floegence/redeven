@@ -92,7 +92,67 @@ async function qualifyFoldedTools(page, url, thread, files) {
     drift: Math.max(...samples.map(sample => sample.drift)), reads: initialReads };
 }
 
-export async function qualifyDraftPublication(page, { url, thread, parts: segments, test }) {
+async function qualifyWaitingThread(page, url, thread, peer) {
+  await page.evaluate(() => {
+    window.questionMotion = 0;
+    const sample = () => {
+      if (document.querySelector('[data-flower-bottom-mode="input_request"][data-flower-composer-motion]')) window.questionMotion++;
+      window.questionFrame = requestAnimationFrame(sample);
+    };
+    sample();
+  });
+  const sent = await page.request.post(url + '/_redeven_proxy/api/ai/threads/' + thread + '/turns', {
+    data: { client_request_id: 'waiting-switch', input: { text: 'Previous paragraph.\n\n'.repeat(35) + 'Ask about the channel.' } },
+  });
+  assert.equal(sent.status(), 202, await sent.text());
+  const choice = page.locator('.flower-input-request-choice').filter({ hasText: 'Green' });
+  await choice.waitFor();
+  await page.locator('[data-flower-composer-motion]').waitFor({ state: 'detached' });
+  const liveFrames = await page.evaluate(() => {
+    cancelAnimationFrame(window.questionFrame);
+    return window.questionMotion;
+  });
+  assert.ok(liveFrames > 0, 'Live question did not animate');
+  await choice.click();
+  let switchFrames = 0, drift = 0;
+  for (const id of [peer, thread, peer, thread]) {
+    await page.evaluate(target => {
+      window.destinationFrames = [];
+      const sample = () => {
+        const viewport = document.querySelector('.flower-chat-transcript');
+        if (document.querySelector('main')?.dataset.flowerSelectedThreadId === target && viewport && !viewport.dataset.flowerTailPreparing) {
+          const composer = document.querySelector('.flower-composer');
+          const question = [...viewport.querySelectorAll('[data-flower-reading-item]')].find(row => row.textContent.includes('Ask about the channel.'));
+          window.destinationFrames.push({ mode: composer.dataset.flowerBottomMode, moving: composer.hasAttribute('data-flower-composer-motion'),
+            visible: composer.checkVisibility({ visibilityProperty: true }), question: question?.getBoundingClientRect().bottom,
+            opacity: getComputedStyle(composer).opacity, top: composer.getBoundingClientRect().top,
+            gap: viewport.scrollHeight - viewport.scrollTop - viewport.clientHeight,
+            selected: composer.querySelector('.flower-input-request-choice-selected')?.textContent });
+        }
+        if (window.destinationFrames.length < 24) requestAnimationFrame(sample);
+      };
+      sample();
+    }, id);
+    await page.locator('[data-thread-id=' + JSON.stringify(id) + '] .flower-thread-card-select-button').click();
+    await page.waitForFunction(() => window.destinationFrames.length === 24);
+    const frames = await page.evaluate(() => window.destinationFrames);
+    switchFrames += frames.length;
+    for (const frame of frames) {
+      assert.equal(frame.mode, id === thread ? 'input_request' : 'chat');
+      if (id === thread) {
+        assert.match(frame.selected ?? '', /Green/);
+        assert.ok(Number.isFinite(frame.question), 'Missing the waiting turn');
+        drift = Math.max(drift, Math.abs(frame.question - frames[0].question));
+      }
+      assert.ok(frame.visible && !frame.moving && frame.opacity === '1', JSON.stringify(frame));
+      drift = Math.max(drift, Math.abs(frame.gap), Math.abs(frame.top - frames[0].top));
+    }
+  }
+  assert.ok(drift <= 1, 'Thread entry moved by ' + drift + 'px');
+  return { liveFrames, switchFrames, drift };
+}
+
+export async function qualifyDraftPublication(page, { url, thread, peer, parts: segments, test }) {
   const intermediate = process.env.REDEVEN_DRAFT_PUBLICATION_SCHEDULE === 'intermediate';
   const parts = segments.slice(0, 2);
   const edits = segments.slice(2);
@@ -106,6 +166,11 @@ export async function qualifyDraftPublication(page, { url, thread, parts: segmen
   });
   await page.goto(`${url}/?cpu=1&edit-reads=1&thread=${thread}`, { waitUntil: 'domcontentloaded' });
   await page.locator(`main[data-flower-selected-thread-id="${thread}"][data-flower-selected-thread-loading="false"]`).waitFor();
+  if (test === 'TestServerFlowerWaitingThreadInBrowser') {
+    const metrics = await qualifyWaitingThread(page, url, thread, peer);
+    assert.deepEqual(errors, []);
+    return metrics;
+  }
   if (test === 'TestServerFlowerFoldedToolsInBrowser') {
     const metrics = await qualifyFoldedTools(page, url, thread, segments);
     assert.deepEqual(errors, []);

@@ -171,6 +171,7 @@ export function createFlowerSideConversations(options: {
   let focusReturn: HTMLElement | undefined;
   let panel: HTMLElement | undefined;
   let textarea: HTMLTextAreaElement | undefined;
+  let measureEditor: (() => void) | undefined;
   const timeline = createFlowerTimelineReceipt(() => scroll.contentPublished());
   const visibleReader = () => active() && !loading() && (options.visible?.() ?? !document.hidden);
   const historyLoading = createHistoryLoadingScope(loading);
@@ -1012,7 +1013,14 @@ export function createFlowerSideConversations(options: {
               : delivery() === 'syncing' ? copy().chat.sendAcceptedSyncing : copy().chat.pendingSending} />
         </Show>
       </div>
-      <div ref={surface => bindFlowerComposerMotion(surface, reducedMotion)} class="flower-side-compose flower-composer p-3" data-floe-input-surface="" data-floe-surface="inset" data-flower-bottom-mode="chat">
+      <div ref={surface => bindFlowerComposerMotion(surface, {
+        owner: () => {
+          const location = place();
+          return location ? draftKey(location) : '';
+        },
+        disabled: () => reducedMotion() || !visibleReader(),
+        measureEditor: () => measureEditor?.(),
+      })} class="flower-side-compose flower-composer p-3" data-floe-input-surface="" data-floe-surface="inset" data-flower-bottom-mode="chat">
         <div class="flower-composer-content">
         <Show when={draft()?.quotes.length}><ul class="flower-side-files" aria-label={copy().threadList.quotedText}><For each={draft()?.quotes}>{q => <li>
           <button type="button" class="flower-side-quote-comment" title={q.quoteComment} disabled={quoteLocked()} onClick={() => {const p=place(); if(p?.child && current(p)) setEditor({place:p, quote:q});}}>{q.quoteComment}</button>
@@ -1032,9 +1040,10 @@ export function createFlowerSideConversations(options: {
         </div>}</For>
         <Show when={incoming()}>{s => <div class="flower-side-notice"><blockquote>{s().text}</blockquote><Button size="sm" disabled={editLocked()} onClick={() => {const d=draft(); if(d){d.passages=[...d.passages,s()]; changed(); setIncoming(undefined);}}}>{copy().threadList.addToDraft}</Button> <Button size="sm" variant="ghost" onClick={()=>setIncoming(undefined)}>{copy().threadList.cancel}</Button></div>}</Show>
         <FlowerComposerEntry>
-        <FlowerComposerTextarea bindEditor={el => {
+        <FlowerComposerTextarea bindEditor={(el, autosize) => {
           textarea = el;
-          onCleanup(() => { if (textarea === el) textarea = undefined; });
+          measureEditor = autosize.measure;
+          onCleanup(() => { if (textarea === el) { textarea = undefined; measureEditor = undefined; } });
         }} rows={1} placeholder={resumeTarget() ? copy().chat.resumePlaceholder : place()?.child ? copy().chat.composerPlaceholder(composerQueueShortcut()) : copy().chat.placeholder}
           aria-label={copy().chat.placeholder} readOnly={editLocked()} value={draft()?.question || ''}
           onInput={e => {const d=draft();if(d && !editLocked()){d.question=e.currentTarget.value; changed();}}}
