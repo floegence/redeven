@@ -12,7 +12,6 @@ export const ACTIVITY_BUILTINS = [
   'containers',
   'tessiven',
   'automation',
-  'dashboard',
   'docs',
   'projects',
 ] as const;
@@ -31,6 +30,15 @@ const normalize = (value: unknown): string[] =>
   Array.isArray(value)
     ? [...new Set(value.filter((entry): entry is string => typeof entry === 'string' && entry.trim() !== ''))]
     : [];
+export function normalizeActivityBar<T extends BarPlacement>(bar: T): T {
+  const keep = (id: string) => id !== 'dashboard';
+  if (!bar.hidden.includes('dashboard') && !bar.order.includes('dashboard')) return bar;
+  return {
+    ...bar,
+    hidden: bar.hidden.filter(keep),
+    order: bar.order.filter(keep),
+  };
+}
 const normalizeBar = (value: unknown): BarPlacement => {
   const record = value && typeof value === 'object' ? (value as Partial<BarPlacement>) : {};
   return { hidden: normalize(record.hidden), order: normalize(record.order) };
@@ -38,18 +46,25 @@ const normalizeBar = (value: unknown): BarPlacement => {
 export const navigationPlacementStorageKey = (environmentID: string) =>
   `redeven.navigation-placement:${environmentID.trim() || 'default'}`;
 export function loadNavigationPlacements(environmentID: string | null): NavigationPlacements {
-  if (environmentID === null) return { activity: { hidden: defaultActivityHidden, order: [] }, workbench: { hidden: [], order: [] } };
+  if (environmentID === null)
+    return { activity: { hidden: defaultActivityHidden, order: [] }, workbench: { hidden: [], order: [] } };
   const saved = readRendererScopedUIStorageJSON<{
     version?: unknown;
     activity?: unknown;
     workbench?: unknown;
   } | null>(navigationPlacementStorageKey(environmentID), null);
-  if (saved?.version === 1)
-    return {
-      activity: normalizeBar(saved.activity),
-      workbench: normalizeBar(saved.workbench),
-    };
   const legacyPins = loadActivityBuiltinPins(activityBuiltinPinsStorageKey(environmentID));
+  if (saved?.version === 1) {
+    const bar = normalizeBar(saved.activity);
+    const activity = normalizeActivityBar(bar);
+    if (activity !== bar) {
+      writeRendererScopedUIStorageJSON(navigationPlacementStorageKey(environmentID), {
+        ...saved,
+        activity: { ...(saved.activity as object), ...activity },
+      });
+    }
+    return { activity, workbench: normalizeBar(saved.workbench) };
+  }
   return {
     activity: {
       hidden: defaultActivityHidden.filter((id) => !legacyPins.includes(id)),
@@ -61,7 +76,7 @@ export function loadNavigationPlacements(environmentID: string | null): Navigati
 export function saveNavigationPlacements(environmentID: string, value: NavigationPlacements): void {
   writeRendererScopedUIStorageJSON(navigationPlacementStorageKey(environmentID), {
     version: 1,
-    activity: normalizeBar(value.activity),
+    activity: normalizeActivityBar(normalizeBar(value.activity)),
     workbench: normalizeBar(value.workbench),
   });
 }

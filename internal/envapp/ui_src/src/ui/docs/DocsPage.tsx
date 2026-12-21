@@ -80,11 +80,10 @@ import './teams.css';
 
 import { ExcelImport } from './ExcelImport';
 import type { SheetLink } from './sheetLinks';
-import BoardHome from './BoardHome';
 import Dashboard from './Dashboard';
 import BoardSetup, { type Launch } from './BoardSetup';
 const SheetsEditor = lazy(() => import('./SheetsEditor'));
-type Navigation = { studio?: boolean; request?: DocumentRequest; consumed?: (request: DocumentRequest) => void };
+type Navigation = { request?: DocumentRequest; consumed?: (request: DocumentRequest) => void };
 export default function DocsPage(props: { visible: boolean } & Navigation) {
   const env = useEnvContext();
   const i18n = useI18n();
@@ -116,7 +115,6 @@ export default function DocsPage(props: { visible: boolean } & Navigation) {
       {(actor) => (
         <DocsLibrary
           scope={actor}
-          studio={props.studio}
           request={props.request}
           consumed={props.consumed}
           visible={props.visible}
@@ -267,6 +265,13 @@ export function DocsLibrary(
   let newTitle = false;
   const destination = () => w.destination(filter());
   const canCreate = () => !w.suggesting() && (!destination() || ['owner', 'editor'].includes(destination()!.role));
+  function createDashboard() {
+    const dest = destination();
+    const name = dest
+      ? [dest.space.name, dest.folder?.name].filter(Boolean).join(' / ')
+      : w.folders().find((f) => f.id === filter())?.name;
+    setup({ place: name ? { id: filter(), name, team: !!dest } : undefined });
+  }
   const folder = () => w.folders().find((f) => f.id === filter())?.id;
   createEffect(() => {
     if (
@@ -292,7 +297,7 @@ export function DocsLibrary(
   };
   createEffect(
     on(w.loaded, (loaded) => {
-      if (props.studio || !loaded || w.head() || w.busy() || props.request?.scope === props.scope) return;
+      if (!loaded || w.head() || w.busy() || props.request?.scope === props.scope) return;
       const last = readRendererScopedUIStorageItem(key);
       const first =
         w.library().find((row) => row.id === last && !row.archived) ??
@@ -325,7 +330,7 @@ export function DocsLibrary(
         setCollapsed(false);
         return;
       }
-      if (!props.studio) writeRendererScopedUIStorageItem(key, doc.id);
+      writeRendererScopedUIStorageItem(key, doc.id);
       if (newTitle) {
         newTitle = false;
         queueMicrotask(() => title?.focus());
@@ -346,6 +351,13 @@ export function DocsLibrary(
     untrack(() => {
       props.consumed?.(req);
       if (req.scope !== props.scope) return;
+      if ('library' in req) {
+        showLibrary();
+        setKind(req.library);
+        setCollapsed(false);
+        setDetail(false);
+        return;
+      }
       void w.open(req.id).then((ok) => {
         if (!ok || w.head()?.id !== req.id || props.request || !props.visible) return;
         setDetail(true);
@@ -592,18 +604,9 @@ export function DocsLibrary(
   const resourceHeader = (doc: Accessor<Snapshot>, tools?: JSX.Element) => (
     <>
       <header data-dashboard={!!doc().dashboard} data-workbook={!!doc().spreadsheet || !!doc().dashboard}>
-        <button
-          class="docs-icon"
-          type="button"
-          aria-label={t(props.studio ? 'sheetBoards' : 'access')}
-          title={t(props.studio ? 'sheetBoards' : 'access')}
-          disabled={props.studio && (w.suggesting() || w.busy())}
-          onClick={() => (props.studio ? void w.leave() : toggleLibrary())}
-        >
-          <Show when={!props.studio} fallback={<ArrowLeft />}>
-            <span class="docs-panel-control">{collapsed() ? <PanelLeft /> : <PanelLeftClose />}</span>
-            <ArrowLeft class="docs-return" />
-          </Show>
+        <button class="docs-icon" type="button" aria-label={t('access')} title={t('access')} onClick={toggleLibrary}>
+          <span class="docs-panel-control">{collapsed() ? <PanelLeft /> : <PanelLeftClose />}</span>
+          <ArrowLeft class="docs-return" />
         </button>
         <ResourceIcon kind={resourceKind(doc())} size={22} />
         <span
@@ -912,7 +915,7 @@ export function DocsLibrary(
       ref={container}
       class="docs-page"
       aria-label={t('title')}
-      data-detail={props.studio || detail()}
+      data-detail={detail()}
       data-collapsed={collapsed()}
       data-writing={sidebar() || discussion.open()}
       onKeyDown={(event) => {
@@ -922,105 +925,99 @@ export function DocsLibrary(
         }
       }}
     >
-      <Show when={!props.studio}>
-        <aside aria-label={t('access')}>
-          <header>
-            <BookOpen size={18} />
-            <strong>{t('title')}</strong>
-            <span class="docs-space" />
-            <Inbox w={w} t={t} write={props.ready && props.write} open={visitNotice} />
-            <button
-              class="docs-icon"
-              type="button"
-              title={t('join')}
-              aria-label={t('join')}
-              onClick={() => void show('join')}
-              disabled={w.busy() || !props.ready}
-            >
-              <KeyRound />
-            </button>
-            <Show when={props.write}>
-              <WorkspacePanel label={t('sheetCreateItem')} end class="docs-icon docs-create" trigger={<Plus />}>
-                {(close) => (
-                  <>
-                    <button
-                      type="button"
-                      disabled={w.busy() || !props.ready || !canCreate()}
-                      onClick={() => {
-                        close();
-                        void create();
-                      }}
-                    >
-                      <ResourceIcon kind="document" size={21} />
-                      {t('create')}
-                    </button>
-                    <button
-                      type="button"
-                      disabled={w.busy() || !props.ready || !canCreate()}
-                      onClick={() => {
-                        close();
-                        void create(true);
-                      }}
-                    >
-                      <ResourceIcon kind="workbook" size={21} />
-                      {t('sheetNew')}
-                    </button>
-                    <button
-                      type="button"
-                      disabled={w.busy() || !props.ready || !canCreate()}
-                      onClick={() => {
-                        close();
-                        const dest = destination();
-                        const name = dest
-                          ? [dest.space.name, dest.folder?.name].filter(Boolean).join(' / ')
-                          : w.folders().find((f) => f.id === filter())?.name;
-                        setup({ place: name ? { id: filter(), name, team: !!dest } : undefined });
-                      }}
-                    >
-                      <ResourceIcon kind="dashboard" size={21} />
-                      {t('sheetNewBoard')}
-                    </button>
-                    <hr />
-                    <button
-                      type="button"
-                      disabled={w.busy() || !props.ready || w.suggesting()}
-                      onClick={() => {
-                        close();
-                        setImporting(true);
-                      }}
-                    >
-                      <FileSpreadsheet />
-                      {t('sheetExcelImport')}
-                    </button>
-                  </>
-                )}
-              </WorkspacePanel>
-            </Show>
-          </header>
-          <LibraryNav
-            w={w}
-            t={t}
-            write={props.write && props.ready}
-            filter={filter()}
-            query={query()}
-            setQuery={setQuery}
-            kind={kind()}
-            setKind={setKind}
-            select={setFilter}
-            choose={choose}
-          />
-          <Show when={w.failure() && !w.remote()}>
-            <button type="button" class="docs-retry" onClick={retry}>
-              {t(w.failure()!)} · {t('retry')}
-            </button>
+      <aside aria-label={t('access')}>
+        <header>
+          <BookOpen size={18} />
+          <strong>{t('title')}</strong>
+          <span class="docs-space" />
+          <Inbox w={w} t={t} write={props.ready && props.write} open={visitNotice} />
+          <button
+            class="docs-icon"
+            type="button"
+            title={t('join')}
+            aria-label={t('join')}
+            onClick={() => void show('join')}
+            disabled={w.busy() || !props.ready}
+          >
+            <KeyRound />
+          </button>
+          <Show when={props.write}>
+            <WorkspacePanel label={t('sheetCreateItem')} end class="docs-icon docs-create" trigger={<Plus />}>
+              {(close) => (
+                <>
+                  <button
+                    type="button"
+                    disabled={w.busy() || !props.ready || !canCreate()}
+                    onClick={() => {
+                      close();
+                      void create();
+                    }}
+                  >
+                    <ResourceIcon kind="document" size={21} />
+                    {t('create')}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={w.busy() || !props.ready || !canCreate()}
+                    onClick={() => {
+                      close();
+                      void create(true);
+                    }}
+                  >
+                    <ResourceIcon kind="workbook" size={21} />
+                    {t('sheetNew')}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={w.busy() || !props.ready || !canCreate()}
+                    onClick={() => {
+                      close();
+                      createDashboard();
+                    }}
+                  >
+                    <ResourceIcon kind="dashboard" size={21} />
+                    {t('sheetNewBoard')}
+                  </button>
+                  <hr />
+                  <button
+                    type="button"
+                    disabled={w.busy() || !props.ready || w.suggesting()}
+                    onClick={() => {
+                      close();
+                      setImporting(true);
+                    }}
+                  >
+                    <FileSpreadsheet />
+                    {t('sheetExcelImport')}
+                  </button>
+                </>
+              )}
+            </WorkspacePanel>
           </Show>
-          <Show when={w.remote()}>
-            <Button size="sm" class="docs-sidebar-compare" onClick={() => void show('compare')}>
-              {t('compare')}
-            </Button>
-          </Show>
-        </aside>
-      </Show>
+        </header>
+        <LibraryNav
+          w={w}
+          t={t}
+          write={props.write && props.ready}
+          filter={filter()}
+          query={query()}
+          setQuery={setQuery}
+          kind={kind()}
+          setKind={setKind}
+          select={setFilter}
+          choose={choose}
+        />
+        <Show when={w.failure() && !w.remote()}>
+          <button type="button" class="docs-retry" onClick={retry}>
+            {t(w.failure()!)} · {t('retry')}
+          </button>
+        </Show>
+        <Show when={w.remote()}>
+          <Button size="sm" class="docs-sidebar-compare" onClick={() => void show('compare')}>
+            {t('compare')}
+          </Button>
+        </Show>
+      </aside>
       <Show when={importing()}>
         <ExcelImport
           w={w}
@@ -1065,20 +1062,22 @@ export function DocsLibrary(
         <Show
           when={w.head()}
           fallback={
-            props.studio ? (
-              <BoardHome
-                w={w}
-                t={t}
-                write={props.write && props.ready}
-                create={(book) => setup({ book })}
-                open={choose}
-                sheet={() => void create(true)}
-                import={() => setImporting(true)}
-                join={() => void show('join')}
-                retry={retry}
-              />
-            ) : (
-              <div class="docs-empty">
+            <div class="docs-empty">
+              <Show
+                when={kind() !== 'dashboard'}
+                fallback={
+                  <>
+                    <ResourceIcon kind="dashboard" size={42} />
+                    <h2>{t(w.failure() ?? 'sheetBoards')}</h2>
+                    <Show when={props.write}>
+                      <Button disabled={!props.ready || w.busy() || !canCreate()} onClick={createDashboard}>
+                        <Plus size={16} />
+                        {t('sheetNewBoard')}
+                      </Button>
+                    </Show>
+                  </>
+                }
+              >
                 <FilePlus2 size={38} />
                 <h2>{t(w.failure() ?? (w.loaded() ? 'empty' : 'title'))}</h2>
                 <Show when={props.write}>
@@ -1094,8 +1093,8 @@ export function DocsLibrary(
                     {t('sheetNew')}
                   </Button>
                 </Show>
-              </div>
-            )
+              </Show>
+            </div>
           }
         >
           {(doc) => (

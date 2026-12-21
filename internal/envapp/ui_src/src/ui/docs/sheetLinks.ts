@@ -1,3 +1,4 @@
+import { documentID as uuid } from '../services/documentNavigation';
 import { areaSize, parseArea } from './gridRules';
 import { maxCells, type Worksheet } from './workbook';
 import type { Label } from './workspace';
@@ -6,11 +7,7 @@ export const maxLiveCards = 12,
 export type LiveKind = 'table' | 'chart' | 'pivot' | 'range' | 'insights';
 export type SheetLink = { id: string; tab: string; kind: LiveKind; key: string };
 export const refID = ({ id, tab, kind, key }: SheetLink) => [id, 'sheet', tab, kind, key].join('/');
-const uuid = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[a-f0-9]{4}-[a-f0-9]{12}$/;
-export function boardID(href: string) {
-  const parts = href.split('/');
-  if (parts.length === 3 && parts[0] === '#docs' && uuid.test(parts[1]) && parts[2] === 'dashboard') return parts[1];
-}
+export { boardID } from '../services/documentNavigation';
 export function parseSheetLink(href: string): SheetLink | undefined {
   const parts = href.split('/');
   if (parts.length !== 6) return;

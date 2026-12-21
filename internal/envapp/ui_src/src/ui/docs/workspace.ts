@@ -17,7 +17,7 @@ import type { enUS } from '../i18n/locales';
 export type DocsWorkspace = ReturnType<typeof createDocsWorkspace>;
 export type Label = keyof typeof enUS.docs | TeamLabel | SheetLabel;
 export type Content = { title: string; markdown: string; board?: Board; workbook?: Workbook };
-export type DocumentRequest = { scope: string; id: string; proposalID?: string };
+export type DocumentRequest = { scope: string } & import('../services/documentNavigation').DocumentIntent;
 export type Proposal = Content & { id: string; base_revision: number };
 export type Folder = { id: string; name: string };
 export type Space = Folder & { role: Role; version: number; folders: (Folder & { role: Role })[] };
@@ -820,10 +820,6 @@ export function createDocsWorkspace(options: {
     refresh,
     update,
     flush,
-    async leave() {
-      const before = epoch();
-      if (!suggesting() && (await flush()) && before === epoch() && !dirty() && !busy()) display();
-    },
     open,
     join,
     create,

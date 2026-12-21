@@ -14,6 +14,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -173,6 +174,9 @@ func (g *Server) handlePersonalUI(w http.ResponseWriter, r *http.Request) {
 				http.Error(w, "invalid navigation placement", 400)
 				return
 			}
+			if patch.Section == "activity" {
+				patch.Value = normalizeActivityPlacement(patch.Value)
+			}
 		case workspacePluginPinsSection:
 			var pins workspacePluginPins
 			if decodeStrictJSON(bytes.NewReader(patch.Value), &pins) != nil || !validBarIDs(pins.Activity, true) || !validBarIDs(pins.Workbench, true) {
@@ -331,7 +335,32 @@ func readPersonalUI(path string) (map[string]personalUIEntry, error) {
 	if state == nil && err == nil {
 		err = errors.New("invalid personal UI state")
 	}
+	if entry, ok := state["activity"]; ok && err == nil {
+		entry.Value = normalizeActivityPlacement(entry.Value)
+		state["activity"] = entry
+	}
 	return state, err
+}
+
+// Project old layouts on read without writing through a read-only or linked
+// session. An older client can also send the retired slot back on its next PUT.
+func normalizeActivityPlacement(value json.RawMessage) json.RawMessage {
+	var fields map[string]json.RawMessage
+	if json.Unmarshal(value, &fields) != nil {
+		return value
+	}
+	changed := false
+	for _, key := range []string{"order", "hidden"} {
+		var ids []string
+		if json.Unmarshal(fields[key], &ids) == nil && slices.Contains(ids, "dashboard") {
+			fields[key], _ = json.Marshal(slices.DeleteFunc(ids, func(id string) bool { return id == "dashboard" }))
+			changed = true
+		}
+	}
+	if changed {
+		value, _ = json.Marshal(fields)
+	}
+	return value
 }
 
 func validBarIDs(ids []string, pins bool) bool {

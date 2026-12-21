@@ -1,6 +1,33 @@
 // @vitest-environment jsdom
 import { expect, it, vi } from 'vitest';
-import { bindPersonalUI, personalValue, selectClientPreset } from './personalUI';
+import { bindPersonalUI, changePersonalUI, personalValue, selectClientPreset } from './personalUI';
+
+it('normalizes cached, synced and confirmed Activity layouts without changing other pins', async () => {
+  localStorage.setItem('redeven.appearance-client','browser');
+  const key = 'redeven.personal-ui:old:browser';
+  const stale = {order:['files','dashboard','docs'],hidden:['dashboard','terminal'],pins:['instance:dashboard']};
+  const clean = {order:['files','docs'],hidden:['terminal'],pins:stale.pins};
+  const snapshot = (revision:number) => ({activity:{revision,value:stale}});
+  localStorage.setItem(key, JSON.stringify(snapshot(1)));
+  let release!: () => void;
+  const wait = new Promise<void>(resolve => { release = resolve; });
+  const writes:unknown[] = [];
+  const dispose = bindPersonalUI('old', vi.fn(), async (_url, init) => {
+    if (init?.method === 'PUT') writes.push(JSON.parse(String(init.body)));
+    await wait;
+    return Response.json({ok:true,data:snapshot(2+writes.length)});
+  });
+  try {
+    await vi.waitFor(() => expect(personalValue('activity').order.length).toBeGreaterThan(0));
+    expect(personalValue('activity')).toEqual(clean);
+    release();
+    await vi.waitFor(() => expect(JSON.parse(localStorage.getItem(key)!).activity.revision).toBe(2));
+    await changePersonalUI('activity', () => stale);
+    expect(writes).toEqual([{section:'activity',revision:2,value:clean}]);
+    expect(personalValue('activity')).toEqual(clean);
+    expect(JSON.parse(localStorage.getItem(key)!).activity.value).toEqual(clean);
+  } finally { release(); dispose(); localStorage.clear(); }
+});
 
 it.each([true,false])('waits for the first read, then reconciles a lost reply without replay (saved: %s)', async saved => {
   let release!: () => void;

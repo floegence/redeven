@@ -3,7 +3,7 @@ type: UI Contract
 title: Activity navigation restoration
 tags: [ui, desktop, navigation, persistence]
 lifecycle: contract
-reviewed_at: "2026-12-15"
+reviewed_at: "2026-12-21"
 ---
 # Summary
 
@@ -15,6 +15,8 @@ One Redeven Activity record selects the saved target before mounting and commits
 Verified owner scopes layout and appearance. Native auth selects host profile. Desktop/Gateway/Cloud readers share Environment shortcuts. Writes require permission. Pins grant no execution.
 
 `activityNavigation` v1 keeps target and `recentBuiltins`. Placeholders share bindings before metadata arrives.
+
+[Dashboards](../architecture/documents.md#dashboards) belong to Docs. Map legacy Activity targets and recency to Docs. Remove only the retired `dashboard` ID from local Activity pins, order and visibility, cached preferences and synchronized reads and writes. Preserve other entries, hidden Docs, Workbench and plugin pins. Reads never write linked profiles or advance revisions. Keep the console return action separate.
 
 ## Dynamic Activity pages
 Persist instance/plugin/surface IDs only. Resolve plans, credentials, temporary URLs and revisions on open.

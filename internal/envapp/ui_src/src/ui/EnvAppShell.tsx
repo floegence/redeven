@@ -23,6 +23,7 @@ import { prepareCenterPluginOrigin } from './services/pluginWebOrigin';
 import { flowerPageContextSnapshot } from './flower/flowerPageContext';
 import { createFlowerModelReadResource, readFlowerModelDirectory } from '../../../../flower_ui/src/modelDirectory';
 import { handleTessivenLink, type TessivenOpenRequest } from '../../../../tessiven_ui/src/navigation';
+import { documentIntent, type DocumentIntent } from './services/documentNavigation';
 import { createActivityNavigation, activityTargetID, isBuiltinActivityPage, PENDING_ACTIVITY_APP_ID, type ActivityNavigation, type ActivityRestoreTarget } from './services/activityNavigation';
 import { EnvironmentAccessGate, type AccessGatePhase, type AccessGateFeedback } from './EnvironmentAccessGate';
 import { createEnvResourceCacheAccess, isResourceAuthorizationError } from './services/envResourceCache';
@@ -62,7 +63,6 @@ import {
   ActivityBarTessivenIcon,
   ActivityBarAutomationIcon,
   ActivityBarDocsIcon,
-  ActivityBarDashboardIcon,
   ActivityBarProjectsIcon,
   ActivityBarPluginsIcon,
   ActivityBarContainersIcon,
@@ -131,7 +131,7 @@ import { createAppInventoryRefresh } from './apps/appInventoryRefresh';
 import { appInstalledSettingsResource } from './apps/appSettingsTarget';
 import { NavigationMorePanel, type NavigationMoreEntry } from './NavigationMorePanel';
 import { PinIcon } from './icons/PinIcon';
-import { ACTIVITY_BUILTINS, orderBarItems, setBarOrder, setBarPinned, type NavigationPlacement, type NavigationPlacements, type ActivityBuiltin } from './services/navigationPlacement';
+import { ACTIVITY_BUILTINS, loadNavigationPlacements, orderBarItems, setBarOrder, setBarPinned, type NavigationPlacement, type NavigationPlacements, type ActivityBuiltin } from './services/navigationPlacement';
 import { WorkbenchNavigation } from './workbench/WorkbenchNavigation';
 import { FloatingContextMenu } from './widgets/FloatingContextMenu';
 import { createAppPageNavigation } from './apps/appPageNavigation';
@@ -392,7 +392,7 @@ const FilePreviewHost = lazy(() => import('./widgets/FilePreviewHost').then((mod
 const FileBrowserSurfaceHost = lazy(() => import('./widgets/FileBrowserSurfaceHost').then((module) => ({ default: module.FileBrowserSurfaceHost })));
 const EnvWorkbenchPage = lazy(() => import('./workbench/EnvWorkbenchPage').then((module) => ({ default: module.EnvWorkbenchPage })));
 
-type EnvActivitySurfaceId = EnvSurfaceId | typeof ENV_TESSIVEN_ACTIVITY_ID | 'automation' | 'projects' | 'docs' | 'dashboard';
+type EnvActivitySurfaceId = EnvSurfaceId | typeof ENV_TESSIVEN_ACTIVITY_ID | 'automation' | 'projects' | 'docs';
 
 type PluginWindowOwner = Readonly<{ kind: 'center' } | { kind: 'creation'; id: string }>;
 
@@ -587,13 +587,14 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   const pluginNavigation = createAppPageNavigation(navigation.key);
   const pluginStartup = pluginNavigation.read();
   const explicitPluginDraft = new URL(window.location.href).searchParams.get('app_draft');
-  const restorePluginPage = !standalone && !initialTessivenSurface && pluginStartup.active && !explicitPluginDraft;
+  const initialDocument = !standalone && !initialTessivenSurface && !explicitPluginDraft ? documentIntent(new URL(window.location.href)) : undefined;
+  const restorePluginPage = !standalone && !initialTessivenSurface && !initialDocument && pluginStartup.active && !explicitPluginDraft;
   const initialPluginDraft = explicitPluginDraft || (restorePluginPage && pluginStartup.destination.kind === 'creation' ? pluginStartup.destination.draftID : null);
-  const initialSurface = initialTessivenSurface ? ENV_TESSIVEN_ACTIVITY_ID : activityTargetID(navigation.initial);
+  const initialSurface = initialTessivenSurface ? ENV_TESSIVEN_ACTIVITY_ID : initialDocument ? 'docs' : activityTargetID(navigation.initial);
   const initialRegularSurface = isEnvSurfaceId(initialSurface) ? initialSurface : ENV_DEFAULT_SURFACE_ID;
   const [workspaceActivityTab, setWorkspaceActivityTab] = createSignal(initialSurface);
   const [pendingPluginRestore, setPendingPluginRestore] = createSignal<Exclude<ActivityRestoreTarget, { kind: 'builtin' }> | undefined>(
-    navigation.initial.kind === 'builtin' ? undefined : navigation.initial,
+    initialDocument || navigation.initial.kind === 'builtin' ? undefined : navigation.initial,
   );
   let transientActivityFallback = '';
   const theme = useTheme();
@@ -1182,7 +1183,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   const controlplaneStatus = createMemo(() => String(env()?.status ?? '').trim());
   const canUseFlower = createMemo(() => !accessGateVisible());
   const [pendingAutoOpenAI, setPendingAutoOpenAI] = createSignal(false);
-  const [desktopViewMode, setDesktopViewMode] = createSignal<EnvViewMode>(initialTessivenSurface ? 'activity' : (readPersistedDesktopViewMode() ?? 'workbench'));
+  const [desktopViewMode, setDesktopViewMode] = createSignal<EnvViewMode>(initialTessivenSurface || initialDocument ? 'activity' : (readPersistedDesktopViewMode() ?? 'workbench'));
   const viewMode = createMemo<EnvViewMode>(() => (standalone || layout.isMobile() ? 'activity' : desktopViewMode()));
   const [lastActivitySurface, setLastActivitySurface] = createSignal<EnvSurfaceId>(initialRegularSurface);
   const [lastRequestedSurface, setLastRequestedSurface] = createSignal<EnvSurfaceId>(initialRegularSurface);
@@ -1390,6 +1391,11 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   const desktopLocalRail = desktopSessionContext?.session_source === 'local_runtime' && desktopSessionContext.target_route === 'local_host';
   const placementEnvironment = createMemo(() => runtimeIdentified() ? envId() || 'default'
     : desktopLocalRail ? desktopSessionContext.env_public_id || 'env_local' : null);
+  // Clean retired local pins only after resolving the current environment. Personal UI owns live placement.
+  createEffect(() => {
+    const scope = placementEnvironment();
+    if (scope !== null) loadNavigationPlacements(scope);
+  });
   const navigationPlacements = () => ({activity: personalValue('activity'), workbench: personalValue('workbench')});
   const [builtinPinMenu, setBuiltinPinMenu] = createSignal<{ page: ActivityBuiltin; request: BarItemContextMenuRequest } | null>(null);
   const activityButtonRefs = new Map<string, HTMLButtonElement>();
@@ -1408,7 +1414,6 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
     { id: 'applications', label: i18n.t('hostApplications.title'), icon: ActivityBarHostApplicationsIcon },
     { id: 'containers', label: i18n.t('shell.nav.containers'), icon: ActivityBarContainersIcon },
     { id: 'automation', label: i18n.t('automation.title'), icon: ActivityBarAutomationIcon },
-    { id: 'dashboard', label: i18n.t('docs.dashboard'), icon: ActivityBarDashboardIcon },
     { id: 'docs', label: i18n.t('docs.title'), icon: ActivityBarDocsIcon },
     { id: 'projects', label: i18n.t('projects.title'), icon: ActivityBarProjectsIcon },
   ]);
@@ -3091,7 +3096,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   onMount(() => {
     const stopAsk = window.redevenDesktopShell?.onAskFlowerSource?.(receiveFlowerWindowHandoff);
     onCleanup(() => stopAsk?.());
-    const stopDocument = window.redevenDesktopShell?.onOpenDocument?.(target => setDesktopDocument(target));
+    const stopDocument = window.redevenDesktopShell?.onOpenDocument?.(target => setPendingDocument(target));
     onCleanup(() => stopDocument?.());
     const stopSettings = window.redevenDesktopShell?.onHostApplicationSettings?.(() => openSettings('applications'));
     onCleanup(() => stopSettings?.());
@@ -3263,9 +3268,18 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   };
   const loadFlowerLinkedContextNavigation = async () => (await import('./flower/linkedContextNavigation')).createFlowerLinkedContextNavigation(flowerLinkedContextOptions);
   type LinkedNavigation = ReturnType<typeof createFlowerLinkedContextNavigation>;
-  const [desktopDocument, setDesktopDocument] = createSignal<{ id: string; proposalID?: string }>();
+  const [pendingDocument, setPendingDocument] = createSignal<DocumentIntent | undefined>(initialDocument ??
+    (!standalone && !initialTessivenSurface && !initialPluginDraft && !restorePluginPage ? navigation.restoredDocument : undefined));
+  if (!standalone) {
+    const followBookmark = () => {
+      const intent = documentIntent(new URL(window.location.href));
+      if (intent) setPendingDocument(intent);
+    };
+    window.addEventListener('hashchange', followBookmark);
+    onCleanup(() => window.removeEventListener('hashchange', followBookmark));
+  }
   const [documentRequest, setDocumentRequest] = createSignal<import('./docs/workspace').DocumentRequest>();
-  const openDocument = (target: { id: string; proposalID?: string }) => {
+  const openDocument = (target: DocumentIntent) => {
     const access = resourceCacheAccess();
     const scope = access.authenticatedScope;
     if (access.phase !== 'ready' || !scope) return;
@@ -3278,9 +3292,18 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
   // A newly opened Desktop window may have painted its access gate before
   // the authenticated scope is ready. Keep only the latest navigation intent.
   createEffect(() => {
-    const target = desktopDocument();
+    const target = pendingDocument();
     if (!target || resourceCacheAccess().phase !== 'ready') return;
-    setDesktopDocument(undefined);
+    setPendingDocument(undefined);
+    // Consume incoming links once so a later reload restores the user's latest selection.
+    const url = new URL(window.location.href);
+    if (documentIntent(url)) {
+      url.hash = '';
+      if (url.searchParams.get('surface') === 'dashboard') {
+        for (const key of ['surface', 'id', 'document_id']) url.searchParams.delete(key);
+      }
+      window.history.replaceState(window.history.state, '', url);
+    }
     untrack(() => openDocument(target));
   });
   const openFlowerMessageFile: LinkedNavigation['openMessageFile'] = async request => (await loadFlowerLinkedContextNavigation()).openMessageFile(request);
@@ -4591,7 +4614,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
 
   const pageModules = { terminal: EnvTerminalPage, monitor: EnvMonitorPage, files: EnvFileBrowserPage,
     codespaces: EnvCodespacesPage, ports: EnvPortForwardsPage, applications: EnvHostApplicationsPage,
-    containers: EnvContainersPage, ai: EnvAIPage, tessiven: EnvTessivenPage, automation: EnvAutomationPage, projects: EnvProjectsPage, docs: EnvDocsPage, dashboard: EnvDocsPage };
+    containers: EnvContainersPage, ai: EnvAIPage, tessiven: EnvTessivenPage, automation: EnvAutomationPage, projects: EnvProjectsPage, docs: EnvDocsPage };
   const components = createMemo<FloeComponent[]>(() => {
     const list: FloeComponent[] = [];
     const page = (id: ActivityBuiltin, order: number, component: FloeComponent['component']) => {
@@ -4624,7 +4647,6 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
       sidebar: { order: 1, fullScreen: true },
     });
     page('automation', 96, () => <EnvAutomationPage registerAsk={automationAsk.register} visible={activityDocumentVisible('automation')} />);
-    page('dashboard', 93, () => <EnvDocsPage studio visible={activityDocumentVisible('dashboard')} />);
     page('docs', 94, () => <EnvDocsPage visible={activityDocumentVisible('docs')} request={documentRequest()} consumed={req => setDocumentRequest(current => current === req ? undefined : current)} />);
     page('projects', 95, EnvProjectsPage);
     list.push({
@@ -5079,7 +5101,7 @@ export function EnvAppShell(props: { navigation?: ActivityNavigation; standalone
         onClick: () => { if (isLocalMode()) openTessiven(); },
       });
     }
-    addEntries(['automation', 'dashboard', 'docs', 'projects'], true);
+    addEntries(['automation', 'docs', 'projects'], true);
     items.push(pluginPanelItem);
     if (!layout.isMobile() && hiddenBuiltinEntries().length) items.push({
       id: 'activity-more', reorderable: false,

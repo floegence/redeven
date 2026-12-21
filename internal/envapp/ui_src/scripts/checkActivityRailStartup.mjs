@@ -5,9 +5,9 @@ import { createBuiltDistServer, createBuiltDistTLS, trustBuiltDistWebTransport }
 const environment = 'env_built_dist_shell';
 const pin = 'instance:plugini_built_renderer';
 const pinID = `redeven.app.activity:${encodeURIComponent(pin)}`;
-const order = ['files', pinID, 'ai', 'terminal', 'automation', 'monitor', 'ports', 'applications', 'apps'];
+const order = ['files', pinID, 'ai', 'terminal', 'automation', 'monitor', 'ports', 'applications', 'docs', 'projects', 'apps'];
 const preferences = mixed => ({
-  activity: {revision: 1, value: {order, hidden: ['codespaces', 'containers', 'tessiven']}},
+  activity: {revision: 1, value: {order: ['dashboard', ...order], hidden: ['codespaces', 'containers', 'tessiven']}},
   workbench: {revision: 1, value: {order: [], hidden: []}},
   plugin_pins: {revision: 1, value: {activity: mixed ? [pin, 'instance:missing-1', 'instance:missing-2', 'instance:missing-3'] : [pin], workbench: [pin]}},
 });

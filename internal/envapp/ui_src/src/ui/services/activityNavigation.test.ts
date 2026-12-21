@@ -4,7 +4,7 @@ import { createActivityNavigation, decodeActivityNavigation, PENDING_ACTIVITY_AP
 import { resolveEnvAppStorageBinding } from './uiPersistence';
 
 beforeEach(() => { localStorage.clear(); sessionStorage.clear(); vi.restoreAllMocks(); });
-const pages = ['terminal', 'monitor', 'files', 'codespaces', 'ports', 'applications', 'containers', 'ai', 'projects', 'docs', 'dashboard'] as const;
+const pages = ['terminal', 'monitor', 'files', 'codespaces', 'ports', 'applications', 'containers', 'ai', 'projects', 'docs'] as const;
 describe('Activity navigation record', () => {
   it.each(pages)('restores %s immediately across new owners', page => {
     const first = createActivityNavigation({ envID: 'host-a' });
@@ -26,6 +26,30 @@ describe('Activity navigation record', () => {
     expect(createActivityNavigation({ envID: 'a' }).initial).toEqual({ kind: 'builtin', page: 'ports' });
     localStorage.setItem('redeven_envapp_active_tab', 'connection-menu');
     expect(createActivityNavigation({ envID: 'b' }).initial).toEqual({ kind: 'builtin', page: 'terminal' });
+  });
+  it('migrates the former dashboard page once without reordering other pages or dropping preferences', () => {
+    const options = { envID: 'host-a', namespace: 'host-a' };
+    const { key } = createActivityNavigation(options);
+    localStorage.setItem(key, JSON.stringify({ version: 1, target: { kind: 'builtin', page: 'dashboard' }, recentBuiltins: ['dashboard', 'files', 'docs', 'terminal'] }));
+    localStorage.setItem('host-a-layout', JSON.stringify({sidebar:{activeTab:'dashboard',collapsed:true}}));
+    localStorage.setItem('redeven_envapp_active_tab', 'dashboard');
+    const restored = createActivityNavigation(options);
+    expect(restored.initial).toEqual({ kind: 'builtin', page: 'docs' });
+    expect(restored.restoredDocument).toEqual({library:'dashboard'});
+    expect(JSON.parse(localStorage.getItem(key)!)).toEqual({ version: 1, target: restored.initial, recentBuiltins: ['docs','files','terminal'] });
+    expect(JSON.parse(localStorage.getItem('host-a-layout')!).sidebar).toEqual({activeTab:'docs',collapsed:true});
+    expect(localStorage.getItem('redeven_envapp_active_tab')).toBeNull();
+    expect(createActivityNavigation(options).restoredDocument).toBeUndefined();
+    expect(createActivityNavigation({envID: 'other'}).initial).toEqual({kind:'builtin',page:'terminal'});
+  });
+  it('restores an exact dashboard once and keeps the ID out of Activity state', () => {
+    const options = {envID:'host-a'};
+    const {key} = createActivityNavigation(options);
+    const id = 'ff6b4d6d-220b-44c5-8824-76deabc15b28';
+    localStorage.setItem(key, JSON.stringify({version:1, target:{kind:'builtin',page:'dashboard',id}, recentBuiltins:['dashboard']}));
+    expect(createActivityNavigation(options).restoredDocument).toEqual({id});
+    expect(localStorage.getItem(key)).not.toContain(id);
+    expect(createActivityNavigation(options).restoredDocument).toBeUndefined();
   });
   it('drops retired browser navigation and layout state', () => {
     const namespace = resolveEnvAppStorageBinding({ envID: 'host', desktopStateStorageAvailable: false }).namespace;

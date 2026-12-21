@@ -7,6 +7,7 @@ import { fetchSessionHTTP } from './sessionHTTP';
 import { readApiJSONResponse } from './localApi';
 import { localStorageBridge, looksLikeElectronRenderer, readUIStorageJSON, writeUIStorageJSON } from './uiStorage';
 import { desktopThemeBridge } from './desktopTheme';
+import { normalizeActivityBar } from './navigationPlacement';
 import { ACTIVITY_MORE_PAGES } from './activityBuiltinPins';
 import { createClientId } from '../utils/clientId';
 
@@ -19,6 +20,17 @@ type Values = {
 };
 type Section = keyof Values;
 type Snapshot = { [Key in Section]?: {revision:number; value:Values[Key]} };
+function normalizeSnapshot(data: Snapshot): Snapshot {
+  const entry = data.activity;
+  if (!entry) return data;
+  const bar = entry.value;
+  const value = normalizeActivityBar(Array.isArray(bar?.hidden) && Array.isArray(bar.order) ? bar : {
+    ...bar,
+    hidden: Array.isArray(bar?.hidden) ? bar.hidden : defaults.activity.hidden,
+    order: Array.isArray(bar?.order) ? bar.order : defaults.activity.order,
+  });
+  return value === entry.value ? data : { ...data, activity: { ...entry, value } };
+}
 const defaults: Values = {
   shell:{source:'system', ...BUILT_IN_SHELL_THEME_DEFAULTS, library:[]}, terminal:{selected:'dark', library:[]},
   activity:{hidden:ACTIVITY_MORE_PAGES, order:[]}, workbench:{hidden:[],order:[]},
@@ -60,7 +72,7 @@ export function personalValue<Key extends Section>(section:Key):Values[Key] {
 }
 
 export function bindPersonalUI(scope:string, report:(error:unknown)=>void, request = fetchSessionHTTP) {
-  setSnapshot({}); setAvailable(false);
+  batch(() => { setPendingBars({}); setSnapshot({}); setAvailable(false); });
   const controller = new AbortController();
   let reading:Promise<void> | undefined;
   let reported = false;
@@ -79,7 +91,11 @@ export function bindPersonalUI(scope:string, report:(error:unknown)=>void, reque
       session.path = `/_redeven_proxy/api/personal-ui/client/${encodeURIComponent(client)}`;
       session.key = `redeven.personal-ui:${scope}:${client}`;
       const cache = readUIStorageJSON<Snapshot | null>(session.key,null);
-      if (cache) { setSnapshot(cache); setAvailable(true); }
+      if (cache) {
+        const clean = normalizeSnapshot(cache);
+        if (cache !== clean) writeUIStorageJSON(session.key,clean);
+        setSnapshot(clean); setAvailable(true);
+      }
     }
     const prior = session.etag;
     const generation = session.generation;
@@ -91,8 +107,9 @@ export function bindPersonalUI(scope:string, report:(error:unknown)=>void, reque
     if (owner !== session || session.generation !== generation) return;
     session.link = link;
     session.etag = response.headers.get('ETag') ?? ''; session.ready = true; reported = false;
-    setSnapshot(data); setAvailable(true);
-    if (!session.link) writeUIStorageJSON(session.key,data);
+    const clean = normalizeSnapshot(data);
+    setSnapshot(clean); setAvailable(true);
+    if (!session.link) writeUIStorageJSON(session.key,clean);
   }
   const update = () => { if (!document.hidden) void refresh().catch(error => {
     if (controller.signal.aborted) return;
@@ -125,7 +142,8 @@ async function writePersonalUI<Key extends Section>(section:Key, update:((curren
   }
   if (!session?.ready || owner !== session) throw new AppearanceError('unavailable');
   const prior = snapshot()[section];
-  const value = typeof update === 'function' ? update(prior?.value ?? defaults[section]) : undefined;
+  const nextValue = typeof update === 'function' ? update(prior?.value ?? defaults[section]) : undefined;
+  const value = section === 'activity' && nextValue ? normalizeActivityBar(nextValue as Bar) : nextValue;
   const bar = barSection(section);
   if (bar && pendingBars()[bar]) throw new Error('Navigation update pending');
   if (bar) setPendingBars(current => ({...current,[bar]:value}));
@@ -140,7 +158,7 @@ async function writePersonalUI<Key extends Section>(section:Key, update:((curren
     }
     const {data} = await readApiJSONResponse<Snapshot>(response);
     if (session !== owner) throw new Error('Personal preference scope changed');
-    const confirmed = data[section];
+    const confirmed = normalizeSnapshot(data)[section];
     if (!confirmed || confirmed.revision !== (prior?.revision ?? 0)+1) throw new Error('Missing preference confirmation');
     if ((snapshot()[section]?.revision ?? 0) <= confirmed.revision) {
       const next = {...snapshot(), [section]: confirmed};

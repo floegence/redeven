@@ -3,11 +3,11 @@ type: Product Architecture
 title: Docs editing, sharing and Redi suggestions
 tags: [documents, activity, permissions, storage, redi]
 lifecycle: contract
-reviewed_at: "2026-12-20"
+reviewed_at: "2026-12-21"
 ---
 # Summary
 
-Desktop and web share text, [Sheets](sheets.md) and dashboards without project, directory or model. Keep Dashboard in More and honor layouts. Environment Runtime owns content, grants and versions. Clients keep drafts in memory. Scope the last opened ID per login.
+Desktop and web share text, [Sheets](sheets.md) and dashboards without project, directory or model. Use one Docs library and Activity destination. Environment Runtime owns content, grants and versions. Clients keep drafts in memory. Scope the last opened ID per login.
 
 # Contract
 
@@ -26,6 +26,8 @@ UUID, 240-character title, 512 KiB Markdown. Milkdown keeps untouched CommonMark
 PUT verifies revision (0 creates), deduplicates latest retries and appends immutable edits/restores/archive changes atomically. Page 50 backwards exclusively. Archives read-only. Serialize [saves](document-collaboration.md#editing), defer IME, keep later edits and failed drafts, guard switches and unload. Refresh on entry/reconnect/invalidation.
 
 ## Dashboards
+
+Route old Dashboard links, Desktop and Redi targets through the same authenticated Docs open and draft flush. A targetless dashboard request selects the library type filter. See [Activity restoration](../ui/activity-navigation-restoration.md#local-record-and-migration).
 
 Schema v8 stores `dashboard_versions` with empty Markdown. Creation including teams, PUT and restore require readable books, tabs, ranges and ordered headers. Readers see design and field names without source grants. Reauthorize sources even in Docs embeds (`#docs/<id>/dashboard`). Drop results on access loss.
 

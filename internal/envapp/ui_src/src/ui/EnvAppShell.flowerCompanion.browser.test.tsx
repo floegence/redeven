@@ -1422,6 +1422,25 @@ function seedBuiltinPins() {
 }
 
 describe('EnvAppShell Activity Redi browser integration', () => {
+  it.each(['desktop', 'mobile'] as const)('retires pinned dashboards while keeping Docs available on %s', async mode => {
+    const mobile = mode === 'mobile';
+    personalSections.activity = { revision: 7, value: { order: ['dashboard', 'files', 'docs'], hidden: ['docs'] } };
+    await page.viewport(mobile ? 390 : 1280, 800);
+    const fixture = mobile ? await mountProductionMobileShell() : await mountShell();
+    const bar = fixture.host.querySelector(`[data-floe-shell-slot="${mobile ? 'mobile-tab-bar' : 'activity-bar'}"]`)!;
+    const docs = () => bar.querySelector('[aria-label="Docs"]');
+    if (!mobile) {
+      expect(docs()).toBeNull();
+      await userEvent.click(bar.querySelector('[aria-controls=redeven-activity-more]')!);
+      expect(document.querySelector('[data-activity-more-open=dashboard]')).toBeNull();
+      await page.getByRole('button', { name: 'Docs: Pin to Activity Bar', exact: true }).click();
+      await expect.poll(() => personalSections.activity.revision).toBe(8);
+      expect(personalSections.activity.value).toEqual({order:['files','docs'], hidden:[]});
+    }
+    await expect.poll(docs).not.toBeNull();
+    expect(bar.querySelector('[aria-label="Dashboard"], [data-floe-bar-key=dashboard]')).toBeNull();
+  });
+
   it('folds secondary destinations into More and preserves the current page while pinning and unpinning', async () => {
     testRealPluginCenter = true;
     await page.viewport(1280, 800);
@@ -1432,6 +1451,7 @@ describe('EnvAppShell Activity Redi browser integration', () => {
     await userEvent.click(more());
     await expect.element(page.getByRole('dialog', { name: 'More', exact: true })).toBeVisible();
     const panel = document.getElementById('redeven-activity-more')!;
+    expect(panel.querySelector('[data-activity-more-open=dashboard]')).toBeNull();
     const pin = page.getByRole('button', { name: 'Codespaces: Pin to Activity Bar', exact: true });
     await pin.click();
     await expect.poll(() => rail().querySelector('[aria-label=Codespaces]')).not.toBeNull();
@@ -1473,12 +1493,11 @@ describe('EnvAppShell Activity Redi browser integration', () => {
     more().focus(); await userEvent.keyboard('{ArrowDown}');
     await expect.poll(() => document.activeElement?.getAttribute('data-activity-more-open')).toBe('codespaces');
     await userEvent.keyboard('{End}'); expect(document.activeElement?.getAttribute('data-activity-more-open')).toBe('tessiven');
-    await userEvent.keyboard('{ArrowUp}'); expect(document.activeElement?.getAttribute('data-activity-more-open')).toBe('dashboard');
     await userEvent.keyboard('{ArrowUp}'); expect(document.activeElement?.getAttribute('data-activity-more-open')).toBe('containers');
     await userEvent.keyboard('{End}'); expect(document.activeElement?.getAttribute('data-activity-more-open')).toBe('tessiven');
     await userEvent.keyboard('{Tab}'); expect(document.activeElement?.getAttribute('aria-label')).toBe('Tessiven service canvas: Pin to Activity Bar');
     await userEvent.keyboard('{Enter}');
-    await expect.poll(() => document.activeElement?.getAttribute('data-activity-more-open')).toBe('dashboard');
+    await expect.poll(() => document.activeElement?.getAttribute('data-activity-more-open')).toBe('containers');
     await userEvent.keyboard('{Escape}');
     await expect.poll(() => more().getAttribute('aria-expanded')).toBe('false');
     expect(document.activeElement).toBe(more());
@@ -1558,7 +1577,7 @@ describe('EnvAppShell Activity Redi browser integration', () => {
     expect(motionFrames.every(frame => !frame.overflow && frame.opacity === '1')).toBe(true);
     expect(motionFrames.every(frame => Math.abs(frame.x - motionFrames[0].x) < .5 && Math.abs(frame.width - motionFrames[0].width) < .5)).toBe(true);
     await userEvent.click(more()!);
-    for (const id of ['ai', 'files', 'terminal', 'monitor', 'codespaces', 'ports', 'applications', 'containers', 'tessiven', 'dashboard', 'automation']) {
+    for (const id of ['ai', 'files', 'terminal', 'monitor', 'codespaces', 'ports', 'applications', 'containers', 'tessiven', 'automation']) {
       const row = document.querySelector(`[data-activity-more-open="${id}"]`)!.parentElement!;
       await userEvent.click(row.querySelectorAll('button')[1]);
       await expect.poll(() => document.querySelector(`[data-activity-more-open="${id}"]`)).toBeNull();

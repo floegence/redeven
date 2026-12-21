@@ -92,7 +92,7 @@
               "redi",
               "storage"
             ],
-            "summary": "Desktop and web share text, [Sheets](sheets.md) and dashboards without project, directory or model. Keep Dashboard in More and honor layouts. Environment Runtime owns content, grants and versions. Clients keep drafts in memory. Scope the last opened ID per login.",
+            "summary": "Desktop and web share text, [Sheets](sheets.md) and dashboards without project, directory or model. Use one Docs library and Activity destination. Environment Runtime owns content, grants and versions. Clients keep drafts in memory. Scope the last opened ID per login.",
             "section_count": 3
           },
           {
@@ -12127,7 +12127,7 @@
       ],
       "frontmatter": {
         "lifecycle": "contract",
-        "reviewed_at": "2026-12-20",
+        "reviewed_at": "2026-12-21",
         "tags": [
           "activity",
           "documents",
@@ -12138,15 +12138,15 @@
         "title": "Docs editing, sharing and Redi suggestions",
         "type": "Product Architecture"
       },
-      "body_length": 4740,
-      "summary": "Desktop and web share text, [Sheets](sheets.md) and dashboards without project, directory or model. Keep Dashboard in More and honor layouts. Environment Runtime owns content, grants and versions. Clients keep drafts in memory. Scope the last opened ID per login.",
+      "body_length": 5017,
+      "summary": "Desktop and web share text, [Sheets](sheets.md) and dashboards without project, directory or model. Use one Docs library and Activity destination. Environment Runtime owns content, grants and versions. Clients keep drafts in memory. Scope the last opened ID per login.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "## Access and storage\n\nMigrate and verify `apps/documents/documents.sqlite` before readiness. Include in Environment backups. `/_redeven_proxy/api/docs` requires live HTTP session, `X-Redeven-Docs-Scope` matching UI cache, Environment rights and [membership](document-collaboration.md#access). Never cache responses.\n\n## Personal library\n\nDefault private. GET `/library` lists visible items, folders, roles and unread count. Check names on rename/removal. Removal only unfiles. POST `/:id/organize` privately sets folder, favorite, pin or visit. Sort Recent by visit, others by pin then change. Keep distinct icons when shared/pinned. Filter location/type before paging. Create in selected folder. Import books privately. Label overflow tools. Show save state beside title.\n\n## Editing and synchronization\n\nUUID, 240-character title, 512 KiB Markdown. Milkdown keeps untouched CommonMark/GFM blocks. Allow source editing, export and inline PNG/JPEG/WebP. Never fetch author URLs. Navigate headings by occurrence. Blank-line slash opens local commands outside autosave. Escape cancels, double slash escapes.\n\nPUT verifies revision (0 creates), deduplicates latest retries and appends immutable edits/restores/archive changes atomically. Page 50 backwards exclusively. Archives read-only. Serialize [saves](document-collaboration.md#editing), defer IME, keep later edits and failed drafts, guard switches and unload. Refresh on entry/reconnect/invalidation.\n\n## Dashboards\n\nSchema v8 stores `dashboard_versions` with empty Markdown. Creation including teams, PUT and restore require readable books, tabs, ranges and ordered headers. Readers see design and field names without source grants. Reauthorize sources even in Docs embeds (`#docs/\u003cid\u003e/dashboard`). Drop results on access loss.\n\nLeft join ≤3 more tabs across books from any preceding field to unique nonblank keys. Flag misses. Intersect local search, four slicers, picks and drill paths, keeping alternatives on initiating chart. Page 20 rows. Allow 200 groups, 12 metrics and 16 nonoverlapping cards on 12 columns. Derive metrics from prior aggregates. Default latest ISO month. Compare inclusive ranges a year and month earlier, keeping whole months. Omit rates with absent/zero denominator.\n\nPOST `/:id/dashboard` requires full permission. Send headers and request plus saved design and six private revision-bound turns for refinement. Recheck grants/revisions, validate refs and preview before explicit publication.\n\n## Redi\n\nFlush and bind revision/occurrence. Restore selection on matching editor, revision, offsets and text. GET `/:id/writing` pages 20 pairs per actor/item/thread. Full and edit rights permit POST `/:id/suggest` with 64 KiB selection/body, 4 KiB request and six untrusted exchanges (96 KiB), tool-free up to 90 seconds. Recheck access, revision and count before private append. Confirm deletion against count. Cancel restores prompts.\n\n## Selective review\n\nAlign unchanged paragraphs, keep separators/fences, group connected edits. Cap 1,024 blocks/side. Collapse over 256 parts. Review title separately. Apply checked parts to frozen targets. Recompute on save. `selected_changes` must increase over changed parts. Omit for all. Copy keeps proposals. Stale allows full copies only.\n\n## Conversation tools and review\n\nRequire interactive Environment root, bound thread, live principal and Redi permission. Exclude temporary, plugin, project, automation, shared, detached and remote runs. Honor Workspace/Auto Approval. Read-only permits `docs_find` (12 [hits](document-knowledge.md)) and `docs_read` (4,000 code points/fixed-revision page). Distrust content. Omit bodies from Activity.\n\nPrivate `docs_create` (owner/request ID) and `docs_propose` (title, body or unique replacement) need initiator approval or Full Access. Store effects/chat origin. One proposal per actor/document. Refinements/links need ID. GET or DELETE `/:id/proposal/:proposalID` reads or dismisses. Authenticated user PUT matching grant/head/proposal alone publishes and consumes atomically. Notify privately until then. Clear on archive/edit loss.",
-          "char_count": 4103
+          "body": "## Access and storage\n\nMigrate and verify `apps/documents/documents.sqlite` before readiness. Include in Environment backups. `/_redeven_proxy/api/docs` requires live HTTP session, `X-Redeven-Docs-Scope` matching UI cache, Environment rights and [membership](document-collaboration.md#access). Never cache responses.\n\n## Personal library\n\nDefault private. GET `/library` lists visible items, folders, roles and unread count. Check names on rename/removal. Removal only unfiles. POST `/:id/organize` privately sets folder, favorite, pin or visit. Sort Recent by visit, others by pin then change. Keep distinct icons when shared/pinned. Filter location/type before paging. Create in selected folder. Import books privately. Label overflow tools. Show save state beside title.\n\n## Editing and synchronization\n\nUUID, 240-character title, 512 KiB Markdown. Milkdown keeps untouched CommonMark/GFM blocks. Allow source editing, export and inline PNG/JPEG/WebP. Never fetch author URLs. Navigate headings by occurrence. Blank-line slash opens local commands outside autosave. Escape cancels, double slash escapes.\n\nPUT verifies revision (0 creates), deduplicates latest retries and appends immutable edits/restores/archive changes atomically. Page 50 backwards exclusively. Archives read-only. Serialize [saves](document-collaboration.md#editing), defer IME, keep later edits and failed drafts, guard switches and unload. Refresh on entry/reconnect/invalidation.\n\n## Dashboards\n\nRoute old Dashboard links, Desktop and Redi targets through the same authenticated Docs open and draft flush. A targetless dashboard request selects the library type filter. See [Activity restoration](../ui/activity-navigation-restoration.md#local-record-and-migration).\n\nSchema v8 stores `dashboard_versions` with empty Markdown. Creation including teams, PUT and restore require readable books, tabs, ranges and ordered headers. Readers see design and field names without source grants. Reauthorize sources even in Docs embeds (`#docs/\u003cid\u003e/dashboard`). Drop results on access loss.\n\nLeft join ≤3 more tabs across books from any preceding field to unique nonblank keys. Flag misses. Intersect local search, four slicers, picks and drill paths, keeping alternatives on initiating chart. Page 20 rows. Allow 200 groups, 12 metrics and 16 nonoverlapping cards on 12 columns. Derive metrics from prior aggregates. Default latest ISO month. Compare inclusive ranges a year and month earlier, keeping whole months. Omit rates with absent/zero denominator.\n\nPOST `/:id/dashboard` requires full permission. Send headers and request plus saved design and six private revision-bound turns for refinement. Recheck grants/revisions, validate refs and preview before explicit publication.\n\n## Redi\n\nFlush and bind revision/occurrence. Restore selection on matching editor, revision, offsets and text. GET `/:id/writing` pages 20 pairs per actor/item/thread. Full and edit rights permit POST `/:id/suggest` with 64 KiB selection/body, 4 KiB request and six untrusted exchanges (96 KiB), tool-free up to 90 seconds. Recheck access, revision and count before private append. Confirm deletion against count. Cancel restores prompts.\n\n## Selective review\n\nAlign unchanged paragraphs, keep separators/fences, group connected edits. Cap 1,024 blocks/side. Collapse over 256 parts. Review title separately. Apply checked parts to frozen targets. Recompute on save. `selected_changes` must increase over changed parts. Omit for all. Copy keeps proposals. Stale allows full copies only.\n\n## Conversation tools and review\n\nRequire interactive Environment root, bound thread, live principal and Redi permission. Exclude temporary, plugin, project, automation, shared, detached and remote runs. Honor Workspace/Auto Approval. Read-only permits `docs_find` (12 [hits](document-knowledge.md)) and `docs_read` (4,000 code points/fixed-revision page). Distrust content. Omit bodies from Activity.\n\nPrivate `docs_create` (owner/request ID) and `docs_propose` (title, body or unique replacement) need initiator approval or Full Access. Store effects/chat origin. One proposal per actor/document. Refinements/links need ID. GET or DELETE `/:id/proposal/:proposalID` reads or dismisses. Authenticated user PUT matching grant/head/proposal alone publishes and consumes atomically. Notify privately until then. Clear on archive/edit loss.",
+          "char_count": 4375
         },
         {
           "id": "boundaries",
@@ -12163,7 +12163,7 @@
           "char_count": 211
         }
       ],
-      "snippet": "Desktop and web share text, [Sheets](sheets.md) and dashboards without project, directory or model. Keep Dashboard in More and honor layouts. Environment Runtime owns content, grants and versions. Clients keep drafts in memory. Scope the la",
+      "snippet": "Desktop and web share text, [Sheets](sheets.md) and dashboards without project, directory or model. Use one Docs library and Activity destination. Environment Runtime owns content, grants and versions. Clients keep drafts in memory. Scope t",
       "links": [
         {
           "label": "membership",
@@ -12194,6 +12194,12 @@
           "path": "architecture/sheets.md",
           "concept_id": "architecture.sheets",
           "title": "Sheets workbooks, calculations and versioned editing"
+        },
+        {
+          "label": "Activity restoration",
+          "path": "ui/activity-navigation-restoration.md",
+          "concept_id": "ui.activity-navigation-restoration",
+          "title": "Activity navigation restoration"
         }
       ],
       "backlinks": [
@@ -12237,6 +12243,12 @@
           "label": "Redeven OKF Bundle",
           "path": "index.md",
           "title": "Redeven OKF Bundle"
+        },
+        {
+          "label": "Activity navigation restoration",
+          "path": "ui/activity-navigation-restoration.md",
+          "concept_id": "ui.activity-navigation-restoration",
+          "title": "Activity navigation restoration"
         }
       ]
     },
@@ -22765,7 +22777,7 @@
       ],
       "frontmatter": {
         "lifecycle": "contract",
-        "reviewed_at": "2026-12-15",
+        "reviewed_at": "2026-12-21",
         "tags": [
           "desktop",
           "navigation",
@@ -22775,15 +22787,15 @@
         "title": "Activity navigation restoration",
         "type": "UI Contract"
       },
-      "body_length": 3500,
+      "body_length": 3922,
       "summary": "One Redeven Activity record selects the saved target before mounting and commits navigation/recency immediately. Legacy dynamic IDs remain pending until the current plugin directory can validate and migrate their stable target. Loading and cache authority follow [Env App resource snapshots](env-resource-cache.md).",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "## Local record and migration\nVerified owner scopes layout and appearance. Native auth selects host profile. Desktop/Gateway/Cloud readers share Environment shortcuts. Writes require permission. Pins grant no execution.\n\n`activityNavigation` v1 keeps target and `recentBuiltins`. Placeholders share bindings before metadata arrives.\n\n## Dynamic Activity pages\nPersist instance/plugin/surface IDs only. Resolve plans, credentials, temporary URLs and revisions on open.\n\n## User-owned Activity and Workbench placement\n\nKeep personal visibility and mixed order per surface. Seed both lists once from native pins under independent `plugin_pins` revision. Persist empty lists. Initially hide Codespaces, Tessiven and Containers in Activity. Dock starts full. Reorder visible slots only, retaining unavailable IDs. More lists unpinned built-ins. Keep utility/mode/composition controls separate.\n\nReserve rail width before identity/preferences load. Show confirmed users’ cached order with unverified pins disabled. Initialize inventory before resolving Dock pins, without awaiting discovery. Open exact instances or installed details. Hide only confirmed absences, retaining membership and order.\n\nFloe highlights rail requests immediately. Only latest commit activates/saves. Separate mobile panels, Tessiven windows, restoration and creation leave review.\n\nFloe owns sort thresholds and reversible motion. Alt+Shift+Up/Down reorders Activity, Left/Right Dock. Drop on Dock to reorder or canvas to create there. Cancel, Escape and invalid drops discard. Preserve pre-clamp scroll on unpin and direct manipulation under reduced motion.\n\nClick, Enter/Space or orientation arrow opens More. Wrap labels before focusable pins. Hover preserves selection and `aria-current`. Reveal focus on open and Arrow/Home/End. Tab exits, Escape restores focus. Dismiss on outside input, blur/hide, Settings, recovery or departure. Exclude plugin launcher. Mobile placement stays independent.\n\nHonor navigation/creation leave and focus rules. Workbench More transfers drag to Dock. Invalid drops/Escape restore row focus. Blur/hide cancels without reopening. Inert retiring rows focus a neighbor or last pin’s new bar entry.",
-          "char_count": 2201
+          "body": "## Local record and migration\nVerified owner scopes layout and appearance. Native auth selects host profile. Desktop/Gateway/Cloud readers share Environment shortcuts. Writes require permission. Pins grant no execution.\n\n`activityNavigation` v1 keeps target and `recentBuiltins`. Placeholders share bindings before metadata arrives.\n\n[Dashboards](../architecture/documents.md#dashboards) belong to Docs. Map legacy Activity targets and recency to Docs. Remove only the retired `dashboard` ID from local Activity pins, order and visibility, cached preferences and synchronized reads and writes. Preserve other entries, hidden Docs, Workbench and plugin pins. Reads never write linked profiles or advance revisions. Keep the console return action separate.\n\n## Dynamic Activity pages\nPersist instance/plugin/surface IDs only. Resolve plans, credentials, temporary URLs and revisions on open.\n\n## User-owned Activity and Workbench placement\n\nKeep personal visibility and mixed order per surface. Seed both lists once from native pins under independent `plugin_pins` revision. Persist empty lists. Initially hide Codespaces, Tessiven and Containers in Activity. Dock starts full. Reorder visible slots only, retaining unavailable IDs. More lists unpinned built-ins. Keep utility/mode/composition controls separate.\n\nReserve rail width before identity/preferences load. Show confirmed users’ cached order with unverified pins disabled. Initialize inventory before resolving Dock pins, without awaiting discovery. Open exact instances or installed details. Hide only confirmed absences, retaining membership and order.\n\nFloe highlights rail requests immediately. Only latest commit activates/saves. Separate mobile panels, Tessiven windows, restoration and creation leave review.\n\nFloe owns sort thresholds and reversible motion. Alt+Shift+Up/Down reorders Activity, Left/Right Dock. Drop on Dock to reorder or canvas to create there. Cancel, Escape and invalid drops discard. Preserve pre-clamp scroll on unpin and direct manipulation under reduced motion.\n\nClick, Enter/Space or orientation arrow opens More. Wrap labels before focusable pins. Hover preserves selection and `aria-current`. Reveal focus on open and Arrow/Home/End. Tab exits, Escape restores focus. Dismiss on outside input, blur/hide, Settings, recovery or departure. Exclude plugin launcher. Mobile placement stays independent.\n\nHonor navigation/creation leave and focus rules. Workbench More transfers drag to Dock. Invalid drops/Escape restore row focus. Blur/hide cancels without reopening. Inert retiring rows focus a neighbor or last pin’s new bar entry.",
+          "char_count": 2623
         },
         {
           "id": "boundaries",
@@ -22835,6 +22847,12 @@
       "snippet": "One Redeven Activity record selects the saved target before mounting and commits navigation/recency immediately. Legacy dynamic IDs remain pending until the current plugin directory can validate and migrate their stable target. Loading and ",
       "links": [
         {
+          "label": "Dashboards",
+          "path": "architecture/documents.md",
+          "concept_id": "architecture.documents",
+          "title": "Docs editing, sharing and Redi suggestions"
+        },
+        {
           "label": "Env App resource snapshots",
           "path": "ui/env-resource-cache.md",
           "concept_id": "ui.env-resource-cache",
@@ -22842,6 +22860,12 @@
         }
       ],
       "backlinks": [
+        {
+          "label": "Docs editing, sharing and Redi suggestions",
+          "path": "architecture/documents.md",
+          "concept_id": "architecture.documents",
+          "title": "Docs editing, sharing and Redi suggestions"
+        },
         {
           "label": "Redeven OKF Bundle",
           "path": "index.md",
@@ -29277,5 +29301,5 @@
       ]
     }
   ],
-  "source_sha256": "188bdedf1a73032982d6217c57a2136a74983b7617514296717bf79353e29b2b"
+  "source_sha256": "48aab8bebb378d03c9511c2a5176c68f35a70cc1d9be9740c18692f9ffc1b11e"
 }

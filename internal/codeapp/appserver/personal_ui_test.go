@@ -12,6 +12,21 @@ import (
 	"github.com/floegence/redeven/internal/session"
 )
 
+func TestPersonalUIRetiredDashboardPlacement(t *testing.T) {
+	path := t.TempDir() + "/prefs.json"
+	const raw = `{"activity":{"revision":8,"value":{"order":["dashboard","terminal"],"hidden":["dashboard"],"pins":["instance:dashboard"]}},"workbench":{"revision":2,"value":{"order":["dashboard"]}}}`
+	if err := os.WriteFile(path, []byte(raw), 0600); err != nil {
+		t.Fatal(err)
+	}
+	state, err := readPersonalUI(path)
+	if err != nil || state["activity"].Revision != 8 || string(state["activity"].Value) != `{"hidden":[],"order":["terminal"],"pins":["instance:dashboard"]}` || string(state["workbench"].Value) != `{"order":["dashboard"]}` {
+		t.Fatalf("unexpected projection: %v %s", err, state["activity"].Value)
+	}
+	if original, err := os.ReadFile(path); err != nil || string(original) != raw {
+		t.Fatal("read modified stored layout")
+	}
+}
+
 func TestPersonalUIStorage(t *testing.T) {
 	meta := session.Meta{NamespacePublicID: "ns", EndpointID: "env", UserPublicID: "owner", CanRead: true, CanWrite: true}
 	opts := Options{ConfigPath: writeTestConfigWithAI(t), Backend: &stubBackend{}, DistFS: fstest.MapFS{"env/index.html": {Data: []byte("env")}, "inject.js": {Data: []byte("inject")}}, ListenAddr: "127.0.0.1:0", ResolveSessionMeta: func(id string) (*session.Meta, bool) {
@@ -39,9 +54,16 @@ func TestPersonalUIStorage(t *testing.T) {
 		}
 		return out.Body.String()
 	}
-	const update = `{"section":"activity","revision":0,"value":{"order":["terminal"],"hidden":[],"pins":["instance:one"]}}`
-	request("PUT", update, 200)
+	const update = `{"section":"activity","revision":0,"value":{"order":["terminal","dashboard","docs"],"hidden":["dashboard","files"],"pins":["instance:one"]}}`
+	checkActivity := func(raw string) {
+		t.Helper()
+		if bytes.Contains([]byte(raw), []byte(`"dashboard"`)) || !bytes.Contains([]byte(raw), []byte(`"order":["terminal","docs"]`)) || !bytes.Contains([]byte(raw), []byte(`"hidden":["files"]`)) {
+			t.Fatal(raw)
+		}
+	}
+	checkActivity(request("PUT", update, 200))
 	srv = open()
+	checkActivity(request("GET", "", 200))
 	if !bytes.Contains([]byte(request("GET", "", 200)), []byte("instance:one")) {
 		t.Fatal("missing pin after restart")
 	}

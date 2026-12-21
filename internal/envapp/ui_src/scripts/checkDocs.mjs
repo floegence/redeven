@@ -1076,33 +1076,105 @@ async function dashboards() {
   await aside.locator('.docs-row').click();
   await expect(kpi).toContainText('132,000');
   const rail = a.locator('nav[data-floe-shell-slot="activity-bar"]');
-  await expect(button(rail, 'Dashboard')).toHaveCount(0);
-  await rail.locator('[aria-controls="redeven-activity-more"]').click();
-  await a.locator('#redeven-activity-more [data-activity-more-open="dashboard"]').click();
-  const home = a.locator('.board-home');
-  await expect(home.locator('.board-resource')).toHaveCount(2);
-  await shot('home');
-  await home.getByRole('searchbox').fill('overview');
-  await expect(home.locator('.board-resource')).toHaveCount(1);
-  await home.locator('.board-resource button').first().click();
-  const studio = a.locator('.docs-page:visible');
-  await expect(studio.locator('.board-kpi').first()).toContainText('132,000');
-  const trend = studio.locator('.board-tile[data-kind="line"] svg path');
+  const id = md.match(/#docs\/([a-f0-9-]+)\/dashboard\)/)?.[1];
+  assert.ok(id);
+  const docs = a.locator('.docs-page:visible');
+  const more = rail.locator('[aria-controls="redeven-activity-more"]');
+  async function checkRail(name) {
+    await expect(button(rail, 'Docs')).toHaveAttribute('aria-pressed', 'true');
+    await expect(rail.locator('[data-floe-bar-key="dashboard"]')).toHaveCount(0);
+    await expect(button(rail, 'Dashboard')).toHaveCount(0);
+    await more.click();
+    const panel = a.locator('#redeven-activity-more');
+    await expect(panel).toBeVisible();
+    await expect(panel.locator('[data-activity-more-open="dashboard"]')).toHaveCount(0);
+    await expect(panel.getByRole('button', { name: /Dashboard/ })).toHaveCount(0);
+    await shot(name);
+    await a.keyboard.press('Escape');
+    await expect(panel).toBeHidden();
+  }
+  await checkRail('library');
+  // Replay a previously pinned Activity and a legacy client's customized layout.
+  await a.evaluate(() => {
+    const key = Object.keys(localStorage).find((key) => key.endsWith('-activity-navigation'));
+    if (!key) throw new Error('Missing Activity navigation record');
+    localStorage.setItem(
+      key,
+      JSON.stringify({
+        version: 1,
+        target: { kind: 'builtin', page: 'dashboard' },
+        recentBuiltins: ['dashboard', 'docs', 'terminal'],
+      }),
+    );
+  });
+  const origin = new URL(a.url()).origin;
+  const settings = origin + '/_redeven_proxy/api/personal-ui/client/environment';
+  const preferences = await a.request.get(settings, { headers: { Origin: origin } });
+  assert.ok(preferences.ok(), String(preferences.status()));
+  const revision = (await preferences.json()).data.activity?.revision ?? 0;
+  const update = await a.request.put(settings, {
+    headers: { Origin: origin },
+    data: {
+      section: 'activity',
+      revision,
+      value: { order: ['docs', 'dashboard', 'files'], hidden: ['containers', 'codespaces'] },
+    },
+  });
+  assert.ok(update.ok(), String(update.status()));
+  assert.deepEqual((await update.json()).data.activity.value.order, ['docs', 'files']);
+  await a.addInitScript(() => {
+    globalThis.redevenDesktopShell = {
+      onOpenDocument: (open) => {
+        globalThis.deliverDocument = open;
+        return () => {};
+      },
+    };
+  });
+  await a.reload();
+  await expect(aside.locator('.docs-type')).toHaveAccessibleName('File type · Dashboards');
+  await expect(aside.locator('.docs-row')).toHaveCount(1);
+  await expect(rail.locator('[data-floe-bar-key]').first()).toHaveAttribute('data-floe-bar-key', 'docs');
+  await checkRail('migrated');
+  await expect(button(docs.locator('main'), 'New dashboard')).toBeVisible();
+  await aside.locator('.docs-row').click();
+  await expect(kpi).toContainText('132,000');
+  await typeFilter(a, 'All types');
+  await aside.locator('.docs-row').filter({ hasText: 'Studio sales' }).click();
+  await expect(a.locator('.sheets-address')).toBeVisible();
+  await a.evaluate((target) => globalThis.deliverDocument({ id: target }), id);
+  await expect(kpi).toContainText('132,000');
+  await aside.locator('.docs-row').filter({ hasText: 'Studio sales' }).click();
+  await expect(a.locator('.sheets-address')).toBeVisible();
+  await a.evaluate((target) => {
+    globalThis.location.hash = '#dashboard/' + target;
+  }, id);
+  await expect(kpi).toContainText('132,000');
+  await aside.locator('.docs-row').filter({ hasText: 'Studio sales' }).click();
+  await expect(a.locator('.sheets-address')).toBeVisible();
+  await a.evaluate((target) => {
+    globalThis.history.replaceState(globalThis.history.state, '', '#docs/' + target + '/dashboard');
+  }, id);
+  await a.reload();
+  await expect(kpi).toContainText('132,000');
+  await expect(button(rail, 'Docs')).toHaveAttribute('aria-pressed', 'true');
+  await expect(a.locator('.docs-page')).toHaveCount(1);
+  assert.equal(new URL(a.url()).hash, '');
+  await button(docs.locator('header[data-dashboard="true"]'), 'Document library').click();
+  const trend = docs.locator('.board-tile[data-kind="line"] svg path');
   await expect(trend).toHaveAttribute('d', /^M[^L]+(L[^L]+){5}$/);
   await a.setViewportSize({ width: 1024, height: 780 });
-  await expect(studio.locator('.board-tile[data-kind="line"] svg')).toHaveAttribute('viewBox', /^0 0 [34]\d\d 204$/);
+  await expect(docs.locator('.board-tile[data-kind="line"] svg')).toHaveAttribute('viewBox', /^0 0 [34]\d\d 204$/);
   await a.setViewportSize({ width: 1440, height: 940 });
-  await expect(studio.locator('.board-tile[data-kind="line"] svg')).toHaveAttribute('viewBox', /^0 0 [5-7]\d\d 204$/);
+  await expect(docs.locator('.board-tile[data-kind="line"] svg')).toHaveAttribute('viewBox', /^0 0 [5-7]\d\d 204$/);
   await expect(trend).toHaveAttribute('d', /^M[^L]+(L[^L]+){5}$/);
   assert.ok(await trend.evaluate((el) => el.getTotalLength() > 400));
-  await shot('studio');
-  await button(studio, 'Generate with Redi').click();
+  await shot('docs');
+  await button(docs, 'Generate with Redi').click();
   await expect(modal.locator('textarea')).toBeFocused();
   await expect(modal.locator('.board-kpi').first()).toContainText('132,000');
   await a.keyboard.press('Escape');
-  await button(studio, 'Dashboards').click();
-  await expect(home).toBeVisible();
-  await button(home, 'New dashboard · Studio sales').click();
+  await button(docs.locator('header[data-dashboard="true"]'), 'Document library').click();
+  await createResource(a, 'New dashboard');
   await modal.getByLabel('Sheet', { exact: true }).selectOption({ label: 'Orders' });
   await modal.getByLabel('Link another sheet', { exact: true }).selectOption({ label: 'Markets' });
   await modal.getByLabel('Match field').first().selectOption({ label: 'Code' });
@@ -1113,20 +1185,20 @@ async function dashboards() {
   await button(modal, 'Preview').click();
   await expect(modal.locator('.board-kpi').first()).toContainText('132,000');
   await button(modal, 'Create dashboard').click();
-  await expect(studio.locator('.board-tile')).toHaveCount(4);
-  await button(studio, 'Edit dashboard').click();
-  await button(studio, 'Add card').click();
+  await expect(docs.locator('.board-tile')).toHaveCount(4);
+  await button(docs, 'Edit dashboard').click();
+  await button(docs, 'Add card').click();
   await button(modal, 'KPI').click();
   await button(modal, 'Apply').click();
-  await expect(studio.locator('.board-tile')).toHaveCount(5);
-  await button(studio, 'Slicer').click();
+  await expect(docs.locator('.board-tile')).toHaveCount(5);
+  await button(docs, 'Slicer').click();
   await modal.getByRole('checkbox').nth(1).check();
   await button(modal, 'Apply').click();
-  await expect(studio.locator('.board-select')).toHaveCount(3);
-  await button(studio, 'Done').click();
-  await expect(studio.locator('.docs-status')).toHaveText('Saved');
-  await button(studio, 'Dashboards').click();
-  await expect(home.locator('.board-resource')).toHaveCount(3);
+  await expect(docs.locator('.board-select')).toHaveCount(3);
+  await button(docs, 'Done').click();
+  await expect(docs.locator('.docs-status')).toHaveText('Saved');
+  await typeFilter(a, 'Dashboards');
+  await expect(aside.locator('.docs-row')).toHaveCount(2);
   await a.context().close();
   result.checks.push(
     'Schema-only Redi dashboard generation, joined results and explicit creation',
@@ -1134,7 +1206,8 @@ async function dashboards() {
     'Free placement, keyboard sizing, undo and persisted layout after reload',
     'Interactive Docs dashboard, separate source access, sheet navigation and fresh totals',
     'Update in an open report, grant and revoke workbook access during viewing',
-    'Dashboard Activity catalog, search, open and return',
+    'Only Docs on the rail and in More after a previously pinned dashboard and synced custom ordering',
+    'Old session, Desktop document callback, in-place link and Docs dashboard bookmark open the intended view',
     'Manual data binding, back from preview, creation, adding a KPI and cross-sheet slicers',
   );
 }
