@@ -126,7 +126,7 @@ function mount(withManager = false, managerWorkers = ['codex'], dark = false) {
     const attempt = fixture.attempts.find(run => url.startsWith(api + '/atlas/work-items/' + run.work_item_id + '/runs'));
     if (attempt) return Response.json({ok:true,data:url.endsWith('/runs') ? [{...attempt,project_id:'atlas'}] : {last_seq:0,chunks:[],sealed:false,complete:false}});
     switch(url) {
-      case '/_redeven_proxy/api/ai/skills': data = {skills:fixture.editor?.skills.map(name=>({id:name,name,enabled:true,effective:true})) ?? []}; break;
+      case '/_redeven_proxy/api/ai/skills': data = {skills:fixture.editor?.skills.map(name=>({id:name,name,enabled:true,effective:true,scope:name.startsWith('redeven-') ? 'system_bundle' : 'user'})) ?? []}; break;
       case '/_redeven_proxy/api/ai/mcp': data = {servers:[]}; break;
       case '/_redeven_proxy/api/ai/agent-plugins': data = {items:[]}; break;
       case '/_redeven_proxy/api/automation/role-workflows': data = created ? [] : [{id:'flow-review',role_id:'role-1',title:'Release review',published:false}]; break;
@@ -438,7 +438,7 @@ it.each([
       'redeven-app-authoring',
       'redeven-automation-authoring',
       'redeven-environment',
-      width === 820 ? 'redeven-' + 'a'.repeat(75) : 'redeven-tesisim',
+      width === 360 ? 'redeven-' + 'a'.repeat(75) : 'redeven-tessiven',
     ],
   };
   mount(true, ['pi'], dark);
@@ -447,7 +447,9 @@ it.each([
   const dialog = page.getByRole('dialog', { name: '编辑角色' });
   const chatPicker = dialog.getByRole('combobox', { name: '对话模型' });
   await expect.element(chatPicker).toBeVisible();
-  await expect.element(dialog.getByRole('checkbox', { name: 'redeven-environment' })).toBeEnabled();
+  const group = dialog.getByRole('button', { name: '技能', exact: true });
+  await expect.element(group).toHaveTextContent('让角色按指定步骤完成任务');
+  expect(dialog.element().querySelector('.pr-catalog-row')).toBeNull();
   const panel = dialog.element() as HTMLElement;
   await capture(panel);
   for (const field of panel.querySelectorAll<HTMLElement>(
@@ -473,6 +475,27 @@ it.each([
   await userEvent.keyboard('{Escape}');
   await expect.element(chatPicker).toHaveFocus();
   await expect.element(dialog).toBeVisible();
+  await group.click();
+  const picker = page.getByRole('dialog', { name: '技能', exact: true });
+  const search = picker.getByRole('textbox');
+  await expect.element(search).toHaveFocus();
+  await expect.element(picker.getByRole('checkbox', { name: '环境管理' })).toBeEnabled();
+  await expect.element(picker).toHaveTextContent('查看运行状态、启停环境并排查系统问题');
+  if (dark) {
+    await picker.getByText('自动化工作流', { exact: true }).click();
+    await expect.element(picker.getByRole('checkbox', { name: '自动化工作流' })).toBeChecked();
+  }
+  await capture(picker.element() as HTMLElement);
+  for (const field of [picker.element(), ...picker.element().querySelectorAll('.pr-catalog-results, .pr-choice')]) {
+    expect(field.scrollWidth, field.className).toBeLessThanOrEqual(field.clientWidth + 1);
+  }
+  await search.fill('redeven-environment');
+  expect(picker.getByRole('checkbox').elements()).toHaveLength(1);
+  await userEvent.keyboard('{Escape}');
+  await expect.element(search).toHaveValue('');
+  await userEvent.keyboard('{Escape}');
+  await expect.element(group).toHaveFocus();
+  await expect.element(group).not.toHaveTextContent('已选');
   if (width === 1560) {
     await chatPicker.click();
     await page.getByRole('option', { name: 'studio/research' }).click();
@@ -483,7 +506,7 @@ it.each([
   }
 });
 
-it('retains the role draft and focus across writing mode and capability disclosures', async () => {
+it('retains the role draft and focus across writing mode and capability selection', async () => {
   await page.viewport(1440, 940);
   localStorage.setItem('redeven_ui_language_preference', 'zh-CN');
   fixture = example(true);
@@ -491,15 +514,15 @@ it('retains the role draft and focus across writing mode and capability disclosu
   mount(true);
   await page.getByRole('button', { name: '编辑角色', exact: true }).first().click();
   const dialog = page.getByRole('dialog', { name: '编辑角色' });
-  const check = dialog.getByRole('checkbox', { name: 'Review' });
-  await dialog.getByText('Review', { exact: true }).click();
-  await expect.element(check).toBeChecked();
-  const group = dialog.getByRole('button', { name: /技能/ });
+  const group = dialog.getByRole('button', { name: '技能', exact: true });
+  const picker = page.getByRole('dialog', { name: '技能', exact: true });
+  const check = picker.getByRole('checkbox', { name: 'Review' });
   await group.click();
-  await expect.element(group).toHaveAttribute('aria-expanded', 'false');
-  const items = document.getElementById(group.element().getAttribute('aria-controls')!)!;
-  expect(items.inert).toBe(true);
-  await expect.poll(() => items.getBoundingClientRect().height).toBe(0);
+  await picker.getByText('Review', { exact: true }).click();
+  await expect.element(check).toBeChecked();
+  await picker.getByRole('button', { name: '确认', exact: true }).click();
+  await expect.element(group).toHaveFocus();
+  await expect.element(group).toHaveTextContent('已选 1');
   const expand = dialog.getByRole('button', { name: '展开编辑' });
   const soul = dialog.getByRole('textbox', { name: 'SOUL.md' });
   const previous = soul.element().getBoundingClientRect().width;
@@ -513,6 +536,11 @@ it('retains the role draft and focus across writing mode and capability disclosu
   await expect.element(soul).toHaveValue('Organize the next release.');
   await group.click();
   await expect.element(check).toBeChecked();
+  await picker.getByText('Review', { exact: true }).click();
+  await expect.element(check).not.toBeChecked();
+  await picker.getByRole('button', { name: '取消', exact: true }).click();
+  await expect.element(group).toHaveFocus();
+  await expect.element(group).toHaveTextContent('已选 1');
   expect(fixture.project.revision).toBe(1);
 });
 

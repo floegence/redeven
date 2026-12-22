@@ -302,7 +302,7 @@ export function ProjectEditorDialog(props: {
           </div>
           {target.kind === 'role' && (
             <ProjectRoleExtensions
-              project={target.projectID}
+              disabled={props.busy}
               shared={props.shared}
               value={{ ...target.role, ...patch() }}
               before={

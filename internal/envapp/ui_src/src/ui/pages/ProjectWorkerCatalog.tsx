@@ -7,7 +7,7 @@ import { projectExecution, roleModelText } from '../i18n/locales/projectExecutio
 import { fetchSessionJSON } from '../services/sessionHTTP';
 import { ProjectSelect } from './ProjectChrome';
 import { ProjectWorkerMark } from './ProjectIdentity';
-import { catalog, developmentWorkers, projectWorkerName, workerDetail, type Choice } from './ProjectRoleExtensions';
+import { workerCatalog, developmentWorkers, projectWorkerName, workerDetail, type Choice } from './ProjectRoleExtensions';
 
 export type RoleModels = { chat_model_id: string; worker_agent_id: string; worker_model: string; revision: number };
 export const emptyRoleModels = (agent = 'redi'): RoleModels => ({
@@ -220,7 +220,7 @@ export function RoleModelFields(props: {
     const controller = new AbortController();
     onCleanup(() => controller.abort());
     fail(false);
-    void catalog('worker_agents', props.project, controller.signal)
+    void workerCatalog(props.project, controller.signal)
       .then((result) => {
         if (!controller.signal.aborted) setAgents(result);
       })

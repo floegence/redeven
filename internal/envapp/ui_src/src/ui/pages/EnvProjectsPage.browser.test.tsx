@@ -81,6 +81,8 @@ let roleCreateStatus = 200;
 let workerCatalogGate: Promise<void> | undefined;
 let stoppedWorker = '';
 let mcpUnavailable = false;
+let largeDirectory = false;
+const directoryReads: string[] = [];
 const mobileItem = {work_item_id: 'work-mobile', role_id: roleDeveloper.id, latest_thread_id: 'thread-c', repository_id: 'repo-main', goal: 'Mobile shell', acceptance_criteria: 'Pass navigation tests', status: 'running'};
 const initialItems = [mobileItem, ...initialThreads.slice(0, 2).map(thread => ({ ...mobileItem, role_id: thread.project_role_id, work_item_id: `work-${thread.thread_id}`, latest_thread_id: thread.thread_id, goal: thread.title }))];
 let workItems = initialItems;
@@ -237,6 +239,14 @@ function bind() {
           { id: 'opencode', name: 'OpenCode', available: true, task_mode: 'development' }, { id: 'pi', name: 'Pi', available: false, reason: 'unsupported_version' }, { id: 'antigravity', name: 'Antigravity CLI', available: false, reason: 'not_installed' },
         ] });
       }
+      if (largeDirectory && /\/ai\/(skills|mcp|agent-plugins)$/.test(path)) {
+        const group = path.split('/').at(-1)!;
+        directoryReads.push(group);
+        const rows = Array.from({length:300},(_,i)=>({id:'entry-'+i,revision:i+1,name:'Entry '+i,enabled:true}));
+        if (group === 'mcp') return json({servers:rows.map((entry,i)=>({...entry,transport:'stdio',command:'private-command',tools:[{name:'list',description:'Browse orders'},{name:'query_'+i,description:'Inspect shipment '+i}]}))});
+        if (group === 'agent-plugins') return json({items:rows.map((entry,i)=>({...entry,source:{type:'local'},package:{manifest:{name:entry.name,description:'Plan release '+i}}}))});
+        return json({skills:rows.map((entry,i)=>({...entry,id:'user:/'+entry.id,effective:true,scope:'user',description:'Archive logs '+i}))});
+      }
       if (path === '/_redeven_proxy/api/ai/skills') {
         const skills = [{ id: 'user:/review', name: 'Design review', enabled: true, effective: true }];
         if (workerCatalogGate) {
@@ -373,6 +383,8 @@ afterEach(() => {
   workerCatalogGate = undefined;
   stoppedWorker = '';
   mcpUnavailable = false;
+  largeDirectory = false;
+  directoryReads.length = 0;
   workerRows = [runningWorker];
   handoffs = [];
   question=undefined; replies.length=0; questionLoads=0;
@@ -724,6 +736,114 @@ it('opens the manager before specialists and resumes an explicit specialist sele
   expect(host.querySelector('[data-project-thread]')?.getAttribute('data-project-thread')).toBe('thread-c');
 });
 
+async function openRolePicker(name: string) {
+  await page.getByRole('dialog').getByRole('button', { name, exact: true }).click();
+  const picker = page.getByRole('dialog', { name, exact: true });
+  await expect.element(picker).toBeVisible();
+  return picker;
+}
+
+async function chooseRoleCapability(group: string, name: string) {
+  const picker = await openRolePicker(group);
+  await picker.getByText(name, { exact: true }).click();
+  await picker.getByRole('button', { name: 'Confirm', exact: true }).click();
+  await expect.poll(() => document.querySelector('.pr-catalog-dialog')).toBeNull();
+}
+
+it('browses a large catalog at minimum width without overflowing or hiding the actions', async () => {
+  largeDirectory = true;
+  await page.viewport(320, 640); seedSelection(); mount(320);
+  await page.getByRole('button', { name: 'Roles and work' }).click();
+  await page.getByRole('button', { name: 'Edit role', exact: true }).first().click();
+  const picker = await openRolePicker('MCP connections');
+  await expect.element(picker.getByRole('button', { name: 'Next page' })).toBeVisible();
+  const area = picker.element();
+  await expect.element(picker).toHaveAttribute('data-floating-presence', 'open');
+  await Promise.allSettled(area.getAnimations().map(animation => animation.finished));
+  expect(new DOMMatrix(getComputedStyle(area).transform).isIdentity).toBe(true);
+  for (const element of [area, ...area.querySelectorAll('.pr-catalog, .pr-catalog-results, .pr-catalog-pages')]) {
+    expect(element.scrollWidth).toBeLessThanOrEqual(element.clientWidth + 1);
+  }
+  const confirm = picker.getByRole('button', { name: 'Confirm' });
+  const before = confirm.element().getBoundingClientRect();
+  expect(before.bottom).toBeLessThanOrEqual(innerHeight);
+  await page.screenshot({element: area});
+  await picker.getByRole('textbox').fill('shipment 240');
+  await expect.element(picker.getByText('Entry 240', {exact:true})).toBeVisible();
+  expect(confirm.element().getBoundingClientRect().top).toBeCloseTo(before.top, 0);
+  await picker.getByRole('textbox').fill('missing');
+  await expect.element(picker.getByRole('status')).toBeVisible();
+});
+
+it('respects the direct selection limit across pages and allows replacement', async () => {
+  largeDirectory = true;
+  const skills = Array.from({ length: 32 }, (_, i) => 'user:/entry-' + i);
+  const architect = { ...roleArchitect, skills };
+  workspace = { ...workspace, roles: [architect, roleDeveloper] };
+  await page.viewport(1280, 900); seedSelection(); mount();
+  await page.getByRole('button', { name: 'Edit role', exact: true }).first().click();
+  const picker = await openRolePicker('Skills');
+  const search = picker.getByRole('textbox');
+  await expect.element(picker).toHaveTextContent('Limit of 32');
+  await search.fill('Entry 299');
+  const last = picker.getByRole('checkbox', { name: 'Entry 299' });
+  await expect.element(last).toBeDisabled();
+  await search.fill('Entry 0');
+  await picker.getByText('Entry 0', { exact: true }).click();
+  await search.fill('Entry 299');
+  await expect.element(last).toBeEnabled();
+  await picker.getByText('Entry 299', { exact: true }).click();
+  await expect.element(picker).toHaveTextContent('Limit of 32');
+  await picker.getByRole('button', { name: 'Confirm' }).click();
+  await expect.element(picker).not.toBeInTheDocument();
+  await page.getByRole('dialog').getByRole('button', { name: 'Save', exact: true }).click();
+  await expect.poll(() => roleBody).toMatchObject({ skills: [...skills.slice(1), 'user:/entry-299'] });
+});
+
+it('opens only the requested role catalog and searches hundreds of descriptions without losing selections', async () => {
+  largeDirectory = true;
+  await page.viewport(1280,900); seedSelection(); mount();
+  await page.getByRole('button',{name:'Edit role',exact:true}).first().click();
+  const editor = page.getByRole('dialog',{name:'Edit role'});
+  await expect.element(editor.getByRole('combobox',{name:'Worker agent'})).toBeEnabled();
+  expect(directoryReads).toEqual([]);
+  expect(editor.element().querySelectorAll('.pr-choice-name')).toHaveLength(0);
+  const groups = [['Skills','Archive logs 299'],['MCP connections','Inspect shipment 299'],['Redi plugins','Plan release 299']];
+  for(const [name,query] of groups){
+    const trigger = editor.getByRole('button',{name,exact:true});
+    await trigger.click();
+    const picker = page.getByRole('dialog',{name,exact:true});
+    const search = picker.getByRole('textbox');
+    await expect.element(search).toHaveFocus();
+    await expect.element(picker.getByText('Entry 0',{exact:true})).toBeVisible();
+    expect(picker.getByRole('checkbox').elements()).toHaveLength(10);
+    expect(picker.element().textContent).not.toContain('private-command');
+    await picker.getByRole('button',{name:'Next page'}).click();
+    await picker.getByText('Entry 10',{exact:true}).click();
+    await search.fill(query);
+    await expect.element(picker.getByText('Entry 299',{exact:true})).toBeVisible();
+    expect(picker.getByRole('checkbox').elements()).toHaveLength(1);
+    await expect.element(picker).toHaveTextContent(query);
+    if (name === 'MCP connections') {
+      await picker.getByText('Details', { exact: true }).click();
+      await expect.element(picker).toHaveTextContent('Browse orders');
+      await expect.element(picker.getByRole('checkbox')).not.toBeChecked();
+    }
+    await picker.getByText('Entry 299',{exact:true}).click();
+    await search.fill('');
+    await picker.getByRole('button',{name:/Selected/}).click();
+    expect(picker.getByRole('checkbox').elements()).toHaveLength(2);
+    await expect.element(picker.getByRole('checkbox',{name:/Entry 10/})).toBeChecked();
+    await picker.getByRole('button',{name:'Confirm'}).click();
+    await expect.element(trigger).toHaveFocus();
+    await expect.element(trigger).toHaveTextContent('2');
+  }
+  expect(directoryReads).toEqual(['skills','mcp','agent-plugins']);
+  await editor.getByRole('button',{name:'Save',exact:true}).click();
+  const refs = [{id:'entry-10',revision:11},{id:'entry-299',revision:300}];
+  await expect.poll(()=>roleBody).toMatchObject({skills:['user:/entry-10','user:/entry-299'],mcp_connections:refs,agent_plugins:refs});
+});
+
 it('keeps role submission stationary while the Worker catalog arrives', async () => {
   let finish!: () => void;
   workerCatalogGate = new Promise(resolve => { finish = resolve; });
@@ -742,11 +862,15 @@ it('keeps role submission stationary while the Worker catalog arrives', async ()
   const before = submit.element().getBoundingClientRect();
   finish();
   await expect.element(dialog.getByRole('combobox', {name:'Worker agent'})).toBeEnabled();
-  await expect.element(dialog.getByRole('checkbox', {name:'Validation'})).toBeEnabled();
+  await expect.element(dialog.getByRole('button', {name:'Skills',exact:true})).toBeEnabled();
   await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   const after = submit.element().getBoundingClientRect();
   expect(Math.abs(after.top - before.top)).toBeLessThanOrEqual(1);
   expect(Math.abs(after.left - before.left)).toBeLessThanOrEqual(1);
+  const picker = await openRolePicker('Skills');
+  await expect.element(picker.getByRole('checkbox', {name:'Validation'})).toBeEnabled();
+  await picker.getByRole('button', {name:'Cancel'}).click();
+  await expect.element(picker).not.toBeInTheDocument();
   await submit.click();
   await expect.element(dialog).not.toBeInTheDocument();
 });
@@ -784,11 +908,11 @@ it('preserves separate role template drafts and retries only the chosen profile 
   await page.getByRole('option',{name:/Codex/}).click();
   await dialog.getByRole('combobox',{name:/Codex · Execution model/}).click();
   await page.getByRole('option',{name:'fixture-b'}).click();
-  await dialog.getByText('Documentation', {exact:true}).click();
+  await chooseRoleCapability('MCP connections', 'Documentation');
   await templates.getByRole('radio', {name:'Mobile engineer'}).click();
   await expect.element(name).toHaveValue('Mobile engineer');
   expect((soul.element() as HTMLTextAreaElement).value).toContain('offline');
-  expect(dialog.element().querySelectorAll('input[type=checkbox]:checked')).toHaveLength(0);
+  await expect.element(dialog.getByRole('button', {name:'MCP connections'})).not.toHaveTextContent('Selected');
   await expect.element(agent).toHaveTextContent('Redi Worker');
   await expect.element(dialog.getByRole('combobox', {name:/Worker [aA]gent/})).toHaveTextContent('Redi Worker');
   await templates.getByRole('radio', {name:'Blank role'}).click();
@@ -799,6 +923,7 @@ it('preserves separate role template drafts and retries only the chosen profile 
   await expect.element(submit).toBeDisabled();
   await templates.getByRole('radio', {name:'System architect'}).click();
   await expect.element(name).toHaveValue('Release architect');
+  await expect.element(dialog.getByRole('button', {name:'MCP connections'})).toHaveTextContent('Selected 1');
   await expect.element(greeting).toHaveValue('Which release are we planning?');
   await expect.element(soul).toHaveValue('Trace the change and verify rollback.');
   await expect.element(dialog.getByText('Front-end engineer', {exact:true})).toBeVisible();
@@ -829,7 +954,9 @@ it('discards role template drafts on cancel and supports a fresh custom role in 
   await trigger.click();
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('radio',{name:'Product manager'}).click();
-  await dialog.getByText('Design review',{exact:true}).click();
+  await chooseRoleCapability('Skills', 'Design review');
+  const column = dialog.element().querySelector('.pr-capabilities')!;
+  expect(column.scrollWidth).toBeLessThanOrEqual(column.clientWidth + 1);
   expect(dialog.element().querySelector('.pr-avatar-trigger [data-icon="product"]')).not.toBeNull();
   await Promise.allSettled(dialog.element().getAnimations({subtree:true}).filter(animation => Number.isFinite(Number(animation.effect?.getComputedTiming().endTime))).map(animation => animation.finished));
   await page.screenshot({element:dialog.element()});
@@ -839,7 +966,10 @@ it('discards role template drafts on cancel and supports a fresh custom role in 
   await trigger.click();
   await expect.element(dialog.getByRole('radio',{name:'Blank role'})).toBeChecked();
   await expect.element(dialog.getByRole('textbox',{name:'SOUL.md'})).toHaveValue('');
-  await expect.element(dialog.getByRole('checkbox',{name:/Design review/})).not.toBeChecked();
+  const picker = await openRolePicker('Skills');
+  await expect.element(picker.getByRole('checkbox',{name:/Design review/})).not.toBeChecked();
+  await picker.getByRole('button', {name:'Cancel'}).click();
+  await expect.poll(() => document.querySelector('.pr-catalog-dialog')).toBeNull();
   const agent = dialog.getByRole('combobox',{name:'Worker agent'});
   await expect.element(agent).toHaveTextContent('Redi Worker');
   await agent.click();
@@ -1408,9 +1538,9 @@ it('opens the latest work conversation and saves exact role selections without a
   expect(stoppedWorker).toBe('worker-1');
   await expect.element(page.getByRole('button', { name: 'Stop: Review navigation' })).toBeDisabled();
   await page.getByRole('button', { name: 'Edit role' }).first().click();
-  for (const name of ['Design review', 'Documentation', 'Mobile tools']) {
-    await page.getByRole('dialog').getByText(name, {exact:true}).click();
-  }
+  await chooseRoleCapability('Skills', 'Design review');
+  await chooseRoleCapability('MCP connections', 'Documentation');
+  await chooseRoleCapability('Redi plugins', 'Mobile tools');
   await page.getByRole('combobox',{name:'Worker agent'}).click();
   await expect.element(page.getByRole('option', {name:/^Pi/})).toHaveAttribute('aria-disabled','true');
   await expect.element(page.getByRole('option', {name:/Antigravity/})).toHaveAttribute('aria-disabled','true');
@@ -2184,16 +2314,42 @@ it('keeps the worker and unsent drafts in place across inline shortcuts and side
   await expect.element(draft).toHaveValue('Read back the results');
 });
 
+it('distinguishes an unavailable version from the current connection until it is explicitly replaced', async () => {
+  const architect = { ...roleArchitect, mcp_connections: [{ id: 'docs', revision: 2 }] };
+  workspace = { ...workspace, roles: [architect, roleDeveloper] };
+  await page.viewport(1280, 900); seedSelection(); mount();
+  await page.getByRole('button', { name: 'Edit role' }).first().click();
+  const picker = await openRolePicker('MCP connections');
+  const old = picker.getByRole('checkbox', { name: /docs.*v2/ });
+  const current = picker.getByRole('checkbox', { name: /Documentation.*v3/ });
+  await expect.element(old).toBeChecked();
+  await expect.element(old).toBeEnabled();
+  await expect.element(picker).toHaveTextContent('Unavailable');
+  await expect.element(current).not.toBeChecked();
+  await expect.element(picker).toHaveTextContent('No tool list available.');
+  await picker.getByText('Documentation', {exact:true}).click();
+  await expect.element(current).toBeChecked();
+  await expect.element(old).not.toBeInTheDocument();
+  await picker.getByRole('button', { name: 'Confirm' }).click();
+  await expect.poll(() => document.querySelector('.pr-catalog-dialog')).toBeNull();
+  await page.getByRole('dialog').getByRole('button', { name: 'Save', exact: true }).click();
+  await expect.poll(() => roleBody).toMatchObject({ mcp_connections: [{ id: 'docs', revision: 3 }] });
+});
+
 it('saves edited skills without clearing an unavailable MCP selection', async () => {
   const architect = { ...roleArchitect, mcp_connections: [{ id: 'existing', revision: 2 }] };
   workspace = { ...workspace, roles: [architect, roleDeveloper] };
   mcpUnavailable = true;
   await page.viewport(1280, 900); seedSelection(); mount();
   await page.getByRole('button', { name: 'Edit role' }).first().click();
-  const retained = page.getByRole('checkbox', { name: /existing/ });
+  const picker = await openRolePicker('MCP connections');
+  await expect.element(picker.getByRole('button',{name:'Retry'})).toBeVisible();
+  const retained = picker.getByRole('checkbox', { name: /existing/ });
   await expect.element(retained).toBeChecked();
   await expect.element(retained).toBeDisabled();
-  await page.getByRole('dialog').getByText('Design review', {exact:true}).click();
+  await picker.getByRole('button', {name:'Cancel'}).click();
+  await expect.element(picker).not.toBeInTheDocument();
+  await chooseRoleCapability('Skills', 'Design review');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await expect.poll(() => roleBody).toMatchObject({ skills: ['user:/review'] });
   expect(roleBody).not.toHaveProperty('mcp_connections');
@@ -2222,10 +2378,13 @@ it('shares only explicitly selected groups, restores the selection after setting
   await expect.element(open).toHaveTextContent('1');
   await page.getByRole('radio',{name:'Roles',exact:true}).click();
   await page.getByRole('button',{name:'Edit role'}).first().click();
-  const inherited = dialog.getByRole('checkbox',{name:/Documentation.*From project/});
+  const picker = await openRolePicker('MCP connections');
+  const inherited = picker.getByRole('checkbox',{name:/Documentation.*From project/});
   await expect.element(inherited).toBeChecked();
   await expect.element(inherited).toBeDisabled();
-  await dialog.getByText('Design review',{exact:true}).click();
+  await picker.getByRole('button', {name:'Cancel'}).click();
+  await expect.element(picker).not.toBeInTheDocument();
+  await chooseRoleCapability('Skills', 'Design review');
   await dialog.getByRole('button',{name:'Save',exact:true}).click();
   await expect.poll(() => roleBody).toMatchObject({skills:['user:/review']});
   expect(roleBody).not.toHaveProperty('mcp_connections');

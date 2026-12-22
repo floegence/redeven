@@ -1204,6 +1204,7 @@ agy() {
   await expect(project().locator('.pr-source-title span')).toHaveText(['4']);
   await expandSources('resources');
   await button(project(), 'Skills').click();
+  await expect(dialog().getByText('Review the studio release checklist.',{exact:true})).toBeVisible();
   await dialog().getByText('studio-review',{exact:true}).click();
   await visitExtensionSettings('skills');
   await expect(dialog().getByRole('checkbox',{name:'studio-review'})).toBeChecked();
@@ -1278,10 +1279,18 @@ agy() {
   await expect(dialog().getByRole('combobox',{name:'Worker agent'})).toContainText('Redi Worker');
   await expect(dialog().getByRole('combobox',{name:'Chat model'})).toBeVisible();
   await expect(dialog().getByRole('combobox',{name:'Redi Worker · Execution model'})).toBeVisible();
+  await button(dialog(),'Skills').click();
+  const skills = page.getByRole('dialog',{name:'Skills',exact:true});
+  await skills.getByRole('textbox').fill('studio release checklist');
+  const inherited = skills.getByRole('checkbox',{name:/studio-review.*From project/});
+  await expect(inherited).toBeChecked();
+  await expect(inherited).toBeDisabled();
+  await button(skills,'Cancel').click();
+  await expect(skills).toHaveCount(0);
   await button(dialog(),'Cancel').click();
   await expect(dialog()).toHaveCount(0);
   await page.screenshot({path:path.join(reports,'role-models.png'),animations:'disabled'});
-  result.checks.push('Role settings show independent chat and execution models');
+  result.checks.push('Role settings show independent chat and execution models and a searchable read-only project skill');
   await policy.getByRole('spinbutton').first().fill('2');
   await policy.getByRole('spinbutton').last().fill('9');
   await button(policy,'Save').click();

@@ -9,7 +9,7 @@ import { ENV_APP_FLOATING_LAYER } from '../utils/envAppLayers';
 import { ProjectSelect } from './ProjectChrome';
 import { ProjectWorkerMark, RoleMark, useProjectRoleName, type ProjectRoleIdentity } from './ProjectIdentity';
 import { roleModels, type RoleModels } from './ProjectWorkerCatalog';
-import { catalog, projectWorkerName, workerBlockReason, workerDetail, type Choice, type RoleExtensions } from './ProjectRoleExtensions';
+import { workerCatalog, projectWorkerName, workerBlockReason, workerDetail, type Choice, type RoleExtensions } from './ProjectRoleExtensions';
 
 export type ExecutionScope = { source_thread: string; baseline: string; worker: string; version: string; reason: string; expires_at_ms: number };
 export type WorkItem = {
@@ -74,7 +74,7 @@ export function ProjectDeliveryDialog(props: {
     onCleanup(() => abort.abort());
 
     setAgents(undefined);
-    void catalog('worker_agents', props.project, abort.signal).then(rows => {
+    void workerCatalog(props.project, abort.signal).then(rows => {
       if (!abort.signal.aborted) setAgents(rows);
     }).catch(() => { if (!abort.signal.aborted) setAgents([]); });
   });
