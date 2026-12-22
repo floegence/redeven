@@ -46,6 +46,9 @@ export const toolActivityEnUS = {
 
   "previewLoading": "Loading details…",
   "previewFailed": "Could not load details.",
+  "screenRange": "Observed rows {first}–{last} of {total}",
+  "screenSimplified": "Some styles were omitted",
+  "screenGraphics": "Graphics were omitted",
   "previewMatches": "Matches: {count}",
   "previewMore": "Showing an excerpt of the saved result.",
   "previewThreads": "Conversations",

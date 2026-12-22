@@ -24,6 +24,7 @@ function assertTerminalTools(tools, report) {
     assert.equal('process_id' in props, name.startsWith('terminal_') && name !== 'terminal_exec');
     assert.equal('terminal_ref' in props, name.startsWith('floeterm_') && name !== 'floeterm_create_session');
     assert.equal('observation_ref' in props, name === 'floeterm_send_input');
+    for (const key of ['screen_ref', 'row_start', 'row_count']) assert.equal(key in props, name === 'floeterm_observe_screen');
   }
   report.checks.push('distinct command and shared terminal names, descriptions and reference types at the provider');
 }
@@ -375,7 +376,53 @@ export async function exerciseClientExit(client, report) {
     const offline = await observe();
     assert.deepEqual([offline.cols, offline.rows], report.geometry);
     await client.offline?.(state.pending.tools);
-    await send(offline, "printf 'ABSENT-%s-%s\\n' $shared $$");
+    // Exercise a static truecolor alternate screen through the model while
+    // every viewer is closed. No resize or client-side capture is involved.
+    const tui = String.raw`import os, termios, tty
+cols, rows = os.get_terminal_size()
+saved = termios.tcgetattr(0)
+def draw(s): os.write(1, s.encode())
+try:
+    tty.setraw(0)
+    draw('\033[?1049h\033[2J\033[HREVIEW-READY')
+    assert os.read(0, 1) == b'\x1b'
+    art = ''
+    for i in range(450):
+        if i % 30 == 0: art += f'\033[{rows//2-7+i//30};3H'
+        art += f'\033[38;2;{i%136};40;128m⣿'
+    draw(f'\033[2J\033[HSTATUS-HEADER{art}\033[0m\033[{rows};1HSTATUS-FOOTER\033[{rows-3};1H\033[7m>\033[0m ')
+    assert b''.join(os.read(0, 1) for i in range(8)) == b'/status\r'
+finally:
+    draw('\033[?1049l')
+    termios.tcsetattr(0, termios.TCSADRAIN, saved)
+print('STATUS-RECEIVED')`;
+    await send(offline, 'python3 -c "import base64;exec(base64.b64decode(\'' + Buffer.from(tui).toString('base64') + '\'))"');
+    const readMarker = (label) => until(label, async () => {
+      const frame = await observe();
+      return frame.screen.includes(label) && frame;
+    });
+    const review = await readMarker('REVIEW-READY');
+    await call('floeterm_send_input', { terminal_ref, observation_ref: review.observation_ref, key: 'Escape' });
+    const color = await readMarker('STATUS-FOOTER');
+    const colorStep = state.step - 1;
+    assert.equal(color.terminal_ref, terminal_ref);
+    assert.deepEqual([color.cols, color.rows], report.geometry);
+    assert.equal(color.screen_complete, true);
+    assert.equal(color.screen.length, color.rows);
+    assert.equal(color.screen[0], 'STATUS-HEADER');
+    assert.equal(color.screen.at(-1), 'STATUS-FOOTER');
+    assert.equal(color.screen.at(-4), '>');
+    assert.equal(color.cursor.y, color.rows - 4);
+    assert.equal(color.screen.filter((line) => line === '  ' + '⣿'.repeat(30)).length, 15);
+    assert(color.observation_ref && !color.truncated && color.style_fidelity === 'compact');
+    const colors = new Set(color.styles.map((style) => style.foreground).filter((fg) => fg.startsWith('rgb:')));
+    assert.equal(colors.size, 136);
+    assert(color.styles.some((style) => style.inverse));
+    report.colorFrame = { rows: color.rows, cols: color.cols, returned: color.screen.length, cursor: color.cursor, colors: colors.size, sequence: color.sequence };
+    await send(color, '/status');
+    const returned = await readMarker('STATUS-RECEIVED');
+    report.checks.push('offline Escape, 136 colors, all alternate-screen rows, inverse prompt and /status delivered to a real PTY');
+    await send(returned, "printf 'ABSENT-%s-%s\\n' $shared $$");
     const marker = '8372-' + report.shellPID;
     const after = await until('detached output', async () => {
       const frame = await observe();
@@ -587,6 +634,17 @@ export async function exerciseClientExit(client, report) {
         .first()
         .click({ timeout: 5000 });
     }
+    const captured = app.locator('[data-flower-activity-item-id]').filter({ hasText: 'Shared operation ' + colorStep }).first();
+    const disclosure = captured.locator('[data-flower-disclosure-trigger]').first();
+    await disclosure.click({ timeout: 5000 });
+    const savedScreen = captured.locator('[data-terminal-observation]');
+    await savedScreen.waitFor({ state: 'visible', timeout: 8000 });
+    assert.equal(await savedScreen.textContent(), color.screen.join('\n'));
+    assert.equal(await captured.locator('[data-screen-note]').count(), 0);
+    await savedScreen.evaluate((node) => { node.scrollTop = node.scrollHeight; });
+    await app.screenshot({ path: path.join(process.env.FLOEGENCE_TEST_REPORTS, 'color-frame.png') });
+    report.checks.push('reopened Activity matches every original offline color-screen row after the live shell has moved on');
+    await disclosure.click({ timeout: 5000 });
     const row = app
       .locator('[data-flower-activity-item-id]')
       .filter({ hasText: 'Shared operation ' + tool_call_id.split('-')[1] })

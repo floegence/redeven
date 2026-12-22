@@ -1,5 +1,5 @@
 import { historicalToolName } from './historicalToolName';
-import { createSignal, For, Show, type Component } from 'solid-js';
+import { createMemo, createSignal, For, Show, type Component } from 'solid-js';
 import type { FlowerToolPreview } from './contracts/flowerSurfaceContracts';
 import type { FlowerSurfaceCopy } from './copy';
 import { FlowerActivityPreview } from './FlowerActivityPreview';
@@ -15,14 +15,27 @@ export const FlowerThreadToolPreview: Component<{
   copy: FlowerSurfaceCopy['chat'];
 }> = (props) => {
   const [unavailable, setUnavailable] = createSignal('');
-  const screen = (value: string) => {
-    try {
-      const frame = JSON.parse(value)?.data;
-      if (Array.isArray(frame?.screen)) return frame.screen.join('\n');
-    } catch { /* The raw saved result remains available below. */ }
-    return '';
-  };
   const words = () => props.copy.toolActivity;
+  const observation = createMemo(() => {
+    const raw = props.preview?.terminal_ref && props.preview.rows[0]?.content;
+    if (!raw) return;
+    try {
+      const frame = JSON.parse(raw)?.data;
+      if (!Array.isArray(frame?.screen)) return;
+      const count = frame.screen.length;
+      const total = frame.history_offset == null ? frame.rows : frame.history_page_rows ?? count + frame.omitted_rows;
+      const start = frame.row_start ?? 0;
+      const notes: string[] = [];
+      if (frame.truncated || count < total) {
+        notes.push(count && Number.isInteger(total) && total >= start + count
+          ? words().screenRange.replace('{first}', String(start + 1)).replace('{last}', String(start + count)).replace('{total}', String(total))
+          : words().truncated);
+      }
+      if (frame.style_fidelity === 'simplified') notes.push(words().screenSimplified);
+      if (frame.graphics_omitted) notes.push(words().screenGraphics);
+      return { text: frame.screen.join('\n'), notes };
+    } catch { /* The raw saved result remains available below. */ }
+  });
   const label = (key: string) => ({ query: words().inputQuery, title: words().previewTitle, arguments: words().inputs,
     result: words().results, name: words().inputName, object: words().inputType, roles: words().previewRole,
     tool_names: words().previewTool, statuses: words().previewStatus, group_by: words().previewGroupBy, body: '',
@@ -45,7 +58,10 @@ export const FlowerThreadToolPreview: Component<{
       <Show when={unavailable() === id()}><p role="alert">{words().detailUnavailable}</p></Show>
       <Show when={props.preview?.inputs[0]?.content}>{input => <pre class="overflow-auto whitespace-pre">{input()}</pre>}</Show>
       <Show when={props.preview?.rows[0]?.content}>{raw => <>
-        <pre data-terminal-observation={id()} class="max-h-56 overflow-auto rounded-md border border-border bg-muted/40 p-2 font-mono text-xs" style={{ 'white-space': 'pre' }}>{screen(raw())}</pre>
+        <Show when={observation()}>{frame => <>
+          <For each={frame().notes}>{note => <p data-screen-note class="flower-activity-detail-notice">{note}</p>}</For>
+          <pre data-terminal-observation={id()} class="max-h-56 overflow-auto rounded-md border border-border bg-muted/40 p-2 font-mono text-xs" style={{ 'white-space': 'pre' }}>{frame().text}</pre>
+        </>}</Show>
         <details><summary>{words().results}</summary><pre class="max-h-72 overflow-auto whitespace-pre-wrap break-all">{raw()}</pre></details>
       </>}</Show>
     </>}</Show>

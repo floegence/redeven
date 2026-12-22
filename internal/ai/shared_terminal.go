@@ -38,6 +38,7 @@ type terminalTask struct {
 }
 
 type terminalGrant struct {
+	page                  *screenRead
 	keyboard              bool
 	task                  terminalTask
 	shell                 *termgo.Session
@@ -105,6 +106,8 @@ func (b *terminalSharing) removeLocked(id string) {
 		return
 	}
 	delete(b.grants, id)
+	g.page = nil
+	g.observation = ""
 	b.signalLocked()
 	g.cancel()
 	if g.input != nil {
@@ -403,7 +406,16 @@ func (r *run) observeShared(ctx context.Context, g *terminalGrant, grantCtx cont
 	}
 	s := g.shell
 	var p termgo.SemanticPresentation
-	var err error
+	b := r.host.sharing
+	b.mu.Lock()
+	page, window, err := g.detailLocked(args)
+	b.mu.Unlock()
+	if err != nil {
+		return nil, err
+	}
+	if page != nil {
+		p = page.presentation
+	}
 	expired := false
 	if ms > 0 {
 		wait, cancel := context.WithTimeout(ctx, time.Duration(ms)*time.Millisecond)
@@ -435,18 +447,27 @@ func (r *run) observeShared(ctx context.Context, g *terminalGrant, grantCtx cont
 			return nil, err
 		}
 	}
-	out := sharedScreen(p, frame, offset)
-	if current, _, err := r.host.sharing.host.SharedTerminal(ctx, r.sessionMeta, g.task.project, s.ID); err != nil || current != s {
+	out := projectScreen(p, frame, offset, window)
+	shell, writable, err := b.host.SharedTerminal(ctx, r.sessionMeta, g.task.project, s.ID)
+	if err != nil || shell != s {
 		return nil, ErrTerminalShareUnavailable
 	}
-	b := r.host.sharing
+	current := true
+	if page != nil {
+		latest, ok := s.LatestPresentation()
+		current = ok && latest.Sequence == p.Sequence
+	}
 	b.mu.Lock()
 	defer b.mu.Unlock()
+	if page != nil && g.page != page {
+		return nil, errors.New("screen_ref expired; observe the live screen again")
+	}
 	if ctx.Err() != nil || grantCtx.Err() != nil || b.grants[s.ID] != g || g.revision != revision || !g.task.current() {
 		return nil, ErrTerminalShareUnavailable
 	}
 	out["terminal_ref"] = s.ID
-	out["input"] = g.input != nil
+	writable = writable && g.input != nil
+	out["input"] = writable
 	if g.history {
 		out["history_rows"] = p.Frame.History.ScreenStartOffset
 	}
@@ -454,12 +475,7 @@ func (r *run) observeShared(ctx context.Context, g *terminalGrant, grantCtx cont
 		out["wait_expired"] = expired
 		out["wait_ms"] = ms
 	}
-	g.observation = ""
-	if offset < 0 && g.input != nil && out["truncated"] != true && out["graphics_omitted"] != true {
-		g.sequence = p.Sequence
-		g.observation = uuid.NewString()
-		out["observation_ref"] = g.observation
-	}
+	g.finishObservationLocked(out, p, page, current, writable)
 	return out, nil
 }
 
