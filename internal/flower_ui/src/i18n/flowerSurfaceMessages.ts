@@ -637,6 +637,7 @@ export const flowerSurfaceEnUS = {
     inputRequestAnswerHidden: 'Answer hidden',
     inputRequestPrevious: 'Previous question',
     inputRequestNext: 'Next question',
+    inputRequestReturn: 'Back to question {number}',
     inputRequestComposerPlaceholder: 'Reply to continue this conversation.',
     inputRequestChoicePlaceholder: 'Choose an option to continue.',
     inputRequestOther: 'None of the above / Other',

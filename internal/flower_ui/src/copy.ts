@@ -1057,6 +1057,7 @@ export type FlowerSurfaceCopy = Readonly<{
     inputRequestAnswerHidden?: string;
     inputRequestPrevious?: string;
     inputRequestNext?: string;
+    inputRequestReturn: (number: number) => string;
     inputRequestComposerPlaceholder?: string;
     inputRequestChoicePlaceholder?: string;
     inputRequestOther?: string;
@@ -1714,6 +1715,7 @@ export const DEFAULT_FLOWER_SURFACE_COPY: FlowerSurfaceCopy = {
     inputRequestAnswerHidden: 'Answer hidden',
     inputRequestPrevious: 'Previous question',
     inputRequestNext: 'Next question',
+    inputRequestReturn: (number) => 'Back to question ' + number,
     inputRequestComposerPlaceholder: 'Reply to continue this conversation.',
     inputRequestChoicePlaceholder: 'Choose an option to continue.',
     inputRequestOther: 'None of the above / Other',

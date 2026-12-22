@@ -177,7 +177,6 @@ it('keeps long questions scrollable with all reply controls inside a short canva
   const content = output.querySelector<HTMLElement>('[data-floe-floating-window-content]')!;
   const questions = output.querySelector<HTMLElement>('.flower-input-request-questions')!;
   expect(getComputedStyle(output.querySelector('.flower-input-request-actions')!).borderTopWidth).toBe('0px');
-  expect(getComputedStyle(questions).maskImage).toContain('linear-gradient');
   for (const preset of builtInShellThemePresets) {
     document.documentElement.classList.toggle('dark', preset.mode === 'dark');
     for (const [token, value] of Object.entries(preset.semanticTokens ?? {}))
@@ -193,6 +192,7 @@ it('keeps long questions scrollable with all reply controls inside a short canva
       }
       expect(questions.clientHeight).toBeGreaterThan(24);
       expect(questions.scrollHeight).toBeGreaterThan(questions.clientHeight);
+      expect(getComputedStyle(questions).maskImage).toContain('linear-gradient');
       expect(questions.scrollWidth).toBeLessThanOrEqual(questions.clientWidth);
       questions.scrollTop = 0;
       await page.screenshot({ path: `__screenshots__/tessiven-short-question-${preset.name}-${width}-${height}.png` });

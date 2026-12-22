@@ -3,7 +3,7 @@ type: UI Contract
 title: Redi decisions, approval presentation and secret drafts
 tags: [ui, flower, approval, accessibility]
 lifecycle: contract
-reviewed_at: "2026-11-04"
+reviewed_at: "2026-12-21"
 ---
 # Summary
 
@@ -23,7 +23,9 @@ One pure presenter uses trusted operation/title/description/command/target/risk 
 
 ## Input and context
 ### Answering questions
-Track choices/custom answers per Ask User question. Keep passwords volatile until canonical resolution or cancellation. Only accepted input yields a receipt.
+Show one Ask User question at a time in the shared composer. Multiple questions share the heading with previous, position and next controls. Activating a preset records it and advances one question. Arrow keys browse, Enter or Space confirms. The last choice stays editable. Replace the manual action with its editor in the same row. Keep per-question drafts through navigation and companion collapse. Only the active answer kind counts. A blank manual answer cannot reuse an earlier choice.
+
+Enter in an editor advances after validation, respecting composition and Shift+Enter. At the end, offer a direct return to the first missing answer. Submit the complete set once on explicit confirmation. Keep passwords volatile until canonical resolution or cancellation. Only accepted input yields a receipt.
 
 ### Approving actions
 [Redi approval surface](#approval-presentation) owns bounds, focus, disclosure and batch identity. Share reconciliation.
@@ -38,5 +40,7 @@ Recover silently after restart unless data is lost. Localize row Retry. Allow ci
 # Evidence
 
 - `redeven:internal/flower_ui/src/FlowerSurface.tsx`
+- `redeven:internal/envapp/ui_src/src/ui/FlowerSurface.decisionSurface.browser.test.tsx`
+- `redeven:internal/envapp/ui_src/scripts/checkProjectWorkspace.mjs`
 
 - `redeven:internal/envapp/ui_src/src/ui/InterfaceCoordination.browser.test.tsx`

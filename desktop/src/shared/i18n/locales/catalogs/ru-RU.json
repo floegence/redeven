@@ -978,6 +978,7 @@
       "inputRequestAnswered": "Ответ отправлен",
       "inputRequestPrevious": "Предыдущий вопрос",
       "inputRequestNext": "Следующий вопрос",
+      "inputRequestReturn": "К вопросу {number}",
       "inputRequestComposerPlaceholder": "Ответьте, чтобы продолжить эту беседу.",
       "inputRequestChoicePlaceholder": "Выберите вариант для продолжения.",
       "inputRequestOther": "Ничего из перечисленного / Другое",

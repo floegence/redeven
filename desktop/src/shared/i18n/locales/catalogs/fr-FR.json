@@ -971,6 +971,7 @@
       "inputRequestAnswered": "Réponse envoyée",
       "inputRequestPrevious": "Question précédente",
       "inputRequestNext": "Question suivante",
+      "inputRequestReturn": "Revenir à la question {number}",
       "inputRequestComposerPlaceholder": "Répondez pour continuer cette conversation.",
       "inputRequestChoicePlaceholder": "Choisissez une option pour continuer.",
       "inputRequestOther": "Aucune de ces réponses / Autre",

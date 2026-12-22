@@ -971,6 +971,7 @@
       "inputRequestAnswered": "回答済み",
       "inputRequestPrevious": "前の質問",
       "inputRequestNext": "次の質問",
+      "inputRequestReturn": "質問 {number} に戻る",
       "inputRequestComposerPlaceholder": "返信してこの会話を続行します。",
       "inputRequestChoicePlaceholder": "続行するオプションを選択してください。",
       "inputRequestOther": "上記以外 / その他",

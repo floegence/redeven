@@ -5,6 +5,7 @@ import { page, userEvent } from 'vitest/browser';
 import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import flowerFeatureStyles from './flower-feature.css?inline';
+import { FlowerConversationLayout } from '../../../../flower_ui/src/FlowerConversationLayout';
 import { applyFlowerRuntimeCurrentView } from '../../../../flower_ui/src/runtimeCurrentView';
 import { publishedTranscript } from './FlowerSurface.publishedTranscript.testFixture';
 import decisionFixtures from '../../../../flower_ui/src/testdata/decisionCurrentViews.json';
@@ -70,7 +71,7 @@ describe('Redi bottom decision surface', () => {
     Object.assign(runtime.style, { width: '1280px', height: '800px' });
     await waitFor(() => Boolean(runtime.querySelector('[data-thread-id="thread-fixture"] button')));
     (runtime.querySelector('[data-thread-id="thread-fixture"] button') as HTMLButtonElement).click();
-    await waitFor(() => runtime.querySelectorAll('.flower-decision-surface [role="radio"]').length === 3);
+    await waitFor(() => runtime.querySelectorAll('.flower-decision-surface [role="radio"]').length === 2);
     expect(runtime.querySelector('[data-flower-input-answer-kind="custom"]')).not.toBeNull();
     const surface = runtime.querySelector('.flower-decision-surface') as HTMLElement;
     expect(surface.querySelector('.flower-input-request-question-header')?.textContent).toBe('Release channel');
@@ -234,26 +235,36 @@ describe('Redi bottom decision surface', () => {
     expect(surface.querySelector('.flower-composer-draft-presence')).toBeNull();
     expect(surface.classList.contains('flower-decision-surface')).toBe(true);
     expect(surface.querySelector('.flower-decision-surface')).toBeNull();
-    await waitFor(() => surface.querySelectorAll('[role="radio"]').length === 4);
+    await waitFor(() => surface.querySelectorAll('[role="radio"]').length === 3);
     const radios = Array.from(surface.querySelectorAll<HTMLElement>('[role="radio"]'));
-    expect(radios).toHaveLength(4);
+    expect(radios).toHaveLength(3);
     const choices = Array.from(surface.querySelectorAll<HTMLElement>('.flower-input-request-choice:not(.flower-input-request-choice-custom)'));
     const firstChoice = choices[0]!.getBoundingClientRect();
     const secondChoice = choices[1]!.getBoundingClientRect();
     expect(secondChoice.top).toBeGreaterThanOrEqual(firstChoice.bottom);
     expect(getComputedStyle(choices[0]!).borderTopWidth).toBe('0px');
     expect(surface.querySelector('[role="radiogroup"]')).not.toBeNull();
-    expect(radios.map((radio) => radio.getAttribute('aria-checked'))).toEqual(['false', 'false', 'false', 'false']);
+    expect(radios.map((radio) => radio.getAttribute('aria-checked'))).toEqual(['false', 'false', 'false']);
     const other = surface.querySelector('[data-flower-input-answer-kind="custom"]') as HTMLButtonElement;
     expect(other.textContent).toContain('Something else');
-    expect(other.querySelector('.flower-input-request-choice-custom-icon')).not.toBeNull();
+    expect(other.parentElement?.querySelector('.flower-input-request-choice-custom-icon')).not.toBeNull();
     expect(surface.querySelector('[data-flower-input-custom-answer]')).toBeNull();
     expect(surface.querySelector('.flower-composer-continue')?.getAttribute('aria-label')).toBe('Continue');
     radios[0]!.focus();
     radios[0]!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
     expect(document.activeElement).toBe(radios[1]);
     expect(radios[1]!.getAttribute('aria-checked')).toBe('true');
-
+    expect(surface.querySelector('.flower-input-request-navigation')).toBeNull();
+    await userEvent.click(other);
+    const field = surface.querySelector<HTMLTextAreaElement>('textarea')!;
+    await userEvent.fill(field, '  ');
+    expect(surface.querySelector<HTMLButtonElement>('.flower-input-request-submit')!.disabled).toBe(true);
+    await userEvent.fill(field, 'Canary');
+    await userEvent.keyboard('{Escape}');
+    expect(radios[1]!.getAttribute('aria-checked')).toBe('true');
+    expect(document.activeElement?.classList.contains('flower-input-request-choice-custom')).toBe(true);
+    await userEvent.keyboard('{Enter}');
+    expect(surface.querySelector<HTMLTextAreaElement>('textarea')!.value).toBe('Canary');
   });
 
   it('submits custom text when write_label is omitted', async () => {
@@ -341,7 +352,7 @@ describe('Redi bottom decision surface', () => {
     other.click();
     await waitFor(() => document.activeElement === runtime.querySelector('[data-flower-input-custom-answer]'));
     const customInput = runtime.querySelector('[data-flower-input-custom-answer]') as HTMLTextAreaElement;
-    expect(other.getAttribute('aria-checked')).toBe('true');
+    expect(other.isConnected).toBe(false);
     expect((runtime.querySelector('.flower-composer-continue') as HTMLButtonElement).disabled).toBe(true);
     customInput.value = 'A quiet coastal village';
     customInput.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText' }));
@@ -352,7 +363,7 @@ describe('Redi bottom decision surface', () => {
     await userEvent.click(hiking.closest('label')!);
     await waitFor(() => hiking.getAttribute('aria-checked') === 'true');
     expect(runtime.querySelector('[data-flower-input-custom-answer]')).toBeNull();
-    other.click();
+    runtime.querySelector<HTMLButtonElement>('[data-flower-input-answer-kind="custom"]')!.click();
     await waitFor(() => Boolean(runtime.querySelector('[data-flower-input-custom-answer]')));
     expect((runtime.querySelector('[data-flower-input-custom-answer]') as HTMLTextAreaElement).value).toBe('A quiet coastal village');
     hiking.click();
@@ -457,6 +468,80 @@ describe('Redi bottom decision surface', () => {
     expect(approvalRadius).toBe(chatRadius);
   });
 
+  it.each(['full', 'companion', 'terminal'] as const)('advances explicit answers and edits in place in %s', async presentation => {
+    const request = inputRequest({ questions: [{
+      id: 'location', header: 'New directory', question: 'Where should the project go?', response_mode: 'select_or_write',
+      choices: [{ choice_id: 'proposed', value: '/projects/new', label: 'New directory', description: 'Keep existing files', kind: 'select' }],
+      write_label: 'Enter path', write_placeholder: '/projects/another-directory-with-a-long-placeholder-that-wraps-in-a-panel',
+    }, {
+      id: 'layout', header: '', question: 'Which layout?', response_mode: 'select',
+      choices: [{ choice_id: 'one', value: 'single', label: 'Single file', kind: 'select' }],
+    }] });
+    const waiting = thread({ thread_id: 'multi', status: 'waiting_user', input_request: request });
+    const submitInput = vi.fn(async () => ({ thread_id: 'multi', consumed_prompt_id: request.prompt_id,
+      current: runtimeCurrentView(thread({ thread_id: 'multi', status: 'success' }), 21) }));
+    const root = renderSurfaceWithAdapterProps({ ...adapter(true), submitInput,
+      listThreads: async () => [waiting], loadThread: async () => liveBootstrap(waiting, 20),
+    }, presentation === 'terminal' ? {
+      presentation: 'companion', engaged: true, transcriptVisible: true,
+      embeddedConversation: {
+        scope: 'ordinary:terminal:["local","term"]', threadID: 'multi',
+        render: parts => <div class="flower-surface flower-surface-companion relative flex h-full min-h-0 flex-col">
+          <FlowerConversationLayout parts={parts} transcriptClass="tr-transcript" composerClass="tr-composer" />
+          {parts.actionOverlays}
+        </div>,
+      },
+    } : { presentation, focusThreadRequest: { request_id: 'multi', thread_id: 'multi' } });
+    Object.assign(root.style, { width: presentation === 'full' ? '1100px' : '320px', height: '700px' });
+    const get = <T extends HTMLElement = HTMLElement>(selector: string) => root.querySelector<T>('.flower-decision-surface ' + selector)!;
+    const position = () => get('.flower-input-request-navigation-count')?.textContent?.trim();
+    const choose = () => get('.flower-input-request-choice');
+    const send = () => get<HTMLButtonElement>('.flower-input-request-submit');
+    const back = () => get('[aria-label="Previous question"]').click();
+    await waitFor(() => Boolean(choose()));
+    await userEvent.dblClick(choose());
+    expect(position()).toBe('2 / 2');
+    expect(send().disabled).toBe(true);
+    expect(get('input[type="radio"]').getAttribute('aria-checked')).toBe('false');
+    back();
+    expect(position()).toBe('1 / 2');
+    await waitFor(() => Boolean(choose()));
+    await userEvent.click(choose());
+    expect(position()).toBe('2 / 2');
+    back();
+    const top = (selector: string) => get(selector).getBoundingClientRect().top;
+    await expect.poll(() => root.querySelector('[data-flower-composer-motion]')).toBeNull();
+    const header = get('.flower-input-request-question-header').getBoundingClientRect();
+    const nav = get('nav').getBoundingClientRect();
+    expect(nav.left).toBeGreaterThanOrEqual(header.right);
+    expect(nav.top).toBeLessThan(header.bottom);
+    expect(getComputedStyle(get('.flower-input-request-questions')).paddingBottom).toBe('0px');
+    const before = [top('.flower-input-request-surface'), top('.flower-input-request-choice-custom'), top('.flower-input-request-actions')];
+    await userEvent.click(get('.flower-input-request-choice-custom'));
+    const field = get<HTMLTextAreaElement>('textarea');
+    await expect.poll(() => document.activeElement === field).toBe(true);
+    expect(get('.flower-input-request-question').contains(field)).toBe(true);
+    expect(get<HTMLInputElement>('input[type="radio"]').checked).toBe(false);
+    expect(send().disabled).toBe(true);
+    await userEvent.fill(field, '/custom');
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    [top('.flower-input-request-surface'), top('textarea'), top('.flower-input-request-actions')].forEach((value, i) =>
+      expect(Math.abs(value - before[i])).toBeLessThanOrEqual(1));
+    field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', isComposing: true, bubbles: true }));
+    expect(position()).toBe('1 / 2');
+    await userEvent.keyboard('{Enter}');
+    expect(position()).toBe('2 / 2');
+    await waitFor(() => Boolean(choose()));
+    await userEvent.click(choose());
+    expect(send().disabled).toBe(false);
+    expect(submitInput).not.toHaveBeenCalled();
+    back();
+    expect(get<HTMLTextAreaElement>('textarea').value).toBe('/custom');
+    send().click();
+    await waitFor(() => submitInput.mock.calls.length === 1);
+    expect(submitInput).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ answers: { location: { text: '/custom' }, layout: { choice_id: 'single' } } }));
+  });
+
   it('navigates multiple input questions without losing per-question answers', async () => {
     const request = inputRequest({
       prompt_id: 'prompt-multi-decision-surface',
@@ -488,15 +573,27 @@ describe('Redi bottom decision surface', () => {
 
     const surface = runtime.querySelector('[data-flower-bottom-mode="input_request"]') as HTMLElement;
     expect(surface.querySelector('.flower-input-request-navigation-count')?.textContent?.trim()).toBe('1 / 2');
-    (surface.querySelector('[aria-label="Next question"]') as HTMLButtonElement).click();
+    await userEvent.click(surface.querySelector('[aria-label="Next question"]')!);
     await waitFor(() => surface.querySelector('.flower-input-request-navigation-count')?.textContent?.trim() === '2 / 2');
     const textarea = surface.querySelector('textarea') as HTMLTextAreaElement;
     expect(textarea.disabled).toBe(false);
+    expect(document.activeElement === textarea).toBe(false);
     textarea.value = 'Mention validation.';
     textarea.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: 'Mention validation.' }));
-    (surface.querySelector('[aria-label="Previous question"]') as HTMLButtonElement).click();
+    expect(surface.querySelector<HTMLButtonElement>('.flower-input-request-submit')!.disabled).toBe(true);
+    const missing = surface.querySelector<HTMLButtonElement>('.flower-input-request-missing')!;
+    expect(missing.textContent).toBe('Back to question 1');
+    missing.focus();
+    await userEvent.keyboard('{Enter}');
     await waitFor(() => surface.querySelector('.flower-input-request-navigation-count')?.textContent?.trim() === '1 / 2');
     expect(Array.from(surface.querySelectorAll('.flower-input-request-choice-selected')).map((node) => node.textContent?.trim())).toEqual([]);
+    await expect.poll(() => document.activeElement === surface.querySelector('input[type="radio"]')).toBe(true);
+    await userEvent.keyboard('{ArrowDown}');
+    expect(surface.querySelector<HTMLInputElement>('input:checked')?.value).toBe('production');
+    await userEvent.keyboard('{Enter}');
+    await expect.poll(() => document.activeElement === surface.querySelector('textarea')).toBe(true);
+    expect(surface.querySelector<HTMLTextAreaElement>('textarea')!.value).toBe('Mention validation.');
+    expect(surface.querySelector<HTMLButtonElement>('.flower-input-request-submit')!.disabled).toBe(false);
   });
 
   it('renders and resolves multiple pending approvals independently', async () => {

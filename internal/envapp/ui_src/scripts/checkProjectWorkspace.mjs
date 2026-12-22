@@ -52,6 +52,8 @@ async function checkManagerReference() {
   const followupPrompt = 'Choose the release channel for the studio.';
   const channelQuestion = 'Which release channel should I use?';
   const channelAnswer = 'Studio beta 17';
+  const audience = 'Internal testers';
+  const folder = '/studio/new-release';
   const confirmation = 'The release channel is confirmed.';
   const finishTurn = Promise.withResolvers();
   let channelRequests = 0;
@@ -118,10 +120,18 @@ async function checkManagerReference() {
       channelRequests++;
       if (channelRequests === 1) return emitTool('user_ask', {
         reason_code:'missing_external_input',required_from_user:['Choose a release channel.'],evidence_refs:['message:latest'],
-        questions:[{id:'channel',header:'Release channel',question:channelQuestion,response_mode:'write',is_secret:false,
-          write_label:'Channel',write_placeholder:'Type the channel'}],
+        questions:[
+          {id:'folder',header:'New directory',question:'Where should I put the new release?',response_mode:'select_or_write',
+            choices:[{choice_id:'default',label:'/studio/releases',description:'Use a separate directory'}],
+            write_label:'Enter a path',write_placeholder:'Type a directory path'},
+          {id:'audience',header:'Audience',question:'Who should get the release?',response_mode:'select_or_write',
+            choices:[{choice_id:'internal',label:audience},{choice_id:'external',label:'External testers'}]},
+          {id:'channel',header:'Release channel',question:channelQuestion,response_mode:'write',is_secret:false,
+            write_label:'Channel',write_placeholder:'Type the channel'},
+        ],
       });
-      receivedChannel = messages.includes(channelAnswer);
+      receivedChannel = input.some(item => (item.role === 'tool' || item.type === 'function_call_output')
+        && [folder, audience, channelAnswer].every(value => JSON.stringify(item).includes(value)));
       await finishTurn.promise;
       reply = confirmation;
     }
@@ -399,13 +409,36 @@ async function checkManagerReference() {
     const decision = project().locator('.flower-decision-surface');
     const working = project().locator('.flower-model-status-indicator');
     const summary = project().locator('.flower-turn-summary-button').last();
-    await expect(decision).toContainText(channelQuestion,{timeout:15000});
+    const position = decision.locator('.flower-input-request-navigation-count');
+    await expect(position).toHaveText('1 / 3',{timeout:15000});
     await expect(working).toHaveCount(0);
     await expect(summary).toBeVisible();
     await expect(summary).toHaveAttribute('aria-expanded','true');
     await summary.click();
     await expect(summary).toHaveAttribute('aria-expanded','false');
-    await decision.getByRole('textbox').fill(channelAnswer);
+    await decision.getByText('Use a separate directory').click();
+    await expect(position).toHaveText('2 / 3');
+    await button(decision,'Previous question').click();
+    await expect(decision.getByRole('radio')).toBeChecked();
+    const manual = button(decision,'Enter a path');
+    await expect(project().locator('[data-flower-composer-motion]')).toHaveCount(0);
+    const initialRow = await manual.boundingBox();
+    await manual.click();
+    const editor = decision.getByRole('textbox');
+    await expect(editor).toBeFocused();
+    await editor.fill(folder);
+    await expect(decision.getByRole('radio')).not.toBeChecked();
+    await expect(decision.locator('.flower-input-request-choice-selected')).toHaveCount(0);
+    const editingRow = await editor.boundingBox();
+    for (const key of ['y','height']) assert.ok(Math.abs(initialRow[key] - editingRow[key]) <= 1, JSON.stringify({initialRow,editingRow}));
+    await page.screenshot({path:path.join(reports,'manager-inline-answer.png'), animations:'disabled'});
+    await editor.press('Enter');
+    await expect(position).toHaveText('2 / 3');
+    await decision.getByText(audience,{exact:true}).click();
+    await expect(position).toHaveText('3 / 3');
+    await expect(decision).toContainText(channelQuestion);
+    assert.equal(channelRequests,1);
+    await editor.fill(channelAnswer);
     await page.screenshot({path:path.join(reports,'manager-question.png')});
     await decision.locator('.flower-input-request-submit').click();
     const alignment = await working.evaluate(async indicator => {
@@ -435,7 +468,8 @@ async function checkManagerReference() {
     await expect(working).toHaveCount(0);
     await expect(summary).toHaveAttribute('aria-expanded','false');
     await expect(response).toHaveCount(1);
-    await expect(response.locator('dd')).toHaveText(channelAnswer);
+    await expect(response.locator('dd')).toHaveText([folder,audience,channelAnswer]);
+    result.checks.push('Manager answers three questions with automatic advance, backtracking and inline editing, then confirms one complete tool response');
     const answerBounds = await response.boundingBox();
     assert.ok(answerBounds.y + answerBounds.height <= (await final.boundingBox()).y);
     await page.screenshot({path:path.join(reports,'manager-confirmed.png')});

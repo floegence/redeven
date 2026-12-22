@@ -1,7 +1,6 @@
-import { Show, type JSX } from 'solid-js';
+import type { JSX } from 'solid-js';
 import { cn } from '@floegence/floe-webapp-core';
-import { Pencil } from '@floegence/floe-webapp-core/icons';
-import { Button, RadioGroup, RadioOption } from '@floegence/floe-webapp-core/ui';
+import { RadioGroup, RadioOption } from '@floegence/floe-webapp-core/ui';
 
 import { FlowerKeyedList } from './FlowerKeyedList';
 import type { FlowerInputRequestChoice, FlowerInputRequestQuestion } from './contracts/flowerSurfaceContracts';
@@ -10,40 +9,42 @@ export default function FlowerInputChoices(props: Readonly<{
   threadID: string;
   question: FlowerInputRequestQuestion;
   selectedChoiceID: string;
-  customSelected: boolean;
-  showCustomChoice: boolean;
-  customLabel: string;
   disabled: boolean;
-  onSelectChoice: (choice: FlowerInputRequestChoice) => void;
-  onSelectCustom: () => void;
+  onSelectChoice: (choice: FlowerInputRequestChoice, activation?: UIEvent) => void;
   focusFallback: () => void;
 }>): JSX.Element {
   return (
     <RadioGroup
       class="flower-input-request-choice-grid"
       value={props.selectedChoiceID}
-      onChange={(choiceID) => {
-        const choice = props.question.choices?.find((candidate) => candidate.choice_id === choiceID);
-        if (choice) props.onSelectChoice(choice);
-      }}
       disabled={props.disabled}
       aria-label={props.question.question}
       onKeyDown={(event) => {
-        if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
-        const radios = Array.from(event.currentTarget.querySelectorAll<HTMLInputElement | HTMLButtonElement>('[role="radio"]:not(:disabled)'));
-        const currentIndex = radios.indexOf(document.activeElement as HTMLInputElement | HTMLButtonElement);
-        if (radios.length === 0) return;
+        if (props.disabled || event.defaultPrevented || event.isComposing || event.keyCode === 229) return;
+        const target = event.target;
+        if (!(target instanceof HTMLInputElement)) return;
+        const choices = props.question.choices ?? [];
+        const current = choices.findIndex(item => item.choice_id === target.value);
+        if (current < 0) return;
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          if (!event.repeat) props.onSelectChoice(choices[current]!, event);
+          return;
+        }
+        const offset = event.key === 'ArrowDown' || event.key === 'ArrowRight' ? 1
+          : event.key === 'ArrowUp' || event.key === 'ArrowLeft' ? -1 : 0;
+        if (!offset) return;
         event.preventDefault();
-        const offset = event.key === 'ArrowDown' ? 1 : -1;
-        const next = radios[(currentIndex + offset + radios.length) % radios.length];
-        next?.focus();
-        next?.click();
+        const next = (current + offset + choices.length) % choices.length;
+        event.currentTarget.querySelectorAll<HTMLInputElement>('input[type="radio"]')[next]?.focus();
+        props.onSelectChoice(choices[next]!);
       }}
     >
       <FlowerKeyedList scope={props.threadID} focusFallback={props.focusFallback} each={props.question.choices ?? []} identity={(choice) => choice.choice_id}>
         {(choice) => (
           <RadioOption
             value={choice().choice_id}
+            onClick={event => props.onSelectChoice(choice(), event)}
             role="radio"
             label={choice().label}
             description={choice().description}
@@ -57,31 +58,6 @@ export default function FlowerInputChoices(props: Readonly<{
           />
         )}
       </FlowerKeyedList>
-      <Show when={props.showCustomChoice}>
-        <Button
-          variant="ghost"
-          size="sm"
-          role="radio"
-          disabled={props.disabled}
-          class={cn(
-            'flower-input-request-choice-custom rounded-full',
-            props.customSelected && 'flower-input-request-choice-selected',
-          )}
-          aria-checked={props.customSelected}
-          data-flower-input-answer-kind="custom"
-          onClick={() => props.onSelectCustom()}
-          onKeyDown={(event) => {
-            if (event.key !== ' ') return;
-            event.preventDefault();
-            props.onSelectCustom();
-          }}
-        >
-          <Pencil class="flower-input-request-choice-custom-icon h-4 w-4" aria-hidden="true" />
-          <span class="flower-input-request-choice-label">
-            {props.customLabel}
-          </span>
-        </Button>
-      </Show>
     </RadioGroup>
   );
 }

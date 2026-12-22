@@ -2606,9 +2606,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       ...draft,
       inputPromptSignature: signature,
       inputDrafts: draft.inputPromptSignature === signature ? draft.inputDrafts : {},
-      activeInputQuestionID: request
-        ? request.questions.find((question) => question.id === draft.activeInputQuestionID)?.id ?? request.questions[0]?.id ?? ''
-        : '',
+      activeInputQuestionID: request?.questions.find(question =>
+        draft.inputPromptSignature === signature && question.id === draft.activeInputQuestionID)?.id ?? request?.questions[0]?.id ?? '',
     }));
   };
   const updateCurrentComposerSessionDraft = (updater: (draft: FlowerComposerSessionDraft) => FlowerComposerSessionDraft) => {
@@ -9671,6 +9670,32 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     if (pendingThreadSelection()) { event.preventDefault(); return; }
     if (event.defaultPrevented) return;
     if (event.isComposing || isComposing() || event.keyCode === 229) return;
+    if (bottomActionMode() === 'input_request' && !goalCommand()) {
+      const question = activeInputQuestion();
+      if (!question) return;
+      // An expandable companion owns Escape so it can collapse and restore the live editor.
+      if (event.key === 'Escape' && !props.companionRegionID && questionMode(question) === 'select_or_write') {
+        event.preventDefault();
+        event.stopPropagation();
+        const draft = questionDraft(question.id);
+        updateInputQuestion(question.id, { ...draft, answer_kind: draft.choice_id ? 'choice' : undefined });
+        composerSurfaceRef?.querySelector<HTMLButtonElement>('.flower-input-request-choice-custom')?.focus({ preventScroll: true });
+        return;
+      }
+      if (!shouldSubmitOnEnterKeydown(event)) return;
+      event.preventDefault();
+      if (event.repeat || !selectedDecisionAvailable()) return;
+      if (!questionAnswer(question)) {
+        notifyComposerError(chatCopyValue('inputRequestAnswerRequired', 'Answer every question before continuing.'));
+      } else if (selectedInputRequest()?.questions[inputRequestQuestionIndex() + 1]) {
+        setActiveInputQuestionByOffset(1, event);
+      } else if (firstMissingQuestion() >= 0) {
+        setActiveInputQuestionByOffset(firstMissingQuestion() - inputRequestQuestionIndex(), event);
+      } else {
+        void submitChat();
+      }
+      return;
+    }
     if (goalCommand()) {
       if (event.key === 'Escape' || event.key === 'Backspace' && !goalCommand()!.text) { event.preventDefault(); exitGoalCommand(); return; }
       if (shouldSubmitOnEnterKeydown(event)) { event.preventDefault(); executeComposerCommand(); return; }
@@ -10560,45 +10585,45 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
 
   const questionDraft = (questionID: string): FlowerInputDraft => currentComposerSessionDraft().inputDrafts[questionID] ?? {};
 
-  const setQuestionDraft = (questionID: string, next: FlowerInputDraft) => {
-    updateCurrentComposerSessionDraft((draft) => {
-      const current = draft.inputDrafts[questionID] ?? {};
-      const nextDraft = {
-        ...(next.answer_kind ? { answer_kind: next.answer_kind } : {}),
-        ...(trimString(next.choice_id) ? { choice_id: trimString(next.choice_id) } : {}),
-        ...(next.text !== undefined ? { text: next.text } : {}),
-      };
-      const nextInputDrafts = {
-        ...draft.inputDrafts,
-        [questionID]: nextDraft,
-      };
-      if (sameFlowerInputDrafts({ [questionID]: current }, { [questionID]: nextDraft })) {
-        return draft;
-      }
-      return { ...draft, inputDrafts: nextInputDrafts };
-    });
+  const updateInputQuestion = (questionID: string, answer?: FlowerInputDraft, move?: { offset: number; event: UIEvent }) => {
+    if (questionID !== activeInputQuestion()?.id || pendingThreadSelection() || inputRequestIsSubmitting()
+      || (answer && selectedThreadReadOnly()) || (move && isComposing())) return;
+    const next = move && selectedInputRequest()?.questions[inputRequestQuestionIndex() + move.offset];
+    if (!answer && !next) return;
+    // Keep pointer navigation in reading mode. Keyboard activation follows the answer controls.
+    const handoff = next && move?.event.detail === 0 ? captureBottomActionFocus(selectedThreadID()) : null;
+    if (next) {
+      const region = composerSurfaceRef?.querySelector<HTMLElement>('.flower-input-request-surface');
+      if (!handoff) region?.focus({ preventScroll: true });
+      const viewport = region?.querySelector('.flower-input-request-questions');
+      if (viewport) viewport.scrollTop = 0;
+    }
+    updateCurrentComposerSessionDraft(draft => ({
+      ...draft,
+      inputDrafts: answer ? { ...draft.inputDrafts, [questionID]: answer } : draft.inputDrafts,
+      activeInputQuestionID: next?.id ?? questionID,
+    }));
+    if (handoff) scheduleBottomActionFocus(handoff);
   };
 
-  const selectInputChoice = (question: FlowerInputRequestQuestion, choice: FlowerInputRequestChoice) => {
-    setQuestionDraft(question.id, {
+  const selectInputChoice = (question: FlowerInputRequestQuestion, choice: FlowerInputRequestChoice, activation?: UIEvent) => {
+    updateInputQuestion(question.id, {
       answer_kind: 'choice',
       choice_id: choice.choice_id,
       text: questionDraft(question.id).text,
-    });
+    }, activation && { offset: 1, event: activation });
   };
 
   const selectInputCustomAnswer = (question: FlowerInputRequestQuestion) => {
-    if (!questionAllowsText(question)) return;
-    setQuestionDraft(question.id, {
-      answer_kind: 'custom',
-      text: questionDraft(question.id).text ?? '',
-    });
-    queueMicrotask(() => composerRef?.focus());
+    const identity = bottomActionFocusIdentity();
+    updateInputQuestion(question.id, { ...questionDraft(question.id), answer_kind: 'custom' });
+    // Focus in the activating gesture so touch keyboards can open.
+    if (identity === bottomActionFocusIdentity()) focusComposerIfConnected();
   };
 
   const updateInputText = (question: FlowerInputRequestQuestion, text: string) => {
     if (!questionAllowsText(question)) return;
-    setQuestionDraft(question.id, {
+    updateInputQuestion(question.id, {
       answer_kind: questionMode(question) === 'select_or_write' ? 'custom' : undefined,
       choice_id: questionDraft(question.id).choice_id,
       text,
@@ -10955,13 +10980,9 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     const index = activeID ? questions.findIndex((question) => question.id === activeID) : -1;
     return index >= 0 ? index : 0;
   });
-  const setActiveInputQuestionByOffset = (offset: number) => {
-    const questions = selectedInputRequest()?.questions ?? [];
-    if (questions.length < 2) return;
-    const nextIndex = Math.max(0, Math.min(questions.length - 1, inputRequestQuestionIndex() + offset));
-    const nextQuestion = questions[nextIndex];
-    if (!nextQuestion || nextQuestion.id === activeInputQuestion()?.id) return;
-    updateCurrentComposerSessionDraft((draft) => ({ ...draft, activeInputQuestionID: nextQuestion.id }));
+  const setActiveInputQuestionByOffset = (offset: number, event: UIEvent) => {
+    const question = activeInputQuestion();
+    if (question) updateInputQuestion(question.id, undefined, { offset, event });
   };
   const activeInputQuestionIsSecret = createMemo(() => !goalCommand() && bottomActionMode() === 'input_request' && !!activeInputQuestion()?.is_secret);
 
@@ -11236,6 +11257,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
 
   const composerTextareaReadOnly = createMemo(() => (
     composerTakingBackQueuedTurn() || composerReferenceMutationCount() > 0
+    || (bottomActionMode() === 'input_request' && inputRequestIsSubmitting())
   ));
 
   const predictionID = createUniqueId();
@@ -12041,7 +12063,8 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
     return answers;
   };
 
-  const inputRequestReadyToSubmit = createMemo(() => !!selectedInputRequest() && inputRequestAnswers() !== null);
+  const firstMissingQuestion = createMemo(() => selectedInputRequest()?.questions.findIndex(question => !questionAnswer(question)) ?? -1);
+  const inputRequestReadyToSubmit = createMemo(() => !!selectedInputRequest() && firstMissingQuestion() < 0);
 
   const submitInputRequest = async (grant?: FlowerRequestedComputerAccess) => {
     if (pendingThreadSelection()) return;
@@ -12345,7 +12368,12 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
           </div>
           </Show>
           <div class="flower-input-request-questions" {...(composerSurface ? props.approvalScrollViewportProps : {})}>
-            <FlowerKeyedList scope={selectedThreadID()} focusFallback={focusComposerIfConnected} each={visibleQuestions(inputRequest())} identity={(question) => JSON.stringify([selectedThreadID(), inputRequest().prompt_id, inputRequest().tool_id, question.id])}>
+            <Show when={composerSurface && inputRequest().questions.length > 1}>
+              <span class="sr-only" aria-live="polite" aria-atomic="true">
+                {inputRequestQuestionIndex() + 1} / {inputRequest().questions.length} · {activeInputQuestion()?.question}
+              </span>
+            </Show>
+            <FlowerKeyedList scope={selectedThreadID()} focusTarget={() => null} each={visibleQuestions(inputRequest())} identity={(question) => JSON.stringify([selectedThreadID(), inputRequest().prompt_id, inputRequest().tool_id, question.id])}>
               {(question) => {
                 const choiceQuestion = createMemo(() => {
                   const value = question();
@@ -12360,38 +12388,96 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                 const showCustomChoice = () => questionMode(question()) === 'select_or_write';
                 const summary = () => isSubagentAttention(inputRequest()) ? '' : trimString(inputRequest().public_summary);
                 const questionText = () => trimString(question().question);
+                const header = () => trimString(question().header) !== questionText() ? trimString(question().header) : '';
+                const prompt = () => isSubagentAttention(inputRequest()) ? copy().chat.subagentWaitQuestion : question().question;
                 const showSummary = () => summary().length > 0 && summary() !== questionText() && summary() !== trimString(question().header) && question().id === inputRequest().questions[0]?.id;
+                let row: HTMLDivElement | undefined;
+                onMount(() => {
+                  const viewport = row?.parentElement;
+                  if (!composerSurface || !row || !viewport?.closest('.flower-embedded-composer') || typeof ResizeObserver === 'undefined') return;
+                  // Measure the question itself so the fade's padding cannot keep it overflowing.
+                  const content = row;
+                  const observer = new ResizeObserver(() => {
+                    viewport.toggleAttribute('data-overflow', content.offsetHeight > viewport.clientHeight);
+                  });
+                  observer.observe(content);
+                  observer.observe(viewport);
+                  onCleanup(() => {
+                    observer.disconnect();
+                    viewport.removeAttribute('data-overflow');
+                  });
+                });
                 return (
                   <div
+                    ref={row}
                     class={cn(
                       'flower-input-request-question',
                       activeInputQuestion()?.id === question().id && 'flower-input-request-question-active',
                     )}
                   >
                     <div class="flower-input-request-question-copy">
-                      <Show when={trimString(question().header) && question().header !== question().question}>
-                        <div class="flower-input-request-question-header">{question().header}</div>
-                      </Show>
-                      <div class="flower-input-request-question-text">{isSubagentAttention(inputRequest()) ? copy().chat.subagentWaitQuestion : question().question}</div>
+                      <div class="flower-input-request-topline">
+                        <Show when={header()} fallback={<div class="flower-input-request-question-text">{prompt()}</div>}>
+                          <div class="flower-input-request-question-header">{header()}</div>
+                        </Show>
+                        <Show when={composerSurface && inputRequest().questions.length > 1}>
+                          <nav class="flower-input-request-navigation" aria-label={chatCopyValue('inputRequestTitle', 'Waiting for your reply')}>
+                            <button
+                              type="button"
+                              class="flower-input-request-navigation-button"
+                              aria-label={chatCopyValue('inputRequestPrevious', 'Previous question')}
+                              title={chatCopyValue('inputRequestPrevious', 'Previous question')}
+                              disabled={inputRequestQuestionIndex() <= 0 || inputRequestIsSubmitting()}
+                              onClick={event => setActiveInputQuestionByOffset(-1, event)}
+                            >
+                              <ChevronLeft class="h-4 w-4" aria-hidden="true" />
+                            </button>
+                            <span class="flower-input-request-navigation-count">
+                              {inputRequestQuestionIndex() + 1} / {inputRequest().questions.length}
+                            </span>
+                            <button
+                              type="button"
+                              class="flower-input-request-navigation-button"
+                              aria-label={chatCopyValue('inputRequestNext', 'Next question')}
+                              title={chatCopyValue('inputRequestNext', 'Next question')}
+                              disabled={inputRequestQuestionIndex() >= inputRequest().questions.length - 1 || inputRequestIsSubmitting()}
+                              onClick={event => setActiveInputQuestionByOffset(1, event)}
+                            >
+                              <ChevronRight class="h-4 w-4" aria-hidden="true" />
+                            </button>
+                          </nav>
+                        </Show>
+                      </div>
+                      <Show when={header()}><div class="flower-input-request-question-text">{prompt()}</div></Show>
                       <Show when={showSummary()}>
                         <div class="flower-input-request-description">{summary()}</div>
                       </Show>
                     </div>
-                    <Show when={(question().choices?.length ?? 0) > 0 || showCustomChoice()}>
+                    <Show when={(question().choices?.length ?? 0) > 0}>
                       <Suspense fallback={inputChoicesPlaceholder(composerSurface)}>
                         <FlowerInputChoices
                           threadID={selectedThreadID()}
                           question={choiceQuestion()}
                           selectedChoiceID={selectedChoiceID()}
-                          customSelected={customSelected()}
-                          showCustomChoice={showCustomChoice()}
-                          customLabel={trimString(question().write_label) || chatCopyValue('inputRequestOther', 'None of the above / Other')}
-                          disabled={selectedThreadReadOnly()}
-                          onSelectChoice={(choice) => selectInputChoice(question(), choice)}
-                          onSelectCustom={() => selectInputCustomAnswer(question())}
+                          disabled={selectedThreadReadOnly() || inputRequestIsSubmitting()}
+                          onSelectChoice={(choice, activation) => selectInputChoice(question(), choice, composerSurface ? activation : undefined)}
                           focusFallback={focusComposerIfConnected}
                         />
                       </Suspense>
+                    </Show>
+                    <Show when={composerSurface && questionAllowsText(question())}>
+                      <div class="flower-input-answer-row" classList={{ 'flower-input-answer-custom': showCustomChoice() }}>
+                        <Show when={showCustomChoice()}>
+                          <Pencil class="flower-input-request-choice-custom-icon h-4 w-4" aria-hidden="true" />
+                        </Show>
+                        <Show when={showCustomChoice() && !customSelected()} fallback={composerTextEditor()}>
+                          <button type="button" class="flower-input-request-choice-custom" data-flower-input-answer-kind="custom"
+                            disabled={selectedThreadReadOnly() || inputRequestIsSubmitting()}
+                            onClick={() => selectInputCustomAnswer(question())}>
+                            {trimString(question().write_label) || chatCopyValue('inputRequestOther', 'None of the above / Other')}
+                          </button>
+                        </Show>
+                      </div>
                     </Show>
                   </div>
                 );
@@ -12416,33 +12502,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                 )}
               </FlowerKeyedList>
             </div>
-          </Show>
-          <Show when={composerSurface && inputRequest().questions.length > 1}>
-            <nav class="flower-input-request-navigation" aria-label={chatCopyValue('inputRequestTitle', 'Waiting for your reply')}>
-              <button
-                type="button"
-                class="flower-input-request-navigation-button"
-                aria-label={chatCopyValue('inputRequestPrevious', 'Previous question')}
-                title={chatCopyValue('inputRequestPrevious', 'Previous question')}
-                disabled={inputRequestQuestionIndex() <= 0}
-                onClick={() => setActiveInputQuestionByOffset(-1)}
-              >
-                <ChevronLeft class="h-4 w-4" aria-hidden="true" />
-              </button>
-              <span class="flower-input-request-navigation-count" aria-live="polite">
-                {inputRequestQuestionIndex() + 1} / {inputRequest().questions.length}
-              </span>
-              <button
-                type="button"
-                class="flower-input-request-navigation-button"
-                aria-label={chatCopyValue('inputRequestNext', 'Next question')}
-                title={chatCopyValue('inputRequestNext', 'Next question')}
-                disabled={inputRequestQuestionIndex() >= inputRequest().questions.length - 1}
-                onClick={() => setActiveInputQuestionByOffset(1)}
-              >
-                <ChevronRight class="h-4 w-4" aria-hidden="true" />
-              </button>
-            </nav>
           </Show>
           </Show>
           <Show when={composerSurface && pendingBrowserFailure() === 'managed'}>
@@ -16468,7 +16527,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
             value={composerTextValue()}
             disabled={composerTextareaDisabled()}
             readOnly={composerTextareaReadOnly()}
-            aria-label={copy().chat.placeholder}
+            aria-label={bottomActionMode() === 'input_request' ? activeInputQuestion()?.question : copy().chat.placeholder}
             data-flower-input-custom-answer={bottomActionMode() === 'input_request' && selectedInputRequest() && questionMode(activeInputQuestion()!) === 'select_or_write' ? 'true' : undefined}
             aria-autocomplete={composerReferenceEditingAllowed() || props.embeddedConversation?.pathReferencePicker || composerCommandMenuVisible() ? 'list' : undefined}
             aria-haspopup="listbox"
@@ -16545,7 +16604,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
         value={composerTextValue()}
         disabled={composerTextareaDisabled()}
         readOnly={composerTextareaReadOnly()}
-        aria-label={copy().chat.placeholder}
+        aria-label={activeInputQuestion()?.question}
         aria-haspopup="listbox"
         data-flower-input-custom-answer={bottomActionMode() === 'input_request' && selectedInputRequest() && questionMode(activeInputQuestion()!) === 'select_or_write' ? 'true' : undefined}
         onInput={(event) => updateComposerText(event.currentTarget.value)}
@@ -16691,6 +16750,14 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                   });
                 }}
                 onFocusIn={() => setReferenceEditSessionKey(undefined)}
+                on:click={event => {
+                  // A second click on a label would dispatch a fresh click to the next question's radio.
+                  if (bottomActionMode() === 'input_request' && event.detail > 1 && event.target instanceof Element
+                    && event.target.closest('.flower-input-request-choice, .flower-input-request-choice-custom, .flower-input-request-navigation, .flower-input-request-actions')) {
+                    event.preventDefault();
+                    event.stopPropagation();
+                  }
+                }}
                 onClick={handleComposerBlankClick}
                 onDragEnter={(event) => {
                   if (!event.dataTransfer?.types.includes('Files')) return;
@@ -16887,9 +16954,6 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                   </Match>
                   <Match when={bottomActionMode() === 'input_request'}>
                     {inputRequestPrompt(selectedInputRequest, { surface: 'composer' })}
-                    <Show when={activeInputQuestionUsesTextEditor()}>
-                      {composerTextEditor()}
-                    </Show>
                     <Show when={!hasComputerContinuation(selectedInputRequest())}><div class="flower-decision-actions flower-input-request-actions">
                       <Show when={selectedThreadReadOnly()}>
                         <span class="flower-decision-readonly-status flower-composer-readonly-chip" role="status">
@@ -16907,6 +16971,13 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
                         loading={selectedThreadStopPending()}
                         onClick={() => void stopSelectedThreadFromComposer()}
                       />
+                      <Show when={firstMissingQuestion() >= 0 && firstMissingQuestion() < inputRequestQuestionIndex()
+                        && inputRequestQuestionIndex() === (selectedInputRequest()?.questions.length ?? 0) - 1}>
+                        <Button size="sm" variant="ghost" class="flower-input-request-missing" disabled={inputRequestIsSubmitting()}
+                          onClick={event => setActiveInputQuestionByOffset(firstMissingQuestion() - inputRequestQuestionIndex(), event)}>
+                          {copy().chat.inputRequestReturn(firstMissingQuestion() + 1)}
+                        </Button>
+                      </Show>
                         <Button
                           variant="primary"
                           icon={ArrowUp}

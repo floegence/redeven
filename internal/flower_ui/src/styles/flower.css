@@ -8868,32 +8868,51 @@ button.flower-chat-md-link {
   background: color-mix(in srgb, var(--redeven-selection-source) 8%, var(--flower-chat-surface-elevated));
 }
 
-.flower-input-request-choice-custom {
-  align-self: flex-start;
-  max-width: 100%;
-  min-height: 1.75rem;
-  height: auto;
-  margin-top: 0;
-  border-radius: 9999px;
-  color: var(--muted-foreground);
-  white-space: nowrap;
-  text-align: left;
-}
-
-.flower-input-request-choice-custom[aria-checked='true'],
-.flower-input-request-choice-custom[aria-checked='true']:hover {
-  color: var(--redeven-choice-fg);
-  background: var(--redeven-choice-bg);
-  transition: none;
-}
-
-.flower-input-request-choice-label {
+.flower-input-answer-row {
+  --answer-inset: 0.5rem;
+  --answer-height: 2.25rem;
+  position: relative;
   min-width: 0;
+  border-radius: 0.5rem;
+}
+
+.flower-input-answer-custom { --answer-inset: 2rem; }
+.flower-input-request-choice-custom-icon {
+  position: absolute;
+  inset-inline-start: 0.5rem;
+  top: calc((var(--answer-height) - 1rem) / 2);
+  pointer-events: none;
+  color: var(--muted-foreground);
+}
+
+.flower-input-request-choice-custom {
+  display: block;
+  min-width: 0;
+  width: 100%;
+  min-height: var(--answer-height);
+  padding-inline: var(--answer-inset) 0.5rem;
+  border-radius: inherit;
+  color: var(--muted-foreground);
+  font-size: var(--floe-type-control);
+  font-weight: 500;
+  text-align: start;
   overflow-wrap: anywhere;
 }
 
-.flower-input-request-choice-custom-icon {
-  flex: 0 0 auto;
+.flower-input-request-choice-custom:enabled:hover {
+  background: var(--muted);
+  color: var(--foreground);
+}
+
+.flower-input-request-choice-custom,
+.flower-input-request-choice {
+  outline: 2px solid transparent;
+  outline-offset: -2px;
+}
+
+.flower-input-request-choice-custom:focus-visible,
+.flower-input-request-choice:has(input:focus-visible) {
+  outline-color: var(--ring);
 }
 
 .flower-input-request-text-targets {
@@ -10245,7 +10264,19 @@ button.flower-chat-md-link {
   line-height: var(--floe-line-control);
 }
 
-.flower-input-request-surface .flower-input-request-question-header + .flower-input-request-question-text {
+.flower-input-request-topline {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 0.375rem;
+}
+
+.flower-input-request-topline > :first-child {
+  align-self: center;
+  overflow-wrap: anywhere;
+}
+
+.flower-input-request-surface .flower-input-request-topline + .flower-input-request-question-text {
   margin-top: 0.25rem;
 }
 
@@ -10279,7 +10310,7 @@ button.flower-chat-md-link {
   height: 2rem;
 }
 @media (pointer: coarse) {
-  .flower-input-request-choice-custom,
+  .flower-input-answer-row { --answer-height: 2.75rem; }
   .flower-input-request-actions :is(.flower-composer-stop, .flower-composer-continue) {
     min-height: 2.75rem;
     height: 2.75rem;
@@ -10448,21 +10479,43 @@ button.flower-chat-md-link {
   }
 }
 
-.flower-decision-surface[data-flower-bottom-mode='input_request'] textarea,
-.flower-decision-surface[data-flower-bottom-mode='input_request'] input[type='password'] {
-  min-height: 2.5rem;
-  margin-top: 0.375rem;
-  border-top: 1px solid color-mix(in srgb, var(--flower-chat-surface-border) 54%, transparent);
-  padding: 0.5rem 0.25rem 0;
+.flower-composer .flower-input-answer-row :is(textarea, input[type='password']) {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: var(--answer-height);
+  line-height: 1.25rem;
+  padding-block: calc((var(--answer-height) - 1.25rem) / 2);
+  padding-inline: var(--answer-inset) 0.5rem;
+  margin: 0;
+  border-radius: inherit;
+  background: color-mix(in srgb, var(--muted) 55%, transparent);
+  outline: 1px solid var(--border);
+  outline-offset: -1px;
 }
+
+.flower-composer .flower-input-answer-row :is(textarea, input[type='password']):focus {
+  outline-color: var(--ring);
+}
+
+.flower-input-answer-row textarea::placeholder {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+@media (pointer: coarse) {
+  .flower-composer .flower-input-answer-row :is(textarea, input[type='password']) { font-size: max(16px, 1rem); }
+}
+
+.flower-input-request-missing { min-width: 0; white-space: normal; }
 
 .flower-input-request-navigation {
   flex: 0 0 auto;
   display: inline-flex;
   min-height: 2rem;
   align-items: center;
-  align-self: center;
-  gap: 0.5rem;
+  gap: 0.125rem;
 }
 
 .flower-input-request-navigation-button {
@@ -10471,7 +10524,7 @@ button.flower-chat-md-link {
   height: 2rem;
   align-items: center;
   justify-content: center;
-  border: 1px solid color-mix(in srgb, var(--border) 72%, transparent);
+  border: 0;
   border-radius: 0.375rem;
   color: var(--muted-foreground);
   background: transparent;
@@ -10480,7 +10533,6 @@ button.flower-chat-md-link {
 .flower-input-request-navigation-button:hover:not(:disabled),
 .flower-input-request-navigation-button:focus-visible {
   color: var(--foreground);
-  border-color: color-mix(in srgb, var(--primary) 48%, var(--border));
   background: color-mix(in srgb, var(--primary) 8%, transparent);
 }
 
@@ -10490,7 +10542,7 @@ button.flower-chat-md-link {
 }
 
 .flower-input-request-navigation-count {
-  min-width: 3rem;
+  min-width: 2.5rem;
   color: var(--muted-foreground);
   font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
@@ -13408,8 +13460,6 @@ button.flower-attachment-preview-trigger:disabled {
 
 @media (forced-colors: active) {
   .flower-reasoning-segment-active,
-  .flower-input-request-choice-custom[aria-checked='true'],
-  .flower-input-request-choice-custom[aria-checked='true']:hover,
   .flower-input-request-text-target-active,
   .flower-input-request-text-target-active:hover,
   .flower-input-request-text-target-active:focus-visible {
@@ -14344,7 +14394,7 @@ fieldset.flower-provider-workspace { margin: 0; padding: 0; border: 0; min-width
 .flower-embedded-composer .flower-composer-entry > textarea { max-height: 100%; }
 .flower-embedded-composer .flower-composer-footer { flex: none; }
 .flower-embedded-composer .flower-input-request-actions { border-top: 0; }
-.flower-embedded-composer .flower-input-request-questions {
+.flower-embedded-composer .flower-input-request-questions[data-overflow] {
   padding-bottom: 16px;
   mask-image: linear-gradient(to bottom, var(--foreground) calc(100% - min(16px, 25%)), transparent);
 }

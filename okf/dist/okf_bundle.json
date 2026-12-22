@@ -24223,7 +24223,7 @@
       ],
       "frontmatter": {
         "lifecycle": "contract",
-        "reviewed_at": "2026-11-04",
+        "reviewed_at": "2026-12-21",
         "tags": [
           "accessibility",
           "approval",
@@ -24233,15 +24233,15 @@
         "title": "Redi decisions, approval presentation and secret drafts",
         "type": "UI Contract"
       },
-      "body_length": 2034,
+      "body_length": 2837,
       "summary": "Floret's current view governs decisions and tool outcomes. Show canonical Activity and actual input/approval requests. Missing results and child attention alone cannot create parent confirmations. Verification activity requires real model-requested observation.",
       "sections": [
         {
           "id": "contract",
           "title": "Contract",
           "level": 1,
-          "body": "## Approval presentation\n### Reading and layout\nUse one keyed list. Group Stop, permissions and decisions per request. Count queues only. Hover/focus/tap offers command copy or [workspace details](../ai/tool-permission-runtime.md#workspace-access). Expand long commands. Escape closes hints first. After input focus first enabled decision or Stop.\n\n### Canonical decisions and drafts\nKeep requests visible through handoff, consumption, generation changes and busy state. Explain disabled decisions for `can_approve=false`, immutable adapters, read-only threads or pending detail. Keep saved requests answerable.\n\n### Safe presentation\nOne pure presenter uses trusted operation/title/description/command/target/risk with localized fallbacks. Hide internal names and encoding prefixes. Never parse translations.\n\n## Input and context\n### Answering questions\nTrack choices/custom answers per Ask User question. Keep passwords volatile until canonical resolution or cancellation. Only accepted input yields a receipt.\n\n### Approving actions\n[Redi approval surface](#approval-presentation) owns bounds, focus, disclosure and batch identity. Share reconciliation.\n\n### Context and recovery\nRecover silently after restart unless data is lost. Localize row Retry. Allow circle focus and Escape dismissal.",
-          "char_count": 1296
+          "body": "## Approval presentation\n### Reading and layout\nUse one keyed list. Group Stop, permissions and decisions per request. Count queues only. Hover/focus/tap offers command copy or [workspace details](../ai/tool-permission-runtime.md#workspace-access). Expand long commands. Escape closes hints first. After input focus first enabled decision or Stop.\n\n### Canonical decisions and drafts\nKeep requests visible through handoff, consumption, generation changes and busy state. Explain disabled decisions for `can_approve=false`, immutable adapters, read-only threads or pending detail. Keep saved requests answerable.\n\n### Safe presentation\nOne pure presenter uses trusted operation/title/description/command/target/risk with localized fallbacks. Hide internal names and encoding prefixes. Never parse translations.\n\n## Input and context\n### Answering questions\nShow one Ask User question at a time in the shared composer. Multiple questions share the heading with previous, position and next controls. Activating a preset records it and advances one question. Arrow keys browse, Enter or Space confirms. The last choice stays editable. Replace the manual action with its editor in the same row. Keep per-question drafts through navigation and companion collapse. Only the active answer kind counts. A blank manual answer cannot reuse an earlier choice.\n\nEnter in an editor advances after validation, respecting composition and Shift+Enter. At the end, offer a direct return to the first missing answer. Submit the complete set once on explicit confirmation. Keep passwords volatile until canonical resolution or cancellation. Only accepted input yields a receipt.\n\n### Approving actions\n[Redi approval surface](#approval-presentation) owns bounds, focus, disclosure and batch identity. Share reconciliation.\n\n### Context and recovery\nRecover silently after restart unless data is lost. Localize row Retry. Allow circle focus and Escape dismissal.",
+          "char_count": 1941
         },
         {
           "id": "boundaries",
@@ -24254,8 +24254,8 @@
           "id": "evidence",
           "title": "Evidence",
           "level": 1,
-          "body": "- `redeven:internal/flower_ui/src/FlowerSurface.tsx`\n\n- `redeven:internal/envapp/ui_src/src/ui/InterfaceCoordination.browser.test.tsx`",
-          "char_count": 134
+          "body": "- `redeven:internal/flower_ui/src/FlowerSurface.tsx`\n- `redeven:internal/envapp/ui_src/src/ui/FlowerSurface.decisionSurface.browser.test.tsx`\n- `redeven:internal/envapp/ui_src/scripts/checkProjectWorkspace.mjs`\n\n- `redeven:internal/envapp/ui_src/src/ui/InterfaceCoordination.browser.test.tsx`",
+          "char_count": 292
         }
       ],
       "snippet": "Floret's current view governs decisions and tool outcomes. Show canonical Activity and actual input/approval requests. Missing results and child attention alone cannot create parent confirmations. Verification activity requires real model-r",
@@ -29504,5 +29504,5 @@
       ]
     }
   ],
-  "source_sha256": "487b42c827548dc1676640640e114ff2a89a07eec1c711b0556515399e472841"
+  "source_sha256": "776dd2f9585fb3dfaabae467e51b2a0fb4fc337f1aba55f57fc36b7fb60f4ffb"
 }

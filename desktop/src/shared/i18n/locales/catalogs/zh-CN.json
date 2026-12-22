@@ -971,6 +971,7 @@
       "inputRequestAnswered": "已回答",
       "inputRequestPrevious": "上一个问题",
       "inputRequestNext": "下一个问题",
+      "inputRequestReturn": "返回第 {number} 题",
       "inputRequestComposerPlaceholder": "回复以继续这段对话。",
       "inputRequestChoicePlaceholder": "选择一个选项以继续。",
       "inputRequestOther": "以上都不是 / 其它",

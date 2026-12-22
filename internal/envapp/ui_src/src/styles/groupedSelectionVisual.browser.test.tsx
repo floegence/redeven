@@ -69,10 +69,9 @@ it.each(['standard', 'soft-neumorphic'])('keeps product compact selections disti
       <div class="service-template-scheme-picker"><button class="service-template-scheme-picker__option" aria-checked="true">HTTPS</button></div>
       <div class="flower-reasoning-segmented"><button class="flower-reasoning-segment flower-reasoning-segment-active" aria-pressed="true">Medium</button></div>
       <div class="flower-input-request-text-targets"><button class="flower-input-request-text-target flower-input-request-text-target-active" aria-selected="true">Second question</button></div>
-      <div><button class="flower-input-request-choice-custom" aria-checked="true">Custom answer</button></div>
     </>, host);
     const selected = [...host.querySelectorAll<HTMLElement>('button[aria-checked="true"], [aria-selected="true"], button[aria-pressed="true"]')];
-    expect(selected).toHaveLength(12);
+    expect(selected).toHaveLength(11);
     for (const element of selected) expectProductSelection(element, `${preset.name}/${material}`);
     if (['classic-dark', 'classic-light', 'porcelain-light', 'porcelain-dark'].includes(preset.name)) {
       await media.emulateMediaPreferences({ forcedColors: 'active', reducedMotion: 'reduce' });

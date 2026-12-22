@@ -6068,6 +6068,7 @@
       "inputRequestAnswerHidden": "답변 숨김",
       "inputRequestPrevious": "이전 질문",
       "inputRequestNext": "다음 질문",
+      "inputRequestReturn": "{number}번 질문으로 돌아가기",
       "inputRequestComposerPlaceholder": "답장해서 이 대화를 계속하세요.",
       "inputRequestChoicePlaceholder": "계속할 옵션을 선택하세요.",
       "inputRequestOther": "위 항목에 없음 / 기타",
