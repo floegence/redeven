@@ -1,6 +1,6 @@
 import { FlowerConversationLayout } from '../../../../../flower_ui/src/FlowerConversationLayout';
 import type { RediScene } from '../../../../../flower_ui/src/icons/rediScene';
-import { CircleAlert, CircleHelp, CirclePause, CircleX, Clock, Inbox, Mail } from 'lucide-solid';
+import { Mail } from 'lucide-solid';
 import { batch, createEffect, createMemo, createSignal, createUniqueId, For, type JSX, Match, on, onCleanup, Show, Switch, untrack } from 'solid-js';
 import { createStore, reconcile } from 'solid-js/store';
 import { useViewActivation } from '@floegence/floe-webapp-core';
@@ -9,6 +9,7 @@ import { ArchiveIcon, CheckCircle, ChevronDown, ChevronRight, Cpu, ExternalLink,
 import { runText } from '../i18n/locales/projectRuns';
 import { conversationTitle, projectConversations, type ProjectThread } from './projectConversations';
 import { ProjectRuns } from './ProjectRuns';
+import { createWorkerHandoffs } from './ProjectWorkerHandoffs';
 import { ProjectThreadOptions, type ThreadPreferences } from './ProjectThreadOptions';
 import { ProjectWorkList } from './ProjectWorkList';
 import { createProjectPanels, ProjectShortcuts } from './ProjectPanels';
@@ -17,7 +18,7 @@ import { createProjectSidebar } from './ProjectSidebar';
 import { ActivityBarAutomationIcon, ActivityBarPluginsIcon, ActivityBarProjectsIcon, ActivityBarTerminalIcon } from '../icons/ActivityBarDockIcons';
 import { request as requestAutomation } from '../automation/api';
 import { automationText } from '../automation/messages';
-import { ProjectRunActivity, ProjectWorkerMark, RoleMark, useProjectRoleName, type ProjectRoleIdentity } from './ProjectIdentity';
+import { ProjectRunActivity, ProjectWorkerMark, ProjectWorkerStatusIcon, RoleMark, useProjectRoleName, type ProjectRoleIdentity } from './ProjectIdentity';
 import { createFlowerComposerDraftCoordinator, type FlowerConversationParts, type FlowerEmbeddedConversation } from '../../../../../flower_ui/src';
 import { useI18n, type EnvAppTranslationKey } from '../i18n';
 import { collaboration, handoffText, workProgress } from '../i18n/locales/projectExecution';
@@ -97,14 +98,7 @@ function workLabel(i18n: ReturnType<typeof useI18n>, item: WorkItem) {
 
 function WorkerOutcome(props: { state: string; label: string; unread?: string }) {
   return <span class="pr-outcome" data-unread={!!props.unread} role="img" aria-label={props.unread || props.label} title={props.unread || props.label}>
-    <Switch fallback={<CircleHelp size={14}/>}>
-      <Match when={props.state === 'verified'}><CheckCircle size={14}/></Match>
-      <Match when={props.state === 'review'}><Inbox size={14}/></Match>
-      <Match when={props.state === 'failed'}><CircleAlert size={14}/></Match>
-      <Match when={props.state === 'cancelled'}><CircleX size={14}/></Match>
-      <Match when={props.state === 'interrupted'}><CirclePause size={14}/></Match>
-      <Match when={props.state === 'accepted' || props.state === 'queued'}><Clock size={14}/></Match>
-    </Switch>
+    <ProjectWorkerStatusIcon state={props.state} />
   </span>;
 }
 
@@ -305,7 +299,10 @@ function ProjectFlowerConversation(props: {
   materials: ProjectMaterial[];
   items: WorkItem[];
   openWork: (work: WorkItem) => void;
-  inspect: (items: WorkItem[]) => void;
+  inspect: (items: WorkItem[], attempt?: string) => void;
+  inspectedRun?: string;
+  workerSnapshotAt: number;
+  itemsFailed: boolean;
   onDelivery: (work: WorkItem, navigate?: boolean) => void;
   thread?: ProjectThread;
   repositories: Repository[];
@@ -442,6 +439,11 @@ function ProjectFlowerConversation(props: {
   });
   const embedded: FlowerEmbeddedConversation = {
     controlledThread: true,
+    renderTurnAttachment: createWorkerHandoffs({
+      project: () => props.projectID, thread: () => props.thread?.thread_id, items: () => props.items,
+      snapshot: () => props.workerSnapshotAt, unavailable: () => props.itemsFailed,
+      selected: () => props.inspectedRun, status: state => i18n.t(workStatusKey(state)), inspect: props.inspect,
+    }),
     get terminal() { return props.readOnly ? undefined : props.terminalTarget?.composer; },
     get progressPlacement(): 'conversation' | 'composer' { return props.archived ? 'conversation' : 'composer'; },
     get allowFork() { return !props.readOnly; },
@@ -559,6 +561,7 @@ export default function EnvProjectsPage() {
   let positions: Record<string,Position> = {};
   const [inspection, setInspection] = createSignal<string[]>([]);
   const [inspectedID, setInspectedID] = createSignal('');
+  const [chosenRun, chooseRun] = createSignal('');
   const inspectedItems = createMemo(() => items().filter(item => inspection().includes(item.work_item_id)));
   const inspected = () => inspectedItems().find(item => item.work_item_id === inspectedID()) ?? inspectedItems()[0];
   let deliveryRevision = 0;
@@ -683,6 +686,7 @@ export default function EnvProjectsPage() {
     setArchiveOpen(false);
     panels.reset();
     setInspection([]);
+    chooseRun('');
     positions = {};
     setHomes(undefined); setSeparate(false);
     setPreferences(id ? readUIStorageJSON<ThreadPreferences>(preferenceKey(id),{}) : {});
@@ -902,15 +906,19 @@ export default function EnvProjectsPage() {
     onCleanup(() => {abort.abort(); clearTimeout(timer);});
   });
 
+  let refreshWork: (() => void) | undefined;
   createEffect(() => {
     const id = selected(); const session = access();
     setWorkers(undefined); setItems([]); setItemsLoaded(false); setItemsFailed(false); setWorkerFailed(false); setStopPending([]); setStopFailed('');
     if (!id || session?.phase !== 'ready') return;
     const abort = new AbortController(); let timer: ReturnType<typeof setTimeout>;
+    let loading = false;
     const load = async () => {
+      loading = true;
       const before = deliveryRevision;
       const [active, work] = await Promise.allSettled([fetchSessionJSON<ActiveWorker[]>(`${api}/${id}/workers`, { signal: abort.signal }), fetchSessionJSON<WorkItem[]>(`${api}/${id}/work-items`, { signal: abort.signal })]);
       if (abort.signal.aborted) return;
+      loading = false;
       if (before !== deliveryRevision) { timer = setTimeout(() => void load(), 0); return; }
       batch(() => {
         setWorkerFailed(active.status === 'rejected');
@@ -929,7 +937,12 @@ export default function EnvProjectsPage() {
       });
       if (!abort.signal.aborted) timer = setTimeout(() => void load(), 5000);
     };
-    onCleanup(() => { abort.abort(); clearTimeout(timer); }); void load();
+    refreshWork = () => {
+      if (loading) { deliveryRevision++; return; }
+      clearTimeout(timer);
+      void load();
+    };
+    onCleanup(() => { refreshWork = undefined; abort.abort(); clearTimeout(timer); }); void load();
   });
 
   createEffect(() => {
@@ -1156,11 +1169,12 @@ export default function EnvProjectsPage() {
     setNewRoleConversation(true);
     focusConversation();
   });
-  function inspectWorks(works: WorkItem[]) {
+  function inspectWorks(works: WorkItem[], attempt = '') {
     if (!works.length) return;
     batch(() => {
       setInspection(works.map(work => work.work_item_id));
       setInspectedID(works[0].work_item_id);
+      chooseRun(attempt);
       setFeatures(false);
       panels.open('runs');
     });
@@ -1407,8 +1421,10 @@ export default function EnvProjectsPage() {
                   description={detail().project.description ?? ''} workCount={workCount()} setup={(kind,trigger) => edit(kind,undefined,trigger)}
                   sources={{add:addSource, canConnect:canExecute(), manage:panels.open, count:featureCount, preview:sourcePreview, link:trigger => edit('repository',undefined,trigger)}}
                   role={role()} item={selectedItem()} linked={conversations().get(roleThreadID())?.work.filter(item => !item.parent_work_item_id) ?? []} thread={selectedRoleThread()} repositories={detail().repositories}
-                  onThreadAccepted={acceptRoleThread} onThreadSettled={() => refreshThreads(value => value + 1)}
-                  inspect={inspectWorks} readOnly={detail().project.archived || !!role()?.disabled || !canWrite() || (!!selectedItem() && itemsFailed())} />
+                  workerSnapshotAt={workerSnapshotAt()} itemsFailed={itemsFailed()}
+                  onThreadAccepted={acceptRoleThread} onThreadSettled={() => { refreshThreads(value => value + 1); refreshWork?.(); }}
+                  inspect={inspectWorks} inspectedRun={panels.active() === 'runs' ? chosenRun() || inspected()?.queued_worker?.work_id || inspected()?.last_run_id : undefined}
+                  readOnly={detail().project.archived || !!role()?.disabled || !canWrite() || (!!selectedItem() && itemsFailed())} />
               </Show>
             </Show>
           </Show></div></Show>
@@ -1417,19 +1433,23 @@ export default function EnvProjectsPage() {
             state={workState} statusKey={workStatusKey} label={row => workLabel(i18n,row)} open={selectWork} /></Show>
           <Show when={id === 'runs' && displayed() && inspected()?.work_item_id} keyed>{item => {
             const [displayedRunStatus, setDisplayedRunStatus] = createSignal<string>();
-            const current = inspected();
-            if (current?.unread_update) void markSeen(current);
+            const queued = () => inspected()?.queued_worker && (!chosenRun() || chosenRun() === inspected()?.queued_worker?.work_id);
+            createEffect(on(chosenRun, attempt => {
+              const current = inspected();
+              if (current?.unread_update && (!attempt || attempt === current.last_run_id)) void markSeen(current);
+            }));
             return <>
             <Show when={inspectedItems().length > 1} fallback={<h2 class="pr-run-title" title={inspected()?.goal}>{inspected()?.goal}</h2>}>
-              <ProjectSelect ariaLabel={runText[i18n.locale()].title} value={item} options={inspectedItems().map(work => ({value:work.work_item_id,label:work.goal}))} onChange={setInspectedID} />
+              <ProjectSelect ariaLabel={runText[i18n.locale()].title} value={item} options={inspectedItems().map(work => ({value:work.work_item_id,label:work.goal}))}
+                onChange={next => batch(() => { setInspectedID(next); chooseRun(''); })} />
             </Show>
             <ProjectWorkFacts displayedRunStatus={displayedRunStatus()} projectID={detail().project.id} item={inspected()!} items={items()} team={team()} repositories={detail().repositories}
               source={conversations().get(inspected()?.source_thread_id ?? inspected()?.execution_scope?.source_thread ?? '')?.thread}
               writable={canExecute() && !itemsFailed() && team().some(member => member.id === inspected()?.role_id && !member.disabled)}
               openWork={selectWork} openSource={selectThread} onContinue={() => startRoleConversation(team().find(member => member.id === inspected()?.role_id),inspected())} />
-            <Show when={canExecute() && inspected()?.queued_worker}>{pending => <Button size="sm" variant="ghost" disabled={workerFailed() || itemsFailed() || stopPending().includes(pending().work_id)} onClick={() => void stopWorker(pending().work_id,true)}><X size={13}/>{i18n.t('common.actions.cancel')}</Button>}</Show>
-            <Show when={inspected()?.last_run_id || inspectedWorker()}>
-              <ProjectRuns project={detail().project.id} item={item} onStatus={setDisplayedRunStatus} latest={inspected()?.last_run_id} state={inspected()?.status}
+            <Show when={canExecute() && queued() && inspected()?.queued_worker}>{pending => <Button size="sm" variant="ghost" disabled={workerFailed() || itemsFailed() || stopPending().includes(pending().work_id)} onClick={() => void stopWorker(pending().work_id,true)}><X size={13}/>{i18n.t('common.actions.cancel')}</Button>}</Show>
+            <Show when={!(chosenRun() && queued()) && (chosenRun() || inspected()?.last_run_id || inspectedWorker())}>
+              <ProjectRuns project={detail().project.id} item={item} chosen={chosenRun()} choose={chooseRun} onStatus={setDisplayedRunStatus} onSettled={() => refreshWork?.()} latest={inspected()?.last_run_id} state={inspected()?.status}
                 goal={inspected()!.goal} acknowledged={inspected()?.worker_acknowledged} status={status => i18n.t(workStatusKey(status))} phase={progress => phaseLabel(i18n,progress)}
                 controls={run => <Show when={canExecute() && inspectedWorker()?.work_id === run}>
                   <Button size="sm" variant="ghost" class="pr-stop" disabled={workerFailed() || itemsFailed() || stopPending().includes(run)} onClick={() => void stopWorker(run)}><Stop size={12}/>{i18n.t('common.actions.stop')}</Button>

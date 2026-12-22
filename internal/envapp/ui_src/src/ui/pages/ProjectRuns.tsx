@@ -72,16 +72,19 @@ function createRunOutput(read: (cursor: number, signal: AbortSignal) => Promise<
   return { output, partial, failed, activity };
 }
 
-export function ProjectRuns(props: {project: string; item: string; goal: string; onStatus: (state?: string) => void; controls: (run: string) => JSX.Element; latest?: string; state?: string; acknowledged?: boolean; phase: (progress: Progress) => string; status: (status: string) => string}) {
+export function ProjectRuns(props: {
+  project: string; item: string; goal: string; chosen: string; choose: (id: string) => void;
+  onStatus: (state?: string) => void; onSettled: () => void; controls: (run: string) => JSX.Element;
+  latest?: string; state?: string; acknowledged?: boolean; phase: (progress: Progress) => string; status: (status: string) => string;
+}) {
   const i18n = useI18n();
   const labels = () => runText[i18n.locale()];
   const [data, setData] = createStore<{attempts?: Attempt[]}>({});
   const history = () => data.attempts;
-  const [chosen, choose] = createSignal('');
   const [revision, refresh] = createSignal(0);
   const [failed, setFailed] = createSignal(false);
   const byID = createMemo(() => new Map(history()?.map(run => [run.work_id, run])));
-  const current = createMemo(() => byID().get(chosen()) ?? history()?.[0]);
+  const current = createMemo(() => props.chosen ? byID().get(props.chosen) : history()?.[0]);
   const base = () => '/_redeven_proxy/api/projects/' + props.project + '/work-items/' + props.item + '/runs';
   const read = <Value,>(url: string, signal: AbortSignal, version?: string) => {
     const headers = new Headers({'X-Redeven-Project-ID':props.project});
@@ -100,6 +103,7 @@ export function ProjectRuns(props: {project: string; item: string; goal: string;
         if (!runs.every(run => run.work_item_id === props.item && run.project_id === props.project)) throw new Error();
         setData('attempts', reconcile(runs, {key: 'work_id'}));
         setFailed(false);
+        if (runs[0]?.ended_at_ms && runs[0].work_id === props.latest && (props.state === 'running' || props.state === 'accepted')) props.onSettled();
         if (runs[0] && !runs[0].ended_at_ms) {
           const next = runs[0].progress?.revision;
           timer = setTimeout(() => void load(next), next ? 120 : 1200);
@@ -133,15 +137,12 @@ export function ProjectRuns(props: {project: string; item: string; goal: string;
     description: projectWorkerName(run.worker_agent_id) + ' · ' + time(run.started_at_ms),
   })));
   let section!: HTMLElement;
-  const selectAttempt = (id: string) => {
-    choose(id === history()?.[0]?.work_id ? '' : id);
-    section.closest('.pr-panel-body')?.scrollTo(0, 0);
-  };
+  createEffect(on(() => props.chosen, () => section.closest('.pr-panel-body')?.scrollTo(0, 0)));
   const reload = () => refresh(value => value + 1);
   return <section ref={section} class="pr-runs" aria-label={labels().title}>
-    <Show when={failed()}><div role="alert">{i18n.t('projects.workFailed')} <Button variant="ghost" size="sm" onClick={reload}>{i18n.t('common.actions.retry')}</Button></div></Show>
+    <Show when={failed() || (history() && props.chosen && !current())}><div role="alert">{i18n.t('projects.workFailed')} <Button variant="ghost" size="sm" onClick={reload}>{i18n.t('common.actions.retry')}</Button></div></Show>
     <Show when={!history() && !failed()}><span role="status">{i18n.t('common.status.loading')}</span></Show>
-    <Show when={history()?.length === 0}><span>{labels().empty}</span><Button variant="ghost" size="sm" onClick={reload}>{i18n.t('common.actions.refresh')}</Button></Show>
+    <Show when={!props.chosen && history()?.length === 0}><span>{labels().empty}</span><Button variant="ghost" size="sm" onClick={reload}>{i18n.t('common.actions.refresh')}</Button></Show>
     <Show when={current()}>{run => <header class="pr-run-header">
       <div class="pr-run-state">
         <span class="pr-run-mark" role="img" aria-label={projectWorkerName(run().worker_agent_id)}><ProjectWorkerMark agent={run().worker_agent_id}/></span>
@@ -153,7 +154,7 @@ export function ProjectRuns(props: {project: string; item: string; goal: string;
       </div>
       <Show when={options().length > 1}>
         <ProjectSelect ariaLabel={labels().history} class="pr-run-picker" popupClass="pr-run-menu" value={runID()} options={options()}
-          onChange={selectAttempt}
+          onChange={props.choose}
           renderOption={option => {
             const attempt = byID().get(option.value)!;
             return <span class="pr-run-option">

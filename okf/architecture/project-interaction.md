@@ -51,6 +51,8 @@ The role row opens the primary chat. The pencil starts an independent discussion
 
 Under each role show actionable, queued, running and unread Workers once per item across discussions. Keep accepted work in Work. Clip sidebar titles to one line without ellipses. Preserve row geometry, type and action space. Prioritize title and stop over elapsed time. Match panel motion and icons, respecting reduced motion. Inspection keeps the chat.
 
+Show direct Worker handoffs beside the dispatching turn, outside folded tools. Match the authorized conversation, turn and run to queued or recorded Worker attempts, never to prose, proposals or follow-up reads. Group parallel attempts in dispatch order; clip long titles and disclose large groups. Update each entry in place. Opening it preserves the draft and selects that exact attempt in Execution, never a later retry. An unavailable attempt cannot expose another attempt’s output or controls. Worker completion is not acceptance.
+
 Count activity and unread results without implying an overall verdict. A single Work count opens the linked item switcher. Features filters all work by role and state. Keep drafts intact. Reserve repository, criteria, related work, evidence and restricted execution for details. Open restricted execution explicitly. Ordinary continuation starts a linked draft.
 
 Group Worker, status, duration, receipt and stop above output. Disclose start, model, PID, tools and task. Distinguish item status from numbered runs. Default to latest. List Worker, start and result per run. Switching cancels stale reads. Inspect without sending. Mark only opened updates seen. Stop only the selected live run. On refresh failure keep selection, hide live state and stop.

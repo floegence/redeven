@@ -1,7 +1,7 @@
 import '../../index.css';
 import { FloeProvider } from '@floegence/floe-webapp-core';
 import { ActivityAppsMain } from '@floegence/floe-webapp-core/app';
-import { createSignal, type ParentProps } from 'solid-js';
+import { createSignal, type JSX, type ParentProps } from 'solid-js';
 import { render } from 'solid-js/web';
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from 'vitest';
 import { commands, page, userEvent } from 'vitest/browser';
@@ -28,7 +28,7 @@ vi.mock('./EnvAIPage', () => ({
     readOnly?: boolean;
     draftCoordinator: FlowerComposerDraftCoordinator;
     prepareInitialThread?: (requestID: string, modelID: string) => Promise<string>;
-    embeddedConversation?: { terminal?:unknown; scope: string; threadID?: string; onAccepted?: (receipt: { client_request_id: string; thread_id: string }) => void };
+    embeddedConversation?: { terminal?:unknown; scope: string; threadID?: string; renderTurnAttachment?: (thread:string,turn:string,run:string) => JSX.Element; onAccepted?: (receipt: { client_request_id: string; thread_id: string }) => void };
   }) => <section data-project-terminal={!!props.embeddedConversation?.terminal} data-project-scope={props.embeddedConversation?.scope} data-project-thread={props.embeddedConversation?.threadID ?? ''} data-project-read-only={String(props.readOnly)}>
     <textarea aria-label="Project draft" value={props.draftCoordinator.read(props.embeddedConversation?.scope ?? '').value.text}
       onInput={event => props.draftCoordinator.open(props.embeddedConversation?.scope ?? '').mutate(value => ({ ...value, text: event.currentTarget.value }))} />
@@ -38,6 +38,8 @@ vi.mock('./EnvAIPage', () => ({
     }}>Prepare project thread</button>
     <button type="button" onClick={() => props.embeddedConversation?.onAccepted?.({ client_request_id: 'request-1', thread_id: 'new-thread' })}>Accept project turn</button>
     <output data-project-route="" />
+    {props.embeddedConversation?.renderTurnAttachment?.(props.embeddedConversation.threadID ?? '', 'dispatch', 'first')}
+    {props.embeddedConversation?.renderTurnAttachment?.(props.embeddedConversation.threadID ?? '', 'dispatch', 'retry')}
   </section>,
 }));
 vi.mock('../services/terminalSessionCatalog', () => ({
@@ -87,6 +89,7 @@ let workerRows: Array<typeof runningWorker & { started_at_ms?: number; progress?
 let workLoads = 0;
 let workerStatus = 200;
 let runRequests: string[] = [];
+let handoffs: {turn_id:string; run_id:string; work_item_id:string; work_id:string; worker_agent_id:string; status:string}[] = [];
 let observingRun: AbortSignal | undefined;
 let detailStatus = 200;
 let libraryStatus = 200;
@@ -184,6 +187,10 @@ function bind() {
         return json({id:projectID});
       }
       if (path.includes('/delivery-preview/')) return json({preview:null});
+      if (path.includes('/worker-handoffs/')) {
+        expect(new Headers(init?.headers).get('X-Redeven-Project-ID')).toBe(projectID);
+        return json(path.endsWith('/thread-a') ? handoffs : []);
+      }
       const runs = '/_redeven_proxy/api/projects/' + projectID + '/work-items/work-mobile/runs';
       if (path.endsWith('/work-items/another/runs')) return json([{...workerRows[1],project_id:projectID,started_at_ms:Date.now()-5000,progress:{pid:3190,phase:'worker'}}]);
       if (path.endsWith('/work-items/another/runs/worker-2/0')) return json({sealed:true,complete:true,last_seq:0,chunks:[]});
@@ -349,6 +356,7 @@ afterEach(() => {
   stoppedWorker = '';
   mcpUnavailable = false;
   workerRows = [runningWorker];
+  handoffs = [];
   workLoads = 0; workerStatus = detailStatus = libraryStatus = 200; detailGate = undefined; libraryRows = undefined;
   workItems = initialItems;
   projectWrites = []; createGate = undefined; createStatus = 200;
@@ -499,6 +507,77 @@ it('keeps the role conversation independent of parallel work and later follow-up
   expect(host.querySelector('[data-project-thread]')?.getAttribute('data-project-thread')).toBe('thread-c');
   await expect.element(draft).toHaveValue('New independent question');
   expect(createBody).toBeUndefined();
+});
+
+it('opens the exact dispatched attempt from a handoff without moving the conversation', async () => {
+  const first = {...mobileItem, role_id:roleArchitect.id, latest_thread_id:'thread-a', last_run_id:'worker-1'};
+  workItems = [first];
+  const prior = {turn_id:'dispatch',run_id:'first',work_item_id:first.work_item_id,work_id:'worker-0',worker_agent_id:'pi',status:'failed'};
+  handoffs = [prior, {...prior,run_id:'retry',work_id:'worker-1',status:'running'}, {...prior,turn_id:'other',work_id:'hidden'}];
+  runRequests = [];
+  await page.viewport(1200,820); seedSelection(); mount(1200);
+  const draft = page.getByRole('textbox',{name:'Project draft'});
+  await draft.fill('Keep this draft');
+  const previous = page.getByRole('button',{name:/Pi.*Mobile shell.*Failed/});
+  await expect.element(previous).toBeVisible();
+  expect(host.querySelectorAll('.pr-handoff')).toHaveLength(2);
+  expect(runRequests).toHaveLength(0);
+  await previous.click();
+  const panel = page.getByRole('tabpanel');
+  await expect.element(panel.getByText('previous error')).toBeVisible();
+  expect(runRequests).not.toContain('/worker-1/0');
+  await expect.element(previous).toHaveAttribute('aria-pressed','true');
+  const latest = host.querySelectorAll<HTMLButtonElement>('.pr-handoff')[1];
+  latest.click();
+  await expect.element(panel.getByText('first part · second part')).toBeVisible();
+  await expect.element(previous).toHaveAttribute('aria-pressed','false');
+  latest.click();
+  expect(runRequests.filter(route => route === '/worker-1/0')).toHaveLength(1);
+  await expect.element(draft).toHaveValue('Keep this draft');
+  expect(host.querySelector('[data-project-thread]')?.getAttribute('data-project-thread')).toBe('thread-a');
+});
+
+it('does not read the previous output when opening a queued handoff', async () => {
+  const pending = {work_id:'pending',worker_agent_id:'pi'};
+  const first = {...mobileItem, role_id:roleArchitect.id, latest_thread_id:'thread-a', last_run_id:'worker-0',status:'failed',queued_worker:pending};
+  workItems = [first];
+  workerRows = [];
+  handoffs = [{turn_id:'dispatch',run_id:'retry',work_item_id:first.work_item_id,...pending,status:'queued'}];
+  runRequests = [];
+  await page.viewport(1200,820); seedSelection(); mount(1200);
+  await page.getByRole('button',{name:/Pi.*Mobile shell.*Queued/}).click();
+  const panel = page.getByRole('tabpanel');
+  await expect.element(panel.getByRole('button',{name:'Cancel',exact:true})).toBeVisible();
+  expect(runRequests).toEqual([]);
+  await expect.element(panel.getByText('previous error')).not.toBeInTheDocument();
+});
+
+it('groups handoffs on narrow screens and never substitutes the latest run for a missing one', async () => {
+  const first = {...mobileItem, role_id:roleArchitect.id, latest_thread_id:'thread-a', last_run_id:'worker-1',goal:'Check the destination of every navigation gesture across sections '.repeat(3)};
+  workItems = [first];
+  handoffs = Array.from({length:5}, (_,index) => ({turn_id:'dispatch',run_id:'first',work_item_id:first.work_item_id,
+    work_id:'missing-'+index,worker_agent_id:'pi',status:'interrupted'}));
+  runRequests = [];
+  await page.viewport(360,820); seedSelection(); mount(360);
+  const more = page.getByRole('button',{name:'Show 2 more'});
+  await expect.element(more).toBeVisible();
+  expect(host.querySelectorAll('.pr-handoff')).toHaveLength(3);
+  await more.click();
+  expect(host.querySelectorAll('.pr-handoff')).toHaveLength(5);
+  const card = host.querySelector<HTMLButtonElement>('.pr-handoff')!;
+  const title = card.querySelector<HTMLElement>('.pr-handoff-goal')!;
+  expect(title.scrollWidth).toBeGreaterThan(title.clientWidth);
+  expect(getComputedStyle(title).textOverflow).toBe('clip');
+  expect(card.offsetHeight).toBeLessThanOrEqual(48);
+  expect(card.scrollWidth).toBeLessThanOrEqual(card.clientWidth);
+  await page.getByRole('button',{name:'Show less'}).click();
+  expect(host.querySelectorAll('.pr-handoff')).toHaveLength(3);
+  card.focus();
+  await userEvent.keyboard('{Enter}');
+  const panel = page.getByRole('tabpanel');
+  await expect.element(panel.getByRole('button',{name:'Retry'})).toBeVisible();
+  await expect.element(panel.getByRole('button',{name:'Stop',exact:true})).not.toBeInTheDocument();
+  expect(runRequests.filter(route => route)).toEqual([]);
 });
 
 it('keeps the selected draft when inspecting concurrent deliveries from another conversation', async () => {

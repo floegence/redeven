@@ -175,7 +175,7 @@ func (m *workerAgentManager) Start(request workerAgentStartRequest) (string, err
 	reservation.WorkerModel = request.WorkerModel
 	wait, stopWaiting := context.WithCancel(request.ExecutionContext)
 	stopOnClose := context.AfterFunc(m.assignmentContext, stopWaiting)
-	releaseSlot, err := m.store.WaitWorkerSlot(wait, request.SessionMeta.PersonalOwner(), reservation, workerAgentMaxActive)
+	releaseSlot, err := m.store.WaitWorkerSlot(wait, request.SessionMeta.PersonalOwner(), reservation, request.TurnID, request.RunID, workerAgentMaxActive)
 	stopOnClose()
 	stopWaiting()
 	if err != nil {

@@ -289,6 +289,51 @@ func (store *Store) ActiveWorkers(ctx context.Context, owner session.PersonalDat
 	return store.withProgress(rows), err
 }
 
+type WorkerHandoff struct {
+	ID         string `json:"work_id"`
+	WorkItemID string `json:"work_item_id"`
+	TurnID     string `json:"turn_id"`
+	RunID      string `json:"run_id"`
+	WorkerID   string `json:"worker_agent_id"`
+	Status     string `json:"status"`
+}
+
+func (store *Store) WorkerHandoffs(ctx context.Context, owner session.PersonalDataOwner, project, thread string) ([]WorkerHandoff, error) {
+	binding, found, err := store.Thread(ctx, owner, thread)
+	if err != nil {
+		return nil, err
+	}
+	if !found || binding.ProjectID != project {
+		return nil, ErrMissing
+	}
+	var pending []WorkerHandoff
+	gate := &store.admissions
+	gate.mu.Lock()
+	for _, ticket := range gate.queue {
+		if ticket.owner == owner && ticket.project == project && ticket.thread == thread && ticket.role == binding.RoleID {
+			pending = append(pending, WorkerHandoff{ID: ticket.ID, WorkItemID: ticket.item, TurnID: ticket.turn, RunID: ticket.run, WorkerID: ticket.Worker, Status: "queued"})
+		}
+	}
+	gate.mu.Unlock()
+	rows, err := store.db.QueryContext(ctx, `SELECT w.id,a.item_id,w.turn_id,w.run_id,w.worker_id,w.status
+		FROM project_worker_runs w JOIN project_work_attempts a ON a.run_id=w.id
+		WHERE w.project_id=? AND w.thread_id=? AND w.role_id=? ORDER BY w.rowid`, project, thread, binding.RoleID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	result := []WorkerHandoff{}
+	for rows.Next() {
+		var row WorkerHandoff
+		if err := rows.Scan(&row.ID, &row.WorkItemID, &row.TurnID, &row.RunID, &row.WorkerID, &row.Status); err != nil {
+			return nil, err
+		}
+		result = append(result, row)
+		pending = slices.DeleteFunc(pending, func(ticket WorkerHandoff) bool { return ticket.ID == row.ID })
+	}
+	return append(result, pending...), rows.Err()
+}
+
 func (store *Store) WorkerAttempts(ctx context.Context, owner session.PersonalDataOwner, project, item string) ([]WorkerRun, error) {
 	if _, err := store.ProjectWorkItem(ctx, owner, project, item); err != nil {
 		return nil, err

@@ -19,6 +19,7 @@ type workerTicket struct {
 	WaitingWorker
 	owner                            session.PersonalDataOwner
 	project, role, item, predecessor string
+	thread, turn, run                string
 	stop                             context.CancelFunc
 }
 
@@ -57,7 +58,7 @@ func (store *Store) CancelWaitingWorker(owner session.PersonalDataOwner, project
 	return false
 }
 
-func (store *Store) WaitWorkerSlot(ctx context.Context, owner session.PersonalDataOwner, request WorkerRun, limit int) (func(), error) {
+func (store *Store) WaitWorkerSlot(ctx context.Context, owner session.PersonalDataOwner, request WorkerRun, turn, run string, limit int) (func(), error) {
 	if request.WorkItemID == "" || request.ID == "" || limit < 1 || !validOwner(owner) {
 		return nil, ErrInvalid
 	}
@@ -78,7 +79,9 @@ func (store *Store) WaitWorkerSlot(ctx context.Context, owner session.PersonalDa
 	}
 	wait, stop := context.WithTimeout(ctx, 90*time.Second)
 	defer stop()
-	ticket := &workerTicket{WaitingWorker: WaitingWorker{ID: request.ID, Worker: request.WorkerID}, owner: owner, project: request.ProjectID, role: request.RoleID, item: request.WorkItemID, predecessor: request.Predecessor, stop: stop}
+	ticket := &workerTicket{WaitingWorker: WaitingWorker{ID: request.ID, Worker: request.WorkerID}, owner: owner,
+		project: request.ProjectID, role: request.RoleID, item: request.WorkItemID, predecessor: request.Predecessor,
+		thread: request.ThreadID, turn: turn, run: run, stop: stop}
 	gate.queue = append(gate.queue, ticket)
 	gate.mu.Unlock()
 	release := sync.OnceFunc(func() {

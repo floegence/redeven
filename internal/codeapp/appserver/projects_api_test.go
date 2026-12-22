@@ -297,6 +297,9 @@ func TestProjectWorkItemThreadHTTPRejectsMismatchedScopeBeforeFlower(t *testing.
 		status      int
 	}{
 		{runs, project, http.StatusOK},
+		{url + "/worker-handoffs/source-thread", project, http.StatusOK},
+		{url + "/worker-handoffs/source-thread", uuid.NewString(), http.StatusForbidden},
+		{url + "/worker-handoffs/missing", project, http.StatusNotFound},
 		{runs, uuid.NewString(), http.StatusForbidden},
 		{url + "/work-items/" + uuid.NewString() + "/runs", project, http.StatusNotFound},
 		{runs + "/worker_" + uuid.NewString() + "/-1", project, http.StatusBadRequest},

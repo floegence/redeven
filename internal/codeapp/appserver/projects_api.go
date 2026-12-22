@@ -384,6 +384,20 @@ func (g *Server) handleProjectsAPI(w http.ResponseWriter, r *http.Request) bool 
 		writeJSON(w, 200, apiResp{OK: true, Data: map[string]string{"application": status}})
 		return true
 	}
+	if len(parts) == 3 && action == "worker-handoffs" && parts[2] != "" && r.Method == http.MethodGet {
+		if len(r.Header.Values(projectScopeHeader)) != 1 || r.Header.Get(projectScopeHeader) != id {
+			return fail(403, "project scope mismatch")
+		}
+		handoffs, err := g.projects.WorkerHandoffs(r.Context(), owner, id, parts[2])
+		if errors.Is(err, projects.ErrMissing) || errors.Is(err, projects.ErrInvalid) {
+			return fail(404, "not found")
+		}
+		if err != nil {
+			return fail(503, "worker handoffs unavailable")
+		}
+		writeJSON(w, 200, apiResp{OK: true, Data: handoffs})
+		return true
+	}
 	if (len(parts) == 4 || len(parts) == 6) && action == "work-items" && parts[3] == "runs" && uuid.Validate(parts[2]) == nil && r.Method == http.MethodGet {
 		if len(r.Header.Values(projectScopeHeader)) != 1 || r.Header.Get(projectScopeHeader) != id {
 			return fail(403, "project scope mismatch")

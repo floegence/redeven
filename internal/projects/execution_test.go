@@ -149,7 +149,7 @@ func TestProjectExecutionQueue(t *testing.T) {
 	results := make(chan admission, 3)
 	for _, run := range runs[1:] {
 		go func() {
-			release, err := store.WaitWorkerSlot(ctx, owner, run, 2)
+			release, err := store.WaitWorkerSlot(ctx, owner, run, "dispatch", "run", 2)
 			results <- admission{run.ID, release, err}
 		}()
 		for {
@@ -164,12 +164,16 @@ func TestProjectExecutionQueue(t *testing.T) {
 				}
 			}
 			if found {
+				rows, err := store.WorkerHandoffs(ctx, owner, run.ProjectID, run.ThreadID)
+				if err != nil || len(rows) != 1 || rows[0].ID != run.ID || rows[0].Status != "queued" || rows[0].TurnID != "dispatch" {
+					t.Fatal("wrong queued handoff", rows, err)
+				}
 				break
 			}
 			time.Sleep(10 * time.Millisecond)
 		}
 	}
-	if _, err := store.WaitWorkerSlot(ctx, owner, runs[1], 2); !errors.Is(err, ErrConflict) {
+	if _, err := store.WaitWorkerSlot(ctx, owner, runs[1], "dispatch", "run", 2); !errors.Is(err, ErrConflict) {
 		t.Fatal("duplicate admission", err)
 	}
 	other := owner
@@ -180,7 +184,7 @@ func TestProjectExecutionQueue(t *testing.T) {
 	if result := <-results; result.id != runs[2].ID || !errors.Is(result.err, context.Canceled) {
 		t.Fatal("cancellation", result.err)
 	}
-	release, err := store.WaitWorkerSlot(ctx, owner, independent, 2)
+	release, err := store.WaitWorkerSlot(ctx, owner, independent, "dispatch", "run", 2)
 	if err != nil {
 		t.Fatal("unrelated project blocked", err)
 	}

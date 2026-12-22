@@ -657,6 +657,7 @@ export type FlowerSurfaceNotification = Readonly<{
 /** Two placements over the same Redi conversation, drafts and live runtime. */
 export type FlowerEmbeddedConversation = Readonly<{
   scope: string;
+  renderTurnAttachment?: (threadID: string, turnID: string, runID: string) => JSX.Element;
   /** Readers without an editor keep progress in the transcript panel. */
   progressPlacement?: 'conversation' | 'composer';
   fullAccessScope?: Readonly<{ label: string; description: string }>;
@@ -15131,6 +15132,7 @@ export const FlowerSurface: Component<FlowerSurfaceProps> = (props) => {
       return remainingTail().filter(entry => entry !== published?.entry);
     });
     return <FlowerConversationTimeline openDocument={child ? undefined : props.adapter.openDocument} session={session} process={process} bodies={bodies} surfaceCopy={copy()}
+      renderTurnAttachment={child ? undefined : props.embeddedConversation?.renderTurnAttachment}
       compactionRecovery={node => {
         const retry = latestCompactionRecovery(thread())?.operation_id === node.key.id && props.adapter.canMutate !== false && props.adapter.compactThreadContext && !thread()?.read_only_reason;
         return { retrying: compactionRecoveryPending(thread()), retryDisabled: threadRecoveryBlocked(thread()),

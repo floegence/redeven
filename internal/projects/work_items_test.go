@@ -107,9 +107,18 @@ func TestConversationParallelWork(t *testing.T) {
 			t.Fatal("changed replay", err)
 		}
 		attempt := WorkerRun{ID: task, ProjectID: project, RoleID: role, ThreadID: "origin", WorkItemID: item, WorkerID: "redi", WorkerModel: "local/model", Task: task}
-		if err := store.ReserveWorker(ctx, owner, attempt, task, task, task, "native", ""); err != nil {
+		if err := store.ReserveWorker(ctx, owner, attempt, "one-turn", "one-run", task, "native", ""); err != nil {
 			t.Fatal(err)
 		}
+	}
+	bindTestThread(t, ctx, store, owner, project, role, 1, "unrelated")
+	if rows, err := store.WorkerHandoffs(ctx, owner, project, "unrelated"); err != nil || len(rows) != 0 {
+		t.Fatal("leaked dispatch across conversations", rows, err)
+	}
+	other := owner
+	other.User = "other"
+	if rows, err := store.WorkerHandoffs(ctx, other, project, "origin"); !errors.Is(err, ErrMissing) || len(rows) != 0 {
+		t.Fatal("leaked dispatch across owners", rows, err)
 	}
 	for range 2 {
 		if err := store.AddWorkerReviewNote(ctx, owner, project, role, "origin", "design", "effect-1", "Review the new constraint"); err != nil {
@@ -124,6 +133,15 @@ func TestConversationParallelWork(t *testing.T) {
 	}
 	if err := store.SettleWorker(ctx, "design", "completed", "ready"); err != nil {
 		t.Fatal(err)
+	}
+	handoffs, err := store.WorkerHandoffs(ctx, owner, project, "origin")
+	if err != nil || len(handoffs) != 2 || handoffs[0].ID != "design" || handoffs[1].ID != "review" || handoffs[0].Status != "completed" || handoffs[1].Status != "accepted" {
+		t.Fatal("parallel dispatch order or status", handoffs, err)
+	}
+	for _, handoff := range handoffs {
+		if handoff.TurnID != "one-turn" || handoff.RunID != "one-run" || handoff.WorkItemID == "" || handoff.WorkerID != "redi" {
+			t.Fatal("lost dispatch identity", handoff)
+		}
 	}
 	if err := store.AddWorkerReviewNote(ctx, owner, project, role, "origin", "design", "effect-2", "Late"); !errors.Is(err, ErrConflict) {
 		t.Fatal("late note accepted", err)
@@ -172,8 +190,6 @@ func TestConversationParallelWork(t *testing.T) {
 		t.Fatalf("wrong result: %+v %v", items, err)
 	}
 	bindTestThread(t, ctx, store, owner, project, role, 1, "next")
-	other := owner
-	other.User = "other"
 	if err := store.AddWorkerReviewNote(ctx, owner, project, role, "next", "review", "effect-3", "Unlinked"); !errors.Is(err, ErrConflict) {
 		t.Fatal("unlinked note accepted", err)
 	}

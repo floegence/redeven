@@ -40,6 +40,7 @@ type Props = Readonly<{
   preserveLiveText?: (node: ReadingNode) => boolean;
   activeCounts?: (row: ReadingDisplayNode) => Pick<ReadingDisplayNode, 'tool_count' | 'failure_count' | 'canceled_count'>;
   renderFailure?: (turnID: string, runID: string, label: string) => JSX.Element;
+  renderTurnAttachment?: (turnID: string, runID: string) => JSX.Element;
   renderBodyBoundary?: (parent: ReadingKey, node: ReadingNode, direction: 'before' | 'after') => JSX.Element;
 }>;
 
@@ -466,6 +467,9 @@ function SiblingList(props: Props & { parent: ReadingKey; directSequence?: strin
               <ChevronRight class="h-3.5 w-3.5" aria-hidden="true" />
             </button>
           )}</For>
+        </Show>
+        <Show when={!sequence && props.renderTurnAttachment && row().turn_id && row().run_id} keyed>{run =>
+          props.renderTurnAttachment!(row().turn_id!, run)}
         </Show>
         <Show when={currentFailure()} fallback={
           <Show when={turn()?.has_failure && props.renderFailure}>{renderFailure => renderFailure()(row().turn_id!, turn()!.run_id,

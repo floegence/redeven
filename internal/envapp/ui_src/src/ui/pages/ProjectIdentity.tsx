@@ -1,6 +1,6 @@
-import { For, Show, createMemo } from 'solid-js';
-import { Orbit } from 'lucide-solid';
-import { Cpu } from '@floegence/floe-webapp-core/icons';
+import { For, Match, Show, Switch, createMemo } from 'solid-js';
+import { CircleAlert, CircleHelp, CirclePause, CircleX, Clock, Inbox, Orbit } from 'lucide-solid';
+import { CheckCircle, Cpu } from '@floegence/floe-webapp-core/icons';
 import type { TerminalAgentCliIdentity } from '@floegence/floeterm-terminal-web/sessions';
 import { TerminalAgentGlyph } from '../widgets/TerminalAgentGlyph';
 import { useI18n } from '../i18n';
@@ -18,6 +18,18 @@ export function useProjectRoleName() {
 
 export function ProjectRunActivity() {
   return <span class="pr-running pr-equalizer" aria-hidden="true"><i/><i/><i/></span>;
+}
+
+export function ProjectWorkerStatusIcon(props: { state: string }) {
+  return <Switch fallback={<CircleHelp size={14} />}>
+    <Match when={props.state === 'running'}><ProjectRunActivity /></Match>
+    <Match when={props.state === 'verified' || props.state === 'completed'}><CheckCircle size={14} /></Match>
+    <Match when={props.state === 'review'}><Inbox size={14} /></Match>
+    <Match when={props.state === 'failed'}><CircleAlert size={14} /></Match>
+    <Match when={props.state === 'cancelled'}><CircleX size={14} /></Match>
+    <Match when={props.state === 'interrupted'}><CirclePause size={14} /></Match>
+    <Match when={props.state === 'accepted' || props.state === 'queued'}><Clock size={14} /></Match>
+  </Switch>;
 }
 
 export function ProjectWorkerMark(props: { agent: string }) {

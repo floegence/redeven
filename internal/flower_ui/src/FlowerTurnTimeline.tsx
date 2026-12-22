@@ -45,6 +45,7 @@ type TimelineProps = Readonly<{
   onDisclosure?: (openedRequest?: string, openedTurn?: string) => void;
   onSequenceDemand?: (group: FlowerToolSequence, expanded: boolean) => void;
   renderInside?: (entry: Accessor<FlowerTimelineEntry>) => JSX.Element;
+  renderTurnAttachment?: (threadID: string, turnID: string, runID: string) => JSX.Element;
   renderEntry: (entry: Accessor<FlowerTimelineEntry>, visible: Accessor<boolean>) => JSX.Element;
   renderError?: (turnID: string, runID: string, statusLabel: string) => JSX.Element;
 }>;
@@ -534,6 +535,9 @@ export function FlowerTurnTimeline(props: TimelineProps) {
           </div>
         </div>
         <Show when={requestRow()}><Header /></Show>
+        <Show when={props.renderTurnAttachment && props.thread && state()?.summary?.turn?.run_id} keyed>{run =>
+          props.renderTurnAttachment!(props.thread!.thread_id, state()!.turnID, run)}
+        </Show>
         <Show when={ended()}>
           <div class="flower-turn-ended" role="status">
             <Show when={props.renderError && state()?.failureRunID} fallback={<EndedLabel />}>

@@ -66,6 +66,7 @@ export function FlowerConversationTimeline(props: Omit<Tail, 'copy' | 'errorStat
         }, scroll, direction, visible);
       };
       return <FlowerReadingTimeline openDocument={reading.openDocument} document={owner.document} revision={session.revision}
+        renderTurnAttachment={tail.renderTurnAttachment && ((turn, run) => tail.renderTurnAttachment?.(owner.threadID, turn, run))}
         liveReceipt={visible() && tail.liveConfirmed?.() && tail.receipt?.live} activeExecution={reading.activeExecution}
         currentFailure={reading.currentFailure} {...activity} renderNode={renderPublished} renderBodyBoundary={bodyBoundary}
         renderFailure={tail.renderError} scroll={scroll} copy={chat()} />;

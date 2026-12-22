@@ -210,6 +210,55 @@
   .pr-worker-toggle svg { transition: transform var(--floe-duration-fast) var(--floe-ease-out); }
   .pr-worker-row,.pr-inspect { transition: background-color var(--floe-duration-fast); }
 }
+.pr-handoffs {
+  width: min(100%, 32.5rem);
+  min-width: 0;
+  margin-block: 10px 4px;
+  border: 1px solid var(--pr-edge);
+  border-radius: 12px;
+  overflow: clip;
+  background: color-mix(in srgb, var(--pr-shelf) 38%, var(--background));
+  container-type: inline-size;
+}
+.pr-handoff,.pr-handoff-more {
+  display: flex;
+  width: 100%;
+  min-height: 46px;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px;
+  color: var(--foreground);
+  text-align: start;
+  font-size: .8125rem;
+  line-height: 1.5;
+}
+.pr-handoffs > :not(:first-child) { border-top: 1px solid var(--pr-edge); }
+.pr-handoff > .pr-run-mark { flex: none; }
+.pr-handoff-goal { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: clip; font-weight: 500; }
+.pr-handoff-status,.pr-handoff-more { display: flex; align-items: center; gap: 5px; font-size: .75rem; color: var(--pr-quiet); }
+.pr-handoff-status { flex: none; max-width: 40%; white-space: nowrap; }
+.pr-handoff-status > span:last-child { overflow: hidden; }
+.pr-handoff-status > svg { flex: none; }
+.pr-handoff:is([data-state=running],[data-state=accepted],[data-state=completed]) .pr-handoff-status { color: var(--redeven-status-success-foreground); }
+.pr-handoff[data-state=failed] .pr-handoff-status { color: var(--redeven-status-error-foreground); }
+.pr-handoff[data-state=interrupted] .pr-handoff-status { color: var(--redeven-status-warning); }
+.pr-handoff-arrow { flex: none; color: var(--pr-quiet); }
+.pr-handoff-more { min-height: 34px; justify-content: center; }
+.pr-handoff-more[aria-expanded=true] svg { transform: rotate(180deg); }
+@container (max-width: 248px) {
+  .pr-handoff { gap: 7px; padding-inline: 9px; }
+  .pr-handoff-status > span:last-child { display: none; }
+}
+@media (hover: hover) {
+  .pr-handoffs button:hover { background: var(--floe-state-hover); }
+  .pr-handoff:hover .pr-handoff-arrow { transform: translateX(2px); color: var(--foreground); }
+}
+.pr-handoff[aria-pressed=true] { background: var(--floe-state-selected); }
+.pr-handoff[aria-pressed=true] .pr-handoff-goal { font-weight: 600; }
+@media (prefers-reduced-motion: no-preference) {
+  .pr-handoffs button { transition: background-color var(--floe-duration-fast); }
+  .pr-handoff-arrow,.pr-handoff-more svg { transition: transform var(--floe-duration-fast) var(--floe-ease-out); }
+}
 .pr-run-title { overflow-wrap: anywhere; font-size: .9375rem; font-weight: 600; line-height: 1.55; }
 .pr-thread-options,.pr-thread { transition: opacity var(--floe-duration-fast), background-color var(--floe-duration-fast); }
 @media (prefers-reduced-motion: reduce) { .pr-thread-options,.pr-thread { transition: none; } }

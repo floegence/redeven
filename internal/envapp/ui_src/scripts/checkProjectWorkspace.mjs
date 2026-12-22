@@ -60,6 +60,14 @@ async function checkManagerReference() {
   const seen = [];
   const coordination = { calls:[], reports:[], tools:[], items:{}, workers:[], roles:{}, requests:0 };
   const releaseWorkers = Promise.withResolvers();
+  const dispatchPrompt = 'Run both navigation checks independently';
+  const dispatches = [
+    {goal:'Review keyboard navigation',task:'KEYBOARD_CHECK',report:'Tab order is consistent.'},
+    {goal:'Review mobile gestures',task:'GESTURE_CHECK',report:'Swipe retains the selection.'},
+  ];
+  const finishDispatch = Promise.withResolvers();
+  const receipts = new Set();
+  let dispatchCount = 0;
   const release = 'Review the booking release';
   const approve = 'Verify both booking reports';
   const team = [
@@ -118,7 +126,24 @@ async function checkManagerReference() {
     }
     const assignment = team.find(member => messages.includes('WORKER_TASK_'+member.name));
     const roleRequest = messages.includes(release) || messages.includes(approve) || team.some(person => messages.includes(person.profile));
-    if (!isTitle && assignment && !roleRequest) {
+    const dispatched = dispatches.find(check => messages.includes(check.task));
+    if (!isTitle && messages.includes(dispatchPrompt)) {
+      if (dispatchCount < dispatches.length) {
+        const {goal,task} = dispatches[dispatchCount++];
+        return emitTool('worker_start',{goal,task,acceptance_criteria:'Report the navigation behavior',worker_agent_id:'redi'});
+      }
+      if (payload.tools?.some(tool => (tool.function ?? tool).name === 'worker_result')) {
+        const work = messages.match(/worker_[0-9a-f-]{36}/g)?.find(id => !receipts.has(id));
+        if (work) {
+          receipts.add(work);
+          return emitTool('worker_result',{work_id:work});
+        }
+      }
+      reply = receipts.size ? dispatches.filter(check => messages.includes(check.report)).map(check => check.report).join(' ') || 'Result received.' : 'Both navigation checks were delegated.';
+    } else if (!isTitle && dispatched) {
+      await finishDispatch.promise;
+      reply = dispatched.report;
+    } else if (!isTitle && assignment && !roleRequest) {
       if (payload.tools?.length || messages.includes('PRIVATE_MANAGER_INPUT') || team.some(other => other!==assignment && messages.includes(other.goal))) coordination.mixed = true;
       coordination.workers.push(assignment.name);
       await releaseWorkers.promise;
@@ -581,7 +606,48 @@ async function checkManagerReference() {
     assert.equal(coordination.mixed,undefined);
     assert.deepEqual(coordination.calls,['open','Planner','Editor','work','verify-Planner','verify-Editor','verify-release']);
     result.checks.push('Two distinct specialist roles, independent reports, exact parent and child navigation, review in a new manager conversation and explicit combined acceptance');
+    await expect(transcript.locator('.pr-handoff')).toHaveCount(0);
+    await createProject('Navigation');
+    await enable();
+    await composer.fill(dispatchPrompt);
+    await composer.press('Enter');
+    const cards = transcript.locator('.pr-handoff');
+    await expect(transcript).toContainText('Both navigation checks were delegated.',{timeout:35000});
+    await expect(cards).toHaveCount(2,{timeout:15000});
+    await expect(transcript.locator('.pr-handoffs')).toHaveCount(1);
+    await expect(cards.locator('.pr-running')).toHaveCount(2);
+    await expect(panel).toHaveCount(0);
+    await composer.fill('Draft beside the execution');
+    for (const [index, check] of dispatches.entries()) {
+      await expect(cards.nth(index)).toContainText(check.goal);
+      await cards.nth(index).click();
+      await expect(panel.getByRole('heading',{name:check.goal,exact:true})).toBeVisible();
+      await expect(cards.nth(index)).toHaveAttribute('aria-pressed','true');
+      await expect(composer).toHaveValue('Draft beside the execution');
+    }
+    await page.screenshot({path:path.join(reports,'handoffs-live.png'),animations:'disabled'});
+    finishDispatch.resolve();
+    await expect(panel).toContainText(dispatches[1].report,{timeout:20000});
+    await expect(transcript.locator('.pr-handoff[data-state=completed]')).toHaveCount(2,{timeout:20000});
+    await cards.first().click();
+    await expect(panel).toContainText(dispatches[0].report);
+    await expect(panel).not.toContainText(dispatches[1].report);
+    await expect(project().locator('.pr-worker-tree .pr-running')).toHaveCount(0,{timeout:15000});
+    await expect.poll(() => receipts.size,{timeout:15000}).toBe(2);
+    await expect(transcript).toContainText(dispatches[0].report);
+    await expect(composer).toHaveValue('Draft beside the execution');
+    await expect(cards).toHaveCount(2);
+    await page.screenshot({path:path.join(reports,'handoffs-completed.png'),animations:'disabled'});
+    await button(panel,'Continue in a new conversation').click();
+    await expect(cards).toHaveCount(0);
+    await mainRole.click();
+    await expect(cards).toHaveCount(2);
+    await expect(composer).toHaveValue('Draft beside the execution');
+    await cards.last().click();
+    await expect(panel).toContainText(dispatches[1].report);
+    result.checks.push('Two direct Worker starts in one turn: in-place completion, exact outputs, stable draft and no cards for unrelated specialist turns');
   } finally {
+    finishDispatch.resolve();
     finishTurn.resolve();
     releaseWorkers.resolve();
     await new Promise(resolve => provider.close(resolve));
