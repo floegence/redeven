@@ -1033,6 +1033,31 @@ const searchFor = async (value: string) => {
 };
 
 describe('shared overview and Cloud source grids', () => {
+  it('keeps the same cards, counts and selected Cloud tab from cold start through the first Runtime report', async () => {
+    const { inputs, snapshot } = mixedEnvironmentFixture({ savedLocalLink: true });
+    const i18n = createDesktopI18n('en-US');
+    const h = await mount(buildDesktopWelcomeSnapshot({ ...inputs, managedRuntimePresenceByTargetID: {} }));
+    const cards = visibleCards();
+    expect(cards).toHaveLength(8);
+    const filters = () => [...document.querySelectorAll('.redeven-provider-pill')].map(el => el.textContent);
+    const initialFilters = filters();
+    expect(initialFilters).toContain('All (8)');
+    expect(initialFilters).toContain('Redeven Cloud (6)');
+    const pair = cards.find(card => card.dataset.environmentGroup === inputs.preferences.local_environment.id)!;
+    await selectTab(pair, 1);
+    const selected = pair.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')!;
+    selected.focus();
+    expect(activeOwner(pair).textContent).toContain(i18n.t('providerRecovery.unknown'));
+    h.publish(snapshot);
+    await settle();
+    expect(filters()).toEqual(initialFilters);
+    expect(visibleCards()).toHaveLength(cards.length);
+    visibleCards().forEach((card, index) => expect(card).toBe(cards[index]));
+    expect(document.activeElement).toBe(selected);
+    expect(selected.getAttribute('aria-selected')).toBe('true');
+    expect(activeOwner(pair).textContent).toContain(i18n.t('providerRecovery.connected'));
+  });
+
   it('keeps the paired source reachable in the status line without adding a fourth fact', async () => {
     const { snapshot } = mixedEnvironmentFixture();
     const h = await mount(snapshot);

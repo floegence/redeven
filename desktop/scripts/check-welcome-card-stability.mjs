@@ -171,8 +171,9 @@ try {
     await context.close();
   }
   for (const linkKind of ['local_environment', 'ssh_environment']) {
-    const { inputs } = mixedEnvironmentFixture({ linkKind });
+    const { inputs } = mixedEnvironmentFixture({ linkKind, savedLocalLink: linkKind === 'local_environment' });
     const store = new DesktopWelcomeRuntimeHealthStore(() => {});
+    const coldStart = buildDesktopWelcomeSnapshot({ ...inputs, ...store.snapshot() });
     const targets = Object.values(inputs.managedRuntimePresenceByTargetID).map(presence => ({
       key: presence.target_id, environment_id: presence.environment_id,
       slot: presence.kind === 'local_environment' ? 'local_environment' : 'runtime_target', auto_refresh_enabled: true,
@@ -197,14 +198,14 @@ try {
         window.settingsFixtureSnapshot = snapshot;
         const language = { preference: locale, resolved_locale: locale, source: 'explicit', system_candidates: [] };
         window.redevenDesktopLanguage = { getSnapshot: () => language, setPreference: () => language, subscribe: () => () => {} };
-      }, { snapshot: fresh, locale });
+      }, { snapshot: linkKind === 'local_environment' ? coldStart : fresh, locale });
       await page.goto(new URL('environment-settings.html', report.url).href);
       await page.locator('[data-environment-group]').first().waitFor();
       await page.evaluate(async () => {
         await document.fonts.ready;
         await Promise.all(document.getAnimations().filter(animation => animation.effect?.getTiming().iterations !== Infinity).map(animation => animation.finished.catch(() => {})));
       });
-      const samples = await page.evaluate(async ({ checking, settled, ownerID }) => {
+      const samples = await page.evaluate(async ({ fresh, checking, settled, ownerID }) => {
         const library = document.querySelector('.redeven-environment-library');
         const nodes = [...library.querySelectorAll('[data-environment-group]')];
         const read = label => ({ label, columns: getComputedStyle(library.querySelector('.redeven-environment-grid')).gridTemplateColumns,
@@ -217,6 +218,13 @@ try {
         let recording = true;
         const sampleFrames = async () => { while (recording) { await frame(); frames.push(read('open-frame')); } };
         const sampling = sampleFrames();
+        if (fresh) {
+          const tabs = library.querySelectorAll('[data-environment-group="local"] [role="tab"]');
+          if (tabs.length !== 2) throw new Error('Missing saved Cloud tab on cold start');
+          window.settingsFixture.publish(fresh);
+          frames.push(read('first-runtime-report'));
+          await frame(); await frame();
+        }
         let finishAction;
         const finishedAction = new Promise(resolve => { finishAction = resolve; });
         window.settingsFixture.beforeAction = async () => {
@@ -233,7 +241,7 @@ try {
         await sampling;
         window.settingsFixture.beforeAction = undefined;
         return frames;
-      }, { checking, settled, ownerID: owner.id });
+      }, { fresh: linkKind === 'local_environment' ? fresh : null, checking, settled, ownerID: owner.id });
       const navigation = await page.evaluate(async () => {
         const library = document.querySelector('.redeven-environment-library');
         const nodes = [...library.querySelectorAll('[data-environment-group]')];

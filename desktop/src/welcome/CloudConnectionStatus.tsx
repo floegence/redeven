@@ -10,6 +10,7 @@ import { buildProviderBackedEnvironmentActionModel, type EnvironmentActionModel 
 export function cloudConnectionState(runtime: DesktopEnvironmentEntry, cloud: DesktopEnvironmentEntry): string {
   const target = runtime.runtime_connection_target;
   if (cloud.control_plane_sync_state === 'auth_required') return 'sign_in_required';
+  if (!cloud.cloud_linked_runtime_summary) return 'unknown';
   if (target?.provider_connection_state === 'connected') return 'connected';
   if (target?.cloud_link_binding?.last_error_code === 'provider_tls_untrusted') return 'tls_error';
   return target?.provider_connection_state ?? 'unknown';

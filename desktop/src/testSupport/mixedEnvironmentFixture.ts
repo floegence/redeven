@@ -9,13 +9,14 @@ import { desktopRuntimeTargetID } from '../shared/desktopRuntimePlacement';
 import { buildDesktopRuntimeOperationPlans } from '../shared/desktopRuntimeOperationPlanner';
 import type { DesktopRuntimePresence } from '../shared/desktopRuntimePresence';
 import type { RuntimeServiceSnapshot } from '../shared/runtimeService';
-import { testDesktopPreferences, testLocalEnvironment } from './desktopTestHelpers';
+import { testDesktopPreferences, testLocalEnvironment, testProviderBoundLocalEnvironment } from './desktopTestHelpers';
 
 /** Real snapshot builder inputs shared by mixed-library unit and browser acceptance. */
 export function mixedEnvironmentFixture(options: {
   linkState?: 'linking' | 'linked' | 'disconnecting' | 'unbound';
   linkKind?: 'local_environment' | 'ssh_environment' | 'wsl_environment';
   syncState?: DesktopControlPlaneSummary['sync_state'];
+  savedLocalLink?: boolean;
 } = {}) {
   const now = Date.now();
   const sources: DesktopControlPlaneSummary[] = ['Team Cloud', 'Personal Cloud'].map((name, index) => {
@@ -63,7 +64,11 @@ export function mixedEnvironmentFixture(options: {
       env_public_id: 'env_0_0', access_point_origin: source.environments[0].access_point_origin, remote_enabled: true,
     } },
   };
-  const local = testLocalEnvironment({ label: 'Development runtime', pinned: false });
+  const local = options.savedLocalLink
+    ? testProviderBoundLocalEnvironment(source.cloud.cloud_origin, source.environments[0].env_public_id, {
+      label: 'Development runtime', cloudID: source.cloud.cloud_id, accessPointOrigin: 'https://previous-region.example.invalid',
+    })
+    : testLocalEnvironment({ label: 'Development runtime', pinned: false });
   const presences = Object.fromEntries([
     { id: 'local:local' as const, environmentID: local.id, label: local.label, kind: 'local_environment' as const,
       host: { kind: 'local_host' as const }, placement: { kind: 'host_process' as const, runtime_root: '' } },

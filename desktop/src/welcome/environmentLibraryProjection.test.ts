@@ -2,6 +2,7 @@ import { decorateEnvironmentAccess } from '../main/environmentAccess';
 import { catalogFixture, memberFixture } from '../testSupport/gatewayMembershipFixture';
 import { describe, expect, it } from 'vitest';
 import { linkedEnvironmentFixture } from '../testSupport/linkedEnvironmentFixture';
+import { mixedEnvironmentFixture } from '../testSupport/mixedEnvironmentFixture';
 
 import { buildDesktopWelcomeSnapshot } from '../main/desktopWelcomeState';
 import {
@@ -92,6 +93,7 @@ describe('environmentLibraryProjection', () => {
   });
 
   it('keeps a provider entry independent when the runtime target identity does not match', () => {
+    const { inputs } = mixedEnvironmentFixture();
     const local = testProviderBoundLocalEnvironment('https://provider.example.invalid', 'env_demo', {
       label: 'Local Environment',
     });
@@ -104,21 +106,12 @@ describe('environmentLibraryProjection', () => {
         local_environment: local,
         cloud_environments: [provider],
       }),
+      managedRuntimePresenceByTargetID: inputs.managedRuntimePresenceByTargetID,
     });
-    const localEntry = snapshot.environments.find((entry) => entry.kind === 'local_environment')!;
+    const unpairedLocal = snapshot.environments.find((entry) => entry.kind === 'local_environment')!;
     const providerEntry = snapshot.environments.find((entry) => entry.kind === 'provider_environment')!;
-    const unpairedLocal = {
-      ...localEntry,
-      runtime_connection_target: {
-        ...localEntry.runtime_connection_target!,
-        id: 'local:local' as const,
-        cloud_link_state: 'linked' as const,
-        provider_connection_state: 'connected' as const,
-        cloud_origin: 'https://other.example.invalid',
-        cloud_id: 'other_control_plane',
-        env_public_id: 'env_other',
-      },
-    };
+    expect(unpairedLocal.runtime_connection_target?.cloud_link_state).toBe('linked');
+    expect(unpairedLocal.runtime_connection_target?.env_public_id).not.toBe(provider.env_public_id);
     const staleProvider = {
       ...providerEntry,
       cloud_linked_runtime_summary: {

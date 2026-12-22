@@ -3,7 +3,7 @@ type: Desktop Contract
 title: Environment library, registrations and card presentation
 tags: [desktop, environment, cloud, welcome]
 lifecycle: contract
-reviewed_at: "2026-12-18"
+reviewed_at: "2026-12-22"
 ---
 # Summary
 
@@ -14,6 +14,8 @@ Welcome keeps Environment cards stable. The destination tab controls title, desc
 ## Library
 
 Pair Local/SSH/WSL with Cloud by Runtime ID, Cloud origin/ID and ENV ID. Access points only route. Fresh health supersedes stale reports without granting authority. Preserve selection on search/equal snapshots. Apply defaults once.
+
+While Local lacks a Runtime report, place the Cloud tab matching its saved `current_cloud_binding` on the Local card from first render. This leaves connection status unverified and grants no occupancy or management rights. Observed unlinks, changed bindings and other Runtime owners take precedence.
 
 Show trusted Gateway identity, endpoints, attachment and egress. Omit single-member selectors. Preserve menu order/capabilities. Refresh cannot restore retired choices, switch members or imply confirmation. Group Cloud by account. Offer Refresh for sync failure and Sign in again on expiry. Either pin groups the card in Pinned. Edit active owner's pin and explain the other.
 

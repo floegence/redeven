@@ -673,7 +673,8 @@ export function EnvironmentCardsPanel(
       const busy = () => environmentOperationState(entry(), props.actionProgress, props.busyState).actionsDisabled;
       const cloudState = () => entry().kind === 'provider_environment' ? cloudConnectionState(group().primary_entry, entry()) : undefined;
       const progressing = () => busy() || ['connecting', 'restoring', 'retrying'].includes(cloudState() ?? '');
-      const warning = () => model().status_tone === 'warning' || (cloudState() !== undefined && cloudState() !== 'connected');
+      const warning = () => model().status_tone === 'warning'
+        || (cloudState() !== undefined && cloudState() !== 'connected' && cloudState() !== 'unknown');
       const status = () => busy() ? props.i18n.t('environmentCenter.ownerOperationRunning')
         : cloudState() !== undefined && cloudState() !== 'connected' ? props.i18n.t(cloudConnectionTitleKey(group().primary_entry, entry())) : model().status_label;
       const fullName = () => entry().kind === 'provider_environment' ? props.i18n.t('environmentCenter.providerFilter') : model().kind_label;

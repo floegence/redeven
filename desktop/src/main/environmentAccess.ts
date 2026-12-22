@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { DesktopEnvironmentEntry } from '../shared/desktopLauncherIPC';
+import type { DesktopCloudEnvironmentRecord } from '../shared/desktopCloudEnvironment';
 import type { EnvironmentAccessRoute } from '../shared/environmentAccess';
 import type { DesktopPreferences } from './desktopPreferences';
 
@@ -46,6 +47,15 @@ export function rememberEnvironmentIdentity(preferences: DesktopPreferences, ent
     defaults: selected ? { ...state.defaults, [identity]: selected } : state.defaults,
     observations: { ...state.observations, [entry.id]: { binding, identity, observed_at_ms: previous?.observed_at_ms ?? entry.created_at_ms } },
   } };
+}
+
+type CloudEnvironmentIdentity = Pick<DesktopCloudEnvironmentRecord, 'cloud_origin' | 'cloud_id' | 'env_public_id'>;
+
+/** Access points can change without changing the registered Cloud environment. */
+export function matchesCloudEnvironment(identity: CloudEnvironmentIdentity, candidate: Partial<CloudEnvironmentIdentity>): boolean {
+  return identity.cloud_origin === candidate.cloud_origin
+    && identity.cloud_id === candidate.cloud_id
+    && identity.env_public_id === candidate.env_public_id;
 }
 
 function routes(entry: DesktopEnvironmentEntry): readonly EnvironmentAccessRoute[] {
@@ -96,9 +106,16 @@ export function decorateEnvironmentAccess(entries: readonly DesktopEnvironmentEn
       default_access_route_missing: !accessRoutes.some(route => route.id === selected),
     });
   }
+  // Before the first Runtime report the catalog can place the Cloud tab, but
+  // cannot establish connection status, occupancy or management authority.
+  const local = entries.find(entry => entry.kind === 'local_environment' && entry.id === preferences.local_environment.id);
+  const savedBinding = local && !local.runtime_service ? preferences.local_environment.current_cloud_binding : undefined;
   return entries.map(entry => {
     if (entry.kind !== 'provider_environment') return { ...entry, ...projections.get(entry.id) };
     const targetID = entry.cloud_linked_runtime_summary?.runtime_target_id;
+    if (!targetID && savedBinding && matchesCloudEnvironment(savedBinding, entry)) {
+      return { ...entry, access_group_id: preferences.local_environment.id };
+    }
     const runtime = targetID ? entries.find(candidate => candidate.runtime_connection_target?.id === targetID) : undefined;
     // The snapshot builder establishes the exact Cloud binding once. Route
     // addresses and management capability are independent of this association.

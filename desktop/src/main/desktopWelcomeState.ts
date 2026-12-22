@@ -1,5 +1,5 @@
 import { desktopRuntimeConnectionTargetID, type DesktopRuntimeTargetID } from '../shared/desktopRuntimePlacement';
-import { decorateEnvironmentAccess } from './environmentAccess';
+import { decorateEnvironmentAccess, matchesCloudEnvironment } from './environmentAccess';
 import { localHostRuntimeLifecyclePlacement } from './localRuntimePlacement';
 import { reportedRuntimeURLs } from '../shared/desktopEnvironmentConnection';
 import { formatBlockedLaunchDiagnostics, type LaunchBlockedReport } from './launchReport';
@@ -582,12 +582,7 @@ function openSessionsByCloudEnvironment(
     if (session.target.kind !== 'local_environment') {
       continue;
     }
-    const matchesProviderIdentity = (
-      session.target.cloud_origin === environment.cloud_origin
-      && session.target.cloud_id === environment.cloud_id
-      && session.target.env_public_id === environment.env_public_id
-    );
-    if (!matchesProviderIdentity && session.target.environment_id !== environment.id) {
+    if (!matchesCloudEnvironment(environment, session.target) && session.target.environment_id !== environment.id) {
       continue;
     }
     out[session.target.route] = session;
@@ -682,9 +677,7 @@ function linkedRuntimeTargetForCloudEnvironment(
 ): DesktopRuntimeConnectionTarget | null {
   return runtimeLinkTargets.find((target) => (
     (target.cloud_link_state === 'linked' || (includeInFlightBinding && ['linking', 'disconnecting'].includes(target.cloud_link_state)))
-    && target.cloud_origin === environment.cloud_origin
-    && target.cloud_id === environment.cloud_id
-    && target.env_public_id === environment.env_public_id
+    && matchesCloudEnvironment(environment, target)
   )) ?? null;
 }
 
